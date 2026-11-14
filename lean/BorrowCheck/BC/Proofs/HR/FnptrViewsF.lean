@@ -1,23 +1,24 @@
 module
 
 public import BorrowCheck.BC.Proofs.HR.FnptrViews
+public import BorrowCheck.BC.Proofs.FieldTypesExists
 
 /-!
 # Covariant views through reserved-loan futures (round 35, Route F of Q-DR)
 
-`Value.CovViewF` is `Value.CovView` (`BC/Proofs/HR/FnptrViews.lean`) extended by one step: from a
+`Ty.CovViewF` is `Ty.CovView` (`BC/Proofs/HR/FnptrViews.lean`) extended by one step: from a
 reserved loan into its **future** (`resLoanFuture`). A future is compared covariantly at the same
-set and mode by Subtype-ReservedLoan, and descended by `Value.WellFormed.resLoan` and
+set and mode by Subtype-ReservedLoan, and descended by `Ty.WellFormed.resLoan` and
 `AllLiveLifetimes.resLoan`; `WfVariance.resLoan` places it at the enclosing variance, as the
 current. So the three results of `FnptrViews.lean` hold for the extended views, by copies of their
 proofs with one more case each:
 
-* `Value.CovViewF.substDecl` — views of an instantiated declared type;
+* `Ty.CovViewF.substDecl` — views of an instantiated declared type;
 * `SubtypeM.fnptr_covViewF` — `fnptr` subtyping keeps every view: a source reserved loan is matched
   only by Subtype-ReservedLoan (whose future premise carries the view), by the target-wrapping
   `mutLoanRight` / `shrLoanRight`, or by reflexivity and transitivity (`reports/bc3-atk-qdr.md`
   claim 2); the activations, Dead-Right and the forgetting rules are excluded in `fnptr` mode;
-* `Value.CovViewF.live`, `SubtypeM.fnptr_covViewF_live` — the views of an all-live type are live.
+* `Ty.CovViewF.live`, `SubtypeM.fnptr_covViewF_live` — the views of an all-live type are live.
 
 Reserved-*borrow* futures are compared contravariantly and are not descended. A future can hold a
 live mutable borrow of the instantiated CallPtr output (crate QDR-F, `reports/bc3-inv-qdr.md` §2),
@@ -30,43 +31,43 @@ so the G19 vacuity uses these views. The private helpers of `FnptrViews.lean` ar
 namespace BorrowCheck.BC
 
 /-- Proof-only: `g` is a covariant view of `τ`, also through reserved-loan futures (round 35). -/
-inductive Value.CovViewF (D : DeclCtx) : Value → Option Lifetime → Prop where
-  | mutBorrow {v : Value} {α : Option Lifetime} {τ_p τ_c : Value} :
-      v = .mutBorrow (LftVar.ofOpt α) τ_p τ_c → Value.CovViewF D v α
-  | mutBorrowCurrent {v : Value} {α : Option LftVar} {g : Option Lifetime} {τ_p τ_c : Value} :
-      v = .mutBorrow α τ_p τ_c → Value.CovViewF D τ_c g → Value.CovViewF D v g
-  | resBorrow {v : Value} {α : Option LftVar} {β : Option Lifetime} {τ_p τ_f : Value} :
-      v = .resBorrow α τ_p (LftVar.ofOpt β) τ_f → Value.CovViewF D v β
-  | resBorrowPromise {v : Value} {α β : Option LftVar} {g : Option Lifetime} {τ_p τ_f : Value} :
-      v = .resBorrow α τ_p β τ_f → Value.CovViewF D τ_p g → Value.CovViewF D v g
-  | mutLoan {v : Value} {α : Option LftVar} {g : Option Lifetime} {τ : Value} :
-      v = .mutLoan α τ → Value.CovViewF D τ g → Value.CovViewF D v g
-  | shrLoan {v : Value} {α : Option LftVar} {g : Option Lifetime} {τ : Value} :
-      v = .shrLoan α τ → Value.CovViewF D τ g → Value.CovViewF D v g
-  | resLoan {v : Value} {α β : Option LftVar} {g : Option Lifetime} {τ_p τ_c τ_f : Value} :
-      v = .resLoan α τ_p τ_c β τ_f → Value.CovViewF D τ_c g → Value.CovViewF D v g
-  | box {v : Value} {g : Option Lifetime} {τ : Value} :
-      v = .box τ → Value.CovViewF D τ g → Value.CovViewF D v g
-  | tuple {v : Value} {g : Option Lifetime} {τs : List Value} {τ : Value} :
-      v = .tuple τs → τ ∈ τs → Value.CovViewF D τ g → Value.CovViewF D v g
-  | cons {v : Value} {g : Option Lifetime} {T : String} {n : Nat} {τs υs : List Value}
-      {υ : Value} :
-      v = .cons T n τs υs → υ ∈ υs → Value.CovViewF D υ g → Value.CovViewF D v g
-  | ifThenElseLeft {v : Value} {g : Option Lifetime} {s : SymbolId} {τ₀ τ₁ : Value} :
-      v = .ifThenElse s τ₀ τ₁ → Value.CovViewF D τ₀ g → Value.CovViewF D v g
-  | ifThenElseRight {v : Value} {g : Option Lifetime} {s : SymbolId} {τ₀ τ₁ : Value} :
-      v = .ifThenElse s τ₀ τ₁ → Value.CovViewF D τ₁ g → Value.CovViewF D v g
-  | adt {v : Value} {g : Option Lifetime} {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value} {n : Nat} {f : Value} :
+inductive Ty.CovViewF (D : DeclCtx) : Ty → Option Lifetime → Prop where
+  | mutBorrow {v : Ty} {α : Option Lifetime} {τ_p τ_c : Ty} :
+      v = .mutBorrow (LftVar.ofOpt α) τ_p τ_c → Ty.CovViewF D v α
+  | mutBorrowCurrent {v : Ty} {α : Option LftVar} {g : Option Lifetime} {τ_p τ_c : Ty} :
+      v = .mutBorrow α τ_p τ_c → Ty.CovViewF D τ_c g → Ty.CovViewF D v g
+  | resBorrow {v : Ty} {α : Option LftVar} {β : Option Lifetime} {τ_p τ_f : Ty} :
+      v = .resBorrow α τ_p (LftVar.ofOpt β) τ_f → Ty.CovViewF D v β
+  | resBorrowPromise {v : Ty} {α β : Option LftVar} {g : Option Lifetime} {τ_p τ_f : Ty} :
+      v = .resBorrow α τ_p β τ_f → Ty.CovViewF D τ_p g → Ty.CovViewF D v g
+  | mutLoan {v : Ty} {α : Option LftVar} {g : Option Lifetime} {τ : Ty} :
+      v = .mutLoan α τ → Ty.CovViewF D τ g → Ty.CovViewF D v g
+  | shrLoan {v : Ty} {α : Option LftVar} {g : Option Lifetime} {τ : Ty} :
+      v = .shrLoan α τ → Ty.CovViewF D τ g → Ty.CovViewF D v g
+  | resLoan {v : Ty} {α β : Option LftVar} {g : Option Lifetime} {τ_p τ_c τ_f : Ty} :
+      v = .resLoan α τ_p τ_c β τ_f → Ty.CovViewF D τ_c g → Ty.CovViewF D v g
+  | box {v : Ty} {g : Option Lifetime} {τ : Ty} :
+      v = .box τ → Ty.CovViewF D τ g → Ty.CovViewF D v g
+  | tuple {v : Ty} {g : Option Lifetime} {τs : List Ty} {τ : Ty} :
+      v = .tuple τs → τ ∈ τs → Ty.CovViewF D τ g → Ty.CovViewF D v g
+  | cons {v : Ty} {g : Option Lifetime} {T : String} {n : Nat} {τs υs : List Ty}
+      {υ : Ty} :
+      v = .cons T n τs υs → υ ∈ υs → Ty.CovViewF D υ g → Ty.CovViewF D v g
+  | ifThenElseLeft {v : Ty} {g : Option Lifetime} {s : SymbolicId} {τ₀ τ₁ : Ty} :
+      v = .ifThenElse s τ₀ τ₁ → Ty.CovViewF D τ₀ g → Ty.CovViewF D v g
+  | ifThenElseRight {v : Ty} {g : Option Lifetime} {s : SymbolicId} {τ₀ τ₁ : Ty} :
+      v = .ifThenElse s τ₀ τ₁ → Ty.CovViewF D τ₁ g → Ty.CovViewF D v g
+  | adt {v : Ty} {g : Option Lifetime} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat} {f : Ty} :
       v = .adt T (αs.map LftVar.ofOpt) τs → D.HasTypeDecl T T_d → T_d.ctorExists n = [] →
-      f ∈ T_d.fieldTypes n αs τs [] → Value.CovViewF D f g → Value.CovViewF D v g
-  | resLoanFuture {v : Value} {α β : Option LftVar} {g : Option Lifetime} {τ_p τ_c τ_f : Value} :
-      v = .resLoan α τ_p τ_c β τ_f → Value.CovViewF D τ_f g → Value.CovViewF D v g
+      f ∈ T_d.fieldTypes n αs τs → Ty.CovViewF D f g → Ty.CovViewF D v g
+  | resLoanFuture {v : Ty} {α β : Option LftVar} {g : Option Lifetime} {τ_p τ_c τ_f : Ty} :
+      v = .resLoan α τ_p τ_c β τ_f → Ty.CovViewF D τ_f g → Ty.CovViewF D v g
 
-/-- One step of `Value.CovViewF`, by the head of the type: `Q` stands for the covariant
+/-- One step of `Ty.CovViewF`, by the head of the type: `Q` stands for the covariant
     views of the children. -/
-def Value.covViewFChild (D : DeclCtx) (Q : Value → Prop) (g : Option Lifetime) :
-    Value → Prop
+def Ty.covViewFChild (D : DeclCtx) (Q : Ty → Prop) (g : Option Lifetime) :
+    Ty → Prop
   | .mutBorrow α _ τ_c => α = LftVar.ofOpt g ∨ Q τ_c
   | .resBorrow _ τ_p β _ => β = LftVar.ofOpt g ∨ Q τ_p
   | .mutLoan _ τ => Q τ
@@ -76,13 +77,13 @@ def Value.covViewFChild (D : DeclCtx) (Q : Value → Prop) (g : Option Lifetime)
   | .tuple τs => ∃ τ ∈ τs, Q τ
   | .cons _ _ _ υs => ∃ υ ∈ υs, Q υ
   | .ifThenElse _ τ₀ τ₁ => Q τ₀ ∨ Q τ₁
-  | .adt T lts τs => ∃ (αs : List (Option Lifetime)) (T_d : TypeDecl) (n : Nat) (f : Value),
+  | .adt T lts τs => ∃ (αs : List (Option Lifetime)) (T_d : TypeDecl) (n : Nat) (f : Ty),
       lts = αs.map LftVar.ofOpt ∧ D.HasTypeDecl T T_d ∧ T_d.ctorExists n = [] ∧
-        f ∈ T_d.fieldTypes n αs τs [] ∧ Q f
+        f ∈ T_d.fieldTypes n αs τs ∧ Q f
   | _ => False
 
-theorem Value.CovViewF.iff {D : DeclCtx} {v : Value} {g : Option Lifetime} :
-    Value.CovViewF D v g ↔ Value.covViewFChild D (Value.CovViewF D · g) g v := by
+theorem Ty.CovViewF.iff {D : DeclCtx} {v : Ty} {g : Option Lifetime} :
+    Ty.CovViewF D v g ↔ Ty.covViewFChild D (Ty.CovViewF D · g) g v := by
   constructor
   · intro h
     cases h with
@@ -137,13 +138,13 @@ theorem Value.CovViewF.iff {D : DeclCtx} {v : Value} {g : Option Lifetime} :
     | fnPtr _ _ _ _ => exact h.elim
     | symbolic _ _ => exact h.elim
 
-theorem Value.CovViewF.inv {D : DeclCtx} {v : Value} {g : Option Lifetime}
-    (h : Value.CovViewF D v g) : Value.covViewFChild D (Value.CovViewF D · g) g v :=
-  Value.CovViewF.iff.mp h
+theorem Ty.CovViewF.inv {D : DeclCtx} {v : Ty} {g : Option Lifetime}
+    (h : Ty.CovViewF D v g) : Ty.covViewFChild D (Ty.CovViewF D · g) g v :=
+  Ty.CovViewF.iff.mp h
 
 /-- A covariant view is a covariant view through futures. -/
-theorem Value.CovView.toF {D : DeclCtx} {v : Value} {g : Option Lifetime}
-    (h : Value.CovView D v g) : Value.CovViewF D v g := by
+theorem Ty.CovView.toF {D : DeclCtx} {v : Ty} {g : Option Lifetime}
+    (h : Ty.CovView D v g) : Ty.CovViewF D v g := by
   induction h with
   | mutBorrow he => exact .mutBorrow he
   | mutBorrowCurrent he _ ih => exact .mutBorrowCurrent he ih
@@ -175,18 +176,18 @@ private theorem substLftVar_nameMF (T_d : TypeDecl) (αs : List (Option Lifetime
   rw [TypeDecl.substLftVar_bind, LftVar.monadLift_eq_ofOpt]
   rfl
 
-/-- The type-variable case of `Value.CovViewF.substDecl` and `Value.CovViewF.substDecl_forall`. -/
+/-- The type-variable case of `Ty.CovViewF.substDecl` and `Ty.CovViewF.substDecl_forall`. -/
 private theorem WfDeclTy.var_tyDF {D : DeclCtx} {p : Variance} {T_d : TypeDecl} {a : String}
     (hv : WfDeclTy D p T_d (.var a)) :
     ∃ i, ∃ hi : i < T_d.typeVars.length, a = (T_d.typeVars[i]).name ∧
       p ≤ (T_d.typeVars[i]).variance ∧
-      ∀ (αs : List (Option Lifetime)) (τs : List Value),
-        (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs = tyD T_d τs i hi := by
+      ∀ (αs : List (Option Lifetime)) (τs : List Ty),
+        (Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs = tyD T_d τs i hi := by
   cases hv.variance with
   | var hi heq hname hle =>
       cases heq
       subst hname
-      exact ⟨_, hi, rfl, hle, fun _ _ => by simp only [Value.substDecl, tyD]⟩
+      exact ⟨_, hi, rfl, hle, fun _ _ => by simp only [Ty.substDecl, tyD]⟩
   | lit heq => cases heq
   | tuple heq => cases heq
   | mutBorrow heq => cases heq
@@ -203,7 +204,7 @@ private theorem WfDeclTy.var_tyDF {D : DeclCtx} {p : Variance} {T_d : TypeDecl} 
 
 /-- No declared type is a conditional. -/
 private theorem WfDeclTy.not_ifThenElseF {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
-    {s : SymbolId} {a b : Value} : ¬ WfDeclTy D p T_d (.ifThenElse s a b) := by
+    {s : SymbolicId} {a b : Ty} : ¬ WfDeclTy D p T_d (.ifThenElse s a b) := by
   intro h
   cases h.variance with
   | var _ heq => cases heq
@@ -224,22 +225,22 @@ private theorem WfDeclTy.not_ifThenElseF {D : DeclCtx} {p : Variance} {T_d : Typ
 /-- The nested-ADT step: the fields of an instantiated declared ADT `U` are the instantiations
     of the fields of the declared ADT, which are `WfDeclTy`. -/
 private theorem WfDeclTy.adt_fieldF {D : DeclCtx} (hD : D.WellFormed) {p : Variance}
-    {T_d : TypeDecl} {U : String} {cs₀ : List (Option LftVar)} {υs₀ : List Value}
+    {T_d : TypeDecl} {U : String} {cs₀ : List (Option LftVar)} {υs₀ : List Ty}
     (hv : WfDeclTy D p T_d (.adt U cs₀ υs₀)) {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
     {n : Nat} (hex : U_d.ctorExists n = []) :
     ∃ βs₀ : List (Option Lifetime), cs₀ = βs₀.map LftVar.ofOpt ∧
-      (∀ (αs : List (Option Lifetime)) (τs : List Value),
-        (Value.adt U cs₀ υs₀).substDecl T_d (αs.map LftVar.ofOpt) τs =
+      (∀ (αs : List (Option Lifetime)) (τs : List Ty),
+        (Ty.adt U cs₀ υs₀).substDecl T_d (αs.map LftVar.ofOpt) τs =
           .adt U ((βs₀.map (fun b => b.bind (T_d.lftArg αs))).map LftVar.ofOpt)
-            (υs₀.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))) ∧
-      ∀ (αs : List (Option Lifetime)) (τs : List Value) (f : Value),
+            (υs₀.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) τs))) ∧
+      ∀ (αs : List (Option Lifetime)) (τs : List Ty) (f : Ty),
         f ∈ U_d.fieldTypes n (βs₀.map (fun b => b.bind (T_d.lftArg αs)))
-          (υs₀.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) [] →
+          (υs₀.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) τs)) →
         ∃ F, WfDeclTy D p T_d F ∧ f = F.substDecl T_d (αs.map LftVar.ofOpt) τs ∧
-          ∀ (αs' : List (Option Lifetime)) (τs' : List Value),
+          ∀ (αs' : List (Option Lifetime)) (τs' : List Ty),
             F.substDecl T_d (αs'.map LftVar.ofOpt) τs' ∈
               U_d.fieldTypes n (βs₀.map (fun b => b.bind (T_d.lftArg αs')))
-                (υs₀.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) [] := by
+                (υs₀.map (Ty.substDecl T_d (αs'.map LftVar.ofOpt) τs')) := by
   have hvv := hv.variance
   cases hvv with
   | @adt _ _ _ U₁ U_d₀ βs₀ υs₁ heq hd₀ hlenα₀ hlenτ₀ _ _ =>
@@ -248,12 +249,13 @@ private theorem WfDeclTy.adt_fieldF {D : DeclCtx} (hD : D.WellFormed) {p : Varia
       obtain rfl := hd.unique hd₀
       have hυ : U_d.typeVars.length ≤ υs₀.length := by omega
       refine ⟨βs₀, rfl, fun αs τs => ?_, fun αs τs f hf => ?_⟩
-      · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
-      · rw [← TypeDecl.fieldTypes_substDecl_nil hD hd hυ] at hf
+      · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
+      · rw [← TypeDecl.fieldTypes_substDecl hD hd hυ] at hf
         obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hf
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hF
-        refine ⟨_, WfDeclTy.fieldType hD hd hv hex hk, rfl, fun αs' τs' => ?_⟩
-        rw [← TypeDecl.fieldTypes_substDecl_nil hD hd hυ]
+        obtain ⟨f₀, hf₀, heq⟩ := WfDeclTy.fieldType hD hd hv hex hk
+        refine ⟨f₀, hf₀, (heq _ _).symm, fun αs' τs' => ?_⟩
+        rw [heq, ← TypeDecl.fieldTypes_substDecl hD hd hυ]
         exact List.mem_map_of_mem (List.getElem_mem hk)
   | lit heq => cases heq
   | var _ heq => cases heq
@@ -275,21 +277,21 @@ private theorem WfDeclTy.adt_fieldF {D : DeclCtx} (hD : D.WellFormed) {p : Varia
     a smaller covariant view in the second, every covariant view of the first instantiation of
     a declared type `f` has a smaller covariant view in the second. The induction is on the
     view, not on the type: a view may go through a nested ADT, unfolded into its declaration. -/
-theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+theorem Ty.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hlft : ∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
         (T_d.lftArg αs (T_d.lifetimes[l]).name) (T_d.lftArg αs' (T_d.lifetimes[l]).name))
     (hargs : ∀ j (hj : j < T_d.typeVars.length), .covariant ≤ (T_d.typeVars[j]).variance →
-      ∀ g, Value.CovViewF D (tyD T_d τs j hj) g →
-        ∃ t, Value.CovViewF D (tyD T_d τs' j hj) t ∧ LftLe Γ t g)
-    {x : Value} {g : Option Lifetime} (h : Value.CovViewF D x g) :
-    ∀ {f : Value}, f.substDecl T_d (αs.map LftVar.ofOpt) τs = x →
+      ∀ g, Ty.CovViewF D (tyD T_d τs j hj) g →
+        ∃ t, Ty.CovViewF D (tyD T_d τs' j hj) t ∧ LftLe Γ t g)
+    {x : Ty} {g : Option Lifetime} (h : Ty.CovViewF D x g) :
+    ∀ {f : Ty}, f.substDecl T_d (αs.map LftVar.ofOpt) τs = x →
       WfDeclTy D .covariant T_d f →
-      ∃ t, Value.CovViewF D (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') t ∧ LftLe Γ t g := by
+      ∃ t, Ty.CovViewF D (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') t ∧ LftLe Γ t g := by
   have hvar : ∀ {a : String}, WfDeclTy D .covariant T_d (.var a) → ∀ {g : Option Lifetime},
-      Value.CovViewF D ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) g →
-      ∃ t, Value.CovViewF D ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') t ∧
+      Ty.CovViewF D ((Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) g →
+      ∃ t, Ty.CovViewF D ((Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') t ∧
         LftLe Γ t g := by
     intro a hv g hg
     obtain ⟨i, hi, -, hle, hsub⟩ := WfDeclTy.var_tyDF hv
@@ -303,18 +305,18 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | mutBorrow α₀ fp fc =>
           obtain ⟨i, hi, hα, hle, -⟩ := hv.mutBorrow_inv
           subst hα hx
-          simp only [Value.substDecl, Value.mutBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.mutBorrow.injEq] at hf
           obtain ⟨hαt, -, -⟩ := hf
           rw [substLftVar_nameMF] at hαt
           obtain rfl := LftVar.ofOpt_inj.mp hαt
-          refine ⟨_, Value.CovViewF.iff.mpr ?_, LftComp.of_le hle (hlft i hi)⟩
-          simp only [Value.substDecl, Value.covViewFChild, substLftVar_nameMF]
+          refine ⟨_, Ty.CovViewF.iff.mpr ?_, LftComp.of_le hle (hlft i hi)⟩
+          simp only [Ty.substDecl, Ty.covViewFChild, substLftVar_nameMF]
           exact .inl trivial
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @mutBorrowCurrent x α g τ_p τ_c hx hc ih =>
       intro f hf hv
       cases f with
@@ -322,17 +324,17 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | mutBorrow α₀ fp fc =>
           obtain ⟨i, hi, hα, -, hgc⟩ := hv.mutBorrow_inv
           subst hα hx
-          simp only [Value.substDecl, Value.mutBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.mutBorrow.injEq] at hf
           obtain ⟨-, -, hfc⟩ := hf
           obtain ⟨t, ht, hle⟩ := ih hfc hgc
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact .inr ht
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resBorrow x α β τ_p τ_f hx =>
       intro f hf hv
       cases f with
@@ -340,18 +342,18 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resBorrow α₀ fp β₀ ff =>
           obtain ⟨-, -, j, hj, -, hβ, -, hβle, -, -⟩ := hv.resBorrow_invTF
           subst hβ hx
-          simp only [Value.substDecl, Value.resBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.resBorrow.injEq] at hf
           obtain ⟨-, -, hβt, -⟩ := hf
           rw [substLftVar_nameF'] at hβt
           obtain rfl := LftVar.ofOpt_inj.mp hβt
-          refine ⟨_, Value.CovViewF.iff.mpr ?_, LftComp.of_le hβle (hlft j hj)⟩
-          simp only [Value.substDecl, Value.covViewFChild, substLftVar_nameF']
+          refine ⟨_, Ty.CovViewF.iff.mpr ?_, LftComp.of_le hβle (hlft j hj)⟩
+          simp only [Ty.substDecl, Ty.covViewFChild, substLftVar_nameF']
           exact .inl trivial
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resBorrowPromise x α β g τ_p τ_f hx hc ih =>
       intro f hf hv
       cases f with
@@ -359,17 +361,17 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resBorrow α₀ fp β₀ ff =>
           obtain ⟨-, -, -, -, -, -, -, -, hfp, -⟩ := hv.resBorrow_invTF
           subst hx
-          simp only [Value.substDecl, Value.resBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.resBorrow.injEq] at hf
           obtain ⟨-, hfp', -, -⟩ := hf
           obtain ⟨t, ht, hle⟩ := ih hfp' hfp
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact .inr ht
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @mutLoan x α g τ hx hc ih =>
       intro f hf hv
       cases f with
@@ -377,16 +379,16 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | mutLoan α₀ f₀ =>
           obtain ⟨-, -, -, -, hg⟩ := hv.mutLoan_inv
           subst hx
-          simp only [Value.substDecl, Value.mutLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.mutLoan.injEq] at hf
           obtain ⟨t, ht, hle⟩ := ih hf.2 hg
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact ht
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @shrLoan x α g τ hx hc ih =>
       intro f hf hv
       cases f with
@@ -394,16 +396,16 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | shrLoan α₀ f₀ =>
           have hg := hv.shrLoan_inv
           subst hx
-          simp only [Value.substDecl, Value.shrLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.shrLoan.injEq] at hf
           obtain ⟨t, ht, hle⟩ := ih hf.2 hg
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact ht
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resLoan x α β g τ_p τ_c τ_f hx hc ih =>
       intro f hf hv
       cases f with
@@ -411,16 +413,16 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resLoan α₀ fp fc β₀ ff =>
           obtain ⟨-, -, -, -, -, -, -, -, -, hfc, -⟩ := hv.resLoan_invTF
           subst hx
-          simp only [Value.substDecl, Value.resLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.resLoan.injEq] at hf
           obtain ⟨t, ht, hle⟩ := ih hf.2.2.1 hfc
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact .inl ht
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resLoanFuture x α β g τ_p τ_c τ_f hx hc ih =>
       intro f hf hv
       cases f with
@@ -428,70 +430,70 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resLoan α₀ fp fc β₀ ff =>
           obtain ⟨-, -, -, -, -, -, -, -, -, -, hff⟩ := hv.resLoan_invTF
           subst hx
-          simp only [Value.substDecl, Value.resLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.resLoan.injEq] at hf
           obtain ⟨t, ht, hle⟩ := ih hf.2.2.2.2 hff
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact .inr ht
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @box x g τ hx hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .box hx hc)
       | box f₀ =>
           subst hx
-          simp only [Value.substDecl, Value.box.injEq] at hf
+          simp only [Ty.substDecl, Ty.box.injEq] at hf
           obtain ⟨t, ht, hle⟩ := ih hf hv.box_inv
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact ht
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @tuple x g τs τ hx hm hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .tuple hx hm hc)
       | tuple fs =>
           subst hx
-          simp only [Value.substDecl, Value.tuple.injEq] at hf
+          simp only [Ty.substDecl, Ty.tuple.injEq] at hf
           subst hf
           obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hm
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hF
           obtain ⟨t, ht, hle⟩ := ih rfl (hv.tuple_inv k hk)
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact ⟨_, List.mem_map_of_mem (List.getElem_mem hk), ht⟩
       | lit _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @cons x g U n τs υs υ hx hm hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .cons hx hm hc)
       | cons U₀ n₀ us fs =>
           subst hx
-          simp only [Value.substDecl, Value.cons.injEq] at hf
+          simp only [Ty.substDecl, Ty.cons.injEq] at hf
           obtain ⟨rfl, rfl, -, rfl⟩ := hf
           obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hm
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hF
           obtain ⟨t, ht, hle⟩ := ih rfl (hv.cons_inv.2 k hk)
-          refine ⟨t, Value.CovViewF.iff.mpr ?_, hle⟩
-          simp only [Value.substDecl, Value.covViewFChild]
+          refine ⟨t, Ty.CovViewF.iff.mpr ?_, hle⟩
+          simp only [Ty.substDecl, Ty.covViewFChild]
           exact ⟨_, List.mem_map_of_mem (List.getElem_mem hk), ht⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @ifThenElseLeft x g s τ₀ τ₁ hx hc _ =>
       intro f hf hv
       cases f with
@@ -501,7 +503,7 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @ifThenElseRight x g s τ₀ τ₁ hx hc _ =>
       intro f hf hv
       cases f with
@@ -511,7 +513,7 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @adt x g U U_d βt τt n fx hx hd hex hm hc ih =>
       intro f hf hv
       cases f with
@@ -519,12 +521,12 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | adt U₀ cs₀ υs₀ =>
           subst hx
           have hU : U₀ = U := by
-            simp only [Value.substDecl, Value.adt.injEq] at hf
+            simp only [Ty.substDecl, Ty.adt.injEq] at hf
             exact hf.1
           subst hU
           obtain ⟨βs₀, rfl, hsub, hfield⟩ := WfDeclTy.adt_fieldF hD hv hd hex
           rw [hsub] at hf
-          simp only [Value.adt.injEq, LftVar.map_ofOpt_inj] at hf
+          simp only [Ty.adt.injEq, LftVar.map_ofOpt_inj] at hf
           obtain ⟨-, rfl, rfl⟩ := hf
           obtain ⟨F, hF, rfl, hmem⟩ := hfield αs τs fx hm
           obtain ⟨t, ht, hle⟩ := ih rfl hF
@@ -533,45 +535,47 @@ theorem Value.CovViewF.substDecl {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
 
 /-! ### Covariant views along `fnptr`-mode subtyping -/
 
 /-- A function pointer, even after `replace_dead`, has no covariant view. -/
-theorem Value.CovViewF.of_replaceDead_fnPtr {D : DeclCtx} {Γ : LftCtx} {γ : Lifetime}
-    {τ : Value} {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ₀ : Value}
-    (hv : Value.replaceDead Γ γ τ = .fnPtr n C τs τ₀) {g : Option Lifetime}
-    (h : Value.CovViewF D τ g) : False := by
+theorem Ty.CovViewF.of_replaceDead_fnPtr {D : DeclCtx} {Γ : LftCtx} {γ : Lifetime}
+    {τ : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ₀ : Ty}
+    (hv : Ty.replaceDead Γ γ τ = .fnPtr n C τs τ₀) {g : Option Lifetime}
+    (h : Ty.CovViewF D τ g) : False := by
   cases τ with
   | fnPtr _ _ _ _ => exact h.inv.elim
   | lit _ | var _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _
   | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _
   | cons _ _ _ _ | bot _ | symbolic _ _ | ifThenElse _ _ _ =>
-      simp [Value.replaceDead, Value.mapOptLifetimes] at hv
+      simp [Ty.replaceDead, Ty.mapOptLifetimes] at hv
 
 /-- **Covariant views along `fnptr`-mode subtyping** (the block form). -/
 theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
-    (∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Value}
+    (∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Ty}
       (h : SubtypeM D Δ Γ Α m τ τ'),
-      (fun Γ _ m τ τ' _ => m = .fnptr → ∀ g, Value.CovViewF D τ g → ∃ t, Value.CovViewF D τ' t ∧ LftLe Γ t g) Γ Α m τ τ' h) := by
+      (fun Γ _ m τ τ' _ => m = .fnptr → ∀ g, Ty.CovViewF D τ g → ∃ t, Ty.CovViewF D τ' t ∧ LftLe Γ t g) Γ Α m τ τ' h) := by
   refine @SubtypeM.recAll D Δ
-      (fun Γ _ m τ τ' _ => m = .fnptr → ∀ g, Value.CovViewF D τ g → ∃ t, Value.CovViewF D τ' t ∧ LftLe Γ t g)
+      (fun Γ _ m τ τ' _ => m = .fnptr → ∀ g, Ty.CovViewF D τ g → ∃ t, Ty.CovViewF D τ' t ∧ LftLe Γ t g)
       (fun Γ m p τ τ' _ => m = .fnptr → (p = .covariant ∨ p = .invariant) →
-        ∀ g, Value.CovViewF D τ g → ∃ t, Value.CovViewF D τ' t ∧ LftLe Γ t g)
+        ∀ g, Ty.CovViewF D τ g → ∃ t, Ty.CovViewF D τ' t ∧ LftLe Γ t g)
       (fun _ _ _ _ _ => True)
       ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
       ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt
+      ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
+      ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
+      ?sharedShrLoanLeft ?sharedBot
+      ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow
       ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
       ?fFnPtr ?fSymbolic ?fIfThenElse
   case refl =>
       intros; rename_i he _ g hg
       subst he
-      exact ⟨g, hg, .refl rfl⟩
+      exact ⟨g, hg, .reflOld rfl⟩
   case transRule =>
       intros; rename_i ih₀ ih₁ hm g hg
       obtain ⟨t₁, h₁, hl₁⟩ := ih₀ hm g hg
@@ -610,8 +614,8 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       rcases hg.inv with hb | hg
       · rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
         subst hb
-        refine ⟨_, Value.CovViewF.iff.mpr ?_, hβ⟩
-        simp only [Value.covViewFChild, LftVar.monadLift_eq_ofOpt]
+        refine ⟨_, Ty.CovViewF.iff.mpr ?_, hβ⟩
+        simp only [Ty.covViewFChild, LftVar.monadLift_eq_ofOpt]
         exact .inl trivial
       · obtain ⟨t, ht, hl⟩ := ihp hm g hg
         exact ⟨t, .resBorrowPromise rfl ht, hl⟩
@@ -624,10 +628,10 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       rcases hg.inv with hb | hg
       · rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
         subst hb
-        refine ⟨_, Value.CovViewF.iff.mpr ?_, .refl rfl⟩
-        simp only [Value.covViewFChild, LftVar.monadLift_eq_ofOpt]
+        refine ⟨_, Ty.CovViewF.iff.mpr ?_, .reflOld rfl⟩
+        simp only [Ty.covViewFChild, LftVar.monadLift_eq_ofOpt]
         exact .inl trivial
-      · exact ⟨g, .resBorrowPromise rfl hg, .refl rfl⟩
+      · exact ⟨g, .resBorrowPromise rfl hg, .reflOld rfl⟩
   case resLoan =>
       intros; rename_i he₀ he₁ _ _ _ _ _ _ ihc ihf hm g hg
       subst he₀ he₁
@@ -671,6 +675,12 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   case mutLoanRightForget =>
       intros; rename_i hne _ _ _ _ hm _ _
       exact absurd hm hne
+  case mutBorrowDeadRight =>
+      intros; rename_i hne _ _ _ _ _ hm _ _
+      exact absurd hm hne
+  case shrBorrowDeadRight =>
+      intros; rename_i hne _ _ _ _ hm _ _
+      exact absurd hm hne
   case mutLoanRight =>
       intros; rename_i he₀ he₁ _ ih hm g hg
       subst he₀ he₁
@@ -690,13 +700,13 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       obtain rfl := hd.unique hd₁
       obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hex hf
       have hcons := hD.consistent hd
-      have hlftB := TypeDecl.lftArg_bridge hcons.lifetimes_nodup hlenα hlft
+      have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hlft
       have hargsC : ∀ j (hj : j < T_d.typeVars.length),
           .covariant ≤ (T_d.typeVars[j]).variance →
-          ∀ g, Value.CovViewF D (tyD T_d τs j hj) g →
-            ∃ t, Value.CovViewF D (tyD T_d τs' j hj) t ∧ LftLe Γ t g := by
+          ∀ g, Ty.CovViewF D (tyD T_d τs j hj) g →
+            ∃ t, Ty.CovViewF D (tyD T_d τs' j hj) t ∧ LftLe Γ t g := by
         intro j hj hle g hg
-        simp only [tyD, TypeDecl.tyArg_getElem hcons.typeVars_nodup hj] at hg ⊢
+        simp only [tyD, TypeDecl.tyArg_getElem hcons.2.2.2.2.2.1 hj] at hg ⊢
         by_cases hjτ : j < τs.length
         · rw [List.getElem?_eq_getElem hjτ, Option.getD_some] at hg
           rw [List.getElem?_eq_getElem (show j < τs'.length by omega), Option.getD_some]
@@ -713,10 +723,10 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact ih j hjτ hmode hvar g hg
         · rw [List.getElem?_eq_none (by omega), Option.getD_none] at hg
           exact hg.inv.elim
-      obtain ⟨t, ht, hl⟩ := Value.CovViewF.substDecl hD hlftB hargsC hg rfl
+      obtain ⟨t, ht, hl⟩ := Ty.CovViewF.substDecl hD hlftB hargsC hg rfl
         (hD.ctor_wfDeclTy hd n hex hF)
       refine ⟨t, .adt rfl hd hex ?_ ht, hl⟩
-      rw [TypeDecl.fieldTypes_of_ctorExists_nil hex]
+      simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_eq_substDecl]
       exact List.mem_map_of_mem hF
   case cons =>
       intros; rename_i υs υs' he₀ he₁ _ _ _ _ ih hm g hg
@@ -726,14 +736,14 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       obtain ⟨t, ht, hl⟩ := ih k hk hm g hg
       exact ⟨t, .cons rfl (List.getElem_mem _) ht, hl⟩
   case consAdt =>
-      intros; rename_i T T_d _ αs' _ τs' υs τf he₀ he₁ hd _ _ _ _ hex hf _ _ ih hm g hg
+      intros; rename_i T T_d _ αs' _ τs' υs τf he₀ he₁ hd _ _ _ _ hf _ _ ih _ hex hm g hg
       subst he₀ he₁ hf
       obtain ⟨υ, hυ, hg⟩ := hg.inv
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
       obtain ⟨t, ht, hl⟩ := ih k hk hm g hg
       exact ⟨t, .adt rfl hd hex (List.getElem_mem _) ht, hl⟩
   case adtStruct =>
-      intros; rename_i T T_d αs _ _ υs τf he₀ he₁ hd _ hone hex₀ _ _ hf _ _ ih hm g hg
+      intros; rename_i T T_d αs _ _ υs τf he₀ he₁ hd _ hone _ _ hf _ _ ih _ hex₀ hm g hg
       subst he₀ he₁ hf
       obtain ⟨αs₁, T_d₁, n, f, hαs, hd₁, hex, hfm, hg⟩ := hg.inv
       rw [LftVar.map_ofOpt_inj] at hαs
@@ -746,7 +756,7 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       exact ⟨t, .cons rfl (List.getElem_mem _) ht, hl⟩
   case fnPtr =>
       intros; rename_i hv₀ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ g hg
-      exact (Value.CovViewF.of_replaceDead_fnPtr hv₀ hg).elim
+      exact (Ty.CovViewF.of_replaceDead_fnPtr hv₀ hg).elim
   case symbolicElim =>
       intros; rename_i hne hm _ _
       exact absurd hm hne
@@ -767,6 +777,12 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       exact absurd (hsh.symm.trans hm) (by decide)
   case sharedBot =>
       intros; rename_i hsh _ _ _ hm _ _
+      exact absurd (hsh.symm.trans hm) (by decide)
+  case sharedMutBorrowDeadRight =>
+      intros; rename_i hsh _ _ _ _ hm _ _
+      exact absurd (hsh.symm.trans hm) (by decide)
+  case sharedShrBorrowDeadRight =>
+      intros; rename_i hsh _ _ _ _ hm _ _
       exact absurd (hsh.symm.trans hm) (by decide)
   case sharedMutLoanRight =>
       intros; rename_i hsh _ _ _ _ hm _ _
@@ -810,23 +826,23 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
 /-- **Covariant views along `fnptr`-mode subtyping.** Every covariant view `g` of the
     source of an `fnptr` subtyping has a covariant view `t ≤ g` in the target. -/
 theorem SubtypeM.fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : LftCtx}
-    {Α : LftSet} {τ τ' : Value} (h : SubtypeM D Δ Γ Α .fnptr τ τ') {g : Option Lifetime}
-    (hg : Value.CovViewF D τ g) : ∃ t, Value.CovViewF D τ' t ∧ LftLe Γ t g :=
+    {Α : LftSet} {τ τ' : Ty} (h : SubtypeM D Δ Γ Α .fnptr τ τ') {g : Option Lifetime}
+    (hg : Ty.CovViewF D τ g) : ∃ t, Ty.CovViewF D τ' t ∧ LftLe Γ t g :=
   subtypeBlock_fnptr_covViewF hD h rfl g hg
 
 /-! ### Covariant views of live types -/
 
 /-- **The covariant views of an instantiated declared type** satisfy a property `Φ` when the
     lifetime arguments do and the covariant views of the type arguments do. -/
-theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value} {Φ : Option Lifetime → Prop}
+theorem Ty.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List Ty} {Φ : Option Lifetime → Prop}
     (hlft : ∀ l (hl : l < T_d.lifetimes.length), Φ (T_d.lftArg αs (T_d.lifetimes[l]).name))
-    (hargs : ∀ j (hj : j < T_d.typeVars.length) g, Value.CovViewF D (tyD T_d τs j hj) g → Φ g)
-    {x : Value} {g : Option Lifetime} (h : Value.CovViewF D x g) :
-    ∀ {f : Value}, f.substDecl T_d (αs.map LftVar.ofOpt) τs = x →
+    (hargs : ∀ j (hj : j < T_d.typeVars.length) g, Ty.CovViewF D (tyD T_d τs j hj) g → Φ g)
+    {x : Ty} {g : Option Lifetime} (h : Ty.CovViewF D x g) :
+    ∀ {f : Ty}, f.substDecl T_d (αs.map LftVar.ofOpt) τs = x →
       WfDeclTy D .covariant T_d f → Φ g := by
   have hvar : ∀ {a : String}, WfDeclTy D .covariant T_d (.var a) → ∀ {g : Option Lifetime},
-      Value.CovViewF D ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) g → Φ g := by
+      Ty.CovViewF D ((Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) g → Φ g := by
     intro a hv g hg
     obtain ⟨i, hi, -, -, hsub⟩ := WfDeclTy.var_tyDF hv
     rw [hsub] at hg
@@ -839,7 +855,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | mutBorrow α₀ fp fc =>
           obtain ⟨i, hi, hα, -, -⟩ := hv.mutBorrow_inv
           subst hα hx
-          simp only [Value.substDecl, Value.mutBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.mutBorrow.injEq] at hf
           obtain ⟨hαt, -, -⟩ := hf
           rw [substLftVar_nameMF] at hαt
           obtain rfl := LftVar.ofOpt_inj.mp hαt
@@ -848,7 +864,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @mutBorrowCurrent x α g τ_p τ_c hx hc ih =>
       intro f hf hv
       cases f with
@@ -856,13 +872,13 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | mutBorrow α₀ fp fc =>
           obtain ⟨-, -, -, -, hgc⟩ := hv.mutBorrow_inv
           subst hx
-          simp only [Value.substDecl, Value.mutBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.mutBorrow.injEq] at hf
           exact ih hf.2.2 hgc
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resBorrow x α β τ_p τ_f hx =>
       intro f hf hv
       cases f with
@@ -870,7 +886,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow α₀ fp β₀ ff =>
           obtain ⟨-, -, j, hj, -, hβ, -, -, -, -⟩ := hv.resBorrow_invTF
           subst hβ hx
-          simp only [Value.substDecl, Value.resBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.resBorrow.injEq] at hf
           obtain ⟨-, -, hβt, -⟩ := hf
           rw [substLftVar_nameF'] at hβt
           obtain rfl := LftVar.ofOpt_inj.mp hβt
@@ -879,7 +895,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resBorrowPromise x α β g τ_p τ_f hx hc ih =>
       intro f hf hv
       cases f with
@@ -887,13 +903,13 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow α₀ fp β₀ ff =>
           obtain ⟨-, -, -, -, -, -, -, -, hfp, -⟩ := hv.resBorrow_invTF
           subst hx
-          simp only [Value.substDecl, Value.resBorrow.injEq] at hf
+          simp only [Ty.substDecl, Ty.resBorrow.injEq] at hf
           exact ih hf.2.1 hfp
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @mutLoan x α g τ hx hc ih =>
       intro f hf hv
       cases f with
@@ -901,26 +917,26 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | mutLoan α₀ f₀ =>
           obtain ⟨-, -, -, -, hg⟩ := hv.mutLoan_inv
           subst hx
-          simp only [Value.substDecl, Value.mutLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.mutLoan.injEq] at hf
           exact ih hf.2 hg
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @shrLoan x α g τ hx hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .shrLoan hx hc)
       | shrLoan α₀ f₀ =>
           subst hx
-          simp only [Value.substDecl, Value.shrLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.shrLoan.injEq] at hf
           exact ih hf.2 hv.shrLoan_inv
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resLoan x α β g τ_p τ_c τ_f hx hc ih =>
       intro f hf hv
       cases f with
@@ -928,13 +944,13 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resLoan α₀ fp fc β₀ ff =>
           obtain ⟨-, -, -, -, -, -, -, -, -, hfc, -⟩ := hv.resLoan_invTF
           subst hx
-          simp only [Value.substDecl, Value.resLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.resLoan.injEq] at hf
           exact ih hf.2.2.1 hfc
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @resLoanFuture x α β g τ_p τ_c τ_f hx hc ih =>
       intro f hf hv
       cases f with
@@ -942,33 +958,33 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resLoan α₀ fp fc β₀ ff =>
           obtain ⟨-, -, -, -, -, -, -, -, -, -, hff⟩ := hv.resLoan_invTF
           subst hx
-          simp only [Value.substDecl, Value.resLoan.injEq] at hf
+          simp only [Ty.substDecl, Ty.resLoan.injEq] at hf
           exact ih hf.2.2.2.2 hff
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
       | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @box x g τ hx hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .box hx hc)
       | box f₀ =>
           subst hx
-          simp only [Value.substDecl, Value.box.injEq] at hf
+          simp only [Ty.substDecl, Ty.box.injEq] at hf
           exact ih hf hv.box_inv
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @tuple x g τs τ hx hm hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .tuple hx hm hc)
       | tuple fs =>
           subst hx
-          simp only [Value.substDecl, Value.tuple.injEq] at hf
+          simp only [Ty.substDecl, Ty.tuple.injEq] at hf
           subst hf
           obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hm
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hF
@@ -977,14 +993,14 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @cons x g U n τs υs υ hx hm hc ih =>
       intro f hf hv
       cases f with
       | var a => exact hvar hv (hf ▸ .cons hx hm hc)
       | cons U₀ n₀ us fs =>
           subst hx
-          simp only [Value.substDecl, Value.cons.injEq] at hf
+          simp only [Ty.substDecl, Ty.cons.injEq] at hf
           obtain ⟨rfl, rfl, -, rfl⟩ := hf
           obtain ⟨F, hF, rfl⟩ := List.mem_map.mp hm
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hF
@@ -993,7 +1009,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @ifThenElseLeft x g s τ₀ τ₁ hx hc _ =>
       intro f hf hv
       cases f with
@@ -1003,7 +1019,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @ifThenElseRight x g s τ₀ τ₁ hx hc _ =>
       intro f hf hv
       cases f with
@@ -1013,7 +1029,7 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
   | @adt x g U U_d βt τt n fx hx hd hex hm hc ih =>
       intro f hf hv
       cases f with
@@ -1021,12 +1037,12 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | adt U₀ cs₀ υs₀ =>
           subst hx
           have hU : U₀ = U := by
-            simp only [Value.substDecl, Value.adt.injEq] at hf
+            simp only [Ty.substDecl, Ty.adt.injEq] at hf
             exact hf.1
           subst hU
           obtain ⟨βs₀, rfl, hsub, hfield⟩ := WfDeclTy.adt_fieldF hD hv hd hex
           rw [hsub] at hf
-          simp only [Value.adt.injEq, LftVar.map_ofOpt_inj] at hf
+          simp only [Ty.adt.injEq, LftVar.map_ofOpt_inj] at hf
           obtain ⟨-, rfl, rfl⟩ := hf
           obtain ⟨F, hF, rfl, -⟩ := hfield αs τs fx hm
           exact ih rfl hF
@@ -1034,90 +1050,89 @@ theorem Value.CovViewF.substDecl_forall {D : DeclCtx} (hD : D.WellFormed) {T_d :
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
-          simp [Value.substDecl] at hf
+          simp [Ty.substDecl] at hf
 
 /-- **The covariant views of a well-formed type with all its lifetimes live are live.** -/
-theorem Value.CovViewF.live {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ (τ : Value), τ.WellFormed D Δ → τ.AllLiveLifetimes Γ → ∀ {g : Option Lifetime},
-      Value.CovViewF D τ g → ∃ x, g = some x ∧ LftLive Γ x := by
-  have hnv : ∀ {α : Option LftVar} {g : Option Lifetime}, LftLiveNonemptyV Γ α →
+theorem Ty.CovViewF.live {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ (τ : Ty), τ.WellFormed D Δ → τ.LiveLifetimes Γ → ∀ {g : Option Lifetime},
+      Ty.CovViewF D τ g → ∃ x, g = some x ∧ LftLive Γ x := by
+  have hnv : ∀ {α : Option LftVar} {g : Option Lifetime}, LftLiveOptV Γ α →
       α = LftVar.ofOpt g → ∃ x, g = some x ∧ LftLive Γ x := by
     intro α g hα he
-    obtain ⟨a, rfl, ha⟩ := hα
-    obtain rfl := LftVar.ofOpt_inj.mp he
-    rcases a with _ | x
-    · exact ha.elim
-    · exact ⟨x, rfl, ha⟩
+    subst he
+    rcases g with _ | x
+    · simp [LftLiveOptV, LftVar.ofOpt, LftVar.toFree?, LftLiveOpt] at hα
+    · exact ⟨x, rfl, by simpa [LftLiveOptV, LftVar.ofOpt, LftVar.toFree?, LftLiveOpt, LftLive] using hα⟩
   intro τ
-  induction τ using Value.induct with
+  induction τ using Ty.induct with
   | lit _ => intro _ _ g hg; exact hg.inv.elim
   | var _ => intro _ _ g hg; exact hg.inv.elim
   | mutBorrow α τ_p τ_c _ ihc =>
       intro hw hl g hg
-      rw [Value.WellFormed.mutBorrow_iff] at hw
-      rw [Value.AllLiveLifetimes_mutBorrow] at hl
+      rw [Ty.WellFormed.mutBorrow_iff] at hw
+      rw [Ty.LiveLifetimes_mutBorrow] at hl
       rcases hg.inv with he | hg
       · exact hnv hl.1 he
       · exact ihc hw.2.2.1 hl.2.2 hg
   | mutLoan α τ ih =>
       intro hw hl g hg
-      rw [Value.WellFormed.mutLoan_iff] at hw
-      rw [Value.AllLiveLifetimes_mutLoan] at hl
+      rw [Ty.WellFormed.mutLoan_iff] at hw
+      rw [Ty.LiveLifetimes_mutLoan] at hl
       exact ih hw.1 hl.2 hg.inv
   | shrBorrow _ _ _ => intro _ _ g hg; exact hg.inv.elim
   | shrLoan α τ ih =>
       intro hw hl g hg
-      rw [Value.WellFormed.shrLoan_iff] at hw
-      rw [Value.AllLiveLifetimes_shrLoan] at hl
+      rw [Ty.WellFormed.shrLoan_iff] at hw
+      rw [Ty.LiveLifetimes_shrLoan] at hl
       exact ih hw.1 hl.2 hg.inv
   | resBorrow α τ_p β τ_f ihp _ =>
       intro hw hl g hg
-      rw [Value.WellFormed.resBorrow_iff] at hw
-      rw [Value.AllLiveLifetimes_resBorrow] at hl
+      rw [Ty.WellFormed.resBorrow_iff] at hw
+      rw [Ty.LiveLifetimes_resBorrow] at hl
       rcases hg.inv with he | hg
       · exact hnv hl.2.1 he
       · exact ihp hw.2.1 hl.2.2.1 hg
   | resLoan α τ_p τ_c β τ_f _ ihc ihf =>
       intro hw hl g hg
-      rw [Value.WellFormed.resLoan_iff] at hw
-      rw [Value.AllLiveLifetimes_resLoan] at hl
+      rw [Ty.WellFormed.resLoan_iff] at hw
+      rw [Ty.LiveLifetimes_resLoan] at hl
       rcases hg.inv with hg | hg
       · exact ihc hw.2.2.2.1 hl.2.2.2.1 hg
       · exact ihf hw.2.2.2.2.1 hl.2.2.2.2 hg
   | box τ ih =>
       intro hw hl g hg
-      rw [Value.WellFormed.box_iff] at hw
-      rw [Value.AllLiveLifetimes_box] at hl
+      rw [Ty.WellFormed.box_iff] at hw
+      rw [Ty.LiveLifetimes_box] at hl
       exact ih hw hl hg.inv
   | tuple τs ih =>
       intro hw hl g hg
-      rw [Value.WellFormed.tuple_iff] at hw
-      rw [Value.AllLiveLifetimes_tuple] at hl
+      rw [Ty.WellFormed.tuple_iff] at hw
+      rw [Ty.LiveLifetimes_tuple] at hl
       obtain ⟨τ, hτ, hg⟩ := hg.inv
       exact ih τ hτ (hw τ hτ) (hl τ hτ) hg
   | adt T lts τs ih =>
       intro hw hl g hg
       obtain ⟨αs, T_d, n, f, rfl, hd, hex, hf, hg⟩ := hg.inv
-      obtain ⟨⟨T_d₁, hd₁, hlenα, hlenτ⟩, hwτs, -⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain ⟨⟨T_d₁, hd₁, hlenα, hlenτ⟩, hwτs, -⟩ := Ty.WellFormed.adt_iff.mp hw
       obtain rfl := hd.unique hd₁
-      rw [Value.AllLiveLifetimes_adt] at hl
+      rw [Ty.LiveLifetimes_adt] at hl
       obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hex hf
       have hcons := hD.consistent hd
       simp only [List.length_map] at hlenα
-      refine Value.CovViewF.substDecl_forall (Φ := fun g => ∃ x, g = some x ∧ LftLive Γ x) hD
+      refine Ty.CovViewF.substDecl_forall (Φ := fun g => ∃ x, g = some x ∧ LftLive Γ x) hD
         (fun l hl' => ?_) (fun j hj g hg => ?_) hg rfl
         (hD.ctor_wfDeclTy hd n hex hF)
-      · rw [TypeDecl.lftArg_getElem hcons.lifetimes_nodup hl',
+      · rw [TypeDecl.lftArg_getElem hcons.2.2.2.2.1 hl',
           List.getElem?_eq_getElem (show l < αs.length by omega), Option.getD_some]
         exact hnv (hl.1 _ (List.mem_map_of_mem (List.getElem_mem _))) rfl
-      · simp only [tyD, TypeDecl.tyArg_getElem hcons.typeVars_nodup hj,
+      · simp only [tyD, TypeDecl.tyArg_getElem hcons.2.2.2.2.2.1 hj,
           List.getElem?_eq_getElem (show j < τs.length by omega), Option.getD_some] at hg
         exact ih _ (List.getElem_mem _) (hwτs _ (List.getElem_mem _))
           (hl.2 _ (List.getElem_mem _)) hg
   | cons T n τs υs _ ihυ =>
       intro hw hl g hg
-      obtain ⟨-, -, hwυ⟩ := Value.WellFormed.cons_iff.mp hw
-      rw [Value.AllLiveLifetimes_cons] at hl
+      obtain ⟨-, -, hwυ⟩ := Ty.WellFormed.cons_iff.mp hw
+      rw [Ty.LiveLifetimes_cons] at hl
       obtain ⟨υ, hυ, hg⟩ := hg.inv
       exact ihυ υ hυ (hwυ υ hυ) (hl υ hυ) hg
   | bot _ _ => intro _ _ g hg; exact hg.inv.elim
@@ -1125,8 +1140,8 @@ theorem Value.CovViewF.live {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {�
   | symbolic _ _ => intro _ _ g hg; exact hg.inv.elim
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro hw hl g hg
-      rw [Value.WellFormed.ifThenElse_iff] at hw
-      rw [Value.AllLiveLifetimes_ifThenElse] at hl
+      rw [Ty.WellFormed.ifThenElse_iff] at hw
+      rw [Ty.LiveLifetimes_ifThenElse] at hl
       rcases hg.inv with hg | hg
       · exact ih₀ hw.2.1 hl.1 hg
       · exact ih₁ hw.2.2 hl.2 hg
@@ -1136,12 +1151,12 @@ theorem Value.CovViewF.live {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {�
     `fnptr`-below a well-formed type whose lifetimes are all live in `Γ` has no covariant view
     `γ` or `∅`. -/
 theorem SubtypeM.fnptr_covViewF_live {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) {Α : LftSet} {τ τ' : Value}
+    {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) {Α : LftSet} {τ τ' : Ty}
     (h : SubtypeM D Δ (Γ.freshBelow γ) Α .fnptr τ τ') (hw : τ'.WellFormed D Δ)
-    (hl : τ'.AllLiveLifetimes Γ) {g : Option Lifetime} (hg : Value.CovViewF D τ g)
+    (hl : τ'.LiveLifetimes Γ) {g : Option Lifetime} (hg : Ty.CovViewF D τ g)
     (hgγ : g = none ∨ g = some γ) : False := by
   obtain ⟨t, ht, hle⟩ := h.fnptr_covViewF hD hg
-  obtain ⟨x, rfl, hx⟩ := Value.CovViewF.live hD τ' hw hl ht
+  obtain ⟨x, rfl, hx⟩ := Ty.CovViewF.live hD τ' hw hl ht
   exact LftLe.freshBelow_live_not_le hγ hx hgγ hle
 
 end BorrowCheck.BC

@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassNorm
 the field of a folded value `K` after the pass's NORM of `M = MB(ℓ, α₀, some a, …)` when the path
 from the field to `M` is structural. Here the path crosses fake mutable loans and shared loans too
 (`Value.SLPathFP`), and the field type follows the BC path through mutable and shared loan types
-(`BC.Value.LoanAtFP`). When the field typing decomposes by congruences along that path
+(`BC.Ty.LoanAtFP`). When the field typing decomposes by congruences along that path
 (`BC.SubtypeTF.loanPath_inv_FP`, no `BC.LoanOneSidedFP` node), the leaf `M ≤ &β mut …` is re-checked
 at the reached index as in the structural case (the index only grows by the field type's shared-loan
 lifetimes and shrinks at borrows, `BC.LoanCongrFP.normIdxOK`). Proof-only.
@@ -23,10 +23,10 @@ namespace BorrowCheck.BC
 /-- **The index reached by a congruent decomposition stays safe** when the index is safe and the
     target's shared-loan lifetimes crossed are not `NormBad`. -/
 theorem LoanCongrFP.normIdxOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx} {a : Lifetime}
-    (hΘ : CtxBelow Θ₀ Θ) {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
+    (hΘ : CtxBelow Θ₀ Θ) {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Θ Α σ τ P u t Α') :
-    (∀ (P₁ P₂ : PathElems) (β : Option Lifetime) (t₂ : Value), P = P₁ ++ .loan :: P₂ →
-      Value.LoanAtFP τ P₁ (.shrLoan β t₂) → ¬ NormBad Θ₀ a β) →
+    (∀ (P₁ P₂ : PathElems) (β : Option Lifetime) (t₂ : Ty), P = P₁ ++ .loan :: P₂ →
+      Ty.LoanAtFP τ P₁ (.shrLoan β t₂) → ¬ NormBad Θ₀ a β) →
     NormIdxOK Θ₀ a Α → NormIdxOK Θ₀ a Α' := by
   induction h with
   | nil _ => exact fun _ hA => hA
@@ -181,25 +181,25 @@ theorem Value.SLPathFP.hardInit_strict {v : Value} {P : PathElems} {P' : BC.Path
 theorem Value.normReadyAlong_of_normOK_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     (hD : D.WellFormed) {root : Value} {P Q₀ Q : PathElems} {Q' : BC.PathElems} {k : Nat}
     {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hwfRoot : root.WellFormed D Δ Γh ∅) (hpa : root.PinAlong P)
     (hrr : Read root P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hP : P = Q₀ ++ .field k :: Q)
     (hK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hf : vs[k]? = some f)
     {H : Lifetime → Prop} (hsQ : f.SLPathFP Q Q')
     (hΑ : BC.NormIdxOK Γh a (Value.alphaAt Γh ∅ root Q₀))
     (hreg : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        (∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Value),
-          BC.Value.LoanAtFP (T_d.fieldTypes n αs τs (ηs.map some))[k] Q'
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        (∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+          BC.Ty.LoanAtFP (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
             (.mutBorrow β τ'_p τ'_c) ∧ ∀ x, β = some x → ¬ BC.NormBad Γh a (some x)) ∧
-        (∀ (P₁ P₂ : BC.PathElems) (β : Option Lifetime) (t₂ : BC.Value),
+        (∀ (P₁ P₂ : BC.PathElems) (β : Option Lifetime) (t₂ : BC.Ty),
           Q' = P₁ ++ .loan :: P₂ →
-          BC.Value.LoanAtFP (T_d.fieldTypes n αs τs (ηs.map some))[k] P₁ (.shrLoan β t₂) →
+          BC.Ty.LoanAtFP (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ (.shrLoan β t₂) →
           ¬ BC.NormBad Γh a β) ∧
-        ¬ BC.LoanOneSidedFP D Δ.toBC (Γh.kill ζ) (Value.alphaAt Γh ∅ root Q₀) f.toBC
-          (T_d.fieldTypes n αs τs (ηs.map some))[k] Q') :
+        ¬ BC.LoanOneSidedFP D Δ.toBC (Γh.killOpt ζ) (Value.alphaAt Γh ∅ root Q₀) f.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q') :
     root.NormReadyAlong D Δ Γh H P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
   obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
   subst hP
@@ -231,7 +231,7 @@ theorem Value.normReadyAlong_of_normOK_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     ⟨Α', hc⟩ | h1s
   · have hwfu := hσQ.wellFormed hwfσ
     have hleaf := BC.SubtypeTF.mutBorrow_none_of_normOK hc.leaf hΘ hb
-      (hc.normIdxOK hΘ hs hΑ) (BC.Value.WellFormed.mutBorrow_iff.mp hwfu).2.1
+      (hc.normIdxOK hΘ hs hΑ) (BC.Ty.WellFormed.mutBorrow_iff.mp hwfu).2.1
     exact (hc.replace hrep hleaf).toSubtype
   · exact absurd h1s hcg
 
@@ -246,9 +246,9 @@ theorem Value.normReadyAlong_of_normOK_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 theorem Value.normReadyAlong_of_fullForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     (hD : D.WellFormed) {root : Value} {P Q₀ Q : PathElems} {Q' : BC.PathElems} {k : Nat}
     {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hwfRoot : root.WellFormed D Δ Γh ∅) (hpa : root.PinAlong P)
     (hrr : Read root P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hP : P = Q₀ ++ .field k :: Q)
     (hK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hf : vs[k]? = some f)
@@ -257,8 +257,8 @@ theorem Value.normReadyAlong_of_fullForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh :
     (hfull : HasType D Δ Γh ∅ w τ_p)
     (hΑ : BC.NormIdxOK Γh a (Value.alphaAt Γh ∅ root Q₀))
     (htgt : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.NormTgtOK Γh a (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.NormTgtOK Γh a (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     root.NormReadyAlong D Δ Γh H P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
   obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
   subst hP
@@ -283,7 +283,7 @@ theorem Value.normReadyAlong_of_fullForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh :
   have hwfσ : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have hσQ := hsQ.read_toBC hrc'
   simp only [Value.toBC] at hσQ
-  have hτp := (BC.Value.WellFormed.mutBorrow_iff.mp (hσQ.wellFormed hwfσ)).2.1
+  have hτp := (BC.Ty.WellFormed.mutBorrow_iff.mp (hσQ.wellFormed hwfσ)).2.1
   exact (BC.SubtypeTF.normPath hD hfull hτp (Write.toBC_normPath Q hsQ.loanSpine hok hrc' hwP)
     hwfσ ((BC.CtxBelow.refl Γh).kill ζ) hΑ (htgt T_d hT hk')
     (hold.toTransFree hD hwfσ)).toSubtype

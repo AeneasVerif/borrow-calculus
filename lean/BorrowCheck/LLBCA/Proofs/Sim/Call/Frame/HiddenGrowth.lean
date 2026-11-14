@@ -29,7 +29,7 @@ theorem BC.Ctx.LeExcept.extend_nil_grow (Γ : BC.LftCtx) {X Y : List Lifetime}
     have hc' : c ∈ Γ.constraints := BC.LftCtx.mem_extend_nil_constraints.mp hc
     exact BC.LftLe.assum (BC.LftCtx.mem_extend_nil_constraints.mpr hc')
   · intro x hxZ hx
-    refine BC.LftDead.mem fun hY => hx ?_
+    refine BC.LftDead.dead rfl fun hY => hx ?_
     rcases (BC.LftCtx.extend_nil_live Γ Y x).1 hY with hΓ | hY
     · exact (BC.LftCtx.extend_nil_live Γ X x).2 (Or.inl hΓ)
     · by_cases hX : x ∈ X
@@ -46,12 +46,12 @@ theorem mem_hiddenGrowth {X Y : List Lifetime} {a : Lifetime} :
 
 /-- The new hidden lifetimes are fresh for a typing: not live in `Γ` and absent from the BC view
     and from the type. -/
-def FreshFor (Γ : BC.LftCtx) (X Y : List Lifetime) (w : Value) (τ : BC.Value) : Prop :=
-  ∀ a ∈ Y, a ∉ X → a ∉ Γ.live ∧ a ∉ w.toBC.allLifetimes ∧ a ∉ τ.allLifetimes
+def FreshFor (Γ : BC.LftCtx) (X Y : List Lifetime) (w : Value) (τ : BC.Ty) : Prop :=
+  ∀ a ∈ Y, a ∉ X → a ∉ Γ.live ∧ a ∉ w.toBC.fullLifetimes ∧ a ∉ τ.fullLifetimes
 
 /-- **Typing survives the growth of the hidden set by fresh lifetimes.** -/
 theorem HasType.grow_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X Y : List Lifetime} {w : Value} {τ : BC.Value} (hf : FreshFor Γ X Y w τ)
+    {X Y : List Lifetime} {w : Value} {τ : BC.Ty} (hf : FreshFor Γ X Y w τ)
     (h : HasType D Δ (Γ.extend X []) ∅ w τ) : HasType D Δ (Γ.extend Y []) ∅ w τ := by
   unfold HasType at h ⊢
   refine (BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 h _ (hiddenGrowth X Y)
@@ -71,10 +71,10 @@ theorem HasType.grow_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- The kill-step variant: the killed context `(Γ ∪ {X, ∅}) \ α₀`. -/
 theorem HasType.grow_hidden_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {X Y : List Lifetime} {w : Value} {τ : BC.Value} (α₀ : Option Lifetime)
+    {X Y : List Lifetime} {w : Value} {τ : BC.Ty} (α₀ : Option Lifetime)
     (hf : FreshFor Γ X Y w τ)
-    (h : HasType D Δ ((Γ.extend X []).kill α₀) ∅ w τ) :
-    HasType D Δ ((Γ.extend Y []).kill α₀) ∅ w τ := by
+    (h : HasType D Δ ((Γ.extend X []).killOpt α₀) ∅ w τ) :
+    HasType D Δ ((Γ.extend Y []).killOpt α₀) ∅ w τ := by
   unfold HasType at h ⊢
   have hle : BC.Ctx.LeExcept (hiddenGrowth X Y) (Γ.extend X []) (Γ.extend Y []) :=
     BC.Ctx.LeExcept.extend_nil_grow Γ fun a hY hX => mem_hiddenGrowth.mpr ⟨hY, hX⟩
@@ -103,7 +103,7 @@ theorem HasType.grow_hidden_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 theorem Env.CallerKillSteps.grow_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {F : Finset Lifetime} {X Y : List Lifetime} {Ω : Env}
     (hf : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       FreshFor Γ X Y w τ_p)
     (h : Env.CallerKillSteps D Δ Γ F (Γ.extend X []) Ω) : Env.CallerKillSteps D Δ Γ F (Γ.extend Y []) Ω := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold

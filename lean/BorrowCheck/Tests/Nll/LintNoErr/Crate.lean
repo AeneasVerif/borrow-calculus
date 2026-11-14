@@ -95,7 +95,7 @@ crate BorrowCheck.Tests.Nll.LintNoErr begin
     _r1 = impl_Repro__get::<'static, '_10>(move _4);
     match _r1 {
       Result::Ok => {
-        prev = move _r1.0;
+        prev = move (_r1 as Result::Ok).0;
       },
       Result::Panic => {
         _x2 = &mut _11;
@@ -130,7 +130,7 @@ crate BorrowCheck.Tests.Nll.LintNoErr begin
     _r11 = insert::<'static, '_12>(move _6, move _7);
     match _r11 {
       Result::Ok => {
-        _5 = move _r11.0;
+        _5 = move (_r11 as Result::Ok).0;
       },
       Result::Panic => {
         _x12 = &mut _11;

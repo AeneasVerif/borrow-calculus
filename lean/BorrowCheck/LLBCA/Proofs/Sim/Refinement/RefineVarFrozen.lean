@@ -50,6 +50,8 @@ theorem WriteRead.var_not_mem {v w : Value} {P : PathElems} (h : WriteRead v P w
   | shrLoan hv hp hr ih => simp [hp, ih]
   | fakeMutLoan hv hp hr ih => simp [hp, ih]
   | virtualBottom hv hp hr ih => simp [hp, ih]
+  | deadMutBorrow hv hp hr ih => simp [hp, ih]
+  | deadShrBorrow hv hp hr ih => simp [hp, ih]
   | fieldTuple hv hg hp hr ih => simp [hp, ih]
   | fieldAdt hv hg hp hr ih => simp [hp, ih]
   | resLoan hv hp hr ih => simp [hp, ih]
@@ -68,7 +70,7 @@ theorem Env.VarPayloadsFrozen.update_write_noVar {Γ : LftCtx} {Ω : Env} {i : N
 /-- `var_frozen` across a current-view refinement. -/
 theorem Env.VarPayloadsFrozen.currentWrite {Γ Γs : LftCtx} {Ω : Env} {i : Nat}
     {v v' : Value} {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ τ' : BC.Value} (h : Env.VarPayloadsFrozen Γ Ω) (hl : Ω.lookup i = some v)
+    {τ₀ τ τ' : BC.Ty} (h : Env.VarPayloadsFrozen Γ Ω) (hl : Ω.lookup i = some v)
     (hspine : CurrentViewSpine Γs v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v') :
     Env.VarPayloadsFrozen Γ (Ω.update i v') :=
@@ -79,7 +81,7 @@ theorem Env.VarPayloadsFrozen.currentWrite {Γ Γs : LftCtx} {Ω : Env} {i : Nat
     the old one is (`hguard`). The write may lie inside a payload. -/
 theorem Env.VarPayloadsFrozen.initialWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : LftCtx}
     {ad : Bool} {Ω : Env} {i : Nat} {v v' : Value} {Pi : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ'₀ τ : BC.Ty}
     (h : Env.VarPayloadsFrozen Γ Ω) (hwf : Env.WellFormed D Δ Γw Ω ad)
     (hl : Ω.lookup i = some v) (hr : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v')

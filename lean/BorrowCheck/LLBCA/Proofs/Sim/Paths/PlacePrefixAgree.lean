@@ -47,6 +47,12 @@ theorem PlaceEval.empty_prefix {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w 
   | enterVirtualBottom _ _ ih =>
       obtain ⟨h1, h2⟩ := ih hP hc
       exact ⟨h1, (List.prefix_append _ _).trans h2⟩
+  | enterDeadMutBorrow _ _ ih =>
+      obtain ⟨h1, h2⟩ := ih hP hc
+      exact ⟨h1, (List.prefix_append _ _).trans h2⟩
+  | enterDeadShrBorrow _ _ ih =>
+      obtain ⟨h1, h2⟩ := ih hP hc
+      exact ⟨h1, (List.prefix_append _ _).trans h2⟩
   | enterActivatedResBorrow _ _ ih =>
       obtain ⟨h1, h2⟩ := ih hP hc
       exact ⟨h1, (List.prefix_append _ _).trans h2⟩
@@ -64,7 +70,7 @@ theorem PlaceEval.empty_prefix {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w 
     an ADT, and its field step needs a projection. -/
 theorem PlaceEval.empty_adt {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w : Value} {P : Projs}
     {k : Capa} (hp : PlaceEval Γ Ω π v P k w π') (hP : P = []) {T : String} {n : Nat}
-    {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hv : v = .adt T n cons hdr τs vs ηs ζ φ) : π' = π := by
   cases hp with
@@ -73,7 +79,8 @@ theorem PlaceEval.empty_adt {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w : V
   | ifThenElse h _ | derefBox h _ _ | derefMutBorrow h _ _ _ | derefMutBorrowDerefCapa h _ _ _ _
   | derefPinnedMutBorrow h _ _ _ | derefShrBorrow h _ _ _ | enterSharedLoan h _ _
   | enterVirtualMutLoan h _ _ | enterFakeMutLoan h _ | cyclicMutLoan h _ _
-  | enterVirtualBottom h _ | enterActivatedResBorrow h _ | cyclicResBorrow h _ _ _ _
+  | enterVirtualBottom h _ | enterDeadMutBorrow h _ | enterDeadShrBorrow h _
+  | enterActivatedResBorrow h _ | cyclicResBorrow h _ _ _ _
   | enterReservedLoan h _ _ | enterActivatedResLoan h _ | fieldTuple h _ _ _ =>
       rw [hv] at h
       cases h
@@ -83,7 +90,7 @@ theorem PlaceEval.empty_adt {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w : V
 theorem Place.prefix_agree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {Ω : Env}
     {allow : Bool} (hwf : Env.WellFormed D Δ Γ₀ Ω allow) (hcc : Ω.ClosedCycles) {p : BC.Place}
     {v : Value} {π_U π_l : Path} {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h₁ : Place Γ Ω p .mut v π_U) (h₂ : Place Γ Ω p .mut (.adt T n cons hdr τs vs ηs ζ φ) π_l) :
     π_U.pos = π_l.pos ∧ π_U.projs <+: π_l.projs := by
   have hc₂ := h₂.mutable_no_cycle hcc
@@ -109,7 +116,7 @@ theorem Read.cons_single_w2 {w v₀ r : Value} {e e' : PathElem} {S : PathElems}
 
 /-! Each transparent wrapper has a single child. -/
 
-theorem Value.childAt_ite_w2 {s : SymbolId} {b : Bool} {v₀ : Value} {τ_i_0 τ : BC.Value} {e : PathElem} {c : Value}
+theorem Value.childAt_ite_w2 {s : SymbolicId} {b : Bool} {v₀ : Value} {τ_i_0 τ : BC.Ty} {e : PathElem} {c : Value}
     (h : (Value.ifThenElse s b v₀ τ_i_0 τ).childAt e = some c) : e = .ifThenElse ∧ c = v₀ := by
   cases e with
   | ifThenElse => exact ⟨rfl, (Option.some.inj h).symm⟩
@@ -121,7 +128,7 @@ theorem Value.childAt_shrLoan_w2 {vis : Bool} {ℓ : LoanId} {α : Option Lifeti
   | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
   | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at h
 
-theorem Value.childAt_vml_w2 {α₀ α : Lifetime} {v₀ : Value} {τ_f : BC.Value} {τ_seq : List BC.Value} {e : PathElem} {c : Value}
+theorem Value.childAt_vml_w2 {α₀ α : Lifetime} {v₀ : Value} {τ_f : BC.Ty} {τ_seq : List BC.Ty} {e : PathElem} {c : Value}
     (h : (Value.virtualMutLoan α₀ α v₀ τ_f τ_seq).childAt e = some c) : e = .loan ∧ c = v₀ := by
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
@@ -133,25 +140,40 @@ theorem Value.childAt_fml_w2 {α : Option Lifetime} {v₀ : Value} {e : PathElem
   | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
   | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at h
 
-theorem Value.childAt_vbot_w2 {v₀ : Value} {τ : BC.Value} {e : PathElem} {c : Value}
+theorem Value.childAt_vbot_w2 {v₀ : Value} {τ : BC.Ty} {e : PathElem} {c : Value}
     (h : (Value.bot (some v₀) τ).childAt e = some c) : e = .bot ∧ c = v₀ := by
   cases e with
   | bot => exact ⟨rfl, (Option.some.inj h).symm⟩
   | var | deref | loan | cycle | field _ | ifThenElse => simp [Value.childAt] at h
 
-theorem Value.childAt_arb_w2 {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v₀ : Value} {e : PathElem} {c : Value}
+theorem Value.childAt_deadMut_w2 {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
+    {v₀ : Value} {e : PathElem} {c : Value}
+    (h : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v₀)).childAt e = some c) :
+    e = .bot ∧ c = v₀ := by
+  cases e with
+  | bot => exact ⟨rfl, (Option.some.inj h).symm⟩
+  | var | deref | loan | cycle | field _ | ifThenElse => simp [Value.childAt] at h
+
+theorem Value.childAt_deadShr_w2 {α : Option Lifetime} {τ₀ τ : BC.Ty} {v₀ : Value}
+    {e : PathElem} {c : Value} (h : (Value.deadShrBorrow α τ₀ τ (some v₀)).childAt e = some c) :
+    e = .bot ∧ c = v₀ := by
+  cases e with
+  | bot => exact ⟨rfl, (Option.some.inj h).symm⟩
+  | var | deref | loan | cycle | field _ | ifThenElse => simp [Value.childAt] at h
+
+theorem Value.childAt_arb_w2 {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v₀ : Value} {e : PathElem} {c : Value}
     (h : (Value.activatedResBorrow α τ_p β τ_f v₀).childAt e = some c) : e = .loan ∧ c = v₀ := by
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
   | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at h
 
-theorem Value.childAt_resLoan_w2 {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value} {v₀ : Value} {e : PathElem} {c : Value}
+theorem Value.childAt_resLoan_w2 {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v₀ : Value} {e : PathElem} {c : Value}
     (h : (Value.resLoan res ℓ α₀ α τ_p v₀ vis β₀ β τ_f τs).childAt e = some c) : e = .loan ∧ c = v₀ := by
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
   | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at h
 
-theorem Value.childAt_arl_w2 {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v₀ : Value} {e : PathElem} {c : Value}
+theorem Value.childAt_arl_w2 {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {v₀ : Value} {e : PathElem} {c : Value}
     (h : (Value.activatedResLoan α τ_p τ_c β τ_f v₀).childAt e = some c) : e = .loan ∧ c = v₀ := by
   cases e with
   | loan => exact ⟨rfl, (Option.some.inj h).symm⟩
@@ -163,7 +185,7 @@ theorem Value.childAt_arl_w2 {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Valu
 theorem PlaceEval.empty_below {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {w v' : Value}
     {P : Projs} {k : Capa} (hp : PlaceEval Γ Ω π w P k v' π') (hP : P = [])
     (hc : PathElem.cycle ∉ π'.projs) :
-    ∀ {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    ∀ {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {u : Value}, Read w S (.mutBorrow ℓ α₀ α τ_p_0 τ_p u) →
       ∃ T, π.projs ++ S = π'.projs ++ T := by
   induction hp with
@@ -227,6 +249,26 @@ theorem PlaceEval.empty_below {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {w v' 
             (fun _ _ h => Value.childAt_vbot_w2 h) hr
           obtain ⟨T, hT⟩ := ih hP hc hr'
           exact ⟨T, by rw [← List.singleton_append, ← List.append_assoc]; exact hT⟩
+  | @enterDeadMutBorrow π₀ _ _ v₀ _ _ _ _ _ _ _ _ hv _ ih =>
+      intro S ℓ α₀ α τ_p_0 τ_p u hr
+      subst hv
+      cases S with
+      | nil => cases Read.det hr (.base rfl rfl)
+      | cons e' S =>
+          obtain ⟨rfl, hr'⟩ := Read.cons_single_w2 (e := .bot) (v₀ := v₀)
+            (fun _ _ h => Value.childAt_deadMut_w2 h) hr
+          obtain ⟨T, hT⟩ := ih hP hc hr'
+          exact ⟨T, by rw [← List.singleton_append, ← List.append_assoc]; exact hT⟩
+  | @enterDeadShrBorrow π₀ _ _ v₀ _ _ _ _ _ _ hv _ ih =>
+      intro S ℓ α₀ α τ_p_0 τ_p u hr
+      subst hv
+      cases S with
+      | nil => cases Read.det hr (.base rfl rfl)
+      | cons e' S =>
+          obtain ⟨rfl, hr'⟩ := Read.cons_single_w2 (e := .bot) (v₀ := v₀)
+            (fun _ _ h => Value.childAt_deadShr_w2 h) hr
+          obtain ⟨T, hT⟩ := ih hP hc hr'
+          exact ⟨T, by rw [← List.singleton_append, ← List.append_assoc]; exact hT⟩
   | @enterActivatedResBorrow π₀ _ _ v_b _ α' β' τ_p' τ_f _ _ hv _ ih =>
       intro S ℓ α₀ α τ_p_0 τ_p u hr
       subst hv
@@ -268,7 +310,7 @@ theorem PlaceEval.empty_below {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {w v' 
 theorem Place.below_agree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {Ω : Env}
     {allow : Bool} (hwf : Env.WellFormed D Δ Γ₀ Ω allow) (hcc : Ω.ClosedCycles) {p : BC.Place}
     {v v' : Value} {π_U π_l : Path} (h₁ : Place Γ Ω p .mut v π_U) (h₂ : Place Γ Ω p .mut v' π_l)
-    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {u : Value} (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p u))
     (hbelow : ∃ S : PathElems, π_b = π_l ++ S) : ∃ S : PathElems, π_b = π_U ++ S := by
   obtain ⟨S, rfl⟩ := hbelow

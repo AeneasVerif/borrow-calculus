@@ -21,7 +21,7 @@ namespace BorrowCheck.LLBCA
 /-- `BCValueAllFrozenDeep` along a permutation of the lifetimes mapping the frozen lifetimes of
     `Γ` to frozen lifetimes of `Γ'`. -/
 theorem BCValueAllFrozenDeep.substLifetimes_perm_to (ρ : Equiv.Perm Lifetime)
-    {Γ Γ' : BC.LftCtx} (hρ : ∀ a ∈ Γ.frozen, ρ a ∈ Γ'.frozen) {τ : BC.Value}
+    {Γ Γ' : BC.LftCtx} (hρ : ∀ a ∈ Γ.frozen, ρ a ∈ Γ'.frozen) {τ : BC.Ty}
     (h : BCValueAllFrozenDeep Γ τ) : BCValueAllFrozenDeep Γ' (τ.substLifetimes ρ) :=
   BCValueAllFrozenDeep.mono (fun a ha => by
       obtain ⟨b, hb, rfl⟩ := Finset.mem_image.mp ha
@@ -59,13 +59,21 @@ theorem Value.Frozen.substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ Γ' : BC
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.1,
         Value.Frozen.substLifetimes_perm ρ hρ v h.2.2.2.2⟩
-  | .deadMutBorrow _ _ _ _ _, h => by
+  | .deadMutBorrow _ _ _ _ _ none, h => by
       simp only [Value.substLifetimes, Value.Frozen] at h ⊢
       exact ⟨BC.LftFrozenOpt.map_perm ρ hρ h.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.2⟩
+  | .deadMutBorrow _ _ _ _ _ (some v), h => by
+      simp only [Value.substLifetimes, Value.Frozen] at h ⊢
+      exact ⟨BC.LftFrozenOpt.map_perm ρ hρ h.1,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.1,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.1,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.1,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2.2.1,
+        Value.Frozen.substLifetimes_perm ρ hρ v h.2.2.2.2.2⟩
   | .cyclicMutLoan _ _ _ _ _ _, h => by
       simp only [Value.Frozen] at h
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h => by
@@ -96,11 +104,17 @@ theorem Value.Frozen.substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ Γ' : BC
       exact ⟨hρ _ h.1, BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.1,
         BC.LftFrozenOpt.map_perm ρ hρ h.2.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.2⟩
-  | .deadShrBorrow _ _ _, h => by
+  | .deadShrBorrow _ _ _ none, h => by
       simp only [Value.substLifetimes, Value.Frozen] at h ⊢
       exact ⟨BC.LftFrozenOpt.map_perm ρ hρ h.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.1,
         BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2⟩
+  | .deadShrBorrow _ _ _ (some v), h => by
+      simp only [Value.substLifetimes, Value.Frozen] at h ⊢
+      exact ⟨BC.LftFrozenOpt.map_perm ρ hρ h.1,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.1,
+        BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2.2.1,
+        Value.Frozen.substLifetimes_perm ρ hρ v h.2.2.2⟩
   | .resBorrow _ _ _ _ _ τs _ _ _ _, h => by
       simp only [Value.substLifetimes, Value.Frozen, List.forall_mem_map] at h ⊢
       exact ⟨hρ _ h.1, hρ _ h.2.1, hρ _ h.2.2.1, BC.LftFrozenOpt.map_perm ρ hρ h.2.2.2.1,
@@ -199,8 +213,16 @@ theorem Env.varsFrozen_substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ₀ : B
       obtain ⟨rfl, rfl⟩ := hw₀
       exact Value.Frozen.substLifetimes_perm ρ (fun a ha => by rw [hρ a ha]; exact ha) u
         (hv _ hmem hr₀)
-  | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.substLifetimes] at hw₀
+      | some u => simp [Value.substLifetimes] at hw₀
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.substLifetimes] at hw₀
+      | some u => simp [Value.substLifetimes] at hw₀
+  | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
       simp [Value.substLifetimes] at hw₀
@@ -212,7 +234,7 @@ theorem Env.varsFrozen_substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ₀ : B
 /-- Unfolding a folded value in place (its fields kept) keeps the frozenness of the `var`
     payloads: the payloads of the unfolded value are those of the folded one. -/
 theorem Env.varsFrozen_unfoldWrite {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {T : String} {n : Nat} {αs : Option AdtHeader} {τs τs' : List BC.Value}
+    {T : String} {n : Nat} {αs : Option AdtHeader} {τs τs' : List BC.Ty}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : EnvRead Ω π (.adt T n false αs τs υs ηs ζ φ))
     (hw : EnvWrite Ω π (.adt T n true none τs' υs [] none false) Ω')

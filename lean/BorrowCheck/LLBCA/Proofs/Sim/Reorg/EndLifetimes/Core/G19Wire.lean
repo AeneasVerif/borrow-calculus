@@ -15,7 +15,7 @@ path whose nodes are of three kinds:
   existential lifetime (anchored at a lifetime dead in the phase context), the contents of a pinned
   mutable borrow and of the activated reserved pairs;
 * the remaining nodes (`Value.G19Stop`): `var` payloads, cyclic mutable borrows (their content is
-  typed cross-value), the forgettability sources (bottoms, virtual mutable loans, cyclic reserved
+  typed cross-value), the forgettability sources (bottoms, dead borrows, virtual mutable loans, cyclic reserved
   loans, the non-reserved view of a reserved loan) and the folds of constructors with existential
   lifetimes.
 
@@ -40,6 +40,8 @@ def Value.G19Stop : Value → Prop
   | .cyclicMutBorrow .. => True
   | .virtualMutLoan .. => True
   | .bot .. => True
+  | .deadMutBorrow .. => True
+  | .deadShrBorrow .. => True
   | .cyclicResLoan .. => True
   | .resLoan false .. => True
   | .adt _ _ false _ _ _ ηs _ _ => ηs ≠ []
@@ -48,17 +50,17 @@ def Value.G19Stop : Value → Prop
 /-- Proof-only: the folds of constructors read in `v` along a path without bottom are anchored
     at a lifetime dead in `Ξ` (the shape of G19-A, `ReorgEnd.CallPtrProv.hanch`). -/
 def Value.G19Anchored (Ξ : BC.LftCtx) (v : Value) : Prop :=
-  ∀ (S : PathElems) (T : String) (n : Nat) (hdr : Option AdtHeader) (τs : List BC.Value)
+  ∀ (S : PathElems) (T : String) (n : Nat) (hdr : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     Read v S (.adt T n false hdr τs υs ηs ζ φ) →
-    (∀ (S₁ S₂ : PathElems) (o : Option Value) (τ : BC.Value), S = S₁ ++ S₂ →
+    (∀ (S₁ S₂ : PathElems) (o : Option Value) (τ : BC.Ty), S = S₁ ++ S₂ →
       ¬ Read v S₁ (.bot o τ)) →
     BC.LftDead Ξ ζ
 
 /-- The anchoring passes to a child of a node that is not a bottom. -/
 theorem Value.G19Anchored.child {Ξ : BC.LftCtx} {v c : Value} {e : PathElem}
     (h : Value.G19Anchored Ξ v) (hc : v.childAt e = some c)
-    (hnb : ∀ (o : Option Value) (τ : BC.Value), v ≠ .bot o τ) : Value.G19Anchored Ξ c := by
+    (hnb : ∀ (o : Option Value) (τ : BC.Ty), v ≠ .bot o τ) : Value.G19Anchored Ξ c := by
   intro S T n hdr τs υs ηs ζ φ hr hfree
   refine h (e :: S) T n hdr τs υs ηs ζ φ (Read.cons_iff.mpr ⟨c, hc, hr⟩) ?_
   intro S₁ S₂ o τ hS hb
@@ -74,7 +76,7 @@ theorem Value.G19Anchored.child {Ξ : BC.LftCtx} {v c : Value} {e : PathElem}
 
 /-- The fold at the root is anchored at a dead lifetime. -/
 theorem Value.G19Anchored.self {Ξ : BC.LftCtx} {T : String} {n : Nat} {hdr : Option AdtHeader}
-    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : Value.G19Anchored Ξ (.adt T n false hdr τs υs ηs ζ φ)) : BC.LftDead Ξ ζ := by
   refine h [] T n hdr τs υs ηs ζ φ (.base rfl rfl) ?_
   intro S₁ S₂ o τ hS hb
@@ -119,7 +121,7 @@ theorem Value.g19Descent_see {Δ : TyVarCtx} {Ξ : BC.LftCtx} {v c m : Value} {e
 
 /-- A typed step of the descent. -/
 theorem Value.g19Descent_typed {Δ : TyVarCtx} {Ξ Θ : BC.LftCtx} {Α : BC.LftSet} {v c m : Value}
-    {τ : BC.Value} {e : PathElem} {P : PathElems} (hc : v.childAt e = some c)
+    {τ : BC.Ty} {e : PathElem} {P : PathElems} (hc : v.childAt e = some c)
     (htc : Value.TypedChild D Δ Θ Α v c τ) (hwc : c.toBC.WellFormed D Δ.toBC)
     (hΘ : BC.Ctx.Le Θ Ξ) (h : Value.TypedPath D Δ Ξ c m ∨ c.G19StopOn P) :
     Value.TypedPath D Δ Ξ v m ∨ v.G19StopOn (e :: P) := by
@@ -178,6 +180,14 @@ theorem Value.g19Descent {Δ : TyVarCtx} {Ξ : BC.LftCtx} {S : PathElems} {v m :
       exact Value.g19Descent_see (e := .loan) rfl (fun hs => ⟨_, .fakeMutLoan hs⟩)
         (ih hw (ha.child (e := .loan) rfl (by simp)))
   | bot he _ _ _ =>
+      intro _ _ _ _
+      subst he
+      exact .inr (.self trivial)
+  | deadMutBorrow he _ _ _ =>
+      intro _ _ _ _
+      subst he
+      exact .inr (.self trivial)
+  | deadShrBorrow he _ _ _ =>
       intro _ _ _ _
       subst he
       exact .inr (.self trivial)
@@ -244,7 +254,8 @@ theorem Value.g19Descent {Δ : TyVarCtx} {Ξ : BC.LftCtx} {S : PathElems} {v m :
                 List.map_nil] at hlen htyped
               have hty := htyped trivial f hi (hlen ▸ hi)
               rw [hυ] at hty
-              have hΘ : BC.Ctx.Le (Ξ.kill ζ) Ξ := by
+              simp only [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hty
+              have hΘ : BC.Ctx.Le (Ξ.killOpt ζ) Ξ := by
                 rw [BC.LftCtx.kill_eq_of_dead ha.self]
                 exact BC.Ctx.Le.refl _
               exact Value.g19Descent_typed (e := .field f) hget
@@ -268,10 +279,10 @@ theorem EnvRead.read_below_g19 {Ω : Env} {π : Path} {v x : Value} {S : PathEle
     context `kill(Γ.freshBelow γ, {γ})^Ω` (`γ` is not hidden: it is a lifetime of
     `Γ.freshBelow γ`). -/
 theorem ReorgEnd.CallPtrProv.anchored {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime} {Ω : Env}
-    {π_d : Path} {v_out : Value} {τ'_out : BC.Value}
+    {π_d : Path} {v_out : Value} {τ'_out : BC.Ty}
     (hp : ReorgEnd.CallPtrProv D Δ Γ γ Ω π_d v_out τ'_out)
     (hhw₀ : Ω.hidden.toFinset ∩ (Γ.freshBelow γ).lifetimes = ∅) :
-    Value.G19Anchored (Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) v_out := by
+    Value.G19Anchored (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) v_out := by
   intro S T n hdr τs υs ηs ζ φ hr hfree
   have hread : EnvRead Ω ⟨π_d.pos, π_d.projs ++ S⟩ (.adt T n false hdr τs υs ηs ζ φ) := by
     cases hp.hread with
@@ -279,11 +290,12 @@ theorem ReorgEnd.CallPtrProv.anchored {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lif
   rcases hp.hanch ⟨π_d.pos, π_d.projs ++ S⟩ S T n hdr τs υs ηs ζ φ rfl rfl hread
       (fun ⟨S₁, S₂, o, τ, hS, hb⟩ =>
         hfree S₁ S₂ o τ hS (EnvRead.read_below_g19 hp.hread hb)) with rfl | rfl
-  · exact .empty
-  · refine .mem fun hl => ?_
+  · exact (.emptyDead rfl)
+  · refine .dead rfl fun hl => ?_
     rcases (Env.hctx_live_mem_iff _ _ _).mp hl with hl | hl
     · cases BC.LftDead.killSet_mem (Γ.freshBelow γ) (Finset.mem_singleton_self γ) with
-      | mem hn => exact hn hl
+      | emptyDead hα_eq => cases hα_eq
+      | dead hα_eq hn => cases hα_eq; exact hn hl
     · have hm : γ ∈ Ω.hidden.toFinset ∩ (Γ.freshBelow γ).lifetimes :=
         Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hl, by
           simp only [BC.LftCtx.lifetimes, BC.LftCtx.freshBelow, Finset.mem_union,
@@ -297,17 +309,17 @@ theorem ReorgEnd.CallPtrProv.anchored {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lif
     is read below a `Value.G19Stop` node of `v_out` (`Value.g19Descent`,
     `ReorgEnd.CallPtrProv.typedPath_killForm`). -/
 theorem ReorgEnd.CallPtrProv.read_killForm_or_stop {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {Ω : Env} {π_d : Path} {v_out : Value} {τ'_out : BC.Value}
+    {γ : Lifetime} {Ω : Env} {π_d : Path} {v_out : Value} {τ'_out : BC.Ty}
     (hp : ReorgEnd.CallPtrProv D Δ Γ γ Ω π_d v_out τ'_out) (hD : D.WellFormed)
     (hhw₀ : Ω.hidden.toFinset ∩ (Γ.freshBelow γ).lifetimes = ∅) {Α : BC.LftSet} {ad : Bool}
-    (hwf : v_out.WellFormed D Δ (Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) Α ad)
-    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hwf : v_out.WellFormed D Δ (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) Α ad)
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hS : Read v_out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hα₀ : α₀ ∈ Ω.hidden)
-    (hprot : α₀ ∉ Env.prot ((Γ.freshBelow γ).killSet {γ}) Ω)
-    (hle : BC.LftLe (Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) α (some α₀)) :
-    HasType D Δ ((Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω).kill α) ∅ w τ_p ∨
+    (hprot : α₀ ∉ Env.prot ((Γ.freshBelow γ).kill {γ}) Ω)
+    (hle : BC.LftLe (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) α (some α₀)) :
+    HasType D Δ ((Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω).killOpt α) ∅ w τ_p ∨
       v_out.G19StopOn S := by
-  have hhw : Ω.hidden.toFinset ∩ ((Γ.freshBelow γ).killSet {γ}).lifetimes = ∅ :=
+  have hhw : Ω.hidden.toFinset ∩ ((Γ.freshBelow γ).kill {γ}).lifetimes = ∅ :=
     Finset.eq_empty_of_forall_notMem fun z hz => by
       obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hz
       have hm : z ∈ Ω.hidden.toFinset ∩ (Γ.freshBelow γ).lifetimes :=

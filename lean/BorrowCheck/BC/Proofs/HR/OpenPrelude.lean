@@ -22,88 +22,86 @@ theorem LftVar.mapFree_map_shift (g : Option Lifetime → Option Lifetime) (c : 
     · simp [LftVar.shift, h, LftVar.mapFree]
 
 /-- A lifetime map commutes with shifting. -/
-theorem Value.mapOptLifetimes_shiftLft (g : Option Lifetime → Option Lifetime)
-    (τ : Value) : ∀ c, (τ.shiftLft c).mapOptLifetimes g =
+theorem Ty.mapOptLifetimes_shiftLft (g : Option Lifetime → Option Lifetime)
+    (τ : Ty) : ∀ c, (τ.shiftLft c).mapOptLifetimes g =
       (τ.mapOptLifetimes g).shiftLft c := by
-  apply Value.rec
+  apply Ty.rec
     (motive_1 := fun τ => ∀ c, (τ.shiftLft c).mapOptLifetimes g =
       (τ.mapOptLifetimes g).shiftLft c)
-    (motive_2 := fun τs => ∀ c, (τs.map (Value.shiftLft c)).map (Value.mapOptLifetimes g) =
-      (τs.map (Value.mapOptLifetimes g)).map (Value.shiftLft c))
+    (motive_2 := fun τs => ∀ c, (τs.map (Ty.shiftLft c)).map (Ty.mapOptLifetimes g) =
+      (τs.map (Ty.mapOptLifetimes g)).map (Ty.shiftLft c))
     (t := τ)
   case lit | var | symbolic =>
     intros
-    simp only [Value.shiftLft, Value.mapOptLifetimes]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes]
   case tuple =>
     intro τs ih c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ih]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih]
   case mutBorrow =>
     intro α p q ihp ihq c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ihp, ihq, LftVar.mapFree_map_shift]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ihp, ihq, LftVar.mapFree_map_shift]
   case shrBorrow | mutLoan | shrLoan =>
     intros
     rename_i ih c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ih, LftVar.mapFree_map_shift]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih, LftVar.mapFree_map_shift]
   case box =>
     intro τ ih c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ih]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih]
   case bot =>
     intro τ ih c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ih]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih]
   case resBorrow =>
     intro α p β f ihp ihf c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ihp, ihf, LftVar.mapFree_map_shift]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ihp, ihf, LftVar.mapFree_map_shift]
   case resLoan =>
     intro α p q β f ihp ihq ihf c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ihp, ihq, ihf,
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ihp, ihq, ihf,
       LftVar.mapFree_map_shift]
   case adt =>
     intro T αs τs ih c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ih, List.map_map,
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih, List.map_map,
       Function.comp_def, LftVar.mapFree_map_shift]
   case cons =>
     intro T n τs υs ihτ ihυ c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ihτ, ihυ]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ihτ, ihυ]
   case fnPtr =>
     intro n C τs τ ihs ih c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ihs, ih, LftVarConstraint.shift,
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ihs, ih, LftVarConstraint.shift,
       LftVarConstraint.mapFree, List.map_map, Function.comp_def, LftVar.mapFree_map_shift]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c
-    simp only [Value.shiftLft, Value.mapOptLifetimes, ih₀, ih₁]
+    simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih₀, ih₁]
   case nil => intro c; rfl
   case cons =>
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
 
-theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
+theorem Ty.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     {T : String} {n : Nat}
-    {ts ts' vs vs' : List Value} (hD : D.WellFormed)
-    (hw : (Value.cons T n ts vs).WellFormedL D δ)
-    (hc : (Value.cons T n ts vs).Closed)
+    {ts ts' vs vs' : List Ty} (hD : D.WellFormed)
+    (hw : (Ty.cons T n ts vs).WellFormedL D δ)
+    (hc : (Ty.cons T n ts vs).Closed)
     (hh : List.Forall₂ (Compat D) ts ts')
     (hv : List.Forall₂ (Compat D) vs vs') :
-    (Value.cons T n ts' vs').WellFormedL D δ := by
+    (Ty.cons T n ts' vs').WellFormedL D δ := by
   obtain ⟨hargs, ⟨T_d, hd, ht, hn, hlen, hfields⟩, hvalues⟩ :=
-    Value.WellFormedL.cons_iff.mp hw
-  have hcts : ∀ t ∈ ts, t.Closed := Values.LC_iff.mp hc.1
-  have hcvs : ∀ t ∈ vs, t.Closed := Values.LC_iff.mp hc.2
+    Ty.WellFormedL.cons_iff.mp hw
+  have hcts : ∀ t ∈ ts, t.Closed := Tys.LC_iff.mp hc.1
+  have hcvs : ∀ t ∈ vs, t.Closed := Tys.LC_iff.mp hc.2
   have hargs' : ∀ t ∈ ts', t.WellFormedLayout D δ := by
     intro t hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
     have hi' : i < ts.length := by simpa only [hh.length_eq] using hi
     exact ((hh.get hi' hi).wellFormedLayout_iff hD).mp
       ((hargs _ (List.getElem_mem hi')).toLayout (hcts _ (List.getElem_mem hi')))
-  have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts'
-      (T_d.emptyExistsArgs n)).length =
+  have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length =
       vs'.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hlen.trans hv.length_eq
-  apply Value.WellFormedL.cons_iff.mpr
+  apply Ty.WellFormedL.cons_iff.mpr
   refine ⟨fun t ht => (hargs' t ht).toL, ⟨T_d, hd, ht.trans hh.length_eq, hn, hlen', ?_⟩, ?_⟩
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [hv.length_eq] using hi'
-    have hif : i < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts
-        (T_d.emptyExistsArgs n)).length := by omega
+    have hif : i < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts).length := by omega
     have ht := TypeDecl.fieldTypes_compat_of_args hD hd ht hh.length_eq
       (fun t ht => (hargs t ht).toLayout (hcts t ht)) hargs'
       (fun j hj => hh.get hj (by rw [← hh.length_eq]; exact hj)) i hif hi
@@ -116,12 +114,12 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
 
 /-- A lifetime map preserves compatibility, for closed types (compatibility only
     relates free lifetimes). -/
-theorem Value.compat_mapOptLifetimesRec {D : DeclCtx} {δ : TyVarCtx}
-    (hD : D.WellFormed) (σ : Option Lifetime → Option Lifetime) {τ : Value}
+theorem Ty.compat_mapOptLifetimesRec {D : DeclCtx} {δ : TyVarCtx}
+    (hD : D.WellFormed) (σ : Option Lifetime → Option Lifetime) {τ : Ty}
     (hw : τ.WellFormedL D δ) (hc : τ.Closed) (hc' : (τ.mapOptLifetimes σ).Closed) :
     Compat D τ (τ.mapOptLifetimes σ) :=
-  Compat.ofShapeRec hw ((Value.WellFormedL.mapOptLifetimes_iff hD τ σ hc).mpr hw) hc hc'
-    (Value.shape_mapOptLifetimes σ τ).symm
+  Compat.ofShapeRec hw ((Ty.WellFormedL.mapOptLifetimes_iff hD τ σ hc).mpr hw) hc hc'
+    (Ty.shape_mapOptLifetimes σ τ).symm
 
 end BorrowCheck.BC
 

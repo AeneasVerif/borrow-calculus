@@ -27,10 +27,8 @@ theorem Env.hctx_lftLe_hidden_up {Γ : BC.LftCtx} {Ω : Env}
       rcases Finset.mem_union.mp hc with hc | hc
       · exfalso
         have : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh, by
-            simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, Finset.mem_union,
-              Finset.mem_image]
-            exact .inr (.inl ⟨_, hc, rfl⟩)⟩
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh,
+            Finset.mem_union_left _ (Γ.liveValid _ hc).1⟩
         rw [hhw] at this; simp at this
       · obtain ⟨hc, -⟩ := Finset.mem_filter.mp hc
         obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
@@ -72,14 +70,14 @@ theorem Env.hctx_lftLe_hidden_chain {Γ : BC.LftCtx} {Ω : Env}
     (then Lemma P or the chain lemma), or the descent meets a cover (E3: a `⊥` /
     forgettable holder, then `Value.killStep_of_forgettableBound`). -/
 theorem Env.estBelow {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {x : Value} {σ : BC.Value} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {Α : BC.LftSet} {x : Value} {σ : BC.Ty} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hs : BC.SubtypeTF D Δ.toBC Γ Α x.toBC σ)
-    (hdeep : ∀ σ', Relation.ReflTransGen (BC.Value.BoundStep D) σ' σ →
-      BC.Value.KSDead D Δ.toBC Γ σ')
+    (hdeep : ∀ σ', Relation.ReflTransGen (BC.Ty.BoundStep D) σ' σ →
+      BC.Ty.KSDead D Δ.toBC Γ σ')
     (hr : Read x R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hv : x.VisibleAlong R)
     (hwM : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC.WellFormed D Δ.toBC) :
-    HasType D Δ (Γ.kill α) ∅ w τ_p ∨
+    HasType D Δ (Γ.killOpt α) ∅ w τ_p ∨
       (∃ b : Option Lifetime, ¬ BC.LftDead Γ b ∧ BC.LftGe Γ α b) ∨
       ∃ R₁ y, Read x R₁ y ∧ Value.DescendCover D Δ.toBC Γ y := by
   rcases SubtypeTF.descendRead hs hr hv with ⟨Α', σ', hs', hstep⟩ | hcov

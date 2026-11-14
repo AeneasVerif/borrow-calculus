@@ -19,7 +19,7 @@ namespace BorrowCheck.LLBCA
     `v'` is kept from a position of `v` BC does not see, or is a borrow of `v` of the same
     initial lifetime among the initial lifetimes of `v` (those `hidden_pinned` reads). -/
 def Value.ArbContentsKept (v v' : Value) : Prop :=
-  ∀ (Q' R : PathElems) (α β : Option Lifetime) (τ_p τ_f : BC.Value) (c' w' : Value)
+  ∀ (Q' R : PathElems) (α β : Option Lifetime) (τ_p τ_f : BC.Ty) (c' w' : Value)
     (s : MutBorrowSig),
     Read v' Q' (.activatedResBorrow α τ_p β τ_f c') → c'.VisibleAlong R →
     Read c' R (.mutBorrow s.ℓ s.α₀ s.α s.τ_p_0 s.τ_p w') → w'.toBC = s.τ_c →
@@ -31,7 +31,7 @@ namespace ArbContentsKept
 open InvisibleBorrowsAt
 
 /-- The content of an activated reserved borrow is at positions BC does not see. -/
-theorem invis {v c : Value} {Q R : PathElems} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+theorem invis {v c : Value} {Q R : PathElems} {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
     (h : Read v Q (.activatedResBorrow α τ_p β τ_f c)) : ¬ v.VisibleAlong (Q ++ .loan :: R) := by
   intro hv
   exact invis_hidden (v := .activatedResBorrow α τ_p β τ_f c) rfl
@@ -109,7 +109,7 @@ private theorem visibleAlongUpToFolded_split {v u : Value} {Q P : PathElems}
 /-- No folded value reached by a path BC sees encloses the content of an activated reserved
     borrow: such positions are not subject to the live-form clause of `frozen_kill_steps`. -/
 theorem not_notHiding {v c : Value} {Q R : PathElems} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {α₀ : Lifetime} (h : Read v Q (.activatedResBorrow α τ_p β τ_f c)) :
+    {τ_p τ_f : BC.Ty} {α₀ : Lifetime} (h : Read v Q (.activatedResBorrow α τ_p β τ_f c)) :
     ¬ v.InsideFoldedNotHidingAlong (Q ++ .loan :: R) α₀ := by
   rintro ⟨Q₁, k, S, Tau, n, αs, τs, υs, ηs, ζ, φ, υ, hP, hvQ, hr, -, hυ, hvS⟩
   rcases List.append_eq_append_iff.mp hP with ⟨a', rfl, ha'⟩ | ⟨c', rfl, hc'⟩
@@ -144,7 +144,7 @@ theorem of_noArb {v v' : Value}
 
 /-- The borrows of the activated reserved borrows below a child of the target. -/
 def Below (v v' : Value) (E' : PathElem) (c' : Value) : Prop :=
-  ∀ (Q' R : PathElems) (α β : Option Lifetime) (τ_p τ_f : BC.Value) (d' w' : Value)
+  ∀ (Q' R : PathElems) (α β : Option Lifetime) (τ_p τ_f : BC.Ty) (d' w' : Value)
     (s : MutBorrowSig),
     Read c' Q' (.activatedResBorrow α τ_p β τ_f d') → d'.VisibleAlong R →
     Read d' R (.mutBorrow s.ℓ s.α₀ s.α s.τ_p_0 s.τ_p w') → w'.toBC = s.τ_c →
@@ -203,7 +203,7 @@ theorem unwrap {v c v' : Value} {E : PathElem} (hc : v.childAt E = some c) (hnf 
 
 /-- A target activated reserved borrow: the borrows BC sees in its content are given, those of
     the activated reserved borrows below it come from its content. -/
-theorem of_arb {v v' c' : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+theorem of_arb {v v' c' : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
     (hv' : v' = .activatedResBorrow α τ_p β τ_f c')
     (hin : ∀ R w' (s : MutBorrowSig), c'.VisibleAlong R →
       Read c' R (.mutBorrow s.ℓ s.α₀ s.α s.τ_p_0 s.τ_p w') → w'.toBC = s.τ_c →
@@ -229,13 +229,13 @@ theorem of_arb {v v' c' : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value
       | var | field | deref | cycle | bot | ifThenElse => simp [Value.childAt] at hd
 
 /-- `Subtype-ActivatedReservedBorrow-Right`: the target wraps the source. -/
-theorem arbRight (v : Value) (α β : Option Lifetime) (τ_p τ_f : BC.Value) :
+theorem arbRight (v : Value) (α β : Option Lifetime) (τ_p τ_f : BC.Ty) :
     v.ArbContentsKept (.activatedResBorrow α τ_p β τ_f v) :=
   of_arb rfl (fun _ _ _ hR hr _ => .inr (hr.mutBorrow_initLft hR))
     (wrap rfl (fun _ _ _ _ _ _ _ _ h => by cases h) (refl v))
 
 /-- `Subtype-ActivatedReservedBorrow` with an unchanged content. -/
-theorem arbSame {α β α' β' : Option Lifetime} {τ_p τ_f τ'_p τ'_f : BC.Value} (c : Value) :
+theorem arbSame {α β α' β' : Option Lifetime} {τ_p τ_f τ'_p τ'_f : BC.Ty} (c : Value) :
     (Value.activatedResBorrow α τ_p β τ_f c).ArbContentsKept
       (.activatedResBorrow α' τ'_p β' τ'_f c) :=
   of_arb rfl (fun R w' _ _ hr hw => .inl ⟨.loan :: R, w', Read.cons_iff.mpr ⟨c, rfl, hr⟩,

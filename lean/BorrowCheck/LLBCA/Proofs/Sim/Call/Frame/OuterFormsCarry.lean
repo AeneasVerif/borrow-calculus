@@ -47,7 +47,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     typed in `K`, with the frozen escape relative to the set `F`. -/
 def Env.OuterFormsF (D : BC.DeclCtx) (Δ : TyVarCtx) (K : LftCtx) (F : Finset Lifetime) (k : Nat)
     (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     k ≤ Ω.frameDepth π_b.pos →
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ → α₀ ∈ Ω.hidden →
@@ -63,7 +63,7 @@ theorem Env.DeadFormsOuter.outerFormsF {Γ : LftCtx} {Ω : Env} (h : Env.DeadFor
     subjects with a hidden initial lifetime. -/
 theorem Env.OuterFormsF.deadFormsOuter {Γ : LftCtx} {Ω : Env}
     (h : Env.OuterFormsF D Δ (Env.hctx Γ Ω) Γ.frozen 1 Ω) {π_b : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hex : ¬ Ω.InsideFoldedHidingChain π_b α₀) (hout : Ω.OutsideCurFrame π_b)
     (hh : α₀ ∈ Ω.hidden) :
@@ -155,7 +155,7 @@ theorem Env.OuterFormsF.of_map' {K K' : LftCtx} {F : Finset Lifetime} {k k' : Na
     (hmap : ∀ i b v, k' ≤ Ω'.frameDepth i → Ω'.bindings[i]? = some (b, v) →
       Ω.bindings[f i]? = some (b, v) ∧ k ≤ Ω.frameDepth (f i))
     (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
-    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       k ≤ Ω.frameDepth π.pos → EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ Ω.InsideFoldedHidingChain π α₀ → α₀ ∈ Ω'.hidden → α₀ ∉ Ω.hidden → HasType D Δ K ∅ w τ_p)
     (hle : BC.Ctx.Le K K') (h : Env.OuterFormsF D Δ K F k Ω) : Env.OuterFormsF D Δ K' F k' Ω' := by
@@ -193,7 +193,7 @@ theorem Env.OuterFormsF.of_map {K K' : LftCtx} {F : Finset Lifetime} {k k' : Nat
 theorem Env.OuterFormsF.of_iterate' {K K' : LftCtx} {F : Finset Lifetime} {a b m : Nat}
     {Ω Ω' : Env} (hout : Env.outFrames^[a] Ω' = Env.outFrames^[b] Ω)
     (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
-    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       b + m ≤ Ω.frameDepth π.pos → EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ Ω.InsideFoldedHidingChain π α₀ → α₀ ∈ Ω'.hidden → α₀ ∉ Ω.hidden → HasType D Δ K ∅ w τ_p)
     (hle : BC.Ctx.Le K K') (h : Env.OuterFormsF D Δ K F (b + m) Ω) :
@@ -271,7 +271,7 @@ theorem Env.OuterFormsCarry.of_outFrames_ctx {Ξ Ξ' : LftCtx} {Ω Ω' : Env}
     (hout : Ω'.outFrames = Ω.outFrames)
     (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω'))
     (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
-    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       1 ≤ Ω.frameDepth π.pos → EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ Ω.InsideFoldedHidingChain π α₀ → α₀ ∈ Ω'.hidden → α₀ ∉ Ω.hidden →
       HasType D Δ (Env.hctx Ξ.thaw Ω) ∅ w τ_p) :
@@ -315,8 +315,8 @@ theorem Env.OuterFormsCarry.callBodyReturn {Γ Γ_e Γ_b : LftCtx} {L_b : Nat �
     borrows are outer-forms subjects, protected or not; without this fact the outer wraps are FALSE
     as stated (`AtkCallWrapScratch`). -/
 def Env.WrapCrossHAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (v : Value) (P : PathElems)
-    (c : Value) (τ_b : BC.Value) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w w' : Value),
+    (c : Value) (τ_b : BC.Ty) : Prop :=
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
     P = P₁ ++ .deref :: P₂ → Read v P₁ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ Ω.hidden →
     ∀ G : LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p
@@ -325,15 +325,15 @@ def Env.WrapCrossHAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (v : Value) (P 
     asked only in the contexts at least as dead as `Θ` (the post-phase walk's gate produces this
     form). -/
 def Env.WrapCrossHAtCT (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : LftCtx) (Ω : Env) (v : Value)
-    (P : PathElems) (c : Value) (τ_b : BC.Value) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w w' : Value),
+    (P : PathElems) (c : Value) (τ_b : BC.Ty) : Prop :=
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
     P = P₁ ++ .deref :: P₂ → Read v P₁ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ Ω.hidden →
     ∀ G : LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p
 
 /-- The context-free crossing fact gives it at every context. -/
 theorem Env.WrapCrossHAt.toCT {Δ : TyVarCtx} {Θ : LftCtx} {Ω : Env} {v : Value} {P : PathElems}
-    {c : Value} {τ_b : BC.Value} (h : Env.WrapCrossHAt D Δ Ω v P c τ_b) :
+    {c : Value} {τ_b : BC.Ty} (h : Env.WrapCrossHAt D Δ Ω v P c τ_b) :
     Env.WrapCrossHAtCT D Δ Θ Ω v P c τ_b :=
   fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP h₁ h₂ hh G _ =>
     h P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP h₁ h₂ hh G
@@ -347,7 +347,7 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
     LftCtx → Env → LftCtx → Env → Prop where
   /-- `Eval-Switch-Symbolic`'s expansion of a symbolic value, in every frame
       (`Env.KillCarry.expandFn`). -/
-  | expandFn {Ξ : LftCtx} {Ω : Env} {s : SymbolId} {c : Bool} (hD : D.WellFormed)
+  | expandFn {Ξ : LftCtx} {Ω : Env} {s : SymbolicId} {c : Bool} (hD : D.WellFormed)
       (hg : Ω.GuardsAgree s c)
       (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ) :
       Env.OuterTouchStep D Δ L Ξ Ω Ξ (Ω.expandFn s c)
@@ -369,20 +369,20 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
   | endStep {Ξ Γs Γf : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
       (hwf : Env.WellFormed D Δ (Env.hctx Ξ Ω) Ω true)
       (hstep : DirectReorgEnd D Δ (Env.hctx Ξ Ω) Ω Ω')
-      (hΞ : Ξ = Γs.killSet Alpha) (hgroup : BC.NoOutliveFrozen Γs Alpha)
+      (hΞ : Ξ = Γs.kill Alpha) (hgroup : BC.NoOutliveFrozen Γs Alpha)
       (hF : Env.OuterFramesFrozen Γf Ω) (hfl : ∀ a ∈ Γf.frozen, a ∈ Γs.frozen ∨ a ∈ Ω.hidden)
       (hC : Ω.OuterCycleFree) {Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env}
       (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
-      (hbatch : ShrEnvEnd (Env.hctx (Γs.killSet Alpha) Ω₀) Ω₀ Ω_b)
-      (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) Ω_b Ω)
-      (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) Ω Ω_f)
+      (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b)
+      (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b Ω)
+      (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω Ω_f)
       (hinvf : Env.ReorgInvariant D Δ Γs Alpha Ω'_r Ω_f)
       (hanon : Env.AnonDroppable D Δ (Env.hctx Ξ Ω) Ω)
       (hFp : ∀ a ∈ Γf.frozen, a ∈ Γs.frozen ∨ a ∈ Env.prot Γs Ω₀)
       (hvar : ∀ b ∈ Ω.bindings, ∀ {P : PathElems} {name : String} {w : Value},
         Read b.2 P (.var name w) → w.Frozen (Env.frozenCtx Γs.frozen))
       (hpostT : ∃ (Γ₀ : LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
-        Env.hctx Ξ Ω = Env.hctx (Γ₀.killSet A₀) Ω' ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r Ω')
+        Env.hctx Ξ Ω = Env.hctx (Γ₀.kill A₀) Ω' ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r Ω')
       (hland : ∀ {Ω₁ : Env} {π : Path} {nv : Value},
         Env.GiveBackLast_oft D Δ (Env.hctx Ξ Ω) Ω Ω' Ω₁ π nv →
           Ω'.curFrame.bindings.length ≤ π.pos →
@@ -390,12 +390,12 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
       Env.OuterTouchStep D Δ L Ξ Ω Ξ Ω'
   /-- ReorgEnd-SharedBorrow-Kill of a hard shared borrow (`Env.KillCarry.shrEnvEnd`). -/
   | shrBorrowKill {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-      {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
+      {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
       (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)) (hd : BC.LftDead (Env.hctx Ξ Ω) α)
-      (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') :
+      (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω') :
       Env.OuterTouchStep D Δ L Ξ Ω Ξ Ω'
   /-- Reorg-PinDeadMutableBorrow at an invisible path, any frame (`Env.KillCarry.pin`). -/
-  | pin {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
+  | pin {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
       {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
       (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w) Ω')
       (hnv : ∀ b root, Ω.bindings[π.pos]? = some (b, root) → ¬ root.VisibleAlong π.projs)
@@ -403,8 +403,8 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
       Env.OuterTouchStep D Δ L Ξ Ω Ξ Ω'
   /-- An outer `⊥`-wrap of a field, any frame (`Env.KillCarry.outerWrap`). -/
   | outerWrap {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {k : Nat} {T : String} {n : Nat}
-      {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-      {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Value} (hk : k < vs.length)
+      {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+      {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Ty} (hk : k < vs.length)
       (hr : EnvRead Ω π (.adt T n false h τs vs ηs ζ φ))
       (hw : EnvWrite Ω π (.adt T n false h τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) Ω')
       (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
@@ -412,15 +412,15 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
   /-- An outer `⊥`-wrap at depth inside a field, any frame (`Env.KillCarry.outerWrapAt`). -/
   | outerWrapAt {Ξ : LftCtx} {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value}
       {Tr : Lifetime → Prop} {k : Nat} {T : String} {n : Nat} {h : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-      {τ_b : BC.Value} (hD : D.WellFormed) (hk : k < vs.length)
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {τ_b : BC.Ty} (hD : D.WellFormed) (hk : k < vs.length)
       (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
       (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
       (hwfv : vs[k].WeakWellFormed D Δ) (hP : vs[k].BoxBorrowAlong P) (hrc : Read vs[k] P c)
       (hwP : Write vs[k] P (.bot (some c) τ_b) f')
       (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
       (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-        (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+        (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
         Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
         Tr α₀ → ∀ G : LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
       (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a)

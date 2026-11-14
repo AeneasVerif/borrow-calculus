@@ -191,25 +191,25 @@ theorem Env.SimKitKS.outerProtKillForms_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     below the initial lifetime (the live twin of `Value.OuterBackF`, for the kill-step fields). -/
 def Value.OuterBackL (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (b : BC.Binder)
     (v v' : Value) : Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
     Read v' P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → (∀ x, b = .named x → ¬ v'.VisibleAlong P) →
-    (HasType D Δ (K.kill (some a)) ∅ w' τ_p ∧ BC.LftLe K (some a) (some α₀)) ∨
+    (HasType D Δ (K.killOpt (some a)) ∅ w' τ_p ∧ BC.LftLe K (some a) (some α₀)) ∨
     ∃ w, Read v P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
       (∀ x, b = .named x → v.VisibleAlong P → v'.VisibleAlong P) ∧
       (∀ ch, v.InsideFoldedHidingIn α₀ ch P → v'.InsideFoldedHidingIn α₀ ch P) ∧
-      ∀ x, HasType D Δ (K.kill x) ∅ w τ_p → HasType D Δ (K.kill x) ∅ w' τ_p
+      ∀ x, HasType D Δ (K.killOpt x) ∅ w τ_p → HasType D Δ (K.killOpt x) ∅ w' τ_p
 
 /-- Proof-only: `Value.OuterBackL` with the source path free (`P₀`): a live mutable borrow of
     `v'` reads back in `v` at some path, e.g. one level up across a hidden wrap. -/
 def Value.OuterBackLS (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (b : BC.Binder)
     (v v' : Value) : Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
     Read v' P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → (∀ x, b = .named x → ¬ v'.VisibleAlong P) →
-    (HasType D Δ (K.kill (some a)) ∅ w' τ_p ∧ BC.LftLe K (some a) (some α₀)) ∨
+    (HasType D Δ (K.killOpt (some a)) ∅ w' τ_p ∧ BC.LftLe K (some a) (some α₀)) ∨
     ∃ P₀ w, Read v P₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
       (∀ x, b = .named x → v.VisibleAlong P₀ → v'.VisibleAlong P) ∧
       (∀ ch, v.InsideFoldedHidingIn α₀ ch P₀ → v'.InsideFoldedHidingIn α₀ ch P) ∧
-      ∀ x, HasType D Δ (K.kill x) ∅ w τ_p → HasType D Δ (K.kill x) ∅ w' τ_p
+      ∀ x, HasType D Δ (K.killOpt x) ∅ w τ_p → HasType D Δ (K.killOpt x) ∅ w' τ_p
 
 /-- `Value.OuterBackL` is the same-path instance of `Value.OuterBackLS`. -/
 theorem Value.OuterBackL.toLS {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {b : BC.Binder}
@@ -224,14 +224,14 @@ private theorem Env.update_backL_subject_kst {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     {K : BC.LftCtx} {b : BC.Binder} {v v' : Value} (hget : Ω.bindings[i]? = some (b, v))
     (hb : Value.OuterBackLS D Δ K b v v') (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
     (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
-    {π_b : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {π_b : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hr : EnvRead (Ω.update i v') π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w'))
     (hvis : ¬ (Ω.update i v').VisiblePath π_b) :
-    (HasType D Δ (K.kill (some a)) ∅ w' τ_p ∧ BC.LftLe K (some a) (some α₀)) ∨
+    (HasType D Δ (K.killOpt (some a)) ∅ w' τ_p ∧ BC.LftLe K (some a) (some α₀)) ∨
     ∃ π₀ w, π₀.pos = π_b.pos ∧ EnvRead Ω π₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
       ¬ Ω.VisiblePath π₀ ∧
       (Ω.InsideFoldedHidingChain π₀ α₀ → (Ω.update i v').InsideFoldedHidingChain π_b α₀) ∧
-      ∀ x, HasType D Δ (K.kill x) ∅ w τ_p → HasType D Δ (K.kill x) ∅ w' τ_p := by
+      ∀ x, HasType D Δ (K.killOpt x) ∅ w τ_p → HasType D Δ (K.killOpt x) ∅ w' τ_p := by
   have hC : Env.chain (Ω.update i v') = Env.chain Ω :=
     funext fun a => Env.chain_congr_perm hH hA a
   have hbind := Env.bindings_update Ω i v' hget

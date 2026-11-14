@@ -41,7 +41,7 @@ variable {D : BC.DeclCtx}
 
 /-- **A node-wise map's image pulls back to its source** (`Value.NodeMapTuD`,
     `Value.NodeHeadsTuD`). -/
-theorem Value.P3DBackTuD.of_nodeMap_tuD {F : Value → Value} {f : BC.Value → BC.Value}
+theorem Value.P3DBackTuD.of_nodeMap_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
     {g : Lifetime → Lifetime} (hM : Value.NodeMapTuD D F f) (hH : Value.NodeHeadsTuD F f g)
     (v : Value) : Value.P3DBackTuD D g v (F v) := by
   refine ⟨fun S ℓ α₀ α τ_p_0 τ_p w hr hcr => ?_, fun E E' hC P α₀ hl => ?_⟩
@@ -59,9 +59,9 @@ theorem Value.P3DBackTuD.of_nodeMap_tuD {F : Value → Value} {f : BC.Value → 
 
 /-- **A node-wise map's source pulls back to its image** when the type map reflects types and
     the heads are kept. -/
-theorem Value.P3DBackTuD.of_nodeMap_rev_tuD {F : Value → Value} {f : BC.Value → BC.Value}
+theorem Value.P3DBackTuD.of_nodeMap_rev_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
     (hM : Value.NodeMapTuD D F f) (hH : Value.NodeHeadsTuD F f id)
-    (hr : BC.Value.TyReflectTuD f) (v : Value) : Value.P3DBackTuD D id (F v) v := by
+    (hr : BC.Ty.TyReflectTuD f) (v : Value) : Value.P3DBackTuD D id (F v) v := by
   refine ⟨fun S ℓ α₀ α τ_p_0 τ_p w hrd hcr => ?_, fun E E' hC P α₀ hl => ?_⟩
   · obtain ⟨ℓ', p0', p', he⟩ := hH.mbHead ℓ α₀ α τ_p_0 τ_p w
     have hrd' := hM.read hrd
@@ -77,7 +77,7 @@ theorem Value.P3DBackTuD.of_eraseCyclicSets_tuD {v v' : Value}
   have h₁ := Value.P3DBackTuD.of_nodeMap_tuD (D := D) Value.nodeMap_eraseCyclicSets_tuD
     Value.nodeHeads_eraseCyclicSets_tuD v
   have h₂ := Value.P3DBackTuD.of_nodeMap_rev_tuD (D := D) Value.nodeMap_eraseCyclicSets_tuD
-    Value.nodeHeads_eraseCyclicSets_tuD BC.Value.tyReflect_id_tuD v'
+    Value.nodeHeads_eraseCyclicSets_tuD BC.Ty.tyReflect_id_tuD v'
   rw [h] at h₁
   exact h₁.trans_tuD h₂
 
@@ -139,7 +139,7 @@ theorem Value.P3DBackTuD.of_spineFixed {v v' : Value} (h : Value.SpineFixed v v'
 /-! ### The transports -/
 
 /-- **P3D across a symbolic expansion** (twin of `Env.TrackedUncrossable.expandFn`). -/
-theorem Env.P3D.expandFn {L Φ : Nat → Finset Lifetime} {Ω : Env} (s : SymbolId) (c : Bool)
+theorem Env.P3D.expandFn {L Φ : Nat → Finset Lifetime} {Ω : Env} (s : SymbolicId) (c : Bool)
     (h : Env.P3D D L Φ Ω)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.expandFn s c))) :
     Env.P3D D L Φ (Ω.expandFn s c) :=
@@ -259,7 +259,7 @@ theorem Env.P3D.insert_fresh {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω
     · exact .inl ⟨hl, hn⟩
   · subst ha
     rcases Finset.mem_insert.mp hl with he | hl
-    · exact absurd he (hne a hv.2.1)
+    · exact absurd he (hne a (BC.LftValid_some.mp hv.2.1))
     · exact .inr ⟨a, rfl, hl, hn⟩
 
 /-- **P3D across the update of one binding whose value pulls back** (`Value.P3DBackTuD` at the
@@ -309,8 +309,8 @@ theorem Env.P3D.hiddenWrap {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π :
   change root₀ = root at hroot
   subst hroot hΩ
   refine h.update_back_tuD hget ?_ hC
-  by_cases hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-      (β' : Option Lifetime) (τ_f : BC.Value) (c : Value),
+  by_cases hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+      (β' : Option Lifetime) (τ_f : BC.Ty) (c : Value),
       Read root₀ Z (.activatedResLoan α₁ τ_p τ_c β' τ_f c)) →
     v_a.FoldedSpineAlong [.loan] ∨ ∀ e, v_a.childAt e = none
   · exact Value.P3DBackTuD.of_slIns_tuD hrd hwr hE2
@@ -331,7 +331,7 @@ theorem EnvWrite.eq_update_tuD {Ω Ω' : Env} {i : Nat} {v v' : Value}
 /-- **P3D across the rewrite of one shared borrow's type annotations** (`DirectRefine.initial`,
     `.current`): a shared borrow is passed by no folded spine and is no loan. -/
 theorem Env.P3D.shrBorrow_retype {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {i : Nat}
-    {v v' : Value} {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ'₀ τ' : BC.Value}
+    {v v' : Value} {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ'₀ τ' : BC.Ty}
     {α : Option Lifetime} (h : Env.P3D D L Φ Ω) (hl : Ω.lookup i = some v)
     (hwv : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ') v')
     (hw : EnvWrite Ω ⟨i, []⟩ v' Ω')

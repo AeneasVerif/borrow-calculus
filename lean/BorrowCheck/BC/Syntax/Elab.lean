@@ -28,7 +28,9 @@
     position `i` ↦ `.bound ⟨d, i⟩`; any other lifetime `'a` ↦ `.free ⟨"a"⟩`
 
   Places, operands, rvalues
-  - `x` (an input or a local), `@out`, `*p`, `p.n` ↦ `⟨"x", []⟩`, `outPlace`, `p ++ [.deref]`, `p ++ [.field n]`
+  - `x` (an input or a local), `@out`, `*p`, `p.n` ↦ `⟨"x", []⟩`, `outPlace`, `p ++ [.deref]`, `p ++ [.tupleField n]`
+  - `(p as T::C).k`, `(p as S).k`       ↦ `p ++ [.consField "T" n k]`, `n` the index of `C`
+    (`0` for a struct `S`)
   - `move p`, `copy p`                    ↦ `.move p`, `.copy p`
   - `true`, `false`, `3u32`, `(-3i32)`    ↦ `.lit (.bool …)`, `.lit (.int .u32 3)`, …
   - `(op₀, op₁, …)`                       ↦ `.tuple […]` (as for types)
@@ -77,7 +79,8 @@
       `move = none`); likewise `has Copy if A₀: Copy …` and `copy`.
     - function: `move`, `copy`, `forget` list the parameters `A` with `A: Move`,
       `A: Copy`, `A: Forget`, in parameter order (`Call` is rejected).
-  - `'b <= 'a` (`'a` outlives `'b`)       ↦ the constraint `⟨'b, 'a⟩` (shorter, longer)
+  - `'b <= 'a` (`'a` outlives `'b`)       ↦ the constraint `⟨'b, 'a⟩` (shorter, longer), in
+    the list `lifetimeConstraints` of a type or function declaration, in order
   - `external fn …;`, `external type …;`: as above, the locals and body (resp.
     the constructors) being fields of the structure `X.Externals`.
 
@@ -93,7 +96,7 @@
 import Lean
 import BorrowCheck.BC.Syntax.Grammar
 import BorrowCheck.BC.Declarations
-import BorrowCheck.BC.DeclWellFormed
+import BorrowCheck.BC.FunDeclWellFormed
 import BorrowCheck.BC.EvalStatement
 
 namespace BorrowCheck.BC.Syntax
@@ -279,16 +282,16 @@ partial def trTy (stx : Syntax) : TrM Term := do
   let k := stx.getKind
   if k == ``tyIdent then
     let n := nameStr stx[0]
-    if n == "bool" then return ← `(Value.lit Literal.Ty.bool)
+    if n == "bool" then return ← `(Ty.lit Literal.Ty.bool)
     if let some (c, _, _) := intTyOf? n then
-      return ← `(Value.lit (Literal.Ty.int $(mkCIdent c)))
+      return ← `(Ty.lit (Literal.Ty.int $(mkCIdent c)))
     let s ← read
-    if s.tyVars.contains n then return ← `(Value.var $(quote n))
+    if s.tyVars.contains n then return ← `(Ty.var $(quote n))
     match s.table.findType? n with
     | some ti =>
       unless ti.lifetimes.isEmpty && ti.typeVars.isEmpty do
         throwErrorAt stx "missing generic arguments for '{n}'"
-      `(Value.adt $(quote n) [] [])
+      `(Ty.adt $(quote n) [] [])
     | none => throwErrorAt stx "unknown type '{n}'"
   else if k == ``tyApp then
     let n := identStr stx[0]
@@ -296,33 +299,33 @@ partial def trTy (stx : Syntax) : TrM Term := do
     if n == "Box" then
       unless lfts.isEmpty && tys.size == 1 do
         throwErrorAt stx "Box takes exactly one type argument"
-      return ← `(Value.box $(← trTy tys[0]!))
+      return ← `(Ty.box $(← trTy tys[0]!))
     let some ti := (← read).table.findType? n
       | throwErrorAt stx[0] "unknown type '{n}'"
     unless lfts.size == ti.lifetimes.size && tys.size == ti.typeVars.size do
       throwErrorAt stx "'{n}' takes {ti.lifetimes.size} lifetime and {ti.typeVars.size} type arguments"
     let ls ← lfts.mapM trOptLft
     let ts ← tys.mapM trTy
-    `(Value.adt $(quote n) $(← mkList ls) $(← mkList ts))
+    `(Ty.adt $(quote n) $(← mkList ls) $(← mkList ts))
   else if k == ``tyMutRef then
     let τ ← trTy stx[3]
-    `(Value.mutBorrow $(← trOptLft stx[1]) $τ $τ)
+    `(Ty.mutBorrow $(← trOptLft stx[1]) $τ $τ)
   else if k == ``tyShrRef then
-    `(Value.shrBorrow $(← trOptLft stx[1]) $(← trTy stx[2]))
+    `(Ty.shrBorrow $(← trOptLft stx[1]) $(← trTy stx[2]))
   else if k == ``tyMutBorrow then
-    `(Value.mutBorrow $(← trOptLft stx[1]) $(← trTy stx[4]) $(← trTy stx[6]))
+    `(Ty.mutBorrow $(← trOptLft stx[1]) $(← trTy stx[4]) $(← trTy stx[6]))
   else if k == ``tyMutLoan then
-    `(Value.mutLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
+    `(Ty.mutLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
   else if k == ``tyShrLoan then
-    `(Value.shrLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
+    `(Ty.shrLoan $(← trOptLft stx[1]) $(← trTy stx[2]))
   else if k == ``tyBot then
-    `(Value.bot $(← trTy stx[2]))
+    `(Ty.bot $(← trTy stx[2]))
   else if k == ``tyTuple then
     let elems := stx[1].getSepArgs
     if elems.size == 1 then trTy elems[0]!
-    else `(Value.tuple $(← mkList (← elems.mapM trTy)))
+    else `(Ty.tuple $(← mkList (← elems.mapM trTy)))
   else if k == ``tyTuple1 then
-    `(Value.tuple [$(← trTy stx[1])])
+    `(Ty.tuple [$(← trTy stx[1])])
   else if k == ``tyFnPtr || k == ``tyFnPtrWhere then
     -- the parenthesized form has a leading `(`, a `where` and a closing `)`
     let o := if k == ``tyFnPtrWhere then 1 else 0
@@ -331,10 +334,10 @@ partial def trTy (stx : Syntax) : TrM Term := do
     checkNodup "lifetime binder" binderStx names
     withReader (fun s => { s with binders := names.toList :: s.binders }) do
       let ins ← stx[o + 3].getSepArgs.mapM trTy
-      let out ← if stx[o + 5].getNumArgs == 0 then `(Value.tuple []) else trTy stx[o + 5][1]
+      let out ← if stx[o + 5].getNumArgs == 0 then `(Ty.tuple []) else trTy stx[o + 5][1]
       let cs ← if k == ``tyFnPtrWhere then stx[o + 7].getSepArgs.mapM trLftVarConstraint
         else pure #[]
-      `(Value.fnPtr $(quote names.size) $(← mkList cs) $(← mkList ins) $out)
+      `(Ty.fnPtr $(quote names.size) $(← mkList cs) $(← mkList ins) $out)
   else throwErrorAt stx "unexpected type syntax"
 
 end
@@ -363,30 +366,6 @@ def trLit (stx : Syntax) : TrM (Term × String) := do
       throwErrorAt stx "literal out of range for {tyName}"
     let t ← `(Literal.Val.int $(mkCIdent c) (BitVec.ofNat _ $(quote n)))
     return (t, s!"{n}{tyName}")
-
-/-- A place, as its variable and its projections. -/
-partial def trPlaceAux (stx : Syntax) : TrM (Term × Array Term) := do
-  let stx := unchoice stx
-  let k := stx.getKind
-  if k == ``placeVar then
-    let x := identStr stx[0]
-    if let some vs := (← read).vars then
-      unless vs.contains x do throwErrorAt stx "unknown variable '{x}'"
-    return (quote x, #[])
-  if k == ``placeOut then return (← `(outVar), #[])
-  if k == ``placeParen then return ← trPlaceAux stx[1]
-  if k == ``placeDeref then
-    let (x, ps) ← trPlaceAux stx[1]
-    return (x, ps.push (← `(Proj.deref)))
-  if k == ``placeField then
-    let (x, ps) ← trPlaceAux stx[0]
-    let some n := stx[2][0].getAtomVal.toNat? | throwErrorAt stx[2] "expected a field index"
-    return (x, ps.push (← `(Proj.field $(quote n))))
-  throwErrorAt stx "unexpected place syntax"
-
-def trPlace (stx : Syntax) : TrM Term := do
-  let (x, ps) ← trPlaceAux stx
-  `(Place.mk $x $(← mkList ps))
 
 /-! ### Operands and rvalues -/
 
@@ -418,6 +397,62 @@ def trGenerics (stx : Syntax) (what : String) (gen : Option (Array Syntax))
     throwErrorAt stx "{what} takes {nLfts} lifetime and {nTys} type arguments"
   return (← mkList (← lfts.mapM fun l => do trLifetime (← lftArg l)), ← mkList (← tys.mapM trTy))
 
+/-- The constructor `T::C` (or the struct `S`) of a name path: the type, its entry in the
+    table and the index of the constructor. -/
+def trCtor (stx : Syntax) (p : NamePathParts) : TrM (String × TypeInfo × Nat) := do
+  let T := identStr p.head
+  let some ti := (← read).table.findType? T
+    | throwErrorAt p.head "'{T}' is not a type (calls and function pointers are \
+        only allowed as the right-hand side of an assignment)"
+  if ti.external then throwErrorAt p.head "the constructors of '{T}' are not known"
+  let n ← match p.name with
+    | none =>
+      unless ti.ctors.size == 1 && ti.ctors[0]! == none do
+        throwErrorAt stx "'{T}' is not a struct: expected '{T}::C'"
+      pure 0
+    | some c =>
+      let cn := identStr c
+      match ti.ctors.findIdx? (· == some cn) with
+      | some n => pure n
+      | none => throwErrorAt c "'{T}' has no constructor '{cn}'"
+  return (T, ti, n)
+
+/-- A place, as its variable and its projections. -/
+partial def trPlaceAux (stx : Syntax) : TrM (Term × Array Term) := do
+  let stx := unchoice stx
+  let k := stx.getKind
+  if k == ``placeVar then
+    let x := identStr stx[0]
+    if let some vs := (← read).vars then
+      unless vs.contains x do throwErrorAt stx "unknown variable '{x}'"
+    return (quote x, #[])
+  if k == ``placeOut then return (← `(outVar), #[])
+  if k == ``placeParen then return ← trPlaceAux stx[1]
+  if k == ``placeDeref then
+    let (x, ps) ← trPlaceAux stx[1]
+    return (x, ps.push (← `(Proj.deref)))
+  if k == ``placeConsField then
+    let (x, ps) ← trPlaceAux stx[1]
+    let p : NamePathParts :=
+      { head := stx[3]
+        generics := none
+        name := if stx[4].getNumArgs == 0 then none else some stx[4][1]
+        args := none }
+    let (T, ti, n) ← trCtor stx p
+    let some f := stx[7][0].getAtomVal.toNat? | throwErrorAt stx[7] "expected a field index"
+    unless f < ti.fieldNames[n]!.size do
+      throwErrorAt stx[7] "the constructor has {ti.fieldNames[n]!.size} fields"
+    return (x, ps.push (← `(Proj.consField $(quote T) $(quote n) $(quote f))))
+  if k == ``placeField then
+    let (x, ps) ← trPlaceAux stx[0]
+    let some n := stx[2][0].getAtomVal.toNat? | throwErrorAt stx[2] "expected a field index"
+    return (x, ps.push (← `(Proj.tupleField $(quote n))))
+  throwErrorAt stx "unexpected place syntax"
+
+def trPlace (stx : Syntax) : TrM Term := do
+  let (x, ps) ← trPlaceAux stx
+  `(Place.mk $x $(← mkList ps))
+
 mutual
 
 partial def trOp (stx : Syntax) : TrM Term := do
@@ -441,21 +476,7 @@ partial def trOp (stx : Syntax) : TrM Term := do
 /-- A name path in operand position: a constructor application. -/
 partial def trCons (stx : Syntax) : TrM Term := do
   let p := namePathParts stx
-  let T := identStr p.head
-  let some ti := (← read).table.findType? T
-    | throwErrorAt p.head "'{T}' is not a type (calls and function pointers are \
-        only allowed as the right-hand side of an assignment)"
-  if ti.external then throwErrorAt p.head "the constructors of '{T}' are not known"
-  let n ← match p.name with
-    | none =>
-      unless ti.ctors.size == 1 && ti.ctors[0]! == none do
-        throwErrorAt stx "'{T}' is not a struct: expected '{T}::C'"
-      pure 0
-    | some c =>
-      let cn := identStr c
-      match ti.ctors.findIdx? (· == some cn) with
-      | some n => pure n
-      | none => throwErrorAt c "'{T}' has no constructor '{cn}'"
+  let (T, ti, n) ← trCtor stx p
   let (_, τs) ← trGenerics stx s!"'{T}'" p.generics 0 ti.typeVars.size
   let ops := p.args.getD #[]
   let nFields := ti.fieldNames[n]!.size
@@ -890,11 +911,11 @@ def trTypeItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
         lifetimes := $(← mkList lfts)
         typeVars := $(← mkList tvs)
         constructors := $ctors
-        move := $move
-        copy := $copy
+        lifetimeConstraints := $(← mkList cs)
         forget := $forget
         call := $call
-        lifetimeConstraints := { c | c ∈ $(← mkList cs) } : TypeDecl })
+        move := $move
+        copy := $copy : TypeDecl })
 
 /-- Translate a function declaration. -/
 def trFunItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
@@ -918,7 +939,7 @@ def trFunItem (stx : Syntax) (ext : Option (Name × Term)) : TrM Term := do
     let sig ← withReader (fun s => { s with freeLfts := some fi.lifetimes.toList }) do
       let ins ← inputsStx.mapM fun i => do `(($(quote (identStr i[0])), $(← trTy i[2])))
       checkNodup "input" (inputsStx.map (·[0])) (inputsStx.map (identStr ·[0]))
-      let out ← if outStx.getNumArgs == 0 then `(Value.tuple []) else trTy outStx[1]
+      let out ← if outStx.getNumArgs == 0 then `(Ty.tuple []) else trTy outStx[1]
       let cs ← (wheres.filter (·.getKind == ``bcLftConstraint)).mapM trLftConstraint
       pure (ins, out, cs)
     let (ins, out, cs) := sig
@@ -986,7 +1007,7 @@ def elabCrate : CommandElab := fun stx => do
       if it.getKind == ``itemExternFn then
         let f := identStr (itemName it)
         fields := fields.push (← `(Lean.Parser.Command.structSimpleBinder|
-          $(mkIdent (externalsFieldName f "locals")):ident : List (String × BorrowCheck.BC.Value)))
+          $(mkIdent (externalsFieldName f "locals")):ident : List (String × BorrowCheck.BC.Ty)))
         fields := fields.push (← `(Lean.Parser.Command.structSimpleBinder|
           $(mkIdent (externalsFieldName f "body")):ident : BorrowCheck.BC.Block))
       else if it.getKind == ``itemExternType then

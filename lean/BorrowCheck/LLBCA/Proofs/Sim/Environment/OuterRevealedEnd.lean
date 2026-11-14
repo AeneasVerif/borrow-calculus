@@ -30,7 +30,7 @@ private theorem toBC_set_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lf
       (List.getElem?_eq_some_iff.mp hget).2]
     simpa [(List.getElem?_eq_some_iff.mp hget).2] using hsub
   · simp only [List.getElem_map, List.getElem_set_ne (Ne.symm hji)]
-    exact .refl rfl
+    exact .reflOld rfl
 
 /-- **Subtyping congruence along a write.** Replacing the node at `P` by one whose BC view is
     below the old one, at every shared loan index, gives a value whose BC view is below the old
@@ -52,11 +52,13 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | pinnedMutBorrow hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
       intro Α
       simp only [Value.toBC]
-      exact .refl rfl
+      exact .reflOld rfl
   | derefBox hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) hsub
@@ -68,7 +70,7 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       have hb := ih (hread.after_child rfl) hsub
       intro Α
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hb _)
+      exact .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl) (hb _)
   | @ifThenElse source new target v v' s b τ_i_0 τ P Q hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) hsub
@@ -76,16 +78,16 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       cases b with
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, if_false]
-          exact .ifThenElse rfl rfl (.refl rfl) (hb Α)
+          exact .ifThenElse rfl rfl (.reflOld rfl) (hb Α)
       | true =>
           simp only [Value.toBC, if_true]
-          exact .ifThenElse rfl rfl (hb Α) (.refl rfl)
+          exact .ifThenElse rfl rfl (hb Α) (.reflOld rfl)
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) hsub
       intro Α
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.refl rfl) (hb Α)
+      exact .mutLoan rfl rfl (.reflOld rfl) (hb Α)
   | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) hsub
@@ -94,7 +96,7 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       | false => simpa only [Value.toBC] using hb Α
       | true =>
           simp only [Value.toBC]
-          exact .shrLoan rfl rfl (.refl rfl) (hb _)
+          exact .shrLoanOld rfl rfl (.reflOld rfl) (hb _)
   | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) hsub
@@ -102,17 +104,17 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       cases res with
       | false =>
           cases vis with
-          | false => simp only [Value.toBC]; exact .refl rfl
-          | true => simp only [Value.toBC]; exact .refl rfl
+          | false => simp only [Value.toBC]; exact .reflOld rfl
+          | true => simp only [Value.toBC]; exact .reflOld rfl
       | true =>
           simp only [Value.toBC]
-          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hb _) (.refl rfl)
+          exact .resLoan rfl rfl (.reflOld rfl) (.reflOld rfl) (.reflOld rfl) (hb _) (.reflOld rfl)
   | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
       subst_vars
       intro Α
       cases vis with
-      | false => simp only [Value.toBC]; exact .refl rfl
-      | true => simp only [Value.toBC]; exact .refl rfl
+      | false => simp only [Value.toBC]; exact .reflOld rfl
+      | true => simp only [Value.toBC]; exact .reflOld rfl
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
@@ -127,13 +129,13 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       cases cons with
       | false =>
           cases αs with
-          | none => simp only [Value.toBC]; exact .refl rfl
+          | none => simp only [Value.toBC]; exact .reflOld rfl
           | some hdr =>
               obtain ⟨αs, θ₀⟩ := hdr
-              simp only [Value.toBC]; exact .refl rfl
+              simp only [Value.toBC]; exact .reflOld rfl
       | true =>
           simp only [Value.toBC]
-          exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
+          exact .cons rfl rfl rfl (fun _ _ => .reflOld rfl) (by simp)
             (toBC_set_subtype hget (hb Α))
 
 /-- **Forgettability through a write below** (Forgettable-Subtype after `Write.toBC_subtype`). -/
@@ -151,14 +153,14 @@ theorem BC.Forgettable.write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx
     forgettability of the latest view itself is Forgettable-MutableLoan's premise). -/
 theorem BC.Forgettable.giveBack {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {source target new : Value} {P : PathElems}
-    {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hf : BC.Forgettable D Δ Γ Α inside source.toBC)
     (hread : Read source P (.mutLoan true ℓ α₀ α τ_f τs)) (hwrite : Write source P new target)
     (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC (latestFuture τ_f τs)) :
     BC.Forgettable D Δ Γ Α inside target.toBC :=
   BC.Forgettable.write hf hwrite hread fun Α => by
     simp only [Value.toBC]
-    exact .mutLoanRight (α := some α) rfl (by simp [BC.LftVar.ofOpt]) (hsub Α)
+    exact .mutLoanRightOld (α := some α) rfl (by simp [BC.LftVar.ofOpt]) (hsub Α)
 
 /-! ## `outer_revealed_covered` across one write of the lifetime-ending phase -/
 
@@ -232,7 +234,7 @@ theorem Write.mutBorrowId_cons {y nv x : Value} {e : PathElem} {S : PathElems}
   cases h with
   | base hP _ => cases hP
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
     | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.mutBorrowId]
 
 /-- Forward through a write, a node at a path not extending the written one, or (`hswap`) at any
@@ -281,7 +283,7 @@ theorem Write.escKind_cons {y nv x : Value} {e : PathElem} {S : PathElems}
   cases h with
   | base hP _ => cases hP
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
     | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.escKind]
 
 /-- Back through a write of `nv` over `n`, the escape status of a node at a path not extending the
@@ -314,7 +316,7 @@ theorem Write.forgettable_pre {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
 /-- Forward through a write, a node at a path that does not strictly extend the written one has
     an image at the same path, whose BC view keeps `Q` when the writes at and below an
     ancestor-or-self of the written path carry `Q`. -/
-theorem Write.read_fwd_not_below {Q : BC.Value → Prop} {v v' nv w : Value} {P R : PathElems}
+theorem Write.read_fwd_not_below {Q : BC.Ty → Prop} {v v' nv w : Value} {P R : PathElems}
     (hw : Write v P nv v')
     (hpre : ∀ T x x', P = R ++ T → Read v R x → Write x T nv x' → Q x.toBC → Q x'.toBC)
     (hR : ∀ e S, R ≠ P ++ e :: S) (hrw : Read v R w) (hq : Q w.toBC) :

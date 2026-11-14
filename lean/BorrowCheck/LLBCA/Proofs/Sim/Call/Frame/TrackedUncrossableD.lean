@@ -62,10 +62,10 @@ theorem Env.TrackedUncrossableD.of_pointwise {L Φ L' Φ' : Nat → Finset Lifet
     (hback : ∀ (k j : Nat) (x : String) (v' : Value), Call.Env.outOffset (k + 1) Ω ≤ j →
       Ω'.bindings[j]? = some (.named x, v') →
       ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-        (τ_p_0 τ_p : BC.Value) (w : Value), Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        (τ_p_0 τ_p : BC.Ty) (w : Value), Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
         Env.TrackedAtD L' Φ' k α₀ α → v'.CrossableD D S →
         ∃ (v : Value) (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
-          (τ₁ τ₂ : BC.Value) (w₀ : Value), Ω.bindings[j]? = some (.named x, v) ∧
+          (τ₁ τ₂ : BC.Ty) (w₀ : Value), Ω.bindings[j]? = some (.named x, v) ∧
           Read v S₀ (.mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀) ∧ Env.TrackedAtD L Φ k α₀' α' ∧
           v.CrossableD D S₀) :
     Env.TrackedUncrossableD D L' Φ' Ω' := by
@@ -225,7 +225,7 @@ theorem Env.OuterLoansLandedD.outFrames {Φ : Nat → Finset Lifetime} {Ω : Env
     transport across a step keeping the outer frames). -/
 theorem Env.TrackedUncrossableD.of_depth0_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env}
     (h₀ : ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Ω.OutsideCurFrame π → Ω.bindings[π.pos]? = some (.named x, root) →
       Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Env.TrackedAtD L Φ 0 α₀ α →
       ¬ root.CrossableD D π.projs)

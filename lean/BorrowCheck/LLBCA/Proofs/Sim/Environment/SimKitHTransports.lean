@@ -139,7 +139,7 @@ theorem Env.noPmbDeref_of_visible {Ω : Env} {π : Path} {x : String} {root : Va
     (hbr : Ω.bindings[π.pos]? = some (BC.Binder.named x, root))
     (hvr : root.VisibleAlong π.projs) :
     ¬ ∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-      (τ_p_0 τ_p τ_c : BC.Value) (c : Value), π.projs = R ++ .deref :: S ∧
+      (τ_p_0 τ_p τ_c : BC.Ty) (c : Value), π.projs = R ++ .deref :: S ∧
       EnvRead Ω ⟨π.pos, R⟩ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c c) := by
   rintro ⟨R, S, ℓ, α₀, β, τ_p_0, τ_p, τ_c, c, hP, hR⟩
   obtain ⟨b', v', hb', hrd⟩ := EnvRead.iff_bindings.mp hR

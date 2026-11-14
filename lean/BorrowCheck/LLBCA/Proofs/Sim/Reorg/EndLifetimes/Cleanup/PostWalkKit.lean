@@ -39,7 +39,7 @@ def Env.LandingSlot (Ω₀ Ω : Env) (i : Nat) (P : PathElems) (α₀ : Lifetime
     no forgettability source. It subsumes `Env.WrapArrivalTrigger` (argued, R27.37 §2.3). -/
 def Env.LandingTrigger (Ω₀ Ω : Env) : Prop :=
   ∃ (i : Nat) (P : PathElems) (α₀ : Lifetime) (S : PathElems) (x : String) (root : Value)
-    (ℓ : LoanId) (a₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (ℓ : LoanId) (a₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Env.LandingSlot Ω₀ Ω i P α₀ ∧ Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong P ∧ ¬ root.InArlArbContent P ∧
     Read root (P ++ S) (.mutBorrow ℓ a₀ (some a) τ_p_0 τ_p w) ∧ root.ForgetFreeAlong (P ++ S)
@@ -48,7 +48,7 @@ def Env.LandingTrigger (Ω₀ Ω : Env) : Prop :=
 
 /-- The measures of a folded value with a rewritten field, from the field's. -/
 theorem Value.counts_adt_set {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {k : Nat} (hk : k < vs.length) {f' : Value} :
     (f'.rlFreeCount ≤ vs[k].rlFreeCount →
       (Value.adt T n false h τs' (vs.set k f') ηs ζ φ).rlFreeCount ≤
@@ -139,7 +139,7 @@ theorem Value.RaiseWrap.lex_lt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     (the anchor is reached along a folded spine, off a `⊥` and off a VML; a folded value is no
     live reservation, so the write is additive for `Value.rlFreeCount`). -/
 theorem Env.walkWrite_lex_lt {Ω : Env} {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {hd hd' : Option AdtHeader} {τs τs' : List BC.Value}
+    {Q : PathElems} {T : String} {n : Nat} {hd hd' : Option AdtHeader} {τs τs' : List BC.Ty}
     {vs vs' : List Value} {ηs ηs' : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false hd τs vs ηs ζ φ))
@@ -222,10 +222,10 @@ theorem Env.walkWrite_lex_lt {Ω : Env} {i : Nat} {x : String} {root out : Value
 theorem Env.postWalk_progress_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
     (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω true)
     (hd : Env.AnonDroppable D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω)
@@ -255,10 +255,10 @@ theorem Env.postWalk_progress_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
 theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
     (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω true)
     (hd : Env.AnonDroppable D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω)
@@ -314,7 +314,7 @@ def Env.WalkStable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (K : Env �
 /-- A node whose only children are its fields, `k` rewritten: a pinned mutable borrow below it is
     one of the source or one of the new field. -/
 theorem Value.PmbAnchorsHiddenG.raiseField {G : Lifetime → Prop} {Kc : BC.LftCtx} {T : String}
-    {n : Nat} {cons : Bool} {h h' : Option AdtHeader} {τs τs' : List BC.Value} {vs : List Value}
+    {n : Nat} {cons : Bool} {h h' : Option AdtHeader} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
     {f' : Value} (hK : Value.PmbAnchorsHiddenG G Kc (.adt T n cons h τs vs ηs ζ φ))
     (hf : Value.PmbAnchorsHiddenG G Kc f') :
@@ -339,7 +339,7 @@ theorem Value.PmbAnchorsHiddenG.raiseField {G : Lifetime → Prop} {Kc : BC.LftC
 
 /-- `phi_fold_exists` of a folded value with a rewritten field and a raised header. -/
 theorem Value.PhiFoldExistsV.raiseField {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option AdtHeader} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {h h' : Option AdtHeader} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {f' : Value}
     (hK : Value.PhiFoldExistsV (.adt T n cons h τs vs ηs ζ φ)) (hf : Value.PhiFoldExistsV f') :
     Value.PhiFoldExistsV (.adt T n cons h' τs' (vs.set k f') ηs ζ φ) := by
@@ -390,7 +390,7 @@ theorem Value.WrapLeaf.node_childAt (lf : Value.WrapLeaf) (hw : lf.Keeps) (c : V
 
 /-- The leaf node of a raise is no pinned mutable borrow. -/
 theorem Value.WrapLeaf.node_ne_pinned (lf : Value.WrapLeaf) (c : Value) {ℓ : LoanId}
-    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value}
+    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u : Value}
     (he : lf.node c = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) : False := by
   cases lf with
   | bot τ_b => cases he
@@ -399,7 +399,7 @@ theorem Value.WrapLeaf.node_ne_pinned (lf : Value.WrapLeaf) (c : Value) {ℓ : L
 
 /-- The leaf node of a raise is no folded value. -/
 theorem Value.WrapLeaf.node_ne_adt (lf : Value.WrapLeaf) (c : Value) {T : String} {n : Nat}
-    {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (he : lf.node c = .adt T n cons hdr τs vs ηs ζ φ) : False := by
   cases lf with
@@ -563,10 +563,10 @@ theorem Env.ExitKitRest.walkStable (Δ : TyVarCtx) (Γ : BC.LftCtx) :
 theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
     (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω true)
     (hd : Env.AnonDroppable D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω)
@@ -583,7 +583,7 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
     (hsrc : Env.SourceAt D Δ (Env.hctx Γ Ω₀) (Env.hctx Γ Ω₀) (Alpha.filter (· ∉ Ω₀.hidden)) S
       Ω_b)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω₀.curFrame.bindings[pos]? = some (.named x, v) →
-      v.Endable D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) → pos ∈ S) :
+      v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω₀) → pos ∈ S) :
     ∃ Ω_w, Reorg D Δ (Γ.endLifetimes Alpha) Ω (Γ.endLifetimes Alpha) Ω_w ∧
       Env.SimInvariantPending D Δ (Γ.endLifetimes Alpha) Ω_w ∧ Ω_w.toBC = Ω.toBC ∧
       (∀ Γ₀ : BC.LftCtx, (∀ b ∈ Ω.bindings, ∀ {P name w},

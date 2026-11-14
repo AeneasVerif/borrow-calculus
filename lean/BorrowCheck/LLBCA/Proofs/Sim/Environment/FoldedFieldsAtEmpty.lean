@@ -22,12 +22,12 @@ namespace BorrowCheck.LLBCA
     fields typed at the empty set. -/
 def Value.FoldedFieldsAtEmpty (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) :
     Prop :=
-  ∀ (P : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
+  ∀ (P : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
     (T_d : BC.TypeDecl),
     Read v P (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) → D.HasTypeDecl T T_d →
-    ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-      HasType D Δ (Γ.kill ζ) ∅ vs[k] (T_d.fieldTypes n αs τs (ηs.map some))[k]
+    ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      HasType D Δ (Γ.killOpt ζ) ∅ vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
 
 /-- **`folded_fields_at_empty` of an environment** (R10.3): carried beside the sim carry, not a
     `sim_inv` field. -/
@@ -38,11 +38,11 @@ def Env.FoldedFieldsAtEmpty (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (h
 
 /-- The folded-field typing at one node. -/
 def Value.FoldedFieldsLocal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (u : Value) : Prop :=
-  ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value)
+  ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty)
     (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (T_d : BC.TypeDecl),
     u = .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ → D.HasTypeDecl T T_d →
-    ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-      HasType D Δ (Γ.kill ζ) ∅ vs[k] (T_d.fieldTypes n αs τs (ηs.map some))[k]
+    ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      HasType D Δ (Γ.killOpt ζ) ∅ vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
 
 section
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -139,13 +139,13 @@ theorem Value.FoldedFieldsAtEmpty.write_toBC {v v' nv old : Value} {P : PathElem
 
 /-- A node that is not a folded ADT value with a header. -/
 def Value.NotFoldedHd (x : Value) : Prop :=
-  ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value)
+  ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty)
     (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     x ≠ .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ
 
 /-- A write strictly below a node keeps its folded header. -/
 theorem Write.adtFalse_inv {x x' nv : Value} {e : PathElem} {P : PathElems} {T : String}
-    {n : Nat} {hd : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hw : Write x (e :: P) nv x') (hx' : x' = .adt T n false hd τs vs ηs ζ φ) :
     ∃ vs₀, x = .adt T n false hd τs vs₀ ηs ζ φ := by
@@ -289,12 +289,12 @@ theorem Value.FoldedFieldsAtEmpty.write_spine {act : Bool} {v v' nv : Value} {P 
 /-- A folded value whose field `k` is replaced by a value typed at the empty set keeps the
     folded-field typing. -/
 theorem Value.FoldedFieldsLocal.set {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {j : Nat} {f' : Value}
     (h : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).FoldedFieldsLocal D Δ Γ)
     (hf : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hj : j < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        HasType D Δ (Γ.kill ζ) ∅ f' (T_d.fieldTypes n αs τs (ηs.map some))[j]) :
+      ∀ (hj : j < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        HasType D Δ (Γ.killOpt ζ) ∅ f' (T_d.fieldTypesExists n αs τs (ηs.map some))[j]) :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set j f') ηs ζ φ).FoldedFieldsLocal D Δ Γ := by
   intro T' n' αs' θ₀' τs' vs' ηs' ζ' φ' T_d he hT k hk hk'
   cases he
@@ -331,7 +331,7 @@ theorem Env.FoldedFieldsAtEmpty.binding {Ω : Env} {i : Nat} {b : Binder} {root 
 /-- A folded value well formed at the empty index has its fields typed at the empty index
     (R9.1 (a)). -/
 theorem Value.WellFormed.foldedFieldsLocal {ad : Bool} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ ∅ ad) :
     (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).FoldedFieldsLocal D Δ Γ := by
@@ -358,15 +358,15 @@ theorem Value.FoldedFieldsAtEmpty.of_children {v : Value} (hv : v.NotFoldedHd)
     by a value satisfying `folded_fields_at_empty` and typed at the empty set against the field
     type. The BC view of the folded value is unchanged, so the enclosing folds keep their typing. -/
 theorem Value.FoldedFieldsAtEmpty.writeField {root out f' : Value} {Q₀ : PathElems} {T : String}
-    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (h : root.FoldedFieldsAtEmpty D Δ Γ)
     (hK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hwK : Write root Q₀ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
     (hk : k < vs.length) (hf' : f'.FoldedFieldsAtEmpty D Δ Γ)
     (hty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        HasType D Δ (Γ.kill ζ) ∅ f' (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        HasType D Δ (Γ.killOpt ζ) ∅ f' (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     out.FoldedFieldsAtEmpty D Δ Γ := by
   have hKf := h.read hK
   have hwf : Write (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) [.field k] f'
@@ -390,7 +390,7 @@ theorem Value.FoldedFieldsAtEmpty.writeField {root out f' : Value} {Q₀ : PathE
 /-- **NORM's new field keeps `folded_fields_at_empty`**: the borrow's current lifetime changes,
     along a loan spine (no folded ancestor). -/
 theorem Value.FoldedFieldsAtEmpty.norm_field {act : Bool} {f f' w : Value} {P : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (h : f.FoldedFieldsAtEmpty D Δ Γ) (hP : f.LoanSpineAlong act P)
     (hr : Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hw : Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f') : f'.FoldedFieldsAtEmpty D Δ Γ := by
@@ -407,7 +407,7 @@ theorem Value.FoldedFieldsAtEmpty.norm_field {act : Bool} {f f' w : Value} {P : 
 
 /-- **WRAP's new field keeps `folded_fields_at_empty`**: the wrapped node moves below a `⊥`,
     along a structural path (no folded ancestor). -/
-theorem Value.FoldedFieldsAtEmpty.wrap_field {f f' c : Value} {P : PathElems} {τ_b : BC.Value}
+theorem Value.FoldedFieldsAtEmpty.wrap_field {f f' c : Value} {P : PathElems} {τ_b : BC.Ty}
     (h : f.FoldedFieldsAtEmpty D Δ Γ) (hP : f.StructAlong P) (hr : Read f P c)
     (hw : Write f P (.bot (some c) τ_b) f') : f'.FoldedFieldsAtEmpty D Δ Γ := by
   refine h.write_spine (Value.StructAlong.loanSpine (act := false) P hP) hw

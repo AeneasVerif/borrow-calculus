@@ -131,7 +131,7 @@ theorem BlockSim.seqExit {D : BC.DeclCtx} {Ω Ω₁ : LLBC.Env} {k : Nat}
     yields the same function pointer, and the state stays related to the LLBC
     state after the operand evaluation. -/
 theorem EvalOp.sim_fnPtr {D : BC.DeclCtx} {S : State} {Ω Ω₀ : LLBC.Env} {op : BC.Operand}
-    {f : String} {τs : List BC.Value}
+    {f : String} {τs : List BC.Ty}
     (hinv : EnvInv D Ω ∧ S.Closed ∧ ∃ σ : IdSubst, Separated S.env Ω σ ∧
       ∀ n, EnvRel D S.heap Ω σ n S.env Ω)
     (hop : LLBC.EvalOp D Ω op (.fnPtr f τs) Ω₀) :
@@ -245,7 +245,7 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
           S_e.env = bs ++ .frame :: S.env := by
         cases hinit' with
-        | init _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
+        | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
       have hS₁ : S₁.env = bs ++ .frame :: S.env := by
         rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
       obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=
@@ -275,7 +275,7 @@ theorem EvalStmt.simulation_aux {D : BC.DeclCtx} {Ω : LLBC.Env} {k : Nat}
       obtain ⟨bs, hbs, hSe⟩ : ∃ bs : Env, (∀ e ∈ bs, e ≠ .frame) ∧
           S_e.env = bs ++ .frame :: S.env := by
         cases hinit' with
-        | init _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
+        | init _ _ _ _ _ _ _ _ _ _ _ _ halloc _ => exact AllocFrame.env halloc
       have hS₁ : S₁.env = bs ++ .frame :: S.env := by
         rw [EvalBlock.env_eq hblock _ _ rfl, hSe]
       obtain ⟨v_l, H₃, x_d, π, hev, hpop, hpl, hvc, hW, henv', hcl', σ', hsep', hrel'⟩ :=

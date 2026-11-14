@@ -97,7 +97,8 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_match_ref' ext, borrowChecks_match_ref_unused' ext, borrowChecks_impure' ext, borrowChecks_match_imm_reg' ext, borrowChecks_match_mut_reg' ext, borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_match_ref' ext, borrowChecks_match_ref_unused' ext, borrowChecks_impure' ext, borrowChecks_match_imm_reg' ext, borrowChecks_match_mut_reg' ext, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Borrowck.BorrowckPatEnum

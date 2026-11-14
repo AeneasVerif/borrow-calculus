@@ -1,14 +1,15 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
 private def CurrentReservedRoot (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (observer : Lifetime) (promise current : Value) (futureLifetime : Option Lifetime)
-    (future : Value) : Value → Prop
+    (observer : Lifetime) (promise current : Ty) (futureLifetime : Option Lifetime)
+    (future : Ty) : Ty → Prop
   | .resLoan α p c β f =>
       ∃ a b, α = LftVar.ofOpt a ∧ β = LftVar.ofOpt b ∧
         ((¬ LftDead Γ a ∧ LftGe Γ a (some observer) ∧ LftLe Γ b futureLifetime ∧
@@ -24,7 +25,7 @@ private def CurrentReservedRoot (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 private theorem CurrentReservedRoot.backward
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
-    {promise current future source target : Value} {futureLifetime : Option Lifetime}
+    {promise current future source target : Ty} {futureLifetime : Option Lifetime}
     (h : SharedSubtype D Δ Γ source target) (hD : D.WellFormed)
     (ho : CurrentReservedRoot D Δ Γ observer promise current futureLifetime future target) :
     CurrentReservedRoot D Δ Γ observer promise current futureLifetime future source := by
@@ -55,7 +56,7 @@ private theorem CurrentReservedRoot.backward
       rcases ho with ho | ⟨hd, ho⟩
       · exact .inl ⟨fun hd => ho.1 (hd.leDead hα), .trans ho.2.1 hα,
           .trans hβ ho.2.2.1, fun hwp => hp.trans (ho.2.2.2.1 hwp),
-          .transRule (hc.shared_change_alpha ∅) ho.2.2.2.2.1, .transRule (hf.shared_change_alpha
+          SubtypeM.trans (hc.shared_change_alpha ∅) ho.2.2.2.2.1, SubtypeM.trans (hf.shared_change_alpha
               ∅) ho.2.2.2.2.2⟩
       · exact .inr ⟨hd.leDead hβ, ihf ho⟩
   | sharedResLoanActivate hs ht hd hp hf =>
@@ -95,12 +96,14 @@ private theorem CurrentReservedRoot.backward
   | mutBorrow hs ht | shrBorrow hs ht | resBorrow hs ht
   | resBorrowActivate hs ht | resBorrowRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
-  | adtStruct hs ht | sharedBot hs ht | bot hs ht _ =>
+  | adtStruct hs ht | sharedBot hs ht | bot hs ht _
+  | mutBorrowDeadRight hs ht | sharedMutBorrowDeadRight hs ht
+  | shrBorrowDeadRight hs ht | sharedShrBorrowDeadRight hs ht =>
       subst ht
       intro ho
       exact ho.elim
   | fnPtr _ _ _ hv₁ =>
-      obtain ⟨_, _, _, rfl⟩ := Value.eq_fnPtr_of_mapOptLifetimes hv₁
+      obtain ⟨_, _, _, rfl⟩ := Ty.eq_fnPtr_of_mapOptLifetimes hv₁
       exact fun ho => ho.elim
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
@@ -135,20 +138,20 @@ private theorem CurrentReservedRoot.backward
           .trans hβ ho.2.2.1, fun hwp =>
             (SubtypeM.toCompat hD hp ((ho.2.2.2.1 hwp).wf_bwd hD hwp)).symm.trans
               (ho.2.2.2.1 hwp),
-          .transRule (hc.shared_change_alpha ∅) ho.2.2.2.2.1, .transRule (hf.shared_change_alpha
+          SubtypeM.trans (hc.shared_change_alpha ∅) ho.2.2.2.2.1, SubtypeM.trans (hf.shared_change_alpha
               ∅) ho.2.2.2.2.2⟩
       · exact .inr ⟨hd.leDead hβ, ihf ho⟩
 theorem SharedSubtype.live_reserved_current
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β β' : Option Lifetime} {α' : Lifetime}
-    {p c f p' c' f' : Value}
+    {p c f p' c' f' : Ty}
     (h : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resLoan (some α') p' c' β' f')) (hD :
         D.WellFormed)
     (hα : LftLive Γ α') (hβ : ¬ LftDead Γ β) :
     LftGe Γ α (some α') ∧ LftLe Γ β β' ∧ (p'.WellFormed D Δ → Compat D p p') ∧
       SharedSubtype D Δ Γ c c' ∧ SharedSubtype D Δ Γ f f' := by
   have ho := CurrentReservedRoot.backward h hD ⟨some α', β', rfl, LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live hα, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live hα, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
   obtain ⟨a, b, ha, hb, ho⟩ := ho
   obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp ha
   obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp hb
@@ -157,38 +160,38 @@ theorem SharedSubtype.live_reserved_current
   · exact (hβ hd).elim
 
 theorem SharedSubtype.resBorrow_not_live_resLoan
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a' β' : Option LftVar} {τ τ' : Value}
-    {a : Lifetime} {b : Option Lifetime} {p c f : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a' β' : Option LftVar} {τ τ' : Ty}
+    {a : Lifetime} {b : Option Lifetime} {p c f : Ty}
     (h : SharedSubtype D Δ Γ (.resBorrow a' τ β' τ') (.resLoan (some a) p c b f)) (hD :
         D.WellFormed)
     (ha : LftLive Γ a) : False :=
   CurrentReservedRoot.backward h hD ⟨some a, b, rfl, LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live ha, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
 
 theorem SharedSubtype.live_reserved_mutLoan_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime}
-    {β b : Option Lifetime} {child p c f : Value}
+    {β b : Option Lifetime} {child p c f : Ty}
     (ha : LftLive Γ a)
     (h : SharedSubtype D Δ Γ (.mutLoan β child) (.resLoan (some a) p c b f)) (hD : D.WellFormed) :
     LftDead Γ β :=
   LftVar.exists_monadLift_iff.mp (CurrentReservedRoot.backward h hD ⟨some a, b, rfl,
     LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩).1
+    .inl ⟨fun hd => hd.not_live ha, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩).1
 
 theorem SharedSubtype.live_reserved_source
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Ty}
     {α : Lifetime} {β : Option Lifetime}
     (h : SharedSubtype D Δ Γ source (.resLoan (some α) p c β f)) (hD : D.WellFormed)
     (hα : LftLive Γ α) :
-    (∃ (a : Option Lifetime) (p c : Value) (b : Option Lifetime) (f : Value),
+    (∃ (a : Option Lifetime) (p c : Ty) (b : Option Lifetime) (f : Ty),
         source = .resLoan a p c b f) ∨
-      (∃ (a : Option Lifetime) (c : Value), source = .mutLoan a c) ∨
-      (∃ (a : Option Lifetime) (c : Value), source = .shrLoan a c) := by
+      (∃ (a : Option Lifetime) (c : Ty), source = .mutLoan a c) ∨
+      (∃ (a : Option Lifetime) (c : Ty), source = .shrLoan a c) := by
   have ho := CurrentReservedRoot.backward h hD ⟨some α, β, rfl, LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live hα, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live hα, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
   cases source with
   | symbolic => exact ho.elim
   | ifThenElse s a b => exact ho.elim
@@ -209,15 +212,15 @@ theorem SharedSubtype.live_reserved_source
     be found in `f₀`. -/
 theorem SharedSubtype.live_reserved_bound_future
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime} {b : BoundLft}
-    {β : Option Lifetime} {p₀ c₀ f₀ p c f : Value}
+    {β : Option Lifetime} {p₀ c₀ f₀ p c f : Ty}
     (h : SharedSubtype D Δ Γ (.resLoan (some (.bound b)) p₀ c₀ none f₀)
       (.resLoan (some a) p c β f)) (hD : D.WellFormed)
     (ha : LftLive Γ a) :
     SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c β f) := by
   obtain ⟨a', -, ha', -⟩ := CurrentReservedRoot.backward h hD ⟨some a, β, rfl,
     LftVar.monadLift_eq_ofOpt _,
-    .inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, fun _ => .refl rfl, .refl rfl,
-      .refl rfl⟩⟩
+    .inl ⟨fun hd => hd.not_live ha, .refl, .refl, fun _ => .refl, .refl,
+      .refl⟩⟩
   exact absurd ha'.symm LftVar.ofOpt_ne_some_bound
 
 end BorrowCheck.BC

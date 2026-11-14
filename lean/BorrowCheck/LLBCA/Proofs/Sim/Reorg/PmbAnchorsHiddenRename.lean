@@ -36,7 +36,8 @@ theorem Value.AnchorsHidden.rename (ρ : Lifetime → Lifetime) : ∀ {v : Value
   | .mutBorrow _ _ _ _ _ v, h => by
       simp only [Value.rename, Value.AnchorsHidden]
       exact Value.AnchorsHidden.rename ρ (v := v) h
-  | .deadMutBorrow .., _ => by simp only [Value.rename, Value.AnchorsHidden]
+  | .deadMutBorrow _ _ _ _ _ none, _ | .deadMutBorrow _ _ _ _ _ (some _), _ => by
+      simp only [Value.rename, Value.AnchorsHidden]
   | .cyclicMutLoan .., _ => by simp only [Value.rename, Value.AnchorsHidden]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h => by
       simp only [Value.rename, Value.AnchorsHidden]
@@ -54,7 +55,8 @@ theorem Value.AnchorsHidden.rename (ρ : Lifetime → Lifetime) : ∀ {v : Value
       simp only [Value.rename, Value.AnchorsHidden]
       exact Value.AnchorsHidden.rename ρ (v := v) h
   | .shrBorrow .., _ => by simp only [Value.rename, Value.AnchorsHidden]
-  | .deadShrBorrow .., _ => by simp only [Value.rename, Value.AnchorsHidden]
+  | .deadShrBorrow _ _ _ none, _ | .deadShrBorrow _ _ _ (some _), _ => by
+      simp only [Value.rename, Value.AnchorsHidden]
   | .resBorrow .., _ => by simp only [Value.rename, Value.AnchorsHidden]
   | .activatedResBorrow _ _ _ _ v, h => by
       simp only [Value.rename, Value.AnchorsHidden]
@@ -100,9 +102,9 @@ end
 /-- A renamed value is a pinned mutable borrow only if the value is one, with the renamed
     content. -/
 theorem Value.rename_eq_pinnedMutBorrow {ρ : Lifetime → Lifetime} {w : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value}
+    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u : Value}
     (h : w.rename ρ = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) :
-    ∃ (α₀' : Lifetime) (β' : Option Lifetime) (σ_p_0 σ_p σ_c : BC.Value) (u₀ : Value),
+    ∃ (α₀' : Lifetime) (β' : Option Lifetime) (σ_p_0 σ_p σ_c : BC.Ty) (u₀ : Value),
       w = .pinnedMutBorrow ℓ α₀' β' σ_p_0 σ_p σ_c u₀ ∧ u = u₀.rename ρ := by
   cases w with
   | pinnedMutBorrow ℓ' a b t₀ t t' u₀ =>
@@ -120,10 +122,13 @@ theorem Value.rename_eq_pinnedMutBorrow {ρ : Lifetime → Lifetime} {w : Value}
       cases o with
       | none => simp [Value.rename] at h
       | some => simp [Value.rename] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | fnPtr | ifThenElse => simp [Value.rename] at h
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none | some =>
+          simp [Value.rename] at h
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
+    | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+    | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.rename] at h
 
 /-- A renaming keeps the context-free form. -/
 theorem Value.PmbContentsHidden.rename (ρ : Lifetime → Lifetime) {v : Value}
@@ -149,7 +154,7 @@ theorem Env.PmbAnchorsHidden.rename {Γ Γ' : BC.LftCtx} {Ω : Env} (ρ : Lifeti
     renaming keeps it (`Env.PmbAnchorsHidden.rename`), and the unfolded constructor application
     has the fields of the renamed fold, no anchor, and fewer hidden lifetimes. -/
 theorem Env.PmbAnchorsHidden.unfold {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {π : Path} {T : String}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {ρ : Lifetime → Lifetime}
     (h : Env.PmbAnchorsHidden Γ Ω) (hval : Env.AllValidLifetimes Γ Ω)
     (hr : EnvRead Ω π (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ))
@@ -168,7 +173,7 @@ theorem Env.PmbAnchorsHidden.unfold {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {π : Pa
       simpa only [List.append_nil, List.nil_append, List.append_assoc] using hp
     exact (List.perm_append_right_iff _).mp h'
   refine hR.envWrite (Γ' := Γ') hw hrR ?_ hv.adt_fields
-    (fun _ => by simp only [Value.AnchorsDead]; exact fun h => ⟨.empty, h.2⟩)
+    (fun _ => by simp only [Value.AnchorsDead]; exact fun h => ⟨(.emptyDead rfl), h.2⟩)
   intro x hx
   rw [Env.hctx_live] at hx ⊢
   rcases Finset.mem_union.mp hx with hx | hx

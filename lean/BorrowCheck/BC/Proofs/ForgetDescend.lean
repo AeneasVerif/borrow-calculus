@@ -17,7 +17,7 @@ subtyping premise. -/
 
 /-- **Forgettability descends along the recursion of `Forgettable`** (R7.1 (a)). -/
 theorem Forgettable.descend {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
-    ∀ {u m : Value}, Value.ForgetAt u m → ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool},
+    ∀ {u m : Ty}, Ty.ForgetAt u m → ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool},
       u.WellFormed D Δ → Forgettable D Δ Γ Α inside u →
       ∃ (Α' : LftSet) (inside' : Bool), Forgettable D Δ Γ Α' inside' m := by
   intro u m h
@@ -27,32 +27,32 @@ theorem Forgettable.descend {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       intro Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (Value.WellFormed.box_iff.mp hw) hh
+      exact ih (Ty.WellFormed.box_iff.mp hw) hh
   | tuple hmem _ ih =>
       intro Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (Value.WellFormed.tuple_iff.mp hw _ hmem) (hh _ hmem)
+      exact ih (Ty.WellFormed.tuple_iff.mp hw _ hmem) (hh _ hmem)
   | cons hmem _ ih =>
       intro Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ hmem) (hh _ hmem)
+      exact ih ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hmem) (hh _ hmem)
   | mutBorrow _ ih =>
       intro Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hh.2
+      exact ih (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1 hh.2
   | mutLoan _ ih =>
       intro Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (Value.WellFormed.mutLoan_iff.mp hw).1 hh.2.1
+      exact ih (Ty.WellFormed.mutLoan_iff.mp hw).1 hh.2.1
   | shrLoan _ ih =>
       intro Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (Value.WellFormed.shrLoan_iff.mp hw).1 hh.2.1
+      exact ih (Ty.WellFormed.shrLoan_iff.mp hw).1 hh.2.1
 
 end BorrowCheck.BC
 

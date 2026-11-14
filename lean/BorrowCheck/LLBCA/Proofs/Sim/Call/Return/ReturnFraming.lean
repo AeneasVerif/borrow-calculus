@@ -82,7 +82,7 @@ private theorem call_outerFrozen {Γ : BC.LftCtx} {args held : List Value}
   have hsrc := houter x p.2 (by rw [Env.outFrames_consAnonList]; exact hmem)
   intro b hb'
   rcases Finset.mem_union.mp hb' with hb' | hb'
-  · rw [BC.Value.lifetimes_eq_of_skel hto.skel] at hb'
+  · rw [BC.Ty.lifetimes_eq_of_skel hto.skel] at hb'
     rcases Finset.mem_union.mp (hsrc (Finset.mem_union_left _ hb')) with hf | hf
     · exact Finset.mem_union_left _ hf
     · have hm₀ : b ∈ (Env.consAnonList args saved).hidden.toFinset ∩ p.2.toBC.lifetimes :=
@@ -104,7 +104,7 @@ private theorem mem_hidden_iff {a : Lifetime} {Ω : Env} :
 /-- The return value, widened and moved out of the callee's frame, carries no hidden lifetime
     that the callee's final environment did not have. -/
 theorem return_hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {Ω Ω_w Ω_r : Env} {i : Nat} {old out : Value} {τ : BC.Value}
+    {Λ : Finset LoanId} {Ω Ω_w Ω_r : Env} {i : Nat} {old out : Value} {τ : BC.Ty}
     (hread : EnvRead Ω ⟨i, []⟩ old) (hs : Subtype D Δ Γ Α Λ old out)
     (hw : EnvWrite Ω ⟨i, []⟩ out Ω_w) (hr : Ω_r = Ω_w.update i (.bot none τ)) :
     ∀ a ∈ (Env.consAnonList [out] Ω_r.popFrame).hidden, a ∈ Ω.hidden := by
@@ -135,7 +135,7 @@ theorem return_hidden_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α 
     subtyping that keeps its anchor pairs, is moved into a held binding, and the popped frame keeps
     every value as an anonymous binding. -/
 theorem return_anchors_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {Ω Ω_w Ω_r : Env} {i : Nat} {old out : Value} {τ : BC.Value}
+    {Λ : Finset LoanId} {Ω Ω_w Ω_r : Env} {i : Nat} {old out : Value} {τ : BC.Ty}
     (hread : EnvRead Ω ⟨i, []⟩ old) (hs : Subtype D Δ Γ Α Λ old out)
     (hw : EnvWrite Ω ⟨i, []⟩ out Ω_w) (hr : Ω_r = Ω_w.update i (.bot none τ)) :
     ∀ p ∈ Ω.anchors, p ∈ (Env.consAnonList [out] Ω_r.popFrame).anchors := by

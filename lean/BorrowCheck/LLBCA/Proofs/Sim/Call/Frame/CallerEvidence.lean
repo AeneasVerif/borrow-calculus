@@ -59,13 +59,13 @@ theorem Read.firstForgetSource_ce : ∀ {P : PathElems} {v u : Value}, Read v P 
     (`hob`, the trigger of `outer_revealed_covered`), has endable evidence in `Ξh`. -/
 theorem Env.ReorgInvariant.callerEvidence_ce {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r : BC.Env} (hri : Env.ReorgInvariant D Δ Γs Alpha Ω_r Ω)
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γs.killSet Alpha) Ω.hidden
-      (Env.hctx (Γs.killSet Alpha) Ω) Ω)
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) Ω.hidden
+      (Env.hctx (Γs.kill Alpha) Ω) Ω)
     {π : Path} {u : Value} (hn : EnvRead Ω π u) (hpos : Ω.curFrame.bindings.length ≤ π.pos)
     (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hob : ∀ x root, Ω.bindings[π.pos]? = some (BC.Binder.named x, root) →
       Read root π.projs u → ¬ root.VisibleAlong π.projs ∧
-        ((∃ a ∈ u.hardInitLfts, a ∉ (Γs.killSet Alpha).frozen ∧ a ∉ Ω.hidden) ∨
+        ((∃ a ∈ u.hardInitLfts, a ∉ (Γs.kill Alpha).frozen ∧ a ∉ Ω.hidden) ∨
           u.EscapedAt root π.projs)) :
     u.EndableEvidence D Δ (Env.hctx Γs Ω) (Env.hctx Γs Ω) (Alpha.filter (· ∉ Ω.hidden)) := by
   have hD := hri.wellFormed.declsWf
@@ -90,7 +90,7 @@ theorem Env.ReorgInvariant.callerEvidence_ce {Γs : BC.LftCtx} {Alpha : Finset L
           have hmemO : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings :=
             Env.mem_outFrames_bindings_iff.mpr ⟨pos, hpos, hget⟩
           by_cases hfp : ∃ Q₁ Q₂ w, Q = Q₁ ++ Q₂ ∧ Read root Q₁ w ∧
-              ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx (Γs.killSet Alpha) Ω) Α inside
+              ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx (Γs.kill Alpha) Ω) Α inside
                 w.toBC
           · obtain ⟨Q₁, Q₂, w, rfl, hw, Α, inside, hf⟩ := hfp
             obtain ⟨w', hw', hwu⟩ := Read.split hread
@@ -107,11 +107,12 @@ theorem Env.ReorgInvariant.callerEvidence_ce {Γs : BC.LftCtx} {Alpha : Finset L
             rcases Value.visibleBlocked_cases hyc hyv with
               ⟨name, rfl⟩ | htc | ⟨α₀', α', τ_f, τs, rfl⟩ |
                 ⟨ℓ', α₀', α', τ_p', vis, β₀, β, τ_f, τs, rfl⟩ |
-                ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ | ⟨τ, rfl⟩
+                ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ | ⟨τ, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ |
+                ⟨_, _, _, rfl⟩
             · obtain ⟨Α, hwfy⟩ := (hri.wellFormed.bindingsWf _ hmem).read hy hD
               obtain ⟨τ, -, hwc, -, hfz, -⟩ := hwfy
               have hend : c.Endable D Δ
-                  ((Env.hctx Γs Ω).killSet (Alpha.filter (· ∉ Ω.hidden))) :=
+                  ((Env.hctx Γs Ω).kill (Alpha.filter (· ∉ Ω.hidden))) :=
                 Value.Endable.of_wellFormed_frozen
                   (by rw [← hri.killSet_hidden, hri.groupH.killSet_frozen]) hwc hfz hri.groupH
               exact hri.read_evidenceH (henvAt hc) (.endable rfl hend) hcR'
@@ -133,6 +134,12 @@ theorem Env.ReorgInvariant.callerEvidence_ce {Γs : BC.LftCtx} {Alpha : Finset L
             · cases e with
               | bot => simp [Value.forgetSourceAt] at hfe
               | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hyc
+            · cases e with
+              | bot => simp [Value.forgetSourceAt] at hfe
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hyc
+            · cases e with
+              | bot => simp [Value.forgetSourceAt] at hfe
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hyc
           · obtain ⟨Q₁, e, Q₂, y, c, rfl, hy, hsrc, hcu⟩ := Read.firstForgetSource_ce hread hff
             have hc : Read root (Q₁ ++ [e]) c := hy.append
               (Read.cons_iff.mpr ⟨c, Value.childAt_of_forgetSourceAt hsrc, .base rfl rfl⟩)
@@ -150,13 +157,13 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.GiveBackLast_oft.facts_ce {Γ : BC.LftCtx} {Ω Ω' Ω₁ : Env} {π : Path} {nv : Value}
     (hgb : Env.GiveBackLast_oft D Δ Γ Ω Ω' Ω₁ π nv) :
     Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length ∧
-    (∀ {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value},
+    (∀ {α₀ α : Lifetime} {v : Value} {τ_f : BC.Ty} {τs : List BC.Ty},
       EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) → BC.LftDead Γ (some α₀)) ∧
-    (∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-      {τs : List BC.Value}, EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    (∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+      {τs : List BC.Ty}, EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ π_b v, EnvRead Ω π_b v ∧ v.mutBorrowId = some ℓ ∧ Path.Disjoint π_b π) ∧
     (∀ {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value},
+      {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty},
       EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) → BC.LftDead Γ (some α₀)) := by
   cases hgb with
   | mutBorrowKill _ hl _ _ _ hw₀ _ _ _ hw₁ =>
@@ -197,13 +204,13 @@ theorem Env.GiveBackLast_oft.facts_ce {Γ : BC.LftCtx} {Ω Ω' Ω₁ : Env} {π 
 theorem Env.GiveBackOpen_oft.evidence_ce {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' Ω₁ : Env} {Ω_r : BC.Env} {π : Path} {nv : Value}
     (hri : Env.ReorgInvariant D Δ Γs Alpha Ω_r Ω) (hfacts : Env.PhaseOuterFacts D Δ Γs Alpha Ω)
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γs.killSet Alpha) Ω.hidden
-      (Env.hctx (Γs.killSet Alpha) Ω) Ω)
-    (hop : Env.GiveBackOpen_oft D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω Ω' Ω₁ π nv)
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) Ω.hidden
+      (Env.hctx (Γs.kill Alpha) Ω) Ω)
+    (hop : Env.GiveBackOpen_oft D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω Ω' Ω₁ π nv)
     (hcaller : Ω'.curFrame.bindings.length ≤ π.pos) {n : Value} (hn : EnvRead Ω π n) :
     n.EndableEvidence D Δ (Env.hctx Γs Ω) (Env.hctx Γs Ω) (Alpha.filter (· ∉ Ω.hidden)) := by
   obtain ⟨-, hof, hC, -⟩ := hfacts
-  have hgb : Env.GiveBackLast_oft D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω Ω' Ω₁ π nv := by
+  have hgb : Env.GiveBackLast_oft D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω Ω' Ω₁ π nv := by
     cases hop with
     | virtualMutLoan hgb _ => exact hgb
     | cyclicMutLoan hgb _ => exact hgb
@@ -213,10 +220,10 @@ theorem Env.GiveBackOpen_oft.evidence_ce {Γs : BC.LftCtx} {Alpha : Finset Lifet
   have hpos : Ω.curFrame.bindings.length ≤ π.pos := hlen ▸ hcaller
   /- a dying initial lifetime is neither frozen nor hidden, and not at a visible caller path -/
   have hdying : ∀ {a : Lifetime}, a ∈ n.initLfts → a ∈ n.hardInitLfts →
-      BC.LftDead (Env.hctx (Γs.killSet Alpha) Ω) (some a) →
+      BC.LftDead (Env.hctx (Γs.kill Alpha) Ω) (some a) →
       ∀ x root, Ω.bindings[π.pos]? = some (BC.Binder.named x, root) → Read root π.projs n →
         ¬ root.VisibleAlong π.projs ∧
-          ((∃ a ∈ n.hardInitLfts, a ∉ (Γs.killSet Alpha).frozen ∧ a ∉ Ω.hidden) ∨
+          ((∃ a ∈ n.hardInitLfts, a ∉ (Γs.kill Alpha).frozen ∧ a ∉ Ω.hidden) ∨
             n.EscapedAt root π.projs) :=
     fun hai hah hd x root hget hrd => ⟨fun hvis => hd.not_live
       (hri.outer_visible_initLfts_live hof hpos hget hrd ⟨x, root, hget, hvis⟩ _ hai),

@@ -37,7 +37,7 @@ def Env.PdfStateNestResidue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω :
 /-- The residue hypothesis of the composed state-local discharge: every subject of
     `pinned_dead_forms` at `(Γ, Ω)` falling into `Env.PdfStateNestResidue` has its form. -/
 def Env.PdfStateNestResidues (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Env.PdfSubject Γ Ω π_b ℓ α₀ τ_p_0 τ_p w → Env.PdfStateNestResidue D Δ Γ Ω π_b →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
 
@@ -48,7 +48,7 @@ def Env.PdfStateNestResidues (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω 
     narrower residues `Env.PdfStateNestResidue`. -/
 theorem Env.PinnedDeadForms.of_endable_stateLocal_nested {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hcore : Env.CoreSimInvariant D Δ Γ [] Ω)
-    (hvf : Env.VarPayloadsFrozen Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hE : BC.Endable D Δ.toBC Γ Ω.toBC)
+    (hvf : Env.VarPayloadsFrozen Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hE : BC.Env.Endable D Δ.toBC Γ Ω.toBC)
     (hres : Env.PdfStateNestResidues D Δ Γ Ω) : Env.PinnedDeadForms D Δ Γ Ω := by
   intro π_b ℓ α₀ τ_p_0 τ_p w hr hp hh hn
   have hsub : Env.PdfSubject Γ Ω π_b ℓ α₀ τ_p_0 τ_p w := ⟨hr, hp, hh, hn⟩

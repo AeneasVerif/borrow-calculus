@@ -54,6 +54,10 @@ theorem Value.alphaAt_mono_ctx {Ξ Ξ' : LftCtx} (h : BC.Ctx.Le Ξ Ξ') (hl : Ξ
       | split <;> first | exact ih _ (Finset.insert_subset_insert _ hA) | exact ih _ hA
       | (split <;> first | exact ih _ hA | exact hA)
       | (rename_i o _; cases o <;> simp only [Value.alphaAt] <;> first | exact hA | exact ih _ hA)
+      | (rename_i o
+         cases o with
+         | none => exact hA
+         | some w => exact ih _ hA)
 
 /-- The index of a path grows along a weakening of the context that keeps the live lifetimes. -/
 theorem Env.alphaAt_mono_ctx {Ξ Ξ' : LftCtx} (h : BC.Ctx.Le Ξ Ξ') (hl : Ξ.live ⊆ Ξ'.live)
@@ -72,7 +76,7 @@ theorem Env.extend_live_subset_hctx (Γ : LftCtx) (Ω : Env) :
 theorem BC.Ctx.Le.mem_live_of_live {X Y : LftCtx} (h : BC.Ctx.Le X Y) {x : Lifetime}
     (hx : x ∈ Y.live) : x ∈ X.live := by
   by_contra hn
-  exact (h.lftDead (BC.LftDead.mem hn)).not_live hx
+  exact (h.lftDead (BC.LftDead.dead rfl hn)).not_live hx
 
 end BorrowCheck.LLBCA
 

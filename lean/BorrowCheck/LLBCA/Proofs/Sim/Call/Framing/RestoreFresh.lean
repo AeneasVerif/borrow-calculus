@@ -25,10 +25,10 @@ namespace BorrowCheck.LLBCA
 def Value.ContainerKillSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx)
     (F : Finset Lifetime) (root : Value) : Prop :=
   ∀ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     root.VisibleAlong Q₀ → Read root Q₀ y → y.IsContentContainer → y.childAt e = some c →
     Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ F →
-    HasType D Δ (G.kill (some α₀)) ∅ w τ_p
+    HasType D Δ (G.killOpt (some α₀)) ∅ w τ_p
 
 /-- Proof-only: below a typed container at a visible path of `root`, every node other than a
     mutable borrow, read along a path crossing no forgettability source, with a hard initial
@@ -139,6 +139,8 @@ theorem Value.FreshCovered.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.L
                 cases a with
                 | none | some => simp_all [Value.Stripped, Value.strictView]
         | bot o τ => cases o with | none | some => simp [Value.strictView] at hu'
+        | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+            cases o with | none | some => simp [Value.strictView] at hu'
         | _ => simp [Value.strictView] at hu'
   · exact (show r.RevealedCoveredF D Δ G F from h.2) |> fun h₂ => by
       intro Q₀' e R' y' c' u' hvis' hy' hct' hyc' hu' hfree' hmb' ⟨a, ha, haF⟩
@@ -187,16 +189,16 @@ theorem Value.VisibleAlong.forgetFreeAlong : ∀ {P : PathElems} {v : Value},
       obtain ⟨c, hc, hP⟩ := Value.visibleAlong_cons.mp h
       refine ⟨?_, fun c' hc' => ?_⟩
       · cases v with
-        | bot o τ => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.visibleChildAt]
+        | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.visibleChildAt]
         | resLoan res =>
             cases res with
             | false | true =>
                 cases e with
                 | deref | loan | cycle | bot | var | field | ifThenElse =>
                     simp_all [Value.visibleChildAt, Value.forgetSourceAt]
-        | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+        | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
-        | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+        | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
         | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.visibleChildAt, Value.forgetSourceAt]
       · obtain rfl : c' = c :=
           Option.some.inj (hc'.symm.trans (Value.childAt_of_visibleChildAt hc))
@@ -235,7 +237,7 @@ theorem Value.FreshCovered.write_beside {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC
     {y d : Value} (hQ : u'.VisibleAlong Q₀) (hy : Read u' Q₀ y) (hct : y.IsContentContainer)
     (hyd : y.childAt e = some d) (hn : ¬ P <+: Q₀ ++ e :: R) :
     (∀ ℓ α₀ α τ_p_0 τ_p w, Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ F →
-      HasType D Δ (G.kill (some α₀)) ∅ w τ_p) ∧
+      HasType D Δ (G.killOpt (some α₀)) ∅ w τ_p) ∧
     (∀ u, Read d R u → u'.ForgetFreeAlong (Q₀ ++ e :: R) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       (∃ a ∈ u.hardInitLfts, a ∈ F) →

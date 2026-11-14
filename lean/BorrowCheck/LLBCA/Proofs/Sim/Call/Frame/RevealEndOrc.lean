@@ -55,7 +55,7 @@ theorem Env.RevealPayload.write_orc {D : BC.DeclCtx} {Δ : TyVarCtx} {G Γk Θ :
 theorem Env.RevealPayload.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} {i : Nat} {root root' n n₁ nv v_c v'_c : Value}
     {P π_l : PathElems} {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_l : Lifetime}
-    {α'_l : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α'_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
     (hr : Read root P n) (hw : Write root P nv root')
     (hP : (∀ x r, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings → (Read r P n ∨ Read r P n₁) →

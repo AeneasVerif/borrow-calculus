@@ -26,9 +26,9 @@ def Env.EvidenceAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γv : BC.LftCtx) (Alpha 
 theorem Env.SimInvariant.evidenceAt_entry {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC) :
     Env.EvidenceAt D Δ Γ Γv Alpha Ω := by
-  have hE : Endable D Δ (Γ.killSet Alpha) Ω := Env.SimInvariant.endable_of_toBC (Ω := Ω)
+  have hE : Endable D Δ (Γ.kill Alpha) Ω := Env.SimInvariant.endable_of_toBC (Ω := Ω)
     (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup
     (by simpa [Env.consAnonList] using hinv.varFrozen) hall
   intro x v hp

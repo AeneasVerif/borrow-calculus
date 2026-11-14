@@ -109,7 +109,7 @@ theorem Env.PmbAnchorsHiddenIn.of_consAnon {K : LftCtx} {Ω : Env} {v : Value}
 theorem Env.SimKitH.pushPlain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {u : Value} (hk : Env.SimKitH D Δ Γ held Ω) (hu : u.hidden = [])
     (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value}, ¬ Read u P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+      {τ_p_0 τ_p : BC.Ty} {w : Value}, ¬ Read u P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hpfe : Value.PhiFoldExistsV u)
     (hpmb : Value.PmbAnchorsHidden (Env.hctx Γ (Env.consAnonList held Ω)) u) :
     Env.SimKitH D Δ Γ (u :: held) Ω := by
@@ -129,7 +129,7 @@ theorem Env.SimKitH.pushPlain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {he
     exact Env.prot_congr (Γ := ⟨Γ.frozen, Γ.frozen, ∅, fun _ h => h, fun c h => by simp at h⟩)
       (Γ' := ⟨Γ.frozen, Γ.frozen, ∅, fun _ h => h, fun c h => by simp at h⟩) rfl hHe hAe
   -- a subject of the target is a source subject at the next index
-  have hshift : ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value},
+  have hshift : ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead (Env.consAnon u (Env.consAnonList held Ω)) π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ∃ k P, π_b = ⟨k + 1, P⟩ ∧
         EnvRead (Env.consAnonList held Ω) ⟨k, P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
@@ -235,6 +235,12 @@ theorem Copy.phiFoldExists {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' 
       subst hv
       exact ih (h.child (e := .loan) rfl)
   | botSkip hv _ ih =>
+      subst hv
+      exact ih (h.child (e := .bot) rfl)
+  | deadMutBorrowSkip hv _ ih =>
+      subst hv
+      exact ih (h.child (e := .bot) rfl)
+  | deadShrBorrowSkip hv _ ih =>
       subst hv
       exact ih (h.child (e := .bot) rfl)
   | ifThenElseSkip hv _ ih =>

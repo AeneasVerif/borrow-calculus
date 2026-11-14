@@ -139,10 +139,11 @@ theorem Value.SpineFixed.childAt_ite_none_tuD {n n' : Value} (h : Value.SpineFix
   | inert _ hx =>
       cases n' with
       | ifThenElse => exact absurd (by simp [Value.FoldedSpineAlong]) (hx .ifThenElse)
-      | bot o => cases o with | none | some => rfl
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+      | bot o | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+          cases o with | none | some => rfl
+      | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-      | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
+      | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
       | activatedResLoan | cyclicResLoan | box | adt | fnPtr => rfl
   | ifThenElse => simp [Value.childAt] at hn
   | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | resLoan | activatedResLoan
@@ -168,7 +169,7 @@ theorem Value.FoldedSpineAlong.of_append_tuD : ∀ {A B : PathElems} {v : Value}
       exact Value.foldedSpineAlong_cons_iff.mpr ⟨hs, c, hc, Value.FoldedSpineAlong.of_append_tuD h'⟩
 
 /-- **A crossing walk stays on a folded spine.** -/
-theorem Value.StructAtD.spine_of_cross_tuD {x : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.spine_of_cross_tuD {x : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D false x τ P u) : x.FoldedSpineAlong P := by
   induction h with
   | nil => trivial
@@ -232,7 +233,7 @@ theorem Value.SpineFixed.holdsLiveRes_iff_tuD {n n' : Value} (h : Value.SpineFix
   | box | mutBorrow | tuple | adt | activatedResLoan | activatedResBorrow => exact Iff.rfl
 
 /-- **A walk along a folded spine is a walk of the related node.** -/
-theorem Value.StructAtD.spineFixed_tuD {lt : Bool} {n : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.spineFixed_tuD {lt : Bool} {n : Value} {τ u : BC.Ty} {P : PathElems}
     (hw : Value.StructAtD D lt n τ P u) :
     ∀ {n' : Value}, Value.SpineFixed n n' → n.FoldedSpineAlong P →
       Value.StructAtD D lt n' τ P u := by
@@ -323,7 +324,7 @@ theorem Value.StructAtD.spineFixed_tuD {lt : Bool} {n : Value} {τ u : BC.Value}
             (ih (hrel k hi (hlen ▸ hi)) hsP)
 
 /-- **A typing anchor corresponds**, its node related. -/
-theorem Value.TypeAnchor.spineFixed_tuD {v v' x : Value} {Q : PathElems} {τ : BC.Value}
+theorem Value.TypeAnchor.spineFixed_tuD {v v' x : Value} {Q : PathElems} {τ : BC.Ty}
     (h : Value.SpineFixed v v') (ha : v.TypeAnchor D Q x τ) :
     ∃ x', v'.TypeAnchor D Q x' τ ∧ Value.SpineFixed x x' := by
   obtain ⟨Z, hsp, hrQ, hcase⟩ := ha

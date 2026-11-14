@@ -32,16 +32,16 @@ namespace BorrowCheck.LLBCA
 variable {D : BC.DeclCtx}
 
 /-- No folded spine passes a virtual mutable loan. -/
-theorem Value.virtualMutLoan_not_spine_ws {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value}
-    {τs : List BC.Value} {e : PathElem} {Y : PathElems} :
+theorem Value.virtualMutLoan_not_spine_ws {α₀ α : Lifetime} {v : Value} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {e : PathElem} {Y : PathElems} :
     ¬ (Value.virtualMutLoan α₀ α v τ_f τs).FoldedSpineAlong (e :: Y) := by
   cases e with
   | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong]
 
 /-- No crossing walk passes a virtual mutable loan (F4: the value-level loan step asks a node
     folded spines pass). -/
-theorem Value.virtualMutLoan_not_cross_ws {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value}
-    {τs : List BC.Value} {τ u : BC.Value} {e : PathElem} {Y : PathElems} :
+theorem Value.virtualMutLoan_not_cross_ws {α₀ α : Lifetime} {v : Value} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {τ u : BC.Ty} {e : PathElem} {Y : PathElems} :
     ¬ Value.StructAtD D false (.virtualMutLoan α₀ α v τ_f τs) τ (e :: Y) u := by
   intro h
   generalize hx : Value.virtualMutLoan α₀ α v τ_f τs = x at h
@@ -76,7 +76,7 @@ theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π
     {ρ : Lifetime} {N : Value} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π N)
     (hw : EnvWrite Ω π (.virtualMutLoan ρ ρ N N.toBC []) Ω')
     (hρ : (∀ k, ρ ∈ Φ k) ∨ ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (Tau : String)
-      (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S ∧ EnvRead Ω ⟨π.pos, Q⟩ (.adt Tau n false αs τs υs ηs ζ φ) ∧
         ρ ∈ ηs) :
@@ -133,7 +133,7 @@ theorem Value.CrossableD.write_back_loanChild {root root' x u c : Value} {W S : 
     (hw : Write root W x root') (hr : Read root W u) (hxc : x.childAt .loan = some c)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) := by
   rcases Value.CrossableD.write_back_tuD hw hr hc hm
@@ -160,8 +160,8 @@ theorem Value.CrossableD.write_back_loanChild {root root' x u c : Value} {W S : 
     loan of its own at its position. -/
 theorem Env.P3D.envWrite_resFalse {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     {b : Binder} {root out : Value} {W : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool} {τ_f : BC.Value}
-    {τs_l : List BC.Value} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    {α β : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool} {τ_f : BC.Ty}
+    {τs_l : List BC.Ty} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W (.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) out)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out))) :
     Env.P3D D L Φ (Ω.update i out) := by
@@ -198,7 +198,7 @@ theorem Env.PostWalkStepR.p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lif
     ARL itself is no hard loan, and elsewhere the loan and its landing are read back across the
     write. -/
 theorem Value.HardLoanAt.arlIns {E : Env} {root out N : Value} {W P : PathElems}
-    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value} {α₀ : Lifetime} (hr : Read root W N)
+    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty} {α₀ : Lifetime} (hr : Read root W N)
     (hw : Write root W (.activatedResLoan α' τ_p' τ_c' β' X N) out)
     (hl : out.HardLoanAt P α₀) :
     out.LandedAt D E P α₀ ∨
@@ -228,7 +228,7 @@ theorem Value.HardLoanAt.arlIns {E : Env} {root out N : Value} {W P : PathElems}
     vacuous. -/
 theorem Env.OuterLoansLandedD.update_arlIns {Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     {b : Binder} {root out N : Value} {W : PathElems} {α' β' : Option Lifetime}
-    {τ_p' τ_c' X : BC.Value} (h : Env.OuterLoansLandedD D Φ Ω)
+    {τ_p' τ_c' X : BC.Ty} (h : Env.OuterLoansLandedD D Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hr : Read root W N)
     (hw : Write root W (.activatedResLoan α' τ_p' τ_c' β' X N) out)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out))) :

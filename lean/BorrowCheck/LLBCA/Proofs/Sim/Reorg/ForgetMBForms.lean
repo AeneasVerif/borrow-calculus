@@ -65,9 +65,9 @@ theorem ForgetMB.forms {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.
     {v : Value} {Α Α' : BC.LftSet} {inside a : Bool}
     (hf : Forgettable D Δ K Α inside v) (hwf : v.WellFormed D Δ K Α' a)
     (hlive : ∀ η ∈ v.hidden, η ∈ K.live) (hanc : v.AnchorClosed K)
-    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ (K.kill α) ∅ w τ_p := by
+    HasType D Δ (K.killOpt α) ∅ w τ_p := by
   obtain ⟨_, _, hmb⟩ := ForgetMB.descend hD hf hwf hlive hanc hr
   exact (Forgettable.mutBorrow_inv hmb).1
 

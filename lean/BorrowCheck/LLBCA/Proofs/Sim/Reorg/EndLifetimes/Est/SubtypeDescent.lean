@@ -8,14 +8,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 
 The descent shared by `estBelow` (design v16 §6.6, (KS) relative) and NCD-pos (a)'s container
 case (§6.5, proof step 2): given `p ≤ σ` (trans-free) and a child `q` of `p`, the bound of `q` is
-a component of `σ` (`BC.Value.BoundStep`, reflexive-transitive), unless a forgettability cover
+a component of `σ` (`BC.Ty.BoundStep`, reflexive-transitive), unless a forgettability cover
 lies at `p` (Subtype-Bot, Subtype-MutableLoan-RightForget) or `q` is the current of a reserved
 loan activated on the left (ReservedLoan-Left).
 
-* `BC.Value.VisChild q p`: `q` is a child of `p` that LLBCα can read at a BC-visible position
+* `BC.Ty.VisChild q p`: `q` is a child of `p` that LLBCα can read at a BC-visible position
   (tuple components, box, mutable-borrow current, loan contents, reserved-loan current,
   constructor fields, conditional branches).
-* `BC.Value.BoundStep σ' σ`: `σ'` is a component of `σ` (the same constructors, the field types
+* `BC.Ty.BoundStep σ' σ`: `σ'` is a component of `σ` (the same constructors, the field types
   of a nominal ADT, and the BC views of a reserved borrow / loan as a mutable borrow / loan).
 * `BC.SubtypeTF.descend`: one step.
 
@@ -27,49 +27,49 @@ BC-only and body-independent.
 namespace BorrowCheck.BC
 
 /-- `q` is a child of `p` at a BC-visible LLBCα position. -/
-inductive Value.VisChild : Value → Value → Prop
-  | tuple {τs : List Value} {i : Nat} {τ : Value} : τs[i]? = some τ → Value.VisChild τ (.tuple τs)
-  | box {τ : Value} : Value.VisChild τ (.box τ)
-  | mutBorrowCur {β : Option LftVar} {τ_p τ_c : Value} : Value.VisChild τ_c (.mutBorrow β τ_p τ_c)
-  | mutLoan {β : Option LftVar} {τ : Value} : Value.VisChild τ (.mutLoan β τ)
-  | shrLoan {β : Option LftVar} {τ : Value} : Value.VisChild τ (.shrLoan β τ)
-  | resLoanCur {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-      Value.VisChild τ_c (.resLoan α τ_p τ_c β τ_f)
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {υ : Value} :
-      υs[k]? = some υ → Value.VisChild υ (.cons T n τs υs)
-  | ite0 {s : SymbolId} {τ₀ τ₁ : Value} : Value.VisChild τ₀ (.ifThenElse s τ₀ τ₁)
-  | ite1 {s : SymbolId} {τ₀ τ₁ : Value} : Value.VisChild τ₁ (.ifThenElse s τ₀ τ₁)
+inductive Ty.VisChild : Ty → Ty → Prop
+  | tuple {τs : List Ty} {i : Nat} {τ : Ty} : τs[i]? = some τ → Ty.VisChild τ (.tuple τs)
+  | box {τ : Ty} : Ty.VisChild τ (.box τ)
+  | mutBorrowCur {β : Option LftVar} {τ_p τ_c : Ty} : Ty.VisChild τ_c (.mutBorrow β τ_p τ_c)
+  | mutLoan {β : Option LftVar} {τ : Ty} : Ty.VisChild τ (.mutLoan β τ)
+  | shrLoan {β : Option LftVar} {τ : Ty} : Ty.VisChild τ (.shrLoan β τ)
+  | resLoanCur {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+      Ty.VisChild τ_c (.resLoan α τ_p τ_c β τ_f)
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {υ : Ty} :
+      υs[k]? = some υ → Ty.VisChild υ (.cons T n τs υs)
+  | ite0 {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.VisChild τ₀ (.ifThenElse s τ₀ τ₁)
+  | ite1 {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.VisChild τ₁ (.ifThenElse s τ₀ τ₁)
 
 /-- `σ'` is an immediate component of the bound `σ`. -/
-inductive Value.BoundStep (D : DeclCtx) : Value → Value → Prop
-  | vis {σ' σ : Value} : Value.VisChild σ' σ → Value.BoundStep D σ' σ
-  | resLoanFut {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-      Value.BoundStep D τ_f (.resLoan α τ_p τ_c β τ_f)
-  | resLoanML {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
-      Value.BoundStep D (.mutLoan β τ_f) (.resLoan α τ_p τ_c β τ_f)
-  | resBorrowMB {α β : Option LftVar} {τ_p τ_f : Value} :
-      Value.BoundStep D (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f)
+inductive Ty.BoundStep (D : DeclCtx) : Ty → Ty → Prop
+  | vis {σ' σ : Ty} : Ty.VisChild σ' σ → Ty.BoundStep D σ' σ
+  | resLoanFut {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+      Ty.BoundStep D τ_f (.resLoan α τ_p τ_c β τ_f)
+  | resLoanML {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+      Ty.BoundStep D (.mutLoan β τ_f) (.resLoan α τ_p τ_c β τ_f)
+  | resBorrowMB {α β : Option LftVar} {τ_p τ_f : Ty} :
+      Ty.BoundStep D (.mutBorrow β τ_f τ_p) (.resBorrow α τ_p β τ_f)
   | adtField {T : String} {T_d : TypeDecl} {n k : Nat} {αs : List (Option Lifetime)}
-      {τs : List Value} {f : Value} :
-      D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs [])[k]? = some f →
-      Value.BoundStep D f (.adt T (αs.map LftVar.ofOpt) τs)
+      {τs : List Ty} {f : Ty} :
+      D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some f →
+      Ty.BoundStep D f (.adt T (αs.map LftVar.ofOpt) τs)
 
 /-- The outcome of descending one child: the child's bound below the parent's, or a cover. -/
-def DescendResult (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p q σ : Value) : Prop :=
-  (∃ (Α' : LftSet) (σ' : Value), SubtypeTF D Δ Γ Α' q σ' ∧
-      Relation.ReflTransGen (Value.BoundStep D) σ' σ) ∨
+def DescendResult (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p q σ : Ty) : Prop :=
+  (∃ (Α' : LftSet) (σ' : Ty), SubtypeTF D Δ Γ Α' q σ' ∧
+      Relation.ReflTransGen (Ty.BoundStep D) σ' σ) ∨
     (∃ (Α' : LftSet) (inside : Bool), Forgettable D Δ Γ Α' inside p) ∨
-    (∃ (Α' : LftSet) (e τ_p : Value), Subtype D Δ Γ Α' q e ∧
+    (∃ (Α' : LftSet) (e τ_p : Ty), Subtype D Δ Γ Α' q e ∧
       Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e))
 
-private theorem DescendResult.wrap {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p q τ σ : Value}
-    (h : DescendResult D Δ Γ p q τ) (hs : Value.BoundStep D τ σ) : DescendResult D Δ Γ p q σ := by
+private theorem DescendResult.wrap {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p q τ σ : Ty}
+    (h : DescendResult D Δ Γ p q τ) (hs : Ty.BoundStep D τ σ) : DescendResult D Δ Γ p q σ := by
   rcases h with ⟨Α', σ', h1, h2⟩ | h | h
   · exact .inl ⟨Α', σ', h1, h2.tail hs⟩
   · exact .inr (.inl h)
   · exact .inr (.inr h)
 
-private theorem value_sizeOf_pos' (v : Value) : 0 < sizeOf v := by
+private theorem value_sizeOf_pos' (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
     | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
@@ -77,8 +77,8 @@ private theorem value_sizeOf_pos' (v : Value) : 0 < sizeOf v := by
         omega
 
 /-- **One step of the descent.** -/
-theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
-    ∀ (σ : Value) {Γ : LftCtx} {Α : LftSet} {p : Value}, Value.VisChild q p →
+theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Ty} :
+    ∀ (σ : Ty) {Γ : LftCtx} {Α : LftSet} {p : Ty}, Ty.VisChild q p →
       SubtypeTF D Δ Γ Α p σ → DescendResult D Δ Γ p q σ
   | σ, Γ, Α, p, hq, h => by
       cases h with
@@ -88,6 +88,8 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
       | bot h0 _ hf _ _ =>
           subst h0
           exact .inr (.inl ⟨_, _, hf⟩)
+      | mutBorrowDeadRight _ _ hf _ _ => exact .inr (.inl ⟨_, _, hf⟩)
+      | shrBorrowDeadRight _ _ hf _ => exact .inr (.inl ⟨_, _, hf⟩)
       | mutLoanRightForget h0 _ _ hf =>
           subst h0
           exact .inr (.inl ⟨_, _, hf⟩)
@@ -102,8 +104,8 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
           exact (SubtypeTF.descend _ hq hs).wrap .resLoanML
       | @resBorrowRight _ _ _ _ a b τ_p' τ_f' h1 hs _ =>
           subst h1
-          have hlt : sizeOf (Value.mutBorrow (b : Option LftVar) τ_f' τ_p') <
-              sizeOf (Value.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
+          have hlt : sizeOf (Ty.mutBorrow (b : Option LftVar) τ_f' τ_p') <
+              sizeOf (Ty.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
             cases a with | none | some => simp; omega
           exact (SubtypeTF.descend _ hq hs).wrap .resBorrowMB
       | mutLoanDeadLeft h0 h1 _ hs =>
@@ -161,7 +163,7 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Value} :
               obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hk
               refine .inl ⟨_, _, hs _ hlt, .single (.vis (.cons (k := k) ?_))⟩
               exact List.getElem?_eq_some_iff.mpr ⟨hlen ▸ hlt, rfl⟩
-      | @consAdt _ _ _ _ _ _ n _ _ _ _ _ h0 h1 hT _ _ _ _ _ _ hf hlen hs =>
+      | @consAdt _ _ _ _ _ _ n _ _ _ _ _ _ h0 h1 hT _ _ _ _ _ _ hf hlen hs =>
           subst h0 h1
           cases hq with
           | @cons _ _ _ _ k _ hk =>
@@ -180,19 +182,19 @@ decreasing_by
 /-- **GIL at a mutable loan** (NCD-pos (a), step (2)): a live mutable loan below a bound is
     forgettable (Subtype-Bot, ML-RightForget), or a mutable-loan component `mut_loan(β, ·)` of the
     bound has `a ≤ β`. -/
-theorem SubtypeTF.mutLoan_bound {D : DeclCtx} {Δ : TyVarCtx} {a : Option Lifetime} {τ : Value} :
-    ∀ (σ : Value) {Γ : LftCtx} {Α : LftSet},
+theorem SubtypeTF.mutLoan_bound {D : DeclCtx} {Δ : TyVarCtx} {a : Option Lifetime} {τ : Ty} :
+    ∀ (σ : Ty) {Γ : LftCtx} {Α : LftSet},
       SubtypeTF D Δ Γ Α (.mutLoan (a.bind fun x => pure (LftVar.free x)) τ) σ → ¬ LftDead Γ a →
       (∃ (Α' : LftSet) (inside : Bool),
           Forgettable D Δ Γ Α' inside (.mutLoan (a.bind fun x => pure (LftVar.free x)) τ)) ∨
-        ∃ (β : Option Lifetime) (τ' : Value),
-          Relation.ReflTransGen (Value.BoundStep D)
+        ∃ (β : Option Lifetime) (τ' : Ty),
+          Relation.ReflTransGen (Ty.BoundStep D)
             (.mutLoan (β.bind fun x => pure (LftVar.free x)) τ') σ ∧ LftLe Γ a β
   | σ, Γ, Α, h, hlive => by
       cases h with
       | refl he =>
           subst he
-          exact .inr ⟨a, τ, .refl, .refl rfl⟩
+          exact .inr ⟨a, τ, .refl, .reflOld rfl⟩
       | @mutLoan _ _ _ _ α β _ τ' h0 h1 hle _ =>
           subst h1
           injection h0 with ha _
@@ -209,6 +211,8 @@ theorem SubtypeTF.mutLoan_bound {D : DeclCtx} {Δ : TyVarCtx} {a : Option Lifeti
       | bot h0 _ hf _ _ =>
           subst h0
           exact .inl ⟨_, _, hf⟩
+      | mutBorrowDeadRight _ _ hf _ _ => exact .inl ⟨_, _, hf⟩
+      | shrBorrowDeadRight _ _ hf _ => exact .inl ⟨_, _, hf⟩
       | mutLoanRightForget h0 _ _ hf =>
           subst h0
           exact .inl ⟨_, _, hf⟩
@@ -229,8 +233,8 @@ theorem SubtypeTF.mutLoan_bound {D : DeclCtx} {Δ : TyVarCtx} {a : Option Lifeti
           · exact .inr ⟨β, τ'', hb.tail .resLoanML, hle⟩
       | @resBorrowRight _ _ _ _ a' b τ_p' τ_f' h1 hs _ =>
           subst h1
-          have hlt : sizeOf (Value.mutBorrow (b : Option LftVar) τ_f' τ_p') <
-              sizeOf (Value.resBorrow (a' : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
+          have hlt : sizeOf (Ty.mutBorrow (b : Option LftVar) τ_f' τ_p') <
+              sizeOf (Ty.resBorrow (a' : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
             cases a' with | none | some => simp; omega
           rcases SubtypeTF.mutLoan_bound _ hs hlive with h | ⟨β, τ'', hb, hle⟩
           · exact .inl h
@@ -250,7 +254,7 @@ open BorrowCheck.BC (SubtypeTF)
 /-- A visible LLBCα child is a BC-visible child of the BC view, or has the same BC view (the
     content of a shared loan BC no longer sees). -/
 theorem Value.visChild_toBC {x c : Value} {e : PathElem} (h : x.visibleChildAt e = some c) :
-    BC.Value.VisChild c.toBC x.toBC ∨ c.toBC = x.toBC := by
+    BC.Ty.VisChild c.toBC x.toBC ∨ c.toBC = x.toBC := by
   cases x with
   | tuple vs =>
       cases e with
@@ -336,17 +340,17 @@ theorem Value.visChild_toBC {x c : Value} {e : PathElem} (h : x.visibleChildAt e
     or a RightForget wrapper of its bound), or the activation guard of its reserved-loan current. -/
 def Value.DescendCover (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (y : Value) : Prop :=
   (∃ (Α' : BC.LftSet) (inside : Bool), BC.Forgettable D Δ Γ Α' inside y.toBC) ∨
-    ∃ (e : PathElem) (c : Value) (Α' : BC.LftSet) (w τ_p : BC.Value),
+    ∃ (e : PathElem) (c : Value) (Α' : BC.LftSet) (w τ_p : BC.Ty),
       y.visibleChildAt e = some c ∧ BC.Subtype D Δ Γ Α' c.toBC w ∧
-        BC.Forgettable D Δ Γ ∅ false (BC.Value.mutBorrow none τ_p w)
+        BC.Forgettable D Δ Γ ∅ false (BC.Ty.mutBorrow none τ_p w)
 
 /-- **The descent along a visible LLBCα path**: the bound of the node read at `R` is a component
     of the bound of the root, unless a cover is met on the way. -/
 theorem SubtypeTF.descendRead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
-    ∀ {R : PathElems} {x t : Value} {Α : BC.LftSet} {σ : BC.Value},
+    ∀ {R : PathElems} {x t : Value} {Α : BC.LftSet} {σ : BC.Ty},
       SubtypeTF D Δ Γ Α x.toBC σ → Read x R t → x.VisibleAlong R →
-      (∃ (Α' : BC.LftSet) (σ' : BC.Value), SubtypeTF D Δ Γ Α' t.toBC σ' ∧
-          Relation.ReflTransGen (BC.Value.BoundStep D) σ' σ) ∨
+      (∃ (Α' : BC.LftSet) (σ' : BC.Ty), SubtypeTF D Δ Γ Α' t.toBC σ' ∧
+          Relation.ReflTransGen (BC.Ty.BoundStep D) σ' σ) ∨
         ∃ R₁ y, Read x R₁ y ∧ Value.DescendCover D Δ Γ y
   | [], x, t, Α, σ, hs, hr, _ => by
       obtain rfl := Read.det hr (.base rfl rfl)
@@ -357,8 +361,8 @@ theorem SubtypeTF.descendRead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       have hcc : x.childAt e = some c := Value.childAt_of_visibleChildAt hc
       rw [hcc] at hc'
       obtain rfl := Option.some.inj hc'
-      have hstep : (∃ (Α' : BC.LftSet) (σ' : BC.Value), SubtypeTF D Δ Γ Α' c.toBC σ' ∧
-            Relation.ReflTransGen (BC.Value.BoundStep D) σ' σ) ∨ Value.DescendCover D Δ Γ x := by
+      have hstep : (∃ (Α' : BC.LftSet) (σ' : BC.Ty), SubtypeTF D Δ Γ Α' c.toBC σ' ∧
+            Relation.ReflTransGen (BC.Ty.BoundStep D) σ' σ) ∨ Value.DescendCover D Δ Γ x := by
         rcases Value.visChild_toBC hc with hq | heq
         · rcases SubtypeTF.descend σ hq hs with h | h | ⟨Α', w, τ_p, hsw, hf⟩
           · exact .inl h

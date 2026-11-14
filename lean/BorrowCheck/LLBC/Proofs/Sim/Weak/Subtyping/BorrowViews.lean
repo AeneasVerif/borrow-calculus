@@ -16,12 +16,12 @@ def Value.mutBorrowViews : Value → List (Bool × LoanId × BC.Shape)
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .ifThenElse _ _ v _ _ =>
       v.mutBorrowViews
-  | .bot (some v) _ =>
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) | .bot (some v) _ =>
       v.mutBorrowViews
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.mutBorrowViews vs
   | .lit _ _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow ..
   | .resBorrow .. | .cyclicResBorrow ..
-  | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => []
+  | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .bot none _ | .fnPtr .. => []
 termination_by v => sizeOf v
 
 def Values.mutBorrowViews : List Value → List (Bool × LoanId × BC.Shape)
@@ -57,7 +57,7 @@ private theorem values_mutBorrowViews_eq {vs ws : List Value}
           simp only [Values.mutBorrowViews, hhead, he]
 
 theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ : BC.Value} {u : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ₀ τ : BC.Ty} {u : Value}
     (h : Read v P (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     (false, ℓ, τ.shape) ∈ v.mutBorrowViews := by
   cases h with
@@ -65,6 +65,7 @@ theorem Read.mem_mutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
   | var hv hP hr | derefBox hv hP hr
   | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr
   | bot hv hP hr | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
+  | deadMutBorrow hv hP hr | deadShrBorrow hv hP hr
   | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr
   | cyclicResLoan hv hP hr | ifThenElse hv hP hr =>
       subst v
@@ -87,14 +88,15 @@ decreasing_by
     simp
 
 theorem Read.mem_pinnedMutBorrowViews {v : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {β_c : Option Lifetime} {τ₀ τ τc : BC.Value} {u : Value}
+    {α₀ : Lifetime} {β_c : Option Lifetime} {τ₀ τ τc : BC.Ty} {u : Value}
     (h : Read v P (.pinnedMutBorrow ℓ α₀ β_c τ₀ τ τc u)) :
     (true, ℓ, τ.shape) ∈ v.mutBorrowViews := by
   cases h with
   | base hP hv => subst_vars; simp [Value.mutBorrowViews]
   | var hv hP hr | derefBox hv hP hr
   | virtualMutLoan hv hP hr | fakeMutLoan hv hP hr
-  | bot hv hP hr | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
+  | bot hv hP hr | deadMutBorrow hv hP hr | deadShrBorrow hv hP hr
+  | shrLoan hv hP hr | cyclicMutBorrow hv hP hr
   | activatedResBorrow hv hP hr | activatedResLoan hv hP hr | resLoan hv hP hr
   | cyclicResLoan hv hP hr | ifThenElse hv hP hr =>
       subst v
@@ -176,8 +178,20 @@ theorem Value.mutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape}
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
       exact ⟨.loan :: P, α₀, α, τ₀, τ, w, .shrLoan rfl rfl hr, ht⟩
-  | deadMutBorrow β τ_p_0 tp τ_c_0 tc => simp [mutBorrowViews] at h
-  | deadShrBorrow β τ₀ tb => simp [mutBorrowViews] at h
+  | deadMutBorrow β τ_p_0 tp τ_c_0 tc ov =>
+      cases ov with
+      | none => simp [mutBorrowViews] at h
+      | some u =>
+          simp only [mutBorrowViews] at h
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadMutBorrow rfl rfl hr, ht⟩
+  | deadShrBorrow β τ₀ tb ov =>
+      cases ov with
+      | none => simp [mutBorrowViews] at h
+      | some u =>
+          simp only [mutBorrowViews] at h
+          obtain ⟨P, α₀, α, τ₀, τ, w, hr, ht⟩ := mutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, α, τ₀, τ, w, .deadShrBorrow rfl rfl hr, ht⟩
   | bot ov tb =>
       cases ov with
       | none => simp [mutBorrowViews] at h
@@ -268,8 +282,20 @@ theorem Value.pinnedMutBorrowViews_read {v : Value} {ℓ : LoanId} {s : BC.Shape
       simp only [mutBorrowViews] at h
       obtain ⟨P, α₀, β'_c, α, τ₀, τ, w, hr, ht⟩ := pinnedMutBorrowViews_read (v := u) h
       exact ⟨.loan :: P, α₀, β'_c, α, τ₀, τ, w, .shrLoan rfl rfl hr, ht⟩
-  | deadMutBorrow β τ_p_0 tp τ_c_0 tc => simp [mutBorrowViews] at h
-  | deadShrBorrow β τ₀ tb => simp [mutBorrowViews] at h
+  | deadMutBorrow β τ_p_0 tp τ_c_0 tc ov =>
+      cases ov with
+      | none => simp [mutBorrowViews] at h
+      | some u =>
+          simp only [mutBorrowViews] at h
+          obtain ⟨P, α₀, β'_c, α, τ₀, τ, w, hr, ht⟩ := pinnedMutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, β'_c, α, τ₀, τ, w, .deadMutBorrow rfl rfl hr, ht⟩
+  | deadShrBorrow β τ₀ tb ov =>
+      cases ov with
+      | none => simp [mutBorrowViews] at h
+      | some u =>
+          simp only [mutBorrowViews] at h
+          obtain ⟨P, α₀, β'_c, α, τ₀, τ, w, hr, ht⟩ := pinnedMutBorrowViews_read (v := u) h
+          exact ⟨.bot :: P, α₀, β'_c, α, τ₀, τ, w, .deadShrBorrow rfl rfl hr, ht⟩
   | bot ov tb =>
       cases ov with
       | none => simp [mutBorrowViews] at h
@@ -386,17 +412,37 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadMutBorrow =>
-    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc
+    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' ov hv hv' hα hp hc
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    cases ov with
+    | none => simp only [Value.mutBorrowViews]
+    | some u => simp only [Value.mutBorrowViews]
+  case deadMutBorrowValue =>
+    intro Α Λ v v' vc vc' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc hs hf ht ih
+    subst v; subst v'
+    simpa only [Value.mutBorrowViews] using ih
   case shrBorrow =>
     intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hc
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case deadShrBorrow =>
-    intro Α Λ v v' α β τ₀ τ τ' hv hv' hα hc
+    intro Α Λ v v' α β τ₀ τ τ' ov hv hv' hα hc
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    cases ov with
+    | none => simp only [Value.mutBorrowViews]
+    | some u => simp only [Value.mutBorrowViews]
+  case deadShrBorrowValue =>
+    intro Α Λ v v' vc vc' α β τ₀ τ τ' hv hv' hα hc hs hf ht ih
+    subst v; subst v'
+    simpa only [Value.mutBorrowViews] using ih
+  case mutBorrowDeadRight =>
+    intro Α Λ v v' vc' α tp tc hv' hd hs hf hc ht ih
+    subst v'
+    simpa only [Value.mutBorrowViews] using ih
+  case shrBorrowDeadRight =>
+    intro Α Λ v v' vc' α τ hv' hd hs hf ht ih
+    subst v'
+    simpa only [Value.mutBorrowViews] using ih
   case mutLoan =>
     intro Α Λ v v' vis vis' ℓ α₀ α β tf ts ts' hv hv' hα hprefix hseq hdead
     subst v; subst v'
@@ -481,7 +527,7 @@ theorem EnvSubtype.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    {τ₀ τ : BC.Ty} {u : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     ∃ π₀ β₀ β σ₀ σ w, EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D σ τ := by
   cases hr with
   | base hl hr =>
@@ -500,7 +546,7 @@ theorem EnvSubtype.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
+    {τ₀ τ : BC.Ty} {u : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ₀ τ u)) :
     ∃ π' β₀ β σ₀ σ w, EnvRead Ω' π' (.mutBorrow ℓ β₀ β σ₀ σ w) ∧ BC.Compat D τ σ := by
   cases hr with
   | base hl hr =>
@@ -519,7 +565,7 @@ theorem EnvSubtype.pinnedMutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ₀ τ τc : BC.Value} {u : Value} (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ₀ τ τc u)) :
+    {τ₀ τ τc : BC.Ty} {u : Value} (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ₀ τ τc u)) :
     ∃ π' β₀ β'_c σ₀ σ σc w, EnvRead Ω' π' (.pinnedMutBorrow ℓ β₀ β'_c σ₀ σ σc w) ∧
       BC.Compat D τ σ := by
   cases hr with
@@ -538,7 +584,7 @@ theorem EnvSubtype.pinnedMutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx
 theorem EnvSubtype.weak_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
+    {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ π_b β₀ β τ_p_0 τ_p v_c,
       (EnvRead Ω' π_b (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c) ∨
@@ -556,7 +602,7 @@ theorem EnvSubtype.weak_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem EnvSubtype.weak_mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω' π (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c)) :
     ∃ π_l vis α₀ α τ_f τs,
       EnvRead Ω' π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧ BC.Compat D τ_f τ_p := by

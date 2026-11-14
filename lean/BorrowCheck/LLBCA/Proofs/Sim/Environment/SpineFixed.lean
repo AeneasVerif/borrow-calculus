@@ -22,9 +22,9 @@ future type (`Value.not_spineFixed_arb`, `Value.not_spineFixed_arl`). -/
 
 /-- A mutable loan (`ML` or `VML`) head of initial lifetime `α₀`. -/
 def Value.LoanHeadSF (n : Value) (α₀ : Lifetime) : Prop :=
-  (∃ (vis : Bool) (ℓ : LoanId) (α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+  (∃ (vis : Bool) (ℓ : LoanId) (α : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
     n = .mutLoan vis ℓ α₀ α τ_f τs) ∨
-  (∃ (α : Lifetime) (w : Value) (τ_f : BC.Value) (τs : List BC.Value),
+  (∃ (α : Lifetime) (w : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
     n = .virtualMutLoan α₀ α w τ_f τs)
 
 /-- No folded spine leaves `n`. -/
@@ -35,13 +35,13 @@ inductive Value.SpineFixed : Value → Value → Prop
   | inert {n x : Value} : n.SpineInert → x.SpineInert → (∀ α₀, n.LoanHeadSF α₀ ↔ x.LoanHeadSF α₀) →
       Value.SpineFixed n x
   | box {c d : Value} : Value.SpineFixed c d → Value.SpineFixed (.box c) (.box d)
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ0 τ : BC.Value} {c d : Value} :
+  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ0 τ : BC.Ty} {c d : Value} :
       Value.SpineFixed c d →
       Value.SpineFixed (.mutBorrow ℓ α₀ α τ0 τ c) (.mutBorrow ℓ α₀ α τ0 τ d)
   | tuple {cs ds : List Value} : cs.length = ds.length →
       (∀ i (h₁ : i < cs.length) (h₂ : i < ds.length), Value.SpineFixed cs[i] ds[i]) →
       Value.SpineFixed (.tuple cs) (.tuple ds)
-  | adt {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs : List BC.Value}
+  | adt {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs : List BC.Ty}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {cs ds : List Value} :
       cs.length = ds.length →
       (∀ i (h₁ : i < cs.length) (h₂ : i < ds.length), Value.SpineFixed cs[i] ds[i]) →
@@ -50,18 +50,18 @@ inductive Value.SpineFixed : Value → Value → Prop
       Value.SpineFixed (.fakeMutLoan α c) (.fakeMutLoan α d)
   | shrLoan {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {c d : Value} : Value.SpineFixed c d →
       Value.SpineFixed (.shrLoan vis ℓ α c) (.shrLoan vis ℓ α d)
-  | resLoan {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p : BC.Value}
-      {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Value} {ts : List BC.Value}
+  | resLoan {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p : BC.Ty}
+      {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {f : BC.Ty} {ts : List BC.Ty}
       {c d : Value} : Value.SpineFixed c d →
       Value.SpineFixed (.resLoan res ℓ α₀ α p c vis β₀ β f ts)
         (.resLoan res ℓ α₀ α p d vis β₀ β f ts)
-  | activatedResLoan {α : Option Lifetime} {p pc : BC.Value} {β : Option Lifetime} {f : BC.Value}
+  | activatedResLoan {α : Option Lifetime} {p pc : BC.Ty} {β : Option Lifetime} {f : BC.Ty}
       {c d : Value} : Value.SpineFixed c d →
       Value.SpineFixed (.activatedResLoan α p pc β f c) (.activatedResLoan α p pc β f d)
-  | activatedResBorrow {α : Option Lifetime} {p : BC.Value} {β : Option Lifetime} {f : BC.Value}
+  | activatedResBorrow {α : Option Lifetime} {p : BC.Ty} {β : Option Lifetime} {f : BC.Ty}
       {c d : Value} : Value.SpineFixed c d →
       Value.SpineFixed (.activatedResBorrow α p β f c) (.activatedResBorrow α p β f d)
-  | ifThenElse {s : SymbolId} {b : Bool} {τ0 τ : BC.Value} {c d : Value} :
+  | ifThenElse {s : SymbolicId} {b : Bool} {τ0 τ : BC.Ty} {c d : Value} :
       Value.SpineFixed c d →
       Value.SpineFixed (.ifThenElse s b c τ0 τ) (.ifThenElse s b d τ0 τ)
 
@@ -278,10 +278,22 @@ theorem Write.spineFixed {v x out : Value} {W : PathElems} (hw : Write v W x out
         | var | deref | loan | cycle | bot | field | ifThenElse =>
             simp [Value.FoldedSpineAlong] at h
       · simp [Value.LoanHeadSF]
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _ =>
+      subst hv hp ho
+      refine .inert ?_ ?_ fun α₀ => ?_
+      · intro e h
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at h
+      · intro e h
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at h
+      · simp [Value.LoanHeadSF]
 
 /-- The shared-borrow leaf rewrite (the current-view producer) is spine-fixed. -/
-theorem Value.SpineFixed.shrBorrow_leaf {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ τ' : BC.Value} :
+theorem Value.SpineFixed.shrBorrow_leaf {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ τ' : BC.Ty} :
     Value.SpineFixed (.shrBorrow ℓ α₀ τ₀ α τ) (.shrBorrow ℓ α₀ τ₀ α τ') :=
   .inert (fun e h => by
       cases e with
@@ -293,7 +305,7 @@ theorem Value.SpineFixed.shrBorrow_leaf {ℓ : LoanId} {α₀ : Lifetime} {τ₀
 
 /-- The cyclic reserved borrow leaf rewrite (the cyclic-base producers) is spine-fixed. -/
 theorem Value.SpineFixed.cyclicResBorrow_leaf {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p p' : BC.Value} {ts ts' : List BC.Value} :
+    {β : Option Lifetime} {f₀ f p p' : BC.Ty} {ts ts' : List BC.Ty} :
     Value.SpineFixed (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)
       (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p' ts') :=
   .inert (fun e h => by
@@ -305,7 +317,7 @@ theorem Value.SpineFixed.cyclicResBorrow_leaf {ℓ : LoanId} {Α_c : BC.LftSet} 
     fun _ => by simp [Value.LoanHeadSF]
 
 /-- The lowering of an activated reserved borrow's promise is not spine-fixed. -/
-theorem Value.not_spineFixed_arb {a β : Option Lifetime} {p p' f : BC.Value} {c c' : Value}
+theorem Value.not_spineFixed_arb {a β : Option Lifetime} {p p' f : BC.Ty} {c c' : Value}
     (hne : p ≠ p') :
     ¬ Value.SpineFixed (.activatedResBorrow a p β f c) (.activatedResBorrow a p' β f c') := by
   intro h
@@ -314,7 +326,7 @@ theorem Value.not_spineFixed_arb {a β : Option Lifetime} {p p' f : BC.Value} {c
   | activatedResBorrow _ => exact hne rfl
 
 /-- The lowering of an activated reserved loan's future type is not spine-fixed. -/
-theorem Value.not_spineFixed_arl {a β : Option Lifetime} {p pc f f' : BC.Value} {c c' : Value}
+theorem Value.not_spineFixed_arl {a β : Option Lifetime} {p pc f f' : BC.Ty} {c c' : Value}
     (hne : f ≠ f') :
     ¬ Value.SpineFixed (.activatedResLoan a p pc β f c) (.activatedResLoan a p pc β f' c') := by
   intro h

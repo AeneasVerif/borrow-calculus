@@ -4,32 +4,35 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.OrdinaryConst
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
 theorem Read.cyclicResBorrow_eq
-    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
-    {ts : List BC.Value} {P : PathElems} {v : Value}
+    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Ty}
+    {ts : List BC.Ty} {P : PathElems} {v : Value}
     (h : Read (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts) P v) :
     P = [] ∧ v = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := by
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
   | var hv | derefBox hv | derefMutBorrow hv
   | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+  | deadShrBorrow hv | deadMutBorrow hv
   | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 
 theorem Write.cyclicResBorrow_no_child
     {source new : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty}
     (h : Write source P new (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)) (hn : P ≠ []) : False := by
   cases h with
   | base hp hv => exact hn hp
   | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | resLoan hv hp ho
+  | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | cyclicResLoan hv hp ho
   | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho | ifThenElse hv hp ho => cases ho
 
@@ -50,7 +53,7 @@ private theorem CyclicReprList.set
 theorem Write.refine_cyclicBase_repr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {β : Option Lifetime} {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target) :
@@ -71,6 +74,12 @@ theorem Write.refine_cyclicBase_repr
   | var hv hp hout hw ih | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, ih (hread.after_child rfl) rfl⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       exact ⟨rfl, rfl, rfl, rfl, rfl, ih (hread.after_child rfl) rfl⟩
@@ -94,7 +103,7 @@ theorem Write.refine_cyclicBase_repr
       exact ⟨rfl, .inl rfl, ih (hread.after_child rfl) rfl⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
-      exact ⟨rfl, .refl rfl, ih (hread.after_child rfl) rfl⟩
+      exact ⟨rfl, .refl, ih (hread.after_child rfl) rfl⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       exact CyclicReprList.set hget (ih (hread.after_child (by simpa [Value.childAt] using hget)) rfl)
@@ -106,7 +115,7 @@ theorem Write.refine_cyclicBase_repr
 
 theorem subtypeSequence.strengthen_base
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {old new : BC.Value} {suffix : List BC.Value}
+    {old new : BC.Ty} {suffix : List BC.Ty}
     (h : subtypeSequence D Δ Γ Α old suffix)
     (hs : BC.Subtype D Δ.toBC Γ Α new old) :
     subtypeSequence D Δ Γ Α new suffix := by
@@ -116,8 +125,8 @@ theorem subtypeSequence.strengthen_base
 
 theorem cyclicResBorrow_refine_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
-    {suffix : List BC.Value}
+    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Ty}
+    {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).WellFormed D Δ Γ Α allow)
     (hcf : BC.SourceConstructorRefines D Γ old new) :
@@ -126,14 +135,14 @@ theorem cyclicResBorrow_refine_local
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
-      (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
+      (∀ Ξ, old.ValidLifetimes Ξ → new.ValidLifetimes Ξ) := by
   have hnewW := hcf.wellFormed hD hw.2.2.2.2.2.2.1
   have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1)
   have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
       BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
     | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1
-    | cons head tail => exact .refl rfl
+    | cons head tail => exact .refl
   have hlastS := hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)
   have hlastC := (hlastS.closed_iff hD).mp hw.2.2.2.2.2.2.1.closed
   have hlastW := (hlastS.wellFormedL_iff hD hw.2.2.2.2.2.2.1.closed).mp hw.2.2.2.2.2.2.1.toL
@@ -145,12 +154,12 @@ theorem cyclicResBorrow_refine_local
     hw.2.2.2.2.2.2.2⟩, ?_, hf, hl⟩
   intro Ξ Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
+  exact .mutBorrow rfl rfl (.refl) (.refl) (hback Ξ _)
 
 theorem Write.refine_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {β : Option Lifetime} {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
@@ -163,8 +172,8 @@ theorem Write.refine_cyclicBase_image
 
 theorem cyclicResBorrow_rebase_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
-    {suffix : List BC.Value}
+    {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Ty}
+    {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).WellFormed D Δ Γ Α allow)
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old) (hnewW : new.WellFormed D Δ.toBC) :
@@ -177,7 +186,7 @@ theorem cyclicResBorrow_rebase_local
       (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
     | nil => exact hs
-    | cons head tail => exact .refl rfl
+    | cons head tail => exact .refl
   have hlastW := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormedL_iff hD).mp
     hw.2.2.2.2.2.2.1.toL
   have hcomp := hback.toCompatRec hD ((hback.wellFormedL_iff hD).mpr hlastW)
@@ -185,13 +194,13 @@ theorem cyclicResBorrow_rebase_local
     hw.2.2.2.2.2.2.2⟩, ?_⟩
   intro Α'
   simp only [Value.toBC]
-  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  exact .mutBorrow rfl rfl (.refl) (.refl)
     (hback.mono_alpha (Finset.empty_subset _))
 
 theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
-    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {β : Option Lifetime} {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
     (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
@@ -200,16 +209,16 @@ theorem Write.rebase_cyclicBase_image
   refine hw.subtype_back_at hr ?_ hsw
   intro Α
   simp only [Value.toBC]
-  apply BC.SubtypeM.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  apply BC.SubtypeM.mutBorrow rfl rfl (.refl) (.refl)
   cases suffix with
   | nil => exact hs.mono_alpha (Finset.empty_subset _)
-  | cons head tail => exact .refl rfl
+  | cons head tail => exact .refl
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
@@ -233,7 +242,7 @@ theorem Write.rebase_cyclicBase_forgettable
           cases suffix with
           | cons head tail => exact hfb
           | nil =>
-              exact .subtype (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+              exact .subtype (.mutBorrow rfl rfl (.refl) (.refl)
                 (hs.mono_alpha (Finset.empty_subset _))) hfb
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -397,6 +406,12 @@ theorem Write.rebase_cyclicBase_forgettable
   | bot hv hp hout hw ih =>
       subst_vars
       exact .bot rfl
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact .deadShrBorrow rfl
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      exact .deadMutBorrow rfl (Forgettable.deadMutBorrow_inv hf)
   | @fieldTuple source replacement target inner inner' vs i P Q hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -454,8 +469,8 @@ theorem Write.rebase_cyclicBase_forgettable
                   BC.LftDead Γ_h α → BC.LftDead Γ α := by
                 intro _ α hd
                 cases hd with
-                | empty => exact .empty
-                | mem hn => exact .mem fun hl => hn ((hlive _).mpr hl)
+                | emptyDead hdeq => cases hdeq; exact .emptyDead rfl
+                | dead hdeq hn => cases hdeq; exact .dead rfl fun hl => hn ((hlive _).mpr hl)
               refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold hΓh ?_
               intro j hj
               have hj' : j < vs.length := by simpa using hj
@@ -511,7 +526,7 @@ theorem Write.refine_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -528,7 +543,7 @@ theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old) (hnewW : new.WellFormed D Δ.toBC)
@@ -650,6 +665,26 @@ theorem Write.rebase_cyclicBase_wellFormed
         (by simpa only [Value.hidden] using hhid) hsource.1
       exact ⟨hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      obtain ⟨h₁, h₂, h₃, h₄, hfv, hcv, hwv⟩ := hsource
+      have hr := hread.after_child rfl
+      have hb := hw.rebase_cyclicBase_image hr hs (hwv.weak hD)
+      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hwv
+        (by simpa only [Value.hidden] using hhid) rfl
+      have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hwv hc'
+        (by simpa only [Value.hidden] using hhid) hfv
+      exact ⟨h₁, h₂, h₃, h₄, hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hcv, hc'⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hfv, hcv, hwv⟩ := hsource
+      have hr := hread.after_child rfl
+      have hb := hw.rebase_cyclicBase_image hr hs (hwv.weak hD)
+      have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hwv
+        (by simpa only [Value.hidden] using hhid) rfl
+      have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hwv hc'
+        (by simpa only [Value.hidden] using hhid) hfv
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hcv, hc'⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -711,7 +746,7 @@ theorem Write.refine_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Value} {P : PathElems} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
-    {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
@@ -770,6 +805,12 @@ theorem Write.toBC_eq_of_same
       cases vis with
       | false | true => simp only [Value.toBC, hc]
   | bot hv hp ho hi ih =>
+      subst_vars
+      simp only [Value.toBC]
+  | deadShrBorrow hv hp ho hi ih =>
+      subst_vars
+      simp only [Value.toBC]
+  | deadMutBorrow hv hp ho hi ih =>
       subst_vars
       simp only [Value.toBC]
   | @fieldTuple source new target c c' vs i P Q hv hget hp ho hi ih =>

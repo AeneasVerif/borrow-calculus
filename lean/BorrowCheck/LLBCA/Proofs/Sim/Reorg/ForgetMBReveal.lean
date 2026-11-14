@@ -30,7 +30,7 @@ theorem Value.RevealableAlong.child_of_read : ∀ {v u : Value} {P₁ P₂ : Pat
       exact Value.RevealableAlong.child_of_read hcP hc'P
 
 /-- Strictly below a `⊥` no position is revealable. -/
-theorem Env.not_revealablePath_below_bot {E : Env} {π : Path} {c : Value} {τ_b : BC.Value}
+theorem Env.not_revealablePath_below_bot {E : Env} {π : Path} {c : Value} {τ_b : BC.Ty}
     (hr : EnvRead E π (.bot (some c) τ_b)) (e : PathElem) (T' : PathElems) :
     ¬ E.RevealablePath (π ++ (e :: T')) := by
   rintro ⟨x, v, hv, hrv⟩

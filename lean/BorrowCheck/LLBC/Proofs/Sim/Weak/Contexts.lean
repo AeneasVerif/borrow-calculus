@@ -14,7 +14,7 @@ theorem TyVarCtx.WellFormed.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : TyVarCtx.WellFormed D Δ Γ) : TyVarCtx.WellFormed D Δ Γ' := by
   apply h.withLifetimes
   · intro name τ ht
-    exact BC.Value.AllFrozen.mono hle.2.1 (h.frozen ht)
+    exact BC.Ty.AllFrozen.mono hle.2.1 (h.frozen ht)
   · intro name hc
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hle
@@ -96,8 +96,8 @@ theorem Env.ClosedCycles.popFrame {Ω : Env} (h : Ω.ClosedCycles) :
 theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)
     (hg : BC.NoOutliveFrozen Γ Alpha) :
-    TyVarCtx.WellFormed D Δ (Γ.killSet Alpha) := by
-  have hctx : BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
+    TyVarCtx.WellFormed D Δ (Γ.kill Alpha) := by
+  have hctx : BC.Ctx.Le Γ.frozenOnly (Γ.kill Alpha).frozenOnly := by
     constructor
     · intro c hc
       obtain ⟨hs, hl, he⟩ := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
@@ -106,11 +106,11 @@ theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨by simpa only [hg.killSet_frozen] using hs,
         by simpa only [hg.killSet_frozen] using hl, he.killSet_mono Alpha⟩
     · intro α hn
-      exact BC.LftDead.mem
+      exact BC.LftDead.dead rfl
         (by simpa only [BC.LftLive, BC.LftCtx.frozenOnly, hg.killSet_frozen] using hn)
   apply h.withLifetimes
   · intro name τ ht
-    exact BC.Value.AllFrozen.mono (by rw [hg.killSet_frozen]) (h.frozen ht)
+    exact BC.Ty.AllFrozen.mono (by rw [hg.killSet_frozen]) (h.frozen ht)
   · intro name hc
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, hf.mono hctx⟩
@@ -118,7 +118,7 @@ theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.WeakWellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (h : Ω.WeakWellFormed D Δ Γ) (hg : BC.NoOutliveFrozen Γ Alpha) :
-    Ω.WeakWellFormed D Δ (Γ.killSet Alpha) :=
+    Ω.WeakWellFormed D Δ (Γ.kill Alpha) :=
   ⟨h.declsWf, h.tyVarsWf.killSet hg, h.bindingsWf, h.loanUnique, h.borrowUnique,
     h.mlToMb, h.mbToMl, h.cmlToCmb, h.cmbToCml, h.rlRbCompat, h.crlCrbCompat⟩
 

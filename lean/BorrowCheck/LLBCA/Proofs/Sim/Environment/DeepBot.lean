@@ -76,81 +76,81 @@ theorem Value.IsLiveRes.holds {v : Value} (h : v.IsLiveRes) : v.HoldsLiveRes := 
     passes the loan nodes folded spines pass. A conditional value is followed in the branch it
     holds (`ite` against a conditional type, `vIte` keeping the type). -/
 inductive Value.StructAtD (D : BC.DeclCtx) (lt : Bool) :
-    Value → BC.Value → PathElems → BC.Value → Prop
-  | nil {v : Value} {τ : BC.Value} : Value.StructAtD D lt v τ [] τ
+    Value → BC.Ty → PathElems → BC.Ty → Prop
+  | nil {v : Value} {τ : BC.Ty} : Value.StructAtD D lt v τ [] τ
   /-- (F6″, F6(b)) both branches of a conditional type at a non-conditional value reach some ⊥;
       the walk ends at branch `0`'s annotation. -/
-  | tyIte {v : Value} {s : SymbolId} {τ₀ τ₁ A₀ A₁ : BC.Value} {P : PathElems} :
+  | tyIte {v : Value} {s : SymbolicId} {τ₀ τ₁ A₀ A₁ : BC.Ty} {P : PathElems} :
       lt = true → v.childAt .ifThenElse = none →
       Value.StructAtD D lt v τ₀ P (.bot A₀) → Value.StructAtD D lt v τ₁ P (.bot A₁) →
       Value.StructAtD D lt v (.ifThenElse s τ₀ τ₁) P (.bot A₀)
   /-- (F6″, F6(c)) below a ⊥ type everything is ⊥ (landing only). -/
-  | botBelow {v : Value} {A : BC.Value} {P : PathElems} :
+  | botBelow {v : Value} {A : BC.Ty} {P : PathElems} :
       lt = true → Value.StructAtD D lt v (.bot A) P (.bot A)
-  | tyMutLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Value} {P : PathElems} :
+  | tyMutLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Ty} {P : PathElems} :
       lt = true → Value.StructAtD D lt v τ P u → Value.StructAtD D lt v (.mutLoan α τ) P u
-  | tyShrLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Value} {P : PathElems} :
+  | tyShrLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Ty} {P : PathElems} :
       lt = true → Value.StructAtD D lt v τ P u → Value.StructAtD D lt v (.shrLoan α τ) P u
   /-- (F6″, F-WKC2′, fix N) an `∅` type-level mutable loan layer, in both readings and at any node
       (`kill none = Γ`: the layer is vacuous). -/
-  | tyMutLoanE {v : Value} {τ u : BC.Value} {P : PathElems} :
+  | tyMutLoanE {v : Value} {τ u : BC.Ty} {P : PathElems} :
       Value.StructAtD D lt v τ P u → Value.StructAtD D lt v (.mutLoan none τ) P u
   /-- (F6″, F-WKC2′, fix N) an `∅` type-level shared loan layer, at any node. -/
-  | tyShrLoanE {v : Value} {τ u : BC.Value} {P : PathElems} :
+  | tyShrLoanE {v : Value} {τ u : BC.Ty} {P : PathElems} :
       Value.StructAtD D lt v τ P u → Value.StructAtD D lt v (.shrLoan none τ) P u
   /-- (F6″, fix T) a reserved-loan type at a value holding no live reservation: its future type
       (landing only). -/
-  | tyResLoan {v : Value} {α : Option BC.LftVar} {τ_p τ_c : BC.Value} {β : Option BC.LftVar}
-      {τ_f u : BC.Value} {P : PathElems} :
+  | tyResLoan {v : Value} {α : Option BC.LftVar} {τ_p τ_c : BC.Ty} {β : Option BC.LftVar}
+      {τ_f u : BC.Ty} {P : PathElems} :
       lt = true → ¬ v.HoldsLiveRes → Value.StructAtD D lt v τ_f P u →
       Value.StructAtD D lt v (.resLoan α τ_p τ_c β τ_f) P u
   /-- (F6″) a live reservation at a reserved-loan type: its content at the current type (landing
       only). -/
-  | resLoanCur {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp : BC.Value} {w : Value}
-      {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τf : BC.Value} {τs : List BC.Value}
-      {α' : Option BC.LftVar} {τ_p τ_c : BC.Value} {β' : Option BC.LftVar} {τ_f u : BC.Value}
+  | resLoanCur {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp : BC.Ty} {w : Value}
+      {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τf : BC.Ty} {τs : List BC.Ty}
+      {α' : Option BC.LftVar} {τ_p τ_c : BC.Ty} {β' : Option BC.LftVar} {τ_f u : BC.Ty}
       {P : PathElems} :
       lt = true → Value.StructAtD D lt w τ_c P u →
       Value.StructAtD D lt (.resLoan true ℓ α₀ α τp w vis β₀ β τf τs)
         (.resLoan α' τ_p τ_c β' τ_f) (.loan :: P) u
-  | ite {s : SymbolId} {b : Bool} {w : Value} {τ_i_0 τ' τ₀ τ₁ u : BC.Value} {P : PathElems} :
+  | ite {s : SymbolicId} {b : Bool} {w : Value} {τ_i_0 τ' τ₀ τ₁ u : BC.Ty} {P : PathElems} :
       Value.StructAtD D lt w (if b then τ₀ else τ₁) P u →
       Value.StructAtD D lt (.ifThenElse s b w τ_i_0 τ') (.ifThenElse s τ₀ τ₁)
         (.ifThenElse :: P) u
-  | vIte {s : SymbolId} {b : Bool} {w : Value} {τ_i_0 τ' τ u : BC.Value} {P : PathElems} :
+  | vIte {s : SymbolicId} {b : Bool} {w : Value} {τ_i_0 τ' τ u : BC.Ty} {P : PathElems} :
       Value.StructAtD D lt w τ P u →
       Value.StructAtD D lt (.ifThenElse s b w τ_i_0 τ') τ (.ifThenElse :: P) u
   /-- A value-level loan step; (F6″) never through a live reservation (both readings). -/
-  | vLoan {v w : Value} {τ u : BC.Value} {P : PathElems} :
+  | vLoan {v w : Value} {τ u : BC.Ty} {P : PathElems} :
       v.childAt .loan = some w → (lt = false → v.FoldedSpineAlong [.loan]) → ¬ v.IsLiveRes →
       Value.StructAtD D lt w τ P u → Value.StructAtD D lt v τ (.loan :: P) u
-  | box {w : Value} {τ u : BC.Value} {P : PathElems} :
+  | box {w : Value} {τ u : BC.Ty} {P : PathElems} :
       Value.StructAtD D lt w τ P u → Value.StructAtD D lt (.box w) (.box τ) (.deref :: P) u
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Value} {w : Value}
-      {β : Option BC.LftVar} {τ_p τ_c u : BC.Value} {P : PathElems} :
+  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Ty} {w : Value}
+      {β : Option BC.LftVar} {τ_p τ_c u : BC.Ty} {P : PathElems} :
       Value.StructAtD D lt w τ_c P u →
       Value.StructAtD D lt (.mutBorrow ℓ α₀ α τp0 τp w) (.mutBorrow β τ_p τ_c) (.deref :: P) u
   /-- (F6″) a mutable borrow at a reserved-borrow type: its current (landing only). -/
-  | resBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Value} {w : Value}
-      {α' : Option BC.LftVar} {τ_c : BC.Value} {β : Option BC.LftVar} {τ_f u : BC.Value}
+  | resBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Ty} {w : Value}
+      {α' : Option BC.LftVar} {τ_c : BC.Ty} {β : Option BC.LftVar} {τ_f u : BC.Ty}
       {P : PathElems} :
       lt = true → Value.StructAtD D lt w τ_c P u →
       Value.StructAtD D lt (.mutBorrow ℓ α₀ α τp0 τp w) (.resBorrow α' τ_c β τ_f) (.deref :: P) u
-  | tuple {ws : List Value} {τs : List BC.Value} {i : Nat} {w : Value} {τ u : BC.Value}
+  | tuple {ws : List Value} {τs : List BC.Ty} {i : Nat} {w : Value} {τ u : BC.Ty}
       {P : PathElems} :
       ws[i]? = some w → τs[i]? = some τ → Value.StructAtD D lt w τ P u →
       Value.StructAtD D lt (.tuple ws) (.tuple τs) (.field i :: P) u
-  | cons {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Value}
+  | cons {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-      {τs υs : List BC.Value} {k : Nat} {w : Value} {υ u : BC.Value} {P : PathElems} :
+      {τs υs : List BC.Ty} {k : Nat} {w : Value} {υ u : BC.Ty} {P : PathElems} :
       vs[k]? = some w → υs[k]? = some υ → Value.StructAtD D lt w υ P u →
       Value.StructAtD D lt (.adt T n c h τs' vs ηs ζ φ) (.cons T n τs υs) (.field k :: P) u
-  | adt {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Value}
+  | adt {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {T_d : BC.TypeDecl}
-      {αsT : List (Option Lifetime)} {τsT : List BC.Value} {k : Nat} {w : Value}
-      {τ u : BC.Value} {P : PathElems} :
+      {αsT : List (Option Lifetime)} {τsT : List BC.Ty} {k : Nat} {w : Value}
+      {τ u : BC.Ty} {P : PathElems} :
       D.HasTypeDecl T T_d → vs[k]? = some w →
-      (T_d.fieldTypes n αsT τsT (if c then [] else ηs.map some))[k]? = some τ →
+      (T_d.fieldTypesExists n αsT τsT (if c then [] else ηs.map some))[k]? = some τ →
       Value.StructAtD D lt w τ P u →
       Value.StructAtD D lt (.adt T n c h τs' vs ηs ζ φ) (.adt T (αsT.map BC.LftVar.ofOpt) τsT)
         (.field k :: P) u
@@ -162,18 +162,18 @@ inductive Value.StructAtD (D : BC.DeclCtx) (lt : Bool) :
     node it holds (`Q = Q₀ ++ [loan, loan]`, that loan node being one folded spines pass). The
     anchor's own position `Q₀` is on a folded spine. -/
 def Value.TypeAnchor (D : BC.DeclCtx) (root : Value) (Q : PathElems) (v : Value)
-    (τ : BC.Value) : Prop :=
+    (τ : BC.Ty) : Prop :=
   ∃ Q₀, root.FoldedSpineAlong Q₀ ∧ Read root Q v ∧
-    ((∃ (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value)
-        (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+    ((∃ (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+        (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
         (φ : Bool) (T_d : BC.TypeDecl),
         Q = Q₀ ++ [.field k] ∧ Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
-        D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs (ηs.map some))[k]? = some τ) ∨
-     (∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+        D.HasTypeDecl T T_d ∧ (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τ) ∨
+     (∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value),
         Q = Q₀ ++ [.loan] ∧ Read root Q₀ (.activatedResBorrow α τ_p β τ_f c) ∧
         τ = .mutBorrow β τ_f τ_p) ∨
-     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value),
         Q = Q₀ ++ [.loan, .loan] ∧ Read root Q₀ (.activatedResLoan α τ_p τ_c β τ_f c) ∧
         c.FoldedSpineAlong [.loan] ∧ ¬ c.HoldsLiveRes ∧ τ = τ_f))
@@ -181,14 +181,14 @@ def Value.TypeAnchor (D : BC.DeclCtx) (root : Value) (Q : PathElems) (v : Value)
 /-- Deep below ⊥ (replaces inv-p3b's `BelowFoldBotD`): from some anchor on a prefix of `S`, the
     landing walk reaches a ⊥ at a prefix of the rest. -/
 def Value.BelowBotD (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
-  ∃ (Q : PathElems) (v : Value) (τ : BC.Value) (S₁ S₂ : PathElems) (A : BC.Value),
+  ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (S₁ S₂ : PathElems) (A : BC.Ty),
     S = Q ++ S₁ ++ S₂ ∧ root.TypeAnchor D Q v τ ∧ Value.StructAtD D true v τ S₁ (.bot A)
 
 /-- Crossable (to replace `Value.WrapCrossableAt`): from an anchor not deep below ⊥, the crossing
     walk (no type-level loan step) passes the dereference of the mutable borrow at `S` and reaches
     a ⊥. -/
 def Value.CrossableD (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
-  ∃ (Q : PathElems) (v : Value) (τ : BC.Value) (R P₂ : PathElems) (A : BC.Value),
+  ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (R P₂ : PathElems) (A : BC.Ty),
     S = Q ++ R ∧ root.TypeAnchor D Q v τ ∧ ¬ root.BelowBotD D Q ∧
       Value.StructAtD D false v τ (R ++ .deref :: P₂) (.bot A)
 
@@ -198,7 +198,7 @@ def Value.CrossableD (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
     constant families `(Γ.live, Γ.frozen)` it is the `sim_inv` conjunct `tracked_uncrossable`. -/
 def Env.TrackedUncrossableD (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
   ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     (Env.outFrames^[k] Ω).OutsideCurFrame π →
     (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -207,25 +207,25 @@ def Env.TrackedUncrossableD (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (�
 
 /-- A mutable loan (`ML` or `VML`) of initial lifetime `α₀` at `P`. -/
 def Value.LoanAt (root : Value) (P : PathElems) (α₀ : Lifetime) : Prop :=
-  (∃ (vis : Bool) (ℓ : LoanId) (α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+  (∃ (vis : Bool) (ℓ : LoanId) (α : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
     Read root P (.mutLoan vis ℓ α₀ α τ_f τs)) ∨
-  (∃ (α : Lifetime) (v : Value) (τ_f : BC.Value) (τs : List BC.Value),
+  (∃ (α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
     Read root P (.virtualMutLoan α₀ α v τ_f τs))
 
 /-- A hard loan subject (F6″, I2-RL): a mutable loan of initial lifetime `a` at `P`, or a live
     reservation `RL(true)` at `P` whose initial lifetime or initial future lifetime is `a`. -/
 def Value.HardLoanAt (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
-  root.LoanAt P a ∨ ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value)
-    (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value)
-    (τs : List BC.Value), Read root P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) ∧
+  root.LoanAt P a ∨ ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty)
+    (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty)
+    (τs : List BC.Ty), Read root P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) ∧
     (a = α₀ ∨ a = β₀)
 
 /-- `P` enters the content of an activated reserved loan or borrow (R-ARL). -/
 def Value.InArlArbContent (root : Value) (P : PathElems) : Prop :=
   ∃ (Q₀ R : PathElems) (u : Value), P = Q₀ ++ .loan :: R ∧ Read root Q₀ u ∧
-    ((∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+    ((∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), u = .activatedResBorrow α τ_p β τ_f c) ∨
-     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), u = .activatedResLoan α τ_p τ_c β τ_f c))
 
 /-- `P` lies inside a folded value of `root` (a strict prefix of `P`, at any depth, reads a folded
@@ -236,7 +236,7 @@ def Value.InArlArbContent (root : Value) (P : PathElems) : Prop :=
 def Value.InsideFoldedHidingChainAlong (Ω : Env) (root : Value) (P : PathElems)
     (α₀ : Lifetime) : Prop :=
   ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (Tau : String) (n : Nat)
-    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
     (ζ : Option Lifetime) (φ : Bool),
     P = Q ++ e :: S ∧ Read root Q (.adt Tau n false αs τs υs ηs ζ φ) ∧
       (α₀ ∈ ηs ∨ ∃ η ∈ ηs, η ∈ Env.chain Ω α₀)
@@ -253,11 +253,11 @@ theorem Value.InsideFoldedHidingChainAlong.toEnv {Ω : Env} {i : Nat} {b : BC.Bi
 /-- (F-QF1, K″ D5) A soft trigger subject: a non-live reservation or a cyclic reserved loan whose
     initial (trigger) lifetime is `a`, at `P`. -/
 def Value.SoftLoanAt (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
-  (∃ (ℓ : LoanId) (α : Option Lifetime) (τ_p : BC.Value) (v_c : Value) (vis : Bool)
-      (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+  (∃ (ℓ : LoanId) (α : Option Lifetime) (τ_p : BC.Ty) (v_c : Value) (vis : Bool)
+      (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
       Read root P (.resLoan false ℓ a α τ_p v_c vis β₀ β τ_f τs)) ∨
-  (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β : Lifetime) (τ_f : BC.Value)
-      (τs : List BC.Value) (v_c : Value),
+  (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β : Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty) (v_c : Value),
       Read root P (.cyclicResLoan vis ℓ Α_c a β τ_f τs v_c))
 
 /-- (K″ D5) The landing subjects: a hard or a soft loan of lifetime `a` at `P`. -/
@@ -354,20 +354,20 @@ def Value.ExposedMB (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
 
 /-- (K″ D1) An activated typing: exactly the second (activated reserved borrow) and third
     (activated reserved loan, F2′ `¬ c.HoldsLiveRes`) disjuncts of `Value.TypeAnchor`. -/
-def Value.ActAnchor (root : Value) (Q : PathElems) (v : Value) (σ : BC.Value) : Prop :=
+def Value.ActAnchor (root : Value) (Q : PathElems) (v : Value) (σ : BC.Ty) : Prop :=
   ∃ Q₀, root.FoldedSpineAlong Q₀ ∧ Read root Q v ∧
-    ((∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+    ((∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value),
         Q = Q₀ ++ [.loan] ∧ Read root Q₀ (.activatedResBorrow α τ_p β τ_f c) ∧
         σ = .mutBorrow β τ_f τ_p) ∨
-     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value),
         Q = Q₀ ++ [.loan, .loan] ∧ Read root Q₀ (.activatedResLoan α τ_p τ_c β τ_f c) ∧
         c.FoldedSpineAlong [.loan] ∧ ¬ c.HoldsLiveRes ∧ σ = τ_f))
 
 /-- An activated typing is a type anchor. -/
 theorem Value.ActAnchor.toTypeAnchor {D : BC.DeclCtx} {root : Value} {Q : PathElems}
-    {v : Value} {σ : BC.Value} (h : root.ActAnchor Q v σ) : root.TypeAnchor D Q v σ := by
+    {v : Value} {σ : BC.Ty} (h : root.ActAnchor Q v σ) : root.TypeAnchor D Q v σ := by
   obtain ⟨Q₀, hs, hr, hk⟩ := h
   rcases hk with ⟨α, τ_p, β, τ_f, c, hQ, hr₀, hσ⟩ |
       ⟨α, τ_p, τ_c, β, τ_f, c, hQ, hr₀, hcs, hcl, hσ⟩
@@ -376,8 +376,8 @@ theorem Value.ActAnchor.toTypeAnchor {D : BC.DeclCtx} {root : Value} {Q : PathEl
 
 /-- (K11 §1.1) The promise `τ_p` of a mutable borrow covers the path `X` of its content `w`: the
     landing walk of `w` at `τ_p` reaches a ⊥ at a prefix of `X`. -/
-def Value.PromiseCovers (D : BC.DeclCtx) (w : Value) (τ_p : BC.Value) (X : PathElems) : Prop :=
-  ∃ (S₁ S₂ : PathElems) (B : BC.Value), X = S₁ ++ S₂ ∧ Value.StructAtD D true w τ_p S₁ (.bot B)
+def Value.PromiseCovers (D : BC.DeclCtx) (w : Value) (τ_p : BC.Ty) (X : PathElems) : Prop :=
+  ∃ (S₁ S₂ : PathElems) (B : BC.Ty), X = S₁ ++ S₂ ∧ Value.StructAtD D true w τ_p S₁ (.bot B)
 
 /-- (K11 §1.1, K″ D9) The landing subject of lifetime `a` at `X` in the content `w` of the borrow
     read at `S` of `root` is landed independently of every typing above the borrow: by the
@@ -385,7 +385,7 @@ def Value.PromiseCovers (D : BC.DeclCtx) (w : Value) (τ_p : BC.Value) (X : Path
     activated content inside `w`), or inside a fold of `root` hiding `a` or a lifetime of its
     anchor chain in `E` (the environment `Value.LandedAt` reads at the use site). -/
 def Value.PromiseLanded (D : BC.DeclCtx) (E : Env) (root : Value) (S : PathElems) (w : Value)
-    (τ_p : BC.Value) (X : PathElems) (a : Lifetime) : Prop :=
+    (τ_p : BC.Ty) (X : PathElems) (a : Lifetime) : Prop :=
   Value.PromiseCovers D w τ_p X ∨ ¬ w.FoldedSpineAlong X ∨ w.BelowBotD D X ∨
     w.InArlArbContent X ∨ root.InsideFoldedHidingChainAlong E (S ++ .deref :: X) a
 
@@ -403,7 +403,7 @@ def Env.PromiseSubject (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (α₀ : Lifetime)
     against `Φ` promise-landed (the hiding chain read in the whole environment, Fix B). -/
 def Env.TrackedCrossPromise (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
   ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value) (X : PathElems) (a : Lifetime),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
     (Env.outFrames^[k] Ω).OutsideCurFrame π →
     (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -416,7 +416,7 @@ def Env.TrackedCrossPromise (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (�
     hidden lifetime, or (outside the current frame) an unfrozen one, promise-landed. -/
 def Env.PromiseLandedInv (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value) (X : PathElems) (a : Lifetime),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
     Ω.bindings[i]? = some (.named x, root) → Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Env.PromiseSubject Γ Ω i α₀ α → root.ExposedMB D S → w.LandSubjectAt X a →
     (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ i ∧ a ∉ Γ.frozen)) →
@@ -427,7 +427,7 @@ def Env.PromiseLandedInv (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     `held = []`), mirroring `Env.HeldLoansLanded`. -/
 def Env.HeldPromiseLanded (D : BC.DeclCtx) (held : List Value) (Ω : Env) : Prop :=
   ∀ (k : Nat) (v : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) (X : PathElems) (a : Lifetime),
+    (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
     held[k]? = some v → Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ (Env.consAnonList held Ω).hidden ∨
       ∃ b, α = some b ∧ b ∈ (Env.consAnonList held Ω).hidden) →
@@ -454,25 +454,25 @@ def Env.OClass (Γ : BC.LftCtx) (Ω : Env) (α₀ : Lifetime) (α : Option Lifet
 
     Reader-context condition (claim X6, fix F5): a reader at `G` may use the fact produced at
     `Θ` exactly when `BC.Ctx.Le Θ G` (`Value.CrossTransfer.mono`). The readers are
-    `FrozenKillStepsPreWrap` (full form at `Θ`, kill forms at `Θ.kill a`, `BC.Ctx.Le.kill_self`),
+    `FrozenKillStepsPreWrap` (full form at `Θ`, kill forms at `Θ.killOpt a`, `BC.Ctx.Le.kill_self`),
     FKS (O) at `kill(a)`, and `KillCarry` at `Env.hctx Ξ.thaw Ω`; the latter asks
     `BC.Ctx.Le (Env.hctx Γ' Ω) (Env.hctx Ξ.thaw Ω)`, i.e. every constraint of the walk's `Γ'`
     holds in `Ξ`, so `Ξ` must be the callee-side context (in the caller's context a callee-born
     `'m` is dead and a constraint `'y ≤ 'm` with `'y` live does not hold). The leaves
-    `BC.Value.BotPrefixD` and `Env.deepCrossFact` are context-free; the raise's header-crossing
+    `BC.Ty.BotPrefixD` and `Env.deepCrossFact` are context-free; the raise's header-crossing
     leaf is produced at `kill(ρ)` with `ρ` the image region (residue R-CTX). -/
 def Value.CrossTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) (w w' : Value)
-    (τ_p : BC.Value) : Prop :=
+    (τ_p : BC.Ty) : Prop :=
   ∀ G, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p
 
 /-- A crossing fact serves every reader at a context at least as dead. -/
 theorem Value.CrossTransfer.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ Θ' : BC.LftCtx}
-    {w w' : Value} {τ_p : BC.Value} (h : Value.CrossTransfer D Δ Θ w w' τ_p)
+    {w w' : Value} {τ_p : BC.Ty} (h : Value.CrossTransfer D Δ Θ w w' τ_p)
     (hle : BC.Ctx.Le Θ Θ') : Value.CrossTransfer D Δ Θ' w w' τ_p :=
   fun G hG => h G (hle.trans hG)
 
 /-- The crossing walk is a landing walk. -/
-theorem Value.StructAtD.toLanding {D : BC.DeclCtx} {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.toLanding {D : BC.DeclCtx} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D false v τ P u) : Value.StructAtD D true v τ P u := by
   induction h with
   | nil => exact .nil

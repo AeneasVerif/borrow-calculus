@@ -333,10 +333,15 @@ theorem Value.EndLifetimes.childAt_tu {Γ : LftCtx} {v v' : Value}
       subst h1 h2
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse => exact .none
-  | deadShrBorrow h1 h2 h3 h4 =>
+  | deadShrBorrowNone h1 h2 h3 h4 =>
       subst h1 h2
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse => exact .none
+  | deadShrBorrowSome h1 h2 h3 h4 h5 =>
+      subst h1 h2
+      cases e with
+      | bot => exact .some h5
+      | deref | loan | var | cycle | field _ | ifThenElse => exact .none
   | resBorrow h1 h2 h3 h4 h5 h6 h7 =>
       subst h1 h2
       cases e with
@@ -389,10 +394,15 @@ theorem Value.EndLifetimes.childAt_tu {Γ : LftCtx} {v v' : Value}
       cases e with
       | deref => exact .some h5
       | loan | bot | var | cycle | field _ | ifThenElse => exact .none
-  | deadMutBorrow h1 h2 h3 h4 h5 h6 =>
+  | deadMutBorrowNone h1 h2 h3 h4 h5 h6 =>
       subst h1 h2
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse => exact .none
+  | deadMutBorrowSome h1 h2 h3 h4 h5 h6 h7 =>
+      subst h1 h2
+      cases e with
+      | bot => exact .some h7
+      | deref | loan | var | cycle | field _ | ifThenElse => exact .none
   | cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 =>
       subst h1 h2
       cases e with
@@ -456,7 +466,10 @@ theorem Value.EndLifetimes.single_tu {Γ : LftCtx} {v v' : Value}
   | shrBorrow h1 h2 h3 h4 =>
       subst h1 h2
       cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
-  | deadShrBorrow h1 h2 h3 h4 =>
+  | deadShrBorrowNone h1 h2 h3 h4 =>
+      subst h1 h2
+      cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
+  | deadShrBorrowSome h1 h2 h3 h4 h5 =>
       subst h1 h2
       cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
   | resBorrow h1 h2 h3 h4 h5 h6 h7 =>
@@ -511,7 +524,10 @@ theorem Value.EndLifetimes.single_tu {Γ : LftCtx} {v v' : Value}
   | mutBorrow h1 h2 h3 h4 h5 =>
       subst h1 h2
       cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
-  | deadMutBorrow h1 h2 h3 h4 h5 h6 =>
+  | deadMutBorrowNone h1 h2 h3 h4 h5 h6 =>
+      subst h1 h2
+      cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
+  | deadMutBorrowSome h1 h2 h3 h4 h5 h6 h7 =>
       subst h1 h2
       cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
   | cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 =>
@@ -599,7 +615,7 @@ theorem Value.EndLifetimes.read_back_tu {Γ : LftCtx} :
 
 /-- The metadata End keeps a mutable borrow's loan, initial lifetime and view. -/
 theorem Value.EndLifetimes.mutBorrow_back_tu {Γ : LftCtx} {r : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Value.EndLifetimes D Γ r (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ τ₁ τ₂ w₀, r = .mutBorrow ℓ α₀ α τ₁ τ₂ w₀ := by
   cases h with
@@ -626,8 +642,8 @@ theorem Value.WrapCrossableAt.of_endLifetimes {Γ : LftCtx} {v v' : Value} {S : 
       refine ⟨Q, T, n, _, _, _, _, ηs, _, φ, k, hk₀, R, P₂, rfl,
         h.foldedSpineAlong_back_tu Q hQ, hr, (hυs k hk₀).boxBorrowIteAlong_back_tu _ hB,
         fun T_d hT' hk' => ?_⟩
-      have hk'' : k < (T_d.fieldTypes n αs' ρs (ηs.map some)).length := by
-        simpa [BC.TypeDecl.fieldTypes] using hk'
+      have hk'' : k < (T_d.fieldTypesExists n αs' ρs (ηs.map some)).length := by
+        simpa [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl] using hk'
       obtain ⟨A, hA⟩ := hT T_d hT' hk''
       exact BC.TypeDecl.fieldTypes_structAtI_end hlenτ (fun i hi _ => hτs i hi) hk'' hk' hA
   | cons _ h₂ => simp at h₂
@@ -650,7 +666,7 @@ theorem Env.TrackedUncrossable.of_bindingsRel {L Φ : Nat → Finset Lifetime} {
     (hrel : List.Forall₂ (fun p p' : Binder × Value => p.1 = p'.1 ∧ R p.2 p'.2)
       Ω.bindings Ω'.bindings)
     (hback : ∀ {v v' : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}, R v v' →
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}, R v v' →
       Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → v'.WrapCrossableAt D S →
       ∃ τ₁ τ₂ w₀, Read v S (.mutBorrow ℓ α₀ α τ₁ τ₂ w₀) ∧ v.WrapCrossableAt D S) :
     Env.TrackedUncrossable D L Φ Ω' := by

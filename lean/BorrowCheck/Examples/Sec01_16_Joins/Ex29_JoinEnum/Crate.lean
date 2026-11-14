@@ -30,10 +30,10 @@ crate BorrowCheck.Examples.Sec01_16_Joins.Ex29_JoinEnum begin
     }
     match e {
       E::Left => {
-        *e.0 = 2u32;
+        *(e as E::Left).0 = 2u32;
       }
       E::Right => {
-        *e.0 = 3u32;
+        *(e as E::Right).0 = 3u32;
       }
     }
     @out = ();

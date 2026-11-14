@@ -93,21 +93,21 @@ theorem EnvWrite.consShift {b : LLBC.Binder} {π : LLBC.Path} {x : LLBC.Value} {
         (LLBC.EnvElem.binding b w :: Ω.elems).modify (π.pos + 1) (setv v')
       rw [update_elems, List.modify_succ_cons]
 
-theorem read_bot_inv {τ : BC.Value} {X : LLBC.PathElems} {y : LLBC.Value}
+theorem read_bot_inv {τ : BC.Ty} {X : LLBC.PathElems} {y : LLBC.Value}
     (h : LLBC.Read (.bot τ) X y) : X = [] ∧ y = .bot τ := by
   cases h with
   | base hX hy => exact ⟨hX, hy⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | resLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv => cases hv
 
-theorem NoSharedBorrowFor.consBot {b : LLBC.Binder} {τ : BC.Value} {ℓ : LLBC.LoanId}
+theorem NoSharedBorrowFor.consBot {b : LLBC.Binder} {τ : BC.Ty} {ℓ : LLBC.LoanId}
     (h : Ω.NoSharedBorrowFor ℓ) : (Ω.cons b (.bot τ)).NoSharedBorrowFor ℓ := by
   intro p τ' hp
   rcases EnvRead.cons_cases hp with ⟨X, _, hX⟩ | ⟨p₀, rfl, h₀⟩
   · cases (read_bot_inv hX).2
   · exact h p₀ τ' h₀
 
-theorem Moveable.consBot {b : LLBC.Binder} {τ : BC.Value} {v : LLBC.Value}
+theorem Moveable.consBot {b : LLBC.Binder} {τ : BC.Ty} {v : LLBC.Value}
     (h : LLBC.Moveable Ω v) : LLBC.Moveable (Ω.cons b (.bot τ)) v := by
   induction h with
   | lit hv => exact .lit hv
@@ -259,13 +259,13 @@ end MvSigma
 
 section Move
 
-variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Value} {v : LLBC.Value}
+variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Ty} {v : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {π_s : Path}
 
 /-- The move as a swap of the pushed root `tmp ↦ ⊥ τ` (block `φ`) with `ρ`, with the
     storage facts of the old (pushed) state. -/
 structure MSetup (D : BC.DeclCtx) (Ω Ω' : LLBC.Env) (tmp : String) (ρ : LLBC.Path)
-    (τ : BC.Value) (v : LLBC.Value) (Ω_l : Env) (σ : IdSubst) (φ : BlockId) (π_s : Path) :
+    (τ : BC.Ty) (v : LLBC.Value) (Ω_l : Env) (σ : IdSubst) (φ : BlockId) (π_s : Path) :
     Prop where
   base : WBase D Ω Ω' tmp (.named tmp) ρ (.bot τ) v
   sep : Separated (.binding tmp φ :: Ω_l) (Ω.cons (.named tmp) (.bot τ)) σ
@@ -400,12 +400,12 @@ theorem pos_ne_zero_of_snoc {ρ x : LLBC.Path} {e : LLBC.PathElem} (he : x ++ [e
   change 0 = ρ.pos + 1 at this
   omega
 
-theorem not_hasField_bot {τ : BC.Value} {i : Nat} (h : HasField (.bot τ) i) : False := by
+theorem not_hasField_bot {τ : BC.Ty} {i : Nat} (h : HasField (.bot τ) i) : False := by
   rcases h with ⟨_, hv, _⟩ | ⟨_, _, _, _, hv, _⟩
   · cases hv
   · cases hv
 
-theorem not_transparentLoan_bot {τ : BC.Value} (h : TransparentLoan (.bot τ)) : False := by
+theorem not_transparentLoan_bot {τ : BC.Ty} (h : TransparentLoan (.bot τ)) : False := by
   rcases h with ⟨_, _, hv⟩ | ⟨_, _, _, hv⟩ | ⟨_, _, _, hv⟩
   · cases hv
   · cases hv
@@ -413,7 +413,7 @@ theorem not_transparentLoan_bot {τ : BC.Value} (h : TransparentLoan (.bot τ)) 
 
 section MoveLoc
 
-variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Value} {v : LLBC.Value}
+variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Ty} {v : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {π_s : Path}
 
 namespace MSetup
@@ -634,7 +634,7 @@ end MoveLoc
 
 section MoveSep
 
-variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Value} {v : LLBC.Value}
+variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Ty} {v : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {π_s : Path}
 
 namespace MSetup
@@ -859,7 +859,7 @@ end MoveSep
 
 section MoveSep2
 
-variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Value} {v : LLBC.Value}
+variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Ty} {v : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {π_s : Path}
 
 theorem swp_eq_zero {ρ x : LLBC.Path} (h : swp ρ x = ⟨0, []⟩) : x = shift ρ := by
@@ -982,7 +982,7 @@ theorem WBase.bwdRoot {Ω₁ Ω₂ : LLBC.Env} {tmp : String} {b₀ : LLBC.Binde
 
 section MoveRel
 
-variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Value} {v : LLBC.Value}
+variable {Ω Ω' : LLBC.Env} {tmp : String} {ρ : LLBC.Path} {τ : BC.Ty} {v : LLBC.Value}
   {Ω_l : Env} {σ : IdSubst} {φ : BlockId} {π_s : Path} {H : Heap} {v_l : Value}
 
 namespace MSetup
@@ -1092,7 +1092,7 @@ end MoveRel
 
 /-- In the pushed state, the root `⊥` has no location below it. -/
 theorem loc_zero_bot {Ω : LLBC.Env} {Ω_l : Env} {σ : IdSubst} {tmp : String} {φ : BlockId}
-    {τ : BC.Value} {X : LLBC.PathElems} {q : Path}
+    {τ : BC.Ty} {X : LLBC.PathElems} {q : Path}
     (hl : Loc (.binding tmp φ :: Ω_l) (Ω.cons (.named tmp) (.bot τ)) σ ⟨0, X⟩ q) : X = [] := by
   have hz : ∀ {P : LLBC.PathElems} {x : LLBC.Value},
       LLBC.EnvRead (Ω.cons (.named tmp) (.bot τ)) ⟨0, P⟩ x → x = .bot τ :=
@@ -1129,7 +1129,7 @@ theorem loc_zero_bot {Ω : LLBC.Env} {Ω_l : Env} {σ : IdSubst} {tmp : String} 
 
 theorem VInv.move {S : State} {tmp : String} {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env}
     (h : VInv D S tmp Hv Ω_p Ω) {σ : IdSubst} (hn : NInv D Hv (Ω_p ++ S.env) Ω σ)
-    {ρ : LLBC.Path} {π_s : Path} {v : LLBC.Value} {v_l : Value} {τ : BC.Value}
+    {ρ : LLBC.Path} {π_s : Path} {v : LLBC.Value} {v_l : Value} {τ : BC.Ty}
     {Ω' : LLBC.Env} (hr : LLBC.EnvRead Ω ρ v) (hreach : Reach Ω ρ)
     (hloc : Loc (Ω_p ++ S.env) Ω σ ρ π_s) (hvl : HeapRead Hv π_s v_l)
     (hmv : LLBC.Moveable Ω v) (hc : v.Compatible D τ) (hw : LLBC.EnvWrite Ω ρ (.bot τ) Ω') :

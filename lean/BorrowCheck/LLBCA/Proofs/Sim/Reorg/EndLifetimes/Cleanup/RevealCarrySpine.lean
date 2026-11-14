@@ -25,8 +25,8 @@ namespace Call
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
-variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
-  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Value}
+variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
+  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Ty}
 
 /-- `Value.forgettable_branch_ewc` along a loan spine. -/
 theorem Value.forgettable_branch_lsp {G : BC.LftCtx} (hD : D.WellFormed) :
@@ -236,8 +236,8 @@ theorem Value.forgettable_branch_lsp {G : BC.LftCtx} (hD : D.WellFormed) :
                 List.cons_prefix_cons.mpr ⟨rfl, hRT⟩,
                 Read.cons_iff.mpr ⟨_, rfl, hr⟩, Read.cons_iff.mpr ⟨_, rfl, hr'⟩, hcov⟩
           | _ => simp [Value.childAt] at hc
-      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | bot
-      | activatedResBorrow | activatedResLoan | cyclicResLoan =>
+      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | bot | deadMutBorrow
+      | deadShrBorrow | activatedResBorrow | activatedResLoan | cyclicResLoan =>
           simp_all [Value.LoanSpineAlong]
 
 

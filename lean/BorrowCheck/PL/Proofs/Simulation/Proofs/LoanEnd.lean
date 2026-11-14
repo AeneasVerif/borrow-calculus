@@ -98,7 +98,7 @@ theorem LSetup.hjl (_ : LSetup D Ω Ω' π ℓ v) {u u' : LLBC.Value} (hJ : LJum
   subst hu hu'
   intro τ hτ
   have hτ' : u'.layout D = some τ := by simpa [LLBC.Value.layout] using hτ
-  exact ⟨τ, hτ', .refl rfl⟩
+  exact ⟨τ, hτ', .refl⟩
 
 theorem LSetup.hjw (h : LSetup D Ω Ω' π ℓ v) {u u' : LLBC.Value} (hJ : LJump ℓ v u u') :
     LayoutWf D u' := by

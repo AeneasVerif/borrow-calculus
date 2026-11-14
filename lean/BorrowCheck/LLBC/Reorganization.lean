@@ -14,7 +14,7 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
   | trans : ∀ {Ω Ω₁ Ω' : Env},
       Reorg D Ω Ω₁ → Reorg D Ω₁ Ω' → Reorg D Ω Ω'
   | shrBorrow : ∀ {Ω Ω' : Env} {π : Path} {ℓ : LoanId}
-      {τ : BC.Value},
+      {τ : BC.Ty},
       EnvRead Ω π (.shrBorrow ℓ τ) →
       EnvWrite Ω π (.bot (.shrBorrow erasedLifetime τ)) Ω' →
       Reorg D Ω Ω'
@@ -27,7 +27,7 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω π (.shrLoan ℓ v) Ω' →
       Reorg D Ω Ω'
   | mutBorrow : ∀ {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {ℓ : LoanId}
-      {v : Value} {τ_l τ_b : BC.Value},
+      {v : Value} {τ_l τ_b : BC.Ty},
       EnvRead Ω π_b (.mutBorrow ℓ v) →
       EnvRead Ω π_l (.mutLoan ℓ τ_l) →
       π_b.Disjoint π_l →
@@ -36,7 +36,7 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω₁ π_l v Ω' →
       Reorg D Ω Ω'
   | mutBorrowCyclic : ∀ {Ω Ω' : Env} {π_b : Path} {Pi_l : PathElems}
-      {ℓ : LoanId} {v v' : Value} {τ_l τ_b : BC.Value},
+      {ℓ : LoanId} {v v' : Value} {τ_l τ_b : BC.Ty},
       EnvRead Ω π_b (.mutBorrow ℓ v) →
       Read v Pi_l (.mutLoan ℓ τ_l) →
       Write v Pi_l (.cyclicMutLoan ℓ τ_l) v' →
@@ -44,7 +44,7 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω π_b (.cyclicMutBorrow ℓ τ_b v') Ω' →
       Reorg D Ω Ω'
   | cyclicMutBorrowEnd : ∀ {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {ℓ : LoanId}
-      {v : Value} {τ_b τ_l : BC.Value},
+      {v : Value} {τ_b τ_l : BC.Ty},
       EnvRead Ω π_b (.cyclicMutBorrow ℓ τ_b v) →
       EnvRead Ω π_l (.cyclicMutLoan ℓ τ_l) →
       π_b.Disjoint π_l →
@@ -52,7 +52,7 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω₁ π_l v Ω' →
       Reorg D Ω Ω'
   | resBorrow : ∀ {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {ℓ : LoanId}
-      {v : Value} {τ_l τ_b : BC.Value},
+      {v : Value} {τ_l τ_b : BC.Ty},
       EnvRead Ω π_l (.resLoan ℓ v τ_l) →
       EnvRead Ω π_b (.resBorrow ℓ τ_b) →
       π_l.Disjoint π_b →
@@ -60,14 +60,14 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω₁ π_b (.mutBorrow ℓ v) Ω' →
       Reorg D Ω Ω'
   | resBorrowCyclic : ∀ {Ω Ω' : Env} {π_l : Path} {Pi_b : PathElems}
-      {ℓ : LoanId} {v_c v'_c : Value} {τ_l τ_b : BC.Value},
+      {ℓ : LoanId} {v_c v'_c : Value} {τ_l τ_b : BC.Ty},
       EnvRead Ω π_l (.resLoan ℓ v_c τ_l) →
       Read v_c Pi_b (.resBorrow ℓ τ_b) →
       Write v_c Pi_b (.cyclicResBorrow ℓ τ_b) v'_c →
       EnvWrite Ω π_l (.cyclicResLoan ℓ τ_l v'_c) Ω' →
       Reorg D Ω Ω'
   | cyclicResBorrowBreakCycle : ∀ {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {ℓ : LoanId}
-      {v_c : Value} {τ_l τ_b : BC.Value},
+      {v_c : Value} {τ_l τ_b : BC.Ty},
       EnvRead Ω π_l (.cyclicResLoan ℓ τ_l v_c) →
       EnvRead Ω π_b (.cyclicResBorrow ℓ τ_b) →
       π_l.Disjoint π_b →
@@ -75,7 +75,7 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω₁ π_b (.mutBorrow ℓ v_c) Ω' →
       Reorg D Ω Ω'
   | cyclicResBorrowEnd : ∀ {Ω Ω' : Env} {π_l : Path} {Pi_b : PathElems}
-      {ℓ : LoanId} {v_c v'_c : Value} {τ_l τ_b τ_bot : BC.Value},
+      {ℓ : LoanId} {v_c v'_c : Value} {τ_l τ_b τ_bot : BC.Ty},
       EnvRead Ω π_l (.cyclicResLoan ℓ τ_l v_c) →
       Read v_c Pi_b (.cyclicResBorrow ℓ τ_b) →
       (Value.cyclicResBorrow ℓ τ_b).HasLayout D τ_bot →

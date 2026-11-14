@@ -27,13 +27,13 @@ namespace BorrowCheck.LLBCA
 /-- **BC forgettability survives a `⊥`-replacement along boxes and tuples**: the path crosses no
     constructor value and no mutable-borrow current. -/
 theorem BC.Forgettable.replaceAt_bot_boxTuple {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    (hD : D.WellFormed) {τ_b : BC.Value} :
-    ∀ {σ : BC.Value} {P : BC.PathElems} {u w σ' : BC.Value}, BC.Value.ReplaceAt σ P u w σ' →
+    (hD : D.WellFormed) {τ_b : BC.Ty} :
+    ∀ {σ : BC.Ty} {P : BC.PathElems} {u w σ' : BC.Ty}, BC.Ty.ReplaceAt σ P u w σ' →
       w = .bot τ_b →
       (∀ Q₁ Q₂ (β : Option BC.LftVar) p c, P = Q₁ ++ .deref :: Q₂ →
-        BC.Value.StructAt σ Q₁ (.mutBorrow β p c) → False) →
+        BC.Ty.StructAt σ Q₁ (.mutBorrow β p c) → False) →
       (∀ Q₁ k Q₂ T n τs υs, P = Q₁ ++ .field k :: Q₂ →
-        BC.Value.StructAt σ Q₁ (.cons T n τs υs) → False) →
+        BC.Ty.StructAt σ Q₁ (.cons T n τs υs) → False) →
       σ.WellFormed D Δ →
       ∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}, BC.Forgettable D Δ Γ Α inside σ →
         BC.Forgettable D Δ Γ Α inside σ' := by
@@ -48,7 +48,7 @@ theorem BC.Forgettable.replaceAt_bot_boxTuple {D : BC.DeclCtx} {Δ : BC.TyVarCtx
       have hh := hf.forgetHead hD hwf
       simp only [BC.ForgetHead] at hh
       refine .box rfl (ih hw (fun Q₁ Q₂ β p c hP hs => ?_) (fun Q₁ k Q₂ T n τs υs hP hs => ?_)
-        (BC.Value.WellFormed.box_iff.mp hwf) hh)
+        (BC.Ty.WellFormed.box_iff.mp hwf) hh)
       · exact hnm (.deref :: Q₁) Q₂ β p c (by rw [hP]; rfl) (.box hs)
       · exact hnc (.deref :: Q₁) k Q₂ T n τs υs (by rw [hP]; rfl) (.box hs)
   | @tuple τs i τ τ' u w P hget _ ih =>
@@ -60,7 +60,7 @@ theorem BC.Forgettable.replaceAt_bot_boxTuple {D : BC.DeclCtx} {Δ : BC.TyVarCtx
           (by rw [hP]; rfl) (.tuple hget hs))
         (fun Q₁ k Q₂ T n τs₁ υs hP hs => hnc (.field i :: Q₁) k Q₂ T n τs₁ υs
           (by rw [hP]; rfl) (.tuple hget hs))
-        (BC.Value.WellFormed.tuple_iff.mp hwf _ hτ) (hh _ hτ)
+        (BC.Ty.WellFormed.tuple_iff.mp hwf _ hτ) (hh _ hτ)
       refine .tuple rfl fun j hj => ?_
       by_cases hji : j = i
       · subst hji
@@ -85,18 +85,18 @@ theorem BC.Forgettable.replaceAt_bot_boxTuple {D : BC.DeclCtx} {Δ : BC.TyVarCtx
     `toBC v'` forgettable (`BC.Forgettable.replaceAt_bot_boxTuple`). -/
 theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
-    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {A : BC.Value}
+    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hτR : BC.Value.StructAt τ_f (PathElems.toBCS R) (.bot A))
+    (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
     (hnm : ∀ Q₁ Q₂ (β' : Option BC.LftVar) p c, PathElems.toBCS R = Q₁ ++ .deref :: Q₂ →
-      BC.Value.StructAt v.toBC Q₁ (.mutBorrow β' p c) → False)
+      BC.Ty.StructAt v.toBC Q₁ (.mutBorrow β' p c) → False)
     (hnc : ∀ Q₁ k Q₂ T n τs υs, PathElems.toBCS R = Q₁ ++ .field k :: Q₂ →
-      BC.Value.StructAt v.toBC Q₁ (.cons T n τs υs) → False) :
+      BC.Ty.StructAt v.toBC Q₁ (.cons T n τs υs) → False) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) out ∧
       Env.ActWrapStep D Δ Γ i Ω (Ω.update i out) := by
@@ -127,7 +127,7 @@ theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   have hwfσc : (Value.fakeMutLoan γ v).toBC.WellFormed D Δ.toBC := (hwfc.weak hD).toBCWF
   have htf := BC.Subtype.toTransFree hD hwfσc hty
   simp only [Value.toBC] at htf hwfσc
-  have hwfv : v.toBC.WellFormed D Δ.toBC := (BC.Value.WellFormed.mutLoan_iff.mp hwfσc).1
+  have hwfv : v.toBC.WellFormed D Δ.toBC := (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1
   have hσR := Read.structAt_toBC hrM hR
   simp only [Value.toBC] at hσR
   have hσ : v.toBC.StructHead := hσR.structHead trivial
@@ -154,19 +154,19 @@ theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       or_false, not_or]
     exact ⟨hQ.bot_not_mem, hbR⟩
   have hanc : w.AnchorsDead (Env.hctx Γ Ω) := Read.anchorsDead_of_binding hhw hmem hrw hbot
-  have hτfwf : τ_f.WellFormed D Δ.toBC := (BC.Value.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1
+  have hτfwf : τ_f.WellFormed D Δ.toBC := (BC.Ty.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1
   have hrep := Write.toBC_replaceAt_struct R hR hrM hwv
   simp only [Value.toBC] at hrep
   have hcomp_of : BC.Compat D A (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC →
       CompatType D (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) A := fun h => .symm h
   rcases BC.SubtypeTF.mutLoan_botAt_inv_live hD htf hwfσc hσ hτ with
     ⟨hle, hsub⟩ | ⟨hd, hsub, hfσ⟩
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot hσR hsub hτR
+  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
     obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
     have hforg := Forgettable.mutBorrow_of_bc' (Α := Value.alphaAt (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) (.fakeMutLoan γ v) (.loan :: R)) hD hwM
       (by simpa only [Value.toBC] using hfBC) hnwf.2.2.2.1 hal hHL hanc
-    have hnew := hsub.replaceBot (.symm (.bot rfl (.refl rfl))) hrep rfl hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
     have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
         (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f) := by
       simp only [Value.toBC]
@@ -174,13 +174,13 @@ theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     exact ⟨out, hwAll, x, root, out, Q, _, _, _, _, .loan :: R, _, A, hget, hQ, hrK, hwK, rfl,
       rfl, hwfK, hcP, hrc, hwP, hnwf, hforg, hcomp_of (by simpa only [Value.toBC] using hcA),
       hwA, hre, rfl⟩
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot hσR hsub hτR
+  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
     obtain ⟨-, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
     obtain ⟨Α'', inside', hfM⟩ := BC.Forgettable.descend hD hσR.forgetAt hwfv hfσ
     have hforg := Forgettable.mutBorrow_of_bc' (Α := Value.alphaAt (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) (.fakeMutLoan γ v) (.loan :: R)) hD hwM
       (by simpa only [Value.toBC] using hfM) hnwf.2.2.2.1 hal hHL hanc
-    have hnew := hsub.replaceBot (.symm (.bot rfl (.refl rfl))) hrep rfl hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
     have hfv' := BC.Forgettable.replaceAt_bot_boxTuple hD hrep rfl hnm hnc hwfv hfσ
     have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
         (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f) := by
@@ -193,12 +193,12 @@ theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
 
 /-- **BC forgettability survives a `⊥`-replacement along any structural path** whose crossed
     mutable borrows have a `⊥` in their promise at a prefix of the rest
-    (`BC.Value.BotPromisesAlong`): `BC.Forgettable.replaceBot_aux`, with its prefix transfer from
+    (`BC.Ty.BotPromisesAlong`): `BC.Forgettable.replaceBot_aux`, with its prefix transfer from
     `BC.SubtypeTF.replaceBot_pre`. -/
 theorem BC.Forgettable.replaceAt_bot_pre {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {u τ_b σ σ' : BC.Value} {P : BC.PathElems} (hc : BC.Compat D u τ_b)
-    (hrep : BC.Value.ReplaceAt σ P u (.bot τ_b) σ') (hwf : σ.WellFormed D Δ)
-    (hbp : BC.Value.BotPromisesAlong D τ_b σ P) {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
+    {u τ_b σ σ' : BC.Ty} {P : BC.PathElems} (hc : BC.Compat D u τ_b)
+    (hrep : BC.Ty.ReplaceAt σ P u (.bot τ_b) σ') (hwf : σ.WellFormed D Δ)
+    (hbp : BC.Ty.BotPromisesAlong D τ_b σ P) {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
     (hf : BC.Forgettable D Δ Γ Α inside σ) : BC.Forgettable D Δ Γ Α inside σ' := by
   have hS : BC.ReplaceBotPreBelow D Δ u τ_b P.length := by
     intro σ₁ P₁ σ₁' _ hrep₁ hwf₁ hbp₁ Γ₁ Α₁ τ₁ h₁ hwfτ₁ hpre₁
@@ -211,20 +211,20 @@ theorem BC.Forgettable.replaceAt_bot_pre {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD
     replacement in `toBC v`. -/
 theorem Env.arlWrapM_recheckInputs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
-    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value} {β : Option Lifetime} {τ_f : BC.Value}
+    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty}
     {γ : Option Lifetime} {v : Value} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w new v' : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w new v' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hwv : Write v R new v') :
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (.mutLoan γ v.toBC) (.mutLoan β τ_f) ∧
-    (BC.Value.mutLoan γ v.toBC).WellFormed D Δ.toBC ∧ v.toBC.WellFormed D Δ.toBC ∧
+    (BC.Ty.mutLoan γ v.toBC).WellFormed D Δ.toBC ∧ v.toBC.WellFormed D Δ.toBC ∧
     τ_f.WellFormed D Δ.toBC ∧
-    BC.Value.StructAt v.toBC (PathElems.toBCS R) (.mutBorrow α τ_p w.toBC) ∧
-    BC.Value.ReplaceAt v.toBC (PathElems.toBCS R) (.mutBorrow α τ_p w.toBC) new.toBC v'.toBC ∧
-    (BC.Value.mutBorrow α τ_p w.toBC).WellFormed D Δ.toBC := by
+    BC.Ty.StructAt v.toBC (PathElems.toBCS R) (.mutBorrow α τ_p w.toBC) ∧
+    BC.Ty.ReplaceAt v.toBC (PathElems.toBCS R) (.mutBorrow α τ_p w.toBC) new.toBC v'.toBC ∧
+    (BC.Ty.mutBorrow α τ_p w.toBC).WellFormed D Δ.toBC := by
   have hD : D.WellFormed := hwf.declsWf
   have hwfK : (Value.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)).WellFormed D Δ
       (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
@@ -242,8 +242,8 @@ theorem Env.arlWrapM_recheckInputs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   have hσR := Read.structAt_toBC hrM hR
   have hrep := Write.toBC_replaceAt_struct R hR hrM hwv
   simp only [Value.toBC] at htf hwfσc hσR hrep hwM
-  exact ⟨htf, hwfσc, (BC.Value.WellFormed.mutLoan_iff.mp hwfσc).1,
-    (BC.Value.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1, hσR, hrep, hwM⟩
+  exact ⟨htf, hwfσc, (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1,
+    (BC.Ty.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1, hσR, hrep, hwM⟩
 
 /-- **The packaging of an activated WRAP of `M` below the given-back value** (shared by every
     shape of the ARL WRAP): writing `⊥(some M) τ_b` over `M` at the structural path `R` of `v`,
@@ -252,10 +252,10 @@ theorem Env.arlWrapM_recheckInputs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (Forgettable-MutableBorrow from BC's, `Forgettable.mutBorrow_of_bc'`). -/
 theorem Env.arlWrapM_pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {τ_b : BC.Value} {v' : Value} {Α₁ : BC.LftSet} {ins₁ : Bool}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {τ_b : BC.Ty} {v' : Value} {Α₁ : BC.LftSet} {ins₁ : Bool}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -318,10 +318,10 @@ theorem Env.arlWrapM_pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     forgettability, `Compat τ_b (toBC M)`, `τ_b`'s well-formedness and the new re-check of `u`. -/
 theorem Env.ActWrapStep.of_arlWrapM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {τ_b : BC.Value} {v' : Value} {Α₁ : BC.LftSet} {ins₁ : Bool}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {τ_b : BC.Ty} {v' : Value} {Α₁ : BC.LftSet} {ins₁ : Bool}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -342,7 +342,7 @@ theorem Env.ActWrapStep.of_arlWrapM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 /-- **The re-check of the ARL `⊥` WRAP of `M`, any `β`, any structural path below the given-back
     value** (checkpoint 7), under `hbp`: every mutable borrow crossed by `R` in `toBC v` has a `⊥`
-    in its promise at a prefix of the rest of `R` (`BC.Value.BotPromisesAlong`, the BC form of the
+    in its promise at a prefix of the rest of `R` (`BC.Ty.BotPromisesAlong`, the BC form of the
     crossing premise `Value.WrapSpineBot`). Congruence outcome (`BC.SubtypeTF.mutLoan_botAt_inv_live`):
     `M` is forgettable by Subtype-Bot at `τ_f`'s `⊥`, and the new re-check is the congruence over
     Subtype-Bot-Bot. RightForget outcome: `M`'s forgettability descends from that of `toBC v`
@@ -351,14 +351,14 @@ theorem Env.ActWrapStep.of_arlWrapM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (`BC.Forgettable.replaceAt_bot_pre`; `hbp` is read only here). -/
 theorem Env.arlBot_liveP_recheck {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
-    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value} {β : Option Lifetime} {τ_f : BC.Value}
+    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty}
     {γ : Option Lifetime} {v : Value} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {A : BC.Value} {v' : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {A : BC.Ty} {v' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hτR : BC.Value.StructAt τ_f (PathElems.toBCS R) (.bot A))
-    (hbp : BC.Value.BotPromisesAlong D A v.toBC (PathElems.toBCS R))
+    (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
+    (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R))
     (hwv : Write v R (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) v') :
     (∃ Α₁ ins₁, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₁ ins₁ (.mutBorrow α τ_p w.toBC)) ∧
       BC.Compat D A (.mutBorrow α τ_p w.toBC) ∧ A.WellFormed D Δ.toBC ∧
@@ -375,15 +375,15 @@ theorem Env.arlBot_liveP_recheck {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     · exact .inr h
   rcases BC.SubtypeTF.mutLoan_botAt_inv_live hD htf hwfσc hσ hτ with
     ⟨hle, hsub⟩ | ⟨hd, hsub, hfσ⟩
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot hσR hsub hτR
+  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
     obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
-    have hnew := hsub.replaceBot (.symm (.bot rfl (.refl rfl))) hrep rfl hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
     refine ⟨⟨_, _, hfBC⟩, hcA, hwA, ?_⟩
     simp only [Value.toBC]
     exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot hσR hsub hτR
+  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
     obtain ⟨-, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
-    have hnew := hsub.replaceBot (.symm (.bot rfl (.refl rfl))) hrep rfl hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
     have hfv' := BC.Forgettable.replaceAt_bot_pre hD (.symm hcA) hrep hwfv hbp hfσ
     refine ⟨BC.Forgettable.descend hD hσR.forgetAt hwfv hfσ, hcA, hwA, ?_⟩
     simp only [Value.toBC]
@@ -396,15 +396,15 @@ theorem Env.arlBot_liveP_recheck {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     `Env.ActWrapStep.of_arlWrapM`). -/
 theorem Env.ActWrapStep.of_arlBot_liveP {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
-    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {A : BC.Value}
+    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hτR : BC.Value.StructAt τ_f (PathElems.toBCS R) (.bot A))
-    (hbp : BC.Value.BotPromisesAlong D A v.toBC (PathElems.toBCS R)) :
+    (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
+    (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R)) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) out ∧
       Env.ActWrapStep D Δ Γ i Ω (Ω.update i out) := by

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 public import BorrowCheck.LLBCA.Proofs.AnnotationsWf
+public import BorrowCheck.BC.Proofs.Basic
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -25,8 +26,8 @@ private theorem coeLfts_eq_map (as : List (Option Lifetime)) :
 /-- Physical ADT fields retain their declared layout even when the BC view is folded. -/
 def Value.CtorWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) (v : Value) : Prop :=
   ∀ {T tag cons αs ts vs} {ηs ζ φ}, v = .adt T tag cons αs ts vs ηs ζ φ →
-    (BC.Value.cons T tag ts (vs.map Value.toBC)).Closed ∧
-      (BC.Value.cons T tag ts (vs.map Value.toBC)).WellFormedL D δ
+    (BC.Ty.cons T tag ts (vs.map Value.toBC)).Closed ∧
+      (BC.Ty.cons T tag ts (vs.map Value.toBC)).WellFormedL D δ
 
 theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
@@ -42,22 +43,23 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     | some as =>
       obtain ⟨as, θ₀⟩ := as
       simpa only [Option.map_some, Option.getD_some] using (hα as θ₀ rfl).1
-  have hheader : (BC.Value.adt T (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
+  have hheader : (BC.Ty.adt T (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
       BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
-  have hheader' : (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map
+    BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  have hheader' : (BC.Ty.adt T ((List.replicate T_d.lifetimes.length none).map
       BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
-    BC.Value.WellFormedL.adt_iff.mpr
+    BC.Ty.WellFormedL.adt_iff.mpr
       ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
   have hcl : ∀ τ ∈ ts, τ.Closed := fun τ h => (hargs τ h).closed
-  refine ⟨⟨BC.Values.LC_iff.mpr hcl, BC.Values.LC_iff.mpr fun μ hμ => ?_⟩, ?_⟩
+  refine ⟨⟨BC.Tys.LC_iff.mpr hcl, BC.Tys.LC_iff.mpr fun μ hμ => ?_⟩, ?_⟩
   · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hμ
     exact hvalues.toBC_closed u hu
-  refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
+  refine BC.Ty.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
   · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
-    have hif : i < (T_d.fieldTypes tag ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)) ts []).length := by
+    have hif : i < (T_d.fieldTypes tag ((αs.map Prod.fst).getD
+        (List.replicate T_d.lifetimes.length none)) ts).length := by
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
     have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl hcl hcl i hif hi
     simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
@@ -103,7 +105,7 @@ theorem Value.MemoryWf.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : 
     (h : v.MemoryWf D Δ) (hr : Read v P u) : u.MemoryWf D Δ :=
   ⟨fun hq => h.atRead (hr.append hq)⟩
 
-theorem Value.MemoryWf.botNone {D : BC.DeclCtx} {Δ : TyVarCtx} {τ : BC.Value}
+theorem Value.MemoryWf.botNone {D : BC.DeclCtx} {Δ : TyVarCtx} {τ : BC.Ty}
     (hτ : τ.WellFormed D Δ.toBC) : (Value.bot none τ).MemoryWf D Δ := by
   constructor
   intro P u hr
@@ -171,6 +173,8 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow hv hp hout hw | activatedResLoan hv hp hout hw
   | resLoan hv hp hout hw | cyclicResLoan hv hp hout hw => subst hout; cases he
   | bot hv hp hout hw => subst hout; cases he
+  | deadShrBorrow hv hp hout hw => subst hout; cases he
+  | deadMutBorrow hv hp hout hw => subst hout; cases he
   | shrLoan hv hp hout hw => subst hout; cases he
   | fieldTuple hv hg hp hout hw => subst hout; cases he
   | @fieldAdt v new out vi vi' T₀ tag₀ cons₀ αs₀ ts₀ vs₀ _ _ _ i P Q hv hg hp hout hw =>
@@ -181,7 +185,7 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hi := h.read (.fieldAdt rfl hg rfl (.base rfl rfl))
       have hcomp := OperandPreservation.write_toBC_compat hw (hr.after_child hg) hi.layout hc
       have hfields := OperandPreservation.list_compat_set_at Value.toBC hg hcomp
-      exact cons_wf_transport hD hctor (List.forall₂_same.mpr (fun _ _ => .refl rfl)) hfields
+      exact cons_wf_transport hD hctor (List.forall₂_same.mpr (fun _ _ => .refl)) hfields
 
 theorem Value.MemoryWf.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
@@ -321,51 +325,54 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     h hr hr' hl hw ha hctor hcopy hchildren hreserved hfnRoot
 
 theorem Value.MemoryWf.deadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
-    (hw : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC) :
-    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).MemoryWf D Δ := by
-  have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
+    (hw : (BC.Ty.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC) :
+    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none).MemoryWf D Δ := by
+  have hparts := BC.Ty.WellFormed.mutBorrow_iff.mp hw
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC] using hw
-    · apply BC.Compat.refl
+    · apply BC.Compat.reflOld
       simp [Value.operandLayout, Value.toBC]
     · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1⟩
+      exact ⟨hparts.2.1, hparts.2.2.1, fun _ he => by cases he⟩
     · intro T tag cons αs ts vs ηs ζ φ he
       cases he
   · intro e u he
     simp [Value.childAt] at he
 
 theorem Value.MemoryWf.deadShrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {α : Option Lifetime} {τ₀ τ : BC.Value} (hw : τ.WellFormed D Δ.toBC) :
-    (Value.deadShrBorrow α τ₀ τ).MemoryWf D Δ := by
+    {α : Option Lifetime} {τ₀ τ : BC.Ty} (hw : τ.WellFormed D Δ.toBC) :
+    (Value.deadShrBorrow α τ₀ τ none).MemoryWf D Δ := by
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.shrBorrow_iff.mpr ⟨hw, by simp [BC.LftVar.ClosedIn]⟩
-    · apply BC.Compat.refl
+      refine BC.Ty.WellFormed.shrBorrow_iff.mpr ⟨hw, ?_⟩
+      cases α with
+      | none => trivial
+      | some a => trivial
+    · apply BC.Compat.reflOld
       simp [Value.operandLayout, Value.toBC]
     · intro ℓ α₀ τ₀ α τ he
       cases he
     · simp only [Value.AnnotationsWf]
-      exact hw
+      exact ⟨hw, fun _ he => by cases he⟩
     · intro T tag cons αs ts vs ηs ζ φ he
       cases he
   · intro e u he
     simp [Value.childAt] at he
 
 theorem Value.MemoryWf.cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
-    (hw : (BC.Value.mutBorrow β τ_p τ_c).WellFormed D Δ.toBC) (hv : v.MemoryWf D Δ) :
+    {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
+    (hw : (BC.Ty.mutBorrow β τ_p τ_c).WellFormed D Δ.toBC) (hv : v.MemoryWf D Δ) :
     (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v).MemoryWf D Δ := by
-  have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw
+  have hparts := BC.Ty.WellFormed.mutBorrow_iff.mp hw
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC] using hw
-    · apply BC.Compat.refl
+    · apply BC.Compat.reflOld
       simp [Value.operandLayout, Value.toBC]
     · intro ℓ α₀ τ₀ α τ he
       cases he
@@ -384,10 +391,12 @@ theorem Value.MemoryWf.fakeMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simp only [Value.toBC]
-      exact BC.Value.WellFormed.mutLoan_iff.mpr ⟨hv.root.layout.bcWf,
-        by simp [BC.LftVar.ClosedIn]⟩
-    · simp only [Value.operandLayout, Value.toBC, BC.Value.subst, layout_rename]
-      exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
+      refine BC.Ty.WellFormed.mutLoan_iff.mpr ⟨hv.root.layout.bcWf, ?_⟩
+      cases α with
+      | none => trivial
+      | some a => trivial
+    · simp only [Value.operandLayout, Value.toBC, BC.Ty.subst, layout_rename]
+      exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl)).symm
     · intro ℓ α₀ τ₀ α τ he
       cases he
     · simpa only [Value.AnnotationsWf] using hv.root.annotations

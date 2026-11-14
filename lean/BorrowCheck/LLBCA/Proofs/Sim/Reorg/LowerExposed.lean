@@ -14,7 +14,7 @@ its current lifetime is first lowered from `g` to `∅` inside `F` (a Reorg-Subt
 (Reorg-PinDeadMutableBorrow).
 
 The lowering keeps the declared field typing of `F` (Subtype-Adt, folded to folded): the BC
-view of the lowered field is a `BC.Value.LowerCur g` of the old one (`Write.toBC_lowerCur`),
+view of the lowered field is a `BC.Ty.LowerCur g` of the old one (`Write.toBC_lowerCur`),
 and `BC.Subtype.lowerCur` keeps the field below its declared type, since `g` is hidden, hence
 unconstrained, and the declared type does not mention it (`Value.lowerField_hasType`).
 -/
@@ -25,7 +25,7 @@ unconstrained, and the declared type does not mention it (`Value.lowerField_hasT
 namespace BorrowCheck.LLBCA
 
 /-- The path `Π` goes, from `v`, through the edges `toBC` converts into the BC constructors
-    `BC.Value.LowerCur` descends into outside borrow currents: tuple and constructor-application
+    `BC.Ty.LowerCur` descends into outside borrow currents: tuple and constructor-application
     fields, boxes, fake mutable loans, shared loans and conditionals (neither through a
     mutable borrow, whose kill-step would read the lowered content, nor through an active
     reserved loan, whose current BC compares through its reservation). -/
@@ -42,11 +42,11 @@ def Value.LowerAlong : Value → PathElems → Prop
 /-- **Lowering a mutable borrow's current lifetime lowers the BC view** of every value it is
     written in along a `Value.LowerAlong` path. -/
 theorem Write.toBC_lowerCur {v out : Value} {P : PathElems} {ℓ : LoanId} {α₀ g : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value} {L : BC.Value → BC.Value → Prop}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value} {L : BC.Ty → BC.Ty → Prop}
     (hr : Read v P (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hw : Write v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out) (hl : v.LowerAlong P)
     (hL : L τ_p v_c.toBC) :
-    BC.Value.LowerCur g L false v.toBC out.toBC := by
+    BC.Ty.LowerCur g L false v.toBC out.toBC := by
   generalize hn : Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c = n at hw
   induction hw with
   | base hp hout =>
@@ -75,6 +75,8 @@ theorem Write.toBC_lowerCur {v out : Value} {P : PathElems} {ℓ : LoanId} {α�
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (ih hrc hl hn)
   | bot hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | deadMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | deadShrBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | @shrLoan v₀ v_n out₀ v_inner out' vis ℓ' α projs Pi hv hp hout _ ih =>
       subst hv hp hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
@@ -150,7 +152,7 @@ theorem _root_.BorrowCheck.BC.LftCtx.Unconstrained.extend_nil {Γ : BC.LftCtx} {
   classical
   intro c hc
   have hc' : c ∈ Γ.constraints := by
-    simp only [BC.LftCtx.extend, BC.LftCtx.killSet, Finset.mem_filter, Finset.mem_union,
+    simp only [BC.LftCtx.extend, BC.LftCtx.kill, Finset.mem_filter, Finset.mem_union,
       List.filterMap_nil, List.toFinset_nil, Finset.filter_empty, Finset.notMem_empty,
       or_false] at hc
     exact hc.1
@@ -162,12 +164,12 @@ theorem _root_.BorrowCheck.BC.LftCtx.Unconstrained.extend_nil {Γ : BC.LftCtx} {
     `g` is live and unconstrained in the field context, is not an enclosing target shared
     loan, and `τ` does not mention it (`BC.Subtype.lowerCur_top`). -/
 theorem HasType.lowerCur {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ Γ₁ Γ₂ : BC.LftCtx} {Α Α₂ : BC.LftSet} {ad : Bool} {υ υ' : Value} {τ : BC.Value}
+    {Γ Γ₁ Γ₂ : BC.LftCtx} {Α Α₂ : BC.LftSet} {ad : Bool} {υ υ' : Value} {τ : BC.Ty}
     {g : Lifetime}
     (hty : HasType D Δ Γ Α υ τ) (hwf : υ.WellFormed D Δ Γ₂ Α₂ ad)
-    (hlow : BC.Value.LowerCur g (fun p c => BC.Subtype D Δ.toBC Γ ∅ c p) false υ.toBC υ'.toBC)
+    (hlow : BC.Ty.LowerCur g (fun p c => BC.Subtype D Δ.toBC Γ ∅ c p) false υ.toBC υ'.toBC)
     (hg : g ∈ Γ.live) (hu : Γ.Unconstrained g) (hΑ : some g ∉ Α)
-    (hτ : τ.AllValidLifetimes Γ₁) (hg₁ : g ∉ Γ₁.live) :
+    (hτ : τ.ValidLifetimes Γ₁) (hg₁ : g ∉ Γ₁.live) :
     HasType D Δ Γ Α υ' τ :=
   BC.Subtype.lowerCur_top hD hg₁ hty hwf.bcWellFormed.toBC_layout.toWF hg hu hΑ hτ hlow
 
@@ -193,6 +195,8 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   | pinnedMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | virtualMutLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | bot hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | deadMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | deadShrBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | resLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
@@ -211,7 +215,7 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
-      exact .fakeMutLoan rfl rfl (.refl rfl) (ih hrc hl hwf
+      exact .fakeMutLoan rfl rfl (.reflOld rfl) (ih hrc hl hwf
         (by simpa [Value.loanSet, Value.loans] using hvalid)
         (by simpa only [Value.alphaAt] using hsub))
   | @shrLoan v₀ v_n out₀ v_inner out' vis ℓ α projs Pi hv hp hout _ ih =>
@@ -225,7 +229,7 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         .shrLoan rfl rfl (.base rfl rfl)
       have hs := ih hrc hl hwf.2 (hinnerRead.loanSet_subset.trans hvalid)
         (by simpa only [Value.alphaAt] using hsub)
-      refine .shrLoan rfl rfl (.refl rfl) ?_ ?_
+      refine .shrLoan rfl rfl (.reflOld rfl) ?_ ?_
       · intro hhidden
         rcases hwf.1 hhidden with ⟨-, hdead⟩ | ⟨β, hβ, hle, -⟩
         · exact .inl hdead
@@ -271,7 +275,7 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
           obtain ⟨T_d, -, hshape, -, -, -, hcons, -⟩ := hwf
           obtain ⟨hη, hζ, hφ⟩ := hcons rfl
           subst hη hζ hφ
-          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ (fun h => absurd rfl h)
+          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .reflOld rfl) ?_ (fun h => absurd rfl h)
             (by simp) (by simp) (fun h => absurd rfl h) (by simp)
             (subtype_set_fields hget hvalid' hs) (fun h => absurd h (by simp))
           intro xs θx ys θy hx _
@@ -286,7 +290,7 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       subst hc
       exact .ifThenElse rfl rfl (ih hrc hl hwf.1
         (by simpa only [Value.loanSet, Value.loans] using hvalid)
-        (by simpa only [Value.alphaAt] using hsub)) (.refl rfl)
+        (by simpa only [Value.alphaAt] using hsub)) (.reflOld rfl)
 
 /-- **The lowering as a Subtype-Adt step, folded to folded**: lowering, along a
     `Value.LowerAlong` path of the field `k` of a folded value, the current lifetime of a
@@ -297,20 +301,20 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     mention it. -/
 theorem Subtype.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ Γ₁ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {ad : Bool}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    {υ υ' : Value} {S : PathElems} {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value}
+    {υ υ' : Value} {S : PathElems} {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {v_c : Value}
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).WellFormed D Δ Γ Α ad)
     (hvalid : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).loanSet ⊆ Λ)
     (hk : υs[k]? = some υ)
     (hr : Read υ S (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hw : Write υ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) υ') (hl : υ.LowerAlong S)
-    (hlive : BC.Subtype D Δ.toBC (Γ.kill ζ) ∅ v_c.toBC τ_p)
-    (hg : g ∈ (Γ.kill ζ).live) (hu : (Γ.kill ζ).Unconstrained g) (hΑ : some g ∉ Α)
+    (hlive : BC.Subtype D Δ.toBC (Γ.killOpt ζ) ∅ v_c.toBC τ_p)
+    (hg : g ∈ (Γ.killOpt ζ).live) (hu : (Γ.killOpt ζ).Unconstrained g) (hΑ : some g ∉ Α)
     (hτf : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes Γ₁)
+      ∀ τ ∈ T_d.fieldTypesExists n αs τs (ηs.map some), τ.ValidLifetimes Γ₁)
     (hg₁ : g ∉ Γ₁.live) :
     Subtype D Δ Γ Α Λ (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ)
       (.adt T n false (some (αs, θ₀)) τs (υs.set k υ') ηs ζ φ) := by
@@ -321,7 +325,7 @@ theorem Subtype.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     .fieldAdt rfl hk rfl (.base rfl rfl)
   have hnode : Subtype D Δ Γ (Value.alphaAt Γ Α υ S) Λ
       (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) :=
-    .mutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
+    .mutBorrow rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl) (.refl rfl)
   have hυsub : Subtype D Δ Γ Α Λ υ υ' :=
     Write.subtype_lowerAlong hr hw hl hwf_k (hinnerRead.loanSet_subset.trans hvalid) hnode
   have hvalid' : (Value.tuple υs).loanSet ⊆ Λ := by
@@ -329,19 +333,19 @@ theorem Subtype.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
   obtain ⟨T_d, hT, hshape, hαs, -, hn, -, hnc, -, -, hhas, -, -⟩ := hwf
   simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
     forall_const] at hhas
-  have hlow : BC.Value.LowerCur g (fun p c => BC.Subtype D Δ.toBC (Γ.kill ζ) ∅ c p) false
+  have hlow : BC.Ty.LowerCur g (fun p c => BC.Subtype D Δ.toBC (Γ.killOpt ζ) ∅ c p) false
       υ.toBC υ'.toBC := Write.toBC_lowerCur hr hw hl hlive
-  refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ (fun _ => ⟨rfl, rfl⟩)
+  refine .adt rfl rfl hshape hshape rfl (fun _ _ => .reflOld rfl) ?_ (fun _ => ⟨rfl, rfl⟩)
     (by simp) (by simp) (fun h => absurd rfl h) (by simp)
     (subtype_set_fields hk hvalid' hυsub) ?_
   · intro xs θx ys θy hx hy
     have he := Option.some.inj (hx.symm.trans hy)
     injection he with hxy hθ
     subst hxy hθ
-    exact ⟨rfl, .refl rfl⟩
+    exact ⟨rfl, .reflOld rfl⟩
   · intro _
     refine ⟨T_d, αs, θ₀, rfl, fun h => absurd h (by decide), hT, (hαs αs θ₀ rfl).1, hn,
-      (hnc rfl).1, ?_⟩
+      (hnc rfl).1, fieldsσ_of_fieldTypesExists ?_⟩
     intro τf hτf j hj hj'
     subst hτf
     have hj₀ : j < υs.length := by simpa using hj
@@ -358,16 +362,16 @@ theorem Subtype.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
 /-! ### Well-formedness of the lowered fold -/
 
 /-- A lowering along a `Value.LowerAlong` path keeps the layout of the value it is written in:
-    the BC views have the same shape (`BC.Value.LowerCur.shape_eq`). -/
+    the BC views have the same shape (`BC.Ty.LowerCur.shape_eq`). -/
 theorem Write.compatType_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {ad : Bool} {v out : Value} {P : PathElems} {ℓ : LoanId} {α₀ g : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value} {τ : BC.Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value} {τ : BC.Ty}
     (hr : Read v P (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hw : Write v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out) (hl : v.LowerAlong P)
     (hwf : v.WellFormed D Δ Γ Α ad) (hc : CompatType D v τ) : CompatType D out τ := by
-  have hlow : BC.Value.LowerCur g (fun _ _ => True) false v.toBC out.toBC :=
+  have hlow : BC.Ty.LowerCur g (fun _ _ => True) false v.toBC out.toBC :=
     Write.toBC_lowerCur hr hw hl trivial
-  have hbc : BC.Value.WellFormed D Δ.toBC v.toBC := hwf.bcWellFormed.toBC_layout.toWF
+  have hbc : BC.Ty.WellFormed D Δ.toBC v.toBC := hwf.bcWellFormed.toBC_layout.toWF
   unfold CompatType at hc ⊢
   exact (BC.Compat.ofShape (hlow.wellFormed hbc) hbc hlow.shape_eq).trans hc
 
@@ -376,7 +380,7 @@ theorem Write.compatType_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     the path only read the layout of what changes. -/
 theorem Write.wellFormed_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v out : Value} {P : PathElems} {ℓ : LoanId} {α₀ g : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : Read v P (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hw : Write v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out) (hl : v.LowerAlong P) :
     ∀ {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ Α ad → out.WellFormed D Δ Γ Α ad := by
@@ -388,13 +392,15 @@ theorem Write.wellFormed_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       have he := Read.det hr (.base rfl rfl)
       subst he
       obtain ⟨-, h2, h3, h4, h5⟩ := hwf
-      exact ⟨.deadLe .empty, h2, h3, h4, h5⟩
+      exact ⟨.deadLe (.emptyDead rfl), h2, h3, h4, h5⟩
   | var hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | derefMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | cyclicMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | pinnedMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | virtualMutLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | bot hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | deadMutBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | deadShrBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResBorrow hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | resLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
@@ -477,26 +483,26 @@ theorem Write.wellFormed_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     `Write.compatType_lowerAlong`, its declared typing by `HasType.lowerCur`. -/
 theorem Value.WellFormed.lowerFolded {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ Γ₁ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    {υ υ' : Value} {S : PathElems} {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value}
+    {υ υ' : Value} {S : PathElems} {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {v_c : Value}
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).WellFormed D Δ Γ Α ad)
     (hk : υs[k]? = some υ)
     (hr : Read υ S (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hw : Write υ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) υ') (hl : υ.LowerAlong S)
-    (hlive : BC.Subtype D Δ.toBC (Γ.kill ζ) ∅ v_c.toBC τ_p)
-    (hg : g ∈ (Γ.kill ζ).live) (hu : (Γ.kill ζ).Unconstrained g) (hΑ : some g ∉ Α)
+    (hlive : BC.Subtype D Δ.toBC (Γ.killOpt ζ) ∅ v_c.toBC τ_p)
+    (hg : g ∈ (Γ.killOpt ζ).live) (hu : (Γ.killOpt ζ).Unconstrained g) (hΑ : some g ∉ Α)
     (hτf : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes Γ₁)
+      ∀ τ ∈ T_d.fieldTypesExists n αs τs (ηs.map some), τ.ValidLifetimes Γ₁)
     (hg₁ : g ∉ Γ₁.live) :
     (Value.adt T n false (some (αs, θ₀)) τs (υs.set k υ') ηs ζ φ).WellFormed D Δ Γ Α ad := by
   obtain ⟨hf, hvalue⟩ := List.getElem?_eq_some_iff.mp hk
   obtain ⟨T_d, hd, h1, h2, h3, h4, h5, h6, hlenυ, hcompat, hhas, hwfυs, hwfa⟩ := hwf
   have hwf_k := Values.WellFormed.get hwfυs k hf
   rw [hvalue] at hwf_k
-  have hlow : BC.Value.LowerCur g (fun p c => BC.Subtype D Δ.toBC (Γ.kill ζ) ∅ c p) false
+  have hlow : BC.Ty.LowerCur g (fun p c => BC.Subtype D Δ.toBC (Γ.killOpt ζ) ∅ c p) false
       υ.toBC υ'.toBC := Write.toBC_lowerCur hr hw hl hlive
   refine ⟨T_d, hd, h1, h2, h3, h4, h5, h6, ?_, ?_, ?_,
     Values.WellFormed.set hwfυs hf (Write.wellFormed_lowerAlong hr hw hl hwf_k), hwfa⟩
@@ -572,14 +578,14 @@ theorem Value.PinAlong.writeRead {v r : Value} {P : PathElems} (hpa : v.PinAlong
     (`hanc`: the lowering happens inside a folded value below it). -/
 theorem Env.FrozenKillStepsV1.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω) {π : Path} {root : Value}
-    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hl : Ω.lookup π.pos = some root)
     (hm : Read root π.projs (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω')
     (hlive : HasType D Δ (Env.hctx Γ Ω) ∅ v_c τ_p)
     (hanc : ∀ (R S : PathElems) (ℓ' : LoanId) (a₀ : Lifetime) (a : Option Lifetime)
-      (p₀ p : BC.Value) (w₀ w : Value), π.projs = R ++ .deref :: S →
+      (p₀ p : BC.Ty) (w₀ w : Value), π.projs = R ++ .deref :: S →
       Read root R (.mutBorrow ℓ' a₀ a p₀ p w₀) →
       Write w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w → w.toBC = w₀.toBC) :
     Env.FrozenKillStepsV1 D Δ Γ Ω' := by
@@ -730,6 +736,7 @@ theorem Env.FrozenKillStepsV1.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           | base hp => cases hp
           | var _ hp | derefBox _ hp | derefMutBorrow _ hp | cyclicMutBorrow _ hp
           | pinnedMutBorrow _ hp | virtualMutLoan _ hp | fakeMutLoan _ hp | bot _ hp
+          | deadMutBorrow _ hp | deadShrBorrow _ hp
           | shrLoan _ hp | activatedResBorrow _ hp | resLoan _ hp | activatedResLoan _ hp
           | cyclicResLoan _ hp | ifThenElse _ hp => cases hp
           | fieldTuple _ _ _ hout => cases hout
@@ -793,24 +800,24 @@ theorem Env.FrozenKillStepsV1.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     the contents of those above it keep their BC view (`hanc`). -/
 theorem Env.FrozenKillStepsV1.lowerAt_outerView {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hO : ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hO : ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
       Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-      HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p)
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p)
     {π : Path} {root : Value}
-    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hl : Ω.lookup π.pos = some root)
     (hm : Read root π.projs (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c))
     (hpa : root.PinAlong π.projs)
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω')
     (hanc : ∀ (R S : PathElems) (ℓ' : LoanId) (a₀ : Lifetime) (a : Option Lifetime)
-      (p₀ p : BC.Value) (w₀ w : Value), π.projs = R ++ .deref :: S →
+      (p₀ p : BC.Ty) (w₀ w : Value), π.projs = R ++ .deref :: S →
       Read root R (.mutBorrow ℓ' a₀ a p₀ p w₀) →
       Write w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w → w.toBC = w₀.toBC) :
-    ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω' π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω'.VisiblePath π_b ∧
       Ω'.OutsideCurFrame π_b ∧ α₀ ∉ Ω'.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-      HasType D Δ ((Env.hctx Γ Ω').kill (some α)) ∅ w τ_p := by
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some α)) ∅ w τ_p := by
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) := .base hl hm
   have hrnew : EnvRead Ω' π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := hw.read_written
   have hc : ∀ e, (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).childAt e =
@@ -930,7 +937,7 @@ theorem Value.LowerAlong.of_read {v w : Value} {A B : PathElems} (h : v.LowerAlo
 
 /-- No mutable borrow is crossed by a `Value.LowerAlong` path. -/
 theorem Value.LowerAlong.not_mutBorrow {v : Value} {A B : PathElems} {e : PathElem}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hl : v.LowerAlong (A ++ e :: B)) (hr : Read v A (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     False := by
   induction A generalizing v with
@@ -957,9 +964,9 @@ theorem Value.PinAlong.prefix {v : Value} {A B : PathElems} (h : v.PinAlong (A +
     (`Value.LowerAlong` crosses no borrow current), so its content keeps its BC view. -/
 theorem Value.OuterBackF.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {x : String}
     {root out : Value} {Q S : PathElems} {k : Nat} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value} {ℓ : LoanId}
-    {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hF : Read root Q (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ)) (hk : υs[k]? = some υ)
     (hrS : Read υ S (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c)) (hlS : υ.LowerAlong S)
     (hw : Write root (Q ++ .field k :: S) (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out)
@@ -1048,10 +1055,10 @@ theorem Value.OuterBackF.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftC
 theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {π : Path} {x : String} {root : Value} {Q S : PathElems} {k : Nat}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {υ : Value}
-    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hπ : π.projs = Q ++ .field k :: S)
     (hF : Read root Q (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
@@ -1062,7 +1069,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     (hfree : ∀ p ∈ Ω.anchors, p.1 ≠ g ∧ p.2 ≠ g)
     (hΑ : some g ∉ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
     (hτf : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes Γ₁)
+      ∀ τ ∈ T_d.fieldTypesExists n αs τs (ηs.map some), τ.ValidLifetimes Γ₁)
     (hg₁ : g ∉ Γ₁.live)
     (hlive : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p) :
     ∃ out, Write root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) out ∧
@@ -1103,9 +1110,9 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
   have hgΓ : g ∉ Γ.live := hinv.hiddenWf.not_live g hg
   have hgΓe : g ∈ Γe.live := (Env.hctx_live_mem_iff Γ Ω g).mpr (.inr hg)
   have hu₀ : Γe.Unconstrained g := Env.hctx_unconstrained_of_anchorFree hgΓ hfree
-  have hgk : g ∈ (Γe.kill ζ).live := hu₀.live_kill hgΓe hζ
-  have huk : (Γe.kill ζ).Unconstrained g := hu₀.kill ζ
-  have hlivek : BC.Subtype D Δ.toBC (Γe.kill ζ) ∅ v_c.toBC τ_p :=
+  have hgk : g ∈ (Γe.killOpt ζ).live := hu₀.live_kill hgΓe hζ
+  have huk : (Γe.killOpt ζ).Unconstrained g := hu₀.kill ζ
+  have hlivek : BC.Subtype D Δ.toBC (Γe.killOpt ζ) ∅ v_c.toBC τ_p :=
     BC.Subtype.mono (BC.Ctx.Le.kill_self Γe ζ) hlive
   -- the node subtyping, its well-formedness and validity
   have hFwf := hrwf.read_at hF hD
@@ -1116,7 +1123,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     hrval.read hm
   have hnval : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).AllValidLifetimes Γe := by
     obtain ⟨h1, -, h3, h4, h5⟩ := hmval
-    exact ⟨h1, trivial, h3, h4, h5⟩
+    exact ⟨h1, Or.inl rfl, h3, h4, h5⟩
   have hFval := hrval.read hF
   have hnv :
       (Value.adt T n false (some (αs, θ₀)) τs (υs.set k υ') ηs ζ φ).AllValidLifetimes Γe :=
@@ -1141,7 +1148,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     | _ => simp_all only [reduceCtorEq]
   have hrsub : Subtype D Δ Γe ∅ Ω.loanSet root out :=
     hwr.subtype_write hD hnv hwQ hrwf hrvalid hsubF hkept
-      (fun _ _ => by rw [hto']; exact .refl rfl) hrval
+      (fun _ _ => by rw [hto']; exact .reflOld rfl) hrval
       (Env.hiddenLive_of_lookup_hctx hl Γ)
   have hread : EnvRead Ω ⟨π.pos, []⟩ root := .base hl (.base rfl rfl)
   obtain ⟨hmb, hsb⟩ := hrsub.linked (hwf.mutBorrowLinked_hctx_of_envRead hread)
@@ -1161,7 +1168,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
   have hhid : (Ω.update π.pos out).hidden = Ω.hidden :=
     EnvWrite.hidden_eq hew (.base hl hm) (by simp only [Value.hidden])
   have hanc : ∀ (R S' : PathElems) (ℓ' : LoanId) (a₀ : Lifetime) (a : Option Lifetime)
-      (p₀ p : BC.Value) (w₀ w : Value), π.projs = R ++ .deref :: S' →
+      (p₀ p : BC.Ty) (w₀ w : Value), π.projs = R ++ .deref :: S' →
       Read root R (.mutBorrow ℓ' a₀ a p₀ p w₀) →
       Write w₀ S' (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w → w.toBC = w₀.toBC := by
     intro R S' ℓ' a₀ a p₀ p w₀ w hRS hrR hw₀
@@ -1292,15 +1299,16 @@ mutual
     decrease it. -/
 def Value.mbWeight : Value → Nat
   | .mutBorrow _ _ α _ _ v => v.mbWeight + (if α = none then 1 else 2)
-  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan ..
-  | .shrBorrow .. | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow ..
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan ..
+  | .shrBorrow .. | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow ..
   | .bot none _ | .fnPtr .. => 0
   | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
-  | .bot (some v) _ => v.mbWeight
+  | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
+      v.mbWeight
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.mbWeight vs
 
 def Values.mbWeight : List Value → Nat
@@ -1337,6 +1345,7 @@ theorem Write.mbWeight_eq {w w' nv ov : Value} {P : PathElems} (hw : Write w P n
   | pinnedMutBorrow hv hP hout hinner ih | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih | fakeMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih | shrLoan hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih | deadShrBorrow hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih | resLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih | cyclicResLoan hv hP hout hinner ih
   | ifThenElse hv hP hout hinner ih =>
@@ -1405,7 +1414,7 @@ theorem Write.pinAlong {v nv out : Value} {P : PathElems} (hw : Write v P nv out
   induction hw with
   | base hp => subst hp; trivial
   | var hv hp | pinnedMutBorrow hv hp | cyclicMutBorrow hv hp | virtualMutLoan hv hp
-  | bot hv hp | cyclicResLoan hv hp =>
+  | bot hv hp | deadMutBorrow hv hp | deadShrBorrow hv hp | cyclicResLoan hv hp =>
       subst hv hp
       exact (hpa.not_none rfl).elim
   | derefBox hv hp hout _ ih | derefMutBorrow hv hp hout _ ih | fakeMutLoan hv hp hout _ ih
@@ -1480,7 +1489,7 @@ theorem Value.alphaAt_not_mem {Γ : BC.LftCtx} {g : Lifetime} (hu : Γ.Unconstra
               simp only [if_true, Finset.mem_insert, not_or]
               refine ⟨fun he => ?_, hΑ⟩
               subst he
-              exact hlt g (by simp [Value.toBC, BC.Value.lifetimes]) rfl
+              exact hlt g (by simp [Value.toBC, BC.Ty.lifetimes]) rfl
       next =>
           cases hc
           exact ih c _ hvc hltc (hu.not_mem_filterLe hg hΑ _)
@@ -1505,9 +1514,9 @@ theorem Value.alphaAt_not_mem {Γ : BC.LftCtx} {g : Lifetime} (hu : Γ.Unconstra
     filtered out are protected at exposure by K1 (`RetargetedBindings.exposed_prot`, L7.2). -/
 def Env.LowerableLiveAt (Ω : Env) (π : Path) : Prop :=
   ∃ (x : String) (root : Value) (Q S : PathElems) (k : Nat) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (υs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (υs : List Value)
     (ηs : List Lifetime)
-    (φ : Bool) (υ : Value) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+    (φ : Bool) (υ : Value) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (v_c : Value),
     Ω.bindings[π.pos]? = some (.named x, root) ∧ π.projs = Q ++ .field k :: S ∧
     root.VisibleAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs υs ηs none φ) ∧
     υs[k]? = some υ ∧ Read υ S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p v_c) ∧ υ.LowerAlong S ∧
@@ -1526,7 +1535,7 @@ def Env.LowerableLive (Ω : Env) : Prop := ∃ π, Ω.LowerableLiveAt π
     `frozen_kill_steps`'. Returns the lowered environment, the borrow now dead at the same path. -/
 theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlow : Ω.LowerableLiveAt π) :
-    ∃ (x : String) (root out : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value)
+    ∃ (x : String) (root out : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty)
       (v_c : Value),
       Ω.bindings[π.pos]? = some (.named x, root) ∧
       Read root π.projs (.mutBorrow ℓ α₀ (some α₀) τ_p_0 τ_p v_c) ∧ root.PinAlong π.projs ∧
@@ -1558,7 +1567,8 @@ theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     rcases BC.LftLe.of_le_unconstrained hu hle with h | h
     · exact Option.some.inj h
     · cases h with
-      | mem hn => exact absurd halive hn
+      | dead hdeq hn => cases hdeq; exact absurd (BC.LftValid_some.mp halive) hn
+      | emptyDead hdeq => cases hdeq
   subst ha
   -- the BC view of the fold avoids the hidden lifetimes
   have hnh : ∀ b ∈ (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).toBC.lifetimes,
@@ -1567,22 +1577,22 @@ theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hΑ : some a ∉ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q :=
     Value.alphaAt_not_mem hu hα₀e Q root ∅ hQv
       (fun b hb he => hhw.not_mem_named hmem₀ b hb (he ▸ hα₀)) (by simp)
-  have hFbc : (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).toBC.AllValidLifetimes
+  have hFbc : (Value.adt T n false (some (αs, θ₀)) τs υs ηs none φ).toBC.ValidLifetimes
       (Γ.extend ηs []) := by
     have h := toBC_allLive ((hrwf.read_at hF hD).weak hD) (hrval.read hF) rfl
     exact h.mono_on fun b hb hlive =>
       (BC.LftCtx.extend_nil_live Γ ηs b).mpr (.inl
         (((Env.hctx_live_mem_iff Γ Ω b).mp hlive).resolve_right (hnh b hb)))
   have hτf : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ τ ∈ T_d.fieldTypes n αs τs (ηs.map some), τ.AllValidLifetimes (Γ.extend ηs []) := by
+      ∀ τ ∈ T_d.fieldTypesExists n αs τs (ηs.map some), τ.ValidLifetimes (Γ.extend ηs []) := by
     intro T_d hT τ hτ
     simp only [Value.toBC] at hFbc
-    obtain ⟨hαs, hτs⟩ := BC.Value.AllValidLifetimes_adt.mp hFbc
-    refine BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => ?_) hτs n (fun γ hγ => ?_) hτ
-    · exact BC.LftLiveOptV_ofOpt.mp
+    obtain ⟨hαs, hτs⟩ := BC.Ty.ValidLifetimes_adt.mp hFbc
+    refine BC.TypeDecl.fieldTypesExists_allLive (fun α hα => ?_) hτs n (fun γ hγ => ?_) hτ
+    · exact BC.LftValidV_ofOpt.mp
         (hαs _ (List.mem_flatMap.mpr ⟨α, hα, List.mem_singleton_self _⟩))
     · obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
-      exact (BC.LftCtx.extend_nil_live Γ ηs η).mpr (.inr hη)
+      exact BC.LftValid_some.mpr ((BC.LftCtx.extend_nil_live Γ ηs η).mpr (.inr hη))
   have hg₁ : a ∉ (Γ.extend ηs []).live := fun h =>
     ((BC.LftCtx.extend_nil_live Γ ηs a).mp h).elim hα₀Γ hηs
   have hlive : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p :=

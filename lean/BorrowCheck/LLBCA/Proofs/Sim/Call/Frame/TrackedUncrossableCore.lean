@@ -180,7 +180,7 @@ theorem Value.boxBorrowIteAlong_of_same {x u : Value} (hc : ∀ e, x.childAt e =
     depth ⊥-wrap of `K`'s field (`Env.PostWrapStep`) could be placed so that it crosses the
     borrow. Round 20 (F2, `reports/bc3-w1-r20.md`): the box/borrow path may also pass the content
     of a conditional value (`Value.BoxBorrowIteAlong`), and the structural path of the field
-    typing may enter either branch of a conditional type (`BC.Value.StructAtI`, conditionals
+    typing may enter either branch of a conditional type (`BC.Ty.StructAtI`, conditionals
     transparent in `PathElems.toBCI`). Round 26 (M3a, `reports/bc3-w1-r26.md`): the box/borrow
     path also passes, through `.loan`, the loan nodes folded spines pass (shared loans of either
     visibility, fake mutable loans, `RL(true)`, ARL, ARB), and BC paths skip that step; so the
@@ -188,15 +188,15 @@ theorem Value.boxBorrowIteAlong_of_same {x u : Value} (hc : ∀ e, x.childAt e =
     of the walk is such a path, `Env.TrackedUncrossable.crossed`), and makes P3 stable under the
     removal of conditionals (`Env.expandFn`). -/
 def Value.WrapCrossableAt (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
-  ∃ (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
+  ∃ (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
     (k : Nat) (_ : k < vs.length) (R P₂ : PathElems),
     S = Q ++ .field k :: R ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     vs[k].BoxBorrowIteAlong (R ++ .deref :: P₂) ∧
     ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length), ∃ A : BC.Value,
-        BC.Value.StructAtI (T_d.fieldTypes n αs τs (ηs.map some))[k]
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length), ∃ A : BC.Ty,
+        BC.Ty.StructAtI (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
           (PathElems.toBCI (R ++ .deref :: P₂)) (.bot A)
 
 /-- Proof-only: **P3** (design v17 R23.2, `Env.TrackedUncrossable`), relative to the carry's
@@ -207,7 +207,7 @@ def Value.WrapCrossableAt (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop
     there: in `L k` and outside `Φ k`. -/
 def Env.TrackedUncrossable (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
   ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     (Env.outFrames^[k] Ω).OutsideCurFrame π →
     (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -218,19 +218,19 @@ def Env.TrackedUncrossable (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω
     depth `d` whose frames below the current one contain the binding. -/
 theorem Env.TrackedUncrossable.crossed {L Φ : Nat → Finset Lifetime} {Ω : Env}
     (hP3 : Env.TrackedUncrossable D L Φ Ω) {i : Nat} {x : String} {root : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    {k : Nat} (hk : k < vs.length) {P : PathElems} {A : BC.Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hP : vs[k].BoxBorrowAlong P)
     (hbot : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCBB P)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCBB P)
           (.bot A))
     {d : Nat} (hoff : Call.Env.outOffset (d + 1) Ω ≤ i)
     {P₁ P₂ : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hPe : P = P₁ ++ .deref :: P₂)
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hPe : P = P₁ ++ .deref :: P₂)
     (h₁ : Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ¬ ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ ∃ a, α = some a ∧ a ∈ L d ∧ a ∉ Φ d) := by
   intro htr
@@ -313,6 +313,7 @@ theorem Value.BoxBorrowAlong.write_back {v x v' : Value} {W : PathElems}
                   exact hj h.1⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowAlong] at hY
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | fakeMutLoan hv hp ho _ _ | bot hv hp ho _ _
   | shrLoan hv hp ho _ _ | activatedResBorrow hv hp ho _ _ | resLoan hv hp ho _ _
   | activatedResLoan hv hp ho _ _ | cyclicResLoan hv hp ho _ _ | ifThenElse hv hp ho _ _ =>
@@ -383,6 +384,7 @@ theorem Value.BoxBorrowIteAlong.write_back {v x v' : Value} {W : PathElems}
                   exact hj h.1⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowIteAlong] at hY
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | bot hv hp ho _ _ | cyclicResLoan hv hp ho _ _ =>
       subst hp ho
       intro Y hY
@@ -591,6 +593,7 @@ theorem Value.FoldedSpineAlong.write_back {v x v' : Value} {W : PathElems}
                   exact hj h.1⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at hY
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | bot hv hp ho _ _ | cyclicResLoan hv hp ho _ _ =>
       subst hp ho
       intro Y hY
@@ -600,7 +603,7 @@ theorem Value.FoldedSpineAlong.write_back {v x v' : Value} {W : PathElems}
 
 /-- A write strictly below a mutable borrow keeps its head. -/
 theorem Write.mutBorrow_back {old x n : Value} {W : PathElems} (hw : Write old W x n)
-    (hW : W ≠ []) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    (hW : W ≠ []) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hn : n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     ∃ w₀, old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w₀ := by
   cases hw with
@@ -612,6 +615,7 @@ theorem Write.mutBorrow_back {old x n : Value} {W : PathElems} (hw : Write old W
       obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := hn
       exact ⟨_, rfl⟩
   | var _ _ ho _ | derefBox _ _ ho _ | cyclicMutBorrow _ _ ho _ | pinnedMutBorrow _ _ ho _
+  | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _ | shrLoan _ _ ho _
   | activatedResBorrow _ _ ho _ | resLoan _ _ ho _ | activatedResLoan _ _ ho _
   | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | ifThenElse _ _ ho _ =>
@@ -620,7 +624,7 @@ theorem Write.mutBorrow_back {old x n : Value} {W : PathElems} (hw : Write old W
 
 /-- A write strictly below an ADT value goes through one of its fields and keeps its header. -/
 theorem Write.adt_back {old x n : Value} {W : PathElems} (hw : Write old W x n) (hW : W ≠ [])
-    {T : String} {m : Nat} {cons : Bool} {h : Option AdtHeader} {τs : List BC.Value}
+    {T : String} {m : Nat} {cons : Bool} {h : Option AdtHeader} {τs : List BC.Ty}
     {vs' : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hn : n = .adt T m cons h τs vs' ηs ζ φ) :
     ∃ (j : Nat) (σ σ' : Value) (S₂ : PathElems) (vs : List Value), W = .field j :: S₂ ∧
@@ -635,6 +639,7 @@ theorem Write.adt_back {old x n : Value} {W : PathElems} (hw : Write old W x n) 
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hn
       exact ⟨_, _, _, _, _, rfl, rfl, hi, rfl, hw'⟩
   | var _ _ ho _ | derefBox _ _ ho _ | derefMutBorrow _ _ ho _ | cyclicMutBorrow _ _ ho _
+  | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | pinnedMutBorrow _ _ ho _ | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _
   | shrLoan _ _ ho _ | activatedResBorrow _ _ ho _ | resLoan _ _ ho _ | activatedResLoan _ _ ho _
   | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | ifThenElse _ _ ho _ =>
@@ -651,7 +656,7 @@ theorem Value.WrapCrossableAt.write_back_leaf {root out x : Value} {W : PathElem
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxK : ∀ T n αs θ₀ τs vs ηs ζ φ, x ≠ .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
     (hxM : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hc : out.WrapCrossableAt D S) :
     ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ root.WrapCrossableAt D S := by
   obtain ⟨Q, T, n, αs, θ₀, τs, vsc, ηs, ζ, φ, k, hk, R, P₂, rfl, hQ, hrK, hB, hT⟩ := hc
@@ -706,9 +711,9 @@ theorem Value.WrapCrossableAt.write_back_leaf {root out x : Value} {W : PathElem
 
 /-- **Wrap-crossability pulls back across a `⊥` write**: a borrow wrap-crossable after the
     write was one before, at the same path, with the same head (only its content may differ). -/
-theorem Value.WrapCrossableAt.write_back {root out c : Value} {τ_b : BC.Value} {W : PathElems}
+theorem Value.WrapCrossableAt.write_back {root out c : Value} {τ_b : BC.Ty} {W : PathElems}
     (hw : Write root W (.bot (some c) τ_b) out) {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hc : out.WrapCrossableAt D S) :
     ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ root.WrapCrossableAt D S :=
   Value.WrapCrossableAt.write_back_leaf hw
@@ -787,7 +792,7 @@ theorem Env.TrackedUncrossable.outFrames {L Φ : Nat → Finset Lifetime} {Ω : 
     `Env.TrackedUncrossable.outFrames`). -/
 theorem Env.TrackedUncrossable.of_outFrames {L Φ : Nat → Finset Lifetime} {Ω : Env}
     (h₀ : ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Ω.OutsideCurFrame π → Ω.bindings[π.pos]? = some (.named x, root) →
       Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       ((α₀ ∈ L 0 ∧ α₀ ∉ Φ 0) ∨ ∃ a, α = some a ∧ a ∈ L 0 ∧ a ∉ Φ 0) →
@@ -826,7 +831,7 @@ theorem Env.TrackedUncrossable.callEntry {L L_b Φ Φ_b : Nat → Finset Lifetim
     (hargs_out : Ω_args.outFrames = Ω.outFrames) (he_out : Ω_e.outFrames = Ω_args)
     (hentry : ∀ k a, a ∈ L_b (k + 1) → a ∉ Φ_b (k + 1) → a ∈ L k ∧ a ∉ Φ k)
     (h₀ : ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Ω_e.OutsideCurFrame π → Ω_e.bindings[π.pos]? = some (.named x, root) →
       Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       ((α₀ ∈ L_b 0 ∧ α₀ ∉ Φ_b 0) ∨ ∃ a, α = some a ∧ a ∈ L_b 0 ∧ a ∉ Φ_b 0) →
@@ -896,6 +901,7 @@ theorem Value.BoxBorrowAlong.write_back_same {v u x v' : Value} {W : PathElems}
                 exact ⟨w, hw', hY'⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowAlong] at hY
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | fakeMutLoan hv hp ho _ _ | bot hv hp ho _ _
   | shrLoan hv hp ho _ _ | activatedResBorrow hv hp ho _ _ | resLoan hv hp ho _ _
   | activatedResLoan hv hp ho _ _ | cyclicResLoan hv hp ho _ _ | ifThenElse hv hp ho _ _
@@ -965,6 +971,7 @@ theorem Value.BoxBorrowIteAlong.write_back_same {v u x v' : Value} {W : PathElem
                 exact ⟨w, hw', hY'⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowIteAlong] at hY
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | bot hv hp ho _ _ | cyclicResLoan hv hp ho _ _
   | fieldAdt hv _ hp ho _ _ =>
       subst hp ho
@@ -1188,6 +1195,7 @@ theorem Value.FoldedSpineAlong.write_back_same {v u x v' : Value} {W : PathElems
                 exact ⟨w, hw', hY'⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at hY
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
+  | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | bot hv hp ho _ _ | cyclicResLoan hv hp ho _ _ =>
       subst hp ho
       intro Y hY
@@ -1201,7 +1209,7 @@ theorem Write.mutBorrow_read_back_same {root out u x : Value} {W : PathElems}
     (hold : Read root W u) (hw : Write root W x out) (hc : ∀ e, x.childAt e = u.childAt e)
     (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ∃ α₁, u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w)
-    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ α₁ w₀, Read root S (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w₀) ∧ (α₁ = α ∨ S = W) := by
   rcases hw.read_cases hr with ⟨-, h₀⟩ | ⟨S₃, rfl, hn⟩ | ⟨S₄, -, hne, old, hold', hwo⟩
@@ -1242,8 +1250,8 @@ theorem Value.WrapCrossableAt.write_back_same {root out u x : Value} {W : PathEl
         obtain ⟨αs₀, θ₀₀, rfl⟩ := hK _ _ _ _ _ _ _ _ _ rfl
         refine ⟨W ++ [], T, n, αs₀, θ₀₀, τs, vsc, ηs, ζ, φ, k, hk, R, P₂, rfl, hQ₀,
           by simpa using hold, hB', fun T_d hT' hk' => ?_⟩
-        have hk'' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := by
-          simpa [BC.TypeDecl.fieldTypes] using hk'
+        have hk'' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
+          simpa [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl] using hk'
         obtain ⟨A, hA⟩ := hT T_d hT' hk''
         exact BC.TypeDecl.fieldTypes_structAtI_lfts hk'' hk' hA
     | cons e T' =>
@@ -1291,7 +1299,7 @@ theorem Env.TrackedUncrossable.envWrite_sameH {L Φ : Nat → Finset Lifetime} {
     (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ∃ α₁, u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w)
     (hview : ∀ (k : Nat) (ℓ : LoanId) (α₀ : Lifetime) (α α₁ : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w → (∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
       (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α₁ = some a ∧ a ∈ L k ∧ a ∉ Φ k) :
     Env.TrackedUncrossable D L Φ Ω' := by
@@ -1361,7 +1369,7 @@ theorem Env.TrackedUncrossable.envWrite_same {L Φ : Nat → Finset Lifetime} {�
     (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ∃ α₁, u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w)
     (hview : ∀ (k : Nat) (ℓ : LoanId) (α₀ : Lifetime) (α α₁ : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w → (∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
       (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α₁ = some a ∧ a ∈ L k ∧ a ∉ Φ k) :
     Env.TrackedUncrossable D L Φ Ω' :=
@@ -1416,7 +1424,7 @@ theorem Env.TrackedUncrossable.envWrite_leaf {L Φ : Nat → Finset Lifetime} {�
 /-- **P3 across a `⊥` insertion** (the wrap of the fold pass and of the post-phase walk): the
     env-level form of `Value.WrapCrossableAt.write_back`. -/
 theorem Env.TrackedUncrossable.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
-    {π : Path} {c : Value} {τ_b : BC.Value} (hP3 : Env.TrackedUncrossable D L Φ Ω)
+    {π : Path} {c : Value} {τ_b : BC.Ty} (hP3 : Env.TrackedUncrossable D L Φ Ω)
     (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') : Env.TrackedUncrossable D L Φ Ω' :=
   hP3.envWrite_leaf hw (fun e Y h => by simp [Value.BoxBorrowIteAlong] at h)
     (fun e Y h => by simp [Value.FoldedSpineAlong] at h)
@@ -1435,7 +1443,7 @@ theorem Env.TrackedUncrossable.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω
     the shape facts; P-RELAX (a nested header change) fails `hK`. -/
 theorem Env.TrackedUncrossable.leafAt {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     {b : BC.Binder} {root out : Value} {Q P : PathElems} {T : String} {n : Nat} {cons : Bool}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {u u' f' : Value}
     (hP3 : Env.TrackedUncrossable D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hrK : Read root Q (.adt T n cons h τs vs ηs ζ φ))

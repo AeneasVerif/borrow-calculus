@@ -81,7 +81,7 @@ crate BorrowCheck.Tests.Nll.Polonius.NllProblemCase3Issue112087 begin
       Option::None => {
       },
       Option::Some => {
-        v = &mut (*opt).0;
+        v = &mut (*opt as Option::Some).0;
         _4 = copy b;
         _c0 = move _4;
         if _c0 {

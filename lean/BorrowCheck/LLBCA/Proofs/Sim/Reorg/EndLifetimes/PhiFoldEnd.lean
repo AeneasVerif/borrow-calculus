@@ -22,7 +22,7 @@ step of an End phase creates a fold with `φ = true` and no hidden lifetime:
 
 /-- A subtyped sequence keeps the structural form of `phi_fold_exists` (`Subtype.phiOk`). -/
 theorem subtypedValSequence.phiOk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Value} {v_f : Value},
+    {Α : BC.LftSet} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Ty} {v_f : Value},
     subtypedValSequence D Δ Γ Α Λ v τs v_f → v.PhiOk → v_f.PhiOk
   | _, _, [], _, h => h ▸ id
   | _, _, _ :: _, _, ⟨_, hs, _, _, hrest⟩ =>
@@ -40,14 +40,20 @@ theorem Value.PhiOk.ite_fake {c : Bool} {α : Option Lifetime} {v : Value} (h : 
 theorem Value.EndLifetimes.phiOk {D : BC.DeclCtx} {Γ : BC.LftCtx} {v v' : Value}
     (h : Value.EndLifetimes D Γ v v') : v.PhiOk → v'.PhiOk := by
   induction h with
-  | lit _ hv' | mutLoan _ hv' | cyclicMutLoan _ hv' | shrBorrow _ hv' | deadShrBorrow _ hv'
-  | resBorrow _ hv' | cyclicResBorrow _ hv' | botNone _ hv' | deadMutBorrow _ hv'
+  | lit _ hv' | mutLoan _ hv' | cyclicMutLoan _ hv' | shrBorrow _ hv' | deadShrBorrowNone _ hv'
+  | resBorrow _ hv' | cyclicResBorrow _ hv' | botNone _ hv' | deadMutBorrowNone _ hv'
   | fnPtr _ hv' =>
       subst hv'
       intro _
       trivial
   | var hv hv' _ ih | fakeMutLoan hv hv' _ ih | shrLoan hv hv' _ ih | box hv hv' _ ih
   | botSome hv hv' _ _ ih =>
+      subst hv hv'
+      exact ih
+  | deadShrBorrowSome hv hv' _ _ _ ih =>
+      subst hv hv'
+      exact ih
+  | deadMutBorrowSome hv hv' _ _ _ _ _ ih =>
       subst hv hv'
       exact ih
   | activatedResBorrow hv hv' _ _ _ ih | resLoan hv hv' _ _ _ _ _ ih
@@ -121,14 +127,30 @@ theorem Value.PhiOk.write {w w' nt : Value} {P : PathElems} (hw : Write w P nt w
     (h : w.PhiOk) (hnt : nt.PhiOk) : w'.PhiOk :=
   (Value.PhiFoldExists.write hw h.phiFoldExists hnt.phiFoldExists).phiOk
 
+/-- Resetting the lifetime of a dead borrow keeps the structural form of its value. -/
+theorem Value.PhiOk.deadMutBorrow_reset {α α' : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
+    {v? : Option Value} (h : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?).PhiOk) :
+    (Value.deadMutBorrow α' τ_p_0 τ_p τ_c_0 τ_c v?).PhiOk := by
+  cases v? with
+  | none => trivial
+  | some v => exact h
+
+/-- Resetting the lifetime of a dead shared borrow keeps the structural form of its value. -/
+theorem Value.PhiOk.deadShrBorrow_reset {α α' : Option Lifetime} {τ₀ τ : BC.Ty}
+    {v? : Option Value} (h : (Value.deadShrBorrow α τ₀ τ v?).PhiOk) :
+    (Value.deadShrBorrow α' τ₀ τ v?).PhiOk := by
+  cases v? with
+  | none => trivial
+  | some v => exact h
+
 /-- **Every single `ReorgEnd` step keeps `phi_fold_exists`.** -/
 theorem Env.PhiFoldExists.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.PhiFoldExists Ω) (hstep : DirectReorgEnd D Δ Γ Ω Ω') :
     Env.PhiFoldExists Ω' := by
   cases hstep with
-  | deadMutBorrow _ hw => exact h.envWrite_phiOk hw trivial
+  | deadMutBorrow hr hw => exact h.nodeWrite hr hw Value.PhiOk.deadMutBorrow_reset
   | pinnedMutBorrowReset hr _ hw => exact h.nodeWrite hr hw id
-  | deadShrBorrow _ hw => exact h.envWrite_phiOk hw trivial
+  | deadShrBorrow hr hw => exact h.nodeWrite hr hw Value.PhiOk.deadShrBorrow_reset
   | shrBorrowKeep _ _ _ hw => exact h.envWrite_phiOk hw trivial
   | shrBorrowKill _ _ hw => exact h.envWrite_phiOk hw trivial
   | shrLoan hr _ hw => exact h.nodeWrite hr hw id

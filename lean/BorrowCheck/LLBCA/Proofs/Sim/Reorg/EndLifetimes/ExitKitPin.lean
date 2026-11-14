@@ -22,7 +22,7 @@ content and BC view (`pin_childAt`), and keeps `Γ`, the hidden lifetimes and th
 /-- A pin keeps the header status of every position not extending the pin position. -/
 theorem Env.BCHeaderAt.pin_fwd {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {old nt : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') (hbc : nt.toBC = old.toBC) {ρ : Path}
-    (hρ : ρ.pos = π.pos → ∀ T, ρ.projs ≠ π.projs ++ T) {β : Option Lifetime} {P C : BC.Value}
+    (hρ : ρ.pos = π.pos → ∀ T, ρ.projs ≠ π.projs ++ T) {β : Option Lifetime} {P C : BC.Ty}
     (h : Ω.BCHeaderAt D ρ β P C) : ∃ C', Ω'.BCHeaderAt D ρ β P C' := by
   obtain ⟨b, v, hb, hh⟩ := Env.bcHeaderAt_iff_value.mp h
   by_cases hpos : ρ.pos = π.pos
@@ -50,7 +50,7 @@ theorem Env.BCHeaderAt.pin_fwd {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {old 
     `Env.PmbAnchorsHidden.pinDeadMutBorrow`, and the pinned borrow is no fold. -/
 theorem Env.ExitKit.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value} (h : Env.ExitKit D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value} (h : Env.ExitKit D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :

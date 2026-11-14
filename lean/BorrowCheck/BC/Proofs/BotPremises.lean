@@ -19,22 +19,22 @@ namespace BorrowCheck.BC
     by any rule) and `τ` is well formed, `τ` is forgettable (Forgettable-Subtype against
     Forgettable-Bot), compatible with `A`, and `A` is well formed. -/
 theorem SubtypeTF.bot_premises {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {τ A : Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
+    {τ A : Ty} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
     (h : SubtypeTF D Δ Γ Α τ (.bot A)) :
     Forgettable D Δ Γ Α false τ ∧ Compat D A τ ∧ A.WellFormed D Δ := by
   have hs := h.toSubtype
   have hc : Compat D τ (.bot A) := hs.wf_compat hD hw
-  have hcA : Compat D (.bot A) A := .bot rfl (.refl rfl)
+  have hcA : Compat D (.bot A) A := .bot rfl .refl
   exact ⟨.subtype hs (.bot rfl), .symm (.trans hc hcA),
-    Value.WellFormed.bot_iff.mp (hs.wf_fwd hD hw)⟩
+    Ty.WellFormed.bot_iff.mp (hs.wf_fwd hD hw)⟩
 
 /-- **The reserved-loan type is forgettable from the premises of Subtype-ReservedLoan-Left**
     reaching a `⊥`: the activated future `mut_loan β τ_f ≤ ⊥ A`, with `τ_c ≤ e` (at the index
     filtered by `α`), `Forgettable(&∅ mut (τ_p | e))` and the compatibilities. The rule's
     derivation itself is `res(α, τ_p, τ_c, β, τ_f) ≤ ⊥ A`, so `SubtypeTF.bot_premises` applies. -/
 theorem SubtypeTF.resLoanLeft_bot_premises {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {α β : Option Lifetime} {τ_p τ_c τ_f e A : Value} (hD : D.WellFormed)
-    (hw : (Value.resLoan α τ_p τ_c β τ_f).WellFormed D Δ)
+    {Α : LftSet} {α β : Option Lifetime} {τ_p τ_c τ_f e A : Ty} (hD : D.WellFormed)
+    (hw : (Ty.resLoan α τ_p τ_c β τ_f).WellFormed D Δ)
     (hpc : Compat D τ_p τ_c) (hcf : Compat D τ_c τ_f)
     (hs : Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e) (hce : Compat D τ_c e)
     (hf : Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e))

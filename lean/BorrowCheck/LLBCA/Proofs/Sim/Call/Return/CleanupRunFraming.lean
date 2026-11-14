@@ -46,22 +46,22 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω' ∧
-      ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω' ∧
+    ∃ Ω', ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
-      Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
+      Ω'.noLifetimeFor (Γ.kill Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
-  have hK : ∀ Ω₁ : Env, Γ₀.frozen ⊆ (Env.hctx (Γ.killSet Alpha) Ω₁).frozen := fun Ω₁ =>
+  have hK : ∀ Ω₁ : Env, Γ₀.frozen ⊆ (Env.hctx (Γ.kill Alpha) Ω₁).frozen := fun Ω₁ =>
     hf.trans (hinv.group.killSet_frozen.symm.subset.trans (Env.frozen_subset_hctx _ Ω₁))
-  have hctxB : Env.hctx (Γ.killSet Alpha)
-        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) =
-      Env.hctx (Γ.killSet Alpha) Ω :=
+  have hctxB : Env.hctx (Γ.kill Alpha)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) =
+      Env.hctx (Γ.kill Alpha) Ω :=
     id (ReorgEnd.hctx_eq hbatch)
   have hcBatch : ∀ {π name payload},
-      EnvRead (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) π
+      EnvRead (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) π
         (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property
       hinv.varFrozen_hctx
@@ -70,7 +70,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hibatch.runHard_checked (by simp only [hctxB]; exact hsbatch)
       (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group hinv)
   simp only [hctxB] at hhard hnohard
-  have hctxH : Env.hctx (Γ.killSet Alpha) Ω_h = Env.hctx (Γ.killSet Alpha) Ω :=
+  have hctxH : Env.hctx (Γ.kill Alpha) Ω_h = Env.hctx (Γ.kill Alpha) Ω :=
     (id hhard.toReorgEnd.hctx_eq).trans hctxB
   rw [← hctxH] at hnohard
   have hardProps := checked_cleanup_payload_property hcBatch
@@ -82,27 +82,27 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have simpleProps := checked_cleanup_payload_property hardProps.1
     (Env.VarPayloadsFrozen.mono hvhard (hK _)) hardProps.2
     Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
-  have hhidE : Env.hctx (Γ.killSet Alpha) Ω_e = Env.hctx (Γ.killSet Alpha) Ω_h :=
+  have hhidE : Env.hctx (Γ.kill Alpha) Ω_e = Env.hctx (Γ.kill Alpha) Ω_h :=
     id (hsimple.toReorgEnd (D := D) (Δ := Δ)).hctx_eq
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
-  have hctxC : Env.hctx (Γ.killSet Alpha) Ω_c = Env.hctx (Γ.killSet Alpha) Ω_e :=
+  have hctxC : Env.hctx (Γ.kill Alpha) Ω_c = Env.hctx (Γ.kill Alpha) Ω_e :=
     id hcyclic.toReorgEnd.hctx_eq
   simp only [← hctxC] at hhc
   have hvc := checked_cleanup_var_frozen simpleProps.1 hve (hK _) hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, -, -, hnf, hvf⟩ :=
     simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosed hsimple₂
-  have hsimpleE : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_h Ω_e := by
+  have hsimpleE : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_h Ω_e := by
     simpa only [hctxH] using hsimple.toReorgEnd (D := D) (Δ := Δ)
-  have hcyclicE : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_e Ω_c := by
+  have hcyclicE : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_e Ω_c := by
     simpa only [hhidE, hctxH] using hcyclic.toReorgEnd
-  have hsimpleE₂ : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_c Ω_f := by
+  have hsimpleE₂ : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_c Ω_f := by
     simpa only [hctxC, hhidE, hctxH] using hsimple₂.toReorgEnd (D := D) (Δ := Δ)
-  have hsteps : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_f :=
+  have hsteps : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
     hbatch.trans (hhard.toReorgEnd.trans (hsimpleE.trans (hcyclicE.trans hsimpleE₂)))
-  have hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f := by
+  have hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f := by
     have hsimpleC := hsimple.checked hihard hshard
     have hsimpleC₂ := hsimple₂.checked hic hsc
     simp only [hctxH] at hsimpleC

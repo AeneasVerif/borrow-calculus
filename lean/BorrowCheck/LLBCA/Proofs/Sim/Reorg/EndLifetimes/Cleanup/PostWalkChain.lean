@@ -36,7 +36,7 @@ variable {D : BC.DeclCtx}
 
 /-- A read strictly below a folded value does not see its header. -/
 theorem Read.adt_header {T : String} {n : Nat} {c : Bool} {h h' : Option AdtHeader}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {e : PathElem} {S : PathElems} {x : Value}
     (hr : Read (.adt T n c h' τs' vs ηs ζ φ) (e :: S) x) :
     Read (.adt T n c h τs vs ηs ζ φ) (e :: S) x := by
@@ -49,7 +49,7 @@ theorem Read.adt_header {T : String} {n : Nat} {c : Bool} {h h' : Option AdtHead
 /-- **A write keeps the folds strictly above the written node**, with their hidden lifetimes. -/
 theorem Write.adt_prefix {v v' nv : Value} {a S : PathElems} {e : PathElem}
     (hw : Write v (a ++ e :: S) nv v') {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (ha : Read v a (.adt T n false h τs υs ηs ζ φ)) :
     ∃ υs', Read v' a (.adt T n false h τs υs' ηs ζ φ) := by
   obtain ⟨x, x', hx, hwx, hwa⟩ := Write.split hw
@@ -61,6 +61,7 @@ theorem Write.adt_prefix {v v' nv : Value} {a S : PathElems} {e : PathElem}
       exact ⟨_, hwa.readback⟩
   | base hp _ => cases hp
   | var hv | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv
+  | deadMutBorrow hv | deadShrBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
   | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | ifThenElse hv => cases hv
 
@@ -68,14 +69,14 @@ theorem Write.adt_prefix {v v' nv : Value} {a S : PathElems} {e : PathElem}
 
 /-- The read of a field. -/
 theorem Read.adtField_pwc {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) :
     Read (Value.adt T n c h τs vs ηs ζ φ) [.field k] vs[k] :=
   Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩
 
 /-- A field's loans are loans of its folded value. -/
 theorem Value.loanSet_field_subset {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) :
     vs[k].loanSet ⊆ (Value.adt T n c h τs vs ηs ζ φ).loanSet := by
   have hr : Read (Value.adt T n c h τs vs ηs ζ φ) [.field k] vs[k] :=
@@ -86,8 +87,8 @@ theorem Value.loanSet_field_subset {T : String} {n : Nat} {c : Bool} {h : Option
     argumentwise compatible), its field `k` rewritten into a subtype, the target well formed (the
     raise's re-check, W2). -/
 theorem Value.WellFormed.raiseField_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {Λ : Finset LoanId} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α)
     (hwf' : (Value.adt T n false (some (αs, θ₀)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α)
@@ -106,7 +107,12 @@ theorem Value.WellFormed.raiseField_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α
     (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
     (by simp) (fun j hj => ?_)
     (fun _ => ⟨T_d, αs, θ₀, rfl, by simp, hT, (hhd' αs θ₀ rfl).1, hn', (hc2' rfl).1,
-      fun τf hτf j hj hj' => by subst hτf; exact hty' trivial j hj hj'⟩)
+      fun τf hτf j hj hj' => by
+        subst hτf
+        have h := hty' trivial j hj (by
+          rw [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.length_types]; exact hj')
+        simpa only [HasType, BC.TypeDecl.fieldTypesExists, List.getElem_map,
+          BC.Constructor.getElem_types] using h⟩)
   · cases h
     cases h'
     refine ⟨rfl, ?_⟩
@@ -122,8 +128,8 @@ theorem Value.WellFormed.raiseField_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α
 
 section ResFlip
 
-variable {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
-  {v_c : Value} {vis : Bool} {τs_l : List BC.Value}
+variable {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
+  {v_c : Value} {vis : Bool} {τs_l : List BC.Ty}
 
 /-- The de-reserved loan has the children of the reservation. -/
 theorem Value.resFlip_childAt (e : PathElem) :
@@ -137,7 +143,7 @@ theorem Value.resFlip_allValid {Γ : BC.LftCtx}
     (h : (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).AllValidLifetimes Γ) :
     (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).AllValidLifetimes Γ := by
   obtain ⟨h₁, -, h₃, h₄, h₅, h₆, h₇, h₈⟩ := h
-  exact ⟨h₁, trivial, h₃, h₄, h₅, h₆, h₇, h₈⟩
+  exact ⟨h₁, BC.LftValid_none, h₃, h₄, h₅, h₆, h₇, h₈⟩
 
 /-- De-reservation keeps the unreserved loans (and adds its own). -/
 theorem Value.resFlip_resKept :
@@ -174,17 +180,17 @@ end ResFlip
 /-! ### The ARL-wrap leaf (F6″ ARL-WRAP, round 46) -/
 
 /-- The validity of an ARL wrapping a valid node. -/
-theorem Value.arl_allValid {Γ : BC.LftCtx} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value}
-    {N : Value} (hvl : BC.LftLiveOpt Γ α' ∧ BC.LftLiveOpt Γ β' ∧ τ_p'.AllValidLifetimes Γ ∧
-      τ_c'.AllValidLifetimes Γ ∧ X.AllValidLifetimes Γ) (hN : N.AllValidLifetimes Γ) :
+theorem Value.arl_allValid {Γ : BC.LftCtx} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty}
+    {N : Value} (hvl : BC.LftLiveOpt Γ α' ∧ BC.LftLiveOpt Γ β' ∧ τ_p'.ValidLifetimes Γ ∧
+      τ_c'.ValidLifetimes Γ ∧ X.ValidLifetimes Γ) (hN : N.AllValidLifetimes Γ) :
     (Value.activatedResLoan α' τ_p' τ_c' β' X N).AllValidLifetimes Γ := by
   obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hvl
   simp only [Value.AllValidLifetimes]
-  exact ⟨h₁, h₂, hN, h₃, h₄, h₅⟩
+  exact ⟨h₁.valid, h₂.valid, hN, h₃, h₄, h₅⟩
 
 /-- **The walk of an ARL wrap**: `wrapARL` over the unchanged node; it crosses only the ARL. -/
-theorem Value.arl_walkTreeF {F : Value → Prop} (α' : Option Lifetime) (τ_p' τ_c' : BC.Value)
-    (β' : Option Lifetime) (X : BC.Value) (N : Value) :
+theorem Value.arl_walkTreeF {F : Value → Prop} (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty)
+    (β' : Option Lifetime) (X : BC.Ty) (N : Value) :
     Nonempty {t : Value.WalkTreeF F N (.activatedResLoan α' τ_p' τ_c' β' X N) //
       t.SpineGoodF []} :=
   ⟨⟨.wrapARL α' τ_p' τ_c' β' X (.same _), fun P' x hcr hx => by
@@ -290,7 +296,7 @@ theorem Value.SharedBorrowLinked.below {v w : Value} {R : PathElems}
 /-- The mutable borrows of a raised folded value with a rewritten field are its own or the new
     field's. -/
 theorem Value.MutBorrowLinked.raiseField {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
     (hK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).MutBorrowLinked D Δ Γ' Ω)
     (hf : f'.MutBorrowLinked D Δ Γ' Ω) :
@@ -307,7 +313,7 @@ theorem Value.MutBorrowLinked.raiseField {T : String} {n : Nat} {αs : List (Opt
 /-- The shared borrows of a raised folded value with a rewritten field are its own or the new
     field's. -/
 theorem Value.SharedBorrowLinked.raiseField {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
     (hK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).SharedBorrowLinked D Δ Γ' Ω)
     (hf : f'.SharedBorrowLinked D Δ Γ' Ω) :
@@ -323,14 +329,14 @@ theorem Value.SharedBorrowLinked.raiseField {T : String} {n : Nat} {αs : List (
         · exact hf hR
 
 /-- The mutable borrows below a ⊥ over a node of `v` are read in `v`. -/
-theorem Value.MutBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b : BC.Value}
+theorem Value.MutBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b : BC.Ty}
     (hv : v.MutBorrowLinked D Δ Γ' Ω) (hrc : Read v P c) :
     (Value.bot (some c) τ_b).MutBorrowLinked D Δ Γ' Ω := fun hr => by
   obtain ⟨R, hR⟩ := Read.of_botSome hr (fun _ _ h => by cases h)
   exact hv (hrc.append hR)
 
 /-- The shared borrows below a ⊥ over a node of `v` are read in `v`. -/
-theorem Value.SharedBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b : BC.Value}
+theorem Value.SharedBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b : BC.Ty}
     (hv : v.SharedBorrowLinked D Δ Γ' Ω) (hrc : Read v P c) :
     (Value.bot (some c) τ_b).SharedBorrowLinked D Δ Γ' Ω := fun hr => by
   obtain ⟨R, hR⟩ := Read.of_botSome hr (fun _ _ h => by cases h)
@@ -338,21 +344,21 @@ theorem Value.SharedBorrowLinked.bot_of_read {v c : Value} {P : PathElems} {τ_b
 
 /-- The mutable borrows below a VML over a node of `v` are read in `v`. -/
 theorem Value.MutBorrowLinked.vml_of_read {v N : Value} {P : PathElems} {ρ ρ' : Lifetime}
-    {τ : BC.Value} {l : List BC.Value} (hv : v.MutBorrowLinked D Δ Γ' Ω) (hrN : Read v P N) :
+    {τ : BC.Ty} {l : List BC.Ty} (hv : v.MutBorrowLinked D Δ Γ' Ω) (hrN : Read v P N) :
     (Value.virtualMutLoan ρ ρ' N τ l).MutBorrowLinked D Δ Γ' Ω := fun hr => by
   obtain ⟨R, hR⟩ := Read.of_virtualMutLoan_wvs hr (fun _ _ _ _ _ he => by cases he)
   exact hv (hrN.append hR)
 
 /-- The shared borrows below a VML over a node of `v` are read in `v`. -/
 theorem Value.SharedBorrowLinked.vml_of_read {v N : Value} {P : PathElems} {ρ ρ' : Lifetime}
-    {τ : BC.Value} {l : List BC.Value} (hv : v.SharedBorrowLinked D Δ Γ' Ω) (hrN : Read v P N) :
+    {τ : BC.Ty} {l : List BC.Ty} (hv : v.SharedBorrowLinked D Δ Γ' Ω) (hrN : Read v P N) :
     (Value.virtualMutLoan ρ ρ' N τ l).SharedBorrowLinked D Δ Γ' Ω := fun hr => by
   obtain ⟨R, hR⟩ := Read.of_virtualMutLoan_wvs hr (fun _ _ _ _ _ he => by cases he)
   exact hv (hrN.append hR)
 
 /-- The mutable borrows below an ARL over a node of `v` are read in `v`. -/
 theorem Value.MutBorrowLinked.arl_of_read {v N : Value} {P : PathElems}
-    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value} (hv : v.MutBorrowLinked D Δ Γ' Ω)
+    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty} (hv : v.MutBorrowLinked D Δ Γ' Ω)
     (hrN : Read v P N) :
     (Value.activatedResLoan α' τ_p' τ_c' β' X N).MutBorrowLinked D Δ Γ' Ω :=
   fun {Q _ _ _ _ _ _} hr => by
@@ -369,7 +375,7 @@ theorem Value.MutBorrowLinked.arl_of_read {v N : Value} {P : PathElems}
 
 /-- The shared borrows below an ARL over a node of `v` are read in `v`. -/
 theorem Value.SharedBorrowLinked.arl_of_read {v N : Value} {P : PathElems}
-    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value} (hv : v.SharedBorrowLinked D Δ Γ' Ω)
+    {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty} (hv : v.SharedBorrowLinked D Δ Γ' Ω)
     (hrN : Read v P N) :
     (Value.activatedResLoan α' τ_p' τ_c' β' X N).SharedBorrowLinked D Δ Γ' Ω :=
   fun {Q _ _ _ _ _} hr => by
@@ -504,7 +510,7 @@ theorem Value.RaiseWrap.anchors {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet
 /-- A raise of a folded value with a rewritten field keeps the unreserved loans if the field
     does (folded headers carry no loan). -/
 theorem Value.ResKept.raiseField {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} {f' : Value} (hk : k < vs.length)
     (hf : vs[k].ResKept f') :
     (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).ResKept
@@ -538,7 +544,7 @@ theorem Value.RaiseWrap.resKept {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet
 
 /-- Folded values keep their walk shape across a header raise and a field update. -/
 theorem Value.walkShape_raise {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {i : Nat} (hi : i < vs.length) (u : Value) :
     (Value.adt T n false h τs vs ηs ζ φ).WalkShape (.adt T n false h τs' (vs.set i u) ηs ζ φ) where
   child e := by
@@ -564,7 +570,7 @@ theorem Value.walkShape_raise {T : String} {n : Nat} {h : Option AdtHeader}
 /-- The walk of a raised folded value whose field `i` is walked: the crossed nodes are the fold
     (no hard initial lifetime) and the field walk's, one `field i` down. -/
 theorem Value.walkTree_raise {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {i : Nat} {u vi : Value} {Pf : PathElems} {F : Value → Prop}
     (hu : vs[i]? = some u) (t : {t : Value.WalkTreeF F u vi // t.SpineGoodF Pf}) :
     Nonempty {t : Value.WalkTreeF F (.adt T n false h τs vs ηs ζ φ)
@@ -679,11 +685,11 @@ theorem Value.RaiseWrap.walkTree {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
     `v'` at a strict prefix of `S'`, folded and hiding the same `ηs`. -/
 def Value.FoldCorr (v v' : Value) (S₀ S' : PathElems) : Prop :=
   ∀ (a : PathElems) (e : PathElem) (S : PathElems) (Tau : String) (n : Nat)
-    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
     (ζ : Option Lifetime) (φ : Bool),
     S₀ = a ++ e :: S → Read v a (.adt Tau n false αs τs υs ηs ζ φ) →
     ∃ (a' : PathElems) (e' : PathElem) (S'' : PathElems) (αs' : Option AdtHeader)
-      (τs' : List BC.Value) (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
+      (τs' : List BC.Ty) (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
       S' = a' ++ e' :: S'' ∧ Read v' a' (.adt Tau n false αs' τs' υs' ηs ζ' φ')
 
 /-- Proof-only: **the correspondence of the mutable borrows of `v'` with those of `v`** across a
@@ -691,14 +697,14 @@ def Value.FoldCorr (v v' : Value) (S₀ S' : PathElems) : Prop :=
     promises), with its folds kept above it (`Value.FoldCorr`), and the same content unless it is
     crossed by `P` (then at the same position). -/
 def Value.MbCorr (v v' : Value) (P : PathElems) : Prop :=
-  ∀ (S' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w' : Value), Read v' S' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
     ∃ (S₀ : PathElems) (w : Value), Read v S₀ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Value.FoldCorr v v' S₀ S' ∧ (w' = w ∨ (S₀ = S' ∧ ∃ P₂, P = S' ++ .deref :: P₂))
 
 /-- A write keeps a fold read at a position the written path does not lie under. -/
 theorem Write.fold_kept {v v' nv : Value} {R a : PathElems} (hw : Write v R nv v')
-    (hnR : ¬ R <+: a) {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
+    (hnR : ¬ R <+: a) {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (ha : Read v a (.adt Tau n false αs τs υs ηs ζ φ)) :
     ∃ υs', Read v' a (.adt Tau n false αs τs υs' ηs ζ φ) := by
@@ -799,20 +805,21 @@ theorem Value.MbCorr.write {v v' old nv : Value} {R P₁ Pr : PathElems} (hw : W
             exact ⟨a, e, S, _, _, _, _, _, rfl, h'⟩
         | base hp _ => cases hp
         | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
+        | deadMutBorrow hv | deadShrBorrow hv
         | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
         | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
             simp_all
 
 /-- **The mutable borrows of a raised folded value with a rewritten field.** -/
 theorem Value.MbCorr.raiseField {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {k : Nat} {f' : Value} {Pf : PathElems} (hk : k < vs.length)
     (hc : Value.MbCorr vs[k] f' Pf) :
     Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs' (vs.set k f') ηs ζ φ)
       (.field k :: Pf) := by
   have hroot : ∀ (S'' : PathElems) (e : PathElem),
       ∃ (a' : PathElems) (e' : PathElem) (S₁ : PathElems) (αs' : Option AdtHeader)
-        (τs₁ : List BC.Value) (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
+        (τs₁ : List BC.Ty) (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         e :: S'' = a' ++ e' :: S₁ ∧
         Read (.adt T n false h τs' (vs.set k f') ηs ζ φ) a'
           (.adt T n false αs' τs₁ υs' ηs ζ' φ') :=
@@ -927,7 +934,7 @@ theorem Path.not_below_of_prefix_pwc {π q : Path} {S : PathElems} (hπ : π = q
 theorem Env.contentAbove_toBC {Ω : Env} {p : Nat} {Q : PathElems} {K K' : Value}
     (hr : EnvRead Ω ⟨p, Q⟩ K) (hto : K'.toBC = K.toBC) {q : Path} {S : PathElems}
     (hπ : (⟨p, Q⟩ : Path) = q ++ S) (hne : S ≠ []) {old : Value} (hold : EnvRead Ω q old)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hwo : Write old S K' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     ∃ w, old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ w'.toBC = w.toBC := by
   obtain ⟨qp, qP⟩ := q
@@ -953,6 +960,7 @@ theorem Env.contentAbove_toBC {Ω : Env} {p : Nat} {Q : PathElems} {K K' : Value
           exact Write.toBC_congr hw' hdr hto
       | base hp _ => cases hp
       | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
+      | deadMutBorrow hv | deadShrBorrow hv
       | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
       | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
           simp_all
@@ -964,7 +972,7 @@ theorem Env.contentAbove_toBC {Ω : Env} {p : Nat} {Q : PathElems} {K K' : Value
     BC view; the others are untouched. -/
 theorem Env.FrozenKillStepsPreWrap.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : Nat} {Q P : PathElems} {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {K' : Value} (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ)) (hw : EnvWrite Ω ⟨p, Q⟩ K' Ω')
     (hto : K'.toBC = (Value.adt T n false h τs vs ηs ζ φ).toBC)
@@ -972,7 +980,7 @@ theorem Env.FrozenKillStepsPreWrap.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors)
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read (.adt T n false h τs vs ηs ζ φ) P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
@@ -1101,8 +1109,8 @@ theorem Env.EndPinPremises.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : En
 theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {Pw : PathElems} {f' : Value}
     (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
       (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
@@ -1166,7 +1174,7 @@ theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
     cases e with
     | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.visibleChildAt]
   have hsubK := Value.WellFormed.raiseField_subtype hk hwfK hwfK' (BC.Subtype.refl' _)
-    (fun _ _ _ => BC.Compat.refl rfl) hsubf
+    (fun _ _ _ => BC.Compat.reflOld rfl) hsubf
   exact ⟨hr, hcore,
     hfks.chainAt hrE hwE (Value.toBC_wrapFoldedField k f') (Value.MbCorr.raiseField hk hmc) hK
       hh ha

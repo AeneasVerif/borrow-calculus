@@ -35,9 +35,9 @@ theorem Value.EndLifetimes.pmb_read_right {Ξ : BC.LftCtx} :
 /-- The lifetime-ending judgement produces a pinned mutable borrow only from one with the same
     initial lifetime, ending its content. -/
 theorem Value.EndLifetimes.pmb_pinnedMutBorrow_right {Ξ : BC.LftCtx} {v : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u' : Value}
+    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u' : Value}
     (h : v.EndLifetimes D Ξ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u')) :
-    ∃ (σ_p_0 σ_p σ_c : BC.Value) (u : Value),
+    ∃ (σ_p_0 σ_p σ_c : BC.Ty) (u : Value),
       v = .pinnedMutBorrow ℓ α₀ β σ_p_0 σ_p σ_c u ∧ u.EndLifetimes D Ξ u' := by
   cases h with
   | pinnedMutBorrow hv hv' _ _ _ hc =>
@@ -56,7 +56,7 @@ theorem Value.PmbAnchorsHidden.endLifetimes {Ξ K' : BC.LftCtx} {v v' : Value}
   obtain ⟨r, hr₀, hrr⟩ := hend.pmb_read_right hr
   obtain ⟨σ_p_0, σ_p, σ_c, u, rfl, hu⟩ := hrr.pmb_pinnedMutBorrow_right
   have hα' : ¬ BC.LftDead Ξ (some α₀) := fun hd =>
-    hα (.mem fun hm => BC.LftDead.some_iff.mp hd (hl hm))
+    hα (.dead rfl fun hm => BC.LftDead.some_iff.mp hd (hl hm))
   exact (hu.anchorsHidden_of_dead (h Q ℓ α₀ β σ_p_0 σ_p σ_c u hr₀ hα')).anchorsDead
 
 /-- **The closing lifetime-ending judgement of Reorg-EndLifetimes keeps `Env.PmbAnchorsHidden`**:
@@ -78,16 +78,16 @@ theorem Env.PmbAnchorsHidden.endLifetimes {Γ : BC.LftCtx} {Ω Ω' : Env}
     the live lifetimes of the state's `kill(Γ, Α)^u` (`ReorgEnd.hctx_eq`). -/
 theorem Env.PmbAnchorsHidden.reorgEnd {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : Finset Lifetime}
     {Ω₀ Ω Ω' : Env}
-    (hre : Relation.ReflTransGen (fun a b => DirectReorgEnd D Δ (Env.hctx (Γ.killSet Α) Ω₀) a b ∧
+    (hre : Relation.ReflTransGen (fun a b => DirectReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω₀) a b ∧
       Env.HiddenWfEnd Γ Α a) Ω Ω')
-    (hctx₀ : Env.hctx (Γ.killSet Α) Ω = Env.hctx (Γ.killSet Α) Ω₀)
-    (h : Env.PmbAnchorsHidden (Γ.killSet Α) Ω) : Env.PmbAnchorsHidden (Γ.killSet Α) Ω' := by
+    (hctx₀ : Env.hctx (Γ.kill Α) Ω = Env.hctx (Γ.kill Α) Ω₀)
+    (h : Env.PmbAnchorsHidden (Γ.kill Α) Ω) : Env.PmbAnchorsHidden (Γ.kill Α) Ω' := by
   induction hre with
   | refl => exact h
   | @tail u u' hu hlast ih =>
-      have hu' : ReorgEnd D Δ (Env.hctx (Γ.killSet Α) Ω₀) Ω u :=
+      have hu' : ReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω₀) Ω u :=
         Relation.ReflTransGen.mono (fun _ _ (hs : _ ∧ _) => hs.1) _ _ hu
-      have hcu : Env.hctx (Γ.killSet Α) u = Env.hctx (Γ.killSet Α) Ω₀ :=
+      have hcu : Env.hctx (Γ.kill Α) u = Env.hctx (Γ.kill Α) Ω₀ :=
         (ReorgEnd.hctx_eq hu').trans hctx₀
       exact Env.PmbAnchorsHidden.reorgEndStep (fun x => by rw [hcu]) hlast.2 hlast.1 ih
 
@@ -96,17 +96,17 @@ theorem Env.PmbAnchorsHidden.reorgEnd {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : Fin
     `Env.HiddenWfEnd.reorgEnd_selfref_hctx`): `hidden_wf_end` at the entry gives it at every state. -/
 theorem Env.PmbAnchorsHidden.reorgEnd_contained {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : Finset Lifetime} {Ω Ω' : Env} {R : Env → Env → Prop}
-    (hR : ∀ {Ω₁ Ω₂ : Env}, R Ω₁ Ω₂ → DirectReorgEnd D Δ (Env.hctx (Γ.killSet Α) Ω) Ω₁ Ω₂ ∧
-      ∀ K : BC.LftCtx, (∀ x, x ∈ K.live ↔ x ∈ (Env.hctx (Γ.killSet Α) Ω).live) →
+    (hR : ∀ {Ω₁ Ω₂ : Env}, R Ω₁ Ω₂ → DirectReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω) Ω₁ Ω₂ ∧
+      ∀ K : BC.LftCtx, (∀ x, x ∈ K.live ↔ x ∈ (Env.hctx (Γ.kill Α) Ω).live) →
         Env.ContainedStep K Ω₁ Ω₂)
     (hstep : Relation.ReflTransGen R Ω Ω') (hwf : Env.HiddenWfEnd Γ Α Ω)
-    (h : Env.PmbAnchorsHidden (Γ.killSet Α) Ω) : Env.PmbAnchorsHidden (Γ.killSet Α) Ω' := by
+    (h : Env.PmbAnchorsHidden (Γ.kill Α) Ω) : Env.PmbAnchorsHidden (Γ.kill Α) Ω' := by
   induction hstep with
   | refl => exact h
   | @tail u u' hu hlast ih =>
       obtain ⟨hmem, hwfu⟩ := Env.HiddenWfEnd.reorgEnd_selfref_hctx hR hu hwf
-      have hK : ∀ x, x ∈ (Env.hctx (Γ.killSet Α) Ω).live ↔
-          x ∈ (Env.hctx (Γ.killSet Α) u).live := fun x => by
+      have hK : ∀ x, x ∈ (Env.hctx (Γ.kill Α) Ω).live ↔
+          x ∈ (Env.hctx (Γ.kill Α) u).live := fun x => by
         simp only [Env.hctx_live, Finset.mem_union, List.mem_toFinset, hmem]
       exact Env.PmbAnchorsHidden.reorgEndStep hK hwfu (hR hlast).1 ih
 
@@ -118,11 +118,11 @@ open Classical in
     (`Env.PmbAnchorsHidden.endLifetimes`). -/
 theorem Env.PmbAnchorsHidden.reorgEndLifetimes {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : Finset Lifetime} {Ω Ω_e Ω' : Env} (h : Env.PmbAnchorsHidden Γ Ω)
-    (hre : Relation.ReflTransGen (fun a b => DirectReorgEnd D Δ (Env.hctx (Γ.killSet Α) Ω) a b ∧
+    (hre : Relation.ReflTransGen (fun a b => DirectReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω) a b ∧
       Env.HiddenWfEnd Γ Α a) Ω Ω_e)
-    (hend : Env.EndLifetimes D (Γ.killSet Α) Ω_e Ω') :
-    Env.PmbAnchorsHidden (Γ.killSet Α) Ω' := by
-  have hk : Env.PmbAnchorsHidden (Γ.killSet Α) Ω := h.mono fun x hx => by
+    (hend : Env.EndLifetimes D (Γ.kill Α) Ω_e Ω') :
+    Env.PmbAnchorsHidden (Γ.kill Α) Ω' := by
+  have hk : Env.PmbAnchorsHidden (Γ.kill Α) Ω := h.mono fun x hx => by
     rw [Env.hctx_live] at hx ⊢
     rcases Finset.mem_union.mp hx with hx | hx
     · exact Finset.mem_union_left _ (Finset.mem_filter.mp hx).1
@@ -135,13 +135,13 @@ open Classical in
     only `hidden_wf_end` at the entry is needed. -/
 theorem Env.PmbAnchorsHidden.reorgEndLifetimes_contained {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : Finset Lifetime} {Ω Ω_e Ω' : Env} {R : Env → Env → Prop} (h : Env.PmbAnchorsHidden Γ Ω)
-    (hR : ∀ {Ω₁ Ω₂ : Env}, R Ω₁ Ω₂ → DirectReorgEnd D Δ (Env.hctx (Γ.killSet Α) Ω) Ω₁ Ω₂ ∧
-      ∀ K : BC.LftCtx, (∀ x, x ∈ K.live ↔ x ∈ (Env.hctx (Γ.killSet Α) Ω).live) →
+    (hR : ∀ {Ω₁ Ω₂ : Env}, R Ω₁ Ω₂ → DirectReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω) Ω₁ Ω₂ ∧
+      ∀ K : BC.LftCtx, (∀ x, x ∈ K.live ↔ x ∈ (Env.hctx (Γ.kill Α) Ω).live) →
         Env.ContainedStep K Ω₁ Ω₂)
     (hstep : Relation.ReflTransGen R Ω Ω_e) (hwf : Env.HiddenWfEnd Γ Α Ω)
-    (hend : Env.EndLifetimes D (Γ.killSet Α) Ω_e Ω') :
-    Env.PmbAnchorsHidden (Γ.killSet Α) Ω' := by
-  have hk : Env.PmbAnchorsHidden (Γ.killSet Α) Ω := h.mono fun x hx => by
+    (hend : Env.EndLifetimes D (Γ.kill Α) Ω_e Ω') :
+    Env.PmbAnchorsHidden (Γ.kill Α) Ω' := by
+  have hk : Env.PmbAnchorsHidden (Γ.kill Α) Ω := h.mono fun x hx => by
     rw [Env.hctx_live] at hx ⊢
     rcases Finset.mem_union.mp hx with hx | hx
     · exact Finset.mem_union_left _ (Finset.mem_filter.mp hx).1

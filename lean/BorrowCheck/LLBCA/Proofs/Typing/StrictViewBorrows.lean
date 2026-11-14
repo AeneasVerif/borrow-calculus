@@ -86,8 +86,36 @@ theorem Value.strictView_children (v : Value)
         | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt]
           · cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.visibleChildAt]
-  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-  | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none =>
+          refine ⟨id, fun c => .inr rfl, fun e => ?_, fun e => ?_⟩
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt]
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.visibleChildAt]
+      | some u =>
+          refine ⟨Value.strictView, fun c => .inl rfl, fun e => ?_, fun e => ?_⟩
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt]
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.visibleChildAt]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          refine ⟨id, fun c => .inr rfl, fun e => ?_, fun e => ?_⟩
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt]
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.visibleChildAt]
+      | some u =>
+          refine ⟨Value.strictView, fun c => .inl rfl, fun e => ?_, fun e => ?_⟩
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt]
+          · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.visibleChildAt]
+  | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | shrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
       refine ⟨id, fun c => .inr rfl, fun e => ?_, fun e => ?_⟩
       · cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt]
@@ -98,7 +126,7 @@ theorem Value.strictView_children (v : Value)
     mutable borrow of `v`, with the same loan, initial and current lifetimes and promises and a
     content of the same BC view, read at a position of the same visibility. -/
 theorem Value.strictView_mutBorrow_back {v : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (h : Read v.strictView P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     ∃ Q w, Read v Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ w'.toBC = w.toBC ∧
       (v.strictView.VisibleAlong P ↔ v.VisibleAlong Q) := by
@@ -137,8 +165,12 @@ theorem Value.strictView_mutBorrow_back {v : Value} {P : PathElems} {ℓ : LoanI
                 cases o with
                 | none => simp [Value.strictView] at he
                 | some u => simp [Value.strictView] at he
-            | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-            | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow
+            | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+                cases o with
+                | none => simp [Value.strictView] at he
+                | some u => simp [Value.strictView] at he
+            | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow
+            | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow
             | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
             | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
                 simp [Value.strictView] at he

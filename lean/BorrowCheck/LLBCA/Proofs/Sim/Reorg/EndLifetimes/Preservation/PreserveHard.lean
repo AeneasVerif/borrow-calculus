@@ -21,8 +21,8 @@ reading the result in the target's `Ξ`. -/
 theorem Env.ReorgInvariant.endableOrNoHardΞ {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
-    Env.EndableOrNoHard D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω :=
+    Env.EndableOrNoHard D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Env.hctx (Γ.kill Alpha) Ω) Ω :=
   hinv.endable
 
 /-- One `ReorgEnd` step that rewrites a single value in place, deciding deadness in
@@ -32,80 +32,80 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hnosb : Ω.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω))
+    (hnosb : Ω.NoHardShrBorrow (Env.hctx (Γ.kill Alpha) Ω))
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
-    (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω')
-    (hcontained : Env.ContainedStep (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω')
+    (hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
+    (hcontained : Env.ContainedStep (Env.hctx (Γ.kill Alpha) Ω) Ω Ω')
     (htransform :
-      old.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-          (Ω.alphaAt (Env.hctx (Γ.killSet Alpha) Ω) π) true →
-      Value.EndTransform D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.alphaAt (Env.hctx (Γ.killSet Alpha) Ω) π) Ω.loanSet old new)
+      old.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω)
+          (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π) true →
+      Value.EndTransform D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π) Ω.loanSet old new)
     /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
        caller may assume that the write position's own index and the index `Α` at
        which forgettability is asked are reconciled. The unguarded form implies it. -/
     (hnewForget : ∀ {Γe : BC.LftCtx},
-      EndFieldCtx ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅)
-        ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) Γe →
+      EndFieldCtx ((Env.hctx (Γ.kill Alpha) Ω).kill ∅)
+        ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) Γe →
       ∀ {Α : BC.LftSet} {inside : Bool},
-      ForgetSide (Env.hctx (Γ.killSet Alpha) Ω) ∅
-          (Ω.alphaAt (Env.hctx (Γ.killSet Alpha) Ω) π) Α inside old →
+      ForgetSide (Env.hctx (Γ.kill Alpha) Ω) ∅
+          (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π) Α inside old →
       Forgettable D Δ Γe Α inside old →
       Forgettable D Δ Γe Α inside new)
     (hback : ∀ {Γe : BC.LftCtx},
-      EndFieldCtx ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅)
-        ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) Γe →
+      EndFieldCtx ((Env.hctx (Γ.kill Alpha) Ω).kill ∅)
+        ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) Γe →
       BC.Subtype D Δ.toBC Γe ∅ new.toBC old.toBC)
     (hnewEndable :
-      old.Endable D Δ (Env.hctx (Γ.killSet Alpha) Ω) →
-      new.Endable D Δ (Env.hctx (Γ.killSet Alpha) Ω))
+      old.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) →
+      new.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω))
     (hnewFrozen :
-      old.Frozen (Env.hctx (Γ.killSet Alpha) Ω) →
-      new.Frozen (Env.hctx (Γ.killSet Alpha) Ω))
+      old.Frozen (Env.hctx (Γ.kill Alpha) Ω) →
+      new.Frozen (Env.hctx (Γ.kill Alpha) Ω))
     /- The hard heads of the replacement, in `Ξ`, for the kill side transported in `Ξ`. -/
-    (hnewNoHard : old.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω) →
-      new.NoHardPendingIn (Env.hctx (Γ.killSet Alpha) Ω))
-    (hnewCovered : old.HardHeadLive (Env.hctx (Γ.killSet Alpha) Ω) →
+    (hnewNoHard : old.NoHardPendingIn (Env.hctx (Γ.kill Alpha) Ω) →
+      new.NoHardPendingIn (Env.hctx (Γ.kill Alpha) Ω))
+    (hnewCovered : old.HardHeadLive (Env.hctx (Γ.kill Alpha) Ω) →
       (∀ e c, old.childAt e = some c → old.forgetSourceAt e = none →
         c.HardCovered D Δ
-          (Env.hctx (Γ.killSet Alpha) Ω)) →
+          (Env.hctx (Γ.kill Alpha) Ω)) →
       new.HardCovered D Δ
-        (Env.hctx (Γ.killSet Alpha) Ω))
-    (hnewKill : ¬ old.HardHeadLive (Env.hctx (Γ.killSet Alpha) Ω) →
+        (Env.hctx (Γ.kill Alpha) Ω))
+    (hnewKill : ¬ old.HardHeadLive (Env.hctx (Γ.kill Alpha) Ω) →
       old.KillStepCovered D Δ
-        (Env.hctx (Γ.killSet Alpha) Ω) →
+        (Env.hctx (Γ.kill Alpha) Ω) →
       new.HardCovered D Δ
-        (Env.hctx (Γ.killSet Alpha) Ω))
+        (Env.hctx (Γ.kill Alpha) Ω))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
-    (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r)
+    (hend' : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω'.toBC Ω'_r)
     (hnoVar : PathElem.var ∉ π.projs)
     (hpayloads : Call.varPayloads new = Call.varPayloads old) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
-      Ω'.NoHardShrBorrow (Env.hctx (Γ.killSet Alpha) Ω') := by
+      Ω'.NoHardShrBorrow (Env.hctx (Γ.kill Alpha) Ω') := by
   have hD := hinv.wellFormed.declsWf
   obtain ⟨hhidMem, hhw'⟩ :=
     Env.HiddenWfEnd.directReorgEnd_selfref_hctx hstep hcontained hinv.hiddenWf
   have hX := Env.HiddenWfEnd.not_live_killSet hinv.hiddenWf Alpha
-  have hX' : ∀ x ∈ Ω'.hidden, x ∉ (Γ.killSet Alpha).live :=
+  have hX' : ∀ x ∈ Ω'.hidden, x ∉ (Γ.kill Alpha).live :=
     fun x hx => hX x ((hhidMem x).1 hx)
-  have hctx : Env.hctx (Γ.killSet Alpha) Ω' = Env.hctx (Γ.killSet Alpha) Ω :=
+  have hctx : Env.hctx (Γ.kill Alpha) Ω' = Env.hctx (Γ.kill Alpha) Ω :=
     id (ReorgEnd.hctx_eq (.single hstep))
-  have hk0 := BC.LftCtx.killSet_empty (Env.hctx (Γ.killSet Alpha) Ω)
-  have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live :=
+  have hk0 := BC.LftCtx.killSet_empty (Env.hctx (Γ.kill Alpha) Ω)
+  have hliveΞ : ∀ x ∈ Ω.hidden, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live :=
     fun x hx => (Env.hctx_live_mem_iff _ _ x).2 (Or.inr hx)
-  have hwfΞ : Env.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω true :=
+  have hwfΞ : Env.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω true :=
     hinv.wellFormed.congr_hctx (Env.hctx_idem _ _).symm
       (TyVarCtx.WellFormed.hctx_of_declsWf hinv.wellFormed.declsWf hX hinv.wellFormed.tyVarsWf)
   have hnewVal : new.AllValidLifetimes (Γ.extend Ω.hidden []) := by
     have h := hvalid'.read hwrite.read_written
     rwa [BC.LftCtx.extend_nil_congr Γ hhidMem] at h
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
-      old.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.alphaAt (Env.hctx (Γ.killSet Alpha) Ω) π) mode →
-      new.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.alphaAt (Env.hctx (Γ.killSet Alpha) Ω) π) mode := by
+      old.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π) mode →
+      new.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π) mode := by
     intro mode hm
     have hmt : mode = true := hm rfl
     subst hmt
@@ -113,7 +113,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
-      target.WellFormed D Δ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) ∅ true := by
+      target.WellFormed D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) ∅ true := by
     intro root target hlook hwriteValue
     /- At the root the environment-level descent index is the value-level one. -/
     simp only [Env.alphaAt, hlook] at hnewWf hnewForget
@@ -121,7 +121,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       Option.map_eq_some_iff.mp hlook
     simp only at hvalue
     subst root₀
-    have hrootWf : root.WellFormed D Δ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) ∅ true := by
+    have hrootWf : root.WellFormed D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) ∅ true := by
       rw [hk0]
       exact hinv.wellFormed.bindingsWf (binder, root) (List.mem_of_getElem? hget)
     refine (Value.endWrite_preserves_transport_side (hidden := true) hD (EndFieldCtx.self _)
@@ -149,21 +149,21 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (by rw [hk0]; exact Env.hctx_hctx_of_hctx_eq _ (ReorgEnd.hctx_eq (.single hstep)))
   rw [hk0] at hrootPres
   obtain ⟨hwf'Ξ, hnosb'⟩ := hrootPres
-  have hwf' : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
+  have hwf' : Env.WellFormed D Δ (Γ.kill Alpha) Ω' true := by
     exact hwf'Ξ.congr_hctx
       ((Env.hctx_hctx_of_hctx_eq _ (ReorgEnd.hctx_eq (.single hstep))).trans hctx.symm)
       hinv.wellFormed.tyVarsWf
-  have hpinLinks' : Env.PinnedLinks D Δ (Γ.killSet Alpha) Ω' := by
+  have hpinLinks' : Env.PinnedLinks D Δ (Γ.kill Alpha) Ω' := by
     have h := hwrite.endWrite_pinnedLinksAt
       (by rw [hk0]; exact hwfΞ) hread (by rw [hk0]; exact htransform) htargetRootWf
       (by rw [hk0]; exact Env.hctx_idem _ _) hwf'.borrowUnique (by rw [hk0]; exact hinv.pinnedLinks.at_hctx)
     rw [hk0, ← hctx] at h
     exact h.toPinnedLinks_hctx
-  have hhidΩ : ∀ η ∈ Ω.hidden, η ∈ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅).live := by
+  have hhidΩ : ∀ η ∈ Ω.hidden, η ∈ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅).live := by
     rw [hk0]
     exact hliveΞ
   have hpres := hwrite.endWrite_preserves_transport_side
-    (Γ := Env.hctx (Γ.killSet Alpha) Ω) (Alpha := ∅) (Γh := Env.hctx (Γ.killSet Alpha) Ω)
+    (Γ := Env.hctx (Γ.kill Alpha) Ω) (Alpha := ∅) (Γh := Env.hctx (Γ.kill Alpha) Ω)
     hD (EndFieldCtx.self _)
     (by rw [hk0]; exact hinv.wellFormed.bindingsWf) (by rw [hk0]; exact hinv.endableOrNoHardΞ)
     (by rw [hk0]; exact hinv.anonDroppable) hread
@@ -174,15 +174,15 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hback (by rw [hk0]; exact EndFieldCtx.self _)) hnewKill
     (by rw [hk0]; exact hnewFrozen) (fun {_} hΓe => hback hΓe) hinv.allValid hnewVal hhidΩ
   have hbw' := hpres.bindingsWf
-  have hall' : Env.EndableOrNoHard D Δ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω' := fun {_} {_} hm => hpres.endable hm
-  have hdrop'' : Env.AnonDroppable D Δ ((Env.hctx (Γ.killSet Alpha) Ω).killSet ∅) Ω' :=
+  have hall' : Env.EndableOrNoHard D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅)
+      (Env.hctx (Γ.kill Alpha) Ω) Ω' := fun {_} {_} hm => hpres.endable hm
+  have hdrop'' : Env.AnonDroppable D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) Ω' :=
     fun {_} {_} hm hb => hpres.anonDroppable hm hb
   rw [hk0] at hbw' hall' hdrop''
-  have hendable' : Env.EndableOrNoHard D Δ (Env.hctx (Γ.killSet Alpha) Ω')
-      (Env.hctx (Γ.killSet Alpha) Ω') Ω' :=
+  have hendable' : Env.EndableOrNoHard D Δ (Env.hctx (Γ.kill Alpha) Ω')
+      (Env.hctx (Γ.kill Alpha) Ω') Ω' :=
     Env.EndableOrNoHard.of_hctx_eq hctx hall'
-  have hdrop' : Env.AnonDroppable D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω' := hdrop''
+  have hdrop' : Env.AnonDroppable D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω' := hdrop''
   rw [hctx]
   exact ⟨Env.ReorgInvariant.PreFlip.toReorgV
     (hvf := hinv.varFrozen.write_samePayloads hread hwrite hnoVar hpayloads) ⟨hinv.group, hendable',

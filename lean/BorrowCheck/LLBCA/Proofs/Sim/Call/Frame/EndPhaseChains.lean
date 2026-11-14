@@ -63,9 +63,15 @@ theorem DirectReorgEnd.chainSub_tuD {Δ : TyVarCtx} {Ξ : LftCtx} {Ω Ω' : Env}
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
     (k : Nat) : Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') := by
   cases hs with
-  | deadMutBorrow hr hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
+  | deadMutBorrow hr hw =>
+      exact .iterate_of_envWrite_perm hr hw
+        (by cases ‹Option Value› with | none => rfl | some => rfl)
+        (List.Perm.of_eq (by cases ‹Option Value› with | none => rfl | some => rfl)) k
   | pinnedMutBorrowReset hr _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
-  | deadShrBorrow hr hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
+  | deadShrBorrow hr hw =>
+      exact .iterate_of_envWrite_perm hr hw
+        (by cases ‹Option Value› with | none => rfl | some => rfl)
+        (List.Perm.of_eq (by cases ‹Option Value› with | none => rfl | some => rfl)) k
   | shrBorrowKeep hr _ _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | shrBorrowKill hr _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | shrLoan hr _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
@@ -175,7 +181,8 @@ theorem Env.EndLifetimes.chainSub_tuD {Γ : LftCtx} {Ω Ω' : Env}
   rw [if_neg]
   intro hd
   cases hd with
-  | mem hn => exact hn (hlive ζ hζ)
+  | emptyDead hα_eq => cases hα_eq
+  | dead hα_eq hn => cases hα_eq; exact hn (hlive ζ hζ)
 
 /-! ### Chains across the give-backs -/
 

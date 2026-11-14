@@ -60,7 +60,7 @@ theorem Env.ExitKit.toSimKit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
 
 /-- A write into a folded value keeps its constructor data. -/
 theorem Write.adt_target_inv {old nv : Value} {S : PathElems} {T : String} {n : Nat} {cons : Bool}
-    {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} (h : Write old S nv (.adt T n cons hdr τs vs ηs ζ φ))
     (hS : S ≠ []) : ∃ vs₀, old = .adt T n cons hdr τs vs₀ ηs ζ φ := by
   cases h with
@@ -78,7 +78,7 @@ theorem Write.adt_target_inv {old nv : Value} {S : PathElems} {T : String} {n : 
 theorem Env.PhiFoldExists.envWrite_reads {Ω Ω' : Env} {π : Path} {nt : Value}
     (h : Ω.PhiFoldExists) (hw : EnvWrite Ω π nt Ω')
     (hnt : ∀ {Q : PathElems} {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
       Read nt Q (.adt T n cons hdr τs vs ηs ζ true) → ηs ≠ []) :
     Ω'.PhiFoldExists := by
   intro ρ T n cons hdr τs vs ηs ζ hr
@@ -102,7 +102,7 @@ theorem Env.PhiFoldExists.envWrite_sameChildren {Ω Ω' : Env} {π : Path} {old 
     (h : Ω.PhiFoldExists) (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω')
     (hch : ∀ e, nt.childAt e = old.childAt e)
     (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
       nt = .adt T n cons hdr τs vs ηs ζ true → ηs ≠ []) :
     Ω'.PhiFoldExists := by
   refine h.envWrite hw fun {Q} T n cons hdr τs vs ηs ζ hq => ?_
@@ -134,7 +134,7 @@ theorem Value.VisibleAlongUpToFolded.var_not_mem : ∀ {v : Value} {P : PathElem
 
 /-- **A BC header's path enters no type-variable payload.** -/
 theorem Env.BCHeaderAt.var_not_mem {D : BC.DeclCtx} {Ω : Env} {π : Path} {β : Option Lifetime}
-    {P C : BC.Value} (h : Ω.BCHeaderAt D π β P C) : PathElem.var ∉ π.projs := by
+    {P C : BC.Ty} (h : Ω.BCHeaderAt D π β P C) : PathElem.var ∉ π.projs := by
   cases h with
   | visible hvp _ _ =>
       obtain ⟨x, v, -, hv⟩ := hvp
@@ -149,7 +149,7 @@ theorem Env.BCHeaderAt.var_not_mem {D : BC.DeclCtx} {Ω : Env} {π : Path} {β :
     folded field types there are kept: `Value.HeaderAt.retype_fwd_np`). -/
 theorem Env.BCHeaderAt.write_fwd_disjoint {D : BC.DeclCtx} {Ω Ω' : Env} {π ρ : Path}
     {old nt : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') (hd : Path.Disjoint π ρ)
-    {β : Option Lifetime} {P C : BC.Value} (h : Ω.BCHeaderAt D ρ β P C) :
+    {β : Option Lifetime} {P C : BC.Ty} (h : Ω.BCHeaderAt D ρ β P C) :
     Ω'.BCHeaderAt D ρ β P C := by
   obtain ⟨b, v, hb, hh⟩ := Env.bcHeaderAt_iff_value.mp h
   by_cases hpos : ρ.pos = π.pos

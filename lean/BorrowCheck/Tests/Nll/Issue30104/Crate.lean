@@ -124,12 +124,12 @@ crate BorrowCheck.Tests.Nll.Issue30104 begin
     let _x7: &'_x7 mut &'_s0 mut Wrap<(i32, i32)>;
 
     _0 = ();
-    _a_2 = &mut (*v).0;
+    _a_2 = &mut (*v as Wrap).0;
     _5 = &mut *v;
     _r0 = deref_mut::<'static, '_9, (i32, i32)>(move _5);
     match _r0 {
       Result::Ok => {
-        _4 = move _r0.0;
+        _4 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -174,7 +174,7 @@ crate BorrowCheck.Tests.Nll.Issue30104 begin
     _r0 = deref_mut::<'static, '_9, (i32, i32)>(move _5);
     match _r0 {
       Result::Ok => {
-        _4 = move _r0.0;
+        _4 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut v;
@@ -216,7 +216,7 @@ crate BorrowCheck.Tests.Nll.Issue30104 begin
     let _u1: ();
     let _x2: &'_x2 mut &'_s0 Wrap<T>;
 
-    _2 = &(*self).0;
+    _2 = &(*self as Wrap).0;
     _0 = &*_2;
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, &'_4 T>(move _x0);
@@ -235,7 +235,7 @@ crate BorrowCheck.Tests.Nll.Issue30104 begin
     let _x2: &'_x2 mut &'_4 mut T;
     let _x3: &'_x3 mut &'_s0 mut Wrap<T>;
 
-    _3 = &mut (*self).0;
+    _3 = &mut (*self as Wrap).0;
     _2 = &mut *_3;
     _0 = &mut *_2;
     _x0 = &mut _3;

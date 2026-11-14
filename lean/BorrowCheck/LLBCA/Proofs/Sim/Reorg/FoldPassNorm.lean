@@ -29,22 +29,50 @@ namespace BorrowCheck.BC
 
 /-- `NormIdxOK` is kept along a structural path (the index only shrinks, `NormIdxOK.filterLe`). -/
 theorem NormIdxOK.alphaS {Θ₀ Θ : LftCtx} {a : Lifetime} (hΘ : CtxBelow Θ₀ Θ) :
-    ∀ {σ Q u}, Value.StructAt σ Q u → ∀ {Α : LftSet}, NormIdxOK Θ₀ a Α →
-      NormIdxOK Θ₀ a (Value.alphaS Θ Α σ Q) := by
+    ∀ {σ Q u}, Ty.StructAt σ Q u → ∀ {Α : LftSet}, NormIdxOK Θ₀ a Α →
+      NormIdxOK Θ₀ a (Ty.alphaS Θ Α σ Q) := by
   intro σ Q u hσ
   induction hσ with
-  | nil => intro Α h; simpa only [Value.alphaS] using h
-  | box _ ih => intro Α h; simpa only [Value.alphaS] using ih h
-  | tuple hget _ ih => intro Α h; simpa only [Value.alphaS, hget] using ih h
-  | cons hget _ ih => intro Α h; simpa only [Value.alphaS, hget] using ih h
-  | mutBorrow _ ih => intro Α h; simpa only [Value.alphaS] using ih (h.filterLe hΘ _)
+  | nil => intro Α h; simpa only [Ty.alphaS] using h
+  | box _ ih => intro Α h; simpa only [Ty.alphaS] using ih h
+  | tuple hget _ ih => intro Α h; simpa only [Ty.alphaS, hget] using ih h
+  | cons hget _ ih => intro Α h; simpa only [Ty.alphaS, hget] using ih h
+  | mutBorrow _ ih => intro Α h; simpa only [Ty.alphaS] using ih (h.filterLe hΘ _)
 
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: NORM's leaf when the borrow is related to
+    the target only by Subtype-MutableBorrow-Dead-Right: `&∅ mut (τ_p | τ_c)` stays forgettable
+    (Forgettable-MutableBorrow at `∅` needs `Θ ⊢ τ_c ≤ τ_p`, while the forgettability of
+    `&a mut (τ_p | τ_c)` only gives it in `kill(Θ, a)`) and compatible. Verdict: UNKNOWN
+    (cf. upstream's `BC.SubtypeTF.mutBorrow_none_of_deadRegion_alpha`, whose Dead-Right outcome
+    is kept as a disjunct). -/
+theorem SubtypeTF.mutBorrow_none_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx}
+    {Α : LftSet} {a : Lifetime} {β α' : Option Lifetime} {τ_p τ_c τ'_p τ'_c τ''_p τ''_c : Ty}
+    (h1 : Ty.mutBorrow β τ'_p τ'_c = .mutBorrow α' τ''_p τ''_c) (hd : LftDead Θ α')
+    (hf : Forgettable D Δ Θ Α false (.mutBorrow (some a : Option Lifetime) τ_p τ_c))
+    (hpc : Compat D τ''_p τ''_c)
+    (hc : Compat D (.mutBorrow (some a : Option Lifetime) τ_p τ_c) (.mutBorrow α' τ''_p τ''_c)) :
+    SubtypeTF D Δ Θ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
+  sorry
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: NORM below a structural path crossing a
+    borrow related to the target only by Subtype-MutableBorrow-Dead-Right
+    (`SubtypeTF.DeadRightAlong`) keeps the subtyping (the replaced source borrow stays
+    forgettable; NORM keeps the shape). Verdict: UNKNOWN (as
+    `LLBCA.BC.SubtypeTF.normBelow_deadRight_residue`). -/
+theorem SubtypeTF.replace_norm_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx}
+    {Α : LftSet} {σ σ' τ τ_p τ_c : Ty} {Q : PathElems} {α : Option LftVar}
+    (hdr : SubtypeTF.DeadRightAlong D Δ Θ Α σ τ Q)
+    (hrep : Ty.ReplaceAt σ Q (.mutBorrow α τ_p τ_c)
+      (.mutBorrow (none : Option Lifetime) τ_p τ_c) σ')
+    (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ := by
+  sorry
 
 /-- **NORM's leaf with a safe target region and a safe index**: `&a mut (τ_p | τ_c) ≤ &β mut …`
     gives `&∅ mut (τ_p | τ_c) ≤ &β mut …` when `β` is not bad (so dead, as `β ≤ a`) and the index
     has no bad member (so the filter below `a` is dead). -/
 theorem SubtypeTF.mutBorrow_none_of_normOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
-    {Α : LftSet} {a : Lifetime} {β : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Value}
+    {Α : LftSet} {a : Lifetime} {β : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Ty}
     (h : SubtypeTF D Δ Θ Α (.mutBorrow (some a : Option Lifetime) τ_p τ_c)
       (.mutBorrow β τ'_p τ'_c))
     (hΘ : CtxBelow Θ₀ Θ) (hβ : ∀ x, β = some x → ¬ NormBad Θ₀ a (some x))
@@ -52,15 +80,15 @@ theorem SubtypeTF.mutBorrow_none_of_normOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ 
     SubtypeTF D Δ Θ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases h with
   | refl he =>
-      simp only [Value.mutBorrow.injEq] at he
+      simp only [Ty.mutBorrow.injEq] at he
       obtain ⟨e, rfl, rfl⟩ := he
       have e' := congrArg LftVar.toFree? e
       simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e'
       subst e'
-      exact .mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt (.refl rfl) hβ)) (.refl rfl) (.refl rfl)
+      exact .mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt (.reflOld rfl) hβ)) (.refl rfl) (.refl rfl)
         hwf
   | mutBorrow h0 h1 hge hp hc hwfp =>
-      simp only [Value.mutBorrow.injEq] at h0 h1
+      simp only [Ty.mutBorrow.injEq] at h0 h1
       obtain ⟨e0, rfl, rfl⟩ := h0
       obtain ⟨e1, rfl, rfl⟩ := h1
       have e0' := congrArg LftVar.toFree? e0
@@ -71,29 +99,32 @@ theorem SubtypeTF.mutBorrow_none_of_normOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ 
       subst e1'
       exact .mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt hge hβ)) hp
         (hc.retarget_alpha fun γ hγ => .inl (hΑ.filterLe_a hΘ γ hγ)) hwfp
+  | mutBorrowDeadRight h1 hd hf hpc hc =>
+      exact SubtypeTF.mutBorrow_none_deadRight_residue h1 hd hf hpc hc
   | _ => simp only [reduceCtorEq] at *
 
 /-- **NORM below a structural path with a safe target region and a safe index** (index
     collapse, `reports/bc3-inv-fp1326-residues.md` §1.3): the re-check holds at the original index
     `Α`, in every context `Θ` below `Θ₀`. -/
 theorem SubtypeTF.replace_norm_struct_ok {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
-    {Α : LftSet} {a : Lifetime} {σ σ' τ τ_p τ_c τ'_p τ'_c : Value} {Q : PathElems}
+    {Α : LftSet} {a : Lifetime} {σ σ' τ τ_p τ_c τ'_p τ'_c : Ty} {Q : PathElems}
     {β : Option Lifetime}
-    (hσQ : Value.StructAt σ Q (.mutBorrow (some a : Option Lifetime) τ_p τ_c))
+    (hσQ : Ty.StructAt σ Q (.mutBorrow (some a : Option Lifetime) τ_p τ_c))
     (hwfσ : σ.WellFormed D Δ) (h : SubtypeTF D Δ Θ Α σ τ)
-    (hτQ : Value.StructAt τ Q (.mutBorrow β τ'_p τ'_c)) (hΘ : CtxBelow Θ₀ Θ)
+    (hτQ : Ty.StructAt τ Q (.mutBorrow β τ'_p τ'_c)) (hΘ : CtxBelow Θ₀ Θ)
     (hβ : ∀ x, β = some x → ¬ NormBad Θ₀ a (some x)) (hΑ : NormIdxOK Θ₀ a Α)
-    (hrep : Value.ReplaceAt σ Q (.mutBorrow (some a : Option Lifetime) τ_p τ_c)
+    (hrep : Ty.ReplaceAt σ Q (.mutBorrow (some a : Option Lifetime) τ_p τ_c)
       (.mutBorrow (none : Option Lifetime) τ_p τ_c) σ') :
     SubtypeTF D Δ Θ Α σ' τ := by
   have hwfu := hσQ.wellFormed hwfσ
   rcases SubtypeTF.structPath_inv hσQ hwfσ h with ⟨τu, hst, hsub, hc⟩ |
-      ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩
+      ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩ | hdr
   · cases hst.det hτQ
     exact hc _ _ hrep (mutBorrow_none_of_normOK hsub hΘ hβ (NormIdxOK.alphaS hΘ hσQ hΑ)
-      (Value.WellFormed.mutBorrow_iff.mp hwfu).2.1)
+      (Ty.WellFormed.mutBorrow_iff.mp hwfu).2.1)
   · subst hQ
     exact absurd (hτQ.prefix_structHead hst) hn
+  · exact SubtypeTF.replace_norm_deadRight_residue hdr hrep h
 
 end BorrowCheck.BC
 
@@ -106,18 +137,18 @@ namespace BorrowCheck.LLBCA
     at the borrow is not bad (`BC.SubtypeTF.replace_norm_struct_ok`). -/
 theorem Value.normReadyAlong_of_normOK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     (hD : D.WellFormed) {root : Value} {P Q₀ Q : PathElems} {k : Nat} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {f : Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hwfRoot : root.WellFormed D Δ Γh ∅) (hpa : root.PinAlong P)
     (hrr : Read root P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hP : P = Q₀ ++ .field k :: Q)
     (hK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hf : vs[k]? = some f)
     {H : Lifetime → Prop} (hsQ : f.StructAlong Q)
     (hΑ : BC.NormIdxOK Γh a (Value.alphaAt Γh ∅ root Q₀))
     (hreg : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Value),
-          BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS Q)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+          BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q)
             (.mutBorrow β τ'_p τ'_c) ∧ ∀ x, β = some x → ¬ BC.NormBad Γh a (some x)) :
     root.NormReadyAlong D Δ Γh H P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
   obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
@@ -203,7 +234,7 @@ theorem Value.alphaAt_normIdxOK_visible {Θ₀ Ξ : BC.LftCtx} {a : Lifetime}
                     | none => exact BC.NormBad.not_none
                     | some x =>
                         refine hlive x (hlf x ?_)
-                        simp only [Value.toBC, BC.Value.lifetimes]
+                        simp only [Value.toBC, BC.Ty.lifetimes]
                         exact Finset.mem_union_left _ BC.mem_freeLifetimes_some
                   simpa only [Value.alphaAt, if_true] using
                     Value.alphaAt_normIdxOK_visible hlive Q hcQ hcl (h.insert hα)
@@ -253,7 +284,7 @@ theorem Value.alphaAt_normIdxOK_visible {Θ₀ Ξ : BC.LftCtx} {a : Lifetime}
 theorem Env.outer_toBC_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     {Ω : Env} (hh : HideCtx Γ γs) (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
     {x : String} {v : Value} (hm : (BC.Binder.named x, v) ∈ Ω.outFrames.bindings)
-    {a : Lifetime} (ha : a ∈ v.toBC.lifetimes) : a ∈ (Γ.killSet γs.toFinset).live := by
+    {a : Lifetime} (ha : a ∈ v.toBC.lifetimes) : a ∈ (Γ.kill γs.toFinset).live := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hof : Env.OuterFrozen (hideBase Γ γs) Ω := hcons ▸ hinv.core.outerFrozen
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
@@ -300,8 +331,7 @@ theorem Env.foldHidden_le_anchorChain (hh : HideCtx Γ γs) (hhw : Env.HiddenWf 
         · exfalso
           rcases hxh with hγ' | hhid
           · exact (hh.mem_base_constraints.mp hc).2.1 hγ'
-          · exact hnh _ (Finset.mem_union_right _
-              (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hc))) hhid
+          · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).1) hhid
         · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
           obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
           have hanc : (c₁, c₂) ∈ Ω.anchors := by
@@ -317,7 +347,9 @@ theorem Env.foldHidden_le_anchorChain (hh : HideCtx Γ γs) (hhw : Env.HiddenWf 
         intro x hx hxh _
         subst hx
         cases hd with
-        | mem hn =>
+        | emptyDead hα_eq => cases hα_eq
+        | dead hα_eq hn =>
+            cases hα_eq
             exfalso
             apply hn
             rcases hxh with hγ' | hhid
@@ -387,7 +419,8 @@ theorem Env.foldPass_existential_not_normBad (hh : HideCtx Γ γs)
       | tail _ h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
   rcases Env.foldPass_liveLe_cases hh hhw hα₀ (hγa.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
   · cases hd with
-    | mem hn => exact hn hγl
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact hn hγl
   · exact hnp hp
   · cases hζ
     obtain ⟨y, hy, hr⟩ := Env.foldHidden_le_anchorChain hh hhw hζh hγη

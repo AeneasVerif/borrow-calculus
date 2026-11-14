@@ -24,6 +24,8 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
   | cyclicResLoan hv hP hr ih => exact .cyclicResLoan hv hP hv ih
   | shrLoan hv hP hr ih => exact .shrLoan hv hP hv ih
   | bot hv hP hr ih => exact .bot hv hP hv ih
+  | deadMutBorrow hv hP hr ih => exact .deadMutBorrow hv hP hv ih
+  | deadShrBorrow hv hP hr ih => exact .deadShrBorrow hv hP hv ih
   | @fieldTuple v old vi vs i P Q hv hg hP hr ih =>
       have hset : vs.set i vi = vs := by
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg

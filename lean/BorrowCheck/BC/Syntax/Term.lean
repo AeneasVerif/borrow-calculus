@@ -30,7 +30,7 @@ def runTerm (stx : Syntax) (x : TrM Term) (table : Table := {}) : TermElabM Term
   x.run { table, tyVars }
 
 elab_rules : term
-  | `([bc_ty| $t:bc_ty ]) => do elabTerm (← runTerm t (trTy t)) (some (mkConst ``Value))
+  | `([bc_ty| $t:bc_ty ]) => do elabTerm (← runTerm t (trTy t)) (some (mkConst ``Ty))
   | `([bc_place| $p:bc_place ]) => do elabTerm (← runTerm p (trPlace p)) (some (mkConst ``Place))
   | `([bc_op| $o:bc_op ]) => do elabTerm (← runTerm o (trOp o)) (some (mkConst ``Operand))
   | `([bc_rv| $r:bc_rv ]) => do

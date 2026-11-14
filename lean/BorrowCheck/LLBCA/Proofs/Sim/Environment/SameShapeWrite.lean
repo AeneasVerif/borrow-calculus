@@ -33,7 +33,8 @@ theorem Write.cycleHead_eq {v n out : Value} {P : PathElems}
   | base hp _ => exact (hP hp).elim
   | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _ | pinnedMutBorrow hv _ ho _
   | cyclicMutBorrow hv _ ho _ | virtualMutLoan hv _ ho _
-  | fakeMutLoan hv _ ho _ | bot hv _ ho _ | shrLoan hv _ ho _ | activatedResBorrow hv _ ho _
+  | fakeMutLoan hv _ ho _ | bot hv _ ho _ | deadMutBorrow hv _ ho _ | deadShrBorrow hv _ ho _
+  | shrLoan hv _ ho _ | activatedResBorrow hv _ ho _
   | resLoan hv _ ho _ | activatedResLoan hv _ ho _ | cyclicResLoan hv _ ho _
   | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ | ifThenElse hv _ ho _ =>
       subst hv ho
@@ -270,7 +271,8 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
       cases hp
       exact ⟨_, ho, hi⟩
   | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv | cyclicMutBorrow hv
-  | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
+  | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
+  | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 

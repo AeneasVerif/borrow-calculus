@@ -49,11 +49,11 @@ def Value.AnchorHeadEqTuD (n x : Value) : Prop :=
 
 /-- The walk to a `⊥` from a mutable-borrow type does not read the borrow type's region. -/
 theorem Value.StructAtD.mutBorrowTy_tuD {lt : Bool} {v : Value} {β β' : Option BC.LftVar}
-    {a b A : BC.Value} {P : PathElems}
+    {a b A : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v (.mutBorrow β a b) P (.bot A)) :
     Value.StructAtD D lt v (.mutBorrow β' a b) P (.bot A) := by
-  generalize hτ : BC.Value.mutBorrow β a b = τ at h
-  generalize hu : BC.Value.bot A = u at h
+  generalize hτ : BC.Ty.mutBorrow β a b = τ at h
+  generalize hu : BC.Ty.bot A = u at h
   induction h with
   | nil => subst hu; cases hτ
   | tyIte => cases hτ
@@ -78,7 +78,7 @@ theorem Value.StructAtD.mutBorrowTy_tuD {lt : Bool} {v : Value} {β β' : Option
   | adt => cases hτ
 
 /-- **The structural walk passes a same-shape node.** -/
-theorem Value.StructAtD.of_headEq_tuD {lt : Bool} {n x : Value} {τ u : BC.Value}
+theorem Value.StructAtD.of_headEq_tuD {lt : Bool} {n x : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D lt n τ P u) (hH : Value.WalkHeadEqTuD n x) :
     Value.StructAtD D lt x τ P u := by
   obtain ⟨hc, hs, hite, hbox, hmb, htup, hadt, hlr, hrl, hhl⟩ := hH
@@ -148,8 +148,8 @@ theorem Write.read_same_tuD {root root' x n m : Value} {W R : PathElems}
     exact ⟨m', hrm, .inr hm'⟩
 
 /-- **The structural walk is kept by a same-shape rewrite**, anywhere. -/
-theorem Value.StructAtD.write_same_tuD {lt : Bool} {v : Value} {τ : BC.Value} {P : PathElems}
-    {u : BC.Value} (h : Value.StructAtD D lt v τ P u) {W : PathElems} {x v' n : Value}
+theorem Value.StructAtD.write_same_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P : PathElems}
+    {u : BC.Ty} (h : Value.StructAtD D lt v τ P u) {W : PathElems} {x v' n : Value}
     (hw : Write v W x v') (hr : Read v W n) (hH : Value.WalkHeadEqTuD n x) :
     Value.StructAtD D lt v' τ P u := by
   induction h generalizing W v' with
@@ -451,7 +451,7 @@ theorem Value.FoldedSpineAlong.write_same_tuD : ∀ {P : PathElems} {v : Value} 
 /-- **A typing anchor is kept by a same-shape rewrite**, with every structural walk from its
     node. -/
 theorem Value.TypeAnchor.write_same_tuD {root root' x n v : Value} {W Q : PathElems}
-    {τ : BC.Value} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
+    {τ : BC.Ty} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
     (hH : Value.WalkHeadEqTuD n x) (hA : Value.AnchorHeadEqTuD n x) :
     ∃ v' τ', root'.TypeAnchor D Q v' τ' ∧
       ∀ lt P A, Value.StructAtD D lt v τ P (.bot A) → Value.StructAtD D lt v' τ' P (.bot A) := by
@@ -573,7 +573,7 @@ theorem Value.CrossableD.write_back_same_tuD {root root' x n : Value} {W S : Pat
     (hH : Value.WalkHeadEqTuD n x) (hA : Value.AnchorHeadEqTuD n x)
     (hH' : Value.WalkHeadEqTuD x n) (hA' : Value.AnchorHeadEqTuD x n)
     (hc : root'.CrossableD D S) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     root.CrossableD D S ∧ ((W = S ∧ x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ Read root S n) ∨
       ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀)) := by
   obtain ⟨Q, v, τ, R, P₂, A, rfl, hanc, hnd, hst⟩ := hc
@@ -698,7 +698,7 @@ theorem Env.P3D.update_same_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i :
 /-- A crossing walk at a node no folded spine leaves does not leave it (its type-only steps keep
     the node). -/
 theorem Value.StructAtD.nil_of_noSpine_tuD {x : Value}
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) {v : Value} {τ u : BC.Value} {P : PathElems}
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D false v τ P u) (hv : v = x) : P = [] := by
   induction h with
   | nil => rfl
@@ -739,7 +739,7 @@ theorem Value.StructAtD.nil_of_noSpine_tuD {x : Value}
 /-- No crossing walk passes a node no folded spine passes (the crossing walk passes only the loan
     nodes folded spines pass). -/
 theorem Value.StructAtD.not_of_noSpine_tuD {x : Value}
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) {τ u : BC.Value} {e : PathElem}
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) {τ u : BC.Ty} {e : PathElem}
     {Y : PathElems} : ¬ Value.StructAtD D false x τ (e :: Y) u := fun h =>
   List.cons_ne_nil e Y (Value.StructAtD.nil_of_noSpine_tuD hxS h rfl)
 
@@ -839,7 +839,7 @@ theorem Value.inert_fakeMutLoan_tuD {α : Option Lifetime} {v : Value} :
 
 /-- Reserved loans that are not live reservations are inert. -/
 theorem Value.inert_resLoan_tuD {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} :
+    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     (Value.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).InertTuD :=
   ⟨(fun _ _ _ _ _ h => by cases h), (fun _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
@@ -849,7 +849,7 @@ theorem Value.inert_resLoan_tuD {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifet
 
 /-- Cyclic reserved loans are inert. -/
 theorem Value.inert_cyclicResLoan_tuD {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} :
+    {τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).InertTuD :=
   ⟨(fun _ _ _ _ _ h => by cases h), (fun _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
@@ -900,7 +900,7 @@ theorem Env.P3D.envWrite_kill_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env
 
 /-- Mutable borrows of the same content have the same walk head. -/
 theorem Value.walkHeadEq_mutBorrow_tuD {ℓ ℓ' : LoanId} {α₀ α₀' : Lifetime}
-    {α α' : Option Lifetime} {τ0 τ τ0' τ' : BC.Value} {w : Value} :
+    {α α' : Option Lifetime} {τ0 τ τ0' τ' : BC.Ty} {w : Value} :
     Value.WalkHeadEqTuD (.mutBorrow ℓ α₀ α τ0 τ w) (.mutBorrow ℓ' α₀' α' τ0' τ' w) :=
   ⟨PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl,
     fun e he => by
@@ -914,12 +914,12 @@ theorem Value.walkHeadEq_mutBorrow_tuD {ℓ ℓ' : LoanId} {α₀ α₀' : Lifet
 
 /-- Mutable borrows are no anchor nodes. -/
 theorem Value.anchorHeadEq_mutBorrow_tuD {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ0 τ : BC.Value} {w x : Value} : Value.AnchorHeadEqTuD (.mutBorrow ℓ α₀ α τ0 τ w) x :=
+    {τ0 τ : BC.Ty} {w x : Value} : Value.AnchorHeadEqTuD (.mutBorrow ℓ α₀ α τ0 τ w) x :=
   Value.AnchorHeadEqTuD.of_not_tuD (fun _ _ _ _ _ _ _ _ _ he => by cases he)
     (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he)
 
 /-- Activated reserved borrows of the same content and future type have the same shape. -/
-theorem Value.headEq_activatedResBorrow_tuD {α α' β β' : Option Lifetime} {τ_p τ_f : BC.Value}
+theorem Value.headEq_activatedResBorrow_tuD {α α' β β' : Option Lifetime} {τ_p τ_f : BC.Ty}
     {v_b : Value} :
     Value.WalkHeadEqTuD (.activatedResBorrow α τ_p β τ_f v_b)
       (.activatedResBorrow α' τ_p β' τ_f v_b) ∧
@@ -939,7 +939,7 @@ theorem Value.headEq_activatedResBorrow_tuD {α α' β β' : Option Lifetime} {�
 
 /-- Activated reserved loans of the same content and future type have the same shape. -/
 theorem Value.headEq_activatedResLoan_tuD {α α' β β' : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {v_l : Value} :
+    {τ_p τ_c τ_f : BC.Ty} {v_l : Value} :
     Value.WalkHeadEqTuD (.activatedResLoan α τ_p τ_c β τ_f v_l)
       (.activatedResLoan α' τ_p τ_c β' τ_f v_l) ∧
     Value.AnchorHeadEqTuD (.activatedResLoan α τ_p τ_c β τ_f v_l)
@@ -958,7 +958,7 @@ theorem Value.headEq_activatedResLoan_tuD {α α' β β' : Option Lifetime}
 /-- Reserved loans differing in their view only have the same shape both ways, and keep their
     hard-loan lifetimes (the metadata reset ReorgEnd-ReservedLoan-Keep). -/
 theorem Value.headEq_resLoan_tuD {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α α' β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} :
+    {α α' β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     Value.WalkHeadEqTuD (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
       (.resLoan res ℓ α₀ α' τ_p v_c vis β₀ β τ_f τs) ∧
     Value.AnchorHeadEqTuD (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)

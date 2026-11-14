@@ -67,7 +67,7 @@ theorem ForgetSteps.of_rule {Δ : TyVarCtx} {Γ : BC.LftCtx} {β : Lifetime} {v�
     the unfolding drops are the fold's own, whose anchor is dead. -/
 theorem Env.reach_persist_unfold {Γ : BC.LftCtx} {Ω Ω' : Env} {Z : Finset Lifetime}
     (hZ : Z ⊆ Γ.frozen) {π : Path} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (hhw : Env.HiddenWf Γ Ω)
     (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hdead : BC.LftDead (Env.hctx Γ Ω) ζ)
@@ -87,7 +87,7 @@ theorem Env.reach_persist_unfold {Γ : BC.LftCtx} {Ω Ω' : Env} {Z : Finset Lif
   have hfrH : ∀ a ∈ Γ.frozen, a ∉ ηs := fun a ha hη => by
     have : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr (hηH a hη),
-        Finset.mem_union_left _ (Finset.mem_union_right _ ha)⟩
+        Finset.mem_union_right _ ha⟩
     rw [hhw.2.1] at this
     exact Finset.notMem_empty a this
   have hfix : ∀ a, (a ∈ Z ∨ a ∈ Ω.reach Z) → ρ a = a := fun a ha => by
@@ -136,7 +136,7 @@ theorem Env.reach_persist_unfold {Γ : BC.LftCtx} {Ω Ω' : Env} {Z : Finset Lif
 
 /-- **Reorg-Unfold keeps `frz`** (`Env.reach_persist_unfold` at `Z = Γ.frozen`). -/
 theorem Env.frz_persist_unfold {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (hhw : Env.HiddenWf Γ Ω)
     (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hdead : BC.LftDead (Env.hctx Γ Ω) ζ)
@@ -221,9 +221,9 @@ theorem DirectReorg.reach_persist {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' :
       exact hid he.anchors_keep
   | @endLifetimes Α _ hno _ hΓ hre _ _ hend =>
       subst hΓ
-      have hfr : Γ.frozen ⊆ (Γ.killSet Α).live := by
+      have hfr : Γ.frozen ⊆ (Γ.kill Α).live := by
         rw [← hno.killSet_frozen]
-        exact (Γ.killSet Α).frozenLive
+        exact (Γ.kill Α).frozenLive
       exact ⟨id, fun _ _ => rfl, by
         rw [Finset.image_id]; exact Env.reach_persist_endLifetimes (hZ.trans hfr) hre hend⟩
   | freshSymbolic _ hp _ hw hΓ =>
@@ -256,7 +256,7 @@ theorem DirectReorg.reach_persist {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' :
       subst hΩ
       obtain ⟨hh, ha⟩ := Env.hidden_anchors_rename ρ Ω
       have hfix : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
-        hfixΓ a (Finset.mem_union_left _ (Finset.mem_union_right _ ha))
+        hfixΓ a (Finset.mem_union_right _ ha)
       have himg : Z.image ρ = Z :=
         (Finset.image_congr fun a ha => hfix a (hZ ha)).trans Finset.image_id
       have := Env.reach_map_injective hinj hh ha Z

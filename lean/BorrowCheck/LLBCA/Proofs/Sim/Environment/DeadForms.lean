@@ -56,7 +56,7 @@ theorem Env.VisibleInBinding.visiblePath {Ω : Env} {π : Path} (h : Ω.VisibleI
       anchor (`ζ = none`) at a position `π_f` visible up to folded values in the value of its
       binding, `R` is visible from the field value (so no folded value lies strictly between), and
       the declared field type `T_d.field_types n α⃗ τ⃗ η⃗ [k]` reads `&β mut (P | C)` along `R`
-      through structural heads (`BC.Value.StructAt`: no `⊥` above).
+      through structural heads (`BC.Ty.StructAt`: no `⊥` above).
 
     Every binding, named, held or anonymous, has headers, read through its own value (R27.15 §1).
     No other position has a header. In particular (R27.10 F7): below a virtual `⊥`, inside the
@@ -65,15 +65,15 @@ theorem Env.VisibleInBinding.visiblePath {Ω : Env} {π : Path} (h : Ω.VisibleI
     a folded field type (`StructAt` stops at a `⊥`), and in an anchored fold's fields (`ζ = none` is
     required). -/
 inductive Env.BCHeaderAt (D : BC.DeclCtx) (Ω : Env) (π_b : Path)
-    (β : Option Lifetime) (P C : BC.Value) : Prop where
+    (β : Option Lifetime) (P C : BC.Ty) : Prop where
   | visible {v : Value} :
       Ω.VisibleInBinding π_b →
       EnvRead Ω π_b v →
       v.toBC = .mutBorrow β P C →
       Env.BCHeaderAt D Ω π_b β P C
   | folded {π_f : Path} {k : Nat} {R : BC.PathElems} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
-      {ηs : List Lifetime} {φ : Bool} {v : Value} {T_d : BC.TypeDecl} {τf : BC.Value} :
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+      {ηs : List Lifetime} {φ : Bool} {v : Value} {T_d : BC.TypeDecl} {τf : BC.Ty} :
       π_b.pos = π_f.pos →
       π_b.projs = π_f.projs ++ .field k :: R.toLLBCA →
       Ω.VisibleUpToFoldedInBinding π_f →
@@ -81,8 +81,8 @@ inductive Env.BCHeaderAt (D : BC.DeclCtx) (Ω : Env) (π_b : Path)
       vs[k]? = some v →
       v.VisibleAlong R.toLLBCA →
       D.HasTypeDecl T T_d →
-      (T_d.fieldTypes n αs τs (ηs.map some))[k]? = some τf →
-      BC.Value.StructAt τf R (.mutBorrow β P C) →
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τf →
+      BC.Ty.StructAt τf R (.mutBorrow β P C) →
       Env.BCHeaderAt D Ω π_b β P C
 
 /-- The BC header of `π_b` (`Env.BCHeaderAt`) is absent, or good in `Θ` (`C ≤ P`). A proof tool
@@ -115,20 +115,20 @@ def Env.PersistentAnonAt (held : List Value) (Ω : Env) (π_b : Path) : Prop :=
 @[typst "pdeadforms" [true, true, true, true, true] false]
 def Env.DeadForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Value) (Ω : Env) :
     Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead (Env.consAnonList held Ω) π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     Env.NamedOrHeldAt held Ω π_b →
     ¬ (Env.consAnonList held Ω).InsideFoldedHidingChain π_b α₀ →
     ∀ Γ' : LftCtx, BC.Ctx.Le Γ Γ' →
-      BC.Endable D Δ.toBC Γ' Ω.toBC →
-      (∀ v ∈ held, BC.Value.Endable D Δ.toBC Γ' v.toBC) →
+      BC.Env.Endable D Δ.toBC Γ' Ω.toBC →
+      (∀ v ∈ held, BC.Ty.Endable D Δ.toBC Γ' v.toBC) →
       HasType D Δ (Env.hctx Γ' (Env.consAnonList held Ω)) ∅ w τ_p
 
 /-- `Env.DeadForms` at a step with no held value: BC's premise `endable(Γ', Ω)` for a weakening `Γ'`
     gives every named current-frame subject its form. -/
 theorem Env.DeadForms.atStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
-    (h : Env.DeadForms D Δ Γ [] Ω) (hle : BC.Ctx.Le Γ Γ') (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (h : Env.DeadForms D Δ Γ [] Ω) (hle : BC.Ctx.Le Γ Γ') (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hnamed : ∃ x u, Ω.bindings[π.pos]? = some (BC.Binder.named x, u))
     (hex : ¬ Ω.InsideFoldedHidingChain π α₀) :
@@ -140,7 +140,7 @@ theorem Env.DeadForms.atStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} 
 @[typst "pdeadformsanon" [true, true, true, true, true] false]
 def Env.DeadFormsAnon (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Value)
     (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead (Env.consAnonList held Ω) π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     Env.PersistentAnonAt held Ω π_b →
     ¬ (Env.consAnonList held Ω).InsideFoldedHidingChain π_b α₀ →
@@ -151,7 +151,7 @@ def Env.DeadFormsAnon (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : Lis
     or lose protection in the callee. -/
 @[typst "pdeadformsouter" [true, true, true, true] false]
 def Env.DeadFormsOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ → Ω.OutsideCurFrame π_b →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨ α₀ ∈ Γ.frozen ∪ Env.frz Γ Ω
@@ -161,7 +161,7 @@ def Env.DeadFormsOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     protected but neither frozen nor frozen-reached, has its give-back typing. -/
 @[typst "pouterprotforms" [true, true, true, true] false]
 def Env.OuterProtForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ → Ω.OutsideCurFrame π_b → ¬ Ω.VisiblePath π_b →
     α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω →
@@ -173,11 +173,11 @@ def Env.OuterProtForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     frozen nor frozen-reached, keeps its kill-step at `α₀`. The reference's `outer_prot_forms` is
     the conjunction of `Env.OuterProtForms` (dead half) and this predicate. -/
 def Env.OuterProtKillForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ → Ω.OutsideCurFrame π_b → ¬ Ω.VisiblePath π_b →
     α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω →
-    HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p
+    HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p
 
 /-- `dead_forms_outer` implies `outer_prot_forms`, its restriction. -/
 theorem Env.OuterProtForms.of_deadFormsOuter {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -197,7 +197,7 @@ def Env.BadHeaderClass (Γ : LftCtx) (Ω : Env) (π_b : Path) (α₀ : Lifetime)
     frozen-reached outside the current frame, and visible or protected inside it. -/
 @[typst "punfitfrozen" [true, true, true, true] false]
 def Env.UnfitFrozen (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
     (∃ x u, Ω.bindings[π_b.pos]? = some (BC.Binder.named x, u)) →
@@ -215,7 +215,7 @@ def Env.EntersPinnedContent (Ω : Env) (π : Path) : Prop :=
     value hiding its chain, has its give-back typing. -/
 @[typst "ppinneddeadforms" [true, true, true, true] false]
 def Env.PinnedDeadForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → Ω.EntersPinnedContent π_b →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ →
@@ -225,7 +225,7 @@ def Env.PinnedDeadForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env
     the same projections have the same headers. -/
 theorem Env.BCHeaderAt.of_binding_eq {D : BC.DeclCtx} {Ω Ω' : Env} {π π' : Path}
     (hb : Ω.bindings[π.pos]? = Ω'.bindings[π'.pos]?) (hp : π.projs = π'.projs)
-    {β : Option Lifetime} {P C : BC.Value} (h : Ω.BCHeaderAt D π β P C) :
+    {β : Option Lifetime} {P C : BC.Ty} (h : Ω.BCHeaderAt D π β P C) :
     Ω'.BCHeaderAt D π' β P C := by
   have hl : Ω.lookup π.pos = Ω'.lookup π'.pos := by simp only [Env.lookup, hb]
   cases h with
@@ -243,14 +243,14 @@ theorem Env.BCHeaderAt.of_binding_eq {D : BC.DeclCtx} {Ω Ω' : Env} {π π' : P
 
 theorem Env.BCHeaderAt.binding_eq_iff {D : BC.DeclCtx} {Ω Ω' : Env} {π π' : Path}
     (hb : Ω.bindings[π.pos]? = Ω'.bindings[π'.pos]?) (hp : π.projs = π'.projs)
-    {β : Option Lifetime} {P C : BC.Value} :
+    {β : Option Lifetime} {P C : BC.Ty} :
     Ω.BCHeaderAt D π β P C ↔ Ω'.BCHeaderAt D π' β P C :=
   ⟨Env.BCHeaderAt.of_binding_eq hb hp, Env.BCHeaderAt.of_binding_eq hb.symm hp.symm⟩
 
 /-- A structural read along `P₁ ++ P₂` passes through a node at `P₁`. -/
-theorem BC.Value.StructAt.split_arlShapes {σ u : BC.Value} :
-    ∀ {P₁ P₂ : BC.PathElems}, BC.Value.StructAt σ (P₁ ++ P₂) u →
-      ∃ N, BC.Value.StructAt σ P₁ N ∧ BC.Value.StructAt N P₂ u := by
+theorem BC.Ty.StructAt.split_arlShapes {σ u : BC.Ty} :
+    ∀ {P₁ P₂ : BC.PathElems}, BC.Ty.StructAt σ (P₁ ++ P₂) u →
+      ∃ N, BC.Ty.StructAt σ P₁ N ∧ BC.Ty.StructAt N P₂ u := by
   intro P₁
   induction P₁ generalizing σ with
   | nil => exact fun h => ⟨σ, .nil, h⟩

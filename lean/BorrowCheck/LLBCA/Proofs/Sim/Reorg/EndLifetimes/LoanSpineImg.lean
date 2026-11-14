@@ -22,19 +22,19 @@ open BorrowCheck.BC (LftCtx)
 
 /-- Every crossed mutable borrow strictly above the end of `P` satisfies `S₃` on its content's
     BC view before and after the write of `new` at `P`, and its promise. -/
-def Value.SpineNodeS (S₃ : BC.Value → BC.Value → BC.Value → Prop) (source : Value)
+def Value.SpineNodeS (S₃ : BC.Ty → BC.Ty → BC.Ty → Prop) (source : Value)
     (P : PathElems) (new : Value) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), P = P₁ ++ .deref :: P₂ → Read source P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     ∀ w', Write w P₂ new w' → S₃ w.toBC w'.toBC τ_p
 
-theorem Value.SpineNodeS.child {S₃ : BC.Value → BC.Value → BC.Value → Prop} {source c new : Value}
+theorem Value.SpineNodeS.child {S₃ : BC.Ty → BC.Ty → BC.Ty → Prop} {source c new : Value}
     {e : PathElem} {P : PathElems} (h : source.SpineNodeS S₃ (e :: P) new)
     (hc : source.childAt e = some c) : c.SpineNodeS S₃ P new :=
   fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP hr =>
     h (e :: P₁) P₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hP]; rfl) (Read.cons_iff.mpr ⟨c, hc, hr⟩)
 
-theorem Value.SpineNodeS.of_read {S₃ : BC.Value → BC.Value → BC.Value → Prop} {source x new : Value}
+theorem Value.SpineNodeS.of_read {S₃ : BC.Ty → BC.Ty → BC.Ty → Prop} {source x new : Value}
     {P₁ P₂ : PathElems} (h : source.SpineNodeS S₃ (P₁ ++ P₂) new) (hr : Read source P₁ x) :
     x.SpineNodeS S₃ P₂ new :=
   fun Q₁ Q₂ ℓ α₀ α τ_p_0 τ_p w hP hy =>
@@ -42,14 +42,14 @@ theorem Value.SpineNodeS.of_read {S₃ : BC.Value → BC.Value → BC.Value → 
 
 /-- **The BC view of a write along a loan spine is a spine path**, with node conditions on the
     crossed borrows' contents before and after (`Value.SpineNodeS`). -/
-theorem Write.toBC_spinePathT {S₃ : BC.Value → BC.Value → BC.Value → Prop}
-    {R : Option Lifetime → Prop} {E : BC.Value → BC.Value → BC.Value → Prop} {act : Bool}
+theorem Write.toBC_spinePathT {S₃ : BC.Ty → BC.Ty → BC.Ty → Prop}
+    {R : Option Lifetime → Prop} {E : BC.Ty → BC.Ty → BC.Ty → Prop} {act : Bool}
     {old new : Value} :
     ∀ (P : PathElems) {source target : Value},
       source.LoanSpineAlong act P → source.NormSpineOK (fun _ => True) R P →
       Value.SpineNodeS S₃ source P new →
       Read source P old → Write source P new target →
-      BC.Value.SpinePath S₃ R E old.toBC new.toBC source.toBC target.toBC
+      BC.Ty.SpinePath S₃ R E old.toBC new.toBC source.toBC target.toBC
   | [], source, target, _, _, _, hr, hw => by
       obtain rfl := hr.det (.base rfl rfl)
       cases hw with
@@ -206,7 +206,7 @@ theorem Write.toBC_spinePathT {S₃ : BC.Value → BC.Value → BC.Value → Pro
     after), instead of no bad lifetime in the whole promise. -/
 theorem Value.LoanSpineCrossFact.of_normImg {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Θ₀ Θ : LftCtx} (hΘ : BC.CtxBelow Θ₀ Θ) {w : Value} {S : PathElems}
-    {τ : BC.Value} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Value} {v : Value}
+    {τ : BC.Ty} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Ty} {v : Value}
     (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.LoanSpineAlong act S)
     (hR : w.NormSpineOK (fun _ => True) (fun β => ¬ BC.NormBad Θ₀ a β) S)
     (hN : w.SpineNodeS (BC.NormImgOK D Θ₀ a τp v.toBC) S (.mutBorrow ℓ α₀ none τ_p_0 τp v))
@@ -229,7 +229,7 @@ theorem Value.LoanSpineCrossFact.of_normImg {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.NormStepAtDepthF.crossTracked_img {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {i : Nat} {Ω Ω' : Env} (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') :
     ∃ (f f' : Value) (P : PathElems) (act : Bool) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Env.FieldSpineAt Ω Ω' i f f' ∧
       f.LoanSpineAlong act P ∧ Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧

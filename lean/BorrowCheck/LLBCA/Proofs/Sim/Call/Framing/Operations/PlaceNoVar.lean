@@ -28,6 +28,8 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | virtualMutLoan hs hp hi => cases hp
   | fakeMutLoan hs hp hi => cases hp
   | bot hs hp hi => cases hp
+  | deadShrBorrow hs hp hi => cases hp
+  | deadMutBorrow hs hp hi => cases hp
   | shrLoan hs hp hi => cases hp
   | fieldTuple hs hg hp hi => cases hp
   | fieldAdt hs hg hp hi => cases hp
@@ -47,7 +49,7 @@ theorem envRead_no_var_of_not_frozen
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
     PathElem.var ∉ π.projs := by
@@ -127,6 +129,16 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx}
       intro hr hsrc himm hderef
       cases hs
       exact ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterDeadShrBorrow hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterDeadMutBorrow hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
         (by simpa using hsrc) himm hderef
   | fieldTuple hs hg hp h ih =>
       intro hr hsrc himm hderef

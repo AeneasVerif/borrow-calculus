@@ -19,7 +19,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryKit
 namespace BorrowCheck.LLBCA.Call
 
 theorem substEnv_lookupVar (σ : BC.Subst) (Ω : BC.Env) (x : String) :
-    (substEnv σ Ω).lookupVar x = (Ω.lookupVar x).map (BC.Value.subst σ) := by
+    (substEnv σ Ω).lookupVar x = (Ω.lookupVar x).map (BC.Ty.subst σ) := by
   cases Ω with
   | mk bs =>
       induction bs with
@@ -71,7 +71,7 @@ theorem lookupVar_toBC (Ω : Env) (x : String) :
                   · simpa [Env.toBC, Env.curFrame, Env.bindings, bindingsToBC,
                       BC.Env.lookupVar, hxy, Ne.symm hxy] using ih
 
-theorem named_root_of_toBC_lookup {Ω : Env} {x : String} {τ : BC.Value}
+theorem named_root_of_toBC_lookup {Ω : Env} {x : String} {τ : BC.Ty}
     (h : Ω.toBC.lookupVar x = some τ) :
     ∃ i v, Ω.findVarPos x = some i ∧ Ω.bindings[i]? = some (.named x, v) ∧
       Ω.lookup i = some v ∧ v.toBC = τ ∧ i < Ω.curFrame.bindings.length := by
@@ -90,9 +90,9 @@ theorem named_root_of_toBC_lookup {Ω : Env} {x : String} {τ : BC.Value}
       subst b; subst w
       exact ⟨i, v, rfl, hp, hl, ht, hi⟩
 
-theorem bc_lookupVar_resolve {Ω : BC.Env} {x : String} {τ : BC.Value}
+theorem bc_lookupVar_resolve {Ω : BC.Env} {x : String} {τ : BC.Ty}
     (h : Ω.lookupVar x = some τ) :
-    ∃ i, Ω.findVarPos x = some i ∧ Ω.bindings[i]? = some (x, τ) := by
+    ∃ i, Ω.pos x = some i ∧ Ω.bindings[i]? = some (x, τ) := by
   cases Ω with
   | mk bs =>
       induction bs with
@@ -103,13 +103,13 @@ theorem bc_lookupVar_resolve {Ω : BC.Env} {x : String} {τ : BC.Value}
           · subst y
             have hv : υ = τ := by simpa [BC.Env.lookupVar] using h
             subst υ
-            exact ⟨0, by simp [BC.Env.findVarPos, List.findIdx?_cons], rfl⟩
+            exact ⟨0, by simp [BC.Env.pos, List.findIdx?_cons], rfl⟩
           · have ht : (BC.Env.mk bs).lookupVar x = some τ := by
               simpa [BC.Env.lookupVar, hxy] using h
             obtain ⟨i, hf, hi⟩ := ih ht
             refine ⟨i + 1, ?_, by simpa using hi⟩
-            simp only [BC.Env.findVarPos] at hf
-            simp [BC.Env.findVarPos, List.findIdx?_cons, Ne.symm hxy, hf]
+            simp only [BC.Env.pos] at hf
+            simp [BC.Env.pos, List.findIdx?_cons, Ne.symm hxy, hf]
 
 theorem findVarPos_cons (b : Binder) (v : Value) (Ω : Env) (x : String) :
     (Env.mk (.binding b v :: Ω.elems)).findVarPos x =
@@ -138,14 +138,14 @@ theorem findVarPos_update (Ω : Env) (i : Nat) (v : Value) (x : String) :
 /-- Expose the actual resolution facts of the named-root retargeting
 construction, so its subsequent move can use exactly the written value. -/
 theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {x : String} {τ τ' : BC.Value}
+    {Ω : Env} {x : String} {τ τ' : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
-    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ) :
+    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.ValidLifetimes Γ) :
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Ω.findVarPos x = some i ∧ Ω.lookup i = some old ∧
-      Ω.toBC.findVarPos x = some j ∧
+      Ω.toBC.pos x = some j ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
       old.toBC = τ ∧ Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
@@ -165,7 +165,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hsubH : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ old.toBC τ' :=
     BC.Subtype.hctx_of_not_mem hwf.declsWf
       (fun a ha ht => hhw.not_mem_named (List.mem_of_getElem? hget) a ht ha)
-      (fun a ha ht => hhw.not_live a ha (BC.Value.lifetimes_allLive hvalid a ht))
+      (fun a ha ht => hhw.not_live a ha (BC.Ty.lifetimes_allLive hvalid a ht))
       hwt.toBC hc₀ ((BorrowCheck.BC.Subtype.closed_iff hwf.declsWf (htoEq ▸ hsub)).mp hc₀)
       (htoEq ▸ hsub)
   obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hresk, hac, hff⟩ :=
@@ -173,7 +173,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_of_envRead hread)) hwt
       (hwf.mutBorrowLinked_hctx_of_envRead hread)
       (hwf.sharedBorrowLinked_hctx_of_envRead hread) hread.loanSet_subset
-      (BC.Value.AllValidLifetimes.monoLive (fun _ h => BC.LftLive.hctx h) hvalid)
+      (BC.Ty.ValidLifetimes.monoLive (fun _ h => BC.LftLive.hctx h) hvalid)
       hwf.declsWf (hread.hiddenLive_hctx _)
       (hhw.2.2.2 _ _ (List.mem_of_getElem? hget)).anchorsDead
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb hac
@@ -182,7 +182,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     rwa [Env.consAnonList_nil] at hc
   obtain ⟨hhid', hval, hhw'⟩ := RetargetedBindings.hiddenWf_selfref hhw hb
   have hhw' := hhw' (Env.update_namedView hhw hget fun a ha hh =>
-    hhw.not_live a hh (BC.Value.lifetimes_allLive hvalid a (ht ▸ ha)))
+    hhw.not_live a hh (BC.Ty.lifetimes_allLive hvalid a (ht ▸ ha)))
   obtain ⟨hrest, hder⟩ := Env.update_residualOn hget hff hresk
   /- `outer_prot_forms` at the target: the rewritten binding is of the current frame, so the outer
      frames are unchanged (w2's `…_resOnO`, `reports/bc3-w2-r21.md` Part 3.3) -/
@@ -204,11 +204,11 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       fun j hj => (Finset.mem_singleton.mp hj) ▸ hi) hdo
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
-  have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
+  have haccess : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hwrite : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hlook (.base rfl rfl) rfl
-  have hwriteBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ τ' (Ω.toBC.update j τ') :=
-    .base hlookBC (.base rfl rfl) rfl
+  have hwriteBC : BC.Env.Write Ω.toBC ⟨j, []⟩ τ' (Ω.toBC.update j τ') :=
+    .baseOld hlookBC (.emptyOld rfl rfl) rfl
   have himage := envWrite_toBC hplace haccess hwrite hwriteBC ht hclosed
     (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   exact ⟨i, j, old, out, Ω.update i out, hgetBC, hfind, hlook, hfindBC, hplace, htoEq, hs, ht, hwrite,
@@ -218,10 +218,10 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 update, preserving the strict invariant and counted acyclicity. No backwards
 subtype premise for arbitrary nested view updates is needed at a root. -/
 theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {x : String} {τ τ' : BC.Value}
+    {Ω : Env} {x : String} {τ τ' : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
-    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ) :
+    (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.ValidLifetimes Γ) :
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
@@ -237,7 +237,7 @@ theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     named bindings stay, outside the current frame if they were; the moved value's promises are
     those of the named binding (hidden subjects); the hidden lifetimes and anchor pairs are kept. -/
 theorem Env.SimKitPL.moveOut_pk {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String}
-    {out : Value} {τ : BC.Value} (h : Env.PromiseLandedInv D Γ (Env.consAnonList [] Ω))
+    {out : Value} {τ : BC.Ty} (h : Env.PromiseLandedInv D Γ (Env.consAnonList [] Ω))
     (hb : Ω.bindings[i]? = some (.named x, out))
     (hH : ∀ a, a ∈ (Env.consAnonList [out] (Ω.update i (.bot none τ))).hidden ↔ a ∈ Ω.hidden)
     (hA : ∀ p, p ∈ (Env.consAnonList [out] (Ω.update i (.bot none τ))).anchors ↔
@@ -290,11 +290,11 @@ theorem Env.SimKitPL.moveOut_pk {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
 /-- Move this exact named root, retaining it in the held prefix until the
 caller's destination write. The runtime and BC positions need not coincide. -/
 theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {x : String} {i j : Nat} {out : Value} {τ : BC.Value}
+    {Ω : Env} {x : String} {i j : Nat} {out : Value} {τ : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some i) (hlook : Ω.lookup i = some out)
-    (hfindBC : Ω.toBC.findVarPos x = some j) (hlookBC : Ω.toBC.lookup j = some τ)
-    (hto : out.toBC = τ) (hmv : τ.isMoveable D Δ.toBC) :
+    (hfindBC : Ω.toBC.pos x = some j) (hlookBC : Ω.toBC.lookup j = some τ)
+    (hto : out.toBC = τ) (hmv : τ.Moveable D Δ.toBC) :
     EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out (Ω.update i (.bot none τ)) ∧
     Env.SimInvariant D Δ Γ [out] (Ω.update i (.bot none τ)) ∧
     (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) ∧
@@ -326,13 +326,13 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have he := Option.some.inj (hl.symm.trans hlook)
     subst root
     exact .base rfl rfl
-  have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
-  have hwrBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ) (Ω.toBC.update j (.bot τ)) :=
-    .base hlookBC (.base rfl rfl) rfl
+  have hacc : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
+  have hwrBC : BC.Env.Write Ω.toBC ⟨j, []⟩ (.bot τ) (Ω.toBC.update j (.bot τ)) :=
+    .baseOld hlookBC (.emptyOld rfl rfl) rfl
   have hcompat : CompatType D out τ := by
     simp only [CompatType, hto]
-    exact .refl rfl
+    exact .refl
   have hwτ : τ.WellFormed D Δ.toBC := by
     rw [← hto]
     exact ((place_wellFormed_hctx hw.bindingsWf hclosed hpl hw.declsWf).weak hw.declsWf).toBCWF
@@ -371,7 +371,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mpr ha)
         (fun p hp => (Env.anchors_movePlace hr hwr rfl p).mpr hp) subset_rfl
     have hwfT : Env.WellFormedAndLive D Δ Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
-      wf_move_relocate hw hto (.refl rfl) hwτ hwr hu hmut (by simp)
+      wf_move_relocate hw hto (.reflOld rfl) hwτ hwr hu hmut (by simp)
     have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
       Env.SimKitB.movePush (Ω₀ := Ω) (u := out) (by simpa only [Env.consAnonList_nil] using hinv.kitB)
         hr hwr hvis (Env.mem_hidden_movePlace hr hwr rfl rfl)
@@ -400,7 +400,7 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simpa only [Env.consAnonList] using
         hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr
           (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
-          (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes])
+          (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Ty.lifetimes])
     have hp3 : Env.SimKitP3 D Γ [out] (Ω.update i (.bot none τ)) :=
       Env.SimKitP3.of_sameNamed_tuD (held := []) hinv.kitP3_tuD
         (Env.SameNamedTuD.moveOut_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm
@@ -461,11 +461,11 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
 
 theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {x : String} {τ τ' : BC.Value}
+    {Ω : Env} {x : String} {τ τ' : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
-    (hvalid : τ'.AllValidLifetimes Γ) (hmv : τ'.isMoveable D Δ.toBC) :
+    (hvalid : τ'.ValidLifetimes Γ) (hmv : τ'.Moveable D Δ.toBC) :
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
@@ -490,12 +490,12 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨hm, hi, _⟩ := move_named_root hinv_w hf hl hfBC hlBC ht hmv
   rw [Env.update_override] at hm hi
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
-  have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
-    .base hfindBC hlookBC (.base rfl rfl rfl) rfl
+  have hacc : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
+    .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
   have hfinal : EnvWrite Ω ⟨i, []⟩ (.bot none τ') (Ω.update i (.bot none τ')) :=
     .base hlook (.base rfl rfl) rfl
-  have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
-    .base hlookBC (.base rfl rfl) rfl
+  have hfinalBC : BC.Env.Write Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
+    .baseOld hlookBC (.emptyOld rfl rfl) rfl
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
     hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),

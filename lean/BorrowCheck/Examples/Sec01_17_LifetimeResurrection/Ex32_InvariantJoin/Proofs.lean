@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   · -- create: @out = Invariant(0)
     bc_run
   · -- choose: value = create::<'c>(), for a fresh lifetime 'c:

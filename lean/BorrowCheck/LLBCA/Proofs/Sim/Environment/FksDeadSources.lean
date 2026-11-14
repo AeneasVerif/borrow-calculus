@@ -37,7 +37,7 @@ existing definitions with explicit `HasType`/`Forgettable` conclusions.
 
 /-- The only child of a pinned mutable borrow is its content. -/
 theorem Value.childAt_pinnedMutBorrow_eq {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v c : Value} {e : PathElem}
+    {τ_p_0 τ_p τ_c : BC.Ty} {v c : Value} {e : PathElem}
     (hc : (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v).childAt e = some c) : c = v := by
   match e, hc with
   | .deref, hc => exact (Option.some.inj hc).symm
@@ -45,7 +45,7 @@ theorem Value.childAt_pinnedMutBorrow_eq {ℓ : LoanId} {α₀ : Lifetime} {β :
 
 /-- The only child of a cyclic mutable borrow is its content. -/
 theorem Value.childAt_cyclicMutBorrow_eq {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v c : Value} {e : PathElem}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v c : Value} {e : PathElem}
     (hc : (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v).childAt e = some c) : c = v := by
   match e, hc with
   | .cycle, hc => exact (Option.some.inj hc).symm
@@ -69,7 +69,7 @@ theorem Value.ownHidden_mem {v : Value} {η : Lifetime} (h : η ∈ v.ownHidden)
       simp [Value.ownHidden, Value.foldInfo] at h
 
 /-- Inversion of `Value.PinBlocks`: a blocking value is a bottom, a PMB, a CMB, a CRL, a VML, a
-    non-reserved RL, or has an own hidden lifetime in `H`. -/
+    non-reserved RL, a dead borrow, or has an own hidden lifetime in `H`. -/
 theorem Value.PinBlocks.shape_cases {H : Lifetime → Prop} {u : Value} (h : u.PinBlocks H) :
     (∃ o τ, u = .bot o τ) ∨
       (∃ ℓ α₀ β τ_p_0 τ_p τ_c v, u = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v) ∨
@@ -77,6 +77,8 @@ theorem Value.PinBlocks.shape_cases {H : Lifetime → Prop} {u : Value} (h : u.P
       (∃ vis ℓ Α_c β₀ β τ_f τs v, u = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) ∨
       (∃ α₀ α v τ_f τs, u = .virtualMutLoan α₀ α v τ_f τs) ∨
       (∃ ℓ α₀ α τ_p v vis β₀ β τ_f τs, u = .resLoan false ℓ α₀ α τ_p v vis β₀ β τ_f τs) ∨
+      (∃ α τ_p_0 τ_p τ_c_0 τ_c v?, u = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) ∨
+      (∃ α τ₀ τ v?, u = .deadShrBorrow α τ₀ τ v?) ∨
       (∃ η ∈ u.ownHidden, H η) := by
   match u, h with
   | .bot o τ, _ => exact .inl ⟨o, τ, rfl⟩
@@ -90,12 +92,16 @@ theorem Value.PinBlocks.shape_cases {H : Lifetime → Prop} {u : Value} (h : u.P
       exact .inr (.inr (.inr (.inr (.inl ⟨α₀, α, v, τ_f, τs, rfl⟩))))
   | .resLoan false ℓ α₀ α τ_p v vis β₀ β τ_f τs, _ =>
       exact .inr (.inr (.inr (.inr (.inr (.inl ⟨ℓ, α₀, α, τ_p, v, vis, β₀, β, τ_f, τs, rfl⟩)))))
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?, _ =>
+      exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨α, τ_p_0, τ_p, τ_c_0, τ_c, v?, rfl⟩))))))
+  | .deadShrBorrow α τ₀ τ v?, _ =>
+      exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨α, τ₀, τ, v?, rfl⟩)))))))
   | .resLoan true .., h | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h
-  | .mutBorrow .., h | .deadMutBorrow .., h | .cyclicMutLoan .., h | .fakeMutLoan .., h
-  | .shrLoan .., h | .shrBorrow .., h | .deadShrBorrow .., h | .resBorrow .., h
+  | .mutBorrow .., h | .cyclicMutLoan .., h | .fakeMutLoan .., h
+  | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h
   | .activatedResBorrow .., h | .cyclicResBorrow .., h | .activatedResLoan .., h | .box .., h
   | .adt .., h | .fnPtr .., h | .ifThenElse .., h =>
-      exact .inr (.inr (.inr (.inr (.inr (.inr h)))))
+      exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
 
 /-- **`Env.notPinnable_cases`** (R27.23 §5 item 6): a path `π` of a named binding that reads a
     value, is not pinnable for `α₀` and does not lie inside a folded value hiding `α₀` or a
@@ -113,7 +119,9 @@ theorem Env.notPinnable_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
         (∃ ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c, u = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c) ∨
         (∃ vis ℓ Α_c β₀ β τ_f τs, u = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) ∨
         (∃ α₀ α τ_f τs, u = .virtualMutLoan α₀ α c τ_f τs) ∨
-        (∃ ℓ α₀ α τ_p vis β₀ β τ_f τs, u = .resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f τs)) := by
+        (∃ ℓ α₀ α τ_p vis β₀ β τ_f τs, u = .resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f τs) ∨
+        (∃ α τ_p_0 τ_p τ_c_0 τ_c, u = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c)) ∨
+        (∃ α τ₀ τ, u = .deadShrBorrow α τ₀ τ (some c))) := by
   have hblk : ∃ P₁ e P₂ u, π.projs = P₁ ++ e :: P₂ ∧ Read root P₁ u ∧
       u.PinBlocks (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) := by
     by_contra hn
@@ -127,7 +135,8 @@ theorem Env.notPinnable_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
   refine ⟨P₁, e, P₂, u, c, hπ, hu, hc, hrc, ?_⟩
   rcases hbl.shape_cases with ⟨o, τ, rfl⟩ | ⟨ℓ, α₀', β, τ_p_0, τ_p, τ_c, v, rfl⟩ |
       ⟨ℓ, Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c, v, rfl⟩ | ⟨vis, ℓ, Α_c, β₀, β, τ_f, τs, v, rfl⟩ |
-      ⟨α₀', α, v, τ_f, τs, rfl⟩ | ⟨ℓ, α₀', α, τ_p, v, vis, β₀, β, τ_f, τs, rfl⟩ | ⟨η, hη, hH⟩
+      ⟨α₀', α, v, τ_f, τs, rfl⟩ | ⟨ℓ, α₀', α, τ_p, v, vis, β₀, β, τ_f, τs, rfl⟩ |
+      ⟨α, τ_p_0, τ_p, τ_c_0, τ_c, v?, rfl⟩ | ⟨α, τ₀, τ, v?, rfl⟩ | ⟨η, hη, hH⟩
   · cases o with
     | none => exact (Value.childAt_botNone hc).elim
     | some v =>
@@ -142,7 +151,23 @@ theorem Env.notPinnable_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
   · obtain rfl := Value.childAt_virtualMutLoan_eq hc
     exact .inr (.inr (.inr (.inr (.inl ⟨α₀', α, τ_f, τs, rfl⟩))))
   · obtain rfl := Value.childAt_resLoan_eq hc
-    exact .inr (.inr (.inr (.inr (.inr ⟨ℓ, α₀', α, τ_p, vis, β₀, β, τ_f, τs, rfl⟩))))
+    exact .inr (.inr (.inr (.inr (.inr (.inl ⟨ℓ, α₀', α, τ_p, vis, β₀, β, τ_f, τs, rfl⟩)))))
+  · cases v? with
+    | none => cases e with | _ => simp [Value.childAt] at hc
+    | some w =>
+        cases e with
+        | bot =>
+            obtain rfl := Option.some.inj hc
+            exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨α, τ_p_0, τ_p, τ_c_0, τ_c, rfl⟩))))))
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  · cases v? with
+    | none => cases e with | _ => simp [Value.childAt] at hc
+    | some w =>
+        cases e with
+        | bot =>
+            obtain rfl := Option.some.inj hc
+            exact .inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨α, τ₀, τ, rfl⟩))))))
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
   · exfalso
     obtain ⟨T, n, cons, αs, τs, vs, ηs, ζ, φ, rfl, hηs⟩ := Value.ownHidden_mem hη
     cases cons with
@@ -164,7 +189,7 @@ theorem Env.notPinnable_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
 theorem Env.namedHiddenDeadSource {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_v : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hvf : Env.VarPayloadsFrozen Γ_v Ω)
     {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root))
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (hnp : ¬ Ω.PinnablePath α₀ π)
     (hnifhc : ¬ Ω.InsideFoldedHidingChain π α₀) :
@@ -180,16 +205,21 @@ theorem Env.namedHiddenDeadSource {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_v : Lf
   have hu' : EnvRead Ω ⟨π.pos, P₁⟩ u := EnvRead.iff_bindings.mpr ⟨_, root, hb, hu⟩
   rcases hshape with ⟨τ, rfl⟩ | ⟨ℓ', α₀', β, τ_p_0', τ_p', τ_c, rfl⟩ |
       ⟨ℓ', Α_c, α, τ_p_0', τ_p', τ_c_0, τ_c, rfl⟩ | ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ |
-      ⟨α₀', α, τ_f, τs, rfl⟩ | ⟨ℓ', α₀', α, τ_p', vis, β₀, β, τ_f, τs, rfl⟩
+      ⟨α₀', α, τ_f, τs, rfl⟩ | ⟨ℓ', α₀', α, τ_p', vis, β₀, β, τ_f, τs, rfl⟩ |
+      ⟨α, τ_p_0', τ_p', τ_c_0, τ_c, rfl⟩ | ⟨α, τ₀, τ, rfl⟩
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu' (.inl ⟨c, τ, rfl⟩) hr)
   · exact .inr ⟨P₁, e, P₂, _, hπ, hu, .inl ⟨ℓ', α₀', β, τ_p_0', τ_p', τ_c, c, rfl⟩⟩
   · exact .inr ⟨P₁, e, P₂, _, hπ, hu, .inr ⟨ℓ', Α_c, α, τ_p_0', τ_p', τ_c_0, τ_c, c, rfl⟩⟩
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
-      (.inr (.inr (.inr ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩))) hr)
+      (.inr (.inr (.inr (.inl ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩)))) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inl ⟨α₀', α, c, τ_f, τs, rfl⟩)) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inr (.inl ⟨ℓ', α₀', α, τ_p', c, vis, β₀, β, τ_f, τs, rfl⟩))) hr)
+  · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
+      (.inr (.inr (.inr (.inr (.inl ⟨α, τ_p_0', τ_p', τ_c_0, τ_c, c, rfl⟩))))) hr)
+  · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
+      (.inr (.inr (.inr (.inr (.inr ⟨α, τ₀, τ, c, rfl⟩))))) hr)
 
 /-! ### `unfit_frozen` is derived (R27.27 §1a) -/
 

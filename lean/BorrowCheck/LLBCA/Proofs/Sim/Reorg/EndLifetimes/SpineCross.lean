@@ -6,7 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NormSpine
 # A generic spine crossing (R27.12 F2; for LOWER)
 
 `NormSpine.lean`'s crossing with the NORM leaf abstracted: a node `u` at a congruence path is
-replaced by `u'` (`BC.Value.SpinePath`), the forbidden lifetimes are any upward-closed `Bad`
+replaced by `u'` (`BC.Ty.SpinePath`), the forbidden lifetimes are any upward-closed `Bad`
 (`BC.BadUp`), and the leaf is given by three hypotheses (`hrefl`, `hleafA`, `hleafB`). LOWER
 (`LowerCross.lean`) instantiates it. A reserved loan with a current is crossed by
 `SubtypeTF.spine_resLoanNode`, under the path's premise `E` on its current: for every
@@ -20,7 +20,7 @@ Proof-only.
 namespace BorrowCheck.BC
 
 /-- No lifetime of `τ` is bad. -/
-def SpineTgtOK (Bad : Option Lifetime → Prop) (τ : Value) : Prop :=
+def SpineTgtOK (Bad : Option Lifetime → Prop) (τ : Ty) : Prop :=
   ∀ x ∈ τ.lifetimes, ¬ Bad (some x)
 
 /-- No member of `Α` is bad. -/
@@ -33,36 +33,36 @@ structure BadUp (Θ₀ : LftCtx) (Bad : Option Lifetime → Prop) : Prop where
   up : ∀ (ν : Lifetime) (δ : Option Lifetime), ν ∈ Θ₀.live → Bad (some ν) →
     LftLe Θ₀ (some ν) δ → Bad δ
 
-/-- The congruence path of a generic replacement `u ↦ u'` (as `BC.Value.NormPath`). -/
-inductive Value.SpinePath (S : Value → Value → Value → Prop) (R : Option Lifetime → Prop)
-    (E : Value → Value → Value → Prop) (u u' : Value) : Value → Value → Prop
-  | here : Value.SpinePath S R E u u' u u'
-  | keep {σ : Value} : Value.SpinePath S R E u u' σ σ
-  | box {σ σ' : Value} : Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.box σ) (.box σ')
-  | mutBorrow {β : Option Lifetime} {p σ σ' : Value} : S σ σ' p →
-      Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.mutBorrow β p σ) (.mutBorrow β p σ')
-  | tuple {τs : List Value} {i : Nat} {σ σ' : Value} : τs[i]? = some σ →
-      Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.tuple τs) (.tuple (τs.set i σ'))
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {σ σ' : Value} :
-      υs[k]? = some σ → Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.cons T n τs υs) (.cons T n τs (υs.set k σ'))
-  | mutLoan {β : Option Lifetime} {σ σ' : Value} : Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.mutLoan β σ) (.mutLoan β σ')
-  | shrLoan {β : Option Lifetime} {σ σ' : Value} : R β → Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.shrLoan β σ) (.shrLoan β σ')
+/-- The congruence path of a generic replacement `u ↦ u'` (as `BC.Ty.NormPath`). -/
+inductive Ty.SpinePath (S : Ty → Ty → Ty → Prop) (R : Option Lifetime → Prop)
+    (E : Ty → Ty → Ty → Prop) (u u' : Ty) : Ty → Ty → Prop
+  | here : Ty.SpinePath S R E u u' u u'
+  | keep {σ : Ty} : Ty.SpinePath S R E u u' σ σ
+  | box {σ σ' : Ty} : Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.box σ) (.box σ')
+  | mutBorrow {β : Option Lifetime} {p σ σ' : Ty} : S σ σ' p →
+      Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.mutBorrow β p σ) (.mutBorrow β p σ')
+  | tuple {τs : List Ty} {i : Nat} {σ σ' : Ty} : τs[i]? = some σ →
+      Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.tuple τs) (.tuple (τs.set i σ'))
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {σ σ' : Ty} :
+      υs[k]? = some σ → Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.cons T n τs υs) (.cons T n τs (υs.set k σ'))
+  | mutLoan {β : Option Lifetime} {σ σ' : Ty} : Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.mutLoan β σ) (.mutLoan β σ')
+  | shrLoan {β : Option Lifetime} {σ σ' : Ty} : R β → Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.shrLoan β σ) (.shrLoan β σ')
   /-- A reserved loan with a current: its promise satisfies `S`, and its promise and current
       satisfy `E` (Subtype-ReservedLoan-Left at it can re-choose a safe intermediate type,
       `SubtypeTF.spinePath`'s `hE`). -/
-  | resLoan {α β : Option Lifetime} {τ_p σ σ' τ_f : Value} : S σ σ' τ_p → E τ_p σ σ' →
-      Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.resLoan α τ_p σ β τ_f) (.resLoan α τ_p σ' β τ_f)
-  | iteLeft {s : SymbolId} {σ σ' τ₁ : Value} : Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.ifThenElse s σ τ₁) (.ifThenElse s σ' τ₁)
-  | iteRight {s : SymbolId} {τ₀ σ σ' : Value} : Value.SpinePath S R E u u' σ σ' →
-      Value.SpinePath S R E u u' (.ifThenElse s τ₀ σ) (.ifThenElse s τ₀ σ')
+  | resLoan {α β : Option Lifetime} {τ_p σ σ' τ_f : Ty} : S σ σ' τ_p → E τ_p σ σ' →
+      Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.resLoan α τ_p σ β τ_f) (.resLoan α τ_p σ' β τ_f)
+  | iteLeft {s : SymbolicId} {σ σ' τ₁ : Ty} : Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.ifThenElse s σ τ₁) (.ifThenElse s σ' τ₁)
+  | iteRight {s : SymbolicId} {τ₀ σ σ' : Ty} : Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.ifThenElse s τ₀ σ) (.ifThenElse s τ₀ σ')
 
 theorem SpineIdxOK.filterLe {Θ₀ Θ : LftCtx} {Bad : Option Lifetime → Prop} {Α : LftSet}
     (hBad : BadUp Θ₀ Bad) (hΘ : CtxBelow Θ₀ Θ) (h : SpineIdxOK Bad Α) (μ : Option Lifetime) :
@@ -74,7 +74,8 @@ theorem SpineIdxOK.filterLe {Θ₀ Θ : LftCtx} {Bad : Option Lifetime → Prop}
   | some ν =>
       have hν' : LftLe Θ₀ (some ν) δ := (hΘ.lftLe _ _ hνδ).resolve_left fun hd => by
         cases hd with
-        | mem hn => exact hn hv
+        | emptyDead hα_eq => cases hα_eq
+        | dead hα_eq hn => cases hα_eq; exact hn hv
       exact h δ hδ (hBad.up ν δ (hΘ.live ν hv) hbad hν')
 
 theorem SpineIdxOK.insert {Bad : Option Lifetime → Prop} {Α : LftSet} {β : Option Lifetime}
@@ -87,12 +88,12 @@ theorem SpineIdxOK.insert {Bad : Option Lifetime → Prop} {Α : LftSet} {β : O
 theorem SpineIdxOK.empty {Bad : Option Lifetime → Prop} : SpineIdxOK Bad ∅ :=
   fun _ h => absurd h (Finset.notMem_empty _)
 
-theorem SpineTgtOK.sub {Bad : Option Lifetime → Prop} {τ τ' : Value} (h : SpineTgtOK Bad τ)
+theorem SpineTgtOK.sub {Bad : Option Lifetime → Prop} {τ τ' : Ty} (h : SpineTgtOK Bad τ)
     (hs : τ'.lifetimes ⊆ τ.lifetimes) : SpineTgtOK Bad τ' :=
   fun x hx => h x (hs hx)
 
 theorem SpineTgtOK.region {Θ₀ : LftCtx} {Bad : Option Lifetime → Prop} (hBad : BadUp Θ₀ Bad)
-    {τ : Value} (h : SpineTgtOK Bad τ) {β : Option Lifetime}
+    {τ : Ty} (h : SpineTgtOK Bad τ) {β : Option Lifetime}
     (hs : ∀ x, β = some x → x ∈ τ.lifetimes) : ¬ Bad β := by
   cases β with
   | none => exact hBad.notNone
@@ -100,11 +101,11 @@ theorem SpineTgtOK.region {Θ₀ : LftCtx} {Bad : Option Lifetime → Prop} (hBa
 
 section Path
 
-variable {S : Value → Value → Value → Prop} {R : Option Lifetime → Prop}
-  {E : Value → Value → Value → Prop} {u u' : Value}
+variable {S : Ty → Ty → Ty → Prop} {R : Option Lifetime → Prop}
+  {E : Ty → Ty → Ty → Prop} {u u' : Ty}
 
-theorem Value.SpinePath.replaceIn {σ σ' : Value} (h : Value.SpinePath S R E u u' σ σ') :
-    Value.ReplaceIn σ u u' σ' := by
+theorem Ty.SpinePath.replaceIn {σ σ' : Ty} (h : Ty.SpinePath S R E u u' σ σ') :
+    Ty.ReplaceIn σ u u' σ' := by
   induction h with
   | here => exact .nil
   | keep => exact .keep
@@ -119,7 +120,7 @@ theorem Value.SpinePath.replaceIn {σ σ' : Value} (h : Value.SpinePath S R E u 
   | iteRight _ ih => exact .iteRight ih
 
 /-- The leaf's lifetimes occur in the value, unless the path changes nothing. -/
-theorem Value.SpinePath.lifetimes_sub {σ σ' : Value} (h : Value.SpinePath S R E u u' σ σ') :
+theorem Ty.SpinePath.lifetimes_sub {σ σ' : Ty} (h : Ty.SpinePath S R E u u' σ σ') :
     σ' = σ ∨ u.lifetimes ⊆ σ.lifetimes := by
   induction h with
   | here => exact .inr subset_rfl
@@ -127,40 +128,40 @@ theorem Value.SpinePath.lifetimes_sub {σ σ' : Value} (h : Value.SpinePath S R 
   | box _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · exact .inr (by simpa only [Value.lifetimes] using ih)
+      · exact .inr (by simpa only [Ty.lifetimes] using ih)
   | mutBorrow _ _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans Finset.subset_union_right)
   | @tuple τs i σ₀ σ₀' hget _ ih =>
       rcases ih with rfl | ih
       · refine .inl ?_
         obtain ⟨hi, e₀⟩ := List.getElem?_eq_some_iff.mp hget
         rw [← e₀, List.set_getElem_self]
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans (List.mem_foldl_union_lifetimes (List.mem_of_getElem? hget) _))
   | @cons T n τs υs k σ₀ σ₀' hget _ ih =>
       rcases ih with rfl | ih
       · refine .inl ?_
         obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
         rw [← e₀, List.set_getElem_self]
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans (List.mem_foldl_union_lifetimes (List.mem_of_getElem? hget) _))
   | mutLoan _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans Finset.subset_union_right)
   | shrLoan _ _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans Finset.subset_union_right)
   | resLoan _ _ _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         refine .inr (ih.trans ?_)
         intro x hx
         simp only [Finset.mem_union]
@@ -168,35 +169,35 @@ theorem Value.SpinePath.lifetimes_sub {σ σ' : Value} (h : Value.SpinePath S R 
   | iteLeft _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans Finset.subset_union_left)
   | iteRight _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (ih.trans Finset.subset_union_right)
 
 /-- **The `Refl` case**, from the leaf's own `Refl` case. -/
-theorem Value.SpinePath.refl_case {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
+theorem Ty.SpinePath.refl_case {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
     {Bad : Option Lifetime → Prop}
     (hrefl : ∀ Θ, CtxBelow Θ₀ Θ → SpineTgtOK Bad u → ∀ Α, SubtypeTF D Δ Θ Α u' u)
-    {σ σ' : Value} (h : Value.SpinePath S R E u u' σ σ') (hwf : σ.WellFormed D Δ)
+    {σ σ' : Ty} (h : Ty.SpinePath S R E u u' σ σ') (hwf : σ.WellFormed D Δ)
     (hΘ : CtxBelow Θ₀ Θ) (hok : SpineTgtOK Bad σ) {Α : LftSet} : SubtypeTF D Δ Θ Α σ' σ := by
   rcases h.lifetimes_sub with rfl | hsub
   · exact .refl rfl
   · exact SubtypeTF.replaceIn_le h.replaceIn hwf (hrefl Θ hΘ (hok.sub hsub))
 
 /-- **The replaced value is compatible with the old one.** -/
-theorem Value.SpinePath.compat {D : DeclCtx} {Δ : TyVarCtx} (hcu : Compat D u u') {σ σ' : Value}
-    (h : Value.SpinePath S R E u u' σ σ') (hwf : σ.WellFormed D Δ) : Compat D σ σ' := by
+theorem Ty.SpinePath.compat {D : DeclCtx} {Δ : TyVarCtx} (hcu : Compat D u u') {σ σ' : Ty}
+    (h : Ty.SpinePath S R E u u' σ σ') (hwf : σ.WellFormed D Δ) : Compat D σ σ' := by
   induction h with
   | here => exact hcu
-  | keep => exact .refl rfl
-  | box _ ih => exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf))
+  | keep => exact .reflOld rfl
+  | box _ ih => exact .box rfl rfl (ih (Ty.WellFormed.box_iff.mp hwf))
   | mutBorrow _ _ ih =>
-      exact .mutBorrow rfl rfl (.refl rfl) (ih (Value.WellFormed.mutBorrow_iff.mp hwf).2.2.1)
+      exact .mutBorrow rfl rfl (.reflOld rfl) (ih (Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1)
   | @tuple τs i σ₀ σ₀' hget _ ih =>
-      have h₁ := ih (Value.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget))
+      have h₁ := ih (Ty.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget))
       refine .tuple rfl rfl (by simp) fun j hj => ?_
       by_cases hji : j = i
       · subst hji
@@ -204,21 +205,34 @@ theorem Value.SpinePath.compat {D : DeclCtx} {Δ : TyVarCtx} (hcu : Compat D u u
         simp only [List.getElem_set_self, e₀]
         exact h₁
       · simp only [List.getElem_set_ne (Ne.symm hji)]
-        exact .refl rfl
+        exact .reflOld rfl
   | @cons T n τs υs k υ υ' hget _ ih =>
-      obtain ⟨-, ⟨T_d, hT, hτ, hn, hlen, hcomp⟩, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      obtain ⟨-, ⟨T_d, hT, hτ, hn, hlen, hcomp⟩, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
       have h₁ := ih (hwfυs υ (List.mem_of_getElem? hget))
       have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
       have e₀ : υs[k] = υ := (List.getElem?_eq_some_iff.mp hget).2
+      have hlenF : υs.length = (T_d.ctor n).fields.length := by
+        rw [← hlen]
+        simp [TypeDecl.fieldTypes, Constructor.length_types]
+      have hft : ∀ j (hj : j < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none)
+          τs).length) (hj' : j < (T_d.ctor n).fields.length),
+          (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[j] =
+            Ty.subst (T_d.substParams (List.replicate T_d.lifetimes.length none) τs)
+              (T_d.ctor n).fields[j] := by
+        intro j hj hj'
+        simp [TypeDecl.fieldTypes, Constructor.getElem_types]
       have hA : Compat D (.cons T n τs υs)
           (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) :=
-        .consAdt rfl rfl hT (by simp) rfl (fun _ _ => .refl rfl) hn rfl hlen.symm
-          (fun j hj => .symm (hcomp j (hlen ▸ hj) hj))
+        .consAdt rfl rfl hT (by simp) rfl hτ.symm (fun _ _ => .reflOld rfl) hn rfl hlenF
+          (fun j hj => by
+            rw [← hft j (hlen ▸ hj) (hlenF ▸ hj)]
+            exact .symm (hcomp j (hlen ▸ hj) hj))
       have hB : Compat D (.cons T n τs (υs.set k υ'))
           (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) := by
-        refine .consAdt rfl rfl hT (by simp) rfl (fun _ _ => .refl rfl) hn rfl
-          (by simp [hlen]) (fun j hj => ?_)
+        refine .consAdt rfl rfl hT (by simp) rfl hτ.symm (fun _ _ => .reflOld rfl) hn rfl
+          (by simp [hlenF]) (fun j hj => ?_)
         have hj' : j < υs.length := by simpa using hj
+        rw [← hft j (hlen ▸ hj') (hlenF ▸ hj')]
         by_cases hjk : j = k
         · subst hjk
           simp only [List.getElem_set_self]
@@ -229,24 +243,24 @@ theorem Value.SpinePath.compat {D : DeclCtx} {Δ : TyVarCtx} (hcu : Compat D u u
           exact .symm (hcomp j (hlen ▸ hj') hj')
       exact .trans hA (.symm hB)
   | mutLoan _ ih =>
-      exact .mutLoan rfl (.symm (.mutLoan rfl (.symm (ih (Value.WellFormed.mutLoan_iff.mp hwf).1))))
+      exact .mutLoan rfl (.symm (.mutLoan rfl (.symm (ih (Ty.WellFormed.mutLoan_iff.mp hwf).1))))
   | shrLoan _ _ ih =>
-      exact .shrLoan rfl (.symm (.shrLoan rfl (.symm (ih (Value.WellFormed.shrLoan_iff.mp hwf).1))))
+      exact .shrLoan rfl (.symm (.shrLoan rfl (.symm (ih (Ty.WellFormed.shrLoan_iff.mp hwf).1))))
   | @resLoan α β τ_p σ₀ σ₀' τ_f _ _ _ ih =>
-      obtain ⟨hpc, hpf, -, hw₀, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
+      obtain ⟨hpc, hpf, -, hw₀, -⟩ := Ty.WellFormed.resLoan_iff.mp hwf
       have h₁ := ih hw₀
       have hcf : Compat D σ₀ τ_f := .trans (.symm hpc) hpf
-      exact .trans (.resLoan rfl hpc hcf (.refl rfl))
+      exact .trans (.resLoan rfl hpc hcf (.reflOld rfl))
         (.symm (.resLoan rfl (.trans hpc h₁) (.trans (.symm h₁) hcf) (.symm h₁)))
   | @iteLeft s σ₀ σ₀' τ₁ _ ih =>
-      obtain ⟨hc01, hw0, -⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨hc01, hw0, -⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       have h₁ := ih hw0
       exact .ifThenElse rfl (.symm (.ifThenElse rfl (.symm h₁) (.symm hc01)))
-        (.symm (.ifThenElse rfl (.trans (.symm h₁) hc01) (.refl rfl)))
+        (.symm (.ifThenElse rfl (.trans (.symm h₁) hc01) (.reflOld rfl)))
   | @iteRight s τ₀ σ₀ σ₀' _ ih =>
-      obtain ⟨hc01, -, hw1⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨hc01, -, hw1⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       have h₁ := ih hw1
-      exact .ifThenElse rfl (.symm (.ifThenElse rfl (.refl rfl) (.trans (.symm h₁) (.symm hc01))))
+      exact .ifThenElse rfl (.symm (.ifThenElse rfl (.reflOld rfl) (.trans (.symm h₁) (.symm hc01))))
         (.symm (.ifThenElse rfl hc01 (.symm h₁)))
 
 end Path
@@ -256,23 +270,23 @@ end Path
 section Crossing
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {Bad : Option Lifetime → Prop}
-  {E : Value → Value → Value → Prop}
+  {E : Ty → Ty → Ty → Prop}
 
 /-- The subtyping half of the crossing at a node, for targets smaller than `m`. -/
 def SpineRecA (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (Bad : Option Lifetime → Prop)
-    (σ σ' : Value)
+    (σ σ' : Ty)
     (m : Nat) : Prop :=
-  ∀ (Θ : LftCtx) (Α : LftSet) (τ : Value), sizeOf τ < m → CtxBelow Θ₀ Θ →
+  ∀ (Θ : LftCtx) (Α : LftSet) (τ : Ty), sizeOf τ < m → CtxBelow Θ₀ Θ →
     SpineIdxOK Bad Α → SpineTgtOK Bad τ → SubtypeTF D Δ Θ Α σ τ → SubtypeTF D Δ Θ Α σ' τ
 
 /-- The forgettability half of the crossing at a node. -/
 def SpineRecB (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (Bad : Option Lifetime → Prop)
-    (σ σ' : Value) :
+    (σ σ' : Ty) :
     Prop :=
   ∀ (Θ : LftCtx) (Α : LftSet) (inside : Bool), CtxBelow Θ₀ Θ → SpineIdxOK Bad Α →
     Forgettable D Δ Θ Α inside σ → Forgettable D Δ Θ Α inside σ'
 
-theorem SpineTgtOK.of_region {τ : Value} {β : Option Lifetime} (hBad : BadUp Θ₀ Bad)
+theorem SpineTgtOK.of_region {τ : Ty} {β : Option Lifetime} (hBad : BadUp Θ₀ Bad)
     (h : SpineTgtOK Bad τ) (hs : LftVar.freeLifetimes (β : Option LftVar) ⊆ τ.lifetimes) :
     ¬ Bad β :=
   h.region hBad fun x hx => by subst hx; exact hs mem_freeLifetimes_some
@@ -288,35 +302,35 @@ theorem sizeOf_optLftVar_pos' (o : Option LftVar) : 0 < sizeOf o := by
 ReservedLoan-Right, ReservedBorrow-Right, Bot) keep the source and shrink the target, or reach
 forgettability. -/
 
-theorem SubtypeTF.spine_mutLoanRight {σ σ' τ' : Value} {α : Option Lifetime} {Θ : LftCtx}
-    {Α : LftSet} (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Value.mutLoan α τ')))
+theorem SubtypeTF.spine_mutLoanRight {σ σ' τ' : Ty} {α : Option Lifetime} {Θ : LftCtx}
+    {Α : LftSet} (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Ty.mutLoan α τ')))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α) (hτ : SpineTgtOK Bad (.mutLoan α τ'))
     (h : SubtypeTF D Δ Θ Α σ τ') : SubtypeTF D Δ Θ Α σ' (.mutLoan α τ') :=
-  .mutLoanRight rfl rfl (hrec Θ Α τ' (by simp only [Value.mutLoan.sizeOf_spec]; omega) hΘ hΑ
-    (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) h)
+  .mutLoanRight rfl rfl (hrec Θ Α τ' (by simp only [Ty.mutLoan.sizeOf_spec]; omega) hΘ hΑ
+    (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) h)
 
-theorem SubtypeTF.spine_mutLoanRightForget {σ σ' τ' : Value} {α : Option Lifetime}
-    {Θ : LftCtx} {Α : LftSet} (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Value.mutLoan α τ')))
+theorem SubtypeTF.spine_mutLoanRightForget {σ σ' τ' : Ty} {α : Option Lifetime}
+    {Θ : LftCtx} {Α : LftSet} (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Ty.mutLoan α τ')))
     (hB : SpineRecB D Δ Θ₀ Bad σ σ') (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α)
-    (hτ : SpineTgtOK Bad (.mutLoan α τ')) (h : SubtypeTF D Δ (Θ.kill α) Α σ τ')
+    (hτ : SpineTgtOK Bad (.mutLoan α τ')) (h : SubtypeTF D Δ (Θ.killOpt α) Α σ τ')
     (hf : Forgettable D Δ Θ Α true σ) : SubtypeTF D Δ Θ Α σ' (.mutLoan α τ') :=
   .mutLoanRightForget rfl rfl
-    (hrec (Θ.kill α) Α τ' (by simp only [Value.mutLoan.sizeOf_spec]; omega) (hΘ.kill α) hΑ
-      (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) h)
+    (hrec (Θ.killOpt α) Α τ' (by simp only [Ty.mutLoan.sizeOf_spec]; omega) (hΘ.kill α) hΑ
+      (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) h)
     (hB Θ Α true hΘ hΑ hf)
 
-theorem SubtypeTF.spine_shrLoanRight (hBad : BadUp Θ₀ Bad) {σ σ' τ' : Value} {α : Option Lifetime}
+theorem SubtypeTF.spine_shrLoanRight (hBad : BadUp Θ₀ Bad) {σ σ' τ' : Ty} {α : Option Lifetime}
     {Θ : LftCtx}
-    {Α : LftSet} (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Value.shrLoan α τ')))
+    {Α : LftSet} (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Ty.shrLoan α τ')))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α) (hτ : SpineTgtOK Bad (.shrLoan α τ'))
     (h : SubtypeTF D Δ Θ (insert α Α) σ τ') : SubtypeTF D Δ Θ Α σ' (.shrLoan α τ') :=
-  .shrLoanRight rfl rfl (hrec Θ (insert α Α) τ' (by simp only [Value.shrLoan.sizeOf_spec]; omega)
-    hΘ (hΑ.insert (hτ.of_region hBad (by simp only [Value.lifetimes]; exact Finset.subset_union_left)))
-    (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) h)
+  .shrLoanRight rfl rfl (hrec Θ (insert α Α) τ' (by simp only [Ty.shrLoan.sizeOf_spec]; omega)
+    hΘ (hΑ.insert (hτ.of_region hBad (by simp only [Ty.lifetimes]; exact Finset.subset_union_left)))
+    (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) h)
 
-theorem SubtypeTF.spine_resLoanRight {σ σ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+theorem SubtypeTF.spine_resLoanRight {σ σ' τ_p τ_c τ_f : Ty} {α β : Option Lifetime}
     {Θ : LftCtx} {Α : LftSet}
-    (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Value.resLoan α τ_p τ_c β τ_f)))
+    (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Ty.resLoan α τ_p τ_c β τ_f)))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α)
     (hτ : SpineTgtOK Bad (.resLoan α τ_p τ_c β τ_f)) (hd : LftDead Θ α)
     (hc₁ : Compat D τ_p τ_c) (hc₂ : Compat D τ_c τ_f)
@@ -325,73 +339,84 @@ theorem SubtypeTF.spine_resLoanRight {σ σ' τ_p τ_c τ_f : Value} {α β : Op
   .resLoanRight rfl hd hc₁ hc₂ (hrec Θ Α _
     (by
       have := sizeOf_optLftVar_pos' (α : Option LftVar)
-      simp only [Value.resLoan.sizeOf_spec, Value.mutLoan.sizeOf_spec]; omega) hΘ hΑ
+      simp only [Ty.resLoan.sizeOf_spec, Ty.mutLoan.sizeOf_spec]; omega) hΘ hΑ
     (hτ.sub (by
-      simp only [Value.lifetimes]
+      simp only [Ty.lifetimes]
       intro x hx
       simp only [Finset.mem_union] at hx ⊢
       tauto)) h) hw₁ hw₂
 
-theorem SubtypeTF.spine_resBorrowRight {σ σ' τ_p τ_f : Value} {α β : Option Lifetime}
+theorem SubtypeTF.spine_resBorrowRight {σ σ' τ_p τ_f : Ty} {α β : Option Lifetime}
     {Θ : LftCtx} {Α : LftSet}
-    (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Value.resBorrow α τ_p β τ_f)))
+    (hrec : SpineRecA D Δ Θ₀ Bad σ σ' (sizeOf (Ty.resBorrow α τ_p β τ_f)))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α)
     (hτ : SpineTgtOK Bad (.resBorrow α τ_p β τ_f))
     (h : SubtypeTF D Δ Θ Α σ (.mutBorrow β τ_f τ_p)) (hw : τ_f.WellFormed D Δ) :
     SubtypeTF D Δ Θ Α σ' (.resBorrow α τ_p β τ_f) := by
-  have hs : sizeOf (Value.mutBorrow (β : Option LftVar) τ_f τ_p) <
-      sizeOf (Value.resBorrow (α : Option LftVar) τ_p β τ_f) := by
-    simp only [Value.resBorrow.sizeOf_spec, Value.mutBorrow.sizeOf_spec]
+  have hs : sizeOf (Ty.mutBorrow (β : Option LftVar) τ_f τ_p) <
+      sizeOf (Ty.resBorrow (α : Option LftVar) τ_p β τ_f) := by
+    simp only [Ty.resBorrow.sizeOf_spec, Ty.mutBorrow.sizeOf_spec]
     have := sizeOf_optLftVar_pos' (α : Option LftVar)
     omega
   refine .resBorrowRight rfl (hrec Θ Α _ hs hΘ hΑ (hτ.sub ?_) h) hw
-  simp only [Value.lifetimes]
+  simp only [Ty.lifetimes]
   intro x hx
   simp only [Finset.mem_union] at hx ⊢
   tauto
 
-theorem SubtypeTF.spine_bot {σ σ' τ_b : Value} {Θ : LftCtx} {Α : LftSet}
+theorem SubtypeTF.spine_bot {σ σ' τ_b : Ty} {Θ : LftCtx} {Α : LftSet}
     (hB : SpineRecB D Δ Θ₀ Bad σ σ') (hcomp : Compat D σ σ') (hΘ : CtxBelow Θ₀ Θ)
     (hΑ : SpineIdxOK Bad Α) (hf : Forgettable D Δ Θ Α false σ) (hc : Compat D τ_b σ)
     (hw : τ_b.WellFormed D Δ) : SubtypeTF D Δ Θ Α σ' (.bot τ_b) :=
   .bot rfl rfl (hB Θ Α false hΘ hΑ hf) (.trans hc hcomp) hw
 
+/-- The crossing at Subtype-MutableBorrow-Dead-Right. -/
+theorem SubtypeTF.spine_mutBorrowDeadRight {σ σ' τ τ_p τ_c : Ty} {Θ : LftCtx} {Α : LftSet}
+    {α : Option Lifetime} (hB : SpineRecB D Δ Θ₀ Bad σ σ') (hcomp : Compat D σ σ')
+    (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α) (h1 : τ = .mutBorrow α τ_p τ_c)
+    (hd : LftDead Θ α) (hf : Forgettable D Δ Θ Α false σ) (hpc : Compat D τ_p τ_c)
+    (hc : Compat D σ (.mutBorrow α τ_p τ_c)) : SubtypeTF D Δ Θ Α σ' τ :=
+  .mutBorrowDeadRight h1 hd (hB Θ Α false hΘ hΑ hf) hpc (.trans (.symm hcomp) hc)
+
+/-- The crossing at Subtype-SharedBorrow-Dead-Right. -/
+theorem SubtypeTF.spine_shrBorrowDeadRight {σ σ' τ τ_s : Ty} {Θ : LftCtx} {Α : LftSet}
+    {α : Option Lifetime} (hB : SpineRecB D Δ Θ₀ Bad σ σ') (hcomp : Compat D σ σ')
+    (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α) (h1 : τ = .shrBorrow α τ_s)
+    (hd : LftDead Θ α) (hf : Forgettable D Δ Θ Α false σ)
+    (hc : Compat D σ (.shrBorrow α τ_s)) : SubtypeTF D Δ Θ Α σ' τ :=
+  .shrBorrowDeadRight h1 hd (hB Θ Α false hΘ hΑ hf) (.trans (.symm hcomp) hc)
+
 
 /-- `S`, `R` of a crossing for `Bad`: the crossed promises and shared-loan regions are safe. -/
-abbrev SpineSafePath (Bad : Option Lifetime → Prop) (E : Value → Value → Value → Prop)
-    (u u' : Value) : Value → Value → Prop :=
-  Value.SpinePath (fun _ _ p => SpineTgtOK Bad p) (fun β => ¬ Bad β) E u u'
+abbrev SpineSafePath (Bad : Option Lifetime → Prop) (E : Ty → Ty → Ty → Prop)
+    (u u' : Ty) : Ty → Ty → Prop :=
+  Ty.SpinePath (fun _ _ p => SpineTgtOK Bad p) (fun β => ¬ Bad β) E u u'
 
 /-- **Instantiated field types introduce no lifetime**, for any `Bad`. -/
 theorem spineFieldTypesSafe (D : DeclCtx) (Bad : Option Lifetime → Prop) :
     ∀ (T : String) (T_d : TypeDecl) (n : Nat) (αs' : List (Option Lifetime))
-      (τs' τf : List Value) (k : Nat) (τ : Value), D.HasTypeDecl T T_d →
-      SpineTgtOK Bad (.adt T (αs'.map LftVar.ofOpt) τs') → T_d.fieldTypes n αs' τs' [] = τf →
+      (τs' τf : List Ty) (k : Nat) (τ : Ty), D.HasTypeDecl T T_d →
+      SpineTgtOK Bad (.adt T (αs'.map LftVar.ofOpt) τs') → T_d.fieldTypes n αs' τs' = τf →
       τf[k]? = some τ → SpineTgtOK Bad τ := by
   intro T T_d n αs' τs' τf k τ _ hadt hτf hk x hx
   subst hτf
-  simp only [TypeDecl.fieldTypes, List.getElem?_map] at hk
+  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk
   obtain ⟨τ₀, -, rfl⟩ := Option.map_eq_some_iff.mp hk
-  rcases Value.mem_substDecl_lifetimes τ₀ hx with hα | ⟨v, hv, hxv⟩
+  rcases Ty.mem_substDecl_lifetimes τ₀ hx with hα | ⟨v, hv, hxv⟩
   · apply hadt x
     simp only [List.append_nil, List.mem_map] at hα
     obtain ⟨o, ho, he⟩ := hα
-    obtain ⟨i, -, rfl⟩ := List.mem_mapIdx.mp ho
-    simp only [Value.lifetimes]
+    simp only [Ty.lifetimes]
     refine Finset.mem_union_left _ (List.mem_toFinset.mpr (List.mem_flatMap.mpr ?_))
-    cases hi : αs'[i]? with
-    | none => simp [hi, LftVar.ofOpt] at he
-    | some o' =>
-        cases o' with
-        | none => simp [hi, LftVar.ofOpt] at he
-        | some y =>
-            simp only [hi, Option.getD_some, LftVar.ofOpt, Option.map_some,
-              Option.some.injEq, LftVar.free.injEq] at he
-            subst he
-            exact ⟨LftVar.ofOpt (some y), List.mem_map_of_mem (List.mem_of_getElem? hi),
-              by simp [LftVar.ofOpt, LftVar.toFree?]⟩
+    cases o with
+    | none => simp [LftVar.ofOpt] at he
+    | some y =>
+        simp only [LftVar.ofOpt, Option.map_some, Option.some.injEq, LftVar.free.injEq] at he
+        subst he
+        exact ⟨LftVar.ofOpt (some y), List.mem_map_of_mem ho,
+          by simp [LftVar.ofOpt, LftVar.toFree?]⟩
   · apply hadt x
-    simp only [Value.lifetimes]
+    simp only [Ty.lifetimes]
     exact Finset.mem_union_right _ (List.mem_foldl_union_lifetimes hv _ hxv)
 
 /-- **Re-choice of the intermediate type of Subtype-ReservedLoan-Left** at a reserved loan with
@@ -399,45 +424,45 @@ theorem spineFieldTypesSafe (D : DeclCtx) (Bad : Option Lifetime → Prop) :
     below `Θ₀` can be replaced by a safe one (`SpineTgtOK Bad`). The rule chooses `e` freely, so
     the target does not bound it. -/
 def SpineResRechoice (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (Bad : Option Lifetime → Prop)
-    (τ_p σ₀ : Value) : Prop :=
-  ∀ (Θ : LftCtx) (Α : LftSet) (e : Value), CtxBelow Θ₀ Θ → Subtype D Δ Θ Α σ₀ e →
+    (τ_p σ₀ : Ty) : Prop :=
+  ∀ (Θ : LftCtx) (Α : LftSet) (e : Ty), CtxBelow Θ₀ Θ → Subtype D Δ Θ Α σ₀ e →
     Compat D σ₀ e → Forgettable D Δ Θ ∅ false (.mutBorrow none τ_p e) →
     ∃ e', SpineTgtOK Bad e' ∧ Subtype D Δ Θ Α σ₀ e' ∧ Compat D σ₀ e' ∧
       Forgettable D Δ Θ ∅ false (.mutBorrow none τ_p e')
 
 /-- The re-choice is trivial when every admitted intermediate type is safe. -/
-theorem SpineResRechoice.of_safe {τ_p σ₀ : Value}
-    (h : ∀ (Θ : LftCtx) (Α : LftSet) (e : Value), CtxBelow Θ₀ Θ → Subtype D Δ Θ Α σ₀ e →
+theorem SpineResRechoice.of_safe {τ_p σ₀ : Ty}
+    (h : ∀ (Θ : LftCtx) (Α : LftSet) (e : Ty), CtxBelow Θ₀ Θ → Subtype D Δ Θ Α σ₀ e →
       Forgettable D Δ Θ ∅ false (.mutBorrow none τ_p e) → SpineTgtOK Bad e) :
     SpineResRechoice D Δ Θ₀ Bad τ_p σ₀ :=
   fun Θ Α e hΘ hsub hce hf => ⟨e, h Θ Α e hΘ hsub hf, hsub, hce, hf⟩
 
 /-- **The re-choice `e := τ_p`**: the promise is safe and `&∅ mut (τ_p | τ_p)` is forgettable in
     every context below `Θ₀`. The admitted `e` gives `σ₀ ≤ e ≤ τ_p` (Forgettable-MutableBorrow). -/
-theorem SpineResRechoice.of_promise (hD : D.WellFormed) {τ_p σ₀ : Value}
+theorem SpineResRechoice.of_promise (hD : D.WellFormed) {τ_p σ₀ : Ty}
     (hwp : τ_p.WellFormed D Δ) (hpc : Compat D τ_p σ₀) (hτp : SpineTgtOK Bad τ_p)
     (hF : ∀ Θ, CtxBelow Θ₀ Θ → Forgettable D Δ Θ ∅ false (.mutBorrow none τ_p τ_p)) :
     SpineResRechoice D Δ Θ₀ Bad τ_p σ₀ := by
   intro Θ Α e hΘ hsub hce hf
   have hpe : Compat D τ_p e := .trans hpc hce
-  have hwm : (Value.mutBorrow none τ_p e).WellFormed D Δ :=
-    Value.WellFormed.mutBorrow_iff.mpr ⟨hpe, hwp, hpe.wf_fwd hD hwp, by simp [LftVar.ClosedIn]⟩
+  have hwm : (Ty.mutBorrow none τ_p e).WellFormed D Δ :=
+    Ty.WellFormed.mutBorrow_iff.mpr ⟨hpe, hwp, hpe.wf_fwd hD hwp, by simp [LftVar.ClosedIn]⟩
   obtain ⟨hep, -⟩ := Forgettable.mutBorrow_inv (β := none) hD hwm hf
   exact ⟨τ_p, hτp, hsub.trans (hep.mono_alpha (Finset.empty_subset _)), .symm hpc, hF Θ hΘ⟩
 
 /-- `SpineResRechoice.of_promise` with its premise reduced to Forgettable-MutableBorrow: the
     promise is forgettable inside a borrow. -/
-theorem SpineResRechoice.of_promiseInside (hD : D.WellFormed) {τ_p σ₀ : Value}
+theorem SpineResRechoice.of_promiseInside (hD : D.WellFormed) {τ_p σ₀ : Ty}
     (hwp : τ_p.WellFormed D Δ) (hpc : Compat D τ_p σ₀) (hτp : SpineTgtOK Bad τ_p)
     (hF : ∀ Θ, CtxBelow Θ₀ Θ →
       Forgettable D Δ Θ (LftSet.filterLe Θ (LftVar.toFree? (none : Option LftVar)) ∅) true τ_p) :
     SpineResRechoice D Δ Θ₀ Bad τ_p σ₀ :=
-  SpineResRechoice.of_promise hD hwp hpc hτp fun Θ hΘ => .mutBorrow rfl (.refl rfl) (hF Θ hΘ)
+  SpineResRechoice.of_promise hD hwp hpc hτp fun Θ hΘ => .mutBorrow rfl (.reflOld rfl) (hF Θ hΘ)
 
 /-- **The crossing at a reserved loan with a current** (node lemma). -/
 theorem SubtypeTF.spine_resLoanNode (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
-    {α β : Option Lifetime} {τ_p τ_f σ₀ σ₀' : Value}
-    (hwf : (Value.resLoan α τ_p σ₀ β τ_f).WellFormed D Δ)
+    {α β : Option Lifetime} {τ_p τ_f σ₀ σ₀' : Ty}
+    (hwf : (Ty.resLoan α τ_p σ₀ β τ_f).WellFormed D Δ)
     (ihA : ∀ m, SpineRecA D Δ Θ₀ Bad σ₀ σ₀' m) (ihB : SpineRecB D Δ Θ₀ Bad σ₀ σ₀')
     (hcomp₀ : Compat D σ₀ σ₀')
     (hcomp : Compat D (.resLoan α τ_p σ₀ β τ_f) (.resLoan α τ_p σ₀' β τ_f))
@@ -446,7 +471,7 @@ theorem SubtypeTF.spine_resLoanNode (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
     (hτp : SpineTgtOK Bad τ_p) (hE : SpineResRechoice D Δ Θ₀ Bad τ_p σ₀) :
     (∀ m, SpineRecA D Δ Θ₀ Bad (.resLoan α τ_p σ₀ β τ_f) (.resLoan α τ_p σ₀' β τ_f) m) ∧
       SpineRecB D Δ Θ₀ Bad (.resLoan α τ_p σ₀ β τ_f) (.resLoan α τ_p σ₀' β τ_f) := by
-  obtain ⟨-, -, -, hw₀, -⟩ := Value.WellFormed.resLoan_iff.mp hwf
+  obtain ⟨-, -, -, hw₀, -⟩ := Ty.WellFormed.resLoan_iff.mp hwf
   have hB : SpineRecB D Δ Θ₀ Bad (.resLoan α τ_p σ₀ β τ_f) (.resLoan α τ_p σ₀' β τ_f) := by
     intro Θ Α inside hΘ hΑ hf
     have hh := hf.forgetHead hD hwf
@@ -454,7 +479,7 @@ theorem SubtypeTF.spine_resLoanNode (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
     obtain ⟨⟨hsub, hfc⟩, hcond, hff, -⟩ := hh
     exact .resLoan rfl
       (.mutBorrow rfl
-        (ihA (sizeOf τ_p + 1) (Θ.kill α) ∅ τ_p (Nat.lt_succ_self _) (hΘ.kill α) .empty hτp
+        (ihA (sizeOf τ_p + 1) (Θ.killOpt α) ∅ τ_p (Nat.lt_succ_self _) (hΘ.kill α) .empty hτp
           (hsub.toTransFree hD hw₀)).toSubtype
         (ihB _ _ true hΘ (SpineIdxOK.filterLe hBad hΘ hΑ α) hfc))
       (.mutLoan rfl hff hcond)
@@ -471,7 +496,7 @@ theorem SubtypeTF.spine_resLoanNode (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         subst he
         exact hrefl Θ Α hΘ hτ
     | resLoan h0 h1 hge hle hp hc hf hwp =>
-        simp only [Value.resLoan.injEq] at h0
+        simp only [Ty.resLoan.injEq] at h0
         obtain ⟨e0, rfl, rfl, e1, rfl⟩ := h0
         have e0' := congrArg LftVar.toFree? e0
         have e1' := congrArg LftVar.toFree? e1
@@ -480,12 +505,12 @@ theorem SubtypeTF.spine_resLoanNode (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         exact .resLoan rfl rfl hge hle hp
           (ihA _ Θ _ _ (Nat.lt_succ_self _) hΘ (SpineIdxOK.filterLe hBad hΘ hΑ _)
             (hτ.sub (by
-              simp only [Value.lifetimes]
+              simp only [Ty.lifetimes]
               intro x hx
               simp only [Finset.mem_union] at hx ⊢
               tauto)) hc) hf hwp
     | resLoanLeft h0 hc₁ hc₂ hsub hce hforg hml hwp =>
-        simp only [Value.resLoan.injEq] at h0
+        simp only [Ty.resLoan.injEq] at h0
         obtain ⟨e0, rfl, rfl, e1, rfl⟩ := h0
         have e0' := congrArg LftVar.toFree? e0
         have e1' := congrArg LftVar.toFree? e1
@@ -515,18 +540,22 @@ theorem SubtypeTF.spine_resLoanNode (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
     | bot h0 h1 hf hc hw =>
         subst h0 h1
         exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+    | mutBorrowDeadRight h1 hd hf hpc hc =>
+        exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+    | shrBorrowDeadRight h1 hd hf hc =>
+        exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
     | _ => simp only [reduceCtorEq] at *
 
 /-- **The crossing, both halves, by induction on the path**, for a generic leaf. -/
-theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
-    {u u' : Value} (hcu : Compat D u u')
+theorem Ty.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
+    {u u' : Ty} (hcu : Compat D u u')
     (hrefl : ∀ Θ, CtxBelow Θ₀ Θ → SpineTgtOK Bad u → ∀ Α, SubtypeTF D Δ Θ Α u' u)
     (hleafB : SpineRecB D Δ Θ₀ Bad u u')
-    (hleafA : ∀ (Θ : LftCtx) (Α : LftSet) (τ : Value), SpineRecA D Δ Θ₀ Bad u u' (sizeOf τ) →
+    (hleafA : ∀ (Θ : LftCtx) (Α : LftSet) (τ : Ty), SpineRecA D Δ Θ₀ Bad u u' (sizeOf τ) →
       CtxBelow Θ₀ Θ → SpineIdxOK Bad Α → SpineTgtOK Bad τ → SubtypeTF D Δ Θ Α u τ →
       SubtypeTF D Δ Θ Α u' τ)
     (hE : ∀ τ_p σ₀ σ₀', E τ_p σ₀ σ₀' → SpineResRechoice D Δ Θ₀ Bad τ_p σ₀)
-    {σ σ' : Value} (hp : SpineSafePath Bad E u u' σ σ') :
+    {σ σ' : Ty} (hp : SpineSafePath Bad E u u' σ σ') :
     σ.WellFormed D Δ → (∀ m, SpineRecA D Δ Θ₀ Bad σ σ' m) ∧ SpineRecB D Δ Θ₀ Bad σ σ' := by
   induction hp with
   | keep => exact fun _ => ⟨fun _ _ _ _ _ _ _ _ h => h, fun _ _ _ _ _ h => h⟩
@@ -540,9 +569,9 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         exact hleafA Θ Α τ (fun Θ' Α' τ' hlt' => ihm Θ' Α' τ' (by omega)) hΘ hΑ hτ h
   | @box σ₀ σ₀' hp₀ ih =>
       intro hwf
-      have hw₀ := Value.WellFormed.box_iff.mp hwf
+      have hw₀ := Ty.WellFormed.box_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.box hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.box hp₀).compat hcu hwf
       have hB : SpineRecB D Δ Θ₀ Bad (.box σ₀) (.box σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -558,12 +587,12 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.box hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.box hp₀) hwf hΘ hτ
         | box h0 h1 hsub =>
             cases h0
             subst h1
             exact .box rfl rfl (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact subset_rfl)) hsub)
+              (hτ.sub (by simp only [Ty.lifetimes]; exact subset_rfl)) hsub)
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -582,17 +611,21 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @mutBorrow β p σ₀ σ₀' hS hp₀ ih =>
       intro hwf
-      obtain ⟨-, -, hw₀, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+      obtain ⟨-, -, hw₀, -⟩ := Ty.WellFormed.mutBorrow_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.mutBorrow hS hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.mutBorrow hS hp₀).compat hcu hwf
       have hB : SpineRecB D Δ Θ₀ Bad (.mutBorrow β p σ₀) (.mutBorrow β p σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         obtain ⟨hsub, hfc⟩ := hf.mutBorrow_inv hD hwf
         exact .mutBorrow rfl
-          (ihA _ (Θ.kill β) ∅ p (Nat.lt_succ_self _) (hΘ.kill β) .empty hS
+          (ihA _ (Θ.killOpt β) ∅ p (Nat.lt_succ_self _) (hΘ.kill β) .empty hS
             (hsub.toTransFree hD hw₀)).toSubtype
           (ihB _ _ true hΘ (SpineIdxOK.filterLe hBad hΘ hΑ β) hfc)
       refine ⟨fun m => ?_, hB⟩
@@ -605,16 +638,16 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.mutBorrow hS hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.mutBorrow hS hp₀) hwf hΘ hτ
         | mutBorrow h0 h1 hge hp' hc hwfp =>
-            simp only [Value.mutBorrow.injEq] at h0
+            simp only [Ty.mutBorrow.injEq] at h0
             obtain ⟨e0, rfl, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             exact .mutBorrow rfl rfl hge hp'
               (ihA _ Θ _ _ (Nat.lt_succ_self _) hΘ (SpineIdxOK.filterLe hBad hΘ hΑ _)
-                (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hc) hwfp
+                (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hc) hwfp
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -633,12 +666,16 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @tuple τs i σ₀ σ₀' hget hp₀ ih =>
       intro hwf
-      have hw₀ := Value.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget)
+      have hw₀ := Ty.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget)
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.tuple hget hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.tuple hget hp₀).compat hcu hwf
       have hi : i < τs.length := (List.getElem?_eq_some_iff.mp hget).1
       have e₀ : τs[i] = σ₀ := (List.getElem?_eq_some_iff.mp hget).2
       have hB : SpineRecB D Δ Θ₀ Bad (.tuple τs) (.tuple (τs.set i σ₀')) := by
@@ -663,7 +700,7 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.tuple hget hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.tuple hget hp₀) hwf hΘ hτ
         | @tuple _ _ _ _ _ τs' h0 h1 hlen hall =>
             cases h0
             subst h1
@@ -675,7 +712,7 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
               have h₁ := hall j hj'
               rw [e₀] at h₁
               exact ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub (by
-                simp only [Value.lifetimes]
+                simp only [Ty.lifetimes]
                 exact List.mem_foldl_union_lifetimes (List.getElem_mem _) _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hji)]
               exact hall j hj'
@@ -697,13 +734,17 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @cons T n τs υs k σ₀ σ₀' hget hp₀ ih =>
       intro hwf
-      obtain ⟨-, ⟨T_d, hT, hτd, hn, hlenυd, -⟩, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      obtain ⟨-, ⟨T_d, hT, hτd, hn, hlenυd, -⟩, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
       have hw₀ := hwfυs σ₀ (List.mem_of_getElem? hget)
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.cons hget hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.cons hget hp₀).compat hcu hwf
       have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
       have e₀ : υs[k] = σ₀ := (List.getElem?_eq_some_iff.mp hget).2
       have hB : SpineRecB D Δ Θ₀ Bad (.cons T n τs υs) (.cons T n τs (υs.set k σ₀')) := by
@@ -711,7 +752,7 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         have hh := hf.forgetHead hD hwf
         simp only [ForgetHead] at hh
         have hlenυ' : υs.length = (T_d.ctor n).fields.length := by
-          simpa [TypeDecl.fieldTypes, Constructor.types] using hlenυd.symm
+          simpa [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, Constructor.types] using hlenυd.symm
         refine .cons rfl hT hτd hn (by simpa using hlenυ') fun j hj => ?_
         have hj' : j < υs.length := by simpa using hj
         by_cases hjk : j = k
@@ -730,9 +771,9 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.cons hget hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.cons hget hp₀) hwf hΘ hτ
         | cons h0 h1 hlenτ hc' hlenυ hall hw =>
-            simp only [Value.cons.injEq] at h0
+            simp only [Ty.cons.injEq] at h0
             obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
             subst h1
             rename_i τs' υs'
@@ -744,15 +785,15 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
               have h₁ := hall j hj'
               rw [e₀] at h₁
               exact ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub (by
-                simp only [Value.lifetimes]
+                simp only [Ty.lifetimes]
                 exact List.mem_foldl_union_lifetimes (List.getElem_mem _) _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
-        | consAdt h0 h1 hT' hlα hlenτ hcomp' hwτ hn' hex hτf hlenυ hall =>
-            simp only [Value.cons.injEq] at h0
+        | consAdt hlτ h0 h1 hT' hlα hlenτ hcomp' hwτ hn' hex hτf hlenυ hall =>
+            simp only [Ty.cons.injEq] at h0
             obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
             subst h1
-            refine .consAdt rfl rfl hT' hlα hlenτ hcomp' hwτ hn' hex hτf (by simpa using hlenυ)
+            refine .consAdt hlτ rfl rfl hT' hlα hlenτ hcomp' hwτ hn' hex hτf (by simpa using hlenυ)
               fun j hj => ?_
             have hj' : j < υs.length := by simpa using hj
             by_cases hjk : j = k
@@ -782,12 +823,16 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @mutLoan β σ₀ σ₀' hp₀ ih =>
       intro hwf
-      have hw₀ := (Value.WellFormed.mutLoan_iff.mp hwf).1
+      have hw₀ := (Ty.WellFormed.mutLoan_iff.mp hwf).1
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.mutLoan (β := β) hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.mutLoan (β := β) hp₀).compat hcu hwf
       have hB : SpineRecB D Δ Θ₀ Bad (.mutLoan β σ₀) (.mutLoan β σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -804,17 +849,17 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.mutLoan hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.mutLoan hp₀) hwf hΘ hτ
         | mutLoan h0 h1 hle hsub =>
-            simp only [Value.mutLoan.injEq] at h0
+            simp only [Ty.mutLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             exact .mutLoan rfl rfl hle (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hsub)
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hsub)
         | mutLoanDeadLeft h0 h1 hd hsub =>
-            simp only [Value.mutLoan.injEq] at h0
+            simp only [Ty.mutLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -838,18 +883,24 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @shrLoan β σ₀ σ₀' hR hp₀ ih =>
       intro hwf
-      have hw₀ := (Value.WellFormed.shrLoan_iff.mp hwf).1
+      have hw₀ := (Ty.WellFormed.shrLoan_iff.mp hwf).1
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.shrLoan hR hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.shrLoan hR hp₀).compat hcu hwf
       have hB : SpineRecB D Δ Θ₀ Bad (.shrLoan β σ₀) (.shrLoan β σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
         simp only [ForgetHead, LftVar.toFree?_bind_free] at hh
         obtain ⟨hcond, hfc, -⟩ := hh
-        exact .shrLoan rfl (ihB Θ _ inside hΘ (hΑ.insert hR) hfc) hcond
+        exact .shrLoan rfl (by
+          have h := ihB Θ _ inside hΘ (hΑ.insert hR) hfc
+          rwa [Finset.insert_eq, Finset.union_comm] at h) hcond
       refine ⟨fun m => ?_, hB⟩
       induction m with
       | zero => intro _ _ _ hlt; omega
@@ -860,19 +911,19 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.shrLoan hR hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.shrLoan hR hp₀) hwf hΘ hτ
         | shrLoan h0 h1 hle hsub =>
-            simp only [Value.shrLoan.injEq] at h0
+            simp only [Ty.shrLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             exact .shrLoan rfl rfl hle (ihA _ Θ _ _ (Nat.lt_succ_self _) hΘ
               (hΑ.insert (hτ.of_region hBad (by
-                simp only [Value.lifetimes]; exact Finset.subset_union_left)))
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hsub)
+                simp only [Ty.lifetimes]; exact Finset.subset_union_left)))
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hsub)
         | shrLoanSubsumed h0 h1 hmem hle hsub =>
-            simp only [Value.shrLoan.injEq] at h0
+            simp only [Ty.shrLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -880,7 +931,7 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
             exact .shrLoanSubsumed rfl rfl hmem hle
               (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ hτ hsub)
         | shrLoanDeadLeft h0 h1 hd hsub =>
-            simp only [Value.shrLoan.injEq] at h0
+            simp only [Ty.shrLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -904,20 +955,24 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @resLoan α β τ_p σ₀ σ₀' τ_f hS hE₀ hp₀ ih =>
       intro hwf
-      have hw₀ := (Value.WellFormed.resLoan_iff.mp hwf).2.2.2.1
+      have hw₀ := (Ty.WellFormed.resLoan_iff.mp hwf).2.2.2.1
       obtain ⟨ihA, ihB⟩ := ih hw₀
       exact SubtypeTF.spine_resLoanNode hD hBad hwf ihA ihB (hp₀.compat hcu hw₀)
-        ((Value.SpinePath.resLoan hS hE₀ hp₀).compat hcu hwf)
-        (fun Θ _ hΘ hτ => Value.SpinePath.refl_case hrefl (.resLoan hS hE₀ hp₀) hwf hΘ hτ)
+        ((Ty.SpinePath.resLoan hS hE₀ hp₀).compat hcu hwf)
+        (fun Θ _ hΘ hτ => Ty.SpinePath.refl_case hrefl (.resLoan hS hE₀ hp₀) hwf hΘ hτ)
         hS (hE τ_p σ₀ σ₀' hE₀)
   | @iteLeft s σ₀ σ₀' τ₁ hp₀ ih =>
       intro hwf
-      obtain ⟨-, hw₀, -⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨-, hw₀, -⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.iteLeft (s := s) (τ₁ := τ₁) hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.iteLeft (s := s) (τ₁ := τ₁) hp₀).compat hcu hwf
       have hB : SpineRecB D Δ Θ₀ Bad (.ifThenElse s σ₀ τ₁) (.ifThenElse s σ₀' τ₁) := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -933,13 +988,13 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.iteLeft hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.iteLeft hp₀) hwf hΘ hτ
         | ifThenElse h0 h1 hs0 hs1 =>
-            simp only [Value.ifThenElse.injEq] at h0
+            simp only [Ty.ifThenElse.injEq] at h0
             obtain ⟨rfl, rfl, rfl⟩ := h0
             subst h1
             exact .ifThenElse rfl rfl (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_left)) hs0) hs1
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_left)) hs0) hs1
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -958,12 +1013,16 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @iteRight s τ₀ σ₀ σ₀' hp₀ ih =>
       intro hwf
-      obtain ⟨-, -, hw₀⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨-, -, hw₀⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.SpinePath.iteRight (s := s) (τ₀ := τ₀) hp₀).compat hcu hwf
+      have hcomp := (Ty.SpinePath.iteRight (s := s) (τ₀ := τ₀) hp₀).compat hcu hwf
       have hB : SpineRecB D Δ Θ₀ Bad (.ifThenElse s τ₀ σ₀) (.ifThenElse s τ₀ σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -979,13 +1038,13 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         cases h with
         | refl he =>
             subst he
-            exact Value.SpinePath.refl_case hrefl (.iteRight hp₀) hwf hΘ hτ
+            exact Ty.SpinePath.refl_case hrefl (.iteRight hp₀) hwf hΘ hτ
         | ifThenElse h0 h1 hs0 hs1 =>
-            simp only [Value.ifThenElse.injEq] at h0
+            simp only [Ty.ifThenElse.injEq] at h0
             obtain ⟨rfl, rfl, rfl⟩ := h0
             subst h1
             exact .ifThenElse rfl rfl hs0 (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hs1)
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hs1)
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -1004,21 +1063,25 @@ theorem Value.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
 
 
 
 /-- **The generic crossing (trans-free form).** -/
-theorem SubtypeTF.spinePath (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad) {u u' : Value}
+theorem SubtypeTF.spinePath (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad) {u u' : Ty}
     (hcu : Compat D u u')
     (hrefl : ∀ Θ, CtxBelow Θ₀ Θ → SpineTgtOK Bad u → ∀ Α, SubtypeTF D Δ Θ Α u' u)
     (hleafB : SpineRecB D Δ Θ₀ Bad u u')
-    (hleafA : ∀ (Θ : LftCtx) (Α : LftSet) (τ : Value), SpineRecA D Δ Θ₀ Bad u u' (sizeOf τ) →
+    (hleafA : ∀ (Θ : LftCtx) (Α : LftSet) (τ : Ty), SpineRecA D Δ Θ₀ Bad u u' (sizeOf τ) →
       CtxBelow Θ₀ Θ → SpineIdxOK Bad Α → SpineTgtOK Bad τ → SubtypeTF D Δ Θ Α u τ →
       SubtypeTF D Δ Θ Α u' τ)
     (hE : ∀ τ_p σ₀ σ₀', E τ_p σ₀ σ₀' → SpineResRechoice D Δ Θ₀ Bad τ_p σ₀)
-    {σ σ' : Value} (hp : SpineSafePath Bad E u u' σ σ') (hwf : σ.WellFormed D Δ)
-    {Θ : LftCtx} {Α : LftSet} {τ : Value} (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α)
+    {σ σ' : Ty} (hp : SpineSafePath Bad E u u' σ σ') (hwf : σ.WellFormed D Δ)
+    {Θ : LftCtx} {Α : LftSet} {τ : Ty} (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK Bad Α)
     (hτ : SpineTgtOK Bad τ) (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ :=
   (hp.crossing hD hBad hcu hrefl hleafB hleafA hE hwf).1 (sizeOf τ + 1) Θ Α τ
     (Nat.lt_succ_self _) hΘ hΑ hτ h

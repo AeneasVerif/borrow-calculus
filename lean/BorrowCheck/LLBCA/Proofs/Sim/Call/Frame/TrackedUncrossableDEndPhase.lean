@@ -132,8 +132,8 @@ theorem Value.P3DBackTuD.refl_tuD (v : Value) : Value.P3DBackTuD D id v v :=
 theorem Value.P3DBackTuD.of_slIns_tuD {x x' m : Value} {W : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x')
-    (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
       m.FoldedSpineAlong [.loan] ∨ ∀ e, m.childAt e = none) :
     Value.P3DBackTuD D id x x' := by
@@ -150,8 +150,8 @@ theorem Value.P3DBackTuD.of_slRemove_tuD {x x' m : Value} {W : PathElems} {vis :
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x')
     (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
-    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     Value.P3DBackTuD D id x' x := by
   refine ⟨fun S ℓ' α₀ α' τ_p_0 τ_p w hm hcr => ?_, fun _ _ hC P α₀ hl => ?_⟩
@@ -168,7 +168,7 @@ theorem Value.P3DBackTuD.of_slRemoveTuD {big small : Value} (h : Value.SlRemoveT
     Value.P3DBackTuD D id big small := by
   obtain ⟨W, m, vis, ℓ, α, hr, hw⟩ := h
   by_cases hE : (m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes) ∧ ∀ Z, W = Z ++ [.loan] →
-      ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+      ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), Read small Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
   · exact Value.P3DBackTuD.of_slRemove_tuD hr hw hE.1 hE.2
   · refine Env.P3DTransportOpen.residue_TODO (.slRemoveEdge hr hw ?_)
@@ -264,23 +264,23 @@ theorem Env.P3D.shrEnvEnd {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω'
     of the hiding-chain disjunct of `Value.LandedAt`). -/
 theorem Env.P3D.endPhase {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
-    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hP3 : Env.P3D D L Φ Ω)
-    (hgb : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-      DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
+    (hgb : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+      DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
       Env.P3D D L Φ a → Env.P3D D L Φ b)
-    (hCc : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-      DirectReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
+    (hCc : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+      DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
     (hCm : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω_f) (Env.outFrames^[k] Ω')) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
-  have hs : Env.P3D D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) :=
-    hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.killSet Alpha) Ω)
-      (fun _ hα => BC.LftDead.mem hα) Ω)
+  have hs : Env.P3D D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
+    hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+      (fun _ hα => BC.LftDead.dead rfl hα) Ω)
   exact (((hchecked.p3D hgb hCc hs).endLifetimes hmetadata hCm).dropDeadHidden)
 
 end BorrowCheck.LLBCA

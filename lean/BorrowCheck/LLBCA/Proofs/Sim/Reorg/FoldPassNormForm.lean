@@ -31,10 +31,10 @@ namespace BorrowCheck.BC
     kill-step** (`Forgettable.forgetAt_kill`, with constructor fields and if-then-else
     branches). -/
 theorem Forgettable.loanAtFP_kill_nf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
-    ∀ {u R m}, Value.LoanAtFP u R m → ∀ {β : Option LftVar} {p c : Value},
+    ∀ {u R m}, Ty.LoanAtFP u R m → ∀ {β : Option LftVar} {p c : Ty},
       m = .mutBorrow β p c → ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool},
       u.WellFormed D Δ → Forgettable D Δ Γ Α inside u →
-      Subtype D Δ (Γ.kill (LftVar.toFree? β)) ∅ c p := by
+      Subtype D Δ (Γ.killOpt (LftVar.toFree? β)) ∅ c p := by
   intro u R m h
   induction h with
   | nil =>
@@ -47,48 +47,48 @@ theorem Forgettable.loanAtFP_kill_nf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih hm (Value.WellFormed.box_iff.mp hw) hh
+      exact ih hm (Ty.WellFormed.box_iff.mp hw) hh
   | tuple hget _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       have hmem := List.mem_of_getElem? hget
-      exact ih hm (Value.WellFormed.tuple_iff.mp hw _ hmem) (hh _ hmem)
+      exact ih hm (Ty.WellFormed.tuple_iff.mp hw _ hmem) (hh _ hmem)
   | cons hget _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       have hmem := List.mem_of_getElem? hget
-      exact ih hm ((Value.WellFormed.cons_iff.mp hw).2.2 _ hmem) (hh _ hmem)
+      exact ih hm ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hmem) (hh _ hmem)
   | mutBorrow _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih hm (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hh.2
+      exact ih hm (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1 hh.2
   | mutLoan _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih hm (Value.WellFormed.mutLoan_iff.mp hw).1 hh.2.1
+      exact ih hm (Ty.WellFormed.mutLoan_iff.mp hw).1 hh.2.1
   | shrLoan _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih hm (Value.WellFormed.shrLoan_iff.mp hw).1 hh.2.1
+      exact ih hm (Ty.WellFormed.shrLoan_iff.mp hw).1 hh.2.1
   | ite0 _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih hm (Value.WellFormed.ifThenElse_iff.mp hw).2.1 hh.1
+      exact ih hm (Ty.WellFormed.ifThenElse_iff.mp hw).2.1 hh.1
   | ite1 _ ih =>
       intro β p c hm Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih hm (Value.WellFormed.ifThenElse_iff.mp hw).2.2 hh.2
+      exact ih hm (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 hh.2
 
 /-- `SubtypeTF.bot_inv_shape`, if-then-else sources included. -/
 theorem SubtypeTF.bot_inv_nf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v A : Value} (h : SubtypeTF D Δ Γ Α v (.bot A))
+    {v A : Ty} (h : SubtypeTF D Δ Γ Α v (.bot A))
     (hv : v.ForgetShape ∨ ∃ s τ₀ τ₁, v = .ifThenElse s τ₀ τ₁) :
     Forgettable D Δ Γ Α false v ∨
       ∃ β τ, (v = .mutLoan β τ ∨ v = .shrLoan β τ) ∧ SubtypeTF D Δ Γ Α τ (.bot A) := by
@@ -108,10 +108,10 @@ theorem SubtypeTF.bot_inv_nf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
     (Subtype-Bot is a forgettability, `Forgettable.loanAtFP_kill_nf`; the dead or subsumed loans
     peeled by `SubtypeTF.bot_inv` descend). -/
 theorem SubtypeTF.loanAtFP_bot_kill_nf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
-    ∀ {u R m}, Value.LoanAtFP u R m → ∀ {β : Option LftVar} {p c : Value},
-      m = .mutBorrow β p c → ∀ {Γ : LftCtx} {Α : LftSet} {A : Value},
+    ∀ {u R m}, Ty.LoanAtFP u R m → ∀ {β : Option LftVar} {p c : Ty},
+      m = .mutBorrow β p c → ∀ {Γ : LftCtx} {Α : LftSet} {A : Ty},
       u.WellFormed D Δ → SubtypeTF D Δ Γ Α u (.bot A) →
-      Subtype D Δ (Γ.kill (LftVar.toFree? β)) ∅ c p := by
+      Subtype D Δ (Γ.killOpt (LftVar.toFree? β)) ∅ c p := by
   intro u R m h
   induction h with
   | nil =>
@@ -150,7 +150,7 @@ theorem SubtypeTF.loanAtFP_bot_kill_nf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       rcases SubtypeTF.bot_inv_nf hs (.inl trivial) with hf | ⟨_, _, he | he, hτ⟩
       · exact Forgettable.loanAtFP_kill_nf hD (.mutLoan h') hm hw hf
       · cases he
-        exact ih hm (Value.WellFormed.mutLoan_iff.mp hw).1 hτ
+        exact ih hm (Ty.WellFormed.mutLoan_iff.mp hw).1 hτ
       · cases he
   | shrLoan h' ih =>
       intro β p c hm Γ Α A hw hs
@@ -158,7 +158,7 @@ theorem SubtypeTF.loanAtFP_bot_kill_nf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       · exact Forgettable.loanAtFP_kill_nf hD (.shrLoan h') hm hw hf
       · cases he
       · cases he
-        exact ih hm (Value.WellFormed.shrLoan_iff.mp hw).1 hτ
+        exact ih hm (Ty.WellFormed.shrLoan_iff.mp hw).1 hτ
   | ite0 h' _ =>
       intro β p c hm Γ Α A hw hs
       rcases SubtypeTF.bot_inv_nf hs (.inr ⟨_, _, _, rfl⟩) with hf | ⟨_, _, he | he, -⟩
@@ -175,27 +175,27 @@ theorem SubtypeTF.loanAtFP_bot_kill_nf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
 /-- Proof-only (round 56): `m` is reached from the target `t` through the target peels of the
     trans-free subtyping (Subtype-MutableLoan-Right, -SharedLoan-Right, -ReservedLoan-Right,
     -ReservedBorrow-Right). -/
-inductive Value.PeelImageNF : Value → Value → Prop
-  | nil {t : Value} : Value.PeelImageNF t t
-  | mutLoan {α : Option LftVar} {τ m : Value} :
-      Value.PeelImageNF τ m → Value.PeelImageNF (.mutLoan α τ) m
-  | shrLoan {α : Option LftVar} {τ m : Value} :
-      Value.PeelImageNF τ m → Value.PeelImageNF (.shrLoan α τ) m
-  | resLoan {α β : Option LftVar} {τ_p τ_c τ_f m : Value} :
-      Value.PeelImageNF (.mutLoan β τ_f) m → Value.PeelImageNF (.resLoan α τ_p τ_c β τ_f) m
-  | resBorrow {α β : Option LftVar} {τ_p τ_f : Value} :
-      Value.PeelImageNF (.resBorrow α τ_p β τ_f) (.mutBorrow β τ_f τ_p)
+inductive Ty.PeelImageNF : Ty → Ty → Prop
+  | nil {t : Ty} : Ty.PeelImageNF t t
+  | mutLoan {α : Option LftVar} {τ m : Ty} :
+      Ty.PeelImageNF τ m → Ty.PeelImageNF (.mutLoan α τ) m
+  | shrLoan {α : Option LftVar} {τ m : Ty} :
+      Ty.PeelImageNF τ m → Ty.PeelImageNF (.shrLoan α τ) m
+  | resLoan {α β : Option LftVar} {τ_p τ_c τ_f m : Ty} :
+      Ty.PeelImageNF (.mutLoan β τ_f) m → Ty.PeelImageNF (.resLoan α τ_p τ_c β τ_f) m
+  | resBorrow {α β : Option LftVar} {τ_p τ_f : Ty} :
+      Ty.PeelImageNF (.resBorrow α τ_p β τ_f) (.mutBorrow β τ_f τ_p)
 
 /-- **Inversion of a trans-free subtyping at a mutable borrow with view `∅`**: Subtype-Bot or
     -RightForget (a forgettability of the borrow), or, through the target peels, a mutable-borrow
     image (Subtype-Refl or Subtype-MutableBorrow). By induction on the target's size. -/
 theorem SubtypeTF.mutBorrow_none_node_nf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p c : Value} : ∀ (n : Nat) {Α : LftSet} {t : Value}, t.size < n →
+    {p c : Ty} : ∀ (n : Nat) {Α : LftSet} {t : Ty}, t.size < n →
       SubtypeTF D Δ Γ Α (.mutBorrow (none : Option Lifetime) p c) t →
       (∃ (Α' : LftSet) (inside : Bool),
         Forgettable D Δ Γ Α' inside (.mutBorrow (none : Option Lifetime) p c)) ∨
-      ∃ (Α' : LftSet) (β : Option Lifetime) (P' C' : Value),
-        Value.PeelImageNF t (.mutBorrow β P' C') ∧
+      ∃ (Α' : LftSet) (β : Option Lifetime) (P' C' : Ty),
+        Ty.PeelImageNF t (.mutBorrow β P' C') ∧
         SubtypeTF D Δ Γ Α' (.mutBorrow (none : Option Lifetime) p c) (.mutBorrow β P' C') := by
   intro n
   induction n with
@@ -214,28 +214,30 @@ theorem SubtypeTF.mutBorrow_none_node_nf {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | bot h0 _ hf _ _ =>
       subst h0
       exact .inl ⟨Α, false, hf⟩
+  | mutBorrowDeadRight _ _ hf _ _ => exact .inl ⟨Α, false, hf⟩
+  | shrBorrowDeadRight _ _ hf _ => exact .inl ⟨Α, false, hf⟩
   | mutLoanRightForget h0 _ _ hf =>
       subst h0
       exact .inl ⟨Α, true, hf⟩
   | mutLoanRight h0 h1 hτ =>
       subst h0 h1
       have hlt : _ := hn
-      simp only [Value.size] at hlt
+      simp only [Ty.size] at hlt
       rcases ih (by omega) hτ with hf | ⟨Α', β, P', C', him, hm⟩
       · exact .inl hf
       · exact .inr ⟨Α', β, P', C', .mutLoan him, hm⟩
   | shrLoanRight h0 h1 hτ =>
       subst h0 h1
       have hlt : _ := hn
-      simp only [Value.size] at hlt
+      simp only [Ty.size] at hlt
       rcases ih (by omega) hτ with hf | ⟨Α', β, P', C', him, hm⟩
       · exact .inl hf
       · exact .inr ⟨Α', β, P', C', .shrLoan him, hm⟩
   | resLoanRight h1 _ _ _ hτ _ _ =>
       subst h1
       have hlt : _ := hn
-      simp only [Value.size] at hlt
-      rcases ih (by simp only [Value.size]; omega) hτ with hf | ⟨Α', β, P', C', him, hm⟩
+      simp only [Ty.size] at hlt
+      rcases ih (by simp only [Ty.size]; omega) hτ with hf | ⟨Α', β, P', C', him, hm⟩
       · exact .inl hf
       · exact .inr ⟨Α', β, P', C', .resLoan him, hm⟩
   | resBorrowRight h1 hτ _ =>
@@ -262,9 +264,9 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 structure Env.NormImageDeadClauseOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (A : Lifetime → Prop) (i : Nat) (Ω Ω' : Env) : Prop where
   rlPath : ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w f' : Value)
+    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w f' : Value)
     (act : Bool), A α₀ →
     Env.NormStepAt D Δ Γ i Ω Ω' x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P ℓ α₀ (some a) τ_p_0
       τ_p w f' act →
@@ -272,25 +274,25 @@ structure Env.NormImageDeadClauseOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : Lf
     ¬ Ω'.InsideFoldedHidingChain ⟨i, Q ++ .field k :: P⟩ α₀ → α₀ ∈ Ω.hidden →
     (¬ ∃ R', vs[k].SLPathFP P R') → HasType D Δ (Env.hctx Γ.thaw Ω) ∅ w τ_p
   deadClause : ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w f' : Value)
+    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w f' : Value)
     (act : Bool), A α₀ →
     Env.NormStepAt D Δ Γ i Ω Ω' x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P ℓ α₀ (some a) τ_p_0
       τ_p w f' act →
     Ω.curFrame.bindings.length ≤ i → ¬ BC.LftDead (Env.hctx Γ Ω) (some a) →
     ¬ Ω'.InsideFoldedHidingChain ⟨i, Q ++ .field k :: P⟩ α₀ → α₀ ∈ Ω.hidden →
     ∀ (R' : BC.PathElems) (T_d : BC.TypeDecl)
-      (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (t : BC.Value)
-      (Α' Α'' : BC.LftSet) (β : Option Lifetime) (P' C' : BC.Value),
+      (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (t : BC.Ty)
+      (Α' Α'' : BC.LftSet) (β : Option Lifetime) (P' C' : BC.Ty),
     vs[k].SLPathFP P R' → D.HasTypeDecl T T_d →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' (.mutBorrow (none : Option Lifetime) τ_p w.toBC) t →
-    (∀ w' σ', BC.Value.LoanReplaceFP f'.toBC R'
+    (∀ w' σ', BC.Ty.LoanReplaceFP f'.toBC R'
         (.mutBorrow (none : Option Lifetime) τ_p w.toBC) w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' t →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-        (T_d.fieldTypes n αs τs (ηs.map some))[k]) →
-    BC.Value.PeelImageNF t (.mutBorrow β P' C') →
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) →
+    BC.Ty.PeelImageNF t (.mutBorrow β P' C') →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α'' (.mutBorrow (none : Option Lifetime) τ_p w.toBC)
       (.mutBorrow β P' C') →
     C' ≠ P' → BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ C' P'
@@ -338,11 +340,11 @@ theorem Env.NormNewFormLive.of_residue {Γ : LftCtx} {A : Lifetime → Prop} {i 
         rw [Value.toBC, Value.toBC]
         exact BC.SubtypeTF.mutBorrow_none_le_dead (hact h) hcwf.2.2.2.2)
       hwff hrc hwP hrf.loanSet_subset fun _ _ =>
-        .mutBorrow rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl) (.refl rfl)
+        .mutBorrow rfl rfl (BC.LftLe.deadLe (.emptyDead rfl)) (.reflOld rfl) (.refl rfl)
   have hnwf : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) := by
     obtain ⟨-, h2⟩ := hcwf
-    exact ⟨BC.LftLe.deadLe .empty, h2⟩
+    exact ⟨BC.LftLe.deadLe (.emptyDead rfl), h2⟩
   have hwff' : f'.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
     hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD hsubf) hnwf
   have hfwf : f'.toBC.WellFormed D Δ.toBC := (hwff'.weak hD).toBCWF
@@ -350,20 +352,20 @@ theorem Env.NormNewFormLive.of_residue {Γ : LftCtx} {A : Lifetime → Prop} {i 
   have hsl' : f'.SLPathFP P R' := hsl.write_keep hwP
   have hrN : Read f' P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := hwP.readback
   have hnode : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC =
-      BC.Value.mutBorrow (none : Option Lifetime) τ_p w.toBC := by
+      BC.Ty.mutBorrow (none : Option Lifetime) τ_p w.toBC := by
     rw [Value.toBC]
   have hst := hsl'.read_toBC hrN
   rw [hnode] at hst
-  have hwN : (BC.Value.mutBorrow (none : Option Lifetime) τ_p w.toBC).WellFormed D Δ.toBC :=
+  have hwN : (BC.Ty.mutBorrow (none : Option Lifetime) τ_p w.toBC).WellFormed D Δ.toBC :=
     hst.wellFormed hfwf
   obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -, -, -, -⟩ := hwfK
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-  have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   have hreTF := (hre T_d hT hk').toTransFree hD hfwf
   have hkn : ∀ {Γ' : LftCtx}, BC.Subtype D Δ.toBC
-      (Γ'.kill (BC.LftVar.toFree? ((none : Option Lifetime) : Option BC.LftVar))) ∅ w.toBC τ_p →
+      (Γ'.killOpt (BC.LftVar.toFree? ((none : Option Lifetime) : Option BC.LftVar))) ∅ w.toBC τ_p →
       BC.Subtype D Δ.toBC Γ' ∅ w.toBC τ_p := fun h => by
-    simpa [BC.LftVar.toFree?, BC.LftVar.ofOpt, BC.LftCtx.kill] using h
+    simpa [BC.LftVar.toFree?, BC.LftVar.ofOpt, BC.LftCtx.killOpt] using h
   rcases BC.SubtypeTF.fieldDesc_fwv _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _) hst hfwf
       hreTF with ⟨t, Α', hts, hreb⟩ | ⟨P₁, P₂, u₁, t, Α', hPe, hst₁, hj, -⟩
   · rcases BC.SubtypeTF.mutBorrow_none_node_nf _ (Nat.lt_succ_self _) hts with
@@ -378,7 +380,7 @@ theorem Env.NormNewFormLive.of_residue {Γ : LftCtx} {A : Lifetime → Prop} {i 
     exact BC.Subtype.trans (BC.Subtype.trans hc hdc) hp
   · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsl' hPe
     obtain ⟨N, hrN₁, hR₂⟩ := hrN.split
-    cases BC.Value.LoanAtFP.det_fwv hst₁ (hs₁.read_toBC hrN₁)
+    cases BC.Ty.LoanAtFP.det_fwv hst₁ (hs₁.read_toBC hrN₁)
     have hst₂ := (hrest hrN₁).read_toBC hR₂
     rw [hnode] at hst₂
     have hwN₁ : N.toBC.WellFormed D Δ.toBC := hst₁.wellFormed hfwf

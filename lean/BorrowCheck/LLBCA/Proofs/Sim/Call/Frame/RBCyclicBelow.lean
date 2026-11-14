@@ -31,20 +31,20 @@ def Value.OpaqueRB (x : Value) : Prop :=
     ∀ T n αs τs vs ηs ζ φ, x ≠ .adt T n false αs τs vs ηs ζ φ
 
 theorem Value.opaqueRB_cyclicResLoan {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value} :
+    {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value} :
     (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v).OpaqueRB :=
   ⟨fun _ _ h => by simp [Value.VisibleAlong] at h,
     fun _ _ h => by simp [Value.VisibleAlongUpToFolded] at h, fun _ _ _ _ _ _ _ _ h => by cases h⟩
 
-theorem Value.opaqueRB_activatedResLoan {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {v : Value} :
+theorem Value.opaqueRB_activatedResLoan {α : Option Lifetime} {τ_p τ_c : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {v : Value} :
     (Value.activatedResLoan α τ_p τ_c β τ_f v).OpaqueRB :=
   ⟨fun _ _ h => by simp [Value.VisibleAlong] at h,
     fun _ _ h => by simp [Value.VisibleAlongUpToFolded] at h, fun _ _ _ _ _ _ _ _ h => by cases h⟩
 
 theorem Value.opaqueRB_resLoan_false {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {v : Value} {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value} :
+    {τ_p : BC.Ty} {v : Value} {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime}
+    {τ_f : BC.Ty} {τs : List BC.Ty} :
     (Value.resLoan false ℓ α₀ α τ_p v vis β₀ β τ_f τs).OpaqueRB :=
   ⟨fun _ _ h => by simp [Value.VisibleAlong] at h,
     fun _ _ h => by simp [Value.VisibleAlongUpToFolded] at h, fun _ _ _ _ _ _ _ _ h => by cases h⟩
@@ -63,7 +63,7 @@ theorem Value.OpaqueRB.not_visibleAlongUpToFolded {root x : Value} {A : PathElem
     shape of `Env.InsideFoldedNotHiding` and of the folded BC headers. -/
 theorem Value.OpaqueRB.not_foldedSees {root x : Value} {A : PathElems} (hr : Read root A x)
     (hx : x.OpaqueRB) {e : PathElem} {Y Pf S : PathElems} {k : Nat} {T : String} {n : Nat}
-    {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {υ : Value} (hP : A ++ e :: Y = Pf ++ .field k :: S)
     (hvf : root.VisibleAlongUpToFolded Pf) (hrf : Read root Pf (.adt T n false αs τs υs ηs ζ φ))
     (hυ : υs[k]? = some υ) (hvs : υ.VisibleAlong S) : False := by
@@ -136,7 +136,7 @@ theorem Env.OpaqueRB.bcHeaderless {E : Env} {p : Nat} {A : PathElems} {x : Value
 theorem Value.mb_below_loanChild {u c : Value} (hc : u.childAt .loan = some c)
     (hno : ∀ e, e ≠ .loan → u.childAt e = none)
     (hu : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) {S : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Read u S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ T, S = .loan :: T ∧ Read c T (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
   cases S with
@@ -154,8 +154,8 @@ theorem Value.mb_below_loanChild {u c : Value} (hc : u.childAt .loan = some c)
 /-- The cyclic loan of ReservedBorrow-Cyclic, possibly under a fake loan: its mutable borrows
     lie below it. -/
 theorem Value.cycInner_subjects {b : Bool} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value} {S : PathElems}
-    {ℓ' : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value} {S : PathElems}
+    {ℓ' : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Read (if b = true then Value.fakeMutLoan none (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v)
       else .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) S (.mutBorrow ℓ' α₀ α τ_p_0 τ_p w)) :
     ∃ T, S = (if b = true then [.loan] else []) ++ .loan :: T := by
@@ -190,10 +190,10 @@ theorem Value.cycInner_read {b : Bool} {c : Value} :
   | false => exact .base rfl rfl
 
 /-- The converted reserved borrow holds no mutable borrow. -/
-theorem Value.rbConv_noMB {res_b : Bool} {α_b : Lifetime} {τ_p_b : BC.Value}
-    {τ_s_b : List BC.Value} {β_b : Option Lifetime} {τ_f_b_0 τ_f_b : BC.Value} {ℓ : LoanId}
+theorem Value.rbConv_noMB {res_b : Bool} {α_b : Lifetime} {τ_p_b : BC.Ty}
+    {τ_s_b : List BC.Ty} {β_b : Option Lifetime} {τ_f_b_0 τ_f_b : BC.Ty} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ : Lifetime} (U : PathElems) (ℓ' : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value) :
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) :
     ¬ Read (if res_b = true then
         .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
           (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p_b τ_s_b)
@@ -226,8 +226,8 @@ theorem Value.rbConv_noMB {res_b : Bool} {α_b : Lifetime} {τ_p_b : BC.Value}
       exact hcrb U
 
 /-- The converted reserved borrow has the reserved borrow's BC view. -/
-theorem Value.rbConv_toBC {res_b : Bool} {α₀ α_b : Lifetime} {τ_p_b : BC.Value}
-    {τ_s_b : List BC.Value} {β₀ : Lifetime} {β_b : Option Lifetime} {τ_f_b_0 τ_f_b : BC.Value}
+theorem Value.rbConv_toBC {res_b : Bool} {α₀ α_b : Lifetime} {τ_p_b : BC.Ty}
+    {τ_s_b : List BC.Ty} {β₀ : Lifetime} {β_b : Option Lifetime} {τ_f_b_0 τ_f_b : BC.Ty}
     {ℓ : LoanId} {Α_c : BC.LftSet} :
     (if res_b = true then
         Value.activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
@@ -253,19 +253,19 @@ structure Env.RBCyclicShape (E E' : Env) (π' : Path) (rl nv c v_c v'_c x y : Va
   cycOpaque : c.OpaqueRB
   cycChild : c.childAt .loan = some v'_c
   subjects : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value), Read nv S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (τ_p_0 τ_p : BC.Ty) (w : Value), Read nv S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     ∃ T, S = Lc ++ .loan :: T
   conv : Write v_c Pi_b x v'_c
   convRead : Read v_c Pi_b y
   convBC : x.toBC = y.toBC
   convNoMB : ∀ (U : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value), ¬ Read x U (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read x U (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
 
 /-- **A subject below a ReservedBorrow-Cyclic write is the source's**, below the reserved loan,
     with a BC-equal content. -/
 theorem Env.RBCyclicShape.back {E E' : Env} {π' : Path} {rl nv c v_c v'_c x y : Value}
     {Lc Pi_b : PathElems} (h : Env.RBCyclicShape E E' π' rl nv c v_c v'_c x y Lc Pi_b)
-    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hS : EnvRead E' (π' ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ T w₀, S = Lc ++ .loan :: T ∧
       EnvRead E ⟨π'.pos, π'.projs ++ .loan :: T⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧
@@ -293,7 +293,7 @@ theorem Env.RBCyclicShape.back {E E' : Env} {π' : Path} {rl nv c v_c v'_c x y :
       exact hoU
     obtain ⟨w₀, rfl⟩ := Write.mutBorrow_fwd_tuD (Write.reverse_tuD hwo hy) hne
     have hbc := Write.toBC_congr hwo hy h.convBC
-    simp only [Value.toBC, BC.Value.mutBorrow.injEq] at hbc
+    simp only [Value.toBC, BC.Ty.mutBorrow.injEq] at hbc
     exact ⟨T, w₀, rfl, hsrc hold, hbc.2.2⟩
 
 namespace Call
@@ -303,7 +303,7 @@ namespace Call
 theorem Env.ContainerLive.rbCyclicDead_tuD {Ξ : BC.LftCtx} {F : Finset Lifetime} {X : List Lifetime}
     {E E' : Env} {π' : Path} {rl nv c v_c v'_c x y : Value} {Lc Pi_b : PathElems}
     (h : Env.RBCyclicShape E E' π' rl nv c v_c v'_c x y Lc Pi_b)
-    (hdead : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hdead : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead E' (π' ++ S) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → ¬ E'.VisiblePath (π' ++ S) →
       E'.OutsideCurFrame (π' ++ S) → α₀ ∈ F → HasType D Δ (Ξ.thaw.extend X []) ∅ w τ_p) :
     Env.ContainerLive D Δ Ξ F X (fun _ => False) E' π' := by

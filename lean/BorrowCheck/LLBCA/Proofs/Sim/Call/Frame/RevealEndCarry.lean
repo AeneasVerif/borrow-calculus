@@ -649,7 +649,7 @@ theorem EnvWrite.subtype_at {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {G : BC.LftCtx}
 /-- The loan side of ReorgEnd-ReservedBorrow-Activate keeps the hard initial lifetimes of the
     reserved loan. -/
 theorem Value.resActivate_loan_hardAll {res_l vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value} :
+    {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Ty} {τ_s_l : List BC.Ty} {v_c : Value} :
     (if res_l then
         Value.activatedResLoan α_l τ_p_l v_c.toBC β_l (latestFuture τ_f_l τ_s_l)
           (if vis && β_l.isNone then
@@ -716,8 +716,8 @@ theorem _root_.BorrowCheck.LLBCA.Value.HardInFree.of_children {K : Finset Lifeti
 /-- The loan side of ReorgEnd-ReservedBorrow-Cyclic keeps, along forget-free paths, the hard
     initial lifetimes of the reserved loan (the cyclic reserved loan is a forgettability source). -/
 theorem Value.resCyclic_loan_hardInFree {res_l vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Value}
-    {τ_s_l : List BC.Value} {v_c v'_c : Value} :
+    {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Ty}
+    {τ_s_l : List BC.Ty} {v_c v'_c : Value} :
     (if res_l then
         Value.activatedResLoan α_l τ_p_l v'_c.toBC β_l (latestFuture τ_f_l τ_s_l)
           (if vis && β_l.isNone then

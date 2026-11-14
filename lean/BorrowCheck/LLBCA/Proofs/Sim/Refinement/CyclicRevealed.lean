@@ -65,6 +65,22 @@ theorem CyclicRepr.forgetSourceAt_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           cases d with
           | none => simp [CyclicReprOpt] at hd
           | some d => cases e <;> simp_all [Value.forgetSourceAt]
+  | deadMutBorrow _ _ _ _ _ o =>
+      obtain ⟨d, rfl, hd⟩ := h.invert
+      cases o with
+      | none => cases e with | _ => rfl
+      | some c =>
+          cases d with
+          | none => simp [CyclicReprOpt] at hd
+          | some d => cases e with | _ => simp_all [Value.forgetSourceAt]
+  | deadShrBorrow _ _ _ o =>
+      obtain ⟨d, rfl, hd⟩ := h.invert
+      cases o with
+      | none => cases e with | _ => rfl
+      | some c =>
+          cases d with
+          | none => simp [CyclicReprOpt] at hd
+          | some d => cases e with | _ => simp_all [Value.forgetSourceAt]
   | resLoan res =>
       obtain ⟨d, ts', rfl, -, -⟩ := h.invert
       cases res <;> cases e <;> simp_all [Value.forgetSourceAt]
@@ -282,7 +298,7 @@ theorem Value.IsContentContainer.forgettable_child {D : BC.DeclCtx} {Δ : TyVarC
                   obtain ⟨αs, θ₀⟩ := hdr
                   simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
                     at hlen hty
-                  have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+                  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
                   have hfield := hty trivial k hk hk'
                   simp only [Value.toBC, BC.ForgetHead] at hh
                   have hft := hh T_d hT n (ηs.map some) _
@@ -292,7 +308,7 @@ theorem Value.IsContentContainer.forgettable_child {D : BC.DeclCtx} {Δ : TyVarC
                       rw [coeLft_eq_map, hαs]
                       exact List.getElem_mem hk')
                   have hft' : BC.Forgettable D Δ.toBC Γ Αw true
-                      (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+                      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
                     cases inside with
                     | false => exact (hft.to_inside (inside := true)).change_alpha_inside
                     | true => exact hft.change_alpha_inside

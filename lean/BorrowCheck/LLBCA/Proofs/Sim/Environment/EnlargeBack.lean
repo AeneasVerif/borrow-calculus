@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets
 public import BorrowCheck.LLBCA.Proofs.ReadWriteSelf
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -92,13 +93,13 @@ theorem Env.ReadsBack.trans {Ω₂ Ω₁ Ω : Env} (h₂ : Env.ReadsBack Ω₂ �
 /-- The two halves of every cyclic pair store the same set. -/
 def Env.CyclicSetsAgree (Ω : Env) : Prop :=
   (∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value}
+      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty}
       {v_c : Value},
     EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_l α τ_f τs) →
     EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) → Α_l = Α_b) ∧
   (∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
       {β₀ β₀' β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b_0 τ_f_b τ_p τ_s_b) → Α_l = Α_b)
 
@@ -120,8 +121,8 @@ theorem Value.loanId_eraseCyclicSets (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _
-  | .deadShrBorrow _ _ _ | .bot none _
+  | .adt .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .bot none _
   | .bot (some _) _ | .fnPtr .. => rfl
 
 theorem Value.mutBorrowId_eraseCyclicSets (v : Value) :
@@ -131,8 +132,8 @@ theorem Value.mutBorrowId_eraseCyclicSets (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _
-  | .deadShrBorrow _ _ _ | .bot none _
+  | .adt .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .bot none _
   | .bot (some _) _ | .fnPtr .. => rfl
 
 theorem Env.ReadsBack.loansUnique {Ω' Ω : Env} (hb : Env.ReadsBack Ω' Ω)
@@ -348,8 +349,9 @@ theorem Value.eq_var_of_eraseCyclicSets {v : Value} {name : String} {w : Value}
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
-  | .deadShrBorrow _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp only [Value.eraseCyclicSets, reduceCtorEq] at h
 
@@ -358,12 +360,12 @@ theorem Value.eq_var_of_eraseCyclicSets {v : Value} {name : String} {w : Value}
 theorem Value.ClosedCycles.of_eraseCyclicSets {v v' : Value} (hc : v.ClosedCycles)
     (he : v'.eraseCyclicSets = v.eraseCyclicSets)
     (hm : ∀ {Q Q_b : PathElems} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
-      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v_c : Value},
+      {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty} {v_c : Value},
       Read v' Q (.cyclicMutLoan vis ℓ Α_l α τ_f τs) →
       Read v' Q_b (.cyclicMutBorrow ℓ Α_b β τ_p_0 τ_p τ_c_0 τ_c v_c) → Α_l = Α_b)
     (hr : ∀ {Q Q_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_l Α_b : BC.LftSet}
       {β₀ β₀' β_l : Lifetime} {β_b : Option Lifetime}
-      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+      {τ_f_b_0 τ_f_l τ_f_b τ_p : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c : Value},
       Read v' Q_l (.cyclicResLoan vis ℓ Α_l β₀ β_l τ_f_l τ_s_l v_c) →
       Read v' Q (.cyclicResBorrow ℓ Α_b β₀' β_b τ_f_b_0 τ_f_b τ_p τ_s_b) → Α_l = Α_b) :
     v'.ClosedCycles := by
@@ -435,8 +437,8 @@ mutual
 /-- `Value.Frozen` ignores the stored cyclic sets. -/
 theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
     ∀ (v : Value), v.eraseCyclicSets.Frozen Γ ↔ v.Frozen Γ
-  | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .deadMutBorrow _ _ _ _ _
-  | .deadShrBorrow _ _ _ | .bot none _ | .fnPtr .. => Iff.rfl
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .deadMutBorrow _ _ _ _ _ none
+  | .deadShrBorrow _ _ _ none | .bot none _ | .fnPtr .. => Iff.rfl
   | .cyclicMutLoan .. | .cyclicResBorrow .. => Iff.rfl
   | .var _ w | .box w | .bot (some w) _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen]
@@ -450,7 +452,8 @@ theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
   | .virtualMutLoan _ _ w _ _ | .fakeMutLoan _ w | .shrLoan _ _ _ w
   | .activatedResBorrow _ _ _ _ w
   | .resLoan _ _ _ _ _ w _ _ _ _ _ | .activatedResLoan _ _ _ _ _ w
-  | .cyclicResLoan _ _ _ _ _ _ _ w | .ifThenElse _ _ w _ _ => by
+  | .cyclicResLoan _ _ _ _ _ _ _ w | .ifThenElse _ _ w _ _
+  | .deadMutBorrow _ _ _ _ _ (some w) | .deadShrBorrow _ _ _ (some w) => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Value.frozen_eraseCyclicSets w]
 
 theorem Values.frozen_eraseCyclicSets {Γ : BC.LftCtx} :

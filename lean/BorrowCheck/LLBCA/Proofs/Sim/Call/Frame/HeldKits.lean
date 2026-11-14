@@ -252,7 +252,7 @@ theorem Env.outer_of_outFrames_tuD {E E' : Env} (h : E'.outFrames = E.outFrames)
     Nat.add_sub_cancel, Nat.add_sub_cancel, ← Env.outFrames_bindings, ← Env.outFrames_bindings, h]
 
 /-- A real `⊥` owns no landing subject. -/
-theorem Value.not_loanAt_botNone_tuD {τ : BC.Value} (P : PathElems) (α₀ : Lifetime) :
+theorem Value.not_loanAt_botNone_tuD {τ : BC.Ty} (P : PathElems) (α₀ : Lifetime) :
     ¬ (Value.bot none τ).LandSubjectAt P α₀ := by
   intro h
   obtain ⟨n, hn, hl⟩ := Value.LandSubjectAt.split_tuD h
@@ -274,7 +274,7 @@ theorem Value.not_loanAt_botNone_tuD {τ : BC.Value} (P : PathElems) (α₀ : Li
 
 /-- **The move of a current-frame binding out to a held value** (its binding a real `⊥`) keeps the
     named bindings. -/
-theorem Env.SameNamedTuD.moveOut_tuD {Ω : Env} {i : Nat} {out : Value} {τ : BC.Value}
+theorem Env.SameNamedTuD.moveOut_tuD {Ω : Env} {i : Nat} {out : Value} {τ : BC.Ty}
     (hi : i < Ω.curFrame.bindings.length) :
     Env.SameNamedTuD (Env.consAnonList [] Ω)
       (Env.consAnonList [out] (Ω.update i (.bot none τ))) := by
@@ -303,7 +303,7 @@ theorem Env.SameNamedTuD.moveOut_tuD {Ω : Env} {i : Nat} {out : Value} {τ : BC
 
 /-- **The free of a box at a current-frame place** (a real `⊥` written there, the content pushed)
     keeps the named bindings. -/
-theorem Env.SameNamedTuD.freeWrite_tuD {Ω Ω₁ : Env} {π : Path} {u v : Value} {τ : BC.Value}
+theorem Env.SameNamedTuD.freeWrite_tuD {Ω Ω₁ : Env} {π : Path} {u v : Value} {τ : BC.Ty}
     (hr : EnvRead Ω π u) (hw : EnvWrite Ω π (.bot none τ) Ω₁)
     (hi : π.pos < Ω.curFrame.bindings.length) :
     Env.SameNamedTuD (Env.consAnonList [] Ω) (Env.consAnonList [v] Ω₁) := by

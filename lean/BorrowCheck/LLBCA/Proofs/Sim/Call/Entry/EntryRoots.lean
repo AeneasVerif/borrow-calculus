@@ -84,7 +84,7 @@ theorem entry_reads {Ω Ω' : Env} {locals args rest : List Value} {out : Value}
           exact hlookup
         · exact congrArg (fun j => (⟨j, π.projs⟩ : Path)) hi
 
-private theorem read_bot_none {τ : BC.Value} {P : PathElems} {v : Value}
+private theorem read_bot_none {τ : BC.Ty} {P : PathElems} {v : Value}
     (hr : Read (.bot none τ) P v) : v = .bot none τ := by
   cases hr with
   | base hp hv => exact hv
@@ -96,6 +96,8 @@ private theorem read_bot_none {τ : BC.Value} {P : PathElems} {v : Value}
   | virtualMutLoan hv => cases hv
   | fakeMutLoan hv => cases hv
   | bot hv => cases hv
+  | deadMutBorrow hv => cases hv
+  | deadShrBorrow hv => cases hv
   | shrLoan hv => cases hv
   | activatedResBorrow hv => cases hv
   | resLoan hv => cases hv

@@ -119,7 +119,7 @@ theorem Env.CallerKillStepsV.endRel {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Env.CallerKillStepsV D Δ P K Ω) (hend : Env.EndRel D Ξ Ω Ω')
     (hdead : ∀ a, BC.LftDead Ξ (some a) → BC.LftDead K (some a))
     (hsrc : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       w.noLifetimeFor Ξ ∧ w.toBC.WellFormed D Δ.toBC ∧ τ_p.WellFormed D Δ.toBC) :
     Env.CallerKillStepsV D Δ P K Ω' := by
   intro π_b ℓ α₀ a τ_p_0 τ_p w' hr hnv hout hP
@@ -133,7 +133,7 @@ theorem Env.CallerKillStepsV.endRel {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hnone, hwc, hwp⟩ := hsrc π_b ℓ α₀ (some a) σ_p_0 σ_p w hsrc'
   have hctx := BC.EndCtx.of_dead (K := K) hdead
   have hendw := hendc.toBC_of_noLifetimeFor hnone
-  have hk : BC.Ctx.Le (K.kill (Ξ.endLft (some a))) (K.kill (some a)) := by
+  have hk : BC.Ctx.Le (K.killOpt (Ξ.endLft (some a))) (K.killOpt (some a)) := by
     by_cases hd : BC.LftDead Ξ (some a)
     · rw [show Ξ.endLft (some a) = none from if_pos hd]
       exact BC.Ctx.Le.kill_self K (some a)
@@ -311,24 +311,24 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
 theorem Env.TrackedUncrossable.endPhase_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hL : ∀ k, L k ⊆ Γ.frozen) :
     Env.TrackedUncrossable D L Φ Ω ∧
-      (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-          (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-        DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
+      (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+          (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+        DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
         Env.TrackedUncrossable D L Φ a → Env.TrackedUncrossable D L Φ b) ∧
-      (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-          (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-        DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
+      (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+          (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+        DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
         Env.P3D D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) a →
-        Env.DyingOuterLanded D (Env.hctx (Γ.killSet Alpha) Ω) a →
+        Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) a →
         Env.TrackedUncrossableD D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) b) ∧
-      (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-          (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-        DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
+      (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+          (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+        DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
         ∀ k, DirectReorgEnd.GiveBackCrossAt a b k →
           Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)) ∧
       Env.TrackedUncrossableD D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω := by
@@ -342,17 +342,17 @@ theorem Env.TrackedUncrossable.endPhase_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 theorem Env.TrackedUncrossable.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hL : ∀ k, L k ⊆ Γ.frozen) :
     Env.TrackedUncrossable D L Φ Ω'.dropDeadHidden := by
   obtain ⟨hP3, hgb, -⟩ :=
     Env.TrackedUncrossable.endPhase_TODO hinv hgroup hchecked hmetadata hL
   have hs : Env.TrackedUncrossable D L Φ
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) :=
-    hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.killSet Alpha) Ω)
-      (fun _ hα => BC.LftDead.mem hα) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
+    hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+      (fun _ hα => BC.LftDead.dead rfl hα) Ω)
   exact ((hchecked.trackedUncrossable hgb hs).endLifetimes hmetadata).dropDeadHidden
 
 /-- Actual lifetime-ending realization with caller-image preservation. The BC view and the
@@ -368,14 +368,14 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
+      (Env.hctx (Γ.kill Alpha) Ω) Ω)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hX : ∀ E, Env.EndPinsExitCarry D Δ Γ₀ Γ.frozen (Γ.endLifetimes Alpha) E)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω)
-    (hdying : Env.DyingLoansIfHard D Δ (Γ.killSet Alpha) Ω) :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.kill Alpha) Ω)
+    (hdying : Env.DyingLoansIfHard D Δ (Γ.kill Alpha) Ω) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -404,7 +404,7 @@ theorem reorganization_endLifetimes_caller_framed_of
       · exact (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl (hgroup.frozen_live h))
       · exact (BC.LftCtx.extend_nil_live _ _ a).2
           (Or.inr (List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω_f h))))
-  have hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω' :=
+  have hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω' :=
     Env.EndLifetimes.iff_extend.mpr hmetadata'
   have hto' : Ω'.toBC = Ω_r := by
     simpa only [Env.toBC, hcur] using htom
@@ -412,9 +412,9 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   obtain ⟨hf', hp'⟩ := hinv.outerFrozenPinned_exit hgroup hsteps hnone hmetadata
-  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
-      BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
-    fun _ hα => BC.LftDead.mem hα
+  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α →
+      BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some α) :=
+    fun _ hα => BC.LftDead.dead rfl hα
   /- The post-phase walk (`Env.postPhaseWalk_kit`, round 40; its termination rests on w3's
      `Env.postWalk_progress_TODO`, with P3D at every state of the walk: at its start part (iii) of
      `Env.TrackedUncrossable.endPhase_TODO` (`Env.P3D.endPhase`'s conclusion), and
@@ -431,7 +431,7 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hacyc' : Ω'.BorrowDepAcyclic := hmetadata.borrowDepAcyclic hif.borrowDepAcyclic
   have hvf' : Env.VarPayloadsFrozen (Γ.endLifetimes Alpha) Ω' :=
     Env.VarPayloadsFrozen.mono hv' (fun a ha => by
-      change a ∈ (Γ.killSet Alpha).frozen
+      change a ∈ (Γ.kill Alpha).frozen
       rw [hgroup.killSet_frozen]
       exact hf ha)
   obtain ⟨-, -, hgbTU, hCg, hTU₀⟩ :=
@@ -498,15 +498,16 @@ theorem reorganization_endLifetimes_caller_framed_of
       Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω_w := by
     intro L Φ hL hΦ hP3
     have hwff : ∀ p ∈ Ω_f.bindings,
-        p.2.WellFormed D Δ (Env.hctx (Γ.killSet Alpha) Ω_f) ∅ true :=
+        p.2.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω_f) ∅ true :=
       hif.wellFormed.bindingsWf
     have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf.not_live
-    have hctx : Env.KillCarry D Δ L Φ Γ Ω (Γ.killSet Alpha) Ω :=
+    have hctx : Env.KillCarry D Δ L Φ Γ Ω (Γ.kill Alpha) Ω :=
       Env.KillCarry.of_ctxLe (BC.Ctx.Le.killSet_self Γ Alpha) hX
         fun x hx hl => by
           cases (BC.Ctx.Le.killSet_self Γ Alpha).2 x (hX x hx) with
-          | mem hn => exact hn hl
+          | emptyDead hα_eq => cases hα_eq
+          | dead hα_eq hn => cases hα_eq; exact hn hl
     exact ((hctx.trans (hkf Φ hΦ L)).trans
       (Env.KillCarry.endLifetimes hD hwff hnone hmetadata fun k _ ha =>
         hgroup.frozen_live (hL k ha))).trans

@@ -41,7 +41,7 @@ keeps the arrivals' end condition and the walk's termination scheme. -/
     is not a pin path. -/
 def Env.WrapDoneArrivals (D : BC.DeclCtx) (Γ Γ' : BC.LftCtx) (Ω₀ Ω : Env) : Prop :=
   ∀ (π_b : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value),
+    (τ_p_0 τ_p : BC.Ty) (w : Value),
     Ω.OutsideCurFrame π_b → Ω.bindings[π_b.pos]? = some (.named x, root) →
     Read root π_b.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → root.PinAlong π_b.projs →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ' Ω → α₀ ∉ Env.frz Γ Ω₀ →
@@ -83,7 +83,7 @@ theorem Env.walk_of_progressLex {α : Type} {r : α → α → Prop} {I Done : �
     `Env.WrapDoneArrivals`): the trigger of the arrivals' OWRAP (design v17 R16.2). -/
 def Env.WrapArrivalTrigger (D : BC.DeclCtx) (Γ Γ' : BC.LftCtx) (Ω₀ Ω : Env) : Prop :=
   ∃ (π_b : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value),
+    (τ_p_0 τ_p : BC.Ty) (w : Value),
     Ω.OutsideCurFrame π_b ∧ Ω.bindings[π_b.pos]? = some (.named x, root) ∧
     Read root π_b.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ root.PinAlong π_b.projs ∧
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ' Ω ∧ α₀ ∉ Env.frz Γ Ω₀ ∧

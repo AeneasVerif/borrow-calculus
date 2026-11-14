@@ -49,7 +49,7 @@ theorem CurrentViewSpine.write_toBC_subtype
           have ih := CurrentViewSpine.write_toBC_subtype hleaf T hs hw'
           intro Α
           simp only [Value.toBC]
-          exact BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.refl rfl) (BC.SubtypeM.refl rfl) (ih _)
+          exact BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.reflOld rfl) (BC.SubtypeM.reflOld rfl) (ih _)
       | @shrLoan _ _ _ _ _ vis ℓ α _ _ hv hP hout hw' =>
           subst hv hout
           cases hP
@@ -58,7 +58,7 @@ theorem CurrentViewSpine.write_toBC_subtype
           | true =>
               intro Α
               simp only [Value.toBC]
-              exact BC.SubtypeM.shrLoan rfl rfl (BC.LftLe.refl rfl) (ih _)
+              exact BC.SubtypeM.shrLoan rfl rfl (BC.LftLe.reflOld rfl) (ih _)
           | false => simpa [Value.toBC] using ih
       | fakeMutLoan hv hP hout hw' =>
           subst hv hout
@@ -66,7 +66,7 @@ theorem CurrentViewSpine.write_toBC_subtype
           have ih := CurrentViewSpine.write_toBC_subtype hleaf T hs.2 hw'
           intro Α
           simp only [Value.toBC]
-          exact BC.SubtypeM.mutLoan rfl rfl (BC.LftLe.refl rfl) (ih Α)
+          exact BC.SubtypeM.mutLoan rfl rfl (BC.LftLe.reflOld rfl) (ih Α)
       | @fieldTuple _ _ _ v_i v_i' vs i _ _ hv hi hP hout hw' =>
           subst hv hout
           cases hP
@@ -84,7 +84,7 @@ theorem CurrentViewSpine.write_toBC_subtype
           split_ifs with hji
           · subst hji
             exact ih Α
-          · exact BC.SubtypeM.refl rfl
+          · exact BC.SubtypeM.reflOld rfl
       | @fieldAdt _ _ _ υ_f υ' T₀ n cons αs? τs υs ηs ζ φ f _ _ hv hi hP hout hw' =>
           subst hv hout
           cases hP
@@ -102,12 +102,12 @@ theorem CurrentViewSpine.write_toBC_subtype
               refine BC.SubtypeM.cons (τs := τs) (τs' := τs)
                 (υs := (υs.set f υ').map Value.toBC) (υs' := υs.map Value.toBC)
                 rfl rfl rfl
-                (fun j hj => BC.Compat.refl rfl) (by simp) fun k hk => ?_
+                (fun j hj => BC.Compat.reflOld rfl) (by simp) fun k hk => ?_
               simp only [List.getElem_map, List.getElem_set]
               split_ifs with hkf
               · subst hkf
                 exact ih Α
-              · exact BC.SubtypeM.refl rfl
+              · exact BC.SubtypeM.reflOld rfl
       | _ => simp_all [CurrentViewSpine]
 
 /-- Along a current-view spine, the BC view of a node is a mutable borrow before a leaf write iff
@@ -117,7 +117,7 @@ theorem CurrentViewSpine.write_mutBorrow_views
     (hleaf : ∀ Α, BC.Subtype D Δ.toBC K Α nt.toBC old.toBC)
     (hnt : ∀ β P C, nt.toBC ≠ .mutBorrow β P C) (hold : ∀ β P C, old.toBC ≠ .mutBorrow β P C) :
     ∀ (T : PathElems) {r r' : Value}, CurrentViewSpine Γs r T old → Write r T nt r' →
-      ∀ (β : Option Lifetime) (P : BC.Value),
+      ∀ (β : Option Lifetime) (P : BC.Ty),
       ((∃ C', r'.toBC = .mutBorrow β P C') ↔ (∃ C, r.toBC = .mutBorrow β P C)) ∧
       ∀ C' C, r'.toBC = .mutBorrow β P C' → r.toBC = .mutBorrow β P C →
         ∀ Α, BC.Subtype D Δ.toBC K Α C' C
@@ -142,7 +142,7 @@ theorem CurrentViewSpine.write_mutBorrow_views
           cases hP
           have hsub := CurrentViewSpine.write_toBC_subtype hleaf T hs hw'
           refine ⟨by simp [Value.toBC], fun C' C h' h => ?_⟩
-          simp only [Value.toBC, BC.Value.mutBorrow.injEq] at h' h
+          simp only [Value.toBC, BC.Ty.mutBorrow.injEq] at h' h
           obtain ⟨-, -, rfl⟩ := h'
           obtain ⟨-, -, rfl⟩ := h
           exact hsub
@@ -201,30 +201,30 @@ theorem CurrentViewSpine.leaf_toBC_lifetimes_subset {Γ : BC.LftCtx} {w : Value}
       match v, e, h with
       | .box v, .deref, h =>
           have h' := ih h hx
-          simpa only [Value.toBC, BC.Value.lifetimes] using h'
+          simpa only [Value.toBC, BC.Ty.lifetimes] using h'
       | .mutBorrow _ _ _ _ _ v, .deref, h =>
           have h' := ih h hx
-          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+          simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
           tauto
       | .shrLoan vis _ _ v, .loan, h =>
           have h' := ih h hx
           cases vis with
           | false => simpa only [Value.toBC] using h'
           | true =>
-              simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+              simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
               tauto
       | .fakeMutLoan _ v, .loan, h =>
           have h' := ih h.2 hx
-          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+          simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
           tauto
       | .tuple vs, .field f, ⟨hf, h⟩ =>
           have h' := ih h hx
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact mem_foldl_union_lifetimes.mpr
             (Or.inr ⟨vs[f].toBC, List.mem_map.mpr ⟨vs[f], List.getElem_mem hf, rfl⟩, h'⟩)
       | .adt _ _ true _ _ vs _ _ _, .field f, ⟨hf, h⟩ =>
           have h' := ih h hx
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact mem_foldl_union_lifetimes.mpr
             (Or.inr ⟨vs[f].toBC, List.mem_map.mpr ⟨vs[f], List.getElem_mem hf, rfl⟩, h'⟩)
 

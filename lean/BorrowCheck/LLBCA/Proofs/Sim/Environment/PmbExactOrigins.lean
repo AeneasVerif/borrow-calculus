@@ -46,9 +46,9 @@ private theorem listChain_getD {α : Type} [Inhabited α]
 structure Value.PmbExactOrigins
     (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value},
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value},
     Read target Q (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
-    ∃ (Q₀ : PathElems) (β₀ : Lifetime) (β'_c : Option Lifetime) (σ_p σ_c : BC.Value) (w_c : Value),
+    ∃ (Q₀ : PathElems) (β₀ : Lifetime) (β'_c : Option Lifetime) (σ_p σ_c : BC.Ty) (w_c : Value),
       Read source Q₀ (.pinnedMutBorrow ℓ β₀ β'_c τ_p_0 σ_p σ_c w_c) ∧
       (β₀ = α₀ ∧ w_c = v_c)
 
@@ -127,6 +127,19 @@ private theorem Value.PmbExactOrigins.loanRight {S T c : Value}
   · exact (hroot _ _ _ _ _ _ _ he).elim
   · obtain ⟨Q', β₀, _, β, p', v', hr', hb⟩ := h.read hi
     exact ⟨Q', β₀, _, β, p', v', hr', hb⟩
+
+private theorem Value.PmbExactOrigins.sameChildren
+    {S T : Value} (hc : ∀ e, S.childAt e = T.childAt e)
+    (hroot : ∀ ℓ α₀ β_c p₀ p c v_c, T ≠ .pinnedMutBorrow ℓ α₀ β_c p₀ p c v_c) :
+    S.PmbExactOrigins T := by
+  constructor
+  intro Q ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
+  cases Q with
+  | nil => exact (hroot _ _ _ _ _ _ _ (Read.det hr (Read.base rfl rfl)).symm).elim
+  | cons e Q =>
+      obtain ⟨c, hcT, hr'⟩ := Read.cons_iff.mp hr
+      exact (Value.PmbExactOrigins.refl (v := S)).read
+        (Read.cons_iff.mpr ⟨c, (hc e).trans hcT, hr'⟩)
 
 theorem Subtype.pmbExactOrigins {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -245,27 +258,12 @@ theorem Subtype.pmbExactOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
-    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c
+    intro Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v?
       hsource htarget hle hp hc
     subst source
     subst target
-    constructor
-    intro Q ℓ α₀ β_c γ pin σ_p w hread
-    cases Q with
-    | nil =>
-        have heq := Read.det hread (Read.base rfl rfl)
-        simp at heq
-    | cons e Q =>
-        rw [Read.cons_iff] at hread
-        obtain ⟨child, hchild, hread⟩ := hread
-        cases e with
-        | var | ifThenElse => simp [Value.childAt] at hchild
-        | deref => simp [Value.childAt] at hchild
-        | loan => simp [Value.childAt] at hchild
-        | bot =>
-            simp [Value.childAt] at hchild
-        | cycle => simp [Value.childAt] at hchild
-        | field _ => simp [Value.childAt] at hchild
+    exact Value.PmbExactOrigins.sameChildren (fun e => Value.childAt_deadMutBorrow_eq e)
+      (fun _ _ _ _ _ _ _ h => by cases h)
   case shrBorrow =>
     intro Α Λ source target ℓ α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -288,12 +286,19 @@ theorem Subtype.pmbExactOrigins {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
-    intro Α Λ source target α β τ₀ τ τ'
+    intro Α Λ source target α β τ₀ τ τ' v?
       hsource htarget hle hshared
     subst source
     subst target
+    exact Value.PmbExactOrigins.sameChildren (fun e => Value.childAt_deadShrBorrow_eq e)
+      (fun _ _ _ _ _ _ _ h => by cases h)
+  case deadMutBorrowValue =>
+    intro Α Λ source target inner inner' aS aT tp0 tp tp' tc0 tc tc'
+      hsource htarget hα hp hc hinner hforget htype ih
+    subst source
+    subst target
     constructor
-    intro Q ℓ α₀ β_c γ pin σ_p w hread
+    intro Q ℓ α₀ β_c α pin τ_p w hread
     cases Q with
     | nil =>
         have heq := Read.det hread (Read.base rfl rfl)
@@ -306,7 +311,89 @@ theorem Subtype.pmbExactOrigins {Δ : TyVarCtx}
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
-            simp [Value.childAt] at hchild
+            simp only [Value.childAt, Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              ih.read hread
+            exact ⟨.bot :: Q₀, β₀, _, β, σ_p, u,
+              Read.deadMutBorrow rfl rfl hread₀, hbranches⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case deadShrBorrowValue =>
+    intro Α Λ source target inner inner' aS aT t0 t t'
+      hsource htarget hα hs hinner hforget htype ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              ih.read hread
+            exact ⟨.bot :: Q₀, β₀, _, β, σ_p, u,
+              Read.deadShrBorrow rfl rfl hread₀, hbranches⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case mutBorrowDeadRight =>
+    intro Α Λ source target inner' α' τ_p' τ_c'
+      htarget hdead hinner hforget hpc hcompat ih
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              ih.read hread
+            exact ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩
+        | cycle => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
+  case shrBorrowDeadRight =>
+    intro Α Λ source target inner' α' τ'
+      htarget hdead hinner hforget hcompat ih
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at hchild
+            subst child
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              ih.read hread
+            exact ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>

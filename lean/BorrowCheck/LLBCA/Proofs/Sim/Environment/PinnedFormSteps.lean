@@ -68,7 +68,7 @@ def RImgNest (root : Value) (P₁ : PathElems) : Prop :=
       PMB/CMB, …: R-IMG-PATH);
     * both hold, but `τ_c` names a hidden lifetime (by `hidden_wf`, only in a layout annotation:
       `Env.HiddenWf` excludes hidden lifetimes from the `toBC.lifetimes` of a named binding, while
-      `BC.Value.HiddenFree` reads `allLifetimes`: R-IMG-HID);
+      `BC.Ty.HiddenFree` reads `fullLifetimes`: R-IMG-HID);
     * or all three hold, but `τ_c` leaves the structural heads along `P₂` (`MirrorResidue`,
       R-IMG-HDR). -/
 def PinnedResidue (Ω : Env) (root : Value) (P₁ P₂ : PathElems) (u c : Value) : Prop :=
@@ -84,10 +84,10 @@ def PinnedResidue (Ω : Env) (root : Value) (P₁ P₂ : PathElems) (u c : Value
     the PMB's stored type `τ_c` naming no hidden lifetime, has its form in `Γ'^Ω`, unless `τ_c`
     leaves the structural heads along `P₂`. -/
 theorem form_of_pmb_content_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω : Env}
-    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
+    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
     (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.live) {π : Path} {x : String} {root : Value}
     {P₁ P₂ : PathElems} {ℓ' : LoanId} {α₀' : Lifetime} {β : Option Lifetime}
-    {τ'_p_0 τ'_p τ_c : BC.Value} {v : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
+    {τ'_p_0 τ'_p τ_c : BC.Ty} {v : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hu : Read root P₁ (.pinnedMutBorrow ℓ' α₀' β τ'_p_0 τ'_p τ_c v))
@@ -97,7 +97,7 @@ theorem form_of_pmb_content_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftC
   have hD := hwf.declsWf
   have hwfu := (hwf.bindingsWf _ (List.mem_of_getElem? hb)).read_at hu hD
   have he := DeadFormsImage.endable_of_visible P₁ root
-    (hE _ (DeadFormsImage.mem_toBC_of_named_cur hb hcur)) hvis hu
+    (hE _ _ (DeadFormsImage.mem_toBC_of_named_cur hb hcur)) hvis hu
   have hst := Read.structAt_toBC hrc hs
   simp only [Value.toBC] at hst
   exact DeadFormsImage.form_of_pmb_mirror hD hwfu he (DeadFormsImage.MirrorTransfer.hctx hX hτ)
@@ -105,11 +105,11 @@ theorem form_of_pmb_content_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftC
 
 /-- **CMB mirror at the step**, as `form_of_pmb_content_visible`. -/
 theorem form_of_cmb_content_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω : Env}
-    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
+    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
     (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.live) {π : Path} {x : String} {root : Value}
     {P₁ P₂ : PathElems} {ℓ' : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
-    {τ'_p_0 τ'_p τ_c_0 τ_c : BC.Value} {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ'_p_0 τ'_p τ_c_0 τ_c : BC.Ty} {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hu : Read root P₁ (.cyclicMutBorrow ℓ' Α_c α τ'_p_0 τ'_p τ_c_0 τ_c v))
     (hvis : root.VisibleAlong P₁) (hrc : Read v P₂ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
@@ -118,7 +118,7 @@ theorem form_of_cmb_content_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftC
   have hD := hwf.declsWf
   have hwfu := (hwf.bindingsWf _ (List.mem_of_getElem? hb)).read_at hu hD
   have he := DeadFormsImage.endable_of_visible P₁ root
-    (hE _ (DeadFormsImage.mem_toBC_of_named_cur hb hcur)) hvis hu
+    (hE _ _ (DeadFormsImage.mem_toBC_of_named_cur hb hcur)) hvis hu
   have hst := Read.structAt_toBC hrc hs
   simp only [Value.toBC] at hst
   exact DeadFormsImage.form_of_cmb_mirror hD hwfu he (DeadFormsImage.MirrorTransfer.hctx hX hτ)
@@ -128,10 +128,10 @@ theorem form_of_cmb_content_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftC
     PMB/CMB `u` read at `P₁` of a named current-frame binding has its form in `Γ'^Ω`, or `u`, `c`
     fall into a named residue (`PinnedResidue`). -/
 theorem form_of_pinnedStored {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω : Env}
-    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
+    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
     (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.live) {π : Path} {x : String} {root : Value}
-    {P₁ P₂ : PathElems} {u c : Value} {τ_c : BC.Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {P₁ P₂ : PathElems} {u c : Value} {τ_c : BC.Ty} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hu : Read root P₁ u) (hst : PinnedStored u c τ_c)
     (hrc : Read c P₂ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
@@ -155,9 +155,9 @@ theorem form_of_pinnedStored {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω
     a PMB/CMB `u` read at `P₁`), at a named current-frame binding: its form in `Γ'^Ω`, or a named
     residue for `u` and its content `c`, read by `e`. No L7.2 and no premise on `α₀`. -/
 theorem form_pinnedContent {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω : Env}
-    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
+    {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
     (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.live) {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hp : Ω.EntersPinnedContent π) (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     HasType D Δ (Env.hctx Γ' Ω) ∅ w τ_p ∨
@@ -201,9 +201,9 @@ theorem form_pinnedContent {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω :
     middle of an End (`Env.HiddenPinned2Pending`); there, use `form_pinnedContent`. -/
 theorem form_atStep_hiddenUnprot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' Γ_v : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (h72 : Env.HiddenPinned2 Γ' Ω)
-    (hvf : Env.VarPayloadsFrozen Γ_v Ω) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
+    (hvf : Env.VarPayloadsFrozen Γ_v Ω) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
     (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.live) {π : Path} {x : String} {root : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ' Ω) (hnifhc : ¬ Ω.InsideFoldedHidingChain π α₀) :
@@ -215,7 +215,8 @@ theorem form_atStep_hiddenUnprot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' Γ_v : Lf
   have hu' : EnvRead Ω ⟨π.pos, P₁⟩ u := EnvRead.iff_bindings.mpr ⟨_, root, hb, hu⟩
   rcases hsh with ⟨τ, rfl⟩ | ⟨ℓ', α₀', β, τ'_p_0, τ'_p, τ_c, rfl⟩ |
       ⟨ℓ', Α_c, α', τ'_p_0, τ'_p, τ_c_0, τ_c, rfl⟩ | ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ |
-      ⟨α₀', α', τ_f, τs, rfl⟩ | ⟨ℓ', α₀', α', τ'_p, vis, β₀, β, τ_f, τs, rfl⟩
+      ⟨α₀', α', τ_f, τs, rfl⟩ | ⟨ℓ', α₀', α', τ'_p, vis, β₀, β, τ_f, τs, rfl⟩ |
+      ⟨αd, τd_p_0, τd_p, τd_c_0, τd_c, rfl⟩ | ⟨αd, τd₀, τd, rfl⟩
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu' (.inl ⟨c, τ, rfl⟩) hr)
   · rcases form_of_pinnedStored hwf hE hX hb hcur hu (.inl ⟨ℓ', α₀', β, τ'_p_0, τ'_p, rfl⟩) hrc
       with hf | hres
@@ -226,11 +227,15 @@ theorem form_atStep_hiddenUnprot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' Γ_v : Lf
     · exact .inl hf
     · exact .inr ⟨P₁, e, P₂, _, c, hπ, hu, hrc, hres⟩
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
-      (.inr (.inr (.inr ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩))) hr)
+      (.inr (.inr (.inr (.inl ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩)))) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inl ⟨α₀', α', c, τ_f, τs, rfl⟩)) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inr (.inl ⟨ℓ', α₀', α', τ'_p, c, vis, β₀, β, τ_f, τs, rfl⟩))) hr)
+  · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
+      (.inr (.inr (.inr (.inr (.inl ⟨αd, τd_p_0, τd_p, τd_c_0, τd_c, c, rfl⟩))))) hr)
+  · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
+      (.inr (.inr (.inr (.inr (.inr ⟨αd, τd₀, τd, c, rfl⟩))))) hr)
 
 /-- **S1: a hiding Fold of `γ⃗`** (R27.25 §1, row S1). At the post-Fold state `Ω`, well formed with
     `hidden_wf`, L7.2 and `var_frozen` in the post-Fold context `kill(Γ, γ⃗)` (as the Fold
@@ -239,16 +244,16 @@ theorem form_atStep_hiddenUnprot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' Γ_v : Lf
     `kill(Γ, γ⃗)^Ω`, up to the residues of `PinnedResidue`. The endability premise is the
     consumer's obligation: the Fold's BC premise is stated on the pre-Fold view in `Γ`. -/
 theorem form_S1_fold {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_v : LftCtx} {γs : List Lifetime}
-    {Ω : Env} {ad : Bool} (hwf : Env.WellFormed D Δ (Γ.killSet γs.toFinset) Ω ad)
-    (hhw : Env.HiddenWf (Γ.killSet γs.toFinset) Ω)
-    (h72 : Env.HiddenPinned2 (Γ.killSet γs.toFinset) Ω) (hvf : Env.VarPayloadsFrozen Γ_v Ω)
-    (hE : BC.Endable D Δ.toBC (Γ.killSet γs.toFinset) Ω.toBC) {π : Path} {x : String}
-    {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {Ω : Env} {ad : Bool} (hwf : Env.WellFormed D Δ (Γ.kill γs.toFinset) Ω ad)
+    (hhw : Env.HiddenWf (Γ.kill γs.toFinset) Ω)
+    (h72 : Env.HiddenPinned2 (Γ.kill γs.toFinset) Ω) (hvf : Env.VarPayloadsFrozen Γ_v Ω)
+    (hE : BC.Env.Endable D Δ.toBC (Γ.kill γs.toFinset) Ω.toBC) {π : Path} {x : String}
+    {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
-    (hh : α₀ ∈ Ω.hidden.toFinset \ Env.prot (Γ.killSet γs.toFinset) Ω)
+    (hh : α₀ ∈ Ω.hidden.toFinset \ Env.prot (Γ.kill γs.toFinset) Ω)
     (hnifhc : ¬ Ω.InsideFoldedHidingChain π α₀) :
-    HasType D Δ (Env.hctx (Γ.killSet γs.toFinset) Ω) ∅ w τ_p ∨
+    HasType D Δ (Env.hctx (Γ.kill γs.toFinset) Ω) ∅ w τ_p ∨
       ∃ P₁ e P₂ u c, π.projs = P₁ ++ e :: P₂ ∧ Read root P₁ u ∧
         Read c P₂ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ PinnedResidue Ω root P₁ P₂ u c :=
   form_atStep_hiddenUnprot hwf h72 hvf hE hhw.not_live hb hcur hr hh hnifhc
@@ -267,13 +272,13 @@ theorem form_S1_fold {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_v : LftCtx} {γs : 
     `Env.EndableOrNoHard` in the middle of the phase. A landing under a `⊥`/VML/`RL(false)`/CRL
     reads its form from that blocker (`Env.wfForgettableDeadForm`). -/
 theorem form_postEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {Ω' : Env} {ad : Bool} (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' ad)
-    (hhw : Env.HiddenWfEnd Γ Alpha Ω') (hE : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω'.toBC)
+    {Ω' : Env} {ad : Bool} (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω' ad)
+    (hhw : Env.HiddenWfEnd Γ Alpha Ω') (hE : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω'.toBC)
     {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω'.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω'.OutsideCurFrame π)
     (hp : Ω'.EntersPinnedContent π) (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
-    HasType D Δ (Env.hctx (Γ.killSet Alpha) Ω') ∅ w τ_p ∨
+    HasType D Δ (Env.hctx (Γ.kill Alpha) Ω') ∅ w τ_p ∨
       ∃ P₁ e P₂ u c, π.projs = P₁ ++ e :: P₂ ∧ Read root P₁ u ∧
         Read c P₂ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ PinnedResidue Ω' root P₁ P₂ u c :=
   form_pinnedContent hwf hE (hhw.not_live_killSet Alpha) hb hcur hp hr
@@ -297,7 +302,7 @@ its content is not structural (R-IMG-PATH). Here the subject is followed from th
 What is left is stated by `ChainResidue` and `NestResidueG`. -/
 
 /-- The child of a PMB/CMB is its content. -/
-theorem pinnedStored_childAt {u c c' : Value} {τ_c : BC.Value} {e : PathElem}
+theorem pinnedStored_childAt {u c c' : Value} {τ_c : BC.Ty} {e : PathElem}
     (h : PinnedStored u c τ_c) (hc : u.childAt e = some c') : c' = c := by
   rcases h with ⟨ℓ', α₀', β, τ'_p_0, τ'_p, rfl⟩ | ⟨ℓ', Α_c, α, τ'_p_0, τ'_p, τ_c_0, rfl⟩
   · cases e with
@@ -312,7 +317,7 @@ theorem pinnedStored_childAt {u c c' : Value} {τ_c : BC.Value} {e : PathElem}
     | _ => simp [Value.childAt] at hc
 
 /-- A path entering the content of a PMB/CMB is not BC-visible. -/
-theorem not_visible_of_pinnedStored {root u c : Value} {τ_c : BC.Value} {P₁ P₂ : PathElems}
+theorem not_visible_of_pinnedStored {root u c : Value} {τ_c : BC.Ty} {P₁ P₂ : PathElems}
     {e : PathElem} (hu : Read root P₁ u) (hst : PinnedStored u c τ_c) :
     ¬ root.VisibleAlong (P₁ ++ e :: P₂) := by
   intro hv
@@ -330,8 +335,8 @@ theorem not_visible_of_pinnedStored {root u c : Value} {τ_c : BC.Value} {P₁ P
 theorem form_pinnedContent_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
     {ko : Bool} (hall : ko = false → Env.AllValidLifetimes Γ Ω)
-    (hE : BC.Endable D Δ.toBC Γ' Ω.toBC) {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC) {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hnv : ∀ e ∈ π.projs, e ≠ .var) (hp : Ω.EntersPinnedContent π)
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
@@ -358,9 +363,9 @@ theorem form_pinnedContent_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
 theorem form_atStep_hiddenUnprot_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' Γ_v : LftCtx}
     {Ω : Env} {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (h72 : Env.HiddenPinned2 Γ' Ω)
     {ko : Bool} (hall : ko = false → Env.AllValidLifetimes Γ' Ω)
-    (hvf : Env.VarPayloadsFrozen Γ_v Ω) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC)
+    (hvf : Env.VarPayloadsFrozen Γ_v Ω) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
     (hhw : Env.HiddenWf Γ' Ω) {π : Path} {x : String} {root : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ' Ω) (hnifhc : ¬ Ω.InsideFoldedHidingChain π α₀) :
@@ -374,7 +379,8 @@ theorem form_atStep_hiddenUnprot_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' �
   have hu' : EnvRead Ω ⟨π.pos, P₁⟩ u := EnvRead.iff_bindings.mpr ⟨_, root, hb, hu⟩
   rcases hsh with ⟨τ, rfl⟩ | ⟨ℓ', α₀', β, τ'_p_0, τ'_p, τ_c, rfl⟩ |
       ⟨ℓ', Α_c, α', τ'_p_0, τ'_p, τ_c_0, τ_c, rfl⟩ | ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ |
-      ⟨α₀', α', τ_f, τs, rfl⟩ | ⟨ℓ', α₀', α', τ'_p, vis, β₀, β, τ_f, τs, rfl⟩
+      ⟨α₀', α', τ_f, τs, rfl⟩ | ⟨ℓ', α₀', α', τ'_p, vis, β₀, β, τ_f, τs, rfl⟩ |
+      ⟨αd, τd_p_0, τd_p, τd_c_0, τd_c, rfl⟩ | ⟨αd, τd₀, τd, rfl⟩
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu' (.inl ⟨c, τ, rfl⟩) hr)
   · have hnvis : ¬ root.VisibleAlong π.projs := hπ ▸
       not_visible_of_pinnedStored hu (.inl ⟨ℓ', α₀', β, τ'_p_0, τ'_p, rfl⟩)
@@ -383,11 +389,15 @@ theorem form_atStep_hiddenUnprot_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' �
       not_visible_of_pinnedStored hu (.inr ⟨ℓ', Α_c, α', τ'_p_0, τ'_p, τ_c_0, rfl⟩)
     exact form_nestedG hwf hhw (BC.Ctx.Le.refl _) hall hE hb hcur hnv hrd hnvis
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
-      (.inr (.inr (.inr ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩))) hr)
+      (.inr (.inr (.inr (.inl ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩)))) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inl ⟨α₀', α', c, τ_f, τs, rfl⟩)) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inr (.inl ⟨ℓ', α₀', α', τ'_p, c, vis, β₀, β, τ_f, τs, rfl⟩))) hr)
+  · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
+      (.inr (.inr (.inr (.inr (.inl ⟨αd, τd_p_0, τd_p, τd_c_0, τd_c, c, rfl⟩))))) hr)
+  · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
+      (.inr (.inr (.inr (.inr (.inr ⟨αd, τd₀, τd, c, rfl⟩))))) hr)
 
 end BorrowCheck.LLBCA.PinnedFormSteps
 

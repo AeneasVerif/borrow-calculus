@@ -112,7 +112,7 @@ theorem Env.exitCascade_writeAt {Ω : Env} {i : Nat} {x : String} {root out : Va
     replaced by a non-variable node `new` with the same children and the same measure
     (`Env.exitCascade_writeAt`, the folded value as the container). -/
 theorem Env.exitCascade_write {Ω : Env} {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value}
+    {Q : PathElems} {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (hk : k < vs.length) {act : Bool} {P : PathElems} {old new f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
@@ -202,7 +202,7 @@ theorem Env.EndPinPremises.containerWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     hidden lifetimes and the anchor pairs (`Env.EndPinPremises.containerWrite`). -/
 theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {x : String} {root out : Value} {Q : PathElems} {T : String} {n : Nat}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs vs' : List Value} {ηs : List Lifetime}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs vs' : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
     (hpre : Env.EndPinPremises D Δ Γ Ω) (hget : Ω.bindings[i]? = some (.named x, root))
     (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ))
@@ -314,7 +314,7 @@ theorem Env.exitCascade_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     pin premise given (`hpin`'s right disjunct). -/
 theorem Env.exitLivePin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {v_c : Value} (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hrr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
     (hnv : ¬ root.VisibleAlong π.projs)

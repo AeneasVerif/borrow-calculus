@@ -39,7 +39,7 @@ structure Value.SameFold (old new : Value) : Prop where
 
 /-- NORM's node: a mutable borrow whose current lifetime changes. -/
 theorem Value.SameFold.mutBorrow (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) :
+    (τ_p_0 τ_p : BC.Ty) (w : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).SameFold (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) where
   child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
   visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
@@ -50,7 +50,7 @@ theorem Value.SameFold.mutBorrow (ℓ : LoanId) (α₀ : Lifetime) (α β : Opti
 
 /-- LOWER's node: an ADT value whose header changes. -/
 theorem Value.SameFold.adtHeader (T : String) (n : Nat) (cons : Bool) (h h' : Option AdtHeader)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
     (φ : Bool) :
     (Value.adt T n cons h τs vs ηs ζ φ).SameFold (.adt T n cons h' τs vs ηs ζ φ) where
   child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
@@ -67,8 +67,8 @@ theorem Value.SameFold.adtHeader (T : String) (n : Nat) (cons : Bool) (h h' : Op
     exact ⟨_, _, _, _, _, _, rfl⟩
 
 /-- ActLOWER's node: an activated reserved loan whose future type changes. -/
-theorem Value.SameFold.arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Value)
-    (β : Option Lifetime) (τ_f τ'_f : BC.Value) (w : Value) :
+theorem Value.SameFold.arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Ty)
+    (β : Option Lifetime) (τ_f τ'_f : BC.Ty) (w : Value) :
     (Value.activatedResLoan α τ_p τ_c β τ_f w).SameFold
       (.activatedResLoan α τ_p τ_c β τ'_f w) where
   child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
@@ -81,8 +81,8 @@ theorem Value.SameFold.arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Value)
 /-- P-DEMOTE's node: a reserved loan with a current demoted; no path enters the demoted node
     but by its child. -/
 theorem Value.SameFold.demote (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p : BC.Value) (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
-    (τ_f : BC.Value) (τs : List BC.Value) :
+    (τ_p : BC.Ty) (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
+    (τ_f : BC.Ty) (τs : List BC.Ty) :
     (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).SameFold
       (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs) where
   child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
@@ -272,7 +272,7 @@ theorem EnvWrite.revealablePath_below_sameFold {Ω Ω' : Env} {π : Path} {old n
 /-- A write at depth below a folded value, seen from the binding: the node `c` at
     `Q ++ .field k :: P` is replaced by `nv`. -/
 theorem EnvWrite.cascadeAt_insert {E E' : Env} {p : Nat} {Q P : PathElems} {c f' nv : Value}
-    {k : Nat} {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value}
+    {k : Nat} {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hk : k < vs.length) (hr : EnvRead E ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) E')
@@ -348,7 +348,7 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.CascadePos Ω Ω' := by
   have key : ∀ {i : Nat} {x : String} {root out : Value} {Q P : PathElems} {T : String}
-      {n : Nat} {hd : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+      {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
       {old new f' : Value}, Ω.bindings[i]? = some (.named x, root) →
       Read root Q (.adt T n false hd τs vs ηs ζ φ) →
@@ -401,13 +401,13 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- The `frozen_kill_steps` clauses (v2, no held binding) at one mutable borrow: the main clause
     (`Env.FksMain`) and the outer-view clause (`Env.FksOuter`). -/
 def Env.FksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (q : Path)
-    (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value) (w : Value) : Prop :=
+    (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty) (w : Value) : Prop :=
   (¬ Ω.VisiblePath q → Env.FksSubject Γ Ω q α₀ →
       (¬ Ω.InsideFoldedHidingChain q α₀) →
       ((α = none ∨ Env.FksLivePremise 0 Ω q α₀) → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-        (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)) ∧
+        (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)) ∧
     ∀ a, α = some a → ¬ Ω.VisiblePath q → Ω.OutsideCurFrame q → α₀ ∉ Ω.hidden.toFinset →
-      (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) → HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ w τ_p
+      (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) → HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
 
 /-- **The fresh kill-steps of a cascade**: the `frozen_kill_steps` clauses at every mutable borrow
     of the end `Ω₁` that is not kept from the start `Ω` (a borrow of `Ω` at the same position,
@@ -415,13 +415,13 @@ def Env.FksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (q : 
     content's BC view the cascade moved: the spine borrows above a lowered or normed node, and
     the normed borrow itself. -/
 def Env.FksFresh (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω₁ : Env) : Prop :=
-  ∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), EnvRead Ω₁ q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (¬ ∃ w₀, EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC) →
     Env.FksAt D Δ Γ Ω₁ q α₀ α τ_p w
 
 private theorem Env.fksHasType_of_toBC' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {v v₀ : Value} {τ : BC.Value} (he : v.toBC = v₀.toBC) (ht : HasType D Δ Γ₀ ∅ v₀ τ) :
+    {v v₀ : Value} {τ : BC.Ty} (he : v.toBC = v₀.toBC) (ht : HasType D Δ Γ₀ ∅ v₀ τ) :
     HasType D Δ Γ₀ ∅ v τ := by
   unfold HasType at ht ⊢
   rw [he]
@@ -503,7 +503,7 @@ theorem Env.FrozenKillStepsHeld2.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     same BC view of its content, the positions being kept (`Env.CascadePos`). -/
 theorem Env.FksAt.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hp : Env.CascadePos Ω Ω') {q : Path} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {w w₀ : Value} (he : w.toBC = w₀.toBC)
+    {τ_p : BC.Ty} {w w₀ : Value} (he : w.toBC = w₀.toBC)
     (h : Env.FksAt D Δ Γ Ω q α₀ α τ_p w₀) : Env.FksAt D Δ Γ Ω' q α₀ α τ_p w := by
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
     Env.hctx_congr (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
@@ -541,9 +541,9 @@ theorem Env.FksAt.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     crossing premise. -/
 theorem Env.FksAt.crossed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hp : Env.CascadePos Ω Ω') {q : Path} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {w w₀ : Value}
-    (htr : ∀ Θ, (Θ = Env.hctx Γ Ω ∨ Θ = (Env.hctx Γ Ω).kill (some α₀) ∨
-        ∃ a, α = some a ∧ Θ = (Env.hctx Γ Ω).kill (some a)) →
+    {τ_p : BC.Ty} {w w₀ : Value}
+    (htr : ∀ Θ, (Θ = Env.hctx Γ Ω ∨ Θ = (Env.hctx Γ Ω).killOpt (some α₀) ∨
+        ∃ a, α = some a ∧ Θ = (Env.hctx Γ Ω).killOpt (some a)) →
       HasType D Δ Θ ∅ w₀ τ_p → HasType D Δ Θ ∅ w τ_p)
     (h : Env.FksAt D Δ Γ Ω q α₀ α τ_p w₀) : Env.FksAt D Δ Γ Ω' q α₀ α τ_p w := by
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
@@ -578,7 +578,7 @@ theorem Env.FksAt.crossed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (its initial lifetime frozen, or hidden and protected): both clauses of `Env.FksAt` are
     vacuous. -/
 theorem Env.FksAt.of_nonSubject_cur {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {w : Value}
+    {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {w : Value}
     (hns : ¬ Env.FksSubject Γ Ω q α₀) (hcur : ¬ Ω.OutsideCurFrame q) :
     Env.FksAt D Δ Γ Ω q α₀ α τ_p w :=
   ⟨fun _ hc _ => absurd hc hns, fun _ _ _ ho _ _ => absurd ho hcur⟩
@@ -586,7 +586,7 @@ theorem Env.FksAt.of_nonSubject_cur {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 /-- **No kill-step is asked of a crossed borrow that is no FKS subject, with a frozen initial
     lifetime and a frozen (or no) view**, in any frame. -/
 theorem Env.FksAt.of_nonSubject_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {w : Value}
+    {Ω : Env} {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {w : Value}
     (hns : ¬ Env.FksSubject Γ Ω q α₀) (hf : α₀ ∈ Γ.frozen)
     (ha : ∀ a, α = some a → a ∈ Γ.frozen) : Env.FksAt D Δ Γ Ω q α₀ α τ_p w :=
   ⟨fun _ hc _ => absurd hc hns, fun a hα _ _ _ hfz => by

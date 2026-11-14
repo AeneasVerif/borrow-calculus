@@ -212,7 +212,8 @@ theorem Value.PinnableAlong.pinAlong {H : Lifetime → Prop} :
       refine Value.pinAlong_cons.mpr ⟨c, ?_, ih hcr hpa' hvar'⟩
       have hev : e ≠ .var := fun h => hvar (h ▸ List.mem_cons_self ..)
       cases v with
-      | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+      | bot | deadMutBorrow | deadShrBorrow | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan
+      | virtualMutLoan =>
           exact (hnb (by simp [Value.PinBlocks])).elim
       | resLoan res =>
           cases res with
@@ -224,8 +225,8 @@ theorem Value.PinnableAlong.pinAlong {H : Lifetime → Prop} :
       | var =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.childAt]
-      | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
-        | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+      | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
+        | shrLoan | shrBorrow | resBorrow | activatedResBorrow
         | cyclicResBorrow | activatedResLoan | box | adt | fnPtr | ifThenElse =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -240,6 +241,7 @@ theorem Write.pinSpineHead_eq {v w new : Value} {P : PathElems}
   | pinnedMutBorrow hv hp hw hi
   | cyclicMutBorrow hv hp hw hi | virtualMutLoan hv hp hw hi
   | fakeMutLoan hv hp hw hi | shrLoan hv hp hw hi | bot hv hp hw hi
+  | deadMutBorrow hv hp hw hi | deadShrBorrow hv hp hw hi
   | resLoan hv hp hw hi | cyclicResLoan hv hp hw hi
   | activatedResLoan hv hp hw hi | activatedResBorrow hv hp hw hi =>
       subst hv; subst hw
@@ -278,7 +280,7 @@ theorem Write.shrLoan_source_inv {old nv : Value} {e : PathElem} {S : PathElems}
 
 /-- A write through a conditional keeps its guard and selected branch. -/
 theorem Write.ifThenElse_target_inv {nv out : Value} {e : PathElem} {S : PathElems}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value} {w : Value}
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty} {w : Value}
     (h : Write (.ifThenElse s b w τ_i_0 τ) (e :: S) nv out) :
     ∃ w', out = .ifThenElse s b w' τ_i_0 τ := by
   cases h with
@@ -290,7 +292,7 @@ theorem Write.ifThenElse_target_inv {nv out : Value} {e : PathElem} {S : PathEle
 
 /-- A write producing a conditional writes through a conditional with the same guard. -/
 theorem Write.ifThenElse_source_inv {old nv : Value} {e : PathElem} {S : PathElems}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value} {w' : Value}
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty} {w' : Value}
     (h : Write old (e :: S) nv (.ifThenElse s b w' τ_i_0 τ)) :
     ∃ w, old = .ifThenElse s b w τ_i_0 τ := by
   cases h with
@@ -305,11 +307,11 @@ theorem Write.ifThenElse_source_inv {old nv : Value} {e : PathElem} {S : PathEle
 
 section SharedSubtype
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
   {v_c : Value}
 
 /-- The shared views of a dead mutable borrow are shared views of its pin. -/
-private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Ty}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     v = .mutBorrow ℓ α₀ none τ_p_0 τ_p v_c →
       SharedSubtypeVT D Δ Γ (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) τ := by
@@ -331,6 +333,22 @@ private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : 
       rw [show (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).toBC =
         (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC by simp [Value.toBC]]
       exact hc
+  | mutBorrowDeadRight hτ hdR hc =>
+      intro he
+      subst he
+      refine .mutBorrowDeadRight hτ hdR ?_
+      unfold CompatType at hc ⊢
+      rw [show (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).toBC =
+        (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC by simp [Value.toBC]]
+      exact hc
+  | shrBorrowDeadRight hτ hdR hc =>
+      intro he
+      subst he
+      refine .shrBorrowDeadRight hτ hdR ?_
+      unfold CompatType at hc ⊢
+      rw [show (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).toBC =
+        (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC by simp [Value.toBC]]
+      exact hc
   | mutLoanRight hτ _ ih => exact fun he => .mutLoanRight hτ (ih he)
   | shrLoanRight hτ _ ih => exact fun he => .shrLoanRight hτ (ih he)
   | lit hv | var hv | cyclicMutBorrow hv | pinnedMutBorrow hv | deadMutBorrow hv | shrBorrow hv
@@ -338,7 +356,8 @@ private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : 
   | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv | resBorrow hv | cyclicResBorrow hv
   | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | cyclicResLoan hv
   | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv | fnPtr hv | botBot hv
-  | botEnter hv | shrLoanLeft hv | adt hv | folded hv | cons hv | symbolicElim hv
+  | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv | shrLoanLeft hv | adt hv
+  | folded hv | cons hv | symbolicElim hv
   | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro he
       rw [he] at hv
@@ -350,7 +369,7 @@ private theorem pin_toBC {v v' : Value} {S : PathElems}
     v'.toBC = v.toBC :=
   hw.toBC_congr hr (by simp [Value.toBC])
 
-private theorem SharedSubtypeVT.pin_combine {Γ : BC.LftCtx} {c : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.pin_combine {Γ : BC.LftCtx} {c : Value} {τ : BC.Ty}
     (hc : SharedSubtypeVT D Δ Γ c τ)
     (ih : ∀ {S : PathElems} {c' : Value}, S ≠ [] → Read c S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
       Write c S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) c' → SharedSubtypeVT D Δ Γ c' τ)
@@ -367,7 +386,7 @@ private theorem SharedSubtypeVT.pin_combine {Γ : BC.LftCtx} {c : Value} {τ : B
     | _ => simp_all
   · exact ih hS hr hw
 
-private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Ty}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {S : PathElems} {v' : Value}, S ≠ [] → Read v S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
       Write v S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) v' → SharedSubtypeVT D Δ Γ v' τ := by
@@ -377,13 +396,13 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | fnPtr hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var hv hτ hc =>
       intro S v' hS hr hw
       subst hv
@@ -392,7 +411,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
       | var hv' hp hout hi =>
           cases hv'
           exact .var hout hτ hc
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | mutBorrow hv hτ hge hcompat hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -403,7 +422,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           subst hp
           exact .mutBorrow hout hτ hge hcompat
             (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | cyclicMutBorrow hv hτ hge hcompat hsub =>
       intro S v' hS hr hw
       subst hv
@@ -412,7 +431,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
       | cyclicMutBorrow hv' hp hout hi =>
           cases hv'
           exact .cyclicMutBorrow hout hτ hge hcompat hsub
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | pinnedMutBorrow hv hτ hge hcompat hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -423,31 +442,37 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           subst hp
           exact .pinnedMutBorrow hout hτ hge hcompat
             (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | deadMutBorrow hv hτ hge hcompat hsub =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | deadMutBorrow hv' hp hout hi =>
+          cases hv'
+          exact .deadMutBorrow hout hτ hge hcompat hsub
+      | _ => simp only [reduceCtorEq] at *
   | shrBorrow hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | deadShrBorrow hv hτ hge hsub =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | deadShrBorrow hv' hp hout hi =>
+          cases hv'
+          exact .deadShrBorrow hout hτ hge hsub
+      | _ => simp only [reduceCtorEq] at *
   | mutLoan hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hv hle hmem hsub =>
       intro S v' hS hr hw
       subst hv
@@ -456,13 +481,13 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
       | virtualMutLoan hv' hp hout hi =>
           cases hv'
           exact .virtualMutLoan hout hle hmem hsub
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | cyclicMutLoan hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hτ hle hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -472,7 +497,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .fakeMutLoan hout hτ hle (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | virtualMutLoanSkip hv hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -482,7 +507,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .virtualMutLoanSkip hout (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | fakeMutLoanSkip hv hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -492,7 +517,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .fakeMutLoanSkip hout (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | shrLoan hv hτ hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -502,19 +527,19 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .shrLoan hout hτ (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | resBorrow hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | cyclicResBorrow hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | activatedResBorrow hv hτ hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -524,7 +549,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .activatedResBorrow hout hτ (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | activatedResBorrowSkip hv hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -534,7 +559,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .activatedResBorrowSkip hout (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | resBorrowRight hτ _ ih =>
       intro S v' hS hr hw
       exact .resBorrowRight hτ (ih hS hr hw)
@@ -548,7 +573,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           subst hp
           exact .resLoan hout hge hle hcompat (pin_combine hin ih (hr.after_child rfl) hi)
             hmem hsub
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | cyclicResLoan hv hle hmem hsub =>
       intro S v' hS hr hw
       subst hv
@@ -557,7 +582,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
       | cyclicResLoan hv' hp hout hi =>
           cases hv'
           exact .cyclicResLoan hout hle hmem hsub
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | activatedResLoan hv hτ hdead hcompat hsub hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -568,7 +593,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           subst hp
           exact .activatedResLoan hout hτ hdead hcompat hsub
             (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | activatedResLoanSkip hv hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -578,7 +603,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .activatedResLoanSkip hout (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | resLoanDeadRight hτ hdead hc₁ hc₂ _ ih =>
       intro S v' hS hr hw
       exact .resLoanDeadRight hτ hdead hc₁ hc₂ (ih hS hr hw)
@@ -591,7 +616,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .box hout hτ (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | @tuple Γ v τ vs τs hv hτ hlen hall ih =>
       intro S v' hS hr hw
       subst hv
@@ -612,7 +637,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
               (hr.after_child (by simp [Value.childAt, hget])) hi
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | botBot hv hτ hc =>
       intro S v' hS hr hw
       subst hv
@@ -621,7 +646,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
       | bot hv' hp hout hi =>
           cases hv'
           exact .botBot hout hτ hc
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | botEnter hv hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -631,10 +656,38 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .botEnter hout (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | bot hτ hc =>
       intro S v' hS hr hw
       refine .bot hτ ?_
+      simpa only [CompatType, pin_toBC hr hw] using hc
+  | deadMutBorrowEnter hv hin ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | deadMutBorrow hv' hp hout hi =>
+          cases hv'
+          subst hp
+          exact .deadMutBorrowEnter hout (pin_combine hin ih (hr.after_child rfl) hi)
+      | _ => simp only [reduceCtorEq] at *
+  | deadShrBorrowEnter hv hin ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | deadShrBorrow hv' hp hout hi =>
+          cases hv'
+          subst hp
+          exact .deadShrBorrowEnter hout (pin_combine hin ih (hr.after_child rfl) hi)
+      | _ => simp only [reduceCtorEq] at *
+  | mutBorrowDeadRight hτ hd hc =>
+      intro S v' hS hr hw
+      refine .mutBorrowDeadRight hτ hd ?_
+      simpa only [CompatType, pin_toBC hr hw] using hc
+  | shrBorrowDeadRight hτ hd hc =>
+      intro S v' hS hr hw
+      refine .shrBorrowDeadRight hτ hd ?_
       simpa only [CompatType, pin_toBC hr hw] using hc
   | shrLoanLeft hv hin ih =>
       intro S v' hS hr hw
@@ -645,7 +698,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .shrLoanLeft hout (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | mutLoanRight hτ _ ih =>
       intro S v' hS hr hw
       exact .mutLoanRight hτ (ih hS hr hw)
@@ -662,18 +715,18 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
           refine .adt rfl hτ hD hlenα hlenτ hcompτ hn hη hf (by simpa using hlen)
-            (fun j hj hj' => ?_)
+            (fun j hj => ?_)
           by_cases hji : j = i
           · subst hji
             simp only [List.getElem_set_self]
-            have hin := hall j hi' hj'
-            have ihj := @ih j hi' hj'
+            have hin := hall j hi'
+            have ihj := @ih j hi'
             simp only [hgeti] at hin ihj
             exact pin_combine hin ihj
               (hr.after_child (by simp [Value.childAt, hget])) hi
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
-            exact hall j (by simpa using hj) hj'
-      | _ => simp_all
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
   | folded hv hne hs =>
       intro S v' hS hr hw
       subst hv
@@ -683,7 +736,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hout
           exact .folded rfl hne hs
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | cons hv hτ hlenτ hcompτ hlen hall ih =>
       intro S v' hS hr hw
       subst hv
@@ -704,19 +757,19 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
               (hr.after_child (by simp [Value.childAt, hget])) hi
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | symbolicElim hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | symbolicSubtype hv =>
       intro S v' hS hr hw
       subst hv
       cases hw with
       | base hS' _ => exact (hS hS').elim
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | ifThenElseTrue hv hτ hin hpin ih =>
       intro S v' hS hr hw
       subst hv
@@ -726,7 +779,7 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .ifThenElseTrue hout hτ (pin_combine hin ih (hr.after_child rfl) hi) hpin
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | ifThenElseFalse hv hτ hpin hin ih =>
       intro S v' hS hr hw
       subst hv
@@ -736,10 +789,10 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Va
           cases hv'
           subst hp
           exact .ifThenElseFalse hout hτ hpin (pin_combine hin ih (hr.after_child rfl) hi)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
 
 /-- Shared views survive the pin of a dead mutable borrow anywhere inside the value. -/
-theorem SharedSubtypeVT.pin {Γ : BC.LftCtx} {v v' : Value} {τ : BC.Value}
+theorem SharedSubtypeVT.pin {Γ : BC.LftCtx} {v v' : Value} {τ : BC.Ty}
     {S : PathElems} (h : SharedSubtypeVT D Δ Γ v τ) (hr : Read v S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hw : Write v S (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) v') : SharedSubtypeVT D Δ Γ v' τ :=
   pin_combine h (fun hS hr hw => h.pin_aux hS hr hw) hr hw
@@ -751,7 +804,7 @@ end SharedSubtype
 /-- The well-formedness of the pinned borrow, from the dead borrow's, at any set `Α`. -/
 theorem Value.WellFormed.pin_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {ad : Bool}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (h : (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).WellFormed D Δ Γ Α ad) (hD : D.WellFormed) :
     (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).WellFormed D Δ Γ Α ad := by
   obtain ⟨_, hcompat, hle, hcw, hτ⟩ := h
@@ -759,7 +812,7 @@ theorem Value.WellFormed.pin_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     cases ad with
     | false => exact hcw.mono_allowDead hD
     | true => exact hcw
-  exact ⟨hle, BC.Compat.symm hcompat, .refl rfl, hcw', hτ, (hcw.weak hD).toBCWF, .empty⟩
+  exact ⟨hle, BC.Compat.symm hcompat, .reflOld rfl, hcw', hτ, (hcw.weak hD).toBCWF, .emptyDead rfl⟩
 
 /-- **A write along a pin path keeps well-formedness** when the written node keeps the BC view
     and the well-formedness of the node it replaces. -/
@@ -777,7 +830,8 @@ theorem Value.WellFormed.write_pinAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst h
       exact hnode Α ad hwf
   | var hv hP _ _ _ | cyclicMutBorrow hv hP _ _ _ | pinnedMutBorrow hv hP _ _ _
-  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
+  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | deadMutBorrow hv hP _ _ _
+  | deadShrBorrow hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
       intro Α ad _ _ hpa
       subst hv hP
       exact (hpa.not_none rfl).elim
@@ -908,7 +962,8 @@ theorem Value.WellFormed.write_pinAlong_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       subst h
       exact hnode hwf
   | var hv hP _ _ _ | cyclicMutBorrow hv hP _ _ _ | pinnedMutBorrow hv hP _ _ _
-  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
+  | virtualMutLoan hv hP _ _ _ | bot hv hP _ _ _ | deadMutBorrow hv hP _ _ _
+  | deadShrBorrow hv hP _ _ _ | cyclicResLoan hv hP _ _ _ =>
       intro Α ad _ _ _ hpa
       subst hv hP
       exact (hpa.not_none rfl).elim

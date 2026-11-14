@@ -27,14 +27,14 @@ def Env.HiddenPinnedPending (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π : Path) (N : Value), EnvRead Ω π N → Ω.VisiblePath π → ∀ a ∈ N.ownInitLfts,
     a ∈ Ω.hidden → a ∉ Env.prot Γ Ω →
       ¬ Ω.OutsideCurFrame π ∧
-        ∃ (ℓ : LoanId) (τ_p_0 τ_p : BC.Value) (v_c : Value), N = .mutBorrow ℓ a none τ_p_0 τ_p v_c
+        ∃ (ℓ : LoanId) (τ_p_0 τ_p : BC.Ty) (v_c : Value), N = .mutBorrow ℓ a none τ_p_0 τ_p v_c
 
 /-- Policy P's pins before a retargeting are done: no dead mutable borrow with a hidden,
     unprotected initial lifetime remains at a path of a named binding that `pins` admits (the pin
     paths, `Value.PinAlong`). A protected `α₀` (`Env.prot`) has no kill-step clause, so policy P
     does not pin it. -/
 def Env.HiddenDeadPinned (Γ : BC.LftCtx) (pins : Value → PathElems → Prop) (Ω : Env) : Prop :=
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty)
     (v_c : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → pins root π.projs →
     α₀ ∉ Env.prot Γ Ω → α₀ ∉ Ω.hidden
@@ -93,7 +93,7 @@ theorem Env.HiddenPinnedPending.hiddenPinned {Ω : Env} (hp : Ω.HiddenPinnedPen
 /-- `Env.HiddenPinnedPending.hiddenPinned` in L7.1 form: the visible current-frame dead mutable
     borrows have a protected initial lifetime if it is hidden. -/
 theorem Env.HiddenPinnedPending.hiddenPinnedW {Ω : Env} (hp : Ω.HiddenPinnedPending Γ)
-    (hdone : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (v_c : Value),
+    (hdone : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (v_c : Value),
       EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
       ¬ Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden → α₀ ∈ Env.prot Γ Ω) : Ω.HiddenPinned Γ := by
   intro x v hmem a ha

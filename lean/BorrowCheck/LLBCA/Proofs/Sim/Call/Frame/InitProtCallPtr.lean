@@ -30,7 +30,7 @@ namespace BorrowCheck.LLBCA.Call
     the caller's environment `Ω`, across the evaluation of the function-pointer operand (it only
     moves values out, and a function pointer holds no folded value). -/
 theorem Env.NamedInitRooted.of_fnPtr_operand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Ω Ω₁ : Env} {op : BC.Operand} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {Ω Ω₁ : Env} {op : BC.Operand} {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hi : Env.SimInvariant D Δ Γ [] Ω)
     (heop : EvalOp D Δ Γ' Ω op (.fnPtr f τs τ_fn τ_fn_0) Ω₁) :
     Env.NamedInitRooted Γ.live Ω₁ := by
@@ -78,7 +78,9 @@ theorem Env.lftLe_hctx_rooted {Γ : BC.LftCtx} {Ω : Env} {Z : Finset Lifetime}
       intro x hx hm
       subst hx
       cases hd with
-      | mem hn =>
+      | emptyDead hα_eq => cases hα_eq
+      | dead hα_eq hn =>
+          cases hα_eq
           exfalso
           apply hn
           rcases Finset.mem_union.mp hm with hz | hr
@@ -96,7 +98,7 @@ theorem callPtr_visibleHiddenProt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : 
     (hlive : Γ.live ⊆ Γ'.live) (hcl : ∀ c ∈ Γ'.constraints, c.shorter ∈ Γ.live → c.longer ∈ Γ.live)
     (hroot : Env.NamedInitRooted Γ.live Ω₁)
     (hout : ∀ v, Pv v → ∀ (x : String) (root : Value) (P S : PathElems) (ℓ : LoanId)
-      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (BC.Binder.named x, root) ∈ Ωr.curFrame.bindings → root.VisibleAlong (P ++ S) →
       Read root P v → v.VisibleAlong S → Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       α₀ ∈ Ωr.hidden → (∃ x, α = some x ∧ x ∈ Γ.live) ∨ α₀ ∈ Env.prot Γ Ωr) :
@@ -160,49 +162,48 @@ theorem LftCtx.freshBelow_constraints_closed {Γ : BC.LftCtx} {γ : Lifetime} (h
     arguments (live in `Γ.freshBelow γ`) and those of the type arguments, `replace_dead` instances
     (`γ` or not dead). The view `γ` is excluded by `callPtr_output_view_not_fresh`. -/
 theorem callPtr_output_view_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime}
-    {ν : SymbolId → SymbolId} {f : String} {lγ : List Lifetime} {τs_i τs_v : List BC.Value}
+    {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime} {τs_i τs_v : List BC.Ty}
     {ρ : Lifetime → Lifetime} {v : Value} {f_d : BC.FunDecl} (hdecl : D.HasFunDecl f f_d)
-    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅)
+    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hinst : τs_i = τs_v.map
-      (fun x => BC.Value.replaceDead (Γ.freshBelow γ) γ (BC.Value.substLifetimes ρ x)))
+      (fun x => BC.Ty.replaceDead (Γ.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
     (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
-    {S : PathElems} {ℓ : LoanId} {α₀ x : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ x : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hvis : v.VisibleAlong S) (hr : Read v S (.mutBorrow ℓ α₀ (some x) τ_p_0 τ_p w)) :
     x ∈ (Γ.freshBelow γ).live := by
-  have hτsγ : τs_i.map (BC.Value.substSymbols ν) = τs_i :=
+  have hτsγ : τs_i.map (BC.Ty.substSymbolicIds ν) = τs_i :=
     (List.map_congr_left (fun τ hτ =>
-      BC.Value.substSymbols_eq_self_of_symbols τ (hτsym τ hτ))).trans (List.map_id _)
+      BC.Ty.substSymbolicIds_eq_self_of_symbolicIds τ (hτsym τ hτ))).trans (List.map_id _)
   have heq := hPv.2 f_d hdecl
-  rw [hτsγ, Value.toBCWithSymbols] at heq
+  rw [hτsγ, Value.toBCWithSymbolicIds] at heq
   have hm : x ∈ v.toBC.lifetimes :=
-    Read.toBC_lifetimes_subset hr hvis (by simp [Value.toBC, BC.Value.lifetimes])
+    Read.toBC_lifetimes_subset hr hvis (by simp [Value.toBC, BC.Ty.lifetimes])
   rw [← value_lifetimes_substSymbols ν, heq] at hm
-  rcases BC.Value.mem_substDecl_lifetimes _ hm with h | ⟨τ, hτ, hmτ⟩
+  rcases BC.Ty.mem_substDecl_lifetimes _ hm with h | ⟨τ, hτ, hmτ⟩
   · obtain ⟨α, hα, hαx⟩ := List.mem_map.mp h
     cases hαx
     exact hlγ x hα
   · rw [hinst] at hτ
     obtain ⟨τ₀, -, rfl⟩ := List.mem_map.mp hτ
-    rcases BC.allLifetimes_replaceDead
-        (BC.Value.lifetimes_subset_allLifetimes _ hmτ) with h | ⟨-, hnd⟩
+    rcases BC.lifetimes_replaceDead hmτ with h | ⟨-, hnd⟩
     · subst h
       exact Finset.mem_insert_self _ _
-    · exact by_contra fun hn => hnd (BC.LftDead.mem hn)
+    · exact by_contra fun hn => hnd (BC.LftDead.dead rfl hn)
 
-/-- A step along a visible path keeps the covariant views of the BC view (`BC.Value.CovView`):
+/-- A step along a visible path keeps the covariant views of the BC view (`BC.Ty.CovView`):
     `toBC` converts the child at a visible position of a borrow's current value, a loan's
     content, a box, a tuple, an unfolded constructor or a conditional. -/
-theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolId) {v c : Value}
+theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId) {v c : Value}
     {e : PathElem} (h : v.visibleChildAt e = some c) {g : Option Lifetime}
-    (hc : BC.Value.CovView D (c.toBC.substSymbols ν) g) :
-    BC.Value.CovView D (v.toBC.substSymbols ν) g := by
-  rw [BC.Value.CovView.iff]
+    (hc : BC.Ty.CovView D (c.toBC.substSymbolicIds ν) g) :
+    BC.Ty.CovView D (v.toBC.substSymbolicIds ν) g := by
+  rw [BC.Ty.CovView.iff]
   cases v with
   | tuple vs =>
       cases e with
       | field i =>
           simp only [Value.visibleChildAt] at h
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild, List.map_map]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild, List.map_map]
           exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? h), hc⟩
       | _ => simp [Value.visibleChildAt] at h
   | mutBorrow =>
@@ -210,7 +211,7 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
       | deref =>
           simp only [Value.visibleChildAt, Option.some.injEq] at h
           subst h
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
           exact .inr hc
       | _ => simp [Value.visibleChildAt] at h
   | fakeMutLoan =>
@@ -218,7 +219,7 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
       | loan =>
           simp only [Value.visibleChildAt, Option.some.injEq] at h
           subst h
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
           exact hc
       | _ => simp [Value.visibleChildAt] at h
   | shrLoan vis =>
@@ -228,10 +229,10 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
           subst h
           cases vis with
           | false =>
-              rw [← BC.Value.CovView.iff]
+              rw [← BC.Ty.CovView.iff]
               simpa only [Value.toBC] using hc
           | true =>
-              simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
               exact hc
       | _ => simp [Value.visibleChildAt] at h
   | resLoan res =>
@@ -241,7 +242,7 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
           | loan =>
               simp only [Value.visibleChildAt, Option.some.injEq] at h
               subst h
-              simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
               exact hc
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
@@ -250,7 +251,7 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
       | deref =>
           simp only [Value.visibleChildAt, Option.some.injEq] at h
           subst h
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
           exact hc
       | _ => simp [Value.visibleChildAt] at h
   | adt T n cons =>
@@ -259,7 +260,7 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
           cases e with
           | field i =>
               simp only [Value.visibleChildAt] at h
-              simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild, List.map_map]
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild, List.map_map]
               exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? h), hc⟩
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
@@ -270,26 +271,26 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolId → SymbolI
           subst h
           cases b with
           | false =>
-              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols,
-                BC.Value.covViewChild]
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.substSymbolicIds,
+                BC.Ty.covViewChild]
               exact .inr hc
           | true =>
-              simp only [Value.toBC, ↓reduceIte, BC.Value.substSymbols, BC.Value.covViewChild]
+              simp only [Value.toBC, ↓reduceIte, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
               exact .inl hc
       | _ => simp [Value.visibleChildAt] at h
   | _ => simp [Value.visibleChildAt] at h
 
 /-- **The view of a visible mutable borrow is a covariant view of the BC view.** -/
-theorem Read.covView_toBC {D : BC.DeclCtx} (ν : SymbolId → SymbolId) {v : Value}
-    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+theorem Read.covView_toBC {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId) {v : Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hvis : v.VisibleAlong S) (hr : Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    BC.Value.CovView D (v.toBC.substSymbols ν) α := by
+    BC.Ty.CovView D (v.toBC.substSymbolicIds ν) α := by
   induction S generalizing v with
   | nil =>
       have he := Read.det hr (.base rfl rfl)
       subst he
-      rw [BC.Value.CovView.iff]
-      simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild,
+      rw [BC.Ty.CovView.iff]
+      simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild,
         BC.LftVar.monadLift_eq_ofOpt]
       exact .inl trivial
   | cons e S ih =>
@@ -303,22 +304,22 @@ theorem Read.covView_toBC {D : BC.DeclCtx} (ν : SymbolId → SymbolId) {v : Val
     a subtype of the all-live `τ_out` in the `fnptr` mode of the pin (`BC.FunDecl.callPtr_collapse`),
     which keeps a view below each of its covariant views (`BC.SubtypeM.fnptr_covView_live`). -/
 theorem callPtr_output_view_not_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {ν : SymbolId → SymbolId} {f : String} {lγ : List Lifetime}
-    {τs_i : List BC.Value} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Value}
+    {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
+    {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
     (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
-    (hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅)
+    (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
-      (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.AllLiveLifetimes Γ)
+      (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
     (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
-    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hvis : v.VisibleAlong S) (hr : Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hα : α = none ∨ α = some γ) : False := by
-  have hτsγ : τs_i.map (BC.Value.substSymbols ν) = τs_i :=
+  have hτsγ : τs_i.map (BC.Ty.substSymbolicIds ν) = τs_i :=
     (List.map_congr_left (fun τ hτ =>
-      BC.Value.substSymbols_eq_self_of_symbols τ (hτsym τ hτ))).trans (List.map_id _)
+      BC.Ty.substSymbolicIds_eq_self_of_symbolicIds τ (hτsym τ hτ))).trans (List.map_id _)
   have heq := hPv.2 f_d hdecl
-  rw [hτsγ, Value.toBCWithSymbols] at heq
+  rw [hτsγ, Value.toBCWithSymbolicIds] at heq
   have hcov := Read.covView_toBC (D := D) ν hvis hr
   rw [heq] at hcov
   exact BC.SubtypeM.fnptr_covView_live hD hγ hsigF hwout hliveout hcov hα
@@ -329,22 +330,22 @@ theorem callPtr_output_view_not_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     neither `γ` nor `∅` (`callPtr_output_view_not_fresh`, from the `fnptr`-mode output subtyping
     `hsigF` of the pin and the all-live `τ_out`). -/
 theorem callPtr_visibleHiddenProtIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
-    {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Value}
-    {τ_fn τ_fn_0 : BC.Value} {ν : SymbolId → SymbolId} {lγ : List Lifetime}
-    {τs_i : List BC.Value} {ρ : Lifetime → Lifetime} {f_d : BC.FunDecl} (hD : D.WellFormed)
+    {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
+    {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
+    {τs_i : List BC.Ty} {ρ : Lifetime → Lifetime} {f_d : BC.FunDecl} (hD : D.WellFormed)
     (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
     (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
     (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
       (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
       (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
     (hir : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ωr) (hdecl : D.HasFunDecl f f_d)
-    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅)
+    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hinst : τs_i = τs_v.map
-      (fun x => BC.Value.replaceDead (Γ.freshBelow γ) γ (BC.Value.substLifetimes ρ x)))
-    {τ_out : BC.Value}
+      (fun x => BC.Ty.replaceDead (Γ.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
+    {τ_out : BC.Ty}
     (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
-      (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.AllLiveLifetimes Γ) :
+      (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
     Env.VisibleHiddenProtIfHard D Δ Γ Ωr := fun _ =>
   callPtr_visibleHiddenProt (Ξ := Ξ) hD hir hcaller (fun _ h => Finset.mem_insert_of_mem h)
     (LftCtx.freshBelow_constraints_closed hfresh.1)

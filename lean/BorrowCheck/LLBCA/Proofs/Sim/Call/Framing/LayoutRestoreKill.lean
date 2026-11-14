@@ -34,10 +34,12 @@ theorem Value.strictView_eq_dropDeadHidden : ∀ v : Value, v.strictView = v.dro
   | .mutBorrow _ _ _ _ _ c | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c | .box c | .bot (some c) _
   | .ifThenElse _ _ c _ _ | .resLoan _ _ _ _ _ c _ _ _ _ _ | .shrLoan false _ none c
-  | .shrLoan false _ (some _) c | .shrLoan true _ _ c => by
+  | .shrLoan false _ (some _) c | .shrLoan true _ _ c
+  | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
       simp only [Value.strictView, Value.dropDeadHidden, Value.strictView_eq_dropDeadHidden c]
-  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
-  | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow ..
+  | .lit .. | .var .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .shrBorrow .. | .deadShrBorrow _ _ _ none
+  | .resBorrow .. | .cyclicResBorrow ..
   | .cyclicResLoan .. | .bot none _ | .fnPtr .. => by
       simp only [Value.strictView, Value.dropDeadHidden]
 
@@ -59,10 +61,13 @@ theorem Value.eraseTypes_upToFoldedChildAt_isSome (v : Value) (e : PathElem) :
   | resLoan res => cases res with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
   | tuple => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt, Values.eraseTypes_eq_map]
   | bot o => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
-  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none | some =>
+          cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
+  | lit | var | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
 
 private theorem visibleAlong_of_eraseRel :
     ∀ {P : PathElems} {x y : Value}, x.EraseRel y → x.VisibleAlong P → y.VisibleAlong P
@@ -108,7 +113,7 @@ theorem Value.EraseRel.visibleAlong_iff {x y : Value} (h : x.EraseRel y) (P : Pa
 /-- A folded value read in `x` is read, with the same fields, in a value related by the
     erasure. -/
 private theorem read_adt_of_eraseRel {x y : Value} (h : x.EraseRel y) {Q : PathElems} {T : String}
-    {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
+    {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : Read x Q (.adt T n false αs τs υs ηs ζ φ)) :
     ∃ τs₀, Read y Q (.adt T n false αs τs₀ υs ηs ζ φ) := by
@@ -137,7 +142,7 @@ theorem Value.EraseRel.insideFoldedNotHidingAlong {x y : Value} (h : x.EraseRel 
 /-- A mutable borrow of `w.strictView` is one of `w`, at a corresponding path of the same
     visibility, with the same folded ancestors (`DropCorr`). -/
 private theorem strictView_mutBorrow_corr {w : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {c' : Value}
     (hr : Read w.strictView P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) :
     ∃ Q c, Read w Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧ c.toBC = c'.toBC ∧
       (w.VisibleAlong Q ↔ w.strictView.VisibleAlong P) ∧
@@ -164,6 +169,14 @@ private theorem strictView_mutBorrow_corr {w : Value} {P : PathElems} {ℓ : Loa
           cases o with
           | none => simp [Value.dropDeadHidden] at hu
           | some => simp [Value.dropDeadHidden] at hu
+      | deadMutBorrow _ _ _ _ _ o =>
+          cases o with
+          | none => simp [Value.dropDeadHidden] at hu
+          | some => simp [Value.dropDeadHidden] at hu
+      | deadShrBorrow _ _ _ o =>
+          cases o with
+          | none => simp [Value.dropDeadHidden] at hu
+          | some => simp [Value.dropDeadHidden] at hu
       | _ => simp [Value.dropDeadHidden] at hu
   exact ⟨Q, c, hr', hcc, hcorr.visibleAlong_iff, fun a ha => hcorr.insideFoldedHidingAlong ha,
     hcorr.insideFoldedNotHidingAlong⟩
@@ -175,11 +188,11 @@ private theorem strictView_mutBorrow_corr {w : Value} {P : PathElems} {ℓ : Loa
     and content views are layout-equivalent to the target's. -/
 theorem Value.layoutKeptBorrow {D : BC.DeclCtx} {v w t : Value} (hew : w.eraseTypes = v.eraseTypes)
     (ht : t = w ∨ t = w.strictView) (hpl : Value.PathLE D v w) {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {c' : Value}
     (hr : Read t P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) :
     ∃ Q τ_p_0s τ_ps c, Read v Q (.mutBorrow ℓ α₀ α τ_p_0s τ_ps c) ∧
       (v.VisibleAlong Q ↔ t.VisibleAlong P) ∧
-      BC.Value.LayoutEquivalent D τ_ps τ_p ∧ BC.Value.LayoutEquivalent D c.toBC c'.toBC ∧
+      BC.Ty.LayoutEquivalent D τ_ps τ_p ∧ BC.Ty.LayoutEquivalent D c.toBC c'.toBC ∧
       (∀ a, v.InsideFoldedHidingAlong Q a → t.InsideFoldedHidingAlong P a) ∧
       (t.InsideFoldedNotHidingAlong P α₀ → v.InsideFoldedNotHidingAlong Q α₀) := by
   obtain ⟨Q, c₁, hrw, hc₁, hvis, hH, hNH⟩ : ∃ Q c₁,
@@ -210,10 +223,18 @@ theorem Value.layoutKeptBorrow {D : BC.DeclCtx} {v w t : Value} (hew : w.eraseTy
           cases o with
           | none => simp [Value.eraseTypes] at huu
           | some => simp [Value.eraseTypes] at huu
+      | deadMutBorrow _ _ _ _ _ o =>
+          cases o with
+          | none => simp [Value.eraseTypes] at huu
+          | some => simp [Value.eraseTypes] at huu
+      | deadShrBorrow _ _ _ o =>
+          cases o with
+          | none => simp [Value.eraseTypes] at huu
+          | some => simp [Value.eraseTypes] at huu
       | _ => simp [Value.eraseTypes] at huu
   simp only [Value.toBC] at hle
-  obtain ⟨p', c'', he, hlp, hlc⟩ := BC.Value.LayoutEquivalent.inv_mutBorrow hle
-  simp only [BC.Value.mutBorrow.injEq] at he
+  obtain ⟨p', c'', he, hlp, hlc⟩ := BC.Ty.LayoutEquivalent.inv_mutBorrow hle
+  simp only [BC.Ty.mutBorrow.injEq] at he
   obtain ⟨-, rfl, rfl⟩ := he
   refine ⟨Q, τ_p_0s, τ_ps, c, hx, (hvw.visibleAlong_iff Q).trans hvis, hlp, hc₁ ▸ hlc,
     fun a ha => hH a (hvw.insideFoldedHidingAlong ha),
@@ -229,7 +250,7 @@ variable {D : BC.DeclCtx}
     types. The borrow is then a source borrow with the same folded ancestors
     (`Value.layoutKeptBorrow`), whose `frozen_kill_steps` (v1 and v2) transport, and the
     layout-equivalent promise and content views are subtypes of each other both ways
-    (`BC.Value.LayoutEquivalent.restoreFacts`). -/
+    (`BC.Ty.LayoutEquivalent.restoreFacts`). -/
 theorem RetargetedBindings.OuterClassKillStepsOn.of_layout {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {S : Finset Nat}
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
@@ -286,8 +307,8 @@ theorem RetargetedBindings.OuterClassKillStepsOn.of_layout {Δ : TyVarCtx} {Γ :
   have hconv : ∀ Ξ, HasType D Δ Ξ ∅ c τ_ps → HasType D Δ Ξ ∅ w' τ_p := by
     intro Ξ h
     unfold HasType at h ⊢
-    have h₁ := ((BC.Value.LayoutEquivalent.restoreFacts hD hwcBC hlc).2 Ξ ∅ .regular).2
-    have h₂ := ((BC.Value.LayoutEquivalent.restoreFacts hD hwp hlp).2 Ξ ∅ .regular).1
+    have h₁ := ((BC.Ty.LayoutEquivalent.restoreFacts hD hwcBC hlc).2 Ξ ∅ .regular).2
+    have h₂ := ((BC.Ty.LayoutEquivalent.restoreFacts hD hwp hlp).2 Ξ ∅ .regular).1
     exact BC.Subtype.trans (BC.Subtype.trans h₁ h) h₂
   have hpos₀ : Ω.curFrame.bindings.length ≤ pos := by
     unfold Env.OutsideCurFrame at hout

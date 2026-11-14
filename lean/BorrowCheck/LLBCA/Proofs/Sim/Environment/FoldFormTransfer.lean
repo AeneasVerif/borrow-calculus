@@ -31,7 +31,7 @@ post-Fold context by `Env.form_fold_transfer`:
 theorem Env.hctx_fold_le {Γ : LftCtx} {γs : List Lifetime} (hh : HideCtx Γ γs) {Ω Ω' : Env}
     (hmemH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden ∨ a ∈ γs)
     (hanch : ∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) :
-    BC.Ctx.Le (Env.hctx (hideBase Γ γs) Ω) (Env.hctx (Γ.killSet γs.toFinset) Ω') :=
+    BC.Ctx.Le (Env.hctx (hideBase Γ γs) Ω) (Env.hctx (Γ.kill γs.toFinset) Ω') :=
   Env.hctx_le (by rw [hh.kill_extend hmemH]; exact BC.Ctx.Le.refl _)
     fun _ _ h _ => .inl (hanch _ h)
 
@@ -39,9 +39,9 @@ theorem Env.hctx_fold_le {Γ : LftCtx} {γs : List Lifetime} (hh : HideCtx Γ γ
     post-Fold context `kill(Γ, γ⃗)^Ω'`. -/
 theorem Env.form_fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) {Ω Ω' : Env} (hmemH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden ∨ a ∈ γs)
-    (hanch : ∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) {Α : BC.LftSet} {w : Value} {τ : BC.Value}
+    (hanch : ∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) {Α : BC.LftSet} {w : Value} {τ : BC.Ty}
     (h : HasType D Δ (Env.hctx (hideBase Γ γs) Ω) Α w τ) :
-    HasType D Δ (Env.hctx (Γ.killSet γs.toFinset) Ω') Α w τ :=
+    HasType D Δ (Env.hctx (Γ.kill γs.toFinset) Ω') Α w τ :=
   HasType.mono (Env.hctx_fold_le hh hmemH hanch) h
 
 /-- **The pre-Fold form** (route (P), R27.26 §1.2): BC's Fold premise `endable(Γ, Ω)` gives every
@@ -50,14 +50,14 @@ theorem Env.form_fold_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {�
     equivalent to `Γ`). -/
 theorem Env.SimInvariant.form_fold_atStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {Ω : Env}
-    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) (hend : BC.Endable D Δ.toBC Γ Ω.toBC)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (hcur : ¬ Ω.OutsideCurFrame π)
     (hnamed : ∃ x u, Ω.bindings[π.pos]? = some (BC.Binder.named x, u))
     (hex : ¬ Ω.InsideFoldedHidingChain π α₀) :
     HasType D Δ (Env.hctx (hideBase Γ γs) Ω) ∅ w τ_p :=
   hinv.deadForms.atStep (BC.Ctx.Le.refl _)
-    (fun q hq => BC.Value.Endable.of_ctxLe hh.ctxLe_base hh.ctxLe_of_base (hend q hq))
+    (fun x τ hq => BC.Ty.Endable.of_ctxLe hh.ctxLe_base hh.ctxLe_of_base (hend x τ hq))
     hr hcur hnamed hex
 
 end BorrowCheck.LLBCA

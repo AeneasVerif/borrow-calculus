@@ -16,7 +16,7 @@ that the recursive `Rel` premises are replaced by `M` and the
 one such layer whose recursive premises have already been transported. -/
 
 inductive RelF (M : Nat → Path → Value → LLBC.Value → Prop)
-    (MS : Nat → Path → BC.Value → LLBC.Value → Prop)
+    (MS : Nat → Path → BC.Ty → LLBC.Value → Prop)
     (D : BC.DeclCtx) (H : Heap) (Ω : LLBC.Env) (σ : IdSubst) :
     Nat → Path → Value → LLBC.Value → Prop where
   | zero : ∀ {m : Nat} {π : Path} {v_l : Value} {v_r : LLBC.Value},
@@ -32,17 +32,17 @@ inductive RelF (M : Nat → Path → Value → LLBC.Value → Prop)
       (∀ i (hi : i < vs_l.length), M (n + 1) (π ++ [PathElem.field i]) vs_l[i] vs_r[i]) →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | adt : ∀ {m n : Nat} {π : Path} {w_l : Value} {w_r : LLBC.Value}
-      {T : String} {c : Nat} {τs : List BC.Value}
+      {T : String} {c : Nat} {τs : List BC.Ty}
       {vs_l : List Value} {vs_r : List LLBC.Value},
       m = n + 1 → w_l = .adt T c τs vs_l → w_r = .adt T c τs vs_r →
       (hlen : vs_l.length = vs_r.length) →
       (∀ i (hi : i < vs_l.length), M (n + 1) (π ++ [PathElem.field i]) vs_l[i] vs_r[i]) →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | fnPtr : ∀ {m n : Nat} {π : Path} {w_l : Value} {w_r : LLBC.Value}
-      {f : String} {τs : List BC.Value},
+      {f : String} {τs : List BC.Ty},
       m = n + 1 → w_l = .fnPtr f τs → w_r = .fnPtr f τs →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
-  | bottom : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r : LLBC.Value} {τ : BC.Value},
+  | bottom : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r : LLBC.Value} {τ : BC.Ty},
       m = n + 1 → w_r = .bot τ → v_l.Compatible D τ → LayoutCompat D v_l w_r →
       RelF M MS D H Ω σ m π v_l w_r
   | shrLoan : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r v_r : LLBC.Value}
@@ -50,55 +50,55 @@ inductive RelF (M : Nat → Path → Value → LLBC.Value → Prop)
       m = n + 1 → w_r = .shrLoan ℓ v_r → σ.loan ℓ = some π → M (n + 1) π v_l v_r →
       LayoutCompat D v_l w_r → RelF M MS D H Ω σ m π v_l w_r
   | mutLoan : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r v_r : LLBC.Value}
-      {ℓ : LLBC.LoanId} {τ : BC.Value} {ρ_b : LLBC.Path},
+      {ℓ : LLBC.LoanId} {τ : BC.Ty} {ρ_b : LLBC.Path},
       m = n + 1 → w_r = .mutLoan ℓ τ → σ.loan ℓ = some π →
       LLBC.EnvRead Ω ρ_b (.mutBorrow ℓ v_r) → M (n + 1) π v_l v_r →
       LayoutCompat D v_l w_r → RelF M MS D H Ω σ m π v_l w_r
   | mutBorrow : ∀ {m n : Nat} {π π' : Path} {w_l v_l : Value}
-      {w_r v_r : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value},
+      {w_r v_r : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty},
       m = n + 1 → w_l = .ptr π' τ → w_r = .mutBorrow ℓ v_r →
       σ.loan ℓ = some π' → HeapRead H π' v_l → M n π' v_l v_r →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | shrBorrow : ∀ {m n : Nat} {π π' : Path} {w_l : Value} {w_r : LLBC.Value}
-      {ℓ : LLBC.LoanId} {τ_l τ_r : BC.Value},
+      {ℓ : LLBC.LoanId} {τ_l τ_r : BC.Ty},
       m = n + 1 → w_l = .ptr π' τ_l → w_r = .shrBorrow ℓ τ_r →
       σ.loan ℓ = some π' →
       (∀ (ρ_l : LLBC.Path) (v_r : LLBC.Value), LLBC.EnvRead Ω ρ_l (.shrLoan ℓ v_r) →
         MS n π' τ_r v_r) →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | resLoan : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r v_r : LLBC.Value}
-      {ℓ : LLBC.LoanId} {τ : BC.Value},
+      {ℓ : LLBC.LoanId} {τ : BC.Ty},
       m = n + 1 → w_r = .resLoan ℓ v_r τ → σ.loan ℓ = some π → M (n + 1) π v_l v_r →
       LayoutCompat D v_l w_r → RelF M MS D H Ω σ m π v_l w_r
   | resBorrow : ∀ {m n : Nat} {π π' : Path} {w_l v_l : Value}
-      {w_r v_r : LLBC.Value} {ℓ : LLBC.LoanId} {τ_l τ_r τ_f : BC.Value}
+      {w_r v_r : LLBC.Value} {ℓ : LLBC.LoanId} {τ_l τ_r τ_f : BC.Ty}
       {ρ_l : LLBC.Path},
       m = n + 1 → w_l = .ptr π' τ_l → w_r = .resBorrow ℓ τ_r →
       σ.loan ℓ = some π' → LLBC.EnvRead Ω ρ_l (.resLoan ℓ v_r τ_f) →
       HeapRead H π' v_l → v_l.Compatible D τ_r → M n π' v_l v_r →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | cyclicMutLoan : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r v_r : LLBC.Value}
-      {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Value} {ρ_b : LLBC.Path},
+      {ℓ : LLBC.LoanId} {τ_l τ_b : BC.Ty} {ρ_b : LLBC.Path},
       m = n + 1 → w_r = .cyclicMutLoan ℓ τ_l → σ.loan ℓ = some π →
       LLBC.EnvRead Ω ρ_b (.cyclicMutBorrow ℓ τ_b v_r) → M n π v_l v_r →
       LayoutCompat D v_l w_r → RelF M MS D H Ω σ m π v_l w_r
   | cyclicMutBorrow : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r v_r : LLBC.Value}
-      {ℓ : LLBC.LoanId} {τ_r : BC.Value},
+      {ℓ : LLBC.LoanId} {τ_r : BC.Ty},
       m = n + 1 → w_r = .cyclicMutBorrow ℓ τ_r v_r → v_l.Compatible D τ_r →
       LayoutCompat D v_l w_r → RelF M MS D H Ω σ m π v_l w_r
   | cyclicResLoan : ∀ {m n : Nat} {π : Path} {v_l : Value} {w_r v_r : LLBC.Value}
-      {ℓ : LLBC.LoanId} {τ : BC.Value},
+      {ℓ : LLBC.LoanId} {τ : BC.Ty},
       m = n + 1 → w_r = .cyclicResLoan ℓ τ v_r → σ.loan ℓ = some π →
       M (n + 1) π v_l v_r → LayoutCompat D v_l w_r → RelF M MS D H Ω σ m π v_l w_r
   | cyclicResBorrow : ∀ {m n : Nat} {π π' : Path} {w_l v_l : Value}
-      {w_r v_r : LLBC.Value} {ℓ : LLBC.LoanId} {τ_l τ_r τ_f : BC.Value}
+      {w_r v_r : LLBC.Value} {ℓ : LLBC.LoanId} {τ_l τ_r τ_f : BC.Ty}
       {ρ_l : LLBC.Path},
       m = n + 1 → w_l = .ptr π' τ_l → w_r = .cyclicResBorrow ℓ τ_r →
       σ.loan ℓ = some π' → LLBC.EnvRead Ω ρ_l (.cyclicResLoan ℓ τ_f v_r) →
       HeapRead H π' v_l → v_l.Compatible D τ_r → M n π' v_l v_r →
       LayoutCompat D w_l w_r → RelF M MS D H Ω σ m π w_l w_r
   | box : ∀ {m n : Nat} {π : Path} {w_l v_l : Value} {w_r v_r : LLBC.Value}
-      {b : LLBC.BoxId} {id_block : BlockId} {τ : BC.Value},
+      {b : LLBC.BoxId} {id_block : BlockId} {τ : BC.Ty},
       m = n + 1 → w_l = .ptr ⟨id_block, []⟩ τ → w_r = .box b v_r →
       σ.box b = some id_block → HeapRead H ⟨id_block, []⟩ v_l →
       M n ⟨id_block, []⟩ v_l v_r → LayoutCompat D w_l w_r →
@@ -132,7 +132,7 @@ def SkelM (D : BC.DeclCtx) (H : Heap) (Ω' : LLBC.Env) (σ : IdSubst)
 /-- `SkelM` for the shared-borrow target. -/
 def SkelMS (D : BC.DeclCtx) (H : Heap) (Ω' : LLBC.Env) (σ : IdSubst)
     (N J : LLBC.Value → LLBC.Value → Prop) (Side : LLBC.Value → Prop)
-    (n : Nat) (π' : Path) (τ : BC.Value) (X : LLBC.Value) : Prop :=
+    (n : Nat) (π' : Path) (τ : BC.Ty) (X : LLBC.Value) : Prop :=
   ∀ X', Skel N J X X' → SideDeep Side X' → ShrBorrowTarget D H Ω' σ n π' τ X'
 
 /-- The relation transported along a read correspondence. The environment
@@ -143,16 +143,16 @@ def SkelMS (D : BC.DeclCtx) (H : Heap) (Ω' : LLBC.Env) (σ : IdSubst)
     transported. -/
 theorem Rel.corr (hns : NodeStep D N) (hjl : ∀ {u u' : LLBC.Value}, J u u' → LayRel D u u')
     {Ω Ω' : LLBC.Env} (hside : ∀ ρ v, LLBC.EnvRead Ω' ρ v → Side v)
-    (hMB : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ : BC.Value},
+    (hMB : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ : BC.Ty},
       LLBC.EnvRead Ω ρ (.mutBorrow ℓ u) → Side (.mutLoan ℓ τ) →
       ∃ ρ' u', LLBC.EnvRead Ω' ρ' (.mutBorrow ℓ u') ∧ Skel N J u u')
-    (hCMB : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ_b τ : BC.Value},
+    (hCMB : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ_b τ : BC.Ty},
       LLBC.EnvRead Ω ρ (.cyclicMutBorrow ℓ τ_b u) → Side (.cyclicMutLoan ℓ τ) →
       ∃ ρ' u', LLBC.EnvRead Ω' ρ' (.cyclicMutBorrow ℓ τ_b u') ∧ Skel N J u u')
-    (hRL : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ_f τ : BC.Value},
+    (hRL : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ_f τ : BC.Ty},
       LLBC.EnvRead Ω ρ (.resLoan ℓ u τ_f) → Side (.resBorrow ℓ τ) →
       ∃ ρ' u', LLBC.EnvRead Ω' ρ' (.resLoan ℓ u' τ_f) ∧ Skel N J u u')
-    (hCRL : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ_f τ : BC.Value},
+    (hCRL : ∀ {ρ : LLBC.Path} {ℓ : LLBC.LoanId} {u : LLBC.Value} {τ_f τ : BC.Ty},
       LLBC.EnvRead Ω ρ (.cyclicResLoan ℓ τ_f u) → Side (.cyclicResBorrow ℓ τ) →
       ∃ ρ' u', LLBC.EnvRead Ω' ρ' (.cyclicResLoan ℓ τ_f u') ∧ Skel N J u u')
     (hSL : ∀ {ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {u' : LLBC.Value},
@@ -321,9 +321,9 @@ theorem Rel.corr (hns : NodeStep D N) (hjl : ∀ {u u' : LLBC.Value}, J u u' →
     loans with their borrows (`hres`, `hcres`). -/
 theorem Rel.skel (hns : NodeStep D N) {Ω Ω' : LLBC.Env} (hΩ : EnvSkel N NoJump Ω Ω')
     (hside : ∀ ρ v, LLBC.EnvRead Ω' ρ v → Side v)
-    (hres : ∀ {ℓ : LLBC.LoanId} {v w' : LLBC.Value} {τ τ_r : BC.Value},
+    (hres : ∀ {ℓ : LLBC.LoanId} {v w' : LLBC.Value} {τ τ_r : BC.Ty},
       NodeCase N NoJump (.resLoan ℓ v τ) w' → Side (.resBorrow ℓ τ_r) → False)
-    (hcres : ∀ {ℓ : LLBC.LoanId} {v w' : LLBC.Value} {τ τ_r : BC.Value},
+    (hcres : ∀ {ℓ : LLBC.LoanId} {v w' : LLBC.Value} {τ τ_r : BC.Ty},
       NodeCase N NoJump (.cyclicResLoan ℓ τ v) w' → Side (.cyclicResBorrow ℓ τ_r) → False)
     (hnode : ∀ {n : Nat} {π : Path} {v_l : Value} {X X' : LLBC.Value},
       NodeCase N NoJump X X' → SideDeep Side X' →

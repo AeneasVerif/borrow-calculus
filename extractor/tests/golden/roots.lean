@@ -58,7 +58,7 @@ crate Golden.Roots begin
     let _x0: &'_x0 mut &'_s0 S;
     let _u1: ();
 
-    _0 = copy (*self).0;
+    _0 = copy (*self as S).0;
     _x0 = &mut self;
     _u1 = storage_dead::<'static, '_x0, &'_s0 S>(move _x0);
     @out = Result::<u32>::Ok(move _0);
@@ -82,7 +82,7 @@ crate Golden.Roots begin
     let _x0: &'_x0 mut &'_s0 S;
     let _u1: ();
 
-    _0 = copy (*self).0;
+    _0 = copy (*self as S).0;
     _x0 = &mut self;
     _u1 = storage_dead::<'static, '_x0, &'_s0 S>(move _x0);
     @out = Result::<u32>::Ok(move _0);

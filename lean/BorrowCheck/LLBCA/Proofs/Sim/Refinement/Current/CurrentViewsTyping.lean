@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViews
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -10,7 +11,7 @@ namespace BorrowCheck.LLBCA
     well-formedness facts, not from an assumed ordinary subtype. -/
 theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
-    {v w : Value} {τ : BC.Value}
+    {v w : Value} {τ : BC.Ty}
     (hD : D.WellFormed) (h : CurrentViews D Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
@@ -25,7 +26,7 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     context is independent of both the typing context and the local WF context. -/
 theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
-    {v w : Value} {σ : BC.Value}
+    {v w : Value} {σ : BC.Ty}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
@@ -152,6 +153,14 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
+  | deadMutBorrowEnter hv hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .deadMutBorrowEnter rfl hs
+  | deadShrBorrowEnter hv hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .deadShrBorrowEnter rfl hs
   | @adt _ _ _ _ _ _ cons _ _ _ _ _ _ _ hv hσ hT hlenα hlenτ hc hm hη hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, ηs', ζ', φ', rfl, hr, hann⟩ := hrel.adt
@@ -163,9 +172,9 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
             exact ⟨(hcw rfl).1, (hcw rfl).2.1⟩
       refine .adt rfl hσ hT hlenα hlenτ hc hm hη hf (hlen'.symm.trans hlen) ?_
-      intro i hi hi'
+      intro i hi
       have hri := hr.forall₂.get (by omega) hi
-      exact ih i (by omega) hi' hri
+      exact ih i (by omega) hri
         (Values.WellFormed.get hsrc.adt_values i (by omega))
         (Values.WellFormed.get hw.adt_values i hi)
   | @cons _ _ _ _ _ cons _ _ _ _ _ _ hv hσ hlenτ hc hlen hs ih =>
@@ -190,6 +199,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨rfl, rfl, rfl⟩ := hann rfl
       exact .folded rfl hne hs
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
+  | mutBorrowDeadRight hσ hd hc =>
+      exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
+  | shrBorrowDeadRight hσ hd hc =>
+      exact .shrBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert

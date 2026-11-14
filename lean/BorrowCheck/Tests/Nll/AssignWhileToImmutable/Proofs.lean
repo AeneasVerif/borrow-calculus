@@ -23,7 +23,8 @@ theorem borrowChecks_main' (ext : Externals) :
   · bc_step                     -- else: nothing to do
   · bc_run                      -- storage_dead(_1); _0 = (); @out = Ok(move _0)
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Nll.AssignWhileToImmutable

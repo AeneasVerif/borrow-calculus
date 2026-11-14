@@ -13,7 +13,7 @@ maps the children by `F`, and maps a folded header's field types by `f`) carries
 walk forward (`Value.StructAtD.map_tuD`), and every crossing walk back
 (`Value.StructAtD.map_back_tuD`). The instances are the erasure of the cyclic sets
 (`Value.eraseCyclicSets`, `f = id`) and a lifetime substitution (`Value.substLifetimes σ`,
-`f = BC.Value.substLifetimes σ`). -/
+`f = BC.Ty.substLifetimes σ`). -/
 
 namespace BorrowCheck.LLBCA
 
@@ -22,7 +22,7 @@ variable {D : BC.DeclCtx}
 /-- Proof-only: **`F` is a node-wise map of values over the type map `f`**: it keeps every node's
     constructor and what the structural walk reads there, maps children by `F`, and maps the types
     the walk enters by `f` (commuting with a declaration's field types). -/
-structure Value.NodeMapTuD (D : BC.DeclCtx) (F : Value → Value) (f : BC.Value → BC.Value) :
+structure Value.NodeMapTuD (D : BC.DeclCtx) (F : Value → Value) (f : BC.Ty → BC.Ty) :
     Prop where
   childAt : ∀ v e, (F v).childAt e = (v.childAt e).map F
   spine : ∀ v e, (F v).FoldedSpineAlong [e] ↔ v.FoldedSpineAlong [e]
@@ -38,11 +38,11 @@ structure Value.NodeMapTuD (D : BC.DeclCtx) (F : Value → Value) (f : BC.Value 
   tupB : ∀ v ws', F v = .tuple ws' → ∃ ws, v = .tuple ws
   adtF : ∀ T n c h τs vs ηs ζ φ, ∃ h' τs' ηs' ζ' φ',
     F (.adt T n c h τs vs ηs ζ φ) = .adt T n c h' τs' (vs.map F) ηs' ζ' φ' ∧
-    ∀ (T_d : BC.TypeDecl) (αsT : List (Option Lifetime)) (τsT : List BC.Value),
+    ∀ (T_d : BC.TypeDecl) (αsT : List (Option Lifetime)) (τsT : List BC.Ty),
       ∃ αsT' : List (Option Lifetime),
         f (.adt T (αsT.map BC.LftVar.ofOpt) τsT) = .adt T (αsT'.map BC.LftVar.ofOpt) (τsT.map f) ∧
-        T_d.fieldTypes n αsT' (τsT.map f) (if c then [] else ηs'.map some) =
-          (T_d.fieldTypes n αsT τsT (if c then [] else ηs.map some)).map f
+        T_d.fieldTypesExists n αsT' (τsT.map f) (if c then [] else ηs'.map some) =
+          (T_d.fieldTypesExists n αsT τsT (if c then [] else ηs.map some)).map f
   adtB : ∀ v T n c h τs' vs' ηs' ζ' φ', F v = .adt T n c h τs' vs' ηs' ζ' φ' →
     ∃ h₀ τs vs ηs ζ φ, v = .adt T n c h₀ τs vs ηs ζ φ
   tIte : ∀ s a b, f (.ifThenElse s a b) = .ifThenElse s (f a) (f b)
@@ -59,9 +59,9 @@ structure Value.NodeMapTuD (D : BC.DeclCtx) (F : Value → Value) (f : BC.Value 
   tMBB : ∀ τ β' p' c', f τ = .mutBorrow β' p' c' → ∃ β p c, τ = .mutBorrow β p c
   tTupB : ∀ τ xs, f τ = .tuple xs → ∃ τs, τ = .tuple τs
   tConsB : ∀ τ T n τs' xs, f τ = .cons T n τs' xs → ∃ τs υs, τ = .cons T n τs υs
-  tAdtB : ∀ (τ : BC.Value) (T : String) (αs' : List (Option Lifetime)) (τs' : List BC.Value),
+  tAdtB : ∀ (τ : BC.Ty) (T : String) (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
     f τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
-    ∃ (αs : List (Option Lifetime)) (τs : List BC.Value), τ = .adt T (αs.map BC.LftVar.ofOpt) τs
+    ∃ (αs : List (Option Lifetime)) (τs : List BC.Ty), τ = .adt T (αs.map BC.LftVar.ofOpt) τs
   /-- (F6″) live reservations are kept both ways. -/
   liveIff : ∀ v, (F v).IsLiveRes ↔ v.IsLiveRes
   /-- (fix T) holding a live reservation is kept both ways (subtree-level). -/
@@ -82,10 +82,10 @@ structure Value.NodeMapTuD (D : BC.DeclCtx) (F : Value → Value) (f : BC.Value 
     ∃ α τ_c β τ_f, τ = .resBorrow α τ_c β τ_f
 
 /-- A node-wise map sends a live reservation to one with the image content. -/
-theorem Value.NodeMapTuD.rlF_tuD {F : Value → Value} {f : BC.Value → BC.Value}
+theorem Value.NodeMapTuD.rlF_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
     (hM : Value.NodeMapTuD D F f) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τp : BC.Value) (w : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
-    (τf : BC.Value) (τs : List BC.Value) :
+    (τp : BC.Ty) (w : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
+    (τf : BC.Ty) (τs : List BC.Ty) :
     ∃ ℓ' α₀' α' τp' vis' β₀' β' τf' τs',
       F (.resLoan true ℓ α₀ α τp w vis β₀ β τf τs) =
         .resLoan true ℓ' α₀' α' τp' (F w) vis' β₀' β' τf' τs' := by
@@ -98,8 +98,8 @@ theorem Value.NodeMapTuD.rlF_tuD {F : Value → Value} {f : BC.Value → BC.Valu
   exact ⟨ℓ', α₀', α', τp', vis', β₀', β', τf', τs', he⟩
 
 /-- **The structural walk is carried forward by a node-wise map.** -/
-theorem Value.StructAtD.map_tuD {F : Value → Value} {f : BC.Value → BC.Value}
-    (hM : Value.NodeMapTuD D F f) {lt : Bool} {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.map_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
+    (hM : Value.NodeMapTuD D F f) {lt : Bool} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v τ P u) : Value.StructAtD D lt (F v) (f τ) P (f u) := by
   induction h with
   | nil => exact .nil
@@ -194,22 +194,22 @@ theorem List.map_ofOpt_inj_tuD {αs αs' : List (Option Lifetime)}
 
 /-- Proof-only: the type map `f` is injective and reflects type-level loans (`id`): what a
     landing walk's type-only steps need to be pulled back. -/
-def BC.Value.TyReflectTuD (f : BC.Value → BC.Value) : Prop :=
+def BC.Ty.TyReflectTuD (f : BC.Ty → BC.Ty) : Prop :=
   (∀ a b, f a = f b → a = b) ∧
   (∀ τ α' x, f τ = .mutLoan α' x → ∃ α τ₀, τ = .mutLoan α τ₀) ∧
   (∀ τ α' x, f τ = .shrLoan α' x → ∃ α τ₀, τ = .shrLoan α τ₀)
 
 /-- The identity reflects types. -/
-theorem BC.Value.tyReflect_id_tuD : BC.Value.TyReflectTuD id :=
+theorem BC.Ty.tyReflect_id_tuD : BC.Ty.TyReflectTuD id :=
   ⟨fun _ _ h => h, fun _ _ _ h => ⟨_, _, h⟩, fun _ _ _ h => ⟨_, _, h⟩⟩
 
 /-- **A walk of the image pulls back along a node-wise map**: every crossing walk, and every
     landing walk when `f` reflects types (`hlt`). -/
-theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.Value}
-    (hM : Value.NodeMapTuD D F f) {lt : Bool} (hlt : lt = false ∨ BC.Value.TyReflectTuD f)
-    {v' : Value} {τ' u' : BC.Value} {P : PathElems}
+theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
+    (hM : Value.NodeMapTuD D F f) {lt : Bool} (hlt : lt = false ∨ BC.Ty.TyReflectTuD f)
+    {v' : Value} {τ' u' : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v' τ' P u') :
-    ∀ {v : Value} {τ : BC.Value}, F v = v' → f τ = τ' →
+    ∀ {v : Value} {τ : BC.Ty}, F v = v' → f τ = τ' →
       ∃ u, Value.StructAtD D lt v τ P u ∧ f u = u' := by
   induction h with
   | nil => exact fun _ hτ => ⟨_, .nil, hτ⟩
@@ -217,7 +217,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       intro v τ hv hτ
       obtain ⟨a, b, rfl⟩ := hM.tIteB τ s τ₀' τ₁' hτ
       rw [hM.tIte] at hτ
-      simp only [BC.Value.ifThenElse.injEq] at hτ
+      simp only [BC.Ty.ifThenElse.injEq] at hτ
       obtain ⟨-, rfl, rfl⟩ := hτ
       obtain ⟨u₀, hu₀, hf₀⟩ := ih₀ hv rfl
       obtain ⟨u₁, hu₁, hf₁⟩ := ih₁ hv rfl
@@ -235,14 +235,14 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       intro v τ hv hτ
       obtain ⟨τ₀, rfl⟩ := hM.tMutLoanEB τ x hτ
       rw [hM.tMutLoanE] at hτ
-      obtain rfl : f τ₀ = x := (BC.Value.mutLoan.inj hτ).2
+      obtain rfl : f τ₀ = x := (BC.Ty.mutLoan.inj hτ).2
       obtain ⟨u, hu, hfu⟩ := ih hv rfl
       exact ⟨u, .tyMutLoanE hu, hfu⟩
   | @tyShrLoanE v₂ x u' P _ ih =>
       intro v τ hv hτ
       obtain ⟨τ₀, rfl⟩ := hM.tShrLoanEB τ x hτ
       rw [hM.tShrLoanE] at hτ
-      obtain rfl : f τ₀ = x := (BC.Value.shrLoan.inj hτ).2
+      obtain rfl : f τ₀ = x := (BC.Ty.shrLoan.inj hτ).2
       obtain ⟨u, hu, hfu⟩ := ih hv rfl
       exact ⟨u, .tyShrLoanE hu, hfu⟩
   | @tyResLoan v₂ α τ_p τ_c β τ_f u' P hlt' hres _ ih =>
@@ -250,7 +250,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨α₀, τ_p₀, τ_c₀, β₀, τ_f₀, rfl⟩ := hM.tResLoanB τ α τ_p τ_c β τ_f hτ
       obtain ⟨α₁, τ_p₁, β₁, he⟩ := hM.tResLoan α₀ τ_p₀ τ_c₀ β₀ τ_f₀
       rw [he] at hτ
-      simp only [BC.Value.resLoan.injEq] at hτ
+      simp only [BC.Ty.resLoan.injEq] at hτ
       obtain ⟨-, -, -, -, rfl⟩ := hτ
       obtain ⟨u, hu, hfu⟩ := ih hv rfl
       refine ⟨u, .tyResLoan hlt' (fun h => hres ?_) hu, hfu⟩
@@ -268,7 +268,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨α₃, τ_p₃, τ_c₃, β₃, τ_f₃, rfl⟩ := hM.tResLoanB τ α' τ_p τ_c β' τ_f hτ
       obtain ⟨α₄, τ_p₄, β₄, hτ₄⟩ := hM.tResLoan α₃ τ_p₃ τ_c₃ β₃ τ_f₃
       rw [hτ₄] at hτ
-      simp only [BC.Value.resLoan.injEq] at hτ
+      simp only [BC.Ty.resLoan.injEq] at hτ
       obtain ⟨-, -, rfl, -, -⟩ := hτ
       obtain ⟨u, hu, hfu⟩ := ih (v := w) rfl rfl
       exact ⟨u, .resLoanCur hlt' hu, hfu⟩
@@ -282,33 +282,33 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨α₃, τ_c₃, β₃, τ_f₃, rfl⟩ := hM.tResBorrowB τ α' τ_c β τ_f hτ
       obtain ⟨α₄, β₄, τ_f₄, hτ₄⟩ := hM.tResBorrow α₃ τ_c₃ β₃ τ_f₃
       rw [hτ₄] at hτ
-      simp only [BC.Value.resBorrow.injEq] at hτ
+      simp only [BC.Ty.resBorrow.injEq] at hτ
       obtain ⟨-, rfl, -, -⟩ := hτ
       obtain ⟨u, hu, hfu⟩ := ih (v := w) rfl rfl
       exact ⟨u, .resBorrow hlt' hu, hfu⟩
   | @tyMutLoan v₂ α x u' P hlt' _ ih =>
       intro v τ hv hτ
-      have hr : BC.Value.TyReflectTuD f := by
+      have hr : BC.Ty.TyReflectTuD f := by
         rcases hlt with hl | hr
         · exact absurd (hl ▸ hlt') Bool.false_ne_true
         · exact hr
       obtain ⟨α₀, τ₀, rfl⟩ := hr.2.1 τ α x hτ
       obtain ⟨α₁, he⟩ := hM.tMutLoan α₀ τ₀
       rw [he] at hτ
-      simp only [BC.Value.mutLoan.injEq] at hτ
+      simp only [BC.Ty.mutLoan.injEq] at hτ
       obtain ⟨-, rfl⟩ := hτ
       obtain ⟨u, hu, hfu⟩ := ih hv rfl
       exact ⟨u, .tyMutLoan hlt' hu, hfu⟩
   | @tyShrLoan v₂ α x u' P hlt' _ ih =>
       intro v τ hv hτ
-      have hr : BC.Value.TyReflectTuD f := by
+      have hr : BC.Ty.TyReflectTuD f := by
         rcases hlt with hl | hr
         · exact absurd (hl ▸ hlt') Bool.false_ne_true
         · exact hr
       obtain ⟨α₀, τ₀, rfl⟩ := hr.2.2 τ α x hτ
       obtain ⟨α₁, he⟩ := hM.tShrLoan α₀ τ₀
       rw [he] at hτ
-      simp only [BC.Value.shrLoan.injEq] at hτ
+      simp only [BC.Ty.shrLoan.injEq] at hτ
       obtain ⟨-, rfl⟩ := hτ
       obtain ⟨u, hu, hfu⟩ := ih hv rfl
       exact ⟨u, .tyShrLoan hlt' hu, hfu⟩
@@ -321,7 +321,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨-, -, rfl, -, -⟩ := hv
       obtain ⟨σ₀, σ₁, rfl⟩ := hM.tIteB τ s τ₀' τ₁' hτ
       rw [hM.tIte] at hτ
-      simp only [BC.Value.ifThenElse.injEq] at hτ
+      simp only [BC.Ty.ifThenElse.injEq] at hτ
       obtain ⟨-, rfl, rfl⟩ := hτ
       have hb : f (if b then σ₀ else σ₁) = if b then f σ₀ else f σ₁ := by
         cases b with
@@ -353,7 +353,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain rfl : F w = w' := Value.box.inj hv
       obtain ⟨τ₀, rfl⟩ := hM.tBoxB τ τ₂ hτ
       rw [hM.tBox] at hτ
-      obtain rfl : f τ₀ = τ₂ := BC.Value.box.inj hτ
+      obtain rfl : f τ₀ = τ₂ := BC.Ty.box.inj hτ
       obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := τ₀) rfl rfl
       exact ⟨u, .box hu, hfu⟩
   | @mutBorrow ℓ α₀ α τp0 τp w' β τ_p τ_c u' P _ ih =>
@@ -366,7 +366,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨β₀, p₀, c₀, rfl⟩ := hM.tMBB τ β τ_p τ_c hτ
       obtain ⟨β', q', hq⟩ := hM.tMB β₀ p₀ c₀
       rw [hq] at hτ
-      simp only [BC.Value.mutBorrow.injEq] at hτ
+      simp only [BC.Ty.mutBorrow.injEq] at hτ
       obtain ⟨-, -, rfl⟩ := hτ
       obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := c₀) rfl rfl
       exact ⟨u, .mutBorrow hu, hfu⟩
@@ -379,7 +379,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨w, hwi, rfl⟩ := Option.map_eq_some_iff.mp hw
       obtain ⟨τs, rfl⟩ := hM.tTupB τ τs' hτ
       rw [hM.tTup] at hτ
-      obtain rfl : τs.map f = τs' := BC.Value.tuple.inj hτ
+      obtain rfl : τs.map f = τs' := BC.Ty.tuple.inj hτ
       rw [List.getElem?_map] at hτ₂
       obtain ⟨τ₀, hτi, rfl⟩ := Option.map_eq_some_iff.mp hτ₂
       obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := τ₀) rfl rfl
@@ -396,7 +396,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨τs₃, υs, rfl⟩ := hM.tConsB τ T n τs υs' hτ
       obtain ⟨τs₄, hc⟩ := hM.tCons T n τs₃ υs
       rw [hc] at hτ
-      simp only [BC.Value.cons.injEq] at hτ
+      simp only [BC.Ty.cons.injEq] at hτ
       obtain ⟨-, -, -, rfl⟩ := hτ
       rw [List.getElem?_map] at hυ
       obtain ⟨υ₀, hυi, rfl⟩ := Option.map_eq_some_iff.mp hυ
@@ -414,7 +414,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
       obtain ⟨αsT, τsT, rfl⟩ := hM.tAdtB τ T αsT' τsT' hτ
       obtain ⟨αsT₁, hfa, hft⟩ := hfd T_d αsT τsT
       rw [hfa] at hτ
-      simp only [BC.Value.adt.injEq] at hτ
+      simp only [BC.Ty.adt.injEq] at hτ
       obtain ⟨-, hα, rfl⟩ := hτ
       obtain rfl := List.map_ofOpt_inj_tuD hα
       rw [hft, List.getElem?_map] at hτ₂
@@ -424,19 +424,19 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Value → BC.
 
 /-- Proof-only: **`F` keeps what typing anchors, loans and borrow heads read**, through the type map
     `f` and the lifetime map `g` of the heads. -/
-structure Value.NodeHeadsTuD (F : Value → Value) (f : BC.Value → BC.Value)
+structure Value.NodeHeadsTuD (F : Value → Value) (f : BC.Ty → BC.Ty)
     (g : Lifetime → Lifetime) : Prop where
-  hdrF : ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
-    ∃ (αs' : List (Option Lifetime)) (θ₀' : BC.Value) (τs' : List BC.Value) (ηs' : List Lifetime)
+  hdrF : ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    ∃ (αs' : List (Option Lifetime)) (θ₀' : BC.Ty) (τs' : List BC.Ty) (ηs' : List Lifetime)
       (ζ' : Option Lifetime) (φ' : Bool),
       F (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) =
         .adt T n false (some (αs', θ₀')) τs' (vs.map F) ηs' ζ' φ' ∧
-      ∀ T_d : BC.TypeDecl, T_d.fieldTypes n αs' τs' (ηs'.map some) =
-        (T_d.fieldTypes n αs τs (ηs.map some)).map f
+      ∀ T_d : BC.TypeDecl, T_d.fieldTypesExists n αs' τs' (ηs'.map some) =
+        (T_d.fieldTypesExists n αs τs (ηs.map some)).map f
   hdrB : ∀ v T n (h : Option AdtHeader) τs' vs' ηs' ζ' φ',
     F v = .adt T n false h τs' vs' ηs' ζ' φ' → h.isSome →
-    ∃ (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    ∃ (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       v = .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ
   arbF : ∀ α τ_p β τ_f c, ∃ α' β' τ_f',
@@ -451,23 +451,23 @@ structure Value.NodeHeadsTuD (F : Value → Value) (f : BC.Value → BC.Value)
     F (.mutBorrow ℓ α₀ α p0 p w) = .mutBorrow ℓ' (g α₀) (α.map g) p0' p' (F w)
   loanF : ∀ x α₀, x.HardLoanAt [] α₀ → (F x).HardLoanAt [] (g α₀)
   loanB : ∀ x α₀, (F x).HardLoanAt [] α₀ → ∃ α₀', x.HardLoanAt [] α₀' ∧ α₀ = g α₀'
-  foldF : ∀ (T : String) (n : Nat) (h : Option AdtHeader) (τs : List BC.Value) (vs : List Value)
+  foldF : ∀ (T : String) (n : Nat) (h : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
-    ∃ (h' : Option AdtHeader) (τs' : List BC.Value) (vs' : List Value) (ζ' : Option Lifetime)
+    ∃ (h' : Option AdtHeader) (τs' : List BC.Ty) (vs' : List Value) (ζ' : Option Lifetime)
       (φ' : Bool), F (.adt T n false h τs vs ηs ζ φ) = .adt T n false h' τs' vs' (ηs.map g) ζ' φ'
-  foldB : ∀ (v : Value) (T : String) (n : Nat) (h : Option AdtHeader) (τs' : List BC.Value)
+  foldB : ∀ (v : Value) (T : String) (n : Nat) (h : Option AdtHeader) (τs' : List BC.Ty)
     (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime) (φ' : Bool),
     F v = .adt T n false h τs' vs' ηs' ζ' φ' →
-    ∃ (h₀ : Option AdtHeader) (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime)
+    ∃ (h₀ : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
       (ζ : Option Lifetime) (φ : Bool), v = .adt T n false h₀ τs vs ηs ζ φ ∧ ηs' = ηs.map g
 
 /-- The walk to a `⊥` from a mutable-borrow type reads neither its region nor its promise. -/
 theorem Value.StructAtD.mutBorrowTy2_tuD {lt : Bool} {v : Value} {β β' : Option BC.LftVar}
-    {a a' b A : BC.Value} {P : PathElems}
+    {a a' b A : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v (.mutBorrow β a b) P (.bot A)) :
     Value.StructAtD D lt v (.mutBorrow β' a' b) P (.bot A) := by
-  generalize hτ : BC.Value.mutBorrow β a b = τ at h
-  generalize hu : BC.Value.bot A = u at h
+  generalize hτ : BC.Ty.mutBorrow β a b = τ at h
+  generalize hu : BC.Ty.bot A = u at h
   induction h with
   | nil => subst hu; cases hτ
   | tyIte => cases hτ
@@ -493,7 +493,7 @@ theorem Value.StructAtD.mutBorrowTy2_tuD {lt : Bool} {v : Value} {β β' : Optio
 
 section NodeMap
 
-variable {F : Value → Value} {f : BC.Value → BC.Value} {g : Lifetime → Lifetime}
+variable {F : Value → Value} {f : BC.Ty → BC.Ty} {g : Lifetime → Lifetime}
 
 /-- Reads are carried by a node-wise map. -/
 theorem Value.NodeMapTuD.read (hM : Value.NodeMapTuD D F f) :
@@ -534,7 +534,7 @@ theorem Value.NodeMapTuD.spine_iff (hM : Value.NodeMapTuD D F f) :
 
 /-- **A typing anchor is carried by a node-wise map**, with every walk from it to a `⊥`. -/
 theorem Value.TypeAnchor.map_tuD (hM : Value.NodeMapTuD D F f) (hH : Value.NodeHeadsTuD F f g)
-    {v x : Value} {Q : PathElems} {τ : BC.Value} (h : v.TypeAnchor D Q x τ) :
+    {v x : Value} {Q : PathElems} {τ : BC.Ty} (h : v.TypeAnchor D Q x τ) :
     ∃ x' τ', (F v).TypeAnchor D Q x' τ' ∧ ∀ lt P A, Value.StructAtD D lt x τ P (.bot A) →
       ∃ A', Value.StructAtD D lt x' τ' P (.bot A') := by
   obtain ⟨Q₀, hsp, hrQ, hcase⟩ := h
@@ -568,15 +568,15 @@ theorem Value.TypeAnchor.map_tuD (hM : Value.NodeMapTuD D F f) (hH : Value.NodeH
 
 /-- **A typing anchor of the image pulls back**, with every crossing walk from it to a `⊥`. -/
 theorem Value.TypeAnchor.map_back_tuD (hM : Value.NodeMapTuD D F f)
-    (hH : Value.NodeHeadsTuD F f g) {v x' : Value} {Q : PathElems} {τ' : BC.Value}
+    (hH : Value.NodeHeadsTuD F f g) {v x' : Value} {Q : PathElems} {τ' : BC.Ty}
     (h : (F v).TypeAnchor D Q x' τ') :
-    ∃ x τ, v.TypeAnchor D Q x τ ∧ ∀ lt, (lt = false ∨ BC.Value.TyReflectTuD f) →
+    ∃ x τ, v.TypeAnchor D Q x τ ∧ ∀ lt, (lt = false ∨ BC.Ty.TyReflectTuD f) →
       ∀ P A', Value.StructAtD D lt x' τ' P (.bot A') →
       ∃ A, Value.StructAtD D lt x τ P (.bot A) := by
   obtain ⟨Q₀, hsp', hrQ', hcase⟩ := h
   have hsp := (hM.spine_iff).mp hsp'
   obtain ⟨x, hrQ, rfl⟩ := hM.read_back hrQ'
-  have hback : ∀ τ lt, (lt = false ∨ BC.Value.TyReflectTuD f) → ∀ P A',
+  have hback : ∀ τ lt, (lt = false ∨ BC.Ty.TyReflectTuD f) → ∀ P A',
       Value.StructAtD D lt (F x) (f τ) P (.bot A') →
       ∃ A, Value.StructAtD D lt x τ P (.bot A) := fun τ lt hlt P A' hst => by
     obtain ⟨u, hu, hfu⟩ := hst.map_back_tuD hM hlt rfl rfl
@@ -673,7 +673,7 @@ theorem Value.LandedAt.map_tuD (hM : Value.NodeMapTuD D F f) (hH : Value.NodeHea
 
 /-- **Deep below ⊥ of the image pulls back** when the type map reflects types. -/
 theorem Value.BelowBotD.map_back_tuD (hM : Value.NodeMapTuD D F f)
-    (hH : Value.NodeHeadsTuD F f g) (hr : BC.Value.TyReflectTuD f) {v : Value} {S : PathElems}
+    (hH : Value.NodeHeadsTuD F f g) (hr : BC.Ty.TyReflectTuD f) {v : Value} {S : PathElems}
     (h : (F v).BelowBotD D S) : v.BelowBotD D S := by
   obtain ⟨Q, x', τ', S₁, S₂, A', rfl, hanc', hst⟩ := h
   obtain ⟨x, τ, hanc, hback⟩ := hanc'.map_back_tuD hM hH
@@ -682,7 +682,7 @@ theorem Value.BelowBotD.map_back_tuD (hM : Value.NodeMapTuD D F f)
 
 /-- **Crossability is carried by a node-wise map** whose type map reflects types. -/
 theorem Value.CrossableD.map_tuD (hM : Value.NodeMapTuD D F f)
-    (hH : Value.NodeHeadsTuD F f g) (hr : BC.Value.TyReflectTuD f) {v : Value} {S : PathElems}
+    (hH : Value.NodeHeadsTuD F f g) (hr : BC.Ty.TyReflectTuD f) {v : Value} {S : PathElems}
     (h : v.CrossableD D S) : (F v).CrossableD D S := by
   obtain ⟨Q, x, τ, R, P₂, A, rfl, hanc, hnd, hst⟩ := h
   obtain ⟨x', τ', hanc', hwalk⟩ := hanc.map_tuD hM hH
@@ -727,7 +727,7 @@ theorem Value.InsideFoldedHidingChainAlong.map_back_tuD (hM : Value.NodeMapTuD D
 /-- **Landing of the image pulls back** when the type map reflects types and the lifetime map
     reflects the anchor chain of the loan (`hC`). -/
 theorem Value.LandedAt.map_back_tuD (hM : Value.NodeMapTuD D F f)
-    (hH : Value.NodeHeadsTuD F f g) (hr : BC.Value.TyReflectTuD f) {E E' : Env} {α₀ : Lifetime}
+    (hH : Value.NodeHeadsTuD F f g) (hr : BC.Ty.TyReflectTuD f) {E E' : Env} {α₀ : Lifetime}
     (hC : ∀ η, g η = g α₀ ∨ g η ∈ Env.chain E' (g α₀) → η = α₀ ∨ η ∈ Env.chain E α₀)
     {v : Value} {P : PathElems} (h : (F v).LandedAt D E' P (g α₀)) : v.LandedAt D E P α₀ := by
   rcases h with hns | hbb | harl | hfc

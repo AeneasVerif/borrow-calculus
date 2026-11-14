@@ -40,14 +40,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (`hunc`, from P3). -/
 theorem Env.KillStepsCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {k : Nat} {T : String} {n : Nat}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Value}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Ty}
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
     (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω')
     (hunc : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
-      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       α₀ ∈ L d → α₀ ∉ Φ d → False) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
@@ -75,14 +75,14 @@ theorem Env.KillStepsCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ 
     (`hunc`, from P3). -/
 theorem Env.KillStepsCarryV.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {k : Nat} {T : String} {n : Nat}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Value}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Ty}
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
     (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hunc : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
-      (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) → False) :
     Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
@@ -112,8 +112,8 @@ theorem Env.KillStepsCarryV.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ
     borrows, round 28). -/
 theorem Env.KillCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {k : Nat} {T : String} {n : Nat}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Value}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Ty}
     (hD : D.WellFormed) (hk : k < vs.length)
     (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
@@ -121,11 +121,11 @@ theorem Env.KillCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
     (hunc : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
-      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       α₀ ∈ L d → α₀ ∉ Φ d → False)
     (hunc' : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
-      (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) → False)
     (hcrossH : Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b) :

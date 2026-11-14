@@ -19,7 +19,7 @@ the pre-step state, which excludes a *bad* dead header there: this file has
   content view, positions below it lose their header);
 * their derivation from `endable` (`Env.deadHeaderForm_of_endable`): a visible header is the dead
   clause of Endable-MutableBorrow (`Env.endPinPremise_of_root`); a folded header of a fold at a
-  visible position is the folded twin `BC.Value.Endable.adt_fieldHeader`, at the header lifetime,
+  visible position is the folded twin `BC.Ty.Endable.adt_fieldHeader`, at the header lifetime,
   dead because the borrow is (`Env.headerTypingB`). The residue (`Env.PinHeaderResidue`) is a
   folded header whose fold lies inside another folded value, or a two-state mutable borrow written
   in a declared field type.
@@ -53,7 +53,7 @@ theorem EnvWrite.binder_back {Ω Ω' : Env} {π : Path} {nv : Value} (hw : EnvWr
     (twin of `Env.BCHeaderAt.pin_fwd`, through `Value.HeaderAt.retype_back`). -/
 theorem Env.BCHeaderAt.pin_back {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {old nt : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') (hbc : nt.toBC = old.toBC) {ρ : Path}
-    (hρ : ρ.pos = π.pos → ∀ T, ρ.projs ≠ π.projs ++ T) {β : Option Lifetime} {P C' : BC.Value}
+    (hρ : ρ.pos = π.pos → ∀ T, ρ.projs ≠ π.projs ++ T) {β : Option Lifetime} {P C' : BC.Ty}
     (h : Ω'.BCHeaderAt D ρ β P C') : ∃ C, Ω.BCHeaderAt D ρ β P C := by
   obtain ⟨b, v, hb, hh⟩ := Env.bcHeaderAt_iff_value.mp h
   by_cases hpos : ρ.pos = π.pos
@@ -87,8 +87,8 @@ theorem Env.BCHeaderAt.pin_back {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {old
     name) has its give-back form in `Γ^Ω`. -/
 def Env.DeadHeaderFormsOn (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (S : Path → String → Prop) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (x : String) (u : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value)
-    (w : Value) (β : Option Lifetime) (P C : BC.Value),
+  ∀ (π_b : Path) (x : String) (u : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value) (β : Option Lifetime) (P C : BC.Ty),
     Ω.bindings[π_b.pos]? = some (.named x, u) → S π_b x →
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → Ω.BCHeaderAt D π_b β P C →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
@@ -113,7 +113,7 @@ def Env.NoDeadBadHeaderOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
     the pin is header-less after it (`Env.BCHeaderAt.not_below_closed`). -/
 theorem Env.DeadHeaderFormsOn.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S : Path → String → Prop} {Ω Ω' : Env} {π : Path} {x₀ : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (h : Env.DeadHeaderFormsOn D Δ Γ S Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x₀, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
@@ -181,7 +181,7 @@ theorem Env.DeadHeaderFormsOn.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 /-- `Env.NoDeadBadHeaderCur` is kept by a pin. -/
 theorem Env.NoDeadBadHeaderCur.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x₀ : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value} (h : Env.NoDeadBadHeaderCur D Δ Γ Ω)
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value} (h : Env.NoDeadBadHeaderCur D Δ Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x₀, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
@@ -193,7 +193,7 @@ theorem Env.NoDeadBadHeaderCur.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- `Env.NoDeadBadHeaderOuter` is kept by a pin. -/
 theorem Env.NoDeadBadHeaderOuter.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x₀ : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value} (h : Env.NoDeadBadHeaderOuter D Δ Γ Ω)
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value} (h : Env.NoDeadBadHeaderOuter D Δ Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x₀, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hpa : root.PinAlong π.projs)
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
@@ -207,15 +207,15 @@ theorem Env.NoDeadBadHeaderOuter.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- The header lifetime of a dead mutable borrow is dead in `Γ^Ω`, hence in `Γ`
     (`Env.headerTypingB`: the borrow's view `∅` outlives it). -/
 theorem Env.deadHeader_lftDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {β : Option Lifetime} {P C : BC.Value}
+    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {P C : BC.Ty}
     (hD : D.WellFormed) (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : Ω.BCHeaderAt D π_b β P C) : BC.LftDead Γ β := by
   obtain ⟨-, hge, -, -⟩ := Env.headerTypingB hD hbw hr hh
-  cases BC.LftDead.leDead BC.LftDead.empty hge with
-  | empty => exact .empty
-  | mem hx => exact .mem fun hl => hx ((Env.hctx_live_mem_iff Γ Ω _).mpr (.inl hl))
+  cases BC.LftDead.leDead (BC.LftDead.emptyDead rfl) hge with
+  | emptyDead h => exact .emptyDead h
+  | dead hα_eq hx => exact .dead hα_eq fun hl => hx ((Env.hctx_live_mem_iff Γ Ω _).mpr (.inl hl))
 
 /-- **The residue of the derivation from `endable`**: `π_b` is the position `R` in the field `k` of
     an unanchored folded value at `π_f` whose position is not visible in its binding (the fold lies
@@ -224,7 +224,7 @@ theorem Env.deadHeader_lftDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     along `R` (`BC.TypeDecl.TwoStateAt`). -/
 def Env.PinHeaderResidue (D : BC.DeclCtx) (Ω : Env) (π_b : Path) : Prop :=
   ∃ (π_f : Path) (k : Nat) (R : BC.PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (φ : Bool) (T_d : BC.TypeDecl),
     π_b.pos = π_f.pos ∧ π_b.projs = π_f.projs ++ .field k :: R.toLLBCA ∧
     EnvRead Ω π_f (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
@@ -243,7 +243,7 @@ private theorem coe_list_ofOpt' (αs : List (Option Lifetime)) :
 /-- **A header-ful dead borrow of a named root endable in `Γ` has its form in `Γ^Ω`, or is in the
     residue** (`reports/bc3-inv-crate-ph.md` §2): a visible header is the dead clause of
     Endable-MutableBorrow (`Env.endPinPremise_of_root`); a folded header of a fold at a visible
-    position is the folded twin `BC.Value.Endable.adt_fieldHeader`, at the header lifetime, dead
+    position is the folded twin `BC.Ty.Endable.adt_fieldHeader`, at the header lifetime, dead
     (`Env.deadHeader_lftDead`): a single-state header is good; one inside a type argument names no
     hidden lifetime (`hidden_wf`), so its goodness lifts to `Γ^Ω` (`BC.Subtype.hctx_hidden`); and
     `Env.headerForm_of_targetB` gives the form. -/
@@ -253,8 +253,8 @@ theorem Env.deadHeaderForm_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hhw : Env.HiddenWf Γ Ω) {π_b : Path} {x : String} {root : Value}
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hendr : root.toBC.Endable D Δ.toBC Γ)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {β : Option Lifetime} {P C : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {P C : BC.Ty}
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : Ω.BCHeaderAt D π_b β P C) :
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨ Env.PinHeaderResidue D Ω π_b := by
@@ -291,22 +291,22 @@ theorem Env.deadHeaderForm_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         simp only [Value.toBC] at hendu hbcw hlts
         rw [coe_list_ofOpt'] at hendu hbcw hlts
         rw [BC.LftVar.monadLift_eq_ofOpt] at hS
-        have hkτ : k < (T_d.fieldTypes n αs τs (ηs.map some)).length :=
+        have hkτ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length :=
           (List.getElem?_eq_some_iff.mp hτf).1
         have hτfw : τf.WellFormed D Δ.toBC := by
           rw [← (List.getElem?_eq_some_iff.mp hτf).2]
-          exact BC.TypeDecl.fieldTypes_wellFormed hD hd hbcw k hkτ
-        obtain ⟨-, hPw, hCw, -⟩ := BC.Value.WellFormed.mutBorrow_iff.mp (hS.wellFormed hτfw)
-        rcases BC.Value.Endable.adt_fieldHeader hD hbcw hendu hd hτf hS hβ with
+          exact BC.TypeDecl.fieldTypesExists_wellFormed hD hd hbcw k hkτ
+        obtain ⟨-, hPw, hCw, -⟩ := BC.Ty.WellFormed.mutBorrow_iff.mp (hS.wellFormed hτfw)
+        rcases BC.Ty.Endable.adt_fieldHeader hD hbcw hendu hd hτf hS hβ with
           heq | ⟨hsub, j, hj, hCl, hPl⟩ | hts
         · subst heq
-          exact .inl (Env.headerForm_of_targetB hD hbw hr hh (BC.Ctx.Le.refl _) (.refl rfl))
+          exact .inl (Env.headerForm_of_targetB hD hbw hr hh (BC.Ctx.Le.refl _) (.reflOld rfl))
         · have hjl : τs[j].lifetimes ⊆ root.toBC.lifetimes := by
             refine fun z hz => hlts ?_
-            simp only [BC.Value.lifetimes]
+            simp only [BC.Ty.lifetimes]
             exact Finset.mem_union_right _
               ((BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨τs[j], List.getElem_mem hj, hz⟩))
-          have hnot : ∀ τ : BC.Value, τ.lifetimes ⊆ τs[j].lifetimes →
+          have hnot : ∀ τ : BC.Ty, τ.lifetimes ⊆ τs[j].lifetimes →
               ∀ a ∈ Ω.hidden, a ∉ τ.lifetimes := by
             intro τ hτs a ha hat
             have hm : a ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=

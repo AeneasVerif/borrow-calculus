@@ -4,6 +4,7 @@ public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -11,10 +12,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Prese
 
 A visible shared loan `SL true ℓ α v` whose lifetime is covered by a *live* member
 of the local well-formedness index may be turned into the hidden
-`SL false ℓ α v` without breaking `Value.WellFormed` (problem C of the
+`SL false ℓ α v` without breaking `Ty.WellFormed` (problem C of the
 proof-only snapshot). The payload moves from the index `insert α Α` to `Α`,
 which is a step of the cover preorder `BC.AlphaRetarget`, along which
-`Value.WellFormed` is monotone (`Value.WellFormed.change_alpha`). -/
+`Ty.WellFormed` is monotone (`Ty.WellFormed.change_alpha`). -/
 
 namespace BorrowCheck.BC
 
@@ -52,7 +53,7 @@ theorem AlphaRetarget.self_insert {Γ : LftCtx} {Α : LftSet} {α : Option Lifet
 theorem AlphaRetarget.insert_both {Γ : LftCtx} {Α Α' : LftSet} {α : Option Lifetime}
     (h : AlphaRetarget Γ Α Α') :
     AlphaRetarget Γ (insert α Α) (insert α Α') :=
-  h.insert_le (LftLe.refl rfl)
+  h.insert_le (LftLe.refl)
 
 end BorrowCheck.BC
 
@@ -79,14 +80,14 @@ theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 /-- LLBCα typing is monotone along the cover preorder. -/
 theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {v : Value} {τ : BC.Value}
+    {Α Α' : BC.LftSet} {v : Value} {τ : BC.Ty}
     (h : HasType D Δ Γ Α v τ) (hΑ : BC.AlphaRetarget Γ Α Α') :
     HasType D Δ Γ Α' v τ :=
   h.retarget_alpha hΑ
 
 /-- Future-view sequences are monotone along the cover preorder. -/
 theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
+    {Α Α' : BC.LftSet} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hΑ : BC.AlphaRetarget Γ Α Α') :
     subtypeSequence D Δ Γ Α' τ_f τs :=
   h.retarget_alpha hΑ
@@ -162,7 +163,7 @@ theorem Value.toBC_hidden_subtype_visible {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     BC.Subtype D Δ Γ Α (Value.shrLoan false ℓ α v).toBC
       (Value.shrLoan true ℓ α v).toBC := by
   rw [Value.toBC_shrLoan_hidden, Value.toBC_shrLoan_visible]
-  exact .shrLoanRight rfl rfl (.refl rfl)
+  exact .shrLoanRightOld rfl rfl (.refl)
 
 /-- The visible image is below the hidden one at an index containing a cover of
     the loan's lifetime (`Subtype-SharedLoan-Subsumed`), or when the lifetime is
@@ -174,8 +175,8 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (Value.shrLoan false ℓ α v).toBC := by
   rw [Value.toBC_shrLoan_hidden, Value.toBC_shrLoan_visible]
   rcases hα with hdead | ⟨γ, hγ, hle⟩
-  · exact .shrLoanDeadLeft rfl rfl (by decide) hdead (.refl rfl)
-  · exact .shrLoanSubsumed rfl rfl (by decide) hγ hle (.refl rfl)
+  · exact .shrLoanDeadLeftOld rfl rfl (by decide) hdead (.refl)
+  · exact .shrLoanSubsumedOld rfl rfl (by decide) hγ hle (.refl)
 
 /-- Hiding preserves forgettability: the side condition of
     `Forgettable-SharedLoan` only constrains visible loans, and for the visible
@@ -379,6 +380,17 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | bot hv hp hout hw ih =>
       subst_vars
       exact .bot rfl
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      cases hf with
+      | deadMutBorrow hv' hbc =>
+          injection hv'
+          subst_vars
+          exact .deadMutBorrow rfl hbc
+      | _ => simp only [reduceCtorEq] at *
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      exact .deadShrBorrow rfl
   | @fieldTuple source replacement target inner inner' vs i P Q hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -539,6 +551,20 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       exact ⟨hw.hide_forgettable hr hsource.1 (hsource.2.2.1.weak hD) hHL,
         (hw.hide_image hr (hsource.2.2.1.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
+  | deadMutBorrow hv hp hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hsource
+      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) hHL rfl
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hw.hide_forgettable hr hf (hwi.weak hD) hHL,
+        (hw.hide_image hr (hwi.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hct, hc'⟩
+  | deadShrBorrow hv hp hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hsource
+      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) hHL rfl
+      exact ⟨h₁, h₂, h₃, h₄, hw.hide_forgettable hr hf (hwi.weak hD) hHL,
+        (hw.hide_image hr (hwi.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hct, hc'⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
@@ -561,7 +587,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         (fun η hη => hHL η (List.mem_append_right _
           (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη)))) rfl
       have hb := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) Γ
-      have hbK := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) (Γ.kill ζ)
+      have hbK := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) (Γ.killOpt ζ)
       have hcomp := (hb Α).toCompatRec hD hn.toBC
       refine ⟨Td, hT, hshape, hαs, hτs, hc, hcons, hnc, by simpa using hlen, ?_, ?_,
         Values.WellFormed.set hvalues hi hn, hhead⟩

@@ -36,12 +36,12 @@ theorem HiddenWrapSite.alphaAt {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Pa
   exact hj
 
 private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
-    {Α : BC.LftSet} (hΑ : ∀ γ ∈ Α, BC.LftLiveOpt Γ γ) :
-    ∀ γ ∈ insert (some β) Α, BC.LftLiveOpt Γ γ := by
+    {Α : BC.LftSet} (hΑ : ∀ γ ∈ Α, BC.LftValid Γ γ) :
+    ∀ γ ∈ insert (some β) Α, BC.LftValid Γ γ := by
   intro γ hγ
   rcases Finset.mem_insert.mp hγ with h | h
   · subst h
-    simpa [BC.LftLiveOpt] using hβ
+    exact BC.LftValid_some.mpr hβ
   · exact hΑ γ h
 
 private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
@@ -57,8 +57,8 @@ private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
 private theorem insert_site {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
     {Α : BC.LftSet} :
     ∃ γ ∈ insert (some β) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
-  ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl rfl,
-    hiddenWrap_notDead (BC.LftLe.refl rfl) hβ⟩
+  ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl,
+    hiddenWrap_notDead (BC.LftLe.refl) hβ⟩
 
 private theorem Values.getElem?_eraseCyclicSets' {us vs : List Value}
     (h : Values.eraseCyclicSets us = Values.eraseCyclicSets vs) {i : Nat} {v : Value}
@@ -77,7 +77,7 @@ theorem Env.SimInvariant.cyclicSet_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     {Α_c : BC.LftSet} (hread : EnvRead Ω π v)
     (hv : (∃ vis ℓ α τ_f τ_s, v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_s) ∨
       ∃ ℓ β₀ β_b τ_b_0 τ_b τ_p τ_s, v = .cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s) :
-    ∀ γ ∈ Α_c, BC.LftLiveOpt (Env.hctx Γ Ω) γ := by
+    ∀ γ ∈ Α_c, BC.LftValid (Env.hctx Γ Ω) γ := by
   have hal := hinv.wellFormedAndLive.allLive
   unfold Env.AllValidLifetimes at hal
   simp only [Value.AllValidLifetimes.hctx_iff] at hal
@@ -96,8 +96,8 @@ theorem Env.SimInvariant.cyclicSet_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     enlarged set. -/
 theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {β : Lifetime} (hβ : BC.LftLive Γ β) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {α β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
-    {τ_s : List BC.Value} {v_c : Value}
+    {Α_c : BC.LftSet} {α β_b : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty}
+    {τ_s : List BC.Ty} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
@@ -131,7 +131,7 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
 theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {β : Lifetime} (hβ : BC.LftLive Γ β) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ βl : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ βl τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
@@ -296,6 +296,18 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx}
       obtain ⟨u, rfl, hu⟩ := Value.eq_bot_of_eraseCyclicSets he.symm
       exact ih hk hΩ hinv hu.symm
         (hs.step (.bot .base) (fun _ h => by simpa [Value.alphaAt] using h))
+  | enterDeadMutBorrow hsrc _ ih =>
+      intro Ω_i v₁ hΩ hinv he hs
+      subst hsrc
+      obtain ⟨u, rfl, hu⟩ := Value.eq_deadMutBorrowSome_of_eraseCyclicSets he.symm
+      exact ih hk hΩ hinv hu.symm
+        (hs.step (.deadMutBorrow .base) (fun _ h => by simpa [Value.alphaAt] using h))
+  | enterDeadShrBorrow hsrc _ ih =>
+      intro Ω_i v₁ hΩ hinv he hs
+      subst hsrc
+      obtain ⟨u, rfl, hu⟩ := Value.eq_deadShrBorrowSome_of_eraseCyclicSets he.symm
+      exact ih hk hΩ hinv hu.symm
+        (hs.step (.deadShrBorrow .base) (fun _ h => by simpa [Value.alphaAt] using h))
   | enterActivatedResBorrow hsrc _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
       subst hsrc

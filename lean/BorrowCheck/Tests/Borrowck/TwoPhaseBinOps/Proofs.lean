@@ -316,7 +316,8 @@ theorem borrowChecks_shr_assign' (ext : Externals) :
   bc_unfold self
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_add_assign' ext, borrowChecks_sub_assign' ext, borrowChecks_mul_assign' ext, borrowChecks_div_assign' ext, borrowChecks_rem_assign' ext, borrowChecks_bitand_assign' ext, borrowChecks_bitor_assign' ext, borrowChecks_bitxor_assign' ext, borrowChecks_shl_assign' ext, borrowChecks_shr_assign' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_add_assign' ext, borrowChecks_sub_assign' ext, borrowChecks_mul_assign' ext, borrowChecks_div_assign' ext, borrowChecks_rem_assign' ext, borrowChecks_bitand_assign' ext, borrowChecks_bitor_assign' ext, borrowChecks_bitxor_assign' ext, borrowChecks_shl_assign' ext, borrowChecks_shr_assign' ext
 
 end BorrowCheck.Tests.Borrowck.TwoPhaseBinOps

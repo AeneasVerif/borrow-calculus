@@ -16,18 +16,18 @@ open private BorrowCheck.LLBCA.literal_of_mutable_image
 
 /-! ### The wrapper statement in the three simulations -/
 
-theorem wrapperStmt_symbols (f : String) (v_u32 : UInt32) :
-    LLBCA.statementSymbols (wrapperStmt f v_u32) = ∅ := by
-  simp [wrapperStmt, LLBCA.statementSymbols, LLBCA.operandSymbols]
+theorem wrapperStmt_symbolicIds (f : String) (v_u32 : UInt32) :
+    LLBCA.statementSymbolicIds (wrapperStmt f v_u32) = ∅ := by
+  simp [wrapperStmt, LLBCA.statementSymbolicIds, LLBCA.operandSymbolicIds]
 
-theorem wrapperStmt_withSymbols (f : String) (v_u32 : UInt32) :
-    LLBCA.statementWithSymbols id (wrapperStmt f v_u32) = wrapperStmt f v_u32 := by
-  simp [wrapperStmt, LLBCA.statementWithSymbols, LLBCA.operandWithSymbols]
+theorem wrapperStmt_withSymbolicIds (f : String) (v_u32 : UInt32) :
+    LLBCA.statementWithSymbolicIds id (wrapperStmt f v_u32) = wrapperStmt f v_u32 := by
+  simp [wrapperStmt, LLBCA.statementWithSymbolicIds, LLBCA.operandWithSymbolicIds]
 
-theorem wrapperLLBCAEnv_toBCWithSymbols :
-    wrapperLLBCAEnv.toBCWithSymbols id = wrapperBCEnv := by
-  simp [wrapperLLBCAEnv, wrapperBCEnv, LLBCA.Env.toBCWithSymbols, LLBCA.Env.toBC,
-    LLBCA.Env.curFrame, LLBCA.Env.bindings, LLBCA.bindingsToBC, BC.Env.substSymbols,
+theorem wrapperLLBCAEnv_toBCWithSymbolicIds :
+    wrapperLLBCAEnv.toBCWithSymbolicIds id = wrapperBCEnv := by
+  simp [wrapperLLBCAEnv, wrapperBCEnv, LLBCA.Env.toBCWithSymbolicIds, LLBCA.Env.toBC,
+    LLBCA.Env.curFrame, LLBCA.Env.bindings, LLBCA.bindingsToBC, BC.Env.substSymbolicIds,
     LLBCA.Value.toBC]
 
 theorem wrapperStmt_subst (f : String) (v_u32 : UInt32) :
@@ -234,7 +234,7 @@ theorem literal_of_image {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : BC.LftCtx}
   exact ⟨tag, lv, hv, hlv⟩
 
 /-- A literal converts to the LLBC literal it carries. -/
-theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLBCA.SymbolId × Bool)}
+theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLBCA.SymbolicId × Bool)}
     {lv : LLBCA.Literal} {w : LLBC.Value} (h : LLBCA.ToLLBC D Δ (.lit tag lv) w) :
     w = .lit lv.lit := by
   cases h with
@@ -245,7 +245,8 @@ theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLB
   | tuple hv => cases hv
   | mutLoan hv => cases hv
   | mutBorrow hv => cases hv
-  | deadMutBorrow hv => cases hv
+  | deadMutBorrowNone hv => cases hv
+  | deadMutBorrowSome hv => cases hv
   | cyclicMutLoan hv => cases hv
   | cyclicMutBorrow hv => cases hv
   | pinnedMutBorrow hv => cases hv
@@ -253,7 +254,8 @@ theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLB
   | fakeMutLoan hv => cases hv
   | shrLoan hv => cases hv
   | shrBorrow hv => cases hv
-  | deadShrBorrow hv => cases hv
+  | deadShrBorrowNone hv => cases hv
+  | deadShrBorrowSome hv => cases hv
   | resBorrow hv => cases hv
   | activatedResBorrow hv => cases hv
   | cyclicResBorrow hv => cases hv

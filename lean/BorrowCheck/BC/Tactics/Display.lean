@@ -48,22 +48,28 @@ def delabLftCtxOfLists : Delab := do
     for `x` is `τ` (loans and borrows are looked through), if known. -/
 partial def placeTypeName (τ : Expr) (elems : List Proj) : MetaM (Option String) := do
   let (c, args) ← Print.Decode.head τ
-  if c == ``Value.mutLoan || c == ``Value.shrLoan then return ← placeTypeName args[1]! elems
+  if c == ``Ty.mutLoan || c == ``Ty.shrLoan then return ← placeTypeName args[1]! elems
   match elems with
   | [] =>
-    if c == ``Value.adt || c == ``Value.cons then return some (← Print.Decode.str args[0]!)
+    if c == ``Ty.adt || c == ``Ty.cons then return some (← Print.Decode.str args[0]!)
     return none
   | .deref :: rest =>
-    if c == ``Value.box then placeTypeName args[0]! rest
-    else if c == ``Value.mutBorrow then placeTypeName args[2]! rest
-    else if c == ``Value.shrBorrow then placeTypeName args[1]! rest
+    if c == ``Ty.box then placeTypeName args[0]! rest
+    else if c == ``Ty.mutBorrow then placeTypeName args[2]! rest
+    else if c == ``Ty.shrBorrow then placeTypeName args[1]! rest
     else return none
-  | .field n :: rest =>
+  | .tupleField n :: rest =>
     let fields ←
-      if c == ``Value.tuple then Print.Decode.list args[0]!
-      else if c == ``Value.cons then Print.Decode.list args[3]!
+      if c == ``Ty.tuple then Print.Decode.list args[0]!
       else return none
     match fields[n]? with
+    | some τ' => placeTypeName τ' rest
+    | none => return none
+  | .consField _ _ f :: rest =>
+    let fields ←
+      if c == ``Ty.cons then Print.Decode.list args[3]!
+      else return none
+    match fields[f]? with
     | some τ' => placeTypeName τ' rest
     | none => return none
 
@@ -86,9 +92,10 @@ def matchCtorsOf (Ω : Expr) (b : List Print.PStmt) :
   let types ← crateTypes
   (b.flatMap matchPlaces).filterMapM fun p => do
     let some τ := bindings.lookup p.var | return none
-    let some T ← (try placeTypeName τ p.elems catch _ => pure none) | return none
+    let some T ← (try placeTypeName τ p.projs catch _ => pure none) | return none
     let some cs := (types.find? (·.name == T)).bind (·.ctors) | return none
-    return some (Print.pPlace p, T, cs.map (·.name))
+    let some pp := (Print.pPlace p).run (displayCtx types) |>.toOption | return none
+    return some (pp, T, cs.map (·.name))
 
 /-- A block, given literally or as the body `f.body` of a function. -/
 def blockOf (e : Expr) : MetaM (List Print.PStmt) := do

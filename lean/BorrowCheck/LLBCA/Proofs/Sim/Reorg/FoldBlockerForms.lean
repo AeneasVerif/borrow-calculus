@@ -26,9 +26,9 @@ theorem Env.blockerForgettable_killStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     {root : Value} (hget : Ω.bindings[i]? = some (b, root)) {P₁ P₂ : PathElems} {e : PathElem}
     {y c : Value} (hy : Read root P₁ y) (hc : y.forgetSourceAt e = some c)
     (hnv : ∀ e' ∈ P₂, e' ≠ .var) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hrd : Read c P₂ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ ((Env.hctx Γ Ω).kill α) ∅ w τ_p := by
+    HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w τ_p := by
   have hD := hwf.declsWf
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hmem : (b, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -53,14 +53,14 @@ def LiveRegion (Γ : BC.LftCtx) (L : Finset Lifetime) (a : Lifetime) : Prop :=
   ∃ r, r ∈ L ∧ ¬ BC.LftDead Γ (some r) ∧ BC.LftLe Γ (some r) (some a)
 
 /-- A live image in a type naming only lifetimes of `L` is a live region of `L`. -/
-theorem LiveImage.region {Γ : BC.LftCtx} {V : BC.Value} {L : Finset Lifetime} {Q : BC.PathElems}
+theorem LiveImage.region {Γ : BC.LftCtx} {V : BC.Ty} {L : Finset Lifetime} {Q : BC.PathElems}
     {a : Lifetime} (h : LiveImage Γ V Q a) (hl : V.lifetimes ⊆ L) : LiveRegion Γ L a := by
   obtain ⟨β, P, C, hst, hnd, hle⟩ := h
   cases β with
-  | none => exact absurd .empty hnd
+  | none => exact absurd (.emptyDead rfl) hnd
   | some r =>
       refine ⟨r, hl (hst.lifetimes_subset ?_), hnd, hle⟩
-      simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.ofOpt, BC.LftVar.toFree?]
+      simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.ofOpt, BC.LftVar.toFree?]
 
 open PinnedFormSteps in
 /-- `FieldGood` types naming only lifetimes of `L` are closed under the peel's steps (round 30):
@@ -71,15 +71,15 @@ theorem fieldGood_peelGoodSub {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
     (hD : D.WellFormed) (L : Finset Lifetime) :
     PeelGood D Δ.toBC (Env.hctx Γ' Ω) (fun V => FieldGood D Δ Γ' Ω V ∧ V.lifetimes ⊆ L)
       (fun _ => False) where
-  box := fun _ h => ⟨h.1.box hD, by simpa only [BC.Value.lifetimes] using h.2⟩
+  box := fun _ h => ⟨h.1.box hD, by simpa only [BC.Ty.lifetimes] using h.2⟩
   tuple := fun _ τ h hm => ⟨h.1.tuple hD hm, fun x hx => h.2 (by
-    simp only [BC.Value.lifetimes]
+    simp only [BC.Ty.lifetimes]
     exact (BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨τ, hm, hx⟩))⟩
   cons := fun _ _ _ _ υ h hm => ⟨h.1.cons hD hm, fun x hx => h.2 (by
-    simp only [BC.Value.lifetimes]
+    simp only [BC.Ty.lifetimes]
     exact (BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨υ, hm, hx⟩))⟩
   mutBorrow := fun _ _ _ h => ⟨h.1.mutBorrow hD, fun x hx => h.2 (by
-    simp only [BC.Value.lifetimes, Finset.mem_union]
+    simp only [BC.Ty.lifetimes, Finset.mem_union]
     exact .inr hx)⟩
   mutLoan := fun _ _ h => ⟨h.1.mutLoan hD,
     fun x hx => h.2 (BC.SubtypeInvNodes.lifetimes_mutLoan_inner hx)⟩
@@ -110,19 +110,19 @@ open PinnedFormSteps in
     followed into the field; at the image node (`mirror_node_live`) a dead region has a good header
     (`FieldGood.dead`), a live one is a live region of `τ₀`. -/
 theorem form_of_mirror_live_peel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {Ω : Env}
-    {Α : BC.LftSet} {σ U : BC.Value} {L : Finset Lifetime} {Q : BC.PathElems} {a : Lifetime}
-    {P₀ C₀ : BC.Value}
+    {Α : BC.LftSet} {σ U : BC.Ty} {L : Finset Lifetime} {Q : BC.PathElems} {a : Lifetime}
+    {P₀ C₀ : BC.Ty}
     (hD : D.WellFormed) (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.live) (hwσ : σ.WellFormed D Δ.toBC)
     (hTF : BC.SubtypeTF D Δ.toBC (Env.hctx Γ' Ω) Α σ U)
     (hgU : FieldGood D Δ Γ' Ω U ∧ U.lifetimes ⊆ L)
-    (hst : BC.Value.StructAt σ Q (.mutBorrow (BC.LftVar.ofOpt (some a)) P₀ C₀)) :
-    BC.Subtype D Δ.toBC ((Env.hctx Γ' Ω).kill (some a)) ∅ C₀ P₀ ∨
+    (hst : BC.Ty.StructAt σ Q (.mutBorrow (BC.LftVar.ofOpt (some a)) P₀ C₀)) :
+    BC.Subtype D Δ.toBC ((Env.hctx Γ' Ω).killOpt (some a)) ∅ C₀ P₀ ∨
       LiveRegion (Env.hctx Γ' Ω) L a := by
   have hwm := hst.wellFormed hwσ
-  have hkill : ∀ {Α₀ i₀} {x : BC.Value} {R : BC.PathElems}, BC.Value.StructAt x R
+  have hkill : ∀ {Α₀ i₀} {x : BC.Ty} {R : BC.PathElems}, BC.Ty.StructAt x R
       (.mutBorrow (BC.LftVar.ofOpt (some a)) P₀ C₀) → x.WellFormed D Δ.toBC →
       BC.Forgettable D Δ.toBC (Env.hctx Γ' Ω) Α₀ i₀ x →
-      BC.Subtype D Δ.toBC ((Env.hctx Γ' Ω).kill (some a)) ∅ C₀ P₀ :=
+      BC.Subtype D Δ.toBC ((Env.hctx Γ' Ω).killOpt (some a)) ∅ C₀ P₀ :=
     fun hx hxw hf => by
       have h := BC.Forgettable.structAt_kill hD hx rfl hxw hf
       rw [BC.LftVar.toFree?_ofOpt] at h
@@ -146,7 +146,7 @@ theorem form_of_mirror_live_peel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftC
         cases h with
         | refl h0 => cases h0
         | _ => simp_all)
-  · obtain ⟨σ₂, hσ₂, hσ₂'⟩ := BC.Value.StructAt.split_arlShapes hst
+  · obtain ⟨σ₂, hσ₂, hσ₂'⟩ := BC.Ty.StructAt.split_arlShapes hst
     cases hσ₂.det hσ₁
     exact .inl (hkill hσ₂' (hσ₁.wellFormed hwσ) hf)
   · exact hR.elim
@@ -156,7 +156,8 @@ open PinnedFormSteps in
 theorem forgetShape_source_fbf {n c' : Value} {e : PathElem} (hf : ForgetShape n)
     (hc : n.childAt e = some c') : n.forgetSourceAt e = some c' := by
   rcases hf with ⟨v, τ, rfl⟩ | ⟨α₀, α, v, τ_f, τs, rfl⟩ |
-      ⟨ℓ, α₀, α, τ_p, v, vis, β₀, β, τ_f, τs, rfl⟩ | ⟨vis, ℓ, Α_c, β₀, β, τ_f, τs, v, rfl⟩
+      ⟨ℓ, α₀, α, τ_p, v, vis, β₀, β, τ_f, τs, rfl⟩ | ⟨vis, ℓ, Α_c, β₀, β, τ_f, τs, v, rfl⟩ |
+      ⟨α, a, b, c, d, v, rfl⟩ | ⟨α, a, b, v, rfl⟩
   · cases e with
     | bot => simpa [Value.childAt, Value.forgetSourceAt] using hc
     | _ => simp [Value.childAt] at hc
@@ -169,6 +170,12 @@ theorem forgetShape_source_fbf {n c' : Value} {e : PathElem} (hf : ForgetShape n
   · cases e with
     | loan => simpa [Value.childAt, Value.forgetSourceAt] using hc
     | _ => simp [Value.childAt] at hc
+  · cases e with
+    | bot => simpa [Value.childAt, Value.forgetSourceAt] using hc
+    | _ => simp [Value.childAt] at hc
+  · cases e with
+    | bot => simpa [Value.childAt, Value.forgetSourceAt] using hc
+    | _ => simp [Value.childAt] at hc
 
 /-- `Env.form_of_bcForgettable` for any mutable borrow: a forgettable BC view at a node gives the
     kill-step at its view of every mutable borrow read below it (round 34). -/
@@ -178,8 +185,8 @@ theorem form_of_bcForgettable_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (hrn : Read root Pn n) (hanc : n.AnchorsHidden) {Α : BC.LftSet} {inside : Bool}
     (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α inside n.toBC) {Q : PathElems}
     (hnv : ∀ e ∈ Q, e ≠ .var) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hr : Read n Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ ((Env.hctx Γ Ω).kill α) ∅ w τ_p := by
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hr : Read n Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w τ_p := by
   have hD := hwf.declsWf
   have hwn := (hwf.bindingsWf _ hm).read_at hrn hD
   have hHL : n.HiddenLive (Env.hctx Γ Ω) := fun η hη => by
@@ -194,20 +201,20 @@ theorem form_of_bcForgettable_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- A trans-free subtyping from a mutable-borrow type to a structurally headed or ADT type ends at a
     mutable-borrow type. -/
 theorem subtypeTF_mutBorrow_target {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {α : Option BC.LftVar} {P C V : BC.Value}
+    {Α : BC.LftSet} {α : Option BC.LftVar} {P C V : BC.Ty}
     (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow α P C) V)
     (hV : V.StructHead ∨ ∃ T αs τs, V = .adt T αs τs) :
     ∃ β P' C', V = .mutBorrow β P' C' := by
   cases h with
   | refl h0 => exact ⟨_, _, _, h0.symm⟩
   | mutBorrow h0 h1 => exact ⟨_, _, _, h1⟩
-  | _ => simp_all [BC.Value.StructHead]
+  | _ => simp_all [BC.Ty.StructHead]
 
 /-- The subject's path enters a field of a folded value whose constructor has existentials (the
     live chain's residue, round 34). -/
 def FoldExistsOnPath (D : BC.DeclCtx) (root : Value) (P : PathElems) : Prop :=
   ∃ (Pf : PathElems) (k : Nat) (S : PathElems) (T : String) (m : Nat) (hdr : Option AdtHeader)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     P = Pf ++ .field k :: S ∧ Read root Pf (.adt T m false hdr τs vs ηs ζ φ) ∧
     ∀ T_d, D.HasTypeDecl T T_d → T_d.ctorExists m ≠ []
 
@@ -229,26 +236,26 @@ open PinnedFormSteps in
 theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hall : Env.AllValidLifetimes Γ Ω)
     {b : Binder} {root : Value} (hm : (b, root) ∈ Ω.bindings) (L : Finset Lifetime)
-    {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} :
-    ∀ (P : PathElems) {Pc : PathElems} {c : Value} {U : BC.Value} {Α : BC.LftSet},
+    {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
+    ∀ (P : PathElems) {Pc : PathElems} {c : Value} {U : BC.Ty} {Α : BC.LftSet},
       Read root Pc c → HasType D Δ (Env.hctx Γ Ω) Α c U → FieldGood D Δ Γ Ω U ∧ U.lifetimes ⊆ L →
       c.AnchorsHidden → (∀ e ∈ P, e ≠ .var) →
       (∀ P₁ e P₂ y d, P = P₁ ++ e :: P₂ → Read c P₁ y → y.forgetSourceAt e ≠ some d) →
       Read c P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-      HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ w τ_p ∨ LiveRegion (Env.hctx Γ Ω) L a ∨
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p ∨ LiveRegion (Env.hctx Γ Ω) L a ∨
         FoldExistsOnPath D root (Pc ++ P)
   | P, Pc, c, U, Α, hc, htie, hgU, hanc, hnv, hnfs, hr => by
     have hD := hwf.declsWf
     have hG := fieldGood_peelGoodSub (Δ := Δ) (Γ' := Γ) (Ω := Ω) hD L
     have hite : ∀ s t₀ t₁, (FieldGood D Δ Γ Ω (.ifThenElse s t₀ t₁) ∧
-        (BC.Value.ifThenElse s t₀ t₁).lifetimes ⊆ L) →
+        (BC.Ty.ifThenElse s t₀ t₁).lifetimes ⊆ L) →
         (FieldGood D Δ Γ Ω t₀ ∧ t₀.lifetimes ⊆ L) ∧ (FieldGood D Δ Γ Ω t₁ ∧ t₁.lifetimes ⊆ L) :=
       fun _ _ _ h => ⟨⟨(h.1.ifThenElse hD).1,
           fun x hx => h.2 (BC.SubtypeInvNodes.lifetimes_ifThenElse_left hx)⟩,
         ⟨(h.1.ifThenElse hD).2,
           fun x hx => h.2 (BC.SubtypeInvNodes.lifetimes_ifThenElse_right hx)⟩⟩
     have hrlc : ∀ a' p c₁ b' f, (FieldGood D Δ Γ Ω (.resLoan a' p c₁ b' f) ∧
-        (BC.Value.resLoan a' p c₁ b' f).lifetimes ⊆ L) → FieldGood D Δ Γ Ω c₁ ∧ c₁.lifetimes ⊆ L :=
+        (BC.Ty.resLoan a' p c₁ b' f).lifetimes ⊆ L) → FieldGood D Δ Γ Ω c₁ ∧ c₁.lifetimes ⊆ L :=
       fun _ _ _ _ _ h => ⟨h.1.resLoanContent hD,
         fun x hx => h.2 (BC.SubtypeInvNodes.lifetimes_resLoan_content hx)⟩
     have hX : ∀ z ∈ Ω.hidden, z ∉ Γ.live := hhw.not_live
@@ -284,13 +291,13 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       have hpath : Pc ++ Pa ++ [e] ++ Pb = Pc ++ P := by simp [hP]
       /- a forgettable BC view at `n`: the kill-step -/
       have hkn : (∃ Α₁ i₁, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₁ i₁ n.toBC) →
-          HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ w τ_p ∨ LiveRegion (Env.hctx Γ Ω) L a ∨
+          HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p ∨ LiveRegion (Env.hctx Γ Ω) L a ∨
             FoldExistsOnPath D root (Pc ++ P) := fun ⟨Α₁, i₁, hf⟩ =>
         .inl (form_of_bcForgettable_kill hwf hall hm hrn hancn hf hnvn hrm)
       /- the child tied to a `FieldGood` type naming only lifetimes of `L`: recurse -/
-      have hrec : ∀ {Α' : BC.LftSet} {V : BC.Value}, HasType D Δ (Env.hctx Γ Ω) Α' c' V →
+      have hrec : ∀ {Α' : BC.LftSet} {V : BC.Ty}, HasType D Δ (Env.hctx Γ Ω) Α' c' V →
           FieldGood D Δ Γ Ω V ∧ V.lifetimes ⊆ L →
-          HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ w τ_p ∨ LiveRegion (Env.hctx Γ Ω) L a ∨
+          HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p ∨ LiveRegion (Env.hctx Γ Ω) L a ∨
             FoldExistsOnPath D root (Pc ++ P) := fun htie' hgV' => by
         rw [← hpath]
         exact form_live_chainN hwf hhw hall hm L Pb hrc' htie' hgV'
@@ -313,7 +320,7 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
               (BC.Subtype.mono_alpha hC Finset.subset_union_right)) (hG.mutBorrow _ _ _ hgV')
         · have hev : e ≠ .var := hnvn e List.mem_cons_self
           have hinv := nodeInvG hG hite hrlc V hV hgV
-          have hrefl : HasType D Δ (Env.hctx Γ Ω) ∅ c' c'.toBC := .refl rfl
+          have hrefl : HasType D Δ (Env.hctx Γ Ω) ∅ c' c'.toBC := .reflOld rfl
           rcases pathNode_cases hc' hns hps hfs hev with ⟨γ, rfl, rfl⟩ | ⟨vis, ℓ', α, rfl, rfl⟩ |
               ⟨ℓ', α₀', α, τ_p₁, vis, β₀, β, τ_f, τs, rfl, rfl⟩ | ⟨s, bb, τ_i_0, τ, rfl, rfl⟩ |
               ⟨a', τ_p₁, τ_c₁, β, τ_f, rfl, rfl⟩ | ⟨α, τ'_p, β, τ_f, rfl, rfl⟩ |
@@ -342,9 +349,9 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
               have hwc' := hwc'v.toBC.toWF hwc'v.toBC_closed
               have hwnBC := hwn.toBC.toWF hwn.toBC_closed
               simp only [Value.toBC] at hwnBC
-              obtain ⟨hcp, -, hwp, -, -, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hwnBC
-              have hwm : (BC.Value.mutBorrow none τ_p₁ e₂).WellFormed D Δ.toBC :=
-                BC.Value.WellFormed.mutBorrow_iff.mpr
+              obtain ⟨hcp, -, hwp, -, -, -, -⟩ := BC.Ty.WellFormed.resLoan_iff.mp hwnBC
+              have hwm : (BC.Ty.mutBorrow none τ_p₁ e₂).WellFormed D Δ.toBC :=
+                BC.Ty.WellFormed.mutBorrow_iff.mpr
                   ⟨.trans hcp (hce.wf_compat hD hwc'), hwp, hce.wf_fwd hD hwc', trivial⟩
               have hh := hfe.forgetHead hD hwm
               simp only [BC.ForgetHead] at hh
@@ -382,7 +389,7 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
           · -- a folded value: through its own or related field types
             have hζ : ζ = none := hancn.1
             have hres : (∀ T_d, D.HasTypeDecl T' T_d → T_d.ctorExists m ≠ []) →
-                HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ w τ_p ∨
+                HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p ∨
                   LiveRegion (Env.hctx Γ Ω) L a ∨ FoldExistsOnPath D root (Pc ++ P) :=
               fun hne => .inr (.inr ⟨Pc ++ Pa, k, Pb, T', m, hdr, τs, vs, ηs, ζ, φ,
                 by simp [hP], hrn, hne⟩)
@@ -395,7 +402,7 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
             swap
             · exact hres fun T_d' hd' => (hd.unique hd') ▸ hex
             obtain rfl := hηe hex
-            simp only [List.map_nil] at hτf
+            simp only [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hτf
             rcases hinv.2.2.2.2.2 _ _ _ hσ with hGσ | ⟨hkf, -⟩ | ⟨V', Α₃, hσV, hgV', hV'⟩
             · rw [hσ] at hGσ
               rcases FieldGood.adt hD hGσ.1 with hFσ | hfg
@@ -411,21 +418,25 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
                   obtain ⟨αs₂, θ₂, αsF, heq, rfl, hfs'⟩ := fold_adt_fields hwf hm hrn hζ hσ hσV
                   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj heq)
                   obtain ⟨hk₁, rfl⟩ := List.getElem?_eq_some_iff.mp hτf
-                  have hk₂ : k < (T_d.fieldTypes m αsF τs' (([] : List Lifetime).map some)).length := by
-                    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk₁
-                  obtain ⟨Α₄, hf'⟩ := hfs' T_d hd k (by simpa using hk₁) hk₂
-                  have hτf' : (T_d.fieldTypes m αsF τs' [])[k]? =
-                      some (T_d.fieldTypes m αsF τs' (([] : List Lifetime).map some))[k] := by
+                  have hk₂ : k < (T_d.fieldTypes m αsF τs').length := by
+                    simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hk₁
+                  obtain ⟨Α₄, hf'⟩ := hfs' T_d hd k
+                    (by simpa [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] using hk₁)
+                    (by simpa [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] using hk₂)
+                  have hτf' : (T_d.fieldTypes m αsF τs')[k]? =
+                      some (T_d.fieldTypes m αsF τs')[k] := by
                     simp
                   exact hrec (BC.Subtype.trans (BC.Subtype.mono_alpha htie₁ Finset.subset_union_left)
-                      (BC.Subtype.mono_alpha (by simpa using hf') Finset.subset_union_right))
+                      (BC.Subtype.mono_alpha
+                        (by simpa [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] using hf')
+                        Finset.subset_union_right))
                     ⟨hfg T_d m k _ αsF rfl hd hex hτf', fun x hx => hgV'.2
                       (BC.TypeDecl.fieldTypes_lifetimes_subset hτf' hx)⟩
               · rw [hσ] at hσV
                 obtain ⟨Α₄, U₂, hU₂, hmem⟩ := fold_adtStruct_tie hwf hm hrn hζ hk hσ hσV
                 exact hrec hU₂ (hG.cons _ _ _ _ _ hgV' hmem)
       · rw [hQ] at hstn
-        obtain ⟨σ₂, hσ₂, hσ₂'⟩ := BC.Value.StructAt.split_arlShapes hstn
+        obtain ⟨σ₂, hσ₂, hσ₂'⟩ := BC.Ty.StructAt.split_arlShapes hstn
         cases hσ₂.det hσ₁
         exact hkn (BC.Forgettable.descend hD hσ₂'.forgetAt (hσ₁.wellFormed hwσ) hf)
       · exact hR.elim
@@ -509,23 +520,23 @@ open PinnedFormSteps in
     (`form_live_chainN`) starts at `x`, tied to its own (endable) BC view. -/
 theorem form_live_fromVisible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ' Ω ad) (hhw : Env.HiddenWf Γ' Ω)
-    (hall : Env.AllValidLifetimes Γ' Ω) (hE : BC.Endable D Δ.toBC Γ' Ω.toBC) {π : Path}
+    (hall : Env.AllValidLifetimes Γ' Ω) (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC) {π : Path}
     {x₀ : String} {root : Value} (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x₀, root))
     (hcur : ¬ Ω.OutsideCurFrame π) {Q S : PathElems} {e : PathElem} {x c : Value}
     (hπ : π.projs = Q ++ e :: S) (hvis : root.VisibleAlong Q) (hx : Read root Q x)
-    (hc : x.childAt e = some c) {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hc : x.childAt e = some c) {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hrc : Read c S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
     (hle : BC.LftLe (Env.hctx Γ' Ω) (some a) (some α₀))
     (hhf : Ω.hidden.toFinset ∩ root.toBC.lifetimes = ∅) (hnv : ∀ e' ∈ π.projs, e' ≠ .var)
     (hnfs : ∀ P₁ e₁ P₂ y d, π.projs = P₁ ++ e₁ :: P₂ → Read root P₁ y →
       y.forgetSourceAt e₁ ≠ some d) :
-    HasType D Δ ((Env.hctx Γ' Ω).kill (some α₀)) ∅ w τ_p ∨
+    HasType D Δ ((Env.hctx Γ' Ω).killOpt (some α₀)) ∅ w τ_p ∨
       LiveRegion (Env.hctx Γ' Ω) x.toBC.lifetimes a ∨ FoldExistsOnPath D root π.projs := by
   have hD := hwf.declsWf
   have hm : (BC.Binder.named x₀, root) ∈ Ω.bindings := List.mem_of_getElem? hb
   have hwx := (hwf.bindingsWf _ hm).read_at hx hD
   have hxw : x.toBC.WellFormed D Δ.toBC := hwx.toBC.toWF hwx.toBC_closed
-  have hxe := endable_of_visible Q root (hE _ (mem_toBC_of_named_cur hb hcur)) hvis hx
+  have hxe := endable_of_visible Q root (hE _ _ (mem_toBC_of_named_cur hb hcur)) hvis hx
   have hxh : ∀ z ∈ Ω.hidden, z ∉ x.toBC.lifetimes := fun z hz hzx => by
     have hm' : z ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz, Read.toBC_lifetimes_subset hx hvis hzx⟩
@@ -533,7 +544,7 @@ theorem form_live_fromVisible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
     exact absurd hm' (Finset.notMem_empty z)
   have hrx : Read x (e :: S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
     Read.cons_iff.mpr ⟨c, hc, hrc⟩
-  rcases form_live_chainN hwf hhw hall hm x.toBC.lifetimes (e :: S) (Α := ∅) hx (.refl rfl)
+  rcases form_live_chainN hwf hhw hall hm x.toBC.lifetimes (e :: S) (Α := ∅) hx (.reflOld rfl)
       ⟨.endable hxe hxw hxh, subset_rfl⟩ ((hhw.2.2.2 _ root hm).read_visible hvis hx)
       (fun e' he' => hnv e' (by rw [hπ]; exact List.mem_append_right _ he'))
       (fun P₁ e₁ P₂ y d hP hy => hnfs (Q ++ P₁) e₁ P₂ y d (by rw [hπ, hP]; simp)
@@ -550,7 +561,7 @@ end DeadFormsImage
 theorem Value.pinBlocks_childAt {H : Lifetime → Prop} {w c : Value} {e : PathElem}
     (h : w.PinBlocks H) (hc : w.childAt e = some c) :
     w.forgetSourceAt e = some c ∨ (∃ τ_c, PinnedFormSteps.PinnedStored w c τ_c) ∨
-      ∃ (T : String) (n : Nat) (cons : Bool) (hdr : Option AdtHeader) (τs : List BC.Value)
+      ∃ (T : String) (n : Nat) (cons : Bool) (hdr : Option AdtHeader) (τs : List BC.Ty)
         (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
         w = .adt T n cons hdr τs vs ηs ζ φ ∧ ∃ η ∈ ηs, H η := by
   cases w with
@@ -602,6 +613,16 @@ theorem Value.pinBlocks_childAt {H : Lifetime → Prop} {w c : Value} {e : PathE
               exact .inl rfl
           | _ => simp [Value.childAt] at hc
       | true => simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => cases e with | _ => simp [Value.childAt] at hc
+      | some w =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact .inl rfl
+          | _ => simp [Value.childAt] at hc
   | adt T n cons hdr τs vs ηs ζ φ =>
       simp only [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h
       exact .inr (.inr ⟨T, n, cons, hdr, τs, vs, ηs, ζ, φ, rfl, h⟩)
@@ -611,11 +632,12 @@ theorem Value.pinBlocks_childAt {H : Lifetime → Prop} {w c : Value} {e : PathE
     `H` (which `Value.ConsHidesNothing` excludes). -/
 theorem Value.pinBlocks_visibleChildAt {H : Lifetime → Prop} {w c : Value} {e : PathElem}
     (h : w.PinBlocks H) (hc : w.visibleChildAt e = some c) :
-    ∃ (T : String) (n : Nat) (hdr : Option AdtHeader) (τs : List BC.Value) (vs : List Value)
+    ∃ (T : String) (n : Nat) (hdr : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       w = .adt T n true hdr τs vs ηs ζ φ ∧ ∃ η ∈ ηs, H η := by
   cases w with
-  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan | deadMutBorrow
+    | deadShrBorrow =>
       simp [Value.visibleChildAt] at hc
   | resLoan res =>
       cases res with

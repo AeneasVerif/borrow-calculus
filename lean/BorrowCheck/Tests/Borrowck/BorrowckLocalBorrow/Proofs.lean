@@ -24,7 +24,8 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_storage_dead               -- storage_dead(x)
   bc_run                        -- @out = Result::<()>::Panic; return
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Borrowck.BorrowckLocalBorrow

@@ -39,8 +39,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx} {root root' nt old : Valu
     keeps (`Write.foldField_nonext`). -/
 theorem Value.HeaderAt.fwd_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read root Pi old)
     {S : PathElems} (hS : ∀ T, S ≠ Pi ++ T) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w' : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
-    {β : Option Lifetime} {P C : BC.Value} (h : root.HeaderAt D S β P C) :
+    {τ_p_0 τ_p : BC.Ty} {w' : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
+    {β : Option Lifetime} {P C : BC.Ty} (h : root.HeaderAt D S β P C) :
     ∃ C', root'.HeaderAt D S β P C' := by
   cases h with
   | visible hv hrd he =>
@@ -73,8 +73,8 @@ theorem Value.HeaderAt.fwd_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read 
 theorem Value.HeaderAt.back_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read root Pi old)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC K Α nt.toBC old.toBC)
     {S : PathElems} (hS : ∀ T, S ≠ Pi ++ T) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w' : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
-    {β : Option Lifetime} {P C' : BC.Value} (h : root'.HeaderAt D S β P C') :
+    {τ_p_0 τ_p : BC.Ty} {w' : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
+    {β : Option Lifetime} {P C' : BC.Ty} (h : root'.HeaderAt D S β P C') :
     ∃ C, root.HeaderAt D S β P C ∧ ∀ Α, BC.Subtype D Δ.toBC K Α C' C := by
   cases h with
   | visible hv hrd he =>
@@ -82,7 +82,7 @@ theorem Value.HeaderAt.back_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read
       obtain ⟨r, hrd₀, hrel⟩ := hW.read_back_nonext hr hS hrd
       have hv₀ := (hW.visibleAlong_nonext hS).mp hv
       rcases hrel with rfl | ⟨T, hPi, hw, hrT⟩
-      · exact ⟨C', .visible hv₀ hrd₀ he, fun _ => BC.SubtypeM.refl rfl⟩
+      · exact ⟨C', .visible hv₀ hrd₀ he, fun _ => BC.SubtypeM.reflOld rfl⟩
       · cases T with
         | nil => exact (hS [] (by simp [hPi])).elim
         | cons e T =>
@@ -101,7 +101,7 @@ theorem Value.HeaderAt.back_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read
       obtain ⟨υs, υ, hrf₀, hk₀, hv₀⟩ :=
         (hW.foldField_nonext hr hS).mp ⟨vs, v, hrf, hk, hvR⟩
       exact ⟨C', .folded rfl ((hW.visibleAlongUpToFolded_nonext hQf).mp hvf) hrf₀ hk₀ hv₀ hd hτf hst,
-        fun _ => BC.SubtypeM.refl rfl⟩
+        fun _ => BC.SubtypeM.reflOld rfl⟩
 
 /-- **A same-shape write keeps the BC headers strictly below it**: the positions below the written
     node read the same values through the same children, with the same visibility
@@ -111,7 +111,7 @@ theorem Value.HeaderAt.back_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read
 theorem Value.HeaderAt.below_sameShapeW3 {D : BC.DeclCtx} {root root' old new : Value}
     {Pi : PathElems} (hW : Write root Pi new root') (hr : Read root Pi old)
     (hs : old.SameShape new) {e : PathElem} {S : PathElems} {β : Option Lifetime}
-    {P C : BC.Value} (h : root.HeaderAt D (Pi ++ e :: S) β P C) :
+    {P C : BC.Ty} (h : root.HeaderAt D (Pi ++ e :: S) β P C) :
     root'.HeaderAt D (Pi ++ e :: S) β P C := by
   have hlen : ∀ (A : PathElems) (e' : PathElem) (S' : PathElems), A ≠ A ++ e' :: S' :=
     fun A e' S' h' => by
@@ -193,7 +193,7 @@ end MBHeaders
 theorem Env.BCHeaderless.back_mutBorrowW3 {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path}
     {old nt : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') {ρ : Path}
     (hρ : ∀ S : PathElems, ρ ≠ π ++ S) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w' : Value} (hm : EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
+    {τ_p_0 τ_p : BC.Ty} {w' : Value} (hm : EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
     (h : Ω'.BCHeaderless D ρ) : Ω.BCHeaderless D ρ := fun β P C hh => by
   obtain ⟨b, v, hb, hhv⟩ := Env.bcHeaderAt_iff_value.mp hh
   by_cases hpos : ρ.pos = π.pos
@@ -276,7 +276,7 @@ theorem Env.CallerKillStepsP.write_lowerH {Hd : Env → Path → LftCtx → Prop
       (α = none ∨ ¬ Ω'.InsideFoldedHiding π α₀) →
       ((α = none ∨ Ω'.InsideFoldedNotHiding π α₀) → Env.FullPrem Hd lf Ω' π α Θ →
           HasType D Δ Θ ∅ w τ_p) ∧
-      (α ≠ none → Hd Ω' π (Θ.kill (some α₀)) → HasType D Δ (Θ.kill (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → Hd Ω' π (Θ.killOpt (some α₀)) → HasType D Δ (Θ.killOpt (some α₀)) ∅ w τ_p)) :
     Env.CallerKillStepsP D Δ Hd lf Γ F Θ Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -285,7 +285,7 @@ theorem Env.CallerKillStepsP.write_lowerH {Hd : Env → Path → LftCtx → Prop
         subst hΩ
         unfold Env.OutsideCurFrame
         rw [Env.curFrame_bindings_length_update]
-  have hty : ∀ {K : LftCtx} {u u₀ : Value} {p : BC.Value},
+  have hty : ∀ {K : LftCtx} {u u₀ : Value} {p : BC.Ty},
       (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
     intro K u u₀ p hle h
@@ -365,8 +365,8 @@ theorem Env.CallerKillStepsVP.write_lowerH {Hd : Env → Path → LftCtx → Pro
     (hHdB : ∀ e S Θ' x, Read new (e :: S) x → Hd Ω' (π ++ (e :: S)) Θ' →
       Hd Ω (π ++ (e :: S)) Θ')
     (hat : ∀ ℓ α₀ a τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w →
-      ¬ Ω'.VisiblePath π → Ω.OutsideCurFrame π → P α₀ a → Hd Ω' π (Θ.kill (some a)) →
-      HasType D Δ (Θ.kill (some a)) ∅ w τ_p) :
+      ¬ Ω'.VisiblePath π → Ω.OutsideCurFrame π → P α₀ a → Hd Ω' π (Θ.killOpt (some a)) →
+      HasType D Δ (Θ.killOpt (some a)) ∅ w τ_p) :
     Env.CallerKillStepsVP D Δ Hd P Θ Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -437,12 +437,12 @@ theorem Env.CallerKillStepsP.write_belowH {Hd : Env → Path → LftCtx → Prop
     (hHd : ∀ ρ Θ' ℓ α₀ α τ_p_0 τ_p w, (∀ S : PathElems, ρ ≠ π ++ S) →
       EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Hd Ω' ρ Θ' → Hd Ω ρ Θ')
     (hbel : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value),
+      (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω' (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω'.VisiblePath (π ++ S) →
       Ω'.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
       (α = none ∨ ¬ Ω'.InsideFoldedHiding (π ++ S) α₀) →
       ((α = none ∨ Ω'.InsideFoldedNotHiding (π ++ S) α₀) → HasType D Δ Θ ∅ w τ_p) ∧
-      (α ≠ none → HasType D Δ (Θ.kill (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → HasType D Δ (Θ.killOpt (some α₀)) ∅ w τ_p)) :
     Env.CallerKillStepsP D Δ Hd lf Γ F Θ Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -451,7 +451,7 @@ theorem Env.CallerKillStepsP.write_belowH {Hd : Env → Path → LftCtx → Prop
         subst hΩ
         unfold Env.OutsideCurFrame
         rw [Env.curFrame_bindings_length_update]
-  have hty : ∀ {K : LftCtx} {u u₀ : Value} {p : BC.Value},
+  have hty : ∀ {K : LftCtx} {u u₀ : Value} {p : BC.Ty},
       (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
     intro K u u₀ p hle h
@@ -562,12 +562,12 @@ theorem Env.CallerKillStepsG.of_bindingsWfW3 {Γ Γ₀ Θ : LftCtx} {F : Finset 
     {ad : Bool} (n : Nat) (hD : D.WellFormed)
     (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ₀ Ω) ∅ ad)
     (hle : BC.Ctx.Le (Env.hctx Γ₀ Ω) Θ)
-    (hlive : ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hlive : ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead (Env.outFrames^[n] Ω) π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       ¬ (Env.outFrames^[n] Ω).VisiblePath π_b → (Env.outFrames^[n] Ω).OutsideCurFrame π_b →
       α₀ ∈ F → α₀ ∉ Γ.frozen → ¬ (Env.outFrames^[n] Ω).InsideFoldedHiding π_b α₀ →
-      (Env.outFrames^[n] Ω).BCHeaderGood D Δ π_b (Θ.kill (some α₀)) →
-      HasType D Δ (Θ.kill (some α₀)) ∅ w τ_p) :
+      (Env.outFrames^[n] Ω).BCHeaderGood D Δ π_b (Θ.killOpt (some α₀)) →
+      HasType D Δ (Θ.killOpt (some α₀)) ∅ w τ_p) :
     Env.CallerKillStepsG D Δ Γ F Θ (Env.outFrames^[n] Ω) := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
   cases α with
@@ -575,7 +575,7 @@ theorem Env.CallerKillStepsG.of_bindingsWfW3 {Γ Γ₀ Θ : LftCtx} {F : Finset 
       refine ⟨fun _ hg => ?_, fun hα => absurd rfl hα⟩
       obtain ⟨β, P, C, hh, hCP⟩ := hg.1 rfl
       obtain ⟨π', hr', hh'⟩ := Env.BCHeaderAt.of_iterate_outFrames n hr hh
-      exact Env.headerFormB hD hbw hr' hh' hle .empty hCP
+      exact Env.headerFormB hD hbw hr' hh' hle (.emptyDead rfl) hCP
   | some a =>
       exact ⟨fun _ hp => absurd (hp.2 (by simp)) (by simp),
         fun _ hg => hlive π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hF hfr
@@ -732,7 +732,7 @@ theorem Env.KillStepsCarryN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : Lf
       (α = none ∨ ¬ (Env.outFrames^[k] Ω').InsideFoldedHiding π' α₀) →
       ((α = none ∨ (Env.outFrames^[k] Ω').InsideFoldedNotHiding π' α₀) →
         HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ w τ_p) ∧
-      (α ≠ none → HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).kill (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some α₀)) ∅ w τ_p)) :
     Env.KillStepsCarryN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k F hF hk
   have hN := hk.toRunW3
@@ -825,7 +825,7 @@ theorem Env.KillStepsCarryVN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : L
     (`Env.CallerKillStepsBelow.of_cyclicConvert` with the header premise). -/
 theorem Env.KillStepsCarryN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetime} {Ξ : LftCtx}
     {Ω Ω' : Env} {π : Path} {o v_c v'_c lo ln : Value} {L₀ : PathElems} {ℓc : LoanId}
-    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hr : EnvRead Ω π o) (hw : EnvWrite Ω π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) Ω')
     (hsubW : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α
       (Value.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c).toBC o.toBC)
@@ -870,7 +870,7 @@ theorem Env.KillStepsCarryN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetime
 /-- The outer-view twin of `Env.KillStepsCarryN.cyclicConvertClosedH`. -/
 theorem Env.KillStepsCarryVN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetime} {Ξ : LftCtx}
     {Ω Ω' : Env} {π : Path} {o v_c v'_c lo ln : Value} {L₀ : PathElems} {ℓc : LoanId}
-    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hr : EnvRead Ω π o) (hw : EnvWrite Ω π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) Ω')
     (hsubW : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α
       (Value.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c).toBC o.toBC)

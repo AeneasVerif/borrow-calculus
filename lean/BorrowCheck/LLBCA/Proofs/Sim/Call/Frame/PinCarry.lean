@@ -52,7 +52,7 @@ theorem Env.not_visiblePath_of_binding {Ω : Env} {π : Path}
 
 section Pin
 
-variable {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+variable {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
 
 private theorem pin_child (e : PathElem) :
     (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).childAt e =
@@ -222,7 +222,7 @@ theorem Env.RevealPayload.pin {G : BC.LftCtx} {F : Finset Lifetime} {Ω : Env} {
       (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).toBC
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := fun _ => by
     simp only [Value.toBC]
-    exact BC.SubtypeM.refl rfl
+    exact BC.SubtypeM.reflOld rfl
   have hpre := Write.forgettable_pre hr hsub
   have hvis₀ := Write.visibleAlong_back_swap hw hr hvc Q₀ hvis
   obtain ⟨y, hy, hyy⟩ := Write.read_back_swap hw hr hchild hy'

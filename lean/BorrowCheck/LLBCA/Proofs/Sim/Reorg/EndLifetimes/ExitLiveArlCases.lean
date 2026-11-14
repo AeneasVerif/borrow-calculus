@@ -31,50 +31,59 @@ namespace BorrowCheck.BC
     source, the target either has the same structural path, at a node above the source's node, or
     has a node without a structural head at some prefix (a `⊥`, a loan, a reserved node, …). -/
 theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ {σ P s}, Value.StructAt σ P s → ∀ {Α : LftSet} {τ : Value},
+    ∀ {σ P s}, Ty.StructAt σ P s → ∀ {Α : LftSet} {τ : Ty},
       SubtypeTF D Δ Γ Α σ τ →
-      (∃ t Α', Value.StructAt τ P t ∧ SubtypeTF D Δ Γ Α' s t ∧
+      (∃ t Α', Ty.StructAt τ P t ∧ SubtypeTF D Δ Γ Α' s t ∧
         ∀ γ ∈ Α', ∃ δ ∈ Α, LftLe Γ γ δ) ∨
-      (∃ P₁ P₂ τ₁, P = P₁ ++ P₂ ∧ P₂ ≠ [] ∧ Value.StructAt τ P₁ τ₁ ∧ ¬ τ₁.StructHead) := by
+      (∃ P₁ P₂ τ₁, P = P₁ ++ P₂ ∧ P₂ ≠ [] ∧ Ty.StructAt τ P₁ τ₁ ∧ ¬ τ₁.StructHead) ∨
+      (∃ (P₁ P₂ : PathElems) (β : Option Lifetime) (τ'_p τ'_c : Ty), P = P₁ ++ .deref :: P₂ ∧
+        Ty.StructAt τ P₁ (.mutBorrow β τ'_p τ'_c) ∧ LftDead Γ β) := by
   intro σ P s hσ
   induction hσ with
   | nil =>
       intro Α τ h
-      exact .inl ⟨τ, Α, .nil, h, fun γ hγ => ⟨γ, hγ, .refl rfl⟩⟩
+      exact .inl ⟨τ, Α, .nil, h, fun γ hγ => ⟨γ, hγ, .reflOld rfl⟩⟩
   | @box σ₀ s P _ ih =>
       intro Α τ h
       by_cases hτ : τ.StructHead
       · cases h with
         | refl he =>
             subst he
-            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .box ht, hst, hΑ⟩
-            · exact .inr ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .box ht, hn⟩
+            · exact .inr (.inl ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .box ht, hn⟩)
+            · exact .inr (.inr ⟨.deref :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .box ht, hd⟩)
         | box h0 h1 hc =>
             cases h0
             cases h1
-            rcases ih hc with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih hc with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .box ht, hst, hΑ⟩
-            · exact .inr ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .box ht, hn⟩
+            · exact .inr (.inl ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .box ht, hn⟩)
+            · exact .inr (.inr ⟨.deref :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .box ht, hd⟩)
+        | mutBorrowDeadRight _ _ _ _ hc => exact absurd hc.toShape (by simp [Ty.shape])
         | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan
           | shrLoan | resLoan | resBorrow | resLoanRight | resBorrowRight | bot
           | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt
-          | fnPtr =>
+          | fnPtr | shrBorrowDeadRight =>
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | tuple
           | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
             simp only [reduceCtorEq] at *
-      · exact .inr ⟨[], .deref :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩
+      · exact .inr (.inl ⟨[], .deref :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
   | @tuple σs i σ₀ s P hget _ ih =>
       intro Α τ h
       by_cases hτ : τ.StructHead
       · cases h with
         | refl he =>
             subst he
-            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .tuple hget ht, hst, hΑ⟩
-            · exact .inr ⟨.field i :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .tuple hget ht, hn⟩
+            · exact .inr (.inl ⟨.field i :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .tuple hget ht, hn⟩)
+            · exact .inr (.inr ⟨.field i :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .tuple hget ht, hd⟩)
         | tuple h0 h1 hlen hall =>
             cases h0
             cases h1
@@ -83,28 +92,33 @@ theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
             have h₁ := hall i hi
             rw [e₀] at h₁
             have hget' := List.getElem?_eq_getElem (hlen ▸ hi)
-            rcases ih h₁ with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih h₁ with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .tuple hget' ht, hst, hΑ⟩
-            · exact .inr ⟨.field i :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .tuple hget' ht, hn⟩
+            · exact .inr (.inl ⟨.field i :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .tuple hget' ht, hn⟩)
+            · exact .inr (.inr ⟨.field i :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .tuple hget' ht, hd⟩)
+        | mutBorrowDeadRight _ _ _ _ hc => exact absurd hc.toShape (by simp [Ty.shape])
         | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan
           | shrLoan | resLoan | resBorrow | resLoanRight | resBorrowRight | bot
           | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt
-          | fnPtr =>
+          | fnPtr | shrBorrowDeadRight =>
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box
           | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
             simp only [reduceCtorEq] at *
-      · exact .inr ⟨[], .field i :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩
+      · exact .inr (.inl ⟨[], .field i :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
   | @cons T n τs υs k υ s P hget _ ih =>
       intro Α τ h
       by_cases hτ : τ.StructHead
       · cases h with
         | refl he =>
             subst he
-            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .cons hget ht, hst, hΑ⟩
-            · exact .inr ⟨.field k :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .cons hget ht, hn⟩
+            · exact .inr (.inl ⟨.field k :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .cons hget ht, hn⟩)
+            · exact .inr (.inr ⟨.field k :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .cons hget ht, hd⟩)
         | cons h0 h1 _ _ hlen hall _ =>
             cases h0
             cases h1
@@ -113,67 +127,79 @@ theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
             have h₁ := hall k hk
             rw [e₀] at h₁
             have hget' := List.getElem?_eq_getElem (hlen ▸ hk)
-            rcases ih h₁ with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih h₁ with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .cons hget' ht, hst, hΑ⟩
-            · exact .inr ⟨.field k :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .cons hget' ht, hn⟩
+            · exact .inr (.inl ⟨.field k :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .cons hget' ht, hn⟩)
+            · exact .inr (.inr ⟨.field k :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .cons hget' ht, hd⟩)
+        | mutBorrowDeadRight _ _ _ _ hc => exact absurd hc.toShape (by simp [Ty.shape])
         | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan
           | shrLoan | resLoan | resBorrow | resLoanRight | resBorrowRight | bot
           | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt
-          | fnPtr =>
+          | fnPtr | shrBorrowDeadRight =>
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple
           | mutLoanDeadLeft | shrLoanDeadLeft | adtStruct =>
             simp only [reduceCtorEq] at *
-      · exact .inr ⟨[], .field k :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩
+      · exact .inr (.inl ⟨[], .field k :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
   | @mutBorrow α τ_p τ_c s P _ ih =>
       intro Α τ h
       by_cases hτ : τ.StructHead
       · cases h with
         | refl he =>
             subst he
-            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih (Α := Α) (.refl rfl) with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · exact .inl ⟨t, Α', .mutBorrow ht, hst, hΑ⟩
-            · exact .inr ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .mutBorrow ht, hn⟩
+            · exact .inr (.inl ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .mutBorrow ht, hn⟩)
+            · exact .inr (.inr ⟨.deref :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .mutBorrow ht, hd⟩)
         | mutBorrow h0 h1 _ _ hcur _ =>
-            simp only [Value.mutBorrow.injEq] at h0 h1
+            simp only [Ty.mutBorrow.injEq] at h0 h1
             obtain ⟨-, rfl, rfl⟩ := h0
             obtain ⟨-, rfl, rfl⟩ := h1
-            rcases ih hcur with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩
+            rcases ih hcur with ⟨t, Α', ht, hst, hΑ⟩ | ⟨P₁, P₂, τ₁, hP, hne, ht, hn⟩ |
+              ⟨P₁, P₂, β, τ'_p, τ'_c, hP, ht, hd⟩
             · refine .inl ⟨t, Α', .mutBorrow ht, hst, fun γ hγ => ?_⟩
               obtain ⟨δ', hδ', hγδ'⟩ := hΑ γ hγ
               obtain ⟨-, -, δ, hδ, hδ'δ⟩ := LftSet.mem_filterLe.mp hδ'
               exact ⟨δ, hδ, .trans hγδ' hδ'δ⟩
-            · exact .inr ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .mutBorrow ht, hn⟩
+            · exact .inr (.inl ⟨.deref :: P₁, P₂, τ₁, by rw [hP]; rfl, hne, .mutBorrow ht, hn⟩)
+            · exact .inr (.inr ⟨.deref :: P₁, P₂, β, τ'_p, τ'_c, by rw [hP]; rfl, .mutBorrow ht, hd⟩)
+        | mutBorrowDeadRight h1 hd _ _ _ =>
+            subst h1
+            exact .inr (.inr ⟨[], P, _, _, _, rfl, .nil, hd⟩)
         | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan
           | shrLoan | resLoan | resBorrow | resLoanRight | resBorrowRight | bot
           | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt
-          | fnPtr =>
+          | fnPtr | shrBorrowDeadRight =>
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple
           | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
             simp only [reduceCtorEq] at *
-      · exact .inr ⟨[], .deref :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩
+      · exact .inr (.inl ⟨[], .deref :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
 
 /-- A structural head above a mutable borrow type (trans-free) is a mutable borrow type, whose
     region is below the source's. -/
 theorem SubtypeTF.mutBorrow_structHead_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {α : Option Lifetime} {p c t : Value}
+    {Α : LftSet} {α : Option Lifetime} {p c t : Ty}
     (h : SubtypeTF D Δ Γ Α (.mutBorrow (LftVar.ofOpt α) p c) t) (ht : t.StructHead) :
-    ∃ (b : Option Lifetime) (p' c' : Value), t = .mutBorrow (LftVar.ofOpt b) p' c' ∧
+    ∃ (b : Option Lifetime) (p' c' : Ty), t = .mutBorrow (LftVar.ofOpt b) p' c' ∧
       LftLe Γ b α := by
   cases h with
-  | refl he => exact ⟨α, p, c, he.symm, .refl rfl⟩
+  | refl he => exact ⟨α, p, c, he.symm, .reflOld rfl⟩
   | @mutBorrow _ _ _ _ α' β' _ _ _ _ h0 h1 hge =>
-      simp only [Value.mutBorrow.injEq] at h0
+      simp only [Ty.mutBorrow.injEq] at h0
       have e₀ := congrArg LftVar.toFree? h0.1
       simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e₀
       subst e₀
       exact ⟨β', _, _, by simpa only [LftVar.monadLift_eq_ofOpt] using h1, hge⟩
+  | mutBorrowDeadRight h1 hd _ _ _ =>
+      exact ⟨_, _, _, by simpa only [LftVar.monadLift_eq_ofOpt] using h1, .deadLe hd⟩
   | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan | shrLoan
     | resLoan | resBorrow | resLoanRight | resBorrowRight | bot | mutLoanRightForget
-    | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt | fnPtr =>
+    | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt | fnPtr | shrBorrowDeadRight =>
       subst_vars
       exact (ht : False).elim
   | symbolicLeft | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple | mutLoanDeadLeft
@@ -184,14 +210,14 @@ open Classical in
 /-- In a killed context, a lifetime order from a lifetime left live is the original one
     (`LftLe.of_killSet`, restated here to avoid importing `NormSpine`). -/
 theorem LftLe.of_kill_arlCases {Θ : LftCtx} {β x y : Option Lifetime}
-    (h : LftLe (Θ.kill β) x y) : LftDead (Θ.kill β) x ∨ LftLe Θ x y := by
+    (h : LftLe (Θ.killOpt β) x y) : LftDead (Θ.killOpt β) x ∨ LftLe Θ x y := by
   cases β with
   | none => exact .inr h
   | some β₀ =>
-      change LftLe (Θ.killSet {β₀}) x y at h
-      change LftDead (Θ.killSet {β₀}) x ∨ LftLe Θ x y
+      change LftLe (Θ.kill {β₀}) x y at h
+      change LftDead (Θ.kill {β₀}) x ∨ LftLe Θ x y
       induction h with
-      | refl he => exact .inr (.refl he)
+      | refl he => exact .inr (.reflOld he)
       | assum hc => exact .inr (.assum (Finset.mem_filter.mp hc).1)
       | trans h₁ _ ih₁ ih₂ =>
           rcases ih₁ with hd | h₁'
@@ -203,9 +229,9 @@ theorem LftLe.of_kill_arlCases {Θ : LftCtx} {β x y : Option Lifetime}
 
 /-- The members of the index reached along a structural path are below members of the start
     index. -/
-theorem Value.alphaS_le_arlCases {Γ : LftCtx} (Α : LftSet) (σ : Value) (Q : PathElems) :
-    ∀ γ ∈ Value.alphaS Γ Α σ Q, ∃ δ ∈ Α, LftLe Γ γ δ := by
-  fun_induction Value.alphaS Γ Α σ Q with
+theorem Ty.alphaS_le_arlCases {Γ : LftCtx} (Α : LftSet) (σ : Ty) (Q : PathElems) :
+    ∀ γ ∈ Ty.alphaS Γ Α σ Q, ∃ δ ∈ Α, LftLe Γ γ δ := by
+  fun_induction Ty.alphaS Γ Α σ Q with
   | case1 Α τ P ih => exact ih
   | case2 Α α τ_p τ_c P ih =>
       intro γ hγ
@@ -213,21 +239,21 @@ theorem Value.alphaS_le_arlCases {Γ : LftCtx} (Α : LftSet) (σ : Value) (Q : P
       obtain ⟨-, -, δ, hδ, hδ'δ⟩ := LftSet.mem_filterLe.mp hδ'
       exact ⟨δ, hδ, .trans hγδ' hδ'δ⟩
   | case3 Α τs i P τ _ ih => exact ih
-  | case4 Α τs i P _ => exact fun γ hγ => ⟨γ, hγ, .refl rfl⟩
+  | case4 Α τs i P _ => exact fun γ hγ => ⟨γ, hγ, .reflOld rfl⟩
   | case5 Α T n τs υs k P υ _ ih => exact ih
-  | case6 Α T n τs υs k P _ => exact fun γ hγ => ⟨γ, hγ, .refl rfl⟩
-  | case7 => exact fun γ hγ => ⟨γ, hγ, .refl rfl⟩
+  | case6 Α T n τs υs k P _ => exact fun γ hγ => ⟨γ, hγ, .reflOld rfl⟩
+  | case7 => exact fun γ hγ => ⟨γ, hγ, .reflOld rfl⟩
 
 /-- A mutable borrow type below a reserved-borrow type (trans-free): Subtype-ReservedBorrow-Right,
     i.e. below the corresponding mutable borrow type `&β mut (τ_f | τ_p)`. -/
 theorem SubtypeTF.resBorrow_img_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {α : Option LftVar} {a' b : Option Lifetime} {p c τ_p τ_f : Value}
+    {Α : LftSet} {α : Option LftVar} {a' b : Option Lifetime} {p c τ_p τ_f : Ty}
     (h : SubtypeTF D Δ Γ Α (.mutBorrow α p c)
       (.resBorrow (LftVar.ofOpt a') τ_p (LftVar.ofOpt b) τ_f)) :
     SubtypeTF D Δ Γ Α (.mutBorrow α p c) (.mutBorrow (LftVar.ofOpt b) τ_f τ_p) := by
   cases h with
   | resBorrowRight h1 hsub _ =>
-      simp only [Value.resBorrow.injEq] at h1
+      simp only [Ty.resBorrow.injEq] at h1
       obtain ⟨-, rfl, e, rfl⟩ := h1
       have e' := congrArg LftVar.toFree? e
       simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e'
@@ -242,27 +268,27 @@ namespace BorrowCheck.LLBCA
 /-- Proof-only: **a mutable-borrow image** of `M` in `u`'s future type: the mutable borrow type
     `&b mut (τ'_p | τ'_c)` itself, or a reserved-borrow type `res(a', τ'_c, b, τ'_p)` (reached by
     Subtype-ReservedBorrow-Right from that mutable borrow type). -/
-def Env.ArlMBImg (img : BC.Value) (b : Option Lifetime) (τ'_p τ'_c : BC.Value) : Prop :=
+def Env.ArlMBImg (img : BC.Ty) (b : Option Lifetime) (τ'_p τ'_c : BC.Ty) : Prop :=
   img = .mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c ∨
     ∃ a' : Option Lifetime, img = .resBorrow (BC.LftVar.ofOpt a') τ'_c (BC.LftVar.ofOpt b) τ'_p
 
 /-- The region of a mutable-borrow image occurs in it. -/
-theorem Env.ArlMBImg.region_mem {img : BC.Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Value}
+theorem Env.ArlMBImg.region_mem {img : BC.Ty} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty}
     (h : Env.ArlMBImg img b τ'_p τ'_c) {b₀ : Lifetime} (hb : b = some b₀) :
     b₀ ∈ img.lifetimes := by
   subst hb
   rcases h with rfl | ⟨a', rfl⟩
-  · simp [BC.Value.lifetimes]
-  · simp [BC.Value.lifetimes]
+  · simp [BC.Ty.lifetimes]
+  · simp [BC.Ty.lifetimes]
 
 /-- A mutable-borrow image is well formed only if its content types are: the future type of
     the mutable borrow type (`τ'_p`) in particular. -/
-theorem Env.ArlMBImg.wf_p {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {img : BC.Value}
-    {b : Option Lifetime} {τ'_p τ'_c : BC.Value} (h : Env.ArlMBImg img b τ'_p τ'_c)
+theorem Env.ArlMBImg.wf_p {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {img : BC.Ty}
+    {b : Option Lifetime} {τ'_p τ'_c : BC.Ty} (h : Env.ArlMBImg img b τ'_p τ'_c)
     (hw : img.WellFormed D Δ) : τ'_p.WellFormed D Δ := by
   rcases h with rfl | ⟨a', rfl⟩
-  · exact (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.1
-  · exact (BC.Value.WellFormed.resBorrow_iff.mp hw).2.2.1
+  · exact (BC.Ty.WellFormed.mutBorrow_iff.mp hw).2.1
+  · exact (BC.Ty.WellFormed.resBorrow_iff.mp hw).2.2.1
 
 
 /-- **The index along a visible path avoids an upward-closed set** (the re-check at a non-empty
@@ -312,7 +338,7 @@ theorem Value.alphaAt_visible_notMem {Γ : BC.LftCtx} {H : Finset Lifetime}
               simp only [↓reduceIte, Finset.mem_insert] at hγ
               rcases hγ with hγ | hγ
               · subst hγ
-                exact hlt γ (by simp [Value.toBC, BC.Value.lifetimes]) hγH
+                exact hlt γ (by simp [Value.toBC, BC.Ty.lifetimes]) hγH
               · exact hΑ γ hγ hγH
       next =>
           cases hc
@@ -359,7 +385,7 @@ theorem Env.filterLe_hiddenUnprot_dead {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hi
   intro γ hγ
   exfalso
   obtain ⟨hl, hle, δ, hδ, hγδ⟩ := BC.LftSet.mem_filterLe.mp hγ
-  obtain ⟨g, rfl, hg⟩ := BC.LftLiveNonempty.iff_exists.mp hl
+  obtain ⟨g, rfl, hg⟩ := BC.LftLiveOpt.iff_exists.mp hl
   rcases (Env.hctx_live_mem_iff Γ Ω g).mp hg with hgl | hgh
   · exact hαp (Env.prot_of_liveLe hhw hgl hα hle)
   · rcases Env.hctx_lftLe_hidden_up hhw.2.1 hγδ g rfl hgh with h | ⟨z, rfl, hzh, -⟩
@@ -389,35 +415,35 @@ theorem Env.hiddenFree_of_le_alphaAt {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidd
     lifetime is dead** (R24.3 for loans): it is not hidden (`Env.activated_region_visible`), so a
     live one is `Γ`-live and protects `α` (`Env.prot_of_liveLe`). -/
 theorem Env.arlRegion_dead_of_le {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {p : Nat}
-    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {c : Value} {R : BC.PathElems} {α : Lifetime}
-    {b : Option Lifetime} {τ'_p τ'_c img : BC.Value}
+    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} {R : BC.PathElems} {α : Lifetime}
+    {b : Option Lifetime} {τ'_p τ'_c img : BC.Ty}
     (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c))
-    (hst : BC.Value.StructAt τ_f R img) (himg : Env.ArlMBImg img b τ'_p τ'_c)
+    (hst : BC.Ty.StructAt τ_f R img) (himg : Env.ArlMBImg img b τ'_p τ'_c)
     (hle : BC.LftLe (Env.hctx Γ Ω) b (some α)) (hα : α ∈ Ω.hidden)
     (hαp : α ∉ Env.prot Γ Ω) : BC.LftDead (Env.hctx Γ Ω) b := by
   cases b with
-  | none => exact .empty
+  | none => exact (.emptyDead rfl)
   | some b₀ =>
       by_cases hb : b₀ ∈ (Env.hctx Γ Ω).live
       swap
-      · exact .mem hb
+      · exact .dead rfl hb
       exfalso
       rcases (Env.hctx_live_mem_iff Γ Ω b₀).mp hb with hg | hh
       · exact hαp (Env.prot_of_liveLe hhw hg hα hle)
       · have hdis := Env.activated_region_visible hhw hget hrK hvis
           (τ := .mutLoan (BC.LftVar.ofOpt β) τ_f) (by simp [Value.actStored])
         have hlt : b₀ ∈ τ_f.lifetimes := hst.lifetimes_subset (himg.region_mem rfl)
-        have hm : b₀ ∈ Ω.hidden.toFinset ∩ (BC.Value.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, by simp [BC.Value.lifetimes, hlt]⟩
+        have hm : b₀ ∈ Ω.hidden.toFinset ∩ (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, by simp [BC.Ty.lifetimes, hlt]⟩
         rw [hdis] at hm
         exact Finset.notMem_empty b₀ hm
 
 /-- P37 along a structural path below a fake mutable loan, to a mutable borrow: no node on the
     way has a hard initial lifetime. -/
 theorem Value.fakeMutLoan_struct_hardInit {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∀ P' S y, PathElem.loan :: R = P' ++ S → Read (.fakeMutLoan γ v) P' y →
       ∀ a ∈ y.hardInitLfts, False := by
@@ -446,8 +472,8 @@ theorem Value.fakeMutLoan_struct_hardInit {γ : Option Lifetime} {v : Value} {R 
 
 /-- Below a mutable-borrow image, a mutable borrow type is below the image's mutable borrow type. -/
 theorem Env.ArlMBImg.inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {img : BC.Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Value} (himg : Env.ArlMBImg img b τ'_p τ'_c)
-    {α : Option BC.LftVar} {p c : BC.Value} (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow α p c) img) :
+    {img : BC.Ty} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty} (himg : Env.ArlMBImg img b τ'_p τ'_c)
+    {α : Option BC.LftVar} {p c : BC.Ty} (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow α p c) img) :
     BC.SubtypeTF D Δ Γ Α (.mutBorrow α p c) (.mutBorrow b τ'_p τ'_c) := by
   simp only [BC.LftVar.monadLift_eq_ofOpt]
   rcases himg with rfl | ⟨a', rfl⟩
@@ -457,8 +483,8 @@ theorem Env.ArlMBImg.inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {�
 /-- Below the mutable borrow type of a mutable-borrow image is below the image
     (Subtype-ReservedBorrow-Right). -/
 theorem Env.ArlMBImg.intro {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {img : BC.Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Value} (himg : Env.ArlMBImg img b τ'_p τ'_c)
-    (hwf : img.WellFormed D Δ) {x : BC.Value}
+    {img : BC.Ty} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty} (himg : Env.ArlMBImg img b τ'_p τ'_c)
+    (hwf : img.WellFormed D Δ) {x : BC.Ty}
     (h : BC.SubtypeTF D Δ Γ Α x (.mutBorrow b τ'_p τ'_c)) : BC.SubtypeTF D Δ Γ Α x img := by
   have hp := himg.wf_p hwf
   simp only [BC.LftVar.monadLift_eq_ofOpt] at h
@@ -472,22 +498,22 @@ theorem Env.ArlMBImg.intro {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} 
     Subtype-ReservedBorrow-Right above a mutable-borrow type (then Dead-Left there,
     `BC.SubtypeTF.mutLoan_structHead_inv`); either way `γ` dead and `σ ≤ res(…)`. -/
 theorem BC.SubtypeTF.mutLoan_resBorrow_inv_arlCases {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ : BC.Value} {γ : Option Lifetime}
-    {a' b : Option BC.LftVar} {p f : BC.Value} (hD : D.WellFormed)
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ : BC.Ty} {γ : Option Lifetime}
+    {a' b : Option BC.LftVar} {p f : BC.Ty} (hD : D.WellFormed)
     (h : BC.SubtypeTF D Δ Γ Α (.mutLoan γ σ) (.resBorrow a' p b f))
-    (hwf : (BC.Value.mutLoan γ σ).WellFormed D Δ) :
+    (hwf : (BC.Ty.mutLoan γ σ).WellFormed D Δ) :
     BC.LftDead Γ γ ∧ BC.SubtypeTF D Δ Γ Α σ (.resBorrow a' p b f) := by
   cases h with
   | mutLoanDeadLeft h0 h1 hd hsub =>
       subst h1
-      simp only [BC.Value.mutLoan.injEq] at h0
+      simp only [BC.Ty.mutLoan.injEq] at h0
       obtain ⟨e, rfl⟩ := h0
       have e' := congrArg BC.LftVar.toFree? e
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
       subst e'
       exact ⟨hd, hsub⟩
   | resBorrowRight h1 hsub hwτ =>
-      simp only [BC.Value.resBorrow.injEq] at h1
+      simp only [BC.Ty.resBorrow.injEq] at h1
       obtain ⟨rfl, rfl, rfl, rfl⟩ := h1
       obtain ⟨hd, hs⟩ := BC.SubtypeTF.mutLoan_structHead_inv hD hsub hwf (.inr trivial)
       exact ⟨hd, .resBorrowRight rfl hs hwτ⟩
@@ -496,30 +522,30 @@ theorem BC.SubtypeTF.mutLoan_resBorrow_inv_arlCases {D : BC.DeclCtx} {Δ : BC.Ty
 /-- The future types `τ_f` for which the re-check of an activated reserved loan inverts like
     at a structural head (`BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases`): a `⊥`, a structural
     head, or (round 12) a reserved-borrow type. -/
-def Env.ArlTopOK (τ : BC.Value) : Prop :=
+def Env.ArlTopOK (τ : BC.Ty) : Prop :=
   (∃ A, τ = .bot A) ∨ τ.StructHead ∨ ∃ a' p b f, τ = .resBorrow a' p b f
 
 /-- `BC.SubtypeTF.mutLoan_botAt_inv_live` for a future type `τ_f` that may also be a
     reserved-borrow type (`Env.ArlTopOK`): there, `mut_loan γ σ ≤ τ_f` is only
     Subtype-MutableLoan-Dead-Left (`BC.SubtypeTF.mutLoan_resBorrow_inv_arlCases`). -/
 theorem BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ_f : BC.Value} {γ β : Option Lifetime}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ_f : BC.Ty} {γ β : Option Lifetime}
     (hD : D.WellFormed) (h : BC.SubtypeTF D Δ Γ Α (.mutLoan γ σ) (.mutLoan β τ_f))
-    (hwf : (BC.Value.mutLoan γ σ).WellFormed D Δ)
+    (hwf : (BC.Ty.mutLoan γ σ).WellFormed D Δ)
     (hσ : σ.StructHead) (hτ : Env.ArlTopOK τ_f) :
     (BC.LftLe Γ γ β ∧ BC.SubtypeTF D Δ Γ Α σ τ_f) ∨
-      (BC.LftDead (Γ.kill β) γ ∧ BC.SubtypeTF D Δ (Γ.kill β) Α σ τ_f ∧
+      (BC.LftDead (Γ.killOpt β) γ ∧ BC.SubtypeTF D Δ (Γ.killOpt β) Α σ τ_f ∧
         BC.Forgettable D Δ Γ Α true σ) := by
   rcases hτ with hb | hs | ⟨a', p, b, f, rfl⟩
   · exact BC.SubtypeTF.mutLoan_botAt_inv_live hD h hwf hσ (.inl hb)
   · exact BC.SubtypeTF.mutLoan_botAt_inv_live hD h hwf hσ (.inr hs)
   cases h with
   | refl he =>
-      simp only [BC.Value.mutLoan.injEq] at he
+      simp only [BC.Ty.mutLoan.injEq] at he
       obtain ⟨-, rfl⟩ := he
       exact hσ.elim
   | mutLoan h0 h1 hle hsub =>
-      simp only [BC.Value.mutLoan.injEq] at h0 h1
+      simp only [BC.Ty.mutLoan.injEq] at h0 h1
       obtain ⟨e0, rfl⟩ := h0
       obtain ⟨e1, rfl⟩ := h1
       have e0' := congrArg BC.LftVar.toFree? e0
@@ -529,7 +555,7 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases {D : BC.DeclCtx} {Δ : BC.T
       exact .inl ⟨hle, hsub⟩
   | mutLoanDeadLeft h0 h1 hd hsub =>
       subst h1
-      simp only [BC.Value.mutLoan.injEq] at h0
+      simp only [BC.Ty.mutLoan.injEq] at h0
       obtain ⟨e, rfl⟩ := h0
       have e' := congrArg BC.LftVar.toFree? e
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
@@ -539,7 +565,7 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases {D : BC.DeclCtx} {Δ : BC.T
       · exact .inr ⟨(BC.Ctx.Le.kill_self Γ β).lftDead hd, hs, hf⟩
   | mutLoanRightForget h0 h1 hsub hf =>
       subst h0
-      simp only [BC.Value.mutLoan.injEq] at h1
+      simp only [BC.Ty.mutLoan.injEq] at h1
       obtain ⟨e, rfl⟩ := h1
       have e' := congrArg BC.LftVar.toFree? e
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
@@ -550,11 +576,48 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases {D : BC.DeclCtx} {Δ : BC.T
       exact .inr ⟨hd, hs, hh.2.1⟩
   | mutLoanRight h0 h1 hsub =>
       subst h0
-      simp only [BC.Value.mutLoan.injEq] at h1
+      simp only [BC.Ty.mutLoan.injEq] at h1
       obtain ⟨-, rfl⟩ := h1
       obtain ⟨hd, hs⟩ := BC.SubtypeTF.mutLoan_resBorrow_inv_arlCases hD hsub hwf
       exact .inl ⟨.deadLe hd, hs⟩
   | _ => simp_all
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: `Env.arlImage_cases` when a mutable borrow
+    of `v` crossed by `M`'s structural path is related to the future type `τ_f` only by
+    Subtype-MutableBorrow-Dead-Right (`hdr`: `τ_f` has a mutable borrow `&b mut` with `b` dead in
+    the re-check context at a strict prefix of `M`'s image path). Owed: one of the two outcomes
+    (a non-structural node above `M`'s image, or `M`'s image a dead-region borrow) — the
+    Dead-Right step relates no contents, so `M`'s image is only known to be compatible.
+    Verdict: UNKNOWN (likely needs a third outcome — a dead borrow of `τ_f` above `M`'s image —
+    threaded to the two consumers in `ExitLive.lean`). -/
+theorem Env.arlImage_cases_deadRight_residue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
+    (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω)
+    (hdr : ∃ (Γ' : BC.LftCtx) (P₁ P₂ : BC.PathElems) (b : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+      (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
+      PathElems.toBCS R = P₁ ++ .deref :: P₂ ∧ BC.Ty.StructAt τ_f P₁ (.mutBorrow b τ'_p τ'_c) ∧
+      BC.LftDead Γ' b) :
+    (∃ P₁ P₂ τ₁, PathElems.toBCS R = P₁ ++ P₂ ∧ BC.Ty.StructAt τ_f P₁ τ₁ ∧
+      ¬ τ₁.StructHead) ∨
+    ∃ (b : Option Lifetime) (τ'_p τ'_c img : BC.Ty) (Γ' : BC.LftCtx) (Α' : BC.LftSet),
+      BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧ Env.ArlMBImg img b τ'_p τ'_c ∧
+      Env.ArlTopOK τ_f ∧
+      (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
+      BC.SubtypeTF D Δ.toBC Γ' Α' (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c) ∧
+      (Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset) ∧
+      BC.LftDead Γ' b ∧
+      BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
+      ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
+        (Γ' = (Env.hctx Γ Ω).killOpt β ∧ BC.LftDead Γ' γ ∧
+          BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
+            v.toBC)) := by
+  sorry
 
 open Classical in
 /-- **The region cases below a visible activated reserved loan** (walk branch (b), any frame):
@@ -572,25 +635,25 @@ open Classical in
     (`Env.prot_of_liveLe`). -/
 theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) :
-    (∃ P₁ P₂ τ₁, PathElems.toBCS R = P₁ ++ P₂ ∧ BC.Value.StructAt τ_f P₁ τ₁ ∧
+    (∃ P₁ P₂ τ₁, PathElems.toBCS R = P₁ ++ P₂ ∧ BC.Ty.StructAt τ_f P₁ τ₁ ∧
       ¬ τ₁.StructHead) ∨
-    ∃ (b : Option Lifetime) (τ'_p τ'_c img : BC.Value) (Γ' : BC.LftCtx) (Α' : BC.LftSet),
-      BC.Value.StructAt τ_f (PathElems.toBCS R) img ∧ Env.ArlMBImg img b τ'_p τ'_c ∧
+    ∃ (b : Option Lifetime) (τ'_p τ'_c img : BC.Ty) (Γ' : BC.LftCtx) (Α' : BC.LftSet),
+      BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧ Env.ArlMBImg img b τ'_p τ'_c ∧
       Env.ArlTopOK τ_f ∧
-      (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).kill β) ∧
+      (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
       BC.SubtypeTF D Δ.toBC Γ' Α' (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c) ∧
       (Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset) ∧
       BC.LftDead Γ' b ∧
       BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
       ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
-        (Γ' = (Env.hctx Γ Ω).kill β ∧ BC.LftDead Γ' γ ∧
+        (Γ' = (Env.hctx Γ Ω).killOpt β ∧ BC.LftDead Γ' γ ∧
           BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
             v.toBC)) := by
   have hD : D.WellFormed := hwf.declsWf
@@ -609,10 +672,10 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   swap
   · refine .inl ⟨[], PathElems.toBCS R, τ_f, rfl, .nil, fun h => hτ (.inr (.inl h))⟩
   -- the re-check context: `Γ^Ω` (congruence) or `kill(Γ^Ω, β)` (RightForget)
-  obtain ⟨Γ', hΓ', hsub, hrchk⟩ : ∃ Γ', (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).kill β) ∧
+  obtain ⟨Γ', hΓ', hsub, hrchk⟩ : ∃ Γ', (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
       BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
       ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
-        (Γ' = (Env.hctx Γ Ω).kill β ∧ BC.LftDead Γ' γ ∧
+        (Γ' = (Env.hctx Γ Ω).killOpt β ∧ BC.LftDead Γ' γ ∧
           BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
             v.toBC)) := by
     rcases BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases hD htf hwfσc hσ hτ with
@@ -620,15 +683,17 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     · exact ⟨_, .inl rfl, hs, .inl ⟨rfl, hle⟩⟩
     · exact ⟨_, .inr rfl, hs, .inr ⟨rfl, hd, hf⟩⟩
   rcases BC.SubtypeTF.structAt_descend_arlCases hσR hsub with ⟨t, Α', ht, hst, hΑ'⟩ |
-      ⟨P₁, P₂, τ₁, hP, -, hτ₁, hn⟩
-  swap
+      ⟨P₁, P₂, τ₁, hP, -, hτ₁, hn⟩ | ⟨P₁, P₂, b, τ'_p, τ'_c, hP, hτ₁, hd⟩
+  rotate_left
   · exact .inl ⟨P₁, P₂, τ₁, hP, hτ₁, hn⟩
+  · exact Env.arlImage_cases_deadRight_residue hwf hhw hget hvis hrK hR hrM hα hαp
+      ⟨Γ', P₁, P₂, b, τ'_p, τ'_c, hΓ', hP, hτ₁, hd⟩
   by_cases hcase : t.StructHead ∨
-      ∃ (a' b : Option Lifetime) (p' c' : BC.Value), t = .resBorrow a' c' b p'
+      ∃ (a' b : Option Lifetime) (p' c' : BC.Ty), t = .resBorrow a' c' b p'
   swap
   · exact .inl ⟨PathElems.toBCS R, [], t, by simp, ht, fun h => hcase (.inl h)⟩
   simp only [BC.LftVar.monadLift_eq_ofOpt] at hst
-  obtain ⟨b, τ'_p, τ'_c, himg, hst, hle'⟩ : ∃ (b : Option Lifetime) (τ'_p τ'_c : BC.Value),
+  obtain ⟨b, τ'_p, τ'_c, himg, hst, hle'⟩ : ∃ (b : Option Lifetime) (τ'_p τ'_c : BC.Ty),
       Env.ArlMBImg t b τ'_p τ'_c ∧
       BC.SubtypeTF D Δ.toBC Γ' Α' (.mutBorrow (BC.LftVar.ofOpt (some α)) τ_p w.toBC)
         (.mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c) ∧
@@ -663,11 +728,11 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   refine .inr ⟨b, τ'_p, τ'_c, t, Γ', Α', ht, himg, hτ, hΓ',
     by simp only [BC.LftVar.monadLift_eq_ofOpt] at hst ⊢; exact hst, hfree, ?_, hsub, hrchk⟩
   cases b with
-  | none => exact .empty
+  | none => exact (.emptyDead rfl)
   | some b₀ =>
       by_cases hb : b₀ ∈ Γ'.live
       swap
-      · exact .mem hb
+      · exact .dead rfl hb
       exfalso
       have hbl : b₀ ∈ (Env.hctx Γ Ω).live := hΓl b₀ hb
       have hle : BC.LftLe (Env.hctx Γ Ω) (some b₀) (some α) := by
@@ -675,15 +740,16 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
         · exact hle'
         · rcases BC.LftLe.of_kill_arlCases hle' with hd | h
           · cases hd with
-            | mem hn => exact absurd hb hn
+            | emptyDead hα_eq => cases hα_eq
+            | dead hα_eq hn => cases hα_eq; exact absurd hb hn
           · exact h
       rcases (Env.hctx_live_mem_iff Γ Ω b₀).mp hbl with hg | hh
       · exact hαp (Env.prot_of_liveLe hhw hg hα hle)
       · have hdis := Env.activated_region_visible hhw hget hrK hvis
           (τ := .mutLoan (BC.LftVar.ofOpt β) τ_f) (by simp [Value.actStored])
         have hlt : b₀ ∈ τ_f.lifetimes := ht.lifetimes_subset (himg.region_mem rfl)
-        have hm : b₀ ∈ Ω.hidden.toFinset ∩ (BC.Value.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, by simp [BC.Value.lifetimes, hlt]⟩
+        have hm : b₀ ∈ Ω.hidden.toFinset ∩ (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, by simp [BC.Ty.lifetimes, hlt]⟩
         rw [hdis] at hm
         exact Finset.notMem_empty b₀ hm
 
@@ -696,13 +762,13 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     dead `b`; `HasType.full_of_endable_deadRegion` chains it with `M`'s typing at its image. -/
 theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {c : Value} {R : BC.PathElems} {α : Lifetime}
-    {τ_p : BC.Value} {w : Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Value} {Α' : BC.LftSet}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} {R : BC.PathElems} {α : Lifetime}
+    {τ_p : BC.Ty} {w : Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty} {Α' : BC.LftSet}
     (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c))
     (hE : root.toBC.Endable D Δ.toBC Γ)
-    (hst : BC.Value.StructAt τ_f R (.mutBorrow b τ'_p τ'_c))
+    (hst : BC.Ty.StructAt τ_f R (.mutBorrow b τ'_p τ'_c))
     (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' (.mutBorrow (some α) τ_p w.toBC)
       (.mutBorrow b τ'_p τ'_c))
     (hfree : ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset)
@@ -714,20 +780,20 @@ theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ (List.mem_of_getElem? hget))
     hQs
   obtain ⟨-, hbcwf, -, -⟩ := hwfK
-  have hτfwf : τ_f.WellFormed D Δ.toBC := (BC.Value.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1
-  have hiwf : (BC.Value.mutBorrow b τ'_p τ'_c).WellFormed D Δ.toBC := hst.wellFormed hτfwf
+  have hτfwf : τ_f.WellFormed D Δ.toBC := (BC.Ty.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1
+  have hiwf : (BC.Ty.mutBorrow b τ'_p τ'_c).WellFormed D Δ.toBC := hst.wellFormed hτfwf
   have hτf := Value.endable_arl_future_root hE hvis hrK
   have hi := endable_structAt hst hτf
   have hdis := Env.activated_region_visible hhw hget hrK hvis
     (τ := .mutLoan (BC.LftVar.ofOpt β) τ_f) (by simp [Value.actStored])
-  have hX : ∀ z ∈ Ω.hidden, z ∉ (BC.Value.mutBorrow b τ'_p τ'_c).lifetimes := by
+  have hX : ∀ z ∈ Ω.hidden, z ∉ (BC.Ty.mutBorrow b τ'_p τ'_c).lifetimes := by
     intro z hz hzl
-    have hm : z ∈ Ω.hidden.toFinset ∩ (BC.Value.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
+    have hm : z ∈ Ω.hidden.toFinset ∩ (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz,
-        by simp [BC.Value.lifetimes, hst.lifetimes_subset hzl]⟩
+        by simp [BC.Ty.lifetimes, hst.lifetimes_subset hzl]⟩
     rw [hdis] at hm
     exact Finset.notMem_empty z hm
-  have hih := BC.Value.Endable.hctx_of_not_mem (Ω := Ω) hD hi hX hiwf.toL (hiwf.closed _)
+  have hih := BC.Ty.Endable.hctx_of_not_mem (Ω := Ω) hD hi hX hiwf.toL (hiwf.closed _)
   exact HasType.full_of_endable_deadRegion hsub (Env.filterLe_hiddenUnprot_dead hhw hα hαp hfree)
     hih hb
 
@@ -735,14 +801,14 @@ theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     `endable` of `&b mut (τ'_p | τ'_c)` (its `mutBorrow` clause) or of the reserved-borrow type
     `res(a', τ'_c, b, τ'_p)` above it (its `resBorrow` clause) gives `τ'_c ≤ τ'_p` at `∅`. -/
 theorem Env.ArlMBImg.endable_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {img : BC.Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Value}
+    {img : BC.Ty} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty}
     (himg : Env.ArlMBImg img b τ'_p τ'_c) (h : img.Endable D Δ Γ) (hb : BC.LftDead Γ b) :
     BC.Subtype D Δ Γ ∅ τ'_c τ'_p := by
   rcases himg with rfl | ⟨a', rfl⟩
   · exact endable_mutBorrow_dead (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using h) hb
   · cases h with
     | resBorrow hv _ hd =>
-        simp only [BC.Value.resBorrow.injEq] at hv
+        simp only [BC.Ty.resBorrow.injEq] at hv
         obtain ⟨-, rfl, e, rfl⟩ := hv
         have e' := congrArg BC.LftVar.toFree? e
         simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
@@ -756,8 +822,8 @@ theorem Env.ArlMBImg.endable_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
     with the dead clause `τ'_c ≤ τ'_p` given directly): `M = MB(…, some α, …, τ_p, w)` typed
     against `&b mut (τ'_p | τ'_c)` at an index whose filter below `α` is dead. -/
 theorem HasType.full_of_deadClause {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
-    {Α : BC.LftSet} {α : Lifetime} {τ_p : BC.Value} {w : Value} {b : Option Lifetime}
-    {τ'_p τ'_c : BC.Value}
+    {Α : BC.LftSet} {α : Lifetime} {τ_p : BC.Ty} {w : Value} {b : Option Lifetime}
+    {τ'_p τ'_c : BC.Ty}
     (hM : BC.SubtypeTF D Δ.toBC Θ Α (.mutBorrow (some α) τ_p w.toBC)
       (.mutBorrow b τ'_p τ'_c))
     (hfilt : ∀ γ ∈ BC.LftSet.filterLe Θ (some α) Α, BC.LftDead Θ γ)

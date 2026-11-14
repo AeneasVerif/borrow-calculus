@@ -8,8 +8,9 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFormed := by
   bc_wf h
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf
   · -- new: alloc = Box::new(0); r = &mut *alloc, with loan and borrow lifetime
     -- 'a: alloc holds Box<mut_loan 'a u32>
     bc_step
@@ -28,7 +29,7 @@ theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).Bor
   · -- reborrow: Reorg-Unfold at *s, revealing the existential lifetime as a
     -- fresh 'a: s holds &'b mut (S | S(Box<mut_loan 'a u32>, &'a mut u32, &'a mut u32))
     bc_reveal *s with 'a
-    -- @out = &mut *(*s).1, with loan and borrow lifetime 'b:
+    -- @out = &mut *(*s as S).1, with loan and borrow lifetime 'b:
     -- (*s).1 holds &'a mut (u32 | mut_loan 'b u32)
     bc_step with 'b 'b
     -- Reorg-Forget-MutableBorrow of s, hiding 'a: its kill-step folds *s in the

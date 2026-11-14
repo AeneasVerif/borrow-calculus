@@ -75,12 +75,12 @@ theorem BC.LftCtx.withCollapse_compat {Ξ : BC.LftCtx} {X : List Lifetime}
     have up : ∀ x, BC.LftLe (BC.LftCtx.withCollapse Ξ X ρ hX hρ) (some x) (some (ρ x)) := by
       intro x
       by_cases hx : ρ x = x
-      · exact .refl (by rw [hx])
+      · exact .reflOld (by rw [hx])
       · exact (BC.LftCtx.withCollapse_le (hmv x hx) hx).1
     have down : ∀ x, BC.LftLe (BC.LftCtx.withCollapse Ξ X ρ hX hρ) (some (ρ x)) (some x) := by
       intro x
       by_cases hx : ρ x = x
-      · exact .refl (by rw [hx])
+      · exact .reflOld (by rw [hx])
       · exact (BC.LftCtx.withCollapse_le (hmv x hx) hx).2
     exact .trans (up a) (hab ▸ down b)
 

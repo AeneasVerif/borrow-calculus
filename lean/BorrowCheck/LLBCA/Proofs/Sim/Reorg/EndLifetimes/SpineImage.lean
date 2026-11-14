@@ -21,19 +21,19 @@ regions on the image, not the whole crossed promise. Proof-only.
 
 namespace BorrowCheck.BC
 
-theorem Value.sizeOf_pos' (v : Value) : 0 < sizeOf v := by
+theorem Ty.sizeOf_pos' (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple | adt
     | cons | bot | fnPtr | symbolic | ifThenElse =>
-    simp only [Value.lit.sizeOf_spec, Value.var.sizeOf_spec, Value.tuple.sizeOf_spec,
-      Value.mutBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec, Value.shrBorrow.sizeOf_spec,
-      Value.shrLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec, Value.resLoan.sizeOf_spec,
-      Value.box.sizeOf_spec, Value.adt.sizeOf_spec, Value.cons.sizeOf_spec, Value.bot.sizeOf_spec,
-      Value.fnPtr.sizeOf_spec, Value.symbolic.sizeOf_spec, Value.ifThenElse.sizeOf_spec]; omega
+    simp only [Ty.lit.sizeOf_spec, Ty.var.sizeOf_spec, Ty.tuple.sizeOf_spec,
+      Ty.mutBorrow.sizeOf_spec, Ty.mutLoan.sizeOf_spec, Ty.shrBorrow.sizeOf_spec,
+      Ty.shrLoan.sizeOf_spec, Ty.resBorrow.sizeOf_spec, Ty.resLoan.sizeOf_spec,
+      Ty.box.sizeOf_spec, Ty.adt.sizeOf_spec, Ty.cons.sizeOf_spec, Ty.bot.sizeOf_spec,
+      Ty.fnPtr.sizeOf_spec, Ty.symbolic.sizeOf_spec, Ty.ifThenElse.sizeOf_spec]; omega
 
 /-- **The path-image target condition** (see the module docstring). -/
-def ImgOK (D : DeclCtx) (Bad : Option Lifetime → Prop) (u u' : Value) (L : Value → Prop) :
-    Value → Value → Value → Prop
+def ImgOK (D : DeclCtx) (Bad : Option Lifetime → Prop) (u u' : Ty) (L : Ty → Prop) :
+    Ty → Ty → Ty → Prop
   | σ, σ', τ => σ ≠ σ' →
       (σ = u → σ' = u' → L τ) ∧
       (∀ α τ', τ = .mutLoan α τ' → ImgOK D Bad u u' L σ σ' τ') ∧
@@ -55,8 +55,8 @@ def ImgOK (D : DeclCtx) (Bad : Option Lifetime → Prop) (u u' : Value) (L : Val
           ImgOK D Bad u u' L υs[j] υs'[j] ws[j]) ∧
       (∀ T n τs υs T₁ n₁ τs₁ υs' Tn αs τs', σ = .cons T n τs υs → σ' = .cons T₁ n₁ τs₁ υs' →
         τ = .adt Tn αs τs' →
-        ∀ (T_d : TypeDecl) (αs' : List (Option Lifetime)) (τf : List Value),
-          D.HasTypeDecl Tn T_d → αs = αs'.map LftVar.ofOpt → T_d.fieldTypes n αs' τs' [] = τf →
+        ∀ (T_d : TypeDecl) (αs' : List (Option Lifetime)) (τf : List Ty),
+          D.HasTypeDecl Tn T_d → αs = αs'.map LftVar.ofOpt → T_d.fieldTypes n αs' τs' = τf →
           ∀ j (h₁ : j < υs.length) (h₂ : j < υs'.length) (h₃ : j < τf.length),
             ImgOK D Bad u u' L υs[j] υs'[j] τf[j]) ∧
       (∀ α τ_p σ₀ β τ_f α₁ τ_p₁ σ₀' β₁ τ_f₁ α₂ τ_p₂ τ_c β₂ τ_f₂,
@@ -67,54 +67,54 @@ def ImgOK (D : DeclCtx) (Bad : Option Lifetime → Prop) (u u' : Value) (L : Val
 termination_by σ _ τ => (sizeOf σ, sizeOf τ)
 decreasing_by
   · subst_vars
-    exact Prod.Lex.right _ (by simp only [Value.mutLoan.sizeOf_spec]; omega)
+    exact Prod.Lex.right _ (by simp only [Ty.mutLoan.sizeOf_spec]; omega)
   · subst_vars
-    exact Prod.Lex.right _ (by simp only [Value.shrLoan.sizeOf_spec]; omega)
+    exact Prod.Lex.right _ (by simp only [Ty.shrLoan.sizeOf_spec]; omega)
   · subst_vars
     exact Prod.Lex.right _ (by
-      have := Value.sizeOf_pos' τ_c
-      simp only [Value.mutLoan.sizeOf_spec, Value.resLoan.sizeOf_spec]
+      have := Ty.sizeOf_pos' τ_c
+      simp only [Ty.mutLoan.sizeOf_spec, Ty.resLoan.sizeOf_spec]
       omega)
   · subst_vars
     exact Prod.Lex.right _ (by
       have := sizeOf_optLftVar_pos' α
-      simp only [Value.mutBorrow.sizeOf_spec, Value.resBorrow.sizeOf_spec]
+      simp only [Ty.mutBorrow.sizeOf_spec, Ty.resBorrow.sizeOf_spec]
       omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.shrLoan.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by simp only [Ty.shrLoan.sizeOf_spec]; omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.mutLoan.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by simp only [Ty.mutLoan.sizeOf_spec]; omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.box.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by simp only [Ty.box.sizeOf_spec]; omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.mutBorrow.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by simp only [Ty.mutBorrow.sizeOf_spec]; omega)
   · subst_vars
     exact Prod.Lex.left _ _ (by
       have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
-      simp only [Value.tuple.sizeOf_spec]
-      omega)
-  · subst_vars
-    exact Prod.Lex.left _ _ (by
-      have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
-      simp only [Value.cons.sizeOf_spec]
+      simp only [Ty.tuple.sizeOf_spec]
       omega)
   · subst_vars
     exact Prod.Lex.left _ _ (by
       have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
-      simp only [Value.cons.sizeOf_spec]
+      simp only [Ty.cons.sizeOf_spec]
       omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.resLoan.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by
+      have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
+      simp only [Ty.cons.sizeOf_spec]
+      omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.ifThenElse.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by simp only [Ty.resLoan.sizeOf_spec]; omega)
   · subst_vars
-    exact Prod.Lex.left _ _ (by simp only [Value.ifThenElse.sizeOf_spec]; omega)
+    exact Prod.Lex.left _ _ (by simp only [Ty.ifThenElse.sizeOf_spec]; omega)
+  · subst_vars
+    exact Prod.Lex.left _ _ (by simp only [Ty.ifThenElse.sizeOf_spec]; omega)
 
 section ImgOK
 
-variable {D : DeclCtx} {Bad : Option Lifetime → Prop} {u u' : Value} {L : Value → Prop}
+variable {D : DeclCtx} {Bad : Option Lifetime → Prop} {u u' : Ty} {L : Ty → Prop}
 
-theorem ImgOK.unfold {σ σ' τ : Value} (h : ImgOK D Bad u u' L σ σ' τ) (hne : σ ≠ σ') :
+theorem ImgOK.unfold {σ σ' τ : Ty} (h : ImgOK D Bad u u' L σ σ' τ) (hne : σ ≠ σ') :
     (σ = u → σ' = u' → L τ) ∧
       (∀ α τ', τ = .mutLoan α τ' → ImgOK D Bad u u' L σ σ' τ') ∧
       (∀ α τ', τ = .shrLoan α τ' → ¬ Bad (LftVar.toFree? α) ∧ ImgOK D Bad u u' L σ σ' τ') ∧
@@ -136,8 +136,8 @@ theorem ImgOK.unfold {σ σ' τ : Value} (h : ImgOK D Bad u u' L σ σ' τ) (hne
           ImgOK D Bad u u' L υs[j] υs'[j] ws[j]) ∧
       (∀ T n τs υs T₁ n₁ τs₁ υs' Tn αs τs', σ = .cons T n τs υs → σ' = .cons T₁ n₁ τs₁ υs' →
         τ = .adt Tn αs τs' →
-        ∀ (T_d : TypeDecl) (αs' : List (Option Lifetime)) (τf : List Value),
-          D.HasTypeDecl Tn T_d → αs = αs'.map LftVar.ofOpt → T_d.fieldTypes n αs' τs' [] = τf →
+        ∀ (T_d : TypeDecl) (αs' : List (Option Lifetime)) (τf : List Ty),
+          D.HasTypeDecl Tn T_d → αs = αs'.map LftVar.ofOpt → T_d.fieldTypes n αs' τs' = τf →
           ∀ j (h₁ : j < υs.length) (h₂ : j < υs'.length) (h₃ : j < τf.length),
             ImgOK D Bad u u' L υs[j] υs'[j] τf[j]) ∧
       (∀ α τ_p σ₀ β τ_f α₁ τ_p₁ σ₀' β₁ τ_f₁ α₂ τ_p₂ τ_c β₂ τ_f₂,
@@ -149,7 +149,7 @@ theorem ImgOK.unfold {σ σ' τ : Value} (h : ImgOK D Bad u u' L σ σ' τ) (hne
   exact h hne
 
 /-- At the leaf, the leaf condition. -/
-theorem ImgOK.leaf {τ : Value} (h : ImgOK D Bad u u' L u u' τ) (hne : u ≠ u') : L τ :=
+theorem ImgOK.leaf {τ : Ty} (h : ImgOK D Bad u u' L u u' τ) (hne : u ≠ u') : L τ :=
   (h.unfold hne).1 rfl rfl
 
 /-- `ImgOK` is closed along the changed path: it is a target condition of the crossing. -/
@@ -168,8 +168,8 @@ theorem ImgOK.spineTgt : SpineTgt D Bad (ImgOK D Bad u u' L) where
     intro τs τs' i σ₀ σ₀' τ' hget hget' hc h
     obtain ⟨hi, e₀⟩ := List.getElem?_eq_some_iff.mp hget
     obtain ⟨hi', e₀'⟩ := List.getElem?_eq_some_iff.mp hget'
-    have hne : Value.tuple τs ≠ .tuple (τs.set i σ₀') := fun he => hc (by
-      have h' := congrArg (·[i]?) (Value.tuple.inj he)
+    have hne : Ty.tuple τs ≠ .tuple (τs.set i σ₀') := fun he => hc (by
+      have h' := congrArg (·[i]?) (Ty.tuple.inj he)
       simp only [List.getElem?_set_self hi, hget, Option.some.injEq] at h'
       exact h')
     have h₁ := (h.unfold hne).2.2.2.2.2.2.2.2.2.1 _ _ _ rfl rfl rfl i hi (by simpa using hi) hi'
@@ -180,8 +180,8 @@ theorem ImgOK.spineTgt : SpineTgt D Bad (ImgOK D Bad u u' L) where
     intro Tn n τs υs τs₂ υs₂ k σ₀ σ₀' τ' hget hget' hc h
     obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
     obtain ⟨hk', e₀'⟩ := List.getElem?_eq_some_iff.mp hget'
-    have hne : Value.cons Tn n τs υs ≠ .cons Tn n τs (υs.set k σ₀') := fun he => hc (by
-      have h' := congrArg (·[k]?) (Value.cons.inj he).2.2.2
+    have hne : Ty.cons Tn n τs υs ≠ .cons Tn n τs (υs.set k σ₀') := fun he => hc (by
+      have h' := congrArg (·[k]?) (Ty.cons.inj he).2.2.2
       simp only [List.getElem?_set_self hk, hget, Option.some.injEq] at h'
       exact h')
     have h₁ := (h.unfold hne).2.2.2.2.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ _ _ _ _ rfl rfl rfl k hk
@@ -193,8 +193,8 @@ theorem ImgOK.spineTgt : SpineTgt D Bad (ImgOK D Bad u u' L) where
     intro Tn n τs υs τs' τf k σ₀ σ₀' τ T_d αs' hget hc hT h hτf hk'
     obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
     obtain ⟨hkf, e₀'⟩ := List.getElem?_eq_some_iff.mp hk'
-    have hne : Value.cons Tn n τs υs ≠ .cons Tn n τs (υs.set k σ₀') := fun he => hc (by
-      have h' := congrArg (·[k]?) (Value.cons.inj he).2.2.2
+    have hne : Ty.cons Tn n τs υs ≠ .cons Tn n τs (υs.set k σ₀') := fun he => hc (by
+      have h' := congrArg (·[k]?) (Ty.cons.inj he).2.2.2
       simp only [List.getElem?_set_self hk, hget, Option.some.injEq] at h'
       exact h')
     have h₁ := (h.unfold hne).2.2.2.2.2.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ _ _ _ rfl rfl rfl T_d αs' τf
@@ -233,68 +233,68 @@ theorem NormBad.badUp (Θ₀ : LftCtx) (a : Lifetime) : BadUp Θ₀ (NormBad Θ�
 
 /-- **The NORM leaf condition**: at `M`'s image, a target mutable-borrow type has a region that
     is not bad (`&∅ mut ≤ &x mut` needs `x` dead). -/
-def NormLeafOK (Θ₀ : LftCtx) (a : Lifetime) (τ : Value) : Prop :=
-  ∀ (β : Option Lifetime) (p c : Value), τ = .mutBorrow β p c → ¬ NormBad Θ₀ a β
+def NormLeafOK (Θ₀ : LftCtx) (a : Lifetime) (τ : Ty) : Prop :=
+  ∀ (β : Option Lifetime) (p c : Ty), τ = .mutBorrow β p c → ¬ NormBad Θ₀ a β
 
 /-- The path-image target condition of a NORM of `&a mut (τp | τc)`. -/
-abbrev NormImgOK (D : DeclCtx) (Θ₀ : LftCtx) (a : Lifetime) (τp τc : Value) :
-    Value → Value → Value → Prop :=
+abbrev NormImgOK (D : DeclCtx) (Θ₀ : LftCtx) (a : Lifetime) (τp τc : Ty) :
+    Ty → Ty → Ty → Prop :=
   ImgOK D (NormBad Θ₀ a) (.mutBorrow (some a : Option Lifetime) τp τc)
     (.mutBorrow (none : Option Lifetime) τp τc) (NormLeafOK Θ₀ a)
 
-theorem NormImg.leaf_ne {τp τc : Value} :
-    Value.mutBorrow (some a : Option Lifetime) τp τc ≠ .mutBorrow (none : Option Lifetime) τp τc :=
+theorem NormImg.leaf_ne {τp τc : Ty} :
+    Ty.mutBorrow (some a : Option Lifetime) τp τc ≠ .mutBorrow (none : Option Lifetime) τp τc :=
   fun he => by simp at he
 
 /-- The leaf of a changing spine path is well formed when the path's root is. -/
-theorem Value.SpinePath.wf_leaf {S : Value → Value → Value → Prop} {R : Option Lifetime → Prop}
-    {E : Value → Value → Value → Prop} {u u' σ σ' : Value} {D : DeclCtx} {Δ : TyVarCtx}
-    (h : Value.SpinePath S R E u u' σ σ') : σ ≠ σ' → σ.WellFormed D Δ → u.WellFormed D Δ := by
+theorem Ty.SpinePath.wf_leaf {S : Ty → Ty → Ty → Prop} {R : Option Lifetime → Prop}
+    {E : Ty → Ty → Ty → Prop} {u u' σ σ' : Ty} {D : DeclCtx} {Δ : TyVarCtx}
+    (h : Ty.SpinePath S R E u u' σ σ') : σ ≠ σ' → σ.WellFormed D Δ → u.WellFormed D Δ := by
   induction h with
   | here => exact fun _ hw => hw
   | keep => exact fun hne => absurd rfl hne
   | @box σ₀ σ₀' _ ih =>
-      exact fun hne hw => ih (fun he => hne (by rw [he])) (Value.WellFormed.box_iff.mp hw)
+      exact fun hne hw => ih (fun he => hne (by rw [he])) (Ty.WellFormed.box_iff.mp hw)
   | @mutBorrow β p σ₀ σ₀' _ _ ih =>
       exact fun hne hw => ih (fun he => hne (by rw [he]))
-        (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
+        (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1
   | @tuple τs i σ₀ σ₀' hget _ ih =>
       intro hne hw
-      refine ih (fun he => hne ?_) (Value.WellFormed.tuple_iff.mp hw σ₀ (List.mem_of_getElem? hget))
+      refine ih (fun he => hne ?_) (Ty.WellFormed.tuple_iff.mp hw σ₀ (List.mem_of_getElem? hget))
       subst he
       obtain ⟨hi, e₀⟩ := List.getElem?_eq_some_iff.mp hget
       rw [← e₀, List.set_getElem_self]
   | @cons Tn n τs υs k σ₀ σ₀' hget _ ih =>
       intro hne hw
-      refine ih (fun he => hne ?_) ((Value.WellFormed.cons_iff.mp hw).2.2 σ₀ (List.mem_of_getElem? hget))
+      refine ih (fun he => hne ?_) ((Ty.WellFormed.cons_iff.mp hw).2.2 σ₀ (List.mem_of_getElem? hget))
       subst he
       obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
       rw [← e₀, List.set_getElem_self]
   | @mutLoan β σ₀ σ₀' _ ih =>
-      exact fun hne hw => ih (fun he => hne (by rw [he])) (Value.WellFormed.mutLoan_iff.mp hw).1
+      exact fun hne hw => ih (fun he => hne (by rw [he])) (Ty.WellFormed.mutLoan_iff.mp hw).1
   | @shrLoan β σ₀ σ₀' _ _ ih =>
-      exact fun hne hw => ih (fun he => hne (by rw [he])) (Value.WellFormed.shrLoan_iff.mp hw).1
+      exact fun hne hw => ih (fun he => hne (by rw [he])) (Ty.WellFormed.shrLoan_iff.mp hw).1
   | @resLoan α β τ_p σ₀ σ₀' τ_f _ _ _ ih =>
       exact fun hne hw => ih (fun he => hne (by rw [he]))
-        (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
+        (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1
   | @iteLeft s σ₀ σ₀' τ₁ _ ih =>
       exact fun hne hw => ih (fun he => hne (by rw [he]))
-        (Value.WellFormed.ifThenElse_iff.mp hw).2.1
+        (Ty.WellFormed.ifThenElse_iff.mp hw).2.1
   | @iteRight s τ₀ σ₀ σ₀' _ ih =>
       exact fun hne hw => ih (fun he => hne (by rw [he]))
-        (Value.WellFormed.ifThenElse_iff.mp hw).2.2
+        (Ty.WellFormed.ifThenElse_iff.mp hw).2.2
 
 /-- **The NORM crossing with the path-image target condition** (R0′ item 2): as
     `BC.SubtypeTF.normPath`, but the target need only satisfy `BC.NormImgOK` (the region at
     `M`'s image and the shared-loan regions on the image are not bad), and the crossed borrows'
     promises likewise relative to their own contents. -/
-theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Value}
+theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Ty}
     (hfull : Subtype D Δ Θ₀ ∅ τc τp) (hτp : τp.WellFormed D Δ)
-    {σ σ' : Value}
-    (hp : Value.SpinePath (fun σ σ' p => NormImgOK D Θ₀ a τp τc σ σ' p) (fun β => ¬ NormBad Θ₀ a β)
+    {σ σ' : Ty}
+    (hp : Ty.SpinePath (fun σ σ' p => NormImgOK D Θ₀ a τp τc σ σ' p) (fun β => ¬ NormBad Θ₀ a β)
       (fun _ _ _ => False) (.mutBorrow (some a : Option Lifetime) τp τc)
       (.mutBorrow (none : Option Lifetime) τp τc) σ σ')
-    (hwf : σ.WellFormed D Δ) {Θ : LftCtx} {Α : LftSet} {τ : Value} (hΘ : CtxBelow Θ₀ Θ)
+    (hwf : σ.WellFormed D Δ) {Θ : LftCtx} {Α : LftSet} {τ : Ty} (hΘ : CtxBelow Θ₀ Θ)
     (hΑ : SpineIdxOK (NormBad Θ₀ a) Α) (hτ : σ ≠ σ' → NormImgOK D Θ₀ a τp τc σ σ' τ)
     (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ := by
   by_cases hσ : σ = σ'
@@ -302,12 +302,12 @@ theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Value}
   have hwu := hp.wf_leaf hσ hwf
   have hTg : SpineTgt D (NormBad Θ₀ a) (NormImgOK D Θ₀ a τp τc) := ImgOK.spineTgt
   have hcu : Compat D (.mutBorrow (some a : Option Lifetime) τp τc)
-      (.mutBorrow (none : Option Lifetime) τp τc) := .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+      (.mutBorrow (none : Option Lifetime) τp τc) := .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl)
   have hdead : ∀ Θ', CtxBelow Θ₀ Θ' → ¬ NormBad Θ₀ a (some a) → LftDead Θ' (some a) := by
     intro Θ' hΘ' hn
     by_cases ha : a ∈ Θ'.live
-    · exact absurd ⟨a, hΘ'.live a ha, .refl rfl, .refl rfl⟩ hn
-    · exact .mem ha
+    · exact absurd ⟨a, hΘ'.live a ha, .reflOld rfl, .reflOld rfl⟩ hn
+    · exact .dead rfl ha
   have hrefl : ∀ Θ', CtxBelow Θ₀ Θ' → NormImgOK D Θ₀ a τp τc (.mutBorrow (some a : Option Lifetime) τp τc)
       (.mutBorrow (none : Option Lifetime) τp τc) (.mutBorrow (some a : Option Lifetime) τp τc) →
       ∀ Α', SubtypeTF D Δ Θ' Α' (.mutBorrow (none : Option Lifetime) τp τc)
@@ -319,12 +319,12 @@ theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Value}
     obtain ⟨-, hfc⟩ := hf.mutBorrow_inv hD hwu
     exact .mutBorrow rfl (hfull.mono hΘ'.le)
       (hfc.change_alpha fun γ hγ => .inl (NormIdxOK.filterLe_a hΘ' hΑ' γ hγ))
-  have hleafA : ∀ (Θ' : LftCtx) (Α' : LftSet) (τ' : Value),
+  have hleafA : ∀ (Θ' : LftCtx) (Α' : LftSet) (τ' : Ty),
       SpineRecAT D Δ Θ₀ (NormBad Θ₀ a) (NormImgOK D Θ₀ a τp τc)
         (.mutBorrow (some a : Option Lifetime) τp τc) (.mutBorrow (none : Option Lifetime) τp τc)
         (sizeOf τ') →
       CtxBelow Θ₀ Θ' → SpineIdxOK (NormBad Θ₀ a) Α' →
-      Value.mutBorrow (some a : Option Lifetime) τp τc ≠ .mutBorrow (none : Option Lifetime) τp τc →
+      Ty.mutBorrow (some a : Option Lifetime) τp τc ≠ .mutBorrow (none : Option Lifetime) τp τc →
       NormImgOK D Θ₀ a τp τc (.mutBorrow (some a : Option Lifetime) τp τc)
         (.mutBorrow (none : Option Lifetime) τp τc) τ' →
       SubtypeTF D Δ Θ' Α' (.mutBorrow (some a : Option Lifetime) τp τc) τ' →
@@ -335,7 +335,7 @@ theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Value}
         subst he
         exact hrefl Θ' hΘ' hτ' Α'
     | mutBorrow h0 h1 hge hp' hc hwfp =>
-        simp only [Value.mutBorrow.injEq] at h0
+        simp only [Ty.mutBorrow.injEq] at h0
         obtain ⟨e0, rfl, rfl⟩ := h0
         have e0' := congrArg LftVar.toFree? e0
         simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -362,6 +362,10 @@ theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Value}
     | bot h0 h1 hf hc hw =>
         subst h0 h1
         exact SubtypeTF.spine_bot hB hcu hΘ' hΑ' hf hc hw
+    | mutBorrowDeadRight h1 hd hf hpc hc =>
+        exact SubtypeTF.spine_mutBorrowDeadRight hB hcu hΘ' hΑ' h1 hd hf hpc hc
+    | shrBorrowDeadRight h1 hd hf hc =>
+        exact SubtypeTF.spine_shrBorrowDeadRight hB hcu hΘ' hΑ' h1 hd hf hc
     | _ => simp only [reduceCtorEq] at *
   exact SubtypeTF.spinePathT hD (NormBad.badUp Θ₀ a) hTg hcu hrefl hB hleafA
     (fun _ _ _ h => h.elim) hp hwf hΘ hΑ hτ h
@@ -371,15 +375,15 @@ theorem SubtypeTF.normPathImg (hD : D.WellFormed) {τp τc : Value}
     `BC.SubtypeTF.normPath`, but the target need only satisfy `BC.NormImgOK` (the region at
     `M`'s image and the shared-loan regions on the image are not bad), and the crossed borrows'
     promises likewise relative to their own contents. -/
-theorem SubtypeTF.normPathImgE (hD : D.WellFormed) {τp τc : Value}
+theorem SubtypeTF.normPathImgE (hD : D.WellFormed) {τp τc : Ty}
     (hfull : Subtype D Δ Θ₀ ∅ τc τp) (hτp : τp.WellFormed D Δ)
-    {E : Value → Value → Value → Prop}
+    {E : Ty → Ty → Ty → Prop}
     (hE : ∀ τ_p σ₀ σ₀', E τ_p σ₀ σ₀' → SpineResRechoiceT D Δ Θ₀ (NormImgOK D Θ₀ a τp τc) τ_p σ₀ σ₀')
-    {σ σ' : Value}
-    (hp : Value.SpinePath (fun σ σ' p => NormImgOK D Θ₀ a τp τc σ σ' p) (fun β => ¬ NormBad Θ₀ a β)
+    {σ σ' : Ty}
+    (hp : Ty.SpinePath (fun σ σ' p => NormImgOK D Θ₀ a τp τc σ σ' p) (fun β => ¬ NormBad Θ₀ a β)
       E (.mutBorrow (some a : Option Lifetime) τp τc)
       (.mutBorrow (none : Option Lifetime) τp τc) σ σ')
-    (hwf : σ.WellFormed D Δ) {Θ : LftCtx} {Α : LftSet} {τ : Value} (hΘ : CtxBelow Θ₀ Θ)
+    (hwf : σ.WellFormed D Δ) {Θ : LftCtx} {Α : LftSet} {τ : Ty} (hΘ : CtxBelow Θ₀ Θ)
     (hΑ : SpineIdxOK (NormBad Θ₀ a) Α) (hτ : σ ≠ σ' → NormImgOK D Θ₀ a τp τc σ σ' τ)
     (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ := by
   by_cases hσ : σ = σ'
@@ -387,12 +391,12 @@ theorem SubtypeTF.normPathImgE (hD : D.WellFormed) {τp τc : Value}
   have hwu := hp.wf_leaf hσ hwf
   have hTg : SpineTgt D (NormBad Θ₀ a) (NormImgOK D Θ₀ a τp τc) := ImgOK.spineTgt
   have hcu : Compat D (.mutBorrow (some a : Option Lifetime) τp τc)
-      (.mutBorrow (none : Option Lifetime) τp τc) := .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+      (.mutBorrow (none : Option Lifetime) τp τc) := .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl)
   have hdead : ∀ Θ', CtxBelow Θ₀ Θ' → ¬ NormBad Θ₀ a (some a) → LftDead Θ' (some a) := by
     intro Θ' hΘ' hn
     by_cases ha : a ∈ Θ'.live
-    · exact absurd ⟨a, hΘ'.live a ha, .refl rfl, .refl rfl⟩ hn
-    · exact .mem ha
+    · exact absurd ⟨a, hΘ'.live a ha, .reflOld rfl, .reflOld rfl⟩ hn
+    · exact .dead rfl ha
   have hrefl : ∀ Θ', CtxBelow Θ₀ Θ' → NormImgOK D Θ₀ a τp τc (.mutBorrow (some a : Option Lifetime) τp τc)
       (.mutBorrow (none : Option Lifetime) τp τc) (.mutBorrow (some a : Option Lifetime) τp τc) →
       ∀ Α', SubtypeTF D Δ Θ' Α' (.mutBorrow (none : Option Lifetime) τp τc)
@@ -404,12 +408,12 @@ theorem SubtypeTF.normPathImgE (hD : D.WellFormed) {τp τc : Value}
     obtain ⟨-, hfc⟩ := hf.mutBorrow_inv hD hwu
     exact .mutBorrow rfl (hfull.mono hΘ'.le)
       (hfc.change_alpha fun γ hγ => .inl (NormIdxOK.filterLe_a hΘ' hΑ' γ hγ))
-  have hleafA : ∀ (Θ' : LftCtx) (Α' : LftSet) (τ' : Value),
+  have hleafA : ∀ (Θ' : LftCtx) (Α' : LftSet) (τ' : Ty),
       SpineRecAT D Δ Θ₀ (NormBad Θ₀ a) (NormImgOK D Θ₀ a τp τc)
         (.mutBorrow (some a : Option Lifetime) τp τc) (.mutBorrow (none : Option Lifetime) τp τc)
         (sizeOf τ') →
       CtxBelow Θ₀ Θ' → SpineIdxOK (NormBad Θ₀ a) Α' →
-      Value.mutBorrow (some a : Option Lifetime) τp τc ≠ .mutBorrow (none : Option Lifetime) τp τc →
+      Ty.mutBorrow (some a : Option Lifetime) τp τc ≠ .mutBorrow (none : Option Lifetime) τp τc →
       NormImgOK D Θ₀ a τp τc (.mutBorrow (some a : Option Lifetime) τp τc)
         (.mutBorrow (none : Option Lifetime) τp τc) τ' →
       SubtypeTF D Δ Θ' Α' (.mutBorrow (some a : Option Lifetime) τp τc) τ' →
@@ -420,7 +424,7 @@ theorem SubtypeTF.normPathImgE (hD : D.WellFormed) {τp τc : Value}
         subst he
         exact hrefl Θ' hΘ' hτ' Α'
     | mutBorrow h0 h1 hge hp' hc hwfp =>
-        simp only [Value.mutBorrow.injEq] at h0
+        simp only [Ty.mutBorrow.injEq] at h0
         obtain ⟨e0, rfl, rfl⟩ := h0
         have e0' := congrArg LftVar.toFree? e0
         simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -447,6 +451,10 @@ theorem SubtypeTF.normPathImgE (hD : D.WellFormed) {τp τc : Value}
     | bot h0 h1 hf hc hw =>
         subst h0 h1
         exact SubtypeTF.spine_bot hB hcu hΘ' hΑ' hf hc hw
+    | mutBorrowDeadRight h1 hd hf hpc hc =>
+        exact SubtypeTF.spine_mutBorrowDeadRight hB hcu hΘ' hΑ' h1 hd hf hpc hc
+    | shrBorrowDeadRight h1 hd hf hc =>
+        exact SubtypeTF.spine_shrBorrowDeadRight hB hcu hΘ' hΑ' h1 hd hf hc
     | _ => simp only [reduceCtorEq] at *
   exact SubtypeTF.spinePathT hD (NormBad.badUp Θ₀ a) hTg hcu hrefl hB hleafA
     hE hp hwf hΘ hΑ hτ h

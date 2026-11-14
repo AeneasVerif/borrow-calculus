@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -14,7 +15,7 @@ theorem Values.zeroLoans_eq_nil_iff {vs : List Value} :
   | cons v vs ih => simp [Values.zeroLoans, ih]
 
 private theorem Value.ClosedCycles.not_cyclicLoan {vis : Bool} {ℓ : LoanId}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).ClosedCycles) : False := by
   obtain ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hr, hp⟩ := h.1 (.base rfl rfl)
   obtain ⟨suffix, heq⟩ := hp
@@ -88,7 +89,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       split at hβ
       · have heq : β = none := by simpa using hβ
         subst β
-        exact .inl .empty
+        exact (.inl (.emptyDead rfl))
       · simp at hβ) (by
       intro η _ hη _
       rcases hm with ⟨rfl, hm⟩
@@ -98,11 +99,19 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm.2 hw hal.2
       (hc.read_without_cycle (.shrLoan rfl rfl (.base rfl rfl)) (by simp)) hHL
   case deadMutBorrow =>
-    intro α τ_p_0 τ_p τ_c_0 τ_c hm hwf hal hc hHL
-    rfl
+    intro α τ_p_0 τ_p τ_c_0 τ_c v ih hm hwf hal hc hHL
+    cases v with
+    | none => rfl
+    | some v =>
+        exact ih v rfl (by simpa only [Value.StructMoveable] using hm) hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2
+          (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp)) hHL
   case deadShrBorrow =>
-    intro α τ₀ τ hm hwf hal hc hHL
-    rfl
+    intro α τ₀ τ v ih hm hwf hal hc hHL
+    cases v with
+    | none => rfl
+    | some v =>
+        exact ih v rfl (by simpa only [Value.StructMoveable] using hm) hwf.2.2.2.2.2.2 hal.2.2.2
+          (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp)) hHL
   case bot =>
     intro v τ ih hm hwf hal hc hHL
     cases v with
@@ -191,9 +200,20 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
-  | deadMutBorrow hv | deadShrBorrow hv =>
+  | @deadMutBorrow Ω v α τ_p_0 τ_p τ_c_0 τ_c ov hv hm ih =>
       subst hv
-      rfl
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.2.2.2.2.2.2.2 hal.2.2.2.2.2
+            (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
+  | @deadShrBorrow Ω v α τ₀ τ ov hv hm ih =>
+      subst hv
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.2.2.2.2 hal.2.2.2
+            (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
   | @bot Ω v ov τ hv hm ih =>
       subst hv
       cases ov with
@@ -213,7 +233,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         split at hβ
         · have heq : β = none := by simpa using hβ
           subst β
-          exact .inl .empty
+          exact (.inl (.emptyDead rfl))
         · simp at hβ) (by
         intro η _ hη _
         subst hα
@@ -253,7 +273,9 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrLoan hv hinner ih
   | virtualMutLoanSkip hv hinner ih
   | fakeMutLoanSkip hv hinner ih
-  | botSkip hv hinner ih => exact ih
+  | botSkip hv hinner ih
+  | deadMutBorrowSkip hv hinner ih
+  | deadShrBorrowSkip hv hinner ih => exact ih
 
 theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
@@ -310,7 +332,7 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | intCast hrv hop hview hv
   | boolCast hrv hop hview hv
   | new hrv hop hv => subst hv; rfl
-  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ => subst hv; rfl
 
 end BorrowCheck.LLBCA
 

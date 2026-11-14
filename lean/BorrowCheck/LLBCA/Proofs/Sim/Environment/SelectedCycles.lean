@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -8,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 theorem Env.ClosedCycles.cml_has_cycle {Ω : Env} (hc : Ω.ClosedCycles)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    {τ : BC.Value} {ts : List BC.Value}
+    {τ : BC.Ty} {ts : List BC.Ty}
     (hr : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ ts)) : PathElem.cycle ∈ π.projs := by
   obtain ⟨π_b, β, tp₀, tp, tc₀, tc, v, hb, hp⟩ := hc.1 hr
   exact hp.2.sublist.subset (by simp)
@@ -61,7 +62,7 @@ theorem Place.mutable_outside_cmb {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
   exact hp.mutable_no_cycle hc (hprefix.2.sublist.subset (by simp))
 
 theorem Env.ClosedCycles.move_operand {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place}
-    {v : Value} {π : Path} {τ : BC.Value} (hc : Ω.ClosedCycles)
+    {v : Value} {π : Path} {τ : BC.Ty} (hc : Ω.ClosedCycles)
     (hp : Place Γ Ω p .mut v π) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     (Env.consAnon v Ω').ClosedCycles := by
   have hbot : (Value.bot none τ).ClosedCycles :=

@@ -13,7 +13,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
-private theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal}
+private theorem Read.lit_eq {q : Option (SymbolicId × Bool)} {lv : Literal}
     {projs : PathElems} {r : Value}
     (h : Read (.lit q lv) projs r) : projs = [] ∧ r = .lit q lv := by
   cases h with
@@ -26,6 +26,8 @@ private theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal}
   | virtualMutLoan he0 _ _ => simp at he0
   | fakeMutLoan he0 _ _ => simp at he0
   | bot he0 _ _ => simp at he0
+  | deadMutBorrow he0 _ _ => simp at he0
+  | deadShrBorrow he0 _ _ => simp at he0
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
@@ -33,7 +35,7 @@ private theorem Read.lit_eq {q : Option (SymbolId × Bool)} {lv : Literal}
   | ifThenElse he0 => cases he0
 
 private theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
-    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hv : v.loans = [])
     (h : Read v projs (.mutLoan vis ℓ α₀ α τ_f τs)) : False := by
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
@@ -42,7 +44,7 @@ private theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
 
 private theorem Read.loanFree_ne_mutBorrow {v : Value} {projs : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hv : v.loans = [])
     (h : Read v projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) : False := by
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
@@ -58,8 +60,8 @@ private theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems}
   simp at hmem
 
 private theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty}
     (hv : v.loans = [])
     (h : Read v projs (.shrBorrow ℓ α₀ τ₀ α τ)) : False := by
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
@@ -514,6 +516,8 @@ private theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Valu
       | virtualMutLoan he0 _ _ => simp at he0
       | fakeMutLoan he0 _ _ => simp at he0
       | bot he0 _ _ => simp at he0
+      | deadMutBorrow he0 _ _ => simp at he0
+      | deadShrBorrow he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
@@ -777,6 +781,16 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.enterVirtualBottom hv hpe⟩
+  | enterDeadMutBorrow hv _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterDeadMutBorrow hv hpe⟩
+  | enterDeadShrBorrow hv _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterDeadShrBorrow hv hpe⟩
   | fieldTuple hv hlookup hP _ ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=
@@ -966,6 +980,8 @@ private theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       | virtualMutLoan he0 _ _ => simp at he0
       | fakeMutLoan he0 _ _ => simp at he0
       | bot he0 _ _ => simp at he0
+      | deadMutBorrow he0 _ _ => simp at he0
+      | deadShrBorrow he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0

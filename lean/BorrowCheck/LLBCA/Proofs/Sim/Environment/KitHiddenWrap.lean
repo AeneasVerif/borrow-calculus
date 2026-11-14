@@ -20,16 +20,16 @@ correspond to the old ones: a position not extending `π` is kept, and `π ++ lo
 * The BC headers correspond (`Value.HeaderAt.hiddenWrap_back`, `…_fwd`, `…_ext_back`,
   `…_ext_fwd`): a mutable borrow above the wrap keeps its BC view (`Write.toBC_congr`); the only
   header the wrap could lose is a folded one whose fold is strictly above `π` and whose field path
-  reaches below the wrap (a field path read by `BC.Value.StructAt` never crosses a loan,
-  `BC.Value.StructAt.loan_not_mem`); it does not exist when every fold above `π` is separated from
+  reaches below the wrap (a field path read by `BC.Ty.StructAt` never crosses a loan,
+  `BC.Ty.StructAt.loan_not_mem`); it does not exist when every fold above `π` is separated from
   `π` by a loan (`…_ext_fwd`, `hsep`). Such folds exist on reachable states (an existential-free
   fold seen through a shared borrow typed by Subtype-Adt-Struct).
 * `Env.SimKitB.hiddenWrapPush` (`Rvalue/HiddenWrapLost.lean`) assembles the conjuncts
   `Env.SimKitB` of the step. -/
 
 /-- A BC field path read by `StructAt` crosses no loan. -/
-theorem _root_.BorrowCheck.BC.Value.StructAt.loan_not_mem {τ u : BC.Value} {R : BC.PathElems}
-    (h : BC.Value.StructAt τ R u) : PathElem.loan ∉ R.toLLBCA := by
+theorem _root_.BorrowCheck.BC.Ty.StructAt.loan_not_mem {τ u : BC.Ty} {R : BC.PathElems}
+    (h : BC.Ty.StructAt τ R u) : PathElem.loan ∉ R.toLLBCA := by
   induction h with
   | nil => simp [BC.PathElems.toLLBCA]
   | box _ ih | tuple _ _ ih | cons _ _ ih | mutBorrow _ ih =>
@@ -52,7 +52,7 @@ theorem Value.WrapRel.toBC_eq {r r' : Value} (h : Value.WrapRel nt v_a r r')
 
 theorem Value.WrapRel.mutBorrow_back {r r' : Value} (h : Value.WrapRel nt v_a r r')
     (hnt : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (he : r' = .mutBorrow ℓ α₀ α τ_p_0 τ_p w') :
     ∃ w, r = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ Value.WrapRel nt v_a w w' := by
   subst he
@@ -110,7 +110,7 @@ theorem Write.visibleAlongUpToFolded_nonext (hW : Write root Q nt root') {S : Pa
 theorem Write.foldField_nonext (hW : Write root Q nt root') (hr : Read root Q v_a)
     {Q_f : PathElems} {k : Nat} {R : PathElems}
     (hS : ∀ T, Q_f ++ .field k :: R ≠ Q ++ T) {T : String} {n : Nat}
-    {hdr : Option AdtHeader} {τs : List BC.Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} :
     (∃ υs υ, Read root' Q_f (.adt T n false hdr τs υs ηs ζ φ) ∧ υs[k]? = some υ ∧ υ.VisibleAlong R) ↔
       (∃ υs υ, Read root Q_f (.adt T n false hdr τs υs ηs ζ φ) ∧ υs[k]? = some υ ∧
@@ -147,7 +147,7 @@ theorem Write.foldField_nonext (hW : Write root Q nt root') (hr : Read root Q v_
 
 /-- A write strictly below an ADT keeps it an ADT with the same metadata. -/
 theorem Write.adt_fwd {nt r' : Value} {S : PathElems} {T : String} {n : Nat} {cons : Bool}
-    {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
     (hw : Write (.adt T n cons hdr τs vs ηs ζ φ) S nt r') (hS : S ≠ []) :
     ∃ vs', r' = .adt T n cons hdr τs vs' ηs ζ φ := by
@@ -189,7 +189,7 @@ private theorem noext_self (Q : PathElems) : ∀ T, Q ≠ Q ++ (.loan :: T) := f
 /-- Headers at a position not extending the wrap position. -/
 theorem Value.HeaderAt.hiddenWrap_nonext {D : BC.DeclCtx}
     (hW : Write root Q (hwrap ℓ α v_a) root') (hr : Read root Q v_a)
-    {S : PathElems} (hS : ∀ T, S ≠ Q ++ T) {β : Option Lifetime} {P C : BC.Value} :
+    {S : PathElems} (hS : ∀ T, S ≠ Q ++ T) {β : Option Lifetime} {P C : BC.Ty} :
     root'.HeaderAt D S β P C ↔ root.HeaderAt D S β P C := by
   have hbc : (hwrap ℓ α v_a).toBC = v_a.toBC := by simp [Value.toBC]
   constructor
@@ -223,7 +223,7 @@ theorem Value.HeaderAt.hiddenWrap_nonext {D : BC.DeclCtx}
 /-- Headers below the new loan are headers of the source below the wrap position. -/
 theorem Value.HeaderAt.hiddenWrap_ext_back {D : BC.DeclCtx}
     (hW : Write root Q (hwrap ℓ α v_a) root') (hr : Read root Q v_a)
-    {T : PathElems} {β : Option Lifetime} {P C : BC.Value}
+    {T : PathElems} {β : Option Lifetime} {P C : BC.Ty}
     (h : root'.HeaderAt D (Q ++ .loan :: T) β P C) : root.HeaderAt D (Q ++ T) β P C := by
   have hrn : Read root' Q (hwrap ℓ α v_a) := hW.readback
   have hQne : ∀ e U, Q ≠ Q ++ e :: U := fun e U h => by
@@ -270,10 +270,10 @@ theorem Value.HeaderAt.hiddenWrap_ext_back {D : BC.DeclCtx}
 theorem Value.HeaderAt.hiddenWrap_ext_fwd {D : BC.DeclCtx}
     (hW : Write root Q (hwrap ℓ α v_a) root') (hr : Read root Q v_a)
     (hsep : ∀ (Q_f : PathElems) (k : Nat) (X : PathElems) (T : String) (n : Nat)
-      (hdr : Option AdtHeader) (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime)
+      (hdr : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
       (φ : Bool), Q = Q_f ++ .field k :: X →
       Read root Q_f (.adt T n false hdr τs vs ηs none φ) → PathElem.loan ∈ X ∨ PathElem.cycle ∈ X)
-    {T : PathElems} {β : Option Lifetime} {P C : BC.Value}
+    {T : PathElems} {β : Option Lifetime} {P C : BC.Ty}
     (h : root.HeaderAt D (Q ++ T) β P C) : root'.HeaderAt D (Q ++ .loan :: T) β P C := by
   have hrn : Read root' Q (hwrap ℓ α v_a) := hW.readback
   have hQne : ∀ e U, Q ≠ Q ++ e :: U := fun e U h => by
@@ -368,7 +368,7 @@ theorem Value.InsideFoldedHidingIn.hiddenWrap_ext {α₀ : Lifetime} {ch : Finse
 
 /-- The mutable borrows of the target are mutable borrows of the source. -/
 theorem Write.hiddenWrap_mb_back (hW : Write root Q (hwrap ℓ α v_a) root') (hr : Read root Q v_a)
-    {S' : PathElems} {ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {S' : PathElems} {ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (h : Read root' S' (.mutBorrow ℓ' α₀ α' τ_p_0 τ_p w')) :
     (∃ w, (∀ T, S' ≠ Q ++ T) ∧ Read root S' (.mutBorrow ℓ' α₀ α' τ_p_0 τ_p w) ∧
         w'.toBC = w.toBC) ∨

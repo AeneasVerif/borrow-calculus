@@ -27,11 +27,11 @@ variable {D : BC.DeclCtx}
 /-- A folded-spine step that is not a visible step enters activated content or a folded value. -/
 theorem Value.spineStep_invisible_tuD {v : Value} {e : PathElem}
     (hs : v.FoldedSpineAlong [e]) (hv : v.visibleChildAt e = none) :
-    (e = .loan ∧ ((∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime)
-        (τ_f : BC.Value) (c : Value), v = .activatedResBorrow α τ_p β τ_f c) ∨
-      (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+    (e = .loan ∧ ((∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime)
+        (τ_f : BC.Ty) (c : Value), v = .activatedResBorrow α τ_p β τ_f c) ∨
+      (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), v = .activatedResLoan α τ_p τ_c β τ_f c))) ∨
-    ∃ (T : String) (m : Nat) (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+    ∃ (T : String) (m : Nat) (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       v = .adt T m false αs τs υs ηs ζ φ := by
   cases v with
@@ -99,7 +99,7 @@ theorem Value.spineStep_invisible_tuD {v : Value} {e : PathElem}
 theorem Value.visible_or_landedFree_tuD : ∀ {P : PathElems} {root n : Value}, Read root P n →
     root.VisibleAlong P ∨ ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
       ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (m : Nat)
-        (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+        (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
         (ζ : Option Lifetime) (φ : Bool), P = Q ++ e :: S ∧
           Read root Q (.adt T m false αs τs υs ηs ζ φ)
   | [], root, _, _ => .inl (Value.visibleAlong_nil root)
@@ -172,12 +172,12 @@ theorem Env.SoftSlotsLanded.of_outerFrozen {Γ : BC.LftCtx} {F : Finset Lifetime
 theorem ReorgEnd.Checked.softSlotsLanded {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω a : Env} (houter : Env.OuterFrozen Γ Ω)
     (hclosed : Ω.ClosedCycles) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (ha : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a) :
+    (ha : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a) :
     Env.SoftSlotsLanded D (Env.hctx Γ Ω).frozen a := by
-  have hsteps : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω a :=
-    (ShrEnvEnd.reorgEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.killSet Alpha) Ω)
-      (fun _ hα => BC.LftDead.mem hα) Ω)).trans ha.toReorgEnd
+  have hsteps : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω a :=
+    (ShrEnvEnd.reorgEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+      (fun _ hα => BC.LftDead.dead rfl hα) Ω)).trans ha.toReorgEnd
   obtain ⟨hF, hC⟩ := houter.reorgEnd_exit_cycleFree hgroup hclosed hsteps
   exact Env.SoftSlotsLanded.of_outerFrozen hF hC fun x hx => by
     rwa [ReorgEnd.hctx_eq hsteps] at hx
@@ -186,7 +186,7 @@ theorem ReorgEnd.Checked.softSlotsLanded {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (`BC.NoOutliveFrozen`), the others are hidden. -/
 theorem Env.hctx_frozen_live_tuD {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) :
-    ∀ x ∈ (Env.hctx Γ Ω).frozen, x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live := fun a ha =>
+    ∀ x ∈ (Env.hctx Γ Ω).frozen, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live := fun a ha =>
   (Env.hctx_live_mem_iff _ _ a).2 ((Finset.mem_union.mp
     (show a ∈ Γ.frozen ∪ Env.frz Γ Ω from ha)).imp (hgroup a)
       fun h => List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω h))

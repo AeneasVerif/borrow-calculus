@@ -30,10 +30,10 @@ def Env.PmbDeadAllIn (K : BC.LftCtx) (Ω : Env) : Prop :=
 /-- **Every single `ReorgEnd` step keeps `Env.PmbDeadAllIn` in the killed context**:
     `Env.PmbAnchorsHiddenGIn.reorgEndStep` at the trivial guard. -/
 theorem Env.PmbDeadAllIn.reorgEndStep {Δ : TyVarCtx} {Ξ Γ : BC.LftCtx} {Α : Finset Lifetime}
-    {Ω Ω' : Env} (hK : ∀ x, x ∈ Ξ.live ↔ x ∈ (Env.hctx (Γ.killSet Α) Ω).live)
+    {Ω Ω' : Env} (hK : ∀ x, x ∈ Ξ.live ↔ x ∈ (Env.hctx (Γ.kill Α) Ω).live)
     (hwf : Env.HiddenWfEnd Γ Α Ω) (hstep : DirectReorgEnd D Δ Ξ Ω Ω')
-    (hin : Env.PmbDeadAllIn (Env.hctx (Γ.killSet Α) Ω) Ω) :
-    Env.PmbDeadAllIn (Env.hctx (Γ.killSet Α) Ω) Ω' :=
+    (hin : Env.PmbDeadAllIn (Env.hctx (Γ.kill Α) Ω) Ω) :
+    Env.PmbDeadAllIn (Env.hctx (Γ.kill Α) Ω) Ω' :=
   Env.PmbAnchorsHiddenGIn.reorgEndStep hK hwf hstep hin
 
 /-- **At the entry of an End**: `pmb_anchors_hidden` with valid lifetimes gives dead fold anchors

@@ -31,6 +31,65 @@ Proof-side; no rule, invariant or definition of the simulation is changed.
 
 namespace BorrowCheck.LLBCA
 
+/-- **Residue (merge with `main`, TODO(merge-v?))**: `BC.SubtypeTF.at_bot` without its
+    `Ty.PathLive` premise, at the outcome where a mutable borrow crossed by the structural path is
+    related to the target only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`).
+    Owed: the node `u` at the target's `⊥ A` is forgettable (at some index) and compatible with
+    `A`. The forgettable borrow above (`Forgettable … false`) should give the forgettability of its
+    structural descendants, and the Dead-Right compatibility the shape. Verdict: UNKNOWN (likely
+    TRUE; needs `Forgettable` to descend structurally through boxes/tuples/borrow contents). -/
+theorem BC.SubtypeTF.at_bot_deadRight_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ u A : BC.Ty} {Q : BC.PathElems}
+    (hσ : BC.Ty.StructAt σ Q u) (hwf : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ)
+    (hτ : BC.Ty.StructAt τ Q (.bot A)) (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q) :
+    BC.SubtypeTF D Δ Γ (BC.Ty.alphaS Γ Α σ Q) u (.bot A) := by
+  sorry
+
+/-- `BC.SubtypeTF.at_bot_alpha` for a well-formed source, without `Ty.PathLive` (through
+    `BC.SubtypeTF.at_bot_alpha_or_deadRight` and the residue above). -/
+theorem BC.SubtypeTF.at_bot_alpha_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ u A : BC.Ty} {Q : BC.PathElems}
+    (hσ : BC.Ty.StructAt σ Q u) (hwf : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ)
+    (hτ : BC.Ty.StructAt τ Q (.bot A)) :
+    BC.SubtypeTF D Δ Γ (BC.Ty.alphaS Γ Α σ Q) u (.bot A) := by
+  rcases BC.SubtypeTF.at_bot_alpha_or_deadRight hσ hwf h hτ with hb | hdr
+  · exact hb
+  · exact BC.SubtypeTF.at_bot_deadRight_residue hσ hwf h hτ hdr
+
+/-- `BC.SubtypeTF.at_bot` for a well-formed source, without `Ty.PathLive`. -/
+theorem BC.SubtypeTF.at_bot_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ u A : BC.Ty} {Q : BC.PathElems}
+    (hσ : BC.Ty.StructAt σ Q u) (hwf : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ)
+    (hτ : BC.Ty.StructAt τ Q (.bot A)) :
+    ∃ Α', BC.SubtypeTF D Δ Γ Α' u (.bot A) :=
+  ⟨_, BC.SubtypeTF.at_bot_alpha_wf hσ hwf h hτ⟩
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: `BC.SubtypeTF.replaceBot` without its
+    `Ty.PathLive` premise, at the outcome where a mutable borrow crossed by the structural path is
+    related to the target only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`).
+    Owed: the Dead-Right step survives the replacement of a node below the source borrow by
+    `⊥ τ_b` (the forgettability of the replaced source borrow; compatibility is kept by the `⊥`),
+    as `BC.SubtypeTF.replaceBot_pre'_deadRight`. Verdict: UNKNOWN. -/
+theorem BC.SubtypeTF.replaceBot_deadRightAlong_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ σ' τ u A τ_b : BC.Ty} {P : BC.PathElems}
+    (hc : BC.Compat D A (.bot τ_b)) (hrep : BC.Ty.ReplaceAt σ P u (.bot τ_b) σ')
+    (hwfσ : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ) (hwf : τ.WellFormed D Δ)
+    (hτ : BC.Ty.StructAt τ P (.bot A)) (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ P) :
+    BC.SubtypeTF D Δ Γ Α σ' τ := by
+  sorry
+
+/-- `BC.SubtypeTF.replaceBot` for a well-formed source, without `Ty.PathLive` (through
+    `BC.SubtypeTF.replaceBot_or_deadRight` and the residue above). -/
+theorem BC.SubtypeTF.replaceBot_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ σ' τ u A τ_b : BC.Ty} {P : BC.PathElems}
+    (hc : BC.Compat D A (.bot τ_b)) (hrep : BC.Ty.ReplaceAt σ P u (.bot τ_b) σ')
+    (hwfσ : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ) (hwf : τ.WellFormed D Δ)
+    (hτ : BC.Ty.StructAt τ P (.bot A)) : BC.SubtypeTF D Δ Γ Α σ' τ := by
+  rcases h.replaceBot_or_deadRight hc hrep rfl hwfσ hwf hτ with h' | hdr
+  · exact h'
+  · exact BC.SubtypeTF.replaceBot_deadRightAlong_residue hc hrep hwfσ h hwf hτ hdr
+
+
 /-! ### Paths through a `⊥` -/
 
 /-- The spine of a write below folded values enters no `⊥` (as
@@ -118,13 +177,13 @@ theorem Env.not_insideFoldedNotHiding_of_bot_mem {Ω : Env} {π : Path} {α₀ :
 /-- **A position strictly below a `⊥` node of a named root is not pinnable** for any lifetimes
     (`Value.PinBlocks` holds at the `⊥`). -/
 theorem Value.not_pinnableAlong_of_bot {H : Lifetime → Prop} {root : Value} {P S : PathElems}
-    {o : Option Value} {τ_b : BC.Value} (hr : Read root P (.bot o τ_b)) :
+    {o : Option Value} {τ_b : BC.Ty} (hr : Read root P (.bot o τ_b)) :
     ¬ root.PinnableAlong H (P ++ .bot :: S) :=
   fun h => h P .bot S _ rfl hr (by simp [Value.PinBlocks])
 
 /-- `Env.PinnablePath` at a position strictly below a `⊥` node of its named root fails. -/
 theorem Env.not_pinnablePath_of_wrap {Ω : Env} {α₀ : Lifetime} {i : Nat} {x : String}
-    {root : Value} {P S : PathElems} {o : Option Value} {τ_b : BC.Value}
+    {root : Value} {P S : PathElems} {o : Option Value} {τ_b : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hr : Read root P (.bot o τ_b)) :
     ¬ Ω.PinnablePath α₀ ⟨i, P ++ .bot :: S⟩ := by
   rintro ⟨x', root', hget', hal⟩
@@ -137,9 +196,9 @@ theorem Env.not_pinnablePath_of_wrap {Ω : Env} {α₀ : Lifetime} {i : Nat} {x 
     killed form `kill(Γ, α) ⊢ w : τ_p`. -/
 theorem Value.WellFormed.botSome_mutBorrow_killForm {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {τ_b : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {τ_b : BC.Ty}
     (h : (Value.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) τ_b).WellFormed D Δ Γ Α ad) :
-    HasType D Δ (Γ.kill α) ∅ w τ_p := by
+    HasType D Δ (Γ.killOpt α) ∅ w τ_p := by
   obtain ⟨hf, -, -, -⟩ := h
   cases hf with
   | mutBorrow hv hsub _ =>
@@ -160,8 +219,8 @@ theorem Value.WellFormed.botSome_mutBorrow_killForm {D : BC.DeclCtx} {Δ : TyVar
     `⊥` of `τ_f` at `n`'s image it holds by Subtype-Bot-Bot). -/
 def Env.ActWrapStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
-  ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Value)
-    (P : PathElems) (n : Value) (τ_b : BC.Value),
+  ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
+    (P : PathElems) (n : Value) (τ_b : BC.Ty),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q u ∧ Write root Q (u.actSet c') out ∧
     u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
@@ -172,13 +231,13 @@ def Env.ActWrapStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) false n ∧
-    CompatType D n τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
+    CompatType D n τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
     Ω' = Ω.update i out
 
 /-- The read and the write of an activated WRAP, through the activated node. -/
 theorem Env.ActWrapStep.readWrite {root out u c c' n : Value} {Q P : PathElems}
-    {τ_s τ_b : BC.Value} (hrK : Read root Q u) (hwK : Write root Q (u.actSet c') out)
+    {τ_s τ_b : BC.Ty} (hrK : Read root Q u) (hwK : Write root Q (u.actSet c') out)
     (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c) (hrc : Read c P n)
     (hwP : Write c P (.bot (some n) τ_b) c') :
     Read root (Q ++ .loan :: P) n ∧ Write root (Q ++ .loan :: P) (.bot (some n) τ_b) out ∧
@@ -261,7 +320,7 @@ theorem Env.ActWrapStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     for any `α₀`. -/
 theorem Env.ActWrapStep.wrapped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
-    ∃ (x : String) (out : Value) (Q P : PathElems) (n : Value) (τ_b : BC.Value),
+    ∃ (x : String) (out : Value) (Q P : PathElems) (n : Value) (τ_b : BC.Ty),
       Ω'.bindings[i]? = some (.named x, out) ∧ Read out (Q ++ .loan :: P) (.bot (some n) τ_b) ∧
       EnvRead Ω' ⟨i, Q ++ .loan :: P ++ [.bot]⟩ n ∧
       ∀ (S : PathElems),
@@ -293,10 +352,10 @@ theorem Env.ActWrapStep.wrapped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem Env.ActWrapStep.killForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hcc : Ω.ClosedCycles) (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
-    ∃ (x : String) (out : Value) (Q P : PathElems) (n : Value) (τ_b : BC.Value),
+    ∃ (x : String) (out : Value) (Q P : PathElems) (n : Value) (τ_b : BC.Ty),
       Ω'.bindings[i]? = some (.named x, out) ∧ Read out (Q ++ .loan :: P) (.bot (some n) τ_b) ∧
-      ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-        n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → HasType D Δ ((Env.hctx Γ Ω').kill α) ∅ w τ_p := by
+      ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+        n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → HasType D Δ ((Env.hctx Γ Ω').killOpt α) ∅ w τ_p := by
   obtain ⟨-, -, -, -, -, hb, -, -⟩ := h.reorg hwf hacyc hcc
   have hΓ := hb.hctx_eq
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
@@ -324,7 +383,7 @@ theorem Env.ActWrapStep.openMbCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       Ω.bindings[i]? = some (.named x, root) → Read root Q u → u.childAt .loan = some c →
       Read c P n → root.FoldedSpineAlong Q → c.LoanSpineAlong false P →
       ∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-        (τ_p_0 τ_p : BC.Value) (v : Value),
+        (τ_p_0 τ_p : BC.Ty) (v : Value),
         Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ n.NoVmlAlong R) :
     Ω'.openMbCount < Ω.openMbCount := by
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, -, hP, hrc,

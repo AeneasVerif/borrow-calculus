@@ -25,19 +25,19 @@ exactly the shape of `SubstHdr`, which is what lets the `Adt ∘ Adt-Struct` cas
 build a header at the ambient context out of the induction hypotheses at the
 rule's own type-argument premises. -/
 def SharedSubtypeV.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
-    (a b : Value) : Prop :=
-  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
+    (a b : Ty) : Prop :=
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {z : Ty}, Ctx.Le Γ Γ' →
       SharedSubtype D Δ Γ' b z → SharedSubtype D Δ Γ' a z) ∧
-  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {w : Ty}, Ctx.Le Γ Γ' →
       SharedSubtype D Δ Γ' w a → SharedSubtype D Δ Γ' w b) ∧
-  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Ty}, Ctx.Le Γ Γ' →
       SharedSubtype D Δ Γ' a z → SharedSubtype D Δ Γ' b z) ∧
-  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Ty}, Ctx.Le Γ Γ' →
       SharedSubtype D Δ Γ' w b → SharedSubtype D Δ Γ' w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
 private theorem SharedSubtypeV.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {q : Variance} {a b c : Value}
+    {q : Variance} {a b c : Ty}
     (h : SharedSubtypeV.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
     (g : SharedSubtypeV D Δ Γ' q b c) : SharedSubtypeV D Δ Γ' q a c := by
   cases g with
@@ -49,7 +49,7 @@ private theorem SharedSubtypeV.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
 
 /-- Compose the package on the right of a variance-indexed partner. -/
 private theorem SharedSubtypeV.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {q : Variance} {a b c : Value}
+    {q : Variance} {a b c : Ty}
     (h : SharedSubtypeV.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
     (g : SharedSubtypeV D Δ Γ' q c a) : SharedSubtypeV D Δ Γ' q c b := by
   cases g with
@@ -61,12 +61,12 @@ private theorem SharedSubtypeV.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
 
 /-- Shared subtyping is transitive by its primitive rule. The existing WF
     hypotheses are retained in this interface and propagate WF to the target. -/
-theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Ty}
     (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ)
     (h₀ : SharedSubtype D Δ Γ v₀ v₁) (h₁ : SharedSubtype D Δ Γ v₁ v₂) :
     SharedSubtype D Δ Γ v₀ v₂ := by
   have result : SharedSubtype D Δ Γ v₀ v₂ ∧ v₂.WellFormedL D Δ :=
-    ⟨SubtypeM.transRule h₀ h₁,
+    ⟨SubtypeM.trans h₀ h₁,
       ((h₁.wellFormedLayout_iff hD).mp ((h₀.wellFormedLayout_iff hD).mp hw₀.toLayout)).toL⟩
   exact result.1
 

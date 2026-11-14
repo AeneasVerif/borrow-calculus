@@ -30,7 +30,7 @@ Proof-only; no rule or invariant changed.
 namespace BorrowCheck.BC
 
 /-- The empty replacement path replaces the value itself. -/
-theorem Value.LoanReplaceFP.nil_inv {σ u w σ' : Value} (h : Value.LoanReplaceFP σ [] u w σ') :
+theorem Ty.LoanReplaceFP.nil_inv {σ u w σ' : Ty} (h : Ty.LoanReplaceFP σ [] u w σ') :
     σ = u ∧ σ' = w := by
   cases h
   exact ⟨rfl, rfl⟩
@@ -40,13 +40,13 @@ namespace LoanCongrFP
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- The empty decomposition relates the two values themselves. -/
-theorem nil_inv' {Α Α' : LftSet} {σ τ u t : Value} (h : LoanCongrFP D Δ Γ Α σ τ [] u t Α') :
+theorem nil_inv' {Α Α' : LftSet} {σ τ u t : Ty} (h : LoanCongrFP D Δ Γ Α σ τ [] u t Α') :
     u = σ ∧ t = τ ∧ Α' = Α := by
   cases h
   exact ⟨rfl, rfl, rfl⟩
 
 /-- **The decomposed subtyping itself.** -/
-theorem whole {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
+theorem whole {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Γ Α σ τ P u t Α') : SubtypeTF D Δ Γ Α σ τ := by
   induction h with
   | nil h => exact h
@@ -76,7 +76,7 @@ theorem whole {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
   | ite1 h₀ _ ih => exact .ifThenElse rfl rfl h₀ ih
 
 /-- Two decompositions compose along the concatenated path. -/
-theorem append {Α Α₁ Α' : LftSet} {σ τ σ₁ τ₁ u t : Value} {P₁ P₂ : PathElems}
+theorem append {Α Α₁ Α' : LftSet} {σ τ σ₁ τ₁ u t : Ty} {P₁ P₂ : PathElems}
     (h₁ : LoanCongrFP D Δ Γ Α σ τ P₁ σ₁ τ₁ Α₁) (h₂ : LoanCongrFP D Δ Γ Α₁ σ₁ τ₁ P₂ u t Α') :
     LoanCongrFP D Δ Γ Α σ τ (P₁ ++ P₂) u t Α' := by
   induction h₁ with
@@ -93,9 +93,9 @@ theorem append {Α Α₁ Α' : LftSet} {σ τ σ₁ τ₁ u t : Value} {P₁ P�
 
 /-- **Replacing the source's node at the end of a decomposition** by any subtype of the target's
     node at the reached index keeps the decomposition. -/
-theorem replacePrefix {Α Α₁ : LftSet} {σ τ σ₁ τ₁ : Value} {P : PathElems}
+theorem replacePrefix {Α Α₁ : LftSet} {σ τ σ₁ τ₁ : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Γ Α σ τ P σ₁ τ₁ Α₁) :
-    ∀ {σ₁' σ' : Value}, Value.LoanReplaceFP σ P σ₁ σ₁' σ' → SubtypeTF D Δ Γ Α₁ σ₁' τ₁ →
+    ∀ {σ₁' σ' : Ty}, Ty.LoanReplaceFP σ P σ₁ σ₁' σ' → SubtypeTF D Δ Γ Α₁ σ₁' τ₁ →
       LoanCongrFP D Δ Γ Α σ' τ P σ₁' τ₁ Α₁ := by
   induction h with
   | nil _ =>
@@ -374,24 +374,24 @@ theorem Value.walkTree_raiseShr (ℓ : LoanId) (α β : Option Lifetime) (x : Va
     step keeping the pass's borrow below it. -/
 theorem fold_pass_raise_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ₀ [] Ω) {π_b : Path} {x : String} {root : Value} {ℓb : LoanId}
-    {α₀ ab : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ ab : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hcur : π_b.pos < Ω.curFrame.bindings.length)
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓb α₀ (some ab) τ_p_0 τ_p w))
     (hpa : root.PinAlong π_b.projs) (hpin : Ω.PinnablePath α₀ π_b)
     {P S₁ S₂ : PathElems} {k₀ : Nat} {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs₀ : List BC.Value} {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool}
+    {θ₀ : BC.Ty} {τs₀ : List BC.Ty} {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool}
     {ℓ : LoanId} {α β : Option Lifetime} {xc f' : Value}
     (hP : π_b.projs = P ++ .field k₀ :: (S₁ ++ .loan :: S₂))
     (hK₀ : Read root P (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
     (hk₀ : k₀ < vs₀.length) (hsp : vs₀[k₀].LoanSpineAlong false S₁)
     (hrS : Read vs₀[k₀] S₁ (.shrLoan true ℓ α xc))
     (hwS : Write vs₀[k₀] S₁ (.shrLoan true ℓ β xc) f')
-    (hle : BC.LftLe (Env.hctx Γ₀ Ω) α β) (hβ : BC.LftLiveOpt (Env.hctx Γ₀ Ω) β)
+    (hle : BC.LftLe (Env.hctx Γ₀ Ω) α β) (hβ : BC.LftValid (Env.hctx Γ₀ Ω) β)
     (hre : ∀ T_d, D.HasTypeDecl T₀ T_d →
-      ∀ (hk' : k₀ < (T_d.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ₀ Ω).kill none) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P)
-          f'.toBC (T_d.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀]) :
+      ∀ (hk' : k₀ < (T_d.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ₀ Ω).killOpt none) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P)
+          f'.toBC (T_d.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀]) :
     ∃ out, Env.LeafStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) ∧
       (Ω.update π_b.pos out).bindings[π_b.pos]? = some (.named x, out) ∧
       Read out π_b.projs (.mutBorrow ℓb α₀ (some ab) τ_p_0 τ_p w) ∧ out.PinAlong π_b.projs ∧
@@ -487,8 +487,8 @@ theorem fold_pass_raise_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     `τ` by the same decomposition, and the LLBCα index at the end of `R` covering BC's. -/
 def Env.RaiseAlongPost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A : Lifetime → Prop)
     (π_b : Path) (x : String) (α₀ : Lifetime) (mb : Value) (P : PathElems) (k₀ : Nat)
-    (T₀ : String) (n₀ : Nat) (αs₀ : List (Option Lifetime)) (θ₀ : BC.Value)
-    (τs₀ : List BC.Value) (ηs₀ : List Lifetime) (φ₀ : Bool) (τ u t : BC.Value) (Α' : BC.LftSet)
+    (T₀ : String) (n₀ : Nat) (αs₀ : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs₀ : List BC.Ty) (ηs₀ : List Lifetime) (φ₀ : Bool) (τ u t : BC.Ty) (Α' : BC.LftSet)
     (Ω : Env) (root F : Value) (vs₀ : List Value) (R : PathElems) (R' : BC.PathElems) : Prop :=
   ∃ (Ω' : Env) (root' F' : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧
     Ω'.rlTrueCount = Ω.rlTrueCount ∧ Ω'.openMbCount = Ω.openMbCount ∧
@@ -510,15 +510,15 @@ def Env.RaiseAlongPost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A :
     (`fold_pass_raise_step`); the index along the prefix already covers BC's. -/
 theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {A : Lifetime → Prop} {π_b : Path} {x : String} {ℓb : LoanId} {α₀ ab : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {P : PathElems} {k₀ : Nat} {T₀ : String} {n₀ : Nat}
-    {αs₀ : List (Option Lifetime)} {θ₀ : BC.Value} {τs₀ : List BC.Value} {ηs₀ : List Lifetime}
-    {φ₀ : Bool} {τ u t : BC.Value} {Α' : BC.LftSet}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {P : PathElems} {k₀ : Nat} {T₀ : String} {n₀ : Nat}
+    {αs₀ : List (Option Lifetime)} {θ₀ : BC.Ty} {τs₀ : List BC.Ty} {ηs₀ : List Lifetime}
+    {φ₀ : Bool} {τ u t : BC.Ty} {Α' : BC.LftSet}
     (hτ : ∀ T_d, D.HasTypeDecl T₀ T_d →
-      ∀ (hk' : k₀ < (T_d.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length),
-        (T_d.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] = τ) :
+      ∀ (hk' : k₀ < (T_d.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
+        (T_d.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] = τ) :
     ∀ {g : Value} {S : PathElems} {S' : BC.PathElems}, g.SLPathFP S S' →
     ∀ {Ω : Env} {root F : Value} {vs₀ : List Value} {pre rest : PathElems}
-      {pre' : BC.PathElems} {τg : BC.Value} {Αg : BC.LftSet},
+      {pre' : BC.PathElems} {τg : BC.Ty} {Αg : BC.LftSet},
       Env.SimInvariant D Δ Γ₀ [] Ω → Env.DeadVisiblePinnedP A Ω →
       π_b.pos < Ω.curFrame.bindings.length → Ω.bindings[π_b.pos]? = some (.named x, root) →
       Read root π_b.projs (.mutBorrow ℓb α₀ (some ab) τ_p_0 τ_p w) →
@@ -529,7 +529,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
       BC.LoanCongrFP D Δ.toBC (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) F.toBC τ
         pre' g.toBC τg Αg →
       BC.LoanCongrFP D Δ.toBC (Env.hctx Γ₀ Ω) Αg g.toBC τg S' u t Α' →
-      BC.Value.AllValidLifetimes (Env.hctx Γ₀ Ω) τg →
+      BC.Ty.ValidLifetimes (Env.hctx Γ₀ Ω) τg →
       BC.AlphaRetarget (Env.hctx Γ₀ Ω) Αg
         (Value.alphaAt (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) F pre) →
       Env.RaiseAlongPost D Δ Γ₀ A π_b x α₀ (.mutBorrow ℓb α₀ (some ab) τ_p_0 τ_p w) P k₀ T₀ n₀
@@ -558,7 +558,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
           have hR := ih (pre := pre ++ [.deref]) (pre' := pre' ++ [.deref]) (rest := rest) hinv
             hdvp hcur hget hrr hpa hpin (by simp [hP]) hK₀ hF (hpreP.append hrg (.box .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, rfl, .base rfl rfl⟩))
-            (hpre.append (.box (.nil hc.whole))) hc (BC.Value.AllValidLifetimes_box.mp hτg)
+            (hpre.append (.box (.nil hc.whole))) hc (BC.Ty.ValidLifetimes_box.mp hτg)
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt] using hA)
           simpa using hR
   | @mutBorrow ℓ α₀' α τ_p_0' τ_p' v S₁ S₁' _ ih =>
@@ -574,7 +574,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
       simp only [Value.toBC] at hσ
       cases hsuf with
       | @mutBorrow _ _ α' β' τ_p'' τ'_p σ' τ' _ _ _ hge hp hwfp hc =>
-          simp only [BC.Value.mutBorrow.injEq] at hσ
+          simp only [BC.Ty.mutBorrow.injEq] at hσ
           obtain ⟨e, rfl, rfl⟩ := hσ
           have e' := congrArg BC.LftVar.toFree? e
           simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
@@ -583,7 +583,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             hdvp hcur hget hrr hpa hpin (by simp [hP]) hK₀ hF (hpreP.append hrg (.mutBorrow .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, rfl, .base rfl rfl⟩))
             (hpre.append (.mutBorrow hge hp hwfp (.nil hc.whole)))
-            hc (BC.Value.AllValidLifetimes_mutBorrow.mp hτg).2.2
+            hc (BC.Ty.ValidLifetimes_mutBorrow.mp hτg).2.2
             (by
               rw [Value.alphaAt_append hrg]
               simpa only [Value.alphaAt] using
@@ -604,7 +604,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             (hpreP.append hrg (.tuple hget .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], .base rfl rfl⟩))
             (hpre.append (.tuple hg0 hg' hlen hall (.nil hc.whole))) hc
-            (BC.Value.AllValidLifetimes_tuple.mp hτg _ (List.mem_of_getElem? hg'))
+            (BC.Ty.ValidLifetimes_tuple.mp hτg _ (List.mem_of_getElem? hg'))
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt, hget] using hA)
           simpa using hR
   | @adt T n hdr τs vs ηs ζ φ i v S₁ S₁' hget _ ih =>
@@ -621,7 +621,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             (hpreP.append hrg (.adt hget .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], .base rfl rfl⟩))
             (hpre.append (.cons hg0 hg' hlenτ hcomp hlen hall hwft (.nil hc.whole))) hc
-            (BC.Value.AllValidLifetimes_cons.mp hτg _ (List.mem_of_getElem? hg'))
+            (BC.Ty.ValidLifetimes_cons.mp hτg _ (List.mem_of_getElem? hg'))
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt, hget] using hA)
           simpa using hR
   | @fakeMutLoan α v S₁ S₁' _ ih =>
@@ -631,13 +631,13 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
       simp only [Value.toBC] at hσ
       cases hsuf with
       | @mutLoan _ _ α' β' σ' τ' _ _ _ hle hc =>
-          simp only [BC.Value.mutLoan.injEq] at hσ
+          simp only [BC.Ty.mutLoan.injEq] at hσ
           obtain ⟨-, rfl⟩ := hσ
           have hR := ih (pre := pre ++ [.loan]) (pre' := pre' ++ [.loan]) (rest := rest) hinv
             hdvp hcur hget hrr hpa hpin (by simp [hP]) hK₀ hF (hpreP.append hrg (.fakeMutLoan .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, rfl, .base rfl rfl⟩))
             (hpre.append (.mutLoan hle (.nil hc.whole))) hc
-            (BC.Value.AllValidLifetimes_mutLoan.mp hτg).2
+            (BC.Ty.ValidLifetimes_mutLoan.mp hτg).2
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt] using hA)
           simpa using hR
       | _ => cases hσ
@@ -664,7 +664,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             hinv hdvp hcur hget hrr hpa hpin (by simp [hP]) hK₀ hF (hpreP.append hrg (.iteT .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, rfl, .base rfl rfl⟩))
             (hpre.append (.ite0 h₁ (.nil hc.whole))) hc
-            (BC.Value.AllValidLifetimes_ifThenElse.mp hτg).1
+            (BC.Ty.ValidLifetimes_ifThenElse.mp hτg).1
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt] using hA)
           simpa using hR
   | @iteF s' v τ_i_0 τ_i S₁ S₁' _ ih =>
@@ -677,7 +677,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             hinv hdvp hcur hget hrr hpa hpin (by simp [hP]) hK₀ hF (hpreP.append hrg (.iteF .nil))
             (hrg.append (Read.cons_iff.mpr ⟨v, rfl, .base rfl rfl⟩))
             (hpre.append (.ite1 h₀ (.nil hc.whole))) hc
-            (BC.Value.AllValidLifetimes_ifThenElse.mp hτg).2
+            (BC.Ty.ValidLifetimes_ifThenElse.mp hτg).2
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt] using hA)
           simpa using hR
   | @shrLoanVis ℓ α v S₁ S₁' _ ih =>
@@ -689,23 +689,23 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
       simp only [Value.toBC] at hσ'
       cases hsuf with
       | @shrLoan _ _ α' β' σ' τ' _ _ _ hle hc =>
-          simp only [BC.Value.shrLoan.injEq] at hσ'
+          simp only [BC.Ty.shrLoan.injEq] at hσ'
           obtain ⟨e, rfl⟩ := hσ'
           have e' := congrArg BC.LftVar.toFree? e
           simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
           subst e'
           set Γh := Env.hctx Γ₀ Ω with hΓh
-          have hkill : Γh.kill none = Γh := BC.LftCtx.kill_eq_of_dead .empty
+          have hkill : Γh.killOpt none = Γh := BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
           obtain ⟨F₁, hwS⟩ := read_write_exists hrg (.shrLoan true ℓ β' v)
           have hrep := hpreP.write_toBC hrg hwS
           simp only [Value.toBC] at hrep
           have hsub : BC.SubtypeTF D Δ.toBC Γh Αg (.shrLoan β' v.toBC) (.shrLoan β' τ') :=
-            .shrLoan rfl rfl (BC.LftLe.refl rfl) hc.whole
+            .shrLoan rfl rfl (BC.LftLe.reflOld rfl) hc.whole
           have hpre₁ := hpre.replacePrefix hrep hsub
-          have hβ : BC.LftLiveOpt Γh β' := by
-            have h := (BC.Value.AllValidLifetimes_shrLoan.mp hτg).1
+          have hβ : BC.LftValid Γh β' := by
+            have h := (BC.Ty.ValidLifetimes_shrLoan.mp hτg).1
             rw [BC.LftVar.monadLift_eq_ofOpt] at h
-            exact BC.LftLiveOptV_ofOpt.mp h
+            exact BC.LftValidV_ofOpt.mp h
           obtain ⟨out, hleaf, hget₁, hrr₁, hpa₁, hpin₁, hK₁, hrl₁, hαK⟩ :=
             fold_pass_raise_step (S₂ := S₁ ++ rest) hinv hcur hget hrr hpa hpin
               (by simp [hP]) hK₀ hk₀ hpreP.loanSpine hrg hwS hle hβ
@@ -732,10 +732,10 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             (by simp [hP]) hK₁ (List.getElem?_set_self hk₀) hpreP₁ hrg₁
             (by
               rw [hΘ₁, hαK]
-              exact hpre₁.append (.shrLoan (BC.LftLe.refl rfl) (.nil hc.whole)))
+              exact hpre₁.append (.shrLoan (BC.LftLe.reflOld rfl) (.nil hc.whole)))
             (by rw [hΘ₁]; exact hc)
-            (by rw [hΘ₁]; exact (BC.Value.AllValidLifetimes_shrLoan.mp hτg).2)
-            (by rw [hΘ₁, hidx]; exact hA.insert_le (BC.LftLe.refl rfl))
+            (by rw [hΘ₁]; exact (BC.Ty.ValidLifetimes_shrLoan.mp hτg).2)
+            (by rw [hΘ₁, hidx]; exact hA.insert_le (BC.LftLe.reflOld rfl))
           obtain ⟨Ω₂, root₂, F₂, hst₂, hrl₂, hmb₂, hΘ₂, hcur₂, hget₂, hrr₂, hpa₂, hpin₂, hK₂,
             hαK₂, hSL₂, hcg₂, hAR₂, hrd₂⟩ := hR
           rw [hΘ₁] at hαK₂ hcg₂ hAR₂
@@ -761,27 +761,27 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
 theorem fold_pass_retype_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
     {A : Lifetime → Prop} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
     (hdvp : Env.DeadVisiblePinnedP A Ω) {π_b : Path} {x : String} {root : Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hcur : π_b.pos < Ω.curFrame.bindings.length)
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hpin : Ω.PinnablePath α₀ π_b) {P R Q : PathElems} {R' : BC.PathElems} {k₀ k : Nat}
-    {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Value} {τs₀ : List BC.Value}
+    {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Ty} {τs₀ : List BC.Ty}
     {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ : BC.Value} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool}
     (hP : π_b.projs = P ++ .field k₀ :: (R ++ .field k :: Q))
     (hK₀ : Read root P (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
     (hk₀ : k₀ < vs₀.length) (hR : vs₀[k₀].SLPathFP R R')
     (hK : Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs ηs none φ))
     {T_d₀ : BC.TypeDecl} (hT₀ : D.HasTypeDecl T₀ T_d₀)
-    (hk₀' : k₀ < (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length)
-    (hst' : BC.Value.LoanAtFP (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
+    (hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length)
+    (hst' : BC.Ty.LoanAtFP (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
       (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC)
     (hnos : ¬ BC.LoanOneSidedFP D Δ.toBC (Env.hctx Γ₀ Ω)
       (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) vs₀[k₀].toBC
-      (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R')
-    (hτok : ∀ y ∈ (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes,
+      (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R')
+    (hτok : ∀ y ∈ (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes,
       ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y))
     (hΑ : BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P)) :
     ∃ Ω₂ out, Env.FoldPassStep D Δ Γ₀ A Ω Ω₂ ∧ Ω₂.rlTrueCount = Ω.rlTrueCount ∧
@@ -803,14 +803,14 @@ theorem fold_pass_retype_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     rw [hP] at hpa₀
     exact Value.PinAlong.foldedSpine P (Value.PinAlong.prefix_of_append P hpa₀)
   have hwfK₀ := Value.WellFormed.read_at_spine hK₀ (hwf.bindingsWf _ hmemΩ) hspK₀
-  have hkill : Γh.kill none = Γh := BC.LftCtx.kill_eq_of_dead .empty
+  have hkill : Γh.killOpt none = Γh := BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
   obtain ⟨hwff, hfield⟩ := hwfK₀.foldedField hk₀
   obtain ⟨-, hty⟩ := hfield T_d₀ hT₀ hk₀'
   have hwfσ : vs₀[k₀].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have htf := hty.toTransFree hD hwfσ
   rw [hkill] at htf
   obtain ⟨Α', hcg⟩ : ∃ Α', BC.LoanCongrFP D Δ.toBC Γh (Value.alphaAt Γh ∅ root P) vs₀[k₀].toBC
-      (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
+      (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
       (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).toBC
       (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC Α' := by
     rcases BC.SubtypeTF.loanPath_inv_FP (hR.read_toBC hK) hwfσ htf hst' with h | h
@@ -825,10 +825,11 @@ theorem fold_pass_retype_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
     exact (Env.hctx_live_mem_iff _ Ω η).mpr
       (.inr ((EnvRead.base (π := ⟨π_b.pos, P⟩) hl hK₀).hidden_subset η (by simp [Value.hidden, hη])))
-  have hτf := BC.TypeDecl.fieldTypes_allLive hD hT₀ hαs₀ hτs₀ n₀ hηs₀ (List.getElem_mem hk₀')
+  have hτf := BC.TypeDecl.fieldTypesExists_allLive hαs₀ hτs₀ n₀
+    (fun γ hγ => (hηs₀ γ hγ).valid) (List.getElem_mem hk₀')
   -- the raises
   have hraise := fold_pass_raise_along (A := A) (P := P) (k₀ := k₀)
-    (τ := (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀])
+    (τ := (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀])
     (fun T_d hT hk' => by cases hT.unique hT₀; rfl) hR (pre := []) (pre' := [])
     (rest := .field k :: Q) hinv hdvp hcur hget hrr hpa hpin (by simp [hP]) hK₀
     (List.getElem?_eq_getElem hk₀) .nil (.base rfl rfl) (.nil hcg.whole) (by simpa using hcg)

@@ -51,7 +51,7 @@ theorem Read.hidden_subset {w r : Value} {P : PathElems} (h : Read w P r) :
       simp only [Value.hidden, List.mem_append]
       exact Or.inr (Values.mem_hidden_of_getElem hi (hget ▸ ih η hη))
   | var hv _ _ ih | derefBox hv _ _ ih | derefMutBorrow hv _ _ ih | pinnedMutBorrow hv _ _ ih | cyclicMutBorrow hv _ _ ih
-  | virtualMutLoan hv _ _ ih | fakeMutLoan hv _ _ ih | bot hv _ _ ih | shrLoan hv _ _ ih
+  | virtualMutLoan hv _ _ ih | fakeMutLoan hv _ _ ih | bot hv _ _ ih | deadShrBorrow hv _ _ ih | deadMutBorrow hv _ _ ih | shrLoan hv _ _ ih
   | activatedResBorrow hv _ _ ih | resLoan hv _ _ ih | activatedResLoan hv _ _ ih
   | cyclicResLoan hv _ _ ih | ifThenElse hv _ _ ih =>
       subst hv
@@ -92,7 +92,7 @@ theorem Write.hidden_subset {w w' nt : Value} {P : PathElems} (h : Write w P nt 
           · exact Or.inr h
   | var hv _ hout _ ih | derefBox hv _ hout _ ih | derefMutBorrow hv _ hout _ ih | pinnedMutBorrow hv _ hout _ ih
   | cyclicMutBorrow hv _ hout _ ih | virtualMutLoan hv _ hout _ ih | fakeMutLoan hv _ hout _ ih
-  | bot hv _ hout _ ih | shrLoan hv _ hout _ ih | activatedResBorrow hv _ hout _ ih
+  | bot hv _ hout _ ih | deadShrBorrow hv _ hout _ ih | deadMutBorrow hv _ hout _ ih | shrLoan hv _ hout _ ih | activatedResBorrow hv _ hout _ ih
   | resLoan hv _ hout _ ih | activatedResLoan hv _ hout _ ih | cyclicResLoan hv _ hout _ ih
   | ifThenElse hv _ hout _ ih =>
       subst hv hout
@@ -181,6 +181,14 @@ theorem Write.hidden_superset {w w' nt : Value} {P : PathElems} (h : Write w P n
       subst hv hout
       obtain ⟨r, hr, hsup⟩ := ih
       exact ⟨r, .bot rfl hP hr, by simpa only [Value.hidden] using hsup⟩
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hsup⟩ := ih
+      exact ⟨r, .deadShrBorrow rfl hP hr, by simpa only [Value.hidden] using hsup⟩
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hsup⟩ := ih
+      exact ⟨r, .deadMutBorrow rfl hP hr, by simpa only [Value.hidden] using hsup⟩
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       obtain ⟨r, hr, hsup⟩ := ih
@@ -266,6 +274,14 @@ theorem Write.hidden_eq_of_nil {w w' nt : Value} {P : PathElems} (h : Write w P 
       subst hv hout
       simp only [Value.hidden]
       exact ih hnt fun r hr => hold r (.bot rfl hP hr)
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      simp only [Value.hidden]
+      exact ih hnt fun r hr => hold r (.deadShrBorrow rfl hP hr)
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      simp only [Value.hidden]
+      exact ih hnt fun r hr => hold r (.deadMutBorrow rfl hP hr)
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       simp only [Value.hidden]
@@ -338,6 +354,14 @@ theorem Write.hidden_eq {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
       subst hv hout
       simp only [Value.hidden]
       exact ih fun r hr => hold r (.bot rfl hP hr)
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      simp only [Value.hidden]
+      exact ih fun r hr => hold r (.deadShrBorrow rfl hP hr)
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      simp only [Value.hidden]
+      exact ih fun r hr => hold r (.deadMutBorrow rfl hP hr)
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       simp only [Value.hidden]
@@ -589,7 +613,7 @@ theorem Value.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {v v' : Valu
   | fakeMutLoan => subst_vars; simp only [Value.hidden]; assumption
   | shrLoan => subst_vars; simp only [Value.hidden]; assumption
   | shrBorrow => subst_vars; rfl
-  | deadShrBorrow => subst_vars; rfl
+  | deadShrBorrowNone => subst_vars; rfl
   | resBorrow => subst_vars; rfl
   | activatedResBorrow => subst_vars; simp only [Value.hidden]; assumption
   | cyclicResBorrow => subst_vars; rfl
@@ -598,12 +622,12 @@ theorem Value.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {v v' : Valu
   | cyclicResLoan => subst_vars; simp only [Value.hidden]; assumption
   | box => subst_vars; simp only [Value.hidden]; assumption
   | botNone => subst_vars; rfl
-  | botSome => subst_vars; simp only [Value.hidden]; assumption
+  | botSome | deadMutBorrowSome | deadShrBorrowSome => subst_vars; simp only [Value.hidden]; assumption
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       exact Values.hidden_eq_of_get hlen fun i hi _ => ih i hi
   | mutBorrow => subst_vars; simp only [Value.hidden]; assumption
-  | deadMutBorrow => subst_vars; rfl
+  | deadMutBorrowNone => subst_vars; rfl
   | cyclicMutBorrow => subst_vars; simp only [Value.hidden]; assumption
   | pinnedMutBorrow => subst_vars; simp only [Value.hidden]; assumption
   | virtualMutLoan => subst_vars; simp only [Value.hidden]; assumption
@@ -636,7 +660,7 @@ theorem Value.EndLifetimes.anchorsHidden {D : BC.DeclCtx} {Γ : LftCtx} {v v' : 
   | fakeMutLoan hv hv' _ ih => subst hv hv'; exact ih
   | shrLoan hv hv' _ ih => subst hv hv'; exact ih
   | shrBorrow => subst_vars; intro; trivial
-  | deadShrBorrow => subst_vars; intro; trivial
+  | deadShrBorrowNone => subst_vars; intro; trivial
   | resBorrow => subst_vars; intro; trivial
   | activatedResBorrow hv hv' _ _ _ ih => subst hv hv'; exact ih
   | cyclicResBorrow => subst_vars; intro; trivial
@@ -645,14 +669,14 @@ theorem Value.EndLifetimes.anchorsHidden {D : BC.DeclCtx} {Γ : LftCtx} {v v' : 
   | cyclicResLoan => subst_vars; simp only [Value.AnchorsHidden]; assumption
   | box hv hv' _ ih => subst hv hv'; exact ih
   | botNone => subst_vars; intro; trivial
-  | botSome => subst_vars; intro; trivial
+  | botSome | deadMutBorrowSome | deadShrBorrowSome => subst_vars; intro; trivial
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       intro ha
       exact Values.AnchorsHidden.of_get fun k hk =>
         ih k (by omega) (Values.AnchorsHidden.get ha k (by omega))
   | mutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
-  | deadMutBorrow => subst_vars; intro; trivial
+  | deadMutBorrowNone => subst_vars; intro; trivial
   | cyclicMutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
   | pinnedMutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
   | virtualMutLoan hv hv' _ _ _ _ ih => subst hv hv'; exact ih
@@ -682,7 +706,7 @@ theorem Value.EndLifetimes.anchorsHidden_of_dead {D : BC.DeclCtx} {Γ : LftCtx} 
   | fakeMutLoan hv hv' _ ih => subst hv hv'; exact ih
   | shrLoan hv hv' _ ih => subst hv hv'; exact ih
   | shrBorrow => subst_vars; intro; trivial
-  | deadShrBorrow => subst_vars; intro; trivial
+  | deadShrBorrowNone => subst_vars; intro; trivial
   | resBorrow => subst_vars; intro; trivial
   | activatedResBorrow hv hv' _ _ _ ih => subst hv hv'; exact ih
   | cyclicResBorrow => subst_vars; intro; trivial
@@ -691,14 +715,14 @@ theorem Value.EndLifetimes.anchorsHidden_of_dead {D : BC.DeclCtx} {Γ : LftCtx} 
   | cyclicResLoan => subst_vars; simp only [Value.AnchorsHidden, Value.AnchorsDead]; assumption
   | box hv hv' _ ih => subst hv hv'; exact ih
   | botNone => subst_vars; intro; trivial
-  | botSome => subst_vars; intro; trivial
+  | botSome | deadMutBorrowSome | deadShrBorrowSome => subst_vars; intro; trivial
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       intro ha
       exact Values.AnchorsHidden.of_get fun k hk =>
         ih k (by omega) (Values.AnchorsDead.get ha k (by omega))
   | mutBorrow => subst_vars; simp only [Value.AnchorsHidden, Value.AnchorsDead]; assumption
-  | deadMutBorrow => subst_vars; intro; trivial
+  | deadMutBorrowNone => subst_vars; intro; trivial
   | cyclicMutBorrow => subst_vars; simp only [Value.AnchorsHidden, Value.AnchorsDead]; assumption
   | pinnedMutBorrow => subst_vars; simp only [Value.AnchorsHidden, Value.AnchorsDead]; assumption
   | virtualMutLoan hv hv' _ _ _ _ ih => subst hv hv'; exact ih
@@ -739,7 +763,7 @@ theorem Write.anchorsHidden {w w' nt : Value} {P : PathElems} (h : Write w P nt 
   | cyclicMutBorrow hv _ hout _ ih => subst hv hout; exact ih hnt
   | virtualMutLoan hv _ hout _ ih => subst hv hout; exact ih hnt
   | fakeMutLoan hv _ hout _ ih => subst hv hout; exact ih hnt
-  | bot hv _ hout _ _ => subst hv hout; intro; trivial
+  | bot hv _ hout _ _ | deadShrBorrow hv _ hout _ _ | deadMutBorrow hv _ hout _ _ => subst hv hout; intro; trivial
   | shrLoan hv _ hout _ ih => subst hv hout; exact ih hnt
   | activatedResBorrow hv _ hout _ ih => subst hv hout; exact ih hnt
   | resLoan hv _ hout _ ih => subst hv hout; exact ih hnt
@@ -785,7 +809,7 @@ theorem Write.anchorsHidden_of_read {w w' nt : Value} {P : PathElems} (h : Write
   | fakeMutLoan hv hP hout _ ih =>
       subst hv hout
       exact ih fun r hr => hold r (.fakeMutLoan rfl hP hr)
-  | bot hv _ hout _ _ => subst hv hout; intro; trivial
+  | bot hv _ hout _ _ | deadShrBorrow hv _ hout _ _ | deadMutBorrow hv _ hout _ _ => subst hv hout; intro; trivial
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       exact ih fun r hr => hold r (.shrLoan rfl hP hr)
@@ -828,7 +852,7 @@ theorem Read.anchorsHidden {w r : Value} {P : PathElems} (h : Read w P r)
   | activatedResLoan hv hp _ ih | cyclicResLoan hv hp _ ih | ifThenElse hv hp _ ih =>
       subst hv hp
       exact ih (fun h => hP (List.mem_cons_of_mem _ h))
-  | bot _ hp _ _ =>
+  | bot _ hp _ _ | deadShrBorrow _ hp _ _ | deadMutBorrow _ hp _ _ =>
       subst hp
       exact absurd List.mem_cons_self hP
   | fieldTuple hv hl hp _ ih =>
@@ -873,7 +897,7 @@ theorem Write.anchorsDead {Γ : LftCtx} {w w' nt : Value} {P : PathElems} (h : W
   | cyclicMutBorrow hv _ hout _ ih => subst hv hout; exact ih hnt
   | virtualMutLoan hv _ hout _ ih => subst hv hout; exact ih hnt
   | fakeMutLoan hv _ hout _ ih => subst hv hout; exact ih hnt
-  | bot hv _ hout _ _ => subst hv hout; intro; trivial
+  | bot hv _ hout _ _ | deadShrBorrow hv _ hout _ _ | deadMutBorrow hv _ hout _ _ => subst hv hout; intro; trivial
   | shrLoan hv _ hout _ ih => subst hv hout; exact ih hnt
   | activatedResBorrow hv _ hout _ ih => subst hv hout; exact ih hnt
   | resLoan hv _ hout _ ih => subst hv hout; exact ih hnt
@@ -902,7 +926,7 @@ theorem Read.anchorsDead {Γ : LftCtx} {w r : Value} {P : PathElems} (h : Read w
   | activatedResLoan hv hp _ ih | cyclicResLoan hv hp _ ih | ifThenElse hv hp _ ih =>
       subst hv hp
       exact ih (fun h => hP (List.mem_cons_of_mem _ h))
-  | bot _ hp _ _ =>
+  | bot _ hp _ _ | deadShrBorrow _ hp _ _ | deadMutBorrow _ hp _ _ =>
       subst hp
       exact absurd List.mem_cons_self hP
   | fieldTuple hv hl hp _ ih =>
@@ -987,6 +1011,14 @@ theorem Write.hidden_perm {w w' nt : Value} {P : PathElems} (h : Write w P nt w'
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
       exact ⟨r, .bot rfl hP hr, by simpa only [Value.hidden] using hp⟩
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .deadShrBorrow rfl hP hr, by simpa only [Value.hidden] using hp⟩
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .deadMutBorrow rfl hP hr, by simpa only [Value.hidden] using hp⟩
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
@@ -1120,6 +1152,14 @@ theorem Write.folds_perm {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
       exact ⟨r, .bot rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .deadShrBorrow rfl hP hr, by simpa only [Value.folds] using hp⟩
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .deadMutBorrow rfl hP hr, by simpa only [Value.folds] using hp⟩
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
@@ -1273,13 +1313,15 @@ theorem Env.hctx_movePlaceWith (Γ : LftCtx) {Ω Ω' : Env} {π : Path} {v nv w 
 mutual
 /-- The fold anchors of a value with valid lifetimes are valid. -/
 theorem Value.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
-    ∀ (v : Value), v.AllValidLifetimes Γ → ∀ f ∈ v.folds, BC.LftLiveOpt Γ f.2
+    ∀ (v : Value), v.AllValidLifetimes Γ → ∀ f ∈ v.folds, BC.LftValid Γ f.2
   | .lit _ _, _, f, hf => by simp [Value.folds] at hf
   | .var _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h f hf
   | .tuple vs, h, f, hf => Values.AllValidLifetimes.foldAnchor_live vs h f hf
   | .mutLoan .., _, f, hf => by simp [Value.folds] at hf
   | .mutBorrow _ _ _ _ _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2 f hf
-  | .deadMutBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .deadMutBorrow _ _ _ _ _ none, _, f, hf => by simp [Value.folds] at hf
+  | .deadMutBorrow _ _ _ _ _ (some v), h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2.2 f hf
   | .cyclicMutLoan .., _, f, hf => by simp [Value.folds] at hf
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h, f, hf =>
       Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2.2.2 f hf
@@ -1289,7 +1331,9 @@ theorem Value.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
   | .fakeMutLoan _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2 f hf
   | .shrLoan _ _ _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2 f hf
   | .shrBorrow .., _, f, hf => by simp [Value.folds] at hf
-  | .deadShrBorrow .., _, f, hf => by simp [Value.folds] at hf
+  | .deadShrBorrow _ _ _ none, _, f, hf => by simp [Value.folds] at hf
+  | .deadShrBorrow _ _ _ (some v), h, f, hf =>
+      Value.AllValidLifetimes.foldAnchor_live v h.2.2.2 f hf
   | .resBorrow .., _, f, hf => by simp [Value.folds] at hf
   | .activatedResBorrow _ _ _ _ v, h, f, hf =>
       Value.AllValidLifetimes.foldAnchor_live v h.2.2.1 f hf
@@ -1317,7 +1361,7 @@ theorem Value.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
   | .ifThenElse _ _ v _ _, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.1 f hf
 
 theorem Values.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
-    ∀ (vs : List Value), Values.AllValidLifetimes Γ vs → ∀ f ∈ Values.folds vs, BC.LftLiveOpt Γ f.2
+    ∀ (vs : List Value), Values.AllValidLifetimes Γ vs → ∀ f ∈ Values.folds vs, BC.LftValid Γ f.2
   | [], _, f, hf => by simp [Values.folds] at hf
   | v :: vs, h, f, hf => by
       simp only [Values.folds, List.mem_append] at hf
@@ -1334,9 +1378,9 @@ theorem Env.AllValidLifetimes.anchor_ne {Γ : BC.LftCtx} {Ω : Env} {α : Lifeti
   rintro ⟨ζ, η⟩ hp rfl
   obtain ⟨ηs, hf, -⟩ := Env.mem_anchors.mp hp
   obtain ⟨b, hb, hfb⟩ := List.mem_flatMap.mp hf
-  have hl : BC.LftLiveOpt (Env.hctx Γ Ω) (some ζ) :=
+  have hl : BC.LftValid (Env.hctx Γ Ω) (some ζ) :=
     Value.AllValidLifetimes.foldAnchor_live b.2 (h b hb) _ hfb
-  rcases Finset.mem_union.mp hl with hl | hl
+  rcases Finset.mem_union.mp (BC.LftValid_some.mp hl) with hl | hl
   · exact hα hl
   · exact hαX (List.mem_toFinset.mp hl)
 
@@ -1397,8 +1441,8 @@ theorem Env.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
       rw [hhead.2.hidden_eq, ih]
 
 /-- Frozen-ness only depends on the frozen lifetimes of the context. -/
-theorem BC.Value.AllFrozen.mono
-    {Γ Γ' : BC.LftCtx} {τ : BC.Value}
+theorem BC.Ty.AllFrozen.mono
+    {Γ Γ' : BC.LftCtx} {τ : BC.Ty}
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (h : τ.AllFrozen Γ) :
     τ.AllFrozen Γ' := by
@@ -1409,45 +1453,45 @@ theorem BC.Value.AllFrozen.mono
     | none, hα => exact hα
     | some (.free a), hα => exact hfrozen hα
     | some (.bound b), hα => exact hα
-  induction τ using BC.Value.induct with
+  induction τ using BC.Ty.induct with
   | lit | symbolic | var | bot =>
-      simp only [BC.Value.AllFrozen]
+      simp only [BC.Ty.AllFrozen]
   | fnPtr n C τs τ ihs ih =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨fun α hα => hfrozen (h.1 α hα), fun τ' hmem => ihs τ' hmem (h.2.1 τ' hmem),
         ih h.2.2⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
   | tuple τs ihs =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       intro τ hmem
       exact ihs τ hmem (h τ hmem)
   | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨hopt α h.1,
         ihp h.2.1, ihc h.2.2⟩
   | resBorrow α τ_p β τ_f ihp ihf =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨hopt α h.1, hopt β h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨hopt α h.1, hopt β h.2.1, ihp h.2.2.1,
         ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | shrBorrow α τ ih
   | mutLoan α τ ih
   | shrLoan α τ ih =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨hopt α h.1, ih h.2⟩
   | box τ ih =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact ih h
   | adt T αs τs ihs =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       refine ⟨fun α hmem => hopt α (h.1 α hmem), fun τ hmem => ?_⟩
       exact ihs τ hmem (h.2 τ hmem)
   | cons T n τs υs ihτ ihυ =>
-      simp only [BC.Value.AllFrozen] at h ⊢
+      simp only [BC.Ty.AllFrozen] at h ⊢
       exact fun υ hmem => ihυ υ hmem (h υ hmem)
 
 /-- Dropping hidden lifetimes is a weakening. -/
@@ -1456,16 +1500,16 @@ theorem BC.Ctx.Le.extend_nil_subset (Γ : LftCtx) {X Y : List Lifetime}
   refine ⟨?_, ?_⟩
   · intro c hc
     have hc' : c ∈ Γ.constraints := by
-      simpa [LftCtx.extend, LftCtx.killSet] using hc
-    exact BC.LftLe.assum (by simpa [LftCtx.extend, LftCtx.killSet] using hc')
+      simpa [LftCtx.extend, LftCtx.kill] using hc
+    exact BC.LftLe.assum (by simpa [LftCtx.extend, LftCtx.kill] using hc')
   · intro x hx
-    refine BC.LftDead.mem fun hY => hx ?_
+    refine BC.LftDead.dead rfl fun hY => hx ?_
     rcases (BC.LftCtx.extend_nil_live Γ Y x).1 hY with hΓ | hY
     · exact (BC.LftCtx.extend_nil_live Γ X x).2 (Or.inl hΓ)
     · exact (BC.LftCtx.extend_nil_live Γ X x).2 (Or.inr (h x hY))
 
 /-- Membership in the lifetimes of a list of types. -/
-theorem mem_foldl_union_lifetimes {l : List BC.Value} {acc : Finset Lifetime}
+theorem mem_foldl_union_lifetimes {l : List BC.Ty} {acc : Finset Lifetime}
     {x : Lifetime} :
     x ∈ l.foldl (fun acc τ => acc ∪ τ.lifetimes) acc ↔ x ∈ acc ∨ ∃ τ ∈ l, x ∈ τ.lifetimes := by
   induction l generalizing acc with
@@ -1520,7 +1564,7 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
   | virtualMutLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih | deadShrBorrow hv hP hout hinner ih | deadMutBorrow hv hP hout hinner ih =>
       subst_vars
       simp only [Value.toBC]
       exact Finset.subset_union_left
@@ -1530,7 +1574,7 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       subst_vars
       intro x hx
       have h : x ∈ _ → _ := fun hx' => Finset.mem_union.mp (ih (x := x) hx')
-      simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx h ⊢
+      simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at hx h ⊢
       tauto
   | @ifThenElse source new target v v' s b τ_i_0 τ P Q hv hP hout hinner ih =>
       subst_vars
@@ -1538,13 +1582,13 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       | false =>
           intro x hx
           have h : x ∈ _ → _ := fun hx' => Finset.mem_union.mp (ih (x := x) hx')
-          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes,
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.lifetimes,
             Finset.mem_union] at hx h ⊢
           tauto
       | true =>
           intro x hx
           have h : x ∈ _ → _ := fun hx' => Finset.mem_union.mp (ih (x := x) hx')
-          simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes,
+          simp only [Value.toBC, ↓reduceIte, BC.Ty.lifetimes,
             Finset.mem_union] at hx h ⊢
           tauto
   | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
@@ -1554,7 +1598,7 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       | true =>
           intro x hx
           have h : x ∈ _ → _ := fun hx' => Finset.mem_union.mp (ih (x := x) hx')
-          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx h ⊢
+          simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at hx h ⊢
           tauto
   | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
       subst_vars
@@ -1566,7 +1610,7 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       | true =>
           intro x hx
           have h : x ∈ _ → _ := fun hx' => Finset.mem_union.mp (ih (x := x) hx')
-          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx h ⊢
+          simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at hx h ⊢
           tauto
   | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
       subst_vars
@@ -1575,7 +1619,7 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       | true => simp only [Value.toBC]; exact Finset.subset_union_left
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
-      simp only [Value.toBC, BC.Value.lifetimes]
+      simp only [Value.toBC, BC.Ty.lifetimes]
       exact lifetimes_foldl_set_subset hget ih
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
@@ -1588,15 +1632,15 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
               obtain ⟨αs, θ₀⟩ := hdr
               simp only [Value.toBC]; exact Finset.subset_union_left
       | true =>
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact lifetimes_foldl_set_subset hget ih
 
 private theorem lifetimes_foldl_set_visible {vs : List Value} {i : Nat} {old new : Value}
     (hget : vs[i]? = some old) {S : Finset Lifetime}
     (h : new.toBC.lifetimes ⊆ old.toBC.lifetimes ∨ S ⊆ old.toBC.lifetimes) :
-    ((vs.set i new).map Value.toBC).foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ ⊆
-        (vs.map Value.toBC).foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ ∨
-      S ⊆ (vs.map Value.toBC).foldl (fun (acc : Finset Lifetime) (τ : BC.Value) => acc ∪ τ.lifetimes) ∅ := by
+    ((vs.set i new).map Value.toBC).foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) ∅ ⊆
+        (vs.map Value.toBC).foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) ∅ ∨
+      S ⊆ (vs.map Value.toBC).foldl (fun (acc : Finset Lifetime) (τ : BC.Ty) => acc ∪ τ.lifetimes) ∅ := by
   rcases h with h | h
   · left
     simpa using lifetimes_foldl_set_subset hget (S := ∅) (by simpa using h)
@@ -1626,7 +1670,7 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
   | virtualMutLoan hv hP hout hinner ih
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
-  | bot hv hP hout hinner ih =>
+  | bot hv hP hout hinner ih | deadShrBorrow hv hP hout hinner ih | deadMutBorrow hv hP hout hinner ih =>
       subst_vars
       exact .inl (Finset.subset_of_eq (by simp only [Value.toBC]))
   | derefBox hv hP hout hinner ih
@@ -1637,12 +1681,12 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
       · left
         intro x hx
         have h' : x ∈ _ → _ := fun hx' => h (x := x) hx'
-        simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx h' ⊢
+        simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at hx h' ⊢
         tauto
       · right
         intro x hx
         have h' := h hx
-        simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+        simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
         tauto
   | @ifThenElse source new target v v' s b τ_i_0 τ P Q hv hP hout hinner ih =>
       subst_vars
@@ -1652,22 +1696,22 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
         have h' : x ∈ _ → _ := fun hx' => h (x := x) hx'
         cases b with
         | false =>
-            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes,
+            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.lifetimes,
               Finset.mem_union] at hx h' ⊢
             tauto
         | true =>
-            simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.mem_union] at hx h' ⊢
+            simp only [Value.toBC, ↓reduceIte, BC.Ty.lifetimes, Finset.mem_union] at hx h' ⊢
             tauto
       · right
         intro x hx
         have h' := h hx
         cases b with
         | false =>
-            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.lifetimes,
+            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.lifetimes,
               Finset.mem_union]
             tauto
         | true =>
-            simp only [Value.toBC, ↓reduceIte, BC.Value.lifetimes, Finset.mem_union]
+            simp only [Value.toBC, ↓reduceIte, BC.Ty.lifetimes, Finset.mem_union]
             tauto
   | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
       subst_vars
@@ -1678,12 +1722,12 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
           · left
             intro x hx
             have h' : x ∈ _ → _ := fun hx' => h (x := x) hx'
-            simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx h' ⊢
+            simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at hx h' ⊢
             tauto
           · right
             intro x hx
             have h' := h hx
-            simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+            simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
             tauto
   | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
       subst_vars
@@ -1697,12 +1741,12 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
           · left
             intro x hx
             have h' : x ∈ _ → _ := fun hx' => h (x := x) hx'
-            simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union] at hx h' ⊢
+            simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at hx h' ⊢
             tauto
           · right
             intro x hx
             have h' := h hx
-            simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+            simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
             tauto
   | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
       subst_vars
@@ -1711,7 +1755,7 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
       | true => exact .inl (Finset.subset_of_eq (by simp only [Value.toBC]))
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
-      simp only [Value.toBC, BC.Value.lifetimes]
+      simp only [Value.toBC, BC.Ty.lifetimes]
       exact lifetimes_foldl_set_visible hget (ih (hread.after_child hget))
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
@@ -1724,7 +1768,7 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
               obtain ⟨αs, θ₀⟩ := hdr
               exact .inl (Finset.subset_of_eq (by simp only [Value.toBC]))
       | true =>
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact lifetimes_foldl_set_visible hget (ih (hread.after_child hget))
 
 /-! ### `outer_revealed_covered` from the current state
@@ -1899,7 +1943,7 @@ theorem Value.anchorList_tuple (vs : List Value) :
   rfl
 
 /-- A constructor application has the anchor pairs of its fields. -/
-theorem Value.anchorList_cons (T : String) (n : Nat) (τs : List BC.Value) (vs : List Value) :
+theorem Value.anchorList_cons (T : String) (n : Nat) (τs : List BC.Ty) (vs : List Value) :
     (Value.adt T n true none τs vs [] none false).anchorList = vs.flatMap Value.anchorList := by
   simp [Value.anchorList, Value.folds, Values.folds_eq_flatMap, List.flatMap_assoc, foldAnchors]
   rfl

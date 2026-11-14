@@ -31,7 +31,7 @@ open BorrowCheck.BC (LftCtx LftLe LftDead)
 
 /-! ### Inverting erasure on the remaining constructors -/
 
-theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolId × Bool)}
+theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolicId × Bool)}
     {l : Literal} (h : v.eraseCyclicSets = .lit q l) : v = .lit q l := by
   match v, h with
   | .lit .., h => simpa only [Value.eraseCyclicSets] using h
@@ -39,13 +39,14 @@ theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolId × Boo
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
-  | .deadShrBorrow _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
-    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (h : v.eraseCyclicSets = .fnPtr f τs τ_fn τ_fn_0) : v = .fnPtr f τs τ_fn τ_fn_0 := by
   cases v with
   | fnPtr => simpa only [Value.eraseCyclicSets] using h
@@ -55,11 +56,19 @@ theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
       | some w => simp [Value.eraseCyclicSets] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt | deadMutBorrow
-  | deadShrBorrow => simp [Value.eraseCyclicSets] at h
+  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt =>
+      simp [Value.eraseCyclicSets] at h
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
+      cases ov with
+      | none => simp [Value.eraseCyclicSets] at h
+      | some w => simp [Value.eraseCyclicSets] at h
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none => simp [Value.eraseCyclicSets] at h
+      | some w => simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_mutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : v.eraseCyclicSets = .mutLoan vis ℓ α₀ α τ_f τs) :
     v = .mutLoan vis ℓ α₀ α τ_f τs := by
   match v, h with
@@ -68,14 +77,15 @@ theorem Value.eq_mutLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : Loan
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
-  | .deadShrBorrow _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_resBorrow_of_eraseCyclicSets {v : Value} {res : Bool} {ℓ : LoanId}
-    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
-    {τs : List BC.Value}
+    {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (h : v.eraseCyclicSets = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) :
     v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f := by
   match v, h with
@@ -84,39 +94,44 @@ theorem Value.eq_resBorrow_of_eraseCyclicSets {v : Value} {res : Bool} {ℓ : Lo
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
-  | .deadShrBorrow _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_deadMutBorrow_of_eraseCyclicSets {v : Value} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} (h : v.eraseCyclicSets = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) :
-    v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c := by
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
+    (h : v.eraseCyclicSets = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none) :
+    v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none := by
   match v, h with
-  | .deadMutBorrow _ _ _ _ _, h => simpa only [Value.eraseCyclicSets] using h
+  | .deadMutBorrow _ _ _ _ _ none, h => simpa only [Value.eraseCyclicSets] using h
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
   | .box .., h | .ifThenElse .., h | .adt .., h
-  | .deadShrBorrow _ _ _, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_deadShrBorrow_of_eraseCyclicSets {v : Value} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} (h : v.eraseCyclicSets = .deadShrBorrow α τ₀ τ) :
-    v = .deadShrBorrow α τ₀ τ := by
+    {τ₀ τ : BC.Ty} (h : v.eraseCyclicSets = .deadShrBorrow α τ₀ τ none) :
+    v = .deadShrBorrow α τ₀ τ none := by
   match v, h with
-  | .deadShrBorrow _ _ _, h => simpa only [Value.eraseCyclicSets] using h
+  | .deadShrBorrow _ _ _ none, h => simpa only [Value.eraseCyclicSets] using h
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h
+  | .deadMutBorrow _ _ _ _ _ none, h | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_botNone_of_eraseCyclicSets {v : Value} {τ : BC.Value}
+theorem Value.eq_botNone_of_eraseCyclicSets {v : Value} {τ : BC.Ty}
     (h : v.eraseCyclicSets = .bot none τ) : v = .bot none τ := by
   match v, h with
   | .bot none _, h => simpa only [Value.eraseCyclicSets] using h
@@ -124,12 +139,13 @@ theorem Value.eq_botNone_of_eraseCyclicSets {v : Value} {τ : BC.Value}
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
   | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
   | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
-  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _, h
-  | .deadShrBorrow _ _ _, h
+  | .box .., h | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
-theorem Value.eq_botOpt_of_eraseCyclicSets {v : Value} {τ : BC.Value} {c : Option Value}
+theorem Value.eq_botOpt_of_eraseCyclicSets {v : Value} {τ : BC.Ty} {c : Option Value}
     (h : v.eraseCyclicSets = (Value.bot c τ).eraseCyclicSets) : ∃ c', v = .bot c' τ := by
   cases c with
   | none => exact ⟨none, Value.eq_botNone_of_eraseCyclicSets h⟩
@@ -190,7 +206,9 @@ theorem Value.anchorsHidden_eraseCyclicSets :
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Values.anchorsHidden_eraseCyclicSets vs]
   | .bot (some v) _ => by simp only [Value.eraseCyclicSets, Value.AnchorsHidden]
   | .cyclicMutLoan .. | .cyclicResBorrow .. | .bot none _ | .lit .. | .mutLoan .. | .shrBorrow ..
-  | .deadMutBorrow .. | .deadShrBorrow .. | .resBorrow .. | .fnPtr .. => by
+  | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .resBorrow .. | .fnPtr .. => by
+      simp only [Value.eraseCyclicSets, Value.AnchorsHidden]
+  | .deadMutBorrow _ _ _ _ _ (some _) | .deadShrBorrow _ _ _ (some _) => by
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden]
 
 theorem Values.anchorsHidden_eraseCyclicSets :
@@ -230,9 +248,15 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
   | deadMutBorrow hv hf =>
       intro v' he
       subst hv
-      obtain rfl := Value.eq_deadMutBorrow_of_eraseCyclicSets
-        (by simpa only [Value.eraseCyclicSets] using he)
-      exact .deadMutBorrow rfl hf
+      cases ‹Option Value› with
+      | none =>
+          obtain rfl := Value.eq_deadMutBorrow_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadMutBorrow rfl hf
+      | some c =>
+          obtain ⟨u, rfl, -⟩ := Value.eq_deadMutBorrowSome_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadMutBorrow rfl hf
   | mutLoan hv hf =>
       intro v' he
       subst hv
@@ -275,9 +299,15 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
   | deadShrBorrow hv =>
       intro v' he
       subst hv
-      obtain rfl := Value.eq_deadShrBorrow_of_eraseCyclicSets
-        (by simpa only [Value.eraseCyclicSets] using he)
-      exact .deadShrBorrow rfl
+      cases ‹Option Value› with
+      | none =>
+          obtain rfl := Value.eq_deadShrBorrow_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadShrBorrow rfl
+      | some c =>
+          obtain ⟨u, rfl, -⟩ := Value.eq_deadShrBorrowSome_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadShrBorrow rfl
   | resBorrow hv hf =>
       intro v' he
       subst hv
@@ -343,14 +373,14 @@ theorem Forgettable.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     Forgettable D Δ Γ Α inside v' :=
   Forgettable.of_eraseCyclicSets_aux h v' he
 
-theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.Value}
+theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.Ty}
     (h : CompatType D v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     CompatType D v' τ := by
   unfold CompatType at h ⊢
   rwa [Value.toBC_eq_of_eraseCyclicSets he]
 
 theorem HasType.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {v v' : Value} {τ : BC.Ty}
     (h : HasType D Δ Γ Α v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     HasType D Δ Γ Α v' τ := by
   unfold HasType at h ⊢
@@ -359,7 +389,7 @@ theorem HasType.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 /-! ### Shared subtyping ignores stored cyclic sets -/
 
 private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ) :
+    {Γ : LftCtx} {v : Value} {τ : BC.Ty} (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets → SharedSubtypeVT D Δ Γ v' τ := by
   induction h with
   | lit hv hτ hs =>
@@ -420,19 +450,31 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       intro v' he
       subst hv
-      obtain rfl := Value.eq_deadMutBorrow_of_eraseCyclicSets
-        (by simpa only [Value.eraseCyclicSets] using he)
-      exact .deadMutBorrow rfl hτ hα hpromise hcurrent
+      cases ‹Option Value› with
+      | none =>
+          obtain rfl := Value.eq_deadMutBorrow_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadMutBorrow rfl hτ hα hpromise hcurrent
+      | some c =>
+          obtain ⟨u, rfl, -⟩ := Value.eq_deadMutBorrowSome_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadMutBorrow rfl hτ hα hpromise hcurrent
   | shrBorrow hv hτ hα hshared =>
       intro v' he
       subst hv
       exact .shrBorrow (Value.eq_shrBorrow_of_eraseCyclicSets he) hτ hα hshared
-  | deadShrBorrow hv hτ hα hshared =>
+  | @deadShrBorrow _ _ _ _ _ _ _ _ v? hv hτ hα hshared =>
       intro v' he
       subst hv
-      obtain rfl := Value.eq_deadShrBorrow_of_eraseCyclicSets
-        (by simpa only [Value.eraseCyclicSets] using he)
-      exact .deadShrBorrow rfl hτ hα hshared
+      cases ‹Option Value› with
+      | none =>
+          obtain rfl := Value.eq_deadShrBorrow_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadShrBorrow rfl hτ hα hshared
+      | some c =>
+          obtain ⟨u, rfl, -⟩ := Value.eq_deadShrBorrowSome_of_eraseCyclicSets
+            (by simpa only [Value.eraseCyclicSets] using he)
+          exact .deadShrBorrow rfl hτ hα hshared
   | mutLoan hv hα hmem hshared =>
       intro v' he
       subst hv
@@ -524,6 +566,22 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
   | bot hτ hcompat =>
       intro v' he
       exact .bot hτ (hcompat.of_eraseCyclicSets he)
+  | deadMutBorrowEnter hv _ ih =>
+      intro v' he
+      subst hv
+      obtain ⟨u, rfl, hu⟩ := Value.eq_deadMutBorrowSome_of_eraseCyclicSets he
+      exact .deadMutBorrowEnter rfl (ih _ hu)
+  | deadShrBorrowEnter hv _ ih =>
+      intro v' he
+      subst hv
+      obtain ⟨u, rfl, hu⟩ := Value.eq_deadShrBorrowSome_of_eraseCyclicSets he
+      exact .deadShrBorrowEnter rfl (ih _ hu)
+  | mutBorrowDeadRight hτ hd hcompat =>
+      intro v' he
+      exact .mutBorrowDeadRight hτ hd (hcompat.of_eraseCyclicSets he)
+  | shrBorrowDeadRight hτ hd hcompat =>
+      intro v' he
+      exact .shrBorrowDeadRight hτ hd (hcompat.of_eraseCyclicSets he)
   | shrLoanLeft hv _ ih =>
       intro v' he
       subst hv
@@ -547,7 +605,7 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
       obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
       exact .adt rfl hτ hd hlenα hlenτ hcompat hm hη hfield (by omega)
-        (fun k hk hk' => ih k (by omega) hk' _ (hget k hk (by omega)))
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
   | folded hv hne hs =>
       intro v' he
       subst hv
@@ -566,7 +624,7 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
 /-- Shared subtyping of an LLBCα value only depends on it up to the stored cyclic
     sets. -/
 theorem SharedSubtypeVT.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v v' : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
+    {v v' : Value} {τ : BC.Ty} (h : SharedSubtypeVT D Δ Γ v τ)
     (he : v'.eraseCyclicSets = v.eraseCyclicSets) : SharedSubtypeVT D Δ Γ v' τ :=
   SharedSubtypeVT.of_eraseCyclicSets_aux h v' he
 
@@ -578,24 +636,24 @@ theorem SharedSubtypeVT.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     index `Value.alphaAt` reaches at that anchor in `v`. -/
 def Value.EnlargeHyps (Γ : LftCtx) (Α : BC.LftSet) (v v' : Value) : Prop :=
   (∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
     Read v P (.cyclicMutLoan vis ℓ A α τ_f τs) →
     Read v' P (.cyclicMutLoan vis ℓ A' α τ_f τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
       ∃ x ∈ Value.alphaAt Γ Α v P, LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) ∧
   (∀ {P : PathElems} {ℓ : LoanId} {A A' : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c c' : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c c' : Value},
     Read v P (.cyclicMutBorrow ℓ A β τ_p_0 τ_p τ_c_0 τ_c c) →
     Read v' P (.cyclicMutBorrow ℓ A' β τ_p_0 τ_p τ_c_0 τ_c c') → A ⊆ A') ∧
   (∀ {P : PathElems} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty},
     Read v P (.cyclicResBorrow ℓ A β₀ β τ_f_0 τ_f τ_p τs) →
     Read v' P (.cyclicResBorrow ℓ A' β₀ β τ_f_0 τ_f τ_p τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
       ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Value.alphaAt Γ Α v P),
         LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) ∧
   (∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {c c' : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {c c' : Value},
     Read v P (.cyclicResLoan vis ℓ A β₀ β τ_f τs c) →
     Read v' P (.cyclicResLoan vis ℓ A' β₀ β τ_f τs c') → A ⊆ A')
 
@@ -681,10 +739,22 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         obtain ⟨hle, hcompat, hpin, hwfc, hbc⟩ := hwf
         exact ⟨hle, hcompat.of_eraseCyclicSets hu, hpin,
           ih hcs hwfc hu (hh.child (e := .deref) rfl rfl (fun _ => rfl)), hbc⟩
-    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-        simp only [Value.eraseCyclicSets] at he
-        rw [Value.eq_deadMutBorrow_of_eraseCyclicSets he]
-        exact hwf
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c oc =>
+        cases oc with
+        | none =>
+            simp only [Value.eraseCyclicSets] at he
+            rw [Value.eq_deadMutBorrow_of_eraseCyclicSets he]
+            exact hwf
+        | some c =>
+            simp only [Value.eraseCyclicSets] at he
+            obtain ⟨u, rfl, hu⟩ := Value.eq_deadMutBorrowSome_of_eraseCyclicSets he
+            have hcs : sizeOf c < n := by
+              simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+              omega
+            obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hforget, hcompat, hwfc⟩ := hwf
+            exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hforget.of_eraseCyclicSets hu,
+              hcompat.of_eraseCyclicSets hu,
+              ih hcs hwfc hu (hh.child (e := .bot) rfl rfl (fun _ => rfl))⟩
     | cyclicMutLoan vis ℓ A α τ_f τs =>
         simp only [Value.eraseCyclicSets] at he
         obtain ⟨A', rfl⟩ := Value.eq_cyclicMutLoan_of_eraseCyclicSets he
@@ -740,10 +810,22 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         simp only [Value.eraseCyclicSets] at he
         rw [Value.eq_shrBorrow_of_eraseCyclicSets he]
         exact hwf
-    | deadShrBorrow α τ₀ τ =>
-        simp only [Value.eraseCyclicSets] at he
-        rw [Value.eq_deadShrBorrow_of_eraseCyclicSets he]
-        exact hwf
+    | deadShrBorrow α τ₀ τ oc =>
+        cases oc with
+        | none =>
+            simp only [Value.eraseCyclicSets] at he
+            rw [Value.eq_deadShrBorrow_of_eraseCyclicSets he]
+            exact hwf
+        | some c =>
+            simp only [Value.eraseCyclicSets] at he
+            obtain ⟨u, rfl, hu⟩ := Value.eq_deadShrBorrowSome_of_eraseCyclicSets he
+            have hcs : sizeOf c < n := by
+              simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+              omega
+            obtain ⟨h₁, h₂, h₃, h₄, hforget, hcompat, hwfc⟩ := hwf
+            exact ⟨h₁, h₂, h₃, h₄, hforget.of_eraseCyclicSets hu,
+              hcompat.of_eraseCyclicSets hu,
+              ih hcs hwfc hu (hh.child (e := .bot) rfl rfl (fun _ => rfl))⟩
     | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
         simp only [Value.eraseCyclicSets] at he
         rw [Value.eq_resBorrow_of_eraseCyclicSets he]
@@ -858,11 +940,11 @@ theorem Value.WellFormed.enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     contain those stored at the same paths in `Ω`. -/
 def Env.CyclicSetsGrow (Ω Ω' : Env) : Prop :=
   (∀ {π : Path} {ℓ : LoanId} {A A' : BC.LftSet} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c c' : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {c c' : Value},
     EnvRead Ω π (.cyclicMutBorrow ℓ A β τ_p_0 τ_p τ_c_0 τ_c c) →
     EnvRead Ω' π (.cyclicMutBorrow ℓ A' β τ_p_0 τ_p τ_c_0 τ_c c') → A ⊆ A') ∧
   (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {c c' : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {c c' : Value},
     EnvRead Ω π (.cyclicResLoan vis ℓ A β₀ β τ_f τs c) →
     EnvRead Ω' π (.cyclicResLoan vis ℓ A' β₀ β τ_f τs c') → A ⊆ A')
 
@@ -874,13 +956,13 @@ def Env.CyclicSetsGrow (Ω Ω' : Env) : Prop :=
     new members only and in its live form. -/
 def Env.EnlargeCovered (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
     EnvRead Ω π (.cyclicMutLoan vis ℓ A α τ_f τs) →
     EnvRead Ω' π (.cyclicMutLoan vis ℓ A' α τ_f τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
       ∃ x ∈ Ω.alphaAt Γ π, LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) ∧
   (∀ {π : Path} {ℓ : LoanId} {A A' : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty},
     EnvRead Ω π (.cyclicResBorrow ℓ A β₀ β τ_f_0 τ_f τ_p τs) →
     EnvRead Ω' π (.cyclicResBorrow ℓ A' β₀ β τ_f_0 τ_f τ_p τs) →
     ∀ γ, some γ ∈ A' → some γ ∈ A ∨
@@ -894,8 +976,8 @@ theorem Env.EnlargeCovered.mono {Ξ Ξ' : LftCtx} {Ω Ω' : Env} (h : BC.Ctx.Le 
   have hsub : Ξ.live ⊆ Ξ'.live := fun x hx => (hl x).1 hx
   have hdead : ∀ {x : Option Lifetime}, ¬ LftDead Ξ x → ¬ LftDead Ξ' x := fun hnd hd => hnd (by
     cases hd with
-    | empty => exact .empty
-    | mem hn => exact .mem fun hx => hn ((hl _).1 hx))
+    | emptyDead hdeq => cases hdeq; exact .emptyDead rfl
+    | dead hdeq hn => cases hdeq; exact .dead rfl fun hx => hn ((hl _).1 hx))
   refine ⟨fun hr hr' γ hγ => (hc.1 hr hr' γ hγ).imp_right ?_,
     fun hr hr' γ hγ => (hc.2 hr hr' γ hγ).imp_right ?_⟩
   · rintro ⟨x, hx, hle, hnd⟩
@@ -911,7 +993,7 @@ def LftSet.CoversExtend (Γ : LftCtx) (X : List Lifetime) (Α Α' : BC.LftSet) :
 
 theorem LftSet.CoversExtend.self {Γ : LftCtx} {X : List Lifetime} (Α : BC.LftSet) :
     LftSet.CoversExtend Γ X Α Α := fun γ hγ hl =>
-  ⟨some γ, hγ, LftLe.refl rfl,
+  ⟨some γ, hγ, LftLe.reflOld rfl,
     fun hd => hd.not_live ((BC.LftCtx.extend_nil_live Γ X γ).2 (Or.inl hl))⟩
 
 theorem LftSet.CoversExtend.filterLe {Γ : LftCtx} {X : List Lifetime}
@@ -928,14 +1010,14 @@ theorem LftSet.CoversExtend.filterLe {Γ : LftCtx} {X : List Lifetime}
   obtain ⟨b, rfl, hb⟩ := hgβ.live_right g rfl hl
   obtain ⟨x, hx, hbx, hxd⟩ := h b hβ hb
   refine ⟨some g, BC.LftSet.mem_filterLe.mpr ⟨hlH, BC.LftLe.extend_nil hX hle hlX, x, hx,
-    LftLe.trans (BC.LftLe.extend_nil hX hgβ hlX) hbx⟩, LftLe.refl rfl, fun hd => hd.not_live hlH⟩
+    LftLe.trans (BC.LftLe.extend_nil hX hgβ hlX) hbx⟩, LftLe.reflOld rfl, fun hd => hd.not_live hlH⟩
 
 theorem LftSet.CoversExtend.insert {Γ : LftCtx} {X : List Lifetime} {Α Α' : BC.LftSet}
     (h : LftSet.CoversExtend Γ X Α Α') (α : Option Lifetime) :
     LftSet.CoversExtend Γ X (Insert.insert α Α) (Insert.insert α Α') := by
   intro g hg hl
   rcases Finset.mem_insert.mp hg with rfl | hg
-  · exact ⟨some g, Finset.mem_insert_self _ _, LftLe.refl rfl,
+  · exact ⟨some g, Finset.mem_insert_self _ _, LftLe.reflOld rfl,
       fun hd => hd.not_live ((BC.LftCtx.extend_nil_live Γ X g).2 (Or.inl hl))⟩
   · obtain ⟨x, hx, hle, hd⟩ := h g hg hl
     exact ⟨x, Finset.mem_insert_of_mem hx, hle, hd⟩
@@ -965,29 +1047,33 @@ theorem Value.alphaAt_coversExtend {Γ : LftCtx} {X : List Lifetime}
   case case8 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
   case case9 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
   case case10 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
-  case case11 α₀ _ _ _ _ _ _ _ _ _ ih =>
+  case case11 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
+  case case12 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
+  case case13 α₀ _ _ _ _ _ _ _ _ _ ih =>
     intro Α' h
     simpa only [Value.alphaAt] using ih _ (h.filterLe hX α₀)
-  case case12 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
-  case case13 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
-  case case14 Α_c _ _ _ _ _ _ ih =>
+  case case14 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
+  case case15 ih => intro Α' h; simpa only [Value.alphaAt] using ih Α' h
+  case case16 Α_c _ _ _ _ _ _ ih =>
     intro Α' _
     simpa only [Value.alphaAt] using ih _ (LftSet.CoversExtend.self Α_c)
-  case case15 Α vis _ α _ _ ih =>
+  case case17 Α vis _ α _ _ ih =>
     intro Α' h
     simp only [Value.alphaAt]
     cases vis with
     | true => simpa using ih _ (h.insert α)
     | false => simpa using ih _ h
-  case case16 hv ih => intro Α' h; simpa only [Value.alphaAt, hv] using ih Α' h
-  case case17 hv => intro Α' h; simpa only [Value.alphaAt, hv] using h
   case case18 hv ih => intro Α' h; simpa only [Value.alphaAt, hv] using ih Α' h
   case case19 hv => intro Α' h; simpa only [Value.alphaAt, hv] using h
-  case case20 =>
-    rename_i P Α v h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
+  case case20 hv ih => intro Α' h; simpa only [Value.alphaAt, hv] using ih Α' h
+  case case21 hv => intro Α' h; simpa only [Value.alphaAt, hv] using h
+  case case22 =>
+    rename_i P Α v h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇ h₁₈ h₁₉
     intro Α' h
-    rw [Value.alphaAt.eq_18 Γ Α v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇,
-      Value.alphaAt.eq_18 _ Α' v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇]
+    rw [Value.alphaAt.eq_20 Γ Α v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
+        h₁₈ h₁₉,
+      Value.alphaAt.eq_20 _ Α' v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
+        h₁₈ h₁₉]
     exact h
 
 theorem Env.alphaAt_coversExtend {Γ : LftCtx} {X : List Lifetime}
@@ -1273,7 +1359,7 @@ theorem Value.eraseCyclicSets_eraseHidden :
     ∀ v : Value, v.eraseHiddenLoanLifetimes.eraseCyclicSets =
       v.eraseCyclicSets.eraseHiddenLoanLifetimes
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
-  | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
+  | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none
   | .bot none _ | .fnPtr .. => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets]
   | .var _ v => by
@@ -1318,7 +1404,7 @@ theorem Value.eraseCyclicSets_eraseHidden :
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Values.eraseCyclicSets_eraseHidden vs]
-  | .bot (some v) _ => by
+  | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Value.eraseCyclicSets_eraseHidden v]
   | .ifThenElse _ _ v _ _ => by
@@ -1405,7 +1491,8 @@ mutual
 /-- Erasing the stored cyclic sets keeps the initial lifetimes. -/
 theorem Value.initLfts_eraseCyclicSets :
     ∀ v : Value, v.eraseCyclicSets.initLfts = v.initLfts
-  | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow .. | .deadShrBorrow ..
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none
+  | .deadMutBorrow _ _ _ _ _ (some _) | .deadShrBorrow _ _ _ (some _)
   | .resBorrow .. | .bot none _ | .fnPtr .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
   | .pinnedMutBorrow .. | .virtualMutLoan .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .activatedResLoan .. | .cyclicResLoan .. | .var .. | .bot (some _) _ => rfl
@@ -1530,7 +1617,7 @@ variable {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
 /-- The facts a direct EnlargeCyclicSets-Mutable step provides. -/
 theorem DirectEnlargeCyclicSets.mutable_facts {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
     (hsub : Α_c ⊆ Α'_c)
@@ -1600,7 +1687,7 @@ theorem DirectEnlargeCyclicSets.mutable_facts {π_b π_l : Path} {vis : Bool} {�
 /-- The facts a direct EnlargeCyclicSets-Reserved step provides. -/
 theorem DirectEnlargeCyclicSets.reserved_facts {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
     (hsub : Α_c ⊆ Α'_c)
@@ -1694,7 +1781,7 @@ theorem DirectEnlargeCyclicSets.allValidLifetimes (h : DirectEnlargeCyclicSets �
         exact Value.AllValidLifetimes.read (hal₂ (b, _) hmem) hinner
   cases h with
   | mutable hb hl _ hvalid hwb hwl =>
-      replace hvalid := fun γ hγ => BC.LftLiveOpt.hctx_iff.mp (hvalid γ hγ)
+      replace hvalid := fun γ hγ => BC.LftValid.hctx_iff.mp (hvalid γ hγ)
       obtain ⟨hβ, -, hτp, hτc, hvc⟩ := hread hal hb
       have hal₁ := Env.AllValidLifetimes.envWrite hal hwb
         ⟨hβ, hvalid, hτp, hτc, hvc⟩
@@ -1702,7 +1789,7 @@ theorem DirectEnlargeCyclicSets.allValidLifetimes (h : DirectEnlargeCyclicSets �
       exact Env.AllValidLifetimes.envWrite hal₁ hwl
         ⟨hα, hvalid, hτf, hτs⟩
   | reserved hl hb _ hvalid hwl hwb =>
-      replace hvalid := fun γ hγ => BC.LftLiveOpt.hctx_iff.mp (hvalid γ hγ)
+      replace hvalid := fun γ hγ => BC.LftValid.hctx_iff.mp (hvalid γ hγ)
       obtain ⟨hβ₀, hβ, -, hvc, hτf, hτs⟩ := hread hal hl
       have hal₁ := Env.AllValidLifetimes.envWrite hal hwl
         ⟨hβ₀, hβ, hvalid, hvc, hτf, hτs⟩
@@ -1786,7 +1873,7 @@ theorem Env.PinnedLinks.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     the erased values. -/
 theorem Env.CyclicSetsEq.bcHeaderAt {D : BC.DeclCtx} {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
     (hbc : ∀ {u w : Value}, u.eraseCyclicSets = w.eraseCyclicSets → w.toBC = u.toBC)
-    {π : Path} {β : Option Lifetime} {P C : BC.Value} (h : Ω.BCHeaderAt D π β P C) :
+    {π : Path} {β : Option Lifetime} {P C : BC.Ty} (h : Ω.BCHeaderAt D π β P C) :
     Ω'.BCHeaderAt D π β P C := by
   have hbind : ∀ (i : Nat) (b : BC.Binder) (v : Value), Ω.bindings[i]? = some (b, v) →
       ∃ v', Ω'.bindings[i]? = some (b, v') ∧ v.eraseCyclicSets = v'.eraseCyclicSets := by
@@ -1853,6 +1940,10 @@ theorem Env.FrozenKillStepsV1.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
     | _ => simp [Value.eraseCyclicSets] at hex
   obtain ⟨hn, hs⟩ := h π_b ℓ α₀ α τ_p_0 τ_p u
     ⟨hv, fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis), hcond, hfold₀⟩
@@ -1872,6 +1963,10 @@ theorem Env.FrozenKillStepsV1.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {
         rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
         exact hvυ
     | bot o τ =>
+        cases o with
+        | none => simp [Value.eraseCyclicSets] at hex
+        | some u₀ => simp [Value.eraseCyclicSets] at hex
+    | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
         cases o with
         | none => simp [Value.eraseCyclicSets] at hex
         | some u₀ => simp [Value.eraseCyclicSets] at hex
@@ -1897,8 +1992,16 @@ theorem Value.revealableChildAt_eraseCyclicSets (v : Value) (e : PathElem) :
       cases o with
       | none => simp [Value.eraseCyclicSets, Value.revealableChildAt, Value.upToFoldedChildAt]
       | some => simp [Value.eraseCyclicSets, Value.revealableChildAt, Value.upToFoldedChildAt]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ v? | deadShrBorrow _ _ _ v? =>
+      cases v? with
+      | none =>
+          simp only [Value.revealableChildAt]
+          exact Value.upToFoldedChildAt_eraseCyclicSets _ e
+      | some =>
+          simp only [Value.revealableChildAt]
+          exact Value.upToFoldedChildAt_eraseCyclicSets _ e
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
     | fnPtr | ifThenElse =>
       simp only [Value.revealableChildAt]
@@ -1965,6 +2068,10 @@ theorem Env.FrozenKillStepsHeld2.of_cyclicSetsEq_nil {D : BC.DeclCtx} {Δ : TyVa
           cases o with
           | none => simp [Value.eraseCyclicSets] at hex
           | some u₀ => simp [Value.eraseCyclicSets] at hex
+      | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+          cases o with
+          | none => simp [Value.eraseCyclicSets] at hex
+          | some u₀ => simp [Value.eraseCyclicSets] at hex
       | _ => simp [Value.eraseCyclicSets] at hex
     · rintro (hl | hl | ⟨hh, hl | hl⟩)
       · left
@@ -1983,6 +2090,10 @@ theorem Env.FrozenKillStepsHeld2.of_cyclicSetsEq_nil {D : BC.DeclCtx} {Δ : TyVa
             rw [← Value.visibleAlong_eraseCyclicSets, he', Value.visibleAlong_eraseCyclicSets]
             exact hvυ
         | bot o τ =>
+            cases o with
+            | none => simp [Value.eraseCyclicSets] at hex
+            | some u₀ => simp [Value.eraseCyclicSets] at hex
+        | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
             cases o with
             | none => simp [Value.eraseCyclicSets] at hex
             | some u₀ => simp [Value.eraseCyclicSets] at hex
@@ -2034,8 +2145,14 @@ theorem Value.forgetSourceAt_eraseCyclicSets_none (v : Value) (e : PathElem) :
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.eraseCyclicSets, Value.forgetSourceAt]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ v? | deadShrBorrow _ _ _ v? =>
+      cases v? with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp [Value.forgetSourceAt]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
     | adt | fnPtr | ifThenElse =>
       cases e with
@@ -2176,7 +2293,8 @@ theorem Env.HiddenPinned2.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
     | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
-        simp only [Value.eraseCyclicSets, reduceCtorEq] at he
+        simp only [Value.eraseCyclicSets, Value.eraseCyclicSets_deadMutBorrow,
+          Value.eraseCyclicSets_deadShrBorrow, reduceCtorEq] at he
   | mutBorrow =>
       simp only [Value.eraseCyclicSets] at he
       rename_i ℓ' α₀' α' τ₀' τ' w'
@@ -2190,7 +2308,7 @@ theorem Env.HiddenPinned2.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
 
 /-- A fold read along `Env.CyclicSetsEq` reads a fold with the same metadata. -/
 private theorem Env.CyclicSetsEq.read_adt {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω') {π : Path}
-    {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Value}
+    {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : EnvRead Ω π (.adt T n cons hdr τs vs ηs ζ φ)) :
     ∃ vs', EnvRead Ω' π (.adt T n cons hdr τs vs' ηs ζ φ) := by
@@ -2228,7 +2346,7 @@ private theorem Env.CyclicSetsEq.frz_eq {Ω Ω' : Env} (heq : Env.CyclicSetsEq �
 /-- A dead plain mutable borrow read along `Env.CyclicSetsEq` (from `Ω'` back to `Ω`): the same
     borrow, with a current value equal up to cyclic sets. -/
 private theorem Env.CyclicSetsEq.read_deadMB {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     ∃ w₀, EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w₀) ∧
       w.eraseCyclicSets = w₀.eraseCyclicSets := by
@@ -2240,7 +2358,7 @@ private theorem Env.CyclicSetsEq.read_deadMB {Ω Ω' : Env} (heq : Env.CyclicSet
 /-- A mutable borrow of any view read along `Env.CyclicSetsEq` (from `Ω'` back to `Ω`): the same
     borrow, with a current value equal up to cyclic sets. -/
 private theorem Env.CyclicSetsEq.read_MB {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ w₀, EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧
       w.eraseCyclicSets = w₀.eraseCyclicSets := by
@@ -2272,7 +2390,7 @@ theorem Env.FksViewKillProt.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     Env.FksViewKillProt D Δ Γ Ω' := by
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
   obtain ⟨w₀, hr₀, hw⟩ := heq.read_MB hr
-  have hP : Env.prot (Γ.killSet {a}) Ω' = Env.prot (Γ.killSet {a}) Ω :=
+  have hP : Env.prot (Γ.kill {a}) Ω' = Env.prot (Γ.kill {a}) Ω :=
     Env.prot_congr rfl heq.hidden (by simp only [Env.anchors, heq.folds])
   rw [hP] at hp
   rw [heq.hidden] at hh ha
@@ -2346,7 +2464,7 @@ theorem Env.DeadForms.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       simp only [Prod.mk.injEq] at he
       obtain ⟨rfl, -⟩ := he
       exact ⟨x, root, hroot⟩
-  have hE₀ : BC.Endable D Δ.toBC Γ' Ω.toBC := by
+  have hE₀ : BC.Env.Endable D Δ.toBC Γ' Ω.toBC := by
     rwa [heq.toBC]
   change HasType D Δ (Env.hctx Γ' Ω') ∅ w τ_p
   rw [(heq.hctx Γ')]
@@ -2457,10 +2575,11 @@ theorem DirectEnlargeCyclicSets.preserves_wellFormedAndLive {D : BC.DeclCtx}
 
 /-- A set of lifetimes valid in `Γ` is valid in `Γ^Ω`. -/
 private theorem liveOpt_extend {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet}
-    (h : ∀ γ ∈ Α, BC.LftLiveOpt Γ γ) : ∀ γ ∈ Α, BC.LftLiveOpt (Env.hctx Γ Ω) γ := by
+    (h : ∀ γ ∈ Α, BC.LftValid Γ γ) : ∀ γ ∈ Α, BC.LftValid (Env.hctx Γ Ω) γ := by
   rintro (_ | γ) hγ
-  · trivial
-  · exact BC.LftLiveOpt.hctx_iff.mpr ((BC.LftCtx.extend_nil_live Γ _ γ).2 (Or.inl (h _ hγ)))
+  · exact Or.inl rfl
+  · exact BC.LftValid.hctx_iff.mpr (BC.LftValid_some.mpr
+      ((BC.LftCtx.extend_nil_live Γ _ γ).2 (Or.inl (BC.LftValid_some.mp (h _ hγ)))))
 
 /-- EnlargeCyclicSets-Mutable preserves the simulation invariant when every new
     member of the pair's set is covered at the cyclic mutable loan (the anchor),
@@ -2469,10 +2588,10 @@ private theorem liveOpt_extend {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet}
 theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariant {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt Γ γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid Γ γ)
     (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2483,7 +2602,8 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariant {D : BC.DeclCtx}
   exact (DirectEnlargeCyclicSets.mutable hb hl hsub (liveOpt_extend hvalid) hwb
     hwl).preserves_simInvariant hinv
     ((DirectEnlargeCyclicSets.mutable_facts hb hl hsub hwb hwl).2 fun γ hγ hn =>
-      (Env.alphaAt_coversExtend hX Ω π_l).cover hX (hvalid _ hγ) (hcov γ hγ hn))
+      (Env.alphaAt_coversExtend hX Ω π_l).cover hX (BC.LftValid_some.mp (hvalid _ hγ))
+        (hcov γ hγ hn))
 
 /-- EnlargeCyclicSets-Reserved preserves the simulation invariant when every new
     member of the pair's set is covered at the cyclic reserved borrow (the anchor),
@@ -2493,10 +2613,10 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariant {D : BC.DeclCtx}
 theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariant {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt Γ γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid Γ γ)
     (hwl : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2508,7 +2628,8 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariant {D : BC.DeclCtx}
   exact (DirectEnlargeCyclicSets.reserved hl hb hsub (liveOpt_extend hvalid) hwl
     hwb).preserves_simInvariant hinv
     ((DirectEnlargeCyclicSets.reserved_facts hl hb hsub hwl hwb).2 fun γ hγ hn =>
-      ((Env.alphaAt_coversExtend hX Ω π_b).filterLe hX β₀).cover hX (hvalid _ hγ)
+      ((Env.alphaAt_coversExtend hX Ω π_b).filterLe hX β₀).cover hX
+        (BC.LftValid_some.mp (hvalid _ hγ))
         (hcov γ hγ hn))
 
 /-- `DirectEnlargeCyclicSets.mutable_preserves_simInvariant` with the coverage in
@@ -2516,10 +2637,10 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariant {D : BC.DeclCtx}
 theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantH {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt (Γ.extend Ω.hidden []) γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid (Γ.extend Ω.hidden []) γ)
     (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2527,7 +2648,7 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantH {D : BC.DeclCtx}
       ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π_l, LftLe (Γ.extend Ω.hidden []) (some γ) x ∧
         ¬ LftDead (Γ.extend Ω.hidden []) x) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
-  (DirectEnlargeCyclicSets.mutable hb hl hsub (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ))
+  (DirectEnlargeCyclicSets.mutable hb hl hsub (fun γ hγ => BC.LftValid.hctx_iff.mpr (hvalid γ hγ))
     hwb hwl).preserves_simInvariant hinv
     ((DirectEnlargeCyclicSets.mutable_facts hb hl hsub hwb hwl).2 hcov)
 
@@ -2536,10 +2657,10 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantH {D : BC.DeclCtx}
 theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantH {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt (Γ.extend Ω.hidden []) γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid (Γ.extend Ω.hidden []) γ)
     (hwl : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2548,7 +2669,7 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantH {D : BC.DeclCtx
           (Ω.alphaAt (Γ.extend Ω.hidden []) π_b),
         LftLe (Γ.extend Ω.hidden []) (some γ) x ∧ ¬ LftDead (Γ.extend Ω.hidden []) x) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
-  (DirectEnlargeCyclicSets.reserved hl hb hsub (fun γ hγ => BC.LftLiveOpt.hctx_iff.mpr (hvalid γ hγ))
+  (DirectEnlargeCyclicSets.reserved hl hb hsub (fun γ hγ => BC.LftValid.hctx_iff.mpr (hvalid γ hγ))
     hwl hwb).preserves_simInvariant hinv
     ((DirectEnlargeCyclicSets.reserved_facts hl hb hsub hwl hwb).2 hcov)
 
@@ -2557,10 +2678,10 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantH {D : BC.DeclCtx
 theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantW {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Ty} {τ_s : List BC.Ty} {v_c : Value}
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt (Env.hctx Γ Ω) γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid (Env.hctx Γ Ω) γ)
     (hwb : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α'_c β τ_p_0 τ_p τ_c_0 τ_c v_c) Ω₁)
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2577,10 +2698,10 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantW {D : BC.DeclCtx}
 theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantW {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {vis : Bool}
     {ℓ : LoanId} {Α_c Α'_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime}
-    {τ_f τ_b_0 τ_b τ_p : BC.Value} {τ_s τ'_s : List BC.Value} {v_c : Value}
+    {τ_f τ_b_0 τ_b τ_p : BC.Ty} {τ_s τ'_s : List BC.Ty} {v_c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
-    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftLiveOpt (Env.hctx Γ Ω) γ)
+    (hsub : Α_c ⊆ Α'_c) (hvalid : ∀ γ ∈ Α'_c, BC.LftValid (Env.hctx Γ Ω) γ)
     (hwl : EnvWrite Ω π_l (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.cyclicResBorrow ℓ Α'_c β₀ β_b τ_b_0 τ_b τ_p τ'_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

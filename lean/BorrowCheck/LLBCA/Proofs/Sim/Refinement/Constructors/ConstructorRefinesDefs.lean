@@ -14,7 +14,7 @@ namespace BorrowCheck.BC
     their other metadata and the remaining opaque forms stay fixed. A folded
     ADT is refined only to a constructor without existential lifetimes, as
     Eval-Match-Adt does when it instantiates none. -/
-def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
+def ConstructorRefines (D : DeclCtx) (old new : Ty) : Prop :=
   match old, new with
   | .box σ, .box η => ConstructorRefines D σ η
   | .mutBorrow (some α) promise σ, .mutBorrow (some β) promise' η =>
@@ -33,9 +33,9 @@ def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
   | .adt T αs τs, .cons U n υs ηs =>
       U = T ∧ υs = τs ∧ ∃ T_d, D.HasTypeDecl T T_d ∧
       n < T_d.constructors.length ∧ T_d.ctorExists n = [] ∧
-      (T_d.fieldTypes n (αs.map LftVar.toFree?) τs []).length = ηs.length ∧
-      ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n (αs.map LftVar.toFree?) τs []).length),
-        ConstructorRefines D (T_d.fieldTypes n (αs.map LftVar.toFree?) τs [])[i] ηs[i]
+      (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length = ηs.length ∧
+      ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length),
+        ConstructorRefines D (T_d.fieldTypes n (αs.map LftVar.toFree?) τs)[i] ηs[i]
   | .resLoan α p c none f, .resLoan α' p' c' none f' =>
       α' = α ∧ p' = p ∧ c' = c ∧ ConstructorRefines D f f'
   | .resBorrow α p (some β) f, .resBorrow α' p' (some β') f' =>

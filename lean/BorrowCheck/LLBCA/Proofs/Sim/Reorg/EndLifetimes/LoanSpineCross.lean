@@ -49,14 +49,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     in the clause context `Θ`, for a write of `new` at the path `S` of `w`: its form survives the
     write. -/
 def Value.LoanSpineCrossFact (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : LftCtx) (w : Value)
-    (S : PathElems) (new : Value) (τ : BC.Value) : Prop :=
+    (S : PathElems) (new : Value) (τ : BC.Ty) : Prop :=
   ∀ w', Write w S new w' → HasType D Δ Θ ∅ w τ → HasType D Δ Θ ∅ w' τ
 
 /-- **The general crossing**: if the written node is, at every index, a subtype of the old one
     in `Θ`, every crossed form survives, along any loan spine (`Write.toBC_replaceIn`,
     `BC.SubtypeTF.replaceIn_le`). -/
 theorem Value.LoanSpineCrossFact.of_le {Θ : LftCtx} {w old new : Value} {S : PathElems}
-    {τ : BC.Value} {act : Bool} (hwfσ : w.toBC.WellFormed D Δ.toBC)
+    {τ : BC.Ty} {act : Bool} (hwfσ : w.toBC.WellFormed D Δ.toBC)
     (hS : w.LoanSpineAlong act S) (hr : Read w S old)
     (hleaf : ∀ Α, BC.SubtypeTF D Δ.toBC Θ Α new.toBC old.toBC) :
     Value.LoanSpineCrossFact D Δ Θ w S new τ := by
@@ -67,8 +67,8 @@ theorem Value.LoanSpineCrossFact.of_le {Θ : LftCtx} {w old new : Value} {S : Pa
 /-- **NORM below a crossed borrow, at a view dead in the clause context** (R9.2 (ii) leaf):
     `&∅ mut ≤ &α mut` when `α` is dead in `Θ`. -/
 theorem Value.LoanSpineCrossFact.of_deadView {Θ : LftCtx} {w : Value} {S : PathElems}
-    {τ : BC.Value} {act : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v : Value} (hwfσ : w.toBC.WellFormed D Δ.toBC)
+    {τ : BC.Ty} {act : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {v : Value} (hwfσ : w.toBC.WellFormed D Δ.toBC)
     (hS : w.LoanSpineAlong act S) (hr : Read w S (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hτp : τ_p.WellFormed D Δ.toBC) (hd : BC.LftDead Θ α) :
     Value.LoanSpineCrossFact D Δ Θ w S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v) τ :=
@@ -80,18 +80,24 @@ theorem Value.LoanSpineCrossFact.of_deadView {Θ : LftCtx} {w : Value} {S : Path
     region** (R18.2, "`x` dead or `∅`"; `BC.SubtypeTF.replace_norm_deadRegion`): the promise
     `τ` reads `&β mut (P | C)` at the image of the structural path `S`, `β` dead in `Θ`. -/
 theorem Value.LoanSpineCrossFact.of_deadRegion (hD : D.WellFormed) {Θ : LftCtx} {w : Value}
-    {S : PathElems} {τ : BC.Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v : Value} {β : Option Lifetime} {P C : BC.Value}
+    {S : PathElems} {τ : BC.Ty} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {v : Value} {β : Option Lifetime} {P C : BC.Ty}
     (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.StructAlong S)
     (hr : Read w S (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
-    (hτS : BC.Value.StructAt τ (PathElems.toBCS S) (.mutBorrow β P C)) (hb : BC.LftDead Θ β) :
+    (hτS : BC.Ty.StructAt τ (PathElems.toBCS S) (.mutBorrow β P C)) (hb : BC.LftDead Θ β)
+    (hndr : ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC Θ ∅ w.toBC τ (PathElems.toBCS S))
+    (hodr : BC.SubtypeTF.OnlyDeadRight D Δ.toBC Θ ∅ α β τ_p v.toBC P C →
+      BC.Subtype D Δ.toBC Θ ∅ v.toBC τ_p) :
     Value.LoanSpineCrossFact D Δ Θ w S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v) τ := by
   intro w' hw h
   have hrep := Write.toBC_replaceAt_struct S hS hr hw
   have hσS := Read.structAt_toBC hr hS
   simp only [Value.toBC] at hrep hσS
-  exact (BC.SubtypeTF.replace_norm_deadRegion hσS hwfσ (h.toTransFree hD hwfσ) hτS hb
-    hrep).toSubtype
+  rcases BC.SubtypeTF.replace_norm_deadRegion hD hσS hwfσ (h.toTransFree hD hwfσ) hτS hb hrep
+    with hle | hdra | ⟨hodr', hnpc⟩
+  · exact hle.toSubtype
+  · exact absurd hdra hndr
+  · exact absurd (hodr hodr') hnpc
 
 /-- **R18.2's case split at a structural crossing**, in any clause context `Θ`: the crossed
     promise `τ`, read along the structural path `S` of the crossed content `w` to `M = &α mut`,
@@ -101,28 +107,34 @@ theorem Value.LoanSpineCrossFact.of_deadRegion (hD : D.WellFormed) {Θ : LftCtx}
     * reads there a node that is not a mutable borrow (`⊥`, a reserved borrow); or
     * leaves the structural heads strictly above (a `⊥`, a loan, an ADT header). -/
 theorem HasType.normCross_struct_cases (hD : D.WellFormed) {Θ : LftCtx} {w : Value}
-    {S : PathElems} {τ : BC.Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v : Value}
+    {S : PathElems} {τ : BC.Ty} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {v : Value}
     (h : HasType D Δ Θ ∅ w τ) (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.StructAlong S)
     (hr : Read w S (.mutBorrow ℓ α₀ α τ_p_0 τ_p v)) :
-    (∃ (β : Option Lifetime) (P C : BC.Value),
-        BC.Value.StructAt τ (PathElems.toBCS S) (.mutBorrow β P C) ∧ BC.LftLe Θ β α ∧
-        (BC.LftDead Θ β → Value.LoanSpineCrossFact D Δ Θ w S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v) τ)) ∨
-      (∃ τu, BC.Value.StructAt τ (PathElems.toBCS S) τu ∧
-        ∀ (β : Option Lifetime) (P C : BC.Value), τu ≠ .mutBorrow β P C) ∨
-      (∃ Q₁ e Q₂ τ₁, PathElems.toBCS S = Q₁ ++ e :: Q₂ ∧ BC.Value.StructAt τ Q₁ τ₁ ∧
-        ¬ τ₁.StructHead) := by
+    (∃ (β : Option Lifetime) (P C : BC.Ty),
+        BC.Ty.StructAt τ (PathElems.toBCS S) (.mutBorrow β P C) ∧ BC.LftLe Θ β α ∧
+        (BC.LftDead Θ β →
+          (BC.SubtypeTF.OnlyDeadRight D Δ.toBC Θ ∅ α β τ_p v.toBC P C →
+            BC.Subtype D Δ.toBC Θ ∅ v.toBC τ_p) →
+          Value.LoanSpineCrossFact D Δ Θ w S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v) τ)) ∨
+      (∃ τu, BC.Ty.StructAt τ (PathElems.toBCS S) τu ∧
+        ∀ (β : Option Lifetime) (P C : BC.Ty), τu ≠ .mutBorrow β P C) ∨
+      (∃ Q₁ e Q₂ τ₁, PathElems.toBCS S = Q₁ ++ e :: Q₂ ∧ BC.Ty.StructAt τ Q₁ τ₁ ∧
+        ¬ τ₁.StructHead) ∨
+      BC.SubtypeTF.DeadRightAlong D Δ.toBC Θ ∅ w.toBC τ (PathElems.toBCS S) := by
+  by_cases hndr : BC.SubtypeTF.DeadRightAlong D Δ.toBC Θ ∅ w.toBC τ (PathElems.toBCS S)
+  · exact .inr (.inr (.inr hndr))
   have hσS := Read.structAt_toBC hr hS
   simp only [Value.toBC] at hσS
   rcases BC.SubtypeTF.structPath_inv hσS hwfσ (h.toTransFree hD hwfσ) with
     ⟨τu, hst, hsub, -⟩ | hout
-  · by_cases hmb : ∃ (β : Option Lifetime) (P C : BC.Value), τu = .mutBorrow β P C
+  · by_cases hmb : ∃ (β : Option Lifetime) (P C : BC.Ty), τu = .mutBorrow β P C
     · obtain ⟨β, P, C, rfl⟩ := hmb
-      rw [BC.Value.alphaS_empty] at hsub
+      rw [BC.Ty.alphaS_empty] at hsub
       exact .inl ⟨β, P, C, hst, BC.SubtypeTF.mutBorrow_lftLe hsub,
-        fun hb => Value.LoanSpineCrossFact.of_deadRegion hD hwfσ hS hr hst hb⟩
+        fun hb hodr => Value.LoanSpineCrossFact.of_deadRegion hD hwfσ hS hr hst hb hndr hodr⟩
     · exact .inr (.inl ⟨τu, hst, fun β P C he => hmb ⟨β, P, C, he⟩⟩)
-  · exact .inr (.inr hout)
+  · exact .inr (.inr (by simpa only [or_assoc] using hout))
 
 /-- **R18.2 / R24.3 at a structural crossing, in `Γ^Ω`, for a hidden unprotected view** (the
     NORM targets of the live pass): the crossing is harmless, unless the crossed promise's region
@@ -132,23 +144,28 @@ theorem HasType.normCross_struct_cases (hD : D.WellFormed) {Θ : LftCtx} {w : Va
     head above: R18.1's "`⊥` above" row). A live visible region would protect the view
     (`Env.liveLe_hidden_cases`). -/
 theorem HasType.normCross_struct_hidden (hD : D.WellFormed) {Γ : LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {w : Value} {S : PathElems} {τ : BC.Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    (hhw : Env.HiddenWf Γ Ω) {w : Value} {S : PathElems} {τ : BC.Ty} {ℓ : LoanId}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {v : Value}
     (h : HasType D Δ (Env.hctx Γ Ω) ∅ w τ) (hwfσ : w.toBC.WellFormed D Δ.toBC)
     (hS : w.StructAlong S) (hr : Read w S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p v))
     (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω) :
-    Value.LoanSpineCrossFact D Δ (Env.hctx Γ Ω) w S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v) τ ∨
-      (∃ (ζ : Lifetime) (P C : BC.Value),
-        BC.Value.StructAt τ (PathElems.toBCS S) (.mutBorrow (some ζ) P C) ∧ ζ ∈ Ω.hidden ∧
+    (∃ (β : Option Lifetime) (P C : BC.Ty),
+        BC.Ty.StructAt τ (PathElems.toBCS S) (.mutBorrow β P C) ∧
+        ((BC.SubtypeTF.OnlyDeadRight D Δ.toBC (Env.hctx Γ Ω) ∅ (some a) β τ_p v.toBC P C →
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v.toBC τ_p) →
+          Value.LoanSpineCrossFact D Δ (Env.hctx Γ Ω) w S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v) τ)) ∨
+      (∃ (ζ : Lifetime) (P C : BC.Ty),
+        BC.Ty.StructAt τ (PathElems.toBCS S) (.mutBorrow (some ζ) P C) ∧ ζ ∈ Ω.hidden ∧
         Relation.ReflTransGen (Env.AnchorStep Ω) ζ a) ∨
-      (∃ τu, BC.Value.StructAt τ (PathElems.toBCS S) τu ∧
-        ∀ (β : Option Lifetime) (P C : BC.Value), τu ≠ .mutBorrow β P C) ∨
-      (∃ Q₁ e Q₂ τ₁, PathElems.toBCS S = Q₁ ++ e :: Q₂ ∧ BC.Value.StructAt τ Q₁ τ₁ ∧
-        ¬ τ₁.StructHead) := by
+      (∃ τu, BC.Ty.StructAt τ (PathElems.toBCS S) τu ∧
+        ∀ (β : Option Lifetime) (P C : BC.Ty), τu ≠ .mutBorrow β P C) ∨
+      (∃ Q₁ e Q₂ τ₁, PathElems.toBCS S = Q₁ ++ e :: Q₂ ∧ BC.Ty.StructAt τ Q₁ τ₁ ∧
+        ¬ τ₁.StructHead) ∨
+      BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω) ∅ w.toBC τ (PathElems.toBCS S) := by
   rcases HasType.normCross_struct_cases hD h hwfσ hS hr with
     ⟨β, P, C, hst, hle, hx⟩ | hno | hout
   · rcases Env.liveLe_hidden_cases hhw ha hle with hd | hp | ⟨ζ, rfl, hζ, hch⟩
-    · exact .inl (hx hd)
+    · exact .inl ⟨β, P, C, hst, hx hd⟩
     · exact absurd hp hap
     · exact .inr (.inl ⟨ζ, P, C, hst, hζ, hch⟩)
   · exact .inr (.inr (.inl hno))
@@ -167,7 +184,7 @@ theorem Value.LoanSpineAlong.read_suffix {act : Bool} :
 
 /-- A write through a crossed mutable borrow keeps the borrow and writes its content. -/
 theorem Write.crossed_mutBorrow {f f' new : Value} {P₁ P₂ : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hw : Write f (P₁ ++ .deref :: P₂) new f') :
     ∃ w', Write w P₂ new w' ∧ Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := by
@@ -190,7 +207,7 @@ def Value.LoanSpineCrossTracked (D : BC.DeclCtx) (Δ : TyVarCtx)
     (Θs : Lifetime → Option Lifetime → LftCtx → Prop) (f : Value) (P : PathElems)
     (new : Value) : Prop :=
   ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value), P = P₁ ++ .deref :: P₂ →
+    (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
     Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Sel P₁ α₀ α →
     ∀ Θ, Θs α₀ α Θ → Value.LoanSpineCrossFact D Δ Θ w P₂ new τ_p
 
@@ -200,7 +217,7 @@ theorem Value.LoanSpineCrossTracked.forms {Sel : PathElems → Lifetime → Opti
     {Θs : Lifetime → Option Lifetime → LftCtx → Prop} {f f' new : Value} {P : PathElems}
     (hc : Value.LoanSpineCrossTracked D Δ Sel Θs f P new) (hw : Write f P new f')
     {P₁ P₂ : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hP : P = P₁ ++ .deref :: P₂)
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hP : P = P₁ ++ .deref :: P₂)
     (hr : Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hsel : Sel P₁ α₀ α) :
     ∃ w', Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
       ∀ Θ, Θs α₀ α Θ → HasType D Δ Θ ∅ w τ_p → HasType D Δ Θ ∅ w' τ_p := by
@@ -214,7 +231,7 @@ theorem Value.LoanSpineCrossTracked.forms {Sel : PathElems → Lifetime → Opti
 theorem Value.LoanSpineCrossTracked.of_deadView
     {Sel : PathElems → Lifetime → Option Lifetime → Prop}
     {Θs : Lifetime → Option Lifetime → LftCtx → Prop} {f : Value} {P : PathElems} {act : Bool}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v : Value}
     (hP : f.LoanSpineAlong act P) (hr : Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hτp : τ_p.WellFormed D Δ.toBC)
     (hwf : ∀ P₁ ℓ' α₀' α' τ_p_0' τ_p' w, Read f P₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w) →
@@ -253,7 +270,7 @@ theorem HideCtx.passTarget_not_frozen {Γ : LftCtx} {γs : List Lifetime} (hh : 
     exact Finset.notMem_empty _ hm
   · have hm : α₀ ∈ Ω.hidden.toFinset ∩ (hideBase Γ γs).lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hhid,
-        Finset.mem_union_left _ (Finset.mem_union_right _ hfr)⟩
+        Finset.mem_union_right _ hfr⟩
     rw [hhw.2.1] at hm
     exact Finset.notMem_empty _ hm
 
@@ -262,7 +279,7 @@ theorem HideCtx.passTarget_not_frozen {Γ : LftCtx} {γs : List Lifetime} (hh : 
     and kill-steps alike (the `hd` of `Value.LoanSpineCrossTracked.of_deadView`; the carry's
     clause contexts are `hctx(Ξ.thaw, Ω')` and its kills, `Env.hctx_le_thaw`). -/
 theorem BC.LftDead.clauseCtx {K Θ : LftCtx} {α : Option Lifetime} (hd : BC.LftDead K α)
-    (hle : BC.Ctx.Le K Θ) : BC.LftDead Θ α ∧ ∀ x, BC.LftDead (Θ.kill x) α :=
+    (hle : BC.Ctx.Le K Θ) : BC.LftDead Θ α ∧ ∀ x, BC.LftDead (Θ.killOpt x) α :=
   ⟨hle.lftDead hd, fun x => (BC.Ctx.Le.kill_self Θ x).lftDead (hle.lftDead hd)⟩
 
 end BorrowCheck.LLBCA

@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 /-- Resolve a named binding selected in an exactly converted binding list back to the original
     LLBC^α binding and its exact converted value. -/
 private theorem bindingsToBC_resolve {bl : List (Binder × Value)}
-    {x : String} {j : Nat} {τ : BC.Value}
+    {x : String} {j : Nat} {τ : BC.Ty}
     (hfind : (bindingsToBC bl).findIdx? (fun p => p.1 == x) = some j)
     (hlook : ((bindingsToBC bl)[j]?).map Prod.snd = some τ) :
     ∃ i v, bl.findIdx? (fun p => p.1 == .named x) = some i ∧
@@ -46,17 +46,17 @@ private theorem bindingsToBC_resolve {bl : List (Binder × Value)}
             simp [List.findIdx?_cons, hfi, hnm]
 
 /-- Environment-level named lookup correspondence for exact conversion. -/
-theorem Env.toBC_resolve {Ω : Env} {x : String} {j : Nat} {τ : BC.Value}
-    (hfind : Ω.toBC.findVarPos x = some j) (hlook : Ω.toBC.lookup j = some τ) :
+theorem Env.toBC_resolve {Ω : Env} {x : String} {j : Nat} {τ : BC.Ty}
+    (hfind : Ω.toBC.pos x = some j) (hlook : Ω.toBC.lookup j = some τ) :
     ∃ i v, Ω.findVarPos x = some i ∧ Ω.lookup i = some v ∧ v.toBC = τ := by
   obtain ⟨i, v, hfi, hli, hto⟩ :=
     bindingsToBC_resolve (bl := Ω.curFrame.bindings) hfind hlook
   exact ⟨i, v, hfi, Env.lookup_of_curFrame hli, hto⟩
 
 /-- Updating corresponding named bindings commutes with exact binding-list conversion. -/
-theorem bindingsToBC_update {new_l : Value} {new_r : BC.Value}
+theorem bindingsToBC_update {new_l : Value} {new_r : BC.Ty}
     (hnew : new_l.toBC = new_r) {bl : List (Binder × Value)} {x : String} :
-    ∀ {i_l i_r : Nat} {b_l : Binder} {old_l : Value} {old_r : BC.Value},
+    ∀ {i_l i_r : Nat} {b_l : Binder} {old_l : Value} {old_r : BC.Ty},
       bl.findIdx? (fun p => p.1 == .named x) = some i_l →
       bl[i_l]? = some (b_l, old_l) →
       (bindingsToBC bl).findIdx? (fun p => p.1 == x) = some i_r →

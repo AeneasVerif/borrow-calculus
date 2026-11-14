@@ -16,6 +16,8 @@ theorem writeRead_no_var {v w : Value} {P : PathElems} (h : WriteRead v P w) :
   | shrLoan hv hp hr ih => simp [hp, ih]
   | fakeMutLoan hv hp hr ih => simp [hp, ih]
   | virtualBottom hv hp hr ih => simp [hp, ih]
+  | deadMutBorrow hv hp hr ih => simp [hp, ih]
+  | deadShrBorrow hv hp hr ih => simp [hp, ih]
   | fieldTuple hv hg hp hr ih => simp [hp, ih]
   | fieldAdt hv hg hp hr ih => simp [hp, ih]
   | resLoan hv hp hr ih => simp [hp, ih]
@@ -48,6 +50,8 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
       | virtualMutLoan hv hp ht hw => cases ht
       | fakeMutLoan hv hp ht hw => cases ht
       | bot hv hp ht hw => cases ht
+      | deadMutBorrow hv hp ht hw => cases ht
+      | deadShrBorrow hv hp ht hw => cases ht
       | shrLoan hv hp ht hw => cases ht
       | fieldTuple hv hg hp ht hw => cases ht
       | fieldAdt hv hg hp ht hw => cases ht

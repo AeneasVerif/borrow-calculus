@@ -73,7 +73,7 @@ crate BorrowCheck.Tests.Nll.UserAnnotations.NormalizeSelfTy begin
     _r1 = m::<'static, &'_6 u32>(move _2);
     match _r1 {
       Result::Ok => {
-        _1 = move _r1.0;
+        _1 = move (_r1 as Result::Ok).0;
       },
       Result::Panic => {
         _x2 = &mut _4;

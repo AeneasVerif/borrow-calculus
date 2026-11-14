@@ -41,14 +41,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     as `⊥(some n) τ_b` and `τ` has `⊥ A` at the image of `S` with `A ~ ⊥ τ_b`
     (Subtype-Bot-Bot, `BC.SubtypeTF.replaceBot`). -/
 theorem Value.LoanSpineCrossFact.of_botAt (hD : D.WellFormed) {Θ : LftCtx} {w n : Value}
-    {S : PathElems} {τ τ_b A : BC.Value} (hwfσ : w.toBC.WellFormed D Δ.toBC)
+    {S : PathElems} {τ τ_b A : BC.Ty} (hwfσ : w.toBC.WellFormed D Δ.toBC)
     (hS : w.StructAlong S) (hr : Read w S n) (hτwf : τ.WellFormed D Δ.toBC)
-    (hτS : BC.Value.StructAt τ (PathElems.toBCS S) (.bot A)) (hc : BC.Compat D A (.bot τ_b)) :
+    (hτS : BC.Ty.StructAt τ (PathElems.toBCS S) (.bot A)) (hc : BC.Compat D A (.bot τ_b)) :
     Value.LoanSpineCrossFact D Δ Θ w S (.bot (some n) τ_b) τ := by
   intro w' hw h
   have hrep := Write.toBC_replaceAt_struct S hS hr hw
   simp only [Value.toBC] at hrep
-  exact ((h.toTransFree hD hwfσ).replaceBot hc hrep rfl hτwf hτS).toSubtype
+  exact (BC.SubtypeTF.replaceBot_wf hc hrep hwfσ (h.toTransFree hD hwfσ) hτwf hτS).toSubtype
 
 /-- Proof-only: **the WRAP crossing premise** for every crossed borrow selected by `Sel`: its
     content reaches the wrapped node along a structural path, at whose image its promise has a
@@ -56,11 +56,11 @@ theorem Value.LoanSpineCrossFact.of_botAt (hD : D.WellFormed) {Θ : LftCtx} {w n
     loan or a conditional are **not** covered here (open in this file); see
     `Env.ActWrapStep.crossTracked_img` (`ExitActWrapImg.lean`) for the loan-spine form. -/
 def Value.WrapSpineBot (D : BC.DeclCtx) (Sel : PathElems → Lifetime → Option Lifetime → Prop)
-    (f : Value) (P : PathElems) (τ_b : BC.Value) : Prop :=
+    (f : Value) (P : PathElems) (τ_b : BC.Ty) : Prop :=
   ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value), P = P₁ ++ .deref :: P₂ →
+    (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
     Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Sel P₁ α₀ α →
-    w.StructAlong P₂ ∧ ∃ A, BC.Value.StructAt τ_p (PathElems.toBCS P₂) (.bot A) ∧
+    w.StructAlong P₂ ∧ ∃ A, BC.Ty.StructAt τ_p (PathElems.toBCS P₂) (.bot A) ∧
       BC.Compat D A (.bot τ_b)
 
 /-- **Every crossing of a WRAP, in the plug-in form** (`Value.LoanSpineCrossTracked`), in every
@@ -69,7 +69,7 @@ def Value.WrapSpineBot (D : BC.DeclCtx) (Sel : PathElems → Lifetime → Option
 theorem Value.LoanSpineCrossTracked.of_wrapBot (hD : D.WellFormed)
     {Sel : PathElems → Lifetime → Option Lifetime → Prop}
     {Θs : Lifetime → Option Lifetime → LftCtx → Prop} {f n : Value} {P : PathElems}
-    {τ_b : BC.Value} (hr : Read f P n)
+    {τ_b : BC.Ty} (hr : Read f P n)
     (hwf : ∀ P₁ P₂ ℓ' α₀' α' τ0' τ' w, P = P₁ ++ .deref :: P₂ →
       Read f P₁ (.mutBorrow ℓ' α₀' α' τ0' τ' w) →
       w.toBC.WellFormed D Δ.toBC ∧ τ'.WellFormed D Δ.toBC)
@@ -92,8 +92,8 @@ theorem Value.LoanSpineCrossTracked.of_wrapBot (hD : D.WellFormed)
     harmless, in every clause context, under the WRAP crossing premise `Value.WrapSpineBot`. -/
 theorem Env.ActWrapStep.crossTracked {Γ : LftCtx} {i : Nat} {Ω Ω' : Env}
     (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
-    ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Value)
-      (P : PathElems) (n : Value) (τ_b : BC.Value),
+    ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
+      (P : PathElems) (n : Value) (τ_b : BC.Ty),
       Ω.bindings[i]? = some (.named x, root) ∧ Read root Q u ∧ u.childAt .loan = some c ∧
       Write root Q (u.actSet c') out ∧ u.actStored = some τ_s ∧
       c.LoanSpineAlong false P ∧ Read c P n ∧ Write c P (.bot (some n) τ_b) c' ∧

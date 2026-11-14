@@ -88,6 +88,7 @@ theorem Write.not_notStruct_of_cons {old new out : Value} {e : PathElem} {S : Pa
       simp [Value.NotStruct]
   | var hv _ _ _ | derefMutBorrow hv _ _ _ | cyclicMutBorrow hv _ _ _ | pinnedMutBorrow hv _ _ _
   | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _ | bot hv _ _ _ | shrLoan hv _ _ _
+  | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
   | activatedResBorrow hv _ _ _ | resLoan hv _ _ _ | activatedResLoan hv _ _ _
   | cyclicResLoan hv _ _ _ | ifThenElse hv _ _ _ =>
       subst hv
@@ -243,7 +244,7 @@ theorem Path.underBot_injective (π : Path) : Function.Injective π.underBot := 
 section ForgetReads
 
 variable {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {β₀ : Lifetime} {a : Option Lifetime}
-  {τ_p₀ τ_p : BC.Value} {v₀ vN : Value} {τ_b : BC.Value}
+  {τ_p₀ τ_p : BC.Ty} {v₀ vN : Value} {τ_b : BC.Ty}
 
 /-- **A node after the forget write, read back**: below the new `⊥`, the source's node one `⊥`
     shallower (`Path.underBot`), the same except for the forgotten borrow itself (whose current
@@ -424,7 +425,7 @@ theorem EnvWrite.forget_mutBorrow_back {root : Value}
     (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs (.mutBorrow ℓ β₀ a τ_p₀ τ_p v₀))
     (hw : EnvWrite Ω π (.bot (some (.mutBorrow ℓ β₀ a τ_p₀ τ_p vN)) τ_b) Ω')
     (hrel : ∀ R x, x.NotStruct → (Read vN R x ↔ Read v₀ R x))
-    {ρ : Path} {ℓ' : LoanId} {a₀' : Lifetime} {a' : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    {ρ : Path} {ℓ' : LoanId} {a₀' : Lifetime} {a' : Option Lifetime} {p₀ p : BC.Ty} {c : Value}
     (hx : EnvRead Ω' ρ (.mutBorrow ℓ' a₀' a' p₀ p c)) :
     ∃ ρ₀ c₀, ρ = π.underBot ρ₀ ∧ EnvRead Ω ρ₀ (.mutBorrow ℓ' a₀' a' p₀ p c₀) := by
   rcases EnvWrite.forget_read_back (.base hl hmr.toRead) hw hrel hx trivial
@@ -445,7 +446,7 @@ theorem EnvWrite.forget_mutBorrow_fwd {root : Value}
     (hl : Ω.lookup π.pos = some root) (hmr : MutRead root π.projs (.mutBorrow ℓ β₀ a τ_p₀ τ_p v₀))
     (hw : EnvWrite Ω π (.bot (some (.mutBorrow ℓ β₀ a τ_p₀ τ_p vN)) τ_b) Ω')
     (hrel : ∀ R x, x.NotStruct → (Read vN R x ↔ Read v₀ R x))
-    {ρ₀ : Path} {ℓ' : LoanId} {a₀' : Lifetime} {a' : Option Lifetime} {p₀ p : BC.Value} {c : Value}
+    {ρ₀ : Path} {ℓ' : LoanId} {a₀' : Lifetime} {a' : Option Lifetime} {p₀ p : BC.Ty} {c : Value}
     (hx : EnvRead Ω ρ₀ (.mutBorrow ℓ' a₀' a' p₀ p c)) :
     ∃ c', EnvRead Ω' (π.underBot ρ₀) (.mutBorrow ℓ' a₀' a' p₀ p c') := by
   rcases EnvWrite.forget_read_fwd (.base hl hmr.toRead) hw hrel hx trivial
@@ -477,7 +478,7 @@ theorem EnvWrite.forget_resLoan_back {root : Value}
     (hw : EnvWrite Ω π (.bot (some (.mutBorrow ℓ β₀ a τ_p₀ τ_p vN)) τ_b) Ω')
     (hrel : ∀ R x, x.NotStruct → (Read vN R x ↔ Read v₀ R x))
     {ρ : Path} {res vis : Bool} {ℓ' : LoanId} {a₀' b₀ : Lifetime} {a' b : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hx : EnvRead Ω' ρ (.resLoan res ℓ' a₀' a' p c vis b₀ b f ts)) :
     ∃ ρ₀ c₀, ρ = π.underBot ρ₀ ∧ EnvRead Ω ρ₀ (.resLoan res ℓ' a₀' a' p c₀ vis b₀ b f ts) := by
   rcases EnvWrite.forget_read_back (.base hl hmr.toRead) hw hrel hx trivial
@@ -497,7 +498,7 @@ theorem EnvWrite.forget_resLoan_fwd {root : Value}
     (hw : EnvWrite Ω π (.bot (some (.mutBorrow ℓ β₀ a τ_p₀ τ_p vN)) τ_b) Ω')
     (hrel : ∀ R x, x.NotStruct → (Read vN R x ↔ Read v₀ R x))
     {ρ₀ : Path} {res vis : Bool} {ℓ' : LoanId} {a₀' b₀ : Lifetime} {a' b : Option Lifetime}
-    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    {p f : BC.Ty} {ts : List BC.Ty} {c : Value}
     (hx : EnvRead Ω ρ₀ (.resLoan res ℓ' a₀' a' p c vis b₀ b f ts)) :
     ∃ c', EnvRead Ω' (π.underBot ρ₀) (.resLoan res ℓ' a₀' a' p c' vis b₀ b f ts) := by
   rcases EnvWrite.forget_read_fwd (.base hl hmr.toRead) hw hrel hx trivial

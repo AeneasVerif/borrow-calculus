@@ -27,14 +27,16 @@ def Value.PhiOk : Value → Prop
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ _ v => v.PhiOk
   | .pinnedMutBorrow _ _ _ _ _ _ v => v.PhiOk
-  | .deadMutBorrow .. => True
+  | .deadMutBorrow _ _ _ _ _ none => True
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.PhiOk
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.PhiOk
   | .virtualMutLoan _ _ v _ _ => v.PhiOk
   | .fakeMutLoan _ v => v.PhiOk
   | .shrLoan _ _ _ v => v.PhiOk
   | .shrBorrow .. => True
-  | .deadShrBorrow .. => True
+  | .deadShrBorrow _ _ _ none => True
+  | .deadShrBorrow _ _ _ (some v) => v.PhiOk
   | .resBorrow .. => True
   | .activatedResBorrow _ _ _ _ v => v.PhiOk
   | .cyclicResBorrow .. => True
@@ -77,7 +79,7 @@ theorem Read.phiOk {w r : Value} {P : PathElems} (h : Read w P r) : w.PhiOk → 
   | cyclicMutBorrow hv hp _ ih | virtualMutLoan hv hp _ ih | fakeMutLoan hv hp _ ih
   | shrLoan hv hp _ ih | activatedResBorrow hv hp _ ih | resLoan hv hp _ ih
   | activatedResLoan hv hp _ ih | cyclicResLoan hv hp _ ih | ifThenElse hv hp _ ih
-  | bot hv hp _ ih =>
+  | bot hv hp _ ih | deadMutBorrow hv hp _ ih | deadShrBorrow hv hp _ ih =>
       subst hv hp
       exact ih
   | fieldTuple hv hl hp _ ih =>
@@ -107,7 +109,9 @@ theorem Value.PhiFoldExists.phiOk : ∀ {v : Value}, v.PhiFoldExists → v.PhiOk
       Value.PhiFoldExists.phiOk (v := v) (h.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
   | .pinnedMutBorrow _ _ _ _ _ _ v, h =>
       Value.PhiFoldExists.phiOk (v := v) (h.read (.pinnedMutBorrow rfl rfl (.base rfl rfl)))
-  | .deadMutBorrow .., _ => trivial
+  | .deadMutBorrow _ _ _ _ _ none, _ => trivial
+  | .deadMutBorrow _ _ _ _ _ (some v), h =>
+      Value.PhiFoldExists.phiOk (v := v) (h.read (.deadMutBorrow rfl rfl (.base rfl rfl)))
   | .cyclicMutLoan .., _ => trivial
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h =>
       Value.PhiFoldExists.phiOk (v := v) (h.read (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
@@ -118,7 +122,9 @@ theorem Value.PhiFoldExists.phiOk : ∀ {v : Value}, v.PhiFoldExists → v.PhiOk
   | .shrLoan _ _ _ v, h =>
       Value.PhiFoldExists.phiOk (v := v) (h.read (.shrLoan rfl rfl (.base rfl rfl)))
   | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
+  | .deadShrBorrow _ _ _ none, _ => trivial
+  | .deadShrBorrow _ _ _ (some v), h =>
+      Value.PhiFoldExists.phiOk (v := v) (h.read (.deadShrBorrow rfl rfl (.base rfl rfl)))
   | .resBorrow .., _ => trivial
   | .activatedResBorrow _ _ _ _ v, h =>
       Value.PhiFoldExists.phiOk (v := v) (h.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
@@ -162,12 +168,25 @@ theorem Subtype.phiOk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC
   case transRule =>
     intro _ _ _ _ _ _ _ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
-  case literalValue | mutLoan | cyclicMutLoan | deadMutBorrow | shrBorrow | deadShrBorrow
+  case literalValue | mutLoan | cyclicMutLoan | shrBorrow
   | resBorrow | cyclicResBorrow | fnPtr | botBotEmpty | symbolicElim | symbolicSubtype =>
     intros
     subst_vars
     trivial
-  case bot | botBotValue =>
+  case deadMutBorrow =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ ov hs ht _ _ _ h
+    subst hs ht
+    cases ov with
+    | none => trivial
+    | some w => exact h
+  case deadShrBorrow =>
+    intro _ _ _ _ _ _ _ _ _ ov hs ht _ _ h
+    subst hs ht
+    cases ov with
+    | none => trivial
+    | some w => exact h
+  case bot | botBotValue | deadMutBorrowValue | deadShrBorrowValue | mutBorrowDeadRight
+  | shrBorrowDeadRight =>
     intros
     subst_vars
     rename_i ih h

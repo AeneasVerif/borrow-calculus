@@ -68,7 +68,7 @@ crate Golden.TwoPhase begin
     _r0 = impl_Counter__get::<'static, '_6>(move _5);
     match _r0 {
       Result::Ok => {
-        _4 = move _r0.0;
+        _4 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut c;
@@ -82,7 +82,7 @@ crate Golden.TwoPhase begin
     _r4 = set::<'static, '_8>(move _3, move _4);
     match _r4 {
       Result::Ok => {
-        _2 = move _r4.0;
+        _2 = move (_r4 as Result::Ok).0;
       },
       Result::Panic => {
         _x5 = &mut c;
@@ -174,7 +174,7 @@ crate Golden.TwoPhase begin
     let _x0: &'_x0 mut &'_s0 Counter;
     let _u1: ();
 
-    _0 = copy (*self).0;
+    _0 = copy (*self as Counter).0;
     _x0 = &mut self;
     _u1 = storage_dead::<'static, '_x0, &'_s0 Counter>(move _x0);
     @out = Result::<u32>::Ok(move _0);
@@ -191,7 +191,7 @@ crate Golden.TwoPhase begin
 
     _0 = ();
     _3 = copy n;
-    (*self).0 = move _3;
+    (*self as Counter).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, u32>(move _x0);
     _0 = ();

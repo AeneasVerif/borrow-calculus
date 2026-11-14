@@ -28,7 +28,7 @@ existing definitions (`Env.HiddenPinned2`, the L7.2 conjunct; `Env.PinnablePath`
 /-- **L7.2 contrapositive.** A mutable borrow whose initial lifetime is hidden and unprotected is
     not at a path pinnable for it. -/
 theorem Env.not_pinnable_of_hiddenUnprot {Γ : LftCtx} {Ω : Env} (h72 : Env.HiddenPinned2 Γ Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hh : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) : ¬ Ω.PinnablePath α₀ π := by
   rw [Finset.mem_sdiff] at hh
@@ -37,10 +37,10 @@ theorem Env.not_pinnable_of_hiddenUnprot {Γ : LftCtx} {Ω : Env} (h72 : Env.Hid
 /-- **`Env.hiddenUnprot_blocked`** (R27.25 §1, key lemma). Under L7.2, a mutable borrow at a named
     binding whose initial lifetime `α₀` is hidden and unprotected lies inside a folded value hiding
     `α₀` or a lifetime of `chain_Ω(α₀)`, or enters the content `c` of a `⊥(some …)`, PMB, CMB, CRL,
-    VML or non-reserved RL `u`: `π.projs = P₁ ++ e :: P₂`, `u` read at `P₁`, `c = u.e`. -/
+    VML, non-reserved RL or dead borrow `u`: `π.projs = P₁ ++ e :: P₂`, `u` read at `P₁`, `c = u.e`. -/
 theorem Env.hiddenUnprot_blocked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (h72 : Env.HiddenPinned2 Γ Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} {x : String} {root : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root))
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -55,7 +55,9 @@ theorem Env.hiddenUnprot_blocked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
           (∃ vis ℓ' Α_c β₀ β τ_f τs, u = .cyclicResLoan vis ℓ' Α_c β₀ β τ_f τs c) ∨
           (∃ α₀' α' τ_f τs, u = .virtualMutLoan α₀' α' c τ_f τs) ∨
           (∃ ℓ' α₀' α' τ'_p vis β₀ β τ_f τs,
-            u = .resLoan false ℓ' α₀' α' τ'_p c vis β₀ β τ_f τs)) := by
+            u = .resLoan false ℓ' α₀' α' τ'_p c vis β₀ β τ_f τs) ∨
+          (∃ α' τ'_p_0 τ'_p τ_c_0 τ_c, u = .deadMutBorrow α' τ'_p_0 τ'_p τ_c_0 τ_c (some c)) ∨
+          (∃ α' τ₀ τ, u = .deadShrBorrow α' τ₀ τ (some c))) := by
   by_cases hifhc : Ω.InsideFoldedHidingChain π α₀
   · exact .inl hifhc
   · obtain ⟨b, root', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
@@ -71,7 +73,7 @@ theorem Env.hiddenUnprot_blocked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
 theorem Env.hiddenUnprot_deadSource {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_v : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (h72 : Env.HiddenPinned2 Γ Ω)
     (hvf : Env.VarPayloadsFrozen Γ_v Ω) {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {x : String} {root : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {x : String} {root : Value}
     (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x, root))
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) (hnifhc : ¬ Ω.InsideFoldedHidingChain π α₀) :
@@ -86,7 +88,7 @@ theorem Env.hiddenUnprot_deadSource {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_v : 
     `consAnonList held Ω`, whose named bindings are those of `Ω`'s frames). -/
 theorem Env.SimInvariant.hiddenUnprot_blocked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ held Ω) {π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     {x : String} {root : Value}
     (hb : (Env.consAnonList held Ω).bindings[π.pos]? = some (BC.Binder.named x, root))
     (hr : EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -101,13 +103,15 @@ theorem Env.SimInvariant.hiddenUnprot_blocked {D : BC.DeclCtx} {Δ : TyVarCtx} {
           (∃ vis ℓ' Α_c β₀ β τ_f τs, u = .cyclicResLoan vis ℓ' Α_c β₀ β τ_f τs c) ∨
           (∃ α₀' α' τ_f τs, u = .virtualMutLoan α₀' α' c τ_f τs) ∨
           (∃ ℓ' α₀' α' τ'_p vis β₀ β τ_f τs,
-            u = .resLoan false ℓ' α₀' α' τ'_p c vis β₀ β τ_f τs)) :=
+            u = .resLoan false ℓ' α₀' α' τ'_p c vis β₀ β τ_f τs) ∨
+          (∃ α' τ'_p_0 τ'_p τ_c_0 τ_c, u = .deadMutBorrow α' τ'_p_0 τ'_p τ_c_0 τ_c (some c)) ∨
+          (∃ α' τ₀ τ, u = .deadShrBorrow α' τ₀ τ (some c))) :=
   Env.hiddenUnprot_blocked hinv.core.wellFormedAndLive.toWellFormed hinv.hiddenPinned2.real hb hr hh
 
 /-- `Env.hiddenUnprot_deadSource`, read off the simulation invariant. -/
 theorem Env.SimInvariant.hiddenUnprot_deadSource {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ held Ω) {π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {x : String} {root : Value}
     (hb : (Env.consAnonList held Ω).bindings[π.pos]? = some (BC.Binder.named x, root))
     (hr : EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : α₀ ∈ (Env.consAnonList held Ω).hidden.toFinset \ Env.prot Γ (Env.consAnonList held Ω))
@@ -132,7 +136,7 @@ theorem Env.SimInvariant.hiddenUnprot_deadSource {D : BC.DeclCtx} {Δ : TyVarCtx
     The held row (`Env.heldFksDead`, R27.23 §1.2) is not covered: `held.length ≤ π_b.pos`. -/
 theorem Env.SimInvariant.fksDead_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ held Ω) {π_b : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead (Env.consAnonList held Ω) π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hcls : α₀ ∈ (Env.consAnonList held Ω).hidden.toFinset \ Env.prot Γ (Env.consAnonList held Ω) ∨
       ((Env.consAnonList held Ω).OutsideCurFrame π_b ∧

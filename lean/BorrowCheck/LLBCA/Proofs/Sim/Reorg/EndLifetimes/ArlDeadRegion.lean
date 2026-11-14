@@ -37,18 +37,18 @@ residue `Env.exitLive_arlOther_TODO` (round 21; the walk no longer reads `arl_fo
 /-- Proof-only: **a live mutable borrow at a pin path below a visible activated reserved loan of
     a named binding of the current frame, whose image in the loan's future type is a
     mutable-borrow region dead in `Γ^Ω` (`K`'s hidden extension), has its hidden initial lifetime
-    protected in `K`**, at the bindings whose name satisfies `S`. The image is read structurally (`BC.Value.StructAt τ_f (toBCS R)`, as in
+    protected in `K`**, at the bindings whose name satisfies `S`. The image is read structurally (`BC.Ty.StructAt τ_f (toBCS R)`, as in
     `Env.ActWrapStep.of_arlBot`). -/
 def Env.ArlDeadRegionProtOn (S : String → Prop) (K : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (Q R : PathElems) (a : Option Lifetime)
-    (τ_p₁ τ_c₁ : BC.Value) (β : Option Lifetime) (τ_f : BC.Value) (c : Value) (ℓ : LoanId)
-    (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value) (b : Option Lifetime)
-    (τ'_p τ'_c : BC.Value),
+    (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty) (c : Value) (ℓ : LoanId)
+    (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (b : Option Lifetime)
+    (τ'_p τ'_c : BC.Ty),
     i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) → S x →
     root.VisibleAlong Q → Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c) →
     Read root (Q ++ .loan :: .loan :: R) (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) →
     root.PinAlong (Q ++ .loan :: .loan :: R) →
-    BC.Value.StructAt τ_f (PathElems.toBCS R) (.mutBorrow b τ'_p τ'_c) →
+    BC.Ty.StructAt τ_f (PathElems.toBCS R) (.mutBorrow b τ'_p τ'_c) →
     BC.LftDead (Env.hctx K Ω) b → α₀ ∈ Ω.hidden → α₀ ∈ Env.prot K Ω
 
 /-- `Env.ArlDeadRegionProtOn` at every named binding of the current frame. -/
@@ -75,15 +75,15 @@ theorem Endable.arlDeadRegionProtIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC
     exist. -/
 theorem Env.ArlDeadRegionProtOn.absurd_arl {S : String → Prop} {K : BC.LftCtx} {Ω : Env}
     (h : Env.ArlDeadRegionProtOn S K Ω) {i : Nat} {x : String} {root : Value} {Q R : PathElems}
-    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value} {β : Option Lifetime} {τ_f : BC.Value}
-    {γ : Option Lifetime} {v : Value} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Value}
-    {w : Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Value}
+    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty}
+    {γ : Option Lifetime} {v : Value} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty}
     (hi : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hS : S x) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hrM : Read v R (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
     (hpa : root.PinAlong (Q ++ .loan :: .loan :: R))
-    (hst : BC.Value.StructAt τ_f (PathElems.toBCS R) (.mutBorrow b τ'_p τ'_c))
+    (hst : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.mutBorrow b τ'_p τ'_c))
     (hb : BC.LftDead (Env.hctx K Ω) b) (hα₀ : α₀ ∈ Ω.hidden) (hα₀p : α₀ ∉ Env.prot K Ω) :
     False := by
   have hrc : Read (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) (.loan :: .loan :: R)
@@ -96,7 +96,7 @@ theorem Env.ArlDeadRegionProtOn.absurd_arl {S : String → Prop} {K : BC.LftCtx}
 
 /-- A write through an activated reserved loan keeps its header. -/
 theorem Write.cons_inv_activatedResLoan {old nv : Value} {e : PathElem} {S : PathElems}
-    {a β : Option Lifetime} {τ_p₁ τ_c₁ τ_f : BC.Value} {c' : Value}
+    {a β : Option Lifetime} {τ_p₁ τ_c₁ τ_f : BC.Ty} {c' : Value}
     (h : Write old (e :: S) nv (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c')) :
     ∃ c, old = .activatedResLoan a τ_p₁ τ_c₁ β τ_f c := by
   cases h with
@@ -175,7 +175,7 @@ theorem Write.pinAlong_back {v nt v' : Value} {T : PathElems} (hw : Write v T nt
               cases hc
               exact Value.pinAlong_cons.mpr ⟨_, rfl, ih hpc fun U hU => hS U (by rw [hU]; rfl)⟩
           | var | deref | cycle | bot | field _ | ifThenElse => exact (hpa.not_none rfl).elim
-  | bot hv hP hout _ _ =>
+  | bot hv hP hout _ _ | deadMutBorrow hv hP hout _ _ | deadShrBorrow hv hP hout _ _ =>
       subst hv hP hout
       intro S hpa _
       cases S with

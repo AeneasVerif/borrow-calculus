@@ -22,20 +22,20 @@ namespace BorrowCheck.LLBCA
 
 /-- Proof-only, **`hval`**: writing the folded type `τ'` at the path `π` of the folded place in the
     BC view (renamed by `σ`) of `Ω` gives an environment whose lifetimes are valid in
-    `kill(Γ, γ⃗)` (the `BC.Env.AllValidLifetimes` premise of Reorg-Fold). -/
-def Env.FoldHval (Γ : BC.LftCtx) (γs : List Lifetime) (π : BC.Path) (τ' : BC.Value)
-    (σ : SymbolId → SymbolId) (Ω : Env) : Prop :=
-  ∃ E_r, BC.EnvWrite (Ω.toBCWithSymbols σ) π τ' E_r ∧
-    BC.Env.AllValidLifetimes (Γ.killSet γs.toFinset) E_r
+    `kill(Γ, γ⃗)` (the `BC.Env.ValidLifetimes` premise of Reorg-Fold). -/
+def Env.FoldHval (Γ : BC.LftCtx) (γs : List Lifetime) (π : BC.Path) (τ' : BC.Ty)
+    (σ : SymbolicId → SymbolicId) (Ω : Env) : Prop :=
+  ∃ E_r, BC.Env.Write (Ω.toBCWithSymbolicIds σ) π τ' E_r ∧
+    BC.Env.ValidLifetimes (Γ.kill γs.toFinset) E_r
 
 section
-variable {Γ : BC.LftCtx} {γs : List Lifetime} {π : BC.Path} {τ' : BC.Value}
-  {σ : SymbolId → SymbolId}
+variable {Γ : BC.LftCtx} {γs : List Lifetime} {π : BC.Path} {τ' : BC.Ty}
+  {σ : SymbolicId → SymbolicId}
 
 /-- `hval` depends on the BC view only. -/
 theorem Env.FoldHval.of_toBC_eq {Ω Ω' : Env} (hto : Ω'.toBC = Ω.toBC)
     (h : Env.FoldHval Γ γs π τ' σ Ω) : Env.FoldHval Γ γs π τ' σ Ω' := by
-  unfold Env.FoldHval Env.toBCWithSymbols at *
+  unfold Env.FoldHval Env.toBCWithSymbolicIds at *
   rw [hto]
   exact h
 
@@ -52,7 +52,7 @@ theorem Env.FoldPassStep.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
 /-- **PIN** (Reorg-PinDeadMutableBorrow, `fold_pass_pin`) keeps `hval`. -/
 theorem Env.SimInvariant.pinDeadMutBorrow_foldHval {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π_b : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hm : Read root π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
@@ -81,29 +81,30 @@ theorem Env.LowerStepAtDepthF.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
 theorem Env.WrapStepAtDepthF.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hcc : Ω.ClosedCycles) (hwr : Env.WrapStepAtDepthF D Δ Γ₀ Ω Ω')
+    (hlive : Env.WrapStepPathLive D Γ₀ Ω Ω')
     (h : Env.FoldHval Γ γs π τ' σ Ω) : Env.FoldHval Γ γs π τ' σ Ω' :=
-  h.of_toBC_eq (hwr.reorg hwf hacyc hcc).2.2.2.2.1
+  h.of_toBC_eq (hwr.reorg hwf hacyc hcc hlive).2.2.2.2.1
 
 /-- An **outer WRAP** at depth (`Env.OuterWrapStepAtDepthF`) keeps `hval`. -/
 theorem Env.OuterWrapStepAtDepthF.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Tr : Lifetime → Prop} {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω)
     (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (hwr : Env.OuterWrapStepAtDepthF D Δ Γ₀ Tr Ω Ω') (h : Env.FoldHval Γ γs π τ' σ Ω) :
-    Env.FoldHval Γ γs π τ' σ Ω' :=
-  hwr.toWrapStepAtDepthF.foldHval hwf hacyc hcc h
+    (hwr : Env.OuterWrapStepAtDepthF D Δ Γ₀ Tr Ω Ω') (hlive : Env.WrapStepPathLive D Γ₀ Ω Ω')
+    (h : Env.FoldHval Γ γs π τ' σ Ω) : Env.FoldHval Γ γs π τ' σ Ω' :=
+  hwr.toWrapStepAtDepthF.foldHval hwf hacyc hcc hlive h
 
 /-! ### Reading `hval` at a visible header -/
 
 /-- The BC view of a visible child of a value with valid lifetimes has valid lifetimes. -/
 theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : PathElem}
-    (h : v.visibleChildAt e = some c) (hv : v.toBC.AllValidLifetimes Ξ) :
-    c.toBC.AllValidLifetimes Ξ := by
+    (h : v.visibleChildAt e = some c) (hv : v.toBC.ValidLifetimes Ξ) :
+    c.toBC.ValidLifetimes Ξ := by
   cases v with
   | tuple vs =>
       cases e with
       | field i =>
           simp only [Value.visibleChildAt] at h
-          simp only [Value.toBC, BC.Value.AllValidLifetimes_tuple] at hv
+          simp only [Value.toBC, BC.Ty.ValidLifetimes_tuple] at hv
           exact hv _ (List.mem_map.mpr ⟨c, List.mem_of_getElem? h, rfl⟩)
       | _ => simp [Value.visibleChildAt] at h
   | mutBorrow =>
@@ -111,7 +112,7 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
       | deref =>
           simp only [Value.visibleChildAt, Option.some.injEq] at h
           subst h
-          simp only [Value.toBC, BC.Value.AllValidLifetimes_mutBorrow] at hv
+          simp only [Value.toBC, BC.Ty.ValidLifetimes_mutBorrow] at hv
           exact hv.2.2
       | _ => simp [Value.visibleChildAt] at h
   | fakeMutLoan =>
@@ -119,7 +120,7 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
       | loan =>
           simp only [Value.visibleChildAt, Option.some.injEq] at h
           subst h
-          simp only [Value.toBC, BC.Value.AllValidLifetimes_mutLoan] at hv
+          simp only [Value.toBC, BC.Ty.ValidLifetimes_mutLoan] at hv
           exact hv.2
       | _ => simp [Value.visibleChildAt] at h
   | shrLoan vis =>
@@ -132,7 +133,7 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
               simp only [Value.toBC] at hv
               exact hv
           | true =>
-              simp only [Value.toBC, BC.Value.AllValidLifetimes_shrLoan] at hv
+              simp only [Value.toBC, BC.Ty.ValidLifetimes_shrLoan] at hv
               exact hv.2
       | _ => simp [Value.visibleChildAt] at h
   | resLoan res =>
@@ -142,7 +143,7 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
           | loan =>
               simp only [Value.visibleChildAt, Option.some.injEq] at h
               subst h
-              simp only [Value.toBC, BC.Value.AllValidLifetimes_resLoan] at hv
+              simp only [Value.toBC, BC.Ty.ValidLifetimes_resLoan] at hv
               exact hv.2.2.2.1
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
@@ -151,7 +152,7 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
       | deref =>
           simp only [Value.visibleChildAt, Option.some.injEq] at h
           subst h
-          simp only [Value.toBC, BC.Value.AllValidLifetimes_box] at hv
+          simp only [Value.toBC, BC.Ty.ValidLifetimes_box] at hv
           exact hv
       | _ => simp [Value.visibleChildAt] at h
   | adt T n cons =>
@@ -160,7 +161,7 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
           cases e with
           | field i =>
               simp only [Value.visibleChildAt] at h
-              simp only [Value.toBC, BC.Value.AllValidLifetimes_cons] at hv
+              simp only [Value.toBC, BC.Ty.ValidLifetimes_cons] at hv
               exact hv _ (List.mem_map.mpr ⟨c, List.mem_of_getElem? h, rfl⟩)
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
@@ -172,10 +173,10 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
           cases b with
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, if_false,
-                BC.Value.AllValidLifetimes_ifThenElse] at hv
+                BC.Ty.ValidLifetimes_ifThenElse] at hv
               exact hv.2
           | true =>
-              simp only [Value.toBC, if_true, BC.Value.AllValidLifetimes_ifThenElse] at hv
+              simp only [Value.toBC, if_true, BC.Ty.ValidLifetimes_ifThenElse] at hv
               exact hv.1
       | _ => simp [Value.visibleChildAt] at h
   | _ => simp [Value.visibleChildAt] at h
@@ -183,8 +184,8 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
 /-- The BC view of a value read along a visible path, in a value with valid lifetimes, has valid
     lifetimes. -/
 theorem Read.toBC_allValid {Ξ : BC.LftCtx} {v r : Value} {P : PathElems} (h : Read v P r)
-    (hvis : v.VisibleAlong P) (hv : v.toBC.AllValidLifetimes Ξ) :
-    r.toBC.AllValidLifetimes Ξ := by
+    (hvis : v.VisibleAlong P) (hv : v.toBC.ValidLifetimes Ξ) :
+    r.toBC.ValidLifetimes Ξ := by
   induction P generalizing v with
   | nil =>
       cases Read.det h (.base rfl rfl)
@@ -198,26 +199,26 @@ theorem Read.toBC_allValid {Ξ : BC.LftCtx} {v r : Value} {P : PathElems} (h : R
 
 /-- `hval` at a binding of the BC view that the Reorg-Fold does not write. -/
 theorem Env.FoldHval.allValid_of_ne {Ω : Env} (h : Env.FoldHval Γ γs π τ' σ Ω) {j : Nat}
-    (hj : j ≠ π.pos) {x : String} {τ : BC.Value} (hget : Ω.toBC.bindings[j]? = some (x, τ)) :
-    τ.AllValidLifetimes (Γ.killSet γs.toFinset) := by
+    (hj : j ≠ π.pos) {x : String} {τ : BC.Ty} (hget : Ω.toBC.bindings[j]? = some (x, τ)) :
+    τ.ValidLifetimes (Γ.kill γs.toFinset) := by
   obtain ⟨E_r, hw, hvalid⟩ := h
   cases hw with
   | @base _ τ_w _ _ he =>
       subst he
-      have hget' : (Ω.toBCWithSymbols σ).bindings[j]? = some (x, τ.substSymbols σ) := by
-        simp [Env.toBCWithSymbols, BC.Env.substSymbols, hget]
-      have hmem : (x, τ.substSymbols σ) ∈
-          ((Ω.toBCWithSymbols σ).update π.pos τ_w).bindings := by
+      have hget' : (Ω.toBCWithSymbolicIds σ).bindings[j]? = some (x, τ.substSymbolicIds σ) := by
+        simp [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds, hget]
+      have hmem : (x, τ.substSymbolicIds σ) ∈
+          ((Ω.toBCWithSymbolicIds σ).update π.pos τ_w).bindings := by
         apply List.mem_of_getElem? (i := j)
         rw [BC.Tactics.Env.update_getElem?, hget']
         simp [hj]
-      exact (allValidLifetimes_substSymbols σ _ τ).mp (hvalid _ hmem)
+      exact (allValidLifetimes_substSymbolicIds σ _ τ).mp (hvalid _ _ hmem)
 
 /-- `hval` at a named binding of the BC view other than the written one. -/
 theorem Env.FoldHval.allValid_of_mem {Ω : Env} (h : Env.FoldHval Γ γs π τ' σ Ω) {x : String}
-    {τ : BC.Value} (hmem : (x, τ) ∈ Ω.toBC.bindings)
+    {τ : BC.Ty} (hmem : (x, τ) ∈ Ω.toBC.bindings)
     (hx : ∀ τ₀, Ω.toBC.bindings[π.pos]? ≠ some (x, τ₀)) :
-    τ.AllValidLifetimes (Γ.killSet γs.toFinset) := by
+    τ.ValidLifetimes (Γ.kill γs.toFinset) := by
   obtain ⟨j, hj, hget⟩ := List.getElem_of_mem hmem
   have hget' : Ω.toBC.bindings[j]? = some (x, τ) := List.getElem?_eq_some_iff.mpr ⟨hj, hget⟩
   refine h.allValid_of_ne (fun he => hx τ ?_) hget'
@@ -237,25 +238,20 @@ theorem Env.FoldHval.header_live {Ω : Env} (h : Env.FoldHval Γ γs π τ' σ �
     {root : Value} (hmem : (BC.Binder.named x, root) ∈ Ω.curFrame.bindings)
     (hx : ∀ τ₀, Ω.toBC.bindings[π.pos]? ≠ some (x, τ₀))
     {Q₀ : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hvis : root.VisibleAlong Q₀) :
-    (∀ β ∈ αs, BC.LftLiveOpt (Γ.killSet γs.toFinset) β) ∧
-      ∀ τ ∈ τs, τ.AllValidLifetimes (Γ.killSet γs.toFinset) := by
+    (∀ β ∈ αs, BC.LftValid (Γ.kill γs.toFinset) β) ∧
+      ∀ τ ∈ τs, τ.ValidLifetimes (Γ.kill γs.toFinset) := by
   have hK := Read.toBC_allValid hr hvis
     (h.allValid_of_mem (Env.mem_toBC_of_mem_curFrame hmem) hx)
-  simp only [Value.toBC, BC.Value.AllValidLifetimes_adt] at hK
+  simp only [Value.toBC, BC.Ty.ValidLifetimes_adt] at hK
   refine ⟨fun β hβ => ?_, hK.2⟩
   have h1 := hK.1 _ (List.mem_flatMap.mpr ⟨β, hβ, List.mem_singleton_self _⟩)
   rcases β with _ | b
-  · trivial
-  · obtain ⟨a, ha, hl⟩ := h1
-    cases a with
-    | none => cases ha
-    | some a' =>
-        cases ha
-        exact hl
+  · exact BC.LftValid_none
+  · simpa [BC.LftValidV, BC.LftVar.toFree?] using h1
 
 end
 

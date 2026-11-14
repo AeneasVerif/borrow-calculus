@@ -99,7 +99,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
       | none => exact .inr (.inr ⟨ℓ, τ_p_0, τ_p, v, rfl⟩)
       | some b =>
           obtain ⟨hlb, -⟩ := hwf
-          exact hdown hval.2.1 (hshow b (by simp [Value.toBC, BC.Value.lifetimes])) hlb
+          exact hdown (BC.LftValid_some.mp hval.2.1) (hshow b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb
   | mutLoan vis ℓ α₀ α τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
       subst ha
@@ -108,7 +108,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
       | true =>
           exact .inl (hup hah hla fun b hb => by
             cases hb
-            exact hshow _ (by simp [Value.toBC, BC.Value.lifetimes]))
+            exact hshow _ (by simp [Value.toBC, BC.Ty.lifetimes]))
       | false => exact .inl (hup hah hla (hdeadc (hvis rfl)))
   | virtualMutLoan α₀ α v τ_f τs =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
@@ -116,7 +116,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
       obtain ⟨-, hla, -⟩ := hwf
       exact .inl (hup hah hla fun b hb => by
         cases hb
-        exact hshow _ (by simp [Value.toBC, BC.Value.lifetimes]))
+        exact hshow _ (by simp [Value.toBC, BC.Ty.lifetimes]))
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases α with
       | none => simp [Value.ownInitLfts] at ha
@@ -124,7 +124,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
           simp only [Value.ownInitLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
           subst ha
           obtain ⟨hlb, -⟩ := hwf
-          exact hdown hval.2.2.1 (hshow b (by simp [Value.toBC, BC.Value.lifetimes])) hlb
+          exact hdown (BC.LftValid_some.mp hval.2.2.1) (hshow b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       obtain ⟨hlα, hlβ, -, hres, -⟩ := hwf
       simp only [Value.ownInitLfts, Finset.mem_union, Finset.mem_singleton] at ha
@@ -133,7 +133,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
         | true =>
             exact .inl (hup hah hlα fun b hb => by
               cases hb
-              exact hshow _ (by simp [Value.toBC, BC.Value.lifetimes]))
+              exact hshow _ (by simp [Value.toBC, BC.Ty.lifetimes]))
         | false => exact .inl (hup hah hlα (hdeadc (hres rfl)))
       · cases β with
         | none => simp at ha
@@ -142,9 +142,9 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
             subst ha
             have hbv : b ∉ Ω.hidden ∨ b ∈ γs := by
               cases res with
-              | true => exact hshow b (by simp [Value.toBC, BC.Value.lifetimes])
-              | false => exact hshow b (by simp [Value.toBC, BC.Value.lifetimes])
-            exact hdown hval.2.2.2.1 hbv hlβ
+              | true => exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
+              | false => exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
+            exact hdown (BC.LftValid_some.mp hval.2.2.2.1) hbv hlβ
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       cases β with
       | none => simp [Value.ownInitLfts] at ha
@@ -152,16 +152,16 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
           simp only [Value.ownInitLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
           subst ha
           obtain ⟨hlb, -⟩ := hwf
-          exact hdown hval.2.1 (hshow b (by simp [Value.toBC, BC.Value.lifetimes])) hlb
+          exact hdown (BC.LftValid_some.mp hval.2.1) (hshow b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       obtain ⟨-, hlβ, hlαβ, -, -, -, -, -, hvis, -⟩ := hwf
       have hβ : ∀ b, β = some b → b ∉ Ω.hidden ∨ b ∈ γs := by
         intro b hb
         cases res with
-        | true => subst hb; exact hshow b (by simp [Value.toBC, BC.Value.lifetimes])
+        | true => subst hb; exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
         | false =>
             cases vis with
-            | true => subst hb; exact hshow b (by simp [Value.toBC, BC.Value.lifetimes])
+            | true => subst hb; exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
             | false => exact hdeadc (hvis rfl) b hb
       have hβ₀ : β₀ ∈ Ω.hidden → β₀ ∈ γs := fun h => hup h hlβ hβ
       simp only [Value.ownInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
@@ -180,7 +180,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
       | true =>
           exact .inl (hup hah hlb fun b hb => by
             cases hb
-            exact hshow _ (by simp [Value.toBC, BC.Value.lifetimes]))
+            exact hshow _ (by simp [Value.toBC, BC.Ty.lifetimes]))
       | false => exact .inl (hup hah hlb (hdeadc (hvis rfl)))
   | _ => simp [Value.ownInitLfts] at ha
 
@@ -193,7 +193,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
     path to `U` is visible and the field path enters no folded value), which hides it or a
     lifetime of its anchor chain. -/
 theorem reveal_initLfts {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {π : Path} {T : String}
-    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {υs : List Value} {γs : List Lifetime} {φ : Bool}
     (hinv : Env.SimInvariantFit D Δ Γ Ω π γs)
     (hp : Place Γ Ω p .mut (.adt T n false (some (αs, θ₀)) τs υs γs none φ) π)

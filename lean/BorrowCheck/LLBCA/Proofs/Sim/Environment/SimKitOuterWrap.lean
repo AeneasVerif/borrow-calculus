@@ -160,7 +160,7 @@ theorem Env.OuterProtForms.ofNode {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     and the folds hiding a chain kept. -/
 def Value.OuterBackF (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (b : BC.Binder) (v v' : Value) :
     Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
     Read v' P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → (∀ x, b = .named x → ¬ v'.VisibleAlong P) →
     HasType D Δ K ∅ w' τ_p ∨
       ∃ (P₀ : PathElems) (w : Value), Read v P₀ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧

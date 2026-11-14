@@ -102,11 +102,11 @@ theorem Read.ids_subset {v : Value} {Pi : PathElems} {w : Value}
   | fieldTuple hv hi hPi hrec ih =>
       subst hv
       rw [Value.ids_tuple]
-      exact ih.trans (Values.ids_of_getElem? hi)
+      exact ih.trans (Values.ids_subset_of_mem (List.getElem_mem hi))
   | fieldAdt hv hi hPi hrec ih =>
       subst hv
       rw [Value.ids_adt]
-      exact ih.trans (Values.ids_of_getElem? hi)
+      exact ih.trans (Values.ids_subset_of_mem (List.getElem_mem hi))
 
 theorem HeapRead.ids_subset {H : Heap} {π : Path} {w : Value}
     (hH : ∀ id_block v, H.lookup id_block = some (.value v) → v.ids ⊆ H.dom)
@@ -133,7 +133,7 @@ theorem Write.ids_subset {D : BC.DeclCtx} {v : Value} {Pi : PathElems}
       refine (Values.ids_set _ _ _).trans ?_
       refine Finset.union_subset Finset.subset_union_left ?_
       refine ih.trans (Finset.union_subset ?_ Finset.subset_union_right)
-      exact (Values.ids_of_getElem? hi).trans Finset.subset_union_left
+      exact (Values.ids_subset_of_mem (List.getElem_mem hi)).trans Finset.subset_union_left
   | fieldAdt hv hi hPi hrec hv' ih =>
       subst hv
       subst hv'
@@ -141,7 +141,7 @@ theorem Write.ids_subset {D : BC.DeclCtx} {v : Value} {Pi : PathElems}
       refine (Values.ids_set _ _ _).trans ?_
       refine Finset.union_subset Finset.subset_union_left ?_
       refine ih.trans (Finset.union_subset ?_ Finset.subset_union_right)
-      exact (Values.ids_of_getElem? hi).trans Finset.subset_union_left
+      exact (Values.ids_subset_of_mem (List.getElem_mem hi)).trans Finset.subset_union_left
 
 theorem HeapWrite.closed {D : BC.DeclCtx} {H : Heap} {π : Path} {w : Value}
     {H' : Heap}
@@ -207,21 +207,21 @@ theorem PlaceEval.ids_subset {D : BC.DeclCtx} {S : State} {π : Path} {v : Value
       intro hvids hπ
       subst hv
       rw [Value.ids_tuple] at hvids
-      exact ih ((Values.ids_of_getElem? hi).trans hvids) hπ
+      exact ih ((Values.ids_subset_of_mem (List.getElem_mem hi)).trans hvids) hπ
   | fieldAdt hv hi hP hrec ih =>
       intro hvids hπ
       subst hv
       rw [Value.ids_adt] at hvids
-      exact ih ((Values.ids_of_getElem? hi).trans hvids) hπ
+      exact ih ((Values.ids_subset_of_mem (List.getElem_mem hi)).trans hvids) hπ
 
 theorem Place.ids_subset {D : BC.DeclCtx} {S : State} {p : BC.Place} {w : Value}
     {π : Path} (hS : S.Closed) (h : Place D S p w π) :
     w.ids ⊆ S.heap.dom ∧ π.id_block ∈ S.heap.dom := by
   cases h with
-  | base hlookup hread heval =>
-      rename_i id_block v
+  | base hp hlookup hread heval =>
+      rename_i x P id_block v
       have hmem : id_block ∈ S.heap.dom :=
-        hS.1 p.var id_block (Env.mem_of_lookup hlookup)
+        hS.1 x id_block (Env.mem_of_lookup hlookup)
       exact PlaceEval.ids_subset hS heval (StateRead.ids_subset hS hread) hmem
 
 /-! ## Operands -/
@@ -230,16 +230,16 @@ theorem EvalOp.ids_subset {D : BC.DeclCtx} {S : State} {op : BC.Operand}
     {v : Value} (hS : S.Closed) (h : EvalOp D S op v) :
     v.ids ⊆ S.heap.dom := by
   induction h with
-  | lit hop hv => subst hv; simp
+  | literal hop hv => subst hv; simp
   | move hop hplace => exact (Place.ids_subset hS hplace).1
   | copy hop hplace => exact (Place.ids_subset hS hplace).1
-  | tuple hop hv hlen hall ih =>
+  | tuple hop hv hm hlen hall ih =>
       subst hv
       rw [Value.ids_tuple]
       refine Values.ids_subset_of_forall ?_
       intro i hi
       exact ih i (by omega)
-  | cons hop hdecl hn hτs hops hfields hall hτf hlen hcompat hv ih =>
+  | cons hop hdecl hn hτs hm hops hfields hall hσ hcompat hv ih =>
       subst hv
       rw [Value.ids_adt]
       refine Values.ids_subset_of_forall ?_
@@ -431,13 +431,13 @@ theorem PopFrame.closed {S S' : State} (h : PopFrame S S') :
           exact hheap' j u hu
 
 theorem CallInit.closed {D : BC.DeclCtx} {S : State} {f : String}
-    {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List BC.Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     {S_e : State} {b : BC.Block} (hS : S.Closed)
     (h : CallInit D S f αs τs ops S_e b) :
     S_e.Closed ∧ S.heap.dom ⊆ S_e.heap.dom := by
   cases h with
-  | init hdecl hinputs hlocals hαs hτs hops hlen hall hσ hcompat hvars halloc hb =>
-      rename_i f_d inputs locals vs σ vars
+  | init hdecl hinputs hlocals hαs hτs hm hops hlen hall hσ hcompat hvars halloc hb =>
+      rename_i f_d inputs locals m vs σ vars
       refine AllocFrame.closed halloc hS ?_
       intro q hq
       rw [List.mem_reverse] at hq

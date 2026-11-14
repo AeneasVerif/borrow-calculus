@@ -99,7 +99,7 @@ inductive Value.WalkTreeF (F : Value → Prop) : Value → Value → Type
       Value.WalkTreeF F v (.shrLoan true ℓ α w')
   | «open» {v c c' : Value} : v.activatedContent = some c → Value.WalkTreeF F c c' →
       Value.WalkTreeF F v c'
-  | wrapBot {v w' : Value} (τ : BC.Value) : Value.WalkTreeF F v w' →
+  | wrapBot {v w' : Value} (τ : BC.Ty) : Value.WalkTreeF F v w' →
       Value.WalkTreeF F v (.bot (some w') τ)
   | wrapFML {v w' : Value} (α : Option Lifetime) : Value.WalkTreeF F v w' →
       Value.WalkTreeF F v (.fakeMutLoan α w')
@@ -107,8 +107,8 @@ inductive Value.WalkTreeF (F : Value → Prop) : Value → Value → Type
       Value.WalkTreeF F v c'
   /-- An activated reserved loan wrapping a rewritten node (Subtype-ActivatedReservedLoan-Right,
       F6″ ARL-WRAP; w3 round 46, the `leafArl` leaf of the post-phase walk). -/
-  | wrapARL {v w' : Value} (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime)
-      (τ_f : BC.Value) : Value.WalkTreeF F v w' →
+  | wrapARL {v w' : Value} (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime)
+      (τ_f : BC.Ty) : Value.WalkTreeF F v w' →
       Value.WalkTreeF F v (.activatedResLoan α τ_p τ_c β τ_f w')
   /-- A fresh forgettability-source endpoint (`reports/bc3-atk-walkspine.md` §4, the VML leaf of the
       outer landing wrap): its hard initial lifetimes may be new; the endpoint predicate `F` records
@@ -133,9 +133,9 @@ inductive Value.WalkTreeF.Crossed : {v v' : Value} → Value.WalkTreeF F v v' �
       Crossed (.open h t) []
   | «open» {v c c' : Value} {h : v.activatedContent = some c} {t : Value.WalkTreeF F c c'}
       {P : PathElems} : Crossed t P → Crossed (.open h t) (.loan :: P)
-  | wrapBot {v w' : Value} {τ : BC.Value} {t : Value.WalkTreeF F v w'} {P : PathElems} :
+  | wrapBot {v w' : Value} {τ : BC.Ty} {t : Value.WalkTreeF F v w'} {P : PathElems} :
       Crossed t P → Crossed (.wrapBot τ t) P
-  | wrapBotSelf {v w' : Value} {τ : BC.Value} {t : Value.WalkTreeF F v w'} :
+  | wrapBotSelf {v w' : Value} {τ : BC.Ty} {t : Value.WalkTreeF F v w'} :
       Crossed (.wrapBot τ t) []
   | wrapFML {v w' : Value} {α : Option Lifetime} {t : Value.WalkTreeF F v w'} {P : PathElems} :
       Crossed t P → Crossed (.wrapFML α t) P
@@ -143,11 +143,11 @@ inductive Value.WalkTreeF.Crossed : {v v' : Value} → Value.WalkTreeF F v v' �
       Crossed (.wrapFML α t) []
   | unwrapSelf {v c c' : Value} {h : v.plainWrapped = some c} {t : Value.WalkTreeF F c c'} :
       Crossed (.unwrap h t) []
-  | wrapARL {v w' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime}
-      {τ_f : BC.Value} {t : Value.WalkTreeF F v w'} {P : PathElems} :
+  | wrapARL {v w' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime}
+      {τ_f : BC.Ty} {t : Value.WalkTreeF F v w'} {P : PathElems} :
       Crossed t P → Crossed (.wrapARL α τ_p τ_c β τ_f t) P
-  | wrapARLSelf {v w' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime}
-      {τ_f : BC.Value} {t : Value.WalkTreeF F v w'} : Crossed (.wrapARL α τ_p τ_c β τ_f t) []
+  | wrapARLSelf {v w' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime}
+      {τ_f : BC.Ty} {t : Value.WalkTreeF F v w'} : Crossed (.wrapARL α τ_p τ_c β τ_f t) []
   | unwrap {v c c' : Value} {h : v.plainWrapped = some c} {t : Value.WalkTreeF F c c'}
       {P : PathElems} : Crossed t P → Crossed (.unwrap h t) (.loan :: P)
 
@@ -164,14 +164,14 @@ inductive Value.WalkTreeF.Unchanged : {v v' : Value} → Value.WalkTreeF F v v' 
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.wrapSL ℓ α t) (.loan :: P') P
   | «open» {v c c' : Value} {h : v.activatedContent = some c} {t : Value.WalkTreeF F c c'}
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.open h t) P' (.loan :: P)
-  | wrapBot {v w' : Value} {τ : BC.Value} {t : Value.WalkTreeF F v w'} {P' P : PathElems} :
+  | wrapBot {v w' : Value} {τ : BC.Ty} {t : Value.WalkTreeF F v w'} {P' P : PathElems} :
       Unchanged t P' P → Unchanged (.wrapBot τ t) (.bot :: P') P
   | wrapFML {v w' : Value} {α : Option Lifetime} {t : Value.WalkTreeF F v w'} {P' P : PathElems} :
       Unchanged t P' P → Unchanged (.wrapFML α t) (.loan :: P') P
   | unwrap {v c c' : Value} {h : v.plainWrapped = some c} {t : Value.WalkTreeF F c c'}
       {P' P : PathElems} : Unchanged t P' P → Unchanged (.unwrap h t) P' (.loan :: P)
-  | wrapARL {v w' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime}
-      {τ_f : BC.Value} {t : Value.WalkTreeF F v w'} {P' P : PathElems} :
+  | wrapARL {v w' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime}
+      {τ_f : BC.Ty} {t : Value.WalkTreeF F v w'} {P' P : PathElems} :
       Unchanged t P' P → Unchanged (.wrapARL α τ_p τ_c β τ_f t) (.loan :: P') P
 
 theorem Value.activatedContent_childAt {v c : Value} (h : v.activatedContent = some c) :
@@ -243,7 +243,7 @@ theorem Value.WalkTreeF.Unchanged.forgetFree {v v' : Value} {t : Value.WalkTreeF
       exact ih hff
 
 theorem _root_.BorrowCheck.BC.Forgettable.to_true {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α Α' : BC.LftSet} {inside : Bool} {v : BC.Value} (h : BC.Forgettable D Δ Γ Α inside v) :
+    {Α Α' : BC.LftSet} {inside : Bool} {v : BC.Ty} (h : BC.Forgettable D Δ Γ Α inside v) :
     BC.Forgettable D Δ Γ Α' true v := by
   cases inside with
   | false => exact h.inside_true.change_alpha_inside
@@ -262,11 +262,18 @@ theorem Value.forgettable_child_any {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
     (∃ Α₁ inside₁, BC.Forgettable D Δ.toBC Ξ Α₁ inside₁ c.toBC) ∨ ∃ n, x = .var n c := by
   have hh := hf.forgetHead hD (hwf.weak hD).toBCWF
   cases x with
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
-    | cyclicResBorrow | fnPtr =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp only [Value.childAt, reduceCtorEq] at hc
+  | deadMutBorrow _ _ _ _ _ v? | deadShrBorrow _ _ _ v? =>
+      cases e with
+      | deref | loan | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | bot =>
+          cases v? with
+          | none => simp only [Value.childAt, reduceCtorEq] at hc
+          | some => simp only [Value.forgetSourceAt, reduceCtorEq] at hfs
   | var =>
       cases e with
       | deref | loan | bot | cycle | field | ifThenElse =>

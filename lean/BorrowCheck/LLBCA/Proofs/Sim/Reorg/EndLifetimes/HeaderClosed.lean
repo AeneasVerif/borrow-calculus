@@ -25,7 +25,7 @@ theorem Env.BCHeaderAt.not_below_closed {D : BC.DeclCtx} {Ω : Env} {π : Path} 
     (hK : EnvRead Ω π K) (hv : ∀ e S, ¬ K.VisibleAlong (e :: S))
     (hu : ∀ e S, ¬ K.VisibleAlongUpToFolded (e :: S))
     (hnf : ∀ T n αs θ₀ τs vs ηs φ, K ≠ .adt T n false (some (αs, θ₀)) τs vs ηs none φ)
-    (e : PathElem) (S : PathElems) {β : Option Lifetime} {P C : BC.Value} :
+    (e : PathElem) (S : PathElems) {β : Option Lifetime} {P C : BC.Ty} :
     ¬ Ω.BCHeaderAt D (π ++ (e :: S)) β P C := by
   intro h
   cases h with
@@ -65,7 +65,7 @@ theorem Env.BCHeaderAt.not_below_closed {D : BC.DeclCtx} {Ω : Env} {π : Path} 
 
 /-- A pinned mutable borrow is entered by no visibility. -/
 theorem Value.pinned_closed {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value} :
+    {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value} :
     (∀ e S, ¬ (Value.pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v_c).VisibleAlong (e :: S)) ∧
       ∀ e S, ¬ (Value.pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c v_c).VisibleAlongUpToFolded (e :: S) := by
   refine ⟨fun e S h => ?_, fun e S h => ?_⟩

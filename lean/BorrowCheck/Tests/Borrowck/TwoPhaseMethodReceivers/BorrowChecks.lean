@@ -9,8 +9,9 @@ namespace BorrowCheck.Tests.Borrowck.TwoPhaseMethodReceivers
 theorem wellFormed (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFormed :=
   wellFormed' ext h
 
-theorem borrowChecks (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks :=
-  borrowChecks' ext h
+theorem borrowChecks (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks :=
+  borrowChecks' ext h_wf h
 
 /--
 info: 'BorrowCheck.Tests.Borrowck.TwoPhaseMethodReceivers.wellFormed' depends on axioms: [propext, Classical.choice, Quot.sound]

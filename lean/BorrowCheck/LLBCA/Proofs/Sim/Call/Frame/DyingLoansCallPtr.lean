@@ -25,27 +25,27 @@ namespace BorrowCheck.LLBCA.Call
 /-- **The covariant views of the output's BC view are live in `Γ`**: the instantiated output is
     `fnptr`-below the all-live `τ_out` in `Γ.freshBelow γ` (`BC.FunDecl.callPtr_collapse`), which
     keeps a view `x ≤ g` of `τ_out` below each covariant view `g` (`BC.SubtypeM.fnptr_covView`);
-    `x` is live in `Γ` (`BC.Value.CovView.live`), so `g` is live in `Γ.freshBelow γ`, and neither
+    `x` is live in `Γ` (`BC.Ty.CovView.live`), so `g` is live in `Γ.freshBelow γ`, and neither
     `γ` nor `∅` (`BC.LftLe.freshBelow_live_not_le`). -/
 theorem callPtr_output_covLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {ν : SymbolId → SymbolId} {f : String} {lγ : List Lifetime}
-    {τs_i : List BC.Value} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Value}
+    {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
+    {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
     (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
-    (hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅)
+    (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
-      (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.AllLiveLifetimes Γ)
+      (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
     (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v) :
     CovLive D Γ.live v.toBC := by
-  have hτsγ : τs_i.map (BC.Value.substSymbols ν) = τs_i :=
+  have hτsγ : τs_i.map (BC.Ty.substSymbolicIds ν) = τs_i :=
     (List.map_congr_left (fun τ hτ =>
-      BC.Value.substSymbols_eq_self_of_symbols τ (hτsym τ hτ))).trans (List.map_id _)
+      BC.Ty.substSymbolicIds_eq_self_of_symbolicIds τ (hτsym τ hτ))).trans (List.map_id _)
   have heq := hPv.2 f_d hdecl
-  rw [hτsγ, Value.toBCWithSymbols] at heq
+  rw [hτsγ, Value.toBCWithSymbolicIds] at heq
   refine ⟨ν, fun g hg => ?_⟩
   rw [heq] at hg
   obtain ⟨t, ht, hle⟩ := hsigF.fnptr_covView hD hg
-  obtain ⟨x, rfl, hx⟩ := BC.Value.CovView.live hD τ_out hwout hliveout ht
+  obtain ⟨x, rfl, hx⟩ := BC.Ty.CovView.live hD τ_out hwout hliveout ht
   cases g with
   | none => exact (BC.LftLe.freshBelow_live_not_le hγ hx (.inl rfl) hle).elim
   | some y =>
@@ -59,18 +59,18 @@ theorem callPtr_output_covLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     caller's environment, and the `fnptr`-mode output subtyping `hsigF` of the pin with the
     all-live `τ_out` (`callPtr_output_covLive`). -/
 theorem callPtr_dyingLoansIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
-    {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Value}
-    {τ_fn τ_fn_0 : BC.Value} {ν : SymbolId → SymbolId} {lγ : List Lifetime}
-    {τs_i : List BC.Value} {f_d : BC.FunDecl} {τ_out : BC.Value} (hD : D.WellFormed)
+    {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
+    {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
+    {τs_i : List BC.Ty} {f_d : BC.FunDecl} {τ_out : BC.Ty} (hD : D.WellFormed)
     (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
     (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
     (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
       (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
       (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
-    (hdecl : D.HasFunDecl f f_d) (hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅)
+    (hdecl : D.HasFunDecl f f_d) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
-      (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.AllLiveLifetimes Γ) :
+      (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
     Env.DyingLoansIfHard D Δ Γ Ωr := by
   have hcov : ∀ v, CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v →
       CovLive D Γ.live v.toBC := fun _ hPv =>

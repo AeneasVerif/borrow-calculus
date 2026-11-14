@@ -107,6 +107,12 @@ theorem Value.forgetBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt e
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp_all [Value.childAt, Value.forgetChildAt]
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp_all [Value.childAt, Value.forgetChildAt]
   | _ =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -118,7 +124,9 @@ theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt 
       (∃ α₀ α τ_f τs, y = .virtualMutLoan α₀ α c τ_f τs) ∨
       (∃ ℓ α₀ α τ_p vis β₀ β τ_f τs, y = .resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f τs) ∨
       (∃ vis ℓ Α_c β₀ β τ_f τs, y = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) ∨
-      (∃ τ, y = .bot (some c) τ) := by
+      (∃ τ, y = .bot (some c) τ) ∨
+      (∃ α τ_p_0 τ_p τ_c_0 τ_c, y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c)) ∨
+      (∃ α τ₀ τ, y = .deadShrBorrow α τ₀ τ (some c)) := by
   cases y with
   | var name v =>
       cases e with
@@ -173,7 +181,31 @@ theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt 
           | bot => ?_
           simp [Value.childAt] at hc
           subst hc
-          exact .inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))
+          exact .inr (.inr (.inr (.inr (.inr (.inl ⟨_, rfl⟩)))))
+  | deadMutBorrow α a b c' d o =>
+      cases o with
+      | none =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | some v =>
+          cases e with
+          | deref | loan | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+          | bot => ?_
+          simp [Value.childAt] at hc
+          subst hc
+          exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, rfl⟩))))))
+  | deadShrBorrow α a b o =>
+      cases o with
+      | none =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | some v =>
+          cases e with
+          | deref | loan | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+          | bot => ?_
+          simp [Value.childAt] at hc
+          subst hc
+          exact .inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, _, _, rfl⟩))))))
   | _ =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -216,6 +248,12 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
       subst hc
       exact .inr (.inr (.inr ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩))
   | bot o τ =>
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp_all [Value.childAt, Value.forgetChildAt]
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
       cases o with
       | none | some =>
           cases e with
@@ -271,7 +309,7 @@ def Value.ForgetSource (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (c : Val
 
 theorem Value.ForgetSource.of_bc {Δ : TyVarCtx} {K : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
     {c : Value} (h : BC.Forgettable D Δ.toBC K Α inside c.toBC) : c.ForgetSource D Δ K := by
-  refine .inr ⟨c.toBC, ?_, .refl rfl⟩
+  refine .inr ⟨c.toBC, ?_, .reflOld rfl⟩
   cases inside with
   | false => exact (h.to_inside (inside := true)).change_alpha_inside
   | true => exact h.change_alpha_inside
@@ -439,7 +477,7 @@ theorem Value.ForgetSource.child {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFor
                     obtain ⟨αs, θ₀⟩ := hdr
                     simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
                       at hlen hty'
-                    have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+                    have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
                     have hfield := hty' trivial k hk hk'
                     simp only [Value.toBC, BC.ForgetHead] at hh
                     have hft := hh T_d hT n (ηs.map some) _
@@ -451,6 +489,24 @@ theorem Value.ForgetSource.child {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFor
                     exact .of_bc (BC.Forgettable.of_subtypeRecCS hfield hft.change_alpha_inside)
         | _ => simp [Value.childAt] at hyd
     | bot o τ =>
+        cases o with
+        | some v =>
+            cases e with
+            | bot => simp [Value.forgetSourceAt] at hfs
+            | _ => simp [Value.childAt] at hyd
+        | none =>
+            cases e with
+            | _ => simp [Value.childAt] at hyd
+    | deadMutBorrow _ _ _ _ _ o =>
+        cases o with
+        | some v =>
+            cases e with
+            | bot => simp [Value.forgetSourceAt] at hfs
+            | _ => simp [Value.childAt] at hyd
+        | none =>
+            cases e with
+            | _ => simp [Value.childAt] at hyd
+    | deadShrBorrow _ _ _ o =>
         cases o with
         | some v =>
             cases e with
@@ -479,10 +535,10 @@ theorem Value.ForgetSource.child {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFor
 /-- **The kill-step at a mutable borrow with a forgettability source** (Forgettable-MutableBorrow,
     LLBCα or BC). -/
 theorem Value.ForgetSource.mutBorrow {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     {Α' : BC.LftSet} {a : Bool} (hs : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).ForgetSource D Δ K)
     (hwf : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WellFormed D Δ K Α' a) :
-    HasType D Δ (K.kill α) ∅ w τ_p := by
+    HasType D Δ (K.killOpt α) ∅ w τ_p := by
   rcases hs with ⟨Α, inside, hf⟩ | ⟨τ, hfτ, hty⟩
   · cases hf with
     | mutBorrow hv hsub _ =>
@@ -500,11 +556,11 @@ theorem Value.ForgetSource.mutBorrow {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.Wel
     the way by their forgettable stored views — unless it lies below a var payload or an anchored
     ADT value. -/
 theorem Forgettable.killStep_or_blocked {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} :
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
     ∀ {R : PathElems} {c : Value} {Α' : BC.LftSet} {a : Bool},
     c.ForgetSource D Δ K → c.WellFormed D Δ K Α' a → (∀ η ∈ c.hidden, η ∈ K.live) →
     Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    HasType D Δ (K.kill α) ∅ w τ_p ∨
+    HasType D Δ (K.killOpt α) ∅ w τ_p ∨
       ∃ (Q : PathElems) (e : PathElem) (R' : PathElems) (y d : Value),
         R = Q ++ e :: R' ∧ Read c Q y ∧ y.childAt e = some d ∧
         Read d R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
@@ -517,7 +573,7 @@ theorem Forgettable.killStep_or_blocked {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.
       obtain ⟨d, hcd, hdR⟩ := Read.cons_iff.mp hR
       have hblocked : ((∃ name, c = .var name d) ∨
           ∃ T n cons αs τs υs ηs z φ, c = .adt T n cons αs τs υs ηs (some z) φ) →
-          HasType D Δ (K.kill α) ∅ w τ_p ∨
+          HasType D Δ (K.killOpt α) ∅ w τ_p ∨
             ∃ (Q : PathElems) (e' : PathElem) (R' : PathElems) (y d' : Value),
               e :: R = Q ++ e' :: R' ∧ Read c Q y ∧ y.childAt e' = some d' ∧
               Read d' R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧

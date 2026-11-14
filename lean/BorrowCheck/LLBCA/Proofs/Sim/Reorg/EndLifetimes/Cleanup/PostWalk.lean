@@ -64,11 +64,11 @@ variable {D : BC.DeclCtx}
     reservation `RL(true)` with the same fields (`res`); or (ARL-WRAP, w3 round 46) an activated
     reserved loan `ARL(α', τ_p', τ_c', β', X, c)` wrapping it (`arl`). -/
 inductive Value.WrapLeaf
-  | bot (τ_b : BC.Value)
+  | bot (τ_b : BC.Ty)
   | vml (ρ : Lifetime)
-  | res (ℓ : LoanId) (α₀ : Lifetime) (τ_p : BC.Value) (v_c : Value) (vis : Bool) (β₀ : Lifetime)
-      (β : Option Lifetime) (τ_f : BC.Value) (τs_l : List BC.Value)
-  | arl (α' : Option Lifetime) (τ_p' τ_c' : BC.Value) (β' : Option Lifetime) (X : BC.Value)
+  | res (ℓ : LoanId) (α₀ : Lifetime) (τ_p : BC.Ty) (v_c : Value) (vis : Bool) (β₀ : Lifetime)
+      (β : Option Lifetime) (τ_f : BC.Ty) (τs_l : List BC.Ty)
+  | arl (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty) (β' : Option Lifetime) (X : BC.Ty)
 
 /-- The written node, over the wrapped node `c` (a `res` leaf replaces `c`, keeping its
     content). -/
@@ -109,7 +109,7 @@ theorem Value.WrapLeaf.openMbCount_node (lf : Value.WrapLeaf) (hw : lf.IsWrap) (
 /-- Proof-only: **a mutable borrow off a `⊥` and off a VML in `c`** (the trigger a walk step
     wraps; it makes the measure decrease). -/
 def Value.HasOpenMb (c : Value) : Prop :=
-  ∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ PathElem.bot ∉ R ∧ c.NoVmlAlong R
 
 /-- Proof-only (R-NF, F6″ §9.3.3–§9.4): **the path `R` of a value `v` of type `τ` passes a named
@@ -117,8 +117,8 @@ def Value.HasOpenMb (c : Value) : Prop :=
     MutableLoan-Right types): the crossing walk reaches the layer `mut_loan ρ σ` at `R₁`
     (`Value.StructAtD D false`) and the node `N` read there has `¬ Forgettable(true, N.toBC)`. -/
 def Value.NamedRightAlong (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
-    (v : Value) (τ : BC.Value) (R : PathElems) : Prop :=
-  ∃ (R₁ R₂ : PathElems) (N : Value) (ρ : Lifetime) (σ : BC.Value), R = R₁ ++ R₂ ∧
+    (v : Value) (τ : BC.Ty) (R : PathElems) : Prop :=
+  ∃ (R₁ R₂ : PathElems) (N : Value) (ρ : Lifetime) (σ : BC.Ty), R = R₁ ++ R₂ ∧
     Value.StructAtD D false v τ R₁ (.mutLoan (some (.free ρ)) σ) ∧ Read v R₁ N ∧
     ¬ BC.Forgettable D Δ.toBC Γ (Value.alphaAt Γ Α v R₁) true N.toBC
 
@@ -154,55 +154,55 @@ def Value.NamedRightAlong (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α 
     In all five the raised arguments `τs'` name valid lifetimes only (W1). -/
 inductive Value.RaiseWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     BC.LftSet → Value → Value → PathElems → Value → Value.WrapLeaf → Prop
-  | leafBot {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+  | leafBot {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems} {c f' : Value}
-      {τ_b A : BC.Value} :
+      {τ_b A : BC.Ty} :
       BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
         (.adt T (αs.map BC.LftVar.ofOpt) τs') →
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ τ ∈ τs', τ.AllValidLifetimes Γ) →
+      (∀ τ ∈ τs', τ.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).WellFormed D Δ Γ Α →
       vs[k].LoanSpineAlong false P → Read vs[k] P c → Write vs[k] P (.bot (some c) τ_b) f' →
       (∀ T_d, D.HasTypeDecl T T_d →
-        ∀ (hk' : k < (T_d.fieldTypes n αs τs' (ηs.map some)).length),
-          Value.StructAtD D true vs[k] (T_d.fieldTypes n αs τs' (ηs.map some))[k] P (.bot A) ∧
-          (T_d.fieldTypes n αs τs' (ηs.map some))[k].WellFormed D Δ.toBC) →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs' (ηs.map some)).length),
+          Value.StructAtD D true vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] P (.bot A) ∧
+          (T_d.fieldTypesExists n αs τs' (ηs.map some))[k].WellFormed D Δ.toBC) →
       BC.Compat D A (.bot τ_b) →
       c.WellFormed D Δ Γ (Value.alphaAt Γ Α vs[k] P) →
       Forgettable D Δ Γ (Value.alphaAt Γ Α vs[k] P) false c →
-      CompatType D c τ_b → BC.Value.WellFormed D Δ.toBC τ_b →
+      CompatType D c τ_b → BC.Ty.WellFormed D Δ.toBC τ_b →
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
       Value.RaiseWrap D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: P) c (.bot τ_b)
-  | leafVml {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+  | leafVml {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems} {N f' : Value} {ρ : Lifetime} :
       BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
         (.adt T (αs.map BC.LftVar.ofOpt) τs') →
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ τ ∈ τs', τ.AllValidLifetimes Γ) →
+      (∀ τ ∈ τs', τ.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).WellFormed D Δ Γ Α →
       vs[k].LoanSpineAlong false P → Read vs[k] P N →
       Write vs[k] P (.virtualMutLoan ρ ρ N N.toBC []) f' →
       (∀ T_d, D.HasTypeDecl T T_d →
-        ∀ (hk' : k < (T_d.fieldTypes n αs τs' (ηs.map some)).length),
-          ∃ τ', Value.StructAtD D true vs[k] (T_d.fieldTypes n αs τs' (ηs.map some))[k] P
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs' (ηs.map some)).length),
+          ∃ τ', Value.StructAtD D true vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] P
             (.mutLoan (some (.free ρ)) τ')) →
       BC.LftLive Γ ρ →
       Forgettable D Δ Γ (Value.alphaAt Γ Α vs[k] P) true N →
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
       Value.RaiseWrap D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: P) N (.vml ρ)
-  | leafRes {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+  | leafRes {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems} {f' : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool}
-      {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value} {τs_l : List BC.Value} :
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool}
+      {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Ty} {τs_l : List BC.Ty} :
       BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
         (.adt T (αs.map BC.LftVar.ofOpt) τs') →
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ τ ∈ τs', τ.AllValidLifetimes Γ) →
+      (∀ τ ∈ τs', τ.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).WellFormed D Δ Γ Α →
       vs[k].LoanSpineAlong false P →
       Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) →
@@ -214,47 +214,47 @@ inductive Value.RaiseWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
       Value.RaiseWrap D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: P)
         (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) (.res ℓ α₀ τ_p v_c vis β₀ β τ_f τs_l)
-  | leafArl {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+  | leafArl {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems} {N f' : Value}
-      {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value} :
+      {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty} :
       BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
         (.adt T (αs.map BC.LftVar.ofOpt) τs') →
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ τ ∈ τs', τ.AllValidLifetimes Γ) →
+      (∀ τ ∈ τs', τ.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).WellFormed D Δ Γ Α →
       vs[k].LoanSpineAlong false P → Read vs[k] P N →
       Write vs[k] P (.activatedResLoan α' τ_p' τ_c' β' X N) f' →
       (∀ Λ, vs[k].loanSet ⊆ Λ → Subtype D Δ Γ (Value.alphaAt Γ Α vs[k] P) Λ N
         (.activatedResLoan α' τ_p' τ_c' β' X N)) →
-      (BC.LftLiveOpt Γ α' ∧ BC.LftLiveOpt Γ β' ∧ τ_p'.AllValidLifetimes Γ ∧
-        τ_c'.AllValidLifetimes Γ ∧ X.AllValidLifetimes Γ) →
+      (BC.LftLiveOpt Γ α' ∧ BC.LftLiveOpt Γ β' ∧ τ_p'.ValidLifetimes Γ ∧
+        τ_c'.ValidLifetimes Γ ∧ X.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
       N.HoldsLiveResW →
       Value.RaiseWrap D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: P) N
         (.arl α' τ_p' τ_c' β' X)
-  | step {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+  | step {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {k : Nat} (hk : k < vs.length) {R P : PathElems} {K₁ K₁' f' c : Value}
       {lf : Value.WrapLeaf} :
       BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
         (.adt T (αs.map BC.LftVar.ofOpt) τs') →
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j]) →
-      (∀ τ ∈ τs', τ.AllValidLifetimes Γ) →
+      (∀ τ ∈ τs', τ.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).WellFormed D Δ Γ Α →
       vs[k].LoanSpineAlong false R → Read vs[k] R K₁ →
       Value.RaiseWrap D Δ Γ (Value.alphaAt Γ Α vs[k] R) K₁ K₁' P c lf →
       Write vs[k] R K₁' f' →
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
-      (∀ (T₁ : String) (n₁ : Nat) (αs₁ : List (Option Lifetime)) (θ₁ : BC.Value)
-        (τs₁' : List BC.Value) (vs₁' : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime)
+      (∀ (T₁ : String) (n₁ : Nat) (αs₁ : List (Option Lifetime)) (θ₁ : BC.Ty)
+        (τs₁' : List BC.Ty) (vs₁' : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime)
         (φ₁ : Bool), K₁' = .adt T₁ n₁ false (some (αs₁, θ₁)) τs₁' vs₁' ηs₁ ζ₁ φ₁ →
         ∀ T_d, D.HasTypeDecl T T_d →
-          ∀ (hk' : k < (T_d.fieldTypes n αs τs' (ηs.map some)).length),
-            Value.StructAtD D false vs[k] (T_d.fieldTypes n αs τs' (ηs.map some))[k] R
+          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs' (ηs.map some)).length),
+            Value.StructAtD D false vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] R
                 (.adt T₁ (αs₁.map BC.LftVar.ofOpt) τs₁') ∨
-              Value.NamedRightAlong D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs' (ηs.map some))[k] R) →
+              Value.NamedRightAlong D Δ Γ Α vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] R) →
       Value.RaiseWrap D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: (R ++ P)) c lf
 
@@ -273,7 +273,7 @@ theorem Value.HasOpenMb.pos {c : Value} (h : c.HasOpenMb) : 0 < c.openMbCount :=
 
 /-- A write into field `k` of a folded value decreasing the field's measure decreases its. -/
 theorem Value.openMbCount_adt_set_lt {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {k : Nat} (hk : k < vs.length) {f' : Value}
     (hlt : f'.openMbCount < vs[k].openMbCount) :
     (Value.adt T n false h τs' (vs.set k f') ηs ζ φ).openMbCount <
@@ -348,7 +348,7 @@ def Env.WalkSpineOk (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (K : Value) (P : PathE
     `Value.TypeAnchor` strictly above it has a landing walk (`Value.StructAtD D true` to a ⊥)
     passing it. -/
 def Env.WalkAnchorTop (D : BC.DeclCtx) (root : Value) (Q : PathElems) : Prop :=
-  ∀ (Q₀ : PathElems) (v : Value) (τ : BC.Value) (S₁ : PathElems) (A : BC.Value),
+  ∀ (Q₀ : PathElems) (v : Value) (τ : BC.Ty) (S₁ : PathElems) (A : BC.Ty),
     root.TypeAnchor D Q₀ v τ → Q₀ <+: Q → Q₀ ≠ Q → Value.StructAtD D true v τ S₁ (.bot A) →
     ¬ Q <+: Q₀ ++ S₁
 
@@ -364,7 +364,7 @@ def Env.WalkAnchorTop (D : BC.DeclCtx) (root : Value) (Q : PathElems) : Prop :=
 def Env.PostWalkStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs vs' : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs vs' : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (P : PathElems) (c : Value)
     (lf : Value.WrapLeaf),
     Ω.bindings[i]? = some (.named x, root) ∧ root.FoldedSpineAlong Q ∧
@@ -386,9 +386,9 @@ def Env.PostWalkStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 def Env.PostWalkStepB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (c : Value) (τ_b : BC.Value) (f' : Value),
+    (P : PathElems) (c : Value) (τ_b : BC.Ty) (f' : Value),
     Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q) vs[k] f' P ∧
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
@@ -412,7 +412,7 @@ def Env.PostWalkStepB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 def Env.PostWalkStepV (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
     (P : PathElems) (N : Value) (ρ : Lifetime) (f' : Value),
     Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q) vs[k] f' P ∧
@@ -440,11 +440,11 @@ def Env.PostWalkStepV (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 def Env.PostWalkStepR (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value)
-    (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value)
-    (τs_l : List BC.Value) (f' : Value),
+    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty)
+    (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty)
+    (τs_l : List BC.Ty) (f' : Value),
     Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
       (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: P) ∧
@@ -473,9 +473,9 @@ def Env.PostWalkStepR (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 def Env.PostWalkStepA (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (N : Value) (α' β' : Option Lifetime) (τ_p' τ_c' X : BC.Value) (f' : Value),
+    (P : PathElems) (N : Value) (α' β' : Option Lifetime) (τ_p' τ_c' X : BC.Ty) (f' : Value),
     Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
       (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: P) ∧
@@ -492,8 +492,8 @@ def Env.PostWalkStepA (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) Λ N
       (.activatedResLoan α' τ_p' τ_c' β' X N)) ∧
     (BC.LftLiveOpt (Env.hctx Γ Ω) α' ∧ BC.LftLiveOpt (Env.hctx Γ Ω) β' ∧
-      τ_p'.AllValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.AllValidLifetimes (Env.hctx Γ Ω) ∧
-      X.AllValidLifetimes (Env.hctx Γ Ω)) ∧
+      τ_p'.ValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.ValidLifetimes (Env.hctx Γ Ω) ∧
+      X.ValidLifetimes (Env.hctx Γ Ω)) ∧
     Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.field k :: P) ∧
     N.HoldsLiveResW ∧ Ω' = Ω.update i out
 
@@ -506,7 +506,7 @@ def Env.PostWalkStepC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) (L : Value → PathElems → Value.WrapLeaf → Prop) :
     Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
     (R P₁ : PathElems) (K₁ K₁' f' c : Value) (lf : Value.WrapLeaf),
     L root Q lf ∧ Env.WalkLeafVmlAt Γ Ω ⟨i, Q ++ .field k :: (R ++ P₁)⟩ lf ∧
@@ -532,7 +532,7 @@ def Env.PostWalkStepC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 /-- The crossing fact at the anchor gives the one in the wrapped field. -/
 theorem Value.WalkCrossTracked.field {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {Sel : Lifetime → Option Lifetime → Prop} {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {f' : Value} {P : PathElems}
     (hc : Value.WalkCrossTracked D Δ Θ Sel (.adt T n false h τs vs ηs ζ φ)
       (.adt T n false h τs (vs.set k f') ηs ζ φ) (.field k :: P)) :
@@ -545,7 +545,7 @@ theorem Value.WalkCrossTracked.field {Δ : TyVarCtx} {Θ : BC.LftCtx}
 /-- The crossing fact in the wrapped field gives the one at the anchor. -/
 theorem Value.WalkCrossTracked.ofField {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {Sel : Lifetime → Option Lifetime → Prop} {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {f' : Value} {P : PathElems}
     (hc : Value.WalkCrossTracked D Δ Θ Sel vs[k] f' P) :
     Value.WalkCrossTracked D Δ Θ Sel (.adt T n false h τs vs ηs ζ φ)
@@ -565,7 +565,7 @@ theorem Value.WalkCrossTracked.ofField {Δ : TyVarCtx} {Θ : BC.LftCtx}
 
 /-- The forget-freeness of a path in the wrapped field is the anchor's. -/
 theorem Value.forgetFreeAlong_adt_field {T : String} {n : Nat} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {P : PathElems}
     (hf : (Value.adt T n false h τs vs ηs ζ φ).ForgetFreeAlong (.field k :: P)) :
     vs[k].ForgetFreeAlong P :=
@@ -697,15 +697,15 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
       Verdict: TRUE-argued (KC1-7, KC1-9 under attack). -/
   | actCrossedEntry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
       {Z : Env.EntryFrozen} (hZ : Z.Grows) {i : Nat} {x : String} {root u c n : Value}
-      {Q P P₁ P₂ : PathElems} {τ_s : BC.Value} (hget : Ω.bindings[i]? = some (.named x, root))
+      {Q P P₁ P₂ : PathElems} {τ_s : BC.Ty} (hget : Ω.bindings[i]? = some (.named x, root))
       (hi : Ω.curFrame.bindings.length ≤ i) (hQ : root.FoldedSpineAlong Q) (hrK : Read root Q u)
       (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c)
       (hP : c.LoanSpineAlong false P) (hrc : Read c P n) (hPe : P = P₁ ++ .deref :: P₂)
-      {ℓ : LoanId} {β₀ a : Lifetime} {σ_0 σ : BC.Value} {w : Value}
+      {ℓ : LoanId} {β₀ a : Lifetime} {σ_0 σ : BC.Ty} {w : Value}
       (hM : Read c P₁ (.mutBorrow ℓ β₀ (some a) σ_0 σ w)) :
       Env.WalkOpen D ((β₀ ∈ Env.frozenAtEntry Z Ω i ∧ a ∈ Env.frozenAtEntry Z Ω i) ∨
-        ∃ (ρ : Option BC.LftVar) (p κ : BC.Value),
-          BC.Value.StructAt τ_s (PathElems.toBCS P₁) (.mutBorrow ρ p κ) ∧
+        ∃ (ρ : Option BC.LftVar) (p κ : BC.Ty),
+          BC.Ty.StructAt τ_s (PathElems.toBCS P₁) (.mutBorrow ρ p κ) ∧
           BC.LftDead (Env.hctx Γ Ω) (BC.LftVar.toFree? ρ))
 
 /-- TODO(selfref): **the open obligations of the post-phase walk** (`Env.WalkOpen`), the single
@@ -727,14 +727,14 @@ theorem Env.WalkOpen.residue_TODO {D : BC.DeclCtx} {p : Prop} (h : Env.WalkOpen 
 theorem Env.ExitWrapStepAct.crossed_nonSubject {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) {Z : Env.EntryFrozen} (hZ : Z.Grows)
     {L : Nat → Finset Lifetime} (hlev : Env.CarryLevels Z L) {i : Nat} {x : String}
-    {root u c n : Value} {Q P P₁ P₂ : PathElems} {τ_s : BC.Value}
+    {root u c n : Value} {Q P P₁ P₂ : PathElems} {τ_s : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i)
     (hQ : root.FoldedSpineAlong Q) (hrK : Read root Q u) (hs : u.actStored = some τ_s)
     (hc : u.childAt .loan = some c) (hP : c.LoanSpineAlong false P) (hrc : Read c P n)
-    (hPe : P = P₁ ++ .deref :: P₂) {ℓ : LoanId} {β₀ a : Lifetime} {σ_0 σ : BC.Value} {w : Value}
+    (hPe : P = P₁ ++ .deref :: P₂) {ℓ : LoanId} {β₀ a : Lifetime} {σ_0 σ : BC.Ty} {w : Value}
     (hM : Read c P₁ (.mutBorrow ℓ β₀ (some a) σ_0 σ w)) :
-    (∃ (ρ : Option BC.LftVar) (p κ : BC.Value),
-        BC.Value.StructAt τ_s (PathElems.toBCS P₁) (.mutBorrow ρ p κ) ∧
+    (∃ (ρ : Option BC.LftVar) (p κ : BC.Ty),
+        BC.Ty.StructAt τ_s (PathElems.toBCS P₁) (.mutBorrow ρ p κ) ∧
         BC.LftDead (Env.hctx Γ Ω) (BC.LftVar.toFree? ρ)) ∨
       ∀ k, k + 1 ≤ Ω.frameDepth i → β₀ ∉ L k ∧ a ∉ L k := by
   rcases Env.WalkOpen.residue_TODO

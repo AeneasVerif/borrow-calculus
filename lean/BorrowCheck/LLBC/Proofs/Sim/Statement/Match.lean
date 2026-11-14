@@ -92,10 +92,10 @@ namespace BorrowCheck.LLBCA
 theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
     {T : String} {c : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
-    {τs : List BC.Value} {vs : List Value}
+    {τs : List BC.Ty} {vs : List Value}
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
-    ∃ (π_l : LLBC.Path) (τs_l : List BC.Value) (ws : List LLBC.Value),
+    ∃ (π_l : LLBC.Path) (τs_l : List BC.Ty) (ws : List LLBC.Value),
       LLBC.Place Ω_l p .immut (.adt T c τs_l ws) π_l := by
   obtain ⟨π_l, w, hπ, hp_l, hv⟩ := hp.toLLBC hEnv
   rw [ToLLBC.cases_iff] at hv
@@ -107,7 +107,7 @@ theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
     {T : String} {c n : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
+    {τs : List BC.Ty} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
@@ -132,7 +132,7 @@ theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
     {T : String} {c n : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
+    {τs : List BC.Ty} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)

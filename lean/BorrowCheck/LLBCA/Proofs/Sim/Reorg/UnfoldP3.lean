@@ -30,7 +30,7 @@ route of `reports/bc3-inv-rvar.md` §3 ("Route at Unfold", R-VAR not used): the 
     current-frame fold occurs only below it); not derivable from the stored invariant. -/
 def Env.UnfoldNoOuterRevealed (Ω : Env) (γs : List Lifetime) : Prop :=
   ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     (Env.outFrames^[k] Ω).OutsideCurFrame π →
     (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ γs ∧ ∀ a, α = some a → a ∉ γs
@@ -114,7 +114,7 @@ theorem Env.LoansLanded.of_unfold {D : BC.DeclCtx} {Γ : LftCtx} {γs : List Lif
     (the unfold only reveals the content of `K`, whose borrows were not exposed before). -/
 def Env.UnfoldBindingPromiseLanded (D : BC.DeclCtx) (Γ : LftCtx) (Ω' : Env) (i : Nat) : Prop :=
   ∀ (x : String) (root : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value) (X : PathElems) (a : Lifetime),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
     Ω'.bindings[i]? = some (.named x, root) → Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Env.PromiseSubject Γ Ω' i α₀ α → root.ExposedMB D S → w.LandSubjectAt X a →
     (a ∈ Ω'.hidden ∨ (Ω'.curFrame.bindings.length ≤ i ∧ a ∉ Γ.frozen)) →

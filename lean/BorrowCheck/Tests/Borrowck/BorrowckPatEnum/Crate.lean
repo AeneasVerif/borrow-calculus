@@ -75,7 +75,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckPatEnum begin
       Option::None => {
       },
       Option::Some => {
-        i = &v.0;
+        i = &(v as Option::Some).0;
         _0 = copy *i;
         _x0 = &mut i;
         _u1 = storage_dead::<'static, '_x0, &'_1 isize>(move _x0);
@@ -147,12 +147,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckPatEnum begin
       Option::None => {
       },
       Option::Some => {
-        i = &(*v).0;
+        i = &(*v as Option::Some).0;
         _3 = copy *i;
         _r0 = impure::<'static>(move _3);
         match _r0 {
           Result::Ok => {
-            _0 = move _r0.0;
+            _0 = move (_r0 as Result::Ok).0;
           },
           Result::Panic => {
             _x1 = &mut v;
@@ -195,12 +195,12 @@ crate BorrowCheck.Tests.Borrowck.BorrowckPatEnum begin
       Option::None => {
       },
       Option::Some => {
-        i = &(*v).0;
+        i = &(*v as Option::Some).0;
         _3 = copy *i;
         _r0 = impure::<'static>(move _3);
         match _r0 {
           Result::Ok => {
-            _0 = move _r0.0;
+            _0 = move (_r0 as Result::Ok).0;
           },
           Result::Panic => {
             _x1 = &mut v;

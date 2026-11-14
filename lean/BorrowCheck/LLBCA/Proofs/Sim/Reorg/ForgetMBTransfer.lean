@@ -19,7 +19,7 @@ loans are excluded at a mutable place, and the reserved ones by their dead lifet
 /-- The reserved representations never have the BC image of a mutable borrow at a live view in a
     value with closed cycles. -/
 theorem Value.ReservedImage.not_mutBorrow_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v : Value} {β : Lifetime} {p c : BC.Value}
+    {v : Value} {β : Lifetime} {p c : BC.Ty}
     (h : v.ReservedImage (.mutBorrow (some β) p c))
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hlocal : v.ClosedCycles) : False := by
@@ -50,18 +50,20 @@ theorem Value.ReservedImage.not_mutBorrow_live {D : BC.DeclCtx} {Δ : TyVarCtx} 
 /-- The value at a mutable place whose BC image is a mutable borrow at a live view is an LLBCα
     mutable borrow. -/
 theorem mutBorrow_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {π : Path} {v : Value} {β : Lifetime} {τ_p τ_c : BC.Value}
+    {π : Path} {v : Value} {β : Lifetime} {τ_p τ_c : BC.Ty}
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hc : Ω.ClosedCycles) (hnc : PathElem.cycle ∉ π.projs) (hr : EnvRead Ω π v)
     (hlocal : v.ClosedCycles) (hto : v.toBC = .mutBorrow (some β) τ_p τ_c) :
     ∃ ℓ α₀ τ_p₀ v_c, v = .mutBorrow ℓ α₀ (some β) τ_p₀ τ_p v_c ∧ v_c.toBC = τ_c := by
-  rcases toBC_mutBorrow_inv (α := some β) hwf.fnPtrShaped hto with h | ⟨_, _, rfl⟩ |
+  rcases toBC_mutBorrow_inv (α := some β) hwf.fnPtrShaped hto with h | ⟨_, _, v?, rfl⟩ |
       ⟨_, _, _, _, _, rfl⟩ | hhidden
   · exact h
-  · exact (hwf.2.1.not_live hal.1).elim
-  · exact (hwf.2.1.not_live hal.1).elim
+  · cases v? with
+    | none => exact (hwf.2.1.not_live (BC.LftValid_some.mp hal.1)).elim
+    | some _ => exact (hwf.2.1.not_live (BC.LftValid_some.mp hal.1)).elim
+  · exact (hwf.2.1.not_live (BC.LftValid_some.mp hal.1)).elim
   · rcases hhidden with ⟨_, _, _, _, rfl⟩ | hh | hh | hh | hres
-    · exact (hwf.2.2.2.2.2.2.not_live hal.2.1).elim
+    · exact (hwf.2.2.2.2.2.2.not_live (BC.LftValid_some.mp hal.2.1)).elim
     · exact (hidden_absurd_empty hc hnc hr hwf hal (Or.inl hh)).elim
     · exact (hidden_absurd_empty hc hnc hr hwf hal (Or.inr (Or.inl hh))).elim
     · exact (hidden_absurd_empty hc hnc hr hwf hal (Or.inr (Or.inr hh))).elim
@@ -71,15 +73,15 @@ theorem mutBorrow_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     mutable borrow at a live view is an LLBCα place reaching an LLBCα mutable borrow with the same
     view, whose promise and current have BC's promise and current as images. -/
 theorem forgetMB_place {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {p : BC.Place} {ν : SymbolId → SymbolId} {β : Lifetime} {τ_p τ_c : BC.Value}
+    {p : BC.Place} {ν : SymbolicId → SymbolicId} {β : Lifetime} {τ_p τ_c : BC.Ty}
     {i_r : Nat} {Pi : BC.PathElems}
     (hinj : Function.Injective ν)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hcl : Env.ClosedCycles Ω)
-    (hbc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.mutBorrow (some β) τ_p τ_c)
+    (hbc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut (.mutBorrow (some β) τ_p τ_c)
       ⟨i_r, Pi⟩) :
     ∃ i_l ℓ β₀ τ_p₀ τ_p' v₀,
       Place Γ Ω p .mut (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' v₀) ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
-      τ_p'.substSymbols ν = τ_p ∧ v₀.toBC.substSymbols ν = τ_c ∧
+      τ_p'.substSymbolicIds ν = τ_p ∧ v₀.toBC.substSymbolicIds ν = τ_c ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
       Env.MutablePath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩
         (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' v₀) := by
@@ -96,17 +98,17 @@ theorem forgetMB_place {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
   have hlocal : v.ClosedCycles :=
     (hcl.root hlook).read_without_cycle hmr.toRead hmr.cycleFreePath
   obtain ⟨τ_p', τ_c', hv, rfl, rfl⟩ : ∃ τ_p' τ_c', v.toBC = .mutBorrow (some β) τ_p' τ_c' ∧
-      τ_p'.substSymbols ν = τ_p ∧ τ_c'.substSymbols ν = τ_c := by
-    rw [Value.toBCWithSymbols] at hto
+      τ_p'.substSymbolicIds ν = τ_p ∧ τ_c'.substSymbolicIds ν = τ_c := by
+    rw [Value.toBCWithSymbolicIds] at hto
     cases hv : v.toBC with
     | mutBorrow a x y =>
         rw [hv] at hto
-        simp only [BC.Value.substSymbols, BC.Value.mutBorrow.injEq] at hto
+        simp only [BC.Ty.substSymbolicIds, BC.Ty.mutBorrow.injEq] at hto
         obtain ⟨rfl, rfl, rfl⟩ := hto
         exact ⟨x, y, rfl, rfl, rfl⟩
     | _ =>
         rw [hv] at hto
-        simp [BC.Value.substSymbols] at hto
+        simp [BC.Ty.substSymbolicIds] at hto
   obtain ⟨ℓ, β₀, τ_p₀, v₀, rfl, hv₀⟩ := mutBorrow_of_mutable_image hvwf hal hcl
     (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hlocal hv
   exact ⟨i_l, ℓ, β₀, τ_p₀, τ_p', v₀, hpl, rfl, by rw [hv₀], hu, hm⟩

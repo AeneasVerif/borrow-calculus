@@ -176,7 +176,11 @@ pub enum Lit {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Proj {
     Deref,
+    /// `p.k`: the field `k` of a tuple.
     Field(usize),
+    /// `(p as T::C).k` (`ctor = Some C`) or `(p as S).k`: the field `k` of a
+    /// constructor.
+    ConsField { ty: String, ctor: Option<String>, field: usize },
 }
 
 /// A place (`bc_place`): `@out` is the variable `None`.
@@ -426,6 +430,10 @@ pub fn place(p: &Place) -> String {
             match last {
                 Proj::Deref => format!("*{}", place_atom(&q)),
                 Proj::Field(k) => format!("{}.{k}", place_atom(&q)),
+                Proj::ConsField { ty, ctor, field } => {
+                    let c = ctor.as_ref().map(|c| format!("::{c}")).unwrap_or_default();
+                    format!("({} as {ty}{c}).{field}", place(&q))
+                }
             }
         }
     }

@@ -27,9 +27,9 @@ variable {D : BC.DeclCtx}
 
 /-- **A landing walk reaching `⊥` extends along any path**: below a `⊥` type every path reaches
     `⊥` (`botBelow`). -/
-theorem Value.StructAtD.extend_bot_tuD {v : Value} {τ u : BC.Value} {S : PathElems}
+theorem Value.StructAtD.extend_bot_tuD {v : Value} {τ u : BC.Ty} {S : PathElems}
     (h : Value.StructAtD D true v τ S u) :
-    ∀ {A : BC.Value}, u = .bot A → ∀ T, Value.StructAtD D true v τ (S ++ T) u := by
+    ∀ {A : BC.Ty}, u = .bot A → ∀ T, Value.StructAtD D true v τ (S ++ T) u := by
   induction h with
   | nil =>
       intro A hu T
@@ -92,7 +92,7 @@ theorem Value.StructAtD.extend_bot_tuD {v : Value} {τ u : BC.Value} {S : PathEl
     the first node along `X` without a conditional child is no live reservation (`hnl`): the
     walk only reads the node's conditional child and liveness (`Value.StructAtD.nil_transfer_tuD`);
     a conditional `x` is passed by its value-level step `vIte`. -/
-theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Value}
+theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Ty}
     (h : Value.StructAtD D true n τ [] (.bot A)) (X : PathElems) :
     ∀ (x : Value), (∃ y, Read x X y) → (∀ y, Read x X y → y.childAt .ifThenElse = none) →
       (∀ Z z, Z <+: X → Read x Z z → z.HoldsLiveRes →
@@ -139,13 +139,13 @@ theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Value}
                         exact ⟨Z'', z', hZ'', fun he => hne (by rw [he]), hrz', hzn⟩)
                 exact ⟨A', .vIte h'⟩
             | var | deref | loan | cycle | bot | field => simp [Value.childAt] at hc
-        | bot o τ₀ =>
+        | bot o τ₀ | deadMutBorrow _ _ _ _ τ₀ o | deadShrBorrow _ _ τ₀ o =>
             cases o with
             | none => simp [Value.childAt] at hx
             | some u => simp [Value.childAt] at hx
-        | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+        | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-        | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
+        | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
         | activatedResLoan | cyclicResLoan | box | adt | fnPtr => simp [Value.childAt] at hx
 
 /-- **A landing walk to `⊥` through the node written at its end continues below the new node**
@@ -154,11 +154,11 @@ theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Value}
     `X` (`hroute`). Above the written node, its steps are kept: the value-level steps by the
     write below, the type-level ones by the kept heads (`Write.headKept_tuD`; an `∅` loan layer
     by `tyMutLoan` / `tyShrLoan`, which the landing reading allows without inspection). -/
-theorem Value.StructAtD.write_end_tuD {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.write_end_tuD {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D true v τ P u) {X : PathElems} {x : Value}
-    (hroute : ∀ (n : Value) (τ' A : BC.Value), Value.StructAtD D true n τ' [] (.bot A) →
+    (hroute : ∀ (n : Value) (τ' A : BC.Ty), Value.StructAtD D true n τ' [] (.bot A) →
       ∃ A', Value.StructAtD D true x τ' X (.bot A')) (hxH : ¬ x.HoldsLiveRes) :
-    ∀ {A : BC.Value} {v' : Value}, u = .bot A → Write v P x v' →
+    ∀ {A : BC.Ty} {v' : Value}, u = .bot A → Write v P x v' →
       ∃ A', Value.StructAtD D true v' τ (P ++ X) (.bot A') := by
   induction h with
   | @nil v₀ τ₀ =>
@@ -321,7 +321,7 @@ theorem Value.BelowBotD.write_slot_tuD {root root' x : Value} {W X : PathElems}
   have hxH : ¬ x.HoldsLiveRes := fun hl => by
     obtain ⟨Z', z', hZ', hne, -, -⟩ := hnl [] x List.nil_prefix (.base rfl rfl) hl
     exact hne (List.eq_nil_of_prefix_nil hZ')
-  have hroute : ∀ (n : Value) (τ' A : BC.Value), Value.StructAtD D true n τ' [] (.bot A) →
+  have hroute : ∀ (n : Value) (τ' A : BC.Ty), Value.StructAtD D true n τ' [] (.bot A) →
       ∃ A', Value.StructAtD D true x τ' X (.bot A') :=
     fun _ _ _ hn => hn.reroute_tuD X x hX hend hnl
   obtain ⟨Q, v, τ, S₁, S₂, A, hW, hanc, hst⟩ := h
@@ -617,7 +617,8 @@ theorem Env.DyingOuterLanded.slot_tuD {G : BC.LftCtx} {a : Env} {π_l : Path} {u
   intro k x root hk hb
   have hα : α₀ ∉ G.live := by
     cases hdead with
-    | mem h => exact h
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq h => cases hα_eq; exact h
   cases hl with
   | base hla hrl =>
       have hla' : a.lookup π_l.pos = some root := by simp [Env.lookup, hb]
@@ -672,7 +673,7 @@ def Value.SelfLandedD (w : Value) : Prop :=
 
 /-- A cyclic reserved loan is a spine dead end and no hard loan. -/
 theorem Value.selfLanded_cyclicResLoan_tuD {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value} :
+    {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {c : Value} :
     (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c).SelfLandedD := by
   intro X a hl
   cases X with
@@ -688,7 +689,7 @@ theorem Value.selfLanded_cyclicResLoan_tuD {vis : Bool} {ℓ : LoanId} {Α_c : B
 
 /-- A fake loan over a cyclic reserved loan: its only spine step reaches the cyclic loan. -/
 theorem Value.selfLanded_fake_cyclicResLoan_tuD {α' : Option Lifetime} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {c : Value} :
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {c : Value} :
     (Value.fakeMutLoan α' (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c)).SelfLandedD := by
   intro X a hl
   obtain ⟨y, hy, hyl⟩ := hl.split_tuD
@@ -721,7 +722,7 @@ theorem Value.selfLanded_fake_cyclicResLoan_tuD {α' : Option Lifetime} {vis : B
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
 
 /-- Every loan below an activated reserved loan is inside its content; it is no hard loan. -/
-theorem Value.selfLanded_activatedResLoan_tuD {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
+theorem Value.selfLanded_activatedResLoan_tuD {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty}
     {c : Value} : (Value.activatedResLoan α τ_p τ_c β τ_f c).SelfLandedD := by
   intro X a hl
   obtain ⟨y, hy, hyl⟩ := hl.split_tuD
@@ -740,7 +741,7 @@ theorem Value.selfLanded_activatedResLoan_tuD {α β : Option Lifetime} {τ_p τ
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
 
 /-- Every loan below an activated reserved borrow is inside its content; it is no hard loan. -/
-theorem Value.selfLanded_activatedResBorrow_tuD {α β : Option Lifetime} {τ_p τ_f : BC.Value}
+theorem Value.selfLanded_activatedResBorrow_tuD {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
     {c : Value} : (Value.activatedResBorrow α τ_p β τ_f c).SelfLandedD := by
   intro X a hl
   obtain ⟨y, hy, hyl⟩ := hl.split_tuD
@@ -819,8 +820,8 @@ theorem Env.slotCond_tuD {Φ : Nat → Finset Lifetime} {Ω : Env} {π : Path} {
   fun k x root hk hb _ => h k x root hk hb
 
 /-- The only hard loan of a mutable loan node is itself, of its initial lifetime. -/
-theorem Value.HardLoanAt.mutLoan_tuD {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} {X : PathElems} {a : Lifetime}
+theorem Value.HardLoanAt.mutLoan_tuD {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {X : PathElems} {a : Lifetime}
     (h : (Value.mutLoan vis ℓ β₀ β τ_f τs).HardLoanAt X a) : a = β₀ := by
   obtain ⟨y, hy, hyl⟩ := h.split_tuD
   cases X with
@@ -840,7 +841,8 @@ theorem Value.HardLoanAt.mutLoan_tuD {vis : Bool} {ℓ : LoanId} {β₀ β : Lif
 theorem BC.LftDead.not_mem_tuD {G : BC.LftCtx} {F : Finset Lifetime} {a : Lifetime}
     (h : BC.LftDead G (some a)) (hFG : ∀ x ∈ F, x ∈ G.live) : a ∉ F := by
   cases h with
-  | mem hn => exact fun hF => hn (hFG a hF)
+  | emptyDead hα_eq => cases hα_eq
+  | dead hα_eq hn => cases hα_eq; exact fun hF => hn (hFG a hF)
 
 /-- **The landing half of P3D across a give-back, for every family `Φ`** (`reports/bc3-inv-held.md`
     §C3; the landing half of `Env.P3D.giveBack`): ReorgEnd-MutableBorrow-Kill,
@@ -864,9 +866,9 @@ theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
     (hFG : ∀ x ∈ F, x ∈ G.live)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)) :
     Env.OuterLoansLandedD D Φ b := by
-  have hdeadEnd : ∀ {α : Option Lifetime} {τ₁ τ₂ τ₃ τ₄ : BC.Value},
-      (∀ e Y, ¬ (Value.deadMutBorrow α τ₁ τ₂ τ₃ τ₄).FoldedSpineAlong (e :: Y)) ∧
-        ∀ β, ¬ (Value.deadMutBorrow α τ₁ τ₂ τ₃ τ₄).LoanAt [] β := fun {_ _ _ _ _} =>
+  have hdeadEnd : ∀ {α : Option Lifetime} {τ₁ τ₂ τ₃ τ₄ : BC.Ty},
+      (∀ e Y, ¬ (Value.deadMutBorrow α τ₁ τ₂ τ₃ τ₄ none).FoldedSpineAlong (e :: Y)) ∧
+        ∀ β, ¬ (Value.deadMutBorrow α τ₁ τ₂ τ₃ τ₄ none).LoanAt [] β := fun {_ _ _ _ _} =>
     ⟨fun e Y hs => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -958,16 +960,16 @@ theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
 
 /-- **Dying outer loans are landed at the End's entry** (`reports/bc3-inv-held.md` §C3, claim
     C-1 of `reports/bc3-atk-held.md`): from `loans_landed`'s outer disjunct. A lifetime dead in
-    `(Γ.killSet Alpha)^Ω` is not frozen (`BC.NoOutliveFrozen`) and not hidden, so the outer named
+    `(Γ.kill Alpha)^Ω` is not frozen (`BC.NoOutliveFrozen`) and not hidden, so the outer named
     loans of it are landed, chain-free. -/
 theorem Env.DyingOuterLanded.of_loansLanded {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hLL : Env.LoansLanded D Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha) :
-    Env.DyingOuterLanded D (Env.hctx (Γ.killSet Alpha) Ω) Ω := by
+    Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) Ω := by
   intro k π x root α₀ ho hb hl hα
   have hj := Env.outsideCurFrame_iterate_tuD ho
   rw [Call.Env.iterate_outFrames_getElem?] at hb
   have hcur := Env.curFrame_length_le_outOffset_tuD Ω k
-  have hα' : α₀ ∉ (Γ.killSet Alpha).live ∧ α₀ ∉ Ω.hidden := by
+  have hα' : α₀ ∉ (Γ.kill Alpha).live ∧ α₀ ∉ Ω.hidden := by
     rw [Env.hctx_live_mem_iff] at hα
     exact not_or.mp hα
   have hfz : α₀ ∉ Γ.frozen := fun hf => hα'.1 (hgroup α₀ hf)
@@ -1039,31 +1041,31 @@ theorem ReorgEnd.Checked.p3D_dl {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
     remains a premise (`hgbTU`). -/
 theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
-    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hmetadata : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hP3 : Env.P3D D L Φ Ω) (hLL : Env.LoansLanded D Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hgbTU : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-      DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
-      Env.P3D D L Φ a → Env.DyingOuterLanded D (Env.hctx (Γ.killSet Alpha) Ω) a →
+    (hgbTU : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+      DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
+      Env.P3D D L Φ a → Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) a →
       Env.TrackedUncrossableD D L Φ b)
-    (hCc : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-        (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a →
-      DirectReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) a b →
+    (hCc : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+      DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
     (hCm : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω_f) (Env.outFrames^[k] Ω'))
     {F : Finset Lifetime}
-    (hsl : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) a → Env.SoftSlotsLanded D F a)
-    (hFG : ∀ x ∈ F, x ∈ (Env.hctx (Γ.killSet Alpha) Ω).live) :
+    (hsl : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a → Env.SoftSlotsLanded D F a)
+    (hFG : ∀ x ∈ F, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
-  have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.killSet Alpha) Ω)
-    (fun _ hα => BC.LftDead.mem hα) Ω
-  have hs : Env.P3D D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) :=
+  have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+    (fun _ hα => BC.LftDead.dead rfl hα) Ω
+  have hs : Env.P3D D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     hP3.shrEnvEnd hshr
-  have hdl : Env.DyingOuterLanded D (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) :=
+  have hdl : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
   exact (((hchecked.p3D_dl hgbTU hCc hsl hFG hs hdl).endLifetimes hmetadata hCm).dropDeadHidden)
 

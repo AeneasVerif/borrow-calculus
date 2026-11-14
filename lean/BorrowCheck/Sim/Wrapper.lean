@@ -30,41 +30,43 @@ theorem wrapper_bc_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     rw [hlft] at hmem
     cases hmem
   have hsub :
-      BC.Value.substFunDecl f_d [] [] (.lit (.int .u32)) = (.lit (.int .u32) : BC.Value) := by
-    simp [BC.Value.substFunDecl, BC.Value.substDecl]
+      BC.Ty.substFunDecl f_d [] [] (.lit (.int .u32)) = (.lit (.int .u32) : BC.Ty) := by
+    simp [BC.Ty.substFunDecl, BC.Ty.substDecl]
   refine ⟨{.state .unit BC.LftCtx.empty
       ⟨[(wrapperVar, .lit (.int .u32))]⟩}, ?_, ?_⟩
-  · refine BC.EvalStmt.call (f_d := f_d) (Ωs := fun _ => wrapperBCEnv)
-      (υs := fun _ => .lit (.int .u32)) (τ_dest := .bot (.lit (.int .u32))) (π_dest := ⟨0, []⟩)
-      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) ?_ ?_ ?_ hcons ?_ ?_ ?_
-      rfl ?_ ?_ (by rw [hout, hsub]) ?_ ?_ ?_ ?_ rfl
-    · intro α hα
-      cases hα
-    · intro τ hτ
-      cases hτ
-    · intro τ hτ
-      cases hτ
-    · intro j τ_j hj
+  · refine BC.EvalStmt.call (f_d := f_d) (m := 1) (Ωs := [wrapperBCEnv, wrapperBCEnv])
+      (υs := [.lit (.int .u32)]) (τ_dest := .bot (.lit (.int .u32))) (π_dest := ⟨0, []⟩)
+      rfl hf (by simp [hlft]) (by simp [hty]) rfl (by simp [hin]) rfl ?_ ?_ ?_
+      (fun c hc => by
+        rw [BC.FunDecl.substParams_lft, BC.FunDecl.substParams_lft]
+        exact hcons c hc) ?_ ?_ ?_
+      rfl rfl rfl ?_ ?_ (by rw [hout, BC.Ty.subst_funSubstParams, hsub]) ?_ ?_ ?_ ?_ rfl
+    · intro i hi
+      simp at hi
+    · intro j hj
       simp at hj
-    · intro j τ_j hj
+    · intro j hj
       simp at hj
-    · intro j τ_j hj
+    · intro j hj
       simp at hj
-    · intro k hk op_k hop
-      simp only [List.length_singleton, Nat.lt_one_iff] at hk
-      subst hk
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hop
-      exact .lit hop.symm rfl rfl
-    · intro k hk x τ_k hτ
-      simp only [List.length_singleton, Nat.lt_one_iff] at hk
-      subst hk
-      simp only [hin, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hτ
-      rw [← hτ.2, hsub]
-      exact .refl rfl
-    · exact .base rfl rfl (.base rfl rfl rfl) rfl
+    · intro j hj
+      simp at hj
+    · intro j hj
+      simp at hj
+    · intro k hk
+      have hk0 : k = 0 := by simpa using hk
+      subst hk0
+      exact .literal rfl rfl
+    · intro k hk
+      have hk0 : k = 0 := by simpa using hk
+      subst hk0
+      rw [BC.Ty.subst_funSubstParams]
+      simp only [hin, List.getElem_cons_zero, hsub]
+      exact .refl
+    · exact .baseOld rfl rfl (.baseOld rfl rfl rfl) rfl
     · exact .bot rfl
-    · exact .symm (.bot rfl (.refl rfl))
-    · exact .base rfl (.base rfl rfl) rfl
+    · exact .symm (.bot rfl .refl)
+    · exact .baseOld rfl (.emptyOld rfl rfl) rfl
   · intro o ho
     exact ⟨_, ho, rfl⟩
 
@@ -162,7 +164,7 @@ theorem wrapper_llbc_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
   refine ⟨⟨(wrapperLLBCAEnv_wellFormedAndLive hD).toWellFormed.weak,
     wrapperLLBCAEnv_closedCycles⟩, ?_⟩
   refine .binding (Ω'_r := ⟨[]⟩) (Ω'_l := LLBC.Env.empty) rfl rfl ?_ (.empty rfl rfl)
-  exact .botNone rfl (.refl (by simp [BC.Value.subst])) rfl
+  exact .botNone rfl (.reflOld (by simp [BC.Ty.subst])) rfl
 
 /-- The PL wrapper state is related to the LLBC wrapper environment. -/
 theorem wrapper_pl_inv {D : BC.DeclCtx} :
@@ -170,48 +172,53 @@ theorem wrapper_pl_inv {D : BC.DeclCtx} :
   ⟨wrapperLLBCEnv_envInv, wrapperState_closed, wrapperIdSubst, wrapper_separated,
     wrapper_envRel⟩
 
-/-- **Wrapper progress**: at every fuel, the PL wrapper call aborts, runs out of
-    fuel, or returns after writing a `u32` literal into `x`. -/
-theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
+/-- **The LLBCα wrapper call**: at every fuel, the LLBCα wrapper call has an
+    evaluation, and when it returns, `x` holds a `u32` literal in an environment
+    whose other bindings are anonymous. -/
+theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     {x_input : String} (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
     (hf : D.HasFunDecl f f_d) (hlft : f_d.lifetimes = []) (hty : f_d.typeVars = [])
     (hin : f_d.inputs = [(x_input, .lit (.int .u32))]) (hout : f_d.output = .lit (.int .u32))
     (v_u32 : UInt32) (n : Nat) :
-    ∃ o_l, PL.EvalStmt D wrapperState n (wrapperStmt f v_u32) o_l ∧
-      (o_l = .abort ∨ o_l = .outOfFuel ∨
-        ∃ (S₃ : PL.State) (k : UInt32), o_l = .state .unit S₃ ∧
-          PL.StateRead S₃ ⟨wrapperBlock, []⟩ (.lit (.int .u32 k.toBitVec))) := by
+    ∃ out, LLBCA.EvalStmt D LLBCA.TyVarCtx.empty BC.LftCtx.empty wrapperLLBCAEnv n
+        (wrapperStmt f v_u32) out ∧
+      ∀ Γ' Ω', out = .state .unit Γ' Ω' →
+        ∃ pre' post' tag k, Ω'.elems = pre' ++ .binding (.named wrapperVar)
+            (.lit tag ⟨false, .int .u32 k⟩) :: post' ∧ AllAnonA pre' ∧ AllAnonA post' := by
   obtain ⟨Out, hbc, hOut⟩ := wrapper_bc_eval hD hf hlft hty hin hout v_u32
   have hbc' : BC.EvalStmt D LLBCA.TyVarCtx.empty.toBC BC.LftCtx.empty
-      (wrapperLLBCAEnv.toBCWithSymbols id)
-      (LLBCA.statementWithSymbols id (wrapperStmt f v_u32)) Out := by
-    rw [wrapperLLBCAEnv_toBCWithSymbols, wrapperStmt_withSymbols]
+      (wrapperLLBCAEnv.toBCWithSymbolicIds id)
+      (LLBCA.statementWithSymbolicIds id (wrapperStmt f v_u32)) Out := by
+    rw [wrapperLLBCAEnv_toBCWithSymbolicIds, wrapperStmt_withSymbolicIds]
     exact hbc
   obtain ⟨Ω₀, out, -, hΩ₀, hevalA, houtSim⟩ :=
     LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := BC.LftCtx.empty) (n := n)
-      hD hbchk (wrapperStmt_symbols f v_u32) id Function.injective_id
+      hD hbchk (wrapperStmt_symbolicIds f v_u32) id Function.injective_id
       (wrapper_llbca_inv hD) Out hbc'
   obtain rfl := hΩ₀ (fun _ _ h => by cases h)
+  refine ⟨out, hevalA, fun Γ'' Ω'' hout'' => ?_⟩
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA
   rw [wrapperStmt_subst] at hevalL
   obtain ⟨o_l, hevalP, hrel⟩ := PL.Sim.EvalStmt.simulation wrapper_pl_inv hevalL
-  refine ⟨o_l, hevalP, ?_⟩
   cases hto with
   | abort hr hl =>
-      subst hr hl
-      exact .inl hrel
+      rw [hout''] at hr
+      cases hr
   | outOfFuel hr hl =>
-      subst hr hl
-      exact .inr (.inl hrel)
+      rw [hout''] at hr
+      cases hr
   | @state r Γ' Ω' Ω_l' hr hl henv' =>
-      subst hr hl
+      rw [hout''] at hr
+      simp only [LLBCA.Outcome.state.injEq] at hr
+      obtain ⟨rfl, rfl, rfl⟩ := hr
+      subst hout'' hl
       obtain ⟨S', hS', hinvS'⟩ := hrel
       obtain ⟨hinvA', σ', hσ', hmem⟩ := houtSim
       obtain ⟨Ω_bc, heq, hlook⟩ := hOut _ hmem
       simp only [BC.Outcome.state.injEq] at heq
-      obtain ⟨rfl, rfl, rfl⟩ := heq
+      obtain ⟨-, -, rfl⟩ := heq
       have henvP : S'.env = [.binding wrapperVar wrapperBlock] :=
         PL.Sim.EvalStmt.env_eq hevalP .unit S' hS'
       obtain ⟨-, -, σ, -, hrelEnv⟩ := hinvS'
@@ -219,14 +226,14 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
         envRel_single_inv (hrelEnv 1) henvP Nat.one_pos
       obtain ⟨pre', post', v, he', hpre', hpost', hv⟩ :=
         envToLLBC_single_inv henv' he hpre hpost
-      obtain ⟨es⟩ := Ω'
+      obtain ⟨es⟩ := Ω''
       simp only at he'
       subst he'
       have hto : v.toBC = .lit (.int .u32) := by
-        apply LLBCA.Value.toBC_lit_of_toBCWithSymbols hσ'
-        simpa [LLBCA.Env.toBCWithSymbols, LLBCA.Env.toBC,
-          single_curFrame_bindings hpre' hpost', BC.Env.substSymbols, BC.Env.lookupVar,
-          LLBCA.Value.toBCWithSymbols] using hlook
+        apply LLBCA.Value.toBC_lit_of_toBCWithSymbolicIds hσ'
+        simpa [LLBCA.Env.toBCWithSymbolicIds, LLBCA.Env.toBC,
+          single_curFrame_bindings hpre' hpost', BC.Env.substSymbolicIds, BC.Env.lookupVar,
+          LLBCA.Value.toBCWithSymbolicIds] using hlook
       have hwfv := hinvA'.core.wellFormedAndLive.bindingsWf _ single_mem_bindings
       have halv := LLBCA.Value.AllValidLifetimes.hctx_iff.mpr <|
         LLBCA.Value.AllValidLifetimes.hctx_iff.mp <|
@@ -236,10 +243,6 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
         .base (single_lookup hpre') (.base rfl rfl)
       obtain ⟨tag, ⟨t, lit⟩, rfl, hlv⟩ :=
         literal_of_image hwfv halv hinvA'.closedCycles (by simp) hreadv hto
-      have hw := toLLBC_lit_inv hv
-      subst hw
-      have hvl := rel_lit_inv hrelv
-      subst hvl
       cases t with
       | true => simp [LLBCA.Literal.toBC] at hlv
       | false =>
@@ -247,7 +250,7 @@ theorem wrapper_pl_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
           | int τ_int k' =>
               simp only [LLBCA.Literal.toBC, BC.Literal.Val.ty, BC.Literal.Ty.int.injEq] at hlv
               subst hlv
-              exact .inr (.inr ⟨S', UInt32.ofBitVec k', hS', hread⟩)
+              exact ⟨pre', post', tag, k', rfl, hpre', hpost'⟩
           | bool b => simp [LLBCA.Literal.toBC, BC.Literal.Val.ty] at hlv
 
 end BorrowCheck.Sim

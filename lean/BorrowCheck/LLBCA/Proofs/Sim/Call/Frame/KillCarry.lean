@@ -116,7 +116,7 @@ theorem Env.KillCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : 
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
     (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω'))
     (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
-    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hnew : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       1 ≤ Ω.frameDepth π.pos → EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ Ω.InsideFoldedHidingChain π α₀ → α₀ ∈ Ω'.hidden → α₀ ∉ Ω.hidden →
       HasType D Δ (Env.hctx Ξ.thaw Ω) ∅ w τ_p) :
@@ -161,7 +161,7 @@ theorem Env.KillCarry.of_ctxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → 
 /-- **The carry across a symbolic expansion** (`Eval-Switch-Symbolic`). (Its header-relative
     fields, with their former residue R-HDR-EXP (`expandFn_TODO`), are retired with H.) -/
 theorem Env.KillCarry.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    {Ξ : BC.LftCtx} (hD : D.WellFormed) {s : SymbolId} {c : Bool} (hg : Ω.GuardsAgree s c)
+    {Ξ : BC.LftCtx} (hD : D.WellFormed) {s : SymbolicId} {c : Bool} (hg : Ω.GuardsAgree s c)
     (hwk : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.WeakWellFormed D Δ) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.expandFn s c) := by
   refine Env.KillCarry.ofOld ?_ (Env.OuterFormsCarry.touch_TODO (.expandFn hD hg hwk))

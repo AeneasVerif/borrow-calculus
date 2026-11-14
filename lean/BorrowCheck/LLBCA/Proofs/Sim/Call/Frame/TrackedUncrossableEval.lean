@@ -282,7 +282,7 @@ theorem Write.foldedSpineAlong_insert_back {n k : Value} {e₀ : PathElem}
       have hv' : v' = k := by
         cases hw with
         | base _ ho => exact ho
-        | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+        | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
       have hn : n = v := Read.det hr (.base rfl rfl)
       subst hv' hn
       cases Y with
@@ -355,7 +355,7 @@ theorem Write.boxBorrowIteAlong_single {v x v' : Value} {e₁ : PathElem} {P : P
       | field j => exact hlen _ _ j _
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowIteAlong]
   | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
+  | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
   | fieldAdt | ifThenElse =>
       subst_vars
       cases e with
@@ -376,7 +376,7 @@ theorem Write.boxBorrowIteAlong_insert_back {n k : Value} {e₀ : PathElem}
         cases hw with
         | base _ ho => exact ho
         | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-        | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+        | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
         | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
       have hn : n = v := Read.det hr (.base rfl rfl)
       subst hv' hn
@@ -548,7 +548,7 @@ theorem Write.mutBorrow_insert_back {v v' n k : Value} {P S : PathElems} {e₀ :
     (hw : Write v P k v') (hr : Read v P n)
     (hk : ∀ e c, k.childAt e = some c → e = e₀ ∧ c = n)
     (hkM : ∀ ℓ α₀ α τ_p_0 τ_p w, k ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hrd : Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     (∃ T, S = P ++ e₀ :: T ∧ Read v (P ++ T) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) ∨
       ((∀ T, S ≠ P ++ e₀ :: T) ∧ ∃ w, Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) := by

@@ -75,7 +75,7 @@ crate Golden.ListNth begin
     _r0 = core__convert__identity::<'static, T>(move _2);
     match _r0 {
       Result::Ok => {
-        _0 = move _r0.0;
+        _0 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut x;
@@ -130,8 +130,8 @@ crate Golden.ListNth begin
           break;
         },
         List::Cons => {
-          x = &mut (*l).0;
-          tl = &mut (*l).1;
+          x = &mut (*l as List::Cons).0;
+          tl = &mut (*l as List::Cons).1;
           _6 = copy i;
           _5 = move _6 == 0u32;
           _c0 = move _5;
@@ -268,7 +268,7 @@ crate Golden.ListNth begin
     _r4 = drop_box::<'static, u32>(move _7);
     match _r4 {
       Result::Ok => {
-        _6 = move _r4.0;
+        _6 = move (_r4 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

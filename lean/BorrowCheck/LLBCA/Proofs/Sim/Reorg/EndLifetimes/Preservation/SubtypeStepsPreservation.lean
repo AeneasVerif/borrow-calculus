@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {source target : Value} {views : List BC.Value}
+    {source target : Value} {views : List BC.Ty}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target) :
     SubtypeSteps D Δ Γ source target := by
   induction views generalizing Λ source with
@@ -24,7 +24,7 @@ theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
 
 theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {source target : Value} {views : List BC.Value}
+    {source target : Value} {views : List BC.Ty}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target)
     (huniq : source.SharedLoanUnique) :
     target.SharedLoanUnique := by
@@ -84,7 +84,7 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α true)
     (hHL : source.HiddenLive Γwf)
-    {τ : BC.Value}
+    {τ : BC.Ty}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ := by
   induction hsteps with
@@ -112,7 +112,7 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
     (hHL : source.HiddenLive Γwf)
-    {τ : BC.Value}
+    {τ : BC.Ty}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ :=
   hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hWfΓ'

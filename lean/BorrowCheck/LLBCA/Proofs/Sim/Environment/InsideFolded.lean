@@ -207,6 +207,11 @@ theorem Write.visibleAlongUpToFolded_iff {v nv out : Value} {P : PathElems} (h :
       cases Q with
       | nil => simp [Value.visibleAlongUpToFolded_nil]
       | cons e Q => simp [Value.VisibleAlongUpToFolded]
+  | deadMutBorrow hv hP hout hw ih | deadShrBorrow hv hP hout hw ih =>
+      subst hv hP hout
+      cases Q with
+      | nil => simp [Value.visibleAlongUpToFolded_nil]
+      | cons e Q => simp [Value.VisibleAlongUpToFolded]
   | shrLoan hv hP hout hw ih =>
       subst hv hP hout
       cases Q with
@@ -415,7 +420,7 @@ theorem EnvRead.visiblePathUpToFolded_append {Ω : Env} {π : Path} {r : Value}
     the source path to a strict-prefix read of the target path with the same value. -/
 theorem Env.InsideFoldedHiding.of_prefixReads {Ω Ω' : Env} {π π' : Path} {α₀ : Lifetime}
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S', π'.projs = Q' ++ e' :: S' ∧
@@ -431,7 +436,7 @@ theorem Env.InsideFoldedHiding.of_prefixReads {Ω Ω' : Env} {π π' : Path} {α
     type arguments and its fields. -/
 theorem Env.InsideFoldedHiding.of_prefixReads' {Ω Ω' : Env} {π π' : Path} {α₀ : Lifetime}
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S' τs' υs', π'.projs = Q' ++ e' :: S' ∧
@@ -448,7 +453,7 @@ theorem Env.InsideFoldedHiding.of_prefixReads' {Ω Ω' : Env} {π π' : Path} {�
 theorem Env.InsideFoldedHiding.of_prefixReadsHeader {Ω Ω' : Env} {π π' : Path}
     {α₀ : Lifetime}
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S' αs' τs' υs', π'.projs = Q' ++ e' :: S' ∧
@@ -488,7 +493,7 @@ theorem Env.InsideFoldedHidingChain.transport {Ω Ω' : Env} {π π' : Path} {α
 theorem Env.InsideFoldedHidingChain.of_prefixReadsHeader {Ω Ω' : Env} {π π' : Path}
     {α₀ : Lifetime} (hch : ∀ η, η ∈ Env.chain Ω α₀ → η ∈ Env.chain Ω' α₀)
     (hmap : ∀ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (n : Nat)
-      (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+      (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S → EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false αs τs υs ηs ζ φ) →
       ∃ Q' e' S' αs' τs' υs', π'.projs = Q' ++ e' :: S' ∧
@@ -557,7 +562,8 @@ theorem Write.foldedHiding_iff {old nv r : Value} {e : PathElem} {S : PathElems}
         cases he
         exact ⟨_, _, _, _, _, _, _, _, rfl, hη⟩
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
+    | activatedResLoan
     | cyclicResLoan | fieldTuple | ifThenElse =>
       simp_all
 

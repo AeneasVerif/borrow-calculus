@@ -17,23 +17,23 @@ namespace BorrowCheck.LLBCA.Call
 the original declaration and type-variable contexts, and closed. -/
 theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
-    {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
-    {τ : BC.Value} {π : BC.Path}
+    {Ω : Env} {ν : SymbolicId → SymbolicId} {p : BC.Place}
+    {τ : BC.Ty} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π) :
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut (.box τ) π) :
     τ.WellFormedL D Δ.toBC ∧ τ.Closed := by
-  have hbox : (BC.Value.box τ).WellFormedL D Δ.toBC ∧ (BC.Value.box τ).Closed := by
+  have hbox : (BC.Ty.box τ).WellFormedL D Δ.toBC ∧ (BC.Ty.box τ).Closed := by
     cases hacc with
     | @base i root Pi hfind hlook haccess hpath =>
-        have hfind₀ : Ω.toBC.findVarPos p.var = some i := by
-          simpa only [Env.toBCWithSymbols, BC.Env.findVarPos_substSymbols] using hfind
+        have hfind₀ : Ω.toBC.pos p.var = some i := by
+          simpa only [Env.toBCWithSymbolicIds, BC.Env.findVarPos_substSymbolicIds] using hfind
         cases hlook₀ : Ω.toBC.lookup i with
         | none =>
-            simp only [Env.toBCWithSymbols, BC.Env.lookup_substSymbols,
+            simp only [Env.toBCWithSymbolicIds, BC.Env.lookup_substSymbolicIds,
               hlook₀, Option.map_none, reduceCtorEq] at hlook
         | some raw =>
-            have hroot : raw.substSymbols ν = root := by
-              simpa only [Env.toBCWithSymbols, BC.Env.lookup_substSymbols,
+            have hroot : raw.substSymbolicIds ν = root := by
+              simpa only [Env.toBCWithSymbolicIds, BC.Env.lookup_substSymbolicIds,
                 hlook₀, Option.map_some, Option.some.injEq] using hlook
             obtain ⟨j, v, hfind_v, hlook_v, hto⟩ := Env.toBC_resolve hfind₀ hlook₀
             obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_v
@@ -41,23 +41,23 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
             have hraw : raw.WellFormedL D Δ.toBC := hto ▸ hv
             have hrawc : raw.Closed :=
               hto ▸ ((hwf.bindingsWf (b, v) hmem).weak hwf.declsWf).toBC_closed
-            exact ⟨haccess.wellFormed (hroot ▸ hraw.substSymbols (BC.Value.ClosedIn.toLCv hrawc) ν),
-              haccess.closed (hroot ▸ BC.Value.ClosedIn.substSymbols ν hrawc)⟩
-  exact ⟨BC.Value.WellFormedL.box_iff.mp hbox.1, hbox.2⟩
+            exact ⟨haccess.wellFormed (hroot ▸ hraw.substSymbolicIds (BC.Ty.ClosedIn.toLCv hrawc) ν),
+              haccess.closed (hroot ▸ BC.Ty.ClosedIn.substSymbolicIds ν hrawc)⟩
+  exact ⟨BC.Ty.WellFormedL.box_iff.mp hbox.1, hbox.2⟩
 
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
 theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
-    {τ τ_b : BC.Value} {π : BC.Path}
+    {Ω : Env} {ν : SymbolicId → SymbolicId} {p : BC.Place}
+    {τ τ_b : BC.Ty} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
-    (hcompat : BC.Compat D τ_b (.box τ)) (ρ : SymbolId → SymbolId) :
-    BC.Compat D τ_b (.box (τ.substSymbols ρ)) := by
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut (.box τ) π)
+    (hcompat : BC.Compat D τ_b (.box τ)) (ρ : SymbolicId → SymbolicId) :
+    BC.Compat D τ_b (.box (τ.substSymbolicIds ρ)) := by
   obtain ⟨hτw, hτc⟩ := free_payload_wellFormed_of_namespace hwf hacc
-  have hbox := BC.Value.WellFormedL.box_iff.mpr hτw
-  simpa only [BC.Value.substSymbols] using
-    hcompat.trans (hbox.compat_substSymbols (BC.Value.ClosedIn.toLCv hτc) ρ)
+  have hbox := BC.Ty.WellFormedL.box_iff.mpr hτw
+  simpa only [BC.Ty.substSymbolicIds] using
+    hcompat.trans (hbox.compat_substSymbolicIds (BC.Ty.ClosedIn.toLCv hτc) ρ)
 
 /-- FKS v2 across the unboxing of the anonymous value on top of the stack, with no held value
     (twin of `Env.selfrefFields_consAnon_unbox`): the paths into the content lose their `deref`;
@@ -140,7 +140,7 @@ theorem Env.FrozenKillStepsHeld2.consAnon_unbox_zero {D : BC.DeclCtx} {Δ : TyVa
 /-- Moving the content of a box out to the stack and leaving a bottom preserves the
     self-referential invariants. -/
 theorem Env.selfrefFields_free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω₁ : Env} {π : Path} {v : Value} {τ_b : BC.Value}
+    {Ω Ω₁ : Env} {π : Path} {v : Value} {τ_b : BC.Ty}
     (hr : EnvRead Ω π (.box v)) (hwl : EnvWrite Ω π (.bot none τ_b) Ω₁)
     (hvis : Ω.VisiblePath π)
     (h : (Env.consAnonList [] Ω).HiddenPinned Γ ∧
@@ -154,15 +154,15 @@ theorem Env.selfrefFields_free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/
 theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π_r : BC.Path}
+    {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Ty} {π_r : BC.Path}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .mut (.box τ) π_r)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .mut (.box τ) π_r)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ)) (hwb : τ_b.WellFormed D Δ.toBC)
-    (hwr : BC.EnvWrite Ω.toBC π_r (.bot τ_b) Ω_r') :
+    (hwr : BC.Env.Write Ω.toBC π_r (.bot τ_b) Ω_r') :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
@@ -194,7 +194,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hvis : ∀ a ∈ τ.lifetimes, a ∉ Ω.hidden := by
     have h := BC.EnvAccess.not_mem_hidden (held := []) hhw hacc
     intro a ha
-    exact h a (by simpa only [BC.Value.lifetimes] using ha)
+    exact h a (by simpa only [BC.Ty.lifetimes] using ha)
   have hforget_v : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v :=
     Forgettable.of_toBC_hctx hD hwf_v hal_box hvis hto_v hdrop
       ((place_envRead hpl).hiddenLive_hctx Γ)
@@ -287,7 +287,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
       hhw.writePlace_selfref (w := v) (place_envRead hpl) (hpl.cycleFreePath hclosed) hnb hwl
         (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
-        (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Value.lifetimes])
+        (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Ty.lifetimes])
   have hhidT : ∀ a, a ∈ (Env.consAnon v Ω₁).hidden ↔ a ∈ Ω.hidden := hhidPush
   have hancT : ∀ p, p ∈ (Env.consAnon v Ω₁).anchors ↔ p ∈ Ω.anchors := hanc7
   have hcorr := Env.e2Corr_envWriteHead_cE2 (E := Ω) (o := 0) (h' := v) (fun j => rfl) rfl hwl
@@ -360,47 +360,47 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
 
 /-- Pull back the access and bottom write of a namespaced free operation.
     Bottom layouts are not renamed. Forward write determinism recovers the
-    exact output without assuming its symbols lie in the input image. -/
+    exact output without assuming its symbolic ids lie in the input image. -/
 theorem free_access_write_of_namespace {Γ : BC.LftCtx} {Ω : Env}
-    {ν : SymbolId → SymbolId} {p : BC.Place} {τ τ_b : BC.Value}
+    {ν : SymbolicId → SymbolicId} {p : BC.Place} {τ τ_b : BC.Ty}
     {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
-    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b) Ω_r') :
-    ∃ ρ : SymbolId → SymbolId, Function.LeftInverse ρ ν ∧
-      BC.EnvAccess Γ Ω.toBC p .mut (.box (τ.substSymbols ρ)) π ∧
-      BC.EnvWrite Ω.toBC π (.bot τ_b) (Ω_r'.substSymbols ρ) ∧
-      (Ω_r'.substSymbols ρ).substSymbols ν = Ω_r' := by
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut (.box τ) π)
+    (hwr : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π (.bot τ_b) Ω_r') :
+    ∃ ρ : SymbolicId → SymbolicId, Function.LeftInverse ρ ν ∧
+      BC.Env.PlaceProj Γ Ω.toBC p .mut (.box (τ.substSymbolicIds ρ)) π ∧
+      BC.Env.Write Ω.toBC π (.bot τ_b) (Ω_r'.substSymbolicIds ρ) ∧
+      (Ω_r'.substSymbolicIds ρ).substSymbolicIds ν = Ω_r' := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
-  have ha : BC.EnvAccess Γ Ω.toBC p .mut (.box (τ.substSymbols ρ)) π := by
-    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-      BC.Env.substSymbols_id, BC.Value.substSymbols] using hacc.substSymbols ρ
-  have hw : BC.EnvWrite Ω.toBC π (.bot τ_b) (Ω_r'.substSymbols ρ) := by
-    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-      BC.Env.substSymbols_id, BC.Value.substSymbols] using hwr.substSymbols ρ
+  have ha : BC.Env.PlaceProj Γ Ω.toBC p .mut (.box (τ.substSymbolicIds ρ)) π := by
+    simpa only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp, hid,
+      BC.Env.substSymbolicIds_id, BC.Ty.substSymbolicIds] using hacc.substSymbolicIds ρ
+  have hw : BC.Env.Write Ω.toBC π (.bot τ_b) (Ω_r'.substSymbolicIds ρ) := by
+    simpa only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp, hid,
+      BC.Env.substSymbolicIds_id, BC.Ty.substSymbolicIds] using hwr.substSymbolicIds ρ
   refine ⟨ρ, hρ, ha, hw, ?_⟩
-  have hback : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b)
-      ((Ω_r'.substSymbols ρ).substSymbols ν) := by
-    simpa only [Env.toBCWithSymbols, BC.Value.substSymbols] using hw.substSymbols ν
-  exact BC.EnvWrite.det hback hwr
+  have hback : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π (.bot τ_b)
+      ((Ω_r'.substSymbolicIds ρ).substSymbolicIds ν) := by
+    simpa only [Env.toBCWithSymbolicIds, BC.Ty.substSymbolicIds] using hw.substSymbolicIds ν
+  exact BC.Env.Write.det hback hwr
 
 /-- A namespaced free executes on the original runtime environment, retaining
     its physical namespace, caller frames, and frozen opaque payloads. -/
 theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
-    {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
+    {n : Nat} {p : BC.Place} {τ τ_b : BC.Ty} {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut (.box τ) π)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ))
-    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π (.bot τ_b) Ω_r') :
+    (hwr : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π (.bot τ_b) Ω_r') :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
+      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBCWithSymbolicIds ν = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -408,15 +408,15 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     free_access_write_of_namespace hinj hacc hwr
   have hwf := hinv.core.wellFormedAndLive
   obtain ⟨hτwf, hτc⟩ := free_payload_wellFormed_of_namespace hwf hacc
-  have hdrop₀ := hdrop.substSymbols_of_compatRec hwf.declsWf
-    (fun hw hl => hw.compat_substSymbols hl ρ) hτwf hτc
+  have hdrop₀ := hdrop.substSymbolicIds_of_compatRec hwf.declsWf
+    (fun hw hl => hw.compat_substSymbolicIds hl ρ) hτwf hτc
   have hcompat₀ := free_compat_of_namespace hwf hacc hcompat ρ
   obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
     free_realization hinv hvars hacc₀ hdrop₀ hcompat₀
-      (hcompat.wf_bwd hwf.declsWf (BC.Value.WellFormed.box_iff.mpr
-        (BC.Value.WellFormed.iff_closed_L.mpr ⟨hτc, hτwf⟩))) hwr₀
+      (hcompat.wf_bwd hwf.declsWf (BC.Ty.WellFormed.box_iff.mpr
+        (BC.Ty.WellFormed.iff_closed_L.mpr ⟨hτc, hτwf⟩))) hwr₀
   refine ⟨Ω', heval, hinv', ?_, hframes, hvars'⟩
-  unfold Env.toBCWithSymbols
+  unfold Env.toBCWithSymbolicIds
   rw [himage, hback]
 
 end BorrowCheck.LLBCA.Call

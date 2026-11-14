@@ -24,22 +24,22 @@ inductive Reach (Ω : LLBC.Env) : LLBC.Path → Prop where
   | child : ∀ {ρ ρ' : LLBC.Path} {v w : LLBC.Value} {e : LLBC.PathElem},
       Reach Ω ρ → LLBC.EnvRead Ω ρ v → LLBC.Read v [e] w → e ≠ .cycle →
       ρ' = ρ ++ [e] → Reach Ω ρ'
-  | mutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Value} {w : LLBC.Value},
+  | mutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Ty} {w : LLBC.Value},
       Reach Ω ρ → LLBC.EnvRead Ω ρ (.mutLoan ℓ τ) → LLBC.EnvRead Ω ρ_b (.mutBorrow ℓ w) →
       ρ' = ρ_b ++ [LLBC.PathElem.deref] → Reach Ω ρ'
-  | cyclicMutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_b : BC.Value}
+  | cyclicMutLoan : ∀ {ρ ρ_b ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_b : BC.Ty}
       {w : LLBC.Value},
       Reach Ω ρ → LLBC.EnvRead Ω ρ (.cyclicMutLoan ℓ τ) →
       LLBC.EnvRead Ω ρ_b (.cyclicMutBorrow ℓ τ_b w) →
       ρ' = ρ_b ++ [LLBC.PathElem.cycle] → Reach Ω ρ'
-  | shrBorrow : ∀ {ρ ρ_l ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Value} {w : LLBC.Value},
+  | shrBorrow : ∀ {ρ ρ_l ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ : BC.Ty} {w : LLBC.Value},
       Reach Ω ρ → LLBC.EnvRead Ω ρ (.shrBorrow ℓ τ) → LLBC.EnvRead Ω ρ_l (.shrLoan ℓ w) →
       ρ' = ρ_l ++ [LLBC.PathElem.loan] → Reach Ω ρ'
-  | resBorrow : ∀ {ρ ρ_l ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_f : BC.Value}
+  | resBorrow : ∀ {ρ ρ_l ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_f : BC.Ty}
       {w : LLBC.Value},
       Reach Ω ρ → LLBC.EnvRead Ω ρ (.resBorrow ℓ τ) → LLBC.EnvRead Ω ρ_l (.resLoan ℓ w τ_f) →
       ρ' = ρ_l ++ [LLBC.PathElem.loan] → Reach Ω ρ'
-  | cyclicResBorrow : ∀ {ρ ρ_l ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_f : BC.Value}
+  | cyclicResBorrow : ∀ {ρ ρ_l ρ' : LLBC.Path} {ℓ : LLBC.LoanId} {τ τ_f : BC.Ty}
       {w : LLBC.Value},
       Reach Ω ρ → LLBC.EnvRead Ω ρ (.cyclicResBorrow ℓ τ) →
       LLBC.EnvRead Ω ρ_l (.cyclicResLoan ℓ τ_f w) →
@@ -360,7 +360,7 @@ theorem Rel.mono {m : Nat} {π : Path} {v_l : Value} {X : LLBC.Value}
   | intro hheap hcompat _ ih k hk =>
       exact .intro hheap hcompat (ih k hk)
 
-theorem Rel.mutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId} {τ : BC.Value}
+theorem Rel.mutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId} {τ : BC.Ty}
     (h : Rel D H Ω σ (n + 1) π v_l (.mutLoan ℓ τ)) :
     σ.loan ℓ = some π ∧ ∃ ρ_b v_r, LLBC.EnvRead Ω ρ_b (.mutBorrow ℓ v_r) ∧
       Rel D H Ω σ (n + 1) π v_l v_r := by
@@ -377,7 +377,7 @@ theorem Rel.mutLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId} 
       cases hr
 
 theorem Rel.cyclicResLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {τ : BC.Value} {v_r : LLBC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.cyclicResLoan ℓ τ v_r)) :
+    {τ : BC.Ty} {v_r : LLBC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.cyclicResLoan ℓ τ v_r)) :
     σ.loan ℓ = some π ∧ Rel D H Ω σ (n + 1) π v_l v_r := by
   cases h with
   | zero hm => exact absurd hm (Nat.succ_ne_zero n)
@@ -392,7 +392,7 @@ theorem Rel.cyclicResLoan_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.Lo
       cases hr
 
 theorem Rel.resBorrow_inv {n : Nat} {π : Path} {v_l : Value} {ℓ : LLBC.LoanId}
-    {τ_r : BC.Value} (h : Rel D H Ω σ (n + 1) π v_l (.resBorrow ℓ τ_r)) :
+    {τ_r : BC.Ty} (h : Rel D H Ω σ (n + 1) π v_l (.resBorrow ℓ τ_r)) :
     ∃ π' v_t v_r ρ_l τ_f, σ.loan ℓ = some π' ∧ LLBC.EnvRead Ω ρ_l (.resLoan ℓ v_r τ_f) ∧
       Rel D H Ω σ n π' v_t v_r := by
   cases h with
@@ -683,7 +683,7 @@ theorem Used.mutBorrow (hinv : EnvInv D Ω) {ρ_b : LLBC.Path} {ℓ : LLBC.LoanI
       cases h
 
 theorem Used.cyclicMutBorrow (hinv : EnvInv D Ω) {ρ_b : LLBC.Path} {ℓ : LLBC.LoanId}
-    {τ_b : BC.Value} {w : LLBC.Value}
+    {τ_b : BC.Ty} {w : LLBC.Value}
     (hb : LLBC.EnvRead Ω ρ_b (.cyclicMutBorrow ℓ τ_b w)) (hu : Used Ω ℓ) :
     Reach Ω (ρ_b ++ [LLBC.PathElem.cycle]) := by
   obtain ⟨ρ, v, hreach, hread, hv⟩ := hu

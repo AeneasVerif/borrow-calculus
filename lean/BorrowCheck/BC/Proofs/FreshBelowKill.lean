@@ -1,6 +1,7 @@
 module
 
-public import BorrowCheck.BC.Lifetime
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -37,9 +38,9 @@ theorem LftLe.freshBelow_target {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.l
 /-- **`LftLive.freshBelow_killSet`** (design v17.8 R8.2): a lifetime live in `Γ` stays live once a
     fresh `γ` is created below every live lifetime and then killed. -/
 theorem LftLive.freshBelow_killSet {Γ : LftCtx} {γ β : Lifetime} (hγ : γ ∉ Γ.live)
-    (hβ : LftLive Γ β) : LftLive ((Γ.freshBelow γ).killSet {γ}) β := by
+    (hβ : LftLive Γ β) : LftLive ((Γ.freshBelow γ).kill {γ}) β := by
   have hβ' : β ∈ (Γ.freshBelow γ).live := Finset.mem_insert_of_mem hβ
-  unfold LftLive LftCtx.killSet
+  unfold LftLive LftCtx.kill
   simp only [Finset.mem_filter]
   refine ⟨hβ', ?_⟩
   rintro ⟨α, hα, hle⟩
@@ -49,7 +50,10 @@ theorem LftLive.freshBelow_killSet {Γ : LftCtx} {γ β : Lifetime} (hγ : γ �
   · cases he
     exact hγ hβ
   · cases hd with
-    | mem hn => exact hn hβ'
+    | dead he hn =>
+        cases he
+        exact hn hβ'
+    | emptyDead he => cases he
 
 end BorrowCheck.BC
 

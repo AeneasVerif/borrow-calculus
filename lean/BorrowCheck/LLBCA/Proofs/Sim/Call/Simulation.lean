@@ -21,9 +21,9 @@ theorem callee_body_simulation
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {f : String}
-    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {αs : List Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
     (hs : s = .call p f αs τs ops)
-    (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
+    (hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅)
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     StmtSim D Δ Γ n Ω s := by
@@ -50,8 +50,8 @@ theorem callPtr_simulation
   subst s
   have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ :=
     hi.varFrozen
-  have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
-  simp only [statementWithSymbols, hopid, List.map_id] at hbc
+  have hopid : operandWithSymbolicIds ν = id := funext (operandWithSymbolicIds_eq_self ν)
+  simp only [statementWithSymbolicIds, hopid, List.map_id] at hbc
   obtain ⟨out, he, ho, -, -⟩ :=
     callPtr_frozen_induction_step (call_frozen_induction_step_prot hD hbchk) (n := n)
       (Φ := fun _ => Γ.frozen) (protectedSymbols := ∅)

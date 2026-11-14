@@ -83,9 +83,9 @@ theorem W3APS.forms {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.Wel
     (hf : Forgettable D Δ K Α inside v) (hwf : v.WellFormed D Δ K Α' a)
     (hlive : ∀ η ∈ v.hidden, η ∈ K.live) (hanc : v.AnchorClosed K)
     {P : PathElems} (hnv : ∀ e ∈ P, e ≠ .var)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ (K.kill α) ∅ w τ_p := by
+    HasType D Δ (K.killOpt α) ∅ w τ_p := by
   obtain ⟨_, _, hmb⟩ := W3APS.descend hD hf hwf hlive hanc hnv hr
   exact (Forgettable.mutBorrow_inv hmb).1
 

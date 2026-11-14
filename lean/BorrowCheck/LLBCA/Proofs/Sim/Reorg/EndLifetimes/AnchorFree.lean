@@ -37,7 +37,7 @@ theorem Env.unanchored_no_anchor {Γ : LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ
 
 /-- A folded value read in `Ω` is one of its folds. -/
 theorem EnvRead.mem_folds {Ω : Env} {π : Path} {T : String} {n : Nat} {cons : Bool}
-    {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} (h : EnvRead Ω π (.adt T n cons hdr τs vs ηs ζ φ)) :
     (ηs, ζ) ∈ Ω.folds := by
   cases h with
@@ -50,7 +50,7 @@ theorem EnvRead.mem_folds {Ω : Env} {π : Path} {T : String} {n : Nat} {cons : 
     `InsideFoldedHidingChain` below the fold. -/
 theorem Env.existentialRegion_not_bad_of_fold {Γ : LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
     {π π_f : Path} {α₀ a : Lifetime} {e : PathElem} {S : PathElems} {Tau : String} {n : Nat}
-    {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime}
     {φ : Bool} (hpos : π_f.pos = π.pos) (hprojs : π.projs = π_f.projs ++ e :: S)
     (hK : EnvRead Ω π_f (.adt Tau n false αs τs υs ηs none φ))
     (hnot : ¬ Ω.InsideFoldedHidingChain π α₀) {η : Lifetime} (hη : η ∈ ηs)

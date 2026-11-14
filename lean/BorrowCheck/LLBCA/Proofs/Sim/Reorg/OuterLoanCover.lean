@@ -49,8 +49,16 @@ theorem Value.bcStep_or_blocks {c c' : Value} {e : PathElem} (hc : c.childAt e =
     (hf : c.forgetSourceAt e = none) (hnv : ∀ name w, c ≠ .var name w) :
     (∀ P x, Value.BcSeeAt c' P x → Value.BcSeeAt c (e :: P) x) ∨ c.BcBlocks := by
   cases c with
-  | lit | mutLoan | cyclicMutLoan | deadMutBorrow | shrBorrow | deadShrBorrow | resBorrow
-  | cyclicResBorrow | fnPtr =>
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some w =>
+          cases e with
+          | bot => simp [Value.forgetSourceAt] at hf
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
   | var name w => exact absurd rfl (hnv name w)
@@ -142,8 +150,16 @@ theorem Value.isContentContainer_of_invisible {x c : Value} {e : PathElem}
     (hc : x.childAt e = some c) (hv : x.visibleChildAt e = none) (hf : x.forgetSourceAt e = none)
     (hnv : ∀ name w, x ≠ .var name w) : x.IsContentContainer := by
   cases x with
-  | lit | mutLoan | cyclicMutLoan | deadMutBorrow | shrBorrow | deadShrBorrow | resBorrow
-  | cyclicResBorrow | fnPtr =>
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some w =>
+          cases e with
+          | bot => simp [Value.forgetSourceAt] at hf
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
   | var name w => exact absurd rfl (hnv name w)
@@ -202,8 +218,16 @@ theorem Value.AnchorsDead.child_forgetFree {Γ : BC.LftCtx} {x c : Value} {e : P
     (h : x.AnchorsDead Γ) (hc : x.childAt e = some c) (hfs : x.forgetSourceAt e = none) :
     c.AnchorsDead Γ := by
   cases x with
-  | lit | mutLoan | cyclicMutLoan | deadMutBorrow | shrBorrow | deadShrBorrow | resBorrow
-  | cyclicResBorrow | fnPtr =>
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some w =>
+          cases e with
+          | bot => simp [Value.forgetSourceAt] at hfs
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
   | tuple vs =>
@@ -255,7 +279,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx} {Αx : BC.LftSet} {ad
 /-- Through a pinned mutable borrow: its content is typed at the stored current view, which
     Forgettable-MutableBorrow forgets (`reports/bc3-inv-blocker.md` §3, `InvBF.pmb`). -/
 theorem Value.forgetStep_pmb (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {v : Value}
     (hw : (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v).WellFormed D Δ Θ Αx ad)
     (hf : BC.Forgettable D Δ.toBC Θ A i (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v).toBC) :
     ∃ A' i', BC.Forgettable D Δ.toBC Θ A' i' v.toBC := by
@@ -268,7 +292,7 @@ theorem Value.forgetStep_pmb (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetim
 
 /-- Through a cyclic mutable borrow (`InvBF.cmb`). -/
 theorem Value.forgetStep_cmb (hD : D.WellFormed) {ℓ : LoanId} {Α_c : Finset (Option Lifetime)}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (hw : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v).WellFormed D Δ Θ Αx ad)
     (hf : BC.Forgettable D Δ.toBC Θ A i
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v).toBC) :
@@ -282,8 +306,8 @@ theorem Value.forgetStep_cmb (hD : D.WellFormed) {ℓ : LoanId} {Α_c : Finset (
 
 /-- Through an activated reserved borrow: Forgettable-ReservedBorrow's head is
     Forgettable-MutableBorrow of the content's type (`InvBF.arb`). -/
-theorem Value.forgetStep_arb (hD : D.WellFormed) {α : Option Lifetime} {τ_p : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {v : Value}
+theorem Value.forgetStep_arb (hD : D.WellFormed) {α : Option Lifetime} {τ_p : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {v : Value}
     (hw : (Value.activatedResBorrow α τ_p β τ_f v).WellFormed D Δ Θ Αx ad)
     (hf : BC.Forgettable D Δ.toBC Θ A i (Value.activatedResBorrow α τ_p β τ_f v).toBC) :
     ∃ A' i', BC.Forgettable D Δ.toBC Θ A' i' v.toBC := by
@@ -299,8 +323,8 @@ theorem Value.forgetStep_arb (hD : D.WellFormed) {α : Option Lifetime} {τ_p : 
 /-- Through a live reservation: Forgettable-ReservedLoan's head forgets the retained content's
     view (`InvBF.rlTrue`). -/
 theorem Value.forgetStep_rlTrue (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v : Value} {vis : Bool} {β₀ : Lifetime}
-    {β : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {α : Option Lifetime} {τ_p : BC.Ty} {v : Value} {vis : Bool} {β₀ : Lifetime}
+    {β : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hw : (Value.resLoan true ℓ α₀ α τ_p v vis β₀ β τ_f τs).WellFormed D Δ Θ Αx ad)
     (hf : BC.Forgettable D Δ.toBC Θ A i
       (Value.resLoan true ℓ α₀ α τ_p v vis β₀ β τ_f τs).toBC) :
@@ -313,8 +337,8 @@ theorem Value.forgetStep_rlTrue (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Life
 
 /-- Through a conditional value: both branches of a forgettable conditional type are forgettable
     (`InvBF.ite`). -/
-theorem Value.forgetStep_ite (hD : D.WellFormed) {s : SymbolId} {b : Bool} {v : Value}
-    {τ₀ τ : BC.Value} (hw : (Value.ifThenElse s b v τ₀ τ).WellFormed D Δ Θ Αx ad)
+theorem Value.forgetStep_ite (hD : D.WellFormed) {s : SymbolicId} {b : Bool} {v : Value}
+    {τ₀ τ : BC.Ty} (hw : (Value.ifThenElse s b v τ₀ τ).WellFormed D Δ Θ Αx ad)
     (hf : BC.Forgettable D Δ.toBC Θ A i (Value.ifThenElse s b v τ₀ τ).toBC) :
     ∃ A' i', BC.Forgettable D Δ.toBC Θ A' i' v.toBC := by
   have hbw := (hw.weak hD).toBCWF
@@ -329,8 +353,8 @@ theorem Value.forgetStep_ite (hD : D.WellFormed) {s : SymbolId} {b : Bool} {v : 
 
 /-- Through an activated reserved loan: Forgettable-ReservedLoan's head gives
     Forgettable-MutableLoan of the content's type, at the content's index (`InvBF.arl`). -/
-theorem Value.forgetStep_arl (hD : D.WellFormed) {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {v : Value}
+theorem Value.forgetStep_arl (hD : D.WellFormed) {α : Option Lifetime} {τ_p τ_c : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {v : Value}
     (hw : (Value.activatedResLoan α τ_p τ_c β τ_f v).WellFormed D Δ Θ Αx ad)
     (hf : BC.Forgettable D Δ.toBC Θ A i (Value.activatedResLoan α τ_p τ_c β τ_f v).toBC) :
     ∃ A' i', BC.Forgettable D Δ.toBC Θ A' i' v.toBC := by
@@ -350,7 +374,7 @@ theorem Value.forgetStep_arl (hD : D.WellFormed) {α : Option Lifetime} {τ_p τ
     instantiated with the hidden lifetimes, at which the field is typed in `kill(Θ, ζ) = Θ`
     (`InvBF.fold`). -/
 theorem Value.forgetStep_fold (hD : D.WellFormed) {T : String} {n : Nat}
-    {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} {c : Value}
     (hw : (Value.adt T n false hdr τs vs ηs ζ φ).WellFormed D Δ Θ Αx ad)
     (hζ : BC.LftDead Θ ζ) (hk : vs[k]? = some c)
@@ -362,12 +386,12 @@ theorem Value.forgetStep_fold (hD : D.WellFormed) {T : String} {n : Nat}
   obtain ⟨T_d, hT, _, _, _, _, _, _, hlen, _, htyp, _⟩ := hw
   simp only [Bool.false_eq_true, ↓reduceIte] at hlen htyp
   obtain ⟨hkl, hck⟩ := List.getElem?_eq_some_iff.mp hk
-  have hkl' : k < (T_d.fieldTypes n ((Option.map Prod.fst hdr).getD []) τs
+  have hkl' : k < (T_d.fieldTypesExists n ((Option.map Prod.fst hdr).getD []) τs
       (List.map some ηs)).length := hlen ▸ hkl
   have hty := htyp trivial k hkl hkl'
   rw [BC.LftCtx.kill_eq_of_dead hζ, hck] at hty
   have hfτ : BC.Forgettable D Δ.toBC Θ A i
-      (T_d.fieldTypes n ((Option.map Prod.fst hdr).getD []) τs (List.map some ηs))[k] := by
+      (T_d.fieldTypesExists n ((Option.map Prod.fst hdr).getD []) τs (List.map some ηs))[k] := by
     cases hdr with
     | none =>
         simp only [Value.toBC, BC.ForgetHead] at hh
@@ -511,7 +535,7 @@ theorem Value.loanCover_read {root m : Value} {Q : PathElems} (hr : Read root Q 
 def Env.OuterNonFrozenLoanUnderCoverR : Prop :=
   ∀ {Γ : BC.LftCtx} {s : Env}, Env.VarPayloadsFrozen Γ s →
     ∀ {x : String} {root : Value} {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
     (BC.Binder.named x, root) ∈ s.outFrames.bindings →
     Read root Q (.mutLoan vis ℓ α₀ α τ_f τs) → root.ForgetFreeAlong Q →
     α₀ ∉ Γ.frozen → ¬ root.VisibleAlong Q →
@@ -547,7 +571,7 @@ theorem Env.OuterRevealedCovered.loanForgettable_read {D : BC.DeclCtx} {Δ : TyV
     {ad : Bool} (hwfb : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hanc : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead (Env.hctx Γ Ω))
     {x : String} {root : Value} {Q₀ : PathElems} {e : PathElem} {R : PathElems} {y c : Value}
-    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings) (hvis : root.VisibleAlong Q₀)
     (hry : Read root Q₀ y) (hcont : y.IsContentContainer) (hc : y.childAt e = some c)
     (hr : Read c R (.mutLoan vis ℓ α₀ α τ_f τs))
@@ -573,7 +597,7 @@ theorem Env.OuterRevealedCovered.loanForgettable_read {D : BC.DeclCtx} {Δ : TyV
   cases vis with
   | true =>
       simp only [Value.toBC] at hfl
-      exact ⟨_, _, .subtype (.mutLoanRight (α := some α) rfl rfl (.refl rfl)) hfl⟩
+      exact ⟨_, _, .subtype (.mutLoanRightOld (α := some α) rfl rfl (.reflOld rfl)) hfl⟩
   | false =>
       simp only [Value.toBC] at hfl
       exact ⟨_, _, hfl⟩
@@ -587,7 +611,7 @@ theorem Env.giveBack_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K : B
     (hwfb : ∀ p ∈ s.bindings, p.2.WellFormed D Δ (Env.hctx K s) ∅ ad)
     (hanc : ∀ b v, (b, v) ∈ s.bindings → v.AnchorsDead (Env.hctx K s)) {x : String}
     {root : Value} {Q₀ : PathElems} {e : PathElem} {R : PathElems} {y c : Value} {vis : Bool}
-    {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hmem : (BC.Binder.named x, root) ∈ s.outFrames.bindings) (hvis : root.VisibleAlong Q₀)
     (hry : Read root Q₀ y) (hcont : y.IsContentContainer) (hc : y.childAt e = some c)
     (hr : Read c R (.mutLoan vis ℓ α₀ α_l τ_f τs))
@@ -596,12 +620,13 @@ theorem Env.giveBack_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K : B
     (hwfτ : (latestFuture τ_f τs).WellFormed D Δ.toBC)
     {Γs : BC.LftCtx} {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value}
     (hseq : subtypedValSequence D Δ Γs Α_l Λ v_c (τ_f :: τs) v_f) {RE : PathElems}
-    {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Value} {w : Value}
+    {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
     (hRE : v_f.StructAlong RE) (hrE : Read v_f RE (.mutBorrow ℓ' β₀ β σ_0 σ w)) :
-    HasType D Δ ((Env.hctx K s).kill β) ∅ w σ := by
+    HasType D Δ ((Env.hctx K s).killOpt β) ∅ w σ := by
   have hnl : α₀ ∉ (Env.hctx K s).live := by
     cases hdead with
-    | mem h => exact h
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq h => cases hα_eq; exact h
   have hfz : α₀ ∉ K.frozen := fun h =>
     hnl ((Env.hctx K s).frozenLive (Env.frozen_subset_hctx K s h))
   have hh : α₀ ∉ s.hidden := fun h => hnl ((Env.hctx_live_mem_iff K s α₀).mpr (.inr h))
@@ -613,7 +638,7 @@ theorem Env.giveBack_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K : B
     (the `Read` form of `Env.k4_landedKillForm`, without `Env.OuterNonFrozenLoanUnderCover` and
     without the `ReorgInvariant` and `ClosedCycles` premises): the fold anchors of the bindings are
     dead in `Ξ` (`hanc`; at a moving step, `hidden_wf_end`'s `AnchorsDead` with
-    `Ξ = Γ₀.killSet A₀ ^ s`). -/
+    `Ξ = Γ₀.kill A₀ ^ s`). -/
 theorem Env.k4_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.LftCtx} {s : Env}
     (hD : D.WellFormed) (horc : Env.OuterRevealedCovered D Δ K s) (hW : Env.hctx K s = Ξ)
     (hwfs : Env.WellFormed D Δ Ξ s true)
@@ -621,13 +646,13 @@ theorem Env.k4_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.L
     (hvf : Env.VarPayloadsFrozen Γ₀ s) {π_l : Path} {x : String} {root : Value}
     (hb : s.bindings[π_l.pos]? = some (.named x, root)) (hout : s.OutsideCurFrame π_l)
     (hff : root.ForgetFreeAlong π_l.projs) (hnv : ¬ root.VisibleAlong π_l.projs)
-    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hrl : EnvRead s π_l (.mutLoan vis ℓ α₀ α_l τ_f τs)) (hα₀f : α₀ ∉ Γ₀.frozen)
     (hdead : BC.LftDead Ξ (some α₀)) {Γs : BC.LftCtx} {Α_l : BC.LftSet} {Λ : Finset LoanId}
     {v_c v_f : Value} (hseq : subtypedValSequence D Δ Γs Α_l Λ v_c (τ_f :: τs) v_f)
-    {RE : PathElems} {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Value}
+    {RE : PathElems} {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty}
     {w : Value} (hRE : v_f.StructAlong RE) (hrE : Read v_f RE (.mutBorrow ℓ' β₀ β σ_0 σ w)) :
-    HasType D Δ (Ξ.kill β) ∅ w σ := by
+    HasType D Δ (Ξ.killOpt β) ∅ w σ := by
   subst hW
   have hmem : (BC.Binder.named x, root) ∈ s.outFrames.bindings := by
     have hget' := hb
@@ -653,7 +678,7 @@ theorem Env.k4_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.L
     cases vis with
     | true =>
         simp only [Value.toBC] at hwl
-        exact (BC.Value.WellFormed.mutLoan_iff.mp hwl).1
+        exact (BC.Ty.WellFormed.mutLoan_iff.mp hwl).1
     | false =>
         simp only [Value.toBC] at hwl
         exact hwl

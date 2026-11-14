@@ -140,7 +140,7 @@ private theorem Value.zeroLoans_subset_loanSet {v : Value} {ℓ : LoanId}
     The held endpoint's uniqueness excludes a second source at the new id. -/
 theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
+    {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Ty}
     (ha : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
     (hfresh : Ω.FreshLoan ℓ)
     (hw : EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω')
@@ -241,7 +241,7 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α β : Lifetime}
-    {p f : BC.Value} (ha : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
+    {p f : BC.Ty} (ha : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
     (hfresh : Ω.FreshLoan ℓ)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω')
     (hu : Env.WellFormed D Δ Γ
@@ -417,7 +417,7 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨trivial, (Env.borrowBound_consAnon_iff.mp (hop₂.borrowBound henv₁)).2⟩
-  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+  | fnPtr hrv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
       subst hv
       subst hΩ
       refine @Env.BorrowBound.acyclic_of_origin _ _ ?_ @ha

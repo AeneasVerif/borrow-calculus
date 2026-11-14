@@ -328,7 +328,7 @@ theorem SkelRoot.childRel {R : LLBC.Value → LLBC.Value → Prop} (hR : ∀ v, 
 theorem Linked.skelRoot (hns : NodeStep D N) (hjl : ∀ {u u' : LLBC.Value}, J u u' → LayRel D u u')
     {v_l v'_l v_b v'_b : LLBC.Value} (hl : SkelRoot (Skel N J) v_l v'_l)
     (hb : SkelRoot (Skel N J) v_b v'_b) (h : Linked D v_l v_b) : Linked D v'_l v'_b := by
-  have hc : ∀ {x x' : LLBC.Value} {τ : BC.Value}, Skel N J x x' → x.Compatible D τ →
+  have hc : ∀ {x x' : LLBC.Value} {τ : BC.Ty}, Skel N J x x' → x.Compatible D τ →
       x'.Compatible D τ := fun hx hcx => (hx.layRel hns hjl).compatible hcx
   cases h with
   | mutLoan hvl hvb hcomp =>
@@ -540,7 +540,7 @@ theorem SkelRoot.mutBorrow_fwd {R : LLBC.Value → LLBC.Value → Prop} (hR : �
   | box hv => cases hv
 
 theorem SkelRoot.cyclicMutBorrow_fwd {R : LLBC.Value → LLBC.Value → Prop} (hR : ∀ v, R v v)
-    {ℓ : LLBC.LoanId} {τ : BC.Value} {u w' : LLBC.Value}
+    {ℓ : LLBC.LoanId} {τ : BC.Ty} {u w' : LLBC.Value}
     (h : SkelRoot R (.cyclicMutBorrow ℓ τ u) w') :
     ∃ u', w' = .cyclicMutBorrow ℓ τ u' ∧ R u u' := by
   cases h with
@@ -552,7 +552,7 @@ theorem SkelRoot.cyclicMutBorrow_fwd {R : LLBC.Value → LLBC.Value → Prop} (h
   | box hv => cases hv
 
 theorem SkelRoot.resLoan_fwd {R : LLBC.Value → LLBC.Value → Prop} (hR : ∀ v, R v v)
-    {ℓ : LLBC.LoanId} {τ : BC.Value} {u w' : LLBC.Value} (h : SkelRoot R (.resLoan ℓ u τ) w') :
+    {ℓ : LLBC.LoanId} {τ : BC.Ty} {u w' : LLBC.Value} (h : SkelRoot R (.resLoan ℓ u τ) w') :
     ∃ u', w' = .resLoan ℓ u' τ ∧ R u u' := by
   cases h with
   | refl hv => exact ⟨u, hv, hR u⟩
@@ -563,7 +563,7 @@ theorem SkelRoot.resLoan_fwd {R : LLBC.Value → LLBC.Value → Prop} (hR : ∀ 
   | box hv => cases hv
 
 theorem SkelRoot.cyclicResLoan_fwd {R : LLBC.Value → LLBC.Value → Prop} (hR : ∀ v, R v v)
-    {ℓ : LLBC.LoanId} {τ : BC.Value} {u w' : LLBC.Value}
+    {ℓ : LLBC.LoanId} {τ : BC.Ty} {u w' : LLBC.Value}
     (h : SkelRoot R (.cyclicResLoan ℓ τ u) w') :
     ∃ u', w' = .cyclicResLoan ℓ τ u' ∧ R u u' := by
   cases h with

@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 theorem relatedMutb.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ') {α_l₀ α_b₀ : Lifetime}
-    {τ_f τ_p : BC.Value}
+    {τ_f τ_p : BC.Ty}
     (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) :
     relatedMutb D Δ Γ' α_l₀ α_b₀ τ_f τ_p :=
   ⟨h.1, h.2.mono hΓΓ'⟩

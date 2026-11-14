@@ -34,9 +34,9 @@ def Env.ChainMapTuD (f : Lifetime → Lifetime) (E E' : Env) : Prop :=
     (F6″) is landed or the image of a loan of `v` whose landing carries over, read in any
     environments whose anchor chains `f` carries. -/
 def Value.P3DBackTuD (D : BC.DeclCtx) (f : Lifetime → Lifetime) (v v' : Value) : Prop :=
-  (∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  (∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w : Value), Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → v'.CrossableD D S →
-    ∃ (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime) (τ₁ τ₂ : BC.Value)
+    ∃ (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty)
       (w₀ : Value), Read v S₀ (.mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀) ∧ α₀ = f α₀' ∧
       (α = α'.map f ∨ α = none) ∧ v.CrossableD D S₀) ∧
   ∀ (E E' : Env), Env.ChainMapTuD f E E' → ∀ (P : PathElems) (α₀ : Lifetime), v'.HardLoanAt P α₀ →
@@ -47,9 +47,9 @@ def Value.P3DBackTuD (D : BC.DeclCtx) (f : Lifetime → Lifetime) (v v' : Value)
 /-- Proof-only (round 51): **the crossing half of `Value.P3DBackTuD`** (its first conjunct): a
     crossable borrow of `v'` is the image of a crossable borrow of `v`. -/
 def Value.P3DCrossBackTuD (D : BC.DeclCtx) (f : Lifetime → Lifetime) (v v' : Value) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → v'.CrossableD D S →
-  ∃ (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime) (τ₁ τ₂ : BC.Value)
+  ∃ (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty)
     (w₀ : Value), Read v S₀ (.mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀) ∧ α₀ = f α₀' ∧
     (α = α'.map f ∨ α = none) ∧ v.CrossableD D S₀
 
@@ -58,17 +58,17 @@ def Value.P3DCrossBackTuD (D : BC.DeclCtx) (f : Lifetime → Lifetime) (v v' : V
     reserved loan, a reservation `RL(false)` or a reserved borrow whose trigger lifetime is not in
     the frozen set `F`. -/
 def Value.SoftSlotD (F : Finset Lifetime) (n : Value) : Prop :=
-  (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_f : BC.Value)
-      (τs : List BC.Value), n = .cyclicMutLoan vis ℓ Α_c α τ_f τs) ∨
-  (∃ (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime) (β : Option Lifetime) (τ₀ τ τ_p : BC.Value)
-      (τs : List BC.Value), n = .cyclicResBorrow ℓ Α_c β₀ β τ₀ τ τ_p τs) ∨
-  (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime) (β : Lifetime) (τ_f : BC.Value)
-      (τs : List BC.Value) (c : Value), n = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c ∧ β₀ ∉ F) ∨
-  (∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value) (c : Value) (vis : Bool)
-      (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+  (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty), n = .cyclicMutLoan vis ℓ Α_c α τ_f τs) ∨
+  (∃ (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime) (β : Option Lifetime) (τ₀ τ τ_p : BC.Ty)
+      (τs : List BC.Ty), n = .cyclicResBorrow ℓ Α_c β₀ β τ₀ τ τ_p τs) ∨
+  (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β₀ : Lifetime) (β : Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty) (c : Value), n = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c ∧ β₀ ∉ F) ∨
+  (∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty) (c : Value) (vis : Bool)
+      (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
       n = .resLoan false ℓ α₀ α τ_p c vis β₀ β τ_f τs ∧ α₀ ∉ F) ∨
-  (∃ (res : Bool) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p : BC.Value) (τs : List BC.Value)
-      (β₀ : Lifetime) (β : Option Lifetime) (τ₀ τ_f : BC.Value),
+  (∃ (res : Bool) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty)
+      (β₀ : Lifetime) (β : Option Lifetime) (τ₀ τ_f : BC.Ty),
       n = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ₀ τ_f ∧ α₀ ∉ F)
 
 /-! ### The open value-level obligations -/
@@ -101,7 +101,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       definition question of `Value.CrossableD` (proposal F7 in the report: a crossing
       conditional step through either branch), or a reachability premise (no conditional type on
       `s` along a crossing walk at a non-conditional value, guards agreeing with `c`). -/
-  | expandFn (s : SymbolId) (c : Bool) (v : Value) :
+  | expandFn (s : SymbolicId) (c : Bool) (v : Value) :
       Env.P3DTransportOpen D (Value.P3DBackTuD D id v (v.expandFn s c))
   /-- **The removal of one shared loan node at an edge** (the dead-hidden cleanup removes them one
       at a time, `Value.dropDeadHidden_chain_tuD`; the other removals are
@@ -118,7 +118,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
   | slRemoveEdge {x x' m : Value} {W : PathElems} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} (hr : Read x W m) (hw : Write x W (.shrLoan vis ℓ α m) x')
       (hedge : m.childAt .ifThenElse ≠ none ∨ m.IsLiveRes ∨ ∃ Z, W = Z ++ [.loan] ∧
-        ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+        ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
       Env.P3DTransportOpen D (Value.P3DBackTuD D id x' x)
   /-- **The hidden wrap of a shared reborrow at the edge below an activated reserved loan**:
@@ -130,8 +130,8 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       loan node, which has no child). -/
   | hiddenWrapArlChild {v v' n : Value} {W Z : PathElems} {ℓ : LoanId} {β : Option Lifetime}
       (hr : Read v W n) (hw : Write v W (.shrLoan false ℓ β n) v') (hWZ : W = Z ++ [.loan])
-      (hA : ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value) (β' : Option Lifetime)
-        (τ_f : BC.Value) (c : Value), Read v Z (.activatedResLoan α₁ τ_p τ_c β' τ_f c))
+      (hA : ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β' : Option Lifetime)
+        (τ_f : BC.Ty) (c : Value), Read v Z (.activatedResLoan α₁ τ_p τ_c β' τ_f c))
       (hn : ¬ n.FoldedSpineAlong [.loan]) (hc : ∃ e c, n.childAt e = some c) :
       Env.P3DTransportOpen D (Value.P3DBackTuD D id v v')
   /-- **A LOWER of an unanchored fold's header, crossing half** (the End exit's live cascade,
@@ -143,7 +143,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       §2.1: the crossing walk reads no lifetime), with the landing-dependent `¬ BelowBotD` of the
       anchor now transported by the same kit. -/
   | exitLower {root out : Value} {W : PathElems} {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {θ : BC.Value} {τs : List BC.Value} {vs : List Value}
+      {αs αs' : List (Option Lifetime)} {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {φ : Bool}
       (hr : Read root W (.adt T n false (some (αs, θ)) τs vs ηs none φ))
       (hw : Write root W (.adt T n false (some (αs', θ)) τs vs ηs none φ) out)
@@ -157,7 +157,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       Round 51: the landing half is proved (`Value.landingBack_skel_tuD`); this constructor owes
       the crossing half only (TU-D). TRUE-argued with `he`; no producer of the step exists yet. -/
   | exitActLower {root out : Value} {W : PathElems} {a β : Option Lifetime}
-      {τ_p τ_c τ_f τ'_f : BC.Value} {c : Value} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+      {τ_p τ_c τ_f τ'_f : BC.Ty} {c : Value} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       {A : BC.LftSet}
       (hr : Read root W (.activatedResLoan a τ_p τ_c β τ_f c))
       (hw : Write root W (.activatedResLoan a τ_p τ_c β τ'_f c) out)
@@ -188,7 +188,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       exotic (the `writeHolder` family: a live reservation delivered into activated content below
       a shared/fake-loan/conditional chain); writes whose value holds no live reservation are
       proved (`Value.TypeAnchor.write_tuD`). -/
-  | anchorHolder {root root' x n v : Value} {W Q : PathElems} {τ : BC.Value}
+  | anchorHolder {root root' x n v : Value} {W Q : PathElems} {τ : BC.Ty}
       (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
       (hW : ¬ W <+: Q) (hx : x.HoldsLiveRes) (hn : ¬ n.HoldsLiveRes) :
       Env.P3DTransportOpen D (∃ v', root'.TypeAnchor D Q v' τ ∧
@@ -237,7 +237,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hn : n.SoftSlotD F) (hvis : ¬ root.VisibleAlong π.projs)
       (hsp : root.FoldedSpineAlong π.projs) (harl : ¬ root.InArlArbContent π.projs)
       (hfold : ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (m : Nat)
-        (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+        (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
         (ζ : Option Lifetime) (φ : Bool), π.projs = Q ++ e :: S ∧
           Read root Q (.adt T m false αs τs υs ηs ζ φ)) :
       Env.P3DTransportOpen D
@@ -252,7 +252,7 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (any root); UNKNOWN at the reachable configurations. -/
   | crlFrozenSlot {F : Finset Lifetime} {k : Nat} {Φ : Nat → Finset Lifetime} {root : Value}
       {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {c : Value}
+      {τ_f : BC.Ty} {τs : List BC.Ty} {c : Value}
       (hr : Read root P (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c)) (hβ : β₀ ∈ F)
       (hβΦ : β₀ ∉ Φ k) :
       Env.P3DTransportOpen D

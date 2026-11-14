@@ -82,7 +82,7 @@ theorem Env.NamedInitRooted.of_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 /-! ### Operand evaluation -/
 
 /-- Writing a moved-out bottom adds no initial lifetime. -/
-theorem Write.initLfts_bot {u u' : Value} {P : PathElems} {τ : BC.Value}
+theorem Write.initLfts_bot {u u' : Value} {P : PathElems} {τ : BC.Ty}
     (hw : Write u P (.bot none τ) u') : u'.initLfts ⊆ u.initLfts := by
   obtain ⟨old, -, hr, -, -⟩ := Write.split (π₀ := P) (π₁ := []) (by simpa using hw)
   exact Write.initLfts_mono hw hr (by simp [Value.initLfts])
@@ -146,7 +146,7 @@ private theorem namedInitShrink_chain {Ωs : List Env} {n : Nat} (hn : n < Ωs.l
     NamedInitShrink Ωs[0] Ωs[n] := by
   induction n with
   | zero => exact NamedInitShrink.refl _
-  | succ k ih => exact NamedInitShrink.trans (ih (by omega) h) (h k hn)
+  | succ k ih => exact NamedInitShrink.trans (ih (by omega)) (h k hn)
 
 /-- **Operand evaluation only moves values out**: a named binding after it has no more initial
     lifetimes than before. -/
@@ -173,7 +173,7 @@ theorem EvalOp.namedInitShrink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst h0 hlast
       exact namedInitShrink_chain (by omega)
         (fun i hi => NamedInitShrink.consAnonList (ih i (by omega)))
-  | cons _ _ _ _ _ _ henvs h0 hlast _ _ _ _ _ ih =>
+  | cons _ _ henvs h0 _ _ _ _ _ _ _ _ _ hlast ih =>
       subst h0 hlast
       exact namedInitShrink_chain (by omega)
         (fun i hi => NamedInitShrink.consAnonList (ih i (by omega)))

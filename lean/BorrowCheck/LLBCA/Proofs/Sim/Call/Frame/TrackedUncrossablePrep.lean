@@ -29,8 +29,8 @@ variable {D : BC.DeclCtx}
 /-! ### Single steps -/
 
 theorem Value.foldedSpineAlong_resLoan_single {res : Bool} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool} {β₀ : Lifetime}
-    {β : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {e : PathElem} :
+    {α : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool} {β₀ : Lifetime}
+    {β : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {e : PathElem} :
     (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).FoldedSpineAlong [e] ↔
       res = true ∧ e = .loan := by
   cases res with
@@ -196,7 +196,7 @@ theorem Value.WrapCrossableAt.of_cyclicRepr {Δ : TyVarCtx} {Γ : LftCtx} {v w :
 /-- A mutable borrow of the target of a cyclic representation is one of the source, with the
     same fields. -/
 theorem CyclicRepr.mutBorrow_back_tu {Δ : TyVarCtx} {Γ : LftCtx} {r : Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : CyclicRepr D Δ Γ r (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ w₀, r = .mutBorrow ℓ α₀ α τ_p_0 τ_p w₀ := by
   cases r with
@@ -225,7 +225,7 @@ theorem Env.TrackedUncrossable.envWrite_cyclicRepr {Δ : TyVarCtx} {Γ : LftCtx}
     cases hwr with
     | base _ ho => exact ho
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
     | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
   subst hout
   obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
@@ -263,7 +263,7 @@ theorem Env.TrackedUncrossable.envWrite_cyclicRepr {Δ : TyVarCtx} {Γ : LftCtx}
 /-- P3 across the rewrite of one shared borrow's type annotations (`DirectRefine.initial`,
     `.current`): the node has no child and is no spine, box/borrow, ADT or mutable-borrow node. -/
 theorem Env.TrackedUncrossable.shrBorrow_retype {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
-    {i : Nat} {v v' : Value} {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
+    {i : Nat} {v v' : Value} {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Ty}
     {α : Option Lifetime} (hP3 : Env.TrackedUncrossable D L Φ Ω) (hl : Ω.lookup i = some v)
     (hr : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ)) (hwv : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ') v')
     (hw : EnvWrite Ω ⟨i, []⟩ v' Ω') : Env.TrackedUncrossable D L Φ Ω' := by
@@ -276,7 +276,7 @@ theorem Env.TrackedUncrossable.shrBorrow_retype {L Φ : Nat → Finset Lifetime}
           cases hwr with
           | base _ ho => exact ho
           | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
-          | virtualMutLoan | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan
+          | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
           | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
         rw [hΩ, hout]
   subst hΩ'

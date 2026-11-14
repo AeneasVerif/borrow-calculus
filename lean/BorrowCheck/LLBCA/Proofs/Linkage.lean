@@ -20,7 +20,7 @@ open BorrowCheck.BC (LftCtx)
 
 /-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
 def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
-    (τ_f τ_p : BC.Value) : Prop :=
+    (τ_f τ_p : BC.Ty) : Prop :=
   α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ ∅ τ_p τ_f
 
 /-- Every mutable borrow read in `v` has a matching mutable loan in `Ω`, whose
@@ -30,10 +30,10 @@ def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ 
 def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
-    {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value},
     Read v Q (.mutBorrow ℓ α_b₀ α_b τ_p_0 τ_p v_c) →
     ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
-      (τ_f : BC.Value) (τs : List BC.Value),
+      (τ_f : BC.Ty) (τs : List BC.Ty),
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
       relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
 
@@ -45,8 +45,8 @@ def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
-    {τ : BC.Value},
+    {α₀ : Lifetime} {τ₀ : BC.Ty} {α : Option Lifetime}
+    {τ : BC.Ty},
     Read v Q (.shrBorrow ℓ α₀ τ₀ α τ) →
     ∃ (π_l : Path) (vis : Bool) (β : Option Lifetime) (v_l : Value),
       EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧

@@ -73,7 +73,7 @@ theorem FSetup.hjl (_ : FSetup D Ω Ω' π ℓ v) {u u' : LLBC.Value} (hJ : FJum
   obtain ⟨hu, hu'⟩ := hJ
   subst hu hu'
   intro τ hτ
-  exact ⟨τ, by simp [LLBC.Value.layout, hτ], .refl rfl⟩
+  exact ⟨τ, by simp [LLBC.Value.layout, hτ], .refl⟩
 
 theorem FSetup.hjw (h : FSetup D Ω Ω' π ℓ v) {u u' : LLBC.Value} (hJ : FJump ℓ v u u') :
     LayoutWf D u' := by

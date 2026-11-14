@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem Read.mutBorrow_root_or_inner
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {current r : Value} {Q : PathElems}
+    {τ_p_0 τ_p : BC.Ty} {current r : Value} {Q : PathElems}
     (hread : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) Q r) :
     (Q = [] ∧ r = .mutBorrow ℓ α₀ α τ_p_0 τ_p current) ∨
     ∃ R, Q = .deref :: R ∧ Read current R r := by
@@ -36,15 +36,15 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    (τ_p_0 τ_p : BC.Ty) :
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p source) τ →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) τ := by
   intro Γ' τ hΓΓ' hview
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source) σ →
       CompatType D
@@ -55,19 +55,19 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p target).toBC
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).toBC := by
       simpa only [Value.toBC] using
-        BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl rfl)
+        BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl)
           (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed)
     exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hi)
@@ -82,6 +82,10 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
         (h.sharedView hΓΓ' hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
+  | mutBorrowDeadRight hτ hdeadR hcompat =>
+      exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdeadR hcompat =>
+      exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
@@ -105,6 +109,8 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | pinnedMutBorrow hv => cases hv
   | folded hv => cases hv
@@ -119,7 +125,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (h : Value.EndTransform D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) Λ source target)
-    (τ_p_0 τ_p : BC.Value)
+    (τ_p_0 τ_p : BC.Ty)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -135,7 +141,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
        filter `filterLe Γ α ∅` as well as at LLBCα's `filterLe Γ (some α₀) ∅`. -/
     subtypeBack := by
       simpa only [Value.toBC] using
-        BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
+        BC.SubtypeM.mutBorrow rfl rfl (BC.LftLe.refl) (.refl)
           h.subtypeBack.of_empty_alpha
     sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
     placeEval := ?_
@@ -209,6 +215,8 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
   · constructor
@@ -240,7 +248,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl,
-        rfl, .refl rfl, .refl rfl⟩
+        rfl, .refl, .refl⟩
     · obtain ⟨R', γ, σ'_p, current', htarget,
           htrace, hle, hpromise⟩ :=
         h.mutBorrowTargets.read hinner
@@ -372,7 +380,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
 
 private theorem Read.pinnedMutBorrow_root_or_inner
     {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {current r : Value} {Q : PathElems}
+    {τ_p_0 τ_p τ_c : BC.Ty} {current r : Value} {Q : PathElems}
     (hread : Read (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current) Q r) :
     (Q = [] ∧ r = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c current) ∨
     ∃ R, Q = .deref :: R ∧ Read current R r := by
@@ -398,15 +406,15 @@ private theorem Value.EndTransform.pinnedMutBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
-    (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p τ_c : BC.Value) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p τ_c : BC.Ty) :
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source) τ →
       SharedSubtypeVT D Δ Γ'
         (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c target) τ := by
   intro Γ' τ hΓΓ' hview
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D
         (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source) σ →
       CompatType D
@@ -416,13 +424,13 @@ private theorem Value.EndTransform.pinnedMutBorrow_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c hΓΓ' hi)
@@ -461,6 +469,10 @@ private theorem Value.EndTransform.pinnedMutBorrow_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
+  | mutBorrowDeadRight hτ hd hcompat => exact .mutBorrowDeadRight hτ hd (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hd hcompat => exact .shrBorrowDeadRight hτ hd (hcompatTarget hcompat)
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | folded hv => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -477,7 +489,7 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     {source target : Value}
     (ℓ : LoanId) (α₀ : Lifetime)
     (h : Value.EndTransform D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) Λ source target)
-    (τ_p_0 τ_p τ_c : BC.Value)
+    (τ_p_0 τ_p τ_c : BC.Ty)
     (hsourceWf :
       (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c source).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -489,7 +501,7 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     sourceWf := hsourceWf
     targetWf := htargetWf
     hiddenLive := h.hiddenLive
-    subtypeBack := .refl (by simp [Value.toBC])
+    subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.pinnedMutBorrow_sharedView ℓ α₀ τ_p_0 τ_p τ_c
     placeEval := ?_
     mutLoanTargets := ?_
@@ -552,6 +564,8 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
   · constructor

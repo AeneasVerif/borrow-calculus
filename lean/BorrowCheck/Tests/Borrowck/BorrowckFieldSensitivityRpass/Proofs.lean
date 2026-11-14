@@ -20,11 +20,11 @@ theorem wellFormed' (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFor
 theorem wpBlock_endLifetimes {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.TyVarCtx}
     {Γ : BorrowCheck.BC.LftCtx} {Ω : BorrowCheck.BC.Env} {b : BorrowCheck.BC.Block}
     {Q : BorrowCheck.BC.Outcome → Prop} {Alpha : Finset BorrowCheck.BC.Lifetime}
-    {bs : List (String × BorrowCheck.BC.Value)}
+    {bs : List (String × BorrowCheck.BC.Ty)}
     (hctx : BorrowCheck.BC.NoOutliveFrozen Γ Alpha)
-    (hendable : BorrowCheck.BC.Endable D Δ (killSetB Γ Alpha) Ω)
+    (hendable : BorrowCheck.BC.Env.Endable D Δ (killSetB Γ Alpha) Ω)
     (hend : List.Forall₂ (fun p p' => Prod.fst p = Prod.fst p' ∧
-      BorrowCheck.BC.Value.EndLifetimes D (killSetB Γ Alpha) (Prod.snd p) (Prod.snd p'))
+      BorrowCheck.BC.Ty.EndLifetimes D (killSetB Γ Alpha) (Prod.snd p) (Prod.snd p'))
       Ω.bindings bs)
     (h : WPBlock D Δ (killSetB Γ Alpha) { bindings := bs } b Q) : WPBlock D Δ Γ Ω b Q := by
   rw [← killSet_eq_killSetB] at hendable hend h
@@ -33,17 +33,16 @@ theorem wpBlock_endLifetimes {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.T
 /-- Reorg-Subtype to `⟨Ω.bindings.map f⟩`, with the environment subtyping
     stated binding by binding (used to weaken the type of a drop flag, which the
     hints of `bc_reorg` cannot express). -/
-theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Value → String × BorrowCheck.BC.Value)
+theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Ty → String × BorrowCheck.BC.Ty)
     {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.TyVarCtx}
     {Γ : BorrowCheck.BC.LftCtx} {Ω : BorrowCheck.BC.Env} {b : BorrowCheck.BC.Block}
     {Q : BorrowCheck.BC.Outcome → Prop}
     (hsub : ∀ p ∈ Ω.bindings, Prod.fst p = Prod.fst (f p) ∧
       BorrowCheck.BC.Subtype D Δ Γ ∅ (Prod.snd p) (Prod.snd (f p)))
-    (hvalid : BorrowCheck.BC.Env.AllValidLifetimes Γ { bindings := Ω.bindings.map f })
+    (hvalid : BorrowCheck.BC.Env.ValidLifetimes Γ { bindings := Ω.bindings.map f })
     (h : WPBlock D Δ Γ { bindings := Ω.bindings.map f } b Q) : WPBlock D Δ Γ Ω b Q := by
   refine wpBlock_directReorg (BorrowCheck.BC.DirectReorg.subtype rfl ?_ hvalid) h
-  unfold BorrowCheck.BC.EnvSubtype
-  rw [List.forall₂_map_right_iff]
+  rw [BorrowCheck.BC.Env.Subtype.iff_forall₂, List.forall₂_map_right_iff]
   exact List.forall₂_same.mpr hsub
 
 /-- Eval-Switch-Symbolic, as a weakest precondition: an `if` on a symbolic
@@ -51,13 +50,13 @@ theorem wpBlock_subtypeMap (f : String × BorrowCheck.BC.Value → String × Bor
     value of `s` (`Env.Expand`). -/
 theorem wpStmt_switchSymbolic {D : BorrowCheck.BC.DeclCtx} {Δ : BorrowCheck.BC.TyVarCtx}
     {Γ : BorrowCheck.BC.LftCtx} {Ω Ω_true Ω_false : BorrowCheck.BC.Env}
-    {p : BorrowCheck.BC.Place} {π : BorrowCheck.BC.Path} {s : BorrowCheck.BC.SymbolId}
+    {p : BorrowCheck.BC.Place} {π : BorrowCheck.BC.Path} {s : BorrowCheck.BC.SymbolicId}
     {branches : BorrowCheck.BC.PartialMap BorrowCheck.BC.Literal.Val BorrowCheck.BC.Block}
     {b_true b_false : BorrowCheck.BC.Block} {Q : BorrowCheck.BC.Outcome → Prop}
     (hdom : branches.dom = {.bool true, .bool false})
     (htrue : branches[BorrowCheck.BC.Literal.Val.bool true]? = some b_true)
     (hfalse : branches[BorrowCheck.BC.Literal.Val.bool false]? = some b_false)
-    (hacc : BorrowCheck.BC.EnvAccess Γ Ω p .immut (.symbolic s .bool) π)
+    (hacc : BorrowCheck.BC.Env.PlaceProj Γ Ω p .immut (.symbolic s .bool) π)
     (hexpT : BorrowCheck.BC.Env.Expand s true Ω Ω_true)
     (hT : WPBlock D Δ Γ Ω_true b_true Q)
     (hexpF : BorrowCheck.BC.Env.Expand s false Ω Ω_false)
@@ -124,9 +123,9 @@ theorem borrowChecks_move_after_copy' (ext : Externals) :
     bc_storage_dead             -- _4
     bc_storage_dead             -- _3
     -- the drop flag: _7 = false, with the singleton type `false` (Op-Literal-Value)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-      (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+      (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
     · bc_solve
     · bc_solve
     · bc_solve
@@ -135,14 +134,14 @@ theorem borrowChecks_move_after_copy' (ext : Externals) :
     -- _7 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_7", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- _6 = move x.1
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_7", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_7", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -157,7 +156,7 @@ theorem borrowChecks_move_after_copy' (ext : Externals) :
     · bc_solve
     bc_run
     -- if _c12, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -197,9 +196,9 @@ theorem borrowChecks_move_after_fu_copy' (ext : Externals) :
   bc_step                       -- _y_3 = A(copy x.0, move _4)
   bc_storage_dead               -- _4
   -- the drop flag: _7 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -208,14 +207,14 @@ theorem borrowChecks_move_after_fu_copy' (ext : Externals) :
   -- _7 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_7", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _6 = move x.1
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_7", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_7", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -234,7 +233,7 @@ theorem borrowChecks_move_after_fu_copy' (ext : Externals) :
     bc_drop_glue
     bc_run
     -- if _c17, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -257,7 +256,7 @@ theorem borrowChecks_move_after_fu_copy' (ext : Externals) :
     bc_run
     · -- Ok of the drop of _y_3.1
       -- if _c7, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
       case hdom => bc_solve
       case htrue => bc_solve
@@ -296,9 +295,9 @@ theorem borrowChecks_fu_move_after_copy' (ext : Externals) :
     bc_storage_dead             -- _4
     bc_storage_dead             -- _3
     -- the drop flag: _6 = false, with the singleton type `false` (Op-Literal-Value)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-      (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+      (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
     · bc_solve
     · bc_solve
     · bc_solve
@@ -307,14 +306,14 @@ theorem borrowChecks_fu_move_after_copy' (ext : Externals) :
     -- _6 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_6", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- _y_5 = A(3isize, move x.1)
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_6", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_6", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -332,7 +331,7 @@ theorem borrowChecks_fu_move_after_copy' (ext : Externals) :
     bc_drop_glue
     bc_run
     -- if _c13, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -372,9 +371,9 @@ theorem borrowChecks_fu_move_after_fu_copy' (ext : Externals) :
   bc_step                       -- _y_3 = A(copy x.0, move _4)
   bc_storage_dead               -- _4
   -- the drop flag: _6 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -383,14 +382,14 @@ theorem borrowChecks_fu_move_after_fu_copy' (ext : Externals) :
   -- _6 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_6", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _z_5 = A(4isize, move x.1)
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_6", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_6", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -412,7 +411,7 @@ theorem borrowChecks_fu_move_after_fu_copy' (ext : Externals) :
     bc_drop_glue
     bc_run
     -- if _c17, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -435,7 +434,7 @@ theorem borrowChecks_fu_move_after_fu_copy' (ext : Externals) :
     bc_run
     · -- Ok of the drop of _y_3.1
       -- if _c8, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
       case hdom => bc_solve
       case htrue => bc_solve
@@ -649,9 +648,9 @@ theorem borrowChecks_move_after_move' (ext : Externals) :
     bc_storage_dead             -- _5
     bc_storage_dead             -- _4
     -- the drop flag: _8 = false, with the singleton type `false` (Op-Literal-Value)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-      (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+      (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
     · bc_solve
     · bc_solve
     · bc_solve
@@ -660,14 +659,14 @@ theorem borrowChecks_move_after_move' (ext : Externals) :
     -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- _7 = move x.1
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -682,7 +681,7 @@ theorem borrowChecks_move_after_move' (ext : Externals) :
     · bc_solve
     bc_run
     -- if _c13, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -724,9 +723,9 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   bc_drop_large '_x2            -- end of the storage of _2
   bc_step                       -- _5 = Box::new(3isize)
   -- the drop flag: _9 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -735,14 +734,14 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s1 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨1⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- y = B(move _5, move x.1)
   -- x.1, moved out, is `⊥(Box<isize>)` when s1 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -757,9 +756,9 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   · bc_solve
   bc_drop_large '_x3            -- end of the storage of _5
   -- the drop flag: _8 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -768,14 +767,14 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _7 = move x.0
   -- x.0, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 0]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "B" 0 0]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -813,7 +812,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
       · -- panic of `_r64`
         bc_run
         -- if _c65, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-        refine wpBlock_cons Relation.ReflTransGen.refl ?_
+        refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
         apply wpStmt_switchSymbolic ?hdom_c65 ?htrue_c65 ?hfalse_c65 ?hacc_c65 ?hexpT_c65 ?hT_c65 ?hexpF_c65
           ?hF_c65
         case hdom_c65 => bc_solve
@@ -835,7 +834,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
           bc_run
           · -- Ok of `_r76`
             -- if _c79, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-            refine wpBlock_cons Relation.ReflTransGen.refl ?_
+            refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
             apply wpStmt_switchSymbolic ?hdom_c79 ?htrue_c79 ?hfalse_c79 ?hacc_c79 ?hexpT_c79 ?hT_c79 ?hexpF_c79
               ?hF_c79
             case hdom_c79 => bc_solve
@@ -877,7 +876,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
           -- s0 false
           bc_run
           -- if _c66, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c66 ?htrue_c66 ?hfalse_c66 ?hacc_c66 ?hexpT_c66 ?hT_c66 ?hexpF_c66
             ?hF_c66
           case hdom_c66 => bc_solve
@@ -914,7 +913,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
     · -- panic of `_r39`
       bc_run
       -- if _c40, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom_c40 ?htrue_c40 ?hfalse_c40 ?hacc_c40 ?hexpT_c40 ?hT_c40 ?hexpF_c40
         ?hF_c40
       case hdom_c40 => bc_solve
@@ -936,7 +935,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
         bc_run
         · -- Ok of `_r51`
           -- if _c54, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c54 ?htrue_c54 ?hfalse_c54 ?hacc_c54 ?hexpT_c54 ?hT_c54 ?hexpF_c54
             ?hF_c54
           case hdom_c54 => bc_solve
@@ -978,7 +977,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
         -- s0 false
         bc_run
         -- if _c41, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-        refine wpBlock_cons Relation.ReflTransGen.refl ?_
+        refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
         apply wpStmt_switchSymbolic ?hdom_c41 ?htrue_c41 ?hfalse_c41 ?hacc_c41 ?hexpT_c41 ?hT_c41 ?hexpF_c41
           ?hF_c41
         case hdom_c41 => bc_solve
@@ -1020,7 +1019,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
       bc_run
       · -- Ok of `_r10`
         -- if _c13, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-        refine wpBlock_cons Relation.ReflTransGen.refl ?_
+        refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
         apply wpStmt_switchSymbolic ?hdom_c13 ?htrue_c13 ?hfalse_c13 ?hacc_c13 ?hexpT_c13 ?hT_c13 ?hexpF_c13
           ?hF_c13
         case hdom_c13 => bc_solve
@@ -1042,7 +1041,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
           bc_run
           · -- Ok of `_r24`
             -- if _c27, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-            refine wpBlock_cons Relation.ReflTransGen.refl ?_
+            refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
             apply wpStmt_switchSymbolic ?hdom_c27 ?htrue_c27 ?hfalse_c27 ?hacc_c27 ?hexpT_c27 ?hT_c27 ?hexpF_c27
               ?hF_c27
             case hdom_c27 => bc_solve
@@ -1084,7 +1083,7 @@ theorem borrowChecks_move_after_fu_move' (ext : Externals) :
           -- s0 false
           bc_run
           -- if _c14, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c14 ?htrue_c14 ?hfalse_c14 ?hacc_c14 ?hexpT_c14 ?hT_c14 ?hexpF_c14
             ?hF_c14
           case hdom_c14 => bc_solve
@@ -1149,9 +1148,9 @@ theorem borrowChecks_fu_move_after_move' (ext : Externals) :
     bc_storage_dead               -- _4
     bc_step                       -- _7 = Box::new(3isize)
     -- the drop flag: _10 = false, with the singleton type `false` (Op-Literal-Value)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-      (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+      (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
     · bc_solve
     · bc_solve
     · bc_solve
@@ -1160,14 +1159,14 @@ theorem borrowChecks_fu_move_after_move' (ext : Externals) :
     -- _10 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
       (p := ⟨"_10", []⟩) ?hfresh ?hacc ?hwrite rfl)
-    case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+    case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
     case hacc => bc_solve
     case hwrite => bc_solve
     bc_step                       -- z = B(move _7, move x.1)
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_10", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_10", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -1186,7 +1185,7 @@ theorem borrowChecks_fu_move_after_move' (ext : Externals) :
       bc_drop_glue
       bc_run
       -- if _c27, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
       case hdom => bc_solve
       case htrue => bc_solve
@@ -1209,7 +1208,7 @@ theorem borrowChecks_fu_move_after_move' (ext : Externals) :
       bc_run
       · -- Ok of the drop of z.0
         -- if _c17, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-        refine wpBlock_cons Relation.ReflTransGen.refl ?_
+        refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
         apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
         case hdom => bc_solve
         case htrue => bc_solve
@@ -1253,9 +1252,9 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   bc_drop_large '_x2            -- end of the storage of _2
   bc_step                       -- _5 = Box::new(3isize)
   -- the drop flag: _9 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -1264,14 +1263,14 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _y_4 = B(move x.0, move _5)
   -- x.0, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 0]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "B" 0 0]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1287,9 +1286,9 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   bc_drop_large '_x3            -- end of the storage of _5
   bc_step                       -- _7 = Box::new(4isize)
   -- the drop flag: _8 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -1298,14 +1297,14 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s1 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨1⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _z_6 = B(move _7, move x.1)
   -- x.1, moved out, is `⊥(Box<isize>)` when s1 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "B" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1345,7 +1344,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
         · -- panic of `_r98`
           bc_run
           -- if _c99, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c99 ?htrue_c99 ?hfalse_c99 ?hacc_c99 ?hexpT_c99 ?hT_c99 ?hexpF_c99
             ?hF_c99
           case hdom_c99 => bc_solve
@@ -1367,7 +1366,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
             bc_run
             · -- Ok of `_r110`
               -- if _c113, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-              refine wpBlock_cons Relation.ReflTransGen.refl ?_
+              refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
               apply wpStmt_switchSymbolic ?hdom_c113 ?htrue_c113 ?hfalse_c113 ?hacc_c113 ?hexpT_c113 ?hT_c113 ?hexpF_c113
                 ?hF_c113
               case hdom_c113 => bc_solve
@@ -1409,7 +1408,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
             -- s0 false
             bc_run
             -- if _c100, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-            refine wpBlock_cons Relation.ReflTransGen.refl ?_
+            refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
             apply wpStmt_switchSymbolic ?hdom_c100 ?htrue_c100 ?hfalse_c100 ?hacc_c100 ?hexpT_c100 ?hT_c100 ?hexpF_c100
               ?hF_c100
             case hdom_c100 => bc_solve
@@ -1446,7 +1445,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
       · -- panic of `_r73`
         bc_run
         -- if _c74, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-        refine wpBlock_cons Relation.ReflTransGen.refl ?_
+        refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
         apply wpStmt_switchSymbolic ?hdom_c74 ?htrue_c74 ?hfalse_c74 ?hacc_c74 ?hexpT_c74 ?hT_c74 ?hexpF_c74
           ?hF_c74
         case hdom_c74 => bc_solve
@@ -1468,7 +1467,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
           bc_run
           · -- Ok of `_r85`
             -- if _c88, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-            refine wpBlock_cons Relation.ReflTransGen.refl ?_
+            refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
             apply wpStmt_switchSymbolic ?hdom_c88 ?htrue_c88 ?hfalse_c88 ?hacc_c88 ?hexpT_c88 ?hT_c88 ?hexpF_c88
               ?hF_c88
             case hdom_c88 => bc_solve
@@ -1510,7 +1509,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
           -- s0 false
           bc_run
           -- if _c75, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c75 ?htrue_c75 ?hfalse_c75 ?hacc_c75 ?hexpT_c75 ?hT_c75 ?hexpF_c75
             ?hF_c75
           case hdom_c75 => bc_solve
@@ -1552,7 +1551,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
         bc_run
         · -- Ok of `_r45`
           -- if _c48, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c48 ?htrue_c48 ?hfalse_c48 ?hacc_c48 ?hexpT_c48 ?hT_c48 ?hexpF_c48
             ?hF_c48
           case hdom_c48 => bc_solve
@@ -1574,7 +1573,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
             bc_run
             · -- Ok of `_r59`
               -- if _c62, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-              refine wpBlock_cons Relation.ReflTransGen.refl ?_
+              refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
               apply wpStmt_switchSymbolic ?hdom_c62 ?htrue_c62 ?hfalse_c62 ?hacc_c62 ?hexpT_c62 ?hT_c62 ?hexpF_c62
                 ?hF_c62
               case hdom_c62 => bc_solve
@@ -1616,7 +1615,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
             -- s0 false
             bc_run
             -- if _c49, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-            refine wpBlock_cons Relation.ReflTransGen.refl ?_
+            refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
             apply wpStmt_switchSymbolic ?hdom_c49 ?htrue_c49 ?hfalse_c49 ?hacc_c49 ?hexpT_c49 ?hT_c49 ?hexpF_c49
               ?hF_c49
             case hdom_c49 => bc_solve
@@ -1666,7 +1665,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
       bc_run
       · -- Ok of `_r12`
         -- if _c15, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-        refine wpBlock_cons Relation.ReflTransGen.refl ?_
+        refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
         apply wpStmt_switchSymbolic ?hdom_c15 ?htrue_c15 ?hfalse_c15 ?hacc_c15 ?hexpT_c15 ?hT_c15 ?hexpF_c15
           ?hF_c15
         case hdom_c15 => bc_solve
@@ -1688,7 +1687,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
           bc_run
           · -- Ok of `_r26`
             -- if _c29, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-            refine wpBlock_cons Relation.ReflTransGen.refl ?_
+            refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
             apply wpStmt_switchSymbolic ?hdom_c29 ?htrue_c29 ?hfalse_c29 ?hacc_c29 ?hexpT_c29 ?hT_c29 ?hexpF_c29
               ?hF_c29
             case hdom_c29 => bc_solve
@@ -1730,7 +1729,7 @@ theorem borrowChecks_fu_move_after_fu_move' (ext : Externals) :
           -- s0 false
           bc_run
           -- if _c16, on the symbolic drop flag s1 (Eval-Switch-Symbolic)
-          refine wpBlock_cons Relation.ReflTransGen.refl ?_
+          refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
           apply wpStmt_switchSymbolic ?hdom_c16 ?htrue_c16 ?hfalse_c16 ?hacc_c16 ?hexpT_c16 ?hT_c16 ?hexpF_c16
             ?hF_c16
           case hdom_c16 => bc_solve
@@ -1784,9 +1783,9 @@ theorem borrowChecks_copy_after_assign_after_move' (ext : Externals) :
   bc_step                       -- x = A(1isize, move _2)
   bc_storage_dead               -- _2
   -- the drop flag: _9 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -1795,14 +1794,14 @@ theorem borrowChecks_copy_after_assign_after_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -1836,7 +1835,7 @@ theorem borrowChecks_copy_after_assign_after_move' (ext : Externals) :
   · -- panic of `drop(x.b)`
     bc_run
     -- if _c3, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -1902,9 +1901,9 @@ theorem borrowChecks_copy_after_field_assign_after_move' (ext : Externals) :
   bc_step                       -- x = A(1isize, move _2)
   bc_storage_dead               -- _2
   -- the drop flag: _8 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -1913,7 +1912,7 @@ theorem borrowChecks_copy_after_field_assign_after_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
@@ -1942,7 +1941,7 @@ theorem borrowChecks_copy_after_field_assign_after_move' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -1957,7 +1956,7 @@ theorem borrowChecks_copy_after_field_assign_after_move' (ext : Externals) :
     · bc_solve
     bc_run
     -- if _c3, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -2020,9 +2019,9 @@ theorem borrowChecks_borrow_after_assign_after_move' (ext : Externals) :
   bc_step                       -- x = A(1isize, move _2)
   bc_storage_dead               -- _2
   -- the drop flag: _10 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -2031,14 +2030,14 @@ theorem borrowChecks_borrow_after_assign_after_move' (ext : Externals) :
   -- _10 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_10", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_10", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_10", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -2086,7 +2085,7 @@ theorem borrowChecks_borrow_after_assign_after_move' (ext : Externals) :
   · -- panic of `drop(x.b)`
     bc_run
     -- if _c3, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -2162,9 +2161,9 @@ theorem borrowChecks_borrow_after_field_assign_after_move' (ext : Externals) :
   bc_step                       -- x = A(1isize, move _2)
   bc_storage_dead               -- _2
   -- the drop flag: _9 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -2173,7 +2172,7 @@ theorem borrowChecks_borrow_after_field_assign_after_move' (ext : Externals) :
   -- _9 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_9", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _4 = move x.1
@@ -2216,7 +2215,7 @@ theorem borrowChecks_borrow_after_field_assign_after_move' (ext : Externals) :
     -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
     -- (Reorg-AddIfThenElse-False)
     apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-      (p := ⟨"_9", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+      (p := ⟨"_9", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
       ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
     case hflag => bc_solve
     case hacc => bc_solve
@@ -2231,7 +2230,7 @@ theorem borrowChecks_borrow_after_field_assign_after_move' (ext : Externals) :
     · bc_solve
     bc_run
     -- if _c3, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -2314,9 +2313,9 @@ theorem borrowChecks_move_after_assign_after_move' (ext : Externals) :
   bc_step                       -- x = move _4
   bc_storage_dead               -- _4
   -- the drop flag: _8 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -2325,14 +2324,14 @@ theorem borrowChecks_move_after_assign_after_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _7 = move x.1
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -2351,7 +2350,7 @@ theorem borrowChecks_move_after_assign_after_move' (ext : Externals) :
     bc_drop_glue
     bc_run
     -- if _c18, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -2374,7 +2373,7 @@ theorem borrowChecks_move_after_assign_after_move' (ext : Externals) :
     bc_run
     · -- Ok of the drop of _y_3
       -- if _c8, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
       case hdom => bc_solve
       case htrue => bc_solve
@@ -2415,9 +2414,9 @@ theorem borrowChecks_move_after_assign_after_fu_move' (ext : Externals) :
   bc_step                       -- x = move _4
   bc_storage_dead               -- _4
   -- the drop flag: _8 = false, with the singleton type `false` (Op-Literal-Value)
-  refine wpBlock_cons Relation.ReflTransGen.refl ?_
+  refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
   apply wpStmt_assign (BorrowCheck.BC.EvalRv.op rfl
-    (BorrowCheck.BC.EvalOp.literalValue rfl rfl rfl))
+    (BorrowCheck.BC.EvalOp.literalValue rfl rfl))
   · bc_solve
   · bc_solve
   · bc_solve
@@ -2426,14 +2425,14 @@ theorem borrowChecks_move_after_assign_after_fu_move' (ext : Externals) :
   -- _8 becomes the symbolic boolean s0 (Reorg-FreshSymbolic)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.freshSymbolic (s := ⟨0⟩)
     (p := ⟨"_8", []⟩) ?hfresh ?hacc ?hwrite rfl)
-  case hfresh => simp [BorrowCheck.BC.Env.symbols, BorrowCheck.BC.Value.symbols]
+  case hfresh => simp [BorrowCheck.BC.Env.symbolicIds, BorrowCheck.BC.Ty.symbolicIds]
   case hacc => bc_solve
   case hwrite => bc_solve
   bc_step                       -- _7 = move x.1
   -- x.1, moved out, is `⊥(Box<isize>)` when s0 is false
   -- (Reorg-AddIfThenElse-False)
   apply wpBlock_directReorg (BorrowCheck.BC.DirectReorg.addIfThenElseFalse
-    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.field 1]⟩) (τ' := .box (.lit (.int .isize)))
+    (p := ⟨"_8", []⟩) (p' := ⟨"x", [.consField "A" 0 1]⟩) (τ' := .box (.lit (.int .isize)))
     ?hflag ?hacc ?hcompat ?hvalid ?hwf ?hwrite rfl)
   case hflag => bc_solve
   case hacc => bc_solve
@@ -2452,7 +2451,7 @@ theorem borrowChecks_move_after_assign_after_fu_move' (ext : Externals) :
     bc_drop_glue
     bc_run
     -- if _c18, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-    refine wpBlock_cons Relation.ReflTransGen.refl ?_
+    refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
     apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
     case hdom => bc_solve
     case htrue => bc_solve
@@ -2475,7 +2474,7 @@ theorem borrowChecks_move_after_assign_after_fu_move' (ext : Externals) :
     bc_run
     · -- Ok of the drop of _y_3.1
       -- if _c8, on the symbolic drop flag s0 (Eval-Switch-Symbolic)
-      refine wpBlock_cons Relation.ReflTransGen.refl ?_
+      refine wpBlock_cons BorrowCheck.BC.Reorg.refl ?_
       apply wpStmt_switchSymbolic ?hdom ?htrue ?hfalse ?hacc ?hexpT ?hT ?hexpF ?hF
       case hdom => bc_solve
       case htrue => bc_solve
@@ -2577,7 +2576,8 @@ theorem borrowChecks_main' (ext : Externals) :
   bc_function
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_move_after_copy' ext, borrowChecks_move_after_fu_copy' ext, borrowChecks_fu_move_after_copy' ext, borrowChecks_fu_move_after_fu_copy' ext, borrowChecks_copy_after_move' ext, borrowChecks_copy_after_fu_move' ext, borrowChecks_fu_copy_after_move' ext, borrowChecks_fu_copy_after_fu_move' ext, borrowChecks_borrow_after_move' ext, borrowChecks_borrow_after_fu_move' ext, borrowChecks_move_after_borrow' ext, borrowChecks_fu_move_after_borrow' ext, borrowChecks_mut_borrow_after_mut_borrow' ext, borrowChecks_move_after_move' ext, borrowChecks_move_after_fu_move' ext, borrowChecks_fu_move_after_move' ext, borrowChecks_fu_move_after_fu_move' ext, borrowChecks_copy_after_assign_after_move' ext, borrowChecks_copy_after_assign_after_fu_move' ext, borrowChecks_copy_after_field_assign_after_move' ext, borrowChecks_copy_after_field_assign_after_fu_move' ext, borrowChecks_borrow_after_assign_after_move' ext, borrowChecks_borrow_after_assign_after_fu_move' ext, borrowChecks_borrow_after_field_assign_after_move' ext, borrowChecks_borrow_after_field_assign_after_fu_move' ext, borrowChecks_move_after_assign_after_move' ext, borrowChecks_move_after_assign_after_fu_move' ext, borrowChecks_move_after_field_assign_after_move' ext, borrowChecks_move_after_field_assign_after_fu_move' ext, borrowChecks_copy_after_assign_after_uninit' ext, borrowChecks_borrow_after_assign_after_uninit' ext, borrowChecks_move_after_assign_after_uninit' ext, borrowChecks_main' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_move_after_copy' ext, borrowChecks_move_after_fu_copy' ext, borrowChecks_fu_move_after_copy' ext, borrowChecks_fu_move_after_fu_copy' ext, borrowChecks_copy_after_move' ext, borrowChecks_copy_after_fu_move' ext, borrowChecks_fu_copy_after_move' ext, borrowChecks_fu_copy_after_fu_move' ext, borrowChecks_borrow_after_move' ext, borrowChecks_borrow_after_fu_move' ext, borrowChecks_move_after_borrow' ext, borrowChecks_fu_move_after_borrow' ext, borrowChecks_mut_borrow_after_mut_borrow' ext, borrowChecks_move_after_move' ext, borrowChecks_move_after_fu_move' ext, borrowChecks_fu_move_after_move' ext, borrowChecks_fu_move_after_fu_move' ext, borrowChecks_copy_after_assign_after_move' ext, borrowChecks_copy_after_assign_after_fu_move' ext, borrowChecks_copy_after_field_assign_after_move' ext, borrowChecks_copy_after_field_assign_after_fu_move' ext, borrowChecks_borrow_after_assign_after_move' ext, borrowChecks_borrow_after_assign_after_fu_move' ext, borrowChecks_borrow_after_field_assign_after_move' ext, borrowChecks_borrow_after_field_assign_after_fu_move' ext, borrowChecks_move_after_assign_after_move' ext, borrowChecks_move_after_assign_after_fu_move' ext, borrowChecks_move_after_field_assign_after_move' ext, borrowChecks_move_after_field_assign_after_fu_move' ext, borrowChecks_copy_after_assign_after_uninit' ext, borrowChecks_borrow_after_assign_after_uninit' ext, borrowChecks_move_after_assign_after_uninit' ext, borrowChecks_main' ext
 
 end BorrowCheck.Tests.Borrowck.BorrowckFieldSensitivityRpass

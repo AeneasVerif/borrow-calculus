@@ -9,13 +9,13 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataChoic
 namespace BorrowCheck.LLBCA.Call
 
 /-- Proof-only: the BC view of an environment up to the layout annotations of its values. -/
-def BCEnvSkel (Ω : BC.Env) : List (String × BC.Value) :=
-  Ω.bindings.map fun p => (p.1, BC.Value.skel p.2)
+def BCEnvSkel (Ω : BC.Env) : List (String × BC.Ty) :=
+  Ω.bindings.map fun p => (p.1, BC.Ty.skel p.2)
 
 private theorem bindingsToBC_of_namedImage {xs ys : List (Binder × Value)}
     (h : List.Forall₂ NamedImage xs ys) :
-    (bindingsToBC ys).map (fun p => (p.1, BC.Value.skel p.2)) =
-      (bindingsToBC xs).map (fun p => (p.1, BC.Value.skel p.2)) := by
+    (bindingsToBC ys).map (fun p => (p.1, BC.Ty.skel p.2)) =
+      (bindingsToBC xs).map (fun p => (p.1, BC.Ty.skel p.2)) := by
   induction h with
   | nil => rfl
   | @cons p q ps qs hpq _ ih =>
@@ -199,13 +199,13 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha)
-      (Env.hctx (Γ.killSet Alpha) Ω) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
+      (Env.hctx (Γ.kill Alpha) Ω) Ω)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.killSet Alpha) Ω)
-    (hdying : Env.DyingLoansIfHard D Δ (Γ.killSet Alpha) Ω) :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.kill Alpha) Ω)
+    (hdying : Env.DyingLoansIfHard D Δ (Γ.kill Alpha) Ω) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -239,8 +239,8 @@ theorem reorganization_endLifetimes_frameTransport
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
@@ -250,7 +250,7 @@ theorem reorganization_endLifetimes_frameTransport
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
           → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-  have hE : Endable D Δ (Γ.killSet Alpha) Ω := Env.SimInvariant.endable_of_toBC
+  have hE : Endable D Δ (Γ.kill Alpha) Ω := Env.SimInvariant.endable_of_toBC
     (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
     (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars

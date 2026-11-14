@@ -45,7 +45,7 @@ private theorem Path.ne_append_cons_self_wrapV (π : Path) (e : PathElem) (S : P
 
 /-- Below a VML inserted at `π`, the folded ancestors hiding a lifetime are the source's. -/
 theorem EnvWrite.insideFoldedHiding_insertVml {E E' : Env} {π : Path} {n : Value} {ρ : Lifetime}
-    {τ_N : BC.Value} (hr : EnvRead E π n) (hw : EnvWrite E π (.virtualMutLoan ρ ρ n τ_N []) E')
+    {τ_N : BC.Ty} (hr : EnvRead E π n) (hw : EnvWrite E π (.virtualMutLoan ρ ρ n τ_N []) E')
     {T' : PathElems} {a : Lifetime} (hi : E.InsideFoldedHiding (π ++ T') a) :
     E'.InsideFoldedHiding (π ++ (PathElem.loan :: T')) a := by
   rcases hi.append_cases hr with hi | ⟨a', e, S, r, rfl, hra, hf⟩
@@ -57,7 +57,7 @@ theorem EnvWrite.insideFoldedHiding_insertVml {E E' : Env} {π : Path} {n : Valu
 /-- Below a VML inserted at `π`, no position is inside a folded value not hiding a lifetime: a
     VML has no child visible up to folded values. -/
 theorem EnvWrite.not_insideFoldedNotHiding_insertVml {E E' : Env} {π : Path} {n : Value}
-    {ρ : Lifetime} {τ_N : BC.Value} (hw : EnvWrite E π (.virtualMutLoan ρ ρ n τ_N []) E')
+    {ρ : Lifetime} {τ_N : BC.Ty} (hw : EnvWrite E π (.virtualMutLoan ρ ρ n τ_N []) E')
     (T' : PathElems) (a : Lifetime) :
     ¬ E'.InsideFoldedNotHiding (π ++ (PathElem.loan :: T')) a := by
   intro hi
@@ -72,7 +72,7 @@ theorem EnvWrite.not_insideFoldedNotHiding_insertVml {E E' : Env} {π : Path} {n
 
 /-- Strictly below a VML no position is revealable. -/
 theorem Env.not_revealablePath_below_vml {E : Env} {π : Path} {n : Value} {ρ : Lifetime}
-    {τ_N : BC.Value} (hr : EnvRead E π (.virtualMutLoan ρ ρ n τ_N [])) (e : PathElem)
+    {τ_N : BC.Ty} (hr : EnvRead E π (.virtualMutLoan ρ ρ n τ_N [])) (e : PathElem)
     (T' : PathElems) : ¬ E.RevealablePath (π ++ (e :: T')) := by
   rintro ⟨x, v, hv, hrv⟩
   obtain ⟨hl, hrd⟩ := hr
@@ -88,8 +88,8 @@ theorem Env.not_revealablePath_below_vml {E : Env} {π : Path} {n : Value} {ρ :
     the source has a mutable borrow with the same signature whose content is the same or, for a
     borrow crossed by `π`, has the VML written below it. -/
 theorem EnvWrite.insertVml_back {E E' : Env} {π : Path} {n : Value} {ρ : Lifetime}
-    {τ_N : BC.Value} (hr : EnvRead E π n) (hw : EnvWrite E π (.virtualMutLoan ρ ρ n τ_N []) E')
-    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {τ_N : BC.Ty} (hr : EnvRead E π n) (hw : EnvWrite E π (.virtualMutLoan ρ ρ n τ_N []) E')
+    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (hx : EnvRead E' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     (∃ T', q = π ++ (PathElem.loan :: T') ∧
       EnvRead E (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
@@ -134,6 +134,7 @@ theorem EnvWrite.insertVml_back {E E' : Env} {π : Path} {n : Value} {ρ : Lifet
               exact ⟨_, hold, .inr ⟨S, rfl, hw'⟩⟩
           | base hp _ => cases hp
           | bot hv | var hv | derefBox hv | pinnedMutBorrow hv | cyclicMutBorrow hv
+          | deadMutBorrow hv | deadShrBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | activatedResBorrow hv | resLoan hv
           | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv =>
               simp_all
@@ -154,7 +155,7 @@ theorem Write.toBC_through_deep {w w' K nv : Value} {T P : PathElems} {e : PathE
     content to the written one in every context at least as dead as `Θ`. -/
 def Value.VmlCrossFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) (c : Value)
     (P : PathElems) (nv : Value) : Prop :=
-  ∀ (R S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (σ_0 σ : BC.Value)
+  ∀ (R S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (σ_0 σ : BC.Ty)
     (w w' : Value), P = R ++ .deref :: S → Read c R (.mutBorrow ℓ β₀ β σ_0 σ w) →
     Write w S nv w' → Value.CrossTransfer D Δ Θ w w' σ
 
@@ -163,7 +164,7 @@ def Value.VmlCrossFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) (c : V
     node it is retyped by the crossing fact; the container itself is no mutable borrow. -/
 theorem Value.vmlCrossTransfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {r u c nv w w' : Value} {Q P R P₂ : PathElems} {e : PathElem} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (hQ : Read r Q u) (hct : u.IsContentContainer) (hc : u.childAt e = some c)
     (hX : Value.VmlCrossFacts D Δ Θ c P nv)
     (hR : Read r R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hπ : Q ++ e :: P = R ++ .deref :: P₂)
@@ -228,7 +229,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     retyped when crossed (`Value.vmlCrossTransfer`, at `Θ` below the clauses' context). -/
 theorem Env.KillStepsOutside.vmlWrite {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {E E' : Env} {p : Nat} {Q P : PathElems} {e : PathElem}
-    {u c n : Value} {ρ : Lifetime} {τ_N : BC.Value} {Θ : BC.LftCtx}
+    {u c n : Value} {ρ : Lifetime} {τ_N : BC.Ty} {Θ : BC.LftCtx}
     (h : Env.KillStepsOutside D Δ Γ F X E) (hrK : EnvRead E ⟨p, Q⟩ u)
     (hct : u.IsContentContainer) (hc : u.childAt e = some c)
     (hr : EnvRead E ⟨p, Q ++ e :: P⟩ n)
@@ -275,7 +276,7 @@ theorem Env.KillStepsOutside.vmlWrite {Γ : BC.LftCtx} {F : Finset Lifetime}
     `Env.KillStepsOutside.vmlWrite` for `Env.CallerKillStepsV`). -/
 theorem Env.CallerKillStepsV.vmlWrite {Pr : Lifetime → Lifetime → Prop} {Ξ : BC.LftCtx}
     {E E' : Env} {p : Nat} {Q P : PathElems} {e : PathElem}
-    {u c n : Value} {ρ : Lifetime} {τ_N : BC.Value} {Θ : BC.LftCtx}
+    {u c n : Value} {ρ : Lifetime} {τ_N : BC.Ty} {Θ : BC.LftCtx}
     (h : Env.CallerKillStepsV D Δ Pr Ξ E) (hrK : EnvRead E ⟨p, Q⟩ u)
     (hct : u.IsContentContainer) (hc : u.childAt e = some c)
     (hr : EnvRead E ⟨p, Q ++ e :: P⟩ n)
@@ -316,7 +317,7 @@ theorem Env.CallerKillStepsV.vmlWrite {Pr : Lifetime → Lifetime → Prop} {Ξ 
     clauses are `Env.KillStepsOutside.vmlWrite`. -/
 theorem Env.KillStepsCarry.outerVml {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {Q P : PathElems} {e : PathElem} {u u' c n : Value}
-    {ρ : Lifetime} {τ_N : BC.Value}
+    {ρ : Lifetime} {τ_N : BC.Ty}
     (hrK : EnvRead Ω ⟨i, Q⟩ u) (hwK : EnvWrite Ω ⟨i, Q⟩ u' Ω')
     (hct : u.IsContentContainer) (hc : u.childAt e = some c)
     (hr : EnvRead Ω ⟨i, Q ++ e :: P⟩ n)
@@ -340,7 +341,7 @@ theorem Env.KillStepsCarry.outerVml {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC
 /-- **The outer-view kill-steps carry across an outer VML write** (any frame). -/
 theorem Env.KillStepsCarryV.outerVml {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {Q P : PathElems} {e : PathElem} {u u' c n : Value}
-    {ρ : Lifetime} {τ_N : BC.Value}
+    {ρ : Lifetime} {τ_N : BC.Ty}
     (hrK : EnvRead Ω ⟨i, Q⟩ u) (hwK : EnvWrite Ω ⟨i, Q⟩ u' Ω')
     (hct : u.IsContentContainer) (hc : u.childAt e = some c)
     (hr : EnvRead Ω ⟨i, Q ++ e :: P⟩ n)
@@ -365,7 +366,7 @@ theorem Env.KillStepsCarryV.outerVml {L Φ : Nat → Finset Lifetime} {Ξ Θ : B
     (`Value.vmlCrossTransfer`). The hidden lifetimes and the anchor pairs are kept. -/
 theorem Env.OuterFormsCarry.outerVml {L : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {Q P : PathElems} {e : PathElem} {u c n : Value}
-    {ρ : Lifetime} {τ_N : BC.Value}
+    {ρ : Lifetime} {τ_N : BC.Ty}
     (hrK : EnvRead Ω ⟨i, Q⟩ u) (hct : u.IsContentContainer) (hc : u.childAt e = some c)
     (hr : EnvRead Ω ⟨i, Q ++ e :: P⟩ n)
     (hw : EnvWrite Ω ⟨i, Q ++ e :: P⟩ (.virtualMutLoan ρ ρ n τ_N []) Ω')
@@ -415,7 +416,7 @@ theorem Env.OuterFormsCarry.outerVml {L : Nat → Finset Lifetime} {Ξ Θ : BC.L
     VML has the folds of `n`); the covers are `hrev`. -/
 theorem Env.KillCarry.outerVml {L Φ : Nat → Finset Lifetime} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {root out u c n : Value} {Q P : PathElems} {e : PathElem}
-    {ρ : Lifetime} {τ_N : BC.Value}
+    {ρ : Lifetime} {τ_N : BC.Ty}
     (hl : Ω.lookup i = some root) (hQ : Read root Q u) (hct : u.IsContentContainer)
     (hc : u.childAt e = some c) (hrc : Read c P n)
     (hwr : Write root (Q ++ e :: P) (.virtualMutLoan ρ ρ n τ_N []) out)
@@ -450,7 +451,8 @@ theorem Env.KillCarry.outerVml {L Φ : Nat → Finset Lifetime} {Γ : BC.LftCtx}
 theorem _root_.BorrowCheck.LLBCA.Value.IsContentContainer.forgetSourceAt_none {K : Value}
     (h : K.IsContentContainer) (e : PathElem) : K.forgetSourceAt e = none := by
   cases K with
-  | bot | cyclicResLoan | virtualMutLoan | resLoan => simp [Value.IsContentContainer] at h
+  | bot | cyclicResLoan | virtualMutLoan | resLoan | deadMutBorrow | deadShrBorrow =>
+      simp [Value.IsContentContainer] at h
   | _ => cases e with | _ => simp [Value.forgetSourceAt]
 
 /-- A content container has no hard initial lifetime. -/
@@ -650,7 +652,7 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
     lifetime `ρ`, untracked (`hρ`); below it no path is free of forgettability sources; the other
     nodes are the source's, their covers re-chosen at the branch point. -/
 theorem Value.vmlAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f n f' : Value}
-    {P : PathElems} {ρ : Lifetime} {τ_N : BC.Value} (hD : D.WellFormed)
+    {P : PathElems} {ρ : Lifetime} {τ_N : BC.Ty} (hD : D.WellFormed)
     (hwfv : f.WeakWellFormed D Δ) (hP : f.LoanSpineAlong false P) (hrc : Read f P n)
     (hwP : Write f P (.virtualMutLoan ρ ρ n τ_N []) f') (hρ : ρ ∉ F)
     (hcrossF : ∀ P' S y, P = P' ++ S → S ≠ [] → Read f P' y → f.ForgetFreeAlong P' →
@@ -723,7 +725,7 @@ theorem Value.vmlAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f n 
     no hard initial lifetime tracked at a depth whose frames contain the binding. -/
 theorem Env.RevealCarry.outerVml {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {Q P : PathElems} {ek : PathElem} {u u' c c' n : Value}
-    {ρ : Lifetime} {τ_N : BC.Value} (hD : D.WellFormed)
+    {ρ : Lifetime} {τ_N : BC.Ty} (hD : D.WellFormed)
     (hrK : EnvRead Ω ⟨i, Q⟩ u) (hct : u.IsContentContainer) (hc : u.childAt ek = some c)
     (hwu : Write u [ek] c' u') (hwK : EnvWrite Ω ⟨i, Q⟩ u' Ω')
     (hwfc : c.WeakWellFormed D Δ) (hP : c.LoanSpineAlong false P) (hrc : Read c P n)

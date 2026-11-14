@@ -195,9 +195,14 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vmb($ell$, $w_c$)$)$,
     ) $,
     $ #nrule(
-      name: [ToLLBC-DeadMutableBorrow],
+      name: [ToLLBC-DeadMutableBorrow-None],
       $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)$,
-      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$, $#vbot($tau$)$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#pnone$)$, $#vbot($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadMutableBorrow-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#psome($v$)$)$, $w$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-CyclicMutableLoan],
@@ -234,9 +239,14 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vsb($ell$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [ToLLBC-DeadSharedBorrow],
+      name: [ToLLBC-DeadSharedBorrow-None],
       $#jcompat($cal(D)$, $#inst($#tshrb($alpha^?$, $tau$)$)$, $tau'$)$,
-      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$)$, $#vbot($tau'$)$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$, $#pnone$)$, $#vbot($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadSharedBorrow-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau_0$, $tau$, $#psome($v$)$)$, $w$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-ReservedBorrow],
@@ -345,7 +355,7 @@ We lift the relation to environments pointwise:
 = Path access (read/write)
 
 $
-  P ::= #pempty | * :: P | .f :: P \
+  P ::= #pempty | * :: P | .i :: P | #pconsfield($Tau$, $n$, $f$) :: P \
   Pi ::= #pempty | * :: Pi | .f :: Pi | #ploan :: Pi | #pcycle :: Pi \
   pi ::= (i, Pi)
 $
@@ -562,15 +572,15 @@ A CRL can not be traversed (it is essentially a mutable loan).
     ) $),
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
-      $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
-      $#jvplace($Omega$, $pi$, $(#ov($v_f$))$, $.f :: P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi pconcat [.i]$, $v_i$, $P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $(#ov($v_i$))$, $.i :: P$, $k$, $w$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Adt],
       $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
       $#jvplace($Omega$, $pi$,
         $(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_f$)$))$,
-        $.f :: P$, $k$, $w$, $pi'$)$,
+        $#pconsfield($Tau$, $n$, $f$) :: P$, $k$, $w$, $pi'$)$,
     ) $,
   ),
   caption: [LLBC place evaluation rules],
@@ -887,7 +897,7 @@ results in anonymous bindings.
       $#ov($tau_j$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v_k$))$, $Omega'$)
         quad #ov($v_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
-      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($emptyset$)$, $#ov($tau_j$)$, $#ov($emptyset$)$)
+      $#ov($tau_k^"f"$) = #dfieldtypes($T_d$, $n$, $#ov($emptyset$)$, $#ov($tau_j$)$)
         quad forall k. quad cal(D) tack.r #layout($v_k$) ~ tau_k^"f"$,
       $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($tau_j$)$, $#ov($o p$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$)$, $Omega'$)$,

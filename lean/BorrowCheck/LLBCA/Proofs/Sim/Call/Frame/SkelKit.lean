@@ -24,10 +24,10 @@ abbrev LftVar.eraseTuD : Option LftVar → Option LftVar :=
 
 /-- Proof-only: **the ⊥-skeleton of a type**: lifetimes, `⊥` annotations and function pointers
     forgotten (an ADT keeps its bound lifetime arguments). -/
-def Value.skelTuD : Value → Value
+def Ty.skelTuD : Ty → Ty
   | .lit l => .lit l
   | .var a => .var a
-  | .tuple τs => .tuple (τs.map Value.skelTuD)
+  | .tuple τs => .tuple (τs.map Ty.skelTuD)
   | .mutBorrow _ τ_p τ_c => .mutBorrow none τ_p.skelTuD τ_c.skelTuD
   | .shrBorrow _ τ => .shrBorrow none τ.skelTuD
   | .mutLoan _ τ => .mutLoan none τ.skelTuD
@@ -35,8 +35,8 @@ def Value.skelTuD : Value → Value
   | .resBorrow _ τ_p _ τ_f => .resBorrow none τ_p.skelTuD none τ_f.skelTuD
   | .resLoan _ τ_p τ_c _ τ_f => .resLoan none τ_p.skelTuD τ_c.skelTuD none τ_f.skelTuD
   | .box τ => .box τ.skelTuD
-  | .adt T αs τs => .adt T (αs.map LftVar.eraseTuD) (τs.map Value.skelTuD)
-  | .cons T n τs υs => .cons T n (τs.map Value.skelTuD) (υs.map Value.skelTuD)
+  | .adt T αs τs => .adt T (αs.map LftVar.eraseTuD) (τs.map Ty.skelTuD)
+  | .cons T n τs υs => .cons T n (τs.map Ty.skelTuD) (υs.map Ty.skelTuD)
   | .bot _ => .bot (.tuple [])
   | .fnPtr n _ _ _ => .fnPtr n [] [] (.tuple [])
   | .symbolic s τ => .symbolic s τ
@@ -79,44 +79,44 @@ theorem TypeDecl.erase_substLftVar_tuD {T_d : TypeDecl} {L L' : List (Option Lft
 
 /-- **Instantiations at arguments with erased lifetime arguments and type-argument skeletons
     equal have equal skeletons.** -/
-theorem Value.skel_substDecl_tuD {T_d : TypeDecl} :
-    ∀ σ : Value, ∀ {L L' : List (Option LftVar)} {τs τs' : List Value},
+theorem Ty.skel_substDecl_tuD {T_d : TypeDecl} :
+    ∀ σ : Ty, ∀ {L L' : List (Option LftVar)} {τs τs' : List Ty},
       L.map LftVar.eraseTuD = L'.map LftVar.eraseTuD →
       (∀ a, ((T_d.tyArg τs a).getD (.var a)).skelTuD =
         ((T_d.tyArg τs' a).getD (.var a)).skelTuD) →
       (σ.substDecl T_d L τs).skelTuD = (σ.substDecl T_d L' τs').skelTuD := by
   intro σ
-  induction σ using Value.induct with
-  | lit => intros; simp only [Value.substDecl, Value.skelTuD]
-  | symbolic => intros; simp only [Value.substDecl, Value.skelTuD]
+  induction σ using Ty.induct with
+  | lit => intros; simp only [Ty.substDecl, Ty.skelTuD]
+  | symbolic => intros; simp only [Ty.substDecl, Ty.skelTuD]
   | var a =>
       intro _ _ _ _ _ hτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact hτ a
   | tuple ts ih =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, List.map_map]
+      simp only [Ty.substDecl, Ty.skelTuD, List.map_map]
       congr 1
       exact List.map_congr_left fun t ht => by
         simpa only [Function.comp_apply] using ih t ht hL hτ
   | mutBorrow α p c ihp ihc =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, ihp hL hτ, ihc hL hτ]
+      simp only [Ty.substDecl, Ty.skelTuD, ihp hL hτ, ihc hL hτ]
   | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, ih hL hτ]
+      simp only [Ty.substDecl, Ty.skelTuD, ih hL hτ]
   | resBorrow α p β f ihp ihf =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, ihp hL hτ, ihf hL hτ]
+      simp only [Ty.substDecl, Ty.skelTuD, ihp hL hτ, ihf hL hτ]
   | resLoan α p c β f ihp ihc ihf =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, ihp hL hτ, ihc hL hτ, ihf hL hτ]
+      simp only [Ty.substDecl, Ty.skelTuD, ihp hL hτ, ihc hL hτ, ihf hL hτ]
   | box t ih =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, ih hL hτ]
+      simp only [Ty.substDecl, Ty.skelTuD, ih hL hτ]
   | adt U βs υs ih =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, List.map_map]
+      simp only [Ty.substDecl, Ty.skelTuD, List.map_map]
       congr 1
       · exact List.map_congr_left fun x _ => by
           simpa only [Function.comp_apply] using TypeDecl.erase_substLftVar_tuD hL x
@@ -124,17 +124,17 @@ theorem Value.skel_substDecl_tuD {T_d : TypeDecl} :
           simpa only [Function.comp_apply] using ih t ht hL hτ
   | cons U n υs ws ihυ ihw =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, List.map_map]
+      simp only [Ty.substDecl, Ty.skelTuD, List.map_map]
       congr 1
       · exact List.map_congr_left fun t ht => by
           simpa only [Function.comp_apply] using ihυ t ht hL hτ
       · exact List.map_congr_left fun t ht => by
           simpa only [Function.comp_apply] using ihw t ht hL hτ
-  | bot => intros; simp only [Value.substDecl, Value.skelTuD]
-  | fnPtr => intros; simp only [Value.substDecl, Value.skelTuD]
+  | bot => intros; simp only [Ty.substDecl, Ty.skelTuD]
+  | fnPtr => intros; simp only [Ty.substDecl, Ty.skelTuD]
   | ifThenElse s a b iha ihb =>
       intro L L' τs τs' hL hτ
-      simp only [Value.substDecl, Value.skelTuD, iha hL hτ, ihb hL hτ]
+      simp only [Ty.substDecl, Ty.skelTuD, iha hL hτ, ihb hL hτ]
 
 /-- An optional lifetime of a type, erased, is `∅`. -/
 theorem LftVar.eraseTuD_ofOpt (a : Option Lifetime) :
@@ -146,14 +146,14 @@ theorem LftVar.eraseTuD_ofOpt (a : Option Lifetime) :
 /-- **The field types of a declaration, at type arguments with equal skeletons, have equal
     skeletons**, whatever the lifetime arguments. -/
 theorem TypeDecl.fieldTypes_skel_tuD (T_d : TypeDecl) (n : Nat)
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value} (γs : List (Option Lifetime))
-    (hτ : τs.map Value.skelTuD = τs'.map Value.skelTuD) :
-    (T_d.fieldTypes n αs τs γs).map Value.skelTuD =
-      (T_d.fieldTypes n αs' τs' γs).map Value.skelTuD := by
-  simp only [TypeDecl.fieldTypes, List.map_map]
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty} (γs : List (Option Lifetime))
+    (hτ : τs.map Ty.skelTuD = τs'.map Ty.skelTuD) :
+    (T_d.fieldTypesExists n αs τs γs).map Ty.skelTuD =
+      (T_d.fieldTypesExists n αs' τs' γs).map Ty.skelTuD := by
+  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.map_map]
   refine List.map_congr_left fun σ _ => ?_
   simp only [Function.comp_apply]
-  refine Value.skel_substDecl_tuD σ ?_ fun a => ?_
+  refine Ty.skel_substDecl_tuD σ ?_ fun a => ?_
   · simp only [List.map_map, Function.comp_def, LftVar.eraseTuD_ofOpt, List.map_const',
       List.length_append, List.length_mapIdx]
   · simp only [TypeDecl.tyArg]
@@ -181,25 +181,25 @@ theorem TypeDecl.fieldTypes_skel_tuD (T_d : TypeDecl) (n : Nat)
                 simpa using h
 
 /-- The skeleton forgets lifetimes: an erasure keeps it. -/
-theorem Value.skel_eraseLifetimes_tuD (τ : Value) : τ.eraseLifetimes.skelTuD = τ.skelTuD := by
-  unfold Value.eraseLifetimes
-  induction τ using Value.induct with
-  | lit => simp only [Value.mapOptLifetimes, Value.skelTuD]
-  | symbolic => simp only [Value.mapOptLifetimes, Value.skelTuD]
-  | var => simp only [Value.mapOptLifetimes, Value.skelTuD]
+theorem Ty.skel_eraseLifetimes_tuD (τ : Ty) : τ.eraseLifetimes.skelTuD = τ.skelTuD := by
+  unfold Ty.eraseLifetimes
+  induction τ using Ty.induct with
+  | lit => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
+  | symbolic => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
+  | var => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
   | tuple ts ih =>
-      simp only [Value.mapOptLifetimes, Value.skelTuD, List.map_map]
+      simp only [Ty.mapOptLifetimes, Ty.skelTuD, List.map_map]
       congr 1
       exact List.map_congr_left fun t ht => by simpa only [Function.comp_apply] using ih t ht
-  | mutBorrow α p c ihp ihc => simp only [Value.mapOptLifetimes, Value.skelTuD, ihp, ihc]
+  | mutBorrow α p c ihp ihc => simp only [Ty.mapOptLifetimes, Ty.skelTuD, ihp, ihc]
   | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih =>
-      simp only [Value.mapOptLifetimes, Value.skelTuD, ih]
-  | resBorrow α p β f ihp ihf => simp only [Value.mapOptLifetimes, Value.skelTuD, ihp, ihf]
+      simp only [Ty.mapOptLifetimes, Ty.skelTuD, ih]
+  | resBorrow α p β f ihp ihf => simp only [Ty.mapOptLifetimes, Ty.skelTuD, ihp, ihf]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimes, Value.skelTuD, ihp, ihc, ihf]
-  | box t ih => simp only [Value.mapOptLifetimes, Value.skelTuD, ih]
+      simp only [Ty.mapOptLifetimes, Ty.skelTuD, ihp, ihc, ihf]
+  | box t ih => simp only [Ty.mapOptLifetimes, Ty.skelTuD, ih]
   | adt U βs υs ih =>
-      simp only [Value.mapOptLifetimes, Value.skelTuD, List.map_map]
+      simp only [Ty.mapOptLifetimes, Ty.skelTuD, List.map_map]
       congr 1
       · refine List.map_congr_left fun x _ => ?_
         rcases x with _ | x
@@ -209,18 +209,18 @@ theorem Value.skel_eraseLifetimes_tuD (τ : Value) : τ.eraseLifetimes.skelTuD =
           | free a => rfl
       · exact List.map_congr_left fun t ht => by simpa only [Function.comp_apply] using ih t ht
   | cons U n υs ws ihυ ihw =>
-      simp only [Value.mapOptLifetimes, Value.skelTuD, List.map_map]
+      simp only [Ty.mapOptLifetimes, Ty.skelTuD, List.map_map]
       congr 1
       · exact List.map_congr_left fun t ht => by simpa only [Function.comp_apply] using ihυ t ht
       · exact List.map_congr_left fun t ht => by simpa only [Function.comp_apply] using ihw t ht
-  | bot => simp only [Value.mapOptLifetimes, Value.skelTuD]
-  | fnPtr => simp only [Value.mapOptLifetimes, Value.skelTuD]
-  | ifThenElse s a b iha ihb => simp only [Value.mapOptLifetimes, Value.skelTuD, iha, ihb]
+  | bot => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
+  | fnPtr => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
+  | ifThenElse s a b iha ihb => simp only [Ty.mapOptLifetimes, Ty.skelTuD, iha, ihb]
 
 /-- An entry of a list with the skeletons of another has an entry there with the same
     skeleton. -/
-theorem List.getElem?_skel_tuD {τs τs' : List Value} {i : Nat} {τ : Value}
-    (hs : τs'.map Value.skelTuD = τs.map Value.skelTuD) (h : τs[i]? = some τ) :
+theorem List.getElem?_skel_tuD {τs τs' : List Ty} {i : Nat} {τ : Ty}
+    (hs : τs'.map Ty.skelTuD = τs.map Ty.skelTuD) (h : τs[i]? = some τ) :
     ∃ τ', τs'[i]? = some τ' ∧ τ'.skelTuD = τ.skelTuD := by
   have hi := congrArg (fun l => l[i]?) hs
   simp only [List.getElem?_map, h, Option.map_some] at hi
@@ -261,7 +261,7 @@ variable {D : BC.DeclCtx}
 
 /-- **Landing walks to a `⊥` transport across types with equal skeletons** (F6(b): both branches
     of a type-level conditional reach some `⊥`; `reports/bc3-inv-actlower.md` §1.6, lemma 3). -/
-theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v τ P u) (hlt : lt = true) (hu : ∃ A, u = .bot A) :
     ∀ τ', τ'.skelTuD = τ.skelTuD → ∃ A', Value.StructAtD D lt v τ' P (.bot A') := by
   induction h with
@@ -270,75 +270,75 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : 
       obtain ⟨A, rfl⟩ := hu
       cases τ' with
       | bot A' => exact ⟨A', .nil⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt' hnone _ _ ih₀ ih₁ =>
       intro τ' hs
       cases τ' with
       | ifThenElse s' a b =>
-          simp only [BC.Value.skelTuD, BC.Value.ifThenElse.injEq] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.ifThenElse.injEq] at hs
           obtain ⟨rfl, ha, hb⟩ := hs
           obtain ⟨A₀', h₀⟩ := ih₀ ⟨A₀, rfl⟩ a ha
           obtain ⟨A₁', h₁⟩ := ih₁ ⟨A₁, rfl⟩ b hb
           exact ⟨A₀', .tyIte hlt' hnone h₀ h₁⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | @botBelow v₀ A P hlt' =>
       intro τ' hs
       cases τ' with
       | bot A' => exact ⟨A', .botBelow hlt'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | tyMutLoan hlt' _ ih =>
       intro τ' hs
       cases τ' with
       | mutLoan α' t =>
-          simp only [BC.Value.skelTuD, BC.Value.mutLoan.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.mutLoan.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu t hs
           exact ⟨A', .tyMutLoan hlt' h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | tyShrLoan hlt' _ ih =>
       intro τ' hs
       cases τ' with
       | shrLoan α' t =>
-          simp only [BC.Value.skelTuD, BC.Value.shrLoan.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.shrLoan.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu t hs
           exact ⟨A', .tyShrLoan hlt' h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | tyMutLoanE _ ih =>
       intro τ' hs
       cases τ' with
       | mutLoan α' t =>
-          simp only [BC.Value.skelTuD, BC.Value.mutLoan.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.mutLoan.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu t hs
           exact ⟨A', .tyMutLoan hlt h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | tyShrLoanE _ ih =>
       intro τ' hs
       cases τ' with
       | shrLoan α' t =>
-          simp only [BC.Value.skelTuD, BC.Value.shrLoan.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.shrLoan.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu t hs
           exact ⟨A', .tyShrLoan hlt h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | tyResLoan hlt' hres _ ih =>
       intro τ' hs
       cases τ' with
       | resLoan α' p c β' f =>
-          simp only [BC.Value.skelTuD, BC.Value.resLoan.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.resLoan.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu f hs.2.2
           exact ⟨A', .tyResLoan hlt' hres h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | resLoanCur hlt' _ ih =>
       intro τ' hs
       cases τ' with
       | resLoan α' p c β' f =>
-          simp only [BC.Value.skelTuD, BC.Value.resLoan.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.resLoan.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu c hs.2.1
           exact ⟨A', .resLoanCur hlt' h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | @ite s b w τ_i_0 τ'' τ₀ τ₁ u P _ ih =>
       intro τ' hs
       cases τ' with
       | ifThenElse s' a c =>
-          simp only [BC.Value.skelTuD, BC.Value.ifThenElse.injEq] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.ifThenElse.injEq] at hs
           obtain ⟨rfl, ha, hc⟩ := hs
           cases b with
           | true =>
@@ -347,7 +347,7 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : 
           | false =>
               obtain ⟨A', h'⟩ := ih hu c hc
               exact ⟨A', .ite h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | vIte _ ih =>
       intro τ' hs
       obtain ⟨A', h'⟩ := ih hu τ' hs
@@ -360,50 +360,50 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : 
       intro τ' hs
       cases τ' with
       | box t =>
-          simp only [BC.Value.skelTuD, BC.Value.box.injEq] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.box.injEq] at hs
           obtain ⟨A', h'⟩ := ih hu t hs
           exact ⟨A', .box h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | mutBorrow _ ih =>
       intro τ' hs
       cases τ' with
       | mutBorrow β' p c =>
-          simp only [BC.Value.skelTuD, BC.Value.mutBorrow.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.mutBorrow.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu c hs.2
           exact ⟨A', .mutBorrow h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | resBorrow hlt' _ ih =>
       intro τ' hs
       cases τ' with
       | resBorrow α' c β' f =>
-          simp only [BC.Value.skelTuD, BC.Value.resBorrow.injEq, true_and] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.resBorrow.injEq, true_and] at hs
           obtain ⟨A', h'⟩ := ih hu c hs.1
           exact ⟨A', .resBorrow hlt' h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | tuple hw hτ _ ih =>
       intro τ' hs
       cases τ' with
       | tuple ts =>
-          simp only [BC.Value.skelTuD, BC.Value.tuple.injEq] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.tuple.injEq] at hs
           obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hs hτ
           obtain ⟨A', h'⟩ := ih hu t hst
           exact ⟨A', .tuple hw ht h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | cons hw hυ _ ih =>
       intro τ' hs
       cases τ' with
       | cons T' n' ts us =>
-          simp only [BC.Value.skelTuD, BC.Value.cons.injEq] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.cons.injEq] at hs
           obtain ⟨rfl, rfl, -, hus⟩ := hs
           obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hus hυ
           obtain ⟨A', h'⟩ := ih hu t hst
           exact ⟨A', .cons hw ht h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ₀ u P hT hw hτ _ ih =>
       intro τ' hs
       cases τ' with
       | adt T' βs ts =>
-          simp only [BC.Value.skelTuD, BC.Value.adt.injEq] at hs
+          simp only [BC.Ty.skelTuD, BC.Ty.adt.injEq] at hs
           obtain ⟨rfl, hβ, hts⟩ := hs
           obtain ⟨αs', rfl⟩ := BC.List.eq_map_ofOpt_of_erase_tuD hβ
           have hft := T_d.fieldTypes_skel_tuD n (αs := αsT) (αs' := αs')
@@ -411,7 +411,7 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : 
           obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hft.symm hτ
           obtain ⟨A', h'⟩ := ih hu t hst
           exact ⟨A', .adt hT hw ht h'⟩
-      | _ => simp [BC.Value.skelTuD] at hs
+      | _ => simp [BC.Ty.skelTuD] at hs
 
 /-! ### Same-shape rewrites changing anchor types up to their skeleton -/
 
@@ -422,7 +422,7 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : 
 def Value.AnchorHeadSkelTuD (n x : Value) : Prop :=
   (∀ T k αs θ₀ τs vs ηs ζ φ, n = .adt T k false (some (αs, θ₀)) τs vs ηs ζ φ →
     ∃ αs' θ₀' τs' ζ' φ', x = .adt T k false (some (αs', θ₀')) τs' vs ηs ζ' φ' ∧
-      τs'.map BC.Value.skelTuD = τs.map BC.Value.skelTuD) ∧
+      τs'.map BC.Ty.skelTuD = τs.map BC.Ty.skelTuD) ∧
   (∀ α τ_p β τ_f c, n = .activatedResBorrow α τ_p β τ_f c →
     ∃ α' τ_p' β' τ_f', x = .activatedResBorrow α' τ_p' β' τ_f' c ∧
       τ_p'.skelTuD = τ_p.skelTuD ∧ τ_f'.skelTuD = τ_f.skelTuD) ∧
@@ -433,7 +433,7 @@ def Value.AnchorHeadSkelTuD (n x : Value) : Prop :=
 /-- **A typing anchor is kept by a same-shape rewrite changing anchor types up to skeleton**, with
     every landing walk to a `⊥` from its node. -/
 theorem Value.TypeAnchor.write_skel_tuD {root root' x n v : Value} {W Q : PathElems}
-    {τ : BC.Value} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
+    {τ : BC.Ty} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
     (hH : Value.WalkHeadEqTuD n x) (hA : Value.AnchorHeadSkelTuD n x) :
     ∃ v' τ', root'.TypeAnchor D Q v' τ' ∧
       ∀ P A, Value.StructAtD D true v τ P (.bot A) →
@@ -458,7 +458,7 @@ theorem Value.TypeAnchor.write_skel_tuD {root root' x n v : Value} {W Q : PathEl
   · obtain ⟨n', hrn', hn'⟩ := Write.read_same_tuD hw hr hH.1 hrK
     obtain ⟨αs₁, θ₁, τs₁, vs', ζ₁, φ₁, rfl, hs₁⟩ : ∃ αs₁ θ₁ τs₁ vs' ζ₁ φ₁,
         n' = .adt T m false (some (αs₁, θ₁)) τs₁ vs' ηs ζ₁ φ₁ ∧
-          τs₁.map BC.Value.skelTuD = τs.map BC.Value.skelTuD := by
+          τs₁.map BC.Ty.skelTuD = τs.map BC.Ty.skelTuD := by
       rcases hn' with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
       · obtain ⟨αs₁, θ₁, τs₁, ζ₁, φ₁, he, hs⟩ := hA.1 _ _ _ _ _ _ _ _ _ rfl
         exact ⟨αs₁, θ₁, τs₁, vs, ζ₁, φ₁, he, hs⟩
@@ -482,7 +482,7 @@ theorem Value.TypeAnchor.write_skel_tuD {root root' x n v : Value} {W Q : PathEl
     subst hτe
     refine ⟨v', .mutBorrow β₁ τ_f₁ τ_p₁, ⟨Q₀, hsp', hrQ', .inr (.inl ⟨α₁, τ_p₁, β₁, τ_f₁, c', rfl,
       hrn', rfl⟩)⟩, hskel _ ?_⟩
-    simp only [BC.Value.skelTuD, hp₁, hf₁]
+    simp only [BC.Ty.skelTuD, hp₁, hf₁]
   · obtain ⟨n', hrn', hn'⟩ := Write.read_same_tuD hw hr hH.1 hrL
     obtain ⟨α₁, τ_p₁, τ_c₁, β₁, τ_f₁, c₁, rfl, hf₁⟩ : ∃ α₁ τ_p₁ τ_c₁ β₁ τ_f₁ c₁,
         n' = .activatedResLoan α₁ τ_p₁ τ_c₁ β₁ τ_f₁ c₁ ∧ τ_f₁.skelTuD = τ_f.skelTuD := by
@@ -577,7 +577,7 @@ theorem Value.landingBack_skel_tuD {root root' x n : Value} {W : PathElems}
 /-- A folded value with its header's lifetime arguments changed has the same shape both ways and
     keeps its anchors up to skeleton (the End exit's LOWER, `Env.LowerStepAtDepthF`). -/
 theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Option Lifetime)}
-    {θ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool} :
+    {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} :
     Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
       (.adt T k false (some (αs', θ)) τs vs ηs none φ) ∧
     Value.WalkHeadEqTuD (.adt T k false (some (αs', θ)) τs vs ηs none φ)
@@ -609,7 +609,7 @@ theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Op
 /-- An activated reserved loan with its future type changed up to skeleton has the same shape
     both ways and keeps its anchors up to skeleton (the End exit's ActLOWER,
     `Env.ActLowerStep`). -/
-theorem Value.headSkel_arlFuture_tuD {a β : Option Lifetime} {τ_p τ_c τ_f τ'_f : BC.Value}
+theorem Value.headSkel_arlFuture_tuD {a β : Option Lifetime} {τ_p τ_c τ_f τ'_f : BC.Ty}
     {c : Value} (hs : τ'_f.skelTuD = τ_f.skelTuD) :
     Value.WalkHeadEqTuD (.activatedResLoan a τ_p τ_c β τ_f c)
       (.activatedResLoan a τ_p τ_c β τ'_f c) ∧
@@ -618,7 +618,7 @@ theorem Value.headSkel_arlFuture_tuD {a β : Option Lifetime} {τ_p τ_c τ_f τ
     Value.AnchorHeadSkelTuD (.activatedResLoan a τ_p τ_c β τ_f c)
       (.activatedResLoan a τ_p τ_c β τ'_f c) ∧
     ∀ a', ¬ (Value.activatedResLoan a τ_p τ_c β τ'_f c).HardLoanAt [] a' := by
-  have hW : ∀ {f f' : BC.Value}, Value.WalkHeadEqTuD (.activatedResLoan a τ_p τ_c β f c)
+  have hW : ∀ {f f' : BC.Ty}, Value.WalkHeadEqTuD (.activatedResLoan a τ_p τ_c β f c)
       (.activatedResLoan a τ_p τ_c β f' c) := fun {_ _} =>
     Value.WalkHeadEqTuD.of_not_tuD (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
       (fun e he => by

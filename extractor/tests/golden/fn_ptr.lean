@@ -75,7 +75,7 @@ crate Golden.FnPtr begin
     _r0 = (move _4)::<'_4>(move _5);
     match _r0 {
       Result::Ok => {
-        _3 = move _r0.0;
+        _3 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         _x1 = &mut x;
@@ -155,7 +155,7 @@ crate Golden.FnPtr begin
     _r0 = (move _4)::<'_8>(move _5);
     match _r0 {
       Result::Ok => {
-        z = move _r0.0;
+        z = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -173,7 +173,7 @@ crate Golden.FnPtr begin
     _r5 = apply::<'static, '_12>(move _8, move _9);
     match _r5 {
       Result::Ok => {
-        w = move _r5.0;
+        w = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -190,7 +190,7 @@ crate Golden.FnPtr begin
     _r8 = generic::<'static, u32>(move _13);
     match _r8 {
       Result::Ok => {
-        _11 = move _r8.0;
+        _11 = move (_r8 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

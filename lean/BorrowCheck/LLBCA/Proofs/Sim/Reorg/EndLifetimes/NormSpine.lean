@@ -9,7 +9,7 @@ public import BorrowCheck.BC.Proofs.ForgetInversion
 The BC part of the loan-spine crossing. A crossed mutable borrow `E₂` has a stored form
 `Θ ⊢ w₂ ≤ τ₂`. A NORM rewrites, at a congruence path of `w₂` (boxes, mutable-borrow currents,
 tuple and constructor fields, mutable and shared loan contents, conditional branches;
-`BC.Value.NormPath`), the node `&a mut (τ_p | τ_c)` into `&∅ mut (τ_p | τ_c)`.
+`BC.Ty.NormPath`), the node `&a mut (τ_p | τ_c)` into `&∅ mut (τ_p | τ_c)`.
 
 `BC.SubtypeTF.normPath` keeps the form, in every context `Θ` *below* a reference context `Θ₀`
 (`BC.CtxBelow`: `Θ₀` with lifetimes killed), at every index, under the condition **F1′**: no
@@ -22,7 +22,7 @@ form `Θ₀ ⊢ τ_c ≤ τ_p` (R18.1, "Subtype-Bot using `M`'s full form").
 
 Not covered (the derivation leaves the spine): a constructor application compared against a
 folded ADT (Subtype-Cons-Adt: its field types are an instantiation, `hFT`), and reserved loans
-(not on `BC.Value.NormPath`). Proof-only; no rule changes.
+(not on `BC.Ty.NormPath`). Proof-only; no rule changes.
 -/
 
 @[expose] public section
@@ -35,7 +35,7 @@ def NormBad (Θ₀ : LftCtx) (a : Lifetime) (μ : Option Lifetime) : Prop :=
   ∃ γ ∈ Θ₀.live, LftLe Θ₀ (some γ) (some a) ∧ LftLe Θ₀ (some γ) μ
 
 /-- No lifetime of the type `τ` is `NormBad`. -/
-def NormTgtOK (Θ₀ : LftCtx) (a : Lifetime) (τ : Value) : Prop :=
+def NormTgtOK (Θ₀ : LftCtx) (a : Lifetime) (τ : Ty) : Prop :=
   ∀ x ∈ τ.lifetimes, ¬ NormBad Θ₀ a (some x)
 
 /-- No member of the index `Α` is `NormBad`. -/
@@ -52,31 +52,31 @@ structure CtxBelow (Θ₀ Θ : LftCtx) : Prop where
 /-- The congruence path of a NORM in a BC value: `σ'` is `σ` with the node
     `&a mut (τ_p | τ_c)` replaced by `&∅ mut (τ_p | τ_c)`. A crossed mutable borrow's promise
     satisfies `S`, a crossed shared loan's region satisfies `R`. -/
-inductive Value.NormPath (S : Value → Prop) (R : Option Lifetime → Prop) (a : Lifetime)
-    (τp τc : Value) : Value → Value → Prop
-  | here : Value.NormPath S R a τp τc (.mutBorrow (some a : Option Lifetime) τp τc)
+inductive Ty.NormPath (S : Ty → Prop) (R : Option Lifetime → Prop) (a : Lifetime)
+    (τp τc : Ty) : Ty → Ty → Prop
+  | here : Ty.NormPath S R a τp τc (.mutBorrow (some a : Option Lifetime) τp τc)
       (.mutBorrow (none : Option Lifetime) τp τc)
   /-- A change invisible to the BC view (inside an activated reserved node, below a hidden
       shared loan that `toBC` drops, …). -/
-  | keep {σ : Value} : Value.NormPath S R a τp τc σ σ
-  | box {σ σ' : Value} : Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.box σ) (.box σ')
-  | mutBorrow {β : Option Lifetime} {p σ σ' : Value} : S p → Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.mutBorrow β p σ) (.mutBorrow β p σ')
-  | tuple {τs : List Value} {i : Nat} {σ σ' : Value} : τs[i]? = some σ →
-      Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.tuple τs) (.tuple (τs.set i σ'))
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {σ σ' : Value} :
-      υs[k]? = some σ → Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.cons T n τs υs) (.cons T n τs (υs.set k σ'))
-  | mutLoan {β : Option Lifetime} {σ σ' : Value} : Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.mutLoan β σ) (.mutLoan β σ')
-  | shrLoan {β : Option Lifetime} {σ σ' : Value} : R β → Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.shrLoan β σ) (.shrLoan β σ')
-  | iteLeft {s : SymbolId} {σ σ' τ₁ : Value} : Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.ifThenElse s σ τ₁) (.ifThenElse s σ' τ₁)
-  | iteRight {s : SymbolId} {τ₀ σ σ' : Value} : Value.NormPath S R a τp τc σ σ' →
-      Value.NormPath S R a τp τc (.ifThenElse s τ₀ σ) (.ifThenElse s τ₀ σ')
+  | keep {σ : Ty} : Ty.NormPath S R a τp τc σ σ
+  | box {σ σ' : Ty} : Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.box σ) (.box σ')
+  | mutBorrow {β : Option Lifetime} {p σ σ' : Ty} : S p → Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.mutBorrow β p σ) (.mutBorrow β p σ')
+  | tuple {τs : List Ty} {i : Nat} {σ σ' : Ty} : τs[i]? = some σ →
+      Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.tuple τs) (.tuple (τs.set i σ'))
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {σ σ' : Ty} :
+      υs[k]? = some σ → Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.cons T n τs υs) (.cons T n τs (υs.set k σ'))
+  | mutLoan {β : Option Lifetime} {σ σ' : Ty} : Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.mutLoan β σ) (.mutLoan β σ')
+  | shrLoan {β : Option Lifetime} {σ σ' : Ty} : R β → Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.shrLoan β σ) (.shrLoan β σ')
+  | iteLeft {s : SymbolicId} {σ σ' τ₁ : Ty} : Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.ifThenElse s σ τ₁) (.ifThenElse s σ' τ₁)
+  | iteRight {s : SymbolicId} {τ₀ σ σ' : Ty} : Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.ifThenElse s τ₀ σ) (.ifThenElse s τ₀ σ')
 
 /-! ### The context and the conditions -/
 
@@ -86,9 +86,9 @@ theorem CtxBelow.refl (Θ₀ : LftCtx) : CtxBelow Θ₀ Θ₀ :=
 open Classical in
 /-- In a killed context, a lifetime order from a lifetime left live is the original one. -/
 theorem LftLe.of_killSet {Θ : LftCtx} {A : Finset Lifetime} {x y : Option Lifetime}
-    (h : LftLe (Θ.killSet A) x y) : LftDead (Θ.killSet A) x ∨ LftLe Θ x y := by
+    (h : LftLe (Θ.kill A) x y) : LftDead (Θ.kill A) x ∨ LftLe Θ x y := by
   induction h with
-  | refl he => exact .inr (.refl he)
+  | refl he => exact .inr (.reflOld he)
   | assum hc => exact .inr (.assum (Finset.mem_filter.mp hc).1)
   | trans h₁ _ ih₁ ih₂ =>
       rcases ih₁ with hd | h₁'
@@ -100,7 +100,7 @@ theorem LftLe.of_killSet {Θ : LftCtx} {A : Finset Lifetime} {x y : Option Lifet
 
 open Classical in
 theorem CtxBelow.kill {Θ₀ Θ : LftCtx} (h : CtxBelow Θ₀ Θ) (c : Option Lifetime) :
-    CtxBelow Θ₀ (Θ.kill c) := by
+    CtxBelow Θ₀ (Θ.killOpt c) := by
   cases c with
   | none => exact h
   | some c =>
@@ -118,7 +118,8 @@ theorem CtxBelow.bad {Θ₀ Θ : LftCtx} {a γ : Lifetime} {μ : Option Lifetime
     (hμ : LftLe Θ (some γ) μ) : NormBad Θ₀ a μ := by
   have hnd : ¬ LftDead Θ (some γ) := fun hd => by
     cases hd with
-    | mem hn => exact hn hγ
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact hn hγ
   exact ⟨γ, h.live γ hγ, (h.lftLe _ _ ha).resolve_left hnd, (h.lftLe _ _ hμ).resolve_left hnd⟩
 
 /-- **The filter below `a` of a safe index has no member.** -/
@@ -128,7 +129,7 @@ theorem NormIdxOK.filterLe_a {Θ₀ Θ : LftCtx} {a : Lifetime} {Α : LftSet}
   intro γ hγ
   obtain ⟨hv, hle, δ, hδ, hγδ⟩ := LftSet.mem_filterLe.mp hγ
   cases γ with
-  | none => exact .empty
+  | none => exact (.emptyDead rfl)
   | some γ => exact absurd (hΘ.bad hv hle hγδ) (h δ hδ)
 
 theorem NormIdxOK.filterLe {Θ₀ Θ : LftCtx} {a : Lifetime} {Α : LftSet} (hΘ : CtxBelow Θ₀ Θ)
@@ -141,7 +142,8 @@ theorem NormIdxOK.filterLe {Θ₀ Θ : LftCtx} {a : Lifetime} {Α : LftSet} (hΘ
   | some ν =>
       have hν' : LftLe Θ₀ (some ν) δ := (hΘ.lftLe _ _ hνδ).resolve_left fun hd => by
         cases hd with
-        | mem hn => exact hn hv
+        | emptyDead hα_eq => cases hα_eq
+        | dead hα_eq hn => cases hα_eq; exact hn hv
       exact h δ hδ ⟨γ, hγ, hγa, .trans hγν hν'⟩
 
 theorem NormIdxOK.insert {Θ₀ : LftCtx} {a : Lifetime} {Α : LftSet} {β : Option Lifetime}
@@ -159,17 +161,17 @@ theorem CtxBelow.dead_of_tgt {Θ₀ Θ : LftCtx} {a : Lifetime} {x : Option Life
     (hΘ : CtxBelow Θ₀ Θ) (hle : LftLe Θ x (some a))
     (hok : ∀ x', x = some x' → ¬ NormBad Θ₀ a (some x')) : LftDead Θ x := by
   cases x with
-  | none => exact .empty
+  | none => exact (.emptyDead rfl)
   | some x' =>
       by_cases hx : x' ∈ Θ.live
-      · exact absurd (hΘ.bad hx hle (.refl rfl)) (hok x' rfl)
-      · exact .mem hx
+      · exact absurd (hΘ.bad hx hle (.reflOld rfl)) (hok x' rfl)
+      · exact .dead rfl hx
 
 /-! ### Lifetimes of the subterms -/
 
-theorem List.mem_foldl_union_lifetimes {τs : List Value} {τ : Value} (hτ : τ ∈ τs) :
+theorem List.mem_foldl_union_lifetimes {τs : List Ty} {τ : Ty} (hτ : τ ∈ τs) :
     ∀ (acc : Finset Lifetime), τ.lifetimes ⊆ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
-  have hmono : ∀ (l : List Value) (acc : Finset Lifetime),
+  have hmono : ∀ (l : List Ty) (acc : Finset Lifetime),
       acc ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
     intro l
     induction l with
@@ -183,7 +185,7 @@ theorem List.mem_foldl_union_lifetimes {τs : List Value} {τ : Value} (hτ : τ
       · exact (Finset.subset_union_right).trans (hmono l _)
       · exact ih hτ _
 
-theorem NormTgtOK.sub {Θ₀ : LftCtx} {a : Lifetime} {τ τ' : Value} (h : NormTgtOK Θ₀ a τ)
+theorem NormTgtOK.sub {Θ₀ : LftCtx} {a : Lifetime} {τ τ' : Ty} (h : NormTgtOK Θ₀ a τ)
     (hs : τ'.lifetimes ⊆ τ.lifetimes) : NormTgtOK Θ₀ a τ' :=
   fun x hx => h x (hs hx)
 
@@ -191,7 +193,7 @@ theorem NormTgtOK.sub {Θ₀ : LftCtx} {a : Lifetime} {τ τ' : Value} (h : Norm
 theorem LftLe.dead_of_le_none {Γ : LftCtx} {x y : Option Lifetime} (h : LftLe Γ x y)
     (hy : y = none) : LftDead Γ x := by
   induction h with
-  | refl he => subst he; subst hy; exact .empty
+  | refl he => subst he; subst hy; exact (.emptyDead rfl)
   | assum _ => cases hy
   | trans h₁ _ _ ih₂ => exact (ih₂ hy).leDead h₁
   | deadLe hd => exact hd
@@ -199,9 +201,10 @@ theorem LftLe.dead_of_le_none {Γ : LftCtx} {x y : Option Lifetime} (h : LftLe �
 theorem NormBad.not_none {Θ₀ : LftCtx} {a : Lifetime} : ¬ NormBad Θ₀ a none := by
   rintro ⟨γ, hγ, -, hle⟩
   cases LftLe.dead_of_le_none hle rfl with
-  | mem hn => exact hn hγ
+  | emptyDead hα_eq => cases hα_eq
+  | dead hα_eq hn => cases hα_eq; exact hn hγ
 
-theorem NormTgtOK.region {Θ₀ : LftCtx} {a : Lifetime} {τ : Value} (h : NormTgtOK Θ₀ a τ)
+theorem NormTgtOK.region {Θ₀ : LftCtx} {a : Lifetime} {τ : Ty} (h : NormTgtOK Θ₀ a τ)
     {β : Option Lifetime} (hs : ∀ x, β = some x → x ∈ τ.lifetimes) :
     ¬ NormBad Θ₀ a β := by
   cases β with
@@ -218,11 +221,11 @@ theorem mem_freeLifetimes_some {x : Lifetime} :
 
 section Path
 
-variable {S : Value → Prop} {R : Option Lifetime → Prop} {a : Lifetime} {τp τc : Value}
+variable {S : Ty → Prop} {R : Option Lifetime → Prop} {a : Lifetime} {τp τc : Ty}
 
-/-- The NORM path is a congruence replacement (`BC.Value.ReplaceIn`). -/
-theorem Value.NormPath.replaceIn {σ σ' : Value} (h : Value.NormPath S R a τp τc σ σ') :
-    Value.ReplaceIn σ (.mutBorrow (some a : Option Lifetime) τp τc)
+/-- The NORM path is a congruence replacement (`BC.Ty.ReplaceIn`). -/
+theorem Ty.NormPath.replaceIn {σ σ' : Ty} (h : Ty.NormPath S R a τp τc σ σ') :
+    Ty.ReplaceIn σ (.mutBorrow (some a : Option Lifetime) τp τc)
       (.mutBorrow (none : Option Lifetime) τp τc) σ' := by
   induction h with
   | here => exact .nil
@@ -237,88 +240,88 @@ theorem Value.NormPath.replaceIn {σ σ' : Value} (h : Value.NormPath S R a τp 
   | iteRight _ ih => exact .iteRight ih
 
 /-- `a` occurs in the value, unless the path changes nothing. -/
-theorem Value.NormPath.mem_a {σ σ' : Value} (h : Value.NormPath S R a τp τc σ σ') :
+theorem Ty.NormPath.mem_a {σ σ' : Ty} (h : Ty.NormPath S R a τp τc σ σ') :
     σ' = σ ∨ a ∈ σ.lifetimes := by
   induction h with
   | here =>
       refine .inr ?_
-      simp only [Value.lifetimes]
+      simp only [Ty.lifetimes]
       exact Finset.mem_union_left _ (Finset.mem_union_left _ mem_freeLifetimes_some)
   | keep => exact .inl rfl
   | box _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · exact .inr (by simpa only [Value.lifetimes] using ih)
+      · exact .inr (by simpa only [Ty.lifetimes] using ih)
   | mutBorrow _ _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (Finset.mem_union_right _ ih)
   | @tuple τs i σ₀ σ₀' hget _ ih =>
       rcases ih with rfl | ih
       · refine .inl ?_
         obtain ⟨hi, e₀⟩ := List.getElem?_eq_some_iff.mp hget
         rw [← e₀, List.set_getElem_self]
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (List.mem_foldl_union_lifetimes (List.mem_of_getElem? hget) _ ih)
   | @cons T n τs υs k σ₀ σ₀' hget _ ih =>
       rcases ih with rfl | ih
       · refine .inl ?_
         obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
         rw [← e₀, List.set_getElem_self]
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (List.mem_foldl_union_lifetimes (List.mem_of_getElem? hget) _ ih)
   | mutLoan _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (Finset.mem_union_right _ ih)
   | shrLoan _ _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (Finset.mem_union_right _ ih)
   | iteLeft _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (Finset.mem_union_left _ ih)
   | iteRight _ ih =>
       rcases ih with rfl | ih
       · exact .inl rfl
-      · simp only [Value.lifetimes]
+      · simp only [Ty.lifetimes]
         exact .inr (Finset.mem_union_right _ ih)
 
 /-- At a dead `a`, the NORMed value is a subtype of the old one (any index). -/
-theorem Value.NormPath.le_of_dead {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx} {σ σ' : Value}
-    (h : Value.NormPath S R a τp τc σ σ') (hwf : σ.WellFormed D Δ)
+theorem Ty.NormPath.le_of_dead {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx} {σ σ' : Ty}
+    (h : Ty.NormPath S R a τp τc σ σ') (hwf : σ.WellFormed D Δ)
     (hτp : τp.WellFormed D Δ) (hd : LftDead Θ (some a)) {Α : LftSet} :
     SubtypeTF D Δ Θ Α σ' σ :=
   SubtypeTF.replaceIn_le h.replaceIn hwf
     (fun _ => SubtypeTF.mutBorrow_none_le_dead hd hτp)
 
 /-- **The `Refl` case**: a safe target never contains the NORMed borrow at a live `a`. -/
-theorem Value.NormPath.refl_case {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx} {σ σ' : Value}
-    (h : Value.NormPath S R a τp τc σ σ') (hwf : σ.WellFormed D Δ)
+theorem Ty.NormPath.refl_case {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx} {σ σ' : Ty}
+    (h : Ty.NormPath S R a τp τc σ σ') (hwf : σ.WellFormed D Δ)
     (hτp : τp.WellFormed D Δ) (hΘ : CtxBelow Θ₀ Θ)
     (hok : NormTgtOK Θ₀ a σ) {Α : LftSet} : SubtypeTF D Δ Θ Α σ' σ := by
   rcases h.mem_a with rfl | hm
   · exact .refl rfl
   · by_cases ha : a ∈ Θ.live
-    · exact absurd (hΘ.bad ha (.refl rfl) (.refl rfl)) (hok a hm)
-    · exact h.le_of_dead hwf hτp (.mem ha)
+    · exact absurd (hΘ.bad ha (.reflOld rfl) (.reflOld rfl)) (hok a hm)
+    · exact h.le_of_dead hwf hτp (.dead rfl ha)
 
 /-- **The NORMed value is compatible with the old one.** -/
-theorem Value.NormPath.compat {D : DeclCtx} {Δ : TyVarCtx} {σ σ' : Value}
-    (h : Value.NormPath S R a τp τc σ σ') (hwf : σ.WellFormed D Δ) : Compat D σ σ' := by
+theorem Ty.NormPath.compat {D : DeclCtx} {Δ : TyVarCtx} {σ σ' : Ty}
+    (h : Ty.NormPath S R a τp τc σ σ') (hwf : σ.WellFormed D Δ) : Compat D σ σ' := by
   induction h with
-  | here => exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-  | keep => exact .refl rfl
-  | box _ ih => exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf))
+  | here => exact .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl)
+  | keep => exact .reflOld rfl
+  | box _ ih => exact .box rfl rfl (ih (Ty.WellFormed.box_iff.mp hwf))
   | mutBorrow _ _ ih =>
-      exact .mutBorrow rfl rfl (.refl rfl) (ih (Value.WellFormed.mutBorrow_iff.mp hwf).2.2.1)
+      exact .mutBorrow rfl rfl (.reflOld rfl) (ih (Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1)
   | @tuple τs i σ₀ σ₀' hget _ ih =>
-      have h₁ := ih (Value.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget))
+      have h₁ := ih (Ty.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget))
       refine .tuple rfl rfl (by simp) fun j hj => ?_
       by_cases hji : j = i
       · subst hji
@@ -326,21 +329,34 @@ theorem Value.NormPath.compat {D : DeclCtx} {Δ : TyVarCtx} {σ σ' : Value}
         simp only [List.getElem_set_self, e₀]
         exact h₁
       · simp only [List.getElem_set_ne (Ne.symm hji)]
-        exact .refl rfl
+        exact .reflOld rfl
   | @cons T n τs υs k υ υ' hget _ ih =>
-      obtain ⟨-, ⟨T_d, hT, hτ, hn, hlen, hcomp⟩, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      obtain ⟨-, ⟨T_d, hT, hτ, hn, hlen, hcomp⟩, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
       have h₁ := ih (hwfυs υ (List.mem_of_getElem? hget))
       have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
       have e₀ : υs[k] = υ := (List.getElem?_eq_some_iff.mp hget).2
+      have hlenF : υs.length = (T_d.ctor n).fields.length := by
+        rw [← hlen]
+        simp [TypeDecl.fieldTypes, Constructor.length_types]
+      have hft : ∀ j (hj : j < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none)
+          τs).length) (hj' : j < (T_d.ctor n).fields.length),
+          (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs)[j] =
+            Ty.subst (T_d.substParams (List.replicate T_d.lifetimes.length none) τs)
+              (T_d.ctor n).fields[j] := by
+        intro j hj hj'
+        simp [TypeDecl.fieldTypes, Constructor.getElem_types]
       have hA : Compat D (.cons T n τs υs)
           (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) :=
-        .consAdt rfl rfl hT (by simp) rfl (fun _ _ => .refl rfl) hn rfl hlen.symm
-          (fun j hj => .symm (hcomp j (hlen ▸ hj) hj))
+        .consAdt rfl rfl hT (by simp) rfl hτ.symm (fun _ _ => .reflOld rfl) hn rfl hlenF
+          (fun j hj => by
+            rw [← hft j (hlen ▸ hj) (hlenF ▸ hj)]
+            exact .symm (hcomp j (hlen ▸ hj) hj))
       have hB : Compat D (.cons T n τs (υs.set k υ'))
           (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) := by
-        refine .consAdt rfl rfl hT (by simp) rfl (fun _ _ => .refl rfl) hn rfl
-          (by simp [hlen]) (fun j hj => ?_)
+        refine .consAdt rfl rfl hT (by simp) rfl hτ.symm (fun _ _ => .reflOld rfl) hn rfl
+          (by simp [hlenF]) (fun j hj => ?_)
         have hj' : j < υs.length := by simpa using hj
+        rw [← hft j (hlen ▸ hj') (hlenF ▸ hj')]
         by_cases hjk : j = k
         · subst hjk
           simp only [List.getElem_set_self]
@@ -351,18 +367,18 @@ theorem Value.NormPath.compat {D : DeclCtx} {Δ : TyVarCtx} {σ σ' : Value}
           exact .symm (hcomp j (hlen ▸ hj') hj')
       exact .trans hA (.symm hB)
   | mutLoan _ ih =>
-      exact .mutLoan rfl (.symm (.mutLoan rfl (.symm (ih (Value.WellFormed.mutLoan_iff.mp hwf).1))))
+      exact .mutLoan rfl (.symm (.mutLoan rfl (.symm (ih (Ty.WellFormed.mutLoan_iff.mp hwf).1))))
   | shrLoan _ _ ih =>
-      exact .shrLoan rfl (.symm (.shrLoan rfl (.symm (ih (Value.WellFormed.shrLoan_iff.mp hwf).1))))
+      exact .shrLoan rfl (.symm (.shrLoan rfl (.symm (ih (Ty.WellFormed.shrLoan_iff.mp hwf).1))))
   | @iteLeft s σ₀ σ₀' τ₁ _ ih =>
-      obtain ⟨hc01, hw0, -⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨hc01, hw0, -⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       have h₁ := ih hw0
       exact .ifThenElse rfl (.symm (.ifThenElse rfl (.symm h₁) (.symm hc01)))
-        (.symm (.ifThenElse rfl (.trans (.symm h₁) hc01) (.refl rfl)))
+        (.symm (.ifThenElse rfl (.trans (.symm h₁) hc01) (.reflOld rfl)))
   | @iteRight s τ₀ σ₀ σ₀' _ ih =>
-      obtain ⟨hc01, -, hw1⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨hc01, -, hw1⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       have h₁ := ih hw1
-      exact .ifThenElse rfl (.symm (.ifThenElse rfl (.refl rfl) (.trans (.symm h₁) (.symm hc01))))
+      exact .ifThenElse rfl (.symm (.ifThenElse rfl (.reflOld rfl) (.trans (.symm h₁) (.symm hc01))))
         (.symm (.ifThenElse rfl hc01 (.symm h₁)))
 
 end Path
@@ -372,21 +388,21 @@ end Path
 
 section Crossing
 
-variable {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {a : Lifetime} {τp τc : Value}
+variable {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {a : Lifetime} {τp τc : Ty}
 
 /-- The subtyping half of the crossing at a node, for targets smaller than `m`. -/
-def NormRecA (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (a : Lifetime) (σ σ' : Value)
+def NormRecA (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (a : Lifetime) (σ σ' : Ty)
     (m : Nat) : Prop :=
-  ∀ (Θ : LftCtx) (Α : LftSet) (τ : Value), sizeOf τ < m → CtxBelow Θ₀ Θ →
+  ∀ (Θ : LftCtx) (Α : LftSet) (τ : Ty), sizeOf τ < m → CtxBelow Θ₀ Θ →
     NormIdxOK Θ₀ a Α → NormTgtOK Θ₀ a τ → SubtypeTF D Δ Θ Α σ τ → SubtypeTF D Δ Θ Α σ' τ
 
 /-- The forgettability half of the crossing at a node. -/
-def NormRecB (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (a : Lifetime) (σ σ' : Value) :
+def NormRecB (D : DeclCtx) (Δ : TyVarCtx) (Θ₀ : LftCtx) (a : Lifetime) (σ σ' : Ty) :
     Prop :=
   ∀ (Θ : LftCtx) (Α : LftSet) (inside : Bool), CtxBelow Θ₀ Θ → NormIdxOK Θ₀ a Α →
     Forgettable D Δ Θ Α inside σ → Forgettable D Δ Θ Α inside σ'
 
-theorem NormTgtOK.of_region {τ : Value} {β : Option Lifetime}
+theorem NormTgtOK.of_region {τ : Ty} {β : Option Lifetime}
     (h : NormTgtOK Θ₀ a τ) (hs : LftVar.freeLifetimes (β : Option LftVar) ⊆ τ.lifetimes) :
     ¬ NormBad Θ₀ a β :=
   h.region fun x hx => by subst hx; exact hs mem_freeLifetimes_some
@@ -402,34 +418,34 @@ theorem sizeOf_optLftVar_pos (o : Option LftVar) : 0 < sizeOf o := by
 ReservedLoan-Right, ReservedBorrow-Right, Bot) keep the source and shrink the target, or reach
 forgettability. -/
 
-theorem SubtypeTF.norm_mutLoanRight {σ σ' τ' : Value} {α : Option Lifetime} {Θ : LftCtx}
-    {Α : LftSet} (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Value.mutLoan α τ')))
+theorem SubtypeTF.norm_mutLoanRight {σ σ' τ' : Ty} {α : Option Lifetime} {Θ : LftCtx}
+    {Α : LftSet} (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Ty.mutLoan α τ')))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α) (hτ : NormTgtOK Θ₀ a (.mutLoan α τ'))
     (h : SubtypeTF D Δ Θ Α σ τ') : SubtypeTF D Δ Θ Α σ' (.mutLoan α τ') :=
-  .mutLoanRight rfl rfl (hrec Θ Α τ' (by simp only [Value.mutLoan.sizeOf_spec]; omega) hΘ hΑ
-    (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) h)
+  .mutLoanRight rfl rfl (hrec Θ Α τ' (by simp only [Ty.mutLoan.sizeOf_spec]; omega) hΘ hΑ
+    (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) h)
 
-theorem SubtypeTF.norm_mutLoanRightForget {σ σ' τ' : Value} {α : Option Lifetime}
-    {Θ : LftCtx} {Α : LftSet} (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Value.mutLoan α τ')))
+theorem SubtypeTF.norm_mutLoanRightForget {σ σ' τ' : Ty} {α : Option Lifetime}
+    {Θ : LftCtx} {Α : LftSet} (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Ty.mutLoan α τ')))
     (hB : NormRecB D Δ Θ₀ a σ σ') (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α)
-    (hτ : NormTgtOK Θ₀ a (.mutLoan α τ')) (h : SubtypeTF D Δ (Θ.kill α) Α σ τ')
+    (hτ : NormTgtOK Θ₀ a (.mutLoan α τ')) (h : SubtypeTF D Δ (Θ.killOpt α) Α σ τ')
     (hf : Forgettable D Δ Θ Α true σ) : SubtypeTF D Δ Θ Α σ' (.mutLoan α τ') :=
   .mutLoanRightForget rfl rfl
-    (hrec (Θ.kill α) Α τ' (by simp only [Value.mutLoan.sizeOf_spec]; omega) (hΘ.kill α) hΑ
-      (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) h)
+    (hrec (Θ.killOpt α) Α τ' (by simp only [Ty.mutLoan.sizeOf_spec]; omega) (hΘ.kill α) hΑ
+      (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) h)
     (hB Θ Α true hΘ hΑ hf)
 
-theorem SubtypeTF.norm_shrLoanRight {σ σ' τ' : Value} {α : Option Lifetime} {Θ : LftCtx}
-    {Α : LftSet} (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Value.shrLoan α τ')))
+theorem SubtypeTF.norm_shrLoanRight {σ σ' τ' : Ty} {α : Option Lifetime} {Θ : LftCtx}
+    {Α : LftSet} (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Ty.shrLoan α τ')))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α) (hτ : NormTgtOK Θ₀ a (.shrLoan α τ'))
     (h : SubtypeTF D Δ Θ (insert α Α) σ τ') : SubtypeTF D Δ Θ Α σ' (.shrLoan α τ') :=
-  .shrLoanRight rfl rfl (hrec Θ (insert α Α) τ' (by simp only [Value.shrLoan.sizeOf_spec]; omega)
-    hΘ (hΑ.insert (hτ.of_region (by simp only [Value.lifetimes]; exact Finset.subset_union_left)))
-    (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) h)
+  .shrLoanRight rfl rfl (hrec Θ (insert α Α) τ' (by simp only [Ty.shrLoan.sizeOf_spec]; omega)
+    hΘ (hΑ.insert (hτ.of_region (by simp only [Ty.lifetimes]; exact Finset.subset_union_left)))
+    (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) h)
 
-theorem SubtypeTF.norm_resLoanRight {σ σ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+theorem SubtypeTF.norm_resLoanRight {σ σ' τ_p τ_c τ_f : Ty} {α β : Option Lifetime}
     {Θ : LftCtx} {Α : LftSet}
-    (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Value.resLoan α τ_p τ_c β τ_f)))
+    (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Ty.resLoan α τ_p τ_c β τ_f)))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α)
     (hτ : NormTgtOK Θ₀ a (.resLoan α τ_p τ_c β τ_f)) (hd : LftDead Θ α)
     (hc₁ : Compat D τ_p τ_c) (hc₂ : Compat D τ_c τ_f)
@@ -438,82 +454,94 @@ theorem SubtypeTF.norm_resLoanRight {σ σ' τ_p τ_c τ_f : Value} {α β : Opt
   .resLoanRight rfl hd hc₁ hc₂ (hrec Θ Α _
     (by
       have := sizeOf_optLftVar_pos (α : Option LftVar)
-      simp only [Value.resLoan.sizeOf_spec, Value.mutLoan.sizeOf_spec]; omega) hΘ hΑ
+      simp only [Ty.resLoan.sizeOf_spec, Ty.mutLoan.sizeOf_spec]; omega) hΘ hΑ
     (hτ.sub (by
-      simp only [Value.lifetimes]
+      simp only [Ty.lifetimes]
       intro x hx
       simp only [Finset.mem_union] at hx ⊢
       tauto)) h) hw₁ hw₂
 
-theorem SubtypeTF.norm_resBorrowRight {σ σ' τ_p τ_f : Value} {α β : Option Lifetime}
+theorem SubtypeTF.norm_resBorrowRight {σ σ' τ_p τ_f : Ty} {α β : Option Lifetime}
     {Θ : LftCtx} {Α : LftSet}
-    (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Value.resBorrow α τ_p β τ_f)))
+    (hrec : NormRecA D Δ Θ₀ a σ σ' (sizeOf (Ty.resBorrow α τ_p β τ_f)))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α)
     (hτ : NormTgtOK Θ₀ a (.resBorrow α τ_p β τ_f))
     (h : SubtypeTF D Δ Θ Α σ (.mutBorrow β τ_f τ_p)) (hw : τ_f.WellFormed D Δ) :
     SubtypeTF D Δ Θ Α σ' (.resBorrow α τ_p β τ_f) := by
-  have hs : sizeOf (Value.mutBorrow (β : Option LftVar) τ_f τ_p) <
-      sizeOf (Value.resBorrow (α : Option LftVar) τ_p β τ_f) := by
-    simp only [Value.resBorrow.sizeOf_spec, Value.mutBorrow.sizeOf_spec]
+  have hs : sizeOf (Ty.mutBorrow (β : Option LftVar) τ_f τ_p) <
+      sizeOf (Ty.resBorrow (α : Option LftVar) τ_p β τ_f) := by
+    simp only [Ty.resBorrow.sizeOf_spec, Ty.mutBorrow.sizeOf_spec]
     have := sizeOf_optLftVar_pos (α : Option LftVar)
     omega
   refine .resBorrowRight rfl (hrec Θ Α _ hs hΘ hΑ (hτ.sub ?_) h) hw
-  simp only [Value.lifetimes]
+  simp only [Ty.lifetimes]
   intro x hx
   simp only [Finset.mem_union] at hx ⊢
   tauto
 
-theorem SubtypeTF.norm_bot {σ σ' τ_b : Value} {Θ : LftCtx} {Α : LftSet}
+theorem SubtypeTF.norm_bot {σ σ' τ_b : Ty} {Θ : LftCtx} {Α : LftSet}
     (hB : NormRecB D Δ Θ₀ a σ σ') (hcomp : Compat D σ σ') (hΘ : CtxBelow Θ₀ Θ)
     (hΑ : NormIdxOK Θ₀ a Α) (hf : Forgettable D Δ Θ Α false σ) (hc : Compat D τ_b σ)
     (hw : τ_b.WellFormed D Δ) : SubtypeTF D Δ Θ Α σ' (.bot τ_b) :=
   .bot rfl rfl (hB Θ Α false hΘ hΑ hf) (.trans hc hcomp) hw
 
 
+/-- The crossing at Subtype-MutableBorrow-Dead-Right: the new node is forgettable and keeps the
+    shape. -/
+theorem SubtypeTF.norm_mutBorrowDeadRight {σ σ' τ τ_p τ_c : Ty} {Θ : LftCtx} {Α : LftSet}
+    {α : Option Lifetime} (hB : NormRecB D Δ Θ₀ a σ σ') (hcomp : Compat D σ σ')
+    (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α) (h1 : τ = .mutBorrow α τ_p τ_c)
+    (hd : LftDead Θ α) (hf : Forgettable D Δ Θ Α false σ) (hpc : Compat D τ_p τ_c)
+    (hc : Compat D σ (.mutBorrow α τ_p τ_c)) : SubtypeTF D Δ Θ Α σ' τ :=
+  .mutBorrowDeadRight h1 hd (hB Θ Α false hΘ hΑ hf) hpc (.trans (.symm hcomp) hc)
+
+/-- The crossing at Subtype-SharedBorrow-Dead-Right. -/
+theorem SubtypeTF.norm_shrBorrowDeadRight {σ σ' τ τ_s : Ty} {Θ : LftCtx} {Α : LftSet}
+    {α : Option Lifetime} (hB : NormRecB D Δ Θ₀ a σ σ') (hcomp : Compat D σ σ')
+    (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α) (h1 : τ = .shrBorrow α τ_s)
+    (hd : LftDead Θ α) (hf : Forgettable D Δ Θ Α false σ)
+    (hc : Compat D σ (.shrBorrow α τ_s)) : SubtypeTF D Δ Θ Α σ' τ :=
+  .shrBorrowDeadRight h1 hd (hB Θ Α false hΘ hΑ hf) (.trans (.symm hcomp) hc)
+
 /-- `S`, `R` of the crossing: the crossed promises and shared-loan regions are safe. -/
-abbrev NormSafePath (Θ₀ : LftCtx) (a : Lifetime) (τp τc : Value) : Value → Value → Prop :=
-  Value.NormPath (NormTgtOK Θ₀ a) (fun β => ¬ NormBad Θ₀ a β) a τp τc
+abbrev NormSafePath (Θ₀ : LftCtx) (a : Lifetime) (τp τc : Ty) : Ty → Ty → Prop :=
+  Ty.NormPath (NormTgtOK Θ₀ a) (fun β => ¬ NormBad Θ₀ a β) a τp τc
 
 /-- The lifetimes of the instantiated field types of a folded ADT are among its own (a property
     of well-formed declarations, used at Subtype-Cons-Adt). -/
 def FieldTypesSafe (D : DeclCtx) (Θ₀ : LftCtx) (a : Lifetime) : Prop :=
-  ∀ (T : String) (T_d : TypeDecl) (n : Nat) (αs' : List (Option Lifetime)) (τs' τf : List Value)
-    (k : Nat) (τ : Value), D.HasTypeDecl T T_d →
-    NormTgtOK Θ₀ a (.adt T (αs'.map LftVar.ofOpt) τs') → T_d.fieldTypes n αs' τs' [] = τf →
+  ∀ (T : String) (T_d : TypeDecl) (n : Nat) (αs' : List (Option Lifetime)) (τs' τf : List Ty)
+    (k : Nat) (τ : Ty), D.HasTypeDecl T T_d →
+    NormTgtOK Θ₀ a (.adt T (αs'.map LftVar.ofOpt) τs') → T_d.fieldTypes n αs' τs' = τf →
     τf[k]? = some τ → NormTgtOK Θ₀ a τ
 
-/-- **Instantiated field types introduce no lifetime** (`Value.mem_substDecl_lifetimes`): the
+/-- **Instantiated field types introduce no lifetime** (`Ty.mem_substDecl_lifetimes`): the
     side condition of the crossing at Subtype-Cons-Adt holds for every declaration context. -/
 theorem fieldTypesSafe (D : DeclCtx) (Θ₀ : LftCtx) (a : Lifetime) : FieldTypesSafe D Θ₀ a := by
   intro T T_d n αs' τs' τf k τ _ hadt hτf hk x hx
   subst hτf
-  simp only [TypeDecl.fieldTypes, List.getElem?_map] at hk
+  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk
   obtain ⟨τ₀, -, rfl⟩ := Option.map_eq_some_iff.mp hk
-  rcases Value.mem_substDecl_lifetimes τ₀ hx with hα | ⟨v, hv, hxv⟩
+  rcases Ty.mem_substDecl_lifetimes τ₀ hx with hα | ⟨v, hv, hxv⟩
   · apply hadt x
     simp only [List.append_nil, List.mem_map] at hα
     obtain ⟨o, ho, he⟩ := hα
-    obtain ⟨i, -, rfl⟩ := List.mem_mapIdx.mp ho
-    simp only [Value.lifetimes]
+    simp only [Ty.lifetimes]
     refine Finset.mem_union_left _ (List.mem_toFinset.mpr (List.mem_flatMap.mpr ?_))
-    cases hi : αs'[i]? with
-    | none => simp [hi, LftVar.ofOpt] at he
-    | some o' =>
-        cases o' with
-        | none => simp [hi, LftVar.ofOpt] at he
-        | some y =>
-            simp only [hi, Option.getD_some, LftVar.ofOpt, Option.map_some,
-              Option.some.injEq, LftVar.free.injEq] at he
-            subst he
-            exact ⟨LftVar.ofOpt (some y), List.mem_map_of_mem (List.mem_of_getElem? hi),
-              by simp [LftVar.ofOpt, LftVar.toFree?]⟩
+    cases o with
+    | none => simp [LftVar.ofOpt] at he
+    | some y =>
+        simp only [LftVar.ofOpt, Option.map_some, Option.some.injEq, LftVar.free.injEq] at he
+        subst he
+        exact ⟨LftVar.ofOpt (some y), List.mem_map_of_mem ho,
+          by simp [LftVar.ofOpt, LftVar.toFree?]⟩
   · apply hadt x
-    simp only [Value.lifetimes]
+    simp only [Ty.lifetimes]
     exact Finset.mem_union_right _ (List.mem_foldl_union_lifetimes hv _ hxv)
 
 /-- **The NORM crossing, both halves, by induction on the path.** -/
-theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ τc τp)
-    (hτp : τp.WellFormed D Δ) (hFT : FieldTypesSafe D Θ₀ a) {σ σ' : Value}
+theorem Ty.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ τc τp)
+    (hτp : τp.WellFormed D Δ) (hFT : FieldTypesSafe D Θ₀ a) {σ σ' : Ty}
     (hp : NormSafePath Θ₀ a τp τc σ σ') :
     σ.WellFormed D Δ → (∀ m, NormRecA D Δ Θ₀ a σ σ' m) ∧ NormRecB D Δ Θ₀ a σ σ' := by
   induction hp with
@@ -521,7 +549,7 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
   | here =>
       intro hwf
       have hcomp : Compat D (.mutBorrow (some a : Option Lifetime) τp τc)
-          (.mutBorrow (none : Option Lifetime) τp τc) := .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+          (.mutBorrow (none : Option Lifetime) τp τc) := .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl)
       have hB : NormRecB D Δ Θ₀ a (.mutBorrow (some a : Option Lifetime) τp τc) (.mutBorrow (none : Option Lifetime) τp τc) := by
         intro Θ Α inside hΘ hΑ hf
         obtain ⟨-, hfc⟩ := hf.mutBorrow_inv hD hwf
@@ -537,16 +565,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (Value.NormPath.here (S := NormTgtOK Θ₀ a) (R := fun β => ¬ NormBad Θ₀ a β)) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (Ty.NormPath.here (S := NormTgtOK Θ₀ a) (R := fun β => ¬ NormBad Θ₀ a β)) hwf hτp hΘ hτ
         | mutBorrow h0 h1 hge hp hc hwfp =>
-            simp only [Value.mutBorrow.injEq] at h0
+            simp only [Ty.mutBorrow.injEq] at h0
             obtain ⟨e0, rfl, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             have hb := hΘ.dead_of_tgt hge (fun x hx => hτ x (by
               subst hx
-              simp only [Value.lifetimes]
+              simp only [Ty.lifetimes]
               exact Finset.mem_union_left _ (Finset.mem_union_left _ mem_freeLifetimes_some)))
             exact .mutBorrow rfl rfl (.deadLe hb) hp
               (hc.retarget_alpha fun γ hγ => .inl (hΑ.filterLe_a hΘ γ hγ)) hwfp
@@ -568,12 +596,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @box σ₀ σ₀' hp₀ ih =>
       intro hwf
-      have hw₀ := Value.WellFormed.box_iff.mp hwf
+      have hw₀ := Ty.WellFormed.box_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.box hp₀).compat hwf
+      have hcomp := (Ty.NormPath.box hp₀).compat hwf
       have hB : NormRecB D Δ Θ₀ a (.box σ₀) (.box σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -589,12 +621,12 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.box hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.box hp₀) hwf hτp hΘ hτ
         | box h0 h1 hsub =>
             cases h0
             subst h1
             exact .box rfl rfl (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact subset_rfl)) hsub)
+              (hτ.sub (by simp only [Ty.lifetimes]; exact subset_rfl)) hsub)
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.norm_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -613,17 +645,21 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @mutBorrow β p σ₀ σ₀' hS hp₀ ih =>
       intro hwf
-      obtain ⟨-, -, hw₀, -⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+      obtain ⟨-, -, hw₀, -⟩ := Ty.WellFormed.mutBorrow_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.mutBorrow hS hp₀).compat hwf
+      have hcomp := (Ty.NormPath.mutBorrow hS hp₀).compat hwf
       have hB : NormRecB D Δ Θ₀ a (.mutBorrow β p σ₀) (.mutBorrow β p σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         obtain ⟨hsub, hfc⟩ := hf.mutBorrow_inv hD hwf
         exact .mutBorrow rfl
-          (ihA _ (Θ.kill β) ∅ p (Nat.lt_succ_self _) (hΘ.kill β) .empty hS
+          (ihA _ (Θ.killOpt β) ∅ p (Nat.lt_succ_self _) (hΘ.kill β) .empty hS
             (hsub.toTransFree hD hw₀)).toSubtype
           (ihB _ _ true hΘ (NormIdxOK.filterLe hΘ hΑ β) hfc)
       refine ⟨fun m => ?_, hB⟩
@@ -636,16 +672,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.mutBorrow hS hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.mutBorrow hS hp₀) hwf hτp hΘ hτ
         | mutBorrow h0 h1 hge hp' hc hwfp =>
-            simp only [Value.mutBorrow.injEq] at h0
+            simp only [Ty.mutBorrow.injEq] at h0
             obtain ⟨e0, rfl, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             exact .mutBorrow rfl rfl hge hp'
               (ihA _ Θ _ _ (Nat.lt_succ_self _) hΘ (NormIdxOK.filterLe hΘ hΑ _)
-                (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hc) hwfp
+                (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hc) hwfp
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.norm_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -664,12 +700,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @tuple τs i σ₀ σ₀' hget hp₀ ih =>
       intro hwf
-      have hw₀ := Value.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget)
+      have hw₀ := Ty.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget)
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.tuple hget hp₀).compat hwf
+      have hcomp := (Ty.NormPath.tuple hget hp₀).compat hwf
       have hi : i < τs.length := (List.getElem?_eq_some_iff.mp hget).1
       have e₀ : τs[i] = σ₀ := (List.getElem?_eq_some_iff.mp hget).2
       have hB : NormRecB D Δ Θ₀ a (.tuple τs) (.tuple (τs.set i σ₀')) := by
@@ -694,7 +734,7 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.tuple hget hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.tuple hget hp₀) hwf hτp hΘ hτ
         | @tuple _ _ _ _ _ τs' h0 h1 hlen hall =>
             cases h0
             subst h1
@@ -706,7 +746,7 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
               have h₁ := hall j hj'
               rw [e₀] at h₁
               exact ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub (by
-                simp only [Value.lifetimes]
+                simp only [Ty.lifetimes]
                 exact List.mem_foldl_union_lifetimes (List.getElem_mem _) _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hji)]
               exact hall j hj'
@@ -728,13 +768,17 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @cons T n τs υs k σ₀ σ₀' hget hp₀ ih =>
       intro hwf
-      obtain ⟨-, ⟨T_d, hT, hτd, hn, hlenυd, -⟩, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      obtain ⟨-, ⟨T_d, hT, hτd, hn, hlenυd, -⟩, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
       have hw₀ := hwfυs σ₀ (List.mem_of_getElem? hget)
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.cons hget hp₀).compat hwf
+      have hcomp := (Ty.NormPath.cons hget hp₀).compat hwf
       have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
       have e₀ : υs[k] = σ₀ := (List.getElem?_eq_some_iff.mp hget).2
       have hB : NormRecB D Δ Θ₀ a (.cons T n τs υs) (.cons T n τs (υs.set k σ₀')) := by
@@ -742,7 +786,7 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         have hh := hf.forgetHead hD hwf
         simp only [ForgetHead] at hh
         have hlenυ' : υs.length = (T_d.ctor n).fields.length := by
-          simpa [TypeDecl.fieldTypes, Constructor.types] using hlenυd.symm
+          simpa [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, Constructor.types] using hlenυd.symm
         refine .cons rfl hT hτd hn (by simpa using hlenυ') fun j hj => ?_
         have hj' : j < υs.length := by simpa using hj
         by_cases hjk : j = k
@@ -761,9 +805,9 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.cons hget hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.cons hget hp₀) hwf hτp hΘ hτ
         | cons h0 h1 hlenτ hc' hlenυ hall hw =>
-            simp only [Value.cons.injEq] at h0
+            simp only [Ty.cons.injEq] at h0
             obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
             subst h1
             rename_i τs' υs'
@@ -775,15 +819,15 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
               have h₁ := hall j hj'
               rw [e₀] at h₁
               exact ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub (by
-                simp only [Value.lifetimes]
+                simp only [Ty.lifetimes]
                 exact List.mem_foldl_union_lifetimes (List.getElem_mem _) _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
-        | consAdt h0 h1 hT' hlα hlenτ hcomp' hwτ hn' hex hτf hlenυ hall =>
-            simp only [Value.cons.injEq] at h0
+        | consAdt hlτ h0 h1 hT' hlα hlenτ hcomp' hwτ hn' hex hτf hlenυ hall =>
+            simp only [Ty.cons.injEq] at h0
             obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
             subst h1
-            refine .consAdt rfl rfl hT' hlα hlenτ hcomp' hwτ hn' hex hτf (by simpa using hlenυ)
+            refine .consAdt hlτ rfl rfl hT' hlα hlenτ hcomp' hwτ hn' hex hτf (by simpa using hlenυ)
               fun j hj => ?_
             have hj' : j < υs.length := by simpa using hj
             by_cases hjk : j = k
@@ -813,12 +857,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @mutLoan β σ₀ σ₀' hp₀ ih =>
       intro hwf
-      have hw₀ := (Value.WellFormed.mutLoan_iff.mp hwf).1
+      have hw₀ := (Ty.WellFormed.mutLoan_iff.mp hwf).1
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.mutLoan (β := β) hp₀).compat hwf
+      have hcomp := (Ty.NormPath.mutLoan (β := β) hp₀).compat hwf
       have hB : NormRecB D Δ Θ₀ a (.mutLoan β σ₀) (.mutLoan β σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -835,17 +883,17 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.mutLoan hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.mutLoan hp₀) hwf hτp hΘ hτ
         | mutLoan h0 h1 hle hsub =>
-            simp only [Value.mutLoan.injEq] at h0
+            simp only [Ty.mutLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             exact .mutLoan rfl rfl hle (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hsub)
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hsub)
         | mutLoanDeadLeft h0 h1 hd hsub =>
-            simp only [Value.mutLoan.injEq] at h0
+            simp only [Ty.mutLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -869,18 +917,24 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @shrLoan β σ₀ σ₀' hR hp₀ ih =>
       intro hwf
-      have hw₀ := (Value.WellFormed.shrLoan_iff.mp hwf).1
+      have hw₀ := (Ty.WellFormed.shrLoan_iff.mp hwf).1
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.shrLoan hR hp₀).compat hwf
+      have hcomp := (Ty.NormPath.shrLoan hR hp₀).compat hwf
       have hB : NormRecB D Δ Θ₀ a (.shrLoan β σ₀) (.shrLoan β σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
         simp only [ForgetHead, LftVar.toFree?_bind_free] at hh
         obtain ⟨hcond, hfc, -⟩ := hh
-        exact .shrLoan rfl (ihB Θ _ inside hΘ (hΑ.insert hR) hfc) hcond
+        exact .shrLoan rfl (by
+          have h := ihB Θ _ inside hΘ (hΑ.insert hR) hfc
+          rwa [Finset.insert_eq, Finset.union_comm] at h) hcond
       refine ⟨fun m => ?_, hB⟩
       induction m with
       | zero => intro _ _ _ hlt; omega
@@ -891,19 +945,19 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.shrLoan hR hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.shrLoan hR hp₀) hwf hτp hΘ hτ
         | shrLoan h0 h1 hle hsub =>
-            simp only [Value.shrLoan.injEq] at h0
+            simp only [Ty.shrLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
             subst e0' h1
             exact .shrLoan rfl rfl hle (ihA _ Θ _ _ (Nat.lt_succ_self _) hΘ
               (hΑ.insert (hτ.of_region (by
-                simp only [Value.lifetimes]; exact Finset.subset_union_left)))
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hsub)
+                simp only [Ty.lifetimes]; exact Finset.subset_union_left)))
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hsub)
         | shrLoanSubsumed h0 h1 hmem hle hsub =>
-            simp only [Value.shrLoan.injEq] at h0
+            simp only [Ty.shrLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -911,7 +965,7 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
             exact .shrLoanSubsumed rfl rfl hmem hle
               (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ hτ hsub)
         | shrLoanDeadLeft h0 h1 hd hsub =>
-            simp only [Value.shrLoan.injEq] at h0
+            simp only [Ty.shrLoan.injEq] at h0
             obtain ⟨e0, rfl⟩ := h0
             have e0' := congrArg LftVar.toFree? e0
             simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -935,12 +989,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @iteLeft s σ₀ σ₀' τ₁ hp₀ ih =>
       intro hwf
-      obtain ⟨-, hw₀, -⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨-, hw₀, -⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.iteLeft (s := s) (τ₁ := τ₁) hp₀).compat hwf
+      have hcomp := (Ty.NormPath.iteLeft (s := s) (τ₁ := τ₁) hp₀).compat hwf
       have hB : NormRecB D Δ Θ₀ a (.ifThenElse s σ₀ τ₁) (.ifThenElse s σ₀' τ₁) := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -956,13 +1014,13 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.iteLeft hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.iteLeft hp₀) hwf hτp hΘ hτ
         | ifThenElse h0 h1 hs0 hs1 =>
-            simp only [Value.ifThenElse.injEq] at h0
+            simp only [Ty.ifThenElse.injEq] at h0
             obtain ⟨rfl, rfl, rfl⟩ := h0
             subst h1
             exact .ifThenElse rfl rfl (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_left)) hs0) hs1
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_left)) hs0) hs1
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.norm_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -981,12 +1039,16 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
   | @iteRight s τ₀ σ₀ σ₀' hp₀ ih =>
       intro hwf
-      obtain ⟨-, -, hw₀⟩ := Value.WellFormed.ifThenElse_iff.mp hwf
+      obtain ⟨-, -, hw₀⟩ := Ty.WellFormed.ifThenElse_iff.mp hwf
       obtain ⟨ihA, ihB⟩ := ih hw₀
-      have hcomp := (Value.NormPath.iteRight (s := s) (τ₀ := τ₀) hp₀).compat hwf
+      have hcomp := (Ty.NormPath.iteRight (s := s) (τ₀ := τ₀) hp₀).compat hwf
       have hB : NormRecB D Δ Θ₀ a (.ifThenElse s τ₀ σ₀) (.ifThenElse s τ₀ σ₀') := by
         intro Θ Α inside hΘ hΑ hf
         have hh := hf.forgetHead hD hwf
@@ -1002,13 +1064,13 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         cases h with
         | refl he =>
             subst he
-            exact Value.NormPath.refl_case (.iteRight hp₀) hwf hτp hΘ hτ
+            exact Ty.NormPath.refl_case (.iteRight hp₀) hwf hτp hΘ hτ
         | ifThenElse h0 h1 hs0 hs1 =>
-            simp only [Value.ifThenElse.injEq] at h0
+            simp only [Ty.ifThenElse.injEq] at h0
             obtain ⟨rfl, rfl, rfl⟩ := h0
             subst h1
             exact .ifThenElse rfl rfl hs0 (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
-              (hτ.sub (by simp only [Value.lifetimes]; exact Finset.subset_union_right)) hs1)
+              (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hs1)
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.norm_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -1027,6 +1089,10 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
         | bot h0 h1 hf hc hw =>
             subst h0 h1
             exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
         | _ => simp only [reduceCtorEq] at *
 
 
@@ -1036,8 +1102,8 @@ theorem Value.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ 
     derivation reaches Subtype-Bot or Subtype-MutableLoan-RightForget). -/
 theorem SubtypeTF.normPath (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ τc τp)
     (hτp : τp.WellFormed D Δ)
-    {σ σ' : Value} (hp : NormSafePath Θ₀ a τp τc σ σ') (hwf : σ.WellFormed D Δ)
-    {Θ : LftCtx} {Α : LftSet} {τ : Value} (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α)
+    {σ σ' : Ty} (hp : NormSafePath Θ₀ a τp τc σ σ') (hwf : σ.WellFormed D Δ)
+    {Θ : LftCtx} {Α : LftSet} {τ : Ty} (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α)
     (hτ : NormTgtOK Θ₀ a τ) (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ :=
   (hp.crossing hD hfull hτp (fieldTypesSafe D Θ₀ a) hwf).1 (sizeOf τ + 1) Θ Α τ
     (Nat.lt_succ_self _) hΘ hΑ hτ h
@@ -1045,7 +1111,7 @@ theorem SubtypeTF.normPath (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ �
 /-- **The NORM crossing** (core form, at the empty index of a stored form, in `Θ₀` itself). -/
 theorem Subtype.normPath (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ τc τp)
     (hτp : τp.WellFormed D Δ)
-    {σ σ' τ : Value} (hp : NormSafePath Θ₀ a τp τc σ σ') (hwf : σ.WellFormed D Δ)
+    {σ σ' τ : Ty} (hp : NormSafePath Θ₀ a τp τc σ σ') (hwf : σ.WellFormed D Δ)
     (hτ : NormTgtOK Θ₀ a τ) (h : Subtype D Δ Θ₀ ∅ σ τ) : Subtype D Δ Θ₀ ∅ σ' τ :=
   (SubtypeTF.normPath hD hfull hτp hp hwf (CtxBelow.refl Θ₀) NormIdxOK.empty hτ
     (h.toTransFree hD hwf)).toSubtype
@@ -1053,7 +1119,7 @@ theorem Subtype.normPath (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ τc
 /-- **The ⊥ case** (R18.1): forgettability survives the NORM, given `M`'s full form. -/
 theorem Forgettable.normPath (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅ τc τp)
     (hτp : τp.WellFormed D Δ)
-    {σ σ' : Value} (hp : NormSafePath Θ₀ a τp τc σ σ') (hwf : σ.WellFormed D Δ)
+    {σ σ' : Ty} (hp : NormSafePath Θ₀ a τp τc σ σ') (hwf : σ.WellFormed D Δ)
     {Θ : LftCtx} {Α : LftSet} {inside : Bool} (hΘ : CtxBelow Θ₀ Θ) (hΑ : NormIdxOK Θ₀ a Α)
     (h : Forgettable D Δ Θ Α inside σ) : Forgettable D Δ Θ Α inside σ' :=
   (hp.crossing hD hfull hτp (fieldTypesSafe D Θ₀ a) hwf).2 Θ Α inside hΘ hΑ h

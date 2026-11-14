@@ -32,7 +32,7 @@ class is. -/
     taken as a hypothesis (`Env.HiddenPinned2W.real` until the KF flip). -/
 theorem Env.liveFull_headerful_absurd_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hL72 : Env.HiddenPinned2 Γ Ω)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hsubj : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω)

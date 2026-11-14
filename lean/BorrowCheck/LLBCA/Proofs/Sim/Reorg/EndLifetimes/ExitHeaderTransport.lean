@@ -33,16 +33,16 @@ theorem Path.not_below_of_prefix {π ρ : Path} {S : PathElems} (h : π = ρ ++ 
     at `π` (the `folded` constructor of `Env.BCHeaderAt` with `π_f = π`): the headers a write of a
     folded value at `π` may change. -/
 def Env.FoldedHeaderFrom (D : BC.DeclCtx) (Ω : Env) (π ρ : Path) (β : Option Lifetime)
-    (P C : BC.Value) : Prop :=
+    (P C : BC.Ty) : Prop :=
   ∃ (k : Nat) (R : BC.PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime))
-    (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (φ : Bool)
-    (v : Value) (T_d : BC.TypeDecl) (τf : BC.Value),
+    (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool)
+    (v : Value) (T_d : BC.TypeDecl) (τf : BC.Ty),
     ρ.pos = π.pos ∧ ρ.projs = π.projs ++ .field k :: R.toLLBCA ∧
     Ω.VisibleUpToFoldedInBinding π ∧
     EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ vs[k]? = some v ∧
     v.VisibleAlong R.toLLBCA ∧ D.HasTypeDecl T T_d ∧
-    (T_d.fieldTypes n αs τs (ηs.map some))[k]? = some τf ∧
-    BC.Value.StructAt τf R (.mutBorrow β P C)
+    (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τf ∧
+    BC.Ty.StructAt τf R (.mutBorrow β P C)
 
 /-- **BC headers across a write, at positions not strictly below it** (R27.11.2 item 2): a write
     of `nv` at `π` keeps the BC header of a position `ρ` not strictly below `π`, but for a folded
@@ -58,7 +58,7 @@ theorem Env.BCHeaderAt.of_write_core {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path}
     (hvis : ∀ ρ' v', Ω'.VisibleInBinding ρ' → (ρ' = π ∨ ∃ S : PathElems, S ≠ [] ∧ π = ρ' ++ S) →
       EnvRead Ω' ρ' v' → ∃ v, EnvRead Ω ρ' v ∧ v.toBC = v'.toBC)
     {ρ : Path} (hρ : ∀ (e : PathElem) (S : PathElems), ρ ≠ π ++ (e :: S))
-    {β : Option Lifetime} {P C : BC.Value} (h : Ω'.BCHeaderAt D ρ β P C) :
+    {β : Option Lifetime} {P C : BC.Ty} (h : Ω'.BCHeaderAt D ρ β P C) :
     Ω.BCHeaderAt D ρ β P C ∨ Env.FoldedHeaderFrom D Ω' π ρ β P C := by
   cases h with
   | visible hv hr' hto =>
@@ -149,7 +149,7 @@ theorem Env.BCHeaderAt.of_write {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {nv 
     (hvis : ∀ ρ' v', Ω'.VisibleInBinding ρ' → (ρ' = π ∨ ∃ S : PathElems, S ≠ [] ∧ π = ρ' ++ S) →
       EnvRead Ω' ρ' v' → ∃ v, EnvRead Ω ρ' v ∧ v.toBC = v'.toBC)
     {ρ : Path} (hρ : ∀ (e : PathElem) (S : PathElems), ρ ≠ π ++ (e :: S))
-    {β : Option Lifetime} {P C : BC.Value} (h : Ω'.BCHeaderAt D ρ β P C) :
+    {β : Option Lifetime} {P C : BC.Ty} (h : Ω'.BCHeaderAt D ρ β P C) :
     Ω.BCHeaderAt D ρ β P C := by
   rcases Env.BCHeaderAt.of_write_core hw hvis hρ h with h | ⟨_, _, _, _, _, _, _, _, _, _, _, _, _,
       -, -, -, hr, -⟩
@@ -159,7 +159,7 @@ theorem Env.BCHeaderAt.of_write {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {nv 
     exact absurd rfl (hnf _ _ _ _ _ _ _ _)
 
 /-- An activated reserved node is a header barrier, before and after its content is set. -/
-theorem Value.actStored_headerBarrier {u : Value} {τ : BC.Value} (h : u.actStored = some τ)
+theorem Value.actStored_headerBarrier {u : Value} {τ : BC.Ty} (h : u.actStored = some τ)
     (c' : Value) : u.HeaderBarrier ∧ (u.actSet c').HeaderBarrier := by
   cases u with
   | activatedResBorrow =>
@@ -241,7 +241,7 @@ theorem Env.visAbove_of_barrier {Ω : Env} {i : Nat} {b : BC.Binder} {root out K
     declared field types (`Env.FoldedHeaderFrom`). -/
 theorem Env.BCHeaderAt.of_write_below {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path} {old nv : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π nv Ω') (hs : old.SameFold nv)
-    {e : PathElem} {S : PathElems} {β : Option Lifetime} {P C : BC.Value}
+    {e : PathElem} {S : PathElems} {β : Option Lifetime} {P C : BC.Ty}
     (h : Ω'.BCHeaderAt D (π ++ (e :: S)) β P C) :
     Ω.BCHeaderAt D (π ++ (e :: S)) β P C ∨ Env.FoldedHeaderFrom D Ω' π (π ++ (e :: S)) β P C := by
   obtain ⟨b₀, r, out, hb, hb', hW⟩ := hw.binding_cases

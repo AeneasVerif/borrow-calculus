@@ -130,7 +130,7 @@ theorem Env.RetargetFacts.simInvariantOnNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     the source, its folded ancestors hiding a lifetime are ancestors of `π'`, and the live-form
     clause at `π'` is one at `π₀`. -/
 theorem Env.KeptFrom.of_env {Ω Ω' : Env} {π' π₀ : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {w : Value} (hpos : π₀.pos = π'.pos)
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {w : Value} (hpos : π₀.pos = π'.pos)
     (hb : ∃ b v v', Ω.bindings[π'.pos]? = some (b, v) ∧ Ω'.bindings[π'.pos]? = some (b, v'))
     (hr : EnvRead Ω π₀ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ Ω.VisiblePath π₀)
     (hw : w.toBC = τ_c) (hH : ∀ a, Ω.InsideFoldedHiding π₀ a → Ω'.InsideFoldedHiding π' a)
@@ -169,7 +169,7 @@ theorem Env.KeptFrom.of_env {Ω Ω' : Env} {π' π₀ : Path} {ℓ : LoanId} {α
 theorem EnvWrite.keptFrom_off {Ω Ω' : Env} {π q : Path} {nt : Value} (hw : EnvWrite Ω π nt Ω')
     (hq : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S))
     (hb : ∃ b v v', Ω.bindings[q.pos]? = some (b, v) ∧ Ω'.bindings[q.pos]? = some (b, v'))
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnv : ¬ Ω'.VisiblePath q) :
     Env.KeptFrom Ω Ω' q ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
   Env.KeptFrom.of_env rfl hb hr (fun h => hnv ((hw.visiblePath_iff q hq).mpr h)) rfl
@@ -190,7 +190,7 @@ theorem EnvWrite.keptFrom_below {Ω Ω' : Env} {π : Path} {old nt : Value}
     (hN : ∀ a, Ω'.InsideFoldedNotHiding (π ++ (e :: S)) a →
       Ω.InsideFoldedNotHiding (π ++ (e :: S)) a)
     (hb : ∃ b v v', Ω.bindings[π.pos]? = some (b, v) ∧ Ω'.bindings[π.pos]? = some (b, v'))
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω' (π ++ (e :: S)) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hinvis : ¬ Ω.VisiblePath (π ++ (e :: S))) :
     Env.KeptFrom Ω Ω' (π ++ (e :: S)) ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ := by
@@ -206,7 +206,7 @@ theorem EnvWrite.keptFrom_belowSameShape {Ω Ω' : Env} {π : Path} {old nt : Va
     (hr₀ : EnvRead Ω π old) (hw : EnvWrite Ω π nt Ω') (hs : old.SameShape nt) {e : PathElem}
     {S : PathElems}
     (hb : ∃ b v v', Ω.bindings[π.pos]? = some (b, v) ∧ Ω'.bindings[π.pos]? = some (b, v'))
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω' (π ++ (e :: S)) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hinvis : ¬ Ω.VisiblePath (π ++ (e :: S))) :
     Env.KeptFrom Ω Ω' (π ++ (e :: S)) ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
@@ -218,10 +218,10 @@ theorem EnvWrite.keptFrom_belowSameShape {Ω Ω' : Env} {π : Path} {old nt : Va
     borrow below the new `⊥` is the source's one `⊥` shallower, with its folded ancestors hiding a
     lifetime kept, and inside no folded value not hiding a lifetime
     (`EnvWrite.insertBot_back`). -/
-theorem EnvWrite.keptFrom_insertBot {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Value}
+theorem EnvWrite.keptFrom_insertBot {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Ty}
     (hr₀ : EnvRead Ω π c) (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') {T' : PathElems}
     (hb : ∃ b v v', Ω.bindings[π.pos]? = some (b, v) ∧ Ω'.bindings[π.pos]? = some (b, v'))
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hinvis : ¬ Ω.VisiblePath (π ++ T')) :
     Env.KeptFrom Ω Ω' (π ++ (PathElem.bot :: T')) ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
@@ -239,11 +239,11 @@ theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?) (C : PathElems → Prop)
     (hkept : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value), π'.pos = i → ¬ C π'.projs →
+      (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos = i → ¬ C π'.projs →
       Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
     (hres : Ω.curFrame.bindings.length ≤ i →
-      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
         (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
         EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
         α₀ ∉ Ω'.hidden.toFinset →
@@ -251,10 +251,10 @@ theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
         (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
           (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
               HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
         (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-          HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p)) ∧
-      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+          HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)) ∧
+      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
         π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
         EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
         ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
@@ -316,11 +316,11 @@ theorem Env.RetargetFacts.simInvariantKeptNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} 
     {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
     {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?) (C : PathElems → Prop)
     (hkept : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value), π'.pos = i → ¬ C π'.projs →
+      (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos = i → ¬ C π'.projs →
       Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
     (hres : Ω.curFrame.bindings.length ≤ i →
-      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
         (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
         EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
         α₀ ∉ Ω'.hidden.toFinset →
@@ -328,10 +328,10 @@ theorem Env.RetargetFacts.simInvariantKeptNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} 
         (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
           (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
               HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
         (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-          HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p)) ∧
-      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+          HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)) ∧
+      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
         π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
         EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
         ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
@@ -389,7 +389,7 @@ def Env.PassCrossedAt (Pw q : PathElems) : Prop := ∃ S, Pw = q ++ S
 /-- A path strictly below the field `e₀` of a folded value read at `Q` is invisible. -/
 theorem Env.not_visiblePath_below_folded {Ω : Env} {i : Nat} {x : String} {root : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) {Q : PathElems} {T : String} {n : Nat}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} (hK : Read root Q (.adt T n false αs τs vs ηs ζ φ))
     (e₀ : PathElem) (R : PathElems) : ¬ Ω.VisiblePath ⟨i, Q ++ e₀ :: R⟩ := by
   rintro ⟨y, v, hv, hvis⟩
@@ -422,10 +422,10 @@ theorem Env.update_keptFrom_pass {Ω : Env} {i : Nat} {x : String} {root out : V
     (hget : Ω.bindings[i]? = some (.named x, root)) {Pw : PathElems} {u' : Value}
     (hw : Write root Pw u' out) (Cb : PathElems → Prop)
     (hbelow : ∀ (e : PathElem) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value), ¬ Cb (Pw ++ e :: S) →
+      (τ_p_0 τ_p : BC.Ty) (w' : Value), ¬ Cb (Pw ++ e :: S) →
       EnvRead (Ω.update i out) ⟨i, Pw ++ e :: S⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       Env.KeptFrom Ω (Ω.update i out) ⟨i, Pw ++ e :: S⟩ ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩) :
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w' : Value), π'.pos = i → ¬ (Env.PassCrossedAt Pw π'.projs ∨ Cb π'.projs) →
       (Ω.update i out).OutsideCurFrame π' →
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
@@ -455,7 +455,7 @@ theorem Env.update_keptFrom_pass {Ω : Env} {i : Nat} {x : String} {root out : V
 
 /-- NORM's node keeps its shape: a mutable borrow whose current lifetime changes. -/
 theorem Value.SameShape.mutBorrowView (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) :
+    (τ_p_0 τ_p : BC.Ty) (w : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).SameShape (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   visible e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
@@ -491,18 +491,18 @@ theorem Env.RetargetFacts.passCrossed_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     {Ω : Env} {i : Nat} {x : String} {root out : Value}
     (h : Env.RetargetFacts D Δ Γ Ω (Ω.update i out)) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hget : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i)
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {P : PathElems} {u' f' : Value}
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
     (hwP : Write vs[k] P u' f')
     (hre : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k])
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (below : Bool) :
-    (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w' : Value), π'.pos = i →
       (Env.PassCrossedAt (Q ++ .field k :: P) π'.projs ∨
         (below = true ∧ ∃ e S, π'.projs = (Q ++ .field k :: P) ++ e :: S)) →
@@ -513,10 +513,10 @@ theorem Env.RetargetFacts.passCrossed_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       (α₀ ∉ Γ.frozen → (¬ (Ω.update i out).InsideFoldedHidingChain π' α₀) →
         (α = none ∨ (Ω.update i out).InsideFoldedNotHiding π' α₀ →
             HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) ∧
-          (α ≠ none → HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some α₀)) ∅ w' τ_p)) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some α₀)) ∅ w' τ_p)) ∧
       (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-        HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p)) ∧
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value), π'.pos = i →
+        HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)) ∧
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos = i →
       (Env.PassCrossedAt (Q ++ .field k :: P) π'.projs ∨
         (below = true ∧ ∃ e S, π'.projs = (Q ++ .field k :: P) ++ e :: S)) →
       (Ω.update i out).OutsideCurFrame π' →
@@ -610,16 +610,18 @@ theorem Env.SimInvariantCore.updateCur_retarget {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- **WRAP at a binding of the current frame, retarget data** (R6.2, R10.4): a depth wrap below
     folded values (`Env.WrapStepAtDepthF`) is a Reorg-Subtype keeping the BC view and the anchor
-    pairs, with `Env.RetargetFacts` from the FKS-free part of the source. -/
+    pairs, with `Env.RetargetFacts` from the FKS-free part of the source, given that the wrap path
+    crosses no dead mutable borrow of the declared field type (`Env.WrapStepPathLive`). -/
 theorem Env.WrapStepAtDepthF.retargetFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.WrapStepAtDepthF D Δ Γ Ω Ω')
+    (hlive : Env.WrapStepPathLive D Γ Ω Ω')
     (hcur : ∀ i x root out, Ω.bindings[i]? = some (.named x, root) → Ω' = Ω.update i out →
       i < Ω.curFrame.bindings.length) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RetargetFacts D Δ Γ Ω Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg
     (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive)
-    hinv.borrowDepAcyclic hinv.closedCycles
+    hinv.borrowDepAcyclic hinv.closedCycles hlive
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
     hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hΩ'⟩ := h
   have hi := hcur i x root out hget hΩ'
@@ -630,21 +632,23 @@ theorem Env.WrapStepAtDepthF.retargetFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hwK.toBC_congr hrK htoK) (Write.resKept_wrapAtDepth hk hrK hwK hrc hwP), hto, ha⟩
 
 /-- **WRAP keeps the FKS-free part of `sim_inv`** (R10.4, core part): a depth wrap below folded
-    values (`Env.WrapStepAtDepthF`) at a binding of the current frame. -/
+    values (`Env.WrapStepAtDepthF`) at a binding of the current frame, given
+    `Env.WrapStepPathLive`. -/
 theorem Env.WrapStepAtDepthF.simInvariantCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.WrapStepAtDepthF D Δ Γ Ω Ω')
+    (hlive : Env.WrapStepPathLive D Γ Ω Ω')
     (hcur : ∀ i x root out, Ω.bindings[i]? = some (.named x, root) → Ω' = Ω.update i out →
       i < Ω.curFrame.bindings.length) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantCore D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
-  obtain ⟨hr, hf, hto, ha⟩ := h.retargetFacts hinv hcur
+  obtain ⟨hr, hf, hto, ha⟩ := h.retargetFacts hinv hlive hcur
   exact ⟨hr, hf.simInvariantCore hinv, hto, hf.hidden, ha⟩
 
 /-- A NORM inside the field `k` of a folded value read at `Q` keeps the unreserved loans. -/
 theorem Write.resKept_normAtDepth {root out f' w : Value} {Q P : PathElems} {T : String}
-    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (hk : k < vs.length)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
@@ -674,7 +678,7 @@ theorem Value.walkShape_box (w w' : Value) : (Value.box w).WalkShape (.box w') w
 
 /-- Mutable borrows keep their walk shape. -/
 theorem Value.walkShape_mutBorrow (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w w' : Value) :
+    (τ_p_0 τ_p : BC.Ty) (w w' : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WalkShape (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
   source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
@@ -704,7 +708,7 @@ theorem Value.walkShape_tuple {vs : List Value} {i : Nat} (hi : i < vs.length) (
   init := rfl
 
 /-- Constructed ADT values keep their walk shape across a field update. -/
-theorem Value.walkShape_adt {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value}
+theorem Value.walkShape_adt {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {i : Nat}
     (hi : i < vs.length) (u : Value) :
     (Value.adt T n true h τs vs ηs ζ φ).WalkShape (.adt T n true h τs (vs.set i u) ηs ζ φ) where
@@ -731,7 +735,7 @@ theorem Value.childAt_box_eq {w c : Value} {e : PathElem}
   | _ => simp [Value.childAt] at h
 
 theorem Value.childAt_mutBorrow_eq {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w c : Value} {e : PathElem}
+    {τ_p_0 τ_p : BC.Ty} {w c : Value} {e : PathElem}
     (h : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).childAt e = some c) : e = .deref ∧ c = w := by
   cases e with
   | deref => simp only [Value.childAt, Option.some.injEq] at h; exact ⟨rfl, h.symm⟩
@@ -976,8 +980,8 @@ theorem Value.walkShape_shrLoan (vis : Bool) (ℓ : LoanId) (α : Option Lifetim
 
 /-- Reserved loans (`res = true`) keep their walk shape. -/
 theorem Value.walkShape_resLoan (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p : BC.Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value)
-    (τs : List BC.Value) (w w' : Value) :
+    (τ_p : BC.Ty) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty)
+    (τs : List BC.Ty) (w w' : Value) :
     (Value.resLoan true ℓ α₀ α τ_p w vis β₀ β τ_f τs).WalkShape
       (.resLoan true ℓ α₀ α τ_p w' vis β₀ β τ_f τs) where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
@@ -989,7 +993,7 @@ theorem Value.walkShape_resLoan (ℓ : LoanId) (α₀ : Lifetime) (α : Option L
   init := rfl
 
 /-- Conditionals keep their walk shape. -/
-theorem Value.walkShape_ifThenElse (s : SymbolId) (b : Bool) (τ_i_0 τ : BC.Value)
+theorem Value.walkShape_ifThenElse (s : SymbolicId) (b : Bool) (τ_i_0 τ : BC.Ty)
     (w w' : Value) :
     (Value.ifThenElse s b w τ_i_0 τ).WalkShape (.ifThenElse s b w' τ_i_0 τ) where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
@@ -1001,8 +1005,8 @@ theorem Value.walkShape_ifThenElse (s : SymbolId) (b : Bool) (τ_i_0 τ : BC.Val
   init := rfl
 
 /-- Activated reserved borrows keep their walk shape. -/
-theorem Value.walkShape_activatedResBorrow (α : Option Lifetime) (τ_p : BC.Value)
-    (β : Option Lifetime) (τ_f : BC.Value) (w w' : Value) :
+theorem Value.walkShape_activatedResBorrow (α : Option Lifetime) (τ_p : BC.Ty)
+    (β : Option Lifetime) (τ_f : BC.Ty) (w w' : Value) :
     (Value.activatedResBorrow α τ_p β τ_f w).WalkShape (.activatedResBorrow α τ_p β τ_f w') where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
   source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
@@ -1013,8 +1017,8 @@ theorem Value.walkShape_activatedResBorrow (α : Option Lifetime) (τ_p : BC.Val
   init := rfl
 
 /-- Activated reserved loans keep their walk shape. -/
-theorem Value.walkShape_activatedResLoan (α : Option Lifetime) (τ_p τ_c : BC.Value)
-    (β : Option Lifetime) (τ_f : BC.Value) (w w' : Value) :
+theorem Value.walkShape_activatedResLoan (α : Option Lifetime) (τ_p τ_c : BC.Ty)
+    (β : Option Lifetime) (τ_f : BC.Ty) (w w' : Value) :
     (Value.activatedResLoan α τ_p τ_c β τ_f w).WalkShape
       (.activatedResLoan α τ_p τ_c β τ_f w') where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
@@ -1367,7 +1371,7 @@ theorem Value.walkTree_writeAt_spine {c nv : Value} {act : Bool}
 
 /-- **The walk of a wrap at depth crosses only its spine and the wrapped node** (the wrap
     instance of `Value.walkTree_writeAt_crossed`). -/
-theorem Value.walkTree_wrapAt_crossed (τ_b : BC.Value) (P : PathElems) {v c v' : Value}
+theorem Value.walkTree_wrapAt_crossed (τ_b : BC.Ty) (P : PathElems) {v c v' : Value}
     (hP : v.StructAlong P) (hr : Read v P c) (hw : Write v P (.bot (some c) τ_b) v') :
     Nonempty {t : Value.WalkTree v v' // t.WrapGood P} :=
   Value.walkTree_writeAt_crossed ⟨⟨.wrapBot τ_b (.same _), fun P' x hcr hx => by
@@ -1375,18 +1379,20 @@ theorem Value.walkTree_wrapAt_crossed (τ_b : BC.Value) (P : PathElems) {v c v' 
     | wrapBot hcr' => exact Value.WalkTree.wrapGood_same P' x hcr' hx
     | wrapBotSelf => exact .inr rfl⟩⟩ P hP hr hw
 
-/-- **Outer WRAP, retarget data** (`reports/bc3-hcs-design-v17.md` R6.2, R10.4, any frame): a depth
+/-- **Outer WRAP, retarget data, given the field retyping** (`reports/bc3-hcs-design-v17.md` R6.2,
+    R10.4, any frame): a depth
     wrap below folded values (`Env.WrapStepAtDepthF`, its data given explicitly) at a named binding
     of any frame, outer frames included, is a Reorg-Subtype keeping the BC view and the anchor
     pairs, with `Env.RetargetFacts` from the FKS-free part of the source. `outer_revealed_covered`
     is carried by `Env.OuterRevealedCovered.walk` along the wrap's walk, whose crossed nodes other
     than the wrapped node `c` have no hard initial lifetime (`Value.walkTree_wrapAt_crossed`); for
-    `c` itself P37 (b) is the hypothesis `hP37`. -/
-theorem Env.RetargetFacts.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    `c` itself P37 (b) is the hypothesis `hP37`. The retyping of the wrapped field against its
+    declared type at the folded value's index is the premise `hrt`. -/
+theorem Env.RetargetFacts.wrapAtDepthF_outerRt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Value} {f' : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b : BC.Ty} {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
@@ -1395,26 +1401,24 @@ theorem Env.RetargetFacts.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
-    (hbot : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P)
-          (.bot A) ∧
-        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
-    (hcA : BC.Compat D A (.bot τ_b))
+    (hrt : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] →
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P))
     (hforg : Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c)
-    (hcomp : CompatType D c τ_b) (hτb : BC.Value.WellFormed D Δ.toBC τ_b)
+    (hcomp : CompatType D c τ_b) (hτb : BC.Ty.WellFormed D Δ.toBC τ_b)
     (hP37 : vs[k].ForgetFreeAlong P → ∀ a ∈ c.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.RetargetFacts D Δ Γ Ω (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).anchors = Ω.anchors := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have h : Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) :=
-    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ, hrK,
-      hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, rfl⟩
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := Env.wrapAtDepthF_reorg hwf hinv.borrowDepAcyclic
+    hinv.closedCycles hk hget hQ hrK hwK hwfK hP hrc hwP hcwf hforg hcomp hτb hrt
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
@@ -1438,13 +1442,20 @@ theorem Env.RetargetFacts.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_wrapAtDepth hk hrK hwK hrc hwP) horc, hto, ha⟩
 
-/-- **Outer WRAP keeps `sim_inv`** (`reports/bc3-hcs-design-v17.md` R6.2, any frame):
-    `Env.RetargetFacts.wrapAtDepthF_outer` with the full FKS wrapper. -/
-theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Value} {f' : Value}
+/-- **Outer WRAP, retarget data** (`reports/bc3-hcs-design-v17.md` R6.2, R10.4, any frame): a depth
+    wrap below folded values (`Env.WrapStepAtDepthF`, its data given explicitly) at a named binding
+    of any frame, outer frames included, is a Reorg-Subtype keeping the BC view and the anchor
+    pairs, with `Env.RetargetFacts` from the FKS-free part of the source. `outer_revealed_covered`
+    is carried by `Env.OuterRevealedCovered.walk` along the wrap's walk, whose crossed nodes other
+    than the wrapped node `c` have no hard initial lifetime (`Value.walkTree_wrapAt_crossed`); for
+    `c` itself P37 (b) is the hypothesis `hP37`. The field retyping (`BC.Subtype.replace_botAt`)
+    needs the wrap path to cross no dead mutable borrow of the declared field type in its context
+    (`hlive`). -/
+theorem Env.RetargetFacts.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Ty} {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
@@ -1454,21 +1465,66 @@ theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hbot : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
           (.bot A) ∧
-        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hlive : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.PathLive ((Env.hctx Γ Ω).killOpt ζ) (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+          (PathElems.toBCBB P))
     (hcA : BC.Compat D A (.bot τ_b))
     (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P))
     (hforg : Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c)
-    (hcomp : CompatType D c τ_b) (hτb : BC.Value.WellFormed D Δ.toBC τ_b)
+    (hcomp : CompatType D c τ_b) (hτb : BC.Ty.WellFormed D Δ.toBC τ_b)
+    (hP37 : vs[k].ForgetFreeAlong P → ∀ a ∈ c.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
+    Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.RetargetFacts D Δ Γ Ω (Ω.update i out) ∧
+      (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).anchors = Ω.anchors := by
+  have hD : D.WellFormed := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.declsWf
+  refine Env.RetargetFacts.wrapAtDepthF_outerRt hinv hk hget hQ hrK hwK hwfK hP hrc hwP ?_ hcwf
+    hforg hcomp hτb hP37
+  intro T_d hT hk' htf
+  obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
+  have hl := hlive T_d hT hk'
+  rw [PathElems.toBCBB_eq_toBCS] at hl
+  exact BC.Subtype.replace_botAt hD htf (((hwfK.foldedField hk).1.weak hD).toBCWF) hwfτ
+    (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct P hP hrc hwP) hst hcA hl
+
+/-- **Outer WRAP keeps `sim_inv`, given the field retyping** (`hrt`):
+    `Env.RetargetFacts.wrapAtDepthF_outerRt` with the full FKS wrapper. -/
+theorem Env.SimInvariant.wrapAtDepthF_outerRt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b : BC.Ty} {f' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
+    (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hrt : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] →
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P))
+    (hforg : Forgettable D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c)
+    (hcomp : CompatType D c τ_b) (hτb : BC.Ty.WellFormed D Δ.toBC τ_b)
     (hP37 : vs[k].ForgetFreeAlong P → ∀ a ∈ c.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).hidden = Ω.hidden ∧
       (Ω.update i out).anchors = Ω.anchors := by
-  obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outer hinv.toCore hk hget hQ hrK hwK hwfK hP hrc hwP hbot hcA hcwf hforg hcomp hτb hP37
+  obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outerRt hinv.toCore hk hget hQ hrK hwK hwfK hP hrc hwP
+    hrt hcwf hforg hcomp hτb hP37
   /- the write path `Q ++ .field k :: P` (`reports/bc3-w1-r3.md` task 2′): the borrows off it
      and below the new `⊥` are kept; the residue is at the crossed positions -/
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -1478,8 +1534,6 @@ theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.bot (some c) τ_b) (Ω.update i out) :=
     .base hl hwAll rfl
-  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   refine ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
     (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
       (false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S))
@@ -1487,7 +1541,7 @@ theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (fun q => false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
       fun e S _ _ _ _ _ _ _ hrd => ?_)
     (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP
-      (Env.wrapAtDepth_fieldRecheck hwfΩ.declsWf hk hwfK hP hrc hwP hbot hcA) false),
+      (fun T_d hT hk' => hrt T_d hT hk' ((hwfK.foldedField hk).2 T_d hT hk').2) false),
     hto, hf.hidden, ha⟩
   obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hu hew.read_written
@@ -1503,13 +1557,13 @@ theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       simpa only [List.append_assoc, List.cons_append] using hn
   | var | deref | loan | cycle | field _ | ifThenElse => simp [Value.childAt] at hd
 
-/-- **Outer WRAP keeps the FKS-free part of `sim_inv`** (R10.4, core part of
-    `Env.SimInvariant.wrapAtDepthF_outer`). -/
-theorem Env.SimInvariantCore.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Value} {f' : Value}
+/-- **Outer WRAP keeps `sim_inv`** (`reports/bc3-hcs-design-v17.md` R6.2, any frame):
+    `Env.RetargetFacts.wrapAtDepthF_outer` with the full FKS wrapper. -/
+theorem Env.SimInvariant.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Ty} {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
@@ -1519,26 +1573,75 @@ theorem Env.SimInvariantCore.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hbot : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
           (.bot A) ∧
-        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hlive : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.PathLive ((Env.hctx Γ Ω).killOpt ζ) (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+          (PathElems.toBCBB P))
     (hcA : BC.Compat D A (.bot τ_b))
     (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P))
     (hforg : Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c)
-    (hcomp : CompatType D c τ_b) (hτb : BC.Value.WellFormed D Δ.toBC τ_b)
+    (hcomp : CompatType D c τ_b) (hτb : BC.Ty.WellFormed D Δ.toBC τ_b)
+    (hP37 : vs[k].ForgetFreeAlong P → ∀ a ∈ c.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
+    Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
+      (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).hidden = Ω.hidden ∧
+      (Ω.update i out).anchors = Ω.anchors := by
+  have hD : D.WellFormed := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.declsWf
+  refine Env.SimInvariant.wrapAtDepthF_outerRt hinv hk hget hQ hrK hwK hwfK hP hrc hwP ?_ hcwf
+    hforg hcomp hτb hP37
+  intro T_d hT hk' htf
+  obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
+  have hl := hlive T_d hT hk'
+  rw [PathElems.toBCBB_eq_toBCS] at hl
+  exact BC.Subtype.replace_botAt hD htf (((hwfK.foldedField hk).1.weak hD).toBCWF) hwfτ
+    (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct P hP hrc hwP) hst hcA hl
+
+/-- **Outer WRAP keeps the FKS-free part of `sim_inv`** (R10.4, core part of
+    `Env.SimInvariant.wrapAtDepthF_outer`). -/
+theorem Env.SimInvariantCore.wrapAtDepthF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {c : Value} {τ_b A : BC.Ty} {f' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
+    (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hbot : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+          (.bot A) ∧
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hlive : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.PathLive ((Env.hctx Γ Ω).killOpt ζ) (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+          (PathElems.toBCBB P))
+    (hcA : BC.Compat D A (.bot τ_b))
+    (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P))
+    (hforg : Forgettable D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c)
+    (hcomp : CompatType D c τ_b) (hτb : BC.Ty.WellFormed D Δ.toBC τ_b)
     (hP37 : vs[k].ForgetFreeAlong P → ∀ a ∈ c.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariantCore D Δ Γ (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).hidden = Ω.hidden ∧
       (Ω.update i out).anchors = Ω.anchors := by
-  obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outer hinv hk hget hQ hrK hwK hwfK hP hrc hwP hbot hcA hcwf hforg hcomp hτb hP37
+  obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outer hinv hk hget hQ hrK hwK hwfK hP hrc hwP hbot hlive hcA hcwf hforg hcomp hτb hP37
   exact ⟨hr, hf.simInvariantCore hinv, hto, hf.hidden, ha⟩
 
 /-- Mutable borrows keep their walk shape across a change of the current lifetime. -/
 theorem Value.walkShape_mutBorrow_view (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) :
+    (τ_p_0 τ_p : BC.Ty) (w : Value) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WalkShape (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) where
   child e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt]
   source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
@@ -1551,7 +1654,7 @@ theorem Value.walkShape_mutBorrow_view (ℓ : LoanId) (α₀ : Lifetime) (α β 
 /-- The walk of NORM's leaf: the borrow node is crossed (it has no hard initial lifetime), its
     content is kept. -/
 theorem Value.walkTree_norm (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) :
+    (τ_p_0 τ_p : BC.Ty) (w : Value) :
     Nonempty {t : Value.WalkTree (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
       (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) // t.WrapGood []} := by
   refine ⟨⟨.node (Value.walkShape_mutBorrow_view ℓ α₀ α none τ_p_0 τ_p w)

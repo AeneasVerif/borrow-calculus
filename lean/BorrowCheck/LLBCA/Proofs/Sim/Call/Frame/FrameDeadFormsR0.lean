@@ -41,7 +41,7 @@ theorem Env.prot_subset_frz_freeze (Γ : LftCtx) (Ω : Env) :
     pinnable for its `α₀`, with `α₀` live or hidden, has `α₀` frozen or in `frz` in the callee
     context `Γ.freeze`. -/
 theorem Env.entry_escape_of_L72 {Γ : LftCtx} {Ω : Env} (hL : Env.HiddenPinned2 Γ Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hp : Ω.PinnablePath α₀ π)
     (hα : α₀ ∈ Γ.live ∨ α₀ ∈ Ω.hidden) :
     α₀ ∈ Γ.freeze.frozen ∪ Env.frz Γ.freeze Ω := by
@@ -69,7 +69,7 @@ theorem Env.prot_rename (σ : Equiv.Perm Lifetime) (Γ : LftCtx) (Ω : Env) :
     reveals use a permutation fixing `lifetimes(Γ)`, so `σ(Γ) = Γ`
     there (`BC.LftCtx.substLifetimes_eq_self`). -/
 theorem HasType.rename {Δ : TyVarCtx} (σ : Equiv.Perm Lifetime) {Γ : LftCtx} {Ω : Env}
-    {w : Value} {τ : BC.Value} (h : HasType D Δ (Env.hctx Γ Ω) ∅ w τ) :
+    {w : Value} {τ : BC.Ty} (h : HasType D Δ (Env.hctx Γ Ω) ∅ w τ) :
     HasType D Δ (Env.hctx (Γ.substLifetimes σ) (Ω.substLifetimes σ)) ∅ (w.substLifetimes σ)
       (τ.substLifetimes σ) := by
   have hs := HasType.renameLifetimes σ h
@@ -79,7 +79,7 @@ theorem HasType.rename {Δ : TyVarCtx} (σ : Equiv.Perm Lifetime) {Γ : LftCtx} 
 /-- `HasType.rename` for a permutation fixing `lifetimes(Γ)` (the reveal normalization of
     `reveal_normalize`): the context `Γ` is unchanged. -/
 theorem HasType.rename_fixing {Δ : TyVarCtx} (σ : Equiv.Perm Lifetime) {Γ : LftCtx} {Ω : Env}
-    (hfix : ∀ a ∈ Γ.lifetimes, σ a = a) {w : Value} {τ : BC.Value}
+    (hfix : ∀ a ∈ Γ.lifetimes, σ a = a) {w : Value} {τ : BC.Ty}
     (h : HasType D Δ (Env.hctx Γ Ω) ∅ w τ) :
     HasType D Δ (Env.hctx Γ (Ω.substLifetimes σ)) ∅ (w.substLifetimes σ) (τ.substLifetimes σ) := by
   have h' := HasType.rename σ h
@@ -97,7 +97,7 @@ theorem Env.mem_frozen_frz_rename (σ : Equiv.Perm Lifetime) {Γ : LftCtx} {Ω :
 /-- The outer-frame conclusion (form, or frozen escape) of one subject is equivariant along a
     permutation (`DeadFormsOuter.rename`, per subject). -/
 theorem Env.outerForm_rename {Δ : TyVarCtx} (σ : Equiv.Perm Lifetime) {Γ : LftCtx} {Ω : Env}
-    {α₀ : Lifetime} {w : Value} {τ_p : BC.Value}
+    {α₀ : Lifetime} {w : Value} {τ_p : BC.Ty}
     (h : HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨ α₀ ∈ Γ.frozen ∪ Env.frz Γ Ω) :
     HasType D Δ (Env.hctx (Γ.substLifetimes σ) (Ω.substLifetimes σ)) ∅ (w.substLifetimes σ)
         (τ_p.substLifetimes σ) ∨
@@ -110,7 +110,7 @@ theorem Env.outerForm_rename {Δ : TyVarCtx} (σ : Equiv.Perm Lifetime) {Γ : Lf
 /-- A subtyped value sequence only carries mutable borrows of its source (same loan, initial
     lifetime and initial promise). -/
 theorem subtypedValSequence.mutBorrowInitOrigin {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} :
-    ∀ {Λ : Finset LoanId} {v v_f : Value} {τs : List BC.Value},
+    ∀ {Λ : Finset LoanId} {v v_f : Value} {τs : List BC.Ty},
       subtypedValSequence D Δ Γ Α Λ v τs v_f → v.MutBorrowInitOrigin v_f
   | _, _, _, [], h => by
       subst h
@@ -126,14 +126,14 @@ theorem subtypedValSequence.mutBorrowInitOrigin {Δ : TyVarCtx} {Γ : LftCtx} {�
     lifetime and initial promise. Read-path bookkeeping only (dead or live view). -/
 theorem Env.pmbKill_read {Δ : TyVarCtx} {Γ : LftCtx} {Α_l : BC.LftSet} {Λ : Finset LoanId}
     {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {ℓ_b : LoanId} {α_b : Lifetime} {β : Option Lifetime}
-    {σ_p_0 σ_p σ_c : BC.Value} {v_c v_f : Value} {τs : List BC.Value} {vis_l : Bool}
+    {σ_p_0 σ_p σ_c : BC.Ty} {v_c v_f : Value} {τs : List BC.Ty} {vis_l : Bool}
     {α'_l : Option Lifetime}
     (hpmb : EnvRead Ω π_b (.pinnedMutBorrow ℓ_b α_b β σ_p_0 σ_p σ_c v_c))
     (hseq : subtypedValSequence D Δ Γ Α_l Λ v_c τs v_f)
     (hw : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω')
-    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω' ⟨π_l.pos, π_l.projs ++ P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    ∃ (P₀ : PathElems) (α₁ : Option Lifetime) (τ₁ : BC.Value) (w₁ : Value),
+    ∃ (P₀ : PathElems) (α₁ : Option Lifetime) (τ₁ : BC.Ty) (w₁ : Value),
       Read v_c P₀ (.mutBorrow ℓ α₀ α₁ τ_p_0 τ₁ w₁) ∧
       EnvRead Ω ⟨π_b.pos, π_b.projs ++ PathElem.deref :: P₀⟩ (.mutBorrow ℓ α₀ α₁ τ_p_0 τ₁ w₁) := by
   have hw' : EnvWrite Ω₁ ⟨π_l.pos, π_l.projs⟩ (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω' :=

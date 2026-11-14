@@ -171,10 +171,10 @@ theorem wrapper_envRel {D : BC.DeclCtx} (n : Nat) :
         .base rfl (by simp [wrapperState, wrapperBlockValue, PL.Heap.lookup, PL.Heap.update])
           (.empty rfl rfl)
       have hcompat : (PL.Value.bot (.lit (.int .u32))).Compatible D (.lit (.int .u32)) :=
-        ⟨.lit (.int .u32), by simp [PL.Value.HasLayout, PL.Value.layout], .refl rfl⟩
+        ⟨.lit (.int .u32), by simp [PL.Value.HasLayout, PL.Value.layout], .refl⟩
       have hlayout : LayoutCompat D (.bot (.lit (.int .u32))) (.bot (.lit (.int .u32))) :=
         ⟨.lit (.int .u32), .lit (.int .u32), by simp [PL.Value.layout], by simp [LLBC.Value.layout],
-          .refl rfl⟩
+          .refl⟩
       exact .binder (Ω_r := LLBC.Env.empty) rfl rfl rfl hread
         (.bottom rfl rfl hcompat hlayout) (.empty rfl rfl rfl)
 

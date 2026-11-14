@@ -26,10 +26,12 @@ def Value.rlTrueCount : Value → Nat
   | .mutBorrow _ _ _ _ _ v | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
-  | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _ => v.rlTrueCount
+  | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.rlTrueCount
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.rlTrueCount vs
-  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan .. | .shrBorrow ..
-  | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => 0
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
+  | .fnPtr .. => 0
 
 def Values.rlTrueCount : List Value → Nat
   | [] => 0
@@ -123,7 +125,7 @@ theorem Write.rlTrueCount_add {v nv v' : Value} {P : PathElems} (hw : Write v P 
       have := ih hrc
       simp only [Value.rlTrueCount]
       omega
-  | bot hv hP hout _ ih =>
+  | bot hv hP hout _ ih | deadMutBorrow hv hP hout _ ih | deadShrBorrow hv hP hout _ ih =>
       intro old hr
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
@@ -297,7 +299,7 @@ theorem Env.DemoteStepAtDepthF.rlTrueCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {
 
 /-- **A pin keeps the count** (the pinned borrow has the children of the borrow it pins). -/
 theorem EnvWrite.rlTrueCount_pin {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω') :
     Ω'.rlTrueCount = Ω.rlTrueCount := by
   have := EnvWrite.rlTrueCount_add hr hw
@@ -305,7 +307,7 @@ theorem EnvWrite.rlTrueCount_pin {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α�
   omega
 
 /-- **A wrap keeps the count** (`⊥(some n)` counts `n`). -/
-theorem EnvWrite.rlTrueCount_wrap {Ω Ω' : Env} {π : Path} {n : Value} {τ_b : BC.Value}
+theorem EnvWrite.rlTrueCount_wrap {Ω Ω' : Env} {π : Path} {n : Value} {τ_b : BC.Ty}
     (hr : EnvRead Ω π n) (hw : EnvWrite Ω π (.bot (some n) τ_b) Ω') :
     Ω'.rlTrueCount = Ω.rlTrueCount := by
   have := EnvWrite.rlTrueCount_add hr hw

@@ -35,7 +35,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.nodeWrite {D : BC.DeclCt
     (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ∃ α₁, u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w)
     (hview : ∀ (k : Nat) (ℓ : LoanId) (α₀ : Lifetime) (α α₁ : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w → (∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
       (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α₁ = some a ∧ a ∈ L k ∧ a ∉ Φ k) :
     Env.TrackedUncrossable D L Φ (Ω.update i out) := by
@@ -46,7 +46,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.nodeWrite {D : BC.DeclCt
     view is read by neither), and the new view is not tracked. -/
 theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.mbNone {D : BC.DeclCtx} {L Φ : Nat → Finset Lifetime}
     {Ω : Env} {i : Nat} {b : BC.Binder} {root out : Value} {R : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hP3 : Env.TrackedUncrossable D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hr : Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hw : Write root R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out) :
@@ -77,7 +77,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.mbNone {D : BC.DeclCtx} 
 /-- P3 across a re-choice of an activated reserved loan's future type (ActLOWER). -/
 theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.arlFuture {D : BC.DeclCtx} {L Φ : Nat → Finset Lifetime}
     {Ω : Env} {i : Nat} {b : BC.Binder} {root out : Value} {R : PathElems}
-    {a : Option Lifetime} {τ_p τ_c : BC.Value} {β : Option Lifetime} {τ_f τ'_f : BC.Value}
+    {a : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime} {τ_f τ'_f : BC.Ty}
     {c : Value} (hP3 : Env.TrackedUncrossable D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hr : Read root R (.activatedResLoan a τ_p τ_c β τ_f c))
     (hw : Write root R (.activatedResLoan a τ_p τ_c β τ'_f c) out) :
@@ -99,8 +99,8 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.arlFuture {D : BC.DeclCt
     folded spine. -/
 theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.demote {D : BC.DeclCtx} {L Φ : Nat → Finset Lifetime}
     {Ω : Env} {i : Nat} {b : BC.Binder} {root out : Value} {R : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool}
-    {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value} {τs_f : List BC.Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool}
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Ty} {τs_f : List BC.Ty}
     (hP3 : Env.TrackedUncrossable D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hr : Read root R (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_f))
     (hw : Write root R (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) out) :
@@ -117,7 +117,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.demote {D : BC.DeclCtx} 
 
 /-- The full-path read and write of a field rewrite inside a folded value. -/
 theorem Env.fieldWrite_full {root out : Value} {Q P : PathElems} {T : String} {n : Nat}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {u x f' : Value}
     (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false h τs (vs.set k f') ηs ζ φ) out)
@@ -338,7 +338,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.outerFormsF_thaw {D : BC.DeclC
   have hdo : Env.DeadFormsOuter D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using h.deadFormsOuter
   have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using h.hiddenWf
-  have hth : BC.Ctx.Le Γ Γ.thaw := ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
+  have hth : BC.Ctx.Le Γ Γ.thaw := ⟨fun _ hc => .assum hc, fun _ hx => .dead rfl hx⟩
   exact hdo.outerFormsF.mono (Env.hctx_le_mono hth hhw.not_live hhw.not_live)
 
 /-- **The End-exit pins carrying `KillCarry` and P3** (R-PDF-OUT, `reports/bc3-w3-r20.md` §5): the same pass,

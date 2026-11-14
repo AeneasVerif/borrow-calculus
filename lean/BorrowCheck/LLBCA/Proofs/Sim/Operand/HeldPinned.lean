@@ -58,7 +58,7 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro a ha
       simp only [Value.initLfts, reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
       subst ha
-      simp [Value.toBC, BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+      simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
   | @tuple v v' vs vs' hv hv' hlen hcp ih =>
       subst hv'
       intro a ha
@@ -66,7 +66,7 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨u, hu, hau⟩ := Values.mem_initLfts.mp ha
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
       have h' := ih i (by omega) hau
-      simp only [Value.toBC, BC.Value.lifetimes]
+      simp only [Value.toBC, BC.Ty.lifetimes]
       exact mem_foldl_union_lifetimes.mpr
         (Or.inr ⟨_, List.mem_map.mpr ⟨_, List.getElem_mem hi, rfl⟩, h'⟩)
   | @adt v v' T T_d n cons cons' αs? αs'? τs τs' υs υs' φ φ' hv hv' hlen hcp hd hcons' hne hφ
@@ -80,7 +80,7 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨u, hu, hau⟩ := Values.mem_initLfts.mp ha
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hu
           have h' := ih k (by omega) hau
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact mem_foldl_union_lifetimes.mpr
             (Or.inr ⟨_, List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩, h'⟩)
   | shrLoan _ _ ih => exact ih
@@ -88,7 +88,7 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | fakeMutLoanSkip _ _ ih => exact ih
   | activatedResBorrowSkip _ _ ih => exact ih
   | activatedResLoanSkip _ _ ih => exact ih
-  | botSkip _ _ ih => exact ih
+  | botSkip _ _ ih | deadShrBorrowSkip _ _ ih | deadMutBorrowSkip _ _ ih => exact ih
   | symbolicElim _ hv' _ _ =>
       subst hv'
       simp [Value.initLfts]
@@ -99,8 +99,8 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.initLfts] at ha
       have h' := ih ha
       cases b with
-      | true => simp [Value.toBC, BC.Value.lifetimes, h']
-      | false => simp [Value.toBC, BC.Value.lifetimes, h']
+      | true => simp [Value.toBC, BC.Ty.lifetimes, h']
+      | false => simp [Value.toBC, BC.Ty.lifetimes, h']
   | fnPtr _ hv' =>
       subst hv'
       simp [Value.initLfts]
@@ -245,7 +245,7 @@ theorem EnvWrite.anon_kept {Ω Ω' : Env} {π : Path} {nv : Value}
         exact hi
 
 /-- A BC copy only has lifetimes of its source. -/
-theorem BC.Copy.lifetimes_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
+theorem BC.Copy.lifetimes_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Ty}
     (h : BC.Copy D Δ τ τ') : τ'.lifetimes ⊆ τ.lifetimes := by
   induction h with
   | lit hv hv' | var hv hv' _ | shrBorrow hv hv' | symbolic hv hv' | fnPtr hv hv'
@@ -255,7 +255,7 @@ theorem BC.Copy.lifetimes_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : B
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       intro a ha
-      simp only [BC.Value.lifetimes] at ha ⊢
+      simp only [BC.Ty.lifetimes] at ha ⊢
       obtain hn | ⟨σ, hσ, haσ⟩ := mem_foldl_union_lifetimes.mp ha
       · simp at hn
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
@@ -264,7 +264,7 @@ theorem BC.Copy.lifetimes_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : B
   | cons hv hv' hlen _ ih =>
       subst hv hv'
       intro a ha
-      simp only [BC.Value.lifetimes] at ha ⊢
+      simp only [BC.Ty.lifetimes] at ha ⊢
       obtain hn | ⟨σ, hσ, haσ⟩ := mem_foldl_union_lifetimes.mp ha
       · simp at hn
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
@@ -273,12 +273,12 @@ theorem BC.Copy.lifetimes_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : B
   | shrLoan hv _ ih =>
       subst hv
       intro a ha
-      simp only [BC.Value.lifetimes, Finset.mem_union]
+      simp only [BC.Ty.lifetimes, Finset.mem_union]
       exact Or.inr (ih ha)
   | ifThenElse hv hv' _ _ ih₀ ih₁ =>
       subst hv hv'
       intro a ha
-      simp only [BC.Value.lifetimes, Finset.mem_union] at ha ⊢
+      simp only [BC.Ty.lifetimes, Finset.mem_union] at ha ⊢
       rcases ha with ha | ha
       · exact Or.inl (ih₀ ha)
       · exact Or.inr (ih₁ ha)
@@ -315,8 +315,8 @@ theorem EvalOp.bindings_length {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {�
         have h := ih i hi
         simp only [Env.bindings_consAnonList, List.length_append] at h
         omega)
-  | cons _ _ _ _ _ _ henvs hstart hend _ _ _ _ _ ih =>
-      rw [← hend, ← hstart]
+  | cons _ _ henvs hstart _ _ _ _ _ _ _ _ _ hend ih =>
+      rw [← hend, hstart]
       exact chain_bindings_length henvs (fun i hi => by
         have h := ih i hi
         simp only [Env.bindings_consAnonList, List.length_append] at h

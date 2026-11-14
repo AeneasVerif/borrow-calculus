@@ -33,7 +33,7 @@ theorem BC.Env.exists_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.W
       | nil => exact ⟨⟨[]⟩, .nil⟩
       | cons p ps ih =>
           obtain ⟨⟨qs⟩, hqs⟩ := ih (fun q hq => hl q (List.mem_cons_of_mem _ hq))
-          obtain ⟨τ', hτ'⟩ := BC.Value.existsEndLifetimes hD Ξ p.2
+          obtain ⟨τ', hτ'⟩ := BC.Ty.existsEndLifetimes hD Ξ p.2
             (hl p (List.mem_cons_self ..))
           exact ⟨⟨(p.1, τ') :: qs⟩, .cons ⟨rfl, hτ'⟩ hqs⟩
 
@@ -55,68 +55,68 @@ theorem Value.endable_visibleRead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
 theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω true := by
+    Env.WellFormed D Δ (Γ.kill Alpha) Ω true := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
     have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
     exact hhw.not_live
   have hfrozenSubset :
-      Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
+      Γ.frozen ⊆ (Γ.kill Alpha).frozen := by
     rw [hgroup.killSet_frozen]
-  have hallFrozen : ∀ {τ : BC.Value},
-      τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
+  have hallFrozen : ∀ {τ : BC.Ty},
+      τ.AllFrozen Γ → τ.AllFrozen (Γ.kill Alpha) := by
     intro τ hτ
     have hopt : ∀ {β : Option BC.LftVar},
         BC.LftFrozenOptOrBound Γ β →
-        BC.LftFrozenOptOrBound (Γ.killSet Alpha) β := by
+        BC.LftFrozenOptOrBound (Γ.kill Alpha) β := by
       intro β hβ
       rcases β with _ | ⟨β⟩ | b
       · exact hβ
       · exact hfrozenSubset hβ
       · exact hβ
-    induction τ using BC.Value.induct with
-    | lit => simp only [BC.Value.AllFrozen]
-    | var => simp only [BC.Value.AllFrozen]
+    induction τ using BC.Ty.induct with
+    | lit => simp only [BC.Ty.AllFrozen]
+    | var => simp only [BC.Ty.AllFrozen]
     | tuple τs ihs =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         intro τ hmem
         exact ihs τ hmem (hτ τ hmem)
     | mutBorrow β τ_p τ_c ihp ihc =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, ihp hτ.2.1, ihc hτ.2.2⟩
     | shrBorrow β τ ih
     | mutLoan β τ ih
     | shrLoan β τ ih =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, ih hτ.2⟩
     | resLoan α p c β f ihp ihc ihf =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihc hτ.2.2.2.1, ihf hτ.2.2.2.2⟩
     | resBorrow α p β f ihp ihf =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihf hτ.2.2.2⟩
     | box τ ih =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ih hτ
     | fnPtr n C τs τ ihs ih =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨fun α hα => hfrozenSubset (hτ.1 α hα),
           fun τ' hτ' => ihs τ' hτ' (hτ.2.1 τ' hτ'), ih hτ.2.2⟩
     | adt T αs τs ihs =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨fun β hβ => hopt (hτ.1 β hβ),
           fun τ' hτ' => ihs τ' hτ' (hτ.2 τ' hτ')⟩
     | cons T n τs υs ihτ ihυ =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact fun υ hυ => ihυ υ hυ (hτ υ hυ)
-    | bot => simp only [BC.Value.AllFrozen]
-    | symbolic => simp only [BC.Value.AllFrozen]
+    | bot => simp only [BC.Ty.AllFrozen]
+    | symbolic => simp only [BC.Ty.AllFrozen]
     | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-        simp only [BC.Value.AllFrozen] at hτ ⊢
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨ih₀ hτ.1, ih₁ hτ.2⟩
   have hfrozenCtx :
-      BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
+      BC.Ctx.Le Γ.frozenOnly (Γ.kill Alpha).frozenOnly := by
     constructor
     · intro c hc
       have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
@@ -124,7 +124,7 @@ theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
         ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
           (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩)
     · intro β hβ
-      exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
+      exact BC.LftDead.dead rfl (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   exact
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
       hfrozenSubset
@@ -141,7 +141,7 @@ theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     well-formedness context). The endable evidence is taken with base `Env.hctx Γ Ω`, whose kill
     context is `(Env.hctx Γ Ω).killSet γ⃗ = Env.hctx (kill(Γ, γ⃗)) Ω` (`Env.hctx_killSet_filter`;
     `γ⃗` is live, so not hidden). There the named views are endable
-    (`BC.Value.Endable.hctx_of_not_mem`) and the anonymous bindings forgettable, as stored
+    (`BC.Ty.Endable.hctx_of_not_mem`) and the anonymous bindings forgettable, as stored
     (`anon_droppable` is read in `Env.hctx Γ Ω`, below its kill context). Body-independent:
     the conclusion stays in `Env.hctx`; a caller that needs it lower must lower once, at the end. -/
 theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -150,10 +150,10 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
     {c : Value} (hρ : EnvRead Ω ⟨pos, Q⟩ c)
     (hsrc : (c.toBC.Endable D Δ.toBC Γ ∧ ∀ a ∈ c.toBC.lifetimes, a ∉ γs ∧ a ∉ Ω.hidden) ∨
       (Q = [] ∧ Ω.bindings[pos]? = some (.anon, c)))
-    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hdead : BC.LftDead ((Env.hctx Γ Ω).killSet γs.toFinset) α) :
-    HasType D Δ ((Env.hctx Γ Ω).killSet γs.toFinset) ∅ w τ_p := by
+    (hdead : BC.LftDead ((Env.hctx Γ Ω).kill γs.toFinset) α) :
+    HasType D Δ ((Env.hctx Γ Ω).kill γs.toFinset) ∅ w τ_p := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hD := hwf.declsWf
@@ -168,38 +168,38 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
         Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hg, ha⟩
       rw [hh.notFrozen] at hm
       simp at hm⟩
-  have hK : (Env.hctx Γ Ω).killSet γs.toFinset = Env.hctx (Γ.killSet γs.toFinset) Ω := by
+  have hK : (Env.hctx Γ Ω).kill γs.toFinset = Env.hctx (Γ.kill γs.toFinset) Ω := by
     rw [← Env.hctx_killSet_filter hX hgroup, Finset.filter_true_of_mem hγX]
-  have hXK : ∀ x ∈ Ω.hidden, x ∉ (Γ.killSet γs.toFinset).live := fun x hx hl =>
+  have hXK : ∀ x ∈ Ω.hidden, x ∉ (Γ.kill γs.toFinset).live := fun x hx hl =>
     hX x hx (hh.mem_kill_live.mp hl).1
   have hgroupW : BC.NoOutliveFrozen (Env.hctx Γ Ω) γs.toFinset := fun a ha => by
     rw [hK]
     exact (Env.hctx_live_mem_iff _ _ a).mpr ((Env.mem_hctx_frozen ha).imp (hgroup a) id)
-  have hwfK : Env.WellFormed D Δ ((Env.hctx Γ Ω).killSet γs.toFinset) Ω true := by
+  have hwfK : Env.WellFormed D Δ ((Env.hctx Γ Ω).kill γs.toFinset) Ω true := by
     rw [hK]
     exact (hinv.wellFormed_killSet hgroup).congr_hctx (Env.hctx_idem _ _).symm
       (TyVarCtx.WellFormed.hctx_of_declsWf hD hXK (hinv.wellFormed_killSet hgroup).tyVarsWf)
-  have hle : BC.Ctx.Le (Env.hctx Γ Ω) ((Env.hctx Γ Ω).killSet γs.toFinset) :=
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) ((Env.hctx Γ Ω).kill γs.toFinset) :=
     BC.Ctx.Le.killSet_self _ _
-  have hfr : (Env.hctx Γ Ω).frozen ⊆ ((Env.hctx Γ Ω).killSet γs.toFinset).frozen := by
+  have hfr : (Env.hctx Γ Ω).frozen ⊆ ((Env.hctx Γ Ω).kill γs.toFinset).frozen := by
     rw [hgroupW.killSet_frozen]
   obtain ⟨Α, hcwf⟩ := hwf.toWellFormed.readValue_hctx hρ
   have hev : c.EndableEvidence D Δ (Env.hctx Γ Ω) (Γ.extend Ω.hidden []) γs.toFinset := by
     rcases hsrc with ⟨hend, hcγ⟩ | ⟨rfl, hget⟩
-    · have hLE : BC.Ctx.LeExcept γs.toFinset (Γ.killSet γs.toFinset) Γ :=
+    · have hLE : BC.Ctx.LeExcept γs.toFinset (Γ.kill γs.toFinset) Γ :=
         ⟨fun c hc => .assum (Finset.mem_filter.mp hc).1, fun x hx hnl =>
-          .mem fun hl => hnl (hh.mem_kill_live.mpr ⟨hl, fun hg => hx (List.mem_toFinset.mpr hg)⟩)⟩
-      have hendK := BC.Value.Endable.of_leExcept (BC.Ctx.Le.killSet_self Γ γs.toFinset) hLE hend
+          .dead rfl fun hl => hnl (hh.mem_kill_live.mpr ⟨hl, fun hg => hx (List.mem_toFinset.mpr hg)⟩)⟩
+      have hendK := BC.Ty.Endable.of_leExcept (BC.Ctx.Le.killSet_self Γ γs.toFinset) hLE hend
         (fun z hz hzi => (hcγ z hzi).1 (List.mem_toFinset.mp hz))
-      have hendKW := BC.Value.Endable.hctx_of_not_mem (Ω := Ω) hD hendK
+      have hendKW := BC.Ty.Endable.hctx_of_not_mem (Ω := Ω) hD hendK
         (fun x hx hm => (hcγ x hm).2 hx) (hcwf.weak hD).toBCWF.toL (hcwf.weak hD).toBC_closed
       rw [← hK] at hendKW
       exact .endable rfl (Value.Endable.of_toBC rfl (fun _ h => h) hcwf hgroupW hendKW)
     · exact .forgettable rfl hle
         (hinv.core.anonDroppable (b := .anon) (v := c) (by
           simpa [Env.consAnonList] using List.mem_of_getElem? hget) rfl)
-  have hcl : BC.Ctx.Le (Env.hctx ((Env.hctx Γ Ω).killSet γs.toFinset) Ω)
-      ((Env.hctx Γ Ω).killSet γs.toFinset) := by
+  have hcl : BC.Ctx.Le (Env.hctx ((Env.hctx Γ Ω).kill γs.toFinset) Ω)
+      ((Env.hctx Γ Ω).kill γs.toFinset) := by
     rw [hK, Env.hctx_idem]
     exact BC.Ctx.Le.refl _
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
@@ -223,18 +223,18 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
 theorem Env.SimInvariant.mutBorrow_killSetW_of_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hh : HideCtx Γ γs)
-    (hall : BC.Endable D Δ.toBC Γ Ω.toBC) {pos : Nat} {Q : PathElems} {c : Value}
+    (hall : BC.Env.Endable D Δ.toBC Γ Ω.toBC) {pos : Nat} {Q : PathElems} {c : Value}
     (hρ : EnvRead Ω ⟨pos, Q⟩ c) (hvis : Ω.VisiblePath ⟨pos, Q⟩)
     (hcur : pos < Ω.curFrame.bindings.length) (hcγ : ∀ a ∈ c.toBC.lifetimes, a ∉ γs)
-    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hdead : BC.LftDead ((Env.hctx Γ Ω).killSet γs.toFinset) α) :
-    HasType D Δ ((Env.hctx Γ Ω).killSet γs.toFinset) ∅ w τ_p := by
+    (hdead : BC.LftDead ((Env.hctx Γ Ω).kill γs.toFinset) α) :
+    HasType D Δ ((Env.hctx Γ Ω).kill γs.toFinset) ∅ w τ_p := by
   obtain ⟨x, root, hget, hvroot⟩ := hvis
   change Ω.bindings[pos]? = _ at hget
   have hmemCur : (BC.Binder.named x, root) ∈ Ω.curFrame.bindings :=
     List.mem_of_getElem? (by rw [Env.curFrame_bindings_getElem? hcur]; exact hget)
-  have hroot : root.toBC.Endable D Δ.toBC Γ := hall (x, root.toBC) (bindingsToBC_mem_named hmemCur)
+  have hroot : root.toBC.Endable D Δ.toBC Γ := hall x root.toBC (bindingsToBC_mem_named hmemCur)
   have hrc : Read root Q c := by
     cases hρ with
     | base hl hrd =>

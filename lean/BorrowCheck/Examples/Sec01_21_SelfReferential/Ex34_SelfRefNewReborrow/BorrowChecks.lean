@@ -9,8 +9,9 @@ namespace BorrowCheck.Examples.Sec01_21_SelfReferential.Ex34_SelfRefNewReborrow
 theorem wellFormed (ext : Externals) (h : ext.WellFormed) : (decls ext).WellFormed :=
   wellFormed' ext h
 
-theorem borrowChecks (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks :=
-  borrowChecks' ext h
+theorem borrowChecks (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks :=
+  borrowChecks' ext h_wf h
 
 /--
 info: 'BorrowCheck.Examples.Sec01_21_SelfReferential.Ex34_SelfRefNewReborrow.wellFormed' depends on axioms: [propext, Classical.choice, Quot.sound]

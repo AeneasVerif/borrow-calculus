@@ -108,7 +108,7 @@ private theorem Write.var_cons_inv' {name : String} {payload n out : Value} {R :
       cases hp
       exact ⟨_, ho, hi⟩
   | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv | cyclicMutBorrow hv
-  | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv
+  | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
   | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
 

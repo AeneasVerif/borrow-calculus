@@ -29,7 +29,7 @@ target of a producer of `Env.SimInvariant`, from those at its source:
 /-- The value-level form of `Env.PhiFoldExists`: every `φ`-fold read in `v` hides a lifetime. -/
 def Value.PhiFoldExists (v : Value) : Prop :=
   ∀ (P : PathElems) (T : String) (n : Nat) (cons : Bool) (hdr : Option AdtHeader)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime),
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime),
     Read v P (.adt T n cons hdr τs vs ηs ζ true) → ηs ≠ []
 
 /-- `Env.PhiFoldExists` is the value-level form at every binding. -/
@@ -62,7 +62,7 @@ theorem Env.PhiFoldExists.envRead {Ω : Env} {π : Path} {v : Value} (h : Env.Ph
 /-- Inversion of a write whose result is an ADT value, below the root: the overwritten value was
     an ADT value with the same constructor, header, hidden lifetimes, anchor and `φ`. -/
 theorem Write.adt_inv {old nt : Value} {S : PathElems} {T : String} {n : Nat} {cons : Bool}
-    {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
     (hw : Write old S nt (.adt T n cons hdr τs vs ηs ζ φ)) (hS : S ≠ []) :
     ∃ vs₀, old = .adt T n cons hdr τs vs₀ ηs ζ φ := by
@@ -110,10 +110,10 @@ theorem Env.PhiFoldExists.of_bindings {Ω Ω' : Env} (h : Env.PhiFoldExists Ω)
     `φ`-fold. -/
 theorem Env.SimKitB.of_noReads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hpmb : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      {τ_p_0 τ_p τ_c : BC.Ty} {u : Value},
       ¬ EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u))
     (hadt : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
       ¬ EnvRead Ω π (.adt T n cons hdr τs vs ηs ζ true)) :
     Env.SimKitB D Δ Γ Ω :=
   ⟨fun _ _ _ _ _ _ _ _ hr => absurd hr hpmb, fun hr => absurd hr hadt⟩
@@ -135,13 +135,13 @@ theorem Env.SimKitB.of_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {�
 theorem Env.SimKitH.of_noReads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env}
     (hmb : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w : Value},
+      {τ_p_0 τ_p : BC.Ty} {w : Value},
       ¬ EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hpmb : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      {τ_p_0 τ_p τ_c : BC.Ty} {u : Value},
       ¬ EnvRead (Env.consAnonList held Ω) π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u))
     (hadt : ∀ {π : Path} {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
       ¬ EnvRead (Env.consAnonList held Ω) π (.adt T n cons hdr τs vs ηs ζ true)) :
     Env.SimKitH D Δ Γ held Ω :=
   have hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω) := Env.SimKitB.of_noReads hpmb hadt
@@ -175,7 +175,7 @@ theorem Env.SimKitB.envWrite_disjoint {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     {π : Path} {old nv : Value} (hk : Env.SimKitB D Δ Γ Ω) (hw : EnvWrite Ω π nv Ω')
     (hr : EnvRead Ω π old) (hfolds : nv.folds = old.folds)
     (hpmb : ∀ {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+      {τ_p_0 τ_p τ_c : BC.Ty} {u : Value},
       EnvRead Ω' q (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) → Path.Disjoint π q)
     (hpfe : nv.PhiFoldExists) :
     Env.SimKitB D Δ Γ Ω' := by
@@ -212,7 +212,7 @@ theorem EnvWrite.disjoint_of_visibleLeaf {Ω Ω' : Env} {π q : Path} {nv v : Va
 
 /-- A leaf other than a `φ`-fold has `phi_fold_exists`. -/
 theorem Value.PhiFoldExists.of_leaf {v : Value} (hln : ∀ e, v.childAt e = none)
-    (hna : ∀ {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Value}
+    (hna : ∀ {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Ty}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime},
       v ≠ .adt T n cons hdr τs vs ηs ζ true) :
     v.PhiFoldExists :=
@@ -223,7 +223,7 @@ theorem Value.PhiFoldExists.of_leaf {v : Value} (hln : ∀ e, v.childAt e = none
 /-- A dead mutable borrow read at a position visible in its binding has a BC header (its own
     view). -/
 theorem Env.BCHeaderAt.of_visible_mutBorrow {D : BC.DeclCtx} {Ω : Env} {π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hv : Ω.VisibleInBinding π) (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     Ω.BCHeaderAt D π none τ_p w.toBC :=
   .visible hv hr (by simp [Value.toBC])
@@ -234,7 +234,7 @@ theorem Env.SimKitB.leafWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     {π : Path} {old nv : Value} (hk : Env.SimKitB D Δ Γ Ω) (hw : EnvWrite Ω π nv Ω')
     (hr : EnvRead Ω π old) (hvis : Ω.VisiblePath π)
     (hln : ∀ e, nv.childAt e = none) (hfolds : nv.folds = old.folds)
-    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value}
+    (hnpmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty}
       {u : Value}, Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u ≠ nv)
     (hpfe : nv.PhiFoldExists) :
     Env.SimKitB D Δ Γ Ω' := by

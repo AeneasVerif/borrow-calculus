@@ -87,18 +87,18 @@ theorem Env.depth_of_outsideCurFrame {Ω : Env} {π : Path} {v : Value} (hr : En
     `unfit_frozen` restricted to the subjects lying in a frame of depth `≥ k`. -/
 structure Env.FrameDeadForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (k : Nat) (Ω : Env) :
     Prop where
-  outer : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  outer : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     k ≤ Ω.frameDepth π_b.pos →
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ → Ω.OutsideCurFrame π_b →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨ α₀ ∈ Γ.frozen ∪ Env.frz Γ Ω
-  pinned : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  pinned : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     k ≤ Ω.frameDepth π_b.pos →
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → Ω.EntersPinnedContent π_b →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
-  unfit : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  unfit : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     k ≤ Ω.frameDepth π_b.pos →
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
@@ -138,12 +138,12 @@ theorem Env.FrameDeadForms.zero_iff {Γ : LftCtx} {Ω : Env} :
     current-frame parts of `pinned_dead_forms` and `unfit_frozen` give the three conjuncts
     (`dead_forms_outer` has no current-frame part). -/
 theorem Env.FrameDeadForms.combine {Γ : LftCtx} {Ω : Env} (h : Env.FrameDeadForms D Δ Γ 1 Ω)
-    (hpin : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hpin : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       ¬ Ω.OutsideCurFrame π_b →
       EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → Ω.EntersPinnedContent π_b →
       α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p)
-    (hunf : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hunf : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       ¬ Ω.OutsideCurFrame π_b →
       EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
@@ -170,7 +170,7 @@ theorem Env.FrameDeadForms.combine {Γ : LftCtx} {Ω : Env} (h : Env.FrameDeadFo
     cyclic container was already there, a named binding was named, a hidden unprotected `α₀` was
     hidden and unprotected). -/
 def Env.FdfCarried (Γ Γ' : LftCtx) (k : Nat) (Ω Ω' : Env) (π' : Path) (ℓ : LoanId)
-    (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value) : Prop :=
+    (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) : Prop :=
   ∃ π : Path, k ≤ Ω.frameDepth π.pos ∧ EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧
     (Ω.InsideFoldedHidingChain π α₀ → Ω'.InsideFoldedHidingChain π' α₀) ∧
     (Ω'.EntersPinnedContent π' → Ω.EntersPinnedContent π) ∧
@@ -186,7 +186,7 @@ def Env.FdfCarried (Γ Γ' : LftCtx) (k : Nat) (Ω Ω' : Env) (π' : Path) (ℓ 
     step: a give-back landing (PMB-Kill, CMB-End, MB-Kill), a borrow made dead (Keep), an initial
     lifetime that loses its protection. -/
 def Env.RPdfOut (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (k : Nat) (Ω Ω' : Env) : Prop :=
-  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     k ≤ Ω'.frameDepth π'.pos →
     EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Env.FdfCarried Γ Γ' k Ω Ω' π' ℓ α₀ τ_p_0 τ_p w →
@@ -235,7 +235,7 @@ theorem Env.FrameDeadForms.carry {Γ Γ' : LftCtx} {Ω Ω' : Env} {k : Nat} (hk 
 
 /-- The residue is empty when every depth-`k` subject of the post-state is carried. -/
 theorem Env.RPdfOut.of_carried {Γ Γ' : LftCtx} {Ω Ω' : Env} {k : Nat}
-    (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       k ≤ Ω'.frameDepth π'.pos → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       Env.FdfCarried Γ Γ' k Ω Ω' π' ℓ α₀ τ_p_0 τ_p w) :
     Env.RPdfOut D Δ Γ Γ' k Ω Ω' :=
@@ -246,7 +246,7 @@ theorem Env.FrameDeadForms.transport {Γ Γ' : LftCtx} {Ω Ω' : Env} {k : Nat} 
     (h : Env.FrameDeadForms D Δ Γ k Ω)
     (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω'))
     (hfz : Γ.frozen ∪ Env.frz Γ Ω ⊆ Γ'.frozen ∪ Env.frz Γ' Ω')
-    (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       k ≤ Ω'.frameDepth π'.pos → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       Env.FdfCarried Γ Γ' k Ω Ω' π' ℓ α₀ τ_p_0 τ_p w) :
     Env.FrameDeadForms D Δ Γ' k Ω' :=
@@ -270,7 +270,7 @@ theorem Env.reach_eq_of_folds_fdc {Ω Ω' : Env} (hf : Ω'.folds = Ω.folds) (Z 
     when every depth-`k` subject after it is carried. -/
 theorem Env.FrameDeadForms.wrap {Γ : LftCtx} {Ω Ω' : Env} {k : Nat} (hk : 1 ≤ k)
     (h : Env.FrameDeadForms D Δ Γ k Ω) (hf : Ω'.folds = Ω.folds)
-    (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       k ≤ Ω'.frameDepth π'.pos → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       Env.FdfCarried Γ Γ k Ω Ω' π' ℓ α₀ τ_p_0 τ_p w) :
     Env.FrameDeadForms D Δ Γ k Ω' := by
@@ -424,8 +424,8 @@ theorem Env.FrameDeadForms.reveal (σ : Equiv.Perm Lifetime) {Γ : LftCtx} {Ω :
 /-- `frozen ∪ frz` grows into a killed context when the folds are kept. -/
 theorem Env.frozen_frz_killSet_of_folds {Γ : LftCtx} {Ω Ω' : Env} {Α : Finset Lifetime}
     (hno : BC.NoOutliveFrozen Γ Α) (hf : Ω'.folds = Ω.folds) :
-    Γ.frozen ∪ Env.frz Γ Ω ⊆ (Γ.killSet Α).frozen ∪ Env.frz (Γ.killSet Α) Ω' := by
-  have hsub : Γ.frozen ⊆ (Γ.killSet Α).frozen := hno.killSet_frozen.symm.subset
+    Γ.frozen ∪ Env.frz Γ Ω ⊆ (Γ.kill Α).frozen ∪ Env.frz (Γ.kill Α) Ω' := by
+  have hsub : Γ.frozen ⊆ (Γ.kill Α).frozen := hno.killSet_frozen.symm.subset
   intro a ha
   rcases Finset.mem_union.mp ha with ha | ha
   · exact Finset.mem_union_left _ (hsub ha)
@@ -436,7 +436,7 @@ theorem Env.frozen_frz_killSet_of_folds {Γ : LftCtx} {Ω Ω' : Env} {Α : Finse
 /-- The hidden extensions weaken into a killed context when the folds are kept. -/
 theorem Env.hctx_le_killSet_of_folds {Γ : LftCtx} {Ω Ω' : Env} {Α : Finset Lifetime}
     (hhw : Env.HiddenWf Γ Ω) (hf : Ω'.folds = Ω.folds) :
-    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.killSet Α) Ω') := by
+    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Α) Ω') := by
   rw [Env.hctx_eq_of_folds hf]
   exact Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Α)
 

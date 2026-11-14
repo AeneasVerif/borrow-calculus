@@ -44,7 +44,7 @@ changed.
     mutable borrow entering the content of a PMB/CMB, whose initial lifetime is hidden and not
     protected, not inside a folded value hiding its chain. -/
 def Env.PdfSubject (Γ : LftCtx) (Ω : Env) (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) : Prop :=
+    (τ_p_0 τ_p : BC.Ty) (w : Value) : Prop :=
   EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ Ω.EntersPinnedContent π_b ∧
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain π_b α₀
 
@@ -64,7 +64,7 @@ def Env.PdfPending (Γ₀ Γ : LftCtx) (Ω₀ Ω : Env) : Set Path :=
     its give-back typing. -/
 def Env.PinnedDeadFormsExcept (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (S : Set Path) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → Ω.EntersPinnedContent π_b →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω →
     ¬ Ω.InsideFoldedHidingChain π_b α₀ → π_b ∉ S →
@@ -109,8 +109,8 @@ theorem Env.PinnedDeadForms.except_pdfPending {D : BC.DeclCtx} {Δ : TyVarCtx} {
 theorem Env.PinnedDeadForms.except_pdfPending_self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (h : Env.PinnedDeadForms D Δ Γ Ω)
     (hhw : Env.HiddenWf Γ Ω) :
-    Env.PinnedDeadFormsExcept D Δ (Γ.killSet Alpha) Ω
-      (Env.PdfPending Γ (Γ.killSet Alpha) Ω Ω) :=
+    Env.PinnedDeadFormsExcept D Δ (Γ.kill Alpha) Ω
+      (Env.PdfPending Γ (Γ.kill Alpha) Ω Ω) :=
   h.except_pdfPending (Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Alpha))
 
 /-- The BC views of the named current-frame bindings of a well-formed environment are well formed
@@ -134,8 +134,8 @@ theorem Env.WellFormed.toBC_bindingsWf_pdfPending {D : BC.DeclCtx} {Δ : TyVarCt
 theorem Env.ReorgInvariant.endable_final {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω : Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
-    BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω'_r := by
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC) :
+    BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω'_r := by
   obtain ⟨Ω_bc, hto, hend⟩ := hinv.bcEnd
   subst hto
   exact BC.Endable.endLifetimes hinv.wellFormed.declsWf hall
@@ -146,8 +146,8 @@ theorem Env.ReorgInvariant.endable_final {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 theorem Env.ReorgInvariant.endable_final_of_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω Ω' : Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) (hto : Ω'.toBC = Ω'_r) :
-    BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω'.toBC :=
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC) (hto : Ω'.toBC = Ω'_r) :
+    BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω'.toBC :=
   hto ▸ hinv.endable_final hall
 
 /-- **The residue of the phase-end discharge** for an exempt subject at `π_b` (dead plain mutable
@@ -159,7 +159,7 @@ theorem Env.ReorgInvariant.endable_final_of_toBC {D : BC.DeclCtx} {Δ : TyVarCtx
     * or the residues of `form_postEnd` (`PinnedResidue`: R-IMG-NEST, R-IMG-PATH, R-IMG-HID,
       R-IMG-HDR) for the PMB/CMB `u` read at `P₁` that `π_b` enters, with content `c`. -/
 def Env.PdfDischargeResidue (Ω' : Env) (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) : Prop :=
+    (τ_p_0 τ_p : BC.Ty) (w : Value) : Prop :=
   (¬ (¬ Ω'.OutsideCurFrame π_b ∧
       ∃ x u, Ω'.bindings[π_b.pos]? = some (BC.Binder.named x, u))) ∨
     ∃ (x : String) (root : Value) (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (u c : Value),
@@ -175,18 +175,18 @@ def Env.PdfDischargeResidue (Ω' : Env) (π_b : Path) (ℓ : LoanId) (α₀ : Li
     (`PinnedFormSteps.form_pinnedContent`, the body of `form_postEnd`). -/
 theorem Env.PinnedDeadFormsExcept.discharge_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω' : Env} {ad : Bool} {S : Set Path}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' ad)
-    (hX : ∀ z ∈ Ω'.hidden, z ∉ (Γ.killSet Alpha).live)
-    (hE : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω'.toBC)
-    (hex : Env.PinnedDeadFormsExcept D Δ (Γ.killSet Alpha) Ω' S)
-    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-      π_b ∈ S → Env.PdfSubject (Γ.killSet Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω' ad)
+    (hX : ∀ z ∈ Ω'.hidden, z ∉ (Γ.kill Alpha).live)
+    (hE : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω'.toBC)
+    (hex : Env.PinnedDeadFormsExcept D Δ (Γ.kill Alpha) Ω' S)
+    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      π_b ∈ S → Env.PdfSubject (Γ.kill Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
       Env.PdfDischargeResidue Ω' π_b ℓ α₀ τ_p_0 τ_p w →
-      HasType D Δ (Env.hctx (Γ.killSet Alpha) Ω') ∅ w τ_p) :
-    Env.PinnedDeadForms D Δ (Γ.killSet Alpha) Ω' := by
+      HasType D Δ (Env.hctx (Γ.kill Alpha) Ω') ∅ w τ_p) :
+    Env.PinnedDeadForms D Δ (Γ.kill Alpha) Ω' := by
   intro π_b ℓ α₀ τ_p_0 τ_p w hr hp hh hn
   by_cases hS : π_b ∈ S
-  · have hsub : Env.PdfSubject (Γ.killSet Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w := ⟨hr, hp, hh, hn⟩
+  · have hsub : Env.PdfSubject (Γ.kill Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w := ⟨hr, hp, hh, hn⟩
     by_cases hnc : ¬ Ω'.OutsideCurFrame π_b ∧
         ∃ x u, Ω'.bindings[π_b.pos]? = some (BC.Binder.named x, u)
     · obtain ⟨hcur, x, root, hb⟩ := hnc
@@ -205,16 +205,16 @@ theorem Env.PinnedDeadFormsExcept.discharge_core {D : BC.DeclCtx} {Δ : TyVarCtx
     subjects (`Env.PinnedDeadFormsExcept.discharge_core`). -/
 theorem Env.PinnedDeadFormsExcept.discharge_postEnd {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Alpha : Finset Lifetime} {Ω₀ Ω' : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' ad) (hhw : Env.HiddenWfEnd Γ Alpha Ω')
-    (hE : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω'.toBC)
-    (hex : Env.PinnedDeadFormsExcept D Δ (Γ.killSet Alpha) Ω'
-      (Env.PdfPending Γ₀ (Γ.killSet Alpha) Ω₀ Ω'))
-    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-      π_b ∈ Env.PdfPending Γ₀ (Γ.killSet Alpha) Ω₀ Ω' →
-      Env.PdfSubject (Γ.killSet Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω' ad) (hhw : Env.HiddenWfEnd Γ Alpha Ω')
+    (hE : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω'.toBC)
+    (hex : Env.PinnedDeadFormsExcept D Δ (Γ.kill Alpha) Ω'
+      (Env.PdfPending Γ₀ (Γ.kill Alpha) Ω₀ Ω'))
+    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      π_b ∈ Env.PdfPending Γ₀ (Γ.kill Alpha) Ω₀ Ω' →
+      Env.PdfSubject (Γ.kill Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
       Env.PdfDischargeResidue Ω' π_b ℓ α₀ τ_p_0 τ_p w →
-      HasType D Δ (Env.hctx (Γ.killSet Alpha) Ω') ∅ w τ_p) :
-    Env.PinnedDeadForms D Δ (Γ.killSet Alpha) Ω' :=
+      HasType D Δ (Env.hctx (Γ.kill Alpha) Ω') ∅ w τ_p) :
+    Env.PinnedDeadForms D Δ (Γ.kill Alpha) Ω' :=
   Env.PinnedDeadFormsExcept.discharge_core hwf (hhw.not_live_killSet Alpha) hE hex hres
 
 /-- **The phase-end discharge at the exit of `Reorg-EndLifetimes`** (R27.26 §1.1). `Ω` is the
@@ -226,16 +226,16 @@ theorem Env.PinnedDeadFormsExcept.discharge_postEnd {D : BC.DeclCtx} {Δ : TyVar
 theorem Env.ReorgInvariant.pinnedDeadForms_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω Ω' : Env} {ad : Bool}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
     (hwf' : Env.WellFormed D Δ (Γ.endLifetimes Alpha) Ω' ad)
     (hhw' : Env.HiddenWf (Γ.endLifetimes Alpha) Ω') (hto : Ω'.toBC = Ω'_r)
-    (hex : Env.PinnedDeadFormsExcept D Δ (Γ.killSet Alpha) Ω'
-      (Env.PdfPending Γ (Γ.killSet Alpha) Ω Ω'))
-    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-      π_b ∈ Env.PdfPending Γ (Γ.killSet Alpha) Ω Ω' →
-      Env.PdfSubject (Γ.killSet Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
+    (hex : Env.PinnedDeadFormsExcept D Δ (Γ.kill Alpha) Ω'
+      (Env.PdfPending Γ (Γ.kill Alpha) Ω Ω'))
+    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      π_b ∈ Env.PdfPending Γ (Γ.kill Alpha) Ω Ω' →
+      Env.PdfSubject (Γ.kill Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
       Env.PdfDischargeResidue Ω' π_b ℓ α₀ τ_p_0 τ_p w →
-      HasType D Δ (Env.hctx (Γ.killSet Alpha) Ω') ∅ w τ_p) :
+      HasType D Δ (Env.hctx (Γ.kill Alpha) Ω') ∅ w τ_p) :
     Env.PinnedDeadForms D Δ (Γ.endLifetimes Alpha) Ω' :=
   Env.PinnedDeadFormsExcept.discharge_core hwf' hhw'.not_live
     (hinv.endable_final_of_toBC hall hto) hex hres
@@ -245,11 +245,11 @@ theorem Env.ReorgInvariant.pinnedDeadForms_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
     a named residue has its form. -/
 def Env.PdfResidues (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω₀ Ω' : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
-    π_b ∈ Env.PdfPending Γ (Γ.killSet Alpha) Ω₀ Ω' →
-    Env.PdfSubject (Γ.killSet Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    π_b ∈ Env.PdfPending Γ (Γ.kill Alpha) Ω₀ Ω' →
+    Env.PdfSubject (Γ.kill Alpha) Ω' π_b ℓ α₀ τ_p_0 τ_p w →
     Env.PdfDischargeResidue Ω' π_b ℓ α₀ τ_p_0 τ_p w →
-    HasType D Δ (Env.hctx (Γ.killSet Alpha) Ω') ∅ w τ_p
+    HasType D Δ (Env.hctx (Γ.kill Alpha) Ω') ∅ w τ_p
 
 /-- **`pinned_dead_forms` at the exit of `Reorg-EndLifetimes`** (R27.26 §1.1, wired). From the
     entry state `Ω₀` (`sim_inv`'s `pinned_dead_forms` and `hidden_wf` in `Γ`, the entry
@@ -262,13 +262,13 @@ theorem Env.ReorgInvariant.pinnedDeadForms_endExit {D : BC.DeclCtx} {Δ : TyVarC
     {Ξ : LftCtx} {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {Ω₀ Ω_f Ω' : Env} {ad : Bool}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₀) (hpdf : Env.PinnedDeadForms D Δ Γ Ω₀)
     (hhw₀ : Env.HiddenWf Γ Ω₀) (hsteps : ReorgEnd D Δ Ξ Ω₀ Ω_f)
-    (hmeta : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω₀.toBC)
+    (hmeta : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
+    (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω₀.toBC)
     (hwf' : Env.WellFormed D Δ (Γ.endLifetimes Alpha) Ω' ad)
     (hhw' : Env.HiddenWf (Γ.endLifetimes Alpha) Ω') (hto : Ω'.toBC = Ω'_r)
     (hres : Env.PdfResidues D Δ Γ Alpha Ω₀ Ω') :
     Env.PinnedDeadForms D Δ (Γ.endLifetimes Alpha) Ω' := by
-  have hle : BC.Ctx.Le (Env.hctx Γ Ω₀) (Env.hctx (Γ.killSet Alpha) Ω') := by
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω₀) (Env.hctx (Γ.kill Alpha) Ω') := by
     rw [hmeta.hctx_eq, ReorgEnd.hctx_eq hsteps]
     exact Env.hctx_le_of_le hhw₀ (BC.Ctx.Le.killSet_self Γ Alpha)
   exact hinv.pinnedDeadForms_exit hall hwf' hhw' hto (hpdf.except_pdfPending hle) hres
@@ -282,7 +282,7 @@ theorem Env.ReorgInvariant.pinnedDeadForms_endExit {D : BC.DeclCtx} {Δ : TyVarC
     residues of the PMB/CMB mirror (`PinnedResidue`: R-IMG-NEST, R-IMG-PATH, R-IMG-HID, R-IMG-HDR)
     for the PMB/CMB `u` read at `P₁` that `π_b` enters, with content `c`. -/
 def Env.PdfStateResidue (Ω : Env) (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value) : Prop :=
+    (τ_p_0 τ_p : BC.Ty) (w : Value) : Prop :=
   (Ω.OutsideCurFrame π_b ∧ ∃ x u, Ω.bindings[π_b.pos]? = some (BC.Binder.named x, u)) ∨
     ∃ (x : String) (root : Value) (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (u c : Value),
       Ω.bindings[π_b.pos]? = some (BC.Binder.named x, root) ∧ π_b.projs = P₁ ++ e :: P₂ ∧
@@ -292,7 +292,7 @@ def Env.PdfStateResidue (Ω : Env) (π_b : Path) (ℓ : LoanId) (α₀ : Lifetim
 /-- The residue hypothesis of the state-local discharge: every subject of `pinned_dead_forms` at
     `(Γ, Ω)` falling into a named residue (`Env.PdfStateResidue`) has its form. -/
 def Env.PdfStateResidues (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Env.PdfSubject Γ Ω π_b ℓ α₀ τ_p_0 τ_p w → Env.PdfStateResidue Ω π_b ℓ α₀ τ_p_0 τ_p w →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
 
@@ -304,7 +304,7 @@ def Env.PdfStateResidues (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : En
     `hres`. -/
 theorem Env.PinnedDeadForms.of_endable_stateLocal {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (hcore : Env.CoreSimInvariant D Δ Γ [] Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
-    (hhw : Env.HiddenWf Γ Ω) (hE : BC.Endable D Δ.toBC Γ Ω.toBC)
+    (hhw : Env.HiddenWf Γ Ω) (hE : BC.Env.Endable D Δ.toBC Γ Ω.toBC)
     (hres : Env.PdfStateResidues D Δ Γ Ω) : Env.PinnedDeadForms D Δ Γ Ω := by
   intro π_b ℓ α₀ τ_p_0 τ_p w hr hp hh hn
   have hsub : Env.PdfSubject Γ Ω π_b ℓ α₀ τ_p_0 τ_p w := ⟨hr, hp, hh, hn⟩

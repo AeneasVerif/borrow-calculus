@@ -177,12 +177,12 @@ theorem Env.FksOuter.update_of_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hget : Ω.bindings[i]? = some (b, v)) (hhid : v'.hidden = v.hidden)
     (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
     (hvis : ∀ {P : PathElems}, v.VisibleAlong P → v'.VisibleAlong P)
-    (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {c' : Value},
+    (hmb : ∀ {P : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {c' : Value},
       Read v' P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p c') →
       (∀ x, b = .named x → ¬ v'.VisibleAlong P) →
       ∃ c, Read v P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p c) ∧
-        (HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ c τ_p →
-          HasType D Δ ((Env.hctx Γ Ω).kill (some a)) ∅ c' τ_p))
+        (HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ c τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ c' τ_p))
     (h : Env.FksOuter D Δ Γ Ω) : Env.FksOuter D Δ Γ (Ω.update i v') := by
   rintro π ℓ α₀ a τ_p_0 τ_p w' ⟨hr, hnv, hout, hα₀, ha⟩
   have hH : (Ω.update i v').hidden = Ω.hidden := Env.hidden_update_eq hget hhid
@@ -390,7 +390,7 @@ theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem DirectRefine.initial_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}
     {α : Option Lifetime}
     (hacyc : Ω.BorrowDepAcyclic) (hlook : Ω.lookup i = some v)
     (hread : Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -543,11 +543,11 @@ theorem Env.OuterRevealedCovered.checkedView {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     {Ω : Env} {i : Nat} {v v' : Value} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) (hcheck : CheckBinding D Δ Γ Ω i v')
     (hW : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
-    (hrel : (∃ (Pi : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ₀ τ'₀ τ : BC.Value)
+    (hrel : (∃ (Pi : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ₀ τ'₀ τ : BC.Ty)
         (α : Option Lifetime), Read v Pi (.shrBorrow ℓ α₀ τ₀ α τ) ∧
         BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ'₀ τ₀ ∧
         Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ) v') ∨
-      (∃ (Pi : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ₀ τ τ' : BC.Value)
+      (∃ (Pi : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ₀ τ τ' : BC.Ty)
         (α : Option Lifetime), CurrentViewSpine Γ v Pi (.shrBorrow ℓ α₀ τ₀ α τ) ∧
         BC.SharedSubtype D Δ.toBC Γ τ' τ ∧ Write v Pi (.shrBorrow ℓ α₀ τ₀ α τ') v') ∨
       (LLBCA.CyclicRepr D Δ (Env.hctx Γ Ω) v v' ∧
@@ -588,7 +588,7 @@ theorem Env.OuterRevealedCovered.checkedView {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 theorem DirectRefine.initial_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}
     {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
@@ -696,7 +696,7 @@ theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
 theorem DirectRefine.current_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty}
     {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)

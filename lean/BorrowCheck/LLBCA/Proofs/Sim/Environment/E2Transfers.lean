@@ -38,10 +38,10 @@ them:
     is such a subject of `Ω` (for some initial lifetime `α₀'`, path and promise `τ_p_0'`) with the
     same content `w` and promise `τ_p`. -/
 def Env.PinnedContentsKept (Γ Γ' : LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → Ω'.EntersPinnedContent π' →
     α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ' Ω' → ¬ Ω'.InsideFoldedHidingChain π' α₀ →
-    ∃ (π : Path) (ℓ' : LoanId) (α₀' : Lifetime) (τ_p_0' : BC.Value),
+    ∃ (π : Path) (ℓ' : LoanId) (α₀' : Lifetime) (τ_p_0' : BC.Ty),
       EnvRead Ω π (.mutBorrow ℓ' α₀' none τ_p_0' τ_p w) ∧ Ω.EntersPinnedContent π ∧
       α₀' ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain π α₀'
 
@@ -49,16 +49,16 @@ def Env.PinnedContentsKept (Γ Γ' : LftCtx) (Ω Ω' : Env) : Prop :=
     borrow of `Ω'` outside the current frame and not IFHC is such a subject of `Ω`, with the same
     initial lifetime `α₀`, content `w` and promise `τ_p`. -/
 def Env.OuterSubjectsKept (Ω Ω' : Env) : Prop :=
-  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Ω'.InsideFoldedHidingChain π' α₀ → Ω'.OutsideCurFrame π' →
-    ∃ (π : Path) (ℓ' : LoanId) (τ_p_0' : BC.Value),
+    ∃ (π : Path) (ℓ' : LoanId) (τ_p_0' : BC.Ty),
       EnvRead Ω π (.mutBorrow ℓ' α₀ none τ_p_0' τ_p w) ∧
       ¬ Ω.InsideFoldedHidingChain π α₀ ∧ Ω.OutsideCurFrame π
 
 /-- **Forms transfer** along a step: a give-back typing (at `∅`) in `Γ^Ω` holds in `Γ'^Ω'`. -/
 def Env.FormsTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ (w : Value) (τ : BC.Value), HasType D Δ (Env.hctx Γ Ω) ∅ w τ → HasType D Δ (Env.hctx Γ' Ω') ∅ w τ
+  ∀ (w : Value) (τ : BC.Ty), HasType D Δ (Env.hctx Γ Ω) ∅ w τ → HasType D Δ (Env.hctx Γ' Ω') ∅ w τ
 
 /-- **Frozen kept** along a step: a frozen or frozen-reached lifetime stays so. -/
 def Env.FrozenKept (Γ Γ' : LftCtx) (Ω Ω' : Env) : Prop :=
@@ -91,11 +91,11 @@ theorem Env.DeadFormsOuter.of_outerKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ'
     visible, `α₀` hidden and protected, neither frozen nor frozen-reached) is such a subject of `Ω`
     with the same content `w` and promise `τ_p`. -/
 def Env.OuterProtSubjectsKept (Γ Γ' : LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     ¬ Ω'.InsideFoldedHidingChain π' α₀ → Ω'.OutsideCurFrame π' → ¬ Ω'.VisiblePath π' →
     α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ' Ω' → α₀ ∉ Γ'.frozen ∪ Env.frz Γ' Ω' →
-    ∃ (π : Path) (ℓ' : LoanId) (α₀' : Lifetime) (τ_p_0' : BC.Value),
+    ∃ (π : Path) (ℓ' : LoanId) (α₀' : Lifetime) (τ_p_0' : BC.Ty),
       EnvRead Ω π (.mutBorrow ℓ' α₀' none τ_p_0' τ_p w) ∧
       ¬ Ω.InsideFoldedHidingChain π α₀' ∧ Ω.OutsideCurFrame π ∧ ¬ Ω.VisiblePath π ∧
       α₀' ∈ Ω.hidden.toFinset ∧ α₀' ∈ Env.prot Γ Ω ∧ α₀' ∉ Γ.frozen ∪ Env.frz Γ Ω
@@ -116,10 +116,10 @@ theorem Env.OuterProtForms.of_outerKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ'
     visible (`hvis`); the hidden lifetimes and the protected ones do not grow (`hH`, `hP`), and
     the frozen alternative is kept (`Env.FrozenKept`, read backwards). -/
 theorem Env.OuterProtSubjectsKept.of_outerKept {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (hkept : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hkept : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ Ω'.InsideFoldedHidingChain π' α₀ → Ω'.OutsideCurFrame π' →
-      ∃ (π : Path) (ℓ' : LoanId) (τ_p_0' : BC.Value),
+      ∃ (π : Path) (ℓ' : LoanId) (τ_p_0' : BC.Ty),
         EnvRead Ω π (.mutBorrow ℓ' α₀ none τ_p_0' τ_p w) ∧
         ¬ Ω.InsideFoldedHidingChain π α₀ ∧ Ω.OutsideCurFrame π ∧
         (Ω.VisiblePath π → Ω'.VisiblePath π'))

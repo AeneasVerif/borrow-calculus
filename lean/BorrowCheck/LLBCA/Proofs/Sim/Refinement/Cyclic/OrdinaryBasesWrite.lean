@@ -39,7 +39,7 @@ private theorem Write.source_read_cases {v w old new x : Value} {P Q : PathElems
 
 /-- A write strictly below a folded value keeps its BC view. -/
 private theorem Write.adt_folded_toBC {T : String} {n : Nat}
-    {αs : Option AdtHeader} {τs : List BC.Value} {cs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {cs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {e : PathElem} {S : PathElems}
     {new d : Value} (hw : Write (.adt T n false αs τs cs ηs ζ φ) (e :: S) new d) :
     d.toBC = (Value.adt T n false αs τs cs ηs ζ φ).toBC := by
@@ -65,24 +65,24 @@ theorem CyclicRepr.OrdinaryBases.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       ⟨S, rfl, hS⟩ | hq'
     · obtain ⟨σ, σs, hs, hle⟩ := hb.cml hS
       exact ⟨σ, σs, hw.readback.append hs, hle⟩
-    · exact ⟨_, _, hq', .refl rfl⟩
+    · exact ⟨_, _, hq', .reflOld rfl⟩
   rb hq := by
     rcases Write.source_read_cases hr hw hq (fun e => by simp [Value.childAt]) with
       ⟨S, rfl, hS⟩ | hq'
     · obtain ⟨ts', hs, hle⟩ := hb.rb hS
       exact ⟨ts', hw.readback.append hs, hle⟩
-    · exact ⟨_, hq', .refl rfl⟩
+    · exact ⟨_, hq', .reflOld rfl⟩
   crb hq := by
     rcases Write.source_read_cases hr hw hq (fun e => by simp [Value.childAt]) with
       ⟨S, rfl, hS⟩ | hq'
     · obtain ⟨p', ts', hs, hle⟩ := hb.crb hS
       exact ⟨p', ts', hw.readback.append hs, hle⟩
-    · exact ⟨_, _, hq', .refl rfl⟩
+    · exact ⟨_, _, hq', .reflOld rfl⟩
   adt hq hd := by
     rcases Write.read_cases hw hd with ⟨-, hd₀⟩ | ⟨S, rfl, hS⟩ | ⟨S, rfl, hne, old', hold, hw'⟩
     · have he := Read.det hd₀ hq
       subst he
-      exact .refl rfl
+      exact .reflOld rfl
     · obtain ⟨mid, hmid, hrest⟩ := hq.split
       have hm := Read.det hmid hr
       subst hm
@@ -91,11 +91,11 @@ theorem CyclicRepr.OrdinaryBases.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       subst he
       cases S with
       | nil => exact absurd rfl hne
-      | cons e S => exact (Write.adt_folded_toBC hw').symm ▸ .refl rfl
+      | cons e S => exact (Write.adt_folded_toBC hw').symm ▸ .reflOld rfl
 
 /-- The ordinary decrease between two shared borrows: nothing to check. -/
 theorem CyclicRepr.OrdinaryBases.shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime} :
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty} {α : Option Lifetime} :
     CyclicRepr.OrdinaryBases D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) (.shrBorrow ℓ α₀ τ₀ α τ') where
   cml hq := by
     cases hq with
@@ -115,16 +115,16 @@ theorem CyclicRepr.OrdinaryBases.shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     | _ => simp_all
 
 private theorem latestFuture_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {new old : BC.Value} (suffix : List BC.Value) (hs : BC.Subtype D Δ Γ ∅ new old) :
+    {new old : BC.Ty} (suffix : List BC.Ty) (hs : BC.Subtype D Δ Γ ∅ new old) :
     BC.Subtype D Δ Γ ∅ (latestFuture new suffix) (latestFuture old suffix) := by
   cases suffix with
   | nil => exact hs
-  | cons τ τs => exact .refl rfl
+  | cons τ τs => exact .reflOld rfl
 
 /-- The ordinary decrease of a cyclic reserved borrow whose base decreases ordinarily. -/
 theorem CyclicRepr.OrdinaryBases.cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime} {β : Option Lifetime}
-    {f₀ f new old : BC.Value} {suffix : List BC.Value}
+    {f₀ f new old : BC.Ty} {suffix : List BC.Ty}
     (hs : BC.Subtype D Δ.toBC Γ ∅ new old) :
     CyclicRepr.OrdinaryBases D Δ Γ (.cyclicResBorrow ℓ Α_c b₀ β f₀ f old suffix)
       (.cyclicResBorrow ℓ Α_c b₀ β f₀ f new suffix) where

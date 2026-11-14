@@ -139,10 +139,12 @@ theorem Env.HiddenWf.unanch_of_dead {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidde
     simp only [Prod.mk.injEq] at he
     rw [he.2] at hd
     cases hd with
-    | mem hn =>
+    | dead hdeq hn =>
+        cases hdeq
         rcases hs with hs | hs
         · exact hn (Finset.mem_union_left _ hs)
         · exact hn (Finset.mem_union_right _ (List.mem_toFinset.mpr hs))
+    | emptyDead hdeq => cases hdeq
 
 /-- **`hidden_elsewhere` in `Γ^Ω`** (§5.11, `Env.OuterRevealedCovered.hidden_elsewhere` with the
     reveal-free set `Ω.upClosure a` in place of `{a}`): below a typed container at a visible path

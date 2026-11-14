@@ -210,7 +210,7 @@ end Fresh
 
 theorem VInv.shrBorrowStep {S : State} {tmp : String} {Ω Ω' : LLBC.Env} (hcl : S.Closed)
     {σ : IdSubst} (hn : NInv D S.heap S.env Ω σ) {π : LLBC.Path} {π_p : Path}
-    {v_c : LLBC.Value} {v_p : Value} {ℓ : LLBC.LoanId} {τ τ_p : BC.Value}
+    {v_c : LLBC.Value} {v_p : Value} {ℓ : LLBC.LoanId} {τ τ_p : BC.Ty}
     (hv : LLBC.EnvRead Ω π v_c) (hreach : Reach Ω π) (hloc : Loc S.env Ω σ π π_p)
     (hvp : HeapRead S.heap π_p v_p) (hlay : LayoutCompat D v_p v_c) (hτp : v_p.HasLayout D τ_p)
     (hfresh : Ω.FreshLoan ℓ) (hc : v_c.Compatible D τ)
@@ -255,7 +255,7 @@ theorem VInv.shrBorrowStep {S : State} {tmp : String} {Ω Ω' : LLBC.Env} (hcl :
     have he := henv'.loanUnique _ _ _ _ ℓ hx hF.newSL hlo rfl
     subst he
     exact ⟨rfl, LLBC.EnvRead.deterministic hx hF.newSL⟩
-  have hsb : ∀ {X : LLBC.PathElems} {ℓ' : LLBC.LoanId} {τ' : BC.Value},
+  have hsb : ∀ {X : LLBC.PathElems} {ℓ' : LLBC.LoanId} {τ' : BC.Ty},
       LLBC.Read (.shrBorrow ℓ τ) X (.shrBorrow ℓ' τ') → ℓ' = ℓ ∧ τ' = τ := by
     intro X ℓ' τ' hX
     cases hX with

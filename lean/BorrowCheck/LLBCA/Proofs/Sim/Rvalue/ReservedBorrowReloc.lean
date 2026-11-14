@@ -67,7 +67,7 @@ All old links are transported by actual nested reads; the held RB supplies
 exactly the new fresh pair. -/
 theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {root current : Value} {i : Nat} {P : PathElems}
-    {ℓ : LoanId} {α β : Lifetime} {τ_p τ_f : BC.Value}
+    {ℓ : LoanId} {α β : Lifetime} {τ_p τ_f : BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hlook : Ω.lookup i = some root) (hcut : MutRead root P current)
     (hwrite : EnvWrite Ω ⟨i, P⟩
@@ -273,7 +273,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst old
           have hroot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
           have hout := hroot.write_pres hw hcut hloanWf
-            (by simp only [Value.toBC, BC.Value.shape]) hnoBot hpath hwf.declsWf
+            (by simp only [Value.toBC, BC.Ty.shape]) hnoBot hpath hwf.declsWf
           exact update_forall (P := fun w => w.WellFormed D Δ (Env.hctx Γ Ω) ∅)
             hget hwf.bindingsWf hout entry hmem
   · rw [hW]
@@ -317,14 +317,14 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp only [Value.resLoan.injEq] at hv
         rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
         exact ⟨⟨0, []⟩, true, _, _, _, _, _, [],
-          .base rfl (.base rfl rfl), .refl rfl, .refl rfl⟩
+          .base rfl (.base rfl rfl), .refl, .refl⟩
   · rw [hW]
     intro π res_b k a₀ a b₀ b p f₀ f ts hr
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · simp only [borrow, Value.resBorrow.injEq] at hv
       rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       exact ⟨⟨i + 1, P⟩, true, true, _, _, _, _, [], current,
-        consAnon_envRead_succ.mpr hnewread, .refl rfl, .refl rfl⟩
+        consAnon_envRead_succ.mpr hnewread, .refl, .refl⟩
     · rcases hwrite.nest_stable_origin hlook hcut honly rfl hq with
         ⟨q₀, hq₀, hb⟩ | ⟨he, hv⟩
       · obtain ⟨q_l, res, vis, al, bl, pl, fl, tsl, c, hl, hp, hf⟩ := hwf.rbToRlH hb

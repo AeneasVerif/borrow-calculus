@@ -28,7 +28,7 @@ theorem Env.PmbAnchorsHidden.envRead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v 
 
 /-- Two ADT values with the same fields have the same pinned mutable borrows. -/
 theorem Value.PmbAnchorsHidden.adt_fields {K : BC.LftCtx} {T T' : String} {n n' : Nat}
-    {cons cons' : Bool} {αs αs' : Option AdtHeader} {τs τs' : List BC.Value} {υs : List Value}
+    {cons cons' : Bool} {αs αs' : Option AdtHeader} {τs τs' : List BC.Ty} {υs : List Value}
     {ηs ηs' : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool}
     (h : Value.PmbAnchorsHidden K (.adt T n cons αs τs υs ηs ζ φ)) :
     Value.PmbAnchorsHidden K (.adt T' n' cons' αs' τs' υs ηs' ζ' φ') := by
@@ -62,7 +62,7 @@ theorem Value.FoldPath.child {w c : Value} {e : PathElem} {P : PathElems}
 
 /-- **A fold path crosses no pinned mutable borrow.** -/
 theorem Value.FoldPath.not_pinned_above : ∀ {w : Value} {R S : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value},
+    {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u : Value},
     w.FoldPath (R ++ .deref :: S) → ¬ Read w R (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)
   | w, [], S, ℓ, α₀, β, τ_p_0, τ_p, τ_c, u, h, hr => by
       obtain rfl := Read.det hr (Read.base rfl rfl)
@@ -77,7 +77,7 @@ open Classical in
 theorem Env.PmbAnchorsHidden.fold {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {v v' : Value} {γs : List Lifetime} (h : Env.PmbAnchorsHidden Γ Ω) (hr : EnvRead Ω π v)
     (hf : FoldValue D Δ Γ none γs v v') (hγ : γs.toFinset ⊆ Γ.live) (hw : EnvWrite Ω π v' Ω') :
-    Env.PmbAnchorsHidden (Γ.killSet γs.toFinset) Ω' := by
+    Env.PmbAnchorsHidden (Γ.kill γs.toFinset) Ω' := by
   have hv := h.envRead hr
   cases hf with
   | @value T T_d n₀ αs' τs τs' τf υs φ hv₀ hv₁ =>
@@ -100,7 +100,7 @@ theorem Env.PmbAnchorsHidden.fold {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
 /-- **Reorg-AddIfThenElse keeps `Env.PmbAnchorsHidden`**: the conditional wraps the value it
     overwrites. -/
 theorem Env.PmbAnchorsHidden.addIfThenElse {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value}
-    {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value} (h : Env.PmbAnchorsHidden Γ Ω)
+    {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty} (h : Env.PmbAnchorsHidden Γ Ω)
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.ifThenElse s b v τ_i_0 τ) Ω') :
     Env.PmbAnchorsHidden Γ Ω' := by
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω := hw.hctx_eq hr (by simp [Value.folds])

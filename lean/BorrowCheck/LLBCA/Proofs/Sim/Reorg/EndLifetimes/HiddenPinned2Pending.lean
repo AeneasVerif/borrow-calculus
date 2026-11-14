@@ -23,7 +23,7 @@ namespace BorrowCheck.LLBCA
     hidden initial lifetime `α₀` has `α₀` protected, or lies in the current frame (where P-NP pins
     it). -/
 def Env.HiddenPinned2Pending (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Ω.PinnablePath α₀ π → α₀ ∈ Ω.hidden →
       α₀ ∉ Env.prot Γ Ω → ¬ Ω.OutsideCurFrame π
@@ -37,7 +37,7 @@ theorem Env.HiddenPinned2.pending {Γ : BC.LftCtx} {Ω : Env} (h : Env.HiddenPin
 theorem Env.HiddenPinned2Pending.hiddenPinned2 {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.HiddenPinned2Pending Γ Ω)
     (hdone : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value),
+      (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Ω.PinnablePath α₀ π → α₀ ∈ Ω.hidden →
         ¬ Ω.OutsideCurFrame π → α₀ ∈ Env.prot Γ Ω) :
     Env.HiddenPinned2 Γ Ω := by

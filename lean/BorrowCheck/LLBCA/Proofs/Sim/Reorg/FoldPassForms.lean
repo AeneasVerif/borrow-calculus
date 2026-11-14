@@ -32,7 +32,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     strictly above the normed borrow inside the folded value keeps the typing of its content. -/
 def Env.NormCrossH (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω Ω' : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root out u u' : Value) (Q W T S : PathElems) (nv : Value)
-    (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w₀ w' : Value),
+    (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w' : Value),
     Ω.bindings[i]? = some (.named x, root) → Read root Q u → Write u W nv u' →
     Write root Q u' out → Ω' = Ω.update i out → W = T ++ S → S ≠ [] →
     Read u T (.mutBorrow ℓ α₀ none τ_p_0 τ_p w₀) →
@@ -43,9 +43,9 @@ def Env.NormCrossH (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω Ω' : Env) : Prop :=
     step's own data, so that facts about the normed borrow can be stated over them. -/
 def Env.NormStepAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat) (Ω Ω' : Env)
     (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w f' : Value) (act : Bool) : Prop :=
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
@@ -60,9 +60,9 @@ def Env.NormStepAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat) (
     (.mutBorrow ℓ α₀ α τ_p_0 τ_p w : Value).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
 /-- Proof-only: **a NORM at depth whose normed borrow's initial lifetime is in the pass set `A`**
@@ -70,9 +70,9 @@ def Env.NormStepAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat) (
 def Env.NormStepAtDepthFA (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (A : Lifetime → Prop)
     (i : Nat) (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w f' : Value) (act : Bool),
     A α₀ ∧ Env.NormStepAt D Δ Γ i Ω Ω' x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P ℓ α₀ α τ_p_0
       τ_p w f' act
@@ -91,9 +91,9 @@ theorem Env.NormStepAtDepthFA.toF {Γ : BC.LftCtx} {A : Lifetime → Prop} {i : 
 def Env.NormNewForm (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (A : Lifetime → Prop) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w f' : Value)
+    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w f' : Value)
     (act : Bool), A α₀ →
     Env.NormStepAt D Δ Γ i Ω Ω' x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P ℓ α₀ (some a) τ_p_0
       τ_p w f' act →
@@ -113,9 +113,9 @@ def Env.NormProtA (Γ : LftCtx) (A : Lifetime → Prop) (Ω : Env) : Prop :=
 def Env.NormNewFormLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (A : Lifetime → Prop)
     (i : Nat) (Ω Ω' : Env) : Prop :=
   ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w f' : Value)
+    (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w f' : Value)
     (act : Bool), A α₀ →
     Env.NormStepAt D Δ Γ i Ω Ω' x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P ℓ α₀ (some a) τ_p_0
       τ_p w f' act →
@@ -152,19 +152,21 @@ theorem Env.NormNewForm.of_parts {Γ : LftCtx} {A : Lifetime → Prop} {i : Nat}
     simp [Value.VisibleAlong] at hK
   have hlive : a ∉ (Env.hctx Γ Ω).live := by
     cases hda with
-    | mem hn => exact hn
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact hn
   have hah : a ∉ Ω.hidden := fun h => hlive ((Env.hctx_live_mem_iff Γ Ω a).2 (.inr h))
   have haΓ : a ∉ Γ.live := fun h => hlive ((Env.hctx_live_mem_iff Γ Ω a).2 (.inl h))
   have haf : a ∉ Γ.frozen := fun h => haΓ (Γ.frozenLive h)
-  have hsub : Γ.live ⊆ (Γ.killSet {a}).live := by
+  have hsub : Γ.live ⊆ (Γ.kill {a}).live := by
     intro y hy
-    simp only [BC.LftCtx.killSet, Finset.mem_filter]
+    simp only [BC.LftCtx.kill, Finset.mem_filter]
     refine ⟨hy, ?_⟩
     rintro ⟨b, hb, hle⟩
     rw [Finset.mem_singleton] at hb
     subst hb
-    cases BC.LftDead.leDead (.mem haΓ) hle with
-    | mem hn => exact hn hy
+    cases BC.LftDead.leDead (.dead rfl haΓ) hle with
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact hn hy
   have hk := hfk ⟨i, Q ++ .field k :: P⟩ ℓ α₀ a τ_p_0 τ_p w hrE hnv hcur
     (List.mem_toFinset.mpr hhid) (Env.prot_mono Ω hsub (hp α₀ hA hhid))
     (fun h => hah (List.mem_toFinset.mp h)) haf
@@ -176,15 +178,15 @@ theorem Env.NormNewForm.of_parts {Γ : LftCtx} {A : Lifetime → Prop} {i : Nat}
 theorem Read.adt_write_fp {u u' x y : Value} {W a : PathElems} (hw : Write u W x u')
     (hr : Read u W y)
     (hxy : ∀ (b : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
-      (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+      (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
       (φ : Bool), Read y b (.adt Tau n false αs τs υs ηs ζ φ) →
-      ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+      ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         Read x b (.adt Tau' n' false αs' τs' υs' ηs ζ' φ'))
-    {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
+    {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (ha : Read u a (.adt Tau n false αs τs υs ηs ζ φ)) :
-    ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+    ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
       (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
       Read u' a (.adt Tau' n' false αs' τs' υs' ηs ζ' φ') := by
   by_cases hWa : W <+: a
@@ -201,11 +203,11 @@ theorem Read.adt_write_fp {u u' x y : Value} {W a : PathElems} (hw : Write u W x
 
 /-- A borrow and its view change read the same folded values below them. -/
 theorem Value.mutBorrow_view_adt_fp {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (b : PathElems) (Tau : String) (n : Nat)
-    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (b : PathElems) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
     (ζ : Option Lifetime) (φ : Bool)
     (h : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) b (.adt Tau n false αs τs υs ηs ζ φ)) :
-    ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+    ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
       (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
       Read (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) b (.adt Tau' n' false αs' τs' υs' ηs ζ' φ') := by
   cases b with
@@ -220,9 +222,9 @@ theorem Value.mutBorrow_view_adt_fp {ℓ : LoanId} {α₀ : Lifetime} {α β : O
 theorem Value.along_write_fp {u u' x y : Value} {W T : PathElems} (hw : Write u W x u')
     (hr : Read u W y)
     (hxy : ∀ (b : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
-      (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+      (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
       (φ : Bool), Read y b (.adt Tau n false αs τs υs ηs ζ φ) →
-      ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+      ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         Read x b (.adt Tau' n' false αs' τs' υs' ηs ζ' φ')) :
     ∀ β, u.InsideFoldedHidingAlong T β → u'.InsideFoldedHidingAlong T β :=
@@ -236,9 +238,9 @@ theorem Env.insideFoldedHiding_write_fp {Ω : Env} {i : Nat} {b : BC.Binder}
     {root out x y : Value} {V : PathElems} (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root V x out) (hr : Read root V y)
     (hxy : ∀ (c : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
-      (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+      (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
       (φ : Bool), Read y c (.adt Tau n false αs τs υs ηs ζ φ) →
-      ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+      ∃ (Tau' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         Read x c (.adt Tau' n' false αs' τs' υs' ηs ζ' φ'))
     (q : Path) (β : Lifetime) (h : Ω.InsideFoldedHiding q β) :

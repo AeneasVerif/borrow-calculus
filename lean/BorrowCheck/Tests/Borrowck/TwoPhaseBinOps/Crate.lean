@@ -129,11 +129,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _0 = ();
     a = A(10i32);
     _3 = &two_phase a;
-    _4 = copy a.0;
+    _4 = copy (a as A).0;
     _r0 = add_assign::<'static, '_11>(move _3, move _4);
     match _r0 {
       Result::Ok => {
-        _2 = move _r0.0;
+        _2 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -147,11 +147,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x4 = &mut _2;
     _u2 = storage_dead::<'static, '_x4, ()>(move _x4);
     _6 = &two_phase a;
-    _7 = copy a.0;
+    _7 = copy (a as A).0;
     _r5 = sub_assign::<'static, '_13>(move _6, move _7);
     match _r5 {
       Result::Ok => {
-        _5 = move _r5.0;
+        _5 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -165,11 +165,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x8 = &mut _5;
     _u2 = storage_dead::<'static, '_x8, ()>(move _x8);
     _9 = &two_phase a;
-    _10 = copy a.0;
+    _10 = copy (a as A).0;
     _r9 = mul_assign::<'static, '_15>(move _9, move _10);
     match _r9 {
       Result::Ok => {
-        _8 = move _r9.0;
+        _8 = move (_r9 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -183,11 +183,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x12 = &mut _8;
     _u2 = storage_dead::<'static, '_x12, ()>(move _x12);
     _12 = &two_phase a;
-    _13 = copy a.0;
+    _13 = copy (a as A).0;
     _r13 = div_assign::<'static, '_17>(move _12, move _13);
     match _r13 {
       Result::Ok => {
-        _11 = move _r13.0;
+        _11 = move (_r13 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -201,11 +201,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x16 = &mut _11;
     _u2 = storage_dead::<'static, '_x16, ()>(move _x16);
     _15 = &two_phase a;
-    _16 = copy a.0;
+    _16 = copy (a as A).0;
     _r17 = bitand_assign::<'static, '_19>(move _15, move _16);
     match _r17 {
       Result::Ok => {
-        _14 = move _r17.0;
+        _14 = move (_r17 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -219,11 +219,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x20 = &mut _14;
     _u2 = storage_dead::<'static, '_x20, ()>(move _x20);
     _18 = &two_phase a;
-    _19 = copy a.0;
+    _19 = copy (a as A).0;
     _r21 = bitor_assign::<'static, '_21>(move _18, move _19);
     match _r21 {
       Result::Ok => {
-        _17 = move _r21.0;
+        _17 = move (_r21 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -237,11 +237,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x24 = &mut _17;
     _u2 = storage_dead::<'static, '_x24, ()>(move _x24);
     _21 = &two_phase a;
-    _22 = copy a.0;
+    _22 = copy (a as A).0;
     _r25 = bitxor_assign::<'static, '_23>(move _21, move _22);
     match _r25 {
       Result::Ok => {
-        _20 = move _r25.0;
+        _20 = move (_r25 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -255,11 +255,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x28 = &mut _20;
     _u2 = storage_dead::<'static, '_x28, ()>(move _x28);
     _24 = &two_phase a;
-    _25 = copy a.0;
+    _25 = copy (a as A).0;
     _r29 = shl_assign::<'static, '_25>(move _24, move _25);
     match _r29 {
       Result::Ok => {
-        _23 = move _r29.0;
+        _23 = move (_r29 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -273,11 +273,11 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
     _x32 = &mut _23;
     _u2 = storage_dead::<'static, '_x32, ()>(move _x32);
     _27 = &two_phase a;
-    _28 = copy a.0;
+    _28 = copy (a as A).0;
     _r33 = shr_assign::<'static, '_27>(move _27, move _28);
     match _r33 {
       Result::Ok => {
-        _26 = move _r33.0;
+        _26 = move (_r33 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -307,7 +307,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -329,7 +329,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -351,7 +351,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -373,7 +373,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -395,7 +395,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -417,7 +417,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -439,7 +439,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -461,7 +461,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -483,7 +483,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();
@@ -505,7 +505,7 @@ crate BorrowCheck.Tests.Borrowck.TwoPhaseBinOps begin
 
     _0 = ();
     _3 = copy rhs;
-    (*self).0 = move _3;
+    (*self as A).0 = move _3;
     _x0 = &mut _3;
     _u1 = storage_dead::<'static, '_x0, i32>(move _x0);
     _0 = ();

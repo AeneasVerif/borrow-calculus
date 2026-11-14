@@ -21,7 +21,7 @@ def Compat (D : BC.DeclCtx) (v v' : Value) : Prop :=
 
 /-- Compatibility between an LLBC^α value and a BC type, `v ~ τ`. -/
 @[typst "jcompat" [true, true, true]]
-def CompatType (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
+def CompatType (D : BC.DeclCtx) (v : Value) (τ : BC.Ty) : Prop :=
   BC.Compat D v.toBC τ
 
 /-! ### DocGen annotations -/

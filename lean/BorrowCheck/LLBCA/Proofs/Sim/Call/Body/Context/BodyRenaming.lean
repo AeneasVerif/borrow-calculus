@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.SubstitutionLifetimes
+public import BorrowCheck.LLBCA.Proofs.FullLifetimes
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
@@ -45,17 +47,17 @@ private theorem liftMap_injective {A B : Type*} {S : Set A} {f : A → B} {g : A
 
 /-- Lift a source renaming only on the off-signature image. Signature aliases
 and every caller/type-argument/retained-environment lifetime remain fixed. -/
-theorem exists_renaming_lift {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω : Env} {ρ : Lifetime → Lifetime}
+theorem exists_renaming_lift {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env} {ρ : Lifetime → Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω) (hinj : Function.Injective ρ)
-    (hfixed : ∀ α ∈ f_d.lifetimes, ρ α = α) :
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω) (hfull : SubstFreshFull σ f_d τs Ω)
+    (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ f_d.lifetimes, ρ α = α) :
     ∃ ρ' : Lifetime → Lifetime,
       Function.Injective ρ' ∧
       (∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α)) ∧
       (∀ α ∈ Γ.live, ρ' α = α) ∧
-      (∀ τ ∈ τs, ∀ α ∈ τ.allLifetimes, ρ' α = α) ∧
-      (∀ α ∈ Ω.lifetimeSet, ρ' α = α) := by
+      (∀ τ ∈ τs, ∀ α ∈ τ.fullLifetimes, ρ' α = α) ∧
+      (∀ α ∈ Ω.fullLifetimeSet, ρ' α = α) := by
   let S : Set Lifetime := {α | α ∉ f_d.lifetimes}
   have hσinj : ∀ a ∈ S, ∀ b ∈ S, σ.applyLft a = σ.applyLft b → a = b :=
     fun a ha b hb he => hfresh.1 a b ha hb he
@@ -80,11 +82,11 @@ theorem exists_renaming_lift {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
   · intro τ hτ α ha
     apply liftMap_fixed
     intro ⟨β, hb, he⟩
-    exact (hfresh.2 β hb).2.2.1 τ hτ (he.symm ▸ ha)
+    exact (hfull β hb).1 τ hτ (he.symm ▸ ha)
   · intro α ha
     apply liftMap_fixed
     intro ⟨β, hb, he⟩
-    exact (hfresh.2 β hb).2.2.2 (he.symm ▸ ha)
+    exact (hfull β hb).2 (he.symm ▸ ha)
 
 theorem liftContext_substLifetimes (Γ Ξ : BC.LftCtx)
     (σ ρ ρ' : Lifetime → Lifetime)
@@ -121,11 +123,11 @@ theorem liftContext_substLifetimes (Γ Ξ : BC.LftCtx)
         (BC.LftConstraint.substLifetimes σ)
     simp only [Finset.image_union, hc, Finset.image_image, Function.comp_def, hcc]
 
-private theorem type_variables_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
-    {τs : List BC.Value} {ρ : Lifetime → Lifetime}
+private theorem type_variables_fixed {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {τs : List BC.Ty} {ρ : Lifetime → Lifetime}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hargs : ∀ τ ∈ τs, ∀ α ∈ τ.allLifetimes, ρ α = α) :
+    (hargs : ∀ τ ∈ τs, ∀ α ∈ τ.fullLifetimes, ρ α = α) :
     ∀ a, (σ.applyTy a).substLifetimes ρ = σ.applyTy a := by
   intro a
   by_cases ha : a ∈ f_d.typeVars
@@ -133,9 +135,9 @@ private theorem type_variables_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
     have hm := List.mem_of_getElem? (hσty i _ (List.getElem?_eq_getElem hi))
     exact substLifetimes_fixed _ (hargs _ hm)
   · rw [hfallback a ha]
-    simp only [BC.Value.substLifetimes]
+    simp only [BC.Ty.substLifetimes]
 
-theorem substEnv_substLifetimes_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetime}
+theorem substEnv_substLifetimes_comm {σ : BC.RenSubst} {ρ ρ' : Lifetime → Lifetime}
     (hcomm : ∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α))
     (hvars : ∀ a, (σ.applyTy a).substLifetimes ρ' = σ.applyTy a) (Ω : BC.Env) :
     BC.Env.substLifetimes ρ' (substEnv σ Ω) =
@@ -150,20 +152,20 @@ theorem substEnv_substLifetimes_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Life
 /-- Globally injective source renaming is realized by a globally injective
 target renaming, without requiring injectivity of signature instantiation. -/
 theorem callee_reorg_substLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {αs : List Lifetime} {τs : List BC.Ty} {Ω_r : Env} {Ω : BC.Env}
     {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r) (hfull : SubstFreshFull σ f_d τs Ω_r)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ (BC.LftCtx.substLifetimes ρ Ξ) σ.applyLft)
       (substEnv σ (BC.Env.substLifetimes ρ Ω)) := by
   obtain ⟨ρ', hinj', hcomm, hcaller, hargs, hretained⟩ :=
-    exists_renaming_lift hσlft hfresh hinj (fun α ha => hfixed α (hsig α ha))
+    exists_renaming_lift hσlft hfresh hfull hinj (fun α ha => hfixed α (hsig α ha))
   have hvars := type_variables_fixed hσty hfallback hargs
   refine .substLifetimes hinj' ?_
     (liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller)
@@ -175,9 +177,9 @@ theorem callee_reorg_substLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     rw [hcomm β, hfixed β hb]
 
 private theorem off_signature_image_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω) {α β : Lifetime}
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω) {α β : Lifetime}
     (ha : α ∉ f_d.lifetimes) (he : σ.applyLft β = σ.applyLft α) : β = α := by
   by_cases hb : β ∈ f_d.lifetimes
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hb
@@ -188,13 +190,13 @@ private theorem off_signature_image_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- Collapsing a nonfrozen source name only changes its unique target image.
 The destination may be a frozen signature image; no injectivity is imposed. -/
 theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
+    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {αs : List Lifetime} {τs : List BC.Ty} {Ω_r : Env} {Ω : BC.Env}
     {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω_r) (hfull : SubstFreshFull σ f_d τs Ω_r)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
@@ -215,9 +217,9 @@ theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     intro γ hg
     have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).1 (he ▸ hg)
     simp only [ρ', if_neg hne]
-  have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.allLifetimes, ρ' γ = γ := by
+  have hargs : ∀ τ ∈ τs, ∀ γ ∈ τ.fullLifetimes, ρ' γ = γ := by
     intro τ hτ γ hg
-    have hne : γ ≠ σ.applyLft α := fun he => (hfresh.2 α ha).2.2.1 τ hτ (he ▸ hg)
+    have hne : γ ≠ σ.applyLft α := fun he => (hfull α ha).1 τ hτ (he ▸ hg)
     simp only [ρ', if_neg hne]
   have hnot' : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
     intro hf
@@ -234,18 +236,18 @@ theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   intro γ hg
   simp only [ρ', if_neg hg]
 
-theorem typeVariables_rename_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
-    {τs : List BC.Value} {ρ : Lifetime → Lifetime}
+theorem typeVariables_rename_fixed {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {τs : List BC.Ty} {ρ : Lifetime → Lifetime}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hargs : ∀ τ ∈ τs, ∀ α ∈ τ.allLifetimes, ρ α = α) :
+    (hargs : ∀ τ ∈ τs, ∀ α ∈ τ.fullLifetimes, ρ α = α) :
     ∀ a, (σ.applyTy a).substLifetimes ρ = σ.applyTy a :=
   type_variables_fixed hσty hfallback hargs
 
 theorem off_signature_subst_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
-    {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty} {Ω : Env}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω) {α β : Lifetime}
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs Ω) {α β : Lifetime}
     (ha : α ∉ f_d.lifetimes) (he : σ.applyLft β = σ.applyLft α) : β = α :=
   off_signature_image_unique hσ hfresh ha he
 

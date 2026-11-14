@@ -28,7 +28,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.foldFieldRewrite_reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hcc : Ω.ClosedCycles) {i : Nat} {x : String} {root out : Value} {Q : PathElems}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (hk : k < vs.length) {P : PathElems} {N u f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
@@ -48,9 +48,9 @@ theorem Env.foldFieldRewrite_reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (hanc : (∀ Γa : BC.LftCtx, N.AnchorsDead Γa) → ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
     (hre : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.WellFormedAndLive D Δ Γ (Ω.update i out) ∧
       (Ω.update i out).BorrowDepAcyclic ∧ (Ω.update i out).ClosedCycles ∧
       (Ω.update i out).toBC = Ω.toBC ∧
@@ -79,9 +79,9 @@ theorem Env.foldFieldRewrite_reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   have hwff' : f'.WellFormed D Δ Γh ΑK :=
     hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hxwf
   have hfty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γh.kill ζ) ΑK f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] :=
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γh.killOpt ζ) ΑK f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] :=
     fun T_d hT hk' => ⟨.trans (BC.Compat.symm
       (Subtype.weak_compat (hsubf _ subset_rfl) hD (hwff.weak hD)).2) (hfield T_d hT hk').1,
       hre T_d hT hk'⟩
@@ -159,23 +159,23 @@ theorem Env.foldFieldRewrite_reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     index re-checks the field. -/
 theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {N u : Value}
-    {τQ : BC.Value} (hget : Ω.bindings[i]? = some (.named x, root))
+    {τQ : BC.Ty} (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hP : vs[k].StructAlong P) (hrN : Read vs[k] P N)
     (hτ : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
     (hu : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
-      (BC.Value.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P)) u.toBC τQ) :
     ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (f' : Value),
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
         Write vs[k] P u f' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
-          (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
   intro T_d' hT' hk'' f' hwP
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -185,15 +185,17 @@ theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   cases hT.unique hT'
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := ((Values.WellFormed.get hvs k hk).weak hD).toBCWF
   have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-      vs[k].toBC (T_d'.fieldTypes n αs τs (ηs.map some))[k] := hty trivial k hk hk''
+      vs[k].toBC (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk''
   have hτk := hτ T_d' hT' hk''
   rcases BC.SubtypeTF.structPath_inv (Read.structAt_toBC hrN hP) hfwf
       (hsubBC.toTransFree hD hfwf) with
-    ⟨τu, hstu, -, hrepc⟩ | ⟨Q₁, e, Q₂, τ₂, hQe, hst₁, hn⟩
+    ⟨τu, hstu, -, hrepc⟩ | ⟨Q₁, e, Q₂, τ₂, hQe, hst₁, hn⟩ | hdr
   · cases hstu.det hτk
     exact (hrepc _ _ (Write.toBC_replaceAt_struct P hP hrN hwP) hu).toSubtype
   · rw [hQe] at hτk
     exact absurd (hτk.prefix_structHead hst₁) hn
+  · exact (BC.SubtypeTF.replaceStruct_deadRight_residue hdr
+      (Write.toBC_replaceAt_struct P hP hrN hwP) hτk hu).toSubtype
 
 /-- Proof-only: **a rewrite of a node of a folded field** (round 43): in the named binding `i` of
     the current frame, inside the field `k` of the folded value `K` read at the folded spine `Q`,
@@ -204,7 +206,7 @@ theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 def Env.FoldFieldRewrite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (N u : Value)
     (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems) (f' : Value),
     i < Ω.curFrame.bindings.length ∧ Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
@@ -216,9 +218,9 @@ def Env.FoldFieldRewrite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (N u 
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     u.AllValidLifetimes (Env.hctx Γ Ω) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
-          (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
 /-- **A rewrite of a node of a folded field is a `Reorg-Subtype`** keeping the structural

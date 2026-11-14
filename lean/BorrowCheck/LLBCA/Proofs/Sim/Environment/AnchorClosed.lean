@@ -87,7 +87,7 @@ theorem EnvRead.anchorClosed {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
     `K ∪ {η⃗, ζ ≤ η⃗}` is `K`. With `K = Γ^Ω` and a fold of a binding of `Ω`, both premises hold
     (`Env.anchorClosed_of_mem`, `hidden_wf`). -/
 theorem Value.AnchorClosed.extend_eq {K : BC.LftCtx} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
     (h : (Value.adt T n cons αs τs vs ηs ζ φ).AnchorClosed K) (hlive : ∀ η ∈ ηs, η ∈ K.live) :
     K.extend ηs (ζ.toList.flatMap fun ζ => ηs.map fun η =>

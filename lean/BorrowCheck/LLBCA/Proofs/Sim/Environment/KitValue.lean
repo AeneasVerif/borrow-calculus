@@ -33,29 +33,29 @@ the producers need:
 
 /-- `Env.BCHeaderAt`, read in the value `root` of the binding at the projections `Q`. -/
 inductive Value.HeaderAt (D : BC.DeclCtx) (root : Value) (Q : PathElems)
-    (β : Option Lifetime) (P C : BC.Value) : Prop where
+    (β : Option Lifetime) (P C : BC.Ty) : Prop where
   | visible {u : Value} :
       root.VisibleAlong Q →
       Read root Q u →
       u.toBC = .mutBorrow β P C →
       Value.HeaderAt D root Q β P C
   | folded {Q_f : PathElems} {k : Nat} {R : BC.PathElems} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
-      {ηs : List Lifetime} {φ : Bool} {v : Value} {T_d : BC.TypeDecl} {τf : BC.Value} :
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+      {ηs : List Lifetime} {φ : Bool} {v : Value} {T_d : BC.TypeDecl} {τf : BC.Ty} :
       Q = Q_f ++ .field k :: R.toLLBCA →
       root.VisibleAlongUpToFolded Q_f →
       Read root Q_f (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) →
       vs[k]? = some v →
       v.VisibleAlong R.toLLBCA →
       D.HasTypeDecl T T_d →
-      (T_d.fieldTypes n αs τs (ηs.map some))[k]? = some τf →
-      BC.Value.StructAt τf R (.mutBorrow β P C) →
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τf →
+      BC.Ty.StructAt τf R (.mutBorrow β P C) →
       Value.HeaderAt D root Q β P C
 
 /-- **Headers are per binding**: `Env.BCHeaderAt` is `Value.HeaderAt` in the value of the
     binding. -/
 theorem Env.bcHeaderAt_iff_value {D : BC.DeclCtx} {Ω : Env} {π : Path} {β : Option Lifetime}
-    {P C : BC.Value} :
+    {P C : BC.Ty} :
     Ω.BCHeaderAt D π β P C ↔
       ∃ b v, Ω.bindings[π.pos]? = some (b, v) ∧ v.HeaderAt D π.projs β P C := by
   constructor
@@ -84,14 +84,14 @@ theorem Env.bcHeaderAt_iff_value {D : BC.DeclCtx} {Ω : Env} {π : Path} {β : O
 
 /-- A mutable borrow at a visible position has a (visible) header. -/
 theorem Value.HeaderAt.of_visible_mutBorrow {D : BC.DeclCtx} {root : Value} {Q : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hv : root.VisibleAlong Q) (hr : Read root Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ β P C, root.HeaderAt D Q β P C :=
   ⟨α, τ_p, w.toBC, .visible hv hr (by simp only [Value.toBC])⟩
 
 /-- A folded ADT value is not visible below. -/
 theorem Value.not_visibleAlong_folded_cons {T : String} {n : Nat} {hdr : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {e : PathElem} {S : PathElems} :
     ¬ (Value.adt T n false hdr τs vs ηs ζ φ).VisibleAlong (e :: S) := by
   intro h
@@ -100,7 +100,7 @@ theorem Value.not_visibleAlong_folded_cons {T : String} {n : Nat} {hdr : Option 
 
 /-- A visible path does not strictly cross a folded value. -/
 theorem Value.VisibleAlong.not_cross_folded {root : Value} {Q_f c : PathElems} {e : PathElem}
-    {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hv : root.VisibleAlong (Q_f ++ e :: c)) (hr : Read root Q_f (.adt T n false hdr τs vs ηs ζ φ)) :
     False :=
@@ -108,7 +108,7 @@ theorem Value.VisibleAlong.not_cross_folded {root : Value} {Q_f c : PathElems} {
 
 /-- **Headers below a visible position** are the headers of the value read there. -/
 theorem Value.HeaderAt.append_iff {D : BC.DeclCtx} {v u : Value} {Q S : PathElems}
-    (hr : Read v Q u) (hvis : v.VisibleAlong Q) {β : Option Lifetime} {P C : BC.Value} :
+    (hr : Read v Q u) (hvis : v.VisibleAlong Q) {β : Option Lifetime} {P C : BC.Ty} :
     v.HeaderAt D (Q ++ S) β P C ↔ u.HeaderAt D S β P C := by
   constructor
   · intro h
@@ -152,7 +152,7 @@ theorem Value.HeaderAt.append_iff {D : BC.DeclCtx} {v u : Value} {Q S : PathElem
 def Value.InsideFoldedHidingIn (α₀ : Lifetime) (ch : Finset Lifetime) (root : Value)
     (Q : PathElems) : Prop :=
   ∃ (Q_f : PathElems) (e : PathElem) (S : PathElems) (Tau : String) (n : Nat)
-    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
     (ζ : Option Lifetime) (φ : Bool),
     Q = Q_f ++ e :: S ∧ Read root Q_f (.adt Tau n false αs τs υs ηs ζ φ) ∧
       (α₀ ∈ ηs ∨ ∃ η ∈ ηs, η ∈ ch)
@@ -198,7 +198,7 @@ theorem Value.InsideFoldedHidingIn.append_iff {α₀ : Lifetime} {ch : Finset Li
 /-- `phi_fold_exists` in the value of one binding. -/
 def Value.PhiFoldExistsV (root : Value) : Prop :=
   ∀ (Q : PathElems) (T : String) (n : Nat) (cons : Bool) (hdr : Option AdtHeader)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime),
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime),
     Read root Q (.adt T n cons hdr τs vs ηs ζ true) → ηs ≠ []
 
 /-- `phi_fold_exists` at every binding. -/

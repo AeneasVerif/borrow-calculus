@@ -48,10 +48,12 @@ def Value.rlFreeCount : Value → Nat
   | .mutBorrow _ _ _ _ _ v | .ifThenElse _ _ v _ _ | .var _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v
-  | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _ => v.rlFreeCount
+  | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.rlFreeCount
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.rlFreeCount vs
-  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ | .cyclicMutLoan .. | .shrBorrow ..
-  | .deadShrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => 0
+  | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
+  | .fnPtr .. => 0
 
 def Values.rlFreeCount : List Value → Nat
   | [] => 0
@@ -267,7 +269,7 @@ theorem Write.rlFreeCount_add {v nv v' : Value} {P : PathElems} (hw : Write v P 
       have := ih hok' hrc
       simp only [Value.rlFreeCount]
       omega
-  | bot hv hP hout _ ih =>
+  | bot hv hP hout _ ih | deadMutBorrow hv hP hout _ ih | deadShrBorrow hv hP hout _ ih =>
       intro hok old hr
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

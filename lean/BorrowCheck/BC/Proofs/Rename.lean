@@ -8,7 +8,7 @@
   permutation exchanging the two choices (`Lifetime.swapList`), which fixes the
   lifetimes of the context and of the types. This file provides the renaming
   operations on contexts and types (`LftCtx.substLifetimes`,
-  `Value.substLifetimes`), and their commutation with opening, closing, and
+  `Ty.substLifetimes`), and their commutation with opening, closing, and
   extending a context. Proof-only.
 -/
 module
@@ -129,79 +129,79 @@ theorem LftVar.map_rename_bind (f : Lifetime → Lifetime) (a : Option Lifetime)
   exact LftVar.map_rename_ofOpt f a
 
 /-- Renaming the free lifetimes of a value composes. -/
-theorem Value.substLifetimes_comp (f g : Lifetime → Lifetime) (τ : Value) :
+theorem Ty.substLifetimes_comp (f g : Lifetime → Lifetime) (τ : Ty) :
     (τ.substLifetimes g).substLifetimes f = τ.substLifetimes (f ∘ g) := by
-  induction τ using Value.induct_open with
-  | lit => simp only [Value.substLifetimes]
-  | var => simp only [Value.substLifetimes]
-  | symbolic => simp only [Value.substLifetimes]
+  induction τ using Ty.induct_open with
+  | lit => simp only [Ty.substLifetimes]
+  | var => simp only [Ty.substLifetimes]
+  | symbolic => simp only [Ty.substLifetimes]
   | tuple τs ih =>
-      simp only [Value.substLifetimes, List.map_map, Value.tuple.injEq]
+      simp only [Ty.substLifetimes, List.map_map, Ty.tuple.injEq]
       exact List.map_congr_left fun τ hτ => ih τ hτ
   | mutBorrow α p c ihp ihc =>
-      simp only [Value.substLifetimes, ihp, ihc, Option.map_map, Function.comp_def,
+      simp only [Ty.substLifetimes, ihp, ihc, Option.map_map, Function.comp_def,
         LftVar.rename_comp]
   | shrBorrow α τ ih =>
-      simp only [Value.substLifetimes, ih, Option.map_map, Function.comp_def, LftVar.rename_comp]
+      simp only [Ty.substLifetimes, ih, Option.map_map, Function.comp_def, LftVar.rename_comp]
   | mutLoan α τ ih =>
-      simp only [Value.substLifetimes, ih, Option.map_map, Function.comp_def, LftVar.rename_comp]
+      simp only [Ty.substLifetimes, ih, Option.map_map, Function.comp_def, LftVar.rename_comp]
   | shrLoan α τ ih =>
-      simp only [Value.substLifetimes, ih, Option.map_map, Function.comp_def, LftVar.rename_comp]
+      simp only [Ty.substLifetimes, ih, Option.map_map, Function.comp_def, LftVar.rename_comp]
   | resLoan α p c β fr ihp ihc ihf =>
-      simp only [Value.substLifetimes, ihp, ihc, ihf, Option.map_map, Function.comp_def,
+      simp only [Ty.substLifetimes, ihp, ihc, ihf, Option.map_map, Function.comp_def,
         LftVar.rename_comp]
   | resBorrow α p β fr ihp ihf =>
-      simp only [Value.substLifetimes, ihp, ihf, Option.map_map, Function.comp_def,
+      simp only [Ty.substLifetimes, ihp, ihf, Option.map_map, Function.comp_def,
         LftVar.rename_comp]
-  | box τ ih => simp only [Value.substLifetimes, ih]
-  | bot τ ih => simp only [Value.substLifetimes, ih]
+  | box τ ih => simp only [Ty.substLifetimes, ih]
+  | bot τ ih => simp only [Ty.substLifetimes, ih]
   | adt T αs τs ih =>
-      simp only [Value.substLifetimes, List.map_map, Function.comp_def, Option.map_map,
-        LftVar.rename_comp, Value.adt.injEq, true_and]
+      simp only [Ty.substLifetimes, List.map_map, Function.comp_def, Option.map_map,
+        LftVar.rename_comp, Ty.adt.injEq, true_and]
       exact List.map_congr_left fun τ hτ => ih τ hτ
   | cons T n τs υs ihτ ihυ =>
-      simp only [Value.substLifetimes, List.map_map, Value.cons.injEq, true_and]
+      simp only [Ty.substLifetimes, List.map_map, Ty.cons.injEq, true_and]
       exact ⟨List.map_congr_left fun τ hτ => ihτ τ hτ,
         List.map_congr_left fun τ hτ => ihυ τ hτ⟩
   | fnPtr n C τs τ ihs ih _ =>
-      simp only [Value.substLifetimes, List.map_map, Function.comp_def, Option.map_map,
-        LftVar.rename_comp, ih, Value.fnPtr.injEq, true_and, and_true]
+      simp only [Ty.substLifetimes, List.map_map, Function.comp_def, Option.map_map,
+        LftVar.rename_comp, ih, Ty.fnPtr.injEq, true_and, and_true]
       exact List.map_congr_left fun τ hτ => ihs τ hτ
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.substLifetimes, ih₀, ih₁]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.substLifetimes, ih₀, ih₁]
 
 /-- Renaming by the identity is the identity. -/
-theorem Value.substLifetimes_id (τ : Value) : τ.substLifetimes id = τ := by
-  induction τ using Value.induct_open with
-  | lit => simp only [Value.substLifetimes]
-  | var => simp only [Value.substLifetimes]
-  | symbolic => simp only [Value.substLifetimes]
+theorem Ty.substLifetimes_id (τ : Ty) : τ.substLifetimes id = τ := by
+  induction τ using Ty.induct_open with
+  | lit => simp only [Ty.substLifetimes]
+  | var => simp only [Ty.substLifetimes]
+  | symbolic => simp only [Ty.substLifetimes]
   | tuple τs ih =>
-      simp only [Value.substLifetimes, Value.tuple.injEq]
+      simp only [Ty.substLifetimes, Ty.tuple.injEq]
       exact (List.map_congr_left fun τ hτ => ih τ hτ).trans (List.map_id' τs)
   | mutBorrow α p c ihp ihc =>
-      simp only [Value.substLifetimes, ihp, ihc, LftVar.rename_id_fun, Option.map_id, id_eq]
-  | shrBorrow α τ ih => simp only [Value.substLifetimes, ih, LftVar.rename_id_fun, Option.map_id, id_eq]
-  | mutLoan α τ ih => simp only [Value.substLifetimes, ih, LftVar.rename_id_fun, Option.map_id, id_eq]
-  | shrLoan α τ ih => simp only [Value.substLifetimes, ih, LftVar.rename_id_fun, Option.map_id, id_eq]
+      simp only [Ty.substLifetimes, ihp, ihc, LftVar.rename_id_fun, Option.map_id, id_eq]
+  | shrBorrow α τ ih => simp only [Ty.substLifetimes, ih, LftVar.rename_id_fun, Option.map_id, id_eq]
+  | mutLoan α τ ih => simp only [Ty.substLifetimes, ih, LftVar.rename_id_fun, Option.map_id, id_eq]
+  | shrLoan α τ ih => simp only [Ty.substLifetimes, ih, LftVar.rename_id_fun, Option.map_id, id_eq]
   | resLoan α p c β fr ihp ihc ihf =>
-      simp only [Value.substLifetimes, ihp, ihc, ihf, LftVar.rename_id_fun, Option.map_id, id_eq]
+      simp only [Ty.substLifetimes, ihp, ihc, ihf, LftVar.rename_id_fun, Option.map_id, id_eq]
   | resBorrow α p β fr ihp ihf =>
-      simp only [Value.substLifetimes, ihp, ihf, LftVar.rename_id_fun, Option.map_id, id_eq]
-  | box τ ih => simp only [Value.substLifetimes, ih]
-  | bot τ ih => simp only [Value.substLifetimes, ih]
+      simp only [Ty.substLifetimes, ihp, ihf, LftVar.rename_id_fun, Option.map_id, id_eq]
+  | box τ ih => simp only [Ty.substLifetimes, ih]
+  | bot τ ih => simp only [Ty.substLifetimes, ih]
   | adt T αs τs ih =>
-      simp only [Value.substLifetimes, LftVar.rename_id_fun, Option.map_id, id_eq, List.map_id',
-        Value.adt.injEq, true_and]
+      simp only [Ty.substLifetimes, LftVar.rename_id_fun, Option.map_id, id_eq, List.map_id',
+        Ty.adt.injEq, true_and]
       exact (List.map_congr_left fun τ hτ => ih τ hτ).trans (List.map_id' τs)
   | cons T n τs υs ihτ ihυ =>
-      simp only [Value.substLifetimes, Value.cons.injEq, true_and]
+      simp only [Ty.substLifetimes, Ty.cons.injEq, true_and]
       exact ⟨(List.map_congr_left fun τ hτ => ihτ τ hτ).trans (List.map_id' τs),
         (List.map_congr_left fun τ hτ => ihυ τ hτ).trans (List.map_id' υs)⟩
   | fnPtr n C τs τ ihs ih _ =>
-      simp only [Value.substLifetimes, LftVar.rename_id_fun, Option.map_id, id_eq, ih, Value.fnPtr.injEq,
+      simp only [Ty.substLifetimes, LftVar.rename_id_fun, Option.map_id, id_eq, ih, Ty.fnPtr.injEq,
         true_and, and_true]
       exact ⟨(List.map_id' C), (List.map_congr_left fun τ hτ => ihs τ hτ).trans (List.map_id' τs)⟩
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.substLifetimes, ih₀, ih₁]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.substLifetimes, ih₀, ih₁]
 
 
 /-- Renaming the free lifetimes of constraints. Proof-only. -/
@@ -209,12 +209,12 @@ def LftVarConstraint.substLifetimes (σ : Lifetime → Lifetime) (C : List LftVa
     List LftVarConstraint :=
   C.map (fun c => ⟨c.shorter.map (LftVar.rename σ), c.longer.map (LftVar.rename σ)⟩)
 
-theorem Value.substLifetimes_fnPtr (σ : Lifetime → Lifetime) (n : Nat)
-    (C : List LftVarConstraint) (τs : List Value) (τ : Value) :
-    (Value.fnPtr n C τs τ).substLifetimes σ =
-      .fnPtr n (LftVarConstraint.substLifetimes σ C) (τs.map (Value.substLifetimes σ))
+theorem Ty.substLifetimes_fnPtr (σ : Lifetime → Lifetime) (n : Nat)
+    (C : List LftVarConstraint) (τs : List Ty) (τ : Ty) :
+    (Ty.fnPtr n C τs τ).substLifetimes σ =
+      .fnPtr n (LftVarConstraint.substLifetimes σ C) (τs.map (Ty.substLifetimes σ))
         (τ.substLifetimes σ) := by
-  simp only [Value.substLifetimes, LftVarConstraint.substLifetimes]
+  simp only [Ty.substLifetimes, LftVarConstraint.substLifetimes]
 
 theorem LftVarConstraint.mem_substLifetimes {σ : Lifetime → Lifetime}
     {C : List LftVarConstraint} {c : LftVarConstraint} :
@@ -260,52 +260,52 @@ theorem LftVarConstraint.map_rename_congr {f g : Lifetime → Lifetime}
       h x (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inr hx⟩))]
 
 /-- Renaming a list of values only depends on their free lifetimes. -/
-theorem Values.substLifetimes_congr {f g : Lifetime → Lifetime} {τs : List Value}
-    (ih : ∀ τ ∈ τs, (∀ x ∈ τ.allLifetimes, f x = g x) →
+theorem Tys.substLifetimes_congr {f g : Lifetime → Lifetime} {τs : List Ty}
+    (ih : ∀ τ ∈ τs, (∀ x ∈ τ.fullLifetimes, f x = g x) →
       τ.substLifetimes f = τ.substLifetimes g)
-    (h : ∀ x ∈ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅, f x = g x) :
-    τs.map (Value.substLifetimes f) = τs.map (Value.substLifetimes g) :=
+    (h : ∀ x ∈ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅, f x = g x) :
+    τs.map (Ty.substLifetimes f) = τs.map (Ty.substLifetimes g) :=
   List.map_congr_left (fun τ hτ =>
-    ih τ hτ (fun x hx => h x (Values.mem_foldl_allLifetimes hτ hx)))
+    ih τ hτ (fun x hx => h x (Tys.mem_foldl_fullLifetimes hτ hx)))
 
 /-- Renaming a value only depends on its free lifetimes. -/
-theorem Value.substLifetimes_congr {f g : Lifetime → Lifetime} :
-    ∀ τ : Value, (∀ x ∈ τ.allLifetimes, f x = g x) →
+theorem Ty.substLifetimes_congr {f g : Lifetime → Lifetime} :
+    ∀ τ : Ty, (∀ x ∈ τ.fullLifetimes, f x = g x) →
       τ.substLifetimes f = τ.substLifetimes g := by
   intro τ
-  induction τ using Value.induct with
-  | lit => intro; simp only [Value.substLifetimes]
-  | var => intro; simp only [Value.substLifetimes]
-  | symbolic => intro; simp only [Value.substLifetimes]
+  induction τ using Ty.induct with
+  | lit => intro; simp only [Ty.substLifetimes]
+  | var => intro; simp only [Ty.substLifetimes]
+  | symbolic => intro; simp only [Ty.substLifetimes]
   | tuple τs ih =>
       intro h
-      simp only [Value.allLifetimes] at h
-      simp only [Value.substLifetimes, Values.substLifetimes_congr ih h]
+      simp only [Ty.fullLifetimes] at h
+      simp only [Ty.substLifetimes, Tys.substLifetimes_congr ih h]
   | mutBorrow α p c ihp ihc =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes,
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes,
         LftVar.map_rename_congr α (fun x hx => h x (Or.inl (Or.inl hx))),
         ihp (fun x hx => h x (Or.inl (Or.inr hx))), ihc (fun x hx => h x (Or.inr hx))]
   | shrBorrow α τ ih =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes, LftVar.map_rename_congr α (fun x hx => h x (Or.inl hx)),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes, LftVar.map_rename_congr α (fun x hx => h x (Or.inl hx)),
         ih (fun x hx => h x (Or.inr hx))]
   | mutLoan α τ ih =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes, LftVar.map_rename_congr α (fun x hx => h x (Or.inl hx)),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes, LftVar.map_rename_congr α (fun x hx => h x (Or.inl hx)),
         ih (fun x hx => h x (Or.inr hx))]
   | shrLoan α τ ih =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes, LftVar.map_rename_congr α (fun x hx => h x (Or.inl hx)),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes, LftVar.map_rename_congr α (fun x hx => h x (Or.inl hx)),
         ih (fun x hx => h x (Or.inr hx))]
   | resLoan α p c β fr ihp ihc ihf =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes,
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes,
         LftVar.map_rename_congr α (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
         ihp (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inr hx))))),
         ihc (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))),
@@ -313,23 +313,23 @@ theorem Value.substLifetimes_congr {f g : Lifetime → Lifetime} :
         ihf (fun x hx => h x (Or.inr hx))]
   | resBorrow α p β fr ihp ihf =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes,
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes,
         LftVar.map_rename_congr α (fun x hx => h x (Or.inl (Or.inl (Or.inl hx)))),
         ihp (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))),
         LftVar.map_rename_congr β (fun x hx => h x (Or.inl (Or.inr hx))),
         ihf (fun x hx => h x (Or.inr hx))]
   | box τ ih =>
       intro h
-      simp only [Value.allLifetimes] at h
-      simp only [Value.substLifetimes, ih h]
+      simp only [Ty.fullLifetimes] at h
+      simp only [Ty.substLifetimes, ih h]
   | bot τ ih =>
       intro h
-      simp only [Value.allLifetimes] at h
-      simp only [Value.substLifetimes, ih h]
+      simp only [Ty.fullLifetimes] at h
+      simp only [Ty.substLifetimes, ih h]
   | adt T αs τs ih =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
       have hα : αs.map (fun α => α.map (LftVar.rename f)) =
           αs.map (fun α => α.map (LftVar.rename g)) := by
         refine List.map_congr_left (fun α hα => LftVar.map_rename_congr α (fun x hx => ?_))
@@ -337,71 +337,71 @@ theorem Value.substLifetimes_congr {f g : Lifetime → Lifetime} :
         simp only [LftVar.freeLifetimes, List.mem_toFinset] at hx
         simp only [List.mem_toFinset, List.mem_flatMap]
         exact ⟨α, hα, hx⟩
-      simp only [Value.substLifetimes, hα,
-        Values.substLifetimes_congr ih (fun x hx => h x (Or.inr hx))]
+      simp only [Ty.substLifetimes, hα,
+        Tys.substLifetimes_congr ih (fun x hx => h x (Or.inr hx))]
   | cons T n τs υs ihτ ihυ =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes,
-        Values.substLifetimes_congr ihτ (fun x hx => h x (Or.inl hx)),
-        Values.substLifetimes_congr ihυ (fun x hx => h x (Or.inr hx))]
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes,
+        Tys.substLifetimes_congr ihτ (fun x hx => h x (Or.inl hx)),
+        Tys.substLifetimes_congr ihυ (fun x hx => h x (Or.inr hx))]
   | fnPtr n C τs τ ihs ih =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes,
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes,
         LftVarConstraint.map_rename_congr C (fun x hx => h x (Or.inl (Or.inl hx))),
-        Values.substLifetimes_congr ihs (fun x hx => h x (Or.inl (Or.inr hx))),
+        Tys.substLifetimes_congr ihs (fun x hx => h x (Or.inl (Or.inr hx))),
         ih (fun x hx => h x (Or.inr hx))]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      simp only [Value.allLifetimes, Finset.mem_union] at h
-      simp only [Value.substLifetimes, ih₀ (fun x hx => h x (Or.inl hx)),
+      simp only [Ty.fullLifetimes, Finset.mem_union] at h
+      simp only [Ty.substLifetimes, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
 
 /-- Opening commutes with renaming the free lifetimes. -/
-theorem Value.substLifetimes_openLft (f : Lifetime → Lifetime)
-    (βs : List (Option Lifetime)) (τ : Value) :
-    ∀ k, (τ.openLft k βs).substLifetimes f =
-      (τ.substLifetimes f).openLft k (βs.map (·.map f)) := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ k, (τ.openLft k βs).substLifetimes f =
-      (τ.substLifetimes f).openLft k (βs.map (·.map f)))
+theorem Ty.substLifetimes_openLft (f : Lifetime → Lifetime)
+    (βs : List (Option Lifetime)) (τ : Ty) :
+    ∀ k, (τ.open βs k).substLifetimes f =
+      (τ.substLifetimes f).open (βs.map (·.map f)) k := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ k, (τ.open βs k).substLifetimes f =
+      (τ.substLifetimes f).open (βs.map (·.map f)) k)
     (motive_2 := fun vs => ∀ k,
-      (vs.map (Value.openLft k βs)).map (Value.substLifetimes f) =
-        (vs.map (Value.substLifetimes f)).map (Value.openLft k (βs.map (·.map f))))
+      (vs.map (Ty.open βs k)).map (Ty.substLifetimes f) =
+        (vs.map (Ty.substLifetimes f)).map (Ty.open (βs.map (·.map f)) k))
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.openLft, Value.substLifetimes]
+  case lit | var | symbolic => intros; simp only [Ty.open, Ty.substLifetimes]
   case tuple =>
     intro vs ih k
-    simp only [Value.openLft, Value.substLifetimes, ih]
+    simp only [Ty.open, Ty.substLifetimes, ih]
   case mutBorrow =>
     intro α p q ihp ihq k
-    simp only [Value.openLft, Value.substLifetimes, ihp, ihq, LftVar.openLft_rename]
+    simp only [Ty.open, Ty.substLifetimes, ihp, ihq, LftVar.openLft_rename]
   case shrBorrow | mutLoan | shrLoan =>
     intro α v ih k
-    simp only [Value.openLft, Value.substLifetimes, ih, LftVar.openLft_rename]
+    simp only [Ty.open, Ty.substLifetimes, ih, LftVar.openLft_rename]
   case resBorrow =>
     intro α p β fr ihp ihf k
-    simp only [Value.openLft, Value.substLifetimes, ihp, ihf, LftVar.openLft_rename]
+    simp only [Ty.open, Ty.substLifetimes, ihp, ihf, LftVar.openLft_rename]
   case resLoan =>
     intro α p q β fr ihp ihq ihf k
-    simp only [Value.openLft, Value.substLifetimes, ihp, ihq, ihf, LftVar.openLft_rename]
+    simp only [Ty.open, Ty.substLifetimes, ihp, ihq, ihf, LftVar.openLft_rename]
   case box | bot =>
     intro v ih k
-    simp only [Value.openLft, Value.substLifetimes, ih]
+    simp only [Ty.open, Ty.substLifetimes, ih]
   case adt =>
     intro T αs vs ih k
-    simp only [Value.openLft, Value.substLifetimes, ih, List.map_map, Function.comp_def,
+    simp only [Ty.open, Ty.substLifetimes, ih, List.map_map, Function.comp_def,
       LftVar.openLft_rename]
   case cons =>
     intro T n vs ws ihv ihw k
-    simp only [Value.openLft, Value.substLifetimes, ihv, ihw]
+    simp only [Ty.open, Ty.substLifetimes, ihv, ihw]
   case fnPtr =>
     intro n C vs v ihs ih k
-    simp only [Value.openLft, Value.substLifetimes, ihs, ih, LftVarConstraint.openLft_rename]
+    simp only [Ty.open, Ty.substLifetimes, ihs, ih, LftVarConstraint.openLft_rename]
   case ifThenElse =>
     intro s v w ihv ihw k
-    simp only [Value.openLft, Value.substLifetimes, ihv, ihw]
+    simp only [Ty.open, Ty.substLifetimes, ihv, ihw]
   case nil => intro k; rfl
   case cons =>
     intro v vs ih ihs k
@@ -409,19 +409,19 @@ theorem Value.substLifetimes_openLft (f : Lifetime → Lifetime)
 
 
 /-- Opening a body commutes with renaming. -/
-theorem Value.substLifetimes_openBody (f : Lifetime → Lifetime) (βs : List Lifetime)
-    (τ : Value) :
-    (τ.openBody (βs.map some)).substLifetimes f =
-      (τ.substLifetimes f).openBody ((βs.map f).map some) := by
-  simp only [Value.openBody, Value.substLifetimes_openLft, List.map_map, Function.comp_def,
+theorem Ty.substLifetimes_openBody (f : Lifetime → Lifetime) (βs : List Lifetime)
+    (τ : Ty) :
+    (τ.open (βs.map some)).substLifetimes f =
+      (τ.substLifetimes f).open ((βs.map f).map some) := by
+  simp only [Ty.substLifetimes_openLft, List.map_map, Function.comp_def,
     Option.map_some]
 
 /-- Opening constraints commutes with renaming. -/
 theorem LftVarConstraint.substLifetimes_openBody (f : Lifetime → Lifetime) (βs : List Lifetime)
     (C : List LftVarConstraint) :
-    LftVarConstraint.substLifetimes f (LftVarConstraint.openBody (βs.map some) C) =
-      LftVarConstraint.openBody ((βs.map f).map some) (LftVarConstraint.substLifetimes f C) := by
-  simp only [LftVarConstraint.substLifetimes, LftVarConstraint.openBody]
+    LftVarConstraint.substLifetimes f (LftVarConstraint.open (βs.map some) 0 C) =
+      LftVarConstraint.open ((βs.map f).map some) 0 (LftVarConstraint.substLifetimes f C) := by
+  simp only [LftVarConstraint.substLifetimes]
   rw [LftVarConstraint.openLft_rename]
   simp only [List.map_map, Function.comp_def, Option.map_some]
 
@@ -459,16 +459,37 @@ theorem LftVarConstraint.closed_substLifetimes_iff {f : Lifetime → Lifetime}
     List.forall_mem_map, LftVar.closedIn_map_rename]
 
 /-- The lifetimes of a renamed list of values. -/
-theorem Values.foldl_allLifetimes_substLifetimes (f : Lifetime → Lifetime) (τs : List Value)
-    (ih : ∀ τ ∈ τs, (τ.substLifetimes f).allLifetimes = τ.allLifetimes.image f) :
-    (τs.map (Value.substLifetimes f)).foldl
-        (fun (acc : Finset Lifetime) (τ : Value) => acc ∪ τ.allLifetimes) ∅ =
-      (τs.foldl (fun (acc : Finset Lifetime) (τ : Value) => acc ∪ τ.allLifetimes) ∅).image f := by
-  have gen : ∀ (τs : List Value) (acc : Finset Lifetime),
-      (∀ τ ∈ τs, (τ.substLifetimes f).allLifetimes = τ.allLifetimes.image f) →
-      (τs.map (Value.substLifetimes f)).foldl
-          (fun (acc : Finset Lifetime) (τ : Value) => acc ∪ τ.allLifetimes) (acc.image f) =
-        (τs.foldl (fun (acc : Finset Lifetime) (τ : Value) => acc ∪ τ.allLifetimes) acc).image f := by
+theorem Tys.foldl_lifetimes_substLifetimes (f : Lifetime → Lifetime) (τs : List Ty)
+    (ih : ∀ τ ∈ τs, (τ.substLifetimes f).lifetimes = τ.lifetimes.image f) :
+    (τs.map (Ty.substLifetimes f)).foldl
+        (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.lifetimes) ∅ =
+      (τs.foldl (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.lifetimes) ∅).image f := by
+  have gen : ∀ (τs : List Ty) (acc : Finset Lifetime),
+      (∀ τ ∈ τs, (τ.substLifetimes f).lifetimes = τ.lifetimes.image f) →
+      (τs.map (Ty.substLifetimes f)).foldl
+          (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.lifetimes) (acc.image f) =
+        (τs.foldl (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.lifetimes) acc).image f := by
+    intro τs
+    induction τs with
+    | nil => intro acc _; rfl
+    | cons τ τs ihs =>
+        intro acc h
+        simp only [List.map_cons, List.foldl_cons]
+        rw [h τ (List.mem_cons_self ..), ← Finset.image_union]
+        exact ihs _ (fun τ' hτ' => h τ' (List.mem_cons_of_mem _ hτ'))
+  simpa using gen τs ∅ ih
+
+/-- The lifetimes of a renamed list of values. -/
+theorem Tys.foldl_fullLifetimes_substLifetimes (f : Lifetime → Lifetime) (τs : List Ty)
+    (ih : ∀ τ ∈ τs, (τ.substLifetimes f).fullLifetimes = τ.fullLifetimes.image f) :
+    (τs.map (Ty.substLifetimes f)).foldl
+        (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.fullLifetimes) ∅ =
+      (τs.foldl (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.fullLifetimes) ∅).image f := by
+  have gen : ∀ (τs : List Ty) (acc : Finset Lifetime),
+      (∀ τ ∈ τs, (τ.substLifetimes f).fullLifetimes = τ.fullLifetimes.image f) →
+      (τs.map (Ty.substLifetimes f)).foldl
+          (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.fullLifetimes) (acc.image f) =
+        (τs.foldl (fun (acc : Finset Lifetime) (τ : Ty) => acc ∪ τ.fullLifetimes) acc).image f := by
     intro τs
     induction τs with
     | nil => intro acc _; rfl
@@ -508,38 +529,101 @@ theorem LftVarConstraint.lifetimes_substLifetimes (f : Lifetime → Lifetime)
         rw [LftVar.freeLifetimes_map_rename]; exact Finset.mem_image_of_mem _ hy)⟩
 
 /-- The lifetimes of a renamed value. -/
-theorem Value.allLifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Value) :
-    (τ.substLifetimes f).allLifetimes = τ.allLifetimes.image f := by
-  induction τ using Value.induct_open with
-  | lit => simp [Value.substLifetimes, Value.allLifetimes]
-  | var => simp [Value.substLifetimes, Value.allLifetimes]
-  | symbolic => simp [Value.substLifetimes, Value.allLifetimes]
+theorem Ty.lifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Ty) :
+    (τ.substLifetimes f).lifetimes = τ.lifetimes.image f := by
+  induction τ using Ty.induct_open with
+  | lit => simp [Ty.substLifetimes, Ty.lifetimes]
+  | var => simp [Ty.substLifetimes, Ty.lifetimes]
+  | symbolic => simp [Ty.substLifetimes, Ty.lifetimes]
   | tuple τs ih =>
-      simp only [Value.substLifetimes, Value.allLifetimes]
-      exact Values.foldl_allLifetimes_substLifetimes f τs ih
+      simp only [Ty.substLifetimes, Ty.lifetimes]
+      exact Tys.foldl_lifetimes_substLifetimes f τs ih
   | mutBorrow α p c ihp ihc =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ihp, ihc,
+      simp only [Ty.substLifetimes, Ty.lifetimes, ihp, ihc,
         LftVar.freeLifetimes_map_rename, Finset.image_union]
   | shrBorrow α τ ih =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ih, LftVar.freeLifetimes_map_rename,
+      simp only [Ty.substLifetimes, Ty.lifetimes, ih, LftVar.freeLifetimes_map_rename,
         Finset.image_union]
   | mutLoan α τ ih =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ih, LftVar.freeLifetimes_map_rename,
+      simp only [Ty.substLifetimes, Ty.lifetimes, ih, LftVar.freeLifetimes_map_rename,
         Finset.image_union]
   | shrLoan α τ ih =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ih, LftVar.freeLifetimes_map_rename,
+      simp only [Ty.substLifetimes, Ty.lifetimes, ih, LftVar.freeLifetimes_map_rename,
         Finset.image_union]
   | resLoan α p c β fr ihp ihc ihf =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ihp, ihc, ihf,
+      simp only [Ty.substLifetimes, Ty.lifetimes, ihp, ihc, ihf,
         LftVar.freeLifetimes_map_rename, Finset.image_union]
   | resBorrow α p β fr ihp ihf =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ihp, ihf,
+      simp only [Ty.substLifetimes, Ty.lifetimes, ihp, ihf,
         LftVar.freeLifetimes_map_rename, Finset.image_union]
-  | box τ ih => simp only [Value.substLifetimes, Value.allLifetimes, ih]
-  | bot τ ih => simp only [Value.substLifetimes, Value.allLifetimes, ih]
+  | box τ ih => simp only [Ty.substLifetimes, Ty.lifetimes, ih]
+  | bot τ ih => simp only [Ty.substLifetimes, Ty.lifetimes, Finset.image_empty]
   | adt T αs τs ih =>
-      simp only [Value.substLifetimes, Value.allLifetimes, Finset.image_union,
-        Values.foldl_allLifetimes_substLifetimes f τs ih]
+      simp only [Ty.substLifetimes, Ty.lifetimes, Finset.image_union,
+        Tys.foldl_lifetimes_substLifetimes f τs ih]
+      congr 1
+      ext x
+      simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map, Finset.mem_image]
+      constructor
+      · rintro ⟨_, ⟨α, hα, rfl⟩, hx⟩
+        rcases α with _ | ⟨a⟩ | b
+        · simp [LftVar.toFree?] at hx
+        · simp only [Option.map_some, LftVar.rename, LftVar.toFree?, Option.toList_some,
+            List.mem_singleton] at hx
+          subst hx
+          exact ⟨a, ⟨some (.free a), hα, by simp [LftVar.toFree?]⟩, rfl⟩
+        · simp [LftVar.rename, LftVar.toFree?] at hx
+      · rintro ⟨y, ⟨α, hα, hy⟩, rfl⟩
+        rcases α with _ | ⟨a⟩ | b
+        · simp [LftVar.toFree?] at hy
+        · simp only [LftVar.toFree?, Option.toList_some, List.mem_singleton] at hy
+          subst hy
+          exact ⟨_, ⟨some (.free y), hα, rfl⟩, by simp [LftVar.rename, LftVar.toFree?]⟩
+        · simp [LftVar.toFree?] at hy
+  | cons T n τs υs _ ihυ =>
+      simp only [Ty.substLifetimes, Ty.lifetimes,
+        Tys.foldl_lifetimes_substLifetimes f υs ihυ]
+  | fnPtr n C τs τ ihs ih _ =>
+      rw [Ty.substLifetimes_fnPtr]
+      simp only [Ty.lifetimes, Finset.image_union, ih,
+        Tys.foldl_lifetimes_substLifetimes f τs ihs,
+        LftVarConstraint.lifetimes_substLifetimes]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [Ty.substLifetimes, Ty.lifetimes, ih₀, ih₁, Finset.image_union]
+
+/-- The lifetimes of a renamed value. -/
+theorem Ty.fullLifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Ty) :
+    (τ.substLifetimes f).fullLifetimes = τ.fullLifetimes.image f := by
+  induction τ using Ty.induct_open with
+  | lit => simp [Ty.substLifetimes, Ty.fullLifetimes]
+  | var => simp [Ty.substLifetimes, Ty.fullLifetimes]
+  | symbolic => simp [Ty.substLifetimes, Ty.fullLifetimes]
+  | tuple τs ih =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes]
+      exact Tys.foldl_fullLifetimes_substLifetimes f τs ih
+  | mutBorrow α p c ihp ihc =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ihp, ihc,
+        LftVar.freeLifetimes_map_rename, Finset.image_union]
+  | shrBorrow α τ ih =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ih, LftVar.freeLifetimes_map_rename,
+        Finset.image_union]
+  | mutLoan α τ ih =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ih, LftVar.freeLifetimes_map_rename,
+        Finset.image_union]
+  | shrLoan α τ ih =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ih, LftVar.freeLifetimes_map_rename,
+        Finset.image_union]
+  | resLoan α p c β fr ihp ihc ihf =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ihp, ihc, ihf,
+        LftVar.freeLifetimes_map_rename, Finset.image_union]
+  | resBorrow α p β fr ihp ihf =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ihp, ihf,
+        LftVar.freeLifetimes_map_rename, Finset.image_union]
+  | box τ ih => simp only [Ty.substLifetimes, Ty.fullLifetimes, ih]
+  | bot τ ih => simp only [Ty.substLifetimes, Ty.fullLifetimes, ih]
+  | adt T αs τs ih =>
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, Finset.image_union,
+        Tys.foldl_fullLifetimes_substLifetimes f τs ih]
       congr 1
       ext x
       simp only [List.mem_toFinset, List.mem_flatMap, List.mem_map, Finset.mem_image]
@@ -560,22 +644,22 @@ theorem Value.allLifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Valu
           exact ⟨_, ⟨some (.free y), hα, rfl⟩, by simp [LftVar.rename, LftVar.toFree?]⟩
         · simp [LftVar.toFree?] at hy
   | cons T n τs υs ihτ ihυ =>
-      simp only [Value.substLifetimes, Value.allLifetimes, Finset.image_union,
-        Values.foldl_allLifetimes_substLifetimes f τs ihτ,
-        Values.foldl_allLifetimes_substLifetimes f υs ihυ]
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, Finset.image_union,
+        Tys.foldl_fullLifetimes_substLifetimes f τs ihτ,
+        Tys.foldl_fullLifetimes_substLifetimes f υs ihυ]
   | fnPtr n C τs τ ihs ih _ =>
-      rw [Value.substLifetimes_fnPtr]
-      simp only [Value.allLifetimes, Finset.image_union, ih,
-        Values.foldl_allLifetimes_substLifetimes f τs ihs,
+      rw [Ty.substLifetimes_fnPtr]
+      simp only [Ty.fullLifetimes, Finset.image_union, ih,
+        Tys.foldl_fullLifetimes_substLifetimes f τs ihs,
         LftVarConstraint.lifetimes_substLifetimes]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.substLifetimes, Value.allLifetimes, ih₀, ih₁, Finset.image_union]
+      simp only [Ty.substLifetimes, Ty.fullLifetimes, ih₀, ih₁, Finset.image_union]
 
 /-- A renaming fixing the lifetimes of a value leaves it unchanged. -/
-theorem Value.substLifetimes_eq_self {f : Lifetime → Lifetime} {τ : Value}
-    (h : ∀ x ∈ τ.allLifetimes, f x = x) : τ.substLifetimes f = τ := by
-  rw [Value.substLifetimes_congr τ h]
-  exact Value.substLifetimes_id τ
+theorem Ty.substLifetimes_eq_self {f : Lifetime → Lifetime} {τ : Ty}
+    (h : ∀ x ∈ τ.fullLifetimes, f x = x) : τ.substLifetimes f = τ := by
+  rw [Ty.substLifetimes_congr τ h]
+  exact Ty.substLifetimes_id τ
 
 /-! ### Renaming the lifetimes of a context along a permutation -/
 
@@ -634,14 +718,18 @@ theorem LftLive.substLifetimes_iff {Γ : LftCtx} {α : Lifetime} :
 theorem LftDead.substLifetimes {Γ : LftCtx} {a : Option Lifetime} (h : LftDead Γ a) :
     LftDead (Γ.substLifetimes ρ) (a.map ρ) := by
   cases h with
-  | mem hn => exact .mem (fun hl => hn ((LftLive.substLifetimes_iff ρ).mp hl))
-  | empty => exact .empty
+  | dead hdeq hn =>
+      cases hdeq
+      exact .dead rfl (fun hl => hn ((LftLive.substLifetimes_iff ρ).mp hl))
+  | emptyDead hdeq =>
+      cases hdeq
+      exact (.emptyDead rfl)
 
 /-- Renaming along a permutation preserves the lifetime ordering. -/
 theorem LftLe.substLifetimes {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftLe (Γ.substLifetimes ρ) (a.map ρ) (b.map ρ) := by
   induction h with
-  | refl heq => exact .refl (congrArg _ heq)
+  | refl heq => exact .reflOld (congrArg _ heq)
   | assum hc =>
       exact .assum (Finset.mem_image.mpr ⟨_, hc, rfl⟩)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -677,12 +765,12 @@ theorem LftDead.substLifetimes_iff {Γ : LftCtx} {a : Option Lifetime} :
 
 /-- Killing a set of lifetimes commutes with renaming along a permutation. -/
 theorem LftCtx.killSet_substLifetimes (Γ : LftCtx) (A : Finset Lifetime) :
-    (Γ.killSet A).substLifetimes ρ = (Γ.substLifetimes ρ).killSet (A.image ρ) := by
+    (Γ.kill A).substLifetimes ρ = (Γ.substLifetimes ρ).kill (A.image ρ) := by
   have hle : ∀ x y : Lifetime, LftLe (Γ.substLifetimes ρ) (some (ρ x))
       (some (ρ y)) ↔ LftLe Γ (some x) (some y) :=
     fun x y => LftLe.substLifetimes_iff ρ (a := some x) (b := some y)
   ext x
-  · simp only [LftCtx.substLifetimes_live', LftCtx.killSet, Finset.mem_image, Finset.mem_filter]
+  · simp only [LftCtx.substLifetimes_live', LftCtx.kill, Finset.mem_image, Finset.mem_filter]
     constructor
     · rintro ⟨y, ⟨hy, hnot⟩, rfl⟩
       refine ⟨⟨y, hy, rfl⟩, ?_⟩
@@ -690,7 +778,7 @@ theorem LftCtx.killSet_substLifetimes (Γ : LftCtx) (A : Finset Lifetime) :
       exact hnot ⟨z, hz, (hle y z).mp hle'⟩
     · rintro ⟨⟨y, hy, rfl⟩, hnot⟩
       exact ⟨y, ⟨hy, fun ⟨z, hz, h⟩ => hnot ⟨ρ z, ⟨z, hz, rfl⟩, (hle y z).mpr h⟩⟩, rfl⟩
-  · simp only [LftCtx.substLifetimes_frozen', LftCtx.killSet, Finset.mem_image,
+  · simp only [LftCtx.substLifetimes_frozen', LftCtx.kill, Finset.mem_image,
       Finset.mem_filter]
     constructor
     · rintro ⟨y, ⟨hy, hnot⟩, rfl⟩
@@ -699,7 +787,7 @@ theorem LftCtx.killSet_substLifetimes (Γ : LftCtx) (A : Finset Lifetime) :
       exact hnot ⟨z, hz, (hle y z).mp hle'⟩
     · rintro ⟨⟨y, hy, rfl⟩, hnot⟩
       exact ⟨y, ⟨hy, fun ⟨z, hz, h⟩ => hnot ⟨ρ z, ⟨z, hz, rfl⟩, (hle y z).mpr h⟩⟩, rfl⟩
-  · simp only [LftCtx.substLifetimes_constraints', LftCtx.killSet, Finset.mem_image,
+  · simp only [LftCtx.substLifetimes_constraints', LftCtx.kill, Finset.mem_image,
       Finset.mem_filter]
     constructor
     · rintro ⟨c, ⟨hc, hnot⟩, rfl⟩
@@ -716,10 +804,10 @@ theorem LftCtx.killSet_substLifetimes (Γ : LftCtx) (A : Finset Lifetime) :
 
 /-- Killing a lifetime commutes with renaming along a permutation. -/
 theorem LftCtx.kill_substLifetimes (Γ : LftCtx) (a : Option Lifetime) :
-    (Γ.kill a).substLifetimes ρ = (Γ.substLifetimes ρ).kill (a.map ρ) := by
+    (Γ.killOpt a).substLifetimes ρ = (Γ.substLifetimes ρ).killOpt (a.map ρ) := by
   rcases a with _ | α
   · rfl
-  · simp only [LftCtx.kill, Option.map_some]
+  · simp only [LftCtx.killOpt, Option.map_some]
     rw [LftCtx.killSet_substLifetimes]
     simp
 
@@ -727,19 +815,14 @@ theorem LftCtx.kill_substLifetimes (Γ : LftCtx) (a : Option Lifetime) :
 theorem LftCtx.lifetimes_substLifetimes (Γ : LftCtx) :
     (Γ.substLifetimes ρ).lifetimes = Γ.lifetimes.image ρ := by
   ext x
-  simp only [LftCtx.lifetimes, LftConstraint.lifetimes, LftCtx.substLifetimes, Finset.mem_union,
-    Finset.mem_image, Finset.image_image, Function.comp_def, LftConstraint.substLifetimes]
+  simp only [LftCtx.lifetimes, LftCtx.substLifetimes, Finset.mem_union, Finset.mem_image]
   constructor
-  · rintro (((⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)))
-    · exact ⟨y, Or.inl (Or.inl hy), rfl⟩
-    · exact ⟨y, Or.inl (Or.inr hy), rfl⟩
-    · exact ⟨c.shorter, Or.inr (Or.inl ⟨c, hc, rfl⟩), rfl⟩
-    · exact ⟨c.longer, Or.inr (Or.inr ⟨c, hc, rfl⟩), rfl⟩
-  · rintro ⟨y, ((hy | hy) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)), rfl⟩
-    · exact Or.inl (Or.inl ⟨y, hy, rfl⟩)
-    · exact Or.inl (Or.inr ⟨y, hy, rfl⟩)
-    · exact Or.inr (Or.inl ⟨c, hc, rfl⟩)
-    · exact Or.inr (Or.inr ⟨c, hc, rfl⟩)
+  · rintro (⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩)
+    · exact ⟨y, Or.inl hy, rfl⟩
+    · exact ⟨y, Or.inr hy, rfl⟩
+  · rintro ⟨y, (hy | hy), rfl⟩
+    · exact Or.inl ⟨y, hy, rfl⟩
+    · exact Or.inr ⟨y, hy, rfl⟩
 
 /-- A permutation fixing the lifetimes of a context leaves it unchanged. -/
 theorem LftCtx.substLifetimes_eq_self {Γ : LftCtx} (h : ∀ x ∈ Γ.lifetimes, ρ x = x) :
@@ -751,11 +834,9 @@ theorem LftCtx.substLifetimes_eq_self {Γ : LftCtx} (h : ∀ x ∈ Γ.lifetimes,
   have hc : ∀ c ∈ Γ.constraints, LftConstraint.substLifetimes ρ c = c := by
     intro c hc
     have h₁ : ρ c.shorter = c.shorter :=
-      h _ (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-        Finset.mem_image]; exact Or.inr (Or.inl ⟨c, hc, rfl⟩))
+      h _ (by simp [LftCtx.lifetimes, (Γ.liveValid c hc).1])
     have h₂ : ρ c.longer = c.longer :=
-      h _ (by simp only [LftCtx.lifetimes, LftConstraint.lifetimes, Finset.mem_union,
-        Finset.mem_image]; exact Or.inr (Or.inr ⟨c, hc, rfl⟩))
+      h _ (by simp [LftCtx.lifetimes, (Γ.liveValid c hc).2])
     cases c
     simp_all [LftConstraint.substLifetimes]
   ext x

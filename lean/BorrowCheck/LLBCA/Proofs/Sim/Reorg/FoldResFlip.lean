@@ -42,11 +42,11 @@ theorem Read.head_cases_frf {x y : Value} {R : PathElems} (hr : Read x R y) :
     `v_c ≤ e` at `∅` and `&∅ mut (τ_p | e)` forgettable (so `e ≤ τ_p` and `e` forgettable). -/
 theorem Subtype.resLoan_flip_of_activation_frf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p τ_f e : BC.Value} {τs : List BC.Value} {v_c : Value} {vis : Bool}
+    {τ_p τ_f e : BC.Ty} {τs : List BC.Ty} {v_c : Value} {vis : Bool}
     (hD : D.WellFormed)
     (hs : BC.Subtype D Δ.toBC Γ ∅ v_c.toBC e)
-    (hwm : BC.Value.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
-    (hcl : (BC.Value.mutBorrow none τ_p e).Closed)
+    (hwm : BC.Ty.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
+    (hcl : (BC.Ty.mutBorrow none τ_p e).Closed)
     (hf : BC.Forgettable D Δ.toBC Γ ∅ false (.mutBorrow none τ_p e))
     (hfc : BC.Forgettable D Δ.toBC Γ ∅ true v_c.toBC → Forgettable D Δ Γ ∅ true v_c)
     (hseq : subtypeSequence D Δ Γ Α τ_f τs) (hvis : vis = false → BC.LftDead Γ β) :
@@ -54,14 +54,14 @@ theorem Subtype.resLoan_flip_of_activation_frf {D : BC.DeclCtx} {Δ : TyVarCtx} 
       (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) := by
   obtain ⟨hep, hfe⟩ := BC.Forgettable.mutBorrow_inv' hD hwm hcl hf
   have hep' : BC.Subtype D Δ.toBC Γ ∅ e τ_p := hep
-  exact Subtype.resLoan rfl rfl (BC.LftLe.deadLe .empty) (BC.LftLe.refl rfl) (.refl rfl)
-    (.refl rfl) (List.prefix_refl _) hseq (fun _ => .empty)
+  exact Subtype.resLoan rfl rfl (BC.LftLe.deadLe (.emptyDead rfl)) (BC.LftLe.reflOld rfl) (.reflOld rfl)
+    (.refl rfl) (List.prefix_refl _) hseq (fun _ => (.emptyDead rfl))
     (fun _ => hfc (.subtype hs hfe.change_alpha_inside)) (fun _ => hs.trans hep') hvis
 
 /-- The BC view of a deactivated reservation (I-Q1 `InvQ1.resLoan_flip_toBC`): the activated loan
     when visible. -/
 theorem Value.resLoan_flip_toBC_frf {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} :
+    {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     (Value.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs).toBC =
       .mutLoan β (latestFuture τ_f τs) := by
   simp [Value.toBC]
@@ -73,8 +73,8 @@ theorem Value.resLoan_flip_toBC_frf {ℓ : LoanId} {α₀ β₀ : Lifetime} {β 
     (`Env.FoldFieldRewrite`; the design's `Ω.loanSet`-instance of the subtyping is generalized to
     every loan set, as the D-RES leaf is). -/
 def Env.FoldResFlipStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value) (v_c : Value)
-    (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value) (τs_l : List BC.Value),
+  ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty) (v_c : Value)
+    (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty) (τs_l : List BC.Ty),
     Env.FoldFieldRewrite D Δ Γ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l)
       (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) Ω Ω'
 
@@ -116,9 +116,9 @@ theorem Env.FoldResFlipStep.p3D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p τ_f e : BC.Value} {τs_l : List BC.Value} {v_c : Value}
+    {α β : Option Lifetime} {τ_p τ_f e : BC.Ty} {τs_l : List BC.Ty} {v_c : Value}
     {vis : Bool}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
@@ -126,14 +126,14 @@ theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx
     (hP : vs[k].LoanSpineAlong false P)
     (hrN : Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
     (hs : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC e)
-    (hwm : BC.Value.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
-    (hcl : (BC.Value.mutBorrow none τ_p e).Closed)
+    (hwm : BC.Ty.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
+    (hcl : (BC.Ty.mutBorrow none τ_p e).Closed)
     (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) ∅ false (.mutBorrow none τ_p e))
     (hreb : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (f' : Value),
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
         Write vs[k] P (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) f' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
-          (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldResFlipStep D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -173,8 +173,8 @@ theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx
   have hxwf : (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).WellFormed D Δ Γh
       (Value.alphaAt Γh (Value.alphaAt Γh ∅ root Q) vs[k] P) := by
     unfold Value.WellFormed
-    exact ⟨BC.LftLe.deadLe .empty, h₂, h₃, hvc, hct, hcpf, hseq,
-      fun _ => ⟨.empty, hs.trans hep', hfc (.subtype hs hfe.change_alpha_inside)⟩, hvis, hwp,
+    exact ⟨BC.LftLe.deadLe (.emptyDead rfl), h₂, h₃, hvc, hct, hcpf, hseq,
+      fun _ => ⟨(.emptyDead rfl), hs.trans hep', hfc (.subtype hs hfe.change_alpha_inside)⟩, hvis, hwp,
       hwff, hws⟩
   -- the write
   obtain ⟨f', hwP⟩ := read_write_exists hrN (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l)
@@ -183,7 +183,7 @@ theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx
   exact ⟨out, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, i, x, root, out, Q, T, n, αs, θ₀, τs, vs,
     ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP,
     fun _ => Subtype.resLoan_flip_of_activation_frf hD hs hwm hcl hf hfc hseq hvis, hxwf,
-    ⟨ha₁, trivial, ha₃, ha₄, halc, ha₆, ha₇, ha₈⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
+    ⟨ha₁, BC.LftValid_none, ha₃, ha₄, halc, ha₆, ha₇, ha₈⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
 
 /-- **D-RES exists** at a live reservation at a structural path `P` of a folded field whose type
     there is `τQ` (`hτ`; in the design, `mut_loan ρ σ`), with the activation guard (`hs`, `hf`) and
@@ -194,9 +194,9 @@ theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx
 theorem Env.FoldResFlipStep.of_activation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p τ_f e τQ : BC.Value} {τs_l : List BC.Value} {v_c : Value}
+    {α β : Option Lifetime} {τ_p τ_f e τQ : BC.Ty} {τs_l : List BC.Ty} {v_c : Value}
     {vis : Bool}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
@@ -204,14 +204,14 @@ theorem Env.FoldResFlipStep.of_activation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hP : vs[k].StructAlong P)
     (hrN : Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
     (hτ : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
     (hs : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC e)
-    (hwm : BC.Value.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
-    (hcl : (BC.Value.mutBorrow none τ_p e).Closed)
+    (hwm : BC.Ty.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
+    (hcl : (BC.Ty.mutBorrow none τ_p e).Closed)
     (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) ∅ false (.mutBorrow none τ_p e))
     (hre : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
-      (BC.Value.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P)) (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).toBC τQ) :
     ∃ out, Env.FoldResFlipStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldResFlipStep.of_activationRebuild hwf hhw hcur hget hQ hrK hk
@@ -227,8 +227,8 @@ theorem Env.FoldResFlipStep.of_activation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (`Env.FoldFieldRewrite`). D3(c)'s `ARL(∅, τ_p, toBC v_c, β, latestFuture τ_f τs_l, RL)` is an
     instance. -/
 def Env.FoldArlWrapStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∃ (N : Value) (α' : Option Lifetime) (τ_p' τ_c' : BC.Value) (β' : Option Lifetime)
-    (X : BC.Value),
+  ∃ (N : Value) (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty) (β' : Option Lifetime)
+    (X : BC.Ty),
     Env.FoldFieldRewrite D Δ Γ N (.activatedResLoan α' τ_p' τ_c' β' X N) Ω Ω'
 
 /-- **ARL-WRAP is a `Reorg-Subtype`** keeping the structural invariants and `toBC`
@@ -267,26 +267,26 @@ theorem Env.FoldArlWrapStep.p3D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
-    {k : Nat} {P : PathElems} {N : Value} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Value}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    {k : Nat} {P : PathElems} {N : Value} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hP : vs[k].LoanSpineAlong false P) (hrN : Read vs[k] P N)
     (hdead : BC.LftDead (Env.hctx Γ Ω) α') (hpc : BC.Compat D τ_p' τ_c')
-    (hcf : BC.Compat D τ_c' X) (hwp : BC.Value.WellFormed D Δ.toBC τ_p')
-    (hwc : BC.Value.WellFormed D Δ.toBC τ_c') (hwX : BC.Value.WellFormed D Δ.toBC X)
+    (hcf : BC.Compat D τ_c' X) (hwp : BC.Ty.WellFormed D Δ.toBC τ_p')
+    (hwc : BC.Ty.WellFormed D Δ.toBC τ_c') (hwX : BC.Ty.WellFormed D Δ.toBC X)
     (hN' : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) N.toBC
       (.mutLoan β' X))
     (hval : BC.LftLiveOpt (Env.hctx Γ Ω) α' ∧ BC.LftLiveOpt (Env.hctx Γ Ω) β' ∧
-      τ_p'.AllValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.AllValidLifetimes (Env.hctx Γ Ω) ∧
-      X.AllValidLifetimes (Env.hctx Γ Ω))
+      τ_p'.ValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.ValidLifetimes (Env.hctx Γ Ω) ∧
+      X.ValidLifetimes (Env.hctx Γ Ω))
     (hreb : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (f' : Value),
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
         Write vs[k] P (.activatedResLoan α' τ_p' τ_c' β' X N) f' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
-          (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out) := by
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -312,7 +312,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
   exact ⟨out, N, α', τ_p', τ_c', β', X, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P,
     f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP,
     fun _ => .activatedResLoanRight rfl hdead hpc hcf hN', hxwf,
-    ⟨hv₁, hv₂, halN, hv₃, hv₄, hv₅⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
+    ⟨hv₁.valid, hv₂.valid, halN, hv₃, hv₄, hv₅⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
 
 /-- **ARL-WRAP exists** at a node `N` at a structural path `P` of a folded field whose type there
     is `τQ` (`hτ`), with Dead-Right's premises at the type's parameters and the re-check leaf
@@ -322,26 +322,26 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
 theorem Env.FoldArlWrapStep.of_resLoanRight {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
-    {k : Nat} {P : PathElems} {N : Value} {α' β' : Option Lifetime} {τ_p' τ_c' X τQ : BC.Value}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    {k : Nat} {P : PathElems} {N : Value} {α' β' : Option Lifetime} {τ_p' τ_c' X τQ : BC.Ty}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hP : vs[k].StructAlong P) (hrN : Read vs[k] P N)
     (hτ : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
     (hdead : BC.LftDead (Env.hctx Γ Ω) α') (hpc : BC.Compat D τ_p' τ_c')
-    (hcf : BC.Compat D τ_c' X) (hwp : BC.Value.WellFormed D Δ.toBC τ_p')
-    (hwc : BC.Value.WellFormed D Δ.toBC τ_c') (hwX : BC.Value.WellFormed D Δ.toBC X)
+    (hcf : BC.Compat D τ_c' X) (hwp : BC.Ty.WellFormed D Δ.toBC τ_p')
+    (hwc : BC.Ty.WellFormed D Δ.toBC τ_c') (hwX : BC.Ty.WellFormed D Δ.toBC X)
     (hN' : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) N.toBC
       (.mutLoan β' X))
     (hval : BC.LftLiveOpt (Env.hctx Γ Ω) α' ∧ BC.LftLiveOpt (Env.hctx Γ Ω) β' ∧
-      τ_p'.AllValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.AllValidLifetimes (Env.hctx Γ Ω) ∧
-      X.AllValidLifetimes (Env.hctx Γ Ω))
+      τ_p'.ValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.ValidLifetimes (Env.hctx Γ Ω) ∧
+      X.ValidLifetimes (Env.hctx Γ Ω))
     (hre : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
-      (BC.Value.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P)) (Value.activatedResLoan α' τ_p' τ_c' β' X N).toBC τQ) :
     ∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldArlWrapStep.of_resLoanRightRebuild hwf hcur hget hQ hrK hk

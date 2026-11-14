@@ -49,7 +49,7 @@ def Env.WalkGate (D : BC.DeclCtx) (Γ : BC.LftCtx) (Tr : Nat → Lifetime → Pr
 def Value.WalkCrossTracked (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx)
     (Sel : Lifetime → Option Lifetime → Prop) (K K' : Value) (P : PathElems) : Prop :=
   ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+    (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
     Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
     Sel α₀ α → Value.CrossTransfer D Δ Θ w w' τ_p
 
@@ -83,7 +83,7 @@ end Value.WalkCrossTracked
 /-- A write through a crossed mutable borrow rewrites its content by the rest of the write and
     keeps its header. -/
 theorem Write.crossed_content {f f' nd : Value} {P₁ P₂ : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hw : Write f (P₁ ++ .deref :: P₂) nd f') (hr : Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ w', Write w P₂ nd w' ∧ Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := by
   obtain ⟨v₁, v₁', hr₁, hw₁, hw₀⟩ := Write.split hw
@@ -102,6 +102,8 @@ theorem Write.crossed_content {f f' nd : Value} {P₁ P₂ : PathElems} {ℓ : L
   | virtualMutLoan he => cases he
   | fakeMutLoan he => cases he
   | bot he => cases he
+  | deadMutBorrow he => cases he
+  | deadShrBorrow he => cases he
   | shrLoan he => cases he
   | activatedResBorrow he => cases he
   | resLoan he => cases he
@@ -114,7 +116,7 @@ theorem Write.crossed_content {f f' nd : Value} {P₁ P₂ : PathElems} {ℓ : L
 /-- **The old crossing fact gives the walk's** (a ⊥ leaf, `Value.WrapCrossTracked.transfer`): the
     tracked crossed borrows of a well-formed field keep their typings. -/
 theorem Value.WrapCrossTracked.toWalk {Δ : TyVarCtx} {Θ Γ₀ : BC.LftCtx} {Α₀ : BC.LftSet}
-    {allowDead : Bool} {f f' c : Value} {P : PathElems} {τ_b : BC.Value} {Tr : Lifetime → Prop}
+    {allowDead : Bool} {f f' c : Value} {P : PathElems} {τ_b : BC.Ty} {Tr : Lifetime → Prop}
     (hD : D.WellFormed) (hcr : f.WrapCrossTracked D Tr P τ_b)
     (hwf : f.WellFormed D Δ Γ₀ Α₀ allowDead) (hP : f.BoxBorrowAlong P) (hrc : Read f P c)
     (hc : CompatType D c τ_b) (hwP : Write f P (.bot (some c) τ_b) f') :
@@ -131,7 +133,7 @@ theorem Value.WrapCrossTracked.toWalk {Δ : TyVarCtx} {Θ Γ₀ : BC.LftCtx} {Α
 /-- **The hidden-chain crossing fact of round 28 gives the walk's** at the dead hidden-`α₀`
     slice of the gate. -/
 theorem Call.Env.WrapCrossHAt.toWalk {Δ : TyVarCtx} {Θ : BC.LftCtx} {Ω : Env}
-    {f f' c : Value} {P : PathElems} {τ_b : BC.Value}
+    {f f' c : Value} {P : PathElems} {τ_b : BC.Ty}
     (h : Call.Env.WrapCrossHAt D Δ Ω f P c τ_b) (hwP : Write f P (.bot (some c) τ_b) f') :
     Value.WalkCrossTracked D Δ Θ (fun a b => b = none ∧ a ∈ Ω.hidden) f f' P := by
   intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hS G _ hG
@@ -150,7 +152,7 @@ theorem Value.WalkCrossTracked.leaf {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {Sel : Lifetime → Option Lifetime → Prop} {f f' nd : Value} {P : PathElems}
     (h : Value.WalkCrossTracked D Δ Θ Sel f f' P) (hwP : Write f P nd f') :
     ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ nd w' → Sel α₀ α →
       Value.CrossTransfer D Δ Θ w w' τ_p := by
   intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ hw hS

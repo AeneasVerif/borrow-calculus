@@ -36,7 +36,7 @@ theorem Call.Env.KillStepsOutsideP.insertWrite {Γ : BC.LftCtx} {F : Finset Life
     {e : PathElem} (h : Call.Env.KillStepsOutsideP D Δ Γ F X Pd Ω) (hr : EnvRead Ω π n)
     (hw : EnvWrite Ω π nv Ω') (hnvπ : ¬ Ω.VisiblePath π)
     (hback : ∀ {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-      {τ_p_0 τ_p : BC.Value} {w' : Value}, EnvRead Ω' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      {τ_p_0 τ_p : BC.Ty} {w' : Value}, EnvRead Ω' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       (∃ T', q = π ++ (e :: T') ∧ EnvRead Ω (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
         (∀ a, Ω.InsideFoldedHiding (π ++ T') a → Ω'.InsideFoldedHiding q a) ∧
         (∀ a, ¬ Ω'.InsideFoldedNotHiding q a)) ∨
@@ -44,7 +44,7 @@ theorem Call.Env.KillStepsOutsideP.insertWrite {Γ : BC.LftCtx} {F : Finset Life
         ∃ w, EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         (w' = w ∨ ∃ P₂, π = q ++ (PathElem.deref :: P₂) ∧ Write w P₂ nv w')))
     (hcross : ∀ (q : Path) (P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       π = q ++ (PathElem.deref :: P₂) → Write w P₂ nv w' →
       w'.toBC = w.toBC ∨ ¬ (Ω.OutsideCurFrame q ∧ α₀ ∈ F ∧ α₀ ∉ Γ.frozen)) :
     Call.Env.KillStepsOutsideP D Δ Γ F X
@@ -66,7 +66,7 @@ theorem Call.Env.KillStepsOutsideP.insertWrite {Γ : BC.LftCtx} {F : Finset Life
     unfold Env.OutsideCurFrame at hq ⊢
     rw [hE, Env.curFrame_bindings_length_update] at hq
     exact hq
-  have hty : ∀ {K : BC.LftCtx} {u u₀ : Value} {p : BC.Value}, u.toBC = u₀.toBC →
+  have hty : ∀ {K : BC.LftCtx} {u u₀ : Value} {p : BC.Ty}, u.toBC = u₀.toBC →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
     intro K u u₀ p he ht
     unfold HasType at ht ⊢
@@ -99,10 +99,10 @@ theorem Call.Env.KillStepsOutsideP.insertWrite {Γ : BC.LftCtx} {F : Finset Life
     subject crossed by `π` keeps its BC content (`hcross`). -/
 theorem Call.Env.KillStepsOutsideP.vmlWrite {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Pd : Path → Prop} {Ω Ω' : Env} {π : Path} {n : Value} {ρ : Lifetime}
-    {τ_N : BC.Value} (h : Call.Env.KillStepsOutsideP D Δ Γ F X Pd Ω) (hr : EnvRead Ω π n)
+    {τ_N : BC.Ty} (h : Call.Env.KillStepsOutsideP D Δ Γ F X Pd Ω) (hr : EnvRead Ω π n)
     (hw : EnvWrite Ω π (.virtualMutLoan ρ ρ n τ_N []) Ω') (hnvπ : ¬ Ω.VisiblePath π)
     (hcross : ∀ (q : Path) (P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       π = q ++ (PathElem.deref :: P₂) → Write w P₂ (.virtualMutLoan ρ ρ n τ_N []) w' →
       w'.toBC = w.toBC ∨ ¬ (Ω.OutsideCurFrame q ∧ α₀ ∈ F ∧ α₀ ∉ Γ.frozen)) :
     Call.Env.KillStepsOutsideP D Δ Γ F X
@@ -113,11 +113,11 @@ theorem Call.Env.KillStepsOutsideP.vmlWrite {Γ : BC.LftCtx} {F : Finset Lifetim
     branch): as `Call.Env.KillStepsOutsideP.vmlWrite`, the subjects below the `⊥` being the
     source's one `bot` up, IFNH no longer (`Call.EnvWrite.not_insideFoldedNotHiding_insertBot`). -/
 theorem Call.Env.KillStepsOutsideP.botWrite {Γ : BC.LftCtx} {F : Finset Lifetime}
-    {X : List Lifetime} {Pd : Path → Prop} {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Value}
+    {X : List Lifetime} {Pd : Path → Prop} {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Ty}
     (h : Call.Env.KillStepsOutsideP D Δ Γ F X Pd Ω) (hr : EnvRead Ω π c)
     (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') (hnvπ : ¬ Ω.VisiblePath π)
     (hcross : ∀ (q : Path) (P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       π = q ++ (PathElem.deref :: P₂) → Write w P₂ (.bot (some c) τ_b) w' →
       w'.toBC = w.toBC ∨ ¬ (Ω.OutsideCurFrame q ∧ α₀ ∈ F ∧ α₀ ∉ Γ.frozen)) :
     Call.Env.KillStepsOutsideP D Δ Γ F X

@@ -113,7 +113,7 @@ theorem Value.FoldPath.visibleAlong : ∀ {v : Value} {P : PathElems}, v.FoldPat
 
 /-- `Value.WellFormed.foldNode` at a fold anchor `ζ`: the fields are typed in `kill(Γ, ζ)`. -/
 theorem Value.WellFormed.foldNodeAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {τs τs' : List BC.Value}
+    {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {τs τs' : List BC.Ty}
     {αs' : List (Option Lifetime)} {υs : List Value} {γs : List Lifetime} {T_d : BC.TypeDecl}
     {ζ : Option Lifetime} {φ : Bool}
     (hD : D.WellFormed)
@@ -121,9 +121,9 @@ theorem Value.WellFormed.foldNodeAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hT : D.HasTypeDecl T T_d) (hlenα : αs'.length = T_d.lifetimes.length)
     (hlenτ : τs.length = τs'.length)
     (hγ : γs.length = (T_d.ctorExists n).length) (hnd : γs.Nodup) (hne : ζ ≠ none → γs ≠ [])
-    (hτs' : ∀ τ ∈ τs', BC.Value.WellFormed D Δ.toBC τ)
-    (hty : ∀ k (hk : k < υs.length) (hk' : k < (T_d.fieldTypes n αs' τs' (γs.map some)).length),
-      HasType D Δ (Γ.kill ζ) Α υs[k] (T_d.fieldTypes n αs' τs' (γs.map some))[k]) :
+    (hτs' : ∀ τ ∈ τs', BC.Ty.WellFormed D Δ.toBC τ)
+    (hty : ∀ k (hk : k < υs.length) (hk' : k < (T_d.fieldTypesExists n αs' τs' (γs.map some)).length),
+      HasType D Δ (Γ.killOpt ζ) Α υs[k] (T_d.fieldTypesExists n αs' τs' (γs.map some))[k]) :
     (Value.adt T n false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs ζ
       φ).WellFormed D Δ Γ Α ad := by
   obtain ⟨T_d', hT', -, -, hτl, hn, -, -, hlen, -, -, hvs, -⟩ := hold
@@ -135,7 +135,7 @@ theorem Value.WellFormed.foldNodeAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨rfl, rfl⟩ := ha
     have hτl' : τs'.length = T_d.typeVars.length := hlenτ ▸ hτl
     exact ⟨hlenα, ⟨αs', τs', rfl, hlenα, hτl'⟩, adtHeader_wellFormed hT hlenα hτl' hτs',
-      BC.SubtypeM.refl rfl⟩
+      BC.SubtypeM.reflOld rfl⟩
   · rw [← hlenτ]
     exact hτl
   · intro h
@@ -143,16 +143,16 @@ theorem Value.WellFormed.foldNodeAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · intro _
     exact ⟨hγ, hnd, hne⟩
   simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
-  have hlen' : υs.length = (T_d.fieldTypes n αs' τs' (γs.map some)).length := by
+  have hlen' : υs.length = (T_d.fieldTypesExists n αs' τs' (γs.map some)).length := by
     rw [hlen]
-    simp [BC.TypeDecl.length_fieldTypes]
+    simp [BC.TypeDecl.length_fieldTypesExists]
   refine ⟨hlen', fun k hk hk' => ?_, fun _ k hk hk' => hty k hk hk', hvs, hτs'⟩
   have hw := Values.WellFormed.getElem hvs k hk
   exact BC.SubtypeM.toCompat hD (hty k hk hk') ((hw.weak hD).toBCWF)
 
 /-- A BC type compatible with a well-formed one is well formed. -/
-theorem BC.Value.WellFormed.of_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {τ τ' : BC.Value} (hc : BC.Compat D τ τ') (h : τ.WellFormed D Δ) : τ'.WellFormed D Δ := by
+theorem BC.Ty.WellFormed.of_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
+    {τ τ' : BC.Ty} (hc : BC.Compat D τ τ') (h : τ.WellFormed D Δ) : τ'.WellFormed D Δ := by
   have hcl : τ'.Closed := (BC.Compat.closed_iff hD hc).mp h.toV.closed
   exact (show τ'.WellFormedV D Δ from
     ⟨hcl, (BC.Compat.wellFormedL_iff hD hc h.toV.closed).mp h.toV.toL⟩).toWF
@@ -164,51 +164,51 @@ theorem FoldValue.wellFormedAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.Lft
     (hD : D.WellFormed) (hfv : FoldValue D Δ Γ (some β) γs u u') (hne : γs ≠ [])
     (huW : u.WellFormed D Δ Γw ∅) (huX : ∀ a ∈ u.toBC.lifetimes, a ∉ X)
     (hX : ∀ a ∈ Γ.live, a ∉ X) (hγ : ∀ a ∈ γs, a ∈ Γ.live)
-    (hu'v : u'.toBC.AllValidLifetimes Γ)
-    (hlift : ∀ τ₀ τ₁ : BC.Value, (∀ a ∈ τ₀.lifetimes, a ∉ X) → (∀ a ∈ τ₁.lifetimes, a ∉ X) →
+    (hu'v : u'.toBC.ValidLifetimes Γ)
+    (hlift : ∀ τ₀ τ₁ : BC.Ty, (∀ a ∈ τ₀.lifetimes, a ∉ X) → (∀ a ∈ τ₁.lifetimes, a ∉ X) →
       τ₀.WellFormedL D Δ.toBC → τ₀.Closed → τ₁.Closed →
-      BC.Subtype D Δ.toBC (Γ.kill (some β)) ∅ τ₀ τ₁ →
-      BC.Subtype D Δ.toBC (Γw.kill (some β)) ∅ τ₀ τ₁) :
+      BC.Subtype D Δ.toBC (Γ.killOpt (some β)) ∅ τ₀ τ₁ →
+      BC.Subtype D Δ.toBC (Γw.killOpt (some β)) ∅ τ₀ τ₁) :
     u'.WellFormed D Δ Γw ∅ ∧ u'.toBC.shape = u.toBC.shape := by
   cases hfv with
   | @value T T_d n αs' τs τs' τf υs φ hv₀ hv₁ hT hn hlenα hlenτ hcomp hγl hnd hτf hlenυ hty
       hφ =>
   subst hv₀ hv₁ hτf
-  have hτsW : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ := by
+  have hτsW : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, h⟩ := huW
     exact h
   have hvs : Values.WellFormed D Δ Γw ∅ υs := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, h, _⟩ := huW
     exact h
-  have hτs' : ∀ τ ∈ τs', BC.Value.WellFormed D Δ.toBC τ := by
+  have hτs' : ∀ τ ∈ τs', BC.Ty.WellFormed D Δ.toBC τ := by
     intro τ hτ
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
-    exact BC.Value.WellFormed.of_compat hD (hcomp j (hlenτ ▸ hj))
+    exact BC.Ty.WellFormed.of_compat hD (hcomp j (hlenτ ▸ hj))
       (hτsW _ (List.getElem_mem _))
-  have hv' : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').AllValidLifetimes Γ := by
+  have hv' : (BC.Ty.adt T (αs'.map BC.LftVar.ofOpt) τs').ValidLifetimes Γ := by
     have h := hu'v
     simp only [Value.toBC] at h
     rw [bind_pure_ofOpt] at h
     exact h
-  obtain ⟨hαv, hτv⟩ := BC.Value.AllValidLifetimes_adt.mp hv'
-  have hτf_valid : ∀ τ ∈ T_d.fieldTypes n αs' τs' (γs.map some), τ.AllValidLifetimes Γ :=
-    fun τ hτ => BC.TypeDecl.fieldTypes_allLive hD hT
-      (fun α hα => BC.LftLiveOptV_ofOpt.mp (hαv _ (List.mem_map_of_mem hα))) hτv n
+  obtain ⟨hαv, hτv⟩ := BC.Ty.ValidLifetimes_adt.mp hv'
+  have hτf_valid : ∀ τ ∈ T_d.fieldTypesExists n αs' τs' (γs.map some), τ.ValidLifetimes Γ :=
+    fun τ hτ => BC.TypeDecl.fieldTypesExists_allLive
+      (fun α hα => BC.LftValidV_ofOpt.mp (hαv _ (List.mem_map_of_mem hα))) hτv n
       (fun γ hγ' => by
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hγ'
-        exact hγ a ha) hτ
+        exact BC.LftValid_some.mpr (hγ a ha)) hτ
   refine ⟨Value.WellFormed.foldNodeAt hD huW hT hlenα hlenτ hγl hnd (fun _ => hne) hτs'
     fun k hk hk' => ?_, ?_⟩
   · have hwk := Values.WellFormed.getElem hvs k hk
     unfold HasType
-    refine hlift _ _ (fun a ha => huX a ?_) (fun a ha => hX a (BC.Value.lifetimes_allLive
+    refine hlift _ _ (fun a ha => huX a ?_) (fun a ha => hX a (BC.Ty.lifetimes_allLive
       (hτf_valid _ (List.getElem_mem _)) a ha)) (hwk.weak hD).toBC (hwk.weak hD).toBC_closed
-      (BC.TypeDecl.fieldTypes_getElem_closed hD hT
-        (BC.Values.LC_iff.mpr fun τ hτ => BC.Value.WellFormed.closed τ (hτs' τ hτ)) k hk')
+      (BC.TypeDecl.fieldTypesExists_closed hD hT
+        (fun τ hτ => BC.Ty.WellFormed.closed τ (hτs' τ hτ)) _ (List.getElem_mem hk'))
       (hty k hk hk')
-    simp only [Value.toBC, BC.Value.lifetimes]
+    simp only [Value.toBC, BC.Ty.lifetimes]
     exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_map_of_mem (List.getElem_mem hk), ha⟩)
-  · simp only [Value.toBC, BC.Value.shape]
+  · simp only [Value.toBC, BC.Ty.shape]
     congr 1
     refine List.ext_getElem (by simp [hlenτ]) fun j h₁ h₂ => ?_
     simp only [List.getElem_map]
@@ -221,7 +221,7 @@ theorem ForgetSteps.allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCt
     {γss : List (List Lifetime)} {vs us us' : List Value}
     (h : ForgetSteps D Δ Γ β v₀ vN n Pis γss vs us us')
     (hv₀ : v₀.AllValidLifetimes Γv) (hβ : β ∈ Γv.live)
-    (hhd : ∀ u' ∈ us', u'.toBC.AllValidLifetimes Γv) :
+    (hhd : ∀ u' ∈ us', u'.toBC.ValidLifetimes Γv) :
     vN.AllValidLifetimes Γv := by
   obtain ⟨hlP, hlγ, hlv, hlu, hlu', h0, hN, hst, -⟩ := h.indexed
   suffices key : ∀ k (hk : k ≤ n), (vs[k]'(by omega)).AllValidLifetimes Γv by
@@ -245,9 +245,9 @@ theorem ForgetSteps.allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCt
           rw [hv₁'] at hu'v ⊢
           simp only [Value.toBC] at hu'v
           rw [bind_pure_ofOpt] at hu'v
-          obtain ⟨hαv, hτv⟩ := BC.Value.AllValidLifetimes_adt.mp hu'v
-          exact ⟨fun α hα => BC.LftLiveOptV_ofOpt.mp (hαv _ (List.mem_map_of_mem hα)), hτv,
-            hu'v, hβ, hu.2⟩
+          obtain ⟨hαv, hτv⟩ := BC.Ty.ValidLifetimes_adt.mp hu'v
+          exact ⟨fun α hα => BC.LftValidV_ofOpt.mp (hαv _ (List.mem_map_of_mem hα)), hτv,
+            hu'v, BC.LftValid_some.mpr hβ, hu.2⟩
 
 
 /-- Forgettability of a box is that of its content, inside a borrow. -/
@@ -401,11 +401,11 @@ theorem ForgetSteps.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.Lft
     (hD : D.WellFormed) (h : ForgetSteps D Δ Γ β v₀ vN n Pis γss vs us us')
     (hv₀ : v₀.WellFormed D Δ Γw ∅) (hX₀ : ∀ a ∈ v₀.toBC.lifetimes, a ∉ X)
     (hX : ∀ a ∈ Γ.live, a ∉ X) (hγ : ∀ a ∈ γss.flatten, a ∈ Γ.live)
-    (hhd : ∀ u' ∈ us', u'.toBC.AllValidLifetimes Γ)
-    (hlift : ∀ τ₀ τ₁ : BC.Value, (∀ a ∈ τ₀.lifetimes, a ∉ X) → (∀ a ∈ τ₁.lifetimes, a ∉ X) →
+    (hhd : ∀ u' ∈ us', u'.toBC.ValidLifetimes Γ)
+    (hlift : ∀ τ₀ τ₁ : BC.Ty, (∀ a ∈ τ₀.lifetimes, a ∉ X) → (∀ a ∈ τ₁.lifetimes, a ∉ X) →
       τ₀.WellFormedL D Δ.toBC → τ₀.Closed → τ₁.Closed →
-      BC.Subtype D Δ.toBC (Γ.kill (some β)) ∅ τ₀ τ₁ →
-      BC.Subtype D Δ.toBC (Γw.kill (some β)) ∅ τ₀ τ₁)
+      BC.Subtype D Δ.toBC (Γ.killOpt (some β)) ∅ τ₀ τ₁ →
+      BC.Subtype D Δ.toBC (Γw.killOpt (some β)) ∅ τ₀ τ₁)
     {Γf : BC.LftCtx} (hf₀ : Forgettable D Δ Γf ∅ true v₀)
     (hγf : ∀ a ∈ γss.flatten, a ∈ Γf.live) :
     vN.WellFormed D Δ Γw ∅ ∧ (∀ a ∈ vN.toBC.lifetimes, a ∉ X) ∧
@@ -443,7 +443,7 @@ theorem ForgetSteps.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.Lft
         fun a ha => ?_, Forgettable.foldPath_write hfp ihW ihF hwr (hfv.forgettable hγkf huF)⟩
       rcases Finset.mem_union.mp (hwr.toBC_lifetimes_subset ha) with ha | ha
       · exact ihX a ha
-      · exact hX a (BC.Value.lifetimes_allLive hu'v a ha)
+      · exact hX a (BC.Ty.lifetimes_allLive hu'v a ha)
 
 /-! ### Positions across the forget, for `frozen_kill_steps` -/
 
@@ -462,7 +462,7 @@ theorem Values.mem_initLfts_of_get {a : Lifetime} :
 /-- The initial lifetime of a mutable borrow at a visible position is an initial lifetime of the
     value. -/
 theorem Read.initLfts_of_visible {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ₀ τ : BC.Value} {w : Value} : ∀ {v : Value} {P : PathElems},
+    {τ₀ τ : BC.Ty} {w : Value} : ∀ {v : Value} {P : PathElems},
     Read v P (.mutBorrow ℓ α₀ α τ₀ τ w) → v.VisibleAlong P → α₀ ∈ v.initLfts
   | v, [], hr, _ => by
       cases Read.det hr (.base rfl rfl)
@@ -551,7 +551,7 @@ theorem Read.initLfts_of_visible {ℓ : LoanId} {α₀ : Lifetime} {α : Option 
 
 /-- An unfolded path selects no field of a folded value it crosses. -/
 theorem Value.UnfoldedPath.not_folded {T : String} {n : Nat} {a : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {e : PathElem} {S : PathElems} : ∀ {v : Value} {Q : PathElems},
     v.UnfoldedPath (Q ++ e :: S) → Read v Q (.adt T n false a τs vs ηs ζ φ) → False
   | v, [], hu, hr => by
@@ -570,7 +570,7 @@ theorem Value.UnfoldedPath.not_folded {T : String} {n : Nat} {a : Option AdtHead
 
 /-- **One fold write keeps the folded values, read forward.** -/
 theorem Write.foldPath_read_fwd_folded {v v' u u' : Value} {P R : PathElems}
-    {T : String} {n : Nat} {a : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {T : String} {n : Nat} {a : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hfp : v.FoldPath P) (hr : Read v P u) (hw : Write v P u' v')
     (hc : ∀ e, u.childAt e = u'.childAt e)
@@ -606,7 +606,7 @@ theorem Write.foldPath_read_fwd_folded {v v' u u' : Value} {P R : PathElems}
 theorem ForgetSteps.read_folded {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {β : Lifetime}
     {v₀ vN : Value} {n : Nat} {Pis : List PathElems} {γss : List (List Lifetime)}
     {vs us us' : List Value} (h : ForgetSteps D Δ Γ β v₀ vN n Pis γss vs us us')
-    {R : PathElems} {T : String} {k : Nat} {a : Option AdtHeader} {τs : List BC.Value}
+    {R : PathElems} {T : String} {k : Nat} {a : Option AdtHeader} {τs : List BC.Ty}
     {fs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hR : Read v₀ R (.adt T k false a τs fs ηs ζ φ)) :
     Read vN R (.adt T k false a τs fs ηs ζ φ) := by
@@ -638,7 +638,7 @@ theorem Path.underBot_pos (π ρ : Path) : (π.underBot ρ).pos = ρ.pos := by
 
 /-- A write strictly below a folded value keeps it folded. -/
 theorem Write.folded_of_cons {old nv : Value} {e : PathElem} {S : PathElems} {T : String}
-    {n : Nat} {a : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {n : Nat} {a : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
     (hw : Write old (e :: S) nv (.adt T n false a τs vs ηs ζ φ)) :
     ∃ a' τs' vs' ηs' ζ' φ', old = .adt T n false a' τs' vs' ηs' ζ' φ' := by

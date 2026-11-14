@@ -34,7 +34,7 @@ crate SelfRef begin
   }
 
   fn reborrow<'b>(s: &'b mut S) -> &'b mut u32 {
-    @out = &mut *(*s).1;
+    @out = &mut *(*s as S).1;
     return;
   }
 end
@@ -42,8 +42,11 @@ end
 example (ext : SelfRef.Externals) (h : ext.WellFormed) : (SelfRef.decls ext).WellFormed := by
   bc_wf h
 
-example (ext : SelfRef.Externals) (h : ext.BorrowChecks) :
+-- the final `return` after Reorg-Forget-MutableBorrow needs more than the default heartbeats
+set_option maxHeartbeats 400000 in
+example (ext : SelfRef.Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
     (SelfRef.decls ext).BorrowChecks := by
+  have hD : (SelfRef.decls ext).WellFormed := by bc_wf h_wf
   bc_borrow_checks h
   · bc_step
     bc_fresh 'a
@@ -61,8 +64,9 @@ example (ext : SelfRef.Externals) (h : ext.BorrowChecks) :
 
 /-! ### Errors of `bc_fold`, `bc_reveal` and `bc_forget_mut` -/
 
-example (ext : SelfRef.Externals) (h : ext.BorrowChecks) :
+example (ext : SelfRef.Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
     (SelfRef.decls ext).BorrowChecks := by
+  have hD : (SelfRef.decls ext).WellFormed := by bc_wf h_wf
   bc_borrow_checks h
   · bc_step
     bc_fresh 'a
@@ -102,7 +106,7 @@ crate Poll begin
 
     match *f {
       Fut::Running => {
-        r = &mut *(*f).1;
+        r = &mut *(*f as Fut::Running).1;
         *r = Buf(1u32);
       }
       Fut::Idle => {
@@ -148,7 +152,7 @@ crate PollShared begin
     s = &*f;
     match *f {
       Fut::Running => {
-        r = &mut *(*f).1;
+        r = &mut *(*f as Fut::Running).1;
         *r = Buf(1u32);
       }
       Fut::Idle => {

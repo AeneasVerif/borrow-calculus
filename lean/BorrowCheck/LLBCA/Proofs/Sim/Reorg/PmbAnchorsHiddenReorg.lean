@@ -35,14 +35,14 @@ variable {D : BC.DeclCtx}
 theorem DirectReorg.pmbAnchorsHidden {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (hstep : DirectReorg D Δ Γ Ω Γ' Ω') (h : Env.PmbAnchorsHidden Γ Ω)
     (hval : Env.AllValidLifetimes Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (hpin : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value},
+    (hpin : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
       EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω' →
       PathElem.bot ∉ π.projs) :
     Env.PmbAnchorsHidden Γ' Ω' ∨
-      ∃ (Α : Finset Lifetime) (Ω_e : Env), Γ' = Γ.killSet Α ∧
-        ReorgEnd D Δ (Env.hctx (Γ.killSet Α) Ω) Ω Ω_e ∧
-        Env.EndLifetimes D (Γ.killSet Α) Ω_e Ω' := by
+      ∃ (Α : Finset Lifetime) (Ω_e : Env), Γ' = Γ.kill Α ∧
+        ReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω) Ω Ω_e ∧
+        Env.EndLifetimes D (Γ.kill Α) Ω_e Ω' := by
   cases hstep with
   | equiv _ _ hΩ => exact .inl (h.of_valid hval (by rw [hΩ]))
   | freshLifetime _ _ hΩ => exact .inl (h.of_valid hval (by rw [hΩ]))

@@ -89,7 +89,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p₀ p c) := h.root
     obtain ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, hpf⟩ := hroot
     apply child_unary (e := .deref)
-    · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, .transRule hp hpf⟩
+    · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, BC.SubtypeM.trans hp hpf⟩
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
@@ -102,7 +102,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case deadMutBorrow | deadShrBorrow | cyclicMutBorrow | pinnedMutBorrow | cyclicResLoan =>
+  case cyclicMutBorrow | pinnedMutBorrow | cyclicResLoan =>
     intros
     subst_vars
     rename_i h
@@ -111,6 +111,32 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+  case deadMutBorrow =>
+    intro _ _ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c v? hv hv' _ _ _ h
+    subst v; subst v'
+    apply h.map_children
+    · trivial
+    · intro e
+      cases v? with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+      | some w =>
+          cases e with
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+  case deadShrBorrow =>
+    intro _ _ v v' α β τ₀ τ τ' v? hv hv' _ _ h
+    subst v; subst v'
+    apply h.map_children
+    · trivial
+    · intro e
+      cases v? with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+      | some w =>
+          cases e with
+          | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
   case mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | botBotEmpty
   | literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
@@ -213,7 +239,34 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
     · exact ih h
+  case mutBorrowDeadRight | shrBorrowDeadRight =>
+    intros
+    subst_vars
+    rename_i ih h
+    apply child_unary (e := .bot) trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih h
   case botBotValue =>
+    intros
+    subst_vars
+    rename_i ih h
+    apply child_unary (e := .bot) trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih (h.child (e := .bot) rfl)
+  case deadMutBorrowValue =>
+    intros
+    subst_vars
+    rename_i ih h
+    apply child_unary (e := .bot) trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih (h.child (e := .bot) rfl)
+  case deadShrBorrowValue =>
     intros
     subst_vars
     rename_i ih h

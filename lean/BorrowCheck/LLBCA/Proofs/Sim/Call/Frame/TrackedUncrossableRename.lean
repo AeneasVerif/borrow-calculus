@@ -124,70 +124,70 @@ theorem Value.BoxBorrowIteAlong.of_substLifetimes (σ : Lifetime → Lifetime) :
     | adt | fnPtr =>
         simp [Value.substLifetimes, Value.BoxBorrowIteAlong] at h
 
-/-- `BC.Value.StructAtI` back along a lifetime substitution (F2). -/
-theorem BC.Value.StructAtI.substLifetimes_inv (σ : Lifetime → Lifetime) {τ' u : BC.Value}
-    {R : BC.PathElems} (h : BC.Value.StructAtI τ' R u) :
-    ∀ {τ : BC.Value}, τ.substLifetimes σ = τ' →
-      ∃ u₀, BC.Value.StructAtI τ R u₀ ∧ u₀.substLifetimes σ = u := by
+/-- `BC.Ty.StructAtI` back along a lifetime substitution (F2). -/
+theorem BC.Ty.StructAtI.substLifetimes_inv (σ : Lifetime → Lifetime) {τ' u : BC.Ty}
+    {R : BC.PathElems} (h : BC.Ty.StructAtI τ' R u) :
+    ∀ {τ : BC.Ty}, τ.substLifetimes σ = τ' →
+      ∃ u₀, BC.Ty.StructAtI τ R u₀ ∧ u₀.substLifetimes σ = u := by
   induction h with
   | nil => exact fun {τ} hτ => ⟨τ, .nil, hτ⟩
   | box _ ih =>
       intro τ hτ
       cases τ with
       | box τ₁ =>
-          simp only [BC.Value.substLifetimes, BC.Value.box.injEq] at hτ
+          simp only [BC.Ty.substLifetimes, BC.Ty.box.injEq] at hτ
           obtain ⟨u₀, hu₀, he⟩ := ih hτ
           exact ⟨u₀, .box hu₀, he⟩
-      | _ => simp [BC.Value.substLifetimes] at hτ
+      | _ => simp [BC.Ty.substLifetimes] at hτ
   | @tuple τs i τ₁ u P hget _ ih =>
       intro τ hτ
       cases τ with
       | tuple τs₀ =>
-          simp only [BC.Value.substLifetimes, BC.Value.tuple.injEq] at hτ
+          simp only [BC.Ty.substLifetimes, BC.Ty.tuple.injEq] at hτ
           subst hτ
           rw [List.getElem?_map] at hget
           obtain ⟨τ₀, hτ₀, rfl⟩ := Option.map_eq_some_iff.mp hget
           obtain ⟨u₀, hu₀, he⟩ := ih rfl
           exact ⟨u₀, .tuple hτ₀ hu₀, he⟩
-      | _ => simp [BC.Value.substLifetimes] at hτ
+      | _ => simp [BC.Ty.substLifetimes] at hτ
   | @cons T n τs υs k υ u P hget _ ih =>
       intro τ hτ
       cases τ with
       | cons T₀ n₀ τs₀ υs₀ =>
-          simp only [BC.Value.substLifetimes, BC.Value.cons.injEq] at hτ
+          simp only [BC.Ty.substLifetimes, BC.Ty.cons.injEq] at hτ
           obtain ⟨rfl, rfl, rfl, rfl⟩ := hτ
           rw [List.getElem?_map] at hget
           obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hget
           obtain ⟨u₀, hu₀, he⟩ := ih rfl
           exact ⟨u₀, .cons hυ₀ hu₀, he⟩
-      | _ => simp [BC.Value.substLifetimes] at hτ
+      | _ => simp [BC.Ty.substLifetimes] at hτ
   | @mutBorrow α τ_p τ_c u P _ ih =>
       intro τ hτ
       cases τ with
       | mutBorrow α₀ τ_p₀ τ_c₀ =>
-          simp only [BC.Value.substLifetimes, BC.Value.mutBorrow.injEq] at hτ
+          simp only [BC.Ty.substLifetimes, BC.Ty.mutBorrow.injEq] at hτ
           obtain ⟨-, -, hc⟩ := hτ
           obtain ⟨u₀, hu₀, he⟩ := ih hc
           exact ⟨u₀, .mutBorrow hu₀, he⟩
-      | _ => simp [BC.Value.substLifetimes] at hτ
+      | _ => simp [BC.Ty.substLifetimes] at hτ
   | ite₀ _ ih =>
       intro τ hτ
       cases τ with
       | ifThenElse s₀ τ₀ τ₁ =>
-          simp only [BC.Value.substLifetimes, BC.Value.ifThenElse.injEq] at hτ
+          simp only [BC.Ty.substLifetimes, BC.Ty.ifThenElse.injEq] at hτ
           obtain ⟨-, h₀, -⟩ := hτ
           obtain ⟨u₀, hu₀, he⟩ := ih h₀
           exact ⟨u₀, .ite₀ hu₀, he⟩
-      | _ => simp [BC.Value.substLifetimes] at hτ
+      | _ => simp [BC.Ty.substLifetimes] at hτ
   | ite₁ _ ih =>
       intro τ hτ
       cases τ with
       | ifThenElse s₀ τ₀ τ₁ =>
-          simp only [BC.Value.substLifetimes, BC.Value.ifThenElse.injEq] at hτ
+          simp only [BC.Ty.substLifetimes, BC.Ty.ifThenElse.injEq] at hτ
           obtain ⟨-, -, h₁⟩ := hτ
           obtain ⟨u₀, hu₀, he⟩ := ih h₁
           exact ⟨u₀, .ite₁ hu₀, he⟩
-      | _ => simp [BC.Value.substLifetimes] at hτ
+      | _ => simp [BC.Ty.substLifetimes] at hτ
 
 /-- Folded spines pull back across a lifetime substitution. -/
 theorem Value.FoldedSpineAlong.of_substLifetimes (σ : Lifetime → Lifetime) :
@@ -269,20 +269,20 @@ theorem Value.WrapCrossableAt.of_substLifetimes (σ : Lifetime → Lifetime) {ro
           · intro T_d hTd hk'
             have heta := BC.TypeDecl.fieldTypes_substLifetimes_eta (T_d := T_d) (n := n₀)
               (αs := αs) (τs := τs) (ηs := ηs) σ
-            have hk'' : k < (T_d.fieldTypes n₀ (αs.map (Option.map σ))
-                (τs.map (BC.Value.substLifetimes σ)) ((ηs.map σ).map some)).length := by
+            have hk'' : k < (T_d.fieldTypesExists n₀ (αs.map (Option.map σ))
+                (τs.map (BC.Ty.substLifetimes σ)) ((ηs.map σ).map some)).length := by
               rw [heta, List.length_map]
               exact hk'
             obtain ⟨A, hst⟩ := hT T_d hTd hk''
-            have he : (T_d.fieldTypes n₀ (αs.map (Option.map σ))
-                (τs.map (BC.Value.substLifetimes σ)) ((ηs.map σ).map some))[k] =
-                ((T_d.fieldTypes n₀ αs τs (ηs.map some))[k]).substLifetimes σ := by
+            have he : (T_d.fieldTypesExists n₀ (αs.map (Option.map σ))
+                (τs.map (BC.Ty.substLifetimes σ)) ((ηs.map σ).map some))[k] =
+                ((T_d.fieldTypesExists n₀ αs τs (ηs.map some))[k]).substLifetimes σ := by
               simp only [heta, List.getElem_map]
             rw [he] at hst
-            obtain ⟨u₀, hu₀, hue⟩ := BC.Value.StructAtI.substLifetimes_inv σ hst rfl
+            obtain ⟨u₀, hu₀, hue⟩ := BC.Ty.StructAtI.substLifetimes_inv σ hst rfl
             cases u₀ with
             | bot A₀ => exact ⟨A₀, hu₀⟩
-            | _ => simp [BC.Value.substLifetimes] at hue
+            | _ => simp [BC.Ty.substLifetimes] at hue
   | bot o τ =>
       cases o with
       | none => simp [Value.substLifetimes] at hKe
@@ -299,7 +299,7 @@ theorem Value.WrapCrossableAt.of_substLifetimes (σ : Lifetime → Lifetime) {ro
 theorem Env.TrackedUncrossable.substLifetimes {L L' Φ : Nat → Finset Lifetime} {Ω : Env}
     (σ : Lifetime → Lifetime) (h : Env.TrackedUncrossable D L Φ Ω)
     (hσ : ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (Env.outFrames^[k] Ω).OutsideCurFrame π →
       (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
       Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -367,7 +367,7 @@ theorem Env.TrackedUncrossable.substLifetimes_fix {L Φ : Nat → Finset Lifetim
 theorem Env.TrackedUncrossable.collapse {L Φ : Nat → Finset Lifetime} {Ω : Env}
     {σ : Lifetime → Lifetime} {α β : Lifetime} (hfix : ∀ a ≠ α, σ a = a)
     (hnoα : ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-      (α' : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α' : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (Env.outFrames^[k] Ω).OutsideCurFrame π →
       (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
       Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w) → α₀ ≠ α ∧ α' ≠ some α)

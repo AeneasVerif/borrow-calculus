@@ -50,9 +50,9 @@ theorem Env.CoreSimInvariant.anonDroppable_forms {D : BC.DeclCtx} {Δ : TyVarCtx
     {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) {v : Value}
     (hmem : (BC.Binder.anon, v) ∈ Ω.bindings)
     {P : PathElems} (hnv : ∀ e ∈ P, e ≠ .var)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ ((Env.hctx Γ (Env.consAnonList held Ω)).kill α) ∅ w τ_p := by
+    HasType D Δ ((Env.hctx Γ (Env.consAnonList held Ω)).killOpt α) ∅ w τ_p := by
   have hwf := h.wellFormedAndLive.toWellFormed
   have hm0 := Env.mem_bindings_consAnonList (held := held) hmem
   obtain ⟨_, _, hmb⟩ := Forgettable.anonDescend hwf.declsWf (h.anonDroppable hmem rfl)
@@ -69,7 +69,7 @@ theorem Env.CoreSimInvariant.anonDroppable_deadForm {D : BC.DeclCtx} {Δ : TyVar
     {Γ : BC.LftCtx} {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω)
     {v : Value} (hmem : (BC.Binder.anon, v) ∈ Ω.bindings)
     {P : PathElems} (hnv : ∀ e ∈ P, e ≠ .var)
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read v P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     HasType D Δ (Env.hctx Γ (Env.consAnonList held Ω)) ∅ w τ_p :=
   h.anonDroppable_forms hmem hnv hr
@@ -81,9 +81,9 @@ theorem Env.CoreSimInvariant.anonDroppable_killInit {D : BC.DeclCtx} {Δ : TyVar
     {Γ : BC.LftCtx} {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω)
     {v : Value} (hmem : (BC.Binder.anon, v) ∈ Ω.bindings)
     {P : PathElems} (hnv : ∀ e ∈ P, e ≠ .var)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ ((Env.hctx Γ (Env.consAnonList held Ω)).kill (some α₀)) ∅ w τ_p := by
+    HasType D Δ ((Env.hctx Γ (Env.consAnonList held Ω)).killOpt (some α₀)) ∅ w τ_p := by
   have hwf := h.wellFormedAndLive.toWellFormed
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp (Env.mem_bindings_consAnonList (held := held) hmem)
   have hle := hwf.view_le_init (π_b := ⟨i, P⟩) (EnvRead.iff_bindings.mpr ⟨_, v, hi, hr⟩)
@@ -102,7 +102,7 @@ a plain dead borrow (view `∅`) is not frozen (`Read.frozen_var_ancestor`). -/
 theorem Env.CoreSimInvariant.anonDeadForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω)
     (hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω))
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hge : held.length ≤ π.pos)
     (hanon : ∃ u, (Env.consAnonList held Ω).bindings[π.pos]? = some (BC.Binder.anon, u)) :
@@ -125,7 +125,7 @@ theorem Env.CoreSimInvariant.deadFormsAnon {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 /-- `Env.CoreSimInvariant.anonDeadForm` from the simulation invariant. -/
 theorem Env.SimInvariant.anonDeadForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hge : held.length ≤ π.pos)
     (hanon : ∃ u, (Env.consAnonList held Ω).bindings[π.pos]? = some (BC.Binder.anon, u)) :

@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
     to preserve local images or to decrease them ordinarily. -/
 theorem MatchPreparation.shared_image_bound_le
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {v : Value} {τ : BC.Value}
+    {pre : Path} {v : Value} {τ : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
@@ -32,7 +32,7 @@ theorem MatchPreparation.shared_image_bound_le
       have hvw := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
       have hww := Env.wellFormed_read_at hwf'.bindingsWf hr' hwf'.declsWf
       simp only [h.refinement.hctx_eq hwf.declsWf] at hww
-      exact ⟨w, hr', ((hv.toBC_shared hwf.declsWf hvw hww).mono hΓ).transRule hs⟩
+      exact ⟨w, hr', BC.SubtypeM.trans ((hv.toBC_shared hwf.declsWf hvw hww).mono hΓ) hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
       obtain ⟨w, hr', hs'⟩ := ih₁ hinv hΓ hr hs
@@ -45,6 +45,8 @@ def Value.preparationChild : Value → Option (PathElem × Value)
   | .shrLoan _ _ _ v => some (.loan, v)
   | .fakeMutLoan _ v => some (.loan, v)
   | .virtualMutLoan _ _ v _ _ => some (.loan, v)
+  | .deadMutBorrow _ _ _ _ _ (some v) => some (.bot, v)
+  | .deadShrBorrow _ _ _ (some v) => some (.bot, v)
   | .bot (some v) _ => some (.bot, v)
   | _ => none
 
@@ -56,23 +58,25 @@ theorem Value.preparationChild_read
   case h_1 => cases h; exact .shrLoan rfl rfl (.base rfl rfl)
   case h_2 => cases h; exact .fakeMutLoan rfl rfl (.base rfl rfl)
   case h_3 => cases h; exact .virtualMutLoan rfl rfl (.base rfl rfl)
-  case h_4 => cases h; exact .bot rfl rfl (.base rfl rfl)
-  case h_5 => cases h
+  case h_4 => cases h; exact .deadMutBorrow rfl rfl (.base rfl rfl)
+  case h_5 => cases h; exact .deadShrBorrow rfl rfl (.base rfl rfl)
+  case h_6 => cases h; exact .bot rfl rfl (.base rfl rfl)
+  case h_7 => cases h
 
 theorem Value.preparationChild_size
     {v child : Value} {e : PathElem} (h : v.preparationChild = some (e, child)) :
     sizeOf child < sizeOf v := by
   unfold preparationChild at h
   split at h
-  case h_1 | h_2 | h_3 | h_4 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 =>
       cases h
       simp
       omega
-  case h_5 => cases h
+  case h_7 => cases h
 
 theorem SharedSubtypeVT.preparation_parent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v child : Value} {e : PathElem} {σ : BC.Value}
+    {v child : Value} {e : PathElem} {σ : BC.Ty}
     (he : v.preparationChild = some (e, child))
     (h : SharedSubtypeVT D Δ Γ child σ) : SharedSubtypeVT D Δ Γ v σ := by
   unfold Value.preparationChild at he
@@ -80,8 +84,10 @@ theorem SharedSubtypeVT.preparation_parent
   case h_1 => cases he; exact .shrLoanLeft rfl h
   case h_2 => cases he; exact .fakeMutLoanSkip rfl h
   case h_3 => cases he; exact .virtualMutLoanSkip rfl h
-  case h_4 => cases he; exact .botEnter rfl h
-  case h_5 => cases he
+  case h_4 => cases he; exact .deadMutBorrowEnter rfl h
+  case h_5 => cases he; exact .deadShrBorrowEnter rfl h
+  case h_6 => cases he; exact .botEnter rfl h
+  case h_7 => cases he
 
 theorem InitialViews.preparationChild
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -90,11 +96,11 @@ theorem InitialViews.preparationChild
     ∃ child', w.preparationChild = some (e, child') := by
   unfold Value.preparationChild at he
   split at he
-  case h_1 | h_2 | h_3 | h_4 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 =>
       cases he
       obtain ⟨child', rfl, hc⟩ := h.invert
       exact ⟨child', rfl⟩
-  case h_5 => cases he
+  case h_7 => cases he
 
 theorem CyclicRepr.preparationChild
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -115,12 +121,12 @@ theorem CyclicRepr.preparationChild
       cases he
       obtain ⟨child', τs', rfl, -, hc⟩ := h.invert
       exact ⟨child', rfl⟩
-  case h_4 =>
+  case h_4 | h_5 | h_6 =>
       cases he
       obtain ⟨child', rfl, hc⟩ := h.invert
       obtain ⟨c, rfl, hc⟩ := hc.some
       exact ⟨c, rfl⟩
-  case h_5 => cases he
+  case h_7 => cases he
 
 theorem PlaceEval.preparationChild
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
@@ -134,7 +140,7 @@ theorem PlaceEval.preparationChild
       cases he
   | base hQ hout => exact (hn hQ).elim
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
-  | enterVirtualBottom hv hp =>
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | enterVirtualBottom hv hp =>
       subst v
       simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at he
       obtain ⟨rfl, rfl⟩ := he
@@ -152,7 +158,7 @@ theorem PlaceEval.preparationChild
     child. Environment-read functionality identifies the transported child. -/
 theorem MatchPreparation.rebuild_transparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Value}
+    {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω') (hr : EnvRead Ω pre v)
     (he : v.preparationChild = some (e, child))
     (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γ child' σ) :
@@ -202,7 +208,7 @@ theorem Value.sharedPreparationChild_size
 
 theorem SharedSubtypeVT.sharedPreparation_parent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v child : Value} {e : PathElem} {σ : BC.Value}
+    {v child : Value} {e : PathElem} {σ : BC.Ty}
     (he : v.sharedPreparationChild = some (e, child))
     (h : SharedSubtypeVT D Δ Γ child σ) : SharedSubtypeVT D Δ Γ v σ := by
   unfold Value.sharedPreparationChild at he
@@ -225,11 +231,11 @@ theorem InitialViews.sharedPreparationChild
   case h_3 =>
       unfold Value.preparationChild at he
       split at he
-      case h_1 | h_2 | h_3 | h_4 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 =>
           cases he
           obtain ⟨child', rfl, hc⟩ := h.invert
           exact ⟨child', rfl⟩
-      case h_5 => cases he
+      case h_7 => cases he
 
 theorem CyclicRepr.sharedPreparationChild
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -261,12 +267,12 @@ theorem CyclicRepr.sharedPreparationChild
           cases he
           obtain ⟨child', τs', rfl, -, hc⟩ := h.invert
           exact ⟨child', rfl⟩
-      case h_4 =>
+      case h_4 | h_5 | h_6 =>
           cases he
           obtain ⟨cached, rfl, hc⟩ := h.invert
           obtain ⟨child', rfl, hc⟩ := hc.some
           exact ⟨child', rfl⟩
-      case h_5 => cases he
+      case h_7 => cases he
 
 theorem PlaceEval.sharedPreparationChild
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
@@ -280,7 +286,7 @@ theorem PlaceEval.sharedPreparationChild
       cases he
   | base hQ hout => exact (hn hQ).elim
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
-  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | enterVirtualBottom hv hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
       subst v
       simp only [Value.sharedPreparationChild, Value.preparationChild,
@@ -297,7 +303,7 @@ theorem PlaceEval.sharedPreparationChild
 
 theorem MatchPreparation.rebuild_sharedTransparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx}
-    {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Value}
+    {Ω Ω' : Env} {pre : Path} {v child child' : Value} {e : PathElem} {σ : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω') (hr : EnvRead Ω pre v)
     (he : v.sharedPreparationChild = some (e, child))
     (hr' : EnvRead Ω' (pre ++ [e]) child') (hs : SharedSubtypeVT D Δ Γr child' σ) :
@@ -320,7 +326,7 @@ theorem MatchPreparation.rebuild_sharedTransparent
 theorem MatchPreparation.read_mutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {promise₀ promise : BC.Value} {v : Value}
+    {promise₀ promise : BC.Ty} {v : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α promise₀ promise v)) :
     ∃ w, EnvRead Ω' π (.mutBorrow ℓ α₀ α promise₀ promise w) := by
@@ -342,7 +348,7 @@ theorem MatchPreparation.read_mutBorrow
 theorem MatchPreparation.read_pinnedMutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {promise₀ promise current : BC.Value} {v : Value}
+    {promise₀ promise current : BC.Ty} {v : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current v)) :
     ∃ w, EnvRead Ω' π (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current w) := by
@@ -363,7 +369,7 @@ theorem MatchPreparation.read_pinnedMutBorrow
 
 theorem PlaceEval.pinnedMutBorrow_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {promise₀ promise current : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {promise₀ promise current : BC.Ty}
     {child out : Value} {Q : Projs}
     (h : PlaceEval Γ Ω pre (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise current child)
       (.deref :: Q) .immut out π) :
@@ -377,11 +383,12 @@ theorem PlaceEval.pinnedMutBorrow_step
   | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
+  | enterVirtualBottom hv hp | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp
+  | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
 
 theorem PlaceEval.mutBorrow_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {promise₀ promise : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {promise₀ promise : BC.Ty}
     {child out : Value} {Q : Projs}
     (h : PlaceEval Γ Ω pre (.mutBorrow ℓ α₀ α promise₀ promise child)
       (.deref :: Q) .immut out π) :
@@ -396,13 +403,15 @@ theorem PlaceEval.mutBorrow_step
   | derefBox hv hQ hp | derefShrBorrow hv hl hk hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
+  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp
+  | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
 
 theorem PlaceEval.not_cyclicMutBorrow_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
-    {ℓ : LoanId} {α : Option Lifetime} {promise₀ promise current₀ current : BC.Value} {child : Value}
+    {ℓ : LoanId} {α : Option Lifetime} {promise₀ promise current₀ current : BC.Ty} {child : Value}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (h : PlaceEval Γ Ω pre (.cyclicMutBorrow ℓ Α_c α promise₀ promise current₀ current child)
       P .immut (.adt T n cons αs τs vs ηs ζ φ) π) : False := by
   cases h with
@@ -414,12 +423,14 @@ theorem PlaceEval.not_cyclicMutBorrow_adt
   | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
+  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp
+  | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
 
 theorem PlaceEval.tuple_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {values : List Value}
     {child out : Value} {i : Nat} {Q : Projs}
-    (h : PlaceEval Γ Ω pre (.tuple values) (.field i :: Q) .immut out π)
+    (h : PlaceEval Γ Ω pre (.tuple values) (.tupleField i :: Q) .immut out π)
     (hi : values[i]? = some child) :
     PlaceEval Γ Ω (pre ++ [PathElem.field i]) child Q .immut out π := by
   cases h with
@@ -436,11 +447,12 @@ theorem PlaceEval.tuple_step
   | derefMutBorrowDerefCapa hv hQ hk hle hp
   | enterSharedLoan hv hk hp
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldAdt hv hi hQ hp => cases hv
+  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | fieldAdt hv hi hQ hp => cases hv
 
 theorem SharedSubtypeVT.tuple_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {values : List Value} {types : List BC.Value}
+    {values : List Value} {types : List BC.Ty}
     (h : SharedSubtypeVT D Δ Γ (.tuple values) (.tuple types)) :
     ∃ hlen : values.length = types.length,
       ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
@@ -455,12 +467,13 @@ theorem SharedSubtypeVT.tuple_fields
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
   | box | botBot | botEnter | adt | cons | bot | shrLoanLeft | mutLoanRight
-  | shrLoanRight | fnPtr => simp_all only [reduceCtorEq]
+  | shrLoanRight | fnPtr | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight
+  | mutBorrowDeadRight => simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_tuple
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {values : List Value} {types : List BC.Value}
-    {i : Nat} {child : Value} {new : BC.Value}
+    {pre : Path} {values : List Value} {types : List BC.Ty}
+    {i : Nat} {child : Value} {new : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
@@ -498,10 +511,10 @@ theorem MatchPreparation.rebuild_tuple
 theorem PlaceEval.adt_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {values : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {values : List Value}
     {child out : Value} {i : Nat} {Q : Projs}
     (h : PlaceEval Γ Ω pre (.adt T n cons αs τs values ηs ζ φ)
-      (.field i :: Q) .immut out π) (hi : values[i]? = some child) :
+      (.consField T n i :: Q) .immut out π) (hi : values[i]? = some child) :
     PlaceEval Γ Ω (pre ++ [PathElem.field i]) child Q .immut out π := by
   cases h with
   | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
@@ -517,12 +530,13 @@ theorem PlaceEval.adt_step
   | derefMutBorrowDerefCapa hv hQ hk hle hp
   | enterSharedLoan hv hk hp
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp => cases hv
+  | enterVirtualBottom hv hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | fieldTuple hv hi hQ hp => cases hv
 
 theorem SharedSubtypeVT.cons_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs σs types : List BC.Value} {values : List Value}
+    {αs : Option AdtHeader} {τs σs types : List BC.Ty} {values : List Value}
     (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values ηs ζ φ) (.cons T n σs types))
     (hh : (Value.adt T n cons αs τs values ηs ζ φ).FoldedHidden D) :
     ηs = [] ∧ ζ = none ∧ ∃ hlenτ : τs.length = σs.length,
@@ -543,13 +557,14 @@ theorem SharedSubtypeVT.cons_fields
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
   | box | botBot | botEnter | adt | bot | shrLoanLeft | mutLoanRight
-  | shrLoanRight | fnPtr => simp_all only [reduceCtorEq]
+  | shrLoanRight | fnPtr | deadShrBorrowEnter | deadMutBorrowEnter | shrBorrowDeadRight
+  | mutBorrowDeadRight => simp_all only [reduceCtorEq]
 
 theorem MatchPreparation.rebuild_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γr : BC.LftCtx} {Ω Ω' : Env} {pre : Path}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs σs types : List BC.Value} {values : List Value}
-    {i : Nat} {child : Value} {new : BC.Value}
+    {αs : Option AdtHeader} {τs σs types : List BC.Ty} {values : List Value}
+    {i : Nat} {child : Value} {new : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hΓ : BC.Ctx.Le (Env.hctx Γ Ω) Γr)
@@ -609,7 +624,7 @@ theorem PlaceEval.adt_suffix
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     {pre middle finish : Path} {v w : Value} {P Q : Projs} {k : Capa}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (hp : PlaceEval Γ Ω pre v P k w middle)
     (hfull : PlaceEval Γ Ω pre v (P ++ Q) .immut (.adt T n cons αs τs vs ηs ζ φ) finish) :
     PlaceEval Γ Ω middle w Q .immut (.adt T n cons αs τs vs ηs ζ φ) finish := by
@@ -627,6 +642,7 @@ theorem PlaceEval.adt_suffix
       | derefPinnedMutBorrow hv
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterDeadMutBorrow hv | enterDeadShrBorrow hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
       | cyclicResBorrow hv => cases hv
   | enterReservedLoan hv hk hp ih =>
@@ -643,6 +659,7 @@ theorem PlaceEval.adt_suffix
       | derefPinnedMutBorrow hv
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterDeadMutBorrow hv | enterDeadShrBorrow hv
       | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterActivatedResLoan hv hp ih =>
       subst_vars
@@ -658,6 +675,7 @@ theorem PlaceEval.adt_suffix
       | derefPinnedMutBorrow hv
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterDeadMutBorrow hv | enterDeadShrBorrow hv
       | enterReservedLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterActivatedResBorrow hv hp ih =>
       subst_vars
@@ -673,6 +691,7 @@ theorem PlaceEval.adt_suffix
       | derefPinnedMutBorrow hv
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterDeadMutBorrow hv | enterDeadShrBorrow hv
       | enterReservedLoan hv | enterActivatedResLoan hv | cyclicResBorrow hv => cases hv
   | cyclicResBorrow hv hP hk hloan hp ih =>
       subst_vars
@@ -690,6 +709,7 @@ theorem PlaceEval.adt_suffix
       | derefPinnedMutBorrow hv
       | enterSharedLoan hv | enterVirtualMutLoan hv
       | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | enterDeadMutBorrow hv | enterDeadShrBorrow hv
       | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
   | base hP hout =>
       subst_vars
@@ -710,6 +730,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
       | cyclicMutLoan hv hb hrec | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec
       | fieldTuple hv hi hP hrec | fieldAdt hv hi hP hrec => cases hv
   | derefMutBorrow hv hP hk hp ih
   | derefMutBorrowDerefCapa hv hP hk hle hp ih =>
@@ -727,7 +748,8 @@ theorem PlaceEval.adt_suffix
       | derefPinnedMutBorrow hv hP hk hrec
       | enterSharedLoan hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec
+      | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | derefPinnedMutBorrow hv hP hk hp ih =>
       subst_vars
@@ -743,7 +765,8 @@ theorem PlaceEval.adt_suffix
       | derefMutBorrowDerefCapa hv hP hk hle hrec | derefShrBorrow hv hl hk hrec
       | enterSharedLoan hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | derefShrBorrow hv hloan hk hp ih =>
       subst_vars
@@ -762,7 +785,8 @@ theorem PlaceEval.adt_suffix
       | derefMutBorrowDerefCapa hv hP hk hle hrec
       | enterSharedLoan hv hk hrec | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | enterSharedLoan hv hk hp ih =>
       subst_vars
@@ -781,7 +805,8 @@ theorem PlaceEval.adt_suffix
       | derefShrBorrow hv hl hk hrec
       | enterVirtualMutLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | enterVirtualMutLoan hv hk hp ih =>
       subst_vars
@@ -800,7 +825,8 @@ theorem PlaceEval.adt_suffix
       | derefShrBorrow hv hl hk hrec
       | enterSharedLoan hv hk hrec
       | enterFakeMutLoan hv hrec | cyclicMutLoan hv hb hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | enterFakeMutLoan hv hp ih =>
       subst_vars
@@ -819,7 +845,8 @@ theorem PlaceEval.adt_suffix
       | derefShrBorrow hv hl hk hrec
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | cyclicMutLoan hv hb hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | cyclicMutLoan hv hborrow hp ih =>
       subst_vars
@@ -841,7 +868,8 @@ theorem PlaceEval.adt_suffix
       | derefShrBorrow hv hl hk hrec
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
-      | enterVirtualBottom hv hrec | fieldTuple hv hi hP hrec
+      | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | enterVirtualBottom hv hp ih =>
       subst_vars
@@ -860,7 +888,46 @@ theorem PlaceEval.adt_suffix
       | derefShrBorrow hv hl hk hrec
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
-      | cyclicMutLoan hv hb hrec | fieldTuple hv hi hP hrec
+      | cyclicMutLoan hv hb hrec | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec
+      | fieldTuple hv hi hP hrec
+      | fieldAdt hv hi hP hrec => cases hv
+  | enterDeadMutBorrow hv hp ih =>
+      subst_vars
+      generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
+      cases hfull with
+      | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+      | base hP hout => cases hout
+      | enterDeadMutBorrow hv hrec =>
+          cases hv
+          rw [← hgen] at hrec
+          exact ih hrec
+      | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
+      | derefMutBorrowDerefCapa hv hP hk hle hrec | derefPinnedMutBorrow hv hP hk hrec
+      | derefShrBorrow hv hl hk hrec
+      | enterSharedLoan hv hk hrec
+      | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
+      | cyclicMutLoan hv hb hrec | enterVirtualBottom hv hrec | enterDeadShrBorrow hv hrec
+      | fieldTuple hv hi hP hrec
+      | fieldAdt hv hi hP hrec => cases hv
+  | enterDeadShrBorrow hv hp ih =>
+      subst_vars
+      generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
+      cases hfull with
+      | ifThenElse hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+      | base hP hout => cases hout
+      | enterDeadShrBorrow hv hrec =>
+          cases hv
+          rw [← hgen] at hrec
+          exact ih hrec
+      | derefBox hv hP hrec | derefMutBorrow hv hP hk hrec
+      | derefMutBorrowDerefCapa hv hP hk hle hrec | derefPinnedMutBorrow hv hP hk hrec
+      | derefShrBorrow hv hl hk hrec
+      | enterSharedLoan hv hk hrec
+      | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
+      | cyclicMutLoan hv hb hrec | enterVirtualBottom hv hrec | enterDeadMutBorrow hv hrec
+      | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
   | fieldTuple hv hi hP hp ih =>
       subst_vars
@@ -879,6 +946,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
       | cyclicMutLoan hv hb hrec | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec
       | fieldAdt hv hi hP hrec => cases hv
   | fieldAdt hv hi hP hp ih =>
       subst_vars
@@ -897,6 +965,7 @@ theorem PlaceEval.adt_suffix
       | enterSharedLoan hv hk hrec
       | enterVirtualMutLoan hv hk hrec | enterFakeMutLoan hv hrec
       | cyclicMutLoan hv hb hrec | enterVirtualBottom hv hrec
+      | enterDeadMutBorrow hv hrec | enterDeadShrBorrow hv hrec
       | fieldTuple hv hi hP hrec => cases hv
 
 end BorrowCheck.LLBCA

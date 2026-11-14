@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+public import BorrowCheck.BC.Proofs.Basic
 
 
 @[expose] public section
@@ -31,7 +32,7 @@ theorem normalize_literal_place
     (hal : v.AllValidLifetimes Γ) :
     ∃ q lv π_v, PlaceEval Γp Ω pre root P k (.lit q lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
-  generalize htarget : BC.Value.lit ty = target at hrel
+  generalize htarget : BC.Ty.lit ty = target at hrel
   induction hrel generalizing pre ρ root P k π with
   | lit hv ht hs =>
       subst hv
@@ -47,6 +48,15 @@ theorem normalize_literal_place
       subst hv
       exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
+  | deadMutBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hhid hcl hcap hroot
+        (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2 htarget
+  | deadShrBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hhid hcl hcap hroot
+        (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2 htarget
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases htarget.trans ht
   | shrLoanLeft hv hi ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -119,23 +129,23 @@ theorem normalize_literal_place
       obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
       obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
       rw [← htarget] at hs
-      exact absurd hs.toShape (by simp [BC.Value.shape])
+      exact absurd hs.toShape (by simp [BC.Ty.shape])
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'
 
 theorem source_literalPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
-    {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {ty : BC.Literal.Ty}
+    {ν : SymbolicId → SymbolicId} {p : BC.Place} {π : BC.Path} {ty : BC.Literal.Ty}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.lit ty) π) :
+    (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut (.lit ty) π) :
     ∃ q lv π_v, Place Γ E p .immut (.lit q lv) π_v ∧ lv.lit.HasType (.lit ty) := by
   classical
   obtain ⟨ι, hι⟩ := hinj.hasLeftInverse
   have hid : ι ∘ ν = id := funext hι
-  have hraw := ha.substSymbols ι
-  simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-    BC.Env.substSymbols_id, BC.Value.substSymbols] at hraw
+  have hraw := ha.substSymbolicIds ι
+  simp only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp, hid,
+    BC.Env.substSymbolicIds_id, BC.Ty.substSymbolicIds] at hraw
   have hwf := hi.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
   obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hctx hwf hhw hi.borrowDepAcyclic hraw
@@ -151,11 +161,11 @@ theorem source_literalPlace
 
 theorem source_literalPlace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
-    {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
-    {τ : BC.Value} {ty : BC.Literal.Ty}
+    {ν : SymbolicId → SymbolicId} {p : BC.Place} {π : BC.Path}
+    {τ : BC.Ty} {ty : BC.Literal.Ty}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
-    (hl : BC.Value.LayoutEquivalent D τ (.lit ty)) :
+    (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut τ π)
+    (hl : BC.Ty.LayoutEquivalent D τ (.lit ty)) :
     ∃ q lv π_v, Place Γ E p .immut (.lit q lv) π_v ∧ lv.lit.HasType (.lit ty) := by
   cases hl with
   | refl he => subst τ; exact source_literalPlace hinj hi ha
@@ -163,43 +173,43 @@ theorem source_literalPlace_layout
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
   | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
 
-theorem literal_branch_symbols {branches : BC.PartialMap BC.Literal.Val BC.Block}
+theorem literal_branch_symbolicIds {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {tag : BC.Literal.Val} {b : BC.Block} (hm : branches[tag]? = some b) :
-    blockSymbols b ⊆ literalBranchSymbols branches := by
+    blockSymbolicIds b ⊆ literalBranchSymbolicIds branches := by
   obtain ⟨hk, rfl⟩ := BC.PartialMap.getElem?_eq_some_iff.mp hm
   cases branches with
   | mk dom get =>
       intro a ha
-      rw [literalBranchSymbols]
+      rw [literalBranchSymbolicIds]
       exact Finset.mem_sup.mpr ⟨⟨tag, hk⟩, Finset.mem_attach _ _, ha⟩
 
-theorem literal_type_exists {τ : BC.Value} (h : τ.IsLitType) :
+theorem literal_type_exists {τ : BC.Ty} (h : τ.IsLitType) :
     ∃ ty, τ = .lit ty := by
   cases τ with
   | lit ty => exact ⟨ty, rfl⟩
   | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
   | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
-      simp only [BC.Value.IsLitType] at h
+      simp only [BC.Ty.IsLitType] at h
 
 theorem source_symbolicPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
-    {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
+    {ν : SymbolicId → SymbolicId} {p : BC.Place} {π : BC.Path} {s : SymbolicId}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
+    (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut (.symbolic s .bool) π) :
     ∃ s_r q transparent c π_v,
       ν s_r = s ∧
-      BC.EnvAccess Γ E.toBC p .immut (.symbolic s_r .bool) π ∧
+      BC.Env.PlaceProj Γ E.toBC p .immut (.symbolic s_r .bool) π ∧
       Place Γ E p .immut (.lit q ⟨transparent, .bool c⟩) π_v := by
   classical
   obtain ⟨ι, hι⟩ := hinj.hasLeftInverse
   have hid : ι ∘ ν = id := funext hι
-  have hraw := ha.substSymbols ι
-  simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-    BC.Env.substSymbols_id, BC.Value.substSymbols] at hraw
+  have hraw := ha.substSymbolicIds ι
+  simp only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp, hid,
+    BC.Env.substSymbolicIds_id, BC.Ty.substSymbolicIds] at hraw
   have hback : ν (ι s) = s := by
-    have hm : s ∈ (E.toBCWithSymbols ν).symbols :=
-      envRead_symbols_subset ha.toRead (by simp only [BC.Value.symbols, Finset.mem_singleton])
-    rw [Env.toBCWithSymbols, BC.Env.symbols_substSymbols] at hm
+    have hm : s ∈ (E.toBCWithSymbolicIds ν).symbolicIds :=
+      envRead_symbolicIds_subset ha.toRead (by simp only [BC.Ty.symbolicIds, Finset.mem_singleton])
+    rw [Env.toBCWithSymbolicIds, BC.Env.symbolicIds_substSymbolicIds] at hm
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
@@ -227,7 +237,7 @@ theorem source_symbolicPlace
 theorem normalize_symbolic_place
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
-    {s : SymbolId} {ty : BC.Literal.Ty}
+    {s : SymbolicId} {ty : BC.Literal.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhid : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
     (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
@@ -238,7 +248,7 @@ theorem normalize_symbolic_place
     (hal : v.AllValidLifetimes Γ) :
     ∃ vis lv π_v, PlaceEval Γp Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
-  generalize htarget : BC.Value.symbolic s ty = target at hrel
+  generalize htarget : BC.Ty.symbolic s ty = target at hrel
   induction hrel generalizing pre ρ root P k π with
   | symbolicSubtype hv ht hs =>
       subst hv
@@ -248,6 +258,15 @@ theorem normalize_symbolic_place
       subst hv
       exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
+  | deadMutBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hhid hcl hcap hroot
+        (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2 htarget
+  | deadShrBorrowEnter hv hi ih =>
+      subst hv
+      exact ih hwf hhid hcl hcap hroot
+        (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2 htarget
+  | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases htarget.trans ht
   | shrLoanLeft hv hi ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -325,7 +344,7 @@ theorem normalize_symbolic_place
       obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
       obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
       rw [← htarget] at hs
-      exact absurd hs.toShape (by simp [BC.Value.shape])
+      exact absurd hs.toShape (by simp [BC.Ty.shape])
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'
@@ -334,23 +353,23 @@ theorem normalize_symbolic_place
     observed Boolean literal: it is the guard's preimage `s_r`. -/
 theorem source_symbolicPlace_tagged
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
-    {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
+    {ν : SymbolicId → SymbolicId} {p : BC.Place} {π : BC.Path} {s : SymbolicId}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
+    (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut (.symbolic s .bool) π) :
     ∃ s_r vis transparent c π_v,
       ν s_r = s ∧
-      BC.EnvAccess Γ E.toBC p .immut (.symbolic s_r .bool) π ∧
+      BC.Env.PlaceProj Γ E.toBC p .immut (.symbolic s_r .bool) π ∧
       Place Γ E p .immut (.lit (some (s_r, vis)) ⟨transparent, .bool c⟩) π_v := by
   classical
   obtain ⟨ι, hι⟩ := hinj.hasLeftInverse
   have hid : ι ∘ ν = id := funext hι
-  have hraw := ha.substSymbols ι
-  simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-    BC.Env.substSymbols_id, BC.Value.substSymbols] at hraw
+  have hraw := ha.substSymbolicIds ι
+  simp only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp, hid,
+    BC.Env.substSymbolicIds_id, BC.Ty.substSymbolicIds] at hraw
   have hback : ν (ι s) = s := by
-    have hm : s ∈ (E.toBCWithSymbols ν).symbols :=
-      envRead_symbols_subset ha.toRead (by simp only [BC.Value.symbols, Finset.mem_singleton])
-    rw [Env.toBCWithSymbols, BC.Env.symbols_substSymbols] at hm
+    have hm : s ∈ (E.toBCWithSymbolicIds ν).symbolicIds :=
+      envRead_symbolicIds_subset ha.toRead (by simp only [BC.Ty.symbolicIds, Finset.mem_singleton])
+    rw [Env.toBCWithSymbolicIds, BC.Env.symbolicIds_substSymbolicIds] at hm
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
@@ -373,14 +392,14 @@ theorem source_symbolicPlace_tagged
 
 theorem source_symbolicPlace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
-    {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
-    {τ : BC.Value} {s : SymbolId}
+    {ν : SymbolicId → SymbolicId} {p : BC.Place} {π : BC.Path}
+    {τ : BC.Ty} {s : SymbolicId}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut τ π)
-    (hl : BC.Value.LayoutEquivalent D τ (.symbolic s .bool)) :
+    (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut τ π)
+    (hl : BC.Ty.LayoutEquivalent D τ (.symbolic s .bool)) :
     ∃ s_r q transparent c π_v,
       ν s_r = s ∧
-      BC.EnvAccess Γ E.toBC p .immut (.symbolic s_r .bool) π ∧
+      BC.Env.PlaceProj Γ E.toBC p .immut (.symbolic s_r .bool) π ∧
       Place Γ E p .immut (.lit q ⟨transparent, .bool c⟩) π_v := by
   cases hl with
   | refl he => subst τ; exact source_symbolicPlace hinj hi ha
@@ -390,16 +409,16 @@ theorem source_symbolicPlace_layout
 
 theorem source_guard_not_imported
     {Γ : BC.LftCtx} {Ω : BC.Env}
-    {p : BC.Place} {π : BC.Path} {s : SymbolId} {F K : Finset SymbolId}
+    {p : BC.Place} {π : BC.Path} {s : SymbolicId} {F K : Finset SymbolicId}
     (hp : PreparedSourceNamespace F K Ω)
-    (ha : BC.EnvAccess Γ Ω p .immut (.symbolic s .bool) π) : s ∉ F := by
-  have hm : s ∈ Ω.symbols :=
-    envRead_symbols_subset ha.toRead (by simp only [BC.Value.symbols, Finset.mem_singleton])
+    (ha : BC.Env.PlaceProj Γ Ω p .immut (.symbolic s .bool) π) : s ∉ F := by
+  have hm : s ∈ Ω.symbolicIds :=
+    envRead_symbolicIds_subset ha.toRead (by simp only [BC.Ty.symbolicIds, Finset.mem_singleton])
   exact Finset.disjoint_left.mp hp (Finset.mem_union_left K hm)
 
 theorem physical_guard_not_imported
-    {ν₀ ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}
-    {s_r s : SymbolId} (he : ν s_r = s)
+    {ν₀ ν : SymbolicId → SymbolicId} {imported protectedSymbols : Finset SymbolicId}
+    {s_r s : SymbolicId} (he : ν s_r = s)
     (hag : NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν)
     (hs : s ∉ imported.image ν₀) : s_r ∉ imported := by
   intro hm

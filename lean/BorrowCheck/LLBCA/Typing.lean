@@ -12,6 +12,34 @@ public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
+namespace BorrowCheck.BC
+
+open Classical in
+/-- The frozen context `Γ_fr`: retain every derivable ordering between frozen
+    lifetimes. See `doc/Proofs/llbca.typ`, § Local consistency of a binding. -/
+noncomputable def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
+  { live := Γ.frozen
+    frozen := Γ.frozen
+    constraints :=
+      ((Γ.frozen.product Γ.frozen).image (fun (α, β) => (⟨α, β⟩ : LftConstraint))).filter
+        (fun c => LftLe Γ (some c.shorter) (some c.longer))
+    frozenLive := by grind
+    liveValid := by grind only [Finset.mem_filter, LftConstraint.mem_endpointPairs] }
+
+/-- `frozen_lifetimes(Γ, τ)` — every optional free lifetime occurring in `τ` is
+    empty or *frozen* in `Γ` (defined like `Γ ⊢ valid(τ)`,
+    `doc/BC/04-lifetimes.typ`, with the frozen set in place of the live set);
+    bound lifetimes are ignored.
+
+    See `doc/Proofs/llbca.typ` (§ Environments). -/
+@[typst "pfrozenlfts" [true, true] false]
+def Ty.FrozenLifetimes (Γ : LftCtx) (τ : Ty) : Prop :=
+  τ.allLifetimes (fun α => match α with
+    | some (.free α) => α ∈ Γ.frozen
+    | _ => True)
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBCA
 
 /-- `Γ ⊢ valid(Ω)` — every binding value has only valid lifetime occurrences. -/
@@ -46,9 +74,12 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
   | .adt T n cons αs? τs vs ηs ζ φ =>
       .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs) ηs ζ φ
   | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.eraseHiddenLoanLifetimes)
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some v.eraseHiddenLoanLifetimes)
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseHiddenLoanLifetimes τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.cyclicMutLoan ..) | v@(.shrBorrow ..)
-  | v@(.deadMutBorrow ..) | v@(.deadShrBorrow ..) | v@(.resBorrow ..)
+  | v@(.deadMutBorrow _ _ _ _ _ none) | v@(.deadShrBorrow _ _ _ none) | v@(.resBorrow ..)
   | v@(.cyclicResBorrow ..) | v@(.bot none _) | v@(.fnPtr ..) => v
 
 def Values.eraseHiddenLoanLifetimes : List Value → List Value
@@ -84,9 +115,12 @@ def Value.eraseCyclicSets : Value → Value
   | .box v => .box v.eraseCyclicSets
   | .adt T n cons αs? τs vs ηs ζ φ => .adt T n cons αs? τs (Values.eraseCyclicSets vs) ηs ζ φ
   | .bot (some v) τ => .bot (some v.eraseCyclicSets) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.eraseCyclicSets)
+  | .deadShrBorrow α τ₀ τ (some v) => .deadShrBorrow α τ₀ τ (some v.eraseCyclicSets)
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.eraseCyclicSets τ_i_0 τ
   | v@(.lit ..) | v@(.mutLoan ..) | v@(.shrBorrow ..)
-  | v@(.deadMutBorrow ..) | v@(.deadShrBorrow ..) | v@(.resBorrow ..)
+  | v@(.deadMutBorrow _ _ _ _ _ none) | v@(.deadShrBorrow _ _ _ none) | v@(.resBorrow ..)
   | v@(.bot none _) | v@(.fnPtr ..) => v
 
 def Values.eraseCyclicSets : List Value → List Value

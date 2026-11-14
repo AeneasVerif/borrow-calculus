@@ -41,7 +41,7 @@ variable {D : BC.DeclCtx}
 /-- Proof-only: **a header raise**: the folded value `x'` is `x` with other stored type
     arguments. -/
 def Value.HdrStep (x x' : Value) : Prop :=
-  ∃ (T : String) (n : Nat) (h : Option AdtHeader) (τs τs' : List BC.Value) (vs : List Value)
+  ∃ (T : String) (n : Nat) (h : Option AdtHeader) (τs τs' : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     x = .adt T n false h τs vs ηs ζ φ ∧ x' = .adt T n false h τs' vs ηs ζ φ
 
@@ -86,7 +86,7 @@ theorem Value.HdrStep.not_holdsLiveRes {x x' : Value} (h : Value.HdrStep x x') :
 
 /-- **The walk does not read the stored header**: a walk from a folded value is a walk from its
     raise. -/
-theorem Value.StructAtD.hdrStep {lt : Bool} {x : Value} {τ u : BC.Value} {Y : PathElems}
+theorem Value.StructAtD.hdrStep {lt : Bool} {x : Value} {τ u : BC.Ty} {Y : PathElems}
     (h : Value.StructAtD D lt x τ Y u) {x' : Value} (hx : Value.HdrStep x x') :
     Value.StructAtD D lt x' τ Y u := by
   induction h generalizing x' with
@@ -135,7 +135,7 @@ theorem Value.StructAtD.hdrStep {lt : Bool} {x : Value} {τ u : BC.Value} {Y : P
       exact .adt hT hwk hτ h'
 
 /-- `Value.StructAtD.write_equiv` below the root. -/
-theorem Value.StructAtD.write_equiv_cons {lt : Bool} {v : Value} {τ u : BC.Value}
+theorem Value.StructAtD.write_equiv_cons {lt : Bool} {v : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D lt v τ P u) {x x' : Value}
     (heq : ∀ τ₁ Y u₁, Value.StructAtD D lt x τ₁ Y u₁ → Value.StructAtD D lt x' τ₁ Y u₁)
     (hxH : x'.HoldsLiveRes → x.HoldsLiveRes) :
@@ -346,7 +346,7 @@ theorem Value.StructAtD.write_equiv_cons {lt : Bool} {v : Value} {τ u : BC.Valu
 /-- **The walk across a write whose new node walks as the old one** (`heq`; e.g. a header raise,
     `Value.StructAtD.hdrStep`): unlike `Value.StructAtD.write_tuD`, the walk may pass through the
     written node. -/
-theorem Value.StructAtD.write_equiv {lt : Bool} {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.write_equiv {lt : Bool} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v τ P u) {W : PathElems} {x x' v' : Value}
     (hw : Write v W x' v') (hr : Read v W x)
     (heq : ∀ τ₁ Y u₁, Value.StructAtD D lt x τ₁ Y u₁ → Value.StructAtD D lt x' τ₁ Y u₁)
@@ -391,7 +391,7 @@ theorem Write.hdr_read_fwd {root root' x x' : Value} {Z : PathElems}
   · exact .inr ⟨Z', rfl, Write.reverse_tuD hwy hry, hwy.readback⟩
 
 /-- **The walk from a node and from its image after a header write** coincide. -/
-theorem Value.StructAtD.hdr_node {lt : Bool} {y y' x x' : Value} {τ u : BC.Value}
+theorem Value.StructAtD.hdr_node {lt : Bool} {y y' x x' : Value} {τ u : BC.Ty}
     {Y : PathElems} (hx : Value.HdrStep x x') {X Z : PathElems}
     (hcase : y' = y ∨ ∃ Z', Z = X ++ Z' ∧ Write y Z' x' y' ∧ Read y Z' x)
     (h : Value.StructAtD D lt y τ Y u) : Value.StructAtD D lt y' τ Y u := by
@@ -421,16 +421,16 @@ def Value.HdrFieldAnchor (Z Q : PathElems) : Prop :=
 
 /-- **A typing anchor is kept by a header write**, with the walks from its node (forward), unless
     it is a field of the raised fold. -/
-theorem Value.TypeAnchor.hdr {root root' x x' v : Value} {Z Q : PathElems} {τ : BC.Value}
+theorem Value.TypeAnchor.hdr {root root' x x' v : Value} {Z Q : PathElems} {τ : BC.Ty}
     (hw : Write root Z x' root') (hr : Read root Z x) (hx : Value.HdrStep x x')
     (h : root.TypeAnchor D Q v τ) :
-    (∃ v', root'.TypeAnchor D Q v' τ ∧ ∀ (lt : Bool) (τ₁ : BC.Value) (Y : PathElems)
-        (u : BC.Value), Value.StructAtD D lt v τ₁ Y u → Value.StructAtD D lt v' τ₁ Y u) ∨
+    (∃ v', root'.TypeAnchor D Q v' τ ∧ ∀ (lt : Bool) (τ₁ : BC.Ty) (Y : PathElems)
+        (u : BC.Ty), Value.StructAtD D lt v τ₁ Y u → Value.StructAtD D lt v' τ₁ Y u) ∨
       Value.HdrFieldAnchor Z Q := by
   obtain ⟨Q₀, hsp, hrQ, hcase⟩ := h
   have hsp' := Value.FoldedSpineAlong.hdr hw hr hx hsp
   obtain ⟨v', hrQ', hv'⟩ := Write.hdr_read_fwd hw hr hx hrQ
-  have hwalk : ∀ (lt : Bool) (τ₁ : BC.Value) (Y : PathElems) (u : BC.Value),
+  have hwalk : ∀ (lt : Bool) (τ₁ : BC.Ty) (Y : PathElems) (u : BC.Ty),
       Value.StructAtD D lt v τ₁ Y u → Value.StructAtD D lt v' τ₁ Y u :=
     fun _ _ _ _ h' => Value.StructAtD.hdr_node hx hv' h'
   obtain ⟨T₀, n₀, hd₀, τs₀, τs₀', vs₀, ηs₀, ζ₀, φ₀, rfl, rfl⟩ := hx
@@ -483,7 +483,7 @@ theorem Value.TypeAnchor.hdr {root root' x x' v : Value} {Z Q : PathElems} {τ :
 /-- Proof-only: **deep below ⊥ through a field of the raised fold**: the witnesses of
     `Value.BelowBotD` a header raise at `Z` may lose. -/
 def Value.HdrFieldBelow (D : BC.DeclCtx) (root : Value) (Z S : PathElems) : Prop :=
-  ∃ (Q : PathElems) (v : Value) (τ : BC.Value) (S₁ S₂ : PathElems) (A : BC.Value),
+  ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (S₁ S₂ : PathElems) (A : BC.Ty),
     Value.HdrFieldAnchor Z Q ∧ S = Q ++ S₁ ++ S₂ ∧ root.TypeAnchor D Q v τ ∧
       Value.StructAtD D true v τ S₁ (.bot A)
 
@@ -500,7 +500,7 @@ theorem Value.BelowBotD.hdr {root root' x x' : Value} {Z S : PathElems}
 /-- Proof-only: **a crossability witness from the anchor `Q`** (`Value.CrossableD` with its
     anchor fixed). -/
 def Value.CrossableDFrom (D : BC.DeclCtx) (root : Value) (Q S : PathElems) : Prop :=
-  ∃ (v : Value) (τ : BC.Value) (R P₂ : PathElems) (A : BC.Value),
+  ∃ (v : Value) (τ : BC.Ty) (R P₂ : PathElems) (A : BC.Ty),
     S = Q ++ R ∧ root.TypeAnchor D Q v τ ∧ ¬ root.BelowBotD D Q ∧
       Value.StructAtD D false v τ (R ++ .deref :: P₂) (.bot A)
 
@@ -611,7 +611,7 @@ theorem Env.P3D.update_hdr {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     (hget : Ω.bindings[i]? = some (b, root)) (hw : Write root Z x' out) (hr : Read root Z x)
     (hx : Value.HdrStep x x')
     (hX5 : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Env.TrackedAtD L Φ k α₀ α →
       ((∃ Q, Value.HdrFieldAnchor Z Q ∧ out.CrossableDFrom D Q S) ∨
         ∃ Q, Q <+: S ∧ root.HdrFieldBelow D Z Q ∧ ¬ out.BelowBotD D Q) → False)
@@ -684,7 +684,7 @@ theorem Value.HdrChain.lift {a a' : Value} (h : Value.HdrChain a a') :
 def Env.HdrEscFree (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (E : Env) (r r' : Value)
     (Z : PathElems) : Prop :=
   (∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), Read r' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read r' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Env.TrackedAtD L Φ k α₀ α →
       ((∃ Q, Value.HdrFieldAnchor Z Q ∧ r'.CrossableDFrom D Q S) ∨
         ∃ Q, Q <+: S ∧ r.HdrFieldBelow D Z Q ∧ ¬ r'.BelowBotD D Q) → False) ∧

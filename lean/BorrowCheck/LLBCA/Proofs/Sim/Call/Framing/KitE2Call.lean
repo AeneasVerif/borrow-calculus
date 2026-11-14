@@ -296,7 +296,7 @@ theorem Env.e2Corr_writeHead_cE2 {Ω E : Env} {o i : Nat} {b : Binder}
     (hnt : (∃ (p : Nat) (bn : Binder) (rn : Value) (A : PathElems),
         E.bindings[p]? = some (bn, rn) ∧ Read rn A nt ∧ rn.VisibleAlong A) ∨
       ∀ S ℓ α₀ τ_p_0 τ_p w, ¬ Read nt S (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead (Env.consAnon h' (Ω.update i root')) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ (Env.consAnon h' (Ω.update i root')).InsideFoldedHidingChain π' α₀ →
       ((Env.consAnon h' (Ω.update i root')).OutsideCurFrame π' ∨
@@ -310,7 +310,7 @@ theorem Env.e2Corr_writeHead_cE2 {Ω E : Env} {o i : Nat} {b : Binder}
     simp only [Env.consAnon, Env.bindings_cons_binding, List.length_cons]
     rw [Env.curFrame_bindings_length_update]
   /- A corresponding source position gives the conclusion. -/
-  have fin : ∀ (π' π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  have fin : ∀ (π' π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       ((∀ x, EnvRead E' π' x ↔ EnvRead E π x) ∧
         (∀ α₀, E'.InsideFoldedHidingChain π' α₀ ↔ E.InsideFoldedHidingChain π α₀) ∧
         (E'.EntersPinnedContent π' ↔ E.EntersPinnedContent π)) →
@@ -408,7 +408,7 @@ theorem Env.e2Corr_envWriteHead_cE2 {Ω E Ω₁ : Env} {o : Nat} {π : Path} {nt
     (hnt : (∃ (p : Nat) (bn : Binder) (rn : Value) (A : PathElems),
         E.bindings[p]? = some (bn, rn) ∧ Read rn A nt ∧ rn.VisibleAlong A) ∨
       ∀ S ℓ α₀ τ_p_0 τ_p w, ¬ Read nt S (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead (Env.consAnon h' Ω₁) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ (Env.consAnon h' Ω₁).InsideFoldedHidingChain π' α₀ →
       ((Env.consAnon h' Ω₁).OutsideCurFrame π' ∨ (Env.consAnon h' Ω₁).EntersPinnedContent π') →
@@ -440,7 +440,7 @@ theorem Env.e2Outer_pinned_of_corr_cE2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
     (hfz : Γ.frozen ∪ Env.frz Γ E ⊆ Γ'.frozen ∪ Env.frz Γ' E')
     (hcls : ∀ α₀, α₀ ∈ E'.hidden.toFinset \ Env.prot Γ' E' →
       α₀ ∈ E.hidden.toFinset \ Env.prot Γ E)
-    (hcorr : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hcorr : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead E' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → ¬ E'.InsideFoldedHidingChain π' α₀ →
       (E'.OutsideCurFrame π' ∨ E'.EntersPinnedContent π') →
       ∃ π, EnvRead E π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ ¬ E.InsideFoldedHidingChain π α₀ ∧
@@ -470,7 +470,7 @@ theorem Env.frz_congr_perm_cE2 {Γ : LftCtx} {Ω Ω' : Env}
 theorem Env.e2Corr_wrapHead_cE2 {X : Env} {u v : Value} {e₀ : PathElem}
     (hwr : Value.WrapOf u v e₀) (huMB : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hch : ∀ α₀, Env.chain (Env.consAnon u X) α₀ = Env.chain (Env.consAnon v X) α₀)
-    {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead (Env.consAnon u X) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hex : ¬ (Env.consAnon u X).InsideFoldedHidingChain π' α₀) :
     ∃ π : Path, π.pos = π'.pos ∧ EnvRead (Env.consAnon v X) π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧

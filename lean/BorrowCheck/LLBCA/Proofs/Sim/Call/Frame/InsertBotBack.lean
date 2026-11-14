@@ -19,8 +19,8 @@ namespace BorrowCheck.LLBCA.Call
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
-variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
-  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Value}
+variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
+  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Ty}
 
 private theorem Path.ne_append_cons_self (π : Path) (e : PathElem) (S : PathElems) :
     π ≠ π ++ (e :: S) := by
@@ -63,7 +63,7 @@ theorem EnvWrite.not_insideFoldedNotHiding_insertBot {E E' : Env} {π : Path} {c
     content is the same or, for a borrow crossed by `π`, has the `⊥` written below it. -/
 theorem EnvWrite.insertBot_back {E E' : Env} {π : Path} {c : Value}
     (hr : EnvRead E π c) (hw : EnvWrite E π (.bot (some c) τ_b) E')
-    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (hx : EnvRead E' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     (∃ T', q = π ++ (PathElem.bot :: T') ∧
       EnvRead E (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
@@ -106,7 +106,7 @@ theorem EnvWrite.insertBot_back {E E' : Env} {π : Path} {c : Value}
               exact ⟨_, hold, .inr ⟨S, rfl, hw'⟩⟩
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
-          | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
+          | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
           | fieldTuple | fieldAdt | ifThenElse => simp_all
 
 /-- The wrap at depth, seen from the binding: a `⊥` inserted over `c` at `Q ++ .field k :: P`. -/

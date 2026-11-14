@@ -28,7 +28,7 @@ crate BorrowCheck.Examples.Sec01_21_SelfReferential.Ex34_SelfRefNewReborrow begi
   }
 
   fn reborrow<'b>(s: &'b mut S) -> &'b mut u32 {
-    @out = &mut *(*s).1;
+    @out = &mut *(*s as S).1;
     return;
   }
 end

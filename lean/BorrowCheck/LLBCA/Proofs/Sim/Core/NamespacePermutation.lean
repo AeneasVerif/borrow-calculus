@@ -12,132 +12,179 @@ public import Mathlib.Logic.Equiv.Fintype
 namespace BorrowCheck.LLBCA
 
 /-- Extend a namespace on the finite physical support that a caller must retain. -/
-theorem exists_namespace_permutation {ν : SymbolId → SymbolId}
-    (hinj : Function.Injective ν) (S : Finset SymbolId) :
-    ∃ η : Equiv.Perm SymbolId, ∀ s ∈ S, η s = ν s := by
+theorem exists_namespace_permutation {ν : SymbolicId → SymbolicId}
+    (hinj : Function.Injective ν) (S : Finset SymbolicId) :
+    ∃ η : Equiv.Perm SymbolicId, ∀ s ∈ S, η s = ν s := by
   classical
   obtain ⟨η, hη⟩ := Equiv.Perm.exists_extending_pair
-    (fun s : {s // s ∈ S} => (s : SymbolId))
+    (fun s : {s // s ∈ S} => (s : SymbolicId))
     (fun s : {s // s ∈ S} => ν s)
     Subtype.val_injective (hinj.comp Subtype.val_injective)
   exact ⟨η, fun s hs => hη ⟨s, hs⟩⟩
 
-theorem substSymbols_perm_symm (η : Equiv.Perm SymbolId) (τ : BC.Value) :
-    (τ.substSymbols η.symm).substSymbols η = τ := by
-  rw [BC.Value.substSymbols_comp]
-  have h : (η : SymbolId → SymbolId) ∘ η.symm = id :=
+theorem substSymbolicIds_perm_symm (η : Equiv.Perm SymbolicId) (τ : BC.Ty) :
+    (τ.substSymbolicIds η.symm).substSymbolicIds η = τ := by
+  rw [BC.Ty.substSymbolicIds_comp]
+  have h : (η : SymbolicId → SymbolicId) ∘ η.symm = id :=
     funext η.apply_symm_apply
-  rw [h, BC.Value.substSymbols_id]
+  rw [h, BC.Ty.substSymbolicIds_id]
 
-theorem env_substSymbols_perm_symm (η : Equiv.Perm SymbolId) (Ω : BC.Env) :
-    (Ω.substSymbols η.symm).substSymbols η = Ω := by
-  rw [BC.Env.substSymbols_comp]
-  have h : (η : SymbolId → SymbolId) ∘ η.symm = id :=
+theorem env_substSymbolicIds_perm_symm (η : Equiv.Perm SymbolicId) (Ω : BC.Env) :
+    (Ω.substSymbolicIds η.symm).substSymbolicIds η = Ω := by
+  rw [BC.Env.substSymbolicIds_comp]
+  have h : (η : SymbolicId → SymbolicId) ∘ η.symm = id :=
     funext η.apply_symm_apply
-  rw [h, BC.Env.substSymbols_id]
+  rw [h, BC.Env.substSymbolicIds_id]
 
-theorem toBCWithSymbols_perm_pullback (η : Equiv.Perm SymbolId) (Ω : Env) :
-    (Ω.toBCWithSymbols η).substSymbols η.symm = Ω.toBC := by
-  rw [Env.toBCWithSymbols, BC.Env.substSymbols_comp]
-  have h : (η.symm : SymbolId → SymbolId) ∘ η = id :=
+theorem toBCWithSymbolicIds_perm_pullback (η : Equiv.Perm SymbolicId) (Ω : Env) :
+    (Ω.toBCWithSymbolicIds η).substSymbolicIds η.symm = Ω.toBC := by
+  rw [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp]
+  have h : (η.symm : SymbolicId → SymbolicId) ∘ η = id :=
     funext η.symm_apply_apply
-  rw [h, BC.Env.substSymbols_id]
+  rw [h, BC.Env.substSymbolicIds_id]
 
-private theorem foldl_allLifetimes_map {f : BC.Value → BC.Value} :
-    ∀ {τs : List BC.Value}, (∀ τ ∈ τs, (f τ).allLifetimes = τ.allLifetimes) →
-      ∀ acc, (τs.map f).foldl (fun acc τ => acc ∪ τ.allLifetimes) acc =
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) acc
+private theorem foldl_lifetimes_map {f : BC.Ty → BC.Ty} :
+    ∀ {τs : List BC.Ty}, (∀ τ ∈ τs, (f τ).lifetimes = τ.lifetimes) →
+      ∀ acc, (τs.map f).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc
   | [], _, _ => rfl
   | τ :: τs, h, acc => by
       simp only [List.map_cons, List.foldl_cons, h τ List.mem_cons_self]
-      exact foldl_allLifetimes_map (fun τ' h' => h τ' (List.mem_cons_of_mem _ h')) _
+      exact foldl_lifetimes_map (fun τ' h' => h τ' (List.mem_cons_of_mem _ h')) _
 
-/-- Renaming the symbols does not change the lifetimes of a type. -/
-private theorem allLifetimes_substSymbols (ρ : SymbolId → SymbolId) (τ : BC.Value) :
-    (τ.substSymbols ρ).allLifetimes = τ.allLifetimes := by
-  induction τ using BC.Value.induct with
-  | lit | var | symbolic | bot => simp only [BC.Value.substSymbols, BC.Value.allLifetimes]
+/-- Renaming the symbolic ids does not change the lifetimes of a type. -/
+private theorem lifetimes_substSymbolicIds (ρ : SymbolicId → SymbolicId) (τ : BC.Ty) :
+    (τ.substSymbolicIds ρ).lifetimes = τ.lifetimes := by
+  induction τ using BC.Ty.induct with
+  | lit | var | symbolic | bot => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes]
   | tuple τs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes]
-      exact foldl_allLifetimes_map ih _
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes]
+      exact foldl_lifetimes_map ih _
   | mutBorrow α p c ihp ihc =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ihp, ihc]
-  | shrBorrow α τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
-  | mutLoan α τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
-  | shrLoan α τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihc]
+  | shrBorrow α τ ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
+  | mutLoan α τ ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
+  | shrLoan α τ ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ihp, ihc, ihf]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihc, ihf]
   | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ihp, ihf]
-  | box τ ih => simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihf]
+  | box τ ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
   | adt T αs τs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, foldl_allLifetimes_map ih]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, foldl_lifetimes_map ih]
   | cons T n τs υs _ ihυ =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, foldl_allLifetimes_map ihυ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, foldl_lifetimes_map ihυ]
   | fnPtr n C τs τ ihs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, foldl_allLifetimes_map ihs, ih]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, foldl_lifetimes_map ihs, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.substSymbols, BC.Value.allLifetimes, ih₀, ih₁]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih₀, ih₁]
 
-/-- Renaming the symbols does not change the validity of the lifetimes of a
+/-- Renaming the symbolic ids does not change the validity of the lifetimes of a
     type. -/
-theorem allValidLifetimes_substSymbols (ρ : SymbolId → SymbolId)
-    (Γ : BC.LftCtx) (τ : BC.Value) :
-    (τ.substSymbols ρ).AllValidLifetimes Γ ↔ τ.AllValidLifetimes Γ := by
+theorem allValidLifetimes_substSymbolicIds (ρ : SymbolicId → SymbolicId)
+    (Γ : BC.LftCtx) (τ : BC.Ty) :
+    (τ.substSymbolicIds ρ).ValidLifetimes Γ ↔ τ.ValidLifetimes Γ := by
   revert Γ
-  induction τ using BC.Value.induct_open with
+  induction τ using BC.Ty.induct_open with
   | lit | var | symbolic | bot =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_lit,
-          BC.Value.AllValidLifetimes_var, BC.Value.AllValidLifetimes_bot,
-          BC.Value.AllValidLifetimes_symbolic]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_lit,
+          BC.Ty.ValidLifetimes_var, BC.Ty.ValidLifetimes_bot,
+          BC.Ty.ValidLifetimes_symbolic]
   | tuple τs ih =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_tuple, List.forall_mem_map]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_tuple, List.forall_mem_map]
       exact forall₂_congr fun τ hτ => ih τ hτ Γ
   | mutBorrow α p c ihp ihc =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_mutBorrow, ihp Γ, ihc Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_mutBorrow, ihp Γ, ihc Γ]
   | shrBorrow α τ ih =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_shrBorrow, ih Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_shrBorrow, ih Γ]
   | mutLoan α τ ih =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_mutLoan, ih Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_mutLoan, ih Γ]
   | shrLoan α τ ih =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_shrLoan, ih Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_shrLoan, ih Γ]
   | resLoan α p c β f ihp ihc ihf =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_resLoan, ihp Γ, ihc Γ, ihf Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_resLoan, ihp Γ, ihc Γ, ihf Γ]
   | resBorrow α p β f ihp ihf =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_resBorrow, ihp Γ, ihf Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_resBorrow, ihp Γ, ihf Γ]
   | box τ ih =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_box, ih Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_box, ih Γ]
   | adt T αs τs ih =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_adt, List.forall_mem_map]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_adt, List.forall_mem_map]
       exact and_congr_right fun _ => forall₂_congr fun τ hτ => ih τ hτ Γ
   | cons T n τs υs _ ihυ =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_cons, List.forall_mem_map]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_cons, List.forall_mem_map]
       exact forall₂_congr fun υ hυ => ihυ υ hυ Γ
-  | fnPtr n C τs τ _ _ ihopen =>
+  | fnPtr n C τs τ ihs ih _ =>
       intro Γ
-      have hl : (BC.Value.fnPtr n C (τs.map (BC.Value.substSymbols ρ))
-          (τ.substSymbols ρ)).allLifetimes = (BC.Value.fnPtr n C τs τ).allLifetimes := by
-        have h := allLifetimes_substSymbols ρ (.fnPtr n C τs τ)
-        simpa only [BC.Value.substSymbols] using h
-      simp only [BC.Value.substSymbols]
-      rw [BC.Value.AllValidLifetimes_fnPtr, BC.Value.AllValidLifetimes_fnPtr, hl]
-      refine exists_congr fun βs => and_congr_right fun _ => and_congr_right fun _ => ?_
-      simp only [List.forall_mem_map, ← BC.Value.substSymbols_openBody]
-      exact and_congr (forall₂_congr fun τ' hτ' => (ihopen 0 (βs.map some)).1 τ' hτ' _)
-        ((ihopen 0 (βs.map some)).2 _)
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_fnPtr, List.forall_mem_map]
+      exact and_congr_right fun _ =>
+        and_congr (forall₂_congr fun τ' hτ' => ihs τ' hτ' Γ) (ih Γ)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro Γ
-      simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
+
+/-- Renaming the symbolic ids does not change the liveness of the lifetimes of a
+    type. -/
+theorem allLiveLifetimes_substSymbolicIds (ρ : SymbolicId → SymbolicId)
+    (Γ : BC.LftCtx) (τ : BC.Ty) :
+    (τ.substSymbolicIds ρ).LiveLifetimes Γ ↔ τ.LiveLifetimes Γ := by
+  revert Γ
+  induction τ using BC.Ty.induct_open with
+  | lit | var | symbolic | bot =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_lit,
+          BC.Ty.LiveLifetimes_var, BC.Ty.LiveLifetimes_bot,
+          BC.Ty.LiveLifetimes_symbolic]
+  | tuple τs ih =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_tuple, List.forall_mem_map]
+      exact forall₂_congr fun τ hτ => ih τ hτ Γ
+  | mutBorrow α p c ihp ihc =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_mutBorrow, ihp Γ, ihc Γ]
+  | shrBorrow α τ ih =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_shrBorrow, ih Γ]
+  | mutLoan α τ ih =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_mutLoan, ih Γ]
+  | shrLoan α τ ih =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_shrLoan, ih Γ]
+  | resLoan α p c β f ihp ihc ihf =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_resLoan, ihp Γ, ihc Γ, ihf Γ]
+  | resBorrow α p β f ihp ihf =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_resBorrow, ihp Γ, ihf Γ]
+  | box τ ih =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_box, ih Γ]
+  | adt T αs τs ih =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_adt, List.forall_mem_map]
+      exact and_congr_right fun _ => forall₂_congr fun τ hτ => ih τ hτ Γ
+  | cons T n τs υs _ ihυ =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_cons, List.forall_mem_map]
+      exact forall₂_congr fun υ hυ => ihυ υ hυ Γ
+  | fnPtr n C τs τ ihs ih _ =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_fnPtr, List.forall_mem_map]
+      exact and_congr_right fun _ =>
+        and_congr (forall₂_congr fun τ' hτ' => ihs τ' hτ' Γ) (ih Γ)
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro Γ
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
 
 end BorrowCheck.LLBCA

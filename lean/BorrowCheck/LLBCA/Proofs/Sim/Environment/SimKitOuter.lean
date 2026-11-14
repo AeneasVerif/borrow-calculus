@@ -125,7 +125,7 @@ theorem Env.OuterProtForms.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     same BC view, and a visible / folded-hiding source position stays so at the target position
     (the value-level premise of `Env.OuterProtForms.of_back`). -/
 def Value.OuterBack (v v' : Value) : Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
     Read v' P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
     ∃ (P₀ : PathElems) (w : Value), Read v P₀ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧
       w'.toBC = w.toBC ∧ (v.VisibleAlong P₀ → v'.VisibleAlong P) ∧
@@ -183,7 +183,7 @@ theorem Env.OuterProtForms.of_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 /-- Proof-only: `Value.OuterBack` without the visibility clause, for steps read back against the
     source's `dead_forms_outer` (which has no visibility premise). -/
 def Value.OuterBackD (v v' : Value) : Prop :=
-  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
     Read v' P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
     ∃ (P₀ : PathElems) (w : Value), Read v P₀ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧
       w'.toBC = w.toBC ∧ ∀ ch, v.InsideFoldedHidingIn α₀ ch P₀ → v'.InsideFoldedHidingIn α₀ ch P

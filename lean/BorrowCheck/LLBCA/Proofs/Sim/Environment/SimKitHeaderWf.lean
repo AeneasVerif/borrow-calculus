@@ -22,7 +22,7 @@ type of a well-formed fold. This is what the BC subtyping transports (`BC.Subtyp
 
 /-- The current view of a BC header is well formed and closed. -/
 theorem Env.BCHeaderAt.left_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {π : Path} {β : Option Lifetime} {P C : BC.Value} (hw : Env.WellFormedAndLive D Δ Γ Ω)
+    {π : Path} {β : Option Lifetime} {P C : BC.Ty} (hw : Env.WellFormedAndLive D Δ Γ Ω)
     (hh : Ω.BCHeaderAt D π β P C) : C.WellFormedL D Δ.toBC ∧ C.Closed := by
   cases hh with
   | visible _ hread hv =>
@@ -30,8 +30,8 @@ theorem Env.BCHeaderAt.left_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       have hwl := Value.WellFormed.toBC hwv
       have hcl := (hwv.weak hw.declsWf).toBC_closed
       rw [hv] at hwl hcl
-      simp only [BC.Value.WellFormedL.mutBorrow_iff] at hwl
-      simp only [BC.Value.Closed, BC.Value.ClosedIn] at hcl
+      simp only [BC.Ty.WellFormedL.mutBorrow_iff] at hwl
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hcl
       exact ⟨hwl.2.2, hcl.2.2⟩
   | @folded π_f k R T n αs θ₀ τs vs ηs φ v T_d τf hpos hprojs hvf hrf hk hvR hT hτf hst =>
       obtain ⟨_, hwv⟩ := hw.toWellFormed.wellFormed_read_hctx hrf
@@ -39,9 +39,9 @@ theorem Env.BCHeaderAt.left_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       obtain rfl := hT.unique hd'
       obtain ⟨hkf, hτk⟩ := List.getElem?_eq_some_iff.mp hτf
       have hwτ : τf.WellFormed D Δ.toBC := hτk ▸
-        BC.TypeDecl.fieldTypes_wellFormed_of_args hw.declsWf hT hlenτ.symm hτwf k hkf
+        BC.TypeDecl.fieldTypesExists_wellFormed_of_args hw.declsWf hT hlenτ.symm hτwf k hkf
       have hwm := hst.wellFormed hwτ
-      simp only [BC.Value.WellFormed.mutBorrow_iff] at hwm
+      simp only [BC.Ty.WellFormed.mutBorrow_iff] at hwm
       exact ⟨hwm.2.2.1.toL, hwm.2.2.1.closed _⟩
 
 end BorrowCheck.LLBCA

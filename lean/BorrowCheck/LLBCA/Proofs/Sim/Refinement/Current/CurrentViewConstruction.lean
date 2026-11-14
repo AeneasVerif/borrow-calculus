@@ -32,7 +32,7 @@ theorem Env.update_overwrite (Ω : Env) (i : Nat) (v w : Value) :
 theorem CurrentViewSpine.write_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s Γ : BC.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Ty}
     {α : Option Lifetime}
     (hD : D.WellFormed)
     (hspine : CurrentViewSpine Γ_s source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -102,12 +102,13 @@ theorem CurrentViewSpine.write_wellFormed
   | activatedResBorrow hv hPi hout hw ih | cyclicResLoan hv hPi hout hw ih
   | cyclicMutBorrow hv hPi hout hw ih | pinnedMutBorrow hv hPi hout hw ih
   | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih
+  | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih
   | ifThenElse hv hPi hout hw ih =>
       subst_vars
       cases hspine
 
 theorem Read.shrBorrow_eq {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ : BC.Value} {α : Option Lifetime} {Pi : PathElems} {v : Value}
+    {τ₀ τ : BC.Ty} {α : Option Lifetime} {Pi : PathElems} {v : Value}
     (h : Read (.shrBorrow ℓ α₀ τ₀ α τ) Pi v) :
     Pi = [] ∧ v = .shrBorrow ℓ α₀ τ₀ α τ := by
   cases Pi with
@@ -134,30 +135,30 @@ theorem CurrentViewSpine.toBC_lifetimes_subset {Γ : BC.LftCtx} {w : Value} :
       match v, e, h with
       | .box v, .deref, h =>
           have h' := ih h hx
-          simpa only [Value.toBC, BC.Value.lifetimes] using h'
+          simpa only [Value.toBC, BC.Ty.lifetimes] using h'
       | .mutBorrow _ _ _ _ _ v, .deref, h =>
           have h' := ih h hx
-          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+          simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
           tauto
       | .shrLoan vis _ _ v, .loan, h =>
           have h' := ih h hx
           cases vis with
           | false => simpa only [Value.toBC] using h'
           | true =>
-              simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+              simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
               tauto
       | .fakeMutLoan _ v, .loan, h =>
           have h' := ih h.2 hx
-          simp only [Value.toBC, BC.Value.lifetimes, Finset.mem_union]
+          simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
           tauto
       | .tuple vs, .field f, ⟨hf, h⟩ =>
           have h' := ih h hx
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact mem_foldl_union_lifetimes.mpr
             (Or.inr ⟨vs[f].toBC, List.mem_map.mpr ⟨vs[f], List.getElem_mem hf, rfl⟩, h'⟩)
       | .adt _ _ true _ _ vs _ _ _, .field f, ⟨hf, h⟩ =>
           have h' := ih h hx
-          simp only [Value.toBC, BC.Value.lifetimes]
+          simp only [Value.toBC, BC.Ty.lifetimes]
           exact mem_foldl_union_lifetimes.mpr
             (Or.inr ⟨vs[f].toBC, List.mem_map.mpr ⟨vs[f], List.getElem_mem hf, rfl⟩, h'⟩)
 
@@ -169,7 +170,7 @@ theorem CurrentViewSpine.toBC_lifetimes_subset {Γ : BC.LftCtx} {w : Value} :
 theorem EnvWrite.currentRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -178,12 +179,12 @@ theorem EnvWrite.currentRefine
     (hnonempty : α ≠ none)
     (hinitial : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
-    (hlive : τ'.AllValidLifetimes Γ)
+    (hlive : τ'.ValidLifetimes Γ)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω')
     (hvf : Env.VarPayloadsFrozen Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
-  have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
+  have hwtype' : BC.Ty.WellFormed D Δ.toBC τ' := hinitial.wf_fwd hwf.declsWf hwold.2.2.1
   have hwtype := hwtype'.toL
   have hc := hcurrent.toCompatRec hwf.declsWf hwtype hwtype'.closed
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
@@ -191,7 +192,7 @@ theorem EnvWrite.currentRefine
   have halold := hwf.allLive_read_hctx hborrow
   have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes (Env.hctx Γ Ω) :=
     ⟨halold.1, halold.2.1, halold.2.2.1,
-      BC.Value.AllValidLifetimes.monoLive (fun _ ha => (Env.hctx_live_mem_iff _ _ _).2 (.inl ha)) hlive⟩
+      BC.Ty.ValidLifetimes.monoLive (fun _ ha => (Env.hctx_live_mem_iff _ _ _).2 (.inl ha)) hlive⟩
   have hmbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').MutBorrowLinked D Δ
       (Env.hctx Γ Ω) Ω := by
     intro Q k β₀ β τ_p_0 τ_p c hr
@@ -246,14 +247,14 @@ theorem EnvWrite.currentRefine
           exact Finset.notMem_empty z (h0 ▸ Finset.mem_inter.mpr ⟨hzh, hzr⟩)
         · have h0 := hhw.2.2.1 y root hmem
           have hzn' : α = some z ∨ z ∈ τ'.lifetimes := by
-            simpa [Value.toBC, BC.Value.lifetimes] using hzn
+            simpa [Value.toBC, BC.Ty.lifetimes] using hzn
           rcases hzn' with hα | hzl
           · have hzold : z ∈ (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC.lifetimes := by
-              simp [Value.toBC, BC.Value.lifetimes, hα]
+              simp [Value.toBC, BC.Ty.lifetimes, hα]
             exact Finset.notMem_empty z
               (h0 ▸ Finset.mem_inter.mpr ⟨hzh, hs.toBC_lifetimes_subset hzold⟩)
           · exact hhw.not_live z (List.mem_toFinset.mp hzh)
-              (BC.Value.lifetimes_allLive hlive z hzl)
+              (BC.Ty.lifetimes_allLive hlive z hzl)
       · intro P name w hr
         have hm := Call.read_var_mem_payloads hr
         rw [Write.varPayloads_eq_of_no_var hrd hw hs.var_not_mem
@@ -266,9 +267,9 @@ theorem EnvWrite.currentRefine
 theorem EnvWrite.current_constructor_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
@@ -276,10 +277,10 @@ theorem EnvWrite.current_constructor_refines
       CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hnonempty : α ≠ none)
     (hprepared : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
-    (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hex : T_d.ctorExists c = [])
-    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs [])) τ')
+    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -288,7 +289,7 @@ theorem EnvWrite.current_constructor_refines
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead_hctx hborrow
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-  have hτ : τ.AllValidLifetimes Γ := by
+  have hτ : τ.ValidLifetimes Γ := by
     obtain ⟨root, hlook, -⟩ : ∃ root, Ω.lookup π.pos = some root ∧ True := by
       cases hborrow with
       | base hl _ => exact ⟨_, hl, trivial⟩
@@ -302,14 +303,14 @@ theorem EnvWrite.current_constructor_refines
     have hsub := (hspine root hlook).toBC_lifetimes_subset
     refine hal.2.2.2.mono_on fun a ha hlive => ?_
     refine ((BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hlive).resolve_right (hnh a (hsub ?_))
-    simp [Value.toBC, BC.Value.lifetimes, ha]
+    simp [Value.toBC, BC.Ty.lifetimes, ha]
   rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
-  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
+  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Ty.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hD hT hc
-      (by simpa only [List.length_map] using hlenα.symm) hex hwr hτ hborrowWf.2.2.2
+    hacc.write_constructor_refinement hT hc
+      (by simpa only [List.length_map] using hlenα.symm) hlenτ hex hwr hτ hborrowWf.2.2.2
   have href := hwrite.currentRefine hwf hhw hfind hborrow hspine hnonempty
     hprepared hcurrent hlive (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   exact ⟨href, href.preserves hinv⟩

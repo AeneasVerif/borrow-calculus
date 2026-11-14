@@ -12,9 +12,9 @@ namespace BorrowCheck.LLBCA
 theorem PlaceEval.shared_link_suffix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
-    {initial current : BC.Value} {α : Option Lifetime}
+    {initial current : BC.Ty} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {values : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {values : List Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow) {Γ' : BC.LftCtx} (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ')
     (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
     (hp : PlaceEval Γp Ω pre (.shrBorrow ℓ α₀ initial α current)
@@ -38,7 +38,8 @@ theorem PlaceEval.shared_link_suffix
   | derefMutBorrowDerefCapa hv hP hk hle hp
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
-  | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
+  | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp
+  | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp => cases hv
 
 theorem MatchPreparation.read_placeEval
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -65,7 +66,7 @@ theorem MatchPreparation.read_placeEval
 theorem MatchPreparation.read_sharedBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {initial current : BC.Value}
+    {initial current : BC.Ty}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
@@ -76,18 +77,18 @@ theorem MatchPreparation.read_sharedBorrow
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨initial', rfl, hi⟩ := hv.invert
-      exact ⟨initial', current, hr', hi, .refl rfl⟩
+      exact ⟨initial', current, hr', hi, .refl⟩
   | cyclic h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       obtain ⟨current', rfl, hc⟩ := hv.invert
-      exact ⟨initial, current', hr', .refl rfl, hc⟩
+      exact ⟨initial, current', hr', .refl, hc⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
       rw [h₁.refinement.hctx_eq hinv.core.wellFormedAndLive.declsWf] at hb₂ hc₂
-      exact ⟨i₂, c₂, hr₂, BC.SubtypeM.transRule hb₂ hb₁,
-        BC.SubtypeM.transRule hc₂ hc₁⟩
+      exact ⟨i₂, c₂, hr₂, BC.SubtypeM.trans hb₂ hb₁,
+        BC.SubtypeM.trans hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

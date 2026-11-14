@@ -17,11 +17,13 @@ $
   pi ::= (i, Pi)
 $
 
-In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
+In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by
+the $#ploan$ projection, and by the constructor field projections, which only record the
+field index $f$ in $Pi$.
 
 We define two judgements for reading and writing at an environment path $pi$. These are
 structural operations on already resolved paths: they may traverse a borrow with the empty
-lifetime, but do not that the corresponding place is valid. The place-evaluation rules
+lifetime, but do not check that the corresponding place is valid. The place-evaluation rules
 separately require a non-empty borrow lifetime before producing a dereference path.
 
 *Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$.
@@ -59,14 +61,14 @@ These are defined via auxiliary projection judgements on types.
       $#jreadty($(#tmutb[$alpha^?$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Read-MutableLoan],
-      $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tmutl[$alpha^?$][$tau$])$, $#ploan :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
       name: [Read-SharedBorrow],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($(#tshrb[$alpha^?$][$tau$])$, $* :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-MutableLoan],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($(#tmutl[$alpha^?$][$tau$])$, $#ploan :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
@@ -81,12 +83,12 @@ These are defined via auxiliary projection judgements on types.
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
-      $#jreadty($tau_i$, $Pi$, $tau'$)$,
-      $#jreadty($(#ov($tau_i$))$, $.i :: Pi$, $tau'$)$,
+      $f < #ov($tau_f$).#kw("length") quad #jreadty($tau_f$, $Pi$, $tau'$)$,
+      $#jreadty($(#ov($tau_f$))$, $.f :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldCons],
-      $#jreadty($upsilon_f$, $Pi$, $tau'$)$,
+      $f < #ov($upsilon_f$).#kw("length") quad #jreadty($upsilon_f$, $Pi$, $tau'$)$,
       $#jreadty(tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$), $.f :: Pi$, $tau'$)$,
     ) $,
   ),
@@ -123,14 +125,14 @@ These are defined via auxiliary projection judgements on types.
       $#jwritety($(#tmutb[$alpha^?$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau_"new"$, $#tmutb[$alpha^?$][$tau_p$][$tau'_c$]$)$,
     ) $,
     $ #nrule(
-      name: [Write-MutableLoan],
-      $#jwritety($tau$, $Pi$, $tau_"new"$, $tau'$)$,
-      $#jwritety($(#tmutl[$alpha^?$][$tau$])$, $#ploan :: Pi$, $tau_"new"$, $#tmutl[$alpha^?$][$tau'$]$)$,
-    ) $,
-    $ #nrule(
       name: [Write-SharedBorrow],
       $#jwritety($tau$, $Pi$, $tau_"new"$, $tau'$)$,
       $#jwritety($(#tshrb[$alpha^?$][$tau$])$, $* :: Pi$, $tau_"new"$, $#tshrb[$alpha^?$][$tau'$]$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-MutableLoan],
+      $#jwritety($tau$, $Pi$, $tau_"new"$, $tau'$)$,
+      $#jwritety($(#tmutl[$alpha^?$][$tau$])$, $#ploan :: Pi$, $tau_"new"$, $#tmutl[$alpha^?$][$tau'$]$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
@@ -148,14 +150,14 @@ These are defined via auxiliary projection judgements on types.
     ) $),
     $ #nrule(
       name: [Write-FieldTuple],
-      $#jwritety($tau_i$, $Pi$, $tau_"new"$, $tau'$)$,
-      $#jwritety($(#ov($tau_i$))$, $.i :: Pi$, $tau_"new"$, $(tau_0, ..., tau', ..., tau_m)$)$,
+      $f < #ov($tau_f$).#kw("length") quad #jwritety($tau_f$, $Pi$, $tau_"new"$, $tau'$)$,
+      $#jwritety($(#ov($tau_f$))$, $.f :: Pi$, $tau_"new"$, $(#ov($tau_f$) [f := tau'])$)$,
     ) $,
     $ #nrule(
       name: [Write-FieldCons],
-      $#jwritety($upsilon_f$, $Pi$, $tau_"new"$, $upsilon'$)$,
+      $f < #ov($upsilon_f$).#kw("length") quad #jwritety($upsilon_f$, $Pi$, $tau_"new"$, $upsilon'$)$,
       $#jwritety(tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$), $.f :: Pi$, $tau_"new"$,
-        tcons($Tau$, $n$, $#ov($tau$)$, $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$,
+        tcons($Tau$, $n$, $#ov($tau$)$, $(#ov($upsilon_f$) [f := upsilon'])$))$,
     ) $,
   ),
   caption: [Path write rules],

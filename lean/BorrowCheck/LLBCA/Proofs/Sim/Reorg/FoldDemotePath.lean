@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Demote
 KI-d part 2, round 3. P-DEMOTE rewrites `u = RL(true; …, τ_p, v_c, …, β, τ_f)` into
 `u' = RL(false; ∅, …)` at a loan spine `P` of a fold field. Its BC view goes from
 `res_loan α (τ_p | v_c) β τ_f` to `mut_loan β τ_f`. The BC views of the field before and after are
-related by `BC.Value.SpinePath` with leaf `(u.toBC, u'.toBC)`, crossed borrows' promises in `S`
+related by `BC.Ty.SpinePath` with leaf `(u.toBC, u'.toBC)`, crossed borrows' promises in `S`
 (with the old and new BC contents), visible shared-loan regions in `R`, crossed reserved loans with
 a current in `S` and `E`; this is the input `BC.SubtypeTF.demotePath` asks (with `E = False`: the
 demoted node is the **outermost** `RL(true)` on the spine, R27.16 / `bc3-inv-rlrec.md` §1 item 3).
@@ -20,8 +20,8 @@ Proof-only.
 namespace BorrowCheck.LLBCA
 
 /-- The node condition of a demotion spine at a crossed node `x` rewritten into `x'`. -/
-def Value.DemoteNodeOK (S : BC.Value → BC.Value → BC.Value → Prop) (R : Option Lifetime → Prop)
-    (E : BC.Value → BC.Value → BC.Value → Prop) : Value → Value → Prop
+def Value.DemoteNodeOK (S : BC.Ty → BC.Ty → BC.Ty → Prop) (R : Option Lifetime → Prop)
+    (E : BC.Ty → BC.Ty → BC.Ty → Prop) : Value → Value → Prop
   | .mutBorrow _ _ _ _ τ_p w, .mutBorrow _ _ _ _ _ w' => S w.toBC w'.toBC τ_p
   | .shrLoan true _ β _, _ => R β
   | .resLoan true _ _ _ τ_p w _ _ _ _ _, .resLoan true _ _ _ _ w' _ _ _ _ _ =>
@@ -30,14 +30,14 @@ def Value.DemoteNodeOK (S : BC.Value → BC.Value → BC.Value → Prop) (R : Op
 
 /-- Every node strictly above the end of `P`, with its rewritten form, satisfies the node
     condition. -/
-def Value.DemoteSpineOK (S : BC.Value → BC.Value → BC.Value → Prop) (R : Option Lifetime → Prop)
-    (E : BC.Value → BC.Value → BC.Value → Prop) (u' source : Value) (P : PathElems) : Prop :=
+def Value.DemoteSpineOK (S : BC.Ty → BC.Ty → BC.Ty → Prop) (R : Option Lifetime → Prop)
+    (E : BC.Ty → BC.Ty → BC.Ty → Prop) (u' source : Value) (P : PathElems) : Prop :=
   ∀ P₁ e P₂ x x', P = P₁ ++ e :: P₂ → Read source P₁ x → Write x (e :: P₂) u' x' →
     Value.DemoteNodeOK S R E x x'
 
 section
-variable {S : BC.Value → BC.Value → BC.Value → Prop} {R : Option Lifetime → Prop}
-  {E : BC.Value → BC.Value → BC.Value → Prop} {u' : Value}
+variable {S : BC.Ty → BC.Ty → BC.Ty → Prop} {R : Option Lifetime → Prop}
+  {E : BC.Ty → BC.Ty → BC.Ty → Prop} {u' : Value}
 
 theorem Value.DemoteSpineOK.root {source target : Value} {e : PathElem} {P : PathElems}
     (h : Value.DemoteSpineOK S R E u' source (e :: P)) (hw : Write source (e :: P) u' target) :
@@ -52,15 +52,15 @@ theorem Value.DemoteSpineOK.child {source c : Value} {e : PathElem} {P : PathEle
 
 end
 
-/-- **The BC view of a P-DEMOTE along a loan spine is a spine path** (`BC.Value.SpinePath`, leaf
+/-- **The BC view of a P-DEMOTE along a loan spine is a spine path** (`BC.Ty.SpinePath`, leaf
     `res_loan ↦ mut_loan`): hidden shared loans are transparent. -/
-theorem Write.toBC_demotePath {S : BC.Value → BC.Value → BC.Value → Prop}
-    {R : Option Lifetime → Prop} {E : BC.Value → BC.Value → BC.Value → Prop}
+theorem Write.toBC_demotePath {S : BC.Ty → BC.Ty → BC.Ty → Prop}
+    {R : Option Lifetime → Prop} {E : BC.Ty → BC.Ty → BC.Ty → Prop}
     {u u' : Value} :
     ∀ (P : PathElems) {source target : Value},
       source.LoanSpineAlong false P → Value.DemoteSpineOK S R E u' source P →
       Read source P u → Write source P u' target →
-      BC.Value.SpinePath S R E u.toBC u'.toBC source.toBC target.toBC
+      BC.Ty.SpinePath S R E u.toBC u'.toBC source.toBC target.toBC
   | [], source, target, _, _, hr, hw => by
       obtain rfl := hr.det (.base rfl rfl)
       cases hw with
@@ -214,9 +214,9 @@ theorem Write.toBC_demotePath {S : BC.Value → BC.Value → BC.Value → Prop}
     is the outermost one), the crossed borrows' promises and the target `τ` carry no reserved-loan
     type at `u`'s image (`BC.DemoteImgOK`), and `u` is well formed (`BC.SubtypeTF.demotePath`). -/
 theorem Value.demote_fieldRecheck {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ' : BC.LftCtx} {Α : BC.LftSet} {f f' : Value} {P : PathElems} {τ : BC.Value}
-    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value} {v_c : Value}
-    {vis : Bool} {τs_f : List BC.Value}
+    {Γ' : BC.LftCtx} {Α : BC.LftSet} {f f' : Value} {P : PathElems} {τ : BC.Ty}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c : Value}
+    {vis : Bool} {τs_f : List BC.Ty}
     (hsub : BC.Subtype D Δ.toBC Γ' Α f.toBC τ) (hwfσ : f.toBC.WellFormed D Δ.toBC)
     (hP : f.LoanSpineAlong false P)
     (hok : Value.DemoteSpineOK

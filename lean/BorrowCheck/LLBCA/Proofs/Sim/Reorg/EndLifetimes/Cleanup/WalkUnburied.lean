@@ -25,7 +25,7 @@ variable {D : BC.DeclCtx}
     node. -/
 def Env.CrossedUnburied (D : BC.DeclCtx) (Ω : Env) (i : Nat) (root : Value)
     (Pleaf : PathElems) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Pleaf = P₁ ++ .deref :: P₂ → Read root P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Ω.curFrame.bindings.length ≤ i → ¬ root.BelowBotD D P₁ ∧ ¬ root.InArlArbContent P₁
 
@@ -34,16 +34,16 @@ def Env.CrossedUnburied (D : BC.DeclCtx) (Ω : Env) (i : Nat) (root : Value)
     anchor `Q` is topmost. -/
 theorem Value.BelowBotD.outermostGlobal {root : Value} {S : PathElems}
     (h : root.BelowBotD D S) :
-    ∃ (Q : PathElems) (v : Value) (τ : BC.Value) (S₁ S₂ : PathElems) (A : BC.Value),
+    ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (S₁ S₂ : PathElems) (A : BC.Ty),
       S = Q ++ S₁ ++ S₂ ∧ root.TypeAnchor D Q v τ ∧ Value.StructAtD D true v τ S₁ (.bot A) ∧
-      ∀ (Q' : PathElems) (v' : Value) (τ' : BC.Value) (S₁' S₂' : PathElems) (A' : BC.Value),
+      ∀ (Q' : PathElems) (v' : Value) (τ' : BC.Ty) (S₁' S₂' : PathElems) (A' : BC.Ty),
         S = Q' ++ S₁' ++ S₂' → root.TypeAnchor D Q' v' τ' →
         Value.StructAtD D true v' τ' S₁' (.bot A') →
         (Q ++ S₁).length ≤ (Q' ++ S₁').length ∧
           ((Q ++ S₁).length = (Q' ++ S₁').length → Q.length ≤ Q'.length) := by
   classical
   let W : Nat → Nat → Prop := fun n m =>
-    ∃ (Q : PathElems) (v : Value) (τ : BC.Value) (S₁ S₂ : PathElems) (A : BC.Value),
+    ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (S₁ S₂ : PathElems) (A : BC.Ty),
       S = Q ++ S₁ ++ S₂ ∧ root.TypeAnchor D Q v τ ∧ Value.StructAtD D true v τ S₁ (.bot A) ∧
       (Q ++ S₁).length = n ∧ Q.length = m
   have hex : ∃ n m, W n m := by

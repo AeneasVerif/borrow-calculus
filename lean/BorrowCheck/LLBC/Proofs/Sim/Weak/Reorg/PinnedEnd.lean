@@ -53,8 +53,8 @@ theorem Env.WeakWellFormed.heads_transport_unpin
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {ℓ : LoanId} {s : BC.Shape}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
-    (hloan : ∃ (π_l : Path) (vis : Bool) (α₀ α : Lifetime) (τ_f : BC.Value)
-      (τs : List BC.Value), EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧ τ_f.shape = s)
+    (hloan : ∃ (π_l : Path) (vis : Bool) (α₀ α : Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty), EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧ τ_f.shape = s)
     (hforward : ∀ {π v}, EnvRead Ω π v → ∃ w, EnvRead Ω' π w ∧
       WeakHeads.loan v = WeakHeads.loan w ∧
       WeakHeads.UnpinRel ℓ s (WeakHeads.borrow v) (WeakHeads.borrow w))
@@ -162,7 +162,7 @@ theorem Env.WeakWellFormed.heads_transport_unpin
     content and promise keeps weak well-formedness. -/
 theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π π_l : Path} {ℓ : LoanId} {α₀ α_l₀ α_l : Lifetime} {β_c : Option Lifetime} {vis : Bool}
-    {τ_p_0 τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
+    {τ_p_0 τ_p τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs))
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω') :
@@ -174,7 +174,7 @@ theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hc : BC.Compat D (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c).toBC
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.refl rfl) hold.2.1.symm
+    exact .mutBorrow rfl rfl (.reflOld rfl) hold.2.1.symm
   have hchildren : ∀ e, (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c).childAt e =
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).childAt e := by
     intro e
@@ -184,8 +184,8 @@ theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       (WeakHeads.borrow (Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c))
       (WeakHeads.borrow (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) :=
     Or.inr ⟨rfl, rfl⟩
-  have hloan : ∃ (π_l : Path) (vis : Bool) (α₀ α : Lifetime) (τ_f : BC.Value)
-      (τs : List BC.Value), EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧
+  have hloan : ∃ (π_l : Path) (vis : Bool) (α₀ α : Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty), EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs) ∧
         τ_f.shape = τ_p.shape := by
     obtain ⟨π_b, β₀, β, σ_p_0, σ_p, w, hbr, hcompat⟩ := hs.mlToMb hl
     rcases hbr with hbr | ⟨σ_c, hbr⟩
@@ -209,7 +209,7 @@ theorem Env.WeakWellFormed.unpin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       hs.declsWf hs.tyVarsWf hs.bindingsWf hr hc hchildren ⟨rfl, hheads⟩ hread
 
 theorem Read.pointer_leaf_pinnedMutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {tp₀ tp tc τ : BC.Value} {P : PathElems} {r : Value}
+    {tp₀ tp tc τ : BC.Ty} {P : PathElems} {r : Value}
     (h : Read (.pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc (.bot none τ)) P r)
     (hp : r.loanId ≠ none ∨ r.mutBorrowId ≠ none) :
     r = .pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc (.bot none τ) := by
@@ -229,19 +229,19 @@ theorem Read.pointer_leaf_pinnedMutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime} 
 theorem Env.WeakWellFormed.pinnedMutBorrow_giveBack
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
-    {β : Option Lifetime} {tp₀ tp tc tf : BC.Value} {ts : List BC.Value}
+    {β : Option Lifetime} {tp₀ tp tc tf : BC.Ty} {ts : List BC.Ty}
     {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc vc))
     (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l tf ts))
     (hd : Path.Disjoint π_b π_l)
-    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp (vc.sharedCore D) tc) Ω₁)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none tp₀ tp (vc.sharedCore D) tc none) Ω₁)
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan β vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
   have hv := hs.read hb
   have hcore := hv.2.2.1.sharedCore_compat
-  have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) tc).WeakWellFormed D Δ :=
+  have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) tc none).WeakWellFormed D Δ :=
     ⟨hv.1, hv.2.2.2.1, hv.2.2.2.2.1, hv.2.2.2.2.2.1, hv.2.2.2.2.2.2, hcore.trans hv.2.1,
       hv.2.2.1.sharedCoreWF hs.declsWf⟩
   refine hs.giveBack_extracted hb hl hd
@@ -251,7 +251,7 @@ theorem Env.WeakWellFormed.pinnedMutBorrow_giveBack
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
     hdead ?_ ?_ hwb hseq ?_ ?_ hwl
   · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC hv.toBC_closed hdead.toBC_closed
-      (by simp [Value.toBC, BC.Value.shape])
+      (by simp [Value.toBC, BC.Ty.shape])
   · intro Q r hr
     obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
     exact ⟨rfl, rfl⟩
@@ -261,13 +261,13 @@ theorem Env.WeakWellFormed.pinnedMutBorrow_giveBack
     | true => exact .fakeMutLoanRight rfl rfl (.refl rfl)
   · cases vis with
     | false => simp [Value.toBC, hseq.latest_toBC]
-    | true => simp [Value.toBC, BC.Value.shape, hseq.latest_toBC]
+    | true => simp [Value.toBC, BC.Ty.shape, hseq.latest_toBC]
 
 /-- `ReorgEnd-PinnedMutableBorrow-Cyclic` keeps weak well-formedness. -/
 theorem Env.WeakWellFormed.create_cyclic_pair_pinned
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_b : Path} {P_l : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α_l : Lifetime} {β_c : Option Lifetime} {β : Option Lifetime} {tp₀ tp tc tf : BC.Value} {ts : List BC.Value}
+    {α₀ α_l : Lifetime} {β_c : Option Lifetime} {β : Option Lifetime} {tp₀ tp tc tf : BC.Ty} {ts : List BC.Ty}
     {vc vc' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc vc))
@@ -300,7 +300,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair_pinned
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').toBC
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) tc vc').toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.refl rfl) hview
+    exact .mutBorrow rfl rfl (.reflOld rfl) hview
   apply hwc.weak_runtime_metadata hwb.readback hsb hnew hc
   · intro e
     cases e with

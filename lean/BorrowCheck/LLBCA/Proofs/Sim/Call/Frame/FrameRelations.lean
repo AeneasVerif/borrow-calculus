@@ -99,9 +99,10 @@ mutual
 theorem Value.initLfts_eraseHiddenLoanLifetimes :
     ∀ v : Value, v.eraseHiddenLoanLifetimes.initLfts = v.initLfts
   | .lit .. | .fnPtr .. | .resBorrow .. | .cyclicResBorrow .. | .mutLoan .. | .cyclicMutLoan ..
-  | .shrBorrow .. | .deadMutBorrow .. | .deadShrBorrow .. | .bot none _ => rfl
+  | .shrBorrow .. | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .bot none _ => rfl
   | .var .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .virtualMutLoan ..
-  | .activatedResBorrow .. | .activatedResLoan .. | .cyclicResLoan .. | .bot (some _) _ => by
+  | .activatedResBorrow .. | .activatedResLoan .. | .cyclicResLoan .. | .bot (some _) _
+  | .deadMutBorrow _ _ _ _ _ (some _) | .deadShrBorrow _ _ _ (some _) => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts]
   | .mutBorrow _ _ _ _ _ c => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
@@ -128,30 +129,30 @@ theorem Values.initLfts_eraseHiddenLoanLifetimes :
 end
 
 /-- Proof-only: the BC view `τ'` is `τ` with lifetimes renamed by a map fixing the lifetimes of
-    `τ` (`BC.Value.lifetimes`, outside the layout annotations): `τ'` differs from `τ` in its
+    `τ` (`BC.Ty.lifetimes`, outside the layout annotations): `τ'` differs from `τ` in its
     layout annotations only, by a renaming. -/
-def ViewImage (τ τ' : BC.Value) : Prop :=
+def ViewImage (τ τ' : BC.Ty) : Prop :=
   ∃ f : Lifetime → Lifetime, (∀ a ∈ τ.lifetimes, f a = a) ∧ τ' = τ.substLifetimes f
 
-theorem ViewImage.refl (τ : BC.Value) : ViewImage τ τ :=
-  ⟨id, fun _ _ => rfl, (BorrowCheck.BC.Value.substLifetimes_id τ).symm⟩
+theorem ViewImage.refl (τ : BC.Ty) : ViewImage τ τ :=
+  ⟨id, fun _ _ => rfl, (BorrowCheck.BC.Ty.substLifetimes_id τ).symm⟩
 
-theorem ViewImage.of_eq {τ τ' : BC.Value} (h : τ' = τ) : ViewImage τ τ' := h ▸ ViewImage.refl τ
+theorem ViewImage.of_eq {τ τ' : BC.Ty} (h : τ' = τ) : ViewImage τ τ' := h ▸ ViewImage.refl τ
 
-theorem ViewImage.skel {τ τ' : BC.Value} (h : ViewImage τ τ') :
-    BC.Value.skel τ' = BC.Value.skel τ := by
+theorem ViewImage.skel {τ τ' : BC.Ty} (h : ViewImage τ τ') :
+    BC.Ty.skel τ' = BC.Ty.skel τ := by
   obtain ⟨f, hf, rfl⟩ := h
-  exact BC.Value.skel_substLifetimes_of_fix hf
+  exact BC.Ty.skel_substLifetimes_of_fix hf
 
-theorem ViewImage.trans {τ τ' τ'' : BC.Value} (h₁ : ViewImage τ τ') (h₂ : ViewImage τ' τ'') :
+theorem ViewImage.trans {τ τ' τ'' : BC.Ty} (h₁ : ViewImage τ τ') (h₂ : ViewImage τ' τ'') :
     ViewImage τ τ'' := by
-  have hl := BC.Value.lifetimes_eq_of_skel h₁.skel
+  have hl := BC.Ty.lifetimes_eq_of_skel h₁.skel
   obtain ⟨f, hf, rfl⟩ := h₁
   obtain ⟨g, hg, rfl⟩ := h₂
   refine ⟨g ∘ f, fun a ha => ?_, ?_⟩
   · simp only [Function.comp_apply, hf a ha]
     exact hg a (hl ▸ ha)
-  · rw [BorrowCheck.BC.Value.substLifetimes_comp]
+  · rw [BorrowCheck.BC.Ty.substLifetimes_comp]
 
 /-- Proof-only: a binding keeps its binder and, when it is named, its BC view up to a renaming of
     its layout annotations (`ViewImage`) and the initial lifetimes BC sees. -/
@@ -232,11 +233,17 @@ theorem _root_.BorrowCheck.LLBCA.Value.hidden_eraseHiddenLoanLifetimes :
   | .bot (some v) _ => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
         Value.hidden_eraseHiddenLoanLifetimes v]
+  | .deadMutBorrow _ _ _ _ _ (some v) => by
+      simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
+        Value.hidden_eraseHiddenLoanLifetimes v]
+  | .deadShrBorrow _ _ _ (some v) => by
+      simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
+        Value.hidden_eraseHiddenLoanLifetimes v]
   | .ifThenElse _ _ v _ _ => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
         Value.hidden_eraseHiddenLoanLifetimes v]
-  | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .deadMutBorrow ..
-  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => by
+  | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .deadMutBorrow _ _ _ _ _ none
+  | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr .. => by
       simp only [Value.eraseHiddenLoanLifetimes]
 
 theorem _root_.BorrowCheck.LLBCA.Values.hidden_eraseHiddenLoanLifetimes :
@@ -347,7 +354,7 @@ theorem FrameTransport.outerFramesFrozen {Ω Ω' : Env} (h : FrameTransport Ω �
     | cons hp _ ih =>
         refine .cons ⟨hp.1, fun hn => ?_⟩ ih
         obtain ⟨hto, hi⟩ := hp.2 hn
-        rw [BC.Value.lifetimes_eq_of_skel hto.skel, hi]
+        rw [BC.Ty.lifetimes_eq_of_skel hto.skel, hi]
   exact key h.bindings
 
 theorem FrameTransport.of_outFrames_eq {Ω Ω' : Env} (h : Ω'.outFrames = Ω.outFrames) :

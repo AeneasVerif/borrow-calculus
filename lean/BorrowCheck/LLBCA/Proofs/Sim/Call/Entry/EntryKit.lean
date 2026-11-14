@@ -31,7 +31,7 @@ theorem Env.FksViewKillProt.freeze {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     Env.FksViewKillProt D Δ Γ.freeze Ω := by
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr _ _ _ _ hah haf
   exfalso
-  have hv := (hwf.allLive_read_hctx hr).2.1
+  have hv := BC.LftValid_some.mp (hwf.allLive_read_hctx hr).2.1
   rcases (Env.hctx_live_mem_iff Γ.freeze Ω a).mp hv with hl | hh
   · exact haf (Finset.mem_union_left _ hl)
   · exact hah (List.mem_toFinset.mpr hh)
@@ -73,7 +73,7 @@ theorem Value.LandSubjectAt.live_tuD {Γ : BC.LftCtx} {n : Value} {a : Lifetime}
     | _ => exact hn.elim
 
 /-- A `⊥` node with no content holds no landing subject. -/
-theorem Value.bot_none_not_landSubjectAt_tuD {τ : BC.Value} {P : PathElems} {a : Lifetime} :
+theorem Value.bot_none_not_landSubjectAt_tuD {τ : BC.Ty} {P : PathElems} {a : Lifetime} :
     ¬ (Value.bot none τ).LandSubjectAt P a := by
   intro h
   obtain ⟨n, hr, hn⟩ := Value.LandSubjectAt.split_tuD h
@@ -164,8 +164,8 @@ theorem Env.LoansLanded.callEntry_tuD {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     simpa using hb
 
 /-- A `⊥` with no content reads no mutable borrow. -/
-theorem Read.bot_none_not_mutBorrow_pk {τ : BC.Value} {S : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} :
+theorem Read.bot_none_not_mutBorrow_pk {τ : BC.Ty} {S : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
     ¬ Read (Value.bot none τ) S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
   intro hr
   cases S with
@@ -273,7 +273,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
-    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ)
+    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.ValidLifetimes Γ)
     (hheld : Env.HeldPinned Γ ((List.range f_d.inputs.length).map values).reverse Ω)
     (hheld2 : Env.HeldPinned2 Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []

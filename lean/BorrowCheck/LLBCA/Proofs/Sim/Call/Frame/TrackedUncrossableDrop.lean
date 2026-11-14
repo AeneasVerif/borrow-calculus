@@ -120,7 +120,7 @@ theorem Value.dropDeadHidden_step_tu {σ : Value} (hnd : σ.DdhKept) {e : PathEl
           · simp [Value.dropDeadHidden, Value.BoxBorrowIteAlong] at h
       | deref | bot | var | cycle | field _ | ifThenElse =>
           simp [Value.dropDeadHidden, Value.childAt] at hc
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none => simp [Value.dropDeadHidden, Value.childAt] at hc
       | some c =>
@@ -138,7 +138,7 @@ theorem Value.dropDeadHidden_step_tu {σ : Value} (hnd : σ.DdhKept) {e : PathEl
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse =>
           simp [Value.dropDeadHidden, Value.FoldedSpineAlong, Value.BoxBorrowIteAlong] at hs
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr =>
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse =>
@@ -159,7 +159,7 @@ theorem PathElems.toBCI_cons_congr {P Q : PathElems} (e : PathElem)
 
 /-- The cleanup of a kept node is a mutable borrow only if the node is one with the same fields. -/
 theorem Value.dropDeadHidden_eq_mutBorrow_tu {σ : Value} (hnd : σ.DdhKept) {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (h : σ.dropDeadHidden = .mutBorrow ℓ α₀ α τ_p_0 τ_p w') :
     ∃ w, σ = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ w' = w.dropDeadHidden := by
   cases σ with
@@ -174,19 +174,19 @@ theorem Value.dropDeadHidden_eq_mutBorrow_tu {σ : Value} (hnd : σ.DdhKept) {�
           cases a with
           | none => exact absurd rfl (hnd ℓ' c)
           | some a => simp [Value.dropDeadHidden] at h
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none => simp [Value.dropDeadHidden] at h
       | some c => simp [Value.dropDeadHidden] at h
-  | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
   | fnPtr | ifThenElse => simp [Value.dropDeadHidden] at h
 
 /-- The cleanup of a kept node is a folded value only if the node is one with the same header,
     whose fields it cleans. -/
 theorem Value.dropDeadHidden_eq_adt_tu {σ : Value} (hnd : σ.DdhKept) {T : String} {n : Nat}
-    {cons : Bool} {h : Option AdtHeader} {τs : List BC.Value} {vs' : List Value}
+    {cons : Bool} {h : Option AdtHeader} {τs : List BC.Ty} {vs' : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (he : σ.dropDeadHidden = .adt T n cons h τs vs' ηs ζ φ) :
     ∃ vs, σ = .adt T n cons h τs vs ηs ζ φ ∧ vs' = vs.map Value.dropDeadHidden := by
@@ -202,12 +202,12 @@ theorem Value.dropDeadHidden_eq_adt_tu {σ : Value} (hnd : σ.DdhKept) {T : Stri
           cases a with
           | none => exact absurd rfl (hnd ℓ' c)
           | some a => simp [Value.dropDeadHidden] at he
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none => simp [Value.dropDeadHidden] at he
       | some c => simp [Value.dropDeadHidden] at he
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
   | fnPtr | ifThenElse => simp [Value.dropDeadHidden] at he
 
@@ -236,7 +236,7 @@ termination_by w => sizeOf w
 /-- **A borrow on a box/borrow path of the cleanup lifts** to the value, with the same fields
     and the same BC path. -/
 theorem Value.boxBorrowRead_of_dropDeadHidden {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} :
+    {τ_p_0 τ_p : BC.Ty} :
     ∀ (σ : Value) (R' P₂' : PathElems) (w' : Value),
       Read σ.dropDeadHidden R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       σ.dropDeadHidden.BoxBorrowIteAlong (R' ++ .deref :: P₂') →
@@ -276,7 +276,7 @@ termination_by σ => sizeOf σ
 /-- **A folded spine of the cleanup reaching a folded value lifts** to the value: a folded spine
     reaching the folded value whose fields the cleanup cleans. -/
 theorem Value.foldedSpineRead_of_dropDeadHidden {T : String} {n : Nat} {cons : Bool}
-    {h : Option AdtHeader} {τs : List BC.Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {h : Option AdtHeader} {τs : List BC.Ty} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} :
     ∀ (σ : Value) (Q' : PathElems) (vs' : List Value), σ.dropDeadHidden.FoldedSpineAlong Q' →
       Read σ.dropDeadHidden Q' (.adt T n cons h τs vs' ηs ζ φ) →
@@ -309,7 +309,7 @@ termination_by σ => sizeOf σ
 /-- **A wrap-crossable borrow of the cleanup is one of the value** (round 26, M3a), at the path
     with the removed `.loan` steps put back, with the same fields. -/
 theorem Value.WrapCrossableAt.of_dropDeadHidden {root : Value} {S' : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hr : Read root.dropDeadHidden S' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
     (hcr : root.dropDeadHidden.WrapCrossableAt D S') :
     ∃ S w, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ root.WrapCrossableAt D S := by

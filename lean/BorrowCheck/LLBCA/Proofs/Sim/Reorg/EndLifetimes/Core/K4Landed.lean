@@ -26,7 +26,7 @@ def Env.OuterNonFrozenLoanUnderCover (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω'_r : BC.Env} {s : Env},
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r s → Env.VarPayloadsFrozen Γ s → s.ClosedCycles →
     ∀ {x : String} {root : Value} {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty},
     (BC.Binder.named x, root) ∈ s.outFrames.bindings →
     Read root Q (.mutLoan vis ℓ α₀ α τ_f τs) → root.ForgetFreeAlong Q →
     α₀ ∉ Γ.frozen → α₀ ∉ s.hidden → ¬ root.VisibleAlong Q →
@@ -47,13 +47,13 @@ theorem Env.k4_landedKillForm {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.LftCtx
     (hC : s.ClosedCycles) {π_l : Path} {x : String} {root : Value}
     (hb : s.bindings[π_l.pos]? = some (.named x, root)) (hout : s.OutsideCurFrame π_l)
     (hff : root.ForgetFreeAlong π_l.projs) (hnv : ¬ root.VisibleAlong π_l.projs)
-    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hrl : EnvRead s π_l (.mutLoan vis ℓ α₀ α_l τ_f τs)) (hα₀f : α₀ ∉ Γ₀.frozen)
     (hdead : BC.LftDead Ξ (some α₀)) {Γs : BC.LftCtx} {Α_l : BC.LftSet} {Λ : Finset LoanId}
     {v_c v_f : Value} (hseq : subtypedValSequence D Δ Γs Α_l Λ v_c (τ_f :: τs) v_f)
-    {RE : PathElems} {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Value}
+    {RE : PathElems} {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty}
     {w : Value} (hRE : v_f.StructAlong RE) (hrE : Read v_f RE (.mutBorrow ℓ' β₀ β σ_0 σ w)) :
-    HasType D Δ (Ξ.kill β) ∅ w σ := by
+    HasType D Δ (Ξ.killOpt β) ∅ w σ := by
   subst hW
   have hmem : (BC.Binder.named x, root) ∈ s.outFrames.bindings := by
     have hget' := hb
@@ -70,7 +70,8 @@ theorem Env.k4_landedKillForm {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.LftCtx
         exact hrd
   have hnl : α₀ ∉ (Env.hctx K s).live := by
     cases hdead with
-    | mem h => exact h
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq h => cases hα_eq; exact h
   have hh : α₀ ∉ s.hidden := fun h => hnl ((Env.hctx_live_mem_iff K s α₀).mpr (.inr h))
   obtain ⟨Q₀, e, R, y, c, hQ, hvis, hry, hcont, hc, hsee⟩ :=
     hE1 hri hvf hC hmem hr hff hα₀f hh hnv
@@ -80,7 +81,7 @@ theorem Env.k4_landedKillForm {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.LftCtx
     cases vis with
     | true =>
         simp only [Value.toBC] at hwl
-        exact (BC.Value.WellFormed.mutLoan_iff.mp hwl).1
+        exact (BC.Ty.WellFormed.mutLoan_iff.mp hwl).1
     | false =>
         simp only [Value.toBC] at hwl
         exact hwl

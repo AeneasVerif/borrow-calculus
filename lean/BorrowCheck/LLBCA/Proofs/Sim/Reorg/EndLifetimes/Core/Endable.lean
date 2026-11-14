@@ -30,7 +30,7 @@ private theorem Values.Endable.of_get {Δ : TyVarCtx}
   exact h i hi
 
 private theorem latestFuture_allFrozenDeep
-    {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    {Γ : BC.LftCtx} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hbase : BCValueAllFrozenDeep Γ τ_f)
     (hrest : ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) :
     BCValueAllFrozenDeep Γ (latestFuture τ_f τs) := by
@@ -48,96 +48,96 @@ private theorem frozen_ofOpt {Γ : BC.LftCtx} {α : Option BC.LftVar}
   · rfl
   · exact h.elim
 
-/-- A frozen BC type is endable. The ADT clauses of `BC.Value.Endable` read the
+/-- A frozen BC type is endable. The ADT clauses of `BC.Ty.Endable` read the
     declaration of every ADT they reach, so the type has to be declared
     throughout: that is what `hwf` supplies. -/
 private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Ty}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hwf : τ.WellFormedL D Δ.toBC)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
-    τ.Endable D Δ.toBC (Γ.killSet Alpha) := by
+    τ.Endable D Δ.toBC (Γ.kill Alpha) := by
   have hnotPending : ∀ {a : Option Lifetime}, BC.LftFrozenOpt Γ a →
-      ¬ BC.LftDead (Γ.killSet Alpha) a := by
+      ¬ BC.LftDead (Γ.kill Alpha) a := by
     intro a ha hpending
     cases a with
     | none => exact ha
     | some a => exact hpending.not_live (hgroup.frozen_live ha)
-  induction τ using BC.Value.induct with
+  induction τ using BC.Ty.induct with
   | lit => exact .lit rfl
   | symbolic => exact .symbolic rfl
   | fnPtr => exact .fnPtr rfl
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.ifThenElse_iff] at hwf
+      simp only [BC.Ty.WellFormedL.ifThenElse_iff] at hwf
       exact .ifThenElse rfl (ih₀ hwf.2.1 hfrozen.1) (ih₁ hwf.2.2 hfrozen.2)
   | var => exact .var rfl
   | tuple τs ihs =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.tuple_iff] at hwf
-      exact BC.Value.Endable_tuple.mpr
+      simp only [BC.Ty.WellFormedL.tuple_iff] at hwf
+      exact BC.Ty.Endable_tuple.mpr
         (fun τ hmem => ihs τ hmem (hwf τ hmem) (hfrozen τ hmem))
   | mutBorrow α τ_p τ_c ihp ihc =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.mutBorrow_iff] at hwf
+      simp only [BC.Ty.WellFormedL.mutBorrow_iff] at hwf
       rw [frozen_ofOpt hfrozen.1]
-      exact BC.Value.Endable_mutBorrow.mpr
+      exact BC.Ty.Endable_mutBorrow.mpr
         ⟨fun hpending => absurd hpending (hnotPending hfrozen.1), ihc hwf.2.2 hfrozen.2.2⟩
   | shrBorrow α τ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       rw [frozen_ofOpt hfrozen.1]
-      exact BC.Value.Endable_shrBorrow.mpr trivial
+      exact BC.Ty.Endable_shrBorrow.mpr trivial
   | mutLoan α τ ih =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.mutLoan_iff] at hwf
+      simp only [BC.Ty.WellFormedL.mutLoan_iff] at hwf
       rw [frozen_ofOpt hfrozen.1]
-      exact BC.Value.Endable_mutLoan.mpr (ih hwf hfrozen.2)
+      exact BC.Ty.Endable_mutLoan.mpr (ih hwf hfrozen.2)
   | shrLoan α τ ih =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.shrLoan_iff] at hwf
+      simp only [BC.Ty.WellFormedL.shrLoan_iff] at hwf
       rw [frozen_ofOpt hfrozen.1]
-      exact BC.Value.Endable_shrLoan.mpr (ih hwf hfrozen.2)
+      exact BC.Ty.Endable_shrLoan.mpr (ih hwf hfrozen.2)
   | resLoan α p c β f ihp ihc ihf =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.resLoan_iff] at hwf
+      simp only [BC.Ty.WellFormedL.resLoan_iff] at hwf
       rw [frozen_ofOpt hfrozen.1, frozen_ofOpt hfrozen.2.1]
-      exact BC.Value.Endable_resLoan.mpr ⟨ihc hwf.2.2.2.1 hfrozen.2.2.2.1,
+      exact BC.Ty.Endable_resLoan.mpr ⟨ihc hwf.2.2.2.1 hfrozen.2.2.2.1,
         ihf hwf.2.2.2.2 hfrozen.2.2.2.2,
         fun hd => (hnotPending hfrozen.1 hd).elim⟩
   | resBorrow α p β f ihp ihf =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.resBorrow_iff] at hwf
+      simp only [BC.Ty.WellFormedL.resBorrow_iff] at hwf
       rw [frozen_ofOpt hfrozen.1, frozen_ofOpt hfrozen.2.1]
-      exact BC.Value.Endable_resBorrow.mpr ⟨ihp hwf.2.1 hfrozen.2.2.1,
+      exact BC.Ty.Endable_resBorrow.mpr ⟨ihp hwf.2.1 hfrozen.2.2.1,
         fun hd => (hnotPending hfrozen.2.1 hd).elim⟩
   | box τ ih =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.WellFormedL.box_iff] at hwf
-      exact BC.Value.Endable_box.mpr (ih hwf hfrozen)
+      simp only [BC.Ty.WellFormedL.box_iff] at hwf
+      exact BC.Ty.Endable_box.mpr (ih hwf hfrozen)
   | bot => exact .bot rfl
   | adt T αs τs ihs =>
       /- Every lifetime argument of a frozen ADT survives in the target,
          so its pending-argument obligations hold vacuously. -/
       simp only [BCValueAllFrozenDeep] at hfrozen
-      obtain ⟨⟨T_d, hd, _, _⟩, hwfτs⟩ := BC.Value.WellFormedL.adt_iff.mp hwf
+      obtain ⟨⟨T_d, hd, _, _⟩, hwfτs⟩ := BC.Ty.WellFormedL.adt_iff.mp hwf
       have hcl : ∀ α ∈ αs, BC.LftVar.Closed α := fun α hα => by
         rw [frozen_ofOpt (hfrozen.1 α hα)]
         exact BC.LftVar.closed_ofOpt _
       -- no lifetime argument of a frozen ADT is pending
-      have hnoPending : ¬ BC.AdtLftPending (Γ.killSet Alpha) (αs.map BC.LftVar.toFree?) := by
+      have hnoPending : ¬ BC.AdtLftPending (Γ.kill Alpha) (αs.map BC.LftVar.toFree?) := by
         rintro ⟨i, hi, hpending⟩
         rw [List.length_map] at hi
         rw [List.getElem_map] at hpending
         exact hnotPending (hfrozen.1 αs[i] (List.getElem_mem hi)) hpending
       rw [← BC.LftVar.map_ofOpt_toFree?_of_closed hcl]
-      refine BC.Value.Endable_adt.mpr ⟨T_d, hd, ?_⟩
+      refine BC.Ty.Endable_adt.mpr ⟨T_d, hd, ?_⟩
       rw [if_neg hnoPending]
       exact fun j hj _ => ihs τs[j] (List.getElem_mem hj) (hwfτs _ (List.getElem_mem hj))
         (hfrozen.2 _ (List.getElem_mem hj))
   | cons T n τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
-      obtain ⟨_, _, hwfυs⟩ := BC.Value.WellFormedL.cons_iff.mp hwf
-      exact BC.Value.Endable_cons.mpr (fun υ hmem =>
+      obtain ⟨_, _, hwfυs⟩ := BC.Ty.WellFormedL.cons_iff.mp hwf
+      exact BC.Ty.Endable_cons.mpr (fun υ hmem =>
         ihυ υ hmem (hwfυs υ hmem) (hfrozen υ hmem))
 
 /-! ### Endability -/
@@ -147,11 +147,11 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozenTarget : v.Frozen Γ)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) :
-    v.Endable D Δ (Γ.killSet Alpha) := by
+    v.Endable D Δ (Γ.kill Alpha) := by
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet} {allowDead : Bool},
       sizeOf v < n →
       v.WellFormed D Δ Γwf Α allowDead → v.Frozen Γ →
-      v.Endable D Δ (Γ.killSet Alpha) := by
+      v.Endable D Δ (Γ.kill Alpha) := by
     intro n
     induction n with
     | zero =>
@@ -187,8 +187,8 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
                 subst αs
                 have hargs := Value.WellFormed.adt_args hwf
                 obtain ⟨Td, hd, hshape, hα, ht, _⟩ := hwf
-                have hheader : BC.Value.WellFormedL D Δ.toBC (.adt T lfts τs) :=
-                  BC.Value.WellFormedL.adt_iff.mpr
+                have hheader : BC.Ty.WellFormedL D Δ.toBC (.adt T lfts τs) :=
+                  BC.Ty.WellFormedL.adt_iff.mpr
                     ⟨⟨Td, hd, by simpa using (hα lfts θ₀ rfl).1.symm, ht.symm⟩,
                       fun τ hτ => (hargs τ hτ).toL⟩
                 simp only [Value.Endable]
@@ -222,12 +222,12 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
         | mutLoan _ _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
-              ((BC.Value.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2).toL)
+              ((BC.Ty.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2).toL)
               (latestFuture_allFrozenDeep hfrozen.2.2.1
                 hfrozen.2.2.2)
         | mutBorrow _ _ α _ _ v =>
             have hpending :
-                ¬ BC.LftDead (Γ.killSet Alpha) α := by
+                ¬ BC.LftDead (Γ.kill Alpha) α := by
               intro hpending
               cases α with
               | none => exact hfrozen.2.1
@@ -235,16 +235,22 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
             simp only [Value.Endable]
             exact ⟨fun hp => absurd hp hpending,
               ih (by simp_all; omega) hwf.2.2.2.1 hfrozen.2.2.2.2⟩
-        | deadMutBorrow _ _ _ _ _ =>
+        | deadMutBorrow _ _ _ _ _ ov =>
             /- As for the cyclic case: `Value.Endable` is the BC endability of
                the projection `mut_borrow α τ_p τ_c`, all of whose components
                are frozen. -/
             simp only [Value.Endable]
             refine BCValueAllFrozenDeep.endable hgroup
-              (BC.Value.WellFormedL.mutBorrow_iff.mpr (deadMutBorrow_wf_inv hwf)) ?_
+              (BC.Ty.WellFormedL.mutBorrow_iff.mpr (deadMutBorrow_wf_inv hwf)) ?_
             simp only [BCValueAllFrozenDeep]
-            exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
-                BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1, hfrozen.2.2.2.2⟩
+            cases ov with
+            | none =>
+                exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
+                    BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1, hfrozen.2.2.2.2⟩
+            | some w =>
+                exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
+                    BC.LftVar.toFree?_ofOpt] using hfrozen.1), hfrozen.2.2.1,
+                  hfrozen.2.2.2.2.1⟩
         | cyclicMutLoan _ _ _ _ τ_f τs =>
             -- `Value.Frozen` of a cyclic mutable loan is `False`.
             exact hfrozen.elim
@@ -254,7 +260,7 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
                components are frozen. -/
             simp only [Value.Endable]
             refine BCValueAllFrozenDeep.endable hgroup
-              (BC.Value.WellFormedL.mutBorrow_iff.mpr
+              (BC.Ty.WellFormedL.mutBorrow_iff.mpr
                 ⟨hwf.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.1.toL⟩) ?_
             simp only [BCValueAllFrozenDeep]
             exact ⟨(by simpa only [BC.LftVar.toFree?_monadLift,
@@ -266,7 +272,7 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
         | virtualMutLoan _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
-              ((BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2).toL)
+              ((BC.Ty.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2).toL)
               (latestFuture_allFrozenDeep hfrozen.2.2.2.1
                 hfrozen.2.2.2.2)
         | fakeMutLoan α v =>
@@ -295,7 +301,7 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
         | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.Endable]
             have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
-            have hwfF := (BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2.2.2).toL
+            have hwfF := (BC.Ty.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2.2.2).toL
             refine ⟨BCValueAllFrozenDeep.endable hgroup hwfF hf, fun hv => ⟨?_, ?_⟩⟩
             · exact ih (by simp at hsize; omega) hwf.2.2.2.1 hfrozen.2.2.2.2.1
             · intro hd
@@ -305,7 +311,7 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
         | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
             simp only [Value.Endable]
             have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
-            have hwfP := (BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2).toL
+            have hwfP := (BC.Ty.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2.2).toL
             refine ⟨BCValueAllFrozenDeep.endable hgroup hwfP hf, ?_⟩
             intro hd
             cases β with
@@ -326,7 +332,7 @@ theorem Value.Endable.of_wellFormed_frozenTarget {Δ : TyVarCtx} {allowDead : Bo
         | cyclicResLoan =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
-              ((BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2).toL)
+              ((BC.Ty.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2).toL)
               (latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2)
         | cyclicResBorrow =>
             simp only [Value.Endable]
@@ -361,18 +367,18 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) :
-    v.Endable D Δ (Γ.killSet Alpha) :=
+    v.Endable D Δ (Γ.kill Alpha) :=
   Value.Endable.of_wellFormed_frozenTarget hwf (hfrozen.mono hFrozenSubset) hgroup
 
 theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hto : v.toBC = τ)
     (hvar : ∀ w ∈ Call.varPayloads v, w.Frozen Γwf → w.Frozen Γ)
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) :
-    v.Endable D Δ (Γ.killSet Alpha) := by
+    (hend : τ.Endable D Δ.toBC (Γ.kill Alpha)) :
+    v.Endable D Δ (Γ.kill Alpha) := by
   subst τ
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
@@ -386,11 +392,11 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
             omega
           cases b with
           | true =>
-              simp only [Value.toBC, ↓reduceIte, BC.Value.Endable_ifThenElse] at hend
+              simp only [Value.toBC, ↓reduceIte, BC.Ty.Endable_ifThenElse] at hend
               exact ⟨ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf inner) hsz hwf.1 hend.1 rfl, hend.2⟩
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte,
-                  BC.Value.Endable_ifThenElse] at hend
+                  BC.Ty.Endable_ifThenElse] at hend
               exact ⟨ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf inner) hsz hwf.1 hend.2 rfl, hend.1⟩
       | var name inner =>
           obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
@@ -399,7 +405,7 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
             (hvar inner (by simp [Call.varPayloads]) hfrozen) hgroup
       | tuple vs =>
           simp only [Value.Endable]
-          simp only [Value.toBC, BC.Value.Endable_tuple] at hend
+          simp only [Value.toBC, BC.Ty.Endable_tuple] at hend
           apply Values.Endable.of_get
           intro i hi
           have hi' : i < (vs.map Value.toBC).length := by
@@ -414,9 +420,9 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
           cases vis with
           | false => simpa only [Value.Endable, Value.toBC] using hend
           | true => simpa only [Value.Endable, Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+              ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
-          simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_mutBorrow] at hend
+          simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_mutBorrow] at hend
           simp only [Value.Endable]
           refine ⟨hend.1, ?_⟩
           exact ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf inner) (by
@@ -428,26 +434,26 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
           cases vis with
           | false => simpa only [Value.Endable, Value.toBC] using hend
           | true => simpa only [Value.Endable, Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+              ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simpa only [Value.Endable, Value.toBC] using hend
       | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
           simpa only [Value.Endable, Value.toBC] using hend
       | virtualMutLoan α₀ α inner τ_f τs =>
           simpa only [Value.Endable, Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+              ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
       | fakeMutLoan α inner =>
           simp only [Value.Endable]
-          simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_mutLoan] at hend
+          simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_mutLoan] at hend
           exact ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf inner) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
             omega) hwf hend rfl
       | shrLoan vis ℓ α inner =>
-          have hinner : inner.toBC.Endable D Δ.toBC (Γ.killSet Alpha) := by
+          have hinner : inner.toBC.Endable D Δ.toBC (Γ.kill Alpha) := by
             cases vis with
             | false => simpa only [Value.toBC] using hend
             | true => simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-                ← BC.LftVar.ofOpt_some, BC.Value.Endable_shrLoan] using hend
+                ← BC.LftVar.ofOpt_some, BC.Ty.Endable_shrLoan] using hend
           simp only [Value.Endable]
           exact ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
@@ -461,9 +467,9 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
               cases vis with
               | false => simpa only [Value.toBC] using hend
               | true => simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-                  ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+                  ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
           | true =>
-              simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_resLoan] at hend
+              simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_resLoan] at hend
               exact ⟨hend.2.1, fun _ =>
                 ⟨ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf c) (by simp at hsize; omega) (v := c) hwf.2.2.2.1 hend.1 rfl,
                   by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hend.2.2⟩⟩
@@ -471,23 +477,23 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
           cases res with
           | false =>
               simp only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                  BC.Value.Endable_mutBorrow] at hend ⊢
+                  BC.Ty.Endable_mutBorrow] at hend ⊢
               exact hend.symm
           | true =>
               simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                  ← BC.LftVar.ofOpt_some, BC.Value.Endable_resBorrow] using hend
+                  ← BC.LftVar.ofOpt_some, BC.Ty.Endable_resBorrow] using hend
       | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
           simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_some, BC.Value.Endable_resLoan, BC.Value.Endable_resBorrow, BC.Value.Endable_mutBorrow] using hend
+              ← BC.LftVar.ofOpt_some, BC.Ty.Endable_resLoan, BC.Ty.Endable_resBorrow, BC.Ty.Endable_mutBorrow] using hend
       | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
           cases vis with
           | false => simpa only [Value.toBC, Value.Endable] using hend
           | true => simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+              ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
       | deadShrBorrow α τ₀ τ => simp only [Value.Endable]
       | box inner =>
           simp only [Value.Endable]
-          simp only [Value.toBC, BC.Value.Endable_box] at hend
+          simp only [Value.toBC, BC.Ty.Endable_box] at hend
           exact ih (hvar := fun w hw => hvar w (by simpa only [Call.varPayloads] using hw)) (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
             omega) hwf hend rfl
@@ -504,7 +510,7 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
                   exact ⟨αs, θ₀, rfl, by simpa only [Value.toBC] using hend⟩
           | true =>
               simp only [Value.Endable]
-              simp only [Value.toBC, BC.Value.Endable_cons] at hend
+              simp only [Value.toBC, BC.Ty.Endable_cons] at hend
               apply Values.Endable.of_get
               intro i hi
               have hi' : i < (vs.map Value.toBC).length := by
@@ -525,13 +531,13 @@ theorem Value.Endable.of_toBC_vars {Δ : TyVarCtx} {allowDead : Bool}
     in `Γ`. -/
 theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hto : v.toBC = τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) :
-    v.Endable D Δ (Γ.killSet Alpha) :=
+    (hend : τ.Endable D Δ.toBC (Γ.kill Alpha)) :
+    v.Endable D Δ (Γ.kill Alpha) :=
   Value.Endable.of_toBC_vars hto (fun _ _ h => h.mono hFrozenSubset) hwf hgroup hend
 
 /-- **The BC projection of an endable LLBCα value is endable**, the converse of
@@ -545,11 +551,11 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     the constructor application or the folded ADT. -/
 theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
     {Α : BC.LftSet} {Alpha : Finset Lifetime} {allowDead : Bool} {v : Value}
-    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ (Γ.killSet Alpha)) :
-    BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
+    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ (Γ.kill Alpha)) :
+    BC.Ty.Endable D Δ.toBC (Γ.kill Alpha) v.toBC := by
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet}, sizeOf v < n →
-      v.WellFormed D Δ Γwf Α allowDead → v.Endable D Δ (Γ.killSet Alpha) →
-      BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
+      v.WellFormed D Δ Γwf Α allowDead → v.Endable D Δ (Γ.kill Alpha) →
+      BC.Ty.Endable D Δ.toBC (Γ.kill Alpha) v.toBC := by
     intro n
     induction n with
     | zero =>
@@ -576,17 +582,17 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
               hwf.1 hend.1
             cases b with
             | true =>
-                simp only [Value.toBC, ↓reduceIte, BC.Value.Endable_ifThenElse]
+                simp only [Value.toBC, ↓reduceIte, BC.Ty.Endable_ifThenElse]
                 exact ⟨hi, hend.2⟩
             | false =>
-                simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.Endable_ifThenElse]
+                simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.Endable_ifThenElse]
                 exact ⟨hend.2, hi⟩
         | var name w =>
             simp [Value.toBC]
         | tuple vs =>
             simp only [Value.Endable] at hend
             simp only [Value.toBC]
-            refine BC.Value.Endable_tuple.mpr (fun σ hmem => ?_)
+            refine BC.Ty.Endable_tuple.mpr (fun σ hmem => ?_)
             obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hmem
             obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
             exact ih (by
@@ -599,11 +605,11 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             cases vis with
             | false => simpa only [Value.toBC] using hend
             | true => simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-                ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+                ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
             simp only [Value.Endable] at hend
-            simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_mutBorrow]
-            have hinner : BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v_c.toBC :=
+            simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_mutBorrow]
+            have hinner : BC.Ty.Endable D Δ.toBC (Γ.kill Alpha) v_c.toBC :=
               ih (by
                   simp only [Value.mutBorrow.sizeOf_spec] at hsize
                   omega)
@@ -617,17 +623,17 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             cases vis with
             | false => simpa only [Value.toBC] using hend
             | true => simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-                ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+                ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
             simpa only [Value.toBC, Value.Endable] using hend
         | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c w =>
             simpa only [Value.toBC, Value.Endable] using hend
         | virtualMutLoan α₀ α w τ_f τs =>
             simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+                ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
         | fakeMutLoan α w =>
             simp only [Value.Endable] at hend
-            simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_mutLoan]
+            simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_mutLoan]
             change w.WellFormed D Δ Γwf Α allowDead at hwf
             exact ih (by
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
@@ -645,7 +651,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 simp only [Value.toBC]
                 exact ih hsz hwf.2 hend
             | true =>
-                simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_shrLoan]
+                simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_shrLoan]
                 exact ih hsz hwf.2 hend
         | shrBorrow ℓ α₀ τ₀ α τ =>
             simp [Value.toBC]
@@ -656,33 +662,33 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 cases vis with
                 | false => simpa only [Value.toBC] using hend.1
                 | true => simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
-                    ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend.1
+                    ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend.1
             | true =>
-                simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Value.Endable_resLoan]
+                simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.Ty.Endable_resLoan]
                 exact ⟨ih (by simp at hsize; omega) hwf.2.2.2.1 (hend.2 rfl).1,
                   hend.1, by simpa only [BC.LftVar.monadLift_eq_ofOpt] using (hend.2 rfl).2⟩
         | resBorrow res =>
             cases res with
             | false =>
                 simp only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                    BC.Value.Endable_mutBorrow] at hend ⊢
+                    BC.Ty.Endable_mutBorrow] at hend ⊢
                 exact hend.symm
             | true =>
                 simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                    ← BC.LftVar.ofOpt_some, BC.Value.Endable_resBorrow] using hend
+                    ← BC.LftVar.ofOpt_some, BC.Ty.Endable_resBorrow] using hend
         | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
             simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                ← BC.LftVar.ofOpt_some, BC.Value.Endable_resLoan, BC.Value.Endable_resBorrow, BC.Value.Endable_mutBorrow] using hend
+                ← BC.LftVar.ofOpt_some, BC.Ty.Endable_resLoan, BC.Ty.Endable_resBorrow, BC.Ty.Endable_mutBorrow] using hend
         | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
             cases vis with
             | false => simpa only [Value.toBC, Value.Endable] using hend
             | true => simpa only [Value.toBC, Value.Endable, BC.LftVar.monadLift_eq_ofOpt,
-                ← BC.LftVar.ofOpt_some, BC.Value.Endable_mutLoan] using hend
+                ← BC.LftVar.ofOpt_some, BC.Ty.Endable_mutLoan] using hend
         | deadShrBorrow α τ₀ τ =>
             simp [Value.toBC]
         | box w =>
             simp only [Value.Endable] at hend
-            simp only [Value.toBC, BC.Value.Endable_box]
+            simp only [Value.toBC, BC.Ty.Endable_box]
             exact ih (by
                 simp only [Value.box.sizeOf_spec] at hsize
                 omega) hwf hend
@@ -697,7 +703,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             | true =>
                 simp only [Value.Endable] at hend
                 simp only [Value.toBC]
-                refine BC.Value.Endable_cons.mpr (fun σ hmem => ?_)
+                refine BC.Ty.Endable_cons.mpr (fun σ hmem => ?_)
                 obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hmem
                 obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
                 exact ih (by

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Linkage
+public import BorrowCheck.LLBCA.Proofs.Subtyping
 
 @[expose] public section
 
@@ -25,22 +26,23 @@ admit the annotated bottom `⊥ τ_b` at the wrapped field (and the other fields
     the declaration facts and the field typing of the new fields (`hfty`, the `⊥`-region premise)
     for Subtype-Adt. -/
 theorem Subtype.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    {k : Nat} (hk : k < vs.length) {τ_b : BC.Value} {T_d : BC.TypeDecl}
+    {Λ : Finset LoanId} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {τ_b : BC.Ty} {T_d : BC.TypeDecl}
     (hT : D.HasTypeDecl T T_d) (hαs : αs.length = T_d.lifetimes.length)
     (hn : n < T_d.constructors.length) (hηs : ηs.length = (T_d.ctorExists n).length)
-    (hfty : ∀ (τf : List BC.Value), T_d.fieldTypes n αs τs (ηs.map some) = τf →
+    (hfty : ∀ (τf : List BC.Ty), T_d.fieldTypesExists n αs τs (ηs.map some) = τf →
       ∀ j (hj : j < (vs.set k (.bot (some vs[k]) τ_b)).length) (hj' : j < τf.length),
-        BC.Subtype D Δ.toBC (Γ.kill ζ) Α (vs.set k (.bot (some vs[k]) τ_b))[j].toBC τf[j])
+        BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α (vs.set k (.bot (some vs[k]) τ_b))[j].toBC τf[j])
     (hforg : Forgettable D Δ Γ Α false vs[k]) (hcomp : CompatType D vs[k] τ_b) :
     Subtype D Δ Γ Α Λ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
       (.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) := by
-  refine .adt rfl rfl (by simp) (by simp) rfl (fun j _ => BC.Compat.refl rfl)
+  refine .adt rfl rfl (by simp) (by simp) rfl (fun j _ => BC.Compat.reflOld rfl)
     (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
-    (by simp) (fun j hj => ?_) (fun _ => ⟨T_d, αs, θ₀, rfl, by simp, hT, hαs, hn, hηs, hfty⟩)
+    (by simp) (fun j hj => ?_) (fun _ => ⟨T_d, αs, θ₀, rfl, by simp, hT, hαs, hn, hηs,
+      fieldsσ_of_fieldTypesExists hfty⟩)
   · cases h; cases h'
-    exact ⟨rfl, .refl rfl⟩
+    exact ⟨rfl, .reflOld rfl⟩
   · by_cases hjk : j = k
     · subst hjk
       simp only [List.getElem_set_self]
@@ -50,7 +52,7 @@ theorem Subtype.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 /-- The wrap keeps the BC view of the folded value (its header). -/
 theorem Value.toBC_wrapFoldedField {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} (k : Nat) (w : Value) :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set k w) ηs ζ φ).toBC =
       (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).toBC := by
@@ -78,16 +80,16 @@ private theorem values_wellFormed_set {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     value, `kill(Γ, ζ)`) is compatible with `τ_b` and admits `⊥ τ_b`. -/
 theorem Value.WellFormed.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {ad : Bool} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
-    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Ty}
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α ad)
     (hk : k < vs.length)
     (hbot : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D (.bot τ_b) (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γ.kill ζ) Α (.bot τ_b) (T_d.fieldTypes n αs τs (ηs.map some))[k])
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D (.bot τ_b) (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α (.bot τ_b) (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hforg : Forgettable D Δ Γ Α false vs[k]) (hcomp : CompatType D vs[k] τ_b)
-    (hτb : BC.Value.WellFormed D Δ.toBC τ_b) :
+    (hτb : BC.Ty.WellFormed D Δ.toBC τ_b) :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ).WellFormed
         D Δ Γ Α ad ∧
       Subtype D Δ Γ Α Λ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
@@ -95,14 +97,14 @@ theorem Value.WellFormed.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   obtain ⟨T_d, hT, hcons, hhdr, hτs, hn, hc1, hc2, hlen, hcompat, hty, hvs, hτwf⟩ := hwf
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hcompat hty
   have hfold := hc2 rfl
-  have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   obtain ⟨hbc, hbs⟩ := hbot T_d hT hk'
   have hwk : vs[k].WellFormed D Δ Γ Α ad := values_wellFormed_getElem hvs k hk
   have hnew : ∀ j (hj : j < (vs.set k (.bot (some vs[k]) τ_b)).length)
-      (hj' : j < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-      CompatType D (vs.set k (.bot (some vs[k]) τ_b))[j] (T_d.fieldTypes n αs τs (ηs.map some))[j] ∧
-      HasType D Δ (Γ.kill ζ) Α (vs.set k (.bot (some vs[k]) τ_b))[j]
-        (T_d.fieldTypes n αs τs (ηs.map some))[j] := by
+      (hj' : j < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      CompatType D (vs.set k (.bot (some vs[k]) τ_b))[j] (T_d.fieldTypesExists n αs τs (ηs.map some))[j] ∧
+      HasType D Δ (Γ.killOpt ζ) Α (vs.set k (.bot (some vs[k]) τ_b))[j]
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[j] := by
     intro j hj hj'
     by_cases hjk : j = k
     · subst hjk
@@ -135,9 +137,9 @@ private theorem values_allValid_set {Γ : BC.LftCtx} {w : Value} (hw : w.AllVali
 
 /-- The wrap keeps the validity of the lifetimes (the wrapped field is read through `⊥`). -/
 theorem Value.AllValidLifetimes.wrapFoldedField {Γ : BC.LftCtx} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
-    (τ_b : BC.Value)
+    (τ_b : BC.Ty)
     (h : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).AllValidLifetimes Γ) :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ).AllValidLifetimes
       Γ := by
@@ -148,8 +150,8 @@ theorem Value.AllValidLifetimes.wrapFoldedField {Γ : BC.LftCtx} {T : String} {n
 /-- A node read in the wrapped value that is neither a bottom nor an ADT value is read in the
     original one (the wrap only inserts the `⊥` node). -/
 theorem Read.of_wrapFoldedField {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {τ_b : BC.Value}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {τ_b : BC.Ty}
     {Q : PathElems} {x : Value}
     (h : Read (.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) Q x)
     (hxb : ∀ o τ, x ≠ .bot o τ)
@@ -183,9 +185,9 @@ theorem Read.of_wrapFoldedField {T : String} {n : Nat} {αs : List (Option Lifet
 
 /-- The wrap keeps the mutable-borrow linkage (its borrows are those of the original value). -/
 theorem Value.MutBorrowLinked.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    {k : Nat} (hk : k < vs.length) (τ_b : BC.Value)
+    {Ω : Env} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) (τ_b : BC.Ty)
     (h : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).MutBorrowLinked D Δ Γ Ω) :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ).MutBorrowLinked
       D Δ Γ Ω := by
@@ -197,8 +199,8 @@ theorem Value.MutBorrowLinked.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {
 /-- The wrap keeps the shared-borrow linkage. -/
 theorem Value.SharedBorrowLinked.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) (τ_b : BC.Value)
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) (τ_b : BC.Ty)
     (h : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).SharedBorrowLinked D Δ Γ Ω) :
     (Value.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ).SharedBorrowLinked
       D Δ Γ Ω := by
@@ -212,8 +214,8 @@ theorem Value.SharedBorrowLinked.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx
     a write (`Value.ForgetKept`'s body, stated without its context hypotheses). -/
 theorem Forgettable.wrapFoldedField {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) (τ_b : BC.Value)
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) (τ_b : BC.Ty)
     (h : Forgettable D Δ Γ Α inside (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) :
     Forgettable D Δ Γ Α inside
       (.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) := by

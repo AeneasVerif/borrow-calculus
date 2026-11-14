@@ -206,15 +206,15 @@ crate BorrowCheck.Tests.Borrowck.BorrowckMacroInteractionIssue6304 begin
       Bar::Bar2 => {
       },
     }
-    id = copy (*s).0;
+    id = copy (*s as Bar::Bar2).0;
     _13 = true;
-    rest = move (*s).1;
+    rest = move (*s as Bar::Bar2).1;
     _6 = &two_phase *self;
     _7 = copy id;
     _r9 = check_id::<'static, '_9>(move _6, move _7);
     match _r9 {
       Result::Ok => {
-        _5 = move _r9.0;
+        _5 = move (_r9 as Result::Ok).0;
       },
       Result::Panic => {
         _c10 = copy _13;
@@ -301,7 +301,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckMacroInteractionIssue6304 begin
     _r40 = elaborate_stm::<'static, '_25>(move _11, move _12);
     match _r40 {
       Result::Ok => {
-        _10 = move _r40.0;
+        _10 = move (_r40 as Result::Ok).0;
       },
       Result::Panic => {
         _c41 = copy _13;

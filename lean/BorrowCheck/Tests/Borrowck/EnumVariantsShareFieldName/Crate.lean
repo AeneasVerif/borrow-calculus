@@ -83,7 +83,7 @@ crate BorrowCheck.Tests.Borrowck.EnumVariantsShareFieldName begin
     z = Option::<&'_23 u32>::None;
     match x {
       Foo::X => {
-        foo_4 = &x.0;
+        foo_4 = &(x as Foo::X).0;
         _6 = copy foo_4;
         _5 = Option::<&'_26 u32>::Some(move _6);
         _x0 = &mut _6;
@@ -112,7 +112,7 @@ crate BorrowCheck.Tests.Borrowck.EnumVariantsShareFieldName begin
       Foo::Y => {
       },
     }
-    foo_7 = &mut x.0;
+    foo_7 = &mut (x as Foo::Y).0;
     _9 = move foo_7;
     _8 = Option::<&'_29 mut u32>::Some(move _9);
     _x7 = &mut _9;

@@ -96,9 +96,9 @@ theorem FunDecl.envCall_noFrame (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat �
     bottom annotations; it does not erase unbound local layout lifetimes. -/
 theorem FunDecl.envCall_toBC (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat → Value) :
     (FunDecl.envCall f_d σ υs).toBC =
-      ⟨(f_d.locals.map (fun p => (p.1, BC.Value.bot (p.2.subst σ)))).reverse ++
+      ⟨(f_d.locals.map (fun p => (p.1, BC.Ty.bot (p.2.subst σ)))).reverse ++
         (f_d.inputs.zipIdx.map (fun q => (q.1.1, (υs q.2).toBC))).reverse ++
-        [(BC.outVar, BC.Value.bot (f_d.output.subst σ))]⟩ := by
+        [(BC.outVar, BC.Ty.bot (f_d.output.subst σ))]⟩ := by
   rw [Env.toBC, Env.curFrame_eq_self_of_noFrame _ (FunDecl.envCall_noFrame f_d σ υs)]
   simp [FunDecl.envCall, Env.bindings, bindingsToBC, Value.toBC,
     List.filterMap_map]

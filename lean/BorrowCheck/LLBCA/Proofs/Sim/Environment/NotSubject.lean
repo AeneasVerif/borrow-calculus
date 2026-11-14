@@ -20,7 +20,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Every constructed ADT value read in `v` hides nothing (local well-formedness of ADT values). -/
 def Value.ConsHidesNothing (v : Value) : Prop :=
-  ∀ (P : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∀ (P : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     Read v P (.adt T n true αs τs vs ηs ζ φ) → ηs = []
 
@@ -72,7 +72,8 @@ theorem Env.RevealablePath.pinnable_of_not_exempt {Ω : Env} {π : Path} {α₀ 
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
             simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hc
-  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan | deadMutBorrow
+  | deadShrBorrow =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hc
@@ -99,7 +100,7 @@ theorem Env.InsideFoldedNotHiding.pinnable_of_not_exempt {Ω : Env} {π : Path} 
 
 /-- **L7.2 leaves no hidden-class subject at a pinnable position.** -/
 theorem Env.HiddenPinned2.not_subject {Γ : BC.LftCtx} {Ω : Env} (h : Env.HiddenPinned2 Γ Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hp : Ω.PinnablePath α₀ π) :
     α₀ ∉ Ω.hidden.toFinset \ Env.prot Γ Ω := fun hm => by
   obtain ⟨hh, hnp⟩ := Finset.mem_sdiff.mp hm
@@ -110,7 +111,7 @@ theorem Env.HiddenPinned2.not_subject {Γ : BC.LftCtx} {Ω : Env} (h : Env.Hidde
     lifetime at a revealable, non-exempt position is pinnable (F-7), so L7.2 protects it. -/
 theorem Env.HiddenPinned2.revealLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.HiddenPinned2 Γ Ω) (hcons : ∀ b v, (b, v) ∈ Ω.bindings → v.ConsHidesNothing) :
-    ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
       α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BotPrefix
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.BC.Proofs.ForgetInversion
+public import BorrowCheck.BC.Proofs.MergeCompat
 
 /-!
 # The End-entry cover (K11′ fix 1, K″ D2/D4): the walk part
@@ -35,88 +36,88 @@ variable {D : BC.DeclCtx}
 /-- Proof-only: a landing walk from `v` at `τ` down to the node at `R`, reaching it at the type
     `T` (as `Value.StructAtD` with `lt = true`, any endpoint type; a conditional type at a
     non-conditional value is followed into either branch). -/
-inductive Value.WalkReach (D : BC.DeclCtx) : Value → BC.Value → PathElems → BC.Value → Prop
-  | nil {v : Value} {τ : BC.Value} : Value.WalkReach D v τ [] τ
-  | tyIte {v : Value} {s : SymbolId} {τ₀ τ₁ u : BC.Value} {P : PathElems} (b : Bool) :
+inductive Value.WalkReach (D : BC.DeclCtx) : Value → BC.Ty → PathElems → BC.Ty → Prop
+  | nil {v : Value} {τ : BC.Ty} : Value.WalkReach D v τ [] τ
+  | tyIte {v : Value} {s : SymbolicId} {τ₀ τ₁ u : BC.Ty} {P : PathElems} (b : Bool) :
       v.childAt .ifThenElse = none → Value.WalkReach D v (if b then τ₀ else τ₁) P u →
       Value.WalkReach D v (.ifThenElse s τ₀ τ₁) P u
-  | tyMutLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Value} {P : PathElems} :
+  | tyMutLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Ty} {P : PathElems} :
       Value.WalkReach D v τ P u → Value.WalkReach D v (.mutLoan α τ) P u
-  | tyShrLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Value} {P : PathElems} :
+  | tyShrLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Ty} {P : PathElems} :
       Value.WalkReach D v τ P u → Value.WalkReach D v (.shrLoan α τ) P u
-  | tyResLoan {v : Value} {α : Option BC.LftVar} {τ_p τ_c : BC.Value} {β : Option BC.LftVar}
-      {τ_f u : BC.Value} {P : PathElems} :
+  | tyResLoan {v : Value} {α : Option BC.LftVar} {τ_p τ_c : BC.Ty} {β : Option BC.LftVar}
+      {τ_f u : BC.Ty} {P : PathElems} :
       ¬ v.HoldsLiveRes → Value.WalkReach D v τ_f P u →
       Value.WalkReach D v (.resLoan α τ_p τ_c β τ_f) P u
-  | resLoanCur {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp : BC.Value} {w : Value}
-      {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τf : BC.Value} {τs : List BC.Value}
-      {α' : Option BC.LftVar} {τ_p τ_c : BC.Value} {β' : Option BC.LftVar} {τ_f u : BC.Value}
+  | resLoanCur {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp : BC.Ty} {w : Value}
+      {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τf : BC.Ty} {τs : List BC.Ty}
+      {α' : Option BC.LftVar} {τ_p τ_c : BC.Ty} {β' : Option BC.LftVar} {τ_f u : BC.Ty}
       {P : PathElems} :
       Value.WalkReach D w τ_c P u →
       Value.WalkReach D (.resLoan true ℓ α₀ α τp w vis β₀ β τf τs)
         (.resLoan α' τ_p τ_c β' τ_f) (.loan :: P) u
-  | ite {s : SymbolId} {b : Bool} {w : Value} {τ_i_0 τ' τ₀ τ₁ u : BC.Value} {P : PathElems} :
+  | ite {s : SymbolicId} {b : Bool} {w : Value} {τ_i_0 τ' τ₀ τ₁ u : BC.Ty} {P : PathElems} :
       Value.WalkReach D w (if b then τ₀ else τ₁) P u →
       Value.WalkReach D (.ifThenElse s b w τ_i_0 τ') (.ifThenElse s τ₀ τ₁) (.ifThenElse :: P) u
-  | vIte {s : SymbolId} {b : Bool} {w : Value} {τ_i_0 τ' τ u : BC.Value} {P : PathElems} :
+  | vIte {s : SymbolicId} {b : Bool} {w : Value} {τ_i_0 τ' τ u : BC.Ty} {P : PathElems} :
       Value.WalkReach D w τ P u →
       Value.WalkReach D (.ifThenElse s b w τ_i_0 τ') τ (.ifThenElse :: P) u
-  | vLoan {v w : Value} {τ u : BC.Value} {P : PathElems} :
+  | vLoan {v w : Value} {τ u : BC.Ty} {P : PathElems} :
       v.childAt .loan = some w → ¬ v.IsLiveRes → Value.WalkReach D w τ P u →
       Value.WalkReach D v τ (.loan :: P) u
-  | box {w : Value} {τ u : BC.Value} {P : PathElems} :
+  | box {w : Value} {τ u : BC.Ty} {P : PathElems} :
       Value.WalkReach D w τ P u → Value.WalkReach D (.box w) (.box τ) (.deref :: P) u
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Value} {w : Value}
-      {β : Option BC.LftVar} {τ_p τ_c u : BC.Value} {P : PathElems} :
+  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Ty} {w : Value}
+      {β : Option BC.LftVar} {τ_p τ_c u : BC.Ty} {P : PathElems} :
       Value.WalkReach D w τ_c P u →
       Value.WalkReach D (.mutBorrow ℓ α₀ α τp0 τp w) (.mutBorrow β τ_p τ_c) (.deref :: P) u
-  | resBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Value} {w : Value}
-      {α' : Option BC.LftVar} {τ_c : BC.Value} {β : Option BC.LftVar} {τ_f u : BC.Value}
+  | resBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τp0 τp : BC.Ty} {w : Value}
+      {α' : Option BC.LftVar} {τ_c : BC.Ty} {β : Option BC.LftVar} {τ_f u : BC.Ty}
       {P : PathElems} :
       Value.WalkReach D w τ_c P u →
       Value.WalkReach D (.mutBorrow ℓ α₀ α τp0 τp w) (.resBorrow α' τ_c β τ_f) (.deref :: P) u
-  | tuple {ws : List Value} {τs : List BC.Value} {i : Nat} {w : Value} {τ u : BC.Value}
+  | tuple {ws : List Value} {τs : List BC.Ty} {i : Nat} {w : Value} {τ u : BC.Ty}
       {P : PathElems} :
       ws[i]? = some w → τs[i]? = some τ → Value.WalkReach D w τ P u →
       Value.WalkReach D (.tuple ws) (.tuple τs) (.field i :: P) u
-  | cons {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Value}
+  | cons {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-      {τs υs : List BC.Value} {k : Nat} {w : Value} {υ u : BC.Value} {P : PathElems} :
+      {τs υs : List BC.Ty} {k : Nat} {w : Value} {υ u : BC.Ty} {P : PathElems} :
       vs[k]? = some w → υs[k]? = some υ → Value.WalkReach D w υ P u →
       Value.WalkReach D (.adt T n c h τs' vs ηs ζ φ) (.cons T n τs υs) (.field k :: P) u
-  | adt {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Value}
+  | adt {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
       {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {T_d : BC.TypeDecl}
-      {αsT : List (Option Lifetime)} {τsT : List BC.Value} {k : Nat} {w : Value}
-      {τ u : BC.Value} {P : PathElems} :
+      {αsT : List (Option Lifetime)} {τsT : List BC.Ty} {k : Nat} {w : Value}
+      {τ u : BC.Ty} {P : PathElems} :
       D.HasTypeDecl T T_d → vs[k]? = some w →
-      (T_d.fieldTypes n αsT τsT (if c then [] else ηs.map some))[k]? = some τ →
+      (T_d.fieldTypesExists n αsT τsT (if c then [] else ηs.map some))[k]? = some τ →
       Value.WalkReach D w τ P u →
       Value.WalkReach D (.adt T n c h τs' vs ηs ζ φ)
         (.adt T (αsT.map BC.LftVar.ofOpt) τsT) (.field k :: P) u
 
 /-- A mutable borrow has no loan child. -/
 private theorem mutBorrow_childAt_loan {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τp0 τp : BC.Value} {w c : Value}
+    {τp0 τp : BC.Ty} {w c : Value}
     (h : (Value.mutBorrow ℓ α₀ α τp0 τp w).childAt .loan = some c) : False := by
   simp [Value.childAt] at h
 
 /-- The result of `Value.StructAtD.split_mutBorrow`: the walk is below ⊥ above `M`, or reaches
     `M` at a borrow type whose current `C` continues to ⊥ in `M`'s content, with promise side
     `P`. -/
-def Value.SplitMB (D : BC.DeclCtx) (v : Value) (τ : BC.Value) (R : PathElems) (w : Value)
+def Value.SplitMB (D : BC.DeclCtx) (v : Value) (τ : BC.Ty) (R : PathElems) (w : Value)
     (P₂ : PathElems) : Prop :=
-  (∃ (R₁ R₂ : PathElems) (B : BC.Value), R = R₁ ++ R₂ ∧ Value.StructAtD D true v τ R₁ (.bot B)) ∨
-    ∃ (T : BC.Value) (β : Option BC.LftVar) (P C : BC.Value), Value.WalkReach D v τ R T ∧
+  (∃ (R₁ R₂ : PathElems) (B : BC.Ty), R = R₁ ++ R₂ ∧ Value.StructAtD D true v τ R₁ (.bot B)) ∨
+    ∃ (T : BC.Ty) (β : Option BC.LftVar) (P C : BC.Ty), Value.WalkReach D v τ R T ∧
       (T = .mutBorrow β P C ∨ ∃ α', T = .resBorrow α' C β P) ∧
       ∃ A', Value.StructAtD D true w C P₂ (.bot A')
 
 /-- **An anchor walk through a mutable borrow's dereference splits at the borrow.** -/
 theorem Value.StructAtD.split_mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τp0 τp : BC.Value} {w : Value} {P₂ : PathElems} {v : Value} {τ : BC.Value}
-    {S : PathElems} {A : BC.Value} (h : Value.StructAtD D true v τ S (.bot A)) :
+    {τp0 τp : BC.Ty} {w : Value} {P₂ : PathElems} {v : Value} {τ : BC.Ty}
+    {S : PathElems} {A : BC.Ty} (h : Value.StructAtD D true v τ S (.bot A)) :
     ∀ {R : PathElems}, S = R ++ .deref :: P₂ → Read v R (.mutBorrow ℓ α₀ α τp0 τp w) →
       Value.SplitMB D v τ R w P₂ := by
-  generalize hu : BC.Value.bot A = u at h
+  generalize hu : BC.Ty.bot A = u at h
   induction h generalizing A with
   | nil =>
       intro R hS _
@@ -318,10 +319,10 @@ theorem Value.StructAtD.split_mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : 
     TRUE-argued (A-K11 E2–E4); not proved. -/
 def Env.EndEntryAnchorCle (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env},
-    Env.SimInvariant D Δ Γ [] Ω₀ → BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω₀.toBC →
+    Env.SimInvariant D Δ Γ [] Ω₀ → BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω₀.toBC →
     ∀ {i : Nat} {x : String} {root : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {Q : PathElems} {v : Value}
-      {τ : BC.Value} {R : PathElems} {T : BC.Value} {β : Option BC.LftVar} {P C : BC.Value},
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {Q : PathElems} {v : Value}
+      {τ : BC.Ty} {R : PathElems} {T : BC.Ty} {β : Option BC.LftVar} {P C : BC.Ty},
     Ω₀.bindings[i]? = some (.named x, root) → i < Ω₀.curFrame.bindings.length →
     Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀ ∨ (α = none ∧ α₀ ∈ Ω₀.hidden)) →
@@ -338,10 +339,10 @@ def Env.EndEntryAnchorCle (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 theorem Env.endEntryCover {Δ : TyVarCtx} (hD : D.WellFormed)
     (hcle : Env.EndEntryAnchorCle D Δ) {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hend : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω₀.toBC) {i : Nat} {x : String}
+    (hend : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω₀.toBC) {i : Nat} {x : String}
     {root : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {Q : PathElems} {v : Value} {τ : BC.Value}
-    {R P₂ : PathElems} {A : BC.Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {Q : PathElems} {v : Value} {τ : BC.Ty}
+    {R P₂ : PathElems} {A : BC.Ty}
     (hget : Ω₀.bindings[i]? = some (.named x, root)) (hi : i < Ω₀.curFrame.bindings.length)
     (hM : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hsub : α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀ ∨ (α = none ∧ α₀ ∈ Ω₀.hidden))
@@ -365,7 +366,7 @@ theorem Env.endEntryCover {Δ : TyVarCtx} (hD : D.WellFormed)
     borrow's current, a tuple component, a constructor field, and an ADT's field type instantiated
     at the walked existentials (Forgettable-Adt quantifies over every instantiation). -/
 theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : Value}
-    {τ : BC.Value} {R : PathElems} {T : BC.Value} (h : Value.WalkReach D v τ R T) :
+    {τ : BC.Ty} {R : PathElems} {T : BC.Ty} (h : Value.WalkReach D v τ R T) :
     ∀ {Θ : BC.LftCtx} {A : BC.LftSet} {i : Bool}, τ.WellFormed D Δ →
       BC.Forgettable D Δ Θ A i τ → T.WellFormed D Δ ∧ ∃ A' i', BC.Forgettable D Δ Θ A' i' T := by
   induction h with
@@ -373,7 +374,7 @@ theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : 
   | tyIte b _ _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
-      obtain ⟨-, hw₀, hw₁⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hw
       simp only [BC.ForgetHead] at hh
       cases b with
       | true => exact ih hw₀ hh.1
@@ -381,7 +382,7 @@ theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : 
   | @ite s b w τi τ' τ₀ τ₁ u P _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
-      obtain ⟨-, hw₀, hw₁⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hw
       simp only [BC.ForgetHead] at hh
       cases b with
       | true => exact ih hw₀ hh.1
@@ -390,58 +391,58 @@ theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : 
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.mutLoan_iff.mp hw).1 hh.2.1
+      exact ih (BC.Ty.WellFormed.mutLoan_iff.mp hw).1 hh.2.1
   | tyShrLoan _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hh.2.1
+      exact ih (BC.Ty.WellFormed.shrLoan_iff.mp hw).1 hh.2.1
   | tyResLoan _ _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hh.2.2.1
+      exact ih (BC.Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hh.2.2.1
   | resLoanCur _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1 hh.1.2
+      exact ih (BC.Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1 hh.1.2
   | vIte _ ih => exact ih
   | vLoan _ _ _ ih => exact ih
   | box _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.box_iff.mp hw) hh
+      exact ih (BC.Ty.WellFormed.box_iff.mp hw) hh
   | mutBorrow _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2.1 hh.2
+      exact ih (BC.Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1 hh.2
   | resBorrow _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
-      exact ih (BC.Value.WellFormed.resBorrow_iff.mp hw).2.1 hh.2
+      exact ih (BC.Ty.WellFormed.resBorrow_iff.mp hw).2.1 hh.2
   | tuple _ hτi _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
       have hm := List.mem_of_getElem? hτi
-      exact ih (BC.Value.WellFormed.tuple_iff.mp hw _ hm) (hh _ hm)
+      exact ih (BC.Ty.WellFormed.tuple_iff.mp hw _ hm) (hh _ hm)
   | cons _ hυk _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead] at hh
       have hm := List.mem_of_getElem? hυk
-      exact ih ((BC.Value.WellFormed.cons_iff.mp hw).2.2 _ hm) (hh _ hm)
+      exact ih ((BC.Ty.WellFormed.cons_iff.mp hw).2.2 _ hm) (hh _ hm)
   | @adt T n c _ _ _ ηs _ _ T_d αsT τsT k _ _ _ _ hd _ hτk _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       simp only [BC.ForgetHead, List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt,
         List.map_id'] at hh
       obtain ⟨hk, hτe⟩ := List.getElem?_eq_some_iff.mp hτk
-      have hwk := BC.TypeDecl.fieldTypes_wellFormed (n := n)
+      have hwk := BC.TypeDecl.fieldTypesExists_wellFormed (n := n)
         (γs := if c then [] else ηs.map some) hD hd hw k hk
       rw [hτe] at hwk
       exact ih hwk (hh T_d hd n _ _ (hτe ▸ List.getElem_mem hk))
@@ -449,19 +450,19 @@ theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : 
 /-- **`C ≤ P` at a passing borrow type of a forgettable anchor type** (A-K11 E3: Forgettable-
     MutableBorrow asks `C ≤ P` in `kill β` unconditionally; Forgettable-ReservedBorrow likewise). -/
 theorem Value.WalkReach.cle_of_forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : Value}
-    {τ : BC.Value} {R : PathElems} {T : BC.Value} (h : Value.WalkReach D v τ R T)
+    {τ : BC.Ty} {R : PathElems} {T : BC.Ty} (h : Value.WalkReach D v τ R T)
     {Θ : BC.LftCtx} {A : BC.LftSet} {i : Bool} (hw : τ.WellFormed D Δ)
-    (hf : BC.Forgettable D Δ Θ A i τ) {β : Option BC.LftVar} {P C : BC.Value}
+    (hf : BC.Forgettable D Δ Θ A i τ) {β : Option BC.LftVar} {P C : BC.Ty}
     (hT : T = .mutBorrow β P C ∨ ∃ α', T = .resBorrow α' C β P) :
     Value.BotTransfer D C P := by
   obtain ⟨hwT, A', i', hfT⟩ := h.forgettable hD hw hf
   have hh := hfT.forgetHead hD hwT
   rcases hT with rfl | ⟨α', rfl⟩
   · simp only [BC.ForgetHead] at hh
-    obtain ⟨-, hwP, hwC, -⟩ := BC.Value.WellFormed.mutBorrow_iff.mp hwT
+    obtain ⟨-, hwP, hwC, -⟩ := BC.Ty.WellFormed.mutBorrow_iff.mp hwT
     exact .of_subtype hD (BC.Subtype.toTransFree hD hwC hh.1) hwC
   · simp only [BC.ForgetHead] at hh
-    obtain ⟨-, hwC, hwP, -, -⟩ := BC.Value.WellFormed.resBorrow_iff.mp hwT
+    obtain ⟨-, hwC, hwP, -, -⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hwT
     exact .of_subtype hD (BC.Subtype.toTransFree hD hwC hh.1) hwC
 
 /-- Proof-only sub-residue of `Env.EndEntryAnchorCle` (r55), **the walk through an instantiated
@@ -475,27 +476,27 @@ theorem Value.WalkReach.cle_of_forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed
 def Value.FieldWalkSplit (D : BC.DeclCtx) (Δ : BC.TyVarCtx) : Prop :=
   D.WellFormed →
   ∀ {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
-    {τs : List BC.Value} {γs : List (Option Lifetime)} {k : Nat} {τ : BC.Value} {v : Value}
-    {R : PathElems} {T' : BC.Value} {β : Option BC.LftVar} {P C : BC.Value},
+    {τs : List BC.Ty} {γs : List (Option Lifetime)} {k : Nat} {τ : BC.Ty} {v : Value}
+    {R : PathElems} {T' : BC.Ty} {β : Option BC.LftVar} {P C : BC.Ty},
     D.HasTypeDecl T T_d → τs.length = T_d.typeVars.length → (∀ x ∈ τs, x.WellFormed D Δ) →
-    (T_d.fieldTypes n αs τs γs)[k]? = some τ → Value.WalkReach D v τ R T' →
+    (T_d.fieldTypesExists n αs τs γs)[k]? = some τ → Value.WalkReach D v τ R T' →
     (T' = .mutBorrow β P C ∨ ∃ α', T' = .resBorrow α' C β P) →
     Value.BotTransfer D C P ∨
-      ∃ (j : Nat) (σ : BC.Value) (R₀ R₁ : PathElems) (v₀ : Value), τs[j]? = some σ ∧
-        T_d.forgetClause j = true ∧ R = R₀ ++ R₁ ∧ Value.WalkReach D v τ R₀ σ ∧
+      ∃ (j : Nat) (σ : BC.Ty) (R₀ R₁ : PathElems) (v₀ : Value), τs[j]? = some σ ∧
+        T_d.varIsForget j = true ∧ R = R₀ ++ R₁ ∧ Value.WalkReach D v τ R₀ σ ∧
         Read v R₀ v₀ ∧ Value.WalkReach D v₀ σ R₁ T'
 
 /-- Proof-only: where an `Endable`-covered walk starts, below the anchor at `Q`: a forget-selected
     argument `σ` of the anchoring fold's header, reached by the anchor walk at `R₀`; or the stored
     type of an activated anchor itself (`R₀ = []`). -/
-def Value.CleStart (D : BC.DeclCtx) (root : Value) (Q : PathElems) (v : Value) (τ : BC.Value)
-    (R₀ : PathElems) (σ : BC.Value) : Prop :=
+def Value.CleStart (D : BC.DeclCtx) (root : Value) (Q : PathElems) (v : Value) (τ : BC.Ty)
+    (R₀ : PathElems) (σ : BC.Ty) : Prop :=
   (∃ (Q₀ : PathElems) (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime))
-      (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime)
+      (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
       (ζ : Option Lifetime) (φ : Bool) (T_d : BC.TypeDecl) (j : Nat),
       Q = Q₀ ++ [.field k] ∧ Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
-      D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs (ηs.map some))[k]? = some τ ∧
-      τs[j]? = some σ ∧ T_d.forgetClause j = true ∧ Value.WalkReach D v τ R₀ σ) ∨
+      D.HasTypeDecl T T_d ∧ (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τ ∧
+      τs[j]? = some σ ∧ T_d.varIsForget j = true ∧ Value.WalkReach D v τ R₀ σ) ∨
     (R₀ = [] ∧ σ = τ ∧ root.ActAnchor Q v τ)
 
 /-- Proof-only sub-residue of `Env.EndEntryAnchorCle` (r55), **`C ≤ P` through the End's
@@ -508,11 +509,11 @@ def Value.CleStart (D : BC.DeclCtx) (root : Value) (Q : PathElems) (v : Value) (
     recursion, and nested folds (`θ ≤ header`) — compares the types. TRUE-argued; not proved. -/
 def Env.EndableArgCle (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env},
-    Env.SimInvariant D Δ Γ [] Ω₀ → BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω₀.toBC →
+    Env.SimInvariant D Δ Γ [] Ω₀ → BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω₀.toBC →
     ∀ {i : Nat} {x : String} {root : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {Q : PathElems} {v : Value}
-      {τ : BC.Value} {R₀ R₁ : PathElems} {σ : BC.Value} {v₀ : Value} {T : BC.Value}
-      {β : Option BC.LftVar} {P C : BC.Value},
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {Q : PathElems} {v : Value}
+      {τ : BC.Ty} {R₀ R₁ : PathElems} {σ : BC.Ty} {v₀ : Value} {T : BC.Ty}
+      {β : Option BC.LftVar} {P C : BC.Ty},
     Ω₀.bindings[i]? = some (.named x, root) → i < Ω₀.curFrame.bindings.length →
     Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀ ∨ (α = none ∧ α₀ ∈ Ω₀.hidden)) →
@@ -528,10 +529,10 @@ def Env.EndableArgCle (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
     -ReservedBorrow) at the passing type. TRUE-argued; not proved. -/
 def Env.EndEntryAnchorPromise (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env},
-    Env.SimInvariant D Δ Γ [] Ω₀ → BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω₀.toBC →
+    Env.SimInvariant D Δ Γ [] Ω₀ → BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω₀.toBC →
     ∀ {i : Nat} {x : String} {root : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {Q : PathElems} {v : Value}
-      {τ : BC.Value} {R : PathElems} {T : BC.Value} {β : Option BC.LftVar} {P C : BC.Value},
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {Q : PathElems} {v : Value}
+      {τ : BC.Ty} {R : PathElems} {T : BC.Ty} {β : Option BC.LftVar} {P C : BC.Ty},
     Ω₀.bindings[i]? = some (.named x, root) → i < Ω₀.curFrame.bindings.length →
     Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀ ∨ (α = none ∧ α₀ ∈ Ω₀.hidden)) →
@@ -542,7 +543,7 @@ def Env.EndEntryAnchorPromise (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 
 /-- The arity and the well-formedness of the type arguments of a folded value. -/
 private theorem Value.WellFormed.foldArgs_eec {Δ : TyVarCtx} {Θ : BC.LftCtx} {Αx : BC.LftSet}
-    {ad : Bool} {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value}
+    {ad : Bool} {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {T_d : BC.TypeDecl}
     (hw : (Value.adt T n false hdr τs vs ηs ζ φ).WellFormed D Δ Θ Αx ad)
     (hd : D.HasTypeDecl T T_d) :

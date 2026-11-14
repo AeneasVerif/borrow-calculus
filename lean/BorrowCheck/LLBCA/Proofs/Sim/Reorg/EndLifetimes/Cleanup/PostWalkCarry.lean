@@ -442,8 +442,8 @@ theorem vav_set_pwc {Γ : BC.LftCtx} {w : Value} (hw : w.AllValidLifetimes Γ) :
     otherwise (round 40: a current-frame anchor). -/
 theorem Env.fieldRewrite_carryO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
@@ -490,10 +490,10 @@ theorem Env.fieldRewrite_carryO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   obtain ⟨hwff', hfield'⟩ := hwfK'.foldedField hk2
   simp only [List.getElem_set_self] at hwff' hfield'
   have hfty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γh.kill ζ) (Value.alphaAt Γh ∅ root Q) f'.toBC
-          (T_d.fieldTypes n αs τs (ηs.map some))[k] := fun T_d hT hk' => hfield' T_d hT hk'
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γh.killOpt ζ) (Value.alphaAt Γh ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := fun T_d hT hk' => hfield' T_d hT hk'
   have hto : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).toBC =
       (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).toBC := Value.toBC_wrapFoldedField k _
   have hs : Subtype D Δ Γh ∅ Ω.loanSet root out :=
@@ -578,8 +578,8 @@ theorem Env.curLen_le_of_outFrames_ne {Ω : Env} {i : Nat} {out : Value}
     rewrite, P37 (b) on its crossed nodes at an outer-frame anchor. -/
 theorem Env.fieldRewrite_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
-    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {k : Nat} (hk : k < vs.length) {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
@@ -620,7 +620,7 @@ theorem Env.fieldRewrite_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 /-- The rewrite of a node at a path of field `k` of a folded value, seen from the binding: the
     node written at `Q ++ .field k :: P` (`Call.EnvWrite.wrapAt_insert` for any written node). -/
 theorem Env.fieldNode_insert {E E' : Env} {p : Nat} {Q P : PathElems} {c nv f' : Value}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (hk : k < vs.length) (hr : EnvRead E ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) E')
@@ -641,8 +641,8 @@ theorem Env.fieldNode_insert {E E' : Env} {p : Nat} {Q P : PathElems} {c nv f' :
     same content; a crossed borrow inside the field has the crossing fact (`hcross`), one above
     the folded value a content with the same BC view. -/
 theorem Env.FrozenKillStepsPreWrap.vmlAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {p : Nat} {Q P : PathElems} {N f' : Value} {ρ : Lifetime} {τ_N : BC.Value} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {p : Nat} {Q P : PathElems} {N f' : Value} {ρ : Lifetime} {τ_N : BC.Ty} {k : Nat}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -651,7 +651,7 @@ theorem Env.FrozenKillStepsPreWrap.vmlAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors)
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Write w P₂ (.virtualMutLoan ρ ρ N τ_N []) w' →
       Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
@@ -694,8 +694,8 @@ theorem Env.FrozenKillStepsPreWrap.vmlAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     content or, above the folded value, a content with the same BC view; the borrows below the
     VML and in the wrapped field are invisible. -/
 theorem Env.EndPinPremises.vmlAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {p : Nat} {Q P : PathElems} {N f' : Value} {ρ : Lifetime} {τ_N : BC.Value} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {p : Nat} {Q P : PathElems} {N f' : Value} {ρ : Lifetime} {τ_N : BC.Ty} {k : Nat}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hpre : Env.EndPinPremises D Δ Γ Ω)
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -805,7 +805,7 @@ theorem Env.PostWalkStepB.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
 theorem Env.PostWalkStepV.horcV {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat}
     {x : String} {root out : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
     {P : PathElems} {N : Value} {ρ : Lifetime} {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root))

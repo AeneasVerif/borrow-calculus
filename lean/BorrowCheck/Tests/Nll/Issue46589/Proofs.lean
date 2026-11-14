@@ -135,7 +135,8 @@ theorem borrowChecks_trigger_bug' (ext : Externals) :
     bc_clean
     bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_main' ext, borrowChecks_get_self' ext, borrowChecks_new_self' ext, borrowChecks_trigger_bug' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_main' ext, borrowChecks_get_self' ext, borrowChecks_new_self' ext, borrowChecks_trigger_bug' ext
 
 end BorrowCheck.Tests.Nll.Issue46589

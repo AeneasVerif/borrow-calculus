@@ -31,16 +31,16 @@ namespace BorrowCheck.LLBCA
 theorem Env.WrapStepAtDepthF.of_foldBot_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {R : PathElems}
-    {c : Value} {T_d : BC.TypeDecl} {A : BC.Value}
+    {c : Value} {T_d : BC.TypeDecl} {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
     (hR : vs[k].StructAlong R) (hrc : Read vs[k] R c)
-    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length)
-    (hτR : BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS R)
+    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
     ∃ out f', Write vs[k] R (.bot (some c) A) f' ∧
       Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
       Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) := by
@@ -62,12 +62,12 @@ theorem Env.WrapStepAtDepthF.of_foldBot_node {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   have hwfσ : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have htf := BC.Subtype.toTransFree hD hwfσ hty
   have hσR := Read.structAt_toBC hrc hR
-  have hb := BC.SubtypeTF.at_bot_alpha hσR htf hτR
+  have hb := BC.SubtypeTF.at_bot_alpha_wf hσR hwfσ htf hτR
   obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_premises hD (hnwf.weak hD).toBCWF hb
   -- the BC index of the image retargets to the LLBCα index of the position
   have hret := Value.alphaS_retarget (Γ := Env.hctx Γ Ω)
     (Α' := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) R hwff hR
-    (fun β hβ => .inr ⟨β, hβ, .refl rfl⟩)
+    (fun β hβ => .inr ⟨β, hβ, .reflOld rfl⟩)
   have hfBC' := hfBC.change_alpha hret
   -- the node's facts
   have hrk : Read root (Q ++ [.field k]) vs[k] :=
@@ -87,7 +87,7 @@ theorem Env.WrapStepAtDepthF.of_foldBot_node {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     unfold CompatType
     exact .symm hcA
   refine ⟨out, f', hwv, hwK, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, R,
-    c, A, A, f', hget, hQ, hrK, hwK, hwfK, hR, hrc, hwv, ?_, .symm (.bot rfl (.refl rfl)),
+    c, A, A, f', hget, hQ, hrK, hwK, hwfK, hR, hrc, hwv, ?_, .symm (.bot rfl (.reflOld rfl)),
     hnwf, hforg, hcomp, hwA, rfl⟩
   intro T_d' hT' hk''
   obtain rfl := hT.unique hT'
@@ -102,17 +102,17 @@ theorem Env.WrapStepAtDepthF.of_foldBot_node {D : BC.DeclCtx} {Δ : TyVarCtx} {�
 theorem Env.WrapStepAtDepthF.of_foldBot_arl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {R : PathElems}
-    {a β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {v_l : Value} {T_d : BC.TypeDecl}
-    {A : BC.Value}
+    {a β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {v_l : Value} {T_d : BC.TypeDecl}
+    {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
     (hR : vs[k].StructAlong R) (hrc : Read vs[k] R (.activatedResLoan a τ_p τ_c β τ_f v_l))
-    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length)
-    (hτR : BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS R)
+    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
     ∃ out f', Write vs[k] R (.bot (some (.activatedResLoan a τ_p τ_c β τ_f v_l)) A) f' ∧
       Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
       Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) :=

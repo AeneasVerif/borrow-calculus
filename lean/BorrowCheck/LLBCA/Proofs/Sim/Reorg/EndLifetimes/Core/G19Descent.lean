@@ -36,10 +36,10 @@ inductive Value.CovSeeAt : Value → PathElems → Value → Prop
       vs[i]? = some c → Value.CovSeeAt c P m → Value.CovSeeAt (.tuple vs) (.field i :: P) m
   | box {c m : Value} {P : PathElems} :
       Value.CovSeeAt c P m → Value.CovSeeAt (.box c) (.deref :: P) m
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {c m : Value} {P : PathElems} :
       Value.CovSeeAt c P m → Value.CovSeeAt (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) (.deref :: P) m
-  | cons {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+  | cons {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {i : Nat} {c m : Value}
       {P : PathElems} :
       vs[i]? = some c → Value.CovSeeAt c P m →
@@ -49,10 +49,10 @@ inductive Value.CovSeeAt : Value → PathElems → Value → Prop
   | shrLoan {vis : Bool} {ℓ : LoanId} {β : Option Lifetime} {c m : Value} {P : PathElems} :
       Value.CovSeeAt c P m → Value.CovSeeAt (.shrLoan vis ℓ β c) (.loan :: P) m
   | resLoan {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ_f : BC.Value} {τs : List BC.Value} {c m : Value} {P : PathElems} :
+      {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {c m : Value} {P : PathElems} :
       Value.CovSeeAt c P m →
       Value.CovSeeAt (.resLoan true ℓ α₀ α τ_p c vis β₀ β τ_f τs) (.loan :: P) m
-  | ifThenElse {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value} {c m : Value} {P : PathElems} :
+  | ifThenElse {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty} {c m : Value} {P : PathElems} :
       Value.CovSeeAt c P m → Value.CovSeeAt (.ifThenElse s b c τ_i_0 τ) (.ifThenElse :: P) m
 
 namespace Value.CovSeeAt
@@ -83,7 +83,7 @@ theorem of_bcSeeAt {v m : Value} {P : PathElems} (h : Value.BcSeeAt v P m) :
 
 /-- Covariant views of the reached value's BC view are covariant views of the source's. -/
 theorem covView {v m : Value} {P : PathElems} (h : Value.CovSeeAt v P m) {g : Option Lifetime}
-    (hg : BC.Value.CovView D m.toBC g) : BC.Value.CovView D v.toBC g := by
+    (hg : BC.Ty.CovView D m.toBC g) : BC.Ty.CovView D v.toBC g := by
   induction h with
   | nil => exact hg
   | tuple hget _ ih =>
@@ -123,7 +123,7 @@ theorem covView {v m : Value} {P : PathElems} (h : Value.CovSeeAt v P m) {g : Op
 
 /-- `Value.CovSeeAt.covView` for the views through reserved-loan futures (round 35). -/
 theorem covViewF {v m : Value} {P : PathElems} (h : Value.CovSeeAt v P m) {g : Option Lifetime}
-    (hg : BC.Value.CovViewF D m.toBC g) : BC.Value.CovViewF D v.toBC g := by
+    (hg : BC.Ty.CovViewF D m.toBC g) : BC.Ty.CovViewF D v.toBC g := by
   induction h with
   | nil => exact hg
   | tuple hget _ ih =>
@@ -165,16 +165,16 @@ theorem covViewF {v m : Value} {P : PathElems} (h : Value.CovSeeAt v P m) {g : O
     mutable borrow `MB(ℓ, α₀, α, τ_p_0, τ_p, w)` reached by `Value.CovSeeAt` has its view `α` as
     a covariant view of the source's BC view. -/
 theorem subject_covView {v : Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Value.CovSeeAt v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    BC.Value.CovView D v.toBC α :=
+    BC.Ty.CovView D v.toBC α :=
   h.covView (.mutBorrow (τ_p := τ_p) (τ_c := w.toBC) (by
     simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]))
 
 /-- Borrow nodes of the reached value's BC view are borrow nodes of the source's. -/
 theorem covNode {v m : Value} {P : PathElems} (h : Value.CovSeeAt v P m) {g : Option Lifetime}
-    {Pr Cu : BC.Value} (hg : BC.Value.CovNode D m.toBC g Pr Cu) :
-    BC.Value.CovNode D v.toBC g Pr Cu := by
+    {Pr Cu : BC.Ty} (hg : BC.Ty.CovNode D m.toBC g Pr Cu) :
+    BC.Ty.CovNode D v.toBC g Pr Cu := by
   induction h with
   | nil => exact hg
   | tuple hget _ ih =>
@@ -215,9 +215,9 @@ theorem covNode {v m : Value} {P : PathElems} (h : Value.CovSeeAt v P m) {g : Op
 /-- The subject's borrow node: a mutable borrow `MB(ℓ, α₀, α, τ_p_0, τ_p, w)` reached by
     `Value.CovSeeAt` is the borrow node `&α mut (τ_p | toBC(w))` of the source's BC view. -/
 theorem subject_covNode {v : Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Value.CovSeeAt v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    BC.Value.CovNode D v.toBC α τ_p w.toBC :=
+    BC.Ty.CovNode D v.toBC α τ_p w.toBC :=
   h.covNode (.mutBorrow (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]))
 
 end Value.CovSeeAt
@@ -228,13 +228,13 @@ end Value.CovSeeAt
     (its well-formedness), does not exist (`Value.CovSeeAt.subject_covView`,
     `ReorgEnd.CallPtrProv.covView_not_le_hidden`). -/
 theorem ReorgEnd.CallPtrProv.covSee_vacuous {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime}
-    {Ω : Env} {π_d : Path} {v_out : Value} {τ'_out : BC.Value}
+    {Ω : Env} {π_d : Path} {v_out : Value} {τ'_out : BC.Ty}
     (hp : ReorgEnd.CallPtrProv D Δ Γ γ Ω π_d v_out τ'_out) (hD : D.WellFormed)
-    (hhw : Ω.hidden.toFinset ∩ ((Γ.freshBelow γ).killSet {γ}).lifetimes = ∅) {S : PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hhw : Ω.hidden.toFinset ∩ ((Γ.freshBelow γ).kill {γ}).lifetimes = ∅) {S : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hsee : Value.CovSeeAt v_out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hα₀ : α₀ ∈ Ω.hidden)
-    (hprot : α₀ ∉ Env.prot ((Γ.freshBelow γ).killSet {γ}) Ω)
-    (hle : BC.LftLe (Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) α (some α₀)) : False :=
+    (hprot : α₀ ∉ Env.prot ((Γ.freshBelow γ).kill {γ}) Ω)
+    (hle : BC.LftLe (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) α (some α₀)) : False :=
   hp.covView_not_le_hidden hD hhw hsee.subject_covView hα₀ hprot hle
 
 end BorrowCheck.LLBCA

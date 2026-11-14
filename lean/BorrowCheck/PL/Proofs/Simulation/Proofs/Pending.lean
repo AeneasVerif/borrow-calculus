@@ -196,12 +196,12 @@ theorem EnvRead.prefix {ρ : LLBC.Path} {R : LLBC.PathElems} {x : LLBC.Value}
     It holds no loan, no exclusive borrow and no box. -/
 inductive Plain : LLBC.Value → Prop where
   | lit : ∀ {v : LLBC.Value} {lv : BC.Literal.Val}, v = .lit lv → Plain v
-  | fnPtr : ∀ {v : LLBC.Value} {f : String} {τs : List BC.Value}, v = .fnPtr f τs → Plain v
-  | bot : ∀ {v : LLBC.Value} {τ : BC.Value}, v = .bot τ → Plain v
-  | shrBorrow : ∀ {v : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Value}, v = .shrBorrow ℓ τ → Plain v
+  | fnPtr : ∀ {v : LLBC.Value} {f : String} {τs : List BC.Ty}, v = .fnPtr f τs → Plain v
+  | bot : ∀ {v : LLBC.Value} {τ : BC.Ty}, v = .bot τ → Plain v
+  | shrBorrow : ∀ {v : LLBC.Value} {ℓ : LLBC.LoanId} {τ : BC.Ty}, v = .shrBorrow ℓ τ → Plain v
   | tuple : ∀ {v : LLBC.Value} {vs : List LLBC.Value}, v = .tuple vs → (∀ w ∈ vs, Plain w) →
       Plain v
-  | adt : ∀ {v : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Value} {vs : List LLBC.Value},
+  | adt : ∀ {v : LLBC.Value} {T : String} {c : Nat} {τs : List BC.Ty} {vs : List LLBC.Value},
       v = .adt T c τs vs → (∀ w ∈ vs, Plain w) → Plain v
 
 /-- A PL field projection as an LLBC path element. -/
@@ -299,7 +299,7 @@ theorem Rel.fields {n : Nat} {π : Path} {v_l : Value} {w x : LLBC.Value} (Xl : 
               have h' := hrel i hil
               rw [show vs[i]'(hlen ▸ hil) = v_f from hvf] at h'
               obtain ⟨x_l, hx, hxr⟩ := ih h' hr'
-              refine ⟨x_l, .fieldTuple rfl (List.getElem?_eq_getElem hil) rfl hx, ?_⟩
+              refine ⟨x_l, .fieldTuple rfl hil rfl hx, ?_⟩
               rw [PPath.append_assoc] at hxr
               exact hxr
           | adt T c τs vs =>
@@ -312,7 +312,7 @@ theorem Rel.fields {n : Nat} {π : Path} {v_l : Value} {w x : LLBC.Value} (Xl : 
               have h' := hrel i hil
               rw [show vs[i]'(hlen ▸ hil) = v_f from hvf] at h'
               obtain ⟨x_l, hx, hxr⟩ := ih h' hr'
-              refine ⟨x_l, .fieldAdt rfl (List.getElem?_eq_getElem hil) rfl hx, ?_⟩
+              refine ⟨x_l, .fieldAdt rfl hil rfl hx, ?_⟩
               rw [PPath.append_assoc] at hxr
               exact hxr
           | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | bot | fnPtr =>

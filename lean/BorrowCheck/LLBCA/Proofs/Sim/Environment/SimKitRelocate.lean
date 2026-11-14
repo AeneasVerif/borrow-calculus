@@ -31,7 +31,7 @@ theorem Env.SimKitH.of_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hkB : Env.SimKitB D Δ Γ (Env.consAnonList held' Ω'))
     (hH : ∀ a, a ∈ (Env.consAnonList held' Ω').hidden ↔ a ∈ (Env.consAnonList held Ω).hidden)
     (hA : ∀ p, p ∈ (Env.consAnonList held' Ω').anchors ↔ p ∈ (Env.consAnonList held Ω).anchors)
-    (hcorr : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hcorr : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead (Env.consAnonList held' Ω') π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ (Env.consAnonList held' Ω').InsideFoldedHidingChain π' α₀ →
       ((Env.consAnonList held' Ω').OutsideCurFrame π' ∨
@@ -54,7 +54,7 @@ theorem Env.e2Corr_stack_w2 {X : Env} {vals : List Value} {w : Value}
     (hw : ∀ e c, w.childAt e = some c → c ∈ vals ∧ w.VisibleAlong [e])
     (hwMB : ∀ ℓ α₀ α τ_p_0 τ_p u, w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p u)
     (hch : ∀ α₀, Env.chain (Env.consAnon w X) α₀ = Env.chain (Env.consAnonList vals.reverse X) α₀) :
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (u : Value),
+    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (u : Value),
       EnvRead (Env.consAnon w X) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p u) →
       ¬ (Env.consAnon w X).InsideFoldedHidingChain π' α₀ →
       ((Env.consAnon w X).OutsideCurFrame π' ∨ (Env.consAnon w X).EntersPinnedContent π') →
@@ -126,7 +126,7 @@ theorem Env.SimKitH.stack_w2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- The correspondence of the subjects of `dead_forms_outer` and `pinned_dead_forms` from a target
     `E'` to a source `E` (the premise `hcorr` of `Env.SimKitH.of_relocate`). -/
 def Env.E2Corr_w2 (E' E : Env) : Prop :=
-  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead E' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → ¬ E'.InsideFoldedHidingChain π' α₀ →
     (E'.OutsideCurFrame π' ∨ E'.EntersPinnedContent π') →
     ∃ π, EnvRead E π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ ¬ E.InsideFoldedHidingChain π α₀ ∧
@@ -192,7 +192,7 @@ theorem Env.e2Corr_wrapPlaceHead_w2 {Ω : Env} {i : Nat} {b : Binder}
     rw [hE', Env.curFrame_consAnon]
     simp only [Env.consAnon, Env.bindings_cons_binding, List.length_cons]
     rw [Env.curFrame_bindings_length_update]
-  have fin : ∀ (π' π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  have fin : ∀ (π' π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       ((∀ x, EnvRead E' π' x ↔ EnvRead Ω π x) ∧
         (∀ α₀, E'.InsideFoldedHidingChain π' α₀ ↔ Ω.InsideFoldedHidingChain π α₀) ∧
         (E'.EntersPinnedContent π' ↔ Ω.EntersPinnedContent π)) →
@@ -461,7 +461,8 @@ theorem Write.nodeKind_w2 {old new r : Value} {S : PathElems} (h : Write old S n
         by simp⟩
   | virtualMutLoan hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
   | fakeMutLoan hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
-  | bot hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
+  | bot hv _ hout _ | deadMutBorrow hv _ hout _ | deadShrBorrow hv _ hout _ =>
+      subst hv hout; simp [Value.PinnedOrCyclicNode]
   | shrLoan hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
   | activatedResBorrow hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
   | resLoan hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]

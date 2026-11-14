@@ -46,7 +46,7 @@ theorem Env.TrackedUncrossable.insert_fresh {Γ : BC.LftCtx} {Φ : Nat → Finse
     · exact .inl ⟨hl, hn⟩
   · subst ha
     rcases Finset.mem_insert.mp hl with he | hl
-    · exact absurd he (hne a hv.2.1)
+    · exact absurd he (hne a (BC.LftValid_some.mp hv.2.1))
     · exact .inr ⟨a, rfl, hl, hn⟩
 
 /-- **P3 across an injective renaming fixing the frozen lifetimes** (Reorg-SubstLifetimes), for

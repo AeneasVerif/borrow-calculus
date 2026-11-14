@@ -20,7 +20,7 @@ interaction with heap lookup, update and domain. -/
 theorem Value.ind {motive : Value → Prop}
     (lit : ∀ lv, motive (.lit lv))
     (tuple : ∀ vs : List Value, (∀ v ∈ vs, motive v) → motive (.tuple vs))
-    (adt : ∀ (T : String) (n : Nat) (τs : List BC.Value) (vs : List Value),
+    (adt : ∀ (T : String) (n : Nat) (τs : List BC.Ty) (vs : List Value),
       (∀ v ∈ vs, motive v) → motive (.adt T n τs vs))
     (bot : ∀ τ, motive (.bot τ))
     (ptr : ∀ π τ, motive (.ptr π τ))
@@ -46,18 +46,18 @@ theorem Value.ind {motive : Value → Prop}
 
 @[simp] theorem Value.ids_lit (lv : Literal) : (Value.lit lv).ids = ∅ := rfl
 
-@[simp] theorem Value.ids_bot (τ : BC.Value) : (Value.bot τ).ids = ∅ := rfl
+@[simp] theorem Value.ids_bot (τ : BC.Ty) : (Value.bot τ).ids = ∅ := rfl
 
-@[simp] theorem Value.ids_ptr (π : Path) (τ : BC.Value) :
+@[simp] theorem Value.ids_ptr (π : Path) (τ : BC.Ty) :
     (Value.ptr π τ).ids = {π.id_block} := rfl
 
-@[simp] theorem Value.ids_fnPtr (f : String) (τs : List BC.Value) :
+@[simp] theorem Value.ids_fnPtr (f : String) (τs : List BC.Ty) :
     (Value.fnPtr f τs).ids = ∅ := rfl
 
 @[simp] theorem Value.ids_tuple (vs : List Value) :
     (Value.tuple vs).ids = Values.ids vs := rfl
 
-@[simp] theorem Value.ids_adt (T : String) (n : Nat) (τs : List BC.Value)
+@[simp] theorem Value.ids_adt (T : String) (n : Nat) (τs : List BC.Ty)
     (vs : List Value) : (Value.adt T n τs vs).ids = Values.ids vs := rfl
 
 @[simp] theorem Values.ids_nil : Values.ids [] = ∅ := rfl
@@ -103,15 +103,15 @@ theorem Path.rename_mk (σ : BlockRenaming) (id_block : BlockId)
     (Value.lit lv).rename σ = .lit lv := by
   simp only [Value.rename]
 
-@[simp] theorem Value.rename_bot (σ : BlockRenaming) (τ : BC.Value) :
+@[simp] theorem Value.rename_bot (σ : BlockRenaming) (τ : BC.Ty) :
     (Value.bot τ).rename σ = .bot τ := by
   simp only [Value.rename]
 
-@[simp] theorem Value.rename_ptr (σ : BlockRenaming) (π : Path) (τ : BC.Value) :
+@[simp] theorem Value.rename_ptr (σ : BlockRenaming) (π : Path) (τ : BC.Ty) :
     (Value.ptr π τ).rename σ = .ptr (π.rename σ) τ := by
   simp only [Value.rename]
 
-@[simp] theorem Value.rename_fnPtr (σ : BlockRenaming) (f : String) (τs : List BC.Value) :
+@[simp] theorem Value.rename_fnPtr (σ : BlockRenaming) (f : String) (τs : List BC.Ty) :
     (Value.fnPtr f τs).rename σ = .fnPtr f τs := by
   simp only [Value.rename]
 
@@ -120,7 +120,7 @@ theorem Path.rename_mk (σ : BlockRenaming) (id_block : BlockId)
   simp only [Value.rename]
 
 @[simp] theorem Value.rename_adt (σ : BlockRenaming) (T : String) (n : Nat)
-    (τs : List BC.Value) (vs : List Value) :
+    (τs : List BC.Ty) (vs : List Value) :
     (Value.adt T n τs vs).rename σ = .adt T n τs (vs.map (Value.rename σ)) := by
   simp only [Value.rename]
 
@@ -230,13 +230,13 @@ theorem Value.layout_rename (D : BC.DeclCtx) (σ : BlockRenaming) (v : Value) :
   | adt T n τs vs _ => simp [Value.layout]
 
 theorem Value.hasLayout_rename {D : BC.DeclCtx} {σ : BlockRenaming} {v : Value}
-    {τ : BC.Value} (h : v.HasLayout D τ) : (v.rename σ).HasLayout D τ := by
+    {τ : BC.Ty} (h : v.HasLayout D τ) : (v.rename σ).HasLayout D τ := by
   unfold Value.HasLayout at *
   rw [Value.layout_rename]
   exact h
 
 theorem Value.compatible_rename {D : BC.DeclCtx} {σ : BlockRenaming} {v : Value}
-    {τ : BC.Value} (h : v.Compatible D τ) : (v.rename σ).Compatible D τ := by
+    {τ : BC.Ty} (h : v.Compatible D τ) : (v.rename σ).Compatible D τ := by
   obtain ⟨τ', hl, hc⟩ := h
   exact ⟨τ', Value.hasLayout_rename hl, hc⟩
 

@@ -15,7 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFromFks
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem input_values (inputs : List (String × BC.Value)) (values : Nat → Value) :
+private theorem input_values (inputs : List (String × BC.Ty)) (values : Nat → Value) :
     inputs.zipIdx.map (fun q => values q.2) = (List.range inputs.length).map values := by
   apply List.ext_getElem (by simp)
   intro i hi hi'
@@ -56,11 +56,11 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ((List.range f_d.inputs.length).map values).reverse Ω)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
-    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.AllValidLifetimes Γ)
+    (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.ValidLifetimes Γ)
     (hheld : Env.HeldPinned Γ ((List.range f_d.inputs.length).map values).reverse Ω)
     (hheld2 : Env.HeldPinned2 Γ ((List.range f_d.inputs.length).map values).reverse Ω)
     (hanonS : Env.DeadFormsAnon D Δ Γ ((List.range f_d.inputs.length).map values).reverse Ω)
-    (hnamedS : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hnamedS : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
       {x : String} {root : Value},
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).bindings[π.pos]? =
         some (BC.Binder.named x, root) →
@@ -187,7 +187,7 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
   have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
-    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+    ⟨fun _ hc => .assum hc, fun _ hn => .dead rfl hn⟩
   have hdrop : Env.AnonDroppable D Δ (Env.hctx Γ.freeze source) Ω :=
     Env.AnonDroppable.mono (Env.hctx_le_mono hΓ hhidS.not_live hhidS.not_live)
       hinv.core.anonDroppable
@@ -308,7 +308,7 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (fun p hp => by rw [hanchT]; exact hp) hp
       · refine Finset.mem_union_left _ (Finset.mem_union_left _ (hliveΓ a ?_ hh))
         rcases Finset.mem_union.mp ha with ha | ha
-        · exact BC.Value.lifetimes_allLive
+        · exact BC.Ty.lifetimes_allLive
             (toBC_allLive ((hsourceWF.bindingsWf _ hmS).weak hD) hval rfl) a ha
         · exact Value.initLfts_live v hval a ha
     · change target.HiddenPinned Γ
@@ -432,7 +432,8 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               (by simpa only [Env.hctx_idem] using hv.1) a rfl hah
             cases hy
             exact absurd hym hn
-          · exact Finset.mem_union_left _ (hliveΓ _ (hsourceWF.allLive_read hr₀).2.1 hah)
+          · exact Finset.mem_union_left _
+              (hliveΓ _ (BC.LftValid_some.mp (hsourceWF.allLive_read hr₀).2.1) hah)
         rcases hfr with h | h
         · exact h ha
         · exact h (hfz hr₀ hn)
@@ -662,20 +663,20 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.mem_map.mpr ⟨_, hc, rfl⟩
         simp [FunDecl.envCall, Env.bindings, List.filterMap_map] at hv
         rcases hv with ⟨_, _, _, rfl⟩ | ⟨_, _, k, hk, rfl⟩ | rfl
-        · simp [Value.toBC, BC.Value.lifetimes]
+        · simp [Value.toBC, BC.Ty.lifetimes]
         · have hlt : k < f_d.inputs.length := by
             have := List.mem_zipIdx hk
             omega
           refine Finset.eq_empty_of_forall_notMem fun a ha => ?_
           obtain ⟨hh, hl⟩ := Finset.mem_inter.mp ha
-          have hlive := BC.Value.lifetimes_allLive (hargsBC k hlt) a hl
+          have hlive := BC.Ty.lifetimes_allLive (hargsBC k hlt) a hl
           have hmem : a ∈ source.hidden.toFinset ∩ Γ.lifetimes :=
             Finset.mem_inter.mpr ⟨hh, by
               simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-              exact Or.inl (Or.inl hlive)⟩
+              exact Or.inl hlive⟩
           rw [hdisj] at hmem
           exact Finset.notMem_empty a hmem
-        · simp [Value.toBC, BC.Value.lifetimes]
+        · simp [Value.toBC, BC.Ty.lifetimes]
       · exact hnamed x v (by
           rw [Env.bindings_consAnonList]
           exact List.mem_append_right _ hΩ)

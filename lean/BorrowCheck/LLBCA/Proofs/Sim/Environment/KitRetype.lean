@@ -22,7 +22,7 @@ assembles the conjuncts `Env.SimKitB` of the updated environment. -/
 /-- The BC views of the ancestors of the write position `Pi` change downwards. -/
 def Value.RetypeViews (D : BC.DeclCtx) (Δ : TyVarCtx) (K : LftCtx) (root nt : Value)
     (Pi : PathElems) : Prop :=
-  ∀ (S T : PathElems) (r r' : Value) (β : Option Lifetime) (P : BC.Value), T ≠ [] →
+  ∀ (S T : PathElems) (r r' : Value) (β : Option Lifetime) (P : BC.Ty), T ≠ [] →
     Pi = S ++ T → Read root S r → Write r T nt r' →
     ((∃ C', r'.toBC = .mutBorrow β P C') ↔ (∃ C, r.toBC = .mutBorrow β P C)) ∧
     ∀ C' C, r'.toBC = .mutBorrow β P C' → r.toBC = .mutBorrow β P C →
@@ -41,7 +41,7 @@ theorem Value.RetypeViews.of_toBC_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCt
   rw [he, h] at h'
   injection h' with _ _ hC
   subst hC
-  exact BC.SubtypeM.refl rfl
+  exact BC.SubtypeM.reflOld rfl
 
 section Retype
 
@@ -64,14 +64,14 @@ theorem Write.leaf_nonext (hW : Write root Pi nt root') (hlf : ∀ e, nt.childAt
 /-- Headers of the target are headers of the source, with a larger current type. -/
 theorem Value.HeaderAt.retype_back (hW : Write root Pi nt root') (hr : Read root Pi old)
     (hrv : Value.RetypeViews D Δ K root nt Pi) {S : PathElems} (hS : ∀ T, S ≠ Pi ++ T)
-    {β : Option Lifetime} {P C' : BC.Value} (h : root'.HeaderAt D S β P C') :
+    {β : Option Lifetime} {P C' : BC.Ty} (h : root'.HeaderAt D S β P C') :
     ∃ C, root.HeaderAt D S β P C ∧ ∀ Α, BC.Subtype D Δ.toBC K Α C' C := by
   cases h with
   | visible hv hrd he =>
       obtain ⟨r, hrd₀, hrel⟩ := hW.read_back_nonext hr hS hrd
       have hv₀ := (hW.visibleAlong_nonext hS).mp hv
       rcases hrel with rfl | ⟨T, hPi, hw, -⟩
-      · exact ⟨C', .visible hv₀ hrd₀ he, fun _ => BC.SubtypeM.refl rfl⟩
+      · exact ⟨C', .visible hv₀ hrd₀ he, fun _ => BC.SubtypeM.reflOld rfl⟩
       · have hT : T ≠ [] := by
           rintro rfl
           exact hS [] (by simp [hPi])
@@ -84,12 +84,12 @@ theorem Value.HeaderAt.retype_back (hW : Write root Pi nt root') (hr : Read root
       obtain ⟨υs, υ, hrf₀, hk₀, hv₀⟩ :=
         (hW.foldField_nonext hr hS).mp ⟨vs, v, hrf, hk, hvR⟩
       exact ⟨C', .folded rfl ((hW.visibleAlongUpToFolded_nonext hQf).mp hvf) hrf₀ hk₀ hv₀ hd hτf hst,
-        fun _ => BC.SubtypeM.refl rfl⟩
+        fun _ => BC.SubtypeM.reflOld rfl⟩
 
 /-- Headers of the source are headers of the target. -/
 theorem Value.HeaderAt.retype_fwd (hW : Write root Pi nt root') (hr : Read root Pi old)
     (hrv : Value.RetypeViews D Δ K root nt Pi) {S : PathElems} (hS : ∀ T, S ≠ Pi ++ T)
-    {β : Option Lifetime} {P C : BC.Value} (h : root.HeaderAt D S β P C) :
+    {β : Option Lifetime} {P C : BC.Ty} (h : root.HeaderAt D S β P C) :
     ∃ C', root'.HeaderAt D S β P C' := by
   cases h with
   | visible hv hrd he =>
@@ -131,7 +131,7 @@ theorem Write.retype_mb_back (hW : Write root Pi nt root') (hr : Read root Pi ol
     (hlf : ∀ e, nt.childAt e = none)
     (hnt : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hrv : Value.RetypeViews D Δ K root nt Pi)
-    {S' : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {S' : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (h : Read root' S' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     ∃ w, (∀ T, S' ≠ Pi ++ T) ∧ Read root S' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       ∀ Α, BC.Subtype D Δ.toBC K Α w'.toBC w.toBC := by
@@ -140,7 +140,7 @@ theorem Write.retype_mb_back (hW : Write root Pi nt root') (hr : Read root Pi ol
   obtain ⟨r, hrd, hrel⟩ := hW.read_back_nonext hr hS h
   rcases hrel with he | ⟨T, hPi, hw, hrT⟩
   · subst he
-    exact ⟨w', hS, hrd, fun _ => BC.SubtypeM.refl rfl⟩
+    exact ⟨w', hS, hrd, fun _ => BC.SubtypeM.reflOld rfl⟩
   · obtain ⟨w, rfl, -⟩ := Value.WrapRel.mutBorrow_back (.inr ⟨T, hw, hrT⟩) hnt rfl
     have hT : T ≠ [] := by
       rintro rfl
@@ -152,7 +152,7 @@ theorem Write.retype_mb_back (hW : Write root Pi nt root') (hr : Read root Pi ol
     target (no condition on the BC views). -/
 theorem Value.HeaderAt.retype_fwd_np (hW : Write root Pi nt root') (hr : Read root Pi old)
     {S : PathElems} (hS : ∀ T, S ≠ Pi ++ T) (hP : ∀ T, Pi ≠ S ++ T)
-    {β : Option Lifetime} {P C : BC.Value} (h : root.HeaderAt D S β P C) :
+    {β : Option Lifetime} {P C : BC.Ty} (h : root.HeaderAt D S β P C) :
     root'.HeaderAt D S β P C := by
   cases h with
   | visible hv hrd he =>

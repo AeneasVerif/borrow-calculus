@@ -14,28 +14,28 @@ at `Pi_l` replaced by `CML ℓ τ_l`. Old and new values are related by
 back along `cG`. -/
 
 /-- The jump steps of the rule. -/
-def CJump (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value) (u u' : LLBC.Value) :
+def CJump (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty) (u u' : LLBC.Value) :
     Prop :=
   (u = .mutBorrow ℓ v ∧ u' = .cyclicMutBorrow ℓ τ_b v') ∨
     (u = .mutLoan ℓ τ_l ∧ u' = .cyclicMutLoan ℓ τ_l)
 
 /-- The loan jump alone. -/
-def CJumpL (ℓ : LLBC.LoanId) (τ_l : BC.Value) (u u' : LLBC.Value) : Prop :=
+def CJumpL (ℓ : LLBC.LoanId) (τ_l : BC.Ty) (u u' : LLBC.Value) : Prop :=
   u = .mutLoan ℓ τ_l ∧ u' = .cyclicMutLoan ℓ τ_l
 
 /-- The relation of the rule. -/
-abbrev CRel (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value) :
+abbrev CRel (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (CJump ℓ v v' τ_l τ_b)
 
 /-- Root agreement: a congruence or one of the two jumps. -/
-def CAgree (D : BC.DeclCtx) (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value)
+def CAgree (D : BC.DeclCtx) (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty)
     (w w' : LLBC.Value) : Prop :=
   Agree D NoNode (CJump ℓ v v' τ_l τ_b) w w' ∨ CJump ℓ v v' τ_l τ_b w w'
 
 /-- The premises of the rule together with the old invariant. -/
 structure CSetup (D : BC.DeclCtx) (Ω Ω' : LLBC.Env) (π_b : LLBC.Path) (Pi_l : LLBC.PathElems)
-    (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Value) : Prop where
+    (ℓ : LLBC.LoanId) (v v' : LLBC.Value) (τ_l τ_b : BC.Ty) : Prop where
   inv : EnvInv D Ω
   hb : LLBC.EnvRead Ω π_b (.mutBorrow ℓ v)
   hr : LLBC.Read v Pi_l (.mutLoan ℓ τ_l)
@@ -68,7 +68,7 @@ theorem Skel.monoJ {N J J' : LLBC.Value → LLBC.Value → Prop}
   | box hv hv' _ ih => exact .box hv hv' ih
 
 variable {D : BC.DeclCtx} {Ω Ω' : LLBC.Env} {π_b : LLBC.Path} {Pi_l : LLBC.PathElems}
-  {ℓ : LLBC.LoanId} {v v' : LLBC.Value} {τ_l τ_b : BC.Value}
+  {ℓ : LLBC.LoanId} {v v' : LLBC.Value} {τ_l τ_b : BC.Ty}
 
 /-! ## Paths -/
 
@@ -183,7 +183,7 @@ theorem CSetup.hjlL (_ : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {u u' : L
   intro τ hτ
   simp only [LLBC.Value.layout, Option.some.injEq] at hτ
   subst hτ
-  exact ⟨_, by simp [LLBC.Value.layout], .refl rfl⟩
+  exact ⟨_, by simp [LLBC.Value.layout], .refl⟩
 
 theorem CSetup.layRel_vv (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) : LayRel D v v' :=
   h.hvvL.layRel (NoNode.nodeStep D) h.hjlL
@@ -196,7 +196,7 @@ theorem CSetup.hjl (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {u u' : LL
     have hl : LLBC.Value.layout D (.mutBorrow ℓ v) = some τ_b := h.lay
     rw [hl] at hτ
     cases hτ
-    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl rfl⟩
+    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl⟩
   · exact h.hjlL hJ
 
 theorem CSetup.wf_v' (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) : LayoutWf D v' := by
@@ -228,7 +228,7 @@ theorem CSetup.hjw (h : CSetup D Ω Ω' π_b Pi_l ℓ v v' τ_l τ_b) {u u' : LL
       simp only [children, List.mem_singleton] at hw
       subst hw
       exact h.wf_v'
-    · exact ⟨LLBC.erasedLifetime, τ_v, τ_v, by rw [← hl]; exact .refl rfl, .refl rfl, τ', hτ',
+    · exact ⟨LLBC.erasedLifetime, τ_v, τ_v, by rw [← hl]; exact .refl, .refl, τ', hτ',
         .symm hc⟩
   · subst hu'
     refine .intro ⟨τ_l, by simp [LLBC.Value.layout]⟩ ?_ trivial

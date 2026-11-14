@@ -31,10 +31,10 @@ def _root_.BorrowCheck.BC.LftCtx.thaw (Γ : BC.LftCtx) : BC.LftCtx where
   liveValid := Γ.liveValid
 
 theorem BC.Ctx.Le.thaw_self (Γ : BC.LftCtx) : BC.Ctx.Le Γ Γ.thaw :=
-  ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
+  ⟨fun _ hc => .assum hc, fun _ hx => .dead rfl hx⟩
 
 theorem BC.Ctx.Le.of_thaw (Γ : BC.LftCtx) : BC.Ctx.Le Γ.thaw Γ :=
-  ⟨fun _ hc => .assum hc, fun _ hx => .mem hx⟩
+  ⟨fun _ hc => .assum hc, fun _ hx => .dead rfl hx⟩
 
 theorem BC.Ctx.Le.thaw {Γ Γ' : BC.LftCtx} (h : BC.Ctx.Le Γ Γ') : BC.Ctx.Le Γ.thaw Γ'.thaw :=
   (BC.Ctx.Le.of_thaw Γ).trans (h.trans (BC.Ctx.Le.thaw_self Γ'))
@@ -42,7 +42,7 @@ theorem BC.Ctx.Le.thaw {Γ Γ' : BC.LftCtx} (h : BC.Ctx.Le Γ Γ') : BC.Ctx.Le �
 /-- `Γ ∪ {X, ∅}` and `thaw(Γ) ∪ {X, ∅}` have the same live lifetimes and constraints. -/
 theorem BC.Ctx.Le.extend_thaw (Γ : BC.LftCtx) (X : List Lifetime) :
     BC.Ctx.Le (Γ.extend X []) (Γ.thaw.extend X []) := by
-  refine ⟨fun c hc => BC.LftLe.assum ?_, fun x hx => BC.LftDead.mem fun hl => hx ?_⟩
+  refine ⟨fun c hc => BC.LftLe.assum ?_, fun x hx => BC.LftDead.dead rfl fun hl => hx ?_⟩
   · have h : c ∈ Γ.constraints := BC.LftCtx.mem_extend_nil_constraints.mp hc
     exact BC.LftCtx.mem_extend_nil_constraints (Γ := Γ.thaw) |>.mpr h
   · have h := (BC.LftCtx.extend_nil_live Γ.thaw X x).1 hl
@@ -50,7 +50,7 @@ theorem BC.Ctx.Le.extend_thaw (Γ : BC.LftCtx) (X : List Lifetime) :
 
 theorem BC.Ctx.Le.thaw_extend (Γ : BC.LftCtx) (X : List Lifetime) :
     BC.Ctx.Le (Γ.thaw.extend X []) (Γ.extend X []) := by
-  refine ⟨fun c hc => BC.LftLe.assum ?_, fun x hx => BC.LftDead.mem fun hl => hx ?_⟩
+  refine ⟨fun c hc => BC.LftLe.assum ?_, fun x hx => BC.LftDead.dead rfl fun hl => hx ?_⟩
   · have h : c ∈ Γ.thaw.constraints := BC.LftCtx.mem_extend_nil_constraints.mp hc
     exact BC.LftCtx.mem_extend_nil_constraints (Γ := Γ) |>.mpr h
   · have h := (BC.LftCtx.extend_nil_live Γ X x).1 hl

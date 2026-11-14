@@ -34,11 +34,11 @@ abbrev Literal := BC.Literal.Val
 inductive Value where
   | lit : Literal → Value
   | tuple : List Value → Value
-  | adt : String → Nat → List BC.Value → List Value → Value
-  | bot : BC.Value → Value
-  | ptr : Path → BC.Value → Value
-  /-- `FnPtr f ⟨τ⃗⟩`: a function pointer, with its type arguments. -/
-  | fnPtr : String → List BC.Value → Value
+  | adt : String → Nat → List BC.Ty → List Value → Value
+  | bot : BC.Ty → Value
+  | ptr : Path → BC.Ty → Value
+  /-- `FnPtr f ⟨τs⟩`: a function pointer, with its type arguments. -/
+  | fnPtr : String → List BC.Ty → Value
   deriving Inhabited
 
 inductive Block where

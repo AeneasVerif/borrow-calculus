@@ -55,7 +55,7 @@ theorem Env.P3D.pinStable (D : BC.DeclCtx) (Γ : BC.LftCtx) (L Φ : Nat → Fins
     walk head, and the new view is not tracked. -/
 theorem Env.P3D.mbNone_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out : Value} {W : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (h : Env.P3D D L Φ Ω)
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (h : Env.P3D D L Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hr : Read root W (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hw : Write root W (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out) :
     Env.P3D D L Φ (Ω.update i out) := by
@@ -85,7 +85,7 @@ theorem Value.CrossableD.write_back_lc_tuD {root root' x u : Value} {W S : PathE
     (hw : Write root W x root') (hr : Read root W u)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) := by
   rcases Value.CrossableD.write_back_tuD hw hr hc hm
@@ -112,7 +112,7 @@ theorem Value.CrossableD.write_back_lc_tuD {root root' x u : Value} {W S : PathE
     is a crossing dead end) and is no hard loan; it has a loan child. -/
 theorem Env.P3D.resFalse_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out : Value} {W : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p : BC.Value} {v_c : Value} {vis : Bool} {τ_f : BC.Value} {τs_l : List BC.Value}
+    {τ_p : BC.Ty} {v_c : Value} {vis : Bool} {τ_f : BC.Ty} {τs_l : List BC.Ty}
     (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W (.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) out)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out))) :
@@ -134,7 +134,7 @@ theorem Env.P3D.resFalse_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Na
     folded spine and is no mutable loan (`Env.P3D.resFalse_tuD`). -/
 theorem Env.P3D.demote_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out : Value} {W : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p : BC.Value} {v_c : Value} {vis : Bool} {τ_f : BC.Value} {τs_f : List BC.Value}
+    {τ_p : BC.Ty} {v_c : Value} {vis : Bool} {τ_f : BC.Ty} {τs_f : List BC.Ty}
     (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hr : Read root W (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_f))
     (hw : Write root W (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) out) :
@@ -174,7 +174,7 @@ theorem Env.exitCascadeStep_p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
       c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, hsub, -, -, -, -, -, -, herase, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
     have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
-      rw [← BC.Value.skel_eraseLifetimes_tuD τ'_f, herase, BC.Value.skel_eraseLifetimes_tuD]
+      rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
     obtain ⟨hH, hH', hA, hL⟩ := Value.headSkel_arlFuture_tuD (a := a) (β := β) (τ_p := τ_p)
       (τ_c := τ_c) (c := c) hsk
     exact hP3.update_back_tuD hget
@@ -241,8 +241,8 @@ theorem Value.HardLoanAt.write_back_deadEndL_tuD {E : Env} {root root' x u : Val
     spine, the VML itself lies in the content of the activated node at `Q`
     (`Value.InArlArbContent`), and the other loans keep their landing. -/
 theorem Env.P3D.vmlWrap_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
-    {root out u c' n : Value} {Q P : PathElems} {τ_s : BC.Value} {ρ : Lifetime}
-    {τ_N : BC.Value} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    {root out u c' n : Value} {Q P : PathElems} {τ_s : BC.Ty} {ρ : Lifetime}
+    {τ_N : BC.Ty} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hs : u.actStored = some τ_s) (hwK : Write root Q (u.actSet c') out)
     (hr : Read root (Q ++ .loan :: P) n)
     (hw : Write root (Q ++ .loan :: P) (.virtualMutLoan ρ ρ n τ_N []) out) :

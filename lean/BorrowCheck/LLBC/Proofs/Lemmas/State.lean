@@ -6,15 +6,15 @@ public import BorrowCheck.LLBC.Proofs.Lemmas.Call
 namespace BorrowCheck.LLBC
 
 /-- A bottom with an exact annotation, beneath any number of shared loans. -/
-def Value.LoanBot (τ : BC.Value) : Value → Prop
+def Value.LoanBot (τ : BC.Ty) : Value → Prop
   | .bot τ' => τ' = τ
   | .shrLoan _ v => v.LoanBot τ
   | _ => False
 
-def Env.LoanBot (τ : BC.Value) (Ω : Env) : Prop :=
+def Env.LoanBot (τ : BC.Ty) (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.LoanBot τ
 
-theorem Value.LoanBot.layout {D : BC.DeclCtx} {τ : BC.Value} {v : Value}
+theorem Value.LoanBot.layout {D : BC.DeclCtx} {τ : BC.Ty} {v : Value}
     (h : v.LoanBot τ) : v.HasLayout D τ := by
   cases v with
   | bot τ' =>
@@ -30,7 +30,7 @@ theorem Value.LoanBot.layout {D : BC.DeclCtx} {τ : BC.Value} {v : Value}
       simp only [Value.LoanBot] at h
 termination_by sizeOf v
 
-theorem Read.loanBot {τ : BC.Value} {v w : Value} {P : PathElems}
+theorem Read.loanBot {τ : BC.Ty} {v w : Value} {P : PathElems}
     (hr : Read v P w) (hv : v.LoanBot τ) : w.LoanBot τ := by
   induction hr with
   | base hp he => subst he; exact hv
@@ -44,7 +44,7 @@ theorem Read.loanBot {τ : BC.Value} {v w : Value} {P : PathElems}
       subst he
       simp only [Value.LoanBot] at hv
 
-theorem Write.loanBot {τ : BC.Value} {v w v' : Value} {P : PathElems}
+theorem Write.loanBot {τ : BC.Ty} {v w v' : Value} {P : PathElems}
     (hw : Write v P w v') (hv : v.LoanBot τ) (hn : w.LoanBot τ) :
     v'.LoanBot τ := by
   induction hw with
@@ -59,7 +59,7 @@ theorem Write.loanBot {τ : BC.Value} {v w v' : Value} {P : PathElems}
       subst he
       simp only [Value.LoanBot] at hv
 
-theorem Env.LoanBot.lookup {τ : BC.Value} {Ω : Env} {i : Nat} {v : Value}
+theorem Env.LoanBot.lookup {τ : BC.Ty} {Ω : Env} {i : Nat} {v : Value}
     (hΩ : Ω.LoanBot τ) (hl : Ω.lookup i = some v) : v.LoanBot τ := by
   cases hg : Ω.elems[i]? with
   | none => simp [Env.lookup, hg] at hl
@@ -71,12 +71,12 @@ theorem Env.LoanBot.lookup {τ : BC.Value} {Ω : Env} {i : Nat} {v : Value}
           subst w
           exact hΩ b v (List.mem_of_getElem? hg)
 
-theorem EnvRead.loanBot {τ : BC.Value} {Ω : Env} {π : Path} {v : Value}
+theorem EnvRead.loanBot {τ : BC.Ty} {Ω : Env} {π : Path} {v : Value}
     (hr : EnvRead Ω π v) (hΩ : Ω.LoanBot τ) : v.LoanBot τ := by
   cases hr with
   | base hl hr => exact hr.loanBot (hΩ.lookup hl)
 
-theorem EnvWrite.loanBot {τ : BC.Value} {Ω Ω' : Env} {π : Path} {v : Value}
+theorem EnvWrite.loanBot {τ : BC.Ty} {Ω Ω' : Env} {π : Path} {v : Value}
     (hw : EnvWrite Ω π v Ω') (hΩ : Ω.LoanBot τ) (hv : v.LoanBot τ) :
     Ω'.LoanBot τ := by
   cases hw with
@@ -95,7 +95,7 @@ theorem EnvWrite.loanBot {τ : BC.Value} {Ω Ω' : Env} {π : Path} {v : Value}
               · exact hΩ b' v' hold
               · cases he; exact ho
 
-theorem Reorg.loanBot {D : BC.DeclCtx} {τ : BC.Value} {Ω Ω' : Env}
+theorem Reorg.loanBot {D : BC.DeclCtx} {τ : BC.Ty} {Ω Ω' : Env}
     (hr : Reorg D Ω Ω') (hΩ : Ω.LoanBot τ) : Ω'.LoanBot τ := by
   induction hr with
   | refl he => subst he; exact hΩ
@@ -120,7 +120,7 @@ theorem Reorg.loanBot {D : BC.DeclCtx} {τ : BC.Value} {Ω Ω' : Env}
       have hv := hr.loanBot hΩ
       simp only [Value.LoanBot] at hv
 
-theorem PlaceEval.loanBot {τ : BC.Value} {Ω : Env} {π π' : Path}
+theorem PlaceEval.loanBot {τ : BC.Ty} {Ω : Env} {π π' : Path}
     {v w : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Ω π v P k w π') (hv : v.LoanBot τ) : w.LoanBot τ := by
   induction h with
@@ -136,13 +136,13 @@ theorem PlaceEval.loanBot {τ : BC.Value} {Ω : Env} {π π' : Path}
       subst he
       simp only [Value.LoanBot] at hv
 
-theorem Place.loanBot {τ : BC.Value} {Ω : Env} {p : BC.Place} {k : Capa}
+theorem Place.loanBot {τ : BC.Ty} {Ω : Env} {p : BC.Place} {k : Capa}
     {v : Value} {π : Path} (hp : Place Ω p k v π) (hΩ : Ω.LoanBot τ) :
     v.LoanBot τ := by
   cases hp with
   | base hf hl hp => exact hp.loanBot (hΩ.lookup hl)
 
-theorem EvalOp.move_loanBot {D : BC.DeclCtx} {τ : BC.Value} {Ω Ω' : Env}
+theorem EvalOp.move_loanBot {D : BC.DeclCtx} {τ : BC.Ty} {Ω Ω' : Env}
     {p : BC.Place} {v : Value} (he : EvalOp D Ω (.move p) v Ω')
     (hΩ : Ω.LoanBot τ) : v.LoanBot τ := by
   cases he with

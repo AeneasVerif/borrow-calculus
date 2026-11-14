@@ -26,11 +26,11 @@ inductive Statement where
   | abort : Statement
   /-- `free p`: free a box. -/
   | free : Place → Statement
-  /-- `p := f⟨α⃗, τ⃗⟩(op⃗)`: a call to the function `f`. The lifetime arguments
+  /-- `p := f⟨αs, τs⟩(ops)`: a call to the function `f`. The lifetime arguments
       are *concrete*: a call never passes an empty lifetime. -/
-  | call : Place → String → List Lifetime → List Value → List Operand → Statement
-  /-- `p := op⟨α⃗⟩(op⃗)`: a call through the function pointer given by `op`,
-      instantiating the lifetimes bound by its type with `α⃗`. -/
+  | call : Place → String → List Lifetime → List Ty → List Operand → Statement
+  /-- `p := op⟨αs⟩(ops)`: a call through the function pointer given by `op`,
+      instantiating the lifetimes bound by its type with `αs`. -/
   | callPtr : Place → Operand → List Lifetime → List Operand → Statement
   /-- `return` -/
   | «return» : Statement
@@ -40,12 +40,12 @@ inductive Statement where
   | «continue» : Nat → Statement
   /-- `nop` -/
   | nop : Statement
-  /-- `switch p { |lit⃗ → b⃗ (| _ → b)? }`: an integer switch, which also covers
+  /-- `switch p { | lit_i → b_i … (| _ → b)? }`: an integer switch, which also covers
       if-then-else. The branches are a finite partial map from literal values
       to the blocks to run, so no two branches share a literal. -/
   | switch : Place → PartialMap Literal.Val (List Statement) →
       Option (List Statement) → Statement
-  /-- `match p { |T.C_n⃗ → b⃗ }`: a case analysis on a data type. A branch selects
+  /-- `match p { | T.C_n_k → b_k … }`: a case analysis on a data type. A branch selects
       a constructor by its *index*; the branches are a finite partial map from
       constructor indices to blocks, so no two branches share an index. Unlike a
       `switch`, a `match` has **no** fallback branch: it must cover every

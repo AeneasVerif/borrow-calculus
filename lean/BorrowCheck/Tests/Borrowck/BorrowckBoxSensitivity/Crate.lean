@@ -215,8 +215,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x2 = &mut _2;
     _u1 = storage_dead::<'static, '_x2, A>(move _x2);
-    _x_4 = move (*a).0;
-    _y_5 = copy (*a).1;
+    _x_4 = move (*a as A).0;
+    _y_5 = copy (*a as A).1;
     _0 = ();
     _x3 = &mut _y_5;
     _u1 = storage_dead::<'static, '_x3, isize>(move _x3);
@@ -311,8 +311,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x3 = &mut _2;
     _u1 = storage_dead::<'static, '_x3, B>(move _x3);
-    _x_5 = move (*a).0;
-    _y_6 = move (*a).1;
+    _x_5 = move (*a as B).0;
+    _y_6 = move (*a as B).1;
     _0 = ();
     _d4 = &mut _y_6;
     _r5 = drop_glue::<'static, '_d4, Box<isize>>(move _d4);
@@ -427,8 +427,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x2 = &mut _2;
     _u1 = storage_dead::<'static, '_x2, A>(move _x2);
-    _x_4 = move (*a).0;
-    _y_5 = &(*a).1;
+    _x_4 = move (*a as A).0;
+    _y_5 = &(*a as A).1;
     _0 = ();
     _x3 = &mut _y_5;
     _u1 = storage_dead::<'static, '_x3, &'_1 isize>(move _x3);
@@ -560,13 +560,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x3 = &mut _2;
     _u1 = storage_dead::<'static, '_x3, B>(move _x3);
-    _x_5 = &(*a).0;
-    _y_6 = move (*a).1;
+    _x_5 = &(*a as B).0;
+    _y_6 = move (*a as B).1;
     _8 = &*_x_5;
     _r4 = use_imm::<'static, '_9, Box<isize>>(move _8);
     match _r4 {
       Result::Ok => {
-        _7 = move _r4.0;
+        _7 = move (_r4 as Result::Ok).0;
       },
       Result::Panic => {
         _d5 = &mut _y_6;
@@ -590,7 +590,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
             abort;
           },
         }
-        _d13 = &mut (*a).0;
+        _d13 = &mut (*a as B).0;
         _r14 = drop_glue::<'static, '_d13, Box<isize>>(move _d13);
         match _r14 {
           Result::Ok => {
@@ -640,7 +640,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _d31 = &mut (*a).0;
+        _d31 = &mut (*a as B).0;
         _r32 = drop_glue::<'static, '_d31, Box<isize>>(move _d31);
         match _r32 {
           Result::Ok => {
@@ -683,7 +683,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _u1 = storage_dead::<'static, '_x45, Box<isize>>(move _x45);
     _x46 = &mut _x_5;
     _u1 = storage_dead::<'static, '_x46, &'_1 Box<isize>>(move _x46);
-    _d47 = &mut (*a).0;
+    _d47 = &mut (*a as B).0;
     _r48 = drop_glue::<'static, '_d47, Box<isize>>(move _d47);
     match _r48 {
       Result::Ok => {
@@ -758,13 +758,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x2 = &mut _2;
     _u1 = storage_dead::<'static, '_x2, A>(move _x2);
-    _x_4 = &mut (*a).0;
-    _y_5 = copy (*a).1;
+    _x_4 = &mut (*a as A).0;
+    _y_5 = copy (*a as A).1;
     _7 = &two_phase *_x_4;
     _r3 = use_mut::<'static, '_4, Box<isize>>(move _7);
     match _r3 {
       Result::Ok => {
-        _6 = move _r3.0;
+        _6 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
         _d4 = &mut a;
@@ -895,13 +895,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x3 = &mut _2;
     _u1 = storage_dead::<'static, '_x3, B>(move _x3);
-    _x_5 = &mut (*a).0;
-    _y_6 = move (*a).1;
+    _x_5 = &mut (*a as B).0;
+    _y_6 = move (*a as B).1;
     _8 = &two_phase *_x_5;
     _r4 = use_mut::<'static, '_9, Box<isize>>(move _8);
     match _r4 {
       Result::Ok => {
-        _7 = move _r4.0;
+        _7 = move (_r4 as Result::Ok).0;
       },
       Result::Panic => {
         _d5 = &mut _y_6;
@@ -925,7 +925,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
             abort;
           },
         }
-        _d13 = &mut (*a).0;
+        _d13 = &mut (*a as B).0;
         _r14 = drop_glue::<'static, '_d13, Box<isize>>(move _d13);
         match _r14 {
           Result::Ok => {
@@ -975,7 +975,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _d31 = &mut (*a).0;
+        _d31 = &mut (*a as B).0;
         _r32 = drop_glue::<'static, '_d31, Box<isize>>(move _d31);
         match _r32 {
           Result::Ok => {
@@ -1018,7 +1018,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _u1 = storage_dead::<'static, '_x45, Box<isize>>(move _x45);
     _x46 = &mut _x_5;
     _u1 = storage_dead::<'static, '_x46, &'_1 mut Box<isize>>(move _x46);
-    _d47 = &mut (*a).0;
+    _d47 = &mut (*a as B).0;
     _r48 = drop_glue::<'static, '_d47, Box<isize>>(move _d47);
     match _r48 {
       Result::Ok => {
@@ -1093,13 +1093,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x2 = &mut _2;
     _u1 = storage_dead::<'static, '_x2, A>(move _x2);
-    _x_4 = &mut (*a).0;
-    _y_5 = &(*a).1;
+    _x_4 = &mut (*a as A).0;
+    _y_5 = &(*a as A).1;
     _7 = &two_phase *_x_4;
     _r3 = use_mut::<'static, '_6, Box<isize>>(move _7);
     match _r3 {
       Result::Ok => {
-        _6 = move _r3.0;
+        _6 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
         _d4 = &mut a;
@@ -1171,13 +1171,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x2 = &mut _2;
     _u1 = storage_dead::<'static, '_x2, A>(move _x2);
-    _x_4 = &(*a).0;
-    _y_5 = &mut (*a).1;
+    _x_4 = &(*a as A).0;
+    _y_5 = &mut (*a as A).1;
     _7 = &*_x_4;
     _r3 = use_imm::<'static, '_6, Box<isize>>(move _7);
     match _r3 {
       Result::Ok => {
-        _6 = move _r3.0;
+        _6 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
         _d4 = &mut a;
@@ -1282,8 +1282,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x4 = &mut _2;
     _u1 = storage_dead::<'static, '_x4, C>(move _x4);
-    _x_6 = move (*(*a).0).0;
-    _y_7 = copy (*a).1;
+    _x_6 = move (*(*a as C).0 as A).0;
+    _y_7 = copy (*a as C).1;
     _0 = ();
     _x5 = &mut _y_7;
     _u1 = storage_dead::<'static, '_x5, isize>(move _x5);
@@ -1293,7 +1293,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _16 = &mut (*a).0;
+        _16 = &mut (*a as C).0;
         free *_16;
         _14 = &mut a;
         free *_14;
@@ -1323,7 +1323,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     }
     _x18 = &mut _x_6;
     _u1 = storage_dead::<'static, '_x18, Box<isize>>(move _x18);
-    _12 = &mut (*a).0;
+    _12 = &mut (*a as C).0;
     free *_12;
     _8 = &mut a;
     free *_8;
@@ -1446,8 +1446,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x5 = &mut _2;
     _u1 = storage_dead::<'static, '_x5, D>(move _x5);
-    _x_7 = move (*(*a).0).0;
-    _y_8 = move (*a).1;
+    _x_7 = move (*(*a as D).0 as A).0;
+    _y_8 = move (*a as D).1;
     _0 = ();
     _d6 = &mut _y_8;
     _r7 = drop_glue::<'static, '_d6, Box<isize>>(move _d6);
@@ -1484,7 +1484,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
             abort;
           },
         }
-        _17 = &mut (*a).0;
+        _17 = &mut (*a as D).0;
         free *_17;
         _15 = &mut a;
         free *_15;
@@ -1520,7 +1520,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _17 = &mut (*a).0;
+        _17 = &mut (*a as D).0;
         free *_17;
         _15 = &mut a;
         free *_15;
@@ -1550,7 +1550,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     }
     _x43 = &mut _x_7;
     _u1 = storage_dead::<'static, '_x43, Box<isize>>(move _x43);
-    _13 = &mut (*a).0;
+    _13 = &mut (*a as D).0;
     free *_13;
     _9 = &mut a;
     free *_9;
@@ -1644,8 +1644,8 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x4 = &mut _2;
     _u1 = storage_dead::<'static, '_x4, C>(move _x4);
-    _x_6 = move (*(*a).0).0;
-    _y_7 = &(*a).1;
+    _x_6 = move (*(*a as C).0 as A).0;
+    _y_7 = &(*a as C).1;
     _0 = ();
     _x5 = &mut _y_7;
     _u1 = storage_dead::<'static, '_x5, &'_1 isize>(move _x5);
@@ -1655,7 +1655,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _16 = &mut (*a).0;
+        _16 = &mut (*a as C).0;
         free *_16;
         _14 = &mut a;
         free *_14;
@@ -1685,7 +1685,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     }
     _x18 = &mut _x_6;
     _u1 = storage_dead::<'static, '_x18, Box<isize>>(move _x18);
-    _12 = &mut (*a).0;
+    _12 = &mut (*a as C).0;
     free *_12;
     _8 = &mut a;
     free *_8;
@@ -1815,13 +1815,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x5 = &mut _2;
     _u1 = storage_dead::<'static, '_x5, D>(move _x5);
-    _x_7 = &(*(*a).0).0;
-    _y_8 = move (*a).1;
+    _x_7 = &(*(*a as D).0 as A).0;
+    _y_8 = move (*a as D).1;
     _10 = &*_x_7;
     _r6 = use_imm::<'static, '_9, Box<isize>>(move _10);
     match _r6 {
       Result::Ok => {
-        _9 = move _r6.0;
+        _9 = move (_r6 as Result::Ok).0;
       },
       Result::Panic => {
         _d7 = &mut _y_8;
@@ -1845,7 +1845,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
             abort;
           },
         }
-        _d15 = &mut (*a).0;
+        _d15 = &mut (*a as D).0;
         _r16 = drop_glue::<'static, '_d15, Box<A>>(move _d15);
         match _r16 {
           Result::Ok => {
@@ -1895,7 +1895,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _d33 = &mut (*a).0;
+        _d33 = &mut (*a as D).0;
         _r34 = drop_glue::<'static, '_d33, Box<A>>(move _d33);
         match _r34 {
           Result::Ok => {
@@ -1938,7 +1938,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _u1 = storage_dead::<'static, '_x47, Box<isize>>(move _x47);
     _x48 = &mut _x_7;
     _u1 = storage_dead::<'static, '_x48, &'_1 Box<isize>>(move _x48);
-    _d49 = &mut (*a).0;
+    _d49 = &mut (*a as D).0;
     _r50 = drop_glue::<'static, '_d49, Box<A>>(move _d49);
     match _r50 {
       Result::Ok => {
@@ -2023,13 +2023,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x4 = &mut _2;
     _u1 = storage_dead::<'static, '_x4, C>(move _x4);
-    _x_6 = &mut (*(*a).0).0;
-    _y_7 = copy (*a).1;
+    _x_6 = &mut (*(*a as C).0 as A).0;
+    _y_7 = copy (*a as C).1;
     _9 = &two_phase *_x_6;
     _r5 = use_mut::<'static, '_4, Box<isize>>(move _9);
     match _r5 {
       Result::Ok => {
-        _8 = move _r5.0;
+        _8 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         _d6 = &mut a;
@@ -2170,13 +2170,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x5 = &mut _2;
     _u1 = storage_dead::<'static, '_x5, D>(move _x5);
-    _x_7 = &mut (*(*a).0).0;
-    _y_8 = move (*a).1;
+    _x_7 = &mut (*(*a as D).0 as A).0;
+    _y_8 = move (*a as D).1;
     _10 = &two_phase *_x_7;
     _r6 = use_mut::<'static, '_9, Box<isize>>(move _10);
     match _r6 {
       Result::Ok => {
-        _9 = move _r6.0;
+        _9 = move (_r6 as Result::Ok).0;
       },
       Result::Panic => {
         _d7 = &mut _y_8;
@@ -2200,7 +2200,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
             abort;
           },
         }
-        _d15 = &mut (*a).0;
+        _d15 = &mut (*a as D).0;
         _r16 = drop_glue::<'static, '_d15, Box<A>>(move _d15);
         match _r16 {
           Result::Ok => {
@@ -2250,7 +2250,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
       Result::Ok => {
       },
       Result::Panic => {
-        _d33 = &mut (*a).0;
+        _d33 = &mut (*a as D).0;
         _r34 = drop_glue::<'static, '_d33, Box<A>>(move _d33);
         match _r34 {
           Result::Ok => {
@@ -2293,7 +2293,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _u1 = storage_dead::<'static, '_x47, Box<isize>>(move _x47);
     _x48 = &mut _x_7;
     _u1 = storage_dead::<'static, '_x48, &'_1 mut Box<isize>>(move _x48);
-    _d49 = &mut (*a).0;
+    _d49 = &mut (*a as D).0;
     _r50 = drop_glue::<'static, '_d49, Box<A>>(move _d49);
     match _r50 {
       Result::Ok => {
@@ -2378,13 +2378,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x4 = &mut _2;
     _u1 = storage_dead::<'static, '_x4, C>(move _x4);
-    _x_6 = &mut (*(*a).0).0;
-    _y_7 = &(*a).1;
+    _x_6 = &mut (*(*a as C).0 as A).0;
+    _y_7 = &(*a as C).1;
     _9 = &two_phase *_x_6;
     _r5 = use_mut::<'static, '_6, Box<isize>>(move _9);
     match _r5 {
       Result::Ok => {
-        _8 = move _r5.0;
+        _8 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         _d6 = &mut a;
@@ -2466,13 +2466,13 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     a = Box::new(move _2);
     _x4 = &mut _2;
     _u1 = storage_dead::<'static, '_x4, C>(move _x4);
-    _x_6 = &(*(*a).0).0;
-    _y_7 = &mut (*a).1;
+    _x_6 = &(*(*a as C).0 as A).0;
+    _y_7 = &mut (*a as C).1;
     _9 = &*_x_6;
     _r5 = use_imm::<'static, '_6, Box<isize>>(move _9);
     match _r5 {
       Result::Ok => {
-        _8 = move _r5.0;
+        _8 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         _d6 = &mut a;
@@ -2569,7 +2569,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r0 = copy_after_move::<'static>();
     match _r0 {
       Result::Ok => {
-        _1 = move _r0.0;
+        _1 = move (_r0 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2581,7 +2581,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r3 = move_after_move::<'static>();
     match _r3 {
       Result::Ok => {
-        _2 = move _r3.0;
+        _2 = move (_r3 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2593,7 +2593,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r5 = borrow_after_move::<'static>();
     match _r5 {
       Result::Ok => {
-        _3 = move _r5.0;
+        _3 = move (_r5 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2605,7 +2605,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r7 = move_after_borrow::<'static>();
     match _r7 {
       Result::Ok => {
-        _4 = move _r7.0;
+        _4 = move (_r7 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2617,7 +2617,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r9 = copy_after_mut_borrow::<'static>();
     match _r9 {
       Result::Ok => {
-        _5 = move _r9.0;
+        _5 = move (_r9 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2629,7 +2629,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r11 = move_after_mut_borrow::<'static>();
     match _r11 {
       Result::Ok => {
-        _6 = move _r11.0;
+        _6 = move (_r11 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2641,7 +2641,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r13 = borrow_after_mut_borrow::<'static>();
     match _r13 {
       Result::Ok => {
-        _7 = move _r13.0;
+        _7 = move (_r13 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2653,7 +2653,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r15 = mut_borrow_after_borrow::<'static>();
     match _r15 {
       Result::Ok => {
-        _8 = move _r15.0;
+        _8 = move (_r15 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2665,7 +2665,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r17 = copy_after_move_nested::<'static>();
     match _r17 {
       Result::Ok => {
-        _9 = move _r17.0;
+        _9 = move (_r17 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2677,7 +2677,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r19 = move_after_move_nested::<'static>();
     match _r19 {
       Result::Ok => {
-        _10 = move _r19.0;
+        _10 = move (_r19 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2689,7 +2689,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r21 = borrow_after_move_nested::<'static>();
     match _r21 {
       Result::Ok => {
-        _11 = move _r21.0;
+        _11 = move (_r21 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2701,7 +2701,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r23 = move_after_borrow_nested::<'static>();
     match _r23 {
       Result::Ok => {
-        _12 = move _r23.0;
+        _12 = move (_r23 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2713,7 +2713,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r25 = copy_after_mut_borrow_nested::<'static>();
     match _r25 {
       Result::Ok => {
-        _13 = move _r25.0;
+        _13 = move (_r25 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2725,7 +2725,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r27 = move_after_mut_borrow_nested::<'static>();
     match _r27 {
       Result::Ok => {
-        _14 = move _r27.0;
+        _14 = move (_r27 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2737,7 +2737,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r29 = borrow_after_mut_borrow_nested::<'static>();
     match _r29 {
       Result::Ok => {
-        _15 = move _r29.0;
+        _15 = move (_r29 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;
@@ -2749,7 +2749,7 @@ crate BorrowCheck.Tests.Borrowck.BorrowckBoxSensitivity begin
     _r31 = mut_borrow_after_borrow_nested::<'static>();
     match _r31 {
       Result::Ok => {
-        _16 = move _r31.0;
+        _16 = move (_r31 as Result::Ok).0;
       },
       Result::Panic => {
         @out = Result::<()>::Panic;

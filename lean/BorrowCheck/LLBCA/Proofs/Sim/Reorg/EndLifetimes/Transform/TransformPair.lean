@@ -35,7 +35,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
       SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
@@ -44,7 +44,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D (.tuple vs) σ →
       CompatType D (.tuple (vs.set i target)) σ := by
     intro σ hcompat
@@ -58,20 +58,20 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · subst j
           simpa [List.getElem_map, List.getElem_set, hi, hget] using
             h.subtypeBack.mono hΓΓ'
-        · exact .refl (by
+        · exact .reflOld (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
@@ -93,6 +93,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
             hcomponents j hjSource)
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
+  | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hc)
+  | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.tuple_sharedView hD hlookup htargetWf
@@ -116,6 +118,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | pinnedMutBorrow hv => cases hv
   | folded hv => cases hv
@@ -173,7 +177,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         by_cases hji : j = i
         · subst j
           simpa [List.getElem_set, hi, hget] using h.subtypeBack
-        · exact .refl (by
+        · exact .reflOld (by
             simp [List.getElem_set_ne (fun heq => hji heq.symm)]))
     sharedView := h.tuple_sharedView hD hlookup htargetWf
     placeEval := ?_
@@ -287,6 +291,8 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.tuple_root_or_field with
@@ -313,7 +319,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, vis, α, τs,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.tuple_root_or_field with
@@ -331,7 +337,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, vis, α, τs,
           .fieldTuple rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.tuple_root_or_field with
@@ -359,7 +365,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, α, τ_p, current,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.tuple_root_or_field with
@@ -405,7 +411,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldTuple rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun hview => hview,
+          rfl, .refl, fun hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
             Value.PlaceKept.refl _⟩⟩
   · constructor
@@ -443,7 +449,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, α, τ,
           .fieldTuple rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · intro huniq Q Q' visR visR' ℓ α α' inner inner' hread hread'
     have hsourceUnique : source.SharedLoanUnique := by
       intro R R' visS visS' k β β' value value' hsource hsource'
@@ -576,7 +582,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
 
 private theorem Read.adt_root_or_field
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.adt T n? cons αs τs vs ηs ζ φ) Q r) :
     (Q = [] ∧ r = .adt T n? cons αs τs vs ηs ζ φ) ∨
@@ -602,7 +608,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
@@ -619,19 +625,19 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
   cases cons with
   | false =>
       cases αs with
-      | none => exact .refl (by simp only [Value.toBC])
+      | none => exact .reflOld (by simp only [Value.toBC])
       | some hdr =>
           obtain ⟨lfts, θ₀⟩ := hdr
-          exact .refl (by simp only [Value.toBC])
+          exact .reflOld (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      refine .cons rfl rfl rfl (fun _ _ => .refl rfl)
+      refine .cons rfl rfl rfl (fun _ _ => .refl)
         (by simp) (fun k hk => ?_)
       by_cases hki : k = i
       · subst k
         simpa [List.getElem_map, List.getElem_set, hi, hget] using
           h.subtypeBack.mono hΓΓ'
-      · exact .refl (by
+      · exact .reflOld (by
           simp [List.getElem_map,
             List.getElem_set_ne (fun heq => hki heq.symm)])
 
@@ -639,7 +645,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -647,7 +653,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     (htargetWf :
       (Value.adt T n? cons αs τs
         (vs.set i target) ηs ζ φ).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Ty},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs ηs ζ φ) τ →
       SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs (vs.set i target) ηs ζ φ) τ := by
@@ -656,7 +662,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
-  have hcompatTarget : ∀ {σ : BC.Value},
+  have hcompatTarget : ∀ {σ : BC.Ty},
       CompatType D (.adt T n? cons αs τs vs ηs ζ φ) σ →
       CompatType D (.adt T n? cons αs τs (vs.set i target) ηs ζ φ) σ := by
     intro σ hcompat
@@ -669,13 +675,13 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
       have hsmall := resBorrowRight_rank_ofOpt ht
-      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      simp only [ht, BC.Ty.resBorrow.sizeOf_spec, BC.Ty.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
@@ -689,16 +695,16 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
       refine .adt rfl hτv hd hα hlenτ hcompat hm hη hfield (by simpa using hlen)
-        (fun j hj hj' => ?_)
+        (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
-        have hcomponent := hcomponents i (by simpa using hi) (by simpa using hj')
+        have hcomponent := hcomponents i (by simpa using hi)
         rw [hget] at hcomponent
         simpa [List.getElem_set, hi] using
           h.sharedView hΓΓ' hcomponent
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
-          hcomponents j (by simpa using hjSource) hj'
+          hcomponents j (by simpa using hjSource)
   | cons hsource hτv hlenτ hcompat hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6 e7 e8 e9
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6; subst e7; subst e8; subst e9
@@ -713,6 +719,8 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
           hcomponents j (by simpa using hjSource)
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
+  | mutBorrowDeadRight hτ hdeadR hc => exact .mutBorrowDeadRight hτ hdeadR (hcompatTarget hc)
+  | shrBorrowDeadRight hτ hdeadR hc => exact .shrBorrowDeadRight hτ hdeadR (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.adt_sharedView hD hlookup htargetWf
@@ -735,6 +743,8 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | deadMutBorrowEnter hv hinner => cases hv
+  | deadShrBorrowEnter hv hinner => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | pinnedMutBorrow hv => cases hv
   | folded hv hne hs =>
@@ -750,7 +760,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -894,6 +904,8 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
+    | enterDeadMutBorrow hv hinner => cases hv
+    | enterDeadShrBorrow hv hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.adt_root_or_field with
@@ -920,7 +932,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, vis, α, τs,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.adt_root_or_field with
@@ -938,7 +950,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, vis, α, τs,
           .fieldAdt rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, ∅, .refl rfl⟩
+          rfl, .refl, ∅, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.adt_root_or_field with
@@ -966,7 +978,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, α, τ_p, current,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · constructor
     intro Q ℓ α₀ α τ_p_0 τ_p current hread
     rcases hread.adt_root_or_field with
@@ -1012,7 +1024,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               (fun heq => hji heq.symm)] using hgetComponent⟩
         exact ⟨.field j :: R, visR, α, inner,
           .fieldAdt rfl htargetComponent rfl hinner,
-          rfl, .refl rfl, fun hview => hview,
+          rfl, .refl, fun hview => hview,
           fun hpe hcap => ⟨_, _, hpe,
             Value.PlaceKept.refl _⟩⟩
   · constructor
@@ -1050,7 +1062,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           by simpa using hbranches, hle, hsub⟩
       · exact ⟨.field j :: R, α, τ,
           .fieldAdt rfl hsourceComponent rfl hinner,
-          rfl, .refl rfl, .refl rfl⟩
+          rfl, .refl, .refl⟩
   · intro huniq Q Q' visR visR' ℓ α α' inner inner' hread hread'
     have hsourceUnique : source.SharedLoanUnique := by
       intro R R' visS visS' k β β' value value' hsource hsource'

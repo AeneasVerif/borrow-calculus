@@ -98,13 +98,13 @@ theorem Env.FrzCarry.of_write {L : Nat → Finset Lifetime} {Ω Ω' : Env} {π :
 /-- Proof-only: the clauses of `Env.CallerKillSteps` at the mutable borrows read at `π ++ S`. -/
 def Env.CallerKillStepsBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Ω : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π ++ S) →
     Ω.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀) →
     ((α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀) → HasType D Δ (Γ.extend X []) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 /-- **The carried kill-steps across a write whose BC view lowers**, given the clauses at and below
     the written path: above it the contents of the mutable borrows lower
@@ -201,7 +201,7 @@ theorem Env.CallerKillSteps.iterate_write {Γ : BC.LftCtx} {F : Finset Lifetime}
     `Pd = fun _ => False` it is the plain clause. -/
 def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (E : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value) (π_y : Path) (y : Value) (e : PathElem) (c : Value) (R : PathElems),
     EnvRead E (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ E.VisiblePath (π ++ S) →
     E.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
@@ -213,20 +213,20 @@ def Env.CallerContainerBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (α = none ∨ ¬ E.InsideFoldedHiding (π ++ S) α₀) →
     ((α = none ∨ E.InsideFoldedNotHiding (π ++ S) α₀) →
         HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd (π ++ S)) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 /-- Proof-only: `Env.CallerKillStepsBelow` with the live form possibly pending (`Pd`), as in
     `Env.CallerContainerBelow`. -/
 def Env.CallerKillStepsBelowP (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (F : Finset Lifetime) (X : List Lifetime) (Pd : Path → Prop) (Ω : Env) (π : Path) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω (π ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath (π ++ S) →
     Ω.OutsideCurFrame (π ++ S) → α₀ ∈ F → α₀ ∉ Γ.frozen →
     (α = none ∨ ¬ Ω.InsideFoldedHiding (π ++ S) α₀) →
     ((α = none ∨ Ω.InsideFoldedNotHiding (π ++ S) α₀) →
         HasType D Δ (Γ.extend X []) ∅ w τ_p ∨ Pd (π ++ S)) ∧
-    (α ≠ none → HasType D Δ ((Γ.extend X []).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Γ.extend X []).killOpt (some α₀)) ∅ w τ_p)
 
 /-- With nothing pending, the clauses are the plain ones. -/
 theorem Env.CallerKillStepsBelowP.plain {Γ : BC.LftCtx} {F : Finset Lifetime}

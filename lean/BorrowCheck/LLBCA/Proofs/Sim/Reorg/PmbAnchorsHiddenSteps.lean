@@ -72,7 +72,7 @@ theorem Env.PmbAnchorsHidden.envWrite_leaf {Γ : BC.LftCtx} {Ω Ω' : Env} {π :
     (hroot : ∀ ℓ α₀ β τ_p_0 τ_p τ_c u, nt ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)
     (hch : ∀ e, nt.childAt e = none)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value), π.projs = R ++ .deref :: S ∧
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value), π.projs = R ++ .deref :: S ∧
         EnvRead Ω ⟨π.pos, R⟩ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead (Env.hctx Γ Ω) → nt.AnchorsDead (Env.hctx Γ Ω)) :
     Env.PmbAnchorsHidden Γ Ω' :=
@@ -80,16 +80,16 @@ theorem Env.PmbAnchorsHidden.envWrite_leaf {Γ : BC.LftCtx} {Ω Ω' : Env} {π :
 
 /-- Reorg-EndDeadSharedBorrow keeps `Env.PmbAnchorsHidden`. -/
 theorem Env.PmbAnchorsHidden.endDeadShrBorrow {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Value} (h : Env.PmbAnchorsHidden Γ Ω)
+    {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Ty} (h : Env.PmbAnchorsHidden Γ Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ none τ))
-    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω') : Env.PmbAnchorsHidden Γ Ω' :=
+    (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω') : Env.PmbAnchorsHidden Γ Ω' :=
   h.envWrite_leaf hw hr (by simp [Value.folds]) (by intros; simp)
     (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
     (fun _ _ => trivial)
 
 /-- Reorg-FreshSymbolic keeps `Env.PmbAnchorsHidden`. -/
 theorem Env.PmbAnchorsHidden.freshSymbolic {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {q : Option (SymbolId × Bool)} {q' : Option (SymbolId × Bool)} {v_lit : Literal}
+    {q : Option (SymbolicId × Bool)} {q' : Option (SymbolicId × Bool)} {v_lit : Literal}
     (h : Env.PmbAnchorsHidden Γ Ω) (hr : EnvRead Ω π (.lit q v_lit))
     (hw : EnvWrite Ω π (.lit q' v_lit) Ω') : Env.PmbAnchorsHidden Γ Ω' :=
   h.envWrite_leaf hw hr (by simp [Value.folds]) (by intros; simp)
@@ -105,7 +105,7 @@ theorem Env.PmbAnchorsHidden.envWrite_sameContent {Γ : BC.LftCtx} {Ω Ω' : Env
     (hkeep : Value.PmbAnchorsHidden (Env.hctx Γ Ω) old →
       Value.PmbAnchorsHidden (Env.hctx Γ Ω) nt)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value), π.projs = R ++ .deref :: S ∧
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value), π.projs = R ++ .deref :: S ∧
         EnvRead Ω ⟨π.pos, R⟩ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead (Env.hctx Γ Ω) → nt.AnchorsDead (Env.hctx Γ Ω)) :
     Env.PmbAnchorsHidden Γ Ω' :=
@@ -113,7 +113,7 @@ theorem Env.PmbAnchorsHidden.envWrite_sameContent {Γ : BC.LftCtx} {Ω Ω' : Env
 
 /-- `ReorgEnd-PinnedMutableBorrow-Reset` keeps `Env.PmbAnchorsHidden`. -/
 theorem Env.PmbAnchorsHidden.pinnedMutBorrowReset {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value}
     (h : Env.PmbAnchorsHidden Γ Ω) (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
     (hw : EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω') :
     Env.PmbAnchorsHidden Γ Ω' := by
@@ -138,7 +138,7 @@ theorem Env.PmbAnchorsHidden.pinnedMutBorrowReset {Γ : BC.LftCtx} {Ω Ω' : Env
 
 /-- `ReorgEnd-MutableBorrow-Keep` keeps `Env.PmbAnchorsHidden`. -/
 theorem Env.PmbAnchorsHidden.mutBorrowKeep {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (h : Env.PmbAnchorsHidden Γ Ω) (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω') :
     Env.PmbAnchorsHidden Γ Ω' := by

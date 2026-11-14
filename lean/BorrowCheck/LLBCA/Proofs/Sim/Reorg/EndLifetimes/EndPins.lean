@@ -32,13 +32,13 @@ theorem Env.endPinPremise_of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hwfr : root.WellFormed D Δ (Env.hctx Γ Ω) Α allowDead)
     (hdisj : Ω.hidden.toFinset ∩ root.toBC.lifetimes = ∅)
     (hendr : root.toBC.Endable D Δ.toBC Γ)
-    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hrr : Read root P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hva : root.VisibleAlong P) :
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p := by
   have hsubΓ := Value.endable_deadMutBorrow hva hrr hendr
   obtain ⟨-, -, -, hcw, hτ⟩ := hwfr.read_at hrr hD
   have hlts := hrr.toBC_lifetimes_subset hva
-  have hnot : ∀ τ : BC.Value,
+  have hnot : ∀ τ : BC.Ty,
       τ.lifetimes ⊆ (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).toBC.lifetimes →
       ∀ a ∈ Ω.hidden, a ∉ τ.lifetimes := by
     intro τ hτs a ha hat
@@ -47,16 +47,16 @@ theorem Env.endPinPremise_of_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     rw [hdisj] at h
     simp at h
   exact BC.Subtype.hctx_hidden hD
-    (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
-    (hnot _ (fun a ha => by simp [Value.toBC, BC.Value.lifetimes, ha]))
+    (hnot _ (fun a ha => by simp [Value.toBC, BC.Ty.lifetimes, ha]))
+    (hnot _ (fun a ha => by simp [Value.toBC, BC.Ty.lifetimes, ha]))
     (hcw.weak hD).toBCWF.toL (hcw.weak hD).toBC_closed hτ.closed hsubΓ
 
 /-- **The premise of a post-phase pin**: a dead mutable borrow at a visible path of the current
     frame has its content typed at its promise in `Γ ∪ {hidden(Ω), ∅}`, from the dead clause of
     BC's `endable(Γ, Ω)`. -/
 theorem Env.SimInvariantPending.endPinPremise {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Endable D Δ.toBC Γ Ω.toBC)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hvis : Ω.VisiblePath π)
     (hcur : ¬ Ω.OutsideCurFrame π) :
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p := by
@@ -78,7 +78,7 @@ theorem Env.SimInvariantPending.endPinPremise {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt] at hget
     exact hget
   have hendr : root.toBC.Endable D Δ.toBC Γ := by
-    apply hend (x, root.toBC)
+    apply hend x root.toBC
     simp only [Env.toBC, bindingsToBC]
     exact List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hcurget, rfl⟩
   exact Env.endPinPremise_of_root hD (hwf.bindingsWf _ hmem) (hinv.hiddenWf.2.2.1 x root hmem)
@@ -90,14 +90,14 @@ theorem Env.SimInvariantPending.endPinPremise {D : BC.DeclCtx} {Δ : TyVarCtx} {
     Reorg-PinDeadMutableBorrow). A protected initial lifetime needs no pin (`hidden_pinned` allows
     it), so its borrow needs no premise. -/
 def Env.EndPinPremises (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ ⦃π : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃τ_p_0 τ_p : BC.Value⦄ ⦃v_c : Value⦄,
+  ∀ ⦃π : Path⦄ ⦃ℓ : LoanId⦄ ⦃α₀ : Lifetime⦄ ⦃τ_p_0 τ_p : BC.Ty⦄ ⦃v_c : Value⦄,
     EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → Ω.VisiblePath π →
       ¬ Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden → α₀ ∉ Env.prot Γ Ω →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p
 
 /-- At the regular entry, the pin premises are the dead clauses of BC's `endable`. -/
 theorem Env.SimInvariantPending.endPinPremises {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Endable D Δ.toBC Γ Ω.toBC) :
+    {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hend : BC.Env.Endable D Δ.toBC Γ Ω.toBC) :
     Env.EndPinPremises D Δ Γ Ω :=
   fun _ _ _ _ _ _ hr hvis hcur _ _ => hinv.endPinPremise hend hr hvis hcur
 
@@ -110,7 +110,7 @@ theorem Env.SimInvariantPending.endPinPremises {D : BC.DeclCtx} {Δ : TyVarCtx} 
     (`Env.PinnablePath.not_insideFoldedHidingChain`). -/
 theorem Env.SimInvariantPending.pinPremise_invisibleDead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c)) (hnv : ¬ Ω.VisiblePath π)
     (hh : α₀ ∈ Ω.hidden) (hnp : α₀ ∉ Env.prot Γ Ω) (hf : ¬ Ω.InsideFoldedHidingChain π α₀) :
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p :=
@@ -121,7 +121,7 @@ theorem Env.SimInvariantPending.pinPremise_invisibleDead {D : BC.DeclCtx} {Δ : 
     before, or a strict ancestor of the pinned one, whose content keeps its BC view. -/
 theorem Env.EndPinPremises.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {x : String} {root : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hpre : Env.EndPinPremises D Δ Γ Ω)
     (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hm : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
@@ -199,7 +199,7 @@ theorem Env.EndPinPremises.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     initial lifetime (`reports/bc3-hcs-design-v17.md` R27.16 §1: L7.2 asks for pins only at
     pinnable positions), with a hidden initial lifetime has it protected. -/
 def Env.ExitDeadPinned (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty)
     (v_c : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → root.PinAlong π.projs →
     (root.VisibleAlong π.projs ∨
@@ -210,7 +210,7 @@ def Env.ExitDeadPinned (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     frame at a pin path of a named binding, pinnable for its initial lifetime (R27.16 §1), with a
     hidden initial lifetime has it protected. -/
 def Env.ExitOuterDeadPinned (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty)
     (v_c : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → root.PinAlong π.projs →
     root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs → ¬ root.VisibleAlong π.projs → Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden → α₀ ∈ Env.prot Γ Ω
@@ -245,7 +245,7 @@ theorem Env.ExitOuterDeadPinned.write_cur {Γ : BC.LftCtx} {Ω Ω' : Env} {π : 
     the pin passes keep it (the End-exit kit, `Env.ExitKit.pinStable`). -/
 def Env.PinStable (Γ : BC.LftCtx) (K : Env → Prop) : Prop :=
   ∀ {Ω Ω' : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}, Env.HiddenWf Γ Ω →
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}, Env.HiddenWf Γ Ω →
     Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) → root.PinAlong π.projs →
     EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω' → K Ω → K Ω'
@@ -346,7 +346,7 @@ theorem Env.SimInvariantPending.hiddenPinned_of_exitDead {D : BC.DeclCtx} {Δ : 
     needed: a live borrow inside a folded value hiding its initial lifetime (a self-referential
     value) is legitimately unpinned and unprotected. -/
 def Env.ExitLivePinned (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → root.PinAlong π.projs →
     root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs →
@@ -385,7 +385,7 @@ theorem Env.HiddenPinned2Pending.hiddenPinned2_exit {Γ : BC.LftCtx} {Ω : Env}
     initial lifetime has it protected, whatever its view and frame. -/
 def Env.ExitPinnedAll (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
+    (τ_p_0 τ_p : BC.Ty) (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root.PinAlong π.projs →
     α₀ ∈ Ω.hidden → α₀ ∈ Env.prot Γ Ω
 
@@ -474,8 +474,7 @@ theorem Env.liveLe_hidden_cases {Γ : BC.LftCtx} {Ω : Env} {a : Option Lifetime
         · exact .inr (.inl hp)
         · cases hζ
           rcases Finset.mem_union.mp hc with hc | hc
-          · exact absurd hζh (hnh _ (Finset.mem_union_right _
-              (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hc))))
+          · exact absurd hζh (hnh _ (Finset.mem_union_left _ (Γ.liveValid _ hc).2))
           · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
             obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
             have hanc : (c₁, c₂) ∈ Ω.anchors := by
@@ -500,7 +499,10 @@ theorem Env.prot_of_liveLe {Γ : BC.LftCtx} {Ω : Env} {γ η : Lifetime} (hhw :
     (hle : BC.LftLe (Env.hctx Γ Ω) (some γ) (some η)) : η ∈ Env.prot Γ Ω := by
   rcases Env.liveLe_hidden_cases hhw hη hle with hd | hp | ⟨ζ, hζ, hζh, -⟩
   · cases hd with
-    | mem hn => exact absurd (Finset.mem_union_left _ hγ) hn
+    | dead he hn =>
+        cases he
+        exact absurd (Finset.mem_union_left _ hγ) hn
+    | emptyDead he => cases he
   · exact hp
   · cases hζ
     have h' : γ ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
@@ -515,8 +517,10 @@ theorem Env.prot_of_protLe {Γ : BC.LftCtx} {Ω : Env} {α η : Lifetime} (hhw :
     (hle : BC.LftLe (Env.hctx Γ Ω) (some α) (some η)) : η ∈ Env.prot Γ Ω := by
   rcases Env.liveLe_hidden_cases hhw hη hle with hd | hp | ⟨ζ, hζ, -, hr⟩
   · cases hd with
-    | mem hn =>
+    | dead he hn =>
+        cases he
         exact absurd (Finset.mem_union_right _ (Env.reach_subset_hidden Ω _ hα)) hn
+    | emptyDead he => cases he
   · exact hp
   · cases hζ
     obtain ⟨z, hz, hzα⟩ := Env.mem_reach.mp hα
@@ -547,8 +551,7 @@ theorem Env.hidden_le_chain {Γ : BC.LftCtx} {Ω : Env} {x α₀ : Lifetime} (hh
         intro ζ hζ hζh
         cases hζ
         rcases Finset.mem_union.mp hc with hc | hc
-        · exact absurd hζh (hnh _ (Finset.mem_union_right _
-            (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hc))))
+        · exact absurd hζh (hnh _ (Finset.mem_union_left _ (Γ.liveValid _ hc).1))
         · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
           obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
           have hanc : (c₁, c₂) ∈ Ω.anchors := by
@@ -565,7 +568,10 @@ theorem Env.hidden_le_chain {Γ : BC.LftCtx} {Ω : Env} {x α₀ : Lifetime} (hh
         intro ζ hζ hζh
         subst hζ
         cases hd with
-        | mem hn => exact absurd ((Env.hctx_live_mem_iff Γ Ω ζ).mpr (.inr hζh)) hn
+        | dead he hn =>
+            cases he
+            exact absurd ((Env.hctx_live_mem_iff Γ Ω ζ).mpr (.inr hζh)) hn
+        | emptyDead he => cases he
   obtain ⟨η, hη, -, hr⟩ := key hle x rfl hx
   cases hη
   rcases Relation.ReflTransGen.cases_head hr with h | ⟨c, hc, hcr⟩
@@ -579,7 +585,7 @@ theorem Env.hidden_le_chain {Γ : BC.LftCtx} {Ω : Env} {x α₀ : Lifetime} (hh
 theorem Value.PinnableAlong.not_hiding_le {Γ : BC.LftCtx} {Ω : Env} {α₀ x : Lifetime}
     (hhw : Env.HiddenWf Γ Ω) {root : Value} {P P₁ P₂ : PathElems} {e : PathElem}
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P) (hP : P = P₁ ++ e :: P₂)
-    {T : String} {n : Nat} {cons : Bool} {h : Option AdtHeader} {τs : List BC.Value}
+    {T : String} {n : Nat} {cons : Bool} {h : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : Read root P₁ (.adt T n cons h τs vs ηs ζ φ)) (hxη : x ∈ ηs) (hx : x ∈ Ω.hidden)
     (hle : BC.LftLe (Env.hctx Γ Ω) (some x) (some α₀)) : False := by
@@ -594,7 +600,7 @@ theorem Value.PinnableAlong.not_hiding_le {Γ : BC.LftCtx} {Ω : Env} {α₀ x :
     hidden-region core). -/
 def Env.ExitLiveHiddenView (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_p_0 τ_p : BC.Value) (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
+    (τ_p_0 τ_p : BC.Ty) (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → root.PinAlong π.projs →
     root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs →
     ¬ Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden → α ∈ Ω.hidden → α ∉ Env.prot Γ Ω →
@@ -606,7 +612,7 @@ def Env.ExitLiveHiddenView (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     `Γ` and `prot_of_liveLe` protects `α₀`; if it is hidden and protected, so is `α₀`
     (`prot_of_protLe`). What remains is the hidden, unprotected view (R16.1 (★)): `hstar`. -/
 theorem Env.exitLivePinned_of_hiddenView {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    (hwf : ∀ (π : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hwf : ∀ (π : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) →
       BC.LftLe (Env.hctx Γ Ω) (some α) (some α₀) ∧ α ∈ (Env.hctx Γ Ω).live)
     (hstar : Env.ExitLiveHiddenView Γ Ω) :
@@ -627,7 +633,7 @@ theorem Env.exitLivePinned_of_hiddenView {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.
     pending: a live mutable borrow read in `Ω` has `Γ^Ω ⊢ α ≤ α₀` and a live view. -/
 theorem Env.SimInvariantPending.liveView_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) {π : Path} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w)) :
     BC.LftLe (Env.hctx Γ Ω) (some α) (some α₀) ∧ α ∈ (Env.hctx Γ Ω).live := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -638,7 +644,7 @@ theorem Env.SimInvariantPending.liveView_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       unfold Env.lookup at hl
       obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp hl
       obtain ⟨Α', hwr⟩ := (hwf.bindingsWf q (List.mem_of_getElem? hq)).read hrr hD
-      exact ⟨hwr.1, hlv⟩
+      exact ⟨hwr.1, BC.LftValid_some.mp hlv⟩
 
 /-- **`exitLivePinned_cur` in `sim_inv` with pins pending, up to the hidden, unprotected views**
     (design v17 R16.1). -/

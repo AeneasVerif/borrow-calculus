@@ -92,7 +92,7 @@ theorem Env.SimKitH.popPlain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {hel
     exact Env.prot_congr (Γ := ⟨Γ.frozen, Γ.frozen, ∅, fun _ h => h, fun c h => by simp at h⟩)
       (Γ' := ⟨Γ.frozen, Γ.frozen, ∅, fun _ h => h, fun c h => by simp at h⟩) rfl hHe hAe
   -- a subject of the target is a source subject at the next index
-  have hlift : ∀ {k : Nat} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value}
+  have hlift : ∀ {k : Nat} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
       {w : Value}, EnvRead (Env.consAnonList held Ω) ⟨k, P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       EnvRead (Env.consAnonList (u :: held) Ω) ⟨k + 1, P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) :=
     fun hr => hT ▸ consAnon_envRead_succ.mpr hr

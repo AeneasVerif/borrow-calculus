@@ -24,17 +24,17 @@ namespace BorrowCheck.LLBCA
 /-! ### Helpers -/
 
 /-- Validity descends along a structural path of a BC type. -/
-theorem _root_.BorrowCheck.BC.Value.StructAt.allValid_foldPass {Γ : BC.LftCtx} {τ u : BC.Value} {R : BC.PathElems}
-    (h : BC.Value.StructAt τ R u) (hv : BC.Value.AllValidLifetimes Γ τ) :
-    BC.Value.AllValidLifetimes Γ u := by
+theorem _root_.BorrowCheck.BC.Ty.StructAt.allValid_foldPass {Γ : BC.LftCtx} {τ u : BC.Ty} {R : BC.PathElems}
+    (h : BC.Ty.StructAt τ R u) (hv : BC.Ty.ValidLifetimes Γ τ) :
+    BC.Ty.ValidLifetimes Γ u := by
   induction h with
   | nil => exact hv
-  | box _ ih => exact ih (BC.Value.AllValidLifetimes_box.mp hv)
+  | box _ ih => exact ih (BC.Ty.ValidLifetimes_box.mp hv)
   | tuple hget _ ih =>
-      exact ih (BC.Value.AllValidLifetimes_tuple.mp hv _ (List.mem_of_getElem? hget))
+      exact ih (BC.Ty.ValidLifetimes_tuple.mp hv _ (List.mem_of_getElem? hget))
   | cons hget _ ih =>
-      exact ih (BC.Value.AllValidLifetimes_cons.mp hv _ (List.mem_of_getElem? hget))
-  | mutBorrow _ ih => exact ih (BC.Value.AllValidLifetimes_mutBorrow.mp hv).2.2
+      exact ih (BC.Ty.ValidLifetimes_cons.mp hv _ (List.mem_of_getElem? hget))
+  | mutBorrow _ ih => exact ih (BC.Ty.ValidLifetimes_mutBorrow.mp hv).2.2
 
 /-- A structural path is made of fields and dereferences. -/
 theorem Value.StructAlong.fieldDeref_foldPass : ∀ {v : Value} {R : PathElems}, v.StructAlong R →
@@ -125,7 +125,7 @@ theorem BC.LftVar.ofOpt_injective_foldPass : Function.Injective BC.LftVar.ofOpt 
     structure round trip (`adtStructAdt`: one constructor, no existential), which gives none. -/
 theorem BC.SubtypeTF.relaxData_foldPass {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {αs αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Value} (hT : D.HasTypeDecl T T_d) (hτwf : ∀ v ∈ τs, v.WellFormed D Δ)
+    {τs τs' : List BC.Ty} (hT : D.HasTypeDecl T T_d) (hτwf : ∀ v ∈ τs, v.WellFormed D Δ)
     (h : BC.SubtypeTF D Δ Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     (∃ (hlen : αs.length = αs'.length) (hlenτ : τs.length = τs'.length),
@@ -138,20 +138,20 @@ theorem BC.SubtypeTF.relaxData_foldPass {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       ∃ (hlenτ : τs.length = τs'.length),
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
       (∀ v ∈ τs', v.WellFormed D Δ) ∧
-      ∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
-        BC.SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs [])[k]
-          ((T_d.fieldTypes 0 αs' τs' [])[k]'(by
-            simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk))) := by
+      ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
+        BC.SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs)[k]
+          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+            simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hk))) := by
   have hinj := List.map_injective_iff.mpr BC.LftVar.ofOpt_injective_foldPass
   cases h with
   | refl he =>
-      simp only [BC.Value.adt.injEq, true_and] at he
+      simp only [BC.Ty.adt.injEq, true_and] at he
       obtain ⟨hα, rfl⟩ := he
       obtain rfl := hinj hα
       exact .inl ⟨rfl, rfl, fun _ _ => BC.LftComp.refl_self, fun _ _ => BC.SubtypeMV.refl_self,
-        fun _ _ => BC.Compat.refl rfl, hτwf⟩
+        fun _ _ => BC.Compat.reflOld rfl, hτwf⟩
   | adt h0 h1 hd hlenα hα hlenτ hτ hfn hwf' hwf =>
-      simp only [BC.Value.adt.injEq] at h0 h1
+      simp only [BC.Ty.adt.injEq] at h0 h1
       obtain ⟨rfl, hα0, rfl⟩ := h0
       obtain ⟨-, hα1, rfl⟩ := h1
       obtain rfl := hinj hα0
@@ -170,8 +170,8 @@ theorem BC.SubtypeTF.relaxData_foldPass {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
         exact (BC.Compat.iff_shape hw.toL hw'.toL hw.closed hw'.closed).mpr (hMV j hj).toShape
       · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
         exact hwf' j hj
-  | adtStructAdt h0 h1 hd hone hex hlα hlα' hlenτ hcτ hwf' hfs =>
-      simp only [BC.Value.adt.injEq] at h0 h1
+  | adtStructAdt _ h0 h1 hd hone hex hlα hlα' hlenτ hcτ hwf' hfs =>
+      simp only [BC.Ty.adt.injEq] at h0 h1
       obtain ⟨rfl, hα0, rfl⟩ := h0
       obtain ⟨-, hα1, rfl⟩ := h1
       obtain rfl := hinj hα0
@@ -189,10 +189,10 @@ theorem Value.alphaS_le_alphaAt_foldPass {Γ : BC.LftCtx} : ∀ (R : PathElems) 
     (∀ R₁ R₂ ℓ α₀ α τ_p_0 τ_p w, R = R₁ ++ .deref :: R₂ →
       Read v R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → BC.LftLe Γ α (some α₀)) →
     (∀ β ∈ Α, ∃ γ ∈ Α', BC.LftLe Γ β γ) →
-    ∀ β ∈ BC.Value.alphaS Γ Α v.toBC (PathElems.toBCS R),
+    ∀ β ∈ BC.Ty.alphaS Γ Α v.toBC (PathElems.toBCS R),
       ∃ γ ∈ Value.alphaAt Γ Α' v R, BC.LftLe Γ β γ
   | [], v, Α, Α', _, _, h => by
-      have h0 : BC.Value.alphaS Γ Α v.toBC [] = Α := by
+      have h0 : BC.Ty.alphaS Γ Α v.toBC [] = Α := by
         cases v.toBC <;> rfl
       simpa only [PathElems.toBCS, h0, Value.alphaAt] using h
   | e :: R, v, Α, Α', hs, hv, h => by
@@ -206,23 +206,23 @@ theorem Value.alphaS_le_alphaAt_foldPass {Γ : BC.LftCtx} : ∀ (R : PathElems) 
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
-              simp only [Value.toBC, PathElems.toBCS, BC.Value.alphaS, Value.alphaAt,
+              simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt,
                 List.getElem?_map, hc, Option.map_some]
               exact Value.alphaS_le_alphaAt_foldPass R hs' (hv' (by simpa [Value.childAt] using hc)) h
           | _ => exact (show False from hs).elim
       | box c =>
           cases e with
           | deref =>
-              simp only [Value.toBC, PathElems.toBCS, BC.Value.alphaS, Value.alphaAt]
+              simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt]
               exact Value.alphaS_le_alphaAt_foldPass R hs (hv' rfl) h
           | _ => exact (show False from hs).elim
       | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
           cases e with
           | deref =>
               have hα := hv [] R ℓ α₀ α τ_p_0 τ_p c rfl (.base rfl rfl)
-              simp only [Value.toBC, PathElems.toBCS, BC.Value.alphaS, Value.alphaAt,
+              simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt,
                 BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt]
-              refine Value.alphaS_le_alphaAt_foldPass R hs (hv' rfl) fun β hβ => ⟨β, ?_, .refl rfl⟩
+              refine Value.alphaS_le_alphaAt_foldPass R hs (hv' rfl) fun β hβ => ⟨β, ?_, .reflOld rfl⟩
               obtain ⟨hl, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
               obtain ⟨γ', hγ', hγγ'⟩ := h γ hγ
               exact BC.LftSet.mem_filterLe.mpr ⟨hl, .trans hle hα, γ', hγ', .trans hβγ hγγ'⟩
@@ -233,7 +233,7 @@ theorem Value.alphaS_le_alphaAt_foldPass {Γ : BC.LftCtx} : ∀ (R : PathElems) 
               cases e with
               | field i =>
                   obtain ⟨c, hc, hs'⟩ := hs
-                  simp only [Value.toBC, PathElems.toBCS, BC.Value.alphaS, Value.alphaAt,
+                  simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt,
                     List.getElem?_map, hc, Option.map_some]
                   exact Value.alphaS_le_alphaAt_foldPass R hs'
                     (hv' (by simpa [Value.childAt] using hc)) h
@@ -287,18 +287,18 @@ theorem Env.foldPass_fieldType_not_normBad {Γ : BC.LftCtx} {γs : List Lifetime
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀))
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value} {τs : List BC.Value}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {φ : Bool} (hfolds : (ηs, none) ∈ Ω.folds)
     (hK : ∀ y ∈ (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).toBC.lifetimes,
       ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y))
-    {T_d : BC.TypeDecl} {k : Nat} (hk : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) :
-    ∀ y ∈ (T_d.fieldTypes n αs τs (ηs.map some))[k].lifetimes,
+    {T_d : BC.TypeDecl} {k : Nat} (hk : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) :
+    ∀ y ∈ (T_d.fieldTypesExists n αs τs (ηs.map some))[k].lifetimes,
       ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) := by
   intro y hy
   rcases BC.TypeDecl.mem_fieldTypes_lifetimes (List.getElem?_eq_getElem hk) hy with
     hαs | hηs | ⟨v, hv, hyv⟩
   · refine hK y ?_
-    simp only [Value.toBC, BC.Value.lifetimes]
+    simp only [Value.toBC, BC.Ty.lifetimes]
     refine Finset.mem_union_left _ (List.mem_toFinset.mpr (List.mem_flatMap.mpr ?_))
     exact ⟨_, List.mem_flatMap.mpr ⟨some y, hαs, List.mem_singleton_self _⟩,
       by simp [BC.LftVar.toFree?]⟩
@@ -306,7 +306,7 @@ theorem Env.foldPass_fieldType_not_normBad {Γ : BC.LftCtx} {γs : List Lifetime
     cases he
     exact Env.foldPass_existential_not_normBad hh hhw hAr hnp haα hfolds hy'
   · refine hK y ?_
-    simp only [Value.toBC, BC.Value.lifetimes]
+    simp only [Value.toBC, BC.Ty.lifetimes]
     exact Finset.mem_union_right _ (BC.List.mem_foldl_union_lifetimes hv _ hyv)
 
 /-! ### The residue -/
@@ -322,24 +322,48 @@ def Env.FoldPassInvisibleFold (D : BC.DeclCtx) (Ω : Env) (π : BC.Path) (x : St
     (π_b : Path) : Prop :=
   π_b.pos < Ω.curFrame.bindings.length ∧ (∀ τ₀, Ω.toBC.bindings[π.pos]? ≠ some (x, τ₀)) ∧
   ∃ (Q₀ R Q : PathElems) (k₀ k : Nat) (T₀ : String) (n₀ : Nat) (αs₀ : List (Option Lifetime))
-    (θ₀ : BC.Value) (τs₀ : List BC.Value) (vs₀ : List Value) (ηs₀ : List Lifetime) (φ₀ : Bool)
-    (f₀ : Value) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ : BC.Value)
-    (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (f : Value),
+    (θ₀ : BC.Ty) (τs₀ : List BC.Ty) (vs₀ : List Value) (ηs₀ : List Lifetime) (φ₀ : Bool)
+    (f₀ : Value) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (f : Value),
     π_b.projs = Q₀ ++ .field k₀ :: (R ++ .field k :: Q) ∧
     Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀) ∧ root.VisibleAlong Q₀ ∧
     vs₀[k₀]? = some f₀ ∧ f₀.StructAlong R ∧
     Read f₀ R (.adt T n false (some (αs, θ)) τs vs ηs none φ) ∧ vs[k]? = some f ∧
     f.StructAlong Q ∧
     ∀ T_d₀, D.HasTypeDecl T₀ T_d₀ →
-      ∀ (hk₀ : k₀ < (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length),
-        ∃ (αs' : List (Option Lifetime)) (τs' : List BC.Value),
-          BC.Value.StructAt (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] (PathElems.toBCS R)
+      ∀ (hk₀ : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
+        ∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
+          BC.Ty.StructAt (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] (PathElems.toBCS R)
             (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC ∧
           ∀ T_d, D.HasTypeDecl T T_d →
-            ∀ (hk : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length),
-              ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Value),
-                BC.Value.StructAt (T_d.fieldTypes n αs' τs' (ηs.map some))[k]
+            ∀ (hk : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
+              ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+                BC.Ty.StructAt (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k]
                   (PathElems.toBCS Q) (.mutBorrow β τ'_p τ'_c)
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: on an invisible fold, the folded field
+    `vs₀[k₀]` of `K₀` reaching the relaxed header `K` along the structural path `R` crosses no
+    mutable borrow whose type in `K₀`'s declared field type is related only by
+    Subtype-MutableBorrow-Dead-Right (third outcome of `Env.pathInversion`). Verdict: UNKNOWN —
+    the Dead-Right rule lets a folded field hold a mutable borrow typed at a dead target
+    lifetime; ruling it out along a fold path needs a new argument (e.g. that the fold pass only
+    relaxes headers reachable through live borrows), or else the relax data must be obtained
+    from the Dead-Right content view instead. -/
+theorem Env.foldPassInvisible_deadRight_residue {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String} {root : Value} {Q₀ R : PathElems}
+    {k₀ : Nat} {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs₀ : List BC.Ty} {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool}
+    {T_d₀ : BC.TypeDecl} (hk₀ : k₀ < vs₀.length)
+    (hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hK₀ : Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
+    (hT₀ : D.HasTypeDecl T₀ T_d₀) (hR : vs₀[k₀].StructAlong R)
+    (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs₀[k₀].toBC
+      (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] (PathElems.toBCS R)) :
+    False := by
+  sorry
 
 /-- **#15 (b′), the invisible fold, current frame**: in the shape
     `Env.FoldPassInvisibleFold`, P-RELAX of `K`'s header to the instance `K'` of `K₀`'s field type
@@ -348,7 +372,7 @@ def Env.FoldPassInvisibleFold (D : BC.DeclCtx) (Ω : Env) (π : BC.Path) (x : St
     index; NORM at `K'`'s own index, `Value.normReadyAlong_of_normOK`).
     1. *Relax data*: `Env.pathInversion` gives `K.toBC ≤ K'.toBC` (trans-free); Subtype-Refl /
        Subtype-Adt give the variance premises (`BC.SubtypeTF.relaxData_foldPass`); `αs'`, `τs'` are
-       valid (`BC.TypeDecl.fieldTypes_allLive`, `BC.Value.StructAt.allValid_foldPass`); the field
+       valid (`BC.TypeDecl.fieldTypes_allLive`, `BC.Ty.StructAt.allValid_foldPass`); the field
        re-check is the inversion's congruence at `Refl`.
     2. *NORM after relax*: the header write keeps the reads below `K`, pinnability and the hidden
        context (`Write.read_below_foldPass`, `Write.pinnableAlong_header_foldPass`); the index at
@@ -366,9 +390,9 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
     (hAr : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a)
-    {π : BC.Path} {τ' : BC.Value} {σ : SymbolId → SymbolId} (hval : Env.FoldHval Γ γs π τ' σ Ω)
+    {π : BC.Path} {τ' : BC.Ty} {σ : SymbolicId → SymbolicId} (hval : Env.FoldHval Γ γs π τ' σ Ω)
     {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hA : A α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀) (hnv : ¬ Ω.VisiblePath π_b)
@@ -411,13 +435,14 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   obtain ⟨T_d₀, hT₀, -, -, -, -, -, -, hlen₀, -, -, -, -⟩ := id hwfK₀
   obtain ⟨T_d, hT, -, -, -, hnK, -, hc2K, -, -, -, -, hτwf⟩ := id hwfK
   simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some] at hlen₀
-  have hk₀' : k₀ < (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length := hlen₀ ▸ hk₀
+  have hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length := hlen₀ ▸ hk₀
   obtain ⟨αs', τs', hst', hτQ'⟩ := hτ T_d₀ hT₀ hk₀'
   obtain ⟨-, -, -, hinvp⟩ := Env.pathInversion hD hhw hget hwfR hbot hK₀ hT₀ hk₀ hk₀' hR hK
-  rcases hinvp with ⟨τu, hst, hsub, hc⟩ | ⟨Q₁, e, Q₂, τ₁, hQe, hst, hn⟩
-  swap
+  rcases hinvp with ⟨τu, hst, hsub, hc⟩ | ⟨Q₁, e, Q₂, τ₁, hQe, hst, hn⟩ | hdr
+  rotate_left
   · rw [hQe] at hst'
     exact absurd (hst'.prefix_structHead hst) hn
+  · exact (Env.foldPassInvisible_deadRight_residue hk₀ hk₀' hinv hget hK₀ hT₀ hR hdr).elim
   cases hst.det hst'
   simp only [Value.toBC, List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] at hsub
   set Γh := Env.hctx (hideBase Γ γs) Ω with hΓh
@@ -437,10 +462,15 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           (EnvRead.base (π := ⟨π_b.pos, Q₀ ++ .field k₀ :: R₁⟩) hl
             (hK₀.append (.fieldAdt rfl (List.getElem?_eq_getElem hk₀) rfl hr₁)))
       have hle := Value.alphaS_le_alphaAt_foldPass (Α := Value.alphaAt Γh ∅ root Q₀)
-        (Α' := Value.alphaAt Γh ∅ root Q₀) R hR hview (fun β hβ => ⟨β, hβ, .refl rfl⟩)
+        (Α' := Value.alphaAt Γh ∅ root Q₀) R hR hview (fun β hβ => ⟨β, hβ, .reflOld rfl⟩)
       refine .inr ⟨hlen, hlenτ, hcτ, hτ'wf,
         hsub.toSubtype.retarget_alpha fun β hβ => .inr (hle β hβ),
-        fun k' hk' => (hfs k' hk').toSubtype.retarget_alpha fun β hβ => .inr (hle β hβ)⟩
+        fun k' hk' => by
+          have he := BC.TypeDecl.fieldTypesExists_replicate_none T_d 0 αs τs 0
+          have he' := BC.TypeDecl.fieldTypesExists_replicate_none T_d 0 αs' τs' 0
+          simp only [List.replicate_zero] at he he'
+          simp only [List.map_nil, he, he']
+          exact (hfs k' (he ▸ hk')).toSubtype.retarget_alpha fun β hβ => .inr (hle β hβ)⟩
   -- the writes
   obtain ⟨f₀', hwP⟩ := read_write_exists hK (.adt T n false (some (αs', θ)) τs' vs ηs none φ)
   obtain ⟨out, hwK⟩ := read_write_exists hK₀
@@ -457,15 +487,14 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
     exact (Env.hctx_live_mem_iff _ Ω η).mpr
       (.inr ((EnvRead.base (π := ⟨π_b.pos, Q₀⟩) hl hK₀).hidden_subset η (by simp [Value.hidden, hη])))
-  have hτf := BC.TypeDecl.fieldTypes_allLive hD hT₀ hαs₀ hτs₀ n₀ hηs₀ (List.getElem_mem hk₀')
+  have hτf := BC.TypeDecl.fieldTypesExists_allLive hαs₀ hτs₀ n₀
+    (fun γ hγ => (hηs₀ γ hγ).valid) (List.getElem_mem hk₀')
   have hK'v := hst'.allValid_foldPass hτf
   simp only [Value.toBC, List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] at hK'v
-  obtain ⟨hα'v, hτ'v⟩ := BC.Value.AllValidLifetimes_adt.mp hK'v
-  have hlive' : ∀ a ∈ αs', BC.LftLiveOpt Γh a := by
+  obtain ⟨hα'v, hτ'v⟩ := BC.Ty.ValidLifetimes_adt.mp hK'v
+  have hlive' : ∀ a ∈ αs', BC.LftValid Γh a := by
     intro a' ha'
-    obtain ⟨b, hb, hbl⟩ := hα'v _ (List.mem_map_of_mem ha')
-    rw [BC.LftVar.ofOpt_injective_foldPass hb]
-    exact hbl
+    exact BC.LftValidV_ofOpt.mp (hα'v _ (List.mem_map_of_mem ha'))
   have hrelax : Env.RelaxStepAtDepthF D Δ (hideBase Γ γs) π_b.pos Ω (Ω.update π_b.pos out) := by
     refine ⟨x, root, out, Q₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, αs, αs',
       θ, τs, τs', vs, ηs, φ, T_d, f₀', hget, hspK₀, hK₀, hwK, hwfK₀,
@@ -476,7 +505,7 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     · intro T_d' hT' hk'
       cases hT'.unique hT₀
       have hrep := Write.toBC_replaceAt_struct R hR hK hwP
-      have hkill : Γh.kill none = Γh := BC.LftCtx.kill_eq_of_dead .empty
+      have hkill : Γh.killOpt none = Γh := BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
       rw [hkill]
       exact (hc _ _ hrep (.refl rfl)).toSubtype
   -- the relaxed environment
@@ -528,19 +557,19 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   -- NORM at `K'`'s own index
   have hα₀ : Env.FoldHidden γs Ω α₀ := hAh α₀ hA
   have haα : BC.LftLe Γh (some a) (some α₀) := hwf.toWellFormed.view_le_init (.base hl hrr)
-  have hlive : ∀ y ∈ (Γ.killSet γs.toFinset).live, ¬ BC.NormBad Γh a (some y) := by
+  have hlive : ∀ y ∈ (Γ.kill γs.toFinset).live, ¬ BC.NormBad Γh a (some y) := by
     intro y hy
     obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp hy
-    refine Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα ⟨some y, .refl rfl, ?_⟩
+    refine Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα ⟨some y, .reflOld rfl, ?_⟩
     rintro y' hy' (hγ' | hh')
     · cases hy'
       exact hyγ hγ'
     · cases hy'
       exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
-  have hroot : ∀ y ∈ root.toBC.lifetimes, y ∈ (Γ.killSet γs.toFinset).live := by
+  have hroot : ∀ y ∈ root.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live := by
     have hmem : (BC.Binder.named x, root) ∈ Ω.curFrame.bindings :=
       List.mem_of_getElem? (by rw [Env.curFrame_bindings_getElem? hcur]; exact hget)
-    exact fun y hy => BC.Value.AllValidLifetimes.live_of_mem _
+    exact fun y hy => BC.Ty.ValidLifetimes.live_of_mem _
       (hval.allValid_of_mem (Env.mem_toBC_of_mem_curFrame hmem) hnw) hy
   have hfolds₀ : (ηs₀, none) ∈ Ω.folds := EnvRead.mem_folds (π := ⟨π_b.pos, Q₀⟩) (.base hl hK₀)
   have hfoldsK : (ηs, none) ∈ Ω.folds :=
@@ -551,7 +580,7 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hupper : ∀ y ∈ (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC.lifetimes,
       ¬ BC.NormBad Γh a (some y) := fun y hy =>
     Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfolds₀ hK₀lf hk₀'
-      y (BC.Value.StructAt.lifetimes_subset hst' hy)
+      y (BC.Ty.StructAt.lifetimes_subset hst' hy)
   have hΑ : BC.NormIdxOK Γh a (Value.alphaAt Γh ∅ out (Q₀ ++ .field k₀ :: R)) := by
     rw [Value.alphaAt_append hrK₀₁]
     simp only [Value.alphaAt, List.getElem?_set_self hk₀]
@@ -572,8 +601,8 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   refine ⟨β, τ'_p, τ'_c, hstβ, fun y hy => ?_⟩
   subst hy
   refine Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfoldsK hupper hk' y ?_
-  refine BC.Value.StructAt.lifetimes_subset hstβ ?_
-  simp only [BC.Value.lifetimes]
+  refine BC.Ty.StructAt.lifetimes_subset hstβ ?_
+  simp only [BC.Ty.lifetimes]
   exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)
 
 end BorrowCheck.LLBCA

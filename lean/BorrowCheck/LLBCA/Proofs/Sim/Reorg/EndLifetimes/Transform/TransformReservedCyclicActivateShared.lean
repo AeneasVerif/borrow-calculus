@@ -15,7 +15,7 @@ open private ReturnObservation ReturnObservation.At Value.returnObservations
   from BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SymbolicOrigins
 
 private theorem Read.activationRb_not_prefix {source v : Value} {P Q : PathElems}
-    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
+    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Ty} {ts : List BC.Ty}
     (hb : Read source P (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f))
     (hr : Read source Q v) (hne : v ≠ .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f) : ¬ P <+: Q := by
   rintro ⟨S, rfl⟩
@@ -30,7 +30,7 @@ private theorem Read.activationRb_not_prefix {source v : Value} {P Q : PathElems
       | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
 
 private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β₀ : Lifetime}
-    {β_l α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
+    {β_l α_l : Option Lifetime} {p_l f_l : BC.Ty} {ts_l : List BC.Ty}
     {cut v : Value} {Q : PathElems}
     (hr : Read (if res then
       .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -55,7 +55,7 @@ section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
+  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Ty} {ts_l ts_b : List BC.Ty}
   {current cut : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true) (hcl : Env.hctx Γ Ω = Γ)
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -114,7 +114,7 @@ private theorem cyclicActivation_sharedLoan_target
 include hloan hcut hwrite in
 private theorem cyclicActivation_sharedBorrow_origin
     {π : Path} {k : LoanId} {a₀ : Lifetime}
-    {initial t : BC.Value} {b : Option Lifetime}
+    {initial t : BC.Ty} {b : Option Lifetime}
     (hr : EnvRead Ω' π (.shrBorrow k a₀ initial b t)) :
     ∃ π₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial b t) := by
   rcases hwrite.read_cases hr with ⟨hd, hs⟩ | ⟨R, hπ, hs⟩ | ⟨R, hπ, hn, old, hs, hw⟩
@@ -141,7 +141,7 @@ private theorem cyclicActivation_sharedBorrow_origin
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · exact (hw.shrBorrow_not_ancestor hn).elim
 
@@ -184,12 +184,12 @@ theorem Env.activateCyclic_wellFormed
       cases res_b with
       | false => exact ⟨hβ, hwNew.2.1, hc.symm, hpin, hseq, hwf, hwp, hwts⟩
       | true =>
-          refine ⟨.resBorrow rfl hc (BC.Value.WellFormed.latestFuture hwp hwts) hwf,
+          refine ⟨.resBorrow rfl hc (BC.Ty.WellFormed.latestFuture hwp hwts) hwf,
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
-          · exact .refl (by simp only [Value.toBC])
+          · exact .reflOld (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
-      exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
+      exact .cyclicResBorrow rfl rfl hge hm hc (.reflOld rfl)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
@@ -315,7 +315,7 @@ theorem Env.activateCyclic_wellFormed
   · intro π visible k a inner hr hu
     obtain ⟨π', inner', ht, hrel⟩ := cyclicActivation_sharedLoan_target hwf hcl hloan hborrow hcut hwrite
       hwCut hbindings hlocalCut hlocalRoot hdead hr
-    exact ⟨π', visible, a, inner', ht, .refl rfl, hrel⟩
+    exact ⟨π', visible, a, inner', ht, .refl, hrel⟩
   · intro π k a₀ initial b t hr
     obtain ⟨π₀, hs⟩ := cyclicActivation_sharedBorrow_origin hloan hcut hwrite hr
     exact ⟨π₀, b, t, hs⟩

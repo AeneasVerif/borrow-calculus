@@ -38,11 +38,11 @@ namespace BorrowCheck.LLBCA
     (`Forgettable(true, mut_loan β τ_f)`) is **not** given by the guard: it is the open question
     of `reports/bc3-w3-r41.md` §2. -/
 theorem Forgettable.resLoan_of_activation_ws {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f e : BC.Value}
-    {τs : List BC.Value} {v_c : Value} {vis : Bool} (hD : D.WellFormed)
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f e : BC.Ty}
+    {τs : List BC.Ty} {v_c : Value} {vis : Bool} (hD : D.WellFormed)
     (hs : BC.Subtype D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) v_c.toBC e)
-    (hwm : BC.Value.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
-    (hcl : (BC.Value.mutBorrow none τ_p e).Closed)
+    (hwm : BC.Ty.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
+    (hcl : (BC.Ty.mutBorrow none τ_p e).Closed)
     (hf : BC.Forgettable D Δ.toBC Γ ∅ false (.mutBorrow none τ_p e))
     (hfc : BC.Forgettable D Δ.toBC Γ (BC.LftSet.filterLe Γ α Α) true v_c.toBC →
       Forgettable D Δ Γ (BC.LftSet.filterLe Γ α Α) true v_c)
@@ -50,7 +50,7 @@ theorem Forgettable.resLoan_of_activation_ws {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     Forgettable D Δ Γ Α true (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) := by
   obtain ⟨hep, hfe⟩ := BC.Forgettable.mutBorrow_inv' hD hwm hcl hf
   have hep' : BC.Subtype D Δ.toBC Γ ∅ e τ_p := hep
-  have h1 : BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p :=
+  have h1 : BC.Subtype D Δ.toBC (Γ.killOpt α) ∅ v_c.toBC τ_p :=
     BC.Subtype.kill_filterLe (Γ₀ := Γ) (fun h => h)
       ((hs.mono (BC.Ctx.Le.kill_self Γ α)).trans
         ((hep'.mono (BC.Ctx.Le.kill_self Γ α)).mono_alpha (Finset.empty_subset _)))

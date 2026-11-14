@@ -84,23 +84,24 @@ theorem Value.EndLifetimes.forgetSourceAt_none_back {D : BC.DeclCtx} {Ξ : BC.Lf
       | false | true =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
-  | botSome =>
+  | botSome | deadMutBorrowSome | deadShrBorrowSome =>
       subst_vars
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
-  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrowNone
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-    | botNone | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
+    | botNone | tuple | mutBorrow | deadMutBorrowNone | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
       subst_vars; cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
 
 theorem Value.EndLifetimes.hardInitLfts_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {v v' : Value} (h : v.EndLifetimes D Ξ v') : v'.hardInitLfts = v.hardInitLfts := by
   cases h with
-  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow | deadMutBorrow
-    | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrowNone
+    | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
+    | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
+    | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | adt | cons | fnPtr | ifThenElse =>
     subst_vars
     simp [Value.hardInitLfts]
 
@@ -108,10 +109,11 @@ theorem Value.EndLifetimes.isContentContainer_back {D : BC.DeclCtx} {Ξ : BC.Lft
     {v v' : Value} (h : v.EndLifetimes D Ξ v') (hc : v'.IsContentContainer) :
     v.IsContentContainer := by
   cases h with
-  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow | deadMutBorrow
-    | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
+  | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrowNone
+    | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
+    | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
+    | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+    | adt | cons | fnPtr | ifThenElse =>
     subst_vars
     simp_all [Value.IsContentContainer]
 
@@ -179,8 +181,14 @@ theorem Value.dropDeadHidden_forgetSourceAt_back {v : Value}
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
             simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none | some =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+            simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
     | fnPtr | ifThenElse =>
       cases e with

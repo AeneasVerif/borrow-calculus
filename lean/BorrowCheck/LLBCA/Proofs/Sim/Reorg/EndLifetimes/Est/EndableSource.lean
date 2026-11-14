@@ -18,12 +18,12 @@ moved to a new position. It is closed downward under subtyping, and descends int
 its `EndSrc` part descends into box contents, tuple components and mutable-borrow currents
 (`EndableSource.descend`). -/
 
-theorem EndableSource.of_endSrc {Α : BC.LftSet} {τ : BC.Value}
+theorem EndableSource.of_endSrc {Α : BC.LftSet} {τ : BC.Ty}
     (h : BC.EndSrc D Δ.toBC Γ τ) : EndableSource D Δ Γ Α τ :=
   .inl (h.at Α)
 
 /-- The two forms of an endable source. -/
-theorem EndableSource.endSrc_or_inst {Α : BC.LftSet} {τ : BC.Value}
+theorem EndableSource.endSrc_or_inst {Α : BC.LftSet} {τ : BC.Ty}
     (h : EndableSource D Δ Γ Α τ) :
     BC.EndSrc D Δ.toBC Γ τ ∨
       ∃ Α' τ', BC.Subtype D Δ.toBC Γ Α' τ τ' ∧ InstForgettable D Δ Γ τ' := by
@@ -32,14 +32,14 @@ theorem EndableSource.endSrc_or_inst {Α : BC.LftSet} {τ : BC.Value}
   · exact .inr hi
 
 /-- **`endable_source` does not depend on the enclosing shared-loan index.** -/
-theorem EndableSource.change_alpha {Α Α' : BC.LftSet} {τ : BC.Value}
+theorem EndableSource.change_alpha {Α Α' : BC.LftSet} {τ : BC.Ty}
     (h : EndableSource D Δ Γ Α τ) : EndableSource D Δ Γ Α' τ := by
   rcases h.endSrc_or_inst with hs | hi
   · exact .of_endSrc hs
   · exact .inr hi
 
 /-- `endable_source` is closed downward under subtyping. -/
-theorem EndableSource.of_subtype {Α Α₁ : BC.LftSet} {σ τ : BC.Value}
+theorem EndableSource.of_subtype {Α Α₁ : BC.LftSet} {σ τ : BC.Ty}
     (hsub : BC.Subtype D Δ.toBC Γ Α₁ σ τ) (h : EndableSource D Δ Γ Α τ) :
     EndableSource D Δ Γ Α σ := by
   rcases h.endSrc_or_inst with hs | ⟨Α', τ', h', hi⟩
@@ -49,19 +49,19 @@ theorem EndableSource.of_subtype {Α Α₁ : BC.LftSet} {σ τ : BC.Value}
 
 /-- **`EndableSource.mutLoan_content`** (v17.4 §R4.4). The loan's lifetime need not be dead: the
     content is below the loan (`Subtype-MutableLoan-Right`). -/
-theorem EndableSource.mutLoan_content {Α : BC.LftSet} {γ : Option Lifetime} {τ : BC.Value}
+theorem EndableSource.mutLoan_content {Α : BC.LftSet} {γ : Option Lifetime} {τ : BC.Ty}
     (h : EndableSource D Δ Γ Α (.mutLoan γ τ)) : EndableSource D Δ Γ Α τ :=
-  h.of_subtype (Α₁ := ∅) (.mutLoanRight rfl rfl (.refl rfl))
+  h.of_subtype (Α₁ := ∅) (.mutLoanRightOld rfl rfl (.reflOld rfl))
 
 /-- The content of a shared loan, at any index (`Subtype-SharedLoan-Right`). -/
-theorem EndableSource.shrLoan_content {Α Α' : BC.LftSet} {γ : Option Lifetime} {τ : BC.Value}
+theorem EndableSource.shrLoan_content {Α Α' : BC.LftSet} {γ : Option Lifetime} {τ : BC.Ty}
     (h : EndableSource D Δ Γ Α (.shrLoan γ τ)) : EndableSource D Δ Γ Α' τ :=
-  (h.of_subtype (Α₁ := ∅) (.shrLoanRight rfl rfl (.refl rfl))).change_alpha
+  (h.of_subtype (Α₁ := ∅) (.shrLoanRightOld rfl rfl (.reflOld rfl))).change_alpha
 
 /-- **`EndableSource.descend`** (v17.4 §R4.4), for the `EndSrc` form: along box contents, tuple
     components, mutable-borrow currents and loan contents, at any index. -/
-theorem EndableSource.descend {Α : BC.LftSet} {τ τ₀ : BC.Value} (hD : D.WellFormed)
-    (hp : Relation.ReflTransGen BC.Value.SrcChild τ τ₀) (hw : τ.WellFormed D Δ.toBC)
+theorem EndableSource.descend {Α : BC.LftSet} {τ τ₀ : BC.Ty} (hD : D.WellFormed)
+    (hp : Relation.ReflTransGen BC.Ty.SrcChild τ τ₀) (hw : τ.WellFormed D Δ.toBC)
     (h : BC.EndSrc D Δ.toBC Γ τ) : EndableSource D Δ Γ Α τ₀ :=
   .of_endSrc (h.descend hD hp hw)
 

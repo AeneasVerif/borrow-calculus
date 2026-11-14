@@ -25,30 +25,30 @@ existential-free fold into a constructed ADT ("conversion").
 
 /-- No fold of `v` is constructed in `v'`. -/
 def Value.NoConversion (v v' : Value) : Prop :=
-  ∀ (P : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∀ (P : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
-    (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+    (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
     (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime) (φ' : Bool),
     Read v P (.adt T n false αs τs vs ηs ζ φ) → Read v' P (.adt T' n' true αs' τs' vs' ηs' ζ' φ') →
     False
 
 theorem Value.WellFormed.adt_true_flags {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {αs : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : (Value.adt T n true αs τs vs ηs ζ φ).WellFormed D Δ Γ Α ad) :
     ηs = [] ∧ ζ = none ∧ φ = false := by
   obtain ⟨T_d, -, -, -, -, -, hcons, -⟩ := h
   exact hcons rfl
 
 theorem Read.adt_field {root : Value} {Q : PathElems} {T : String} {n : Nat} {q : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} {c : Value}
     (hr : Read root Q (.adt T n q αs τs vs ηs ζ φ)) (hk : vs[k]? = some c) :
     Read root (Q ++ [.field k]) c :=
   hr.append (Read.cons_iff.mpr ⟨c, hk, .base rfl rfl⟩)
 
 theorem Read.adt_field_inv {root d : Value} {Q : PathElems} {T : String} {n : Nat} {q : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat}
     (hr : Read root Q (.adt T n q αs τs vs ηs ζ φ)) (hd : Read root (Q ++ [.field k]) d) :
     vs[k]? = some d := by
@@ -98,7 +98,7 @@ theorem CyclicRepr.pmbAnchorsHidden (hD : D.WellFormed) (hrel : CyclicRepr D Δ 
 /-- A mutable borrow of `v'` is one of `v` with the same metadata and a larger current view. -/
 theorem CyclicRepr.mb_back (hD : D.WellFormed) (hrel : CyclicRepr D Δ K v v')
     (hob : CyclicRepr.OrdinaryBases D Δ K v v') (hwv : v.WeakWellFormed D Δ)
-    {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (h : Read v' Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     ∃ w, Read v Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ CyclicRepr D Δ K w w' ∧
       ∀ Α, BC.Subtype D Δ.toBC K Α w'.toBC w.toBC := by
@@ -124,7 +124,7 @@ theorem CyclicRepr.visibleAlongUpToFolded (hrel : CyclicRepr D Δ K v v') {P : P
 
 /-- Without conversion, a fold of `v` is a fold of `v'` with the same metadata. -/
 theorem CyclicRepr.fold_fwd (hrel : CyclicRepr D Δ K v v') (hnc : Value.NoConversion v v')
-    {Q : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : Read v Q (.adt T n false αs τs vs ηs ζ φ)) :
     ∃ ds, Read v' Q (.adt T n false αs τs ds ηs ζ φ) ∧ CyclicReprList D Δ K vs ds := by
@@ -141,7 +141,7 @@ theorem CyclicRepr.fold_fwd (hrel : CyclicRepr D Δ K v v') (hnc : Value.NoConve
 
 /-- A fold of `v'` is a fold of `v` with the same metadata. -/
 theorem CyclicRepr.fold_back (hrel : CyclicRepr D Δ K v v')
-    {Q : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty}
     {ds : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : Read v' Q (.adt T n false αs τs ds ηs ζ φ)) :
     ∃ cs, Read v Q (.adt T n false αs τs cs ηs ζ φ) ∧ CyclicReprList D Δ K cs ds := by
@@ -179,8 +179,8 @@ theorem CyclicRepr.insideFoldedHiding_fwd (hrel : CyclicRepr D Δ K v v')
 
 /-- Without conversion, a header of `v` at a mutable borrow of `v'` gives a header of `v'`. -/
 theorem CyclicRepr.headerAt_fwd (hrel : CyclicRepr D Δ K v v')
-    (hnc : Value.NoConversion v v') {Q : PathElems} {β : Option Lifetime} {P C : BC.Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    (hnc : Value.NoConversion v v') {Q : PathElems} {β : Option Lifetime} {P C : BC.Ty}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hmb : Read v' Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) (h : v.HeaderAt D Q β P C) :
     ∃ β' P' C', v'.HeaderAt D Q β' P' C' := by
   cases h with
@@ -198,18 +198,18 @@ theorem CyclicRepr.headerAt_fwd (hrel : CyclicRepr D Δ K v v')
 theorem CyclicRepr.headerAt_back (hD : D.WellFormed) (hrel : CyclicRepr D Δ K v v')
     (hob : CyclicRepr.OrdinaryBases D Δ K v v') {Γw : LftCtx} {Α₀ : BC.LftSet} {ad : Bool}
     (hwfv : v.WellFormed D Δ Γw Α₀ ad) (hnc : Value.NoConversion v v')
-    {Q : PathElems} {β : Option Lifetime} {P C' : BC.Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {Q : PathElems} {β : Option Lifetime} {P C' : BC.Ty}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hmb : Read v' Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) (h : v'.HeaderAt D Q β P C') :
     ∃ C, v.HeaderAt D Q β P C ∧ ∀ Α, BC.Subtype D Δ.toBC K Α C' C := by
   cases h with
   | visible hv hrd he =>
       obtain rfl := Read.det hrd hmb
       obtain ⟨w, hr, -, hsub⟩ := hrel.mb_back hD hob (hwfv.weak hD) hmb
-      simp only [Value.toBC, BC.Value.mutBorrow.injEq] at he
+      simp only [Value.toBC, BC.Ty.mutBorrow.injEq] at he
       obtain ⟨hβ, hP, hC⟩ := he
       refine ⟨w.toBC, .visible (hrel.visibleAlong_back_nc hD hnc ⟨_, _, hwfv⟩ hv) hr
-        (by simp only [Value.toBC, BC.Value.mutBorrow.injEq]; exact ⟨hβ, hP, trivial⟩), ?_⟩
+        (by simp only [Value.toBC, BC.Ty.mutBorrow.injEq]; exact ⟨hβ, hP, trivial⟩), ?_⟩
       rw [← hC]
       exact hsub
   | @folded Q_f k R T n αs θ₀ τs ds ηs φ d T_d τf hprojs hvf hrf hk hvR hd hτf hst =>
@@ -222,7 +222,7 @@ theorem CyclicRepr.headerAt_back (hD : D.WellFormed) (hrel : CyclicRepr D Δ K v
             (hc.append h₁) ((Read.adt_field hrf hk).append h₂)
       exact ⟨C', .folded hprojs (hrel.visibleAlongUpToFolded_back hvf) hrf₀ hk₀
         (hcd.visibleAlong_back_nc hD hnc' ⟨_, _, hwc⟩ hvR) hd hτf hst,
-        fun _ => BC.SubtypeM.refl rfl⟩
+        fun _ => BC.SubtypeM.reflOld rfl⟩
 
 end Cyclic
 

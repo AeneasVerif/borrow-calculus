@@ -73,7 +73,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
       subst hv
       cases w with
       | deadMutBorrow =>
-          obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
           exact .deadMutBorrow rfl hs
       | _ => simp [CyclicRepr] at h
   | mutLoan hv hbc =>
@@ -83,7 +83,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
       | mutLoan =>
           obtain ⟨rfl, rfl, rfl, rfl, rfl, -, -, hx⟩ := h
           exact .mutLoan rfl (BC.Forgettable.of_subtypeRecCS
-            (BC.Subtype.mono hle (.mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
+            (BC.Subtype.mono hle (.mutLoan (α := some _) (β := some _) rfl rfl (.reflOld rfl)
               hx.of_empty_alpha)) hbc)
       | _ => simp [CyclicRepr] at h
   | cyclicMutLoan hv hbc =>
@@ -93,7 +93,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
       | cyclicMutLoan =>
           obtain ⟨rfl, rfl, rfl, rfl, -, -⟩ := h
           exact .cyclicMutLoan rfl (BC.Forgettable.of_subtypeRecCS
-            (BC.Subtype.mono hle (.mutLoan rfl rfl (.refl rfl) hb.root_cml.of_empty_alpha)) hbc)
+            (BC.Subtype.mono hle (.mutLoan rfl rfl (.reflOld rfl) hb.root_cml.of_empty_alpha)) hbc)
       | _ => simp [CyclicRepr] at h
   | cyclicMutBorrow hv hs _ ih =>
       intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive _
@@ -130,7 +130,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
             (Read.virtualMutLoan rfl rfl (.base rfl rfl)) hb hv' hw hwv hHL
           simp only [Value.alphaAt] at hv'' hw'
           exact .virtualMutLoan rfl (BC.Forgettable.of_subtypeRecCS
-              (BC.Subtype.mono hle (.mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
+              (BC.Subtype.mono hle (.mutLoan (α := some _) (β := some _) rfl rfl (.reflOld rfl)
               hx.of_empty_alpha)) hbc)
             (ih hc hb' hv'' hw' hwv' hHL' hle hfr hlive hcov)
       | _ => simp [CyclicRepr] at h
@@ -179,9 +179,9 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
             · rw [if_pos hvt] at hb
               rcases Finset.mem_insert.mp hb with rfl | hb
               · exact hallow hvt
-              · exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.refl rfl⟩)
+              · exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.reflOld rfl⟩)
             · rw [if_neg hvt] at hb
-              exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.refl rfl⟩)
+              exact Or.inr (Or.inr ⟨b, hb, BC.LftLe.reflOld rfl⟩)
       | _ => simp [CyclicRepr] at h
   | shrBorrow hv =>
       intro w _ _ h _ _ _ _ _ _ _ _ _
@@ -204,7 +204,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
           simp only [Prod.mk.injEq] at heq
           obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
           exact .resBorrow rfl (BC.Forgettable.of_subtypeRecCS (BC.Subtype.mono hle
-            (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb.root_rb.of_empty_alpha)) hbc)
+            (.mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl) hb.root_rb.of_empty_alpha)) hbc)
       | _ => simp [CyclicRepr] at h
   | activatedResBorrow hv hbc _ ih =>
       intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive hcov
@@ -219,7 +219,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
             (Read.activatedResBorrow rfl rfl (.base rfl rfl)) hb hv' hw hwv hHL
           simp only [Value.alphaAt] at hv'' hw'
           exact .activatedResBorrow rfl (BC.Forgettable.of_subtypeRecCS (BC.Subtype.mono hle
-              (.resBorrow rfl rfl (.refl rfl) (.refl rfl) hp.of_empty_alpha (.refl rfl))) hbc)
+              (.resBorrow rfl rfl (.reflOld rfl) (.reflOld rfl) hp.of_empty_alpha (.reflOld rfl))) hbc)
             (ih hc hb' hv'' hw' hwv' hHL' hle hfr hlive hcov)
       | _ => simp [CyclicRepr] at h
   | cyclicResBorrow hv hbc =>
@@ -231,7 +231,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
           simp only [Prod.mk.injEq] at heq
           obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
           exact .cyclicResBorrow rfl (BC.Forgettable.of_subtypeRecCS (BC.Subtype.mono hle
-            (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb.root_crb.of_empty_alpha)) hbc)
+            (.mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl) hb.root_crb.of_empty_alpha)) hbc)
       | _ => simp [CyclicRepr] at h
   | resLoan hv hs _ hbc ih =>
       intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive _
@@ -250,7 +250,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
               (BC.Subtype.mono hle hcs)) hs)
             (ih hc hb' hv'' hw' hwv' hHL' hle hfr hlive (fun _ _ => Or.inl rfl))
             (BC.Forgettable.of_subtypeRecCS (BC.Subtype.mono hle
-              (.mutLoan rfl rfl (.refl rfl) hx.of_empty_alpha)) hbc)
+              (.mutLoan rfl rfl (.reflOld rfl) hx.of_empty_alpha)) hbc)
       | _ => simp [CyclicRepr] at h
   | activatedResLoan hv hs _ ih =>
       intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive hcov
@@ -275,7 +275,7 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
           simp only [Prod.mk.injEq] at heq
           obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
           exact .cyclicResLoan rfl (BC.Forgettable.of_subtypeRecCS (BC.Subtype.mono hle
-            (.mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl)
+            (.mutLoan (α := some _) (β := some _) rfl rfl (.reflOld rfl)
               hx.of_empty_alpha)) hbc)
       | _ => simp [CyclicRepr] at h
   | box hv _ ih =>

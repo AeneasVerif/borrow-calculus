@@ -28,7 +28,7 @@ theorem Value.EraseRel.symm {c c' : Value} (h : c.EraseRel c') : c'.EraseRel c :
 
 /-- The values with the erasure of a folded value are folded values with the same fields. -/
 theorem Value.eq_adt_of_eraseTypes {u : Value} {T : String} {n : Nat} {αs : Option AdtHeader}
-    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (h : u.eraseTypes = (Value.adt T n false αs τs υs ηs ζ φ).eraseTypes) :
     ∃ τs₀, u = .adt T n false αs τs₀ υs ηs ζ φ := by
   cases u with
@@ -40,6 +40,14 @@ theorem Value.eq_adt_of_eraseTypes {u : Value} {T : String} {n : Nat} {αs : Opt
           obtain ⟨rfl, rfl, -, rfl, -, rfl, rfl, rfl, rfl⟩ := h
           exact ⟨τs₀, rfl⟩
   | bot o =>
+      cases o with
+      | none => simp [Value.eraseTypes] at h
+      | some => simp [Value.eraseTypes] at h
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.eraseTypes] at h
+      | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow _ _ _ o =>
       cases o with
       | none => simp [Value.eraseTypes] at h
       | some => simp [Value.eraseTypes] at h
@@ -74,6 +82,14 @@ theorem Value.eraseTag_eraseTypes (x : Value) : x.eraseTypes.eraseTag = x.eraseT
       | true => rfl
       | false => rfl
   | bot o =>
+      cases o with
+      | none => rfl
+      | some => rfl
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => rfl
+      | some => rfl
+  | deadShrBorrow _ _ _ o =>
       cases o with
       | none => rfl
       | some => rfl
@@ -211,6 +227,36 @@ theorem Value.childAt_of_eraseTypes {v w : Value} (h : v.eraseTypes = w.eraseTyp
                       simpa [Value.eraseTypes, Value.childAt] using
                         congrArg (fun x => x.childAt .bot) h
               | _ => simp [Value.eraseTag] at ht
+      | deadMutBorrow _ _ _ _ _ o₁ =>
+          cases o₁ with
+          | none => simp [Value.childAt] at hc
+          | some c₁ =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              cases v with
+              | deadMutBorrow _ _ _ _ _ o₀ =>
+                  cases o₀ with
+                  | none => simp [Value.eraseTypes] at h
+                  | some c₀ =>
+                      refine ⟨c₀, rfl, .inr ?_⟩
+                      simpa [Value.eraseTypes, Value.childAt] using
+                        congrArg (fun x => x.childAt .bot) h
+              | _ => simp [Value.eraseTag] at ht
+      | deadShrBorrow _ _ _ o₁ =>
+          cases o₁ with
+          | none => simp [Value.childAt] at hc
+          | some c₁ =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              cases v with
+              | deadShrBorrow _ _ _ o₀ =>
+                  cases o₀ with
+                  | none => simp [Value.eraseTypes] at h
+                  | some c₀ =>
+                      refine ⟨c₀, rfl, .inr ?_⟩
+                      simpa [Value.eraseTypes, Value.childAt] using
+                        congrArg (fun x => x.childAt .bot) h
+              | _ => simp [Value.eraseTag] at ht
       | _ => simp [Value.childAt] at hc
   | field i =>
       cases w with
@@ -278,7 +324,7 @@ theorem Value.read_of_eraseTypes {P : PathElems} :
 theorem Value.FoldFieldsKeptV.of_eraseTypes {v w : Value} (h : w.eraseTypes = v.eraseTypes) :
     v.FoldFieldsKeptV w := by
   have hfold : ∀ {x y : Value}, x.EraseRel y → ∀ {Q : PathElems} {T : String} {n : Nat}
-      {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime}
+      {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime}
       {ζ : Option Lifetime} {φ : Bool}, Read y Q (.adt T n false αs τs υs ηs ζ φ) →
       ∃ τs₀, Read x Q (.adt T n false αs τs₀ υs ηs ζ φ) := by
     intro x y hxy Q T n αs τs υs ηs ζ φ hr

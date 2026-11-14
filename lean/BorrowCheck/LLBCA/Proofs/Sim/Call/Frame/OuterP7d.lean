@@ -59,7 +59,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hP37b : ∀ P x, t.Crossed P → Read c P x → c.ForgetFreeAlong P →
       ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
     (hres : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       ¬ (Ω.update i out).VisiblePath π' →
       (α₀ ∈ (Ω.update i out).hidden.toFinset \ Env.prot Γ (Ω.update i out) ∨
@@ -70,14 +70,14 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (α = none ∨ (Ω.update i out).InsideFoldedNotHiding π' α₀ →
           HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) ∧
         (α ≠ none →
-          HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some α₀)) ∅ w' τ_p))
-    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+          HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some α₀)) ∅ w' τ_p))
+    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
       ¬ (Ω.update i out).VisiblePath π' → (Ω.update i out).OutsideCurFrame π' →
       α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
-      HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p)
-    (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+      HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)
+    (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       π'.pos ∈ ({i} : Finset Nat) →
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
       ¬ (Ω.update i out).InsideFoldedHidingChain π' α₀ → (Ω.update i out).OutsideCurFrame π' →

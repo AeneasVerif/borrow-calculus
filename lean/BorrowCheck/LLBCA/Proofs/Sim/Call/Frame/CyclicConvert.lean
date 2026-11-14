@@ -51,7 +51,7 @@ variable {Δ : TyVarCtx}
     the target borrow is inside no folded value not hiding a lifetime. -/
 theorem EnvWrite.cyclicConvert_back {G : BC.LftCtx} {E E' : Env} {π : Path}
     {o v_c v'_c lo ln : Value} {L : PathElems} {ℓc : LoanId} {Αc : BC.LftSet}
-    {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hr : EnvRead E π o) (hw : EnvWrite E π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) E')
     (hnv : E.OutsideCurFrame π → ∀ S, ¬ E.VisiblePath (π ++ (PathElem.deref :: S))) (ho : o.childAt .deref = some v_c)
     (hoadt : ∀ T n cons h τs υs ηs ζ φ, o ≠ .adt T n cons h τs υs ηs ζ φ)
@@ -59,7 +59,7 @@ theorem EnvWrite.cyclicConvert_back {G : BC.LftCtx} {E E' : Env} {π : Path}
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α ln.toBC lo.toBC)
-    {S : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Value}
+    {S : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty}
     {w : Value} (hx : EnvRead E' (π ++ S) (.mutBorrow ℓ a₀ a p₀ p w)) :
     ∃ S₁ w₀, EnvRead E (π ++ (PathElem.deref :: S₁)) (.mutBorrow ℓ a₀ a p₀ p w₀) ∧
       (E'.OutsideCurFrame (π ++ S) → ¬ E.VisiblePath (π ++ (PathElem.deref :: S₁)) ∧
@@ -110,7 +110,7 @@ theorem EnvWrite.cyclicConvert_back {G : BC.LftCtx} {E E' : Env} {π : Path}
 theorem Env.CallerKillStepsBelow.of_cyclicConvert {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {E E' : Env} {π : Path}
     {o v_c v'_c lo ln : Value} {L : PathElems} {ℓc : LoanId} {Αc : BC.LftSet}
-    {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hpre : Env.KillStepsOutside D Δ Γ F X E)
     (hr : EnvRead E π o) (hw : EnvWrite E π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) E')
     (hnv : E.OutsideCurFrame π → ∀ S, ¬ E.VisiblePath (π ++ (PathElem.deref :: S))) (ho : o.childAt .deref = some v_c)
@@ -138,7 +138,7 @@ theorem Env.CallerKillStepsBelow.of_cyclicConvert {Γ : BC.LftCtx} {F : Finset L
 theorem Env.CallerKillStepsVBelow.of_cyclicConvert {P : Lifetime → Lifetime → Prop}
     {Θ : BC.LftCtx} {E E' : Env} {π : Path}
     {o v_c v'_c lo ln : Value} {L : PathElems} {ℓc : LoanId} {Αc : BC.LftSet}
-    {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hpre : Env.CallerKillStepsV D Δ P Θ E)
     (hr : EnvRead E π o) (hw : EnvWrite E π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) E')
     (hnv : E.OutsideCurFrame π → ∀ S, ¬ E.VisiblePath (π ++ (PathElem.deref :: S))) (ho : o.childAt .deref = some v_c)
@@ -160,7 +160,7 @@ theorem Env.CallerKillStepsVBelow.of_cyclicConvert {P : Lifetime → Lifetime �
     source's (`Env.CallerKillStepsBelow.of_cyclicConvert`). -/
 theorem Env.KillStepsCarry.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {o v_c v'_c lo ln : Value} {L₀ : PathElems} {ℓc : LoanId}
-    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hr : EnvRead Ω π o) (hw : EnvWrite Ω π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) Ω')
     (hsubW : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α
       (Value.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c).toBC o.toBC)
@@ -185,7 +185,7 @@ theorem Env.KillStepsCarry.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ : 
     the current one (`Env.CallerKillStepsVBelow.of_cyclicConvert`). -/
 theorem Env.KillStepsCarryV.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {o v_c v'_c lo ln : Value} {L₀ : PathElems} {ℓc : LoanId}
-    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Value}
+    {Αc : BC.LftSet} {β : Option Lifetime} {τ₀ τ₁ τ₂ τ₃ : BC.Ty}
     (hr : EnvRead Ω π o) (hw : EnvWrite Ω π (.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c) Ω')
     (hsubW : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α
       (Value.cyclicMutBorrow ℓc Αc β τ₀ τ₁ τ₂ τ₃ v'_c).toBC o.toBC)

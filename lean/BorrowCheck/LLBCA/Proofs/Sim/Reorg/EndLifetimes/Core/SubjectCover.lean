@@ -25,23 +25,23 @@ namespace BorrowCheck.LLBCA
 
 /-- Proof-only (round 51, E3): **the subject at `π` in `u` is covered in `Θ`**: a node `c` read at a
     prefix `P₁` of its path has a BC view forgettable in `Θ`, well formed, and showing every node
-    read below it at the rest `P₂` of the path (`BC.Value.ForgetAt`, structural steps and loan
+    read below it at the rest `P₂` of the path (`BC.Ty.ForgetAt`, structural steps and loan
     contents). -/
 def Env.SubjectCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) (u : Env) (π : Path) :
     Prop :=
   ∃ (P₁ P₂ : PathElems) (c : Value) (Α : BC.LftSet) (inside : Bool),
     π.projs = P₁ ++ P₂ ∧ EnvRead u ⟨π.pos, P₁⟩ c ∧
     BC.Forgettable D Δ.toBC Θ Α inside c.toBC ∧ c.toBC.WellFormed D Δ.toBC ∧
-    ∀ m, Read c P₂ m → BC.Value.ForgetAt c.toBC m.toBC
+    ∀ m, Read c P₂ m → BC.Ty.ForgetAt c.toBC m.toBC
 
 /-- **The kill-form of a covered subject** (E3's leaf): the cover's kill-step at the subject's
     view (`Env.landedKillForm_of_forgettable`), in every context at least as dead as `Θ`; for a
     view `∅` this is the live form. -/
 theorem Env.SubjectCovered.killForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ Ξ : BC.LftCtx} {u : Env}
     {π : Path} (hD : D.WellFormed) (h : Env.SubjectCovered D Δ Θ u π) {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hle : BC.Ctx.Le Θ Ξ) :
-    HasType D Δ (Ξ.kill α) ∅ w τ_p := by
+    HasType D Δ (Ξ.killOpt α) ∅ w τ_p := by
   obtain ⟨P₁, P₂, c, Α, inside, hπ, hc, hf, hwf, hat⟩ := h
   obtain ⟨p, Q⟩ := π
   change Q = P₁ ++ P₂ at hπ
@@ -85,8 +85,8 @@ theorem ReorgEnd.Checked.coveredKillForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Θ
       Env.CoveredRun D Δ Θ Cls s → Env.CoveredRun D Δ Θ Cls t)
     {s u : Env} (hs : ReorgEnd.Checked D Δ Ξ s u) (h0 : Env.CoveredRun D Δ Θ Cls s)
     {π : Path} (hcls : Cls u π) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hle : BC.Ctx.Le Θ Ξ') : HasType D Δ (Ξ'.kill α) ∅ w τ_p :=
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hle : BC.Ctx.Le Θ Ξ') : HasType D Δ (Ξ'.killOpt α) ∅ w τ_p :=
   ((ReorgEnd.Checked.coveredRun hstep hs h0) π hcls).killForm hD hr hle
 
 /-- Proof-only (round 51): **the subject at `π` is shown by a node of `outer_revealed_covered`**:

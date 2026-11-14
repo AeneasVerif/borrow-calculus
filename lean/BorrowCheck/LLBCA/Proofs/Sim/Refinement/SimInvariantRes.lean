@@ -51,7 +51,7 @@ theorem Write.resKept_of_kept {root out old new : Value} {P : PathElems}
 /-- A write strictly below an ADT value keeps its header. -/
 theorem Write.adt_header_cons {x nv x' : Value} {e : PathElem} {S : PathElems}
     (h : Write x (e :: S) nv x') {T : String} {n : Nat} {c : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hx' : x' = .adt T n c αs τs υs ηs ζ φ) :
     ∃ υs₀, x = .adt T n c αs τs υs₀ ηs ζ φ := by
   cases h with
@@ -63,6 +63,7 @@ theorem Write.adt_header_cons {x nv x' : Value} {e : PathElem} {S : PathElems}
   | base hp _ => cases hp
   | var _ _ ho _ | derefBox _ _ ho _ | derefMutBorrow _ _ ho _ | cyclicMutBorrow _ _ ho _
   | pinnedMutBorrow _ _ ho _ | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _
+  | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | shrLoan _ _ ho _ | activatedResBorrow _ _ ho _ | resLoan _ _ ho _
   | activatedResLoan _ _ ho _ | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _
   | ifThenElse _ _ ho _ =>
@@ -135,7 +136,7 @@ theorem Env.OuterProtForms.form_of_keptFrom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     {Ω Ω' : Env} (hop : Env.OuterProtForms D Δ Γ Ω) (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
     (hA : Ω'.anchors = Ω.anchors) (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω'))
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {π' : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hex : ¬ Ω'.InsideFoldedHidingChain π' α₀) (ho : Ω'.OutsideCurFrame π')
     (hh : α₀ ∈ Ω'.hidden.toFinset) (hp : α₀ ∈ Env.prot Γ Ω')
     (hfz : α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω')
@@ -201,7 +202,7 @@ theorem RetargetedBindings.outerProtForms_of_residualOn {D : BC.DeclCtx} {Δ : T
     (hop : Env.OuterProtForms D Δ Γ Ω) (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (S : Finset Nat) (hrest : ∀ j ∉ S, Ω'.bindings[j]? = Ω.bindings[j]?)
-    (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+    (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       π'.pos ∈ S → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
       ¬ Ω'.InsideFoldedHidingChain π' α₀ → Ω'.OutsideCurFrame π' → ¬ Ω'.VisiblePath π' →
       α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
@@ -244,7 +245,7 @@ theorem RetargetedBindings.simInvariant_of_sim_resPre (hD : D.WellFormed)
       Ω.bindings Ω'.bindings)
     (hres : BindingsResKept Ω.bindings Ω'.bindings)
     (hrk : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
@@ -252,10 +253,10 @@ theorem RetargetedBindings.simInvariant_of_sim_resPre (hD : D.WellFormed)
         (¬ Ω'.InsideFoldedHidingChain π' α₀) →
         (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
             HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
       (∀ a, α = some a → Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
         (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-        HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p)) :
+        HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)) :
     Env.SimInvariant.PreFlip D Δ Γ [] Ω' ∧
       Env.VarPayloadsFrozen Γ (Env.consAnonList [] Ω') ∧
       Env.SimKitB D Δ Γ (Env.consAnonList [] Ω') := by
@@ -322,7 +323,7 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreONoP3 (hD : D.WellFormed)
       Ω.bindings Ω'.bindings)
     (hres : BindingsResKept Ω.bindings Ω'.bindings)
     (hrk : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
@@ -330,10 +331,10 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreONoP3 (hD : D.WellFormed)
         (¬ Ω'.InsideFoldedHidingChain π' α₀) →
         (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
             HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
       (∀ a, α = some a → Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
         (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-        HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p))
+        HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p))
     (hdo : Env.OuterProtForms D Δ Γ Ω') :
     Env.SimInvariantNoP3 D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc
@@ -359,7 +360,7 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
       Ω.bindings Ω'.bindings)
     (hres : BindingsResKept Ω.bindings Ω'.bindings)
     (hrk : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
       Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
       ((α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' ∨
@@ -367,10 +368,10 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
         (¬ Ω'.InsideFoldedHidingChain π' α₀) →
         (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
             HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').kill (some α₀)) ∅ w' τ_p)) ∧
+          (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
       (∀ a, α = some a → Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
         (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-        HasType D Δ ((Env.hctx Γ Ω').kill (some a)) ∅ w' τ_p))
+        HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p))
     (hdo : Env.OuterProtForms D Δ Γ Ω')
     (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
       Env.CoreSimInvariant.p3FieldsTODO)

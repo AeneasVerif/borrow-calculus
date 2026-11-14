@@ -127,8 +127,8 @@ crate BorrowCheck.Tests.Borrowck.Issue17263 begin
     x = Box::new(move _2);
     _x0 = &mut _2;
     _u1 = storage_dead::<'static, '_x0, Foo>(move _x0);
-    _6 = &mut (*x).0;
-    _7 = &mut (*x).1;
+    _6 = &mut (*x as Foo).0;
+    _7 = &mut (*x as Foo).1;
     _5 = (move _6, move _7);
     _x2 = &mut _7;
     _u1 = storage_dead::<'static, '_x2, &'_8 mut isize>(move _x2);
@@ -142,8 +142,8 @@ crate BorrowCheck.Tests.Borrowck.Issue17263 begin
     foo = Box::new(move _9);
     _x5 = &mut _9;
     _u1 = storage_dead::<'static, '_x5, Foo>(move _x5);
-    _13 = &mut (*foo).0;
-    _14 = &(*foo).1;
+    _13 = &mut (*foo as Foo).0;
+    _14 = &(*foo as Foo).1;
     _12 = (move _13, move _14);
     _x6 = &mut _14;
     _u1 = storage_dead::<'static, '_x6, &'_17 isize>(move _x6);
@@ -157,7 +157,7 @@ crate BorrowCheck.Tests.Borrowck.Issue17263 begin
     _r9 = use_imm::<'static, '_32, isize>(move _16);
     match _r9 {
       Result::Ok => {
-        _15 = move _r9.0;
+        _15 = move (_r9 as Result::Ok).0;
       },
       Result::Panic => {
         _d10 = &mut foo;
@@ -190,7 +190,7 @@ crate BorrowCheck.Tests.Borrowck.Issue17263 begin
     _r16 = use_mut::<'static, '_35, isize>(move _18);
     match _r16 {
       Result::Ok => {
-        _17 = move _r16.0;
+        _17 = move (_r16 as Result::Ok).0;
       },
       Result::Panic => {
         _d17 = &mut foo;
@@ -223,7 +223,7 @@ crate BorrowCheck.Tests.Borrowck.Issue17263 begin
     _r23 = use_mut::<'static, '_37, isize>(move _20);
     match _r23 {
       Result::Ok => {
-        _19 = move _r23.0;
+        _19 = move (_r23 as Result::Ok).0;
       },
       Result::Panic => {
         _d24 = &mut foo;
@@ -256,7 +256,7 @@ crate BorrowCheck.Tests.Borrowck.Issue17263 begin
     _r30 = use_mut::<'static, '_39, isize>(move _22);
     match _r30 {
       Result::Ok => {
-        _21 = move _r30.0;
+        _21 = move (_r30 as Result::Ok).0;
       },
       Result::Panic => {
         _d31 = &mut foo;

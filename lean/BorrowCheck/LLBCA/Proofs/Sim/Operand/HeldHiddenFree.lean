@@ -22,8 +22,8 @@ operand or rvalue producer whose contract gives `v.toBC = τ` for BC's result `�
 /-- **`Env.heldHiddenFree_of_contract`**: a value whose BC view has its lifetimes among those of a
     BC place type of `Ω.toBC` names no hidden lifetime of `Ω_H`. -/
 theorem Env.heldHiddenFree_of_contract {Γ : LftCtx} {held : List Value} {Ω : Env}
-    {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path} {v : Value}
-    (hhw : Env.HiddenWf Γ (Env.consAnonList held Ω)) (hacc : BC.EnvAccess Γ Ω.toBC p k τ π)
+    {p : BC.Place} {k : BC.Capa} {τ : BC.Ty} {π : BC.Path} {v : Value}
+    (hhw : Env.HiddenWf Γ (Env.consAnonList held Ω)) (hacc : BC.Env.PlaceProj Γ Ω.toBC p k τ π)
     (hto : v.toBC.lifetimes ⊆ τ.lifetimes) :
     ∀ a ∈ v.toBC.lifetimes, a ∉ (Env.consAnonList held Ω).hidden :=
   fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a (hto ha)
@@ -46,18 +46,18 @@ theorem Env.HeldHiddenWf.pack {vals held : List Value} {cur : Env} {w : Value}
 /-- The BC lifetimes of a tuple are those of its components. -/
 theorem Value.toBC_lifetimes_tuple {vals : List Value} {a : Lifetime}
     (ha : a ∈ (Value.tuple vals).toBC.lifetimes) : ∃ u ∈ vals, a ∈ u.toBC.lifetimes := by
-  simp only [Value.toBC, BC.Value.lifetimes] at ha
+  simp only [Value.toBC, BC.Ty.lifetimes] at ha
   rcases (mem_foldl_union _ _ _ _).mp ha with h | ⟨x, hx, hax⟩
   · simp at h
   · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hx
     exact ⟨u, hu, hax⟩
 
 /-- The BC lifetimes of an unfolded constructor are those of its fields. -/
-theorem Value.toBC_lifetimes_cons {T : String} {n : Nat} {τargs : List BC.Value}
+theorem Value.toBC_lifetimes_cons {T : String} {n : Nat} {τargs : List BC.Ty}
     {vals : List Value} {a : Lifetime}
     (ha : a ∈ (Value.adt T n true none τargs vals [] none false).toBC.lifetimes) :
     ∃ u ∈ vals, a ∈ u.toBC.lifetimes := by
-  simp only [Value.toBC, BC.Value.lifetimes] at ha
+  simp only [Value.toBC, BC.Ty.lifetimes] at ha
   rcases (mem_foldl_union _ _ _ _).mp ha with h | ⟨x, hx, hax⟩
   · simp at h
   · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hx

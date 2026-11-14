@@ -114,9 +114,9 @@ theorem Env.mem_chain_of_anchors {Ω Ω' : Env} (ha : ∀ p ∈ Ω.anchors, p �
 theorem Env.ifhc_keep_of_anchors {Ω Ω' : Env} {π π' : Path} {α₀ : Lifetime}
     (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) (hprojs : π'.projs = π.projs)
     (hkeep : ∀ (P_f : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader)
-      (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+      (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       EnvRead Ω ⟨π.pos, P_f⟩ (.adt T n false αs τs υs ηs ζ φ) → P_f <+: π.projs →
-      ∃ (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Value)
+      ∃ (T' : String) (n' : Nat) (αs' : Option AdtHeader) (τs' : List BC.Ty)
         (υs' : List Value) (ζ' : Option Lifetime) (φ' : Bool),
         EnvRead Ω' ⟨π'.pos, P_f⟩ (.adt T' n' false αs' τs' υs' ηs ζ' φ'))
     (h : Ω.InsideFoldedHidingChain π α₀) : Ω'.InsideFoldedHidingChain π' α₀ := by
@@ -192,6 +192,14 @@ theorem Write.loans_eq {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
       subst hv hout
       simp only [Value.loans]
       rw [ih fun r hr => hold r (.bot rfl hP hr)]
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      simp only [Value.loans]
+      rw [ih fun r hr => hold r (.deadMutBorrow rfl hP hr)]
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      simp only [Value.loans]
+      rw [ih fun r hr => hold r (.deadShrBorrow rfl hP hr)]
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       simp only [Value.loans]

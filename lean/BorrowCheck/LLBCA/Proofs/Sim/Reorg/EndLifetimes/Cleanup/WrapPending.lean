@@ -28,7 +28,7 @@ namespace BorrowCheck.LLBCA
     only at positions outside `S`. -/
 def Env.FrozenKillStepsPreWrapAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (S : Set Path)
     (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
@@ -36,12 +36,12 @@ def Env.FrozenKillStepsPreWrapAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
     (¬ Ω.InsideFoldedHidingChain π_b α₀) →
     (α = none ∨ (Ω.InsideFoldedNotHiding π_b α₀ ∧ π_b ∉ S) →
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).kill (some α₀)) ∅ w τ_p)
+    (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)
 
 /-- **The pending set of the wrap**: the positions of the tracked borrows inside a folded value not
     hiding their initial lifetime whose live form fails. -/
 def Env.wrapPending (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Set Path :=
-  {π_b | ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  {π_b | ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ Ω.InsideFoldedNotHiding π_b α₀ ∧
       ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p}
 
@@ -109,14 +109,14 @@ structure Env.SimInvariantPreWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
     live hidden-class borrow at a revealable path, and (O) the outer-view conjunct. -/
 def Env.FksV2Deltas (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value),
+      (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
     Ω.RevealablePath π_b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
-  (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-    HasType D Δ ((Env.hctx Γ Ω).kill (some α)) ∅ w τ_p)
+    HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p)
 
 /-- FKS v2 with no held value (`Env.FrozenKillStepsHeld2` at `0`) from FKS v1 and the v2
     deltas. -/

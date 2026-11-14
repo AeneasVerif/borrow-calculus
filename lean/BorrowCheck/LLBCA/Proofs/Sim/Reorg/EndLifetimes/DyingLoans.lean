@@ -33,15 +33,15 @@ namespace BorrowCheck.LLBCA
 
 /-! ### Covariant live views of a BC type -/
 
-/-- Proof-only: under some symbol map `ν`, every covariant view (`BC.Value.CovView`: the current
+/-- Proof-only: under some symbol map `ν`, every covariant view (`BC.Ty.CovView`: the current
     views of the borrows reached through tuples, boxes, borrow currents, loan contents,
     constructors and conditionals) of `τ` is a lifetime of `L`. -/
-def CovLive (D : BC.DeclCtx) (L : Finset Lifetime) (τ : BC.Value) : Prop :=
-  ∃ ν : SymbolId → SymbolId,
-    ∀ g, BC.Value.CovView D (τ.substSymbols ν) g → ∃ a, g = some a ∧ a ∈ L
+def CovLive (D : BC.DeclCtx) (L : Finset Lifetime) (τ : BC.Ty) : Prop :=
+  ∃ ν : SymbolicId → SymbolicId,
+    ∀ g, BC.Ty.CovView D (τ.substSymbolicIds ν) g → ∃ a, g = some a ∧ a ∈ L
 
 /-- `CovLive` is monotone in the live lifetimes. -/
-theorem CovLive.mono {D : BC.DeclCtx} {L L' : Finset Lifetime} {τ : BC.Value} (hL : L ⊆ L')
+theorem CovLive.mono {D : BC.DeclCtx} {L L' : Finset Lifetime} {τ : BC.Ty} (hL : L ⊆ L')
     (h : CovLive D L τ) : CovLive D L' τ := by
   obtain ⟨ν, hν⟩ := h
   refine ⟨ν, fun g hg => ?_⟩
@@ -50,53 +50,53 @@ theorem CovLive.mono {D : BC.DeclCtx} {L L' : Finset Lifetime} {τ : BC.Value} (
 
 /-- `CovLive` descends to a part of the type whose covariant views are covariant views of the
     type. -/
-theorem CovLive.of_sub {D : BC.DeclCtx} {L : Finset Lifetime} {τ τ' : BC.Value}
+theorem CovLive.of_sub {D : BC.DeclCtx} {L : Finset Lifetime} {τ τ' : BC.Ty}
     (h : CovLive D L τ)
-    (hsub : ∀ ν g, BC.Value.CovView D (τ'.substSymbols ν) g →
-      BC.Value.CovView D (τ.substSymbols ν) g) : CovLive D L τ' := by
+    (hsub : ∀ ν g, BC.Ty.CovView D (τ'.substSymbolicIds ν) g →
+      BC.Ty.CovView D (τ.substSymbolicIds ν) g) : CovLive D L τ' := by
   obtain ⟨ν, hν⟩ := h
   exact ⟨ν, fun g hg => hν g (hsub ν g hg)⟩
 
 /-- A view of `τ` under `ν` is a covariant view of `τ` under `ν` when `τ` is a mutable borrow. -/
 theorem CovLive.mutBorrow_view {D : BC.DeclCtx} {L : Finset Lifetime} {α : Option Lifetime}
-    {τ_p τ_c : BC.Value} (h : CovLive D L (.mutBorrow (BC.LftVar.ofOpt α) τ_p τ_c)) :
+    {τ_p τ_c : BC.Ty} (h : CovLive D L (.mutBorrow (BC.LftVar.ofOpt α) τ_p τ_c)) :
     (∃ a, α = some a ∧ a ∈ L) ∧ CovLive D L τ_c := by
   refine ⟨?_, h.of_sub fun ν g hg => ?_⟩
   · obtain ⟨ν, hν⟩ := h
     exact hν α (by
-      rw [BC.Value.CovView.iff]
-      simp [BC.Value.substSymbols, BC.Value.covViewChild])
-  · rw [BC.Value.CovView.iff]
-    simp only [BC.Value.substSymbols, BC.Value.covViewChild]
+      rw [BC.Ty.CovView.iff]
+      simp [BC.Ty.substSymbolicIds, BC.Ty.covViewChild])
+  · rw [BC.Ty.CovView.iff]
+    simp only [BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
     exact .inr hg
 
 /-- The same for a reserved borrow (`β` its borrow view, `τ_p` its promise). -/
 theorem CovLive.resBorrow_view {D : BC.DeclCtx} {L : Finset Lifetime} {α : Option BC.LftVar}
-    {β : Option Lifetime} {τ_p τ_f : BC.Value}
+    {β : Option Lifetime} {τ_p τ_f : BC.Ty}
     (h : CovLive D L (.resBorrow α τ_p (BC.LftVar.ofOpt β) τ_f)) :
     (∃ b, β = some b ∧ b ∈ L) ∧ CovLive D L τ_p := by
   refine ⟨?_, h.of_sub fun ν g hg => ?_⟩
   · obtain ⟨ν, hν⟩ := h
     exact hν β (by
-      rw [BC.Value.CovView.iff]
-      simp [BC.Value.substSymbols, BC.Value.covViewChild])
-  · rw [BC.Value.CovView.iff]
-    simp only [BC.Value.substSymbols, BC.Value.covViewChild]
+      rw [BC.Ty.CovView.iff]
+      simp [BC.Ty.substSymbolicIds, BC.Ty.covViewChild])
+  · rw [BC.Ty.CovView.iff]
+    simp only [BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
     exact .inr hg
 
 /-- The content of a mutable loan. -/
 theorem CovLive.mutLoan_content {D : BC.DeclCtx} {L : Finset Lifetime} {α : Option BC.LftVar}
-    {τ : BC.Value} (h : CovLive D L (.mutLoan α τ)) : CovLive D L τ :=
+    {τ : BC.Ty} (h : CovLive D L (.mutLoan α τ)) : CovLive D L τ :=
   h.of_sub fun _ _ hg => by
-    rw [BC.Value.CovView.iff]
-    simpa only [BC.Value.substSymbols, BC.Value.covViewChild] using hg
+    rw [BC.Ty.CovView.iff]
+    simpa only [BC.Ty.substSymbolicIds, BC.Ty.covViewChild] using hg
 
 /-- A mutable loan with `CovLive` content. -/
 theorem CovLive.mutLoan_of {D : BC.DeclCtx} {L : Finset Lifetime} {α : Option BC.LftVar}
-    {τ : BC.Value} (h : CovLive D L τ) : CovLive D L (.mutLoan α τ) := by
+    {τ : BC.Ty} (h : CovLive D L τ) : CovLive D L (.mutLoan α τ) := by
   refine h.of_sub fun ν g hg => ?_
-  rw [BC.Value.CovView.iff] at hg
-  simpa only [BC.Value.substSymbols, BC.Value.covViewChild] using hg
+  rw [BC.Ty.CovView.iff] at hg
+  simpa only [BC.Ty.substSymbolicIds, BC.Ty.covViewChild] using hg
 
 /-! ### The node predicate -/
 
@@ -186,13 +186,13 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
     {e : PathElem} (h : CovLive D L w.toBC) (hc' : w.visibleChildAt e = some c) :
     CovLive D L c.toBC := by
   refine h.of_sub fun ν g hc => ?_
-  rw [BC.Value.CovView.iff]
+  rw [BC.Ty.CovView.iff]
   cases w with
   | tuple vs =>
       cases e with
       | field i =>
           simp only [Value.visibleChildAt] at hc'
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild, List.map_map]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild, List.map_map]
           exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? hc'), hc⟩
       | deref | loan | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
   | mutBorrow =>
@@ -200,7 +200,7 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
       | deref =>
           simp only [Value.visibleChildAt, Option.some.injEq] at hc'
           subst hc'
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
           exact .inr hc
       | field | loan | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
   | fakeMutLoan =>
@@ -208,7 +208,7 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
       | loan =>
           simp only [Value.visibleChildAt, Option.some.injEq] at hc'
           subst hc'
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
           exact hc
       | field | deref | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
   | shrLoan vis =>
@@ -218,10 +218,10 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
           subst hc'
           cases vis with
           | false =>
-              rw [← BC.Value.CovView.iff]
+              rw [← BC.Ty.CovView.iff]
               simpa only [Value.toBC] using hc
           | true =>
-              simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
               exact hc
       | field | deref | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
   | resLoan res =>
@@ -231,7 +231,7 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
           | loan =>
               simp only [Value.visibleChildAt, Option.some.injEq] at hc'
               subst hc'
-              simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
               exact hc
           | field | deref | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
       | false =>
@@ -243,7 +243,7 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
       | deref =>
           simp only [Value.visibleChildAt, Option.some.injEq] at hc'
           subst hc'
-          simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild]
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
           exact hc
       | field | loan | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
   | adt T n cons =>
@@ -252,7 +252,7 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
           cases e with
           | field i =>
               simp only [Value.visibleChildAt] at hc'
-              simp only [Value.toBC, BC.Value.substSymbols, BC.Value.covViewChild, List.map_map]
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covViewChild, List.map_map]
               exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? hc'), hc⟩
           | deref | loan | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
       | false =>
@@ -266,11 +266,11 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
           subst hc'
           cases b with
           | false =>
-              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.substSymbols,
-                BC.Value.covViewChild]
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.substSymbolicIds,
+                BC.Ty.covViewChild]
               exact .inr hc
           | true =>
-              simp only [Value.toBC, ↓reduceIte, BC.Value.substSymbols, BC.Value.covViewChild]
+              simp only [Value.toBC, ↓reduceIte, BC.Ty.substSymbolicIds, BC.Ty.covViewChild]
               exact .inl hc
       | field | deref | loan | cycle | var | bot => simp [Value.visibleChildAt] at hc'
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
@@ -311,6 +311,7 @@ theorem Write.dyingNodeOK_cons {D : BC.DeclCtx} {L : Finset Lifetime} {H : List 
       exact h
   | var _ _ hout _ | derefBox _ _ hout _ | cyclicMutBorrow _ _ hout _
   | pinnedMutBorrow _ _ hout _ | fakeMutLoan _ _ hout _ | bot _ _ hout _ | shrLoan _ _ hout _
+  | deadMutBorrow _ _ hout _ | deadShrBorrow _ _ hout _
   | activatedResBorrow _ _ hout _ | activatedResLoan _ _ hout _ | fieldTuple _ _ _ hout _
   | fieldAdt _ _ _ hout _ | ifThenElse _ _ hout _ =>
       subst hout
@@ -526,7 +527,8 @@ theorem CovLive.ite_fakeMutLoan {D : BC.DeclCtx} {L : Finset Lifetime} {vis : Bo
 theorem LftDead.not_mem_live {Γ : BC.LftCtx} {a : Lifetime} (h : BC.LftDead Γ (some a)) :
     a ∉ Γ.live := by
   cases h with
-  | mem h => exact h
+  | emptyDead hα_eq => cases hα_eq
+  | dead hα_eq h => cases hα_eq; exact h
 
 /-- A dead optional lifetime is no live lifetime. -/
 theorem LftDead.not_live_view {Γ : BC.LftCtx} {α : Option Lifetime} (h : BC.LftDead Γ α) :
@@ -546,17 +548,17 @@ theorem DyingNodeOK.view_none {L : Finset Lifetime} {H : List Lifetime} {Pr : Fi
     exact absurd hv (LftDead.not_live_view hd)
 
 theorem Value.visibleChildAt_deadMutBorrow {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {e : PathElem} :
-    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).visibleChildAt e = none := by
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value} {e : PathElem} :
+    (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?).visibleChildAt e = none := by
   simp [Value.visibleChildAt]
 
 theorem Value.visibleChildAt_cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value} {e : PathElem} :
+    {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v_c : Value} {e : PathElem} :
     (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).visibleChildAt e = none := by
   simp [Value.visibleChildAt]
 
 theorem Value.visibleChildAt_cyclicResLoan {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value} {e : PathElem} :
+    {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} {e : PathElem} :
     (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).visibleChildAt e = none := by
   simp [Value.visibleChildAt]
 
@@ -598,7 +600,7 @@ theorem Value.read_ite_fakeMutLoan_leaf {c : Bool} {α : Option Lifetime} {m r :
     current value. -/
 theorem DyingNodeOK.mutBorrow_read {D : BC.DeclCtx} {L : Finset Lifetime} {H : List Lifetime}
     {Pr : Finset Lifetime} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c r : Value} {S : PathElems}
+    {τ_p_0 τ_p : BC.Ty} {v_c r : Value} {S : PathElems}
     (hroot : DyingNodeOK D L H Pr (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) (hcov : CovLive D L v_c.toBC)
     (hv : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).VisibleAlong S)
     (hr : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) S r) : DyingNodeOK D L H Pr r := by
@@ -817,7 +819,7 @@ theorem ReorgEnd.nodesOK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {H : 
 /-- A node of the dropped value whose image is a mutable borrow is a mutable borrow with the same
     initial lifetime and current view. -/
 theorem Value.dropDeadHidden_eq_mutBorrow_node {u : Value} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {c : Value}
     (h : u.dropDeadHidden = .mutBorrow ℓ α₀ α τ_p_0 τ_p c)
     (hx : ∀ ℓ w, u ≠ .shrLoan false ℓ none w) :
     ∃ c', u = .mutBorrow ℓ α₀ α τ_p_0 τ_p c' := by
@@ -851,7 +853,7 @@ theorem Env.NodesOK.exit_mutBorrow {D : BC.DeclCtx} {K : BC.LftCtx} {L : Finset 
     {H : List Lifetime} {Pr : Finset Lifetime} {Ω_f Ω' : Env}
     (h : Env.NodesOK (DyingNodeOK D L H Pr) Ω_f) (hend : Env.EndLifetimes D K Ω_f Ω')
     {pos : Nat} {x : String} {root : Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hget : Ω'.dropDeadHidden.curFrame.bindings[pos]? = some (.named x, root))
     (hva : root.VisibleAlong P) (hrr : Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) :
     α₀ ∈ H → α₀ ∈ Pr ∨ ∃ a, α = some a ∧ a ∈ L := by
@@ -886,10 +888,12 @@ theorem Env.NodesOK.exit_mutBorrow {D : BC.DeclCtx} {K : BC.LftCtx} {L : Finset 
         cases hv'
         exact ⟨_, _, _, rfl⟩
     | lit _ hv' | var _ hv' _ | mutLoan _ hv' | cyclicMutLoan _ hv' | fakeMutLoan _ hv' _
-    | shrLoan _ hv' _ | shrBorrow _ hv' | deadShrBorrow _ hv' | resBorrow _ hv'
+    | shrLoan _ hv' _ | shrBorrow _ hv' | deadShrBorrowNone _ hv' | deadShrBorrowSome _ hv'
+    | resBorrow _ hv'
     | activatedResBorrow _ hv' | cyclicResBorrow _ hv' | resLoan _ hv'
     | activatedResLoan _ hv' | cyclicResLoan _ hv' | box _ hv' _ | botNone _ hv'
-    | botSome _ hv' | tuple _ hv' | deadMutBorrow _ hv' | cyclicMutBorrow _ hv'
+    | botSome _ hv' | tuple _ hv' | deadMutBorrowNone _ hv' | deadMutBorrowSome _ hv'
+    | cyclicMutBorrow _ hv'
     | pinnedMutBorrow _ hv' | virtualMutLoan _ hv' | adt _ hv' | cons _ hv' | fnPtr _ hv'
     | ifThenElse _ hv' =>
         cases hv'
@@ -1000,21 +1004,21 @@ theorem Env.NodesOK.entry {D : BC.DeclCtx} {K : BC.LftCtx} {Ω : Env} (hR1' : En
     current frame of the exit, with a hidden initial lifetime, has it protected at the exit. -/
 theorem Env.NodesOK.dead_prot_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
-    (h0 : Env.NodesOK (DyingNodeOK D (Env.hctx (Γ.killSet Alpha) Ω).live Ω.hidden
-      (Env.prot (Γ.killSet Alpha) Ω)) Ω)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.killSet Alpha) Ω)) Ω_f)
-    (hmeta : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω')
+    (h0 : Env.NodesOK (DyingNodeOK D (Env.hctx (Γ.kill Alpha) Ω).live Ω.hidden
+      (Env.prot (Γ.kill Alpha) Ω)) Ω)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hmeta : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     {pos : Nat} {x : String} {root : Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {τ_p_0 τ_p : BC.Value} {v_c : Value}
+    {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hget : Ω'.dropDeadHidden.curFrame.bindings[pos]? = some (.named x, root))
     (hva : root.VisibleAlong P) (hrr : Read root P (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
     (hα₀ : α₀ ∈ Ω'.dropDeadHidden.hidden) :
     α₀ ∈ Env.prot (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
-  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.killSet Alpha) Ω) α →
-      BC.LftDead (Env.hctx (Γ.killSet Alpha) Ω) (some α) :=
-    fun _ hα => BC.LftDead.mem hα
-  have hrun : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_f :=
+  have hdeadΞ : ∀ α, ¬ BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α →
+      BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some α) :=
+    fun _ hα => BC.LftDead.dead rfl hα
+  have hrun : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
     (Env.endHardShrBorrows_reorg hdeadΞ Ω).trans hsteps.toReorgEnd
   have hf := hrun.nodesOK h0
   have hh : α₀ ∈ Ω.hidden := by

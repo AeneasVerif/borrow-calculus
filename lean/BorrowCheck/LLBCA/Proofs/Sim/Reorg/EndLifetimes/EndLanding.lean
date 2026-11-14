@@ -79,8 +79,8 @@ theorem Env.LoansLandedOff.toLanded {Γ : LftCtx} {Ω : Env}
     the named binding `i` becomes `RL(false)` with its current future erased. -/
 def Env.ResFlipAt (Ω Ω' : Env) (i : Nat) (W : PathElems) : Prop :=
   ∃ (x : String) (root out : Value) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p : BC.Value) (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
-    (τ_f : BC.Value) (τs_l : List BC.Value),
+    (τ_p : BC.Ty) (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
+    (τ_f : BC.Ty) (τs_l : List BC.Ty),
     Ω.bindings[i]? = some (.named x, root) ∧
     Read root W (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) ∧
     Write root W (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) out ∧ Ω' = Ω.update i out

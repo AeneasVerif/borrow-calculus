@@ -172,23 +172,23 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
     (hcont : ∀ p ∈ Ω'.bindings, p.2.AnchorsContained (Env.hctx Ξ Ω))
     (hstep : DirectReorgEnd D Δ (Env.hctx Ξ Ω) Ω Ω')
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
-    {Γs : BC.LftCtx} {Alpha : Finset Lifetime} (hΞ : Ξ = Γs.killSet Alpha)
+    {Γs : BC.LftCtx} {Alpha : Finset Lifetime} (hΞ : Ξ = Γs.kill Alpha)
     (hgroup : BC.NoOutliveFrozen Γs Alpha) {Γf : BC.LftCtx} (hF : Env.OuterFramesFrozen Γf Ω)
     (hfl : ∀ a ∈ Γf.frozen, a ∈ Γs.frozen ∨ a ∈ Ω.hidden)
     (hC : Ω.OuterCycleFree) (horc : Env.OuterRevealedCoveredAt D Δ Ξ Ω.hidden (Env.hctx Ξ Ω) Ω)
     (hvf : Env.VarFrozenAt Φ Ω') (hpmb : Env.PmbDeadAllIn (Env.hctx Ξ Ω) Ω')
     {Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γs.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) Ω_b Ω)
-    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) Ω Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b Ω)
+    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γs Alpha Ω'_r Ω_f)
     (hanon : Env.AnonDroppable D Δ (Env.hctx Ξ Ω) Ω)
     (hFp : ∀ a ∈ Γf.frozen, a ∈ Γs.frozen ∨ a ∈ Env.prot Γs Ω₀)
     (hvar : ∀ b ∈ Ω.bindings, ∀ {P : PathElems} {name : String} {w : Value},
       Read b.2 P (.var name w) → w.Frozen (Env.frozenCtx Γs.frozen))
     (hpostT : ∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
-      Env.hctx Ξ Ω = Env.hctx (Γ₀.killSet A₀) Ω' ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r Ω')
+      Env.hctx Ξ Ω = Env.hctx (Γ₀.kill A₀) Ω' ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r Ω')
     {Ω_rs : BC.Env} (hsri : Env.ReorgInvariant D Δ Γs Alpha Ω_rs Ω)
     (hsrcF : Env.PhaseOuterFacts D Δ Γs Alpha Ω) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
@@ -348,7 +348,8 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
     · subst hΞ
       exact frozen_not_dying hgroup ha (BC.LftDead.hctx_iff.mp hd)
     · cases hd with
-      | mem hn => exact hn ((Env.hctx_live_mem_iff Ξ Ω _).2 (Or.inr ha))
+      | dead hdeq hn => cases hdeq; exact hn ((Env.hctx_live_mem_iff Ξ Ω _).2 (Or.inr ha))
+      | emptyDead hdeq => cases hdeq
   have hdnf : ∀ {a : Lifetime}, BC.LftDead (Env.hctx Ξ Ω) (some a) →
       a ∉ Ξ.frozen ∧ a ∉ Ω.hidden := fun hd => by
     subst hΞ
@@ -476,39 +477,91 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
   suffices hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' from Env.KillCarry.ofOld hold ho
   cases hstep with
   | deadMutBorrow hr hw =>
-      have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).2.1
-      have hlv := leafV hr hw (fun _ => by
-          simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
-        (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
-          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl) (fun _ _ _ _ _ _ h => by cases h)
-      exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
-        Env.KillStepsOutside.deadMutBorrow h hr' (Env.lftDead_run hd) hw',
-        leafR hr hw (fun _ => by
-          simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
-        (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
+      rename_i α τ_p_0 τ_p τ_c_0 τ_c v?
+      have hwr₀ := Env.wellFormed_read_at hwfb hr hwf.declsWf
+      cases v? with
+      | none =>
+          have hd := hwr₀.2.1
+          exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
+            Env.KillStepsOutside.deadMutBorrow h hr' (Env.lftDead_run hd) hw',
+            leafR hr hw (fun _ => by
+              simp only [Value.toBC]
+              exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
+            (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz,
+            leafV hr hw (fun _ => by
+              simp only [Value.toBC]
+              exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
+            (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => rfl)) (fun _ _ _ _ _ _ h => by cases h)
+              (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)⟩
+      | some _ =>
+          have hd := hwr₀.2.1
+          exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
+              Env.KillStepsOutside.deadMutBorrow h hr' (Env.lftDead_run hd) hw',
+            swapR hr hw (fun e => by cases e with | _ => rfl)
+              (fun e c => by cases e with | _ => simp [Value.visibleChildAt])
+              (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => simp [Value.forgetSourceAt])
+              (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) (fun _ => by
+                simp only [Value.toBC]
+                exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)), hfrz,
+            swapV hr hw ⟨(fun e => by cases e with | _ => rfl),
+                (fun e => by cases e with | _ => rfl),
+                (fun e => by cases e with | _ => rfl),
+                (fun _ _ _ _ _ _ _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)⟩
+              (fun _ _ _ _ _ _ h => by cases h) (fun e => by cases e with | _ => rfl)
+              (fun e c => by cases e with | _ => simp [Value.visibleChildAt])
+              (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => simp [Value.forgetSourceAt])
+              (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
+                simp only [Value.toBC]
+                exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)⟩
   | deadShrBorrow hr hw =>
-      have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).1
-      have hlv := leafV hr hw (fun _ => by
-          simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl))
-        (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
-          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl) (fun _ _ _ _ _ _ h => by cases h)
-      exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
-        Env.KillStepsOutside.deadShrBorrow h hr' (Env.lftDead_run hd) hw',
-        leafR hr hw (fun _ => by
-          simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl))
-        (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
-          (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
+      rename_i α τ₀ τ v?
+      have hwr₀ := Env.wellFormed_read_at hwfb hr hwf.declsWf
+      cases v? with
+      | none =>
+          have hd := hwr₀.1
+          exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
+            Env.KillStepsOutside.deadShrBorrow h hr' (Env.lftDead_run hd) hw',
+            leafR hr hw (fun _ => by
+              simp only [Value.toBC]
+              exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl))
+            (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz,
+            leafV hr hw (fun _ => by
+              simp only [Value.toBC]
+              exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl))
+            (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => rfl)) (fun _ _ _ _ _ _ h => by cases h)
+              (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)⟩
+      | some _ =>
+          have hd := hwr₀.1
+          exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
+              Env.KillStepsOutside.deadShrBorrow h hr' (Env.lftDead_run hd) hw',
+            swapR hr hw (fun e => by cases e with | _ => rfl)
+              (fun e c => by cases e with | _ => simp [Value.visibleChildAt])
+              (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => simp [Value.forgetSourceAt])
+              (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) (fun _ => by
+                simp only [Value.toBC]
+                exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)), hfrz,
+            swapV hr hw ⟨(fun e => by cases e with | _ => rfl),
+                (fun e => by cases e with | _ => rfl),
+                (fun e => by cases e with | _ => rfl),
+                (fun _ _ _ _ _ _ _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)⟩
+              (fun _ _ _ _ _ _ h => by cases h) (fun e => by cases e with | _ => rfl)
+              (fun e c => by cases e with | _ => simp [Value.visibleChildAt])
+              (by simp [Value.IsContentContainer])
+              (fun e => by cases e with | _ => simp [Value.forgetSourceAt])
+              (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
+                simp only [Value.toBC]
+                exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)⟩
   | shrBorrowKeep hr hd _ hw =>
       have hlv := leafV hr hw (fun _ => by
           simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl))
+          exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl) (fun _ _ _ _ _ _ h => by cases h)
@@ -516,14 +569,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         Env.KillStepsOutside.shrBorrowKeep h hr' (Env.lftDead_run hd) hw',
         leafR hr hw (fun _ => by
           simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe hd) (.refl rfl))
+          exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
   | shrBorrowKill hr hd hw =>
       have hle := (Env.wellFormed_read_at hwfb hr hwf.declsWf).1
       have hlv := leafV hr hw (fun _ => by
           simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe (BC.LftDead.leDead hd hle)) (.refl rfl))
+          exact .shrBorrow rfl rfl (.deadLe (BC.LftDead.leDead hd hle)) (.reflOld rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl) (fun _ _ _ _ _ _ h => by cases h)
@@ -531,7 +584,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         Env.KillStepsOutside.shrBorrowKill h hr' (Env.lftDead_run (BC.LftDead.leDead hd hle)) hw',
         leafR hr hw (fun _ => by
           simp only [Value.toBC]
-          exact .shrBorrow rfl rfl (.deadLe (BC.LftDead.leDead hd hle)) (.refl rfl))
+          exact .shrBorrow rfl rfl (.deadLe (BC.LftDead.leDead hd hle)) (.reflOld rfl))
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
   | @shrLoan π vis ℓ α v hr _ hw =>
@@ -547,8 +600,8 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           cases vis with
           | true =>
               simp only [Value.toBC]
-              exact .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
-          | false => simp only [Value.toBC]; exact .refl rfl
+              exact .shrLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
+          | false => simp only [Value.toBC]; exact .reflOld rfl
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.shrLoan h hr' hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -559,8 +612,8 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           cases vis with
           | true =>
               simp only [Value.toBC]
-              exact .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
-          | false => simp only [Value.toBC]; exact .refl rfl, hfrz, hsv⟩
+              exact .shrLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
+          | false => simp only [Value.toBC]; exact .reflOld rfl, hfrz, hsv⟩
   | @mutBorrowKeep π ℓ α₀ α τ_p_0 τ_p v_c hr hd hl hw =>
       have hsv := swapV hr hw (⟨(PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
@@ -572,14 +625,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
         (by simp [Value.hardInitLfts]) (fun h => absurd rfl (h _ _ _ _ _ _)) fun _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+        exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
       refine ⟨fun k F hFΦ hk => ?_, swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (PathElem.forall_tu (fun _ => by simp [Value.visibleChildAt]) (fun _ => by simp [Value.visibleChildAt]) (fun _ => by simp [Value.visibleChildAt]) (fun _ => by simp [Value.visibleChildAt]) (fun _ => by simp [Value.visibleChildAt]) (fun _ _ => by simp [Value.visibleChildAt]) (fun _ => by simp [Value.visibleChildAt]))
         (by simp [Value.IsContentContainer])
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
         (by simp [Value.hardInitLfts]) (fun h => absurd rfl (h _ _ _ _ _ _)) fun _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl), hfrz, hsv⟩
+        exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl), hfrz, hsv⟩
       rcases EnvWrite.iterate_outFrames_offset hr hw k with heq | ⟨π', hp', hq', hr', hw'⟩
       · rw [heq]
         exact Env.KillStepsOutside.ofRun hK hk.toRun
@@ -612,12 +665,12 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       rcases Env.killStep_or_container (K := Env.hctx Ξ Ω) hD htgt.1 hlive' htgt.2.1
           hw.read_written hnv' with
         hk | ⟨π_y, y, e, c, R, hy, hty | ⟨name, hyv⟩, hce, hcR, hpos, hproj⟩
-      · rw [BC.LftCtx.kill_eq_of_dead .empty] at hk
+      · rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)] at hk
         exact HasType.mono hle hk
       · obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα0
-        have htr : ReorgEnd D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) Ω₀ Ω :=
+        have htr : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω :=
           (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hpre.toReorgEnd
-        have hKΩ : Env.hctx (Γs.killSet Alpha) Ω = Env.hctx (Γs.killSet Alpha) Ω₀ :=
+        have hKΩ : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
           ReorgEnd.hctx_eq (D := D) (Δ := Δ) htr
         have hnvΩ : ¬ Ω.VisiblePath π := fun hv => hnv' ((hw.visiblePath_iff π hρ).mpr hv)
         have houtΩ : Ω.OutsideCurFrame π := by
@@ -631,9 +684,9 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         /- `α₀` not hidden at the phase start (M1 of `reports/bc3-inv-mbkeep.md` §3.2): O1 along
            the trace, given the landed forms of the moving steps (the shared residue) -/
         by_cases hM1 : α₀ ∉ Ω₀.hidden ∧
-            Env.MovingLanded D Δ (Γs.killSet Alpha) (Env.hctx (Γs.killSet Alpha) Ω₀) Ω₀.hidden
+            Env.MovingLanded D Δ (Γs.kill Alpha) (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀.hidden
         · obtain ⟨hα₀, hm⟩ := hM1
-          have hfz : a ∉ (Γs.killSet Alpha).frozen ∨ α₀ ∉ (Γs.killSet Alpha).frozen := by
+          have hfz : a ∉ (Γs.kill Alpha).frozen ∨ α₀ ∉ (Γs.kill Alpha).frozen := by
             rw [← hΞ]
             exact .inl (hdnf hd).1
           have h := Env.OuterViewKillStepsAt.checked hinv₀ hgroup hbatch hpre
@@ -643,7 +696,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           exact HasType.mono hle h
         /- `α₀` hidden at the phase start and protected after the kill (M2): P2-K along the
            phase (`ReorgEnd.tcK_mbKeepProt_oft`), given its landed forms (the shared residue) -/
-        by_cases hM2 : α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot (Γs.killSet Alpha) Ω
+        by_cases hM2 : α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot (Γs.kill Alpha) Ω
         · subst hΞ
           exact HasType.mono hle (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hinvf hr hnvΩ
             (Env.depth_of_outsideCurFrame hr houtΩ) hM2.1 hM2.2 hd
@@ -664,7 +717,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
             hα₀)
           (fun Α => by
             simp only [Value.toBC]
-            exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.refl rfl) (.refl rfl))
+            exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl))
           (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
             (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₀ fun _ _ hold _ =>
@@ -672,7 +725,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       have hs₀ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hb hw₀ fun _ _ _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.refl rfl) (.refl rfl)
+        exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.reflOld rfl) (.reflOld rfl)
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
@@ -706,19 +759,19 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
             ⟨by simp [Value.IsContentContainer], PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl⟩
         · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
               simp only [Value.toBC]
-              exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.refl rfl) (.refl rfl))
+              exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
             (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
               (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₀ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
-          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
           tauto), .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
       have hs₀ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hb hw₀ fun _ _ _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.refl rfl) (.refl rfl)
+        exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.reflOld rfl) (.reflOld rfl)
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
@@ -752,12 +805,12 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
             ⟨by simp [Value.IsContentContainer], PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl⟩
         · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
             simp only [Value.toBC]
-            exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.refl rfl) (.refl rfl))
+            exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl))
             (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
               (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₀ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
-          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
           tauto), .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
@@ -800,7 +853,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       have hs₀ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hb hw₀ fun _ _ _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.1)) (.refl rfl) (.refl rfl)
+        exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.1)) (.reflOld rfl) (.reflOld rfl)
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_cyclicMutLoan_le hseq.toBC_latest
@@ -844,7 +897,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hb hw fun _ _ _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.refl rfl) (hle _)
+        exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.reflOld rfl) (hle _)
       have hcv := hb.child_read rfl hl
       have hlo : ∀ e, (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).childAt e = none :=
         PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl
@@ -878,7 +931,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           | deref | loan | bot | var | field _ | ifThenElse => simp [Value.childAt] at hd') rfl
         (by simp [Value.hardInitLfts]) (fun Α => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.refl rfl) (.refl rfl))
+          exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.reflOld rfl) (.reflOld rfl))
       have hm₀ := Env.mem_outFrames_of_iterate k hm
       rcases hr'' with hr'' | hr''
       · exact hfnd ((Finset.union_subset_union (hr''.toBC_lifetimes_subset hvis)
@@ -893,7 +946,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hb hw fun _ _ _ => by
         simp only [Value.toBC]
-        exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.refl rfl) (.refl rfl)
+        exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.reflOld rfl) (.reflOld rfl)
       have hcv := hb.child_read rfl hl
       have hlo : ∀ e, (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).childAt e = none :=
         PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl
@@ -928,7 +981,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           | deref | loan | bot | var | field _ | ifThenElse => simp [Value.childAt] at hd') rfl
         (by simp [Value.hardInitLfts]) (fun Α => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.refl rfl) (.refl rfl))
+          exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.reflOld rfl) (.reflOld rfl))
   | fakeMutLoan hr _ hw =>
       have hsv := swapV hr hw (⟨(PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
@@ -940,7 +993,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+          exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.fakeMutLoan h hr' hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -949,7 +1002,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl), hfrz, hsv⟩
+          exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl), hfrz, hsv⟩
   | cyclicMutBorrowKeep hr hw =>
       have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).2.1
       have hsv := swapV hr hw (⟨(PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
@@ -962,7 +1015,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+          exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.cyclicMutBorrowKeep h hr' (Env.lftDead_run hd) hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -971,7 +1024,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl), hfrz, hsv⟩
+          exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl), hfrz, hsv⟩
   | pinnedMutBorrowReset hr _ hw =>
       have hd := (Env.wellFormed_read_at hwfb hr hwf.declsWf).2.2.2.2.2.2
       have hsv := swapV hr hw (⟨(PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
@@ -984,7 +1037,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+          exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.pinnedMutBorrowReset h hr' (Env.lftDead_run hd) hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -993,14 +1046,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (PathElem.forall_tu (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]) (fun _ => by simp [Value.forgetSourceAt]) (by simp [Value.forgetSourceAt]))
           (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ _ h => by cases h) fun _ => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl), hfrz, hsv⟩
+          exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl), hfrz, hsv⟩
   | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hr _ hw =>
       have hlv := leafV hr hw (fun _ => by
           cases vis with
           | true =>
               simp only [Value.toBC]
-              exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
-          | false => simp only [Value.toBC]; exact .refl rfl)
+              exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
+          | false => simp only [Value.toBC]; exact .reflOld rfl)
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl) (fun _ _ _ _ _ _ h => by cases h)
@@ -1010,8 +1063,8 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           cases vis with
           | true =>
               simp only [Value.toBC]
-              exact .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
-          | false => simp only [Value.toBC]; exact .refl rfl)
+              exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
+          | false => simp only [Value.toBC]; exact .reflOld rfl)
         (.of_leaf (by simp [Value.hardInitLfts]) (by simp [Value.IsContentContainer])
           (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
   | @resBorrowKeep π res ℓ α₀ α β₀ β τ_p τ_f_0 τ_f τs hr hd _ hw =>
@@ -1021,11 +1074,11 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
               simp only [Value.toBC]
               exact .resBorrow (α := some α) (α' := some α) (β := none) (β' := β)
                 (τ_p := latestFuture τ_p τs) (τ'_p := latestFuture τ_p τs) (τ_f := τ_f)
-                (τ'_f := τ_f) rfl (by cases β with | none => rfl | some _ => rfl) (.refl rfl) (.deadLe hd)
-                (.refl rfl) (.refl rfl)
+                (τ'_f := τ_f) rfl (by cases β with | none => rfl | some _ => rfl) (.reflOld rfl) (.deadLe hd)
+                (.reflOld rfl) (.reflOld rfl)
           | false =>
               simp only [Value.toBC]
-              exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
+              exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
           (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
             (by simp [Value.IsContentContainer])
             (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
@@ -1038,11 +1091,11 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
               simp only [Value.toBC]
               exact .resBorrow (α := some α) (α' := some α) (β := none) (β' := β)
                 (τ_p := latestFuture τ_p τs) (τ'_p := latestFuture τ_p τs) (τ_f := τ_f)
-                (τ'_f := τ_f) rfl (by cases β with | none => rfl | some _ => rfl) (.refl rfl) (.deadLe hd)
-                (.refl rfl) (.refl rfl)
+                (τ'_f := τ_f) rfl (by cases β with | none => rfl | some _ => rfl) (.reflOld rfl) (.deadLe hd)
+                (.reflOld rfl) (.reflOld rfl)
           | false =>
               simp only [Value.toBC]
-              exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
+              exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
           (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
             (by simp [Value.IsContentContainer])
             (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
@@ -1061,36 +1114,36 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
                   cases β_l with
                   | none =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
                   | some _ =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
               | true =>
                   cases β_l with
                   | none =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
                   | some _ =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
           | true =>
               cases vis with
               | false =>
                   cases β_l with
                   | none =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
                   | some _ =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
               | true =>
                   cases β_l with
                   | none =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
                   | some _ =>
                       simp [Value.toBC]
-                      exact .refl rfl
+                      exact .reflOld rfl
         · cases res_l with
           | true =>
               exact hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
@@ -1148,8 +1201,8 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       obtain ⟨heq₀, hno₀⟩ := Value.resActivate_loan
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ fun _ _ _ =>
-          .refl (Value.resActivate_borrow hseq.toBC_latest)
-      exact ⟨Env.KillStepsCarry.two_writes hl hw₀ (fun _ => .refl heq₀) hno₀
+          .reflOld (Value.resActivate_borrow hseq.toBC_latest)
+      exact ⟨Env.KillStepsCarry.two_writes hl hw₀ (fun _ => .reflOld heq₀) hno₀
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK
         (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
@@ -1157,14 +1210,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           (.giveBack (.resBorrowActivate hl hb hd hdisj hsrc hos hseq rfl rfl rfl rfl rfl rfl rfl
             hw₀ hw₁))),
         Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' h =>
-          h.envWrite_hardAll hr' hw' (fun _ => .refl heq₀) Value.resActivate_loan_hardAll
+          h.envWrite_hardAll hr' hw' (fun _ => .reflOld heq₀) Value.resActivate_loan_hardAll
             (fun _ _ _ _ _ _ h => by cases h)
             (hinvis (by simp [Value.initLfts]) hd hr'))
           ((hw₀.read_disjoint hdisj).mpr hb) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd))
           hleW, hfrz,
-        .ofReal <| Env.KillStepsCarryV.two_writes hl hw₀ (fun _ => .refl heq₀) hno₀
+        .ofReal <| Env.KillStepsCarryV.two_writes hl hw₀ (fun _ => .reflOld heq₀) hno₀
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK
         (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
@@ -1174,10 +1227,10 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       hl hrb hdc hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Env.hctx Ξ.thaw Ω) hrb
-        (fun _ => .refl Value.resCyclic_borrow)
+        (fun _ => .reflOld Value.resCyclic_borrow)
       /- the content given back lies below the cyclic reserved loan, a forgettability source -/
-      have hsrc : ∀ {u : Value}, u.MutBorrowsSourced → ∀ {a : Option Lifetime} {b : BC.Value}
-          {c : Option Lifetime} {d : BC.Value} {f : BC.Value},
+      have hsrc : ∀ {u : Value}, u.MutBorrowsSourced → ∀ {a : Option Lifetime} {b : BC.Ty}
+          {c : Option Lifetime} {d : BC.Ty} {f : BC.Ty},
           (Value.activatedResLoan a b f c d u).MutBorrowsSourced := fun hu =>
         Value.MutBorrowsSourced.of_children (fun _ _ _ _ _ _ h => by cases h) fun e d hd => by
           cases e with
@@ -1243,7 +1296,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
               cases vis with
               | false | true =>
                 simp only [Value.toBC]
-                exact .refl rfl)
+                exact .reflOld rfl)
             (hnew_of_hardWithin (fun _ _ _ _ _ _ hne => by cases hne)
               (.of_leaf (by simp [Value.hardInitLfts]) rfl (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)))
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₀ fun _ _ hold _ =>
@@ -1251,7 +1304,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           cases vis with
           | false => simpa [Value.toBC, Value.initLfts] using hx
           | true =>
-              simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+              simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
                 at hx ⊢
               tauto), .of_leaf rfl fun e => by
           cases e with
@@ -1273,21 +1326,21 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         simp [Value.isCycleEntry] at this
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ fun _ _ _ =>
-          .refl (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest)
-      exact ⟨Env.KillStepsCarry.two_writes hl hw₀ (fun _ => .refl Value.cyclicResLoan_mutLoan)
+          .reflOld (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest)
+      exact ⟨Env.KillStepsCarry.two_writes hl hw₀ (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
         Value.NoMutBorrow.mutLoan ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK
         (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁
           (EnvWrite.outOffset_eq hw₀) 
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h) hobB _)
           (.giveBack (.cyclicResBorrow hl hb hdisj hsrc hos hseq hw₀ hw₁))),
         Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' h =>
-          h.envWrite_hardIn hr' hw' (fun _ => .refl Value.cyclicResLoan_mutLoan)
+          h.envWrite_hardIn hr' hw' (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
             (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
               (by simp [Value.IsContentContainer]) (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl))
             (fun _ _ _ _ _ _ h => by cases h))
           ((hw₀.read_disjoint hdisj).mpr hb) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobB) hleW, hfrz,
-        .ofReal <| Env.KillStepsCarryV.two_writes hl hw₀ (fun _ => .refl Value.cyclicResLoan_mutLoan)
+        .ofReal <| Env.KillStepsCarryV.two_writes hl hw₀ (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
         Value.NoMutBorrow.mutLoan ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK
         (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁
           (EnvWrite.outOffset_eq hw₀) 
@@ -1311,7 +1364,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
   | cyclicResBorrowKeep hr hd _ hw =>
       have hlv := leafV hr hw (fun _ => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
+          exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
           (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
             (by simp [Value.IsContentContainer])
             (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h)
@@ -1320,7 +1373,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         Env.KillStepsOutside.cyclicResBorrowKeep h hr' (Env.lftDead_run hd) hw',
         leafR hr hw (fun _ => by
           simp only [Value.toBC]
-          exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl))
+          exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
           (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
             (by simp [Value.IsContentContainer])
             (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)) (fun _ _ _ _ _ _ h => by cases h), hfrz, hlv⟩
@@ -1338,7 +1391,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           simp only [Value.toBC]
           exact .resBorrow rfl rfl (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).1
             (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).2
-            (.refl rfl) (.refl rfl)
+            (.reflOld rfl) (.reflOld rfl)
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.activatedResBorrow h (fun _ hd => Env.lftDead_run hd) hr' hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -1349,7 +1402,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           simp only [Value.toBC]
           exact .resBorrow rfl rfl (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).1
             (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).2
-            (.refl rfl) (.refl rfl), hfrz, hsv⟩
+            (.reflOld rfl) (.reflOld rfl), hfrz, hsv⟩
   | @resLoanKeep π res vis ℓ α₀ β₀ α β τ_p τ_f τs v_c hr hd _ hw =>
       have hsv := swapV hr hw (⟨(PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
           (PathElem.forall_tu (by cases res with | false => rfl | true => rfl) (by cases res with | false => rfl | true => rfl) (by cases res with | false => rfl | true => rfl) (by cases res with | false => rfl | true => rfl) (by cases res with | false => rfl | true => rfl) (fun _ => by cases res with | false => rfl | true => rfl) (by cases res with | false => rfl | true => rfl)),
@@ -1365,11 +1418,11 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
               cases vis with
               | false | true =>
                 simp only [Value.toBC]
-                exact .refl rfl
+                exact .reflOld rfl
           | true =>
               simp only [Value.toBC]
-              exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl)
-                (.refl rfl)
+              exact .resLoan rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
+                (.reflOld rfl)
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.resLoanKeep h hr' (Env.lftDead_run hd) hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -1382,11 +1435,11 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
               cases vis with
               | false | true =>
                 simp only [Value.toBC]
-                exact .refl rfl
+                exact .reflOld rfl
           | true =>
               simp only [Value.toBC]
-              exact .resLoan rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl)
-                (.refl rfl), hfrz, hsv⟩
+              exact .resLoan rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
+                (.reflOld rfl), hfrz, hsv⟩
   | activatedResLoan hr hα hβ hw =>
       subst hα hβ
       have hsv := swapV hr hw (⟨(PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl),
@@ -1401,7 +1454,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           simp only [Value.toBC]
           exact .resLoan rfl rfl (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).2
             (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).1
-            (.refl rfl) (.refl rfl) (.refl rfl)
+            (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
       exact ⟨Env.KillStepsCarry.of_write hr hw hK fun _ _ _ _ hr' hw' h =>
         Env.KillStepsOutside.activatedResLoan h (fun _ hd => Env.lftDead_run hd) hr' hw',
         swapR hr hw (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
@@ -1412,11 +1465,11 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           simp only [Value.toBC]
           exact .resLoan rfl rfl (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).2
             (BC.LftLe.endLft_le _ (BC.Ctx.Le.refl _)).1
-            (.refl rfl) (.refl rfl) (.refl rfl), hfrz, hsv⟩
+            (.reflOld rfl) (.reflOld rfl) (.reflOld rfl), hfrz, hsv⟩
   | enlargeCyclicSets he => exact (Env.KillCarry.of_cyclicSetsEq he.cyclicSetsEq).toOld
 
 /-- **The carry across a checked cleanup run** in the run's context
-    `Env.hctx (Γs.killSet Alpha) Ω`, whose end satisfies the reorganization invariant (each step
+    `Env.hctx (Γs.kill Alpha) Ω`, whose end satisfies the reorganization invariant (each step
     reaches the source of the next one, or the end: `Env.CleanupFacts` of the state it reaches).
     Round 30: each step source satisfies the run's own reorganization invariant and outer-frame
     facts, from which the step gets the endable source of the value a give-back lands
@@ -1425,56 +1478,56 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
     step source; `hphase` gives the outer-frame facts from it. -/
 theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω_r : BC.Env}
-    (hstepsAt : ReorgEnd.CheckedAt D Δ (Env.hctx (Γs.killSet Alpha) Ω) Γs Alpha Ω Ω')
+    (hstepsAt : ReorgEnd.CheckedAt D Δ (Env.hctx (Γs.kill Alpha) Ω) Γs Alpha Ω Ω')
     (hfin : Env.ReorgInvariant D Δ Γs Alpha Ω_r Ω')
     (hgroup : BC.NoOutliveFrozen Γs Alpha) {Γf : BC.LftCtx} (hF : Env.OuterFramesFrozen Γf Ω)
     (hfl : ∀ a ∈ Γf.frozen, a ∈ Γs.frozen ∨ a ∈ Ω.hidden)
     (hC : Ω.OuterCycleFree)
-    (horc : Env.OuterRevealedCoveredAt D Δ (Γs.killSet Alpha) Ω.hidden
-      (Env.hctx (Γs.killSet Alpha) Ω) Ω)
-    (hvf : ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω s → Env.VarFrozenAt Φ s)
-    (hpmb : Env.PmbDeadAllIn (Env.hctx (Γs.killSet Alpha) Ω) Ω)
+    (horc : Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) Ω.hidden
+      (Env.hctx (Γs.kill Alpha) Ω) Ω)
+    (hvf : ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s → Env.VarFrozenAt Φ s)
+    (hpmb : Env.PmbDeadAllIn (Env.hctx (Γs.kill Alpha) Ω) Ω)
     {Ω₀ : Env} (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γs.killSet Alpha) Ω₀) Ω₀ Ω)
+    (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω)
     (hFp : ∀ a ∈ Γf.frozen, a ∈ Γs.frozen ∨ a ∈ Env.prot Γs Ω₀)
-    (hvar₀ : ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω s →
+    (hvar₀ : ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s →
       ∀ b ∈ s.bindings, ∀ {P : PathElems} {name : String} {w : Value},
         Read b.2 P (.var name w) → w.Frozen (Env.frozenCtx Γs.frozen))
     (hphase : ∀ s (Ω_rs : BC.Env),
-      ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω s →
+      ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s →
       Env.ReorgInvariant D Δ Γs Alpha Ω_rs s → Env.PhaseOuterFacts D Δ Γs Alpha s) :
-    Env.KillCarry D Δ L Φ (Γs.killSet Alpha) Ω (Γs.killSet Alpha) Ω' := by
+    Env.KillCarry D Δ L Φ (Γs.kill Alpha) Ω (Γs.kill Alpha) Ω' := by
   have hsteps := hstepsAt.toChecked
-  have hctx₀ : Env.hctx (Γs.killSet Alpha) Ω = Env.hctx (Γs.killSet Alpha) Ω₀ :=
+  have hctx₀ : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
     id (ReorgEnd.hctx_eq (D := D) (Δ := Δ) (ShrEnvEnd.toReorgEnd' hbatch))
   have facts : ∀ s : Env, (∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
-      Env.hctx (Γs.killSet Alpha) Ω = Env.hctx (Γ₀.killSet A₀) s ∧
+      Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γ₀.kill A₀) s ∧
         Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s) →
-      Env.CleanupFacts D Δ (Env.hctx (Γs.killSet Alpha) Ω) s := by
+      Env.CleanupFacts D Δ (Env.hctx (Γs.kill Alpha) Ω) s := by
     rintro s ⟨Γ₀, A₀, Ω_r, heq, hri⟩
     rw [heq]
     exact ⟨fun p hp => hri.wellFormed.bindingsWf p hp, hri.anonDroppable,
       fun p hp => Value.AnchorsDead.hctx_iff_hctx.mp (hri.hiddenWf.2.2.2.1 p.1 p.2 hp), _,
       hri.allValid⟩
-  have hfinF : Env.CleanupFacts D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω' :=
+  have hfinF : Env.CleanupFacts D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω' :=
     facts Ω' ⟨Γs, Alpha, Ω_r, (id (ReorgEnd.hctx_eq hsteps.toReorgEnd)).symm, hfin⟩
   /- the contained fold anchors of a state of the run (`hidden_wf_end`) -/
   have contained : ∀ s : Env, (∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
-      Env.hctx (Γs.killSet Alpha) Ω = Env.hctx (Γ₀.killSet A₀) s ∧
+      Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γ₀.kill A₀) s ∧
         Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s) →
-      ∀ p ∈ s.bindings, p.2.AnchorsContained (Env.hctx (Γs.killSet Alpha) Ω) := by
+      ∀ p ∈ s.bindings, p.2.AnchorsContained (Env.hctx (Γs.kill Alpha) Ω) := by
     rintro s ⟨Γ₀, A₀, Ω_r, heq, hri⟩ p hp
     rw [heq]
     exact hri.hiddenWf.2.2.2.2 p.1 p.2 hp
   suffices key : ∀ s,
-      ReorgEnd.CheckedAt D Δ (Env.hctx (Γs.killSet Alpha) Ω) Γs Alpha s Ω' →
-      ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω s →
-      Env.hctx (Γs.killSet Alpha) s = Env.hctx (Γs.killSet Alpha) Ω →
+      ReorgEnd.CheckedAt D Δ (Env.hctx (Γs.kill Alpha) Ω) Γs Alpha s Ω' →
+      ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s →
+      Env.hctx (Γs.kill Alpha) s = Env.hctx (Γs.kill Alpha) Ω →
       (∀ a, a ∈ s.hidden ↔ a ∈ Ω.hidden) → Env.OuterFramesFrozen Γf s → s.OuterCycleFree →
-      Env.OuterRevealedCoveredAt D Δ (Γs.killSet Alpha) Ω.hidden
-        (Env.hctx (Γs.killSet Alpha) Ω) s →
-      Env.PmbDeadAllIn (Env.hctx (Γs.killSet Alpha) Ω) s →
-      Env.KillCarry D Δ L Φ (Γs.killSet Alpha) s (Γs.killSet Alpha) Ω' from
+      Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) Ω.hidden
+        (Env.hctx (Γs.kill Alpha) Ω) s →
+      Env.PmbDeadAllIn (Env.hctx (Γs.kill Alpha) Ω) s →
+      Env.KillCarry D Δ L Φ (Γs.kill Alpha) s (Γs.kill Alpha) Ω' from
     key Ω hstepsAt .refl rfl (fun _ => Iff.rfl) hF hC horc hpmb
   intro s hs
   induction hs using Relation.ReflTransGen.head_induction_on with
@@ -1482,21 +1535,21 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
   | @head s t hlast hrest ih =>
       intro hpre hKs hh hFs hCs horcs hpmbs
       obtain ⟨hwf, hcyc, hstep, heq₀, Ω_rs, hsri⟩ := hlast
-      have hlastC : ReorgEnd.CheckedAtStep D Δ (Env.hctx (Γs.killSet Alpha) Ω) Γs Alpha s t :=
+      have hlastC : ReorgEnd.CheckedAtStep D Δ (Env.hctx (Γs.kill Alpha) Ω) Γs Alpha s t :=
         ⟨hwf, hcyc, hstep, heq₀, Ω_rs, hsri⟩
-      have hpret : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω) Ω t :=
+      have hpret : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω t :=
         hpre.trans (ReorgEnd.CheckedAt.toChecked (Relation.ReflTransGen.single hlastC))
-      have hpostS : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) s Ω' := by
+      have hpostS : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s Ω' := by
         rw [← hctx₀]
         exact ReorgEnd.CheckedAt.toChecked (Relation.ReflTransGen.head hlastC hrest)
-      have hpreS : ReorgEnd.Checked D Δ (Env.hctx (Γs.killSet Alpha) Ω₀) Ω s := by
+      have hpreS : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω s := by
         rw [← hctx₀]
         exact hpre
       have hvarS := hvar₀ s hpre
       have hsrcF := hphase s Ω_rs hpre hsri
       /- the contents of the pinned mutable borrows keep dead fold anchors in the run context
          (`Env.PmbDeadAllIn.reorgEndStep`, with `hidden_wf_end` at the source of the step) -/
-      have hpmbt : Env.PmbDeadAllIn (Env.hctx (Γs.killSet Alpha) Ω) t := by
+      have hpmbt : Env.PmbDeadAllIn (Env.hctx (Γs.kill Alpha) Ω) t := by
         have h := Env.PmbDeadAllIn.reorgEndStep (Γ := Γs) (Α := Alpha) (fun x => by rw [heq₀])
           hsri.hiddenWf hstep (by rw [← heq₀]; exact hpmbs)
         rw [← heq₀] at h
@@ -1506,29 +1559,29 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
       have horct := hstep.outerRevealedCoveredAt hgroup hwf hFs hCs hh horcs (hfl := hfl)
       have hhs : ∀ a, a ∈ t.hidden ↔ a ∈ s.hidden :=
         fun a => (DirectReorgEnd.hidden_perm hstep).mem_iff
-      have hKt : Env.hctx (Γs.killSet Alpha) t = Env.hctx (Γs.killSet Alpha) Ω :=
+      have hKt : Env.hctx (Γs.kill Alpha) t = Env.hctx (Γs.kill Alpha) Ω :=
         (id (ReorgEnd.hctx_eq (D := D) (Δ := Δ)
           (Relation.ReflTransGen.single hstep))).trans hKs
-      have htgt : Env.CleanupFacts D Δ (Env.hctx (Γs.killSet Alpha) Ω) t := by
+      have htgt : Env.CleanupFacts D Δ (Env.hctx (Γs.kill Alpha) Ω) t := by
         rcases Relation.ReflTransGen.cases_head hrest with rfl |
           ⟨c, ⟨-, -, -, heq₁, Ω_r₁, hri₁⟩, -⟩
         · exact hfinF
         · exact facts t ⟨Γs, Alpha, Ω_r₁, heq₁, hri₁⟩
-      have hcont : ∀ p ∈ t.bindings, p.2.AnchorsContained (Env.hctx (Γs.killSet Alpha) Ω) := by
+      have hcont : ∀ p ∈ t.bindings, p.2.AnchorsContained (Env.hctx (Γs.kill Alpha) Ω) := by
         rcases Relation.ReflTransGen.cases_head hrest with rfl |
           ⟨c, ⟨-, -, -, heq₁, Ω_r₁, hri₁⟩, -⟩
         · exact contained t ⟨Γs, Alpha, Ω_r, (id (ReorgEnd.hctx_eq hsteps.toReorgEnd)).symm, hfin⟩
         · exact contained t ⟨Γs, Alpha, Ω_r₁, heq₁, hri₁⟩
       have hpostT : ∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
-          Env.hctx (Γs.killSet Alpha) s = Env.hctx (Γ₀.killSet A₀) t ∧
+          Env.hctx (Γs.kill Alpha) s = Env.hctx (Γ₀.kill A₀) t ∧
             Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r t := by
         rcases Relation.ReflTransGen.cases_head hrest with rfl |
           ⟨c, ⟨-, -, -, heq₁, Ω_r₁, hri₁⟩, -⟩
         · exact ⟨Γs, Alpha, Ω_r, hKs.trans (id (ReorgEnd.hctx_eq hsteps.toReorgEnd)).symm, hfin⟩
         · exact ⟨Γs, Alpha, Ω_r₁, hKs.trans heq₁, hri₁⟩
       rw [← hKs] at hwf hstep htgt hcont
-      have horcs' : Env.OuterRevealedCoveredAt D Δ (Γs.killSet Alpha) s.hidden
-          (Env.hctx (Γs.killSet Alpha) s) s := by
+      have horcs' : Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) s.hidden
+          (Env.hctx (Γs.kill Alpha) s) s := by
         rw [hKs]
         exact horcs.congrX hh
       exact (Env.KillCarry.reorgEndStep hwf htgt hcont hstep (fun a ha => (hhs a).mp ha) rfl hgroup
@@ -1567,13 +1620,13 @@ theorem Env.KillCarry.shrEnvEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat →
               fun _ _ _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' (fun _ => by
                 simp only [Value.toBC]
                 exact .shrBorrow rfl rfl (.deadLe ((Env.hctx_le_thaw Ξ b).lftDead hdd))
-                  (.refl rfl))
+                  (.reflOld rfl))
                 (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl) (by simp [Value.IsContentContainer])
                 (by simp [Value.hardInitLfts]), Env.FrzCarry.of_write hr hw (by simp [Value.initLfts]) (hw.anchors_sub hr (by simp [Value.anchorList, Value.folds])),
             .ofReal <| Env.KillStepsCarryV.write_noMB hr hw (fun _ => by
                 simp only [Value.toBC]
                 exact .shrBorrow rfl rfl (.deadLe ((Env.hctx_le_thaw Ξ b).lftDead hdd))
-                  (.refl rfl)) hWcb.symm
+                  (.reflOld rfl)) hWcb.symm
               (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
                 (fun _ _ _ _ _ _ => nofun))⟩
               (Env.OuterFormsCarry.touch_TODO (.shrBorrowKill hr hdd hw))),

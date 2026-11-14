@@ -33,7 +33,7 @@ private theorem lower_vav_set {Γ : BC.LftCtx} {w : Value} (hw : w.AllValidLifet
 
 /-- The children of an ADT value do not depend on its header. -/
 theorem Value.childAt_adt_header {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option (List (Option Lifetime) × BC.Value)} {τs : List BC.Value} {vs : List Value}
+    {h h' : Option (List (Option Lifetime) × BC.Ty)} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (e : PathElem) :
     (Value.adt T n cons h' τs vs ηs ζ φ).childAt e = (Value.adt T n cons h τs vs ηs ζ φ).childAt e := by
   cases e with
@@ -42,7 +42,7 @@ theorem Value.childAt_adt_header {T : String} {n : Nat} {cons : Bool}
 /-- An ADT value whose header is replaced keeps the mutable-borrow links of the old one. -/
 theorem Value.mutBorrowLinked_lowerHeader {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option (List (Option Lifetime) × BC.Value)} {τs : List BC.Value} {vs : List Value}
+    {h h' : Option (List (Option Lifetime) × BC.Ty)} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hl : (Value.adt T n cons h τs vs ηs ζ φ).MutBorrowLinked D Δ Γ Ω) :
     (Value.adt T n cons h' τs vs ηs ζ φ).MutBorrowLinked D Δ Γ Ω := by
@@ -56,7 +56,7 @@ theorem Value.mutBorrowLinked_lowerHeader {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
 /-- An ADT value whose header is replaced keeps the shared-borrow links of the old one. -/
 theorem Value.sharedBorrowLinked_lowerHeader {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option (List (Option Lifetime) × BC.Value)} {τs : List BC.Value} {vs : List Value}
+    {h h' : Option (List (Option Lifetime) × BC.Ty)} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hl : (Value.adt T n cons h τs vs ηs ζ φ).SharedBorrowLinked D Δ Γ Ω) :
     (Value.adt T n cons h' τs vs ηs ζ φ).SharedBorrowLinked D Δ Γ Ω := by
@@ -72,13 +72,13 @@ theorem BC.LftComp.of_deadToEmpty {Θ : BC.LftCtx} (p : BC.Variance) {a a' : Opt
     (h : a' = a ∨ (BC.LftDead Θ a ∧ a' = none)) : BC.LftComp Θ p a a' := by
   rcases h with rfl | ⟨hd, rfl⟩
   · cases p with
-    | covariant => exact .refl rfl
-    | contravariant => exact .refl rfl
-    | invariant => exact ⟨.refl rfl, .refl rfl⟩
+    | covariant => exact .reflOld rfl
+    | contravariant => exact .reflOld rfl
+    | invariant => exact ⟨.reflOld rfl, .reflOld rfl⟩
   · cases p with
-    | covariant => exact .deadLe .empty
+    | covariant => exact .deadLe (.emptyDead rfl)
     | contravariant => exact .deadLe hd
-    | invariant => exact ⟨.deadLe hd, .deadLe .empty⟩
+    | invariant => exact ⟨.deadLe hd, .deadLe (.emptyDead rfl)⟩
 
 /-- **LOWER at depth below a folded value** (`reports/bc3-hcs-design-v17.md` R6.3, HD′ (iii)): in
     the named binding `i`, the folded value `K` is read at `Q` along a folded spine; inside its
@@ -92,10 +92,10 @@ theorem BC.LftComp.of_deadToEmpty {Θ : BC.LftCtx} (p : BC.Variance) {a a' : Opt
 def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
     (P : PathElems) (T₁ : String) (n₁ : Nat) (αs₁ αs'₁ : List (Option Lifetime))
-    (θ₁ : BC.Value) (τs₁ : List BC.Value) (vs₁ : List Value) (ηs₁ : List Lifetime) (φ₁ : Bool)
+    (θ₁ : BC.Ty) (τs₁ : List BC.Ty) (vs₁ : List Value) (ηs₁ : List Lifetime) (φ₁ : Bool)
     (T_d₁ : BC.TypeDecl) (hlen₁ : αs₁.length = αs'₁.length) (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
@@ -114,9 +114,9 @@ def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
 /-- **One LOWER at depth below a folded value is a `Reorg-Subtype`** keeping the structural
@@ -157,9 +157,9 @@ theorem Env.LowerStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hwff' : f'.WellFormed D Δ Γh ΑK :=
     hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hleafWf
   have hfty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γh.kill ζ) ΑK f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γh.killOpt ζ) ΑK f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
     intro T_d hT hk'
     obtain ⟨hcf, -⟩ := hfield T_d hT hk'
     exact ⟨.trans (BC.Compat.symm
@@ -180,7 +180,7 @@ theorem Env.LowerStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have half : vs[k].AllValidLifetimes Γh := lower_vav_getElem ha₅ k hk
   have half' : f'.AllValidLifetimes Γh := half.write hwP (by
     obtain ⟨-, h2, h3, h4, h5⟩ := half.read hrc
-    exact ⟨hlive, h2, h3, h4, h5⟩)
+    exact ⟨fun a ha => (hlive a ha).valid, h2, h3, h4, h5⟩)
   have halOut := halRoot.write hwK
     (show (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).AllValidLifetimes Γh from
       ⟨ha₁, ha₂, ha₃, ha₄, lower_vav_set half' ha₅ k⟩)
@@ -226,7 +226,7 @@ theorem Env.LowerStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 /-- ADT values keep their walk shape across a change of the header. -/
 theorem Value.walkShape_adt_header (T : String) (n : Nat) (cons : Bool)
-    (h h' : Option (List (Option Lifetime) × BC.Value)) (τs : List BC.Value) (vs : List Value)
+    (h h' : Option (List (Option Lifetime) × BC.Ty)) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
     (Value.adt T n cons h τs vs ηs ζ φ).WalkShape (.adt T n cons h' τs vs ηs ζ φ) where
   child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
@@ -240,7 +240,7 @@ theorem Value.walkShape_adt_header (T : String) (n : Nat) (cons : Bool)
 /-- The walk of LOWER's leaf: the ADT node is crossed (it has no hard initial lifetime), its
     fields are kept. -/
 theorem Value.walkTree_lowerHeader (T : String) (n : Nat) (cons : Bool)
-    (h h' : Option (List (Option Lifetime) × BC.Value)) (τs : List BC.Value) (vs : List Value)
+    (h h' : Option (List (Option Lifetime) × BC.Ty)) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
     Nonempty {t : Value.WalkTree (.adt T n cons h τs vs ηs ζ φ) (.adt T n cons h' τs vs ηs ζ φ) //
       t.WrapGood []} := by
@@ -263,10 +263,10 @@ theorem Value.walkTree_lowerHeader (T : String) (n : Nat) (cons : Bool)
 
 /-- A LOWER inside the field `k` of a folded value read at `Q` keeps the unreserved loans. -/
 theorem Write.resKept_lowerAtDepth {root out f' : Value} {Q P : PathElems} {T : String}
-    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    {T₁ : String} {n₁ : Nat} {h₁ h'₁ : Option (List (Option Lifetime) × BC.Value)}
-    {τs₁ : List BC.Value} {vs₁ : List Value} {ηs₁ : List Lifetime} {ζ₁ : Option Lifetime}
+    {T₁ : String} {n₁ : Nat} {h₁ h'₁ : Option (List (Option Lifetime) × BC.Ty)}
+    {τs₁ : List BC.Ty} {vs₁ : List Value} {ηs₁ : List Lifetime} {ζ₁ : Option Lifetime}
     {φ₁ : Bool} (hk : k < vs.length)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)

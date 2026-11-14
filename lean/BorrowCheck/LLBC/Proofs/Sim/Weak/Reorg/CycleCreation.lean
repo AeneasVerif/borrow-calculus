@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.WeakWellFormed.create_cyclic_pair
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π_b : Path} {P_l : PathElems} {vis : Bool} {ℓ : LoanId}
-    {α₀ α_l : Lifetime} {α β : Option Lifetime} {tp₀ tp tf : BC.Value} {ts : List BC.Value}
+    {α₀ α_l : Lifetime} {α β : Option Lifetime} {tp₀ tp tf : BC.Ty} {ts : List BC.Ty}
     {vc vc' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α tp₀ tp vc))
@@ -25,7 +25,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       (Value.cyclicMutLoan vis ℓ Α_c β tf ts).toBC.shape := by
     cases vis with
     | false => simp [Value.toBC]
-    | true => simp [Value.toBC, BC.Value.shape]
+    | true => simp [Value.toBC, BC.Ty.shape]
   have hlCompat := BC.Compat.ofShapeRec hlwf.toBC hnLoan.toBC
     hlwf.toBC_closed hnLoan.toBC_closed hlShape
   have hv' := hinner.weakWellFormed hs.declsWf hs.tyVarsWf hbwf.2.1 hnLoan hr hlCompat
@@ -34,12 +34,12 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   have hnBorrow :
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').WeakWellFormed D Δ :=
     have hcore := hbwf.2.1.sharedCore_compat
-    ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBCWF, hbwf.2.2.2.1,
+    ⟨hbwf.1.symm.trans hvcCompat, .refl, hv', hbwf.2.2.1, hv'.toBCWF, hbwf.2.2.2.1,
       hbwf.2.2.2.2, hcore.trans hvcCompat,
       hbwf.2.1.sharedCoreWF hs.declsWf⟩
   have hbShape : (Value.mutBorrow ℓ α₀ α tp₀ tp vc).toBC.shape =
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').toBC.shape := by
-    simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
+    simp only [Value.toBC, BC.Ty.shape, hvcCompat.toShape]
   have hbCompat := BC.Compat.ofShapeRec hbwf.toBC hnBorrow.toBC
     hbwf.toBC_closed hnBorrow.toBC_closed hbShape
   have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnBorrow hb hbCompat

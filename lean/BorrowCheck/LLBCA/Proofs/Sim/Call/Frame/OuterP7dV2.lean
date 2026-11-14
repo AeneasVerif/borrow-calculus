@@ -26,7 +26,7 @@ variable {D : BC.DeclCtx}
 /-- Proof-only: (R) of FKS v2 at `Ω`: a live borrow with a hidden, unprotected initial lifetime at a
     revealable path BC does not see, outside every fold hiding its chain, keeps its live form. -/
 def Env.RetargetRevealLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
@@ -44,12 +44,12 @@ theorem Env.SimInvariant.outerSubtypeWalk_v2 {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hinv' : Env.SimInvariant D Δ Γ [] (Ω.update i out))
-    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w' : Value),
+    (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
       ¬ (Ω.update i out).VisiblePath π' → (Ω.update i out).OutsideCurFrame π' →
       α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
-      HasType D Δ ((Env.hctx Γ (Ω.update i out)).kill (some a)) ∅ w' τ_p)
+      HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)
     (hR : Env.RetargetRevealLive D Δ Γ (Ω.update i out)) (hac : root.ACKept out) :
     Env.SimInvariant D Δ Γ [] (Ω.update i out) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by

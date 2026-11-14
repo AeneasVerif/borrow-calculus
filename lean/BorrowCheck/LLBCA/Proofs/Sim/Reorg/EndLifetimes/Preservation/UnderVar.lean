@@ -11,10 +11,39 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 namespace BorrowCheck.LLBCA
 
 private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hf : BC.LftFrozenOpt Γ α) : BC.LftLiveOpt Γ α := by
+    (hf : BC.LftFrozenOpt Γ α) : BC.LftValid Γ α := by
   cases α with
   | none => exact hf.elim
-  | some α => exact Γ.frozenLive hf
+  | some α => exact BC.LftValid_some.mpr (Γ.frozenLive hf)
+
+private theorem deadShrBorrow_frozen_lft {Γ : BC.LftCtx} {α : Option Lifetime}
+    {τ₀ τ : BC.Ty} {v? : Option Value}
+    (hf : (Value.deadShrBorrow α τ₀ τ v?).Frozen Γ) : BC.LftFrozenOpt Γ α := by
+  cases v? with
+  | none => exact hf.1
+  | some _ => exact hf.1
+
+private theorem deadMutBorrow_frozen_lft {Γ : BC.LftCtx} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value}
+    (hf : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?).Frozen Γ) : BC.LftFrozenOpt Γ α := by
+  cases v? with
+  | none => exact hf.1
+  | some _ => exact hf.1
+
+private theorem deadMutBorrow_varPayloads {α α' : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value} :
+    Call.varPayloads (.deadMutBorrow α' τ_p_0 τ_p τ_c_0 τ_c v?) =
+      Call.varPayloads (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) := by
+  cases v? with
+  | none => simp only [Call.varPayloads]
+  | some _ => simp only [Call.varPayloads]
+
+private theorem deadShrBorrow_varPayloads {α α' : Option Lifetime}
+    {τ₀ τ : BC.Ty} {v? : Option Value} :
+    Call.varPayloads (.deadShrBorrow α' τ₀ τ v?) = Call.varPayloads (.deadShrBorrow α τ₀ τ v?) := by
+  cases v? with
+  | none => simp only [Call.varPayloads]
+  | some _ => simp only [Call.varPayloads]
 
 /-- Every simple end step either leaves the variable payloads of each binding unchanged,
     or ends the lifetime of a shared loan (which may be hidden below a variable wrapper). -/
@@ -24,13 +53,13 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
     (hvf : Env.VarPayloadsFrozen Γ Ω) :
     (∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
       (Ω.lookup i) (Ω'.lookup i)) ∨
-    ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftLiveOpt Γ ↑α ∧
+    ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftValid Γ ↑α ∧
       EnvRead Ω π (.shrLoan vis ℓ α w) ∧ EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
       (¬ old.Frozen Γ) → Call.varPayloads new = Call.varPayloads old →
       (∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
         (Ω.lookup i) (Ω'.lookup i)) ∨
-      ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftLiveOpt Γ ↑α ∧
+      ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftValid Γ ↑α ∧
         EnvRead Ω π (.shrLoan vis ℓ α w) ∧ EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
     intro π old new hr hw hn he
     exact Or.inl (Call.env_varPayloads_eq_of_write hr hw
@@ -46,11 +75,13 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
       exact step hr hw (fun hf => hn ⟨frozen_opt_live hf.1, frozen_opt_live hf.2.1⟩)
         (by simp only [Call.varPayloads])
   | deadMutBorrow hr hn hw =>
-      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+      exact step hr hw (fun hf => hn (frozen_opt_live (deadMutBorrow_frozen_lft hf)))
+        deadMutBorrow_varPayloads
   | pinnedMutBorrowReset hr hn hw =>
       exact step hr hw (fun hf => hf.1.elim) (by simp only [Call.varPayloads])
   | deadShrBorrow hr hn hw =>
-      exact step hr hw (fun hf => hn (frozen_opt_live hf.1)) (by simp only [Call.varPayloads])
+      exact step hr hw (fun hf => hn (frozen_opt_live (deadShrBorrow_frozen_lft hf)))
+        deadShrBorrow_varPayloads
   | shrBorrowKeep hr hn hd hl hw =>
       exact step hr hw (fun hf => hn (frozen_opt_live hf.2.2.1)) (by simp only [Call.varPayloads])
   | shrLoan hr hn hd hw =>
@@ -110,7 +141,7 @@ theorem Env.CyclicResPairsUnderVar.reserved_resolution
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
-    {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current out : Value}
+    {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
     (h : Ω.CyclicResPairsUnderVar)
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hwf₂ : Env.WellFormed D Δ Γ Ω₂ true)

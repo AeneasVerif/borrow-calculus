@@ -11,7 +11,7 @@ A LOWER at depth (`Env.LowerStepAtDepthF`) rewrites the header `αs₁` of one u
 `K₁` below a folded value `K` into `αs'₁`, keeping its fields. Positions keep a BC header
 (`Env.BCHeaderAt.of_lowerWrite`), possibly a different one: a header read through `K₁`'s declared
 field types changes with `αs₁`, but a mutable-borrow type reached through structural heads stays one
-(`BC.Value.structAt_substDecl_mutBorrow`), since the substitution of lifetime arguments keeps the
+(`BC.Ty.structAt_substDecl_mutBorrow`), since the substitution of lifetime arguments keeps the
 shape. So a borrow header-less after the step was header-less before it
 (`Env.LowerStepAtDepthF.headerless_back`). Existence only: the header itself may change.
 Proof-only.
@@ -21,17 +21,17 @@ Proof-only.
 
 namespace BorrowCheck.BC
 
-theorem Value.StructAt.nil_eq {τ u : Value} (h : Value.StructAt τ [] u) : τ = u := by
+theorem Ty.StructAt.nil_eq {τ u : Ty} (h : Ty.StructAt τ [] u) : τ = u := by
   cases h
   rfl
 
 /-- **Changing the lifetime arguments keeps a mutable-borrow type at a structural path**; its
     region is the same, or the instantiation of the same declared region. -/
-theorem Value.structAt_substDecl_mutBorrow {T_d : TypeDecl} {L L' : List (Option LftVar)}
-    {τs : List Value} :
-    ∀ (R : PathElems) (τ : Value) {β : Option LftVar} {P C : Value},
-      Value.StructAt (τ.substDecl T_d L τs) R (.mutBorrow β P C) →
-      ∃ β' P' C', Value.StructAt (τ.substDecl T_d L' τs) R (.mutBorrow β' P' C') ∧
+theorem Ty.structAt_substDecl_mutBorrow {T_d : TypeDecl} {L L' : List (Option LftVar)}
+    {τs : List Ty} :
+    ∀ (R : PathElems) (τ : Ty) {β : Option LftVar} {P C : Ty},
+      Ty.StructAt (τ.substDecl T_d L τs) R (.mutBorrow β P C) →
+      ∃ β' P' C', Ty.StructAt (τ.substDecl T_d L' τs) R (.mutBorrow β' P' C') ∧
         (β' = β ∨ ∃ α, β = T_d.substLftVar L α ∧ β' = T_d.substLftVar L' α) := by
   intro R
   induction R with
@@ -41,34 +41,34 @@ theorem Value.structAt_substDecl_mutBorrow {T_d : TypeDecl} {L L' : List (Option
       cases τ with
       | var a =>
           refine ⟨β, P, C, ?_, .inl rfl⟩
-          simp only [Value.substDecl] at he ⊢
+          simp only [Ty.substDecl] at he ⊢
           rw [he]
           exact .nil
       | mutBorrow α τ_p τ_c =>
-          simp only [Value.substDecl, Value.mutBorrow.injEq] at he
-          exact ⟨_, _, _, by simp only [Value.substDecl]; exact .nil, .inr ⟨α, he.1.symm, rfl⟩⟩
-      | _ => simp [Value.substDecl] at he
+          simp only [Ty.substDecl, Ty.mutBorrow.injEq] at he
+          exact ⟨_, _, _, by simp only [Ty.substDecl]; exact .nil, .inr ⟨α, he.1.symm, rfl⟩⟩
+      | _ => simp [Ty.substDecl] at he
   | cons e R ih =>
       intro τ β P C h
       cases τ with
       | var a =>
           refine ⟨β, P, C, ?_, .inl rfl⟩
-          simp only [Value.substDecl] at h ⊢
+          simp only [Ty.substDecl] at h ⊢
           exact h
       | box τ₀ =>
-          simp only [Value.substDecl] at h ⊢
+          simp only [Ty.substDecl] at h ⊢
           cases h with
           | box h₀ =>
               obtain ⟨β', P', C', h', hβ⟩ := ih τ₀ h₀
               exact ⟨β', P', C', .box h', hβ⟩
       | mutBorrow α τ_p τ_c =>
-          simp only [Value.substDecl] at h ⊢
+          simp only [Ty.substDecl] at h ⊢
           cases h with
           | mutBorrow h₀ =>
               obtain ⟨β', P', C', h', hβ⟩ := ih τ_c h₀
               exact ⟨β', P', C', .mutBorrow h', hβ⟩
       | tuple vs =>
-          simp only [Value.substDecl] at h ⊢
+          simp only [Ty.substDecl] at h ⊢
           cases h with
           | tuple hi h₀ =>
               rw [List.getElem?_map] at hi
@@ -76,7 +76,7 @@ theorem Value.structAt_substDecl_mutBorrow {T_d : TypeDecl} {L L' : List (Option
               obtain ⟨β', P', C', h', hβ⟩ := ih τ₀ h₀
               exact ⟨β', P', C', .tuple (by rw [List.getElem?_map, hτ₀]; rfl) h', hβ⟩
       | cons U n υs ws =>
-          simp only [Value.substDecl] at h ⊢
+          simp only [Ty.substDecl] at h ⊢
           cases h with
           | cons hi h₀ =>
               rw [List.getElem?_map] at hi
@@ -85,7 +85,7 @@ theorem Value.structAt_substDecl_mutBorrow {T_d : TypeDecl} {L L' : List (Option
               exact ⟨β', P', C', .cons (by rw [List.getElem?_map, hτ₀]; rfl) h', hβ⟩
       | lit | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | adt | bot | fnPtr
       | symbolic | ifThenElse =>
-          simp only [Value.substDecl] at h
+          simp only [Ty.substDecl] at h
           cases h
 
 /-- Instantiating with optional free lifetimes, a free or empty region stays free or empty. -/
@@ -116,16 +116,16 @@ theorem TypeDecl.substLftVar_ofOpt_exists {T_d : TypeDecl} {L L' : List (Option 
 /-- **Changing the header keeps a mutable-borrow type at a structural path of a field type**, with
     a free or empty region. -/
 theorem TypeDecl.fieldTypes_structAt_mutBorrow {T_d : TypeDecl} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {τs : List Value} {γs : List (Option Lifetime)} {k : Nat}
-    {τf : Value} {R : PathElems} {β : Option Lifetime} {P C : Value}
-    (hk : (T_d.fieldTypes n αs τs γs)[k]? = some τf)
-    (h : Value.StructAt τf R (.mutBorrow β P C)) :
-    ∃ (τf' : Value) (β' : Option Lifetime) (P' C' : Value), (T_d.fieldTypes n αs' τs γs)[k]? = some τf' ∧
-      Value.StructAt τf' R (.mutBorrow β' P' C') := by
-  simp only [TypeDecl.fieldTypes, List.getElem?_map] at hk ⊢
+    {αs αs' : List (Option Lifetime)} {τs : List Ty} {γs : List (Option Lifetime)} {k : Nat}
+    {τf : Ty} {R : PathElems} {β : Option Lifetime} {P C : Ty}
+    (hk : (T_d.fieldTypesExists n αs τs γs)[k]? = some τf)
+    (h : Ty.StructAt τf R (.mutBorrow β P C)) :
+    ∃ (τf' : Ty) (β' : Option Lifetime) (P' C' : Ty), (T_d.fieldTypesExists n αs' τs γs)[k]? = some τf' ∧
+      Ty.StructAt τf' R (.mutBorrow β' P' C') := by
+  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk ⊢
   obtain ⟨τ₀, hτ₀, rfl⟩ := Option.map_eq_some_iff.mp hk
-  obtain ⟨β', P', C', h', hβ⟩ := Value.structAt_substDecl_mutBorrow R τ₀ h
-  have hτ : (Option.map (fun τ => Value.substDecl (T_d.ctorBinders n)
+  obtain ⟨β', P', C', h', hβ⟩ := Ty.structAt_substDecl_mutBorrow R τ₀ h
+  have hτ : (Option.map (fun τ => Ty.substDecl (T_d.ctorBinders n)
       (List.map LftVar.ofOpt (List.mapIdx (fun i _ => αs'[i]?.getD none) T_d.lifetimes ++ γs))
       τs τ) (T_d.ctor n).types[k]?) = some (τ₀.substDecl (T_d.ctorBinders n)
       (List.map LftVar.ofOpt (List.mapIdx (fun i _ => αs'[i]?.getD none) T_d.lifetimes ++ γs))
@@ -140,7 +140,7 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem Value.upToFoldedChildAt_adt_header {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {h h' : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (e : PathElem) :
     (Value.adt T n cons h' τs vs ηs ζ φ).upToFoldedChildAt e =
       (Value.adt T n cons h τs vs ηs ζ φ).upToFoldedChildAt e := by
@@ -148,7 +148,7 @@ theorem Value.upToFoldedChildAt_adt_header {T : String} {n : Nat} {cons : Bool}
   | deref | loan | bot | var | cycle | field | ifThenElse => rfl
 
 theorem Value.visibleAlongUpToFolded_adt_header {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {h h' : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (R : PathElems) :
     (Value.adt T n cons h τs vs ηs ζ φ).VisibleAlongUpToFolded R ↔
       (Value.adt T n cons h' τs vs ηs ζ φ).VisibleAlongUpToFolded R := by
@@ -158,7 +158,7 @@ theorem Value.visibleAlongUpToFolded_adt_header {T : String} {n : Nat} {cons : B
       simp only [Value.visibleAlongUpToFolded_cons, Value.upToFoldedChildAt_adt_header (h := h) e]
 
 theorem Value.read_adt_header {T : String} {n : Nat} {cons : Bool}
-    {h h' : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {h h' : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {x : Value} {e : PathElem}
     {R : PathElems} :
     Read (Value.adt T n cons h τs vs ηs ζ φ) (e :: R) x ↔
@@ -168,7 +168,7 @@ theorem Value.read_adt_header {T : String} {n : Nat} {cons : Bool}
 /-- **A write of an unanchored folded value differing only in its header keeps the visible
     paths.** -/
 theorem Write.visibleAlong_header {x x' : Value} {S : PathElems} {T : String} {n : Nat}
-    {h h' : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {h h' : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
     (hw : Write x S (.adt T n false h' τs vs ηs ζ φ) x')
     (hr : Read x S (.adt T n false h τs vs ηs ζ φ)) (R : PathElems) (hv : x.VisibleAlong R) :
@@ -181,7 +181,7 @@ theorem Write.visibleAlong_header {x x' : Value} {S : PathElems} {T : String} {n
 section LowerWrite
 
 variable {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {e₀ : PathElem} {K : Value} {T₁ : String}
-  {n₁ : Nat} {αs₁ αs'₁ : List (Option Lifetime)} {θ₁ : BC.Value} {τs₁ : List BC.Value}
+  {n₁ : Nat} {αs₁ αs'₁ : List (Option Lifetime)} {θ₁ : BC.Ty} {τs₁ : List BC.Ty}
   {vs₁ : List Value} {ηs₁ : List Lifetime} {φ₁ : Bool}
   (hK : EnvRead Ω ⟨p, Q⟩ K) (hKb : K.HeaderBarrier)
   (hr : EnvRead Ω ⟨p, Q ++ e₀ :: P⟩ (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁))
@@ -255,7 +255,7 @@ omit hKb in
 /-- **Folded values are kept**, with the same header except at the lowered value itself, whose
     header becomes `αs'₁`; a visible position in a field stays visible. -/
 theorem Env.readFold_lowerWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Option AdtHeader}
-    {τs' : List BC.Value} {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime}
+    {τs' : List BC.Ty} {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime}
     {φ' : Bool} (hf : EnvRead Ω πf (.adt T' n' false hdr τs' vs' ηs' ζ' φ')) :
     ∃ hdr' vs'', EnvRead Ω' πf (.adt T' n' false hdr' τs' vs'' ηs' ζ' φ') ∧
       (hdr' = hdr ∨ (hdr = some (αs₁, θ₁) ∧ hdr' = some (αs'₁, θ₁))) ∧
@@ -314,7 +314,7 @@ theorem Env.readFold_lowerWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Opt
             Write.visibleAlong_header hin hrc R hvR⟩
         · exact ⟨v, by rw [List.getElem?_set_ne (Ne.symm hjj)]; exact hj', hvR⟩
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
     | cyclicResLoan | fieldTuple | ifThenElse => simp_all
   · exact ⟨hdr, vs', (EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hf, .inl rfl,
       fun j v R hj hvR => ⟨v, hj, hvR⟩⟩
@@ -323,7 +323,7 @@ theorem Env.readFold_lowerWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Opt
     is kept; a header read in the fields of the lowered value is replaced by the mutable-borrow type
     at the same structural path of the lowered field type. -/
 theorem Env.BCHeaderAt.of_lowerWrite {D : BC.DeclCtx} {π : Path} {β : Option Lifetime}
-    {P' C : BC.Value} (h : Ω.BCHeaderAt D π β P' C) :
+    {P' C : BC.Ty} (h : Ω.BCHeaderAt D π β P' C) :
     ∃ β' P'' C', Ω'.BCHeaderAt D π β' P'' C' := by
   cases h with
   | visible hvis hrd hbc =>

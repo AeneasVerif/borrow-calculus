@@ -21,10 +21,11 @@ public import BorrowCheck.LLBCA.Proofs.Typing.PinOrigin
 
 namespace BorrowCheck.LLBCA
 
-/-- A bottom with a content, a virtual mutable loan or a cyclic reserved loan: the nodes whose
-    content local well-formedness makes forgettable. -/
+/-- A bottom or a dead borrow with a content, a virtual mutable loan or a cyclic reserved loan:
+    the nodes whose content local well-formedness makes forgettable. -/
 def Value.IsForgetBlocker : Value → Prop
-  | .bot (some _) _ | .virtualMutLoan .. | .cyclicResLoan .. => True
+  | .bot (some _) _ | .deadMutBorrow _ _ _ _ _ (some _) | .deadShrBorrow _ _ _ (some _)
+  | .virtualMutLoan .. | .cyclicResLoan .. => True
   | _ => False
 
 /-- A strict prefix of `P` reads, in `v`, a forgettable blocker (`Value.IsForgetBlocker`). -/
@@ -309,11 +310,18 @@ theorem Subtype.mbOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro hvl
       obtain ⟨hu, hp⟩ := h₁.pinOriginW H hvl
       exact MbOrigin.trans (ih₁ hvl) (ih₂ hu) hp
-  | literalValue hv hv' | deadMutBorrow hv hv' | shrBorrow hv hv' | deadShrBorrow hv hv'
+  | literalValue hv hv' | shrBorrow hv hv'
   | mutLoan hv hv' | cyclicMutLoan hv hv' | resBorrow hv hv' | cyclicResBorrow hv hv'
   | fnPtr hv hv' | botBotEmpty hv hv' | symbolicElim hv hv' | symbolicSubtype hv hv' =>
       subst hv hv'
       exact fun _ => leaf (fun _ _ _ _ _ _ h => by cases h) (fun e => by cases e with | _ => rfl)
+  | deadMutBorrow hv hv' | deadShrBorrow hv hv' =>
+      subst hv hv'
+      cases ‹Option Value› with
+      | none =>
+          exact fun _ => leaf (fun _ _ _ _ _ _ h => by cases h)
+            (fun e => by cases e with | _ => rfl)
+      | some w => exact fun _ => blocked (fun _ _ _ _ _ _ h => by cases h) trivial
   | mutBorrow hv hv' _ _ _ ih =>
       subst hv hv'
       intro hvl
@@ -456,7 +464,10 @@ theorem Subtype.mbOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exfalso
       have hα := hvl [] _ _ _ _ _ (.base rfl rfl)
       cases hdead with
-      | mem hn => exact hn hα
+      | dead he hn =>
+          cases he
+          exact hn hα
+      | emptyDead he => cases he
   | fakeMutLoanDeadLeft hv _ _ ih =>
       subst hv
       intro hvl
@@ -513,6 +524,12 @@ theorem Subtype.mbOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               simp only [Value.childAt, Option.some.injEq] at h
               exact ⟨rfl, h.symm⟩
           | _ => simp [Value.childAt] at h) (ih hvl)
+  | deadMutBorrowValue hv hv' | deadShrBorrowValue hv hv' =>
+      subst hv hv'
+      exact fun _ => blocked (fun _ _ _ _ _ _ h => by cases h) trivial
+  | mutBorrowDeadRight hv' | shrBorrowDeadRight hv' =>
+      subst hv'
+      exact fun _ => blocked (fun _ _ _ _ _ _ h => by cases h) trivial
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       intro hvl
@@ -555,10 +572,10 @@ theorem Subtype.mbOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     mutable borrow's signature), at a path whose folded ancestors hiding a lifetime are ancestors
     of its path in `v'` (`reports/bc3-hcs-design-v17.md` R3.1, R19.1, `hff`). -/
 def Value.FoldFieldsKept (v v' : Value) : Prop :=
-  ∀ (Q' : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∀ (Q' : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     Read v' Q' (.adt T n false αs τs υs ηs ζ φ) → ηs ≠ [] →
-    ∃ (Q : PathElems) (αs₀ : Option AdtHeader) (τs₀ : List BC.Value) (υs₀ : List Value)
+    ∃ (Q : PathElems) (αs₀ : Option AdtHeader) (τs₀ : List BC.Ty) (υs₀ : List Value)
       (ζ₀ : Option Lifetime) (φ₀ : Bool), Read v Q (.adt T n false αs₀ τs₀ υs₀ ηs ζ₀ φ₀) ∧
       (υs = υs₀ ∨ υs = Values.strictView υs₀) ∧
       ∀ a, v.InsideFoldedHidingAlong Q a → v'.InsideFoldedHidingAlong Q' a
@@ -610,7 +627,7 @@ open InvisibleBorrowsAt in
     lifetime (`reports/bc3-hcs-design-v17.md` R3.5, R19.1): `Value.strictView` keeps every folded
     value and its hidden lifetimes. -/
 theorem Value.strictView_mutBorrow_hiding {v : Value} {P : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (h : Read v.strictView P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     ∃ Q w, Read v Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ w.toBC = w'.toBC ∧
       ∀ b, v.InsideFoldedHidingAlong Q b → v.strictView.InsideFoldedHidingAlong P b := by
@@ -655,6 +672,14 @@ theorem Value.strictView_mutBorrow_hiding {v : Value} {P : PathElems} {ℓ : Loa
                 cases o with
                 | none => simp [Value.strictView] at he
                 | some u => simp [Value.strictView] at he
+            | deadMutBorrow a p₀ p c₀ c o =>
+                cases o with
+                | none => simp [Value.strictView] at he
+                | some u => simp [Value.strictView] at he
+            | deadShrBorrow a τ₀ τ o =>
+                cases o with
+                | none => simp [Value.strictView] at he
+                | some u => simp [Value.strictView] at he
             | _ => simp [Value.strictView] at he
         | cons e P =>
             obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp h
@@ -681,7 +706,7 @@ open MbOrigin InvisibleBorrowsAt in
     folded ancestors hiding a lifetime are ancestors of its path. -/
 theorem Value.FoldFieldsKept.origin {v v' : Value} (hff : v.FoldFieldsKept v')
     {P' : PathElems} {a : Lifetime} (hh : v'.InsideFoldedHidingAlong P' a) {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w' : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (hr : Read v' P' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) :
     ∃ P w, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ w.toBC = w'.toBC ∧
       ∀ b, v.InsideFoldedHidingAlong P b → v'.InsideFoldedHidingAlong P' b := by
@@ -732,10 +757,10 @@ theorem Value.FoldFieldsKept.origin {v v' : Value} (hff : v.FoldFieldsKept v')
     (`transportLiveSubtypeSequenceBackward`) keeps, before the final strict view
     (`reports/bc3-hcs-design-v17.md` R19.1). -/
 def Value.FoldFieldsKeptV (v v' : Value) : Prop :=
-  ∀ (Q' : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∀ (Q' : PathElems) (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     Read v' Q' (.adt T n false αs τs υs ηs ζ φ) → ηs ≠ [] →
-    ∃ (Q : PathElems) (αs₀ : Option AdtHeader) (τs₀ : List BC.Value) (ζ₀ : Option Lifetime)
+    ∃ (Q : PathElems) (αs₀ : Option AdtHeader) (τs₀ : List BC.Ty) (ζ₀ : Option Lifetime)
       (φ₀ : Bool), Read v Q (.adt T n false αs₀ τs₀ υs ηs ζ₀ φ₀) ∧
       ∀ a, v.InsideFoldedHidingAlong Q a → v'.InsideFoldedHidingAlong Q' a
 
@@ -833,6 +858,14 @@ theorem Value.FoldFieldsKeptV.strictView {v w : Value} (h : v.FoldFieldsKeptV w)
           cases o with
           | none => simp [Value.strictView] at hx
           | some u => simp [Value.strictView] at hx
+      | deadMutBorrow a p₀ p c₀ c o =>
+          cases o with
+          | none => simp [Value.strictView] at hx
+          | some u => simp [Value.strictView] at hx
+      | deadShrBorrow a τ₀ τ o =>
+          cases o with
+          | none => simp [Value.strictView] at hx
+          | some u => simp [Value.strictView] at hx
       | _ => simp [Value.strictView] at hx
   obtain ⟨υs₀, hrQ₀, hυs⟩ := hadt
   obtain ⟨Q₀, αs₀, τs₀, ζ₀, φ₀, hr₀, hH₀⟩ := h Q T n αs τs υs₀ ηs ζ φ hrQ₀ hη
@@ -898,6 +931,7 @@ def Value.soleChild : Value → Option Value
   | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .bot (some v) _
+  | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v)
   | .shrLoan _ _ _ v | .ifThenElse _ _ v _ _ => some v
   | _ => none
 
@@ -942,6 +976,16 @@ theorem Value.childAt_eq_soleChild {y c d : Value} {e : PathElem} (hs : y.soleCh
     | some => cases e with
       | bot => simp_all [Value.childAt, Value.soleChild]
       | _ => simp [Value.childAt] at h
+  | deadMutBorrow _ _ _ _ _ o => cases o with
+    | none => simp [Value.soleChild] at hs
+    | some => cases e with
+      | bot => simp_all [Value.childAt, Value.soleChild]
+      | _ => simp [Value.childAt] at h
+  | deadShrBorrow _ _ _ o => cases o with
+    | none => simp [Value.soleChild] at hs
+    | some => cases e with
+      | bot => simp_all [Value.childAt, Value.soleChild]
+      | _ => simp [Value.childAt] at h
   | shrLoan => cases e with
     | loan => simp_all [Value.childAt, Value.soleChild]
     | _ => simp [Value.childAt] at h
@@ -965,6 +1009,12 @@ theorem Value.soleChild_childAt {y c : Value} (hs : y.soleChild = some c) :
   | activatedResBorrow => exact ⟨.loan, by simpa [Value.soleChild, Value.childAt] using hs⟩
   | cyclicResLoan => exact ⟨.loan, by simpa [Value.soleChild, Value.childAt] using hs⟩
   | bot o => cases o with
+    | none => simp [Value.soleChild] at hs
+    | some => exact ⟨.bot, by simpa [Value.soleChild, Value.childAt] using hs⟩
+  | deadMutBorrow _ _ _ _ _ o => cases o with
+    | none => simp [Value.soleChild] at hs
+    | some => exact ⟨.bot, by simpa [Value.soleChild, Value.childAt] using hs⟩
+  | deadShrBorrow _ _ _ o => cases o with
     | none => simp [Value.soleChild] at hs
     | some => exact ⟨.bot, by simpa [Value.soleChild, Value.childAt] using hs⟩
   | shrLoan => exact ⟨.loan, by simpa [Value.soleChild, Value.childAt] using hs⟩
@@ -994,10 +1044,10 @@ theorem Value.FoldFieldsKeptV.of_sole {y y' w w' : Value} (hs : y.soleChild = so
     (hs' : y'.soleChild = some w') (hk : w.FoldFieldsKeptV w') : y.FoldFieldsKeptV y' :=
   .of_wrapSole hs' (.of_unwrapSole hs hk)
 
-/-- A node without children: a leaf, an empty tuple or a ⊥ without content. -/
+/-- A node without children: a leaf, an empty tuple or a ⊥ (or dead borrow) without content. -/
 def Value.isLeaf : Value → Bool
-  | .lit .. | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
-  | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr ..
+  | .lit .. | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
+  | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _ | .fnPtr ..
   | .tuple [] => true
   | _ => false
 
@@ -1006,10 +1056,14 @@ theorem Value.childAt_of_isLeaf {y : Value} (h : y.isLeaf = true) (e : PathElem)
   cases y with
   | lit => simp [Value.childAt]
   | mutLoan => simp [Value.childAt]
-  | deadMutBorrow => simp [Value.childAt]
+  | deadMutBorrow _ _ _ _ _ o => cases o with
+    | none => simp [Value.childAt]
+    | some => simp [Value.isLeaf] at h
   | cyclicMutLoan => simp [Value.childAt]
   | shrBorrow => simp [Value.childAt]
-  | deadShrBorrow => simp [Value.childAt]
+  | deadShrBorrow _ _ _ o => cases o with
+    | none => simp [Value.childAt]
+    | some => simp [Value.isLeaf] at h
   | resBorrow => simp [Value.childAt]
   | cyclicResBorrow => simp [Value.childAt]
   | fnPtr => simp [Value.childAt]
@@ -1101,7 +1155,7 @@ theorem Value.FoldFieldsKeptV.of_leafSource {y₀ y v' : Value} (h : y₀.isLeaf
 
 /-- `Value.FoldFieldsKeptV` between two ADT values with the same fields and hidden lifetimes. -/
 theorem Value.FoldFieldsKeptV.of_adt_header {T : String} {n : Nat} {c : Bool}
-    {αs αs' : Option AdtHeader} {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime}
+    {αs αs' : Option AdtHeader} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ ζ' : Option Lifetime} {φ φ' : Bool} :
     (Value.adt T n c αs τs vs ηs ζ φ).FoldFieldsKeptV (.adt T n c αs' τs' vs ηs ζ' φ') :=
   Value.FoldFieldsKeptV.of_fields rfl rfl
@@ -1118,7 +1172,7 @@ theorem Value.FoldFieldsKeptV.of_adt_header {T : String} {n : Nat} {c : Bool}
 /-- `Value.FoldFieldsKeptV` between two ADT values with the same fields, neither a folded value
     with hidden lifetimes. -/
 theorem Value.FoldFieldsKeptV.of_adt_plain {T T' : String} {n n' : Nat} {c c' : Bool}
-    {αs αs' : Option AdtHeader} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : Option AdtHeader} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs ηs' : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool}
     (hc : c = true ∨ ηs = []) (hc' : c' = true ∨ ηs' = []) :
     (Value.adt T n c αs τs vs ηs ζ φ).FoldFieldsKeptV (.adt T' n' c' αs' τs' vs ηs' ζ' φ') :=

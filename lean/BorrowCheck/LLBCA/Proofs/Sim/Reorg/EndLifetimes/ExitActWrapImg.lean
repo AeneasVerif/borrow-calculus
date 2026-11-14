@@ -30,7 +30,7 @@ namespace BorrowCheck.BC
 
 /-- The WRAP leaf condition on a target at the image of the wrapped node: a `⊥ A` that
     Subtype-Bot-Bot accepts for `⊥ τ_b`. -/
-def WrapLeafOK (D : DeclCtx) (Δ : TyVarCtx) (τ_b : Value) (τ : Value) : Prop :=
+def WrapLeafOK (D : DeclCtx) (Δ : TyVarCtx) (τ_b : Ty) (τ : Ty) : Prop :=
   ∃ A, τ = .bot A ∧ Compat D A (.bot τ_b) ∧ A.WellFormed D Δ
 
 /-- No lifetime is bad for a WRAP. -/
@@ -43,11 +43,11 @@ theorem BadUp.none (Θ₀ : LftCtx) : BadUp Θ₀ (fun _ => False) :=
     `σ ≤ τ` in every context and at every index, as soon as the target satisfies the path-image
     condition with the WRAP leaf (`ImgOK … (WrapLeafOK D Δ τ_b)`): `τ` has a `⊥ A`, `A ~ ⊥ τ_b`,
     at the image of `u`. Instance of `BC.SubtypeTF.spinePathT`. -/
-theorem SubtypeTF.wrapPathImg {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {u τ_b : Value}
-    (hub : ∀ A, u ≠ .bot A) (hc : Compat D τ_b u) {σ σ' : Value}
+theorem SubtypeTF.wrapPathImg {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {u τ_b : Ty}
+    (hub : ∀ A, u ≠ .bot A) (hc : Compat D τ_b u) {σ σ' : Ty}
     (hp : SpineTgtPath (fun _ => False) (ImgOK D (fun _ => False) u (.bot τ_b)
       (WrapLeafOK D Δ τ_b)) (fun _ _ _ => False) u (.bot τ_b) σ σ')
-    (hwf : σ.WellFormed D Δ) {Θ : LftCtx} {Α : LftSet} {τ : Value}
+    (hwf : σ.WellFormed D Δ) {Θ : LftCtx} {Α : LftSet} {τ : Ty}
     (hτ : σ ≠ σ' → ImgOK D (fun _ => False) u (.bot τ_b) (WrapLeafOK D Δ τ_b) σ σ' τ)
     (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ := by
   have hne : u ≠ .bot τ_b := hub τ_b
@@ -73,8 +73,8 @@ open BorrowCheck.BC (LftCtx)
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The WRAP target condition of `n ↦ ⊥(some n) τ_b`. -/
-abbrev WrapImgOK (D : BC.DeclCtx) (Δ : TyVarCtx) (n : Value) (τ_b : BC.Value) :
-    BC.Value → BC.Value → BC.Value → Prop :=
+abbrev WrapImgOK (D : BC.DeclCtx) (Δ : TyVarCtx) (n : Value) (τ_b : BC.Ty) :
+    BC.Ty → BC.Ty → BC.Ty → Prop :=
   BC.ImgOK D (fun _ => False) n.toBC (.bot τ_b) (BC.WrapLeafOK D Δ.toBC τ_b)
 
 /-- **The crossing fact of a WRAP through any loan spine** (open item 1): a crossed borrow of
@@ -83,7 +83,7 @@ abbrev WrapImgOK (D : BC.DeclCtx) (Δ : TyVarCtx) (n : Value) (τ_b : BC.Value) 
     promise and the spine's crossed promises satisfy the WRAP target condition (relative to their
     contents before and after, `Value.SpineNodeS`). -/
 theorem Value.LoanSpineCrossFact.of_wrapImg (hD : D.WellFormed) {Θ : LftCtx} {w n : Value}
-    {S : PathElems} {τ τ_b : BC.Value} {act : Bool}
+    {S : PathElems} {τ τ_b : BC.Ty} {act : Bool}
     (hnb : ∀ A, n.toBC ≠ .bot A) (hc : CompatType D n τ_b)
     (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.LoanSpineAlong act S)
     (hR : w.NormSpineOK (fun _ => True) (fun _ => ¬ False) S)
@@ -107,8 +107,8 @@ theorem Value.LoanSpineCrossFact.of_wrapImg (hD : D.WellFormed) {Θ : LftCtx} {w
     (`Value.WrapSpineBot`: structural paths, `⊥` exactly at the structural image). -/
 theorem Env.ActWrapStep.crossTracked_img {Γ : LftCtx} {i : Nat} {Ω Ω' : Env}
     (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
-    ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Value)
-      (P : PathElems) (n : Value) (τ_b : BC.Value),
+    ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
+      (P : PathElems) (n : Value) (τ_b : BC.Ty),
       Ω.bindings[i]? = some (.named x, root) ∧ Read root Q u ∧ u.childAt .loan = some c ∧
       Write root Q (u.actSet c') out ∧ u.actStored = some τ_s ∧
       c.LoanSpineAlong false P ∧ Read c P n ∧ Write c P (.bot (some n) τ_b) c' ∧

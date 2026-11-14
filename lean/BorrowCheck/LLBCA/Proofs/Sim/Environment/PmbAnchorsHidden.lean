@@ -29,7 +29,7 @@ namespace BorrowCheck.LLBCA
     `Value.PmbDeadAll` (`Call/Frame/ContainerCover.lean`) is the trivial guard. The transport lemmas
     below never inspect the guard, so they hold for every `G`. -/
 def Value.PmbAnchorsHiddenG (G : Lifetime → Prop) (K : BC.LftCtx) (v : Value) : Prop :=
-  ∀ (Q : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Value)
+  ∀ (Q : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Ty)
     (u : Value), Read v Q (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) → G α₀ → u.AnchorsDead K
 
 /-- The value-level form of `Env.PmbAnchorsHidden`, in a context `K` (`Γ^Ω` for a binding of
@@ -71,12 +71,12 @@ theorem Value.PmbAnchorsHidden.mono {K K' : BC.LftCtx} {v : Value} (hl : K'.live
     (h : Value.PmbAnchorsHidden K v) : Value.PmbAnchorsHidden K' v := by
   intro Q ℓ α₀ β τ_p_0 τ_p τ_c u hr hα
   have hα' : ¬ BC.LftDead K (some α₀) := fun hd =>
-    hα (.mem fun hm => (BC.LftDead.some_iff.mp hd) (hl hm))
+    hα (.dead rfl fun hm => (BC.LftDead.some_iff.mp hd) (hl hm))
   refine (h Q ℓ α₀ β τ_p_0 τ_p τ_c u hr hα').mono ?_
   intro ζ hζ
   cases hζ with
-  | mem hn => exact .mem fun hm => hn (hl hm)
-  | empty => exact .empty
+  | dead hα_eq hn => exact .dead hα_eq fun hm => hn (hl hm)
+  | emptyDead h => exact .emptyDead h
 
 /-- `Env.PmbAnchorsHidden` survives a change of the context and of the environment that keeps the
     bindings' value-level forms and shrinks the live lifetimes of `Γ^Ω`. -/
@@ -98,10 +98,10 @@ theorem Env.PmbAnchorsHidden.mono {Γ Γ' : BC.LftCtx} {Ω : Env}
     anchor. -/
 theorem Value.PmbAnchorsHidden.not_live_anchor {K : BC.LftCtx} {v : Value}
     (h : Value.PmbAnchorsHidden K v) {Q₀ Q₁ : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u : Value}
     (hpmb : Read v Q₀ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) (hα : ¬ BC.LftDead K (some α₀))
     (hbot : PathElem.bot ∉ Q₁) {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {υs : List Value} {ηs : List Lifetime} {z : Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime} {z : Lifetime} {φ : Bool}
     (hy : Read u Q₁ (.adt T n cons αs τs υs ηs (some z) φ)) : z ∉ K.live := by
   have hd := hy.anchorsDead hbot (h Q₀ ℓ α₀ β τ_p_0 τ_p τ_c u hpmb hα)
   exact BC.LftDead.some_iff.mp hd.1
@@ -112,7 +112,7 @@ theorem Value.PmbAnchorsHidden.not_live_anchor {K : BC.LftCtx} {v : Value}
     value was a pinned mutable borrow with the same header, and the write went into its
     content. -/
 theorem Write.pinnedMutBorrow_inv {old nt : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value} {u : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u : Value}
     (hw : Write old S nt (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) (hS : S ≠ []) :
     ∃ (u₀ : Value) (S' : PathElems), S = .deref :: S' ∧
       old = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u₀ ∧ Write u₀ S' nt u := by
@@ -133,7 +133,7 @@ theorem Value.PmbAnchorsHiddenG.write {G : Lifetime → Prop} {K : BC.LftCtx} {w
     (hw : Write w P nt w') (hr : Read w P old) (h : Value.PmbAnchorsHiddenG G K w)
     (hnt : Value.PmbAnchorsHiddenG G K nt)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value),
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value),
         P = R ++ .deref :: S ∧ Read w R (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead K → nt.AnchorsDead K) :
     Value.PmbAnchorsHiddenG G K w' := by
@@ -156,7 +156,7 @@ theorem Value.PmbAnchorsHidden.write {K : BC.LftCtx} {w w' nt old : Value} {P : 
     (hw : Write w P nt w') (hr : Read w P old) (h : Value.PmbAnchorsHidden K w)
     (hnt : Value.PmbAnchorsHidden K nt)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value),
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value),
         P = R ++ .deref :: S ∧ Read w R (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead K → nt.AnchorsDead K) :
     Value.PmbAnchorsHidden K w' :=
@@ -199,7 +199,7 @@ theorem Env.PmbAnchorsHiddenGIn.envWrite {G : Lifetime → Prop} {K : BC.LftCtx}
     (h : Env.PmbAnchorsHiddenGIn G K Ω) (hw : EnvWrite Ω π nt Ω') (hr : EnvRead Ω π old)
     (hnt : Value.PmbAnchorsHiddenG G K nt)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value), π.projs = R ++ .deref :: S ∧
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value), π.projs = R ++ .deref :: S ∧
         EnvRead Ω ⟨π.pos, R⟩ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead K → nt.AnchorsDead K) :
     Env.PmbAnchorsHiddenGIn G K Ω' := by
@@ -230,7 +230,7 @@ theorem Env.PmbAnchorsHiddenIn.envWrite {K : BC.LftCtx} {Ω Ω' : Env} {π : Pat
     (h : Env.PmbAnchorsHiddenIn K Ω) (hw : EnvWrite Ω π nt Ω') (hr : EnvRead Ω π old)
     (hnt : Value.PmbAnchorsHidden K nt)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value), π.projs = R ++ .deref :: S ∧
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value), π.projs = R ++ .deref :: S ∧
         EnvRead Ω ⟨π.pos, R⟩ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead K → nt.AnchorsDead K) :
     Env.PmbAnchorsHiddenIn K Ω' :=
@@ -249,7 +249,7 @@ theorem Env.PmbAnchorsHidden.envWrite {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {π : 
     (hl : (Env.hctx Γ' Ω').live ⊆ (Env.hctx Γ Ω).live)
     (hnt : Value.PmbAnchorsHidden (Env.hctx Γ Ω) nt)
     (hnd : (∃ (R S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-        (τ_p_0 τ_p τ_c : BC.Value) (u : Value), π.projs = R ++ .deref :: S ∧
+        (τ_p_0 τ_p τ_c : BC.Ty) (u : Value), π.projs = R ++ .deref :: S ∧
         EnvRead Ω ⟨π.pos, R⟩ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)) →
       old.AnchorsDead (Env.hctx Γ Ω) → nt.AnchorsDead (Env.hctx Γ Ω)) :
     Env.PmbAnchorsHidden Γ' Ω' :=
@@ -296,6 +296,12 @@ theorem Write.pmb_read_source {v new out : Value} {P : PathElems} (hwrite : Writ
   | virtualMutLoan hv hP _ _ ih =>
       obtain ⟨old, hr⟩ := ih
       exact ⟨old, .virtualMutLoan hv hP hr⟩
+  | deadMutBorrow hv hP _ _ ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .deadMutBorrow hv hP hr⟩
+  | deadShrBorrow hv hP _ _ ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .deadShrBorrow hv hP hr⟩
   | fakeMutLoan hv hP _ _ ih =>
       obtain ⟨old, hr⟩ := ih
       exact ⟨old, .fakeMutLoan hv hP hr⟩
@@ -326,15 +332,15 @@ theorem EnvWrite.pmb_envRead_source {Ω Ω' : Env} {π : Path} {nt : Value}
     (`Value.AnchorsHidden`). Under valid lifetimes, this is `Value.PmbAnchorsHidden` in every
     context (`Value.PmbAnchorsHidden.contentsHidden`, `Value.PmbContentsHidden.pmbAnchorsHidden`). -/
 def Value.PmbContentsHidden (v : Value) : Prop :=
-  ∀ (Q : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Value)
+  ∀ (Q : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Ty)
     (u : Value), Read v Q (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) → u.AnchorsHidden
 
 /-- A valid optional lifetime that is dead is empty. -/
 theorem BC.LftDead.eq_none_of_liveOpt {K : BC.LftCtx} {ζ : Option Lifetime}
-    (hl : BC.LftLiveOpt K ζ) (hd : BC.LftDead K ζ) : ζ = none := by
+    (hl : BC.LftValid K ζ) (hd : BC.LftDead K ζ) : ζ = none := by
   cases ζ with
   | none => rfl
-  | some z => exact absurd hl (BC.LftDead.some_iff.mp hd)
+  | some z => exact absurd (BC.LftValid_some.mp hl) (BC.LftDead.some_iff.mp hd)
 
 mutual
 /-- Dead fold anchors of a value with valid lifetimes are empty. -/

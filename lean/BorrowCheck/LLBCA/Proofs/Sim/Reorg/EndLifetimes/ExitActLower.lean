@@ -66,8 +66,8 @@ theorem Value.walkTree_sameChildren {v v' : Value} (hs : v.WalkShape v')
         (by simp))
 
 /-- An activated reserved loan whose future type changes keeps its walk shape. -/
-theorem Value.walkShape_arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Value)
-    (β : Option Lifetime) (τ_f τ'_f : BC.Value) (w : Value) :
+theorem Value.walkShape_arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Ty)
+    (β : Option Lifetime) (τ_f τ'_f : BC.Ty) (w : Value) :
     (Value.activatedResLoan α τ_p τ_c β τ_f w).WalkShape
       (.activatedResLoan α τ_p τ_c β τ'_f w) where
   child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
@@ -92,10 +92,10 @@ theorem Value.walkShape_arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Value)
 def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (a : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime)
-    (τ_f τ'_f : BC.Value) (c f' : Value),
+    (P : PathElems) (a : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime)
+    (τ_f τ'_f : BC.Ty) (c f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
@@ -107,8 +107,8 @@ def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P)
       (.resLoan a τ_p τ_c β τ_f) (.resLoan a τ_p τ_c β τ'_f) ∧
-    BC.Value.WellFormed D Δ.toBC (.resLoan a τ_p τ_c β τ'_f) ∧
-    τ'_f.AllValidLifetimes (Env.hctx Γ Ω) ∧
+    BC.Ty.WellFormed D Δ.toBC (.resLoan a τ_p τ_c β τ'_f) ∧
+    τ'_f.ValidLifetimes (Env.hctx Γ Ω) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P)
       c.toBC (.mutLoan β τ'_f) ∧
@@ -117,9 +117,9 @@ def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Value.activatedResLoan a τ_p τ_c β τ_f c).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     τ'_f.eraseLifetimes = τ_f.eraseLifetimes ∧
     Ω' = Ω.update i out
 
@@ -180,9 +180,9 @@ theorem Env.ActLowerStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwff' : f'.WellFormed D Δ Γh ΑK :=
     hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hleafWf
   have hfty : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Compat D f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] ∧
-        BC.Subtype D Δ.toBC (Γh.kill ζ) ΑK f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k] := by
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC (Γh.killOpt ζ) ΑK f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
     intro T_d hT hk'
     obtain ⟨hcf, -⟩ := hfield T_d hT hk'
     exact ⟨.trans (BC.Compat.symm
@@ -253,9 +253,9 @@ theorem Env.ActLowerStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- An ActLOWER inside the field `k` of a folded value read at `Q` keeps the unreserved loans. -/
 theorem Write.resKept_actLowerAtDepth {root out f' c : Value} {Q P : PathElems} {T : String}
-    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    {a β : Option Lifetime} {τ_p τ_c τ_f τ'_f : BC.Value} (hk : k < vs.length)
+    {a β : Option Lifetime} {τ_p τ_c τ_f τ'_f : BC.Ty} (hk : k < vs.length)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
     (hrc : Read vs[k] P (.activatedResLoan a τ_p τ_c β τ_f c))

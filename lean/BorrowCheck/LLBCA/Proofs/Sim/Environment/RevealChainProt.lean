@@ -64,7 +64,7 @@ theorem renameMap_mem_revealChain {a : Lifetime} :
 /-- The folds of the environment after Reorg-Unfold: every fold of `Ω` other than the unfolded
     one survives, renamed. -/
 theorem unfold_folds_mem_revealChain {Ω Ω' : Env} {π : Path} {T : String}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {ρ : Lifetime → Lifetime}
     (hr : EnvRead Ω π (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hw : EnvWrite (Ω.rename ρ) π
@@ -91,7 +91,7 @@ theorem unfold_folds_mem_revealChain {Ω Ω' : Env} {π : Path} {T : String}
 
 /-- After Reorg-Unfold, an anchor pair of `Ω` whose target is not revealed survives, renamed. -/
 theorem unfold_anchors_mem_revealChain {Ω Ω' : Env} {π : Path} {T : String}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {ρ : Lifetime → Lifetime}
     (hr : EnvRead Ω π (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hw : EnvWrite (Ω.rename ρ) π
@@ -119,7 +119,7 @@ theorem unfold_anchors_mem_revealChain {Ω Ω' : Env} {π : Path} {T : String}
 
 /-- After Reorg-Unfold, a hidden lifetime of `Ω` that is not revealed stays hidden, renamed. -/
 theorem unfold_hidden_mem_revealChain {Ω Ω' : Env} {π : Path} {T : String}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {υs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {ρ : Lifetime → Lifetime}
     (hr : EnvRead Ω π (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hw : EnvWrite (Ω.rename ρ) π
@@ -143,7 +143,7 @@ open Classical in
     read, `fresh` for `|γ⃗| = |η⃗|`, the renaming and the write), plus `α₀ ∈ hidden(Ω)`,
     `α₀ ∉ η⃗` and `η ∈ η⃗ ∩ chain_Ω(α₀)`. -/
 theorem Env.prot_of_reveal_chain {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path}
-    {T : String} {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value}
+    {T : String} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {υs : List Value} {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {ρ : Lifetime → Lifetime}
     (hplace : Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) π)

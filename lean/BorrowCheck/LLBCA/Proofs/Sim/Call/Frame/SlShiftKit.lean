@@ -162,7 +162,7 @@ theorem PathElems.ShiftTuD.split_deref_tuD {W S P₂ F' : PathElems}
 /-! ### The structural walk across the inserted node -/
 
 /-- The walk passes an inserted shared loan node through `.loan`. -/
-theorem Value.StructAtD.slIns_nil_tuD {lt : Bool} {x m x' : Value} {τ u : BC.Value}
+theorem Value.StructAtD.slIns_nil_tuD {lt : Bool} {x m x' : Value} {τ u : BC.Ty}
     {P Y : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     (h : Value.StructAtD D lt x τ P u) (hP : P = [] ++ Y) (hr : Read x [] m)
     (hw : Write x [] (.shrLoan vis ℓ α m) x') :
@@ -174,7 +174,7 @@ theorem Value.StructAtD.slIns_nil_tuD {lt : Bool} {x m x' : Value} {τ u : BC.Va
   exact .vLoan rfl (fun _ => by simp [Value.FoldedSpineAlong]) (by exact fun h => h) h
 
 /-- **A walk of `small` through `W` is a walk of `big`** through the inserted node. -/
-theorem Value.StructAtD.slIns_tuD {lt : Bool} {x : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.slIns_tuD {lt : Bool} {x : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt x τ P u) :
     ∀ {T Y : PathElems} {m x' : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
       P = T ++ Y → Read x T m → Write x T (.shrLoan vis ℓ α m) x' →
@@ -381,7 +381,7 @@ theorem Write.slBack_cons_tuD {x x' m : Value} {e₀ : PathElem} {T : PathElems}
     without a conditional child, and (F6″) its type-level reserved-loan step `m` not a live
     reservation; `hE0`: a landing walk may also run below a `⊥` type (`botBelow`) along any path,
     so the path is required to pass the inserted node through `.loan`). -/
-theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt x' τ P u) :
     ∀ {T Y : PathElems} {e : PathElem} {m x : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime},
@@ -737,7 +737,7 @@ theorem Value.FoldedSpineAlong.slBack_tuD {x x' m : Value} {W P P' : PathElems} 
 /-- A landing walk along the empty path only reads whether its node has a conditional child and
     is a live reservation (F6″: an `∅` type-level loan layer is passed by `tyMutLoan` /
     `tyShrLoan` in the landing reading). -/
-theorem Value.StructAtD.nil_transfer_tuD {a b : Value} {τ u : BC.Value}
+theorem Value.StructAtD.nil_transfer_tuD {a b : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D true a τ P u) (hP : P = [])
     (hb : b.childAt .ifThenElse = none) (hres : ¬ a.HoldsLiveRes → ¬ b.HoldsLiveRes) :
     Value.StructAtD D true b τ [] u := by
@@ -763,7 +763,7 @@ theorem Value.StructAtD.nil_transfer_tuD {a b : Value} {τ u : BC.Value}
 
 /-- **A landing walk whose last step enters the loan child of a node without a conditional child,
     not a live reservation, stops at that node.** -/
-theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D true x τ P u) :
     ∀ {S : PathElems} {n : Value}, P = S ++ [.loan] → Read x S n →
       n.childAt .ifThenElse = none → ¬ n.IsLiveRes → Value.StructAtD D true x τ S u := by
@@ -917,7 +917,7 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Value} {P : PathEl
     corresponds to the canonical path, through the inserted node; F6″, it may end there through an
     `∅` type-level loan layer, which the inserted node, having a loan child, does not pass; a
     landing walk ending there is truncated, `Value.StructAtD.trunc_loan_tuD`). -/
-theorem Value.StructAtD.slFwd_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Value}
+theorem Value.StructAtD.slFwd_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
     {T P P' : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x T m)
     (hw : Write x T (.shrLoan vis ℓ α m) x') (h : Value.StructAtD D lt x τ P u)
     (hP : PathElems.ShiftTuD T P P') (hcan : P = T → P' ≠ T ∨ lt = true) :
@@ -936,7 +936,7 @@ theorem Value.StructAtD.slFwd_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Value}
 
 /-- **Walks correspond back** (E1 for a landing walk ending at or passing the inserted node, and
     `hE0`: a landing walk's path passes the inserted node through `.loan`). -/
-theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Value}
+theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
     {T P' : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x T m)
     (hw : Write x T (.shrLoan vis ℓ α m) x') (h : Value.StructAtD D lt x' τ P' u)
     (hE1 : lt = true → m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
@@ -955,7 +955,7 @@ theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Value
     exact ⟨fun hlt _ => (hE1 hlt).1, fun _ h => h⟩
 
 /-- A crossing walk along a nonempty path leaves its node through a child. -/
-theorem Value.StructAtD.child_of_ne_nil_tuD {n : Value} {τ u : BC.Value}
+theorem Value.StructAtD.child_of_ne_nil_tuD {n : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D false n τ P u) (hP : P ≠ []) :
     ∃ e c, n.childAt e = some c := by
   induction h with
@@ -979,7 +979,7 @@ theorem Value.StructAtD.child_of_ne_nil_tuD {n : Value} {τ u : BC.Value}
   | adt _ hwk => exact ⟨.field _, _, hwk⟩
 
 /-- **A crossing walk leaves a loan node folded spines pass through its loan child.** -/
-theorem Value.StructAtD.spineLoan_inv_tuD {n : Value} {τ u : BC.Value} {a : PathElem}
+theorem Value.StructAtD.spineLoan_inv_tuD {n : Value} {τ u : BC.Ty} {a : PathElem}
     {P : PathElems} (h : Value.StructAtD D false n τ (a :: P) u)
     (hs : n.FoldedSpineAlong [.loan]) :
     a = .loan ∧ ¬ n.IsLiveRes ∧
@@ -1014,7 +1014,7 @@ theorem Value.StructAtD.spineLoan_inv_tuD {n : Value} {τ u : BC.Value} {a : Pat
 /-- **A typing anchor is kept by a write not strictly above it** (at it or below it, or elsewhere);
     the node at the anchor is the new one read there. -/
 theorem Value.TypeAnchor.write_notThru_tuD {root root' x v v' : Value} {W Q : PathElems}
-    {τ : BC.Value} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root')
+    {τ : BC.Ty} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root')
     (hQ : ∀ e Y, Q ≠ W ++ e :: Y) (hv' : Read root' Q v')
     (hxH : x.HoldsLiveRes → ∀ n, Read root W n → n.HoldsLiveRes := by
       intro h; simp [Value.HoldsLiveRes] at h) : root'.TypeAnchor D Q v' τ := by
@@ -1078,7 +1078,7 @@ theorem Value.TypeAnchor.write_notThru_tuD {root root' x v v' : Value} {W Q : Pa
 
 /-- Proof-only: a typing anchor of `root` at `Q` and a walk from its node along `P` to `u`. -/
 def Value.AnchoredWalkTuD (D : BC.DeclCtx) (lt : Bool) (root : Value) (Q P : PathElems)
-    (u : BC.Value) : Prop :=
+    (u : BC.Ty) : Prop :=
   ∃ x τ, root.TypeAnchor D Q x τ ∧ Value.StructAtD D lt x τ P u
 
 /-- Proof-only: anchor positions `Q` of `small` and `Q'` of `big` (walk `P'` of `big`)
@@ -1090,23 +1090,23 @@ def PathElems.SlQRelTuD (W Q Q' P' : PathElems) : Prop :=
 
 /-- A write's node at an anchor: the anchor of an activated reserved loan two loan steps below
     `Z`, when the write's position `W` is strictly between. -/
-theorem PathElems.anchorIrregular_tuD {root : Value} {τ : BC.Value} {Q₀ Q W : PathElems}
+theorem PathElems.anchorIrregular_tuD {root : Value} {τ : BC.Ty} {Q₀ Q W : PathElems}
     {e : PathElem} {Y : PathElems}
-    (hcase : (∃ (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Value)
-        (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+    (hcase : (∃ (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+        (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
         (φ : Bool) (T_d : BC.TypeDecl),
         Q = Q₀ ++ [.field k] ∧ Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
-        D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs (ηs.map some))[k]? = some τ) ∨
-     (∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+        D.HasTypeDecl T T_d ∧ (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τ) ∨
+     (∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value),
         Q = Q₀ ++ [.loan] ∧ Read root Q₀ (.activatedResBorrow α τ_p β τ_f c) ∧
         τ = .mutBorrow β τ_f τ_p) ∨
-     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+     (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value),
         Q = Q₀ ++ [.loan, .loan] ∧ Read root Q₀ (.activatedResLoan α τ_p τ_c β τ_f c) ∧
         c.FoldedSpineAlong [.loan] ∧ ¬ c.HoldsLiveRes ∧ τ = τ_f))
     (hQ : Q = W ++ e :: Y) (hZW : Q₀ <+: W) (hne : Q₀ ≠ W) :
-    W = Q₀ ++ [.loan] ∧ Q = W ++ [.loan] ∧ ∃ (α : Option Lifetime) (τ_p τ_c : BC.Value)
+    W = Q₀ ++ [.loan] ∧ Q = W ++ [.loan] ∧ ∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty)
       (β : Option Lifetime) (c : Value), Read root Q₀ (.activatedResLoan α τ_p τ_c β τ c) ∧
       c.FoldedSpineAlong [.loan] ∧ ¬ c.HoldsLiveRes := by
   obtain ⟨T, rfl⟩ := hZW
@@ -1144,7 +1144,7 @@ theorem PathElems.anchorIrregular_tuD {root : Value} {τ : BC.Value} {Q₀ Q W :
 
 /-- **An anchored walk of `small` is one of `big`** ending at a given corresponding path. -/
 theorem Value.AnchoredWalkTuD.slFwd_tuD {lt : Bool} {x x' m : Value} {W Q P F' : PathElems}
-    {u : BC.Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
+    {u : BC.Ty} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x.AnchoredWalkTuD D lt Q P u)
     (hF : PathElems.ShiftTuD W (Q ++ P) F') (hcan : Q ++ P = W → F' ≠ W ∨ lt = true) :
     ∃ Q' P', F' = Q' ++ P' ∧ x'.AnchoredWalkTuD D lt Q' P' u ∧ PathElems.SlQRelTuD W Q Q' P' := by
@@ -1266,12 +1266,12 @@ theorem Value.AnchoredWalkTuD.slFwd_tuD {lt : Bool} {x x' m : Value} {W Q P F' :
     walk; E2 at the edge below an activated reserved loan: only a crossing walk, `m` a loan node
     folded spines pass or without a child). -/
 theorem Value.AnchoredWalkTuD.slBack_tuD {lt : Bool} {x x' m : Value} {W Q' P' : PathElems}
-    {u : BC.Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
+    {u : BC.Ty} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x'.AnchoredWalkTuD D lt Q' P' u)
     (hE1 : lt = true → m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
     (hE0 : lt = true → ∀ e Y, Q' ++ P' = W ++ e :: Y → e = .loan)
-    (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
       lt = false ∧ (m.FoldedSpineAlong [.loan] ∨ ∀ e, m.childAt e = none) ∧ P' ≠ []) :
     ∃ Q P, x.AnchoredWalkTuD D lt Q P u ∧ PathElems.ShiftTuD W (Q ++ P) (Q' ++ P') ∧
@@ -1435,8 +1435,8 @@ theorem Value.BelowBotD.slBack_tuD {x x' m : Value} {W P P' : PathElems} {vis : 
     (h : x'.BelowBotD D P') (hP : PathElems.ShiftTuD W P P')
     (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
     (hE0 : ∀ e Y, P' = W ++ e :: Y → e = .loan)
-    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     x.BelowBotD D P := by
   obtain ⟨Q', n', τ', S₁', S₂', A, rfl, hanc', hwk'⟩ := h
@@ -1448,9 +1448,9 @@ theorem Value.BelowBotD.slBack_tuD {x x' m : Value} {W P P' : PathElems} {vis : 
   exact ⟨Q, n, τ, P₁, S₂, A, hS₂.symm, hanc, hwk⟩
 
 /-- No walk along the empty path reaches `⊥` from a mutable-borrow type. -/
-theorem Value.StructAtD.not_nil_mutBorrow_tuD {lt : Bool} {v : Value} {τ u : BC.Value}
+theorem Value.StructAtD.not_nil_mutBorrow_tuD {lt : Bool} {v : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D lt v τ P u) (hP : P = [])
-    {β : Option BC.LftVar} {a b A : BC.Value} (hτ : τ = .mutBorrow β a b) (hu : u = .bot A) :
+    {β : Option BC.LftVar} {a b A : BC.Ty} (hτ : τ = .mutBorrow β a b) (hu : u = .bot A) :
     False := by
   cases h with
   | nil => subst hu; cases hτ
@@ -1477,8 +1477,8 @@ theorem Value.StructAtD.not_nil_mutBorrow_tuD {lt : Bool} {v : Value} {τ u : BC
 theorem Value.BelowBotD.trunc_loan_tuD {root n : Value} {P : PathElems}
     (h : root.BelowBotD D (P ++ [.loan])) (hn : Read root P n)
     (hs : n.FoldedSpineAlong [.loan]) (hlive : ¬ n.IsLiveRes)
-    (hpar : ∀ Z, P = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hpar : ∀ Z, P = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read root Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     root.BelowBotD D P := by
   have hni : n.childAt .ifThenElse = none := by
@@ -1557,9 +1557,9 @@ theorem Value.InArlArbContent.slFwd_tuD {x x' m : Value} {W P P' : PathElems} {v
       subst hY
       exact ⟨W ++ .loan :: YZ, R, u, by simp, (Read.slThru_iff_tuD hr hw).mp hru, hu⟩
   · obtain ⟨u', hru', hu'⟩ := Write.read_not_below_tuD hw hru hZ
-    have hk : (∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+    have hk : (∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), u' = .activatedResBorrow α τ_p β τ_f c) ∨
-        (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+        (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), u' = .activatedResLoan α τ_p τ_c β τ_f c) := by
       rcases hu' with rfl | ⟨Z', -, hZ', hwZ⟩
       · exact hu
@@ -1604,9 +1604,9 @@ theorem Value.InArlArbContent.slBack_tuD {x x' m : Value} {W P P' : PathElems} {
       | nil => exact hne (by simp)
       | cons e T => exact hZ e T rfl
     obtain ⟨u, hru, hu⟩ := Write.read_not_below_tuD (Write.reverse_tuD hw hr) hru' hWZ
-    have hk : (∃ (α : Option Lifetime) (τ_p : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+    have hk : (∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), u = .activatedResBorrow α τ_p β τ_f c) ∨
-        (∃ (α : Option Lifetime) (τ_p τ_c : BC.Value) (β : Option Lifetime) (τ_f : BC.Value)
+        (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), u = .activatedResLoan α τ_p τ_c β τ_f c) := by
       rcases hu with rfl | ⟨Z₁, -, hZ₁, hwZ⟩
       · exact hu'
@@ -1733,7 +1733,7 @@ theorem Value.HardLoanAt.slBack_tuD {x x' m : Value} {W P' : PathElems} {α₀ :
 
 /-- A crossing walk entering a loan child enters one folded spines pass, not a live
     reservation. -/
-theorem Value.StructAtD.loan_spine_tuD {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.loan_spine_tuD {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D false v τ (.loan :: P) u) :
     v.FoldedSpineAlong [.loan] ∧ ¬ v.IsLiveRes := by
   generalize hQ : PathElem.loan :: P = Q at h
@@ -1761,11 +1761,11 @@ theorem Value.StructAtD.loan_spine_tuD {v : Value} {τ u : BC.Value} {P : PathEl
     activated reserved loan: `m` a loan node folded spines pass, or without a child). -/
 theorem Value.CrossableD.slBack_tuD {x x' m : Value} {W S' : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} {ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime}
-    {τ₁ τ₂ : BC.Value} {w' : Value} (hr : Read x W m)
+    {τ₁ τ₂ : BC.Ty} {w' : Value} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (hm : Read x' S' (.mutBorrow ℓ' α₀ α' τ₁ τ₂ w'))
     (hcr : x'.CrossableD D S')
-    (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
       m.FoldedSpineAlong [.loan] ∨ ∀ e, m.childAt e = none) :
     ∃ S w, Read x S (.mutBorrow ℓ' α₀ α' τ₁ τ₂ w) ∧ x.CrossableD D S ∧
@@ -1824,11 +1824,11 @@ theorem Value.CrossableD.slBack_tuD {x x' m : Value} {W S' : PathElems} {vis : B
 /-- **A crossable borrow of `small` is a crossable borrow of `big`** (E1, E2 excluded). -/
 theorem Value.CrossableD.slFwd_tuD {x x' m : Value} {W S : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} {ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime}
-    {τ₁ τ₂ : BC.Value} {w : Value} (hr : Read x W m)
+    {τ₁ τ₂ : BC.Ty} {w : Value} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (hm : Read x S (.mutBorrow ℓ' α₀ α' τ₁ τ₂ w))
     (hcr : x.CrossableD D S) (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
-    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     ∃ S' w', Read x' S' (.mutBorrow ℓ' α₀ α' τ₁ τ₂ w') ∧ x'.CrossableD D S' := by
   obtain ⟨Q, n, τ, R, P₂, A, rfl, hanc, hnb, hwk⟩ := hcr
@@ -1903,8 +1903,8 @@ theorem Value.LandedAt.slBack_tuD {E : Env} {x x' m : Value} {W P P' : PathElems
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x'.LandedAt D E P' α₀)
     (hP : PathElems.ShiftTuD W P P') (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
     (hE0 : ∀ e Y, P' = W ++ e :: Y → e = .loan)
-    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Value)
-        (β : Option Lifetime) (τ_f : BC.Value) (c : Value),
+    (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
+        (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     x.LandedAt D E P α₀ := by
   rcases h with hns | hbb | harl | hfc

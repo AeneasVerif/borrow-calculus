@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldWrapV
 
 `reports/bc3-inv-fold15.md` §2.1. A trans-free subtyping `σ ≤ τ` whose source `σ` follows a path
 `P` through structural heads, mutable and shared loans and if-then-else branches
-(`BC.Value.LoanAtFP`) to a node `u` is inverted node by node, the target arbitrary:
+(`BC.Ty.LoanAtFP`) to a node `u` is inverted node by node, the target arbitrary:
 
 * at the source's node, its congruence (Subtype-Box, -Tuple, -Cons, -MutableBorrow,
   -MutableLoan, -SharedLoan, -IfThenElse; Subtype-Refl; Subtype-Cons-Adt into the instantiated
@@ -22,7 +22,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldWrapV
   (`BC.SubtypeTF.ArlPreJ`).
 
 The outcome (`BC.SubtypeTF.FieldDescRes_fwv`) is `u` reached, or a node judgement at a prefix,
-each with the rebuild of the subtyping for any replacement of the node (`BC.Value.LoanReplaceFP`).
+each with the rebuild of the subtyping for any replacement of the node (`BC.Ty.LoanReplaceFP`).
 No index bookkeeping is kept: the self-typed WRAP-V-F (`Env.FoldWrapVStep.of_selfTyped`) has no
 index-sensitive premise. The measure is lexicographic: the source's size, then the target's.
 Proof-only; no rule or invariant changed.
@@ -36,12 +36,12 @@ namespace BorrowCheck.BC
     to `u`: `u` reached (below a target node `t`, at an index `Α'`), or a node judgement
     (`SubtypeTF.ArlPreJ`) at a prefix `P₁`; each with the rebuild for any replacement. -/
 def SubtypeTF.FieldDescRes_fwv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
-    (σ τ : Value) (P : PathElems) (u : Value) : Prop :=
+    (σ τ : Ty) (P : PathElems) (u : Ty) : Prop :=
   (∃ t Α', SubtypeTF D Δ Γ Α' u t ∧
-    ∀ w σ', Value.LoanReplaceFP σ P u w σ' → SubtypeTF D Δ Γ Α' w t →
+    ∀ w σ', Ty.LoanReplaceFP σ P u w σ' → SubtypeTF D Δ Γ Α' w t →
       SubtypeTF D Δ Γ Α σ' τ) ∨
-  (∃ P₁ P₂ u₁ t Α', P = P₁ ++ P₂ ∧ Value.LoanAtFP σ P₁ u₁ ∧ SubtypeTF.ArlPreJ D Δ Γ Α' u₁ t ∧
-    ∀ w σ', Value.LoanReplaceFP σ P₁ u₁ w σ' → SubtypeTF D Δ Γ Α' w t →
+  (∃ P₁ P₂ u₁ t Α', P = P₁ ++ P₂ ∧ Ty.LoanAtFP σ P₁ u₁ ∧ SubtypeTF.ArlPreJ D Δ Γ Α' u₁ t ∧
+    ∀ w σ', Ty.LoanReplaceFP σ P₁ u₁ w σ' → SubtypeTF D Δ Γ Α' w t →
       SubtypeTF D Δ Γ Α σ' τ)
 
 namespace SubtypeTF.FieldDescRes_fwv
@@ -49,7 +49,7 @@ namespace SubtypeTF.FieldDescRes_fwv
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Through a target peel: the source unchanged, the rebuild composed. -/
-theorem peel {Α Α' : LftSet} {σ τ τ' u : Value} {P : PathElems}
+theorem peel {Α Α' : LftSet} {σ τ τ' u : Ty} {P : PathElems}
     (h : SubtypeTF.FieldDescRes_fwv D Δ Γ Α' σ τ' P u)
     (hreb : ∀ {s}, SubtypeTF D Δ Γ Α' s τ' → SubtypeTF D Δ Γ Α s τ) :
     SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ P u := by
@@ -58,11 +58,11 @@ theorem peel {Α Α' : LftSet} {σ τ τ' u : Value} {P : PathElems}
   · exact .inr ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, fun w σ' hrep hw => hreb (hr w σ' hrep hw)⟩
 
 /-- Through a source step `e` into the child `σ₀` (a congruence or a source peel). -/
-theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Value} {e : PathElem} {P : PathElems}
+theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e : PathElem} {P : PathElems}
     (h : SubtypeTF.FieldDescRes_fwv D Δ Γ Α₀ σ₀ τ₀ P u)
-    (hstep : ∀ {Q x}, Value.LoanAtFP σ₀ Q x → Value.LoanAtFP σ (e :: Q) x)
-    (hrep : ∀ {Q x w σ'}, Value.LoanReplaceFP σ (e :: Q) x w σ' →
-      ∃ σ₀', Value.LoanReplaceFP σ₀ Q x w σ₀' ∧
+    (hstep : ∀ {Q x}, Ty.LoanAtFP σ₀ Q x → Ty.LoanAtFP σ (e :: Q) x)
+    (hrep : ∀ {Q x w σ'}, Ty.LoanReplaceFP σ (e :: Q) x w σ' →
+      ∃ σ₀', Ty.LoanReplaceFP σ₀ Q x w σ₀' ∧
         (SubtypeTF D Δ Γ Α₀ σ₀' τ₀ → SubtypeTF D Δ Γ Α σ' τ)) :
     SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ (e :: P) u := by
   rcases h with ⟨t, Β, hs, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hr⟩
@@ -85,57 +85,75 @@ theorem LftVar.closed_lift_fwv {α : Option LftVar} (h : LftVar.ClosedIn [] α) 
 
 /-- **Subtype-Refl decomposed by congruences along a path through loans**. -/
 theorem LoanCongrFP.refl_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ {σ P u}, Value.LoanAtFP σ P u → σ.WellFormed D Δ → ∀ {Α : LftSet},
+    ∀ {σ P u}, Ty.LoanAtFP σ P u → σ.WellFormed D Δ → ∀ {Α : LftSet},
       ∃ Α', LoanCongrFP D Δ Γ Α σ σ P u u Α' := by
   intro σ P u h
   induction h with
   | nil => exact fun _ {Α} => ⟨Α, .nil (.refl rfl)⟩
   | box _ ih =>
       intro hw Α
-      obtain ⟨Α', h⟩ := ih (Value.WellFormed.box_iff.mp hw) (Α := Α)
+      obtain ⟨Α', h⟩ := ih (Ty.WellFormed.box_iff.mp hw) (Α := Α)
       exact ⟨Α', .box h⟩
   | tuple hget _ ih =>
       intro hw Α
-      obtain ⟨Α', h⟩ := ih (Value.WellFormed.tuple_iff.mp hw _ (List.mem_of_getElem? hget)) (Α := Α)
+      obtain ⟨Α', h⟩ := ih (Ty.WellFormed.tuple_iff.mp hw _ (List.mem_of_getElem? hget)) (Α := Α)
       exact ⟨Α', .tuple hget hget rfl (fun _ _ => .refl rfl) h⟩
   | cons hget _ ih =>
       intro hw Α
-      obtain ⟨hτs, -, hυs⟩ := Value.WellFormed.cons_iff.mp hw
+      obtain ⟨hτs, -, hυs⟩ := Ty.WellFormed.cons_iff.mp hw
       obtain ⟨Α', h⟩ := ih (hυs _ (List.mem_of_getElem? hget)) (Α := Α)
-      exact ⟨Α', .cons hget hget rfl (fun _ _ => Compat.refl rfl) rfl (fun _ _ => .refl rfl)
+      exact ⟨Α', .cons hget hget rfl (fun _ _ => Compat.reflOld rfl) rfl (fun _ _ => .refl rfl)
         (fun j hj => hτs _ (List.getElem_mem hj)) h⟩
   | mutBorrow _ ih =>
       intro hw Α
-      obtain ⟨-, hwp, hwc, hcl⟩ := Value.WellFormed.mutBorrow_iff.mp hw
+      obtain ⟨-, hwp, hwc, hcl⟩ := Ty.WellFormed.mutBorrow_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_lift_fwv hcl
       obtain ⟨Α', h⟩ := ih hwc (Α := LftSet.filterLe Γ a Α)
-      exact ⟨Α', .mutBorrow (LftLe.refl rfl) (.refl rfl) hwp h⟩
+      exact ⟨Α', .mutBorrow (LftLe.reflOld rfl) (.refl rfl) hwp h⟩
   | mutLoan _ ih =>
       intro hw Α
-      obtain ⟨hwc, hcl⟩ := Value.WellFormed.mutLoan_iff.mp hw
+      obtain ⟨hwc, hcl⟩ := Ty.WellFormed.mutLoan_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_lift_fwv hcl
       obtain ⟨Α', h⟩ := ih hwc (Α := Α)
-      exact ⟨Α', .mutLoan (LftLe.refl rfl) h⟩
+      exact ⟨Α', .mutLoan (LftLe.reflOld rfl) h⟩
   | shrLoan _ ih =>
       intro hw Α
-      obtain ⟨hwc, hcl⟩ := Value.WellFormed.shrLoan_iff.mp hw
+      obtain ⟨hwc, hcl⟩ := Ty.WellFormed.shrLoan_iff.mp hw
       obtain ⟨a, rfl⟩ := LftVar.closed_lift_fwv hcl
       obtain ⟨Α', h⟩ := ih hwc (Α := insert a Α)
-      exact ⟨Α', .shrLoan (LftLe.refl rfl) h⟩
+      exact ⟨Α', .shrLoan (LftLe.reflOld rfl) h⟩
   | ite0 _ ih =>
       intro hw Α
-      obtain ⟨Α', h⟩ := ih (Value.WellFormed.ifThenElse_iff.mp hw).2.1 (Α := Α)
+      obtain ⟨Α', h⟩ := ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.1 (Α := Α)
       exact ⟨Α', .ite0 (.refl rfl) h⟩
   | ite1 _ ih =>
       intro hw Α
-      obtain ⟨Α', h⟩ := ih (Value.WellFormed.ifThenElse_iff.mp hw).2.2 (Α := Α)
+      obtain ⟨Α', h⟩ := ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 (Α := Α)
       exact ⟨Α', .ite1 (.refl rfl) h⟩
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: the field descent
+    `SubtypeTF.fieldDesc_fwv` when the subtyping `σ ≤ τ` is Subtype-MutableBorrow/SharedBorrow-
+    Dead-Right (`τ` a borrow type with a dead region, `σ` forgettable and compatible with it) and
+    the source path `e :: P` is not empty. Neither outcome of `SubtypeTF.FieldDescRes_fwv` fits:
+    the target node is a dead borrow type, which `SubtypeTF.ArlPreJ` (Subtype-Bot, RightForget at
+    a region not dead) does not admit. Owed: a proof-side extension of `SubtypeTF.ArlPreJ` by the
+    Dead-Right judgements (cf. residue #25 `SubtypeTF.arlTop_deadRight_residue`), threaded to the
+    consumers of `FieldDescRes_fwv` (`FoldPassNormForm.lean`, `FoldPassRun.lean`); then this case
+    is `.inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, <Dead-Right disjunct>, fun w σ' hr hw => …⟩`.
+    Verdict: UNKNOWN as stated (TRUE after that extension). -/
+theorem SubtypeTF.fieldDesc_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {σ τ u : Ty} {e : PathElem} {P : PathElems}
+    (hσ : Ty.LoanAtFP σ (e :: P) u) (hwf : σ.WellFormed D Δ) (h : SubtypeTF D Δ Γ Α σ τ)
+    (hdr : (∃ (α : Option Lifetime) (τ_p τ_c : Ty), τ = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
+      (∃ (α : Option Lifetime) (τ' : Ty), τ = .shrBorrow α τ' ∧ LftDead Γ α)) :
+    SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ (e :: P) u := by
+  sorry
 
 /-- **The field descent along a loan path of the source** (`reports/bc3-inv-fold15.md` §2.1):
     see the module docstring. By induction on the source's size, then the target's. -/
 theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ (n m : Nat) {Α : LftSet} {σ τ : Value} {P : PathElems} {u : Value},
-      σ.size < n → τ.size < m → Value.LoanAtFP σ P u → σ.WellFormed D Δ →
+    ∀ (n m : Nat) {Α : LftSet} {σ τ : Ty} {P : PathElems} {u : Ty},
+      σ.size < n → τ.size < m → Ty.LoanAtFP σ P u → σ.WellFormed D Δ →
       SubtypeTF D Δ Γ Α σ τ → SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ P u := by
   intro n
   induction n with
@@ -151,8 +169,8 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | succ m ihm =>
   intro Α σ τ P u hn hm hσ hwf h
   -- a source child: any target
-  have child : ∀ {Α₀ : LftSet} {σ₀ τ₀ : Value} {P₀ : PathElems}, σ₀.size < σ.size →
-      Value.LoanAtFP σ₀ P₀ u → σ₀.WellFormed D Δ → SubtypeTF D Δ Γ Α₀ σ₀ τ₀ →
+  have child : ∀ {Α₀ : LftSet} {σ₀ τ₀ : Ty} {P₀ : PathElems}, σ₀.size < σ.size →
+      Ty.LoanAtFP σ₀ P₀ u → σ₀.WellFormed D Δ → SubtypeTF D Δ Γ Α₀ σ₀ τ₀ →
       SubtypeTF.FieldDescRes_fwv D Δ Γ Α₀ σ₀ τ₀ P₀ u := fun {_ _ τ₀ _} hlt hσ₀ hw₀ h₀ =>
     ihn (τ₀.size + 1) (by omega) (Nat.lt_succ_self _) hσ₀ hw₀ h₀
   cases P with
@@ -169,15 +187,15 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       exact .inl ⟨u, Α', hcg.leaf, fun w σ' hr hw => hcg.replace hr hw⟩
   | ifThenElse h0 h1 hc₀ hc₁ =>
       subst h0 h1
-      have hw := Value.WellFormed.ifThenElse_iff.mp hwf
+      have hw := Ty.WellFormed.ifThenElse_iff.mp hwf
       cases hσ with
       | ite0 hσ' =>
-          refine (child (by simp only [Value.size]; omega) hσ' hw.2.1 hc₀).down .ite0
+          refine (child (by simp only [Ty.size]; omega) hσ' hw.2.1 hc₀).down .ite0
             fun hr => ?_
           cases hr with
           | ite0 hr' => exact ⟨_, hr', fun hc => .ifThenElse rfl rfl hc hc₁⟩
       | ite1 hσ' =>
-          refine (child (by simp only [Value.size]; omega) hσ' hw.2.2 hc₁).down .ite1
+          refine (child (by simp only [Ty.size]; omega) hσ' hw.2.2 hc₁).down .ite1
             fun hr => ?_
           cases hr with
           | ite1 hr' => exact ⟨_, hr', fun hc => .ifThenElse rfl rfl hc₀ hc⟩
@@ -185,8 +203,8 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       subst h0 h1
       cases hσ with
       | mutBorrow hσ' =>
-          have hwc := (Value.WellFormed.mutBorrow_iff.mp hwf).2.2.1
-          refine (child (by simp only [Value.size]; omega) hσ' hwc hc).down .mutBorrow
+          have hwc := (Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1
+          refine (child (by simp only [Ty.size]; omega) hσ' hwc hc).down .mutBorrow
             fun hr => ?_
           cases hr with
           | mutBorrow hr' => exact ⟨_, hr', fun hc' => .mutBorrow rfl rfl hge hp hc' hwfp⟩
@@ -194,8 +212,8 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       subst h0 h1
       cases hσ with
       | mutLoan hσ' =>
-          have hwc := (Value.WellFormed.mutLoan_iff.mp hwf).1
-          refine (child (by simp only [Value.size]; omega) hσ' hwc hc).down .mutLoan
+          have hwc := (Ty.WellFormed.mutLoan_iff.mp hwf).1
+          refine (child (by simp only [Ty.size]; omega) hσ' hwc hc).down .mutLoan
             fun hr => ?_
           cases hr with
           | mutLoan hr' => exact ⟨_, hr', fun hc' => .mutLoan rfl rfl hle hc'⟩
@@ -203,32 +221,32 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       subst h0 h1
       cases hσ with
       | shrLoan hσ' =>
-          have hwc := (Value.WellFormed.shrLoan_iff.mp hwf).1
-          refine (child (by simp only [Value.size]; omega) hσ' hwc hc).down .shrLoan
+          have hwc := (Ty.WellFormed.shrLoan_iff.mp hwf).1
+          refine (child (by simp only [Ty.size]; omega) hσ' hwc hc).down .shrLoan
             fun hr => ?_
           cases hr with
           | shrLoan hr' => exact ⟨_, hr', fun hc' => .shrLoan rfl rfl hle hc'⟩
   | @resLoanRight _ _ _ _ α β τ_p τ_c τ_f h1 hd hc₁ hc₂ hsub hw₁ hw₂ =>
       subst h1
       simp only [LftVar.monadLift_eq_ofOpt] at hsub hm
-      have hlt : Value.size (.mutLoan (LftVar.ofOpt β) τ_f) < m := by
-        simp only [Value.size] at hm ⊢
+      have hlt : Ty.size (.mutLoan (LftVar.ofOpt β) τ_f) < m := by
+        simp only [Ty.size] at hm ⊢
         omega
       exact (ihm hn hlt hσ hwf hsub).peel fun h' => .resLoanRight (α := α) (β := β)
         (by simp only [LftVar.monadLift_eq_ofOpt]) hd hc₁ hc₂
         (by simpa only [LftVar.monadLift_eq_ofOpt] using h') hw₁ hw₂
   | @resBorrowRight _ _ _ _ α β τ_p τ_f h1 hsub hwτ =>
       subst h1
-      have hlt : Value.size (.mutBorrow β τ_f τ_p) < m := by
-        simp only [Value.size] at hm ⊢
+      have hlt : Ty.size (.mutBorrow β τ_f τ_p) < m := by
+        simp only [Ty.size] at hm ⊢
         omega
       exact (ihm hn hlt hσ hwf hsub).peel fun h' => .resBorrowRight rfl h' hwτ
   | shrLoanSubsumed h0 h1 hβ hle hc =>
       subst h0 h1
       cases hσ with
       | shrLoan hσ' =>
-          have hwc := (Value.WellFormed.shrLoan_iff.mp hwf).1
-          refine (child (by simp only [Value.size]; omega) hσ' hwc hc).down .shrLoan
+          have hwc := (Ty.WellFormed.shrLoan_iff.mp hwf).1
+          refine (child (by simp only [Ty.size]; omega) hσ' hwc hc).down .shrLoan
             fun hr => ?_
           cases hr with
           | shrLoan hr' => exact ⟨_, hr', fun hc' => .shrLoanSubsumed rfl rfl hβ hle hc'⟩
@@ -236,8 +254,8 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       subst h0 h1
       cases hσ with
       | box hσ' =>
-          refine (child (by simp only [Value.size]; omega) hσ'
-            (Value.WellFormed.box_iff.mp hwf) hc).down .box fun hr => ?_
+          refine (child (by simp only [Ty.size]; omega) hσ'
+            (Ty.WellFormed.box_iff.mp hwf) hc).down .box fun hr => ?_
           cases hr with
           | box hr' => exact ⟨_, hr', fun hc' => .box rfl rfl hc'⟩
   | @tuple _ _ _ _ τs τs' h0 h1 hlen hall =>
@@ -247,11 +265,11 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           obtain ⟨hi, e₀⟩ := List.getElem?_eq_some_iff.mp hget
           have hc := hall i hi
           rw [e₀] at hc
-          have hlt : σ₀.size < (Value.tuple τs).size := by
-            have := Values.size_lt_of_mem (List.mem_of_getElem? hget)
-            simp only [Value.size]
+          have hlt : σ₀.size < (Ty.tuple τs).size := by
+            have := Tys.size_lt_of_mem (List.mem_of_getElem? hget)
+            simp only [Ty.size]
             omega
-          refine (child hlt hσ' (Value.WellFormed.tuple_iff.mp hwf _ (List.mem_of_getElem? hget))
+          refine (child hlt hσ' (Ty.WellFormed.tuple_iff.mp hwf _ (List.mem_of_getElem? hget))
             hc).down (fun h => .tuple hget h) fun hr => ?_
           cases hr with
           | tuple hg hr' =>
@@ -275,8 +293,8 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       subst h0 h1
       cases hσ with
       | mutLoan hσ' =>
-          have hwc := (Value.WellFormed.mutLoan_iff.mp hwf).1
-          refine (child (by simp only [Value.size]; omega) hσ' hwc hc).down .mutLoan
+          have hwc := (Ty.WellFormed.mutLoan_iff.mp hwf).1
+          refine (child (by simp only [Ty.size]; omega) hσ' hwc hc).down .mutLoan
             fun hr => ?_
           cases hr with
           | mutLoan hr' => exact ⟨_, hr', fun hc' => .mutLoanDeadLeft rfl rfl hd hc'⟩
@@ -284,8 +302,8 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       subst h0 h1
       cases hσ with
       | shrLoan hσ' =>
-          have hwc := (Value.WellFormed.shrLoan_iff.mp hwf).1
-          refine (child (by simp only [Value.size]; omega) hσ' hwc hc).down .shrLoan
+          have hwc := (Ty.WellFormed.shrLoan_iff.mp hwf).1
+          refine (child (by simp only [Ty.size]; omega) hσ' hwc hc).down .shrLoan
             fun hr => ?_
           cases hr with
           | shrLoan hr' => exact ⟨_, hr', fun hc' => .shrLoanDeadLeft rfl rfl hd hc'⟩
@@ -294,7 +312,7 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       by_cases hρ : LftDead Γ ρ
       · rw [LftCtx.kill_eq_of_dead hρ] at hsub
         have hlt : τ'.size < m := by
-          simp only [Value.size] at hm
+          simp only [Ty.size] at hm
           omega
         exact (ihm hn hlt hσ hwf hsub).peel (.mutLoanRight rfl rfl)
       · exact .inr ⟨[], e :: P, σ, _, Α, rfl, .nil,
@@ -305,13 +323,13 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @mutLoanRight _ _ _ _ ρ _ τ' h0 h1 hsub =>
       subst h0 h1
       have hlt : τ'.size < m := by
-        simp only [Value.size] at hm
+        simp only [Ty.size] at hm
         omega
       exact (ihm hn hlt hσ hwf hsub).peel (.mutLoanRight rfl rfl)
   | @shrLoanRight _ _ _ _ ρ _ τ' h0 h1 hsub =>
       subst h0 h1
       have hlt : τ'.size < m := by
-        simp only [Value.size] at hm
+        simp only [Ty.size] at hm
         omega
       exact (ihm hn hlt hσ hwf hsub).peel (.shrLoanRight rfl rfl)
   | @cons _ _ _ _ T n τs τs' υs υs' h0 h1 hlenτ hcomp hlenυ hall hwf' =>
@@ -321,11 +339,11 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
           have hc := hall k hk
           rw [e₀] at hc
-          have hlt : σ₀.size < (Value.cons T n τs υs).size := by
-            have := Values.size_lt_of_mem (List.mem_of_getElem? hget)
-            simp only [Value.size]
+          have hlt : σ₀.size < (Ty.cons T n τs υs).size := by
+            have := Tys.size_lt_of_mem (List.mem_of_getElem? hget)
+            simp only [Ty.size]
             omega
-          refine (child hlt hσ' ((Value.WellFormed.cons_iff.mp hwf).2.2 _
+          refine (child hlt hσ' ((Ty.WellFormed.cons_iff.mp hwf).2.2 _
             (List.mem_of_getElem? hget)) hc).down (fun h => .cons hget h) fun hr => ?_
           cases hr with
           | cons hg hr' =>
@@ -340,24 +358,24 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
                 exact hc'
               · simp only [List.getElem_set_ne (Ne.symm hjk)]
                 exact hall j hj'
-  | @consAdt _ _ _ _ T T_d n' αs' τs τs' υs τf h0 h1 hd hl hlenτ hc hw hnc hex hf hlenυ hall =>
+  | @consAdt _ _ _ _ T T_d n' αs' τs τs' υs τf hlenTV h0 h1 hd hl hlenτ hc hw hnc hex hf hlenυ hall =>
       subst h0 h1
       cases hσ with
       | @cons _ _ _ _ k σ₀ _ _ hget hσ' =>
           obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
           have hck := hall k hk
           rw [e₀] at hck
-          have hlt : σ₀.size < (Value.cons T n' τs υs).size := by
-            have := Values.size_lt_of_mem (List.mem_of_getElem? hget)
-            simp only [Value.size]
+          have hlt : σ₀.size < (Ty.cons T n' τs υs).size := by
+            have := Tys.size_lt_of_mem (List.mem_of_getElem? hget)
+            simp only [Ty.size]
             omega
-          refine (child hlt hσ' ((Value.WellFormed.cons_iff.mp hwf).2.2 _
+          refine (child hlt hσ' ((Ty.WellFormed.cons_iff.mp hwf).2.2 _
             (List.mem_of_getElem? hget)) hck).down (fun h => .cons hget h) fun hr => ?_
           cases hr with
           | cons hg hr' =>
               rw [hget] at hg
               cases hg
-              refine ⟨_, hr', fun hc' => .consAdt rfl rfl hd hl hlenτ hc hw hnc hex hf
+              refine ⟨_, hr', fun hc' => .consAdt hlenTV rfl rfl hd hl hlenτ hc hw hnc hex hf
                 (by simpa using hlenυ) fun j hj => ?_⟩
               have hj' : j < υs.length := by simpa using hj
               by_cases hjk : j = k
@@ -366,12 +384,18 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
                 exact hc'
               · simp only [List.getElem_set_ne (Ne.symm hjk)]
                 exact hall j hj'
+  | mutBorrowDeadRight h1 hd hf hpc hc =>
+      exact SubtypeTF.fieldDesc_deadRight_residue hσ hwf (.mutBorrowDeadRight h1 hd hf hpc hc)
+        (.inl ⟨_, _, _, h1, hd⟩)
+  | shrBorrowDeadRight h1 hd hf hc =>
+      exact SubtypeTF.fieldDesc_deadRight_residue hσ hwf (.shrBorrowDeadRight h1 hd hf hc)
+        (.inr ⟨_, _, h1, hd⟩)
   | _ =>
       subst_vars
       cases hσ
 
 /-- A path through loans reads one node. -/
-theorem Value.LoanAtFP.det_fwv : ∀ {τ P u u'}, Value.LoanAtFP τ P u → Value.LoanAtFP τ P u' →
+theorem Ty.LoanAtFP.det_fwv : ∀ {τ P u u'}, Ty.LoanAtFP τ P u → Ty.LoanAtFP τ P u' →
     u = u' := by
   intro τ P u u' h
   induction h with
@@ -556,35 +580,35 @@ theorem Value.SLPathFP.split_fwv {v : Value} {R : PathElems} {R' : BC.PathElems}
 theorem Env.FoldWrapVStep.of_fieldDesc {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {R : PathElems} {R' P₁ P₂ : BC.PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {T_d : BC.TypeDecl} {u₁ τ' : BC.Value} {ρ : Option Lifetime} {Α' : BC.LftSet}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {T_d : BC.TypeDecl} {u₁ τ' : BC.Ty} {ρ : Option Lifetime} {Α' : BC.LftSet}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hsR : vs[k].SLPathFP R R') (hrM : Read vs[k] R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hbR : PathElem.bot ∉ R) (hvR : vs[k].NoVmlAlong R) (hT : D.HasTypeDecl T T_d)
-    (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length)
-    (hPe : R' = P₁ ++ P₂) (hst : BC.Value.LoanAtFP vs[k].toBC P₁ u₁)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hPe : R' = P₁ ++ P₂) (hst : BC.Ty.LoanAtFP vs[k].toBC P₁ u₁)
     (hρ : ¬ BC.LftDead (Env.hctx Γ Ω) ρ)
-    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).kill ρ) Α' u₁ τ')
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt ρ) Α' u₁ τ')
     (hfg : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true u₁)
-    (hrb : ∀ w σ', BC.Value.LoanReplaceFP vs[k].toBC P₁ u₁ w σ' →
+    (hrb : ∀ w σ', BC.Ty.LoanReplaceFP vs[k].toBC P₁ u₁ w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.mutLoan (BC.LftVar.ofOpt ρ) τ') →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-        (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldWrapVStep D Δ Γ Ω (Ω.update i out) := by
   obtain ⟨ρ₀, rfl, hρl⟩ : ∃ ρ₀, ρ = some ρ₀ ∧ BC.LftLive (Env.hctx Γ Ω) ρ₀ := by
     cases ρ with
-    | none => exact absurd .empty hρ
+    | none => exact absurd (.emptyDead rfl) hρ
     | some ρ₀ =>
         refine ⟨ρ₀, rfl, ?_⟩
         by_contra hn
-        exact hρ (.mem hn)
+        exact hρ (.dead rfl hn)
   obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsR hPe
   obtain ⟨N, hrN, hR₂⟩ := hrM.split
-  cases BC.Value.LoanAtFP.det_fwv hst (hs₁.read_toBC hrN)
+  cases BC.Ty.LoanAtFP.det_fwv hst (hs₁.read_toBC hrN)
   refine Env.FoldWrapVStep.of_selfTyped hwf hhw hcur hget hQ hrK hk hs₁.loanSpine hrN hρl hfg
     (fun T_d' hT' hk'' f' hwv => ?_)
     ⟨R₂, ℓ, α₀, α, τ_p_0, τ_p, w, hR₂, fun hb => hbR (List.mem_append_right _ hb),
@@ -604,24 +628,24 @@ theorem Env.FoldWrapVStep.of_fieldDesc {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 theorem Env.FoldWrapVStep₀.of_fieldDesc₀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {R : PathElems} {R' P₁ P₂ : BC.PathElems}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {T_d : BC.TypeDecl} {u₁ τ' : BC.Value} {ρ : Option Lifetime} {Α' : BC.LftSet}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {T_d : BC.TypeDecl} {u₁ τ' : BC.Ty} {ρ : Option Lifetime} {Α' : BC.LftSet}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hsR : vs[k].SLPathFP R R') (hrM : Read vs[k] R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hbR : PathElem.bot ∉ R) (hvR : vs[k].NoVmlAlong R) (hT : D.HasTypeDecl T T_d)
-    (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length)
-    (hPe : R' = P₁ ++ P₂) (hst : BC.Value.LoanAtFP vs[k].toBC P₁ u₁)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hPe : R' = P₁ ++ P₂) (hst : BC.Ty.LoanAtFP vs[k].toBC P₁ u₁)
     (hρ : ¬ BC.LftDead (Env.hctx Γ Ω) ρ)
-    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).kill ρ) Α' u₁ τ')
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt ρ) Α' u₁ τ')
     (hfg : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true u₁)
-    (hrb : ∀ w σ', BC.Value.LoanReplaceFP vs[k].toBC P₁ u₁ w σ' →
+    (hrb : ∀ w σ', BC.Ty.LoanReplaceFP vs[k].toBC P₁ u₁ w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.mutLoan (BC.LftVar.ofOpt ρ) τ') →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-        (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out) :=
   (Env.FoldWrapVStep.of_fieldDesc hwf hhw hcur hget hQ hrK hk hsR hrM hbR hvR hT hk' hPe hst hρ
     hkill hfg hrb).imp fun _ h => h.to₀
@@ -633,16 +657,16 @@ theorem Env.FoldWrapVStep₀.of_fieldDesc₀ {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     descent at a prefix. `Env.FoldWrapVStep.of_fieldDesc` consumes the RightForget outcome. -/
 theorem Value.fieldDesc_of_wf_fwv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
     {k : Nat} {R : PathElems} {R' : BC.PathElems} {u : Value} (hD : D.WellFormed)
     (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).WellFormed D Δ Γh Α ad)
     (hk : k < vs.length) (hsR : vs[k].SLPathFP R R') (hru : Read vs[k] R u) :
-    ∃ T_d, D.HasTypeDecl T T_d ∧ ∃ hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length,
+    ∃ T_d, D.HasTypeDecl T T_d ∧ ∃ hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length,
       BC.SubtypeTF.FieldDescRes_fwv D Δ.toBC Γh Α vs[k].toBC
-        (T_d.fieldTypes n αs τs (ηs.map some))[k] R' u.toBC := by
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k] R' u.toBC := by
   obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -, hty, hvs, -⟩ := hwfK
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
-  have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
   exact ⟨T_d, hT, hk', BC.SubtypeTF.fieldDesc_fwv _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)

@@ -29,7 +29,7 @@ variable {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
 
 /-- The invariant of the anchor-path walk: live in `kill(Γ, γ⃗)`, or protected after the hide. -/
 def Env.AnchorPathInv (Γ : BC.LftCtx) (γs : List Lifetime) (Ω : Env) (x : Lifetime) : Prop :=
-  x ∈ (Γ.killSet γs.toFinset).live ∨ Ω.ProtAfterHide Γ γs x
+  x ∈ (Γ.kill γs.toFinset).live ∨ Ω.ProtAfterHide Γ γs x
 
 theorem Env.AnchorPathInv.live_hctx (hh : HideCtx Γ γs) {x : Lifetime}
     (h : Env.AnchorPathInv Γ γs Ω x) : x ∈ (Env.hctx (hideBase Γ γs) Ω).live := by
@@ -87,7 +87,8 @@ theorem Env.AnchorPathInv.le (hh : HideCtx Γ γs) {a b : Option Lifetime}
       intro x hx hinv
       subst hx
       cases hd with
-      | mem hn => exact (hn (hinv.live_hctx hh)).elim
+      | emptyDead hα_eq => cases hα_eq
+      | dead hα_eq hn => cases hα_eq; exact (hn (hinv.live_hctx hh)).elim
 
 /-- An unprotected initial lifetime of the pass does not satisfy the walk's invariant. -/
 theorem Env.not_anchorPathInv (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
@@ -105,7 +106,7 @@ theorem Env.not_anchorPathInv (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : H
     `α₀ ∈ γ⃗ ∪ hidden(Ω)` unprotected after the hide. -/
 theorem Env.anchorPath_not_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
-    {β : Lifetime} (hβ : β ∈ (Γ.killSet γs.toFinset).live) :
+    {β : Lifetime} (hβ : β ∈ (Γ.kill γs.toFinset).live) :
     ¬ BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some β) (some α₀) := by
   intro hle
   obtain ⟨y, hy, hinv⟩ := Env.AnchorPathInv.le hh hle β rfl (.inl hβ)
@@ -118,7 +119,7 @@ theorem Env.anchorPath_not_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : H
 theorem Env.anchorPath_classify (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     {b : Lifetime} (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some b) (some α₀)) :
-    b ∉ (Γ.killSet γs.toFinset).live ∧ ¬ Ω.ProtAfterHide Γ γs b := by
+    b ∉ (Γ.kill γs.toFinset).live ∧ ¬ Ω.ProtAfterHide Γ γs b := by
   refine ⟨fun hb => Env.anchorPath_not_le hhl hh hα₀ hnp hb hle, fun hp => ?_⟩
   obtain ⟨y, hy, hinv⟩ := Env.AnchorPathInv.le hh hle b rfl (.inr hp)
   cases hy
@@ -130,17 +131,17 @@ theorem Env.anchorPath_classify (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh :
     there. -/
 theorem Env.anchorPath_dead (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
-    {ζ β : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.killSet γs.toFinset) β)
-    (hle : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).kill ζ) β (some α₀)) :
-    BC.LftDead ((Env.hctx (hideBase Γ γs) Ω).kill ζ) β := by
+    {ζ β : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.kill γs.toFinset) β)
+    (hle : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β (some α₀)) :
+    BC.LftDead ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β := by
   cases β with
-  | none => exact .empty
+  | none => exact (.emptyDead rfl)
   | some b =>
       by_contra hnd
-      have hlive : BC.LftLiveNonempty ((Env.hctx (hideBase Γ γs) Ω).kill ζ) (some b) := by
+      have hlive : BC.LftLiveOpt ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) (some b) := by
         show b ∈ _
         by_contra hn
-        exact hnd (.mem hn)
+        exact hnd (.dead rfl hn)
       have hle' : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some b) (some α₀) := by
         cases ζ with
         | none => exact hle
@@ -151,11 +152,11 @@ theorem Env.anchorPath_dead (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : Hid
     the well-formedness of the borrow gives `α ≤ α₀` in `Γ^Ω`. -/
 theorem Env.anchorPath_dead_of_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
-    {ζ β α : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.killSet γs.toFinset) β)
-    (hβα : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).kill ζ) β α)
+    {ζ β α : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.kill γs.toFinset) β)
+    (hβα : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β α)
     (hαα₀ : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) α (some α₀)) :
-    BC.LftDead ((Env.hctx (hideBase Γ γs) Ω).kill ζ) β := by
-  have hαα₀' : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).kill ζ) α (some α₀) := by
+    BC.LftDead ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β := by
+  have hαα₀' : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) α (some α₀) := by
     cases ζ with
     | none => exact hαα₀
     | some z => exact BC.LftLe.killSet_mono {z} hαα₀
@@ -164,8 +165,8 @@ theorem Env.anchorPath_dead_of_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh
 /-- A frozen lifetime is live in `kill(Γ, γ⃗)` (the lifetimes of the visible headers of the outer
     frames are frozen in the callee, where `hval`, about the current frame, says nothing). -/
 theorem HideCtx.mem_kill_live_of_frozen (hh : HideCtx Γ γs) {a : Lifetime}
-    (ha : a ∈ Γ.frozen) : a ∈ (Γ.killSet γs.toFinset).live :=
-  (Γ.killSet γs.toFinset).frozenLive (hh.kill_frozen ▸ ha)
+    (ha : a ∈ Γ.frozen) : a ∈ (Γ.kill γs.toFinset).live :=
+  (Γ.kill γs.toFinset).frozenLive (hh.kill_frozen ▸ ha)
 
 /-- **The anchor-path lemma at the residue of the pass** (`fold_pass_residual`'s hypotheses):
     `hinv` gives that the hidden lifetimes are not live, `hAh`/`hA` that `α₀ ∈ γ⃗ ∪ hidden(Ω)`. -/
@@ -173,10 +174,10 @@ theorem Env.foldPass_anchorPath_dead {D : BC.DeclCtx} {Δ : TyVarCtx} (hh : Hide
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) {A : Lifetime → Prop}
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) {α₀ : Lifetime} (hA : A α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
-    {ζ β α : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.killSet γs.toFinset) β)
-    (hβα : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).kill ζ) β α)
+    {ζ β α : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.kill γs.toFinset) β)
+    (hβα : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β α)
     (hαα₀ : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) α (some α₀)) :
-    BC.LftDead ((Env.hctx (hideBase Γ γs) Ω).kill ζ) β := by
+    BC.LftDead ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
   have hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live := fun a ha hl =>

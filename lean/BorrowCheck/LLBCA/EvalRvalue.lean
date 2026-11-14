@@ -17,6 +17,7 @@ public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.PL.Literal
 
 @[expose] public section
 
@@ -46,7 +47,7 @@ carries rather than through the `Move` constraint, which BC has no access to. -/
 inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {q : Option (SymbolId × Bool)} {lv : Literal},
+      {q : Option (SymbolicId × Bool)} {lv : Literal},
       v = .lit q lv → Moveable D Δ Ω v
   /-- Moveable-Var: an LLBCα type variable value carries the concrete value it
       stands for, so moveability looks at that value rather than at the `Move`
@@ -64,50 +65,54 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
       {n : Nat} {cons : Bool} {αs? : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool},
       v = .adt T n cons αs? τs vs ηs ζ φ →
       (∀ w ∈ vs, Moveable D Δ Ω w) →
       Moveable D Δ Ω v
   /-- Moveable-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value},
+      {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c → Moveable D Δ Ω v
   /-- Moveable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
-      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c → Moveable D Δ Ω v
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
   /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
+      {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-PinnedMutableBorrow -/
   | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Value},
+      {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty},
       v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α : Option Lifetime} {τ : BC.Value},
+      {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α : Option Lifetime} {τ : BC.Ty},
       v = .shrBorrow ℓ α₀ τ₀ α τ → Moveable D Δ Ω v
   /-- Moveable-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {α : Option Lifetime} {τ₀ τ : BC.Value},
-      v = .deadShrBorrow α τ₀ τ → Moveable D Δ Ω v
+      {α : Option Lifetime} {τ₀ τ : BC.Ty} {v? : Option Value},
+      v = .deadShrBorrow α τ₀ τ v? →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value},
+      {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f → Moveable D Δ Ω v
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-      {v v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      {v v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Ty},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Moveable D Δ Ω v_b → Moveable D Δ Ω v
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
+      {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs → Moveable D Δ Ω v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-      {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      {v v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       Moveable D Δ Ω v_l → Moveable D Δ Ω v
   /-- Moveable-Box -/
@@ -115,7 +120,7 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .box v_inner → Moveable D Δ Ω v
   /-- Moveable-Bottom -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {v? : Option Value} {τ : BC.Value},
+      {v? : Option Value} {τ : BC.Ty},
       v = .bot v? τ →
       (∀ w, v? = some w → Moveable D Δ Ω w) →
       Moveable D Δ Ω v
@@ -136,7 +141,7 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
       {v v_c : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {β_b : Option Lifetime}
-      {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {π_l π_b : Path},
+      {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {τs : List BC.Ty} {π_l π_b : Path},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       α = none →
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -153,13 +158,13 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-      {source v : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
+      {source v : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty},
       source = .ifThenElse s b v τ_i_0 τ →
       Moveable D Δ Ω v →
       Moveable D Δ Ω source
   /-- Moveable-FnPtr -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {f : String}
-      {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value},
+      {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty},
       v = .fnPtr f τs τ_fn τ_fn_0 → Moveable D Δ Ω v
 
 /-- A concrete mutable loan and a virtual mutable loan are never moveable: the
@@ -183,11 +188,11 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
+      {v v' : Value} {q : Option (SymbolicId × Bool)} {lv : Literal},
       v = .lit q lv → v' = .lit q lv → Copy D Δ Γ v v'
   | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {q q' : Option (SymbolId × Bool)} {lit : BC.Literal.Val}
-      {transparent transparent' vis vis' : Bool} {s : SymbolId},
+      {v v' : Value} {q q' : Option (SymbolicId × Bool)} {lit : BC.Literal.Val}
+      {transparent transparent' vis vis' : Bool} {s : SymbolicId},
       v = .lit q ⟨transparent, lit⟩ →
       v' = .lit q' ⟨transparent', lit⟩ →
       ((q = none ∧ q' = none) ∨
@@ -196,7 +201,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {ℓ : LoanId} {α₀ β : Lifetime}
-      {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
+      {α : Option Lifetime} {τ₀ τ τ' : BC.Ty},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       v' = .shrBorrow ℓ β τ' (some β) τ' →
       BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
@@ -214,11 +219,13 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
   /-- Copy-Adt: the copy may get any well-formed header justified by the
       copied fields (BC may copy an ADT through a shared view whose
       annotations differ from the value's); a folded copy is pinned at that
-      header. -/
+      header. The `let σ = {…} in` of the
+      reference is the hypothesis `σ = T_d.substParams αs' τs'`; the bound
+      `k < |T_d.C_n.fields|` is a Lean-only index bound. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option AdtHeader}
-      {τs τs' : List BC.Value} {υs υs' : List Value} {φ φ' : Bool},
+      {τs τs' : List BC.Ty} {υs υs' : List Value} {φ φ' : Bool},
       v = .adt T n cons αs? τs υs [] none φ →
       v' = .adt T n cons' αs'? τs' υs' [] none φ' →
       (hlen : υs.length = υs'.length) →
@@ -234,17 +241,17 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
         ∃ αs', αs'? = some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
-        BC.Value.AllValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
-        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' [] = τf →
-          ∀ k (hk : k < υs'.length) (hk' : k < τf.length),
-            HasType D Δ Γ ∅ υs'[k] τf[k]) →
+        BC.Ty.ValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
+        ∀ σ, σ = T_d.substParams αs' τs' →
+          ∀ k (hk : k < υs'.length) (hk' : k < (T_d.ctor n).fields.length),
+            HasType D Δ Γ ∅ υs'[k] (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
       Copy D Δ Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan vis ℓ α v_inner → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
   | virtualMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
-      {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      {α₀ α : Lifetime} {τ_f : BC.Ty} {τ_seq : List BC.Ty},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
   | fakeMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
@@ -252,34 +259,44 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v = .fakeMutLoan α v_inner →
       Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
   | activatedResBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      {v v' v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Ty},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Copy D Δ Γ v_b v' → Copy D Δ Γ v v'
   | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       Copy D Δ Γ v_l v' → Copy D Δ Γ v v'
   | botSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
-      {τ : BC.Value},
+      {τ : BC.Ty},
       v = .bot (some v_inner) τ → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
+  /-- Copy-DeadMutableBorrow-Skip -/
+  | deadMutBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v_inner) →
+      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
+  /-- Copy-DeadSharedBorrow-Skip -/
+  | deadShrBorrowSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
+      {α : Option Lifetime} {τ₀ τ : BC.Ty},
+      v = .deadShrBorrow α τ₀ τ (some v_inner) →
+      Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
   | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' : Value} {s : SymbolId} {vis : Bool} {v_lit v'_lit : Literal},
+      {v v' : Value} {s : SymbolicId} {vis : Bool} {v_lit v'_lit : Literal},
       v = .lit (some (s, vis)) v_lit →
       v' = .lit none v'_lit →
       Copy D Δ Γ (.lit none v_lit) (.lit none v'_lit) →
       Copy D Δ Γ v v'
   | ifThenElseSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {source v v' : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
+      {source v v' : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty},
       source = .ifThenElse s b v τ_i_0 τ →
       Copy D Δ Γ v v' →
       Copy D Δ Γ source v'
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {source target v v' : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ τ' : BC.Value},
+      {source target v v' : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ τ' : BC.Ty},
       source = .ifThenElse s b v τ_i_0 τ →
       target = .ifThenElse s b v' τ' τ' →
       Copy D Δ Γ v v' →
       BC.Compat D τ τ' →
-      BC.Value.AllValidLifetimes Γ τ' →
+      BC.Ty.ValidLifetimes Γ τ' →
       Copy D Δ Γ source target
   /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
       above its pinned initial visible type by shared subtyping (BC may copy a
@@ -287,13 +304,13 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       view, which is anchored on the pinned type). The copy keeps the pinned
       initial visible type. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value} {f : String}
-      {τs : List BC.Value} {τ_fn τ'_fn τ' τ_fn_0 : BC.Value}
-      {n : Nat} {C' : List BC.LftVarConstraint} {τs' : List BC.Value},
+      {τs : List BC.Ty} {τ_fn τ'_fn τ' τ_fn_0 : BC.Ty}
+      {n : Nat} {C' : List BC.LftVarConstraint} {τs' : List BC.Ty},
       v = .fnPtr f τs τ_fn τ_fn_0 →
       v' = .fnPtr f τs τ'_fn τ_fn_0 →
       τ'_fn = .fnPtr n C' τs' τ' →
       BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ'_fn →
-      BC.Value.AllValidLifetimes Γ τ'_fn →
+      BC.Ty.ValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 
 /-! ### Operand evaluation
@@ -351,13 +368,15 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
   /-- Op-Cons. As for tuples, previously evaluated fields are held in
       anonymous bindings while later fields are evaluated. -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {T : String} {n : Nat}
-      {τargs : List BC.Value}
-      {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env}
-      {T_d : BC.TypeDecl},
+      {τargs : List BC.Ty}
+      {ops : List Operand} {υs : List Value} {Ωs : List Env}
+      {T_d : BC.TypeDecl} {σ : BC.Subst},
       op = .cons T n τargs ops →
       v = .adt T n true none τargs υs [] none false →
+      (henvs : Ωs.length = ops.length + 1) →
+      Ω = Ωs[0] →
       D.HasTypeDecl T T_d →
-      -- `n` is a real constructor index, which the *total* `fieldTypes` lookup
+      -- `n` is a real constructor index, which the *total* `T_d.ctor n` lookup
       -- below does not imply on its own
       n < T_d.constructors.length →
       -- the type arguments have the arity declared for `T`, so that the
@@ -367,10 +386,13 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       -- else in this rule constrains a type argument that the selected
       -- constructor never mentions, so without this premise the value built
       -- here need not be well formed
-      (∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) →
-      (henvs : Ωs.length = ops.length + 1) →
-      Ωs[0] = Ω →
-      Ωs[ops.length] = Ω' →
+      (∀ j (hj : j < τargs.length), BC.Ty.WellFormed D Δ.toBC τargs[j]) →
+      σ = T_d.substParams T_d.emptyLftArgs τargs →
+      -- the field values are compatible with the declared (instantiated)
+      -- field types of the constructor
+      (hlenf : υs.length = (T_d.ctor n).fields.length) →
+      (∀ k (hk : k < υs.length),
+        CompatType D υs[k] (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
       (hvalues : υs.length = ops.length) →
       (∀ k (hk : k < ops.length),
         EvalOp D Δ Γ
@@ -380,11 +402,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
           υs[k]
           (Env.consAnonList (υs.take k).reverse
             Ωs[k + 1])) →
-      -- the field values are compatible with the declared (instantiated)
-      -- field types of the constructor
-      T_d.fieldTypes n T_d.emptyLftArgs τargs (T_d.emptyExistsArgs n) = τf →
-      (hlenf : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
+      Ωs[ops.length] = Ω' →
       EvalOp D Δ Γ Ω op v Ω'
 
 /-! ### Rvalue evaluation
@@ -409,7 +427,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
       BC.Compat D τ_p v_c.toBC →
-      BC.Value.AllValidLifetimes Γ τ_p →
+      BC.Ty.ValidLifetimes Γ τ_p →
       LftLive Γ β →
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
@@ -429,7 +447,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ β →
       LftGe Γ α β →
       SharedSubtypeVT D Δ (Env.hctx Γ Ω) v_a τ_c →
-      BC.Value.AllValidLifetimes Γ τ_c →
+      BC.Ty.ValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
       v = .shrBorrow ℓ β τ_c (some β) τ_c →
@@ -450,7 +468,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftGe (Env.hctx Γ Ω₁) α₀ β →
       PlaceEval (Env.hctx Γ Ω₁) Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ (Env.hctx Γ Ω₁) v_a τ_c →
-      BC.Value.AllValidLifetimes Γ τ_c →
+      BC.Ty.ValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
       v = .shrBorrow ℓ' β τ_c (some β) τ_c →
@@ -467,7 +485,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftGe Γ α β →
       PlaceEval (Env.hctx Γ Ω₁) Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT D Δ (Env.hctx Γ Ω₁) v_a τ_c →
-      BC.Value.AllValidLifetimes Γ τ_c →
+      BC.Ty.ValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
       v = .shrBorrow ℓ' β τ_c (some β) τ_c →
@@ -479,13 +497,13 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Ω.FreshLoan ℓ →
       LftLive Γ α → LftLive Γ β → BC.LftLe Γ (some α) (some β) →
       BC.Compat D τ_p v_c.toBC → BC.Compat D τ_p τ_f →
-      τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
+      τ_p.ValidLifetimes Γ → τ_f.ValidLifetimes Γ →
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-BoolNot (computes the negated boolean value via `bool_neg`) -/
   | boolNot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b}
-      {q : Option (SymbolId × Bool)},
+      {q : Option (SymbolicId × Bool)},
       rv = .unOp .not o →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
       (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
@@ -496,7 +514,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       underlying literals) -/
   | binOpArith : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
       {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.arith «⊙_arith») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -509,7 +527,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       literals) -/
   | binOpCmp : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
       {«⊙_cmp» : BC.CmpOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.cmp «⊙_cmp») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -521,7 +539,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       literals) -/
   | binOpBoolCmp : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
       {«⊙_cmp» : BC.CmpOp} {b b' : Bool}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.cmp «⊙_cmp») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .bool b⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .bool b⟩).toBC = .lit .bool →
@@ -532,7 +550,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-IntNot (computes the result via `not`, defined on non-transparent
       literals) -/
   | intNot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
-      {τ_int : BC.IntTy} {n : BitVec τ_int.width} {q : Option (SymbolId × Bool)},
+      {τ_int : BC.IntTy} {n : BitVec τ_int.width} {q : Option (SymbolicId × Bool)},
       rv = .unOp .not o →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .int τ_int n⟩) Ω' →
       (Value.lit q ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -541,7 +559,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-IntNeg (computes the result via `neg`, defined on non-transparent
       literals) -/
   | intNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
-      {τ_int : BC.IntTy} {n : BitVec τ_int.width} {q : Option (SymbolId × Bool)},
+      {τ_int : BC.IntTy} {n : BitVec τ_int.width} {q : Option (SymbolicId × Bool)},
       rv = .unOp .neg o →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .int τ_int n⟩) Ω' →
       (Value.lit q ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -552,7 +570,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       literals) -/
   | binOpBit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
       {«⊙_bit» : BC.BitOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.bit «⊙_bit») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -564,7 +582,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       non-transparent literals) -/
   | binOpBoolBit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
       {«⊙_bit» : BC.BitOp} {b b' : Bool}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.bit «⊙_bit») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .bool b⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .bool b⟩).toBC = .lit .bool →
@@ -577,7 +595,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   | binOpShift : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω₂ o₁ o₂ Ω₁}
       {«⊙_shift» : BC.ShiftOp} {τ_int τ'_int : BC.IntTy}
       {n : BitVec τ_int.width} {m : BitVec τ'_int.width}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.shift «⊙_shift») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -588,7 +606,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-IntCast (computes the result via `cast`, defined on non-transparent
       literals) -/
   | intCast : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
-      {τ_int τ'_int : BC.IntTy} {n : BitVec τ'_int.width} {q : Option (SymbolId × Bool)},
+      {τ_int τ'_int : BC.IntTy} {n : BitVec τ'_int.width} {q : Option (SymbolicId × Bool)},
       rv = .cast o τ_int →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .int τ'_int n⟩) Ω' →
       (Value.lit q ⟨false, .int τ'_int n⟩).toBC = .lit (.int τ'_int) →
@@ -597,7 +615,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-BoolCast (computes the result via `cast`, defined on non-transparent
       literals) -/
   | boolCast : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o}
-      {τ_int : BC.IntTy} {b : Bool} {q : Option (SymbolId × Bool)},
+      {τ_int : BC.IntTy} {b : Bool} {q : Option (SymbolicId × Bool)},
       rv = .cast o τ_int →
       EvalOp D Δ Γ Ω o (.lit q ⟨false, .bool b⟩) Ω' →
       (Value.lit q ⟨false, .bool b⟩).toBC = .lit .bool →
@@ -610,36 +628,40 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       v = .box v_inner →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-FnPtr: as in BC, the binder of the pointer type is opened with fresh
-      lifetimes `β⃗`, the lifetime arguments `κ⃗`, opened, must be live, and the
+      lifetimes `βs`, the lifetime arguments `κs`, opened, must be live, and the
       forget clauses are checked assuming the constraints recorded in the
       pointer type. The function pointer records the function, its type
       instantiation and its visible type (also pinned as its initial visible
       type), but not the lifetime arguments. As in BC's `Rv-FnPtr`, the opened
-      lifetime arguments and constraints are seen as optional free lifetimes
-      (`BC.LftVar.openFreeList`, `BC.LftVar.openFree`,
-      `BC.LftVarConstraint.openFree`), which is exact. -/
+      lifetime arguments are seen as optional free lifetimes
+      (`BC.LftVar.openFreeList`, `BC.LftVar.openFree`), which is exact, and the
+      opened constraints are the coercion (`BC.LftOptConstraint.toVar`) of
+      constraints `C_o` between optional free lifetimes, with which `Γ` is
+      extended (coercion artefact `open(βs, C) = ↑C_o` of the ⚠ Convention),
+      which does not restrict the rule. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω rv v Ω'} {f : String}
-      {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
-      {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
-      {τs' : List BC.Value} {τ' : BC.Value},
+      {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Ty}
+      {βs : List Lifetime} {τ_fn : BC.Ty} {C : List BC.LftVarConstraint}
+      {C_o : List BC.LftOptConstraint} {τs' : List BC.Ty} {τ' : BC.Ty},
       rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
       κs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs) →
+      BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Tys.lifetimes τs) →
       τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs →
       τ_fn = .fnPtr n C τs' τ' →
-      (∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ)) →
-      Γ' = Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C) →
-      (∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j) →
-      (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) →
-      (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
-        τ_j.isMoveable D Δ.toBC) →
-      (∀ j τ_j, τs[j]? = some τ_j → f_d.copyClause j = true →
+      (∀ κ ∈ κs, BC.LftLiveOpt (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ)) →
+      BC.LftVarConstraint.open (βs.map some) 0 C = C_o.map BC.LftOptConstraint.toVar →
+      Γ' = Γ.extend βs C_o →
+      (∀ τ_j ∈ τs, BC.Ty.LiveLifetimes Γ τ_j) →
+      (∀ τ_j ∈ τs, BC.Ty.WellFormed D Δ.toBC τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.varIsMove j = true →
+        τ_j.Moveable D Δ.toBC) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.varIsCopy j = true →
         BC.Copyable D Δ.toBC τ_j) →
-      (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.varIsForget j = true →
         BC.Forgettable D Δ.toBC Γ' ∅ false τ_j) →
-      (∀ τ_j ∈ τs, τ_j.symbols = ∅) →
+      (∀ τ_j ∈ τs, τ_j.symbolicIds = ∅) →
       v = .fnPtr f τs τ_fn τ_fn →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv v Ω'
@@ -652,7 +674,7 @@ inductive EvalRvAbort : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue �
       `arith_abort` on the underlying literals) -/
   | binOpAbort : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv o₁ o₂ Ω₁ Ω₂}
       {«⊙_arith» : BC.ArithOp} {τ_int : BC.IntTy} {n m : BitVec τ_int.width}
-      {q₀ q₁ : Option (SymbolId × Bool)},
+      {q₀ q₁ : Option (SymbolicId × Bool)},
       rv = .binOp (.arith «⊙_arith») o₁ o₂ →
       EvalOp D Δ Γ Ω o₁ (.lit q₀ ⟨false, .int τ_int n⟩) Ω₁ →
       (Value.lit q₀ ⟨false, .int τ_int n⟩).toBC = .lit (.int τ_int) →
@@ -695,6 +717,8 @@ attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
 attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
 attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
 attribute [docRule "Bottom-Skip"] Copy.botSkip
+attribute [docRule "DeadMutableBorrow-Skip"] Copy.deadMutBorrowSkip
+attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
 attribute [docRule "Symbolic-Elim"] Copy.symbolicElim
 attribute [docRule "IfThenElse-Skip"] Copy.ifThenElseSkip
 attribute [docRule "IfThenElse"] Copy.ifThenElse

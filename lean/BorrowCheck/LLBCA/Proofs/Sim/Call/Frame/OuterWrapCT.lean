@@ -29,8 +29,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     outer forms by `Env.OuterFormsCarry.outerWrapAt_oftCT`. -/
 theorem Env.KillCarry.outerWrapAtHCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {Tr : Lifetime → Prop} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
-    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Value}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Ty}
     (hD : D.WellFormed) (hk : k < vs.length)
     (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
@@ -38,7 +38,7 @@ theorem Env.KillCarry.outerWrapAtHCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : B
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
       Tr α₀ → Value.CrossTransfer D Δ Θ w w' τ_p)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a)
@@ -60,8 +60,8 @@ theorem Env.KillCarry.outerWrapAtHCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : B
     as there, the outer forms by `Env.OuterFormsCarry.outerWrapAt_oftCT` (no residue). -/
 theorem Env.KillCarry.outerWrapAt_uncCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} {k : Nat} {T : String} {n : Nat}
-    {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Value}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {τ_b : BC.Ty}
     (hD : D.WellFormed) (hk : k < vs.length)
     (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
@@ -69,11 +69,11 @@ theorem Env.KillCarry.outerWrapAt_uncCT {L Φ : Nat → Finset Lifetime} {Ξ Θ 
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
     (hunc : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
-      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       α₀ ∈ L d → α₀ ∉ Φ d → False)
     (hunc' : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
-      (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) → False)
     (hcrossH : Env.WrapCrossHAtCT D Δ Θ Ω vs[k] P c τ_b)

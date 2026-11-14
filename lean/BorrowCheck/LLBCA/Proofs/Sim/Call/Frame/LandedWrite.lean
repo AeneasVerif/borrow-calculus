@@ -18,7 +18,7 @@ variable {D : BC.DeclCtx}
 
 /-- A typing anchor of a value read at `Q` is one of the root at `Q ++ Q'`, when `Q` is on a folded
     spine of the root. -/
-theorem Value.TypeAnchor.under_tuD {root v x : Value} {Q Q' : PathElems} {τ : BC.Value}
+theorem Value.TypeAnchor.under_tuD {root v x : Value} {Q Q' : PathElems} {τ : BC.Ty}
     (h : v.TypeAnchor D Q' x τ) (hr : Read root Q v) (hQ : root.FoldedSpineAlong Q) :
     root.TypeAnchor D (Q ++ Q') x τ := by
   obtain ⟨Q₀, hsp, hrQ, hcase⟩ := h

@@ -113,7 +113,7 @@ theorem EnvWrite.noCyclicBorrow {Ω Ω' : Env} {π : Path} {v : Value}
               · cases he
                 exact ho
 
-theorem Moveable.cyclicMutLoan_false {Ω : Env} {ℓ : LoanId} {τ : BC.Value}
+theorem Moveable.cyclicMutLoan_false {Ω : Env} {ℓ : LoanId} {τ : BC.Ty}
     (h : Moveable Ω (.cyclicMutLoan ℓ τ)) (hΩ : Ω.NoCyclicBorrow) : False := by
   cases h with
   | lit hv => cases hv

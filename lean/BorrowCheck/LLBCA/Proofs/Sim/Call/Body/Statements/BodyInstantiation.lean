@@ -1,35 +1,36 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyValidity
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem substFunDecl_subst {σ : BC.Subst} {f_d : BC.FunDecl}
-    {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
+theorem substFunDecl_subst {σ : BC.RenSubst} {f_d : BC.FunDecl}
+    {αs : List Lifetime} {τs : List BC.Ty} {τ : BC.Ty}
     (hlen : f_d.typeVars.length ≤ τs.length)
-    (hscope : τ.typeVars ⊆ f_d.typeVars.toFinset) :
+    (hscope : τ.allTypeVars ⊆ f_d.typeVars.toFinset) :
     (τ.substFunDecl f_d αs τs).subst σ =
-      τ.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Value.subst σ)) := by
+      τ.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Ty.subst σ)) := by
   have hlen' : f_d.binders.typeVars.length ≤ τs.length := by
     simpa only [BC.FunDecl.binders, List.length_map] using hlen
-  have hs : τ.typeVars ⊆ f_d.binders.boundTypeVars := by
+  have hs : τ.allTypeVars ⊆ f_d.binders.boundTypeVars := by
     simpa [BC.TypeDecl.boundTypeVars, BC.FunDecl.binders, Function.comp_def] using hscope
-  simpa only [BC.Value.substFunDecl, List.map_map, Function.comp_def, Option.map_some,
+  simpa only [BC.Ty.substFunDecl, List.map_map, Function.comp_def, Option.map_some,
     List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap, BC.LftVar.rename,
-    BC.Subst.applyLft] using
+    BC.RenSubst.applyLft] using
     substDecl_subst (σ := σ) (αs := αs.map some) hlen' hs
 
-theorem substFunDecl_subst_of_wellFormed {D : BC.DeclCtx} {σ : BC.Subst}
-    {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
+theorem substFunDecl_subst_of_wellFormed {D : BC.DeclCtx} {σ : BC.RenSubst}
+    {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Ty} {τ : BC.Ty}
     (hlen : f_d.typeVars.length ≤ τs.length) (hw : τ.WellFormed D f_d.tyVarCtx) :
     (τ.substFunDecl f_d αs τs).subst σ =
-      τ.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Value.subst σ)) :=
+      τ.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Ty.subst σ)) :=
   substFunDecl_subst hlen (fun a ha =>
     List.mem_toFinset.mpr (wellFormed_typeVars hw a ha))
 
-theorem lftSubst_map (σ : BC.Subst) (f_d : BC.FunDecl) (αs : List Lifetime) (α : Lifetime) :
+theorem lftSubst_map (σ : BC.RenSubst) (f_d : BC.FunDecl) (αs : List Lifetime) (α : Lifetime) :
     f_d.lftSubst (αs.map σ.applyLft) α = (f_d.lftSubst αs α).map σ.applyLft := by
   simp only [BC.FunDecl.lftSubst]
   cases hf : f_d.lifetimes.findIdx? (fun β => β = α) with

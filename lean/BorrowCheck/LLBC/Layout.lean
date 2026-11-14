@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Env
 public import BorrowCheck.BC.Compatibility
+public import BorrowCheck.BC.EvalRvalue
 
 @[expose] public section
 
@@ -39,7 +40,7 @@ def erasedLifetime : Option BC.Lifetime := none
     A function pointer has the layout of the signature of its function,
     instantiated with erased lifetimes and its type arguments. -/
 @[typst "llbcLayout" [true, true] false]
-def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
+def Value.layout (D : BC.DeclCtx) : Value → Option BC.Ty
   | .lit lv => some lv.toType
   | .tuple vs => do
       let τs ← vs.mapM (Value.layout D)
@@ -64,11 +65,11 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
       return f_d.sig (FunDecl.erasedArgs f_d) (FunDecl.erasedLayoutArgs f_d) τs
 
 @[typst "llbcHasLayout" [true, true, true] false]
-def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
+def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Ty) : Prop :=
   v.layout D = some τ
 
 @[typst "llbcCompatible" [true, true, true] false]
-def Value.Compatible (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
+def Value.Compatible (D : BC.DeclCtx) (v : Value) (τ : BC.Ty) : Prop :=
   ∃ τ_v, v.HasLayout D τ_v ∧ BC.Compat D τ_v τ
 
 @[typst "llbcValuesCompatible" [true, true, true] false]

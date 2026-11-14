@@ -45,27 +45,28 @@ variable {D : BC.DeclCtx}
 theorem ReorgEnd.tcK_hiddenView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω_b u Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_b)
-    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_b u)
-    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) u Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
+    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
-    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead u π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hnv : ¬ u.VisiblePath π)
     (hbtc : u.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p w)
     (hh : α₀ ∈ Ω.hidden) (hp : α₀ ∉ Env.prot Γ Ω)
     (hex : ¬ ∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) :
-    HasType D Δ ((Env.hctx (Γ.killSet Alpha) Ω).kill (some a)) ∅ w τ_p := by
-  have hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_b Ω_f :=
+    HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt (some a)) ∅ w τ_p := by
+  have hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f :=
     Relation.ReflTransGen.trans hpre hpost
   have hcls : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω :=
     Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh, hp⟩
   exact ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf
-    (Env.endableRootPos D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω)
+    (Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (fun hm he => Env.mem_endableRootPos hm he) u Ω.hidden hpre hpost
     (fun _ => Iff.rfl) π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv hbtc (.inr ⟨.inl hcls, .inl hex⟩)
     (fun _ _ _ => .inl ⟨by simp, some α₀, fun hd => by
       cases hd with
-      | mem hn => exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .refl rfl⟩)
+      | emptyDead hα_eq => cases hα_eq
+      | dead hα_eq hn => cases hα_eq; exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .reflOld rfl⟩)
 
 /-- **TC-K at an MB-Keep step** (the consumer form for `Call.Env.OuterFormsCarry.touch_TODO`'s
     `endStep` (ii)): under the hypotheses of `ReorgEnd.tcK_hiddenView`, when the current lifetime
@@ -74,18 +75,18 @@ theorem ReorgEnd.tcK_hiddenView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
 theorem ReorgEnd.tcK_mbKeep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω_b u Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_b)
-    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω_b u)
-    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω) u Ω_f)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
+    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
-    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead u π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hnv : ¬ u.VisiblePath π)
     (hbtc : u.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p w)
     (hh : α₀ ∈ Ω.hidden) (hp : α₀ ∉ Env.prot Γ Ω)
     (hex : ¬ ∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η)
-    (hd : BC.LftDead (Env.hctx (Γ.killSet Alpha) u) (some a)) :
-    HasType D Δ (Env.hctx (Γ.killSet Alpha) u) ∅ w τ_p := by
-  have hK : Env.hctx (Γ.killSet Alpha) u = Env.hctx (Γ.killSet Alpha) Ω :=
+    (hd : BC.LftDead (Env.hctx (Γ.kill Alpha) u) (some a)) :
+    HasType D Δ (Env.hctx (Γ.kill Alpha) u) ∅ w τ_p := by
+  have hK : Env.hctx (Γ.kill Alpha) u = Env.hctx (Γ.kill Alpha) Ω :=
     (ReorgEnd.hctx_eq (D := D) (Δ := Δ)
       ((ShrEnvEnd.toReorgEnd' hbatch).trans hpre.toReorgEnd))
   rw [hK] at hd ⊢

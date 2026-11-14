@@ -25,7 +25,7 @@ variable {D : BC.DeclCtx}
 
 /-- A write through a folded value at `R` keeps the BC view of the written value. -/
 theorem Write.toBC_through_folded {w w' new : Value} {R P : PathElems} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hK : Read w R (.adt T n false h τs vs ηs ζ φ)) (hw : Write w (R ++ .field k :: P) new w') :
     w'.toBC = w.toBC := by
@@ -37,11 +37,11 @@ theorem Write.toBC_through_folded {w w' new : Value} {R P : PathElems} {k : Nat}
     the wrapped field, at a path `P₁` of it, or above the folded value, and then the write keeps
     the BC view of its content. -/
 theorem Call.wrapAt_crossed {Ω : Env} {p : Nat} {Q P : PathElems} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     {q : Path} {P₂ : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w w' nv : Value}
+    {τ_p_0 τ_p : BC.Ty} {w w' nv : Value}
     (hπ : (⟨p, Q ++ .field k :: P⟩ : Path) = q ++ (PathElem.deref :: P₂))
     (hx₀ : EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hwr : Write w P₂ nv w') :
     (∃ P₁, q = ⟨p, Q ++ .field k :: P₁⟩ ∧ P = P₁ ++ .deref :: P₂ ∧
@@ -113,18 +113,18 @@ theorem Value.FoldedSpineAlong.var_not_mem : ∀ {v : Value} {P : PathElems},
     the source's is (for a crossed borrow in the wrapped field, by the crossing transfer `hcross`
     when `Tr` holds of its initial lifetime; above the folded value, the BC view is kept). -/
 theorem Call.wrapAt_back' {Δ : TyVarCtx} {Ω Ω' : Env}
-    {p : Nat} {Q P : PathElems} {c f' : Value} {τ_b : BC.Value} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {p : Nat} {Q P : PathElems} {c f' : Value} {τ_b : BC.Ty} {k : Nat}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {Tr : Lifetime → Prop}
     {Θ : BC.LftCtx}
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
     (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
       Tr α₀ → Value.CrossTransfer D Δ Θ w w' τ_p)
-    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {q : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (hx : EnvRead Ω' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
     (hnv : ¬ Ω'.VisiblePath q) :
     ∃ (q₀ : Path) (w : Value), q₀.pos = q.pos ∧
@@ -201,12 +201,13 @@ mutual
 theorem Value.varPayloads_dropDeadHidden :
     ∀ v : Value, Call.varPayloads v.dropDeadHidden = Call.varPayloads v
   | .lit .. | .fnPtr .. | .resBorrow .. | .cyclicResLoan .. | .cyclicResBorrow .. | .var .. => rfl
-  | .mutLoan .. | .pinnedMutBorrow .. | .deadMutBorrow .. | .cyclicMutLoan .. => rfl
-  | .cyclicMutBorrow .. | .shrBorrow .. | .deadShrBorrow .. | .bot none _ => rfl
+  | .mutLoan .. | .pinnedMutBorrow .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. => rfl
+  | .cyclicMutBorrow .. | .shrBorrow .. | .deadShrBorrow _ _ _ none | .bot none _ => rfl
   | .resLoan _ _ _ _ _ c _ _ _ _ _ | .activatedResLoan _ _ _ _ _ c
   | .activatedResBorrow _ _ _ _ c | .mutBorrow _ _ _ _ _ c | .virtualMutLoan _ _ c _ _
   | .fakeMutLoan _ c | .shrLoan false _ none c | .shrLoan false _ (some _) c
-  | .shrLoan true _ _ c | .box c | .bot (some c) _ | .ifThenElse _ _ c _ _ => by
+  | .shrLoan true _ _ c | .box c | .bot (some c) _ | .ifThenElse _ _ c _ _
+  | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
       simp only [Value.dropDeadHidden, Call.varPayloads]
       exact Value.varPayloads_dropDeadHidden c
   | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
@@ -235,8 +236,8 @@ theorem Env.VarPayloadsFrozen.dropDeadHidden {Γ₀ : BC.LftCtx} {Ω : Env}
     whose initial lifetime is tracked by `Tr`, which covers every initial lifetime that is not
     hidden and protected. -/
 theorem Env.FrozenKillStepsPreWrap.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {p : Nat} {Q P : PathElems} {c f' : Value} {τ_b : BC.Value} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {p : Nat} {Q P : PathElems} {c f' : Value} {τ_b : BC.Ty} {k : Nat}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -245,7 +246,7 @@ theorem Env.FrozenKillStepsPreWrap.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors)
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
       Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
@@ -267,8 +268,8 @@ theorem Env.FrozenKillStepsPreWrap.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     borrows are the source's, with the same content or, above the folded value, a content with
     the same BC view; the borrows below the new `⊥` and in the wrapped field are invisible. -/
 theorem Env.EndPinPremises.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {p : Nat} {Q P : PathElems} {c f' : Value} {τ_b : BC.Value} {k : Nat}
-    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {p : Nat} {Q P : PathElems} {c f' : Value} {τ_b : BC.Ty} {k : Nat}
+    {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hpre : Env.EndPinPremises D Δ Γ Ω)
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -309,7 +310,7 @@ theorem Env.EndPinPremises.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
     lifetime (the wrapped ones are below a `⊥`, the others have it from the phase's evidence),
     and the FKS v2 deltas hold (`Env.FksV2Deltas`). -/
 def Env.WrapDone (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨

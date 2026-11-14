@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.LLBCA.Proofs.Reorganization
 
 /-!
 # Frozen lifetimes and their orderings persist along an evaluation
@@ -49,7 +50,7 @@ theorem lftLe_transfer {Γ Γ' : LftCtx} (P : Option Lifetime → Prop)
       LftLe Γ' (f (some c.shorter)) (f (some c.longer)))
     {x y : Option Lifetime} (h : LftLe Γ x y) (hx : P x) : LftLe Γ' (f x) (f y) := by
   induction h with
-  | refl heq => exact .refl (congrArg f heq)
+  | refl heq => exact .reflOld (congrArg f heq)
   | assum hm => exact hc _ hm hx
   | trans h₁ _ ih₁ ih₂ => exact .trans (ih₁ hx) (ih₂ (hP hx h₁))
   | deadLe hdd => exact absurd hdd (hd hx)
@@ -71,9 +72,9 @@ theorem KeepsFrozen.of_constraints {Γ Γ' : LftCtx}
 /-- Killing lifetimes no frozen lifetime is below keeps the frozen orderings. -/
 theorem KeepsFrozen.killSet {Γ : LftCtx} {A : Finset Lifetime}
     (hA : ∀ a ∈ Γ.frozen, ¬ ∃ γ ∈ A, LftLe Γ (some a) (some γ)) :
-    KeepsFrozen Γ (Γ.killSet A) := by
+    KeepsFrozen Γ (Γ.kill A) := by
   refine ⟨fun a ha => Finset.mem_filter.mpr ⟨ha, hA a ha⟩, fun a b ha _ h => ?_⟩
-  refine lftLe_transfer (Γ' := Γ.killSet A)
+  refine lftLe_transfer (Γ' := Γ.kill A)
     (fun x => ¬ LftDead Γ x ∧ ¬ ∃ γ ∈ A, LftLe Γ x (some γ)) id
     (fun hx hxy => ⟨fun hy => hx.1 (hy.leDead hxy),
       fun ⟨γ, hγ, hyγ⟩ => hx.2 ⟨γ, hγ, .trans hxy hyγ⟩⟩)
@@ -84,7 +85,7 @@ theorem KeepsFrozen.killSet {Γ : LftCtx} {A : Finset Lifetime}
   · exact hx.2 ⟨γ, hγ, .trans (.assum hc) hle⟩
 
 theorem KeepsFrozen.endLifetimes {Γ : LftCtx} {A : Finset Lifetime}
-    (h : BC.NoOutliveFrozen Γ A) : KeepsFrozen Γ (Γ.killSet A) :=
+    (h : BC.NoOutliveFrozen Γ A) : KeepsFrozen Γ (Γ.kill A) :=
   KeepsFrozen.killSet fun a ha => (Finset.mem_filter.mp (h a ha)).2
 
 /-- A lifetime in no nontrivial constraint is below only itself and dead lifetimes. -/
@@ -114,7 +115,7 @@ theorem lftLe_unconstrained {Γ : LftCtx} {γ : Lifetime}
 theorem KeepsFrozen.killSet_unconstrained {Γ : LftCtx} {A : Finset Lifetime}
     (hfr : A ∩ Γ.frozen = ∅)
     (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ A ∧ c.longer ∉ A) :
-    KeepsFrozen Γ (Γ.killSet A) := by
+    KeepsFrozen Γ (Γ.kill A) := by
   refine KeepsFrozen.killSet fun a ha ⟨γ, hγ, hle⟩ => ?_
   rcases lftLe_unconstrained (fun c hm hne he => (hc c hm hne).2 (he ▸ hγ)) hle with he | hd
   · cases he
@@ -134,8 +135,8 @@ theorem KeepsFrozen.substLifetimes {Γ : LftCtx} {σ : Lifetime → Lifetime}
 
 theorem KeepsFrozen.extend_nil (Γ : LftCtx) (γs : List Lifetime) :
     KeepsFrozen Γ (Γ.extend γs []) :=
-  KeepsFrozen.of_constraints (fun a ha => by simpa [LftCtx.extend, LftCtx.killSet] using ha)
-    (fun c hc => .assum (by simp [LftCtx.extend, LftCtx.killSet, hc]))
+  KeepsFrozen.of_constraints (fun a ha => by simpa [LftCtx.extend, LftCtx.kill] using ha)
+    (fun c hc => .assum (by simp [LftCtx.extend, LftCtx.kill, hc]))
 
 theorem KeepsFrozen.addLive (Γ : LftCtx) (α : Lifetime) : KeepsFrozen Γ (Γ.addLive α) :=
   KeepsFrozen.of_constraints (fun _ ha => ha) (fun _ hc => .assum hc)
@@ -180,7 +181,7 @@ theorem Reorg.keepsFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
     induction hst with
     | refl => exact KeepsFrozen.refl _
     | tail _ hstep ih => exact ih.trans (DirectReorg.keepsFrozen hstep)
-  exact key _ _ h
+  exact key _ _ h.toRTG
 
 /-- A lifted outcome keeps the context of the lifted one. -/
 theorem Outcome.lift_state {o : Outcome} {r : BC.Result} {Γ' : LftCtx} {Ω' : Env}

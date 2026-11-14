@@ -30,10 +30,10 @@ def Literal.Ty.shape : Literal.Ty → Literal.Ty
     of their eventual mutable-borrow endpoint. Symbol identities and singleton
     refinements are erased. A conditional uses its first branch's shape;
     well-formedness ensures both alternatives have the same layout. -/
-def Value.shape : Value → Shape
+def Ty.shape : Ty → Shape
   | .lit l => .lit l.shape
   | .var name => .var name
-  | .tuple τs => .tuple (τs.map Value.shape)
+  | .tuple τs => .tuple (τs.map Ty.shape)
   | .mutBorrow _ p c => .mutBorrow p.shape c.shape
   | .shrBorrow _ τ => .shrBorrow τ.shape
   | .box τ => .box τ.shape
@@ -41,104 +41,104 @@ def Value.shape : Value → Shape
   | .shrLoan _ τ => τ.shape
   | .resLoan _ _ τ_c _ _ => τ_c.shape
   | .resBorrow _ τ_p _ τ_f => .mutBorrow τ_f.shape τ_p.shape
-  | .adt T _ τs => .adt T (τs.map Value.shape)
-  | .cons T _ τs _ => .adt T (τs.map Value.shape)
+  | .adt T _ τs => .adt T (τs.map Ty.shape)
+  | .cons T _ τs _ => .adt T (τs.map Ty.shape)
   | .bot τ => τ.shape
-  | .fnPtr _ _ τs τ => .fnPtr (τs.map Value.shape) τ.shape
+  | .fnPtr _ _ τs τ => .fnPtr (τs.map Ty.shape) τ.shape
   | .symbolic _ l => .lit l.shape
   | .ifThenElse _ τ₀ _ => τ₀.shape
 
 /-- Shifting the bound lifetimes of a value does not change its shape. -/
-theorem Value.shape_shiftLft (τ : Value) : ∀ c, (τ.shiftLft c).shape = τ.shape := by
-  apply Value.rec
+theorem Ty.shape_shiftLft (τ : Ty) : ∀ c, (τ.shiftLft c).shape = τ.shape := by
+  apply Ty.rec
     (motive_1 := fun τ => ∀ c, (τ.shiftLft c).shape = τ.shape)
-    (motive_2 := fun τs => ∀ c, (τs.map (Value.shiftLft c)).map Value.shape = τs.map Value.shape)
+    (motive_2 := fun τs => ∀ c, (τs.map (Ty.shiftLft c)).map Ty.shape = τs.map Ty.shape)
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.shiftLft]
+  case lit | var | symbolic => intros; simp only [Ty.shiftLft]
   case tuple =>
     intro τs ih c
-    simp only [Value.shiftLft, Value.shape, ih]
+    simp only [Ty.shiftLft, Ty.shape, ih]
   case mutBorrow =>
     intro α p q ihp ihq c
-    simp only [Value.shiftLft, Value.shape, ihp, ihq]
+    simp only [Ty.shiftLft, Ty.shape, ihp, ihq]
   case shrBorrow | mutLoan | shrLoan | box | bot =>
     intros
     rename_i ih c
-    simp only [Value.shiftLft, Value.shape, ih]
+    simp only [Ty.shiftLft, Ty.shape, ih]
   case resBorrow =>
     intro α p β f ihp ihf c
-    simp only [Value.shiftLft, Value.shape, ihp, ihf]
+    simp only [Ty.shiftLft, Ty.shape, ihp, ihf]
   case resLoan =>
     intro α p q β f _ ihq _ c
-    simp only [Value.shiftLft, Value.shape, ihq]
+    simp only [Ty.shiftLft, Ty.shape, ihq]
   case adt =>
     intro T αs τs ih c
-    simp only [Value.shiftLft, Value.shape, ih]
+    simp only [Ty.shiftLft, Ty.shape, ih]
   case cons =>
     intro T n τs υs ih _ c
-    simp only [Value.shiftLft, Value.shape, ih]
+    simp only [Ty.shiftLft, Ty.shape, ih]
   case fnPtr =>
     intro n C τs τ ihs ih c
-    simp only [Value.shiftLft, Value.shape, ihs, ih]
+    simp only [Ty.shiftLft, Ty.shape, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ _ c
-    simp only [Value.shiftLft, Value.shape, ih₀]
+    simp only [Ty.shiftLft, Ty.shape, ih₀]
   case nil => intro c; rfl
   case cons =>
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
 
 /-- Opening the bound lifetimes of a value does not change its shape. -/
-theorem Value.shape_openLft (βs : List (Option Lifetime)) (τ : Value) :
-    ∀ k, (τ.openLft k βs).shape = τ.shape := by
-  apply Value.rec
-    (motive_1 := fun τ => ∀ k, (τ.openLft k βs).shape = τ.shape)
-    (motive_2 := fun τs => ∀ k, (τs.map (Value.openLft k βs)).map Value.shape =
-      τs.map Value.shape)
+theorem Ty.shape_openLft (βs : List (Option Lifetime)) (τ : Ty) :
+    ∀ k, (τ.open βs k).shape = τ.shape := by
+  apply Ty.rec
+    (motive_1 := fun τ => ∀ k, (τ.open βs k).shape = τ.shape)
+    (motive_2 := fun τs => ∀ k, (τs.map (Ty.open βs k)).map Ty.shape =
+      τs.map Ty.shape)
     (t := τ)
-  case lit | var | symbolic => intros; simp only [Value.openLft]
+  case lit | var | symbolic => intros; simp only [Ty.open]
   case tuple =>
     intro τs ih k
-    simp only [Value.openLft, Value.shape, ih]
+    simp only [Ty.open, Ty.shape, ih]
   case mutBorrow =>
     intro α p q ihp ihq k
-    simp only [Value.openLft, Value.shape, ihp, ihq]
+    simp only [Ty.open, Ty.shape, ihp, ihq]
   case shrBorrow | mutLoan | shrLoan | box | bot =>
     intros
     rename_i ih k
-    simp only [Value.openLft, Value.shape, ih]
+    simp only [Ty.open, Ty.shape, ih]
   case resBorrow =>
     intro α p β f ihp ihf k
-    simp only [Value.openLft, Value.shape, ihp, ihf]
+    simp only [Ty.open, Ty.shape, ihp, ihf]
   case resLoan =>
     intro α p q β f _ ihq _ k
-    simp only [Value.openLft, Value.shape, ihq]
+    simp only [Ty.open, Ty.shape, ihq]
   case adt =>
     intro T αs τs ih k
-    simp only [Value.openLft, Value.shape, ih]
+    simp only [Ty.open, Ty.shape, ih]
   case cons =>
     intro T n τs υs ih _ k
-    simp only [Value.openLft, Value.shape, ih]
+    simp only [Ty.open, Ty.shape, ih]
   case fnPtr =>
     intro n C τs τ ihs ih k
-    simp only [Value.openLft, Value.shape, ihs, ih]
+    simp only [Ty.open, Ty.shape, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ _ k
-    simp only [Value.openLft, Value.shape, ih₀]
+    simp only [Ty.open, Ty.shape, ih₀]
   case nil => intro k; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, ih, ihs]
 
-@[simp] theorem Value.shape_openBody (βs : List (Option Lifetime)) (τ : Value) :
-    (τ.openBody βs).shape = τ.shape :=
-  Value.shape_openLft βs τ 0
+@[simp] theorem Ty.shape_openBody (βs : List (Option Lifetime)) (τ : Ty) :
+    (τ.open βs).shape = τ.shape :=
+  Ty.shape_openLft βs τ 0
 
 /-- Compatible values have the same shape, without well-formedness premises. -/
-theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁) :
+theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Ty} (h : Compat D v₀ v₁) :
     v₀.shape = v₁.shape := by
   induction h with
-  | refl he => subst he; rfl
+  | refl => rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
   | literalValue he0 he1 =>
@@ -146,38 +146,38 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       subst he1
       rename_i lit
       cases lit with
-      | bool b => simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
+      | bool b => simp [Ty.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
       | int τ_int n =>
-          simp [Value.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
+          simp [Ty.shape, Literal.Ty.shape, Literal.Val.toType, Literal.Val.ty]
   | tuple he0 he1 hlen _ ih =>
       subst he0
       subst he1
-      simp only [Value.shape, Shape.tuple.injEq]
+      simp only [Ty.shape, Shape.tuple.injEq]
       apply List.ext_getElem
       · simpa using hlen
       · intro i hi hi'
         simpa only [List.getElem_map] using ih i (by simpa using hi)
   | mutBorrow he0 he1 _ _ ihp ihc =>
-      subst he0; subst he1; simp only [Value.shape, ihp, ihc]
-  | shrBorrow he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
-  | box he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
-  | mutLoan he0 _ ih => subst he0; simpa only [Value.shape] using ih
-  | shrLoan he0 _ ih => subst he0; simpa only [Value.shape] using ih
-  | resLoan he0 _ _ _ _ _ ih => subst he0; simpa only [Value.shape] using ih
-  | resBorrow he0 _ ih => subst he0; simpa only [Value.shape] using ih
-  | bot he0 _ ih => subst he0; simpa only [Value.shape] using ih
+      subst he0; subst he1; simp only [Ty.shape, ihp, ihc]
+  | shrBorrow he0 he1 _ ih => subst he0; subst he1; simp only [Ty.shape, ih]
+  | box he0 he1 _ ih => subst he0; subst he1; simp only [Ty.shape, ih]
+  | mutLoan he0 _ ih => subst he0; simpa only [Ty.shape] using ih
+  | shrLoan he0 _ ih => subst he0; simpa only [Ty.shape] using ih
+  | resLoan he0 _ _ _ _ _ ih => subst he0; simpa only [Ty.shape] using ih
+  | resBorrow he0 _ ih => subst he0; simpa only [Ty.shape] using ih
+  | bot he0 _ ih => subst he0; simpa only [Ty.shape] using ih
   | adt he0 he1 hlenα hlen _ ih =>
       subst he0
       subst he1
-      simp only [Value.shape, Shape.adt.injEq, true_and]
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj)
-  | consAdt he0 he1 _ _ hlen _ _ _ _ _ ihArgs _ =>
+  | consAdt he0 he1 _ _ hlen _ _ _ _ _ _ ihArgs _ =>
       subst he0
       subst he1
-      simp only [Value.shape, Shape.adt.injEq, true_and]
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
       · simpa using hlen
       · intro j hj hj'
@@ -185,14 +185,14 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
   | fnPtr he0 he1 _ _ hlen _ _ _ _ ihs ih =>
       subst he0
       subst he1
-      simp only [Value.shape_openBody] at ihs ih
-      simp only [Value.shape, Shape.fnPtr.injEq, ih, and_true]
+      simp only [Ty.shape_openBody] at ihs ih
+      simp only [Ty.shape, Shape.fnPtr.injEq, ih, and_true]
       apply List.ext_getElem
       · simpa using hlen
       · intro k hk hk'
         simpa only [List.getElem_map] using ihs k (by simpa using hk)
-  | symbolic he0 _ ih => subst he0; simpa only [Value.shape] using ih
-  | ifThenElse he0 _ _ ih₀ ih₁ => subst he0; simpa only [Value.shape] using ih₀
+  | symbolic he0 _ ih => subst he0; simpa only [Ty.shape] using ih
+  | ifThenElse he0 _ _ ih₀ ih₁ => subst he0; simpa only [Ty.shape] using ih₀
 
 end BorrowCheck.BC
 

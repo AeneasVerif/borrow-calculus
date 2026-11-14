@@ -74,7 +74,7 @@ crate X begin
   }
 
   fn h<T>(l: List<T>) {
-    match l { List::Nil => { nop; } List::Cons => { free l.1; } }
+    match l { List::Nil => { nop; } List::Cons => { free (l as List::Cons).1; } }
     @out = ();
     return;
   }
@@ -137,7 +137,7 @@ crate X begin
     pr = Pair::<u32>(copy r, 0u32);
     pp = &mut pr;
     pp = &two_phase pr;
-    r = &(*pp).1;
+    r = &(*pp as Pair).1;
     r = & *r;
     r = &*pp.1;
     u = Unit;
@@ -243,7 +243,7 @@ fn g<'a>(x: &'a u32) -> u32 {
 fn h<T>(l: List<T>) {
   match l {
     List::Nil => { nop; }
-    List::Cons => { free l.1; }
+    List::Cons => { free (l as List::Cons).1; }
   }
   @out = ();
   return;
@@ -307,7 +307,7 @@ fn ops<'a>(r: &'a u32, b: Box<List<u32>>, s: (List<u32>, Box<Box<Shape>>), q: fn
   pr = Pair::<u32>(copy r, 0u32);
   pp = &mut pr;
   pp = &two_phase pr;
-  r = &(*pp).1;
+  r = &(*pp as Pair).1;
   r = & *r;
   r = & *pp.1;
   u = Unit;
@@ -432,7 +432,7 @@ crate Y begin
   fn h<T>(l: List<T>) {
     match l {
       List::Nil => { nop; }
-      List::Cons => { free l.1; }
+      List::Cons => { free (l as List::Cons).1; }
     }
     @out = ();
     return;
@@ -496,7 +496,7 @@ crate Y begin
     pr = Pair::<u32>(copy r, 0u32);
     pp = &mut pr;
     pp = &two_phase pr;
-    r = &(*pp).1;
+    r = &(*pp as Pair).1;
     r = & *r;
     r = & *pp.1;
     u = Unit;
@@ -641,7 +641,7 @@ fn g<'a>(x: &'a u32) -> u32 {
 fn h<T>(l: List<T>) {
   match l {
     List::Nil => { nop; }
-    List::Cons => { free l.1; }
+    List::Cons => { free (l as List::Cons).1; }
   }
   @out = ();
   return;
@@ -705,7 +705,7 @@ fn ops<'a>(r: &'a u32, b: Box<List<u32>>, s: (List<u32>, Box<Box<Shape>>), q: fn
   pr = Pair::<u32>(copy r, 0u32);
   pp = &mut pr;
   pp = &two_phase pr;
-  r = &(*pp).1;
+  r = &(*pp as Pair).1;
   r = & *r;
   r = & *pp.1;
   u = Unit;
@@ -852,6 +852,31 @@ crate E13 begin
 end
 
 /-! ### Errors of the elaborator -/
+
+/-- error: the constructor has 1 fields -/
+#guard_msgs in
+crate EF1 begin
+  enum L<+T> { N(T) }
+
+  fn f(x: L<u32>) -> u32 { @out = copy (x as L::N).1; return; }
+end
+
+/-- error: 'L' is not a struct: expected 'L::C' -/
+#guard_msgs in
+crate EF3 begin
+  enum L<+T> { N(T) }
+
+  fn f(x: L<u32>) -> u32 { @out = copy (x as L).0; return; }
+end
+
+/-- error: 'L' has no constructor 'M' -/
+#guard_msgs in
+crate EF2 begin
+  enum L<+T> { N(T) }
+
+  fn f(x: L<u32>) -> u32 { @out = copy (x as L::M).0; return; }
+end
+
 
 /-- error: unknown type 'Foo' -/
 #guard_msgs in
@@ -1059,50 +1084,50 @@ end RoundTripTests
 Without a crate, the constructors are displayed by their index; with the crate
 `pp.bc.crate` (set by the display of the goals of the tactics), by their name. -/
 
-/-- info: List<u32> : BorrowCheck.BC.Value -/
-#guard_msgs in #check (BorrowCheck.BC.Value.adt "List" [] [.lit (.int .u32)])
+/-- info: List<u32> : BorrowCheck.BC.Ty -/
+#guard_msgs in #check (BorrowCheck.BC.Ty.adt "List" [] [.lit (.int .u32)])
 
-/-- info: Pair<'a, T> : BorrowCheck.BC.Value -/
-#guard_msgs in #check (BorrowCheck.BC.Value.adt "Pair" [some (.free ⟨"a"⟩)] [.var "T"])
+/-- info: Pair<'a, T> : BorrowCheck.BC.Ty -/
+#guard_msgs in #check (BorrowCheck.BC.Ty.adt "Pair" [some (.free ⟨"a"⟩)] [.var "T"])
 
-/-- info: List::#1<u32>(u32, Box (List<u32>)) : BorrowCheck.BC.Value -/
+/-- info: List::#1<u32>(u32, Box (List<u32>)) : BorrowCheck.BC.Ty -/
 #guard_msgs in
-#check (BorrowCheck.BC.Value.cons "List" 1 [.lit (.int .u32)]
+#check (BorrowCheck.BC.Ty.cons "List" 1 [.lit (.int .u32)]
   [.lit (.int .u32), .box (.adt "List" [] [.lit (.int .u32)])])
 
-/-- info: List::Cons<u32>(u32, Box (List<u32>)) : BorrowCheck.BC.Value -/
+/-- info: List::Cons<u32>(u32, Box (List<u32>)) : BorrowCheck.BC.Ty -/
 #guard_msgs in
 set_option pp.bc.crate "RoundTripTests.X.decls" in
-#check (BorrowCheck.BC.Value.cons "List" 1 [.lit (.int .u32)]
+#check (BorrowCheck.BC.Ty.cons "List" 1 [.lit (.int .u32)]
   [.lit (.int .u32), .box (.adt "List" [] [.lit (.int .u32)])])
 
-/-- info: Pair::#0<u32>(bool) : BorrowCheck.BC.Value -/
-#guard_msgs in #check (BorrowCheck.BC.Value.cons "Pair" 0 [.lit (.int .u32)] [.lit .bool])
+/-- info: Pair::#0<u32>(bool) : BorrowCheck.BC.Ty -/
+#guard_msgs in #check (BorrowCheck.BC.Ty.cons "Pair" 0 [.lit (.int .u32)] [.lit .bool])
 
-/-- info: Pair<u32>(bool) : BorrowCheck.BC.Value -/
+/-- info: Pair<u32>(bool) : BorrowCheck.BC.Ty -/
 #guard_msgs in
 set_option pp.bc.crate "RoundTripTests.X.decls" in
-#check (BorrowCheck.BC.Value.cons "Pair" 0 [.lit (.int .u32)] [.lit .bool])
+#check (BorrowCheck.BC.Ty.cons "Pair" 0 [.lit (.int .u32)] [.lit .bool])
 
-/-- info: Unknown::#2(T) : BorrowCheck.BC.Value -/
-#guard_msgs in #check (BorrowCheck.BC.Value.cons "Unknown" 2 [] [.var "T"])
+/-- info: Unknown::#2(T) : BorrowCheck.BC.Ty -/
+#guard_msgs in #check (BorrowCheck.BC.Ty.cons "Unknown" 2 [] [.var "T"])
 
-/-- info: () : BorrowCheck.BC.Value -/
-#guard_msgs in #check (BorrowCheck.BC.Value.tuple [])
+/-- info: () : BorrowCheck.BC.Ty -/
+#guard_msgs in #check (BorrowCheck.BC.Ty.tuple [])
 
-/-- info: (bool,) : BorrowCheck.BC.Value -/
-#guard_msgs in #check (BorrowCheck.BC.Value.tuple [.lit .bool])
+/-- info: (bool,) : BorrowCheck.BC.Ty -/
+#guard_msgs in #check (BorrowCheck.BC.Ty.tuple [.lit .bool])
 
-/-- info: for<1> fn(&⟨0, 0⟩ u32) -> () where ⟨0, 0⟩ <= 'a : BorrowCheck.BC.Value -/
+/-- info: for<1> fn(&⟨0, 0⟩ u32) -> () where ⟨0, 0⟩ <= 'a : BorrowCheck.BC.Ty -/
 #guard_msgs in
-#check (BorrowCheck.BC.Value.fnPtr 1 [⟨some (.bound ⟨0, 0⟩), some (.free ⟨"a"⟩)⟩]
+#check (BorrowCheck.BC.Ty.fnPtr 1 [⟨some (.bound ⟨0, 0⟩), some (.free ⟨"a"⟩)⟩]
   [.shrBorrow (some (.bound ⟨0, 0⟩)) (.lit (.int .u32))] (.tuple []))
 
-/-- info: fun τ => (τ, List<τ>) : BorrowCheck.BC.Value → BorrowCheck.BC.Value -/
+/-- info: fun τ => (τ, List<τ>) : BorrowCheck.BC.Ty → BorrowCheck.BC.Ty -/
 #guard_msgs in
-#check fun (τ : BorrowCheck.BC.Value) => BorrowCheck.BC.Value.tuple [τ, .adt "List" [] [τ]]
+#check fun (τ : BorrowCheck.BC.Ty) => BorrowCheck.BC.Ty.tuple [τ, .adt "List" [] [τ]]
 
-/-- info: BorrowCheck.BC.Value.adt "List" [] [u32] : BorrowCheck.BC.Value -/
+/-- info: BorrowCheck.BC.Ty.adt "List" [] [u32] : BorrowCheck.BC.Ty -/
 #guard_msgs in
 set_option pp.bc.syntax false in
-#check (BorrowCheck.BC.Value.adt "List" [] [.lit (.int .u32)])
+#check (BorrowCheck.BC.Ty.adt "List" [] [.lit (.int .u32)])

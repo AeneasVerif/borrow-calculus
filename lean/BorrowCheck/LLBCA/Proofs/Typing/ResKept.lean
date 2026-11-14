@@ -33,6 +33,18 @@ theorem Value.mem_resFalseLoans_of_child {v c : Value} {e : PathElem} {r : LoanI
       cases w <;> cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
       subst hc
       simpa [Value.resFalseLoans] using hr
+  | deadMutBorrow _ _ _ _ _ w | deadShrBorrow _ _ _ w =>
+      cases w with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some c' =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              simpa [Value.resFalseLoans] using hr
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | _ =>
       cases e <;> simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
       all_goals (subst hc; simpa [Value.resFalseLoans] using hr)
@@ -61,7 +73,11 @@ theorem Value.resFalseLoans_cases {v : Value} {r : LoanId} (hr : r ∈ v.resFals
       cases w with
       | none => simp [Value.resFalseLoans] at hr
       | some c => exact .inr ⟨.bot, c, rfl, by simpa [Value.resFalseLoans] using hr⟩
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ _ w | deadShrBorrow _ _ _ w =>
+      cases w with
+      | none => simp [Value.resFalseLoans] at hr
+      | some c => exact .inr ⟨.bot, c, rfl, by simpa [Value.resFalseLoans] using hr⟩
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr => simp [Value.resFalseLoans] at hr
   | var _ c => exact .inr ⟨.var, c, rfl, hr⟩
   | mutBorrow _ _ _ _ _ c => exact .inr ⟨.deref, c, rfl, hr⟩
@@ -160,8 +176,14 @@ theorem Value.resKept_strictView : ∀ (v : Value), v.ResKept v.strictView := by
       | ifThenElse _ _ c =>
           simp only [Value.strictView, Value.resFalseLoans] at hr ⊢
           exact ihc (e := .ifThenElse) rfl hr
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-      | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
+      | deadMutBorrow _ _ _ _ _ w | deadShrBorrow _ _ _ w =>
+          cases w with
+          | none => simp [Value.resFalseLoans] at hr
+          | some c =>
+              simp only [Value.strictView, Value.resFalseLoans] at hr ⊢
+              exact ihc (e := .bot) rfl hr
+      | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+      | shrBorrow | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
           simpa only [Value.strictView] using hr
 
 mutual
@@ -183,8 +205,11 @@ theorem Value.anchorsDead_strictView {Γa : BC.LftCtx} :
   | .resLoan _ _ _ _ _ c _ _ _ _ _, h | .ifThenElse _ _ c _ _, h => by
       simp only [Value.strictView, Value.AnchorsDead] at h ⊢
       exact Value.anchorsDead_strictView c h
-  | .lit .., h | .var .., h | .mutLoan .., h | .deadMutBorrow .., h | .cyclicMutLoan .., h
-  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h | .deadShrBorrow .., h
+  | .deadMutBorrow _ _ _ _ _ none, _ | .deadMutBorrow _ _ _ _ _ (some _), _
+  | .deadShrBorrow _ _ _ none, _ | .deadShrBorrow _ _ _ (some _), _ => by
+      simp only [Value.strictView, Value.AnchorsDead]
+  | .lit .., h | .var .., h | .mutLoan .., h | .cyclicMutLoan .., h
+  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h
   | .resBorrow .., h | .cyclicResLoan .., h | .cyclicResBorrow .., h | .fnPtr .., h => by
       simpa only [Value.strictView] using h
 
@@ -216,8 +241,13 @@ theorem Value.anchorsContained_strictView {Γa : BC.LftCtx} :
   | .activatedResBorrow _ _ _ _ c, h | .ifThenElse _ _ c _ _, h => by
       simp only [Value.strictView, Value.AnchorsContained] at h ⊢
       exact Value.anchorsContained_strictView c h
-  | .lit .., h | .var .., h | .mutLoan .., h | .deadMutBorrow .., h | .cyclicMutLoan .., h
-  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h | .deadShrBorrow .., h
+  | .deadMutBorrow _ _ _ _ _ none, _ | .deadShrBorrow _ _ _ none, _ => by
+      simp only [Value.strictView, Value.AnchorsContained]
+  | .deadMutBorrow _ _ _ _ _ (some c), h | .deadShrBorrow _ _ _ (some c), h => by
+      simp only [Value.strictView, Value.AnchorsContained] at h ⊢
+      exact Value.anchorsContained_strictView c h
+  | .lit .., h | .var .., h | .mutLoan .., h | .cyclicMutLoan .., h
+  | .cyclicMutBorrow .., h | .pinnedMutBorrow .., h | .shrBorrow .., h
   | .resBorrow .., h | .cyclicResLoan .., h | .cyclicResBorrow .., h | .fnPtr .., h => by
       simpa only [Value.strictView] using h
 
@@ -299,6 +329,14 @@ theorem Write.resFalseLoans_perm {w w' nt : Value} {P : PathElems} (h : Write w 
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
       exact ⟨r, .bot rfl hP hr, by simpa only [Value.resFalseLoans] using hp⟩
+  | deadMutBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .deadMutBorrow rfl hP hr, by simpa only [Value.resFalseLoans] using hp⟩
+  | deadShrBorrow hv hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .deadShrBorrow rfl hP hr, by simpa only [Value.resFalseLoans] using hp⟩
   | shrLoan hv hP hout _ ih =>
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih

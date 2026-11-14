@@ -109,8 +109,8 @@ theorem Read.tail_of_head {v c t : Value} {e : PathElem} {Q : PathElems}
 theorem Value.VisibleAlong.structAt_toBC_deref {v t : Value} {R : BC.PathElems}
     (hvis : v.VisibleAlong (.deref :: R.toLLBCA)) (hr : Read v (.deref :: R.toLLBCA) t)
     (ih : ∀ {w t : Value}, w.VisibleAlong R.toLLBCA → Read w R.toLLBCA t →
-      BC.Value.StructAt w.toBC R t.toBC) :
-    BC.Value.StructAt v.toBC (.deref :: R) t.toBC := by
+      BC.Ty.StructAt w.toBC R t.toBC) :
+    BC.Ty.StructAt v.toBC (.deref :: R) t.toBC := by
   rcases Value.VisibleAlong.deref_inv hvis with ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hw⟩ | ⟨w, rfl, hw⟩
   · simp only [Value.toBC]
     exact .mutBorrow (ih hw (Read.tail_of_head (.derefMutBorrow rfl rfl (.base rfl rfl)) hr))
@@ -120,8 +120,8 @@ theorem Value.VisibleAlong.structAt_toBC_deref {v t : Value} {R : BC.PathElems}
 theorem Value.VisibleAlong.structAt_toBC_field {v t : Value} {i : Nat} {R : BC.PathElems}
     (hvis : v.VisibleAlong (.field i :: R.toLLBCA)) (hr : Read v (.field i :: R.toLLBCA) t)
     (ih : ∀ {w t : Value}, w.VisibleAlong R.toLLBCA → Read w R.toLLBCA t →
-      BC.Value.StructAt w.toBC R t.toBC) :
-    BC.Value.StructAt v.toBC (.field i :: R) t.toBC := by
+      BC.Ty.StructAt w.toBC R t.toBC) :
+    BC.Ty.StructAt v.toBC (.field i :: R) t.toBC := by
   rcases Value.VisibleAlong.field_inv hvis with
     ⟨vs, w, rfl, hget, hw⟩ | ⟨T, n, αs, τs, vs, ηs, ζ, φ, w, rfl, hget, hw⟩
   · simp only [Value.toBC]
@@ -133,10 +133,10 @@ theorem Value.VisibleAlong.structAt_toBC_field {v t : Value} {i : Nat} {R : BC.P
 
 /-- Along a position visible from `v` that a type reads through structural heads, the BC view of
     `v` reads the BC view of the target through structural heads. -/
-theorem Value.VisibleAlong.structAt_toBC {τ u : BC.Value} {R : BC.PathElems}
-    (hst : BC.Value.StructAt τ R u) :
+theorem Value.VisibleAlong.structAt_toBC {τ u : BC.Ty} {R : BC.PathElems}
+    (hst : BC.Ty.StructAt τ R u) :
     ∀ {v t : Value}, v.VisibleAlong R.toLLBCA → Read v R.toLLBCA t →
-      BC.Value.StructAt v.toBC R t.toBC := by
+      BC.Ty.StructAt v.toBC R t.toBC := by
   induction hst with
   | nil =>
       intro v t _ hr
@@ -157,27 +157,63 @@ theorem Value.VisibleAlong.structAt_toBC {τ u : BC.Value} {R : BC.PathElems}
 
 /-! ### Header typing -/
 
+/-- TODO(merge-v?): Subtype-MutableBorrow-Dead-Right (new upstream rule) relates
+    `&α mut (τ_p | τ_c)` to any compatible `&β mut (P | C)` with `β` dead and the source
+    forgettable; it does not compare the components. The inversions below
+    (`SubtypeTF.mutBorrow_none_inv`, `SubtypeTF.mutBorrow_inv`) need them. Verdict: FALSE as
+    stated. Counterexample: `x, y` live and unrelated, `τ_p = τ_c = &x i32`, `P = C = &y i32`,
+    `β = ∅`: the source is forgettable and compatible with the target, but `P ≤ τ_p` needs
+    `y ≥ x`. Owed: the header-typing consumers must exclude a header reached by Dead-Right (e.g.
+    from the LLBCα well-formedness of the borrow, which then holds a dead borrow value). -/
+theorem SubtypeTF.mutBorrow_inv_deadRight {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {α β : Option Lifetime} {τ_p τ_c P C : BC.Ty}
+    (hdead : BC.LftDead Γ β) (hf : BC.Forgettable D Δ Γ Α false (.mutBorrow α τ_p τ_c))
+    (hPC : BC.Compat D P C) :
+    BC.LftGe Γ α β ∧ BC.Subtype D Δ Γ (BC.LftSet.filterLe Γ α Α) τ_c C ∧
+      BC.Subtype D Δ Γ ∅ P τ_p := by
+  sorry
+
+/-- TODO(merge-v?): the header typing of a mutable borrow read inside a folded value's field when
+    a mutable borrow crossed by the structural path is related to the field type only by
+    Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`, third outcome of
+    `BC.SubtypeTF.structPath_inv` after the merge). Verdict: FALSE as stated (below a borrow
+    related by Dead-Right the contents are unconstrained, as in
+    `SubtypeTF.mutBorrow_inv_deadRight`). Owed: as there. -/
+theorem SubtypeTF.headerTyping_deadRightAlong {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {σ τf : BC.Ty} {R : BC.PathElems} {α : Option Lifetime}
+    {b : Option BC.LftVar} {τ_p wc P C : BC.Ty}
+    (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τf R)
+    (hσR : σ.StructAt R (.mutBorrow α τ_p wc)) (hstτ : τf.StructAt R (.mutBorrow b P C)) :
+    ∃ Α' : BC.LftSet, BC.LftGe Γ α (BC.LftVar.toFree? b) ∧
+      BC.Subtype D Δ Γ (BC.LftSet.filterLe Γ α Α') wc C ∧ BC.Subtype D Δ Γ ∅ P τ_p := by
+  sorry
+
 /-- Inversion of a trans-free subtyping between mutable borrows with a dead source view, at any
     index: the current is below the target current and the target promise below the promise,
     both at the empty index. -/
 theorem SubtypeTF.mutBorrow_none_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {β : Option Lifetime} {τ_p τ_c P C : BC.Value}
+    {Α : BC.LftSet} {β : Option Lifetime} {τ_p τ_c P C : BC.Ty}
     (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow β P C)) :
     BC.Subtype D Δ Γ ∅ τ_c C ∧ BC.Subtype D Δ Γ ∅ P τ_p := by
   cases h with
   | refl he =>
-      simp only [BC.Value.mutBorrow.injEq] at he
+      simp only [BC.Ty.mutBorrow.injEq] at he
       obtain ⟨-, rfl, rfl⟩ := he
-      exact ⟨.refl rfl, .refl rfl⟩
+      exact ⟨.reflOld rfl, .reflOld rfl⟩
   | mutBorrow h0 h1 _ hp hc _ =>
-      simp only [BC.Value.mutBorrow.injEq] at h0 h1
+      simp only [BC.Ty.mutBorrow.injEq] at h0 h1
       obtain ⟨hα, rfl, rfl⟩ := h0
       obtain ⟨-, rfl, rfl⟩ := h1
       rename_i α' _ _ _
       cases α' with
       | some a => simp at hα
       | none =>
-          exact ⟨hc.toSubtype.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe .empty h), hp.toSubtype⟩
+          exact ⟨hc.toSubtype.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe (.emptyDead rfl) h), hp.toSubtype⟩
+  | mutBorrowDeadRight h1 hdead hf hPC _ =>
+      simp only [BC.Ty.mutBorrow.injEq] at h1
+      obtain ⟨-, rfl, rfl⟩ := h1
+      obtain ⟨-, hc, hp⟩ := SubtypeTF.mutBorrow_inv_deadRight hdead hf hPC
+      exact ⟨hc.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe (.emptyDead rfl) h), hp⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-! ### Header typing, live and dead (R27.11 §1.1, R27.12 §1) -/
@@ -186,20 +222,20 @@ theorem SubtypeTF.mutBorrow_none_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : L
     the target view is below the source view, the current is below the target current at the
     filtered index, and the target promise is below the promise at `∅`. -/
 theorem SubtypeTF.mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {α β : Option Lifetime} {τ_p τ_c P C : BC.Value}
+    {Α : BC.LftSet} {α β : Option Lifetime} {τ_p τ_c P C : BC.Ty}
     (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow α τ_p τ_c) (.mutBorrow β P C)) :
     BC.LftGe Γ α β ∧ BC.Subtype D Δ Γ (BC.LftSet.filterLe Γ α Α) τ_c C ∧
       BC.Subtype D Δ Γ ∅ P τ_p := by
   cases h with
   | refl he =>
-      simp only [BC.Value.mutBorrow.injEq] at he
+      simp only [BC.Ty.mutBorrow.injEq] at he
       obtain ⟨hαβ, rfl, rfl⟩ := he
       have hαβ' := congrArg BC.LftVar.toFree? hαβ
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at hαβ'
       subst hαβ'
-      exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
+      exact ⟨.reflOld rfl, .reflOld rfl, .reflOld rfl⟩
   | mutBorrow h0 h1 hge hp hc _ =>
-      simp only [BC.Value.mutBorrow.injEq] at h0 h1
+      simp only [BC.Ty.mutBorrow.injEq] at h0 h1
       obtain ⟨hα, rfl, rfl⟩ := h0
       obtain ⟨hβ, rfl, rfl⟩ := h1
       have hα' := congrArg BC.LftVar.toFree? hα
@@ -207,6 +243,13 @@ theorem SubtypeTF.mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at hα' hβ'
       subst hα' hβ'
       exact ⟨hge, hc.toSubtype, hp.toSubtype⟩
+  | mutBorrowDeadRight h1 hdead hf hPC _ =>
+      simp only [BC.Ty.mutBorrow.injEq] at h1
+      obtain ⟨hβ, rfl, rfl⟩ := h1
+      have hβ' := congrArg BC.LftVar.toFree? hβ
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at hβ'
+      subst hβ'
+      exact SubtypeTF.mutBorrow_inv_deadRight hdead hf hPC
   | _ => simp only [reduceCtorEq] at *
 
 /-- **Header typing, live or dead** (R27.11 §1.1; R27.12 §1 / r276 F1). A mutable borrow
@@ -219,7 +262,7 @@ theorem SubtypeTF.mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx
       (`SubtypeTF.structPath_inv`), then Subtype-MutableBorrow inversion. -/
 theorem Env.headerTypingB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {β : Option Lifetime} {P C : BC.Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {β : Option Lifetime} {P C : BC.Ty}
     (hD : D.WellFormed) (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hh : Ω.BCHeaderAt D π_b β P C) :
@@ -250,7 +293,7 @@ theorem Env.headerTypingB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
       obtain ⟨hkv, hvk⟩ := List.getElem?_eq_some_iff.mp hk
       obtain ⟨hkτ, hτk⟩ := List.getElem?_eq_some_iff.mp hτf
       have htype := hhas trivial k hkv hkτ
-      simp only [BC.LftCtx.kill, hvk, hτk] at htype
+      simp only [BC.LftCtx.killOpt, hvk, hτk] at htype
       have hwfv := Values.WellFormed.get hvals k hkv
       rw [hvk] at hwfv
       have hσc : v.toBC.Closed := hwfv.toBC_closed
@@ -259,12 +302,14 @@ theorem Env.headerTypingB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
       have hTF := BC.Subtype.toTransFreeRec hD hwfσ hσc hτc htype
       have hσR := Value.VisibleAlong.structAt_toBC hstτ hvisR hreadR
       rcases BC.SubtypeTF.structPath_inv hσR hwfσ hTF with
-        ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩
+        ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩ | hdr
       · cases hst.det hstτ
         simp only [Value.toBC] at hsub
         exact ⟨_, SubtypeTF.mutBorrow_inv hsub⟩
       · subst hQ
         exact absurd (hstτ.prefix_structHead hst) hn
+      · simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] using
+          SubtypeTF.headerTyping_deadRightAlong hdr (by simpa only [Value.toBC] using hσR) hstτ
 
 /-- **The derived form of a header-ful borrow** (R27.11 §1.1, R27.12 §1). Let
     `MB(ℓ, α₀, α, τ_p_0, τ_p, w)` sit under the BC header `&β mut (P | C)`. In every context `Ξ`
@@ -275,7 +320,7 @@ theorem Env.headerTypingB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
     provided it is above `Γ^Ω`. -/
 theorem Env.headerFormB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx} {Ω : Env}
     {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {β : Option Lifetime} {P C : BC.Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {β : Option Lifetime} {P C : BC.Ty}
     (hD : D.WellFormed) (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hh : Ω.BCHeaderAt D π_b β P C)
@@ -296,8 +341,8 @@ theorem Env.headerFormB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx} {Ω : 
       `ζ = none`) read along the structural remainder (`SubtypeTF.structPath_inv`), then
       Subtype-MutableBorrow inversion. -/
 theorem Env.headerTypingDeadB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {β : Option Lifetime} {P C : BC.Value}
+    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {P C : BC.Ty}
     (hD : D.WellFormed) (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : Ω.BCHeaderAt D π_b β P C) :
@@ -307,9 +352,9 @@ theorem Env.headerTypingDeadB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
   | visible _ hread hv =>
       obtain ⟨pos, projs⟩ := π_b
       rw [EnvRead.det hread hr] at hv
-      simp only [Value.toBC, BC.Value.mutBorrow.injEq] at hv
+      simp only [Value.toBC, BC.Ty.mutBorrow.injEq] at hv
       obtain ⟨-, rfl, rfl⟩ := hv
-      exact ⟨.refl rfl, .refl rfl⟩
+      exact ⟨.reflOld rfl, .reflOld rfl⟩
   | @folded π_f k R T n αs θ₀ τs vs ηs φ v T_d τf hpos hprojs _ hfold hk hvisR hd hτf hstτ =>
       -- the borrow is read along `R` from the field value
       obtain ⟨pos, projs⟩ := π_b
@@ -329,7 +374,7 @@ theorem Env.headerTypingDeadB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨hkv, hvk⟩ := List.getElem?_eq_some_iff.mp hk
       obtain ⟨hkτ, hτk⟩ := List.getElem?_eq_some_iff.mp hτf
       have htype := hhas trivial k hkv hkτ
-      simp only [BC.LftCtx.kill, hvk, hτk] at htype
+      simp only [BC.LftCtx.killOpt, hvk, hτk] at htype
       have hwfv := Values.WellFormed.get hvals k hkv
       rw [hvk] at hwfv
       have hσc : v.toBC.Closed := hwfv.toBC_closed
@@ -338,20 +383,23 @@ theorem Env.headerTypingDeadB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       have hTF := BC.Subtype.toTransFreeRec hD hwfσ hσc hτc htype
       have hσR := Value.VisibleAlong.structAt_toBC hstτ hvisR hreadR
       rcases BC.SubtypeTF.structPath_inv hσR hwfσ hTF with
-        ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩
+        ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩ | hdr
       · cases hst.det hstτ
         simp only [Value.toBC] at hsub
         exact SubtypeTF.mutBorrow_none_inv hsub
       · subst hQ
         exact absurd (hstτ.prefix_structHead hst) hn
+      · obtain ⟨Α', -, hwC, hPτ⟩ := SubtypeTF.headerTyping_deadRightAlong hdr (by simpa only [Value.toBC] using hσR) hstτ
+        exact ⟨hwC.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe (.emptyDead rfl) h),
+          hPτ⟩
 
 /-- **The form in a weakening with a good header** (R27.10 F2): if the header `&β mut (P | C)`
     of a dead mutable borrow is good, `C ≤ P`, in some `Γ'` above `Γ^Ω`, its give-back typing
     `w : τ_p` holds in `Γ'` (`Env.headerTypingDeadB`, monotonicity, transitivity). It needs no
     dead-forms hypothesis: it applies to exempt and non-exempt borrows alike. -/
 theorem Env.headerForm_of_targetB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
-    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    {β : Option Lifetime} {P C : BC.Value}
+    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {P C : BC.Ty}
     (hD : D.WellFormed) (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hh : Ω.BCHeaderAt D π_b β P C)

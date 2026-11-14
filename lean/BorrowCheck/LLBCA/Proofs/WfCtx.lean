@@ -25,7 +25,7 @@ theorem Env.hctx_extend_hidden (Γ : BC.LftCtx) (Ω : Env) :
     simp only [Env.hctx_live, Finset.mem_union, List.mem_toFinset]
     exact hlive x
   · have hf : (Γ.extend Ω.hidden []).frozen = Γ.frozen := by
-      simp [BC.LftCtx.extend, BC.LftCtx.killSet]
+      simp [BC.LftCtx.extend, BC.LftCtx.kill]
     rw [Env.hctx_frozen, Env.hctx_frozen, Env.frz, Env.frz, hf]
   · ext c
     simp only [Env.mem_hctx_constraints, BC.LftCtx.mem_extend_nil_constraints', hlive]

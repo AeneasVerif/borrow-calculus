@@ -25,7 +25,7 @@ variable {D : BC.DeclCtx}
 
 /-- `promise_landed`'s conclusion only reads the environment through the anchor chain. -/
 theorem Value.PromiseLanded.of_chain {E E' : Env} {root : Value} {S : PathElems} {w : Value}
-    {τ_p : BC.Value} {X : PathElems} {a : Lifetime} (h : Value.PromiseLanded D E root S w τ_p X a)
+    {τ_p : BC.Ty} {X : PathElems} {a : Lifetime} (h : Value.PromiseLanded D E root S w τ_p X a)
     (hC : Env.chain E a ⊆ Env.chain E' a) : Value.PromiseLanded D E' root S w τ_p X a := by
   rcases h with h | h | h | h | ⟨Q, e, S', T, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h
@@ -185,7 +185,7 @@ variable {f c : Value} {e : PathElem}
 /-- A type anchor of a child is one of its parent, one step down. -/
 theorem Value.TypeAnchor.prepend (hc : f.childAt e = some c)
     (hsp : ∀ Y, f.FoldedSpineAlong (e :: Y) ↔ c.FoldedSpineAlong Y) {Q : PathElems} {v : Value}
-    {τ : BC.Value} (h : c.TypeAnchor D Q v τ) : f.TypeAnchor D (e :: Q) v τ := by
+    {τ : BC.Ty} (h : c.TypeAnchor D Q v τ) : f.TypeAnchor D (e :: Q) v τ := by
   have hR : ∀ {P r}, Read c P r → Read f (e :: P) r := fun h => Read.cons_iff.mpr ⟨c, hc, h⟩
   obtain ⟨Q₀, hsQ, hr, hk⟩ := h
   refine ⟨e :: Q₀, (hsp Q₀).mpr hsQ, hR hr, ?_⟩
@@ -223,7 +223,7 @@ theorem Value.ExposedMB.unprepend (hc : f.childAt e = some c)
 
 /-- `promise_landed`'s conclusion for a borrow of a child holds for it in the parent. -/
 theorem Value.PromiseLanded.prepend {E : Env} (hc : f.childAt e = some c) {S : PathElems}
-    {w : Value} {τ_p : BC.Value} {X : PathElems} {a : Lifetime}
+    {w : Value} {τ_p : BC.Ty} {X : PathElems} {a : Lifetime}
     (h : Value.PromiseLanded D E c S w τ_p X a) : Value.PromiseLanded D E f (e :: S) w τ_p X a := by
   rcases h with h | h | h | h | h
   · exact .inl h

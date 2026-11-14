@@ -23,7 +23,7 @@ namespace BorrowCheck.LLBCA
     lifetime and view) is typed at its promise in its kill-step context `K α₀ a`. -/
 def Env.KillFormsAt (D : BC.DeclCtx) (Δ : TyVarCtx) (K : Lifetime → Lifetime → BC.LftCtx)
     (G : Path → Lifetime → Lifetime → Prop) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → G π_b α₀ a →
     HasType D Δ (K α₀ a) ∅ w τ_p
 
@@ -86,7 +86,7 @@ def Env.OuterProtKillGate (Γ : BC.LftCtx) (Ω : Env) : Path → Lifetime → Li
 theorem Env.OuterProtKillForms.iff_killFormsAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} :
     Env.OuterProtKillForms D Δ Γ Ω ↔
-      Env.KillFormsAt D Δ (fun α₀ _ => (Env.hctx Γ Ω).kill (some α₀))
+      Env.KillFormsAt D Δ (fun α₀ _ => (Env.hctx Γ Ω).killOpt (some α₀))
         (Env.OuterProtKillGate Γ Ω) Ω :=
   ⟨fun h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hx, ho, hv, hh, hp, hf⟩ =>
       h π_b ℓ α₀ a τ_p_0 τ_p w hr hx ho hv hh hp hf,
@@ -96,13 +96,13 @@ theorem Env.OuterProtKillForms.iff_killFormsAt {D : BC.DeclCtx} {Δ : TyVarCtx} 
 /-- The gate G₂ of `Env.FksViewKillProt` (P2-K) at `Ω`. -/
 def Env.FksViewKillProtGate (Γ : BC.LftCtx) (Ω : Env) (π_b : Path) (α₀ a : Lifetime) : Prop :=
   ¬ Ω.VisiblePath π_b ∧ Ω.OutsideCurFrame π_b ∧ α₀ ∈ Ω.hidden.toFinset ∧
-    α₀ ∈ Env.prot (Γ.killSet {a}) Ω ∧ a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen
+    α₀ ∈ Env.prot (Γ.kill {a}) Ω ∧ a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen
 
 /-- P2-K is the instance of `Env.KillFormsAt` at the kill-step of the view in `Env.hctx Γ Ω`. -/
 theorem Env.FksViewKillProt.iff_killFormsAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} :
     Env.FksViewKillProt D Δ Γ Ω ↔
-      Env.KillFormsAt D Δ (fun _ a => (Env.hctx Γ Ω).kill (some a))
+      Env.KillFormsAt D Δ (fun _ a => (Env.hctx Γ Ω).killOpt (some a))
         (Env.FksViewKillProtGate Γ Ω) Ω :=
   ⟨fun h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hv, ho, hh, hp, ha, hf⟩ =>
       h π_b ℓ α₀ a τ_p_0 τ_p w hr hv ho hh hp ha hf,

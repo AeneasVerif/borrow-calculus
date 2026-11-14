@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   -- tmp = move *x; *x = move *y; *y = move tmp: T is moveable, and both borrows
   -- hold a T again at the end
   bc_step

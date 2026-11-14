@@ -35,7 +35,8 @@ theorem borrowChecks_test' (ext : Externals) :
   bc_end '_0
   bc_run
 
-theorem borrowChecks' (ext : Externals) (h : ext.BorrowChecks) : (decls ext).BorrowChecks := by
-  bc_borrow_checks h using borrowChecks_outlives' ext, borrowChecks_main' ext, borrowChecks_test' ext
+theorem borrowChecks' (ext : Externals) (h_wf : ext.WellFormed) (h : ext.BorrowChecks) :
+    (decls ext).BorrowChecks := by
+  bc_borrow_checks h using wellFormed' ext h_wf, borrowChecks_outlives' ext, borrowChecks_main' ext, borrowChecks_test' ext
 
 end BorrowCheck.Tests.Borrowck.ImpliedBoundFromImplHeader

@@ -26,8 +26,8 @@ namespace Call
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
-variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
-  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Value}
+variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
+  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Ty}
 
 /-- `Write.boxBorrow_hardInitLfts` along a structural path (constructed ADT fields included):
     strictly above the written node the write rewrites boxes, tuples, mutable borrows and ADT
@@ -50,7 +50,7 @@ theorem Write.structAlong_hardInitLfts_ewc {x u nv : Value} :
       | fieldAdt _ _ _ hout _ =>
           subst hout
           rfl
-      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
       | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse =>
           simp_all [Value.StructAlong]
 
@@ -176,6 +176,7 @@ theorem Value.forgettable_branch_ewc {G : BC.LftCtx} (hD : D.WellFormed) :
                 exact hc
           | _ => simp [Value.childAt] at hc
       | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
+      | deadMutBorrow | deadShrBorrow
       | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse =>
           simp_all [Value.StructAlong]
 
@@ -313,7 +314,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepField.killCarry {Γ : BC.LftCtx
     by the WRAP below the activated node is retyped by the crossing fact `hcrossH`; one crossed
     above it keeps its BC content, the activated node's view being independent of its child. -/
 theorem Env.OuterFormsCarry.outerActWrap_oft {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
-    {Ω : Env} {p : Nat} {root out u c c' n : Value} {Q P : PathElems} {τ_s : BC.Value}
+    {Ω : Env} {p : Nat} {root out u c c' n : Value} {Q P : PathElems} {τ_s : BC.Ty}
     (hl : Ω.lookup p = some root) (hrK : Read root Q u) (hwK : Write root Q (u.actSet c') out)
     (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c) (hrc : Read c P n)
     (hwP : Write c P (.bot (some n) τ_b) c')

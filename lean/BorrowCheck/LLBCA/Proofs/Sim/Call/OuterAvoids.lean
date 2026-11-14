@@ -31,7 +31,7 @@ def Value.botStrip : Value → Value
   | .tuple vs => .tuple (Values.botStrip vs)
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
   | .mutBorrow ℓ α₀ α τ_p_0 τ_p v => .mutBorrow ℓ α₀ α τ_p_0 τ_p v.botStrip
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c _ => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none
   | .virtualMutLoan α₀ α v τ_f τs => .virtualMutLoan α₀ α v.botStrip τ_f τs
   | .cyclicMutLoan a b Α_c α τ_f τs => .cyclicMutLoan a b Α_c α τ_f τs
   | .cyclicMutBorrow a Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
@@ -40,7 +40,7 @@ def Value.botStrip : Value → Value
   | .fakeMutLoan α v => .fakeMutLoan α v.botStrip
   | .shrLoan a b α v => .shrLoan a b α v.botStrip
   | .shrBorrow a α₀ τ₀ α τ => .shrBorrow a α₀ τ₀ α τ
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α τ₀ τ
+  | .deadShrBorrow α τ₀ τ _ => .deadShrBorrow α τ₀ τ none
   | .resBorrow a b α₀ α τ_p τs β₀ β τ_f_0 τ_f => .resBorrow a b α₀ α τ_p τs β₀ β τ_f_0 τ_f
   | .activatedResBorrow α τ_p β τ_f v => .activatedResBorrow α τ_p β τ_f v.botStrip
   | .cyclicResBorrow a Α_c β₀ β τ_f_0 τ_f τ_p τs => .cyclicResBorrow a Α_c β₀ β τ_f_0 τ_f τ_p τs
@@ -71,7 +71,7 @@ def Value.AvoidsNB (γ : Lifetime) : Value → Prop
       α₀ ≠ γ ∧ α ≠ γ ∧ γ ∉ τ_f.lifetimes ∧ ∀ τ ∈ τs, γ ∉ τ.lifetimes
   | .mutBorrow _ α₀ α τ_p_0 τ_p v_cur =>
       α₀ ≠ γ ∧ α ≠ some γ ∧ γ ∉ τ_p_0.lifetimes ∧ γ ∉ τ_p.lifetimes ∧ v_cur.AvoidsNB γ
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c _ =>
       α ≠ some γ ∧ γ ∉ τ_p_0.lifetimes ∧ γ ∉ τ_p.lifetimes ∧ γ ∉ τ_c_0.lifetimes ∧
         γ ∉ τ_c.lifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
@@ -88,7 +88,7 @@ def Value.AvoidsNB (γ : Lifetime) : Value → Prop
   | .shrLoan _ _ α v => α ≠ some γ ∧ v.AvoidsNB γ
   | .shrBorrow _ α₀ τ₀ α τ =>
       α₀ ≠ γ ∧ γ ∉ τ₀.lifetimes ∧ α ≠ some γ ∧ γ ∉ τ.lifetimes
-  | .deadShrBorrow α τ₀ τ => α ≠ some γ ∧ γ ∉ τ₀.lifetimes ∧ γ ∉ τ.lifetimes
+  | .deadShrBorrow α τ₀ τ _ => α ≠ some γ ∧ γ ∉ τ₀.lifetimes ∧ γ ∉ τ.lifetimes
   | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       α₀ ≠ γ ∧ α ≠ γ ∧ β₀ ≠ γ ∧ β ≠ some γ ∧ γ ∉ τ_p.lifetimes ∧ γ ∉ τ_f_0.lifetimes ∧
         γ ∉ τ_f.lifetimes ∧ ∀ τ ∈ τs, γ ∉ τ.lifetimes
@@ -127,26 +127,27 @@ section EndAvoids
 variable {Ξ Ξ' : BC.LftCtx} {γ : Lifetime}
 
 private theorem liveOpt_of (hmap : ∀ a, BC.LftLive Ξ a → a ≠ γ → BC.LftLive Ξ' a)
-    {a : Option Lifetime} (h : BC.LftLiveOpt Ξ a) (hne : a ≠ some γ) : BC.LftLiveOpt Ξ' a := by
+    {a : Option Lifetime} (h : BC.LftValid Ξ a) (hne : a ≠ some γ) : BC.LftValid Ξ' a := by
   rcases a with _ | a
-  · trivial
-  · exact hmap a h fun he => hne (congrArg some he)
+  · exact BC.LftValid_none
+  · exact BC.LftValid_some.mpr (hmap a (BC.LftValid_some.mp h) fun he => hne (congrArg some he))
 
 private theorem bc_of (hmap : ∀ a, BC.LftLive Ξ a → a ≠ γ → BC.LftLive Ξ' a)
-    {τ : BC.Value} (h : BC.Value.AllValidLifetimes Ξ τ) (hne : γ ∉ τ.lifetimes) :
-    BC.Value.AllValidLifetimes Ξ' τ :=
-  BC.Value.AllValidLifetimes.mono_on (fun a ha hl => hmap a hl fun he => hne (he ▸ ha)) h
+    {τ : BC.Ty} (h : BC.Ty.ValidLifetimes Ξ τ) (hne : γ ∉ τ.lifetimes) :
+    BC.Ty.ValidLifetimes Ξ' τ := by
+  rw [BC.Ty.allValidLifetimes_iff_lifetimes] at h ⊢
+  exact fun a ha => hmap a (h a ha) fun he => hne (he ▸ ha)
 
 private theorem bc_end_of {D : BC.DeclCtx} {Δb : BC.TyVarCtx} (hD : D.WellFormed)
     (hmap : ∀ a, BC.LftLive Ξ a → a ≠ γ → BC.LftLive Ξ' a)
-    {τ : BC.Value} (h : BC.Value.AllValidLifetimes Ξ τ) (hne : γ ∉ τ.lifetimes)
+    {τ : BC.Ty} (h : BC.Ty.ValidLifetimes Ξ τ) (hne : γ ∉ τ.lifetimes)
     (hw : τ.WellFormed D Δb) : τ.EndLifetimes D Ξ' τ :=
-  BC.Value.EndLifetimes.refl_of_noLifetime hD
-    (BC.Value.AllValidLifetimes.noLifetimeFor (bc_of hmap h hne)) hw
+  BC.Ty.EndLifetimes.refl_of_noLifetime hD
+    (BC.Ty.ValidLifetimes.noLifetimeFor_of_closed τ (bc_of hmap h hne) (hw.closed τ)) hw
 
 private theorem bcs_end_of {D : BC.DeclCtx} {Δb : BC.TyVarCtx} (hD : D.WellFormed)
     (hmap : ∀ a, BC.LftLive Ξ a → a ≠ γ → BC.LftLive Ξ' a)
-    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Ξ τ)
+    {τs : List BC.Ty} (h : ∀ τ ∈ τs, BC.Ty.ValidLifetimes Ξ τ)
     (hne : ∀ τ ∈ τs, γ ∉ τ.lifetimes) (hw : ∀ τ ∈ τs, τ.WellFormed D Δb) :
     ∀ i (hi : i < τs.length), τs[i].EndLifetimes D Ξ' τs[i] := fun _ hi =>
   bc_end_of hD hmap (h _ (List.getElem_mem hi)) (hne _ (List.getElem_mem hi))
@@ -161,9 +162,9 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
     (hD : D.WellFormed) (hmap : ∀ a, BC.LftLive Ξ a → a ≠ γ → BC.LftLive Ξ' a)
     (hw : v.WeakWellFormed D Δ) (hl : v.AllValidLifetimes Ξ) (hav : v.AvoidsNB γ) :
     ∃ v', v.EndLifetimes D Ξ' v' ∧ v'.botStrip = v.botStrip := by
-  have bE := fun {τ : BC.Value} {Δb : BC.TyVarCtx} (h : BC.Value.AllValidLifetimes Ξ τ)
+  have bE := fun {τ : BC.Ty} {Δb : BC.TyVarCtx} (h : BC.Ty.ValidLifetimes Ξ τ)
       (hne : γ ∉ τ.lifetimes) (hwτ : τ.WellFormed D Δb) => bc_end_of hD hmap h hne hwτ
-  have vS : ∀ {Α : BC.LftSet}, (∀ a ∈ Α, BC.LftLiveOpt Ξ a) → (∀ a ∈ Α, a ≠ some γ) →
+  have vS : ∀ {Α : BC.LftSet}, (∀ a ∈ Α, BC.LftValid Ξ a) → (∀ a ∈ Α, a ≠ some γ) →
       BC.LftSet.validIn Ξ' Α = Α := fun h hne =>
     BC.LftSet.validIn_eq_self fun a ha => liveOpt_of hmap (h a ha) (hne a ha)
   cases v with
@@ -200,10 +201,18 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
         Value.EndLifetimes.exists_botStrip hD hmap hw.2.1 hl.2.2.2.2 hav.2.2.2.2
       exact ⟨_, .mutBorrow rfl rfl (bE hl.2.2.1 hav.2.2.1 hw.2.2.2.2)
         (bE hl.2.2.2.1 hav.2.2.2.1 hw.2.2.1) he, by simp only [Value.botStrip, hb]⟩
-  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-      exact ⟨_, .deadMutBorrow rfl rfl (bE hl.2.1 hav.2.1 hw.2.2.2.2.1)
-        (bE hl.2.2.1 hav.2.2.1 hw.2.1)
-        (bE hl.2.2.2.1 hav.2.2.2.1 hw.2.2.2.2.2.2) (bE hl.2.2.2.2 hav.2.2.2.2 hw.2.2.1), rfl⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c o =>
+      cases o with
+      | none =>
+          exact ⟨_, .deadMutBorrowNone rfl rfl (bE hl.2.1 hav.2.1 hw.2.2.2.2.1)
+            (bE hl.2.2.1 hav.2.2.1 hw.2.1)
+            (bE hl.2.2.2.1 hav.2.2.2.1 hw.2.2.2.2.2.2) (bE hl.2.2.2.2 hav.2.2.2.2 hw.2.2.1), rfl⟩
+      | some c₀ =>
+          obtain ⟨c', hc⟩ := Value.EndLifetimes.exists hD Ξ' c₀ hw.2.2.2.2.2.2.2.2
+          exact ⟨_, .deadMutBorrowSome rfl rfl (bE hl.2.1 hav.2.1 hw.2.2.2.2.1)
+            (bE hl.2.2.1 hav.2.2.1 hw.2.1)
+            (bE hl.2.2.2.1 hav.2.2.2.1 hw.2.2.2.2.2.2.1) (bE hl.2.2.2.2.1 hav.2.2.2.2 hw.2.2.1)
+            hc, by simp only [Value.botStrip]⟩
   | cyclicMutLoan =>
       exact ⟨_, .cyclicMutLoan rfl (by rw [vS hl.2.1 hav.2.1])
         (bE hl.2.2.1 hav.2.2.1 hw.1) rfl
@@ -235,8 +244,15 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
       exact ⟨_, .shrLoan rfl rfl he, by simp only [Value.botStrip, hb]⟩
   | shrBorrow =>
       exact ⟨_, .shrBorrow rfl rfl (bE hl.2.1 hav.2.1 hw.2.1) (bE hl.2.2.2 hav.2.2.2 hw.2.2), rfl⟩
-  | deadShrBorrow α τ₀ p =>
-      exact ⟨_, .deadShrBorrow rfl rfl (bE hl.2.1 hav.2.1 hw.2.2) (bE hl.2.2 hav.2.2 hw.1), rfl⟩
+  | deadShrBorrow α τ₀ p o =>
+      cases o with
+      | none =>
+          exact ⟨_, .deadShrBorrowNone rfl rfl (bE hl.2.1 hav.2.1 hw.2.2) (bE hl.2.2 hav.2.2 hw.1),
+            rfl⟩
+      | some c₀ =>
+          obtain ⟨c', hc⟩ := Value.EndLifetimes.exists hD Ξ' c₀ hw.2.2.2.2
+          exact ⟨_, .deadShrBorrowSome rfl rfl (bE hl.2.1 hav.2.1 hw.2.2.1)
+            (bE hl.2.2.1 hav.2.2 hw.1) hc, by simp only [Value.botStrip]⟩
   | resLoan =>
       obtain ⟨v', he, hb⟩ :=
         Value.EndLifetimes.exists_botStrip hD hmap hw.1 hl.2.2.2.2.1 hav.2.2.2.2.1
@@ -251,13 +267,13 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
         (bE hl.2.2.2.2.2.1 hav.2.2.2.2.2.1 hw.2.2.2.2.1)
         (bE hl.2.2.2.2.2.2.1 hav.2.2.2.2.2.2.1 hw.2.2.1), rfl⟩
   | activatedResLoan =>
-      have hr := BC.Value.WellFormed.resLoan_iff.mp hw.1
+      have hr := BC.Ty.WellFormed.resLoan_iff.mp hw.1
       obtain ⟨v', he, hb⟩ := Value.EndLifetimes.exists_botStrip hD hmap hw.2.1 hl.2.2.1 hav.2.2.1
       exact ⟨_, .activatedResLoan rfl rfl (bE hl.2.2.2.1 hav.2.2.2.1 hr.2.2.1)
         (bE hl.2.2.2.2.1 hav.2.2.2.2.1 hr.2.2.2.1)
         (bE hl.2.2.2.2.2 hav.2.2.2.2.2 hr.2.2.2.2.1) he, by simp only [Value.botStrip, hb]⟩
   | activatedResBorrow =>
-      have hr := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      have hr := BC.Ty.WellFormed.resBorrow_iff.mp hw.1
       obtain ⟨v', he, hb⟩ := Value.EndLifetimes.exists_botStrip hD hmap hw.2.1 hl.2.2.1 hav.2.2.1
       exact ⟨_, .activatedResBorrow rfl rfl (bE hl.2.2.2.1 hav.2.2.2.1 hr.2.1)
         (bE hl.2.2.2.2 hav.2.2.2.2 hr.2.2.1) he, by simp only [Value.botStrip, hb]⟩
@@ -280,7 +296,7 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
           subst αs
           obtain ⟨rfl, rfl, rfl⟩ := hw.1.choose_spec.2.2.2.2.2.1 rfl
           obtain ⟨vs', hs, hb⟩ := Values.EndLifetimes.exists_botStrip hD hmap hw.2.1 hl.2 hav.2
-          exact ⟨_, .cons rfl rfl rfl (fun _ _ => .refl rfl) hs.length_eq
+          exact ⟨_, .cons rfl rfl rfl (fun _ _ => .reflOld rfl) hs.length_eq
             (fun i hi => hs.get hi (hs.length_eq ▸ hi)), by simp only [Value.botStrip, hb]⟩
       | false =>
           cases αs with
@@ -302,10 +318,10 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
                 by simp only [Value.botStrip, hb]⟩
   | bot inner τ =>
       cases inner with
-      | none => exact ⟨_, .botNone rfl rfl (.refl rfl), rfl⟩
+      | none => exact ⟨_, .botNone rfl rfl (.reflOld rfl), rfl⟩
       | some c =>
           obtain ⟨c', hc⟩ := Value.EndLifetimes.exists hD Ξ' c hw.2.1
-          exact ⟨_, .botSome rfl rfl hc (.refl rfl), by simp only [Value.botStrip]⟩
+          exact ⟨_, .botSome rfl rfl hc (.reflOld rfl), by simp only [Value.botStrip]⟩
 termination_by sizeOf v
 
 theorem Values.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -332,17 +348,17 @@ variable {Ξ : BC.LftCtx} {γ : Lifetime}
 private theorem nL (hγ : ¬ BC.LftLive Ξ γ) {a : Lifetime} (h : BC.LftLive Ξ a) : a ≠ γ :=
   fun he => hγ (he ▸ h)
 
-private theorem nO (hγ : ¬ BC.LftLive Ξ γ) {a : Option Lifetime} (h : BC.LftLiveOpt Ξ a) :
-    a ≠ some γ := fun he => hγ (by subst he; exact h)
+private theorem nO (hγ : ¬ BC.LftLive Ξ γ) {a : Option Lifetime} (h : BC.LftValid Ξ a) :
+    a ≠ some γ := fun he => hγ (by subst he; exact BC.LftValid_some.mp h)
 
-private theorem nB (hγ : ¬ BC.LftLive Ξ γ) {τ : BC.Value} (h : BC.Value.AllValidLifetimes Ξ τ) :
-    γ ∉ τ.lifetimes := fun hm => hγ (BC.Value.AllValidLifetimes.live_of_mem τ h hm)
+private theorem nB (hγ : ¬ BC.LftLive Ξ γ) {τ : BC.Ty} (h : BC.Ty.ValidLifetimes Ξ τ) :
+    γ ∉ τ.lifetimes := fun hm => hγ (BC.Ty.ValidLifetimes.live_of_mem τ h hm)
 
-private theorem nBs (hγ : ¬ BC.LftLive Ξ γ) {τs : List BC.Value}
-    (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Ξ τ) : ∀ τ ∈ τs, γ ∉ τ.lifetimes :=
+private theorem nBs (hγ : ¬ BC.LftLive Ξ γ) {τs : List BC.Ty}
+    (h : ∀ τ ∈ τs, BC.Ty.ValidLifetimes Ξ τ) : ∀ τ ∈ τs, γ ∉ τ.lifetimes :=
   fun τ hτ => nB hγ (h τ hτ)
 
-private theorem nA (hγ : ¬ BC.LftLive Ξ γ) {Α : BC.LftSet} (h : ∀ a ∈ Α, BC.LftLiveOpt Ξ a) :
+private theorem nA (hγ : ¬ BC.LftLive Ξ γ) {Α : BC.LftSet} (h : ∀ a ∈ Α, BC.LftValid Ξ a) :
     ∀ a ∈ Α, a ≠ some γ := fun a ha => nO hγ (h a ha)
 
 mutual
@@ -361,8 +377,12 @@ theorem Value.AllValidLifetimes.avoidsNB {v : Value} (hγ : ¬ BC.LftLive Ξ γ)
   | mutBorrow =>
       exact ⟨nL hγ hl.1, nO hγ hl.2.1, nB hγ hl.2.2.1, nB hγ hl.2.2.2.1,
         Value.AllValidLifetimes.avoidsNB hγ hl.2.2.2.2⟩
-  | deadMutBorrow =>
-      exact ⟨nO hγ hl.1, nB hγ hl.2.1, nB hγ hl.2.2.1, nB hγ hl.2.2.2.1, nB hγ hl.2.2.2.2⟩
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none =>
+          exact ⟨nO hγ hl.1, nB hγ hl.2.1, nB hγ hl.2.2.1, nB hγ hl.2.2.2.1, nB hγ hl.2.2.2.2⟩
+      | some =>
+          exact ⟨nO hγ hl.1, nB hγ hl.2.1, nB hγ hl.2.2.1, nB hγ hl.2.2.2.1, nB hγ hl.2.2.2.2.1⟩
   | virtualMutLoan =>
       exact ⟨nL hγ hl.1, nL hγ hl.2.1, Value.AllValidLifetimes.avoidsNB hγ hl.2.2.1,
         nB hγ hl.2.2.2.1, nBs hγ hl.2.2.2.2⟩
@@ -376,7 +396,10 @@ theorem Value.AllValidLifetimes.avoidsNB {v : Value} (hγ : ¬ BC.LftLive Ξ γ)
   | fakeMutLoan α v => exact ⟨nO hγ hl.1, Value.AllValidLifetimes.avoidsNB (v := v) hγ hl.2⟩
   | shrLoan a b α v => exact ⟨nO hγ hl.1, Value.AllValidLifetimes.avoidsNB (v := v) hγ hl.2⟩
   | shrBorrow => exact ⟨nL hγ hl.1, nB hγ hl.2.1, nO hγ hl.2.2.1, nB hγ hl.2.2.2⟩
-  | deadShrBorrow => exact ⟨nO hγ hl.1, nB hγ hl.2.1, nB hγ hl.2.2⟩
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => exact ⟨nO hγ hl.1, nB hγ hl.2.1, nB hγ hl.2.2⟩
+      | some => exact ⟨nO hγ hl.1, nB hγ hl.2.1, nB hγ hl.2.2.1⟩
   | resBorrow =>
       exact ⟨nL hγ hl.1, nL hγ hl.2.1, nL hγ hl.2.2.1, nO hγ hl.2.2.2.1, nB hγ hl.2.2.2.2.1,
         nB hγ hl.2.2.2.2.2.1, nB hγ hl.2.2.2.2.2.2.1, nBs hγ hl.2.2.2.2.2.2.2⟩
@@ -431,14 +454,14 @@ private theorem rO (hρ : ∀ a, ρ a = γ → a = γ) {a : Option Lifetime} (h 
   · simp
   · exact fun he => h (congrArg some (hρ a (Option.some.inj he)))
 
-private theorem rB (hρ : ∀ a, ρ a = γ → a = γ) {τ : BC.Value} (h : γ ∉ τ.lifetimes) :
+private theorem rB (hρ : ∀ a, ρ a = γ → a = γ) {τ : BC.Ty} (h : γ ∉ τ.lifetimes) :
     γ ∉ (renameBC ρ τ).lifetimes := by
   rw [renameBC_lifetimes]
   intro hm
   obtain ⟨b, hb, he⟩ := Finset.mem_image.mp hm
   exact h (hρ b he ▸ hb)
 
-private theorem rBs (hρ : ∀ a, ρ a = γ → a = γ) {τs : List BC.Value}
+private theorem rBs (hρ : ∀ a, ρ a = γ → a = γ) {τs : List BC.Ty}
     (h : ∀ τ ∈ τs, γ ∉ τ.lifetimes) : ∀ τ ∈ τs.map (renameBC ρ), γ ∉ τ.lifetimes := by
   intro τ hτ
   obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
@@ -481,9 +504,14 @@ theorem Value.AvoidsNB.rename (hρ : ∀ a, ρ a = γ → a = γ) {v : Value} (h
       simp only [Value.rename]
       exact ⟨rL hρ h.1, rO hρ h.2.1, rB hρ h.2.2.1, rB hρ h.2.2.2.1,
         Value.AvoidsNB.rename hρ h.2.2.2.2⟩
-  | deadMutBorrow =>
-      simp only [Value.rename]
-      exact ⟨rO hρ h.1, rB hρ h.2.1, rB hρ h.2.2.1, rB hρ h.2.2.2.1, rB hρ h.2.2.2.2⟩
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none =>
+          simp only [Value.rename]
+          exact ⟨rO hρ h.1, rB hρ h.2.1, rB hρ h.2.2.1, rB hρ h.2.2.2.1, rB hρ h.2.2.2.2⟩
+      | some =>
+          simp only [Value.rename]
+          exact ⟨rO hρ h.1, rB hρ h.2.1, rB hρ h.2.2.1, rB hρ h.2.2.2.1, rB hρ h.2.2.2.2⟩
   | virtualMutLoan =>
       simp only [Value.rename]
       exact ⟨rL hρ h.1, rL hρ h.2.1, Value.AvoidsNB.rename hρ h.2.2.1, rB hρ h.2.2.2.1,
@@ -508,9 +536,14 @@ theorem Value.AvoidsNB.rename (hρ : ∀ a, ρ a = γ → a = γ) {v : Value} (h
   | shrBorrow =>
       simp only [Value.rename]
       exact ⟨rL hρ h.1, rB hρ h.2.1, rO hρ h.2.2.1, rB hρ h.2.2.2⟩
-  | deadShrBorrow =>
-      simp only [Value.rename]
-      exact ⟨rO hρ h.1, rB hρ h.2.1, rB hρ h.2.2⟩
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          simp only [Value.rename]
+          exact ⟨rO hρ h.1, rB hρ h.2.1, rB hρ h.2.2⟩
+      | some =>
+          simp only [Value.rename]
+          exact ⟨rO hρ h.1, rB hρ h.2.1, rB hρ h.2.2⟩
   | resBorrow =>
       simp only [Value.rename]
       exact ⟨rL hρ h.1, rL hρ h.2.1, rL hρ h.2.2.1, rO hρ h.2.2.2.1, rB hρ h.2.2.2.2.1,
@@ -684,16 +717,16 @@ theorem Env.BelowAvoids.of_afterCurFrame_eq {γ : Lifetime} {Ω Ω' : Env}
 theorem CallPtr.no_outer_write_avoids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γ : Lifetime} {Ω Ω' : Env}
     (hi : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω) (hγ : γ ∉ Γ.live)
-    (h : LLBCA.Env.EndLifetimes D ((Γ.freshBelow γ).killSet {γ}) Ω Ω')
+    (h : LLBCA.Env.EndLifetimes D ((Γ.freshBelow γ).kill {γ}) Ω Ω')
     (hav : Env.BelowAvoids γ Ω) :
-    ∃ Ω_c, LLBCA.Env.EndLifetimes D ((Γ.freshBelow γ).killSet {γ}) Ω Ω_c ∧
+    ∃ Ω_c, LLBCA.Env.EndLifetimes D ((Γ.freshBelow γ).kill {γ}) Ω Ω_c ∧
       Ω_c.curFrame.bindings = Ω'.curFrame.bindings ∧
       List.Forall₂ (fun p q => p.1 = q.1 ∧ q.2.botStrip = p.2.botStrip)
         Ω.afterCurFrame.bindings Ω_c.afterCurFrame.bindings := by
   have hD := hi.core.wellFormedAndLive.declsWf
   have hval := Env.OuterValidIn.of_simInvariant hi
   have hmap : ∀ a, BC.LftLive (LLBCA.Env.hctx (Γ.freshBelow γ) Ω) a → a ≠ γ →
-      BC.LftLive (LLBCA.Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) a := by
+      BC.LftLive (LLBCA.Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) a := by
     intro a ha hne
     rcases Finset.mem_union.mp ha with ha | ha
     · refine Finset.mem_union_left _ (BC.LftLive.freshBelow_killSet hγ ?_)
@@ -702,7 +735,7 @@ theorem CallPtr.no_outer_write_avoids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   let Q : Value → Value → Prop := fun v v' =>
     (v.WeakWellFormed D Δ ∧ v.AllValidLifetimes (LLBCA.Env.hctx (Γ.freshBelow γ) Ω) ∧
       v.AvoidsNB γ) →
-    v.EndLifetimes D (LLBCA.Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) v' ∧
+    v.EndLifetimes D (LLBCA.Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) v' ∧
       v'.botStrip = v.botStrip
   obtain ⟨E, hEf, hEb⟩ := LLBCA.Env.exists_pointwise (Q := Q) (Ω := Ω) fun p _ => by
     by_cases hc : p.2.WeakWellFormed D Δ ∧
@@ -719,7 +752,7 @@ theorem CallPtr.no_outer_write_avoids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hafter := List.forall₂_drop Ω.curFrame.bindings.length hEb
   rw [List.drop_left' rfl, List.drop_left' hlenE.symm] at hafter
   have hafter' : List.Forall₂ (fun p q => p.1 = q.1 ∧
-      p.2.EndLifetimes D (LLBCA.Env.hctx ((Γ.freshBelow γ).killSet {γ}) Ω) q.2 ∧
+      p.2.EndLifetimes D (LLBCA.Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) q.2 ∧
         q.2.botStrip = p.2.botStrip) Ω.afterCurFrame.bindings E.afterCurFrame.bindings := by
     obtain ⟨hl, hz⟩ := List.forall₂_iff_zip.mp hafter
     refine List.forall₂_iff_zip.mpr ⟨hl, fun {p q} hpq => ?_⟩
@@ -773,9 +806,12 @@ theorem not_le_freshBelow_hctx {Γ Ξ : BC.LftCtx} {Ω : Env} {γ α : Lifetime}
   have hdead : ∀ a, BC.LftDead (Env.hctx Ξ Ω) a → P a := by
     intro a ha
     cases ha with
-    | empty => exact .inr ⟨.empty, fun _ _ he => nomatch he⟩
-    | @mem s hn =>
-        refine .inr ⟨.mem fun hs => hn (Finset.mem_union_left _ (hlive hs)), ?_⟩
+    | emptyDead hae =>
+        subst hae
+        exact .inr ⟨.emptyDead rfl, fun _ _ he => nomatch he⟩
+    | @dead s hae hn =>
+        subst hae
+        refine .inr ⟨.dead rfl fun hs => hn (Finset.mem_union_left _ (hlive hs)), ?_⟩
         intro h hm he
         cases he
         exact hn (Finset.mem_union_right _ (List.mem_toFinset.mpr hm))
@@ -802,7 +838,10 @@ theorem not_le_freshBelow_hctx {Γ Ξ : BC.LftCtx} {Ω : Env} {γ α : Lifetime}
   · cases he
     exact hγ hα
   · cases hd with
-    | mem hn => exact hn (Finset.mem_insert_of_mem hα)
+    | dead he hn =>
+        cases he
+        exact hn (Finset.mem_insert_of_mem hα)
+    | emptyDead he => cases he
 
 /-- `not_le_freshBelow_hctx` at a lifted body context `liftContext (Γ.freshBelow γ) Ξ σ`: only
     the callee's instantiated constraints need to hold at the CallPtr context. -/
@@ -825,10 +864,13 @@ theorem not_le_freshBelow_liftContext {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lif
 theorem frozen_live_body {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {α : Lifetime} (hα : α ∈ Γ.live)
     (hg : BC.NoOutliveFrozen (liftContext Γ Ξ σ) Alpha) :
-    ¬ BC.LftDead (Env.hctx ((liftContext Γ Ξ σ).killSet Alpha) Ω) (some α) := by
+    ¬ BC.LftDead (Env.hctx ((liftContext Γ Ξ σ).kill Alpha) Ω) (some α) := by
   intro hd
   cases hd with
-  | mem hn => exact hn (Finset.mem_union_left _ (hg α (liftContext_caller_frozen Γ Ξ σ hα)))
+  | dead he hn =>
+      cases he
+      exact hn (Finset.mem_union_left _ (hg α (liftContext_caller_frozen Γ Ξ σ hα)))
+  | emptyDead he => cases he
 
 end Call
 

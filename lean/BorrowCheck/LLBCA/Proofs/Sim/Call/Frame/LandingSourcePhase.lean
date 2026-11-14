@@ -68,7 +68,7 @@ private theorem Read.mutBorrow_below_single_lsp {nv r : Value} {e : PathElem} {T
 
 /-- A read below a mutable borrow is the borrow itself or a read below its content. -/
 private theorem Read.mutBorrow_cases_lsp {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w r : Value} {T : PathElems}
+    {τ_p_0 τ_p : BC.Ty} {w r : Value} {T : PathElems}
     (hr : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) T r) :
     (T = [] ∧ r = .mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∨ ∃ T', T = [.deref] ++ T' := by
   cases T with
@@ -82,8 +82,8 @@ private theorem Read.mutBorrow_cases_lsp {ℓ : LoanId} {α₀ : Lifetime} {α :
 /-- **The landed value of a loan give-back**: the content `v_f` written at the loan, or below
     the fake loan replacing a visible one, whose BC view is `latest` with an endable source. -/
 private theorem LandingSource_oft.loan_lsp {Γ Γv : BC.LftCtx} {A : Finset Lifetime} {K : BC.LftCtx}
-    {vis : Bool} {α' : Option Lifetime} {v_f : Value} {τ : BC.Value}
-    (hK : Γ.killSet A = K) (hgroup : BC.NoOutliveFrozen Γ A) (hto : v_f.toBC = τ)
+    {vis : Bool} {α' : Option Lifetime} {v_f : Value} {τ : BC.Ty}
+    (hK : Γ.kill A = K) (hgroup : BC.NoOutliveFrozen Γ A) (hto : v_f.toBC = τ)
     (hs : BCValueEndableSource D Δ Γ Γv A τ) :
     Env.LandingSource_oft D Δ K (if vis then .fakeMutLoan α' v_f else v_f) := by
   cases vis with
@@ -107,15 +107,15 @@ private theorem LandingSource_oft.loan_lsp {Γ Γv : BC.LftCtx} {A : Finset Life
     view, with an endable source; the written borrow itself, when its view is `∅`, has its
     form `hb` (`toBC v_p ≤ τ_f`). -/
 private theorem LandingSource_oft.resBorrow_lsp {Γ Γv : BC.LftCtx} {A : Finset Lifetime}
-    {K : BC.LftCtx} {res_b : Bool} {α : Option Lifetime} {τ_l : BC.Value} {ℓ : LoanId}
-    {β₀ : Lifetime} {β_b : Option Lifetime} {τ_f_0 τ_f τ : BC.Value} {v_p : Value}
-    (hK : Γ.killSet A = K) (hgroup : BC.NoOutliveFrozen Γ A) (hto : v_p.toBC = τ)
+    {K : BC.LftCtx} {res_b : Bool} {α : Option Lifetime} {τ_l : BC.Ty} {ℓ : LoanId}
+    {β₀ : Lifetime} {β_b : Option Lifetime} {τ_f_0 τ_f τ : BC.Ty} {v_p : Value}
+    (hK : Γ.kill A = K) (hgroup : BC.NoOutliveFrozen Γ A) (hto : v_p.toBC = τ)
     (hs : BCValueEndableSource D Δ Γ Γv A τ)
     (hb : β_b = none → HasType D Δ K ∅ v_p τ_f) :
     Env.LandingSource_oft D Δ K (if res_b then
       .activatedResBorrow α τ_l β_b τ_f (.mutBorrow ℓ β₀ β_b τ_f_0 τ_f v_p)
       else .mutBorrow ℓ β₀ β_b τ_f_0 τ_f v_p) := by
-  have hin : ∀ (T : PathElems) (ℓ' : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  have hin : ∀ (T : PathElems) (ℓ' : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Read (.mutBorrow ℓ β₀ β_b τ_f_0 τ_f v_p) T (.mutBorrow ℓ' α₀ none τ_p_0 τ_p w) →
         (∃ T', T = [.deref] ++ T') ∨ HasType D Δ K ∅ w τ_p := by
     intro T ℓ' α₀ τ_p_0 τ_p w hr
@@ -150,7 +150,7 @@ private theorem LandingSource_oft.resBorrow_lsp {Γ Γv : BC.LftCtx} {A : Finset
 
 /-- Forgettable-VirtualMutableLoan, inverted: the loan type's forgettability. -/
 private theorem Forgettable.vml_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β₀ β : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    {β₀ β : Lifetime} {v : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : Forgettable D Δ Γ Α inside (.virtualMutLoan β₀ β v τ_f τs)) :
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (BC.LftVar.ofOpt (some β)) (latestFuture τ_f τs)) := by
@@ -181,8 +181,8 @@ private theorem Forgettable.vml_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {insid
 
 /-- Forgettable-CyclicMutableLoan, inverted. -/
 private theorem Forgettable.cml_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
-    {τs : List BC.Value} (h : Forgettable D Δ Γ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
+    {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} (h : Forgettable D Δ Γ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan (BC.LftVar.ofOpt α) (latestFuture τ_f τs)) := by
   cases h with
   | cyclicMutLoan htarget hbc =>
@@ -194,8 +194,8 @@ private theorem Forgettable.cml_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {insid
 /-- Forgettable-ReservedBorrow, inverted: the forgettability of the mutable borrow type it
     reverses. -/
 private theorem Forgettable.rb_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {inside res : Bool}
-    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value}
-    {τs : List BC.Value}
+    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Ty}
+    {τs : List BC.Ty}
     (h : Forgettable D Δ Γ Α inside (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutBorrow (BC.LftVar.ofOpt β) τ_f (latestFuture τ_p τs)) := by
@@ -208,7 +208,7 @@ private theorem Forgettable.rb_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {inside
 /-- Forgettable-CyclicReservedBorrow, inverted. -/
 private theorem Forgettable.crb_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value}
+    {τ_f_0 τ_f τ_p : BC.Ty} {τs : List BC.Ty}
     (h : Forgettable D Δ Γ Α inside (.cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs)) :
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutBorrow (BC.LftVar.ofOpt β) τ_f (latestFuture τ_p τs)) := by
@@ -225,7 +225,7 @@ private theorem Forgettable.crb_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {insid
     source of the loan type. -/
 theorem LandingSource_oft.loanLatestEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime} {Ω : Env}
     {Ω_r : BC.Env} (hri : Env.ReorgInvariant D Δ Γ A Ω_r Ω) {π : Path} {n : Value}
-    {α : Option Lifetime} {τ_l : BC.Value} (hn : EnvRead Ω π n)
+    {α : Option Lifetime} {τ_l : BC.Ty} (hn : EnvRead Ω π n)
     (hto : n.toBC = .mutLoan (BC.LftVar.ofOpt α) τ_l ∨ n.toBC = τ_l)
     (hfg : ∀ {Γf : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}, Forgettable D Δ Γf Α inside n →
       BC.Forgettable D Δ.toBC Γf Α inside (.mutLoan (BC.LftVar.ofOpt α) τ_l))
@@ -236,7 +236,7 @@ theorem LandingSource_oft.loanLatestEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime
   rcases hev.forgettable_or_source hD hw (hri.allValid.read_hctx hn) with
     ⟨Αf, inside, Γf, hle, hf⟩ | hs
   · have hl : BC.Forgettable D Δ.toBC Γf Αf inside τ_l :=
-      .subtype (.mutLoanRight (α := α) rfl rfl (.refl rfl))
+      .subtype (.mutLoanRightOld (α := α) rfl rfl (.reflOld rfl))
         (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hfg hf)
     exact BCValueEndableSource_of_forgettable (hl.mono hle)
   · rcases hto with hto | hto
@@ -256,13 +256,13 @@ theorem LandingSource_oft.loanLatestEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime
     (`BCValueEndableSource.killStep_or_live`, the live alternative being dead). -/
 theorem LandingSource_oft.borrowViewEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime} {Ω : Env}
     {Ω_r : BC.Env} (hri : Env.ReorgInvariant D Δ Γ A Ω_r Ω) {π : Path} {n : Value}
-    {β : Option Lifetime} {τ_f τ_l : BC.Value} (hn : EnvRead Ω π n)
+    {β : Option Lifetime} {τ_f τ_l : BC.Ty} (hn : EnvRead Ω π n)
     (hto : n.toBC = .mutBorrow (BC.LftVar.ofOpt β) τ_f τ_l)
     (hfg : ∀ {Γf : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}, Forgettable D Δ Γf Α inside n →
       BC.Forgettable D Δ.toBC Γf Α inside (.mutBorrow (BC.LftVar.ofOpt β) τ_f τ_l))
     (hev : n.EndableEvidence D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden))) :
     BCValueEndableSource D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden)) τ_l ∧
-      (β = none → BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ τ_l τ_f) := by
+      (β = none → BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ τ_l τ_f) := by
   have hD := hri.wellFormed.declsWf
   have hw := Env.wellFormed_read_at hri.wellFormed.bindingsWf hn hD
   have hwl := hw.toBC
@@ -283,7 +283,7 @@ theorem LandingSource_oft.borrowViewEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime
     rcases BCValueEndableSource.killStep_or_live (α := none) hD (hwl.toWF hcl) hcl
       (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hs) with h | ⟨b, hnd, hge⟩
     · exact h
-    · exact absurd (BC.LftDead.leDead .empty hge) hnd
+    · exact absurd (BC.LftDead.leDead (.emptyDead rfl) hge) hnd
 
 /-- **Row lemma, an activated-reservation borrow of view `∅`** (round 33): endable evidence at
     `RB(true, …, β₀, ∅, τ_f_0, τ_f)` gives `latest ≤ τ_f` in the run context. Its forgettability is
@@ -292,19 +292,19 @@ theorem LandingSource_oft.borrowViewEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime
     `BCValueEndableSource.resBorrowNoneForm_rbk` (round 34). -/
 theorem LandingSource_oft.rbTrueEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime} {Ω : Env}
     {Ω_r : BC.Env} (hri : Env.ReorgInvariant D Δ Γ A Ω_r Ω) {π : Path} {ℓ : LoanId}
-    {α₀ α β₀ : Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
+    {α₀ α β₀ : Lifetime} {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty}
     (hn : EnvRead Ω π (.resBorrow true ℓ α₀ α τ_p τs β₀ none τ_f_0 τ_f))
     (hev : (Value.resBorrow true ℓ α₀ α τ_p τs β₀ none τ_f_0 τ_f).EndableEvidence D Δ
       (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden))) :
-    BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ (latestFuture τ_p τs) τ_f := by
+    BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ (latestFuture τ_p τs) τ_f := by
   have hD := hri.wellFormed.declsWf
   have hw := Env.wellFormed_read_at hri.wellFormed.bindingsWf hn hD
   rcases hev.forgettable_or_source hD hw (hri.allValid.read_hctx hn) with
     ⟨Αf, inside, Γf, hle, hf⟩ | hs
   · have hbc := Forgettable.rb_inv_lsp hf
     have hwbc := (hw.weak hD).toBCWF
-    simp only [Value.toBC, BC.Value.WellFormed.resBorrow_iff] at hwbc
-    have hmb := BC.Value.WellFormed.mutBorrow_iff.mpr
+    simp only [Value.toBC, BC.Ty.WellFormed.resBorrow_iff] at hwbc
+    have hmb := BC.Ty.WellFormed.mutBorrow_iff.mpr
       ⟨hwbc.1.symm, hwbc.2.2.1, hwbc.2.1, hwbc.2.2.2.2⟩
     obtain ⟨hsub, -⟩ := BC.Forgettable.mutBorrow_inv' hD hmb.toL hmb.closed hbc
     rw [← hri.killSet_hidden]
@@ -317,7 +317,7 @@ theorem LandingSource_oft.rbTrueEv_lsp {Γ : BC.LftCtx} {A : Finset Lifetime} {�
 
 /-- The BC view of a cyclic mutable loan: its loan type, or `latest` when hidden. -/
 theorem Value.cml_toBC_lsp (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : Option Lifetime)
-    (τ_f : BC.Value) (τs : List BC.Value) :
+    (τ_f : BC.Ty) (τs : List BC.Ty) :
     (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC =
         .mutLoan (BC.LftVar.ofOpt α) (latestFuture τ_f τs) ∨
       (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC = latestFuture τ_f τs := by
@@ -343,20 +343,20 @@ theorem Value.cml_toBC_lsp (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (α : 
 theorem Env.LandingSource_oft.of_phase {Γ : BC.LftCtx} {A : Finset Lifetime} {Ω Ω' Ω₁ : Env}
     {Ω_r : BC.Env} {π : Path} {nv : Value}
     (hri : Env.ReorgInvariant D Δ Γ A Ω_r Ω) (hfacts : Env.PhaseOuterFacts D Δ Γ A Ω)
-    (hgb : Env.GiveBackLast_oft D Δ (Env.hctx (Γ.killSet A) Ω) Ω Ω' Ω₁ π nv)
-    (hev : ∀ {n : Value}, Env.GiveBackOpen_oft D Δ (Env.hctx (Γ.killSet A) Ω) Ω Ω' Ω₁ π nv →
+    (hgb : Env.GiveBackLast_oft D Δ (Env.hctx (Γ.kill A) Ω) Ω Ω' Ω₁ π nv)
+    (hev : ∀ {n : Value}, Env.GiveBackOpen_oft D Δ (Env.hctx (Γ.kill A) Ω) Ω Ω' Ω₁ π nv →
       EnvRead Ω π n →
       n.EndableEvidence D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden))) :
-    Env.LandingSource_oft D Δ (Env.hctx (Γ.killSet A) Ω) nv := by
+    Env.LandingSource_oft D Δ (Env.hctx (Γ.kill A) Ω) nv := by
   have hD := hri.wellFormed.declsWf
   have hK := hri.killSet_hidden
   have hgroup := groupH_lsp hri
   have hgb₀ := hgb
   /- the endable source of a dying mutable loan's `latest` -/
   have mutLoanSrc : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ : Lifetime}
-      {α_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      {α_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      LftDead (Env.hctx (Γ.killSet A) Ω) (some α₀) →
+      LftDead (Env.hctx (Γ.kill A) Ω) (some α₀) →
       BCValueEndableSource D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden))
         (latestFuture τ_f τs) := by
     intro π_l vis ℓ α₀ α_l τ_f τs hl hd
@@ -366,14 +366,14 @@ theorem Env.LandingSource_oft.of_phase {Γ : BC.LftCtx} {A : Finset Lifetime} {�
     | true =>
         have hc := BCValueEndableSource_childSources hD
           (by simpa only [Value.toBC] using hw.toBC)
-          (by simpa only [Value.toBC, BC.Value.Closed] using (hw.weak hD).toBC_closed) hs
+          (by simpa only [Value.toBC, BC.Ty.Closed] using (hw.weak hD).toBC_closed) hs
         simpa only [Value.toBC, BCValueChildSources] using hc
     | false => simpa only [Value.toBC] using hs
   /- the endable source of a dying cyclic reserved loan's `latest` -/
   have crlSrc : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
+      {τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c) →
-      LftDead (Env.hctx (Γ.killSet A) Ω) (some β₀) →
+      LftDead (Env.hctx (Γ.kill A) Ω) (some β₀) →
       BCValueEndableSource D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden))
         (latestFuture τ_f τs) := by
     intro π_l vis ℓ Α_c β₀ β_l τ_f τs v_c hl hd
@@ -383,17 +383,17 @@ theorem Env.LandingSource_oft.of_phase {Γ : BC.LftCtx} {A : Finset Lifetime} {�
     | true =>
         have hc := BCValueEndableSource_childSources hD
           (by simpa only [Value.toBC] using hw.toBC)
-          (by simpa only [Value.toBC, BC.Value.Closed] using (hw.weak hD).toBC_closed) hs
+          (by simpa only [Value.toBC, BC.Ty.Closed] using (hw.weak hD).toBC_closed) hs
         simpa only [Value.toBC, BCValueChildSources] using hc
     | false => simpa only [Value.toBC] using hs
   /- a reserved-borrow return from a dying `α₀`: the open case, or the landed value's source -/
   have rbCase : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-      {β_b : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value} {v_p : Value},
+      {β_b : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty} {v_p : Value},
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p τs β₀ β_b τ_f_0 τ_f) →
-      LftDead (Env.hctx (Γ.killSet A) Ω) (some α₀) → v_p.toBC = latestFuture τ_p τs →
-      (β_b = none → ¬ LftDead (Env.hctx (Γ.killSet A) Ω) (some β₀) →
-        BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ (latestFuture τ_p τs) τ_f) →
-        Env.LandingSource_oft D Δ (Env.hctx (Γ.killSet A) Ω) (if res_b then
+      LftDead (Env.hctx (Γ.kill A) Ω) (some α₀) → v_p.toBC = latestFuture τ_p τs →
+      (β_b = none → ¬ LftDead (Env.hctx (Γ.kill A) Ω) (some β₀) →
+        BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ (latestFuture τ_p τs) τ_f) →
+        Env.LandingSource_oft D Δ (Env.hctx (Γ.kill A) Ω) (if res_b then
           .activatedResBorrow (some α_b) (latestFuture τ_p τs) β_b τ_f
             (.mutBorrow ℓ β₀ β_b τ_f_0 τ_f v_p)
           else .mutBorrow ℓ β₀ β_b τ_f_0 τ_f v_p) := by
@@ -424,38 +424,38 @@ theorem Env.LandingSource_oft.of_phase {Γ : BC.LftCtx} {A : Finset Lifetime} {�
                 rw [← hK] at hf'
                 exact BCValueEndableSource_of_forgettable hf'
             | true =>
-                simp only [Value.toBC, BC.Value.WellFormed.resBorrow_iff] at hwbc
-                have hmb := BC.Value.WellFormed.mutBorrow_iff.mpr
+                simp only [Value.toBC, BC.Ty.WellFormed.resBorrow_iff] at hwbc
+                have hmb := BC.Ty.WellFormed.mutBorrow_iff.mpr
                   ⟨hwbc.1.symm, hwbc.2.2.1, hwbc.2.1, hwbc.2.2.2.2⟩
                 have hf' := (BC.Forgettable.mutBorrow_inv' hD hmb.toL hmb.closed hbc).2.mono hle
                 rw [← hK] at hf'
                 exact BCValueEndableSource_of_forgettable hf'
         | _ => simp only [reduceCtorEq] at *
     refine LandingSource_oft.resBorrow_lsp hK hgroup hto hs fun hβ => ?_
-    show BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ v_p.toBC τ_f
+    show BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ v_p.toBC τ_f
     rw [hto]
-    by_cases hdβ : LftDead (Env.hctx (Γ.killSet A) Ω) (some β₀)
+    by_cases hdβ : LftDead (Env.hctx (Γ.kill A) Ω) (some β₀)
     · exact hri.pending_resBorrow_return hfacts hb hdβ
     · exact hform hβ hdβ
   /- a cyclic reserved-borrow return: the open case (`β₀` not dead), or the landed value's
      source -/
   have crbCase : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-      {β_b : Option Lifetime} {τ_b_0 τ_b τ_p : BC.Value} {τs : List BC.Value} {v_p : Value},
+      {β_b : Option Lifetime} {τ_b_0 τ_b τ_p : BC.Ty} {τs : List BC.Ty} {v_p : Value},
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs) →
       v_p.toBC = latestFuture τ_p τs →
-      (¬ LftDead (Env.hctx (Γ.killSet A) Ω) (some β₀) →
+      (¬ LftDead (Env.hctx (Γ.kill A) Ω) (some β₀) →
         BCValueEndableSource D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (A.filter (· ∉ Ω.hidden))
           (latestFuture τ_p τs) ∧
         (β_b = none →
-          BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ (latestFuture τ_p τs) τ_b)) →
-        Env.LandingSource_oft D Δ (Env.hctx (Γ.killSet A) Ω) (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) := by
+          BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ (latestFuture τ_p τs) τ_b)) →
+        Env.LandingSource_oft D Δ (Env.hctx (Γ.kill A) Ω) (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) := by
     intro π_b ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs v_p hb hto hnd
-    by_cases hd : LftDead (Env.hctx (Γ.killSet A) Ω) (some β₀)
+    by_cases hd : LftDead (Env.hctx (Γ.kill A) Ω) (some β₀)
     swap
     · obtain ⟨hs, hform⟩ := hnd hd
       refine LandingSource_oft.resBorrow_lsp (res_b := false) (α := none) (τ_l := τ_p) hK
         hgroup hto hs fun hβ => ?_
-      show BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ v_p.toBC τ_b
+      show BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ v_p.toBC τ_b
       rw [hto]
       exact hform hβ
     have hw := Env.wellFormed_read_at hri.wellFormed.bindingsWf hb hD
@@ -476,7 +476,7 @@ theorem Env.LandingSource_oft.of_phase {Γ : BC.LftCtx} {A : Finset Lifetime} {�
         simpa only [Value.toBC, BCValueChildSources] using hc
     refine LandingSource_oft.resBorrow_lsp (res_b := false) (α := none) (τ_l := τ_p) hK
       hgroup hto hs fun _ => ?_
-    show BC.Subtype D Δ.toBC (Env.hctx (Γ.killSet A) Ω) ∅ v_p.toBC τ_b
+    show BC.Subtype D Δ.toBC (Env.hctx (Γ.kill A) Ω) ∅ v_p.toBC τ_b
     rw [hto]
     exact hri.pending_cyclicResBorrow_return hfacts hb hd
   cases hgb with

@@ -32,7 +32,7 @@ theorem Value.VisibleAlong.var_not_mem :
 
 /-- A variable read below a pinned mutable borrow is one below the mutable borrow it pins. -/
 theorem Read.pinned_var {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {w : Value} {Q : PathElems} {name : String} {u : Value}
+    {τ_p_0 τ_p τ_c : BC.Ty} {w : Value} {Q : PathElems} {name : String} {u : Value}
     (h : Read (.pinnedMutBorrow ℓ α₀ α τ_p_0 τ_p τ_c w) Q (.var name u)) :
     ∃ Q', Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) Q' (.var name u) := by
   cases Q with
@@ -45,7 +45,7 @@ theorem Read.pinned_var {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
       | _ => simp [Value.childAt] at hc
 
 /-- A variable read below a `⊥` is one in the value it holds. -/
-theorem Read.bot_var {u : Value} {τ : BC.Value} {Q : PathElems} {name : String} {w : Value}
+theorem Read.bot_var {u : Value} {τ : BC.Ty} {Q : PathElems} {name : String} {w : Value}
     (h : Read (.bot (some u) τ) Q (.var name w)) : ∃ Q', Read u Q' (.var name w) := by
   cases Q with
   | nil => cases Read.det h (.base rfl rfl)
@@ -60,7 +60,7 @@ theorem Read.bot_var {u : Value} {τ : BC.Value} {Q : PathElems} {name : String}
 
 /-- A variable read below a mutable borrow does not depend on its current lifetime. -/
 theorem Read.mutBorrow_var {ℓ : LoanId} {α₀ : Lifetime} {α α' : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {Q : PathElems} {name : String} {u : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {Q : PathElems} {name : String} {u : Value}
     (h : Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) Q (.var name u)) :
     ∃ Q', Read (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w) Q' (.var name u) := by
   cases Q with

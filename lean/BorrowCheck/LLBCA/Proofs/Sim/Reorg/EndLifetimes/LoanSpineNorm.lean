@@ -28,42 +28,42 @@ open BorrowCheck.BC (LftCtx)
 /-- The node condition of a NORM spine: a crossed mutable borrow's promise satisfies `S`, a
     visible shared loan's region satisfies `R`, and no reserved loan with a current is crossed
     (Subtype-ReservedLoan-Left reads its current through an arbitrary intermediate type). -/
-def Value.NormNodeOK (S : BC.Value → Prop) (R : Option Lifetime → Prop) : Value → Prop
+def Value.NormNodeOK (S : BC.Ty → Prop) (R : Option Lifetime → Prop) : Value → Prop
   | .mutBorrow _ _ _ _ τ_p _ => S τ_p
   | .shrLoan true _ β _ => R β
   | .resLoan true _ _ _ _ _ _ _ _ _ _ => False
   | _ => True
 
 /-- Every node strictly above the end of `P` satisfies the node condition. -/
-def Value.NormSpineOK (S : BC.Value → Prop) (R : Option Lifetime → Prop) (source : Value)
+def Value.NormSpineOK (S : BC.Ty → Prop) (R : Option Lifetime → Prop) (source : Value)
     (P : PathElems) : Prop :=
   ∀ P₁ P₂ x, P = P₁ ++ P₂ → P₂ ≠ [] → Read source P₁ x → x.NormNodeOK S R
 
-theorem Value.NormSpineOK.root {S : BC.Value → Prop} {R : Option Lifetime → Prop}
+theorem Value.NormSpineOK.root {S : BC.Ty → Prop} {R : Option Lifetime → Prop}
     {source : Value} {e : PathElem} {P : PathElems} (h : source.NormSpineOK S R (e :: P)) :
     source.NormNodeOK S R :=
   h [] (e :: P) source rfl (by simp) (.base rfl rfl)
 
-theorem Value.NormSpineOK.child {S : BC.Value → Prop} {R : Option Lifetime → Prop}
+theorem Value.NormSpineOK.child {S : BC.Ty → Prop} {R : Option Lifetime → Prop}
     {source c : Value} {e : PathElem} {P : PathElems} (h : source.NormSpineOK S R (e :: P))
     (hc : source.childAt e = some c) : c.NormSpineOK S R P :=
   fun P₁ P₂ x hP hne hr =>
     h (e :: P₁) P₂ x (by rw [hP]; rfl) hne (Read.cons_iff.mpr ⟨c, hc, hr⟩)
 
-theorem Value.NormSpineOK.of_read {S : BC.Value → Prop} {R : Option Lifetime → Prop}
+theorem Value.NormSpineOK.of_read {S : BC.Ty → Prop} {R : Option Lifetime → Prop}
     {source x : Value} {P₁ P₂ : PathElems} (h : source.NormSpineOK S R (P₁ ++ P₂))
     (hr : Read source P₁ x) : x.NormSpineOK S R P₂ :=
   fun Q₁ Q₂ y hP hne hy => h (P₁ ++ Q₁) Q₂ y (by rw [hP, List.append_assoc]) hne (hr.append hy)
 
-/-- **The BC view of a NORM along a loan spine is a NORM path** (`BC.Value.NormPath`): hidden
+/-- **The BC view of a NORM along a loan spine is a NORM path** (`BC.Ty.NormPath`): hidden
     shared loans are transparent, activated reserved nodes keep the view. -/
-theorem Write.toBC_normPath {S : BC.Value → Prop} {R : Option Lifetime → Prop} {act : Bool}
-    {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Value} {v : Value} :
+theorem Write.toBC_normPath {S : BC.Ty → Prop} {R : Option Lifetime → Prop} {act : Bool}
+    {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Ty} {v : Value} :
     ∀ (P : PathElems) {source target : Value},
       source.LoanSpineAlong act P → source.NormSpineOK S R P →
       Read source P (.mutBorrow ℓ α₀ (some a) τ_p_0 τp v) →
       Write source P (.mutBorrow ℓ α₀ none τ_p_0 τp v) target →
-      BC.Value.NormPath S R a τp v.toBC source.toBC target.toBC
+      BC.Ty.NormPath S R a τp v.toBC source.toBC target.toBC
   | [], source, target, _, _, hr, hw => by
       obtain rfl := hr.det (.base rfl rfl)
       cases hw with
@@ -220,7 +220,7 @@ theorem Write.toBC_normPath {S : BC.Value → Prop} {R : Option Lifetime → Pro
     Subtype-MutableLoan-RightForget on the way (`BC.SubtypeTF.normPath`). -/
 theorem Value.LoanSpineCrossFact.of_normSafe {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Θ₀ Θ : LftCtx} (hΘ : BC.CtxBelow Θ₀ Θ) {w : Value} {S : PathElems}
-    {τ : BC.Value} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Value} {v : Value}
+    {τ : BC.Ty} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Ty} {v : Value}
     (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.LoanSpineAlong act S)
     (hok : w.NormSpineOK (BC.NormTgtOK Θ₀ a) (fun β => ¬ BC.NormBad Θ₀ a β) S)
     (hr : Read w S (.mutBorrow ℓ α₀ (some a) τ_p_0 τp v))
@@ -251,8 +251,7 @@ theorem Env.hidden_le_hidden {Γ : LftCtx} {Ω : Env} {x : Lifetime} {z : Option
         intro ζ hζ hζh
         cases hζ
         rcases Finset.mem_union.mp hc with hc | hc
-        · exact absurd hζh (hnh _ (Finset.mem_union_right _
-            (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hc))))
+        · exact absurd hζh (hnh _ (Finset.mem_union_left _ (Γ.liveValid _ hc).1))
         · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
           obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
           have hanc : (c₁, c₂) ∈ Ω.anchors := by
@@ -268,7 +267,8 @@ theorem Env.hidden_le_hidden {Γ : LftCtx} {Ω : Env} {x : Lifetime} {z : Option
         intro ζ hζ hζh
         subst hζ
         cases hd with
-        | mem hn => exact absurd ((Env.hctx_live_mem_iff Γ Ω ζ).mpr (.inr hζh)) hn
+        | emptyDead hα_eq => cases hα_eq
+        | dead hα_eq hn => cases hα_eq; exact absurd ((Env.hctx_live_mem_iff Γ Ω ζ).mpr (.inr hζh)) hn
   exact key hle x rfl hx
 
 /-- **R18.2 / R24.3 in `Γ^Ω`** (item 1): for a hidden unprotected view `a` (the live-pass and
@@ -281,14 +281,15 @@ theorem Env.normBad_hidden {Γ : LftCtx} {Ω : Env} {a : Lifetime} (hhw : Env.Hi
   obtain ⟨γ, hγ, hγa, hγμ⟩ := hbad
   rcases Env.liveLe_hidden_cases hhw ha hγa with hd | hp | ⟨ζ, hζ, hζh, -⟩
   · cases hd with
-    | mem hn => exact absurd hγ hn
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact absurd hγ hn
   · exact absurd hp hap
   · cases hζ
     exact Env.hidden_le_hidden hhw hζh hγμ
 
 /-- A type naming no hidden lifetime is safe for a hidden unprotected view. -/
 theorem BC.NormTgtOK.of_hiddenFree {Γ : LftCtx} {Ω : Env} {a : Lifetime} (hhw : Env.HiddenWf Γ Ω)
-    (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω) {τ : BC.Value}
+    (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω) {τ : BC.Ty}
     (hτ : ∀ x ∈ τ.lifetimes, x ∉ Ω.hidden) : BC.NormTgtOK (Env.hctx Γ Ω) a τ := by
   intro x hx hbad
   obtain ⟨z, hz, hzh⟩ := Env.normBad_hidden hhw ha hap hbad
@@ -303,8 +304,8 @@ theorem BC.NormTgtOK.of_hiddenFree {Γ : LftCtx} {Ω : Env} {a : Lifetime} (hhw 
 theorem Value.LoanSpineCrossFact.of_hiddenFree {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Γ : LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {Θ : LftCtx}
     (hΘ : BC.CtxBelow (Env.hctx Γ Ω) Θ) {w : Value}
-    {S : PathElems} {τ : BC.Value} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime}
-    {τ_p_0 τp : BC.Value} {v : Value} (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω)
+    {S : PathElems} {τ : BC.Ty} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τp : BC.Ty} {v : Value} (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω)
     (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.LoanSpineAlong act S)
     (hok : w.NormSpineOK (fun τ' => ∀ x ∈ τ'.lifetimes, x ∉ Ω.hidden)
       (fun β => ∀ x, β = some x → x ∉ Ω.hidden) S)
@@ -333,7 +334,7 @@ theorem Value.LoanSpineCrossFact.of_hiddenFree {D : BC.DeclCtx} {Δ : TyVarCtx}
     no hidden lifetime. -/
 theorem Value.LoanSpineCrossTracked.of_hiddenFree {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Γ : LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {f : Value}
-    {P : PathElems} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Value} {v : Value}
+    {P : PathElems} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Ty} {v : Value}
     (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω) (hP : f.LoanSpineAlong act P)
     (hok : f.NormSpineOK (fun τ' => ∀ x ∈ τ'.lifetimes, x ∉ Ω.hidden)
       (fun β => ∀ x, β = some x → x ∉ Ω.hidden) P)
@@ -373,8 +374,8 @@ theorem Value.LoanSpineCrossTracked.of_hiddenFree {D : BC.DeclCtx} {Δ : TyVarCt
     shared-loan regions name no hidden lifetime, and `M` has its full form. -/
 theorem Env.ActNormStep.crossTracked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {i : Nat}
     {Ω Ω' : Env} (h : Env.ActNormStep D Δ Γ i Ω Ω') :
-    ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Value)
-      (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
+      (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w : Value),
       Ω.bindings[i]? = some (.named x, root) ∧ Read root Q u ∧ u.childAt .loan = some c ∧
       Write root Q (u.actSet c') out ∧ u.actStored = some τ_s ∧
@@ -403,7 +404,7 @@ theorem Env.ActNormStep.crossTracked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     `Ω'` is `Ω` with the field replaced by `f'`. -/
 def Env.FieldSpineAt (Ω Ω' : Env) (i : Nat) (f f' : Value) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (hdr : Option AdtHeader) (τs : List BC.Value) (vs : List Value) (ηs : List Lifetime)
+    (hdr : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
     (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length),
     Ω.bindings[i]? = some (.named x, root) ∧ Read root Q (.adt T n false hdr τs vs ηs ζ φ) ∧
     vs[k] = f ∧ Write root Q (.adt T n false hdr τs (vs.set k f') ηs ζ φ) out ∧
@@ -421,7 +422,7 @@ def Env.ActSpineAt (Ω Ω' : Env) (i : Nat) (c c' : Value) : Prop :=
 theorem Env.NormStepAtDepthF.crossTracked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {i : Nat} {Ω Ω' : Env} (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') :
     ∃ (f f' : Value) (P : PathElems) (act : Bool) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Env.FieldSpineAt Ω Ω' i f f' ∧
       f.LoanSpineAlong act P ∧ Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧
@@ -446,7 +447,7 @@ theorem Env.NormStepAtDepthF.crossTracked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
 
 /-- The clause contexts of the carry (`thaw(Γ)^Ω` and its kills) are below `Γ^Ω`. -/
 theorem BC.CtxBelow.hctx_thaw_kill (Γ : LftCtx) (Ω : Env) (c : Option Lifetime) :
-    BC.CtxBelow (Env.hctx Γ Ω) ((Env.hctx Γ.thaw Ω).kill c) :=
+    BC.CtxBelow (Env.hctx Γ Ω) ((Env.hctx Γ.thaw Ω).killOpt c) :=
   (BC.CtxBelow.of_le (Env.hctx_le_thaw Γ Ω) (Env.hctx_thaw_le Γ Ω)
     (fun _ h => by simpa [Env.hctx, BC.LftCtx.thaw] using h)).kill c
 

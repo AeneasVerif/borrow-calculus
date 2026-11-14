@@ -14,7 +14,7 @@ new values are related by `Skel NoNode (CMJump ℓ v τ_l τ_b)`; paths move alo
 `π_b ++ [*]` to `π_l`. -/
 
 /-- The jump steps of `Reorg-CyclicMutableBorrow-End`. -/
-def CMJump (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) (u u' : LLBC.Value) :
+def CMJump (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) (u u' : LLBC.Value) :
     Prop :=
   (u = .cyclicMutBorrow ℓ τ_b v ∧ u' = .bot τ_b) ∨ (u = .cyclicMutLoan ℓ τ_l ∧ u' = v)
 
@@ -32,7 +32,7 @@ noncomputable def cmF (π_b π_l : LLBC.Path) (ρ : LLBC.Path) : LLBC.Path :=
 
 /-- The premises of `Reorg-CyclicMutableBorrow-End` together with the old invariant. -/
 structure CMSetup (D : BC.DeclCtx) (Ω Ω₁ Ω' : LLBC.Env) (π_b π_l : LLBC.Path)
-    (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) : Prop where
+    (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) : Prop where
   inv : EnvInv D Ω
   hb : LLBC.EnvRead Ω π_b (.cyclicMutBorrow ℓ τ_b v)
   hl : LLBC.EnvRead Ω π_l (.cyclicMutLoan ℓ τ_l)
@@ -89,7 +89,7 @@ theorem cmF_of_not {π_b π_l ρ : LLBC.Path} (h : ¬ π_b.IsPrefix ρ) : cmF π
 /-! ## Basic facts -/
 
 variable {D : BC.DeclCtx} {Ω Ω₁ Ω' : LLBC.Env} {π_b π_l : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v : LLBC.Value} {τ_l τ_b : BC.Value}
+  {v : LLBC.Value} {τ_l τ_b : BC.Ty}
 
 theorem CMJump.no_reads {a b x y : LLBC.Value} {e : LLBC.PathElem} {Q : LLBC.PathElems}
     (hJ : CMJump ℓ v τ_l τ_b a b) (ha : LLBC.Read a (e :: Q) x) (hb : LLBC.Read b (e :: Q) y) :
@@ -150,7 +150,7 @@ theorem CMSetup.hjl (h : CMSetup D Ω Ω₁ Ω' π_b π_l ℓ v τ_l τ_b) {u u'
     have hl : LLBC.Value.layout D (.cyclicMutBorrow ℓ τ_b v) = some τ_b := h.lay
     rw [hl] at hτ
     cases hτ
-    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl rfl⟩
+    exact ⟨τ_b, by simp [LLBC.Value.layout], .refl⟩
   · subst hu hu'
     intro τ hτ
     simp only [LLBC.Value.layout, Option.some.injEq] at hτ
@@ -171,7 +171,7 @@ theorem CMSetup.hjw (h : CMSetup D Ω Ω₁ Ω' π_b π_l ℓ v τ_l τ_b) {u u'
 /-! ## Reads in the new environment -/
 
 /-- The relation of `Reorg-CyclicMutableBorrow-End`. -/
-abbrev CMRel (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) :
+abbrev CMRel (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (CMJump ℓ v τ_l τ_b)
 

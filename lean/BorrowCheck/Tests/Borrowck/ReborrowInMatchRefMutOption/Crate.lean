@@ -58,7 +58,7 @@ crate BorrowCheck.Tests.Borrowck.ReborrowInMatchRefMutOption begin
       Option::None => {
       },
       Option::Some => {
-        x = &mut (*foo).0;
+        x = &mut (*foo as Option::Some).0;
         _3 = &mut *(*x);
         _x0 = &mut x;
         _u1 = storage_dead::<'static, '_x0, &'_15 mut &'_16 mut Foo>(move _x0);

@@ -15,33 +15,33 @@ by `Skel NoNode (RJump …)`; the loan content moves from `π_l ++ [loan]` to
 `π_b ++ [*]` (`rF`), and back along `rG`. -/
 
 /-- The old loan: `RL ℓ v τ` or `CRL ℓ τ v`. -/
-def resLo : Bool → LLBC.LoanId → LLBC.Value → BC.Value → LLBC.Value
+def resLo : Bool → LLBC.LoanId → LLBC.Value → BC.Ty → LLBC.Value
   | false, ℓ, v, τ => .resLoan ℓ v τ
   | true, ℓ, v, τ => .cyclicResLoan ℓ τ v
 
 /-- The old borrow: `RB ℓ τ` or `CRB ℓ τ`. -/
-def resBo : Bool → LLBC.LoanId → BC.Value → LLBC.Value
+def resBo : Bool → LLBC.LoanId → BC.Ty → LLBC.Value
   | false, ℓ, τ => .resBorrow ℓ τ
   | true, ℓ, τ => .cyclicResBorrow ℓ τ
 
 /-- The jump steps of the two rules. -/
-def RJump (c : Bool) (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value)
+def RJump (c : Bool) (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty)
     (u u' : LLBC.Value) : Prop :=
   (u = resLo c ℓ v τ_l ∧ u' = .mutLoan ℓ τ_l) ∨ (u = resBo c ℓ τ_b ∧ u' = .mutBorrow ℓ v)
 
 /-- The relation of the two rules. -/
-abbrev RRel (c : Bool) (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) :
+abbrev RRel (c : Bool) (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) :
     LLBC.Value → LLBC.Value → Prop :=
   Skel NoNode (RJump c ℓ v τ_l τ_b)
 
 /-- Root agreement: a congruence or one of the two jumps. -/
-def RAgree (D : BC.DeclCtx) (c : Bool) (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value)
+def RAgree (D : BC.DeclCtx) (c : Bool) (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty)
     (w w' : LLBC.Value) : Prop :=
   Agree D NoNode (RJump c ℓ v τ_l τ_b) w w' ∨ RJump c ℓ v τ_l τ_b w w'
 
 /-- The premises of the two rules together with the old invariant. -/
 structure RSetup (D : BC.DeclCtx) (Ω Ω₁ Ω' : LLBC.Env) (π_l π_b : LLBC.Path)
-    (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Value) (c : Bool) : Prop where
+    (ℓ : LLBC.LoanId) (v : LLBC.Value) (τ_l τ_b : BC.Ty) (c : Bool) : Prop where
   inv : EnvInv D Ω
   hl : LLBC.EnvRead Ω π_l (resLo c ℓ v τ_l)
   hb : LLBC.EnvRead Ω π_b (resBo c ℓ τ_b)
@@ -61,7 +61,7 @@ noncomputable abbrev rF (π_l π_b : LLBC.Path) : LLBC.Path → LLBC.Path :=
 
 section Values
 
-variable {c : Bool} {ℓ : LLBC.LoanId} {v : LLBC.Value} {τ τ_b : BC.Value}
+variable {c : Bool} {ℓ : LLBC.LoanId} {v : LLBC.Value} {τ τ_b : BC.Ty}
 
 theorem resLo_read_cons {R : LLBC.PathElems} {w : LLBC.Value} (h : LLBC.Read v R w) :
     LLBC.Read (resLo c ℓ v τ) (LLBC.PathElem.loan :: R) w := by
@@ -122,7 +122,7 @@ theorem read_resLo_inv {R : LLBC.PathElems} {u : LLBC.Value} (h : LLBC.Read (res
           subst hc
           exact Or.inr ⟨R', rfl, hr⟩
 
-theorem resLo_inj {v' : LLBC.Value} {τ' : BC.Value} (h : resLo c ℓ v τ = resLo c ℓ v' τ') :
+theorem resLo_inj {v' : LLBC.Value} {τ' : BC.Ty} (h : resLo c ℓ v τ = resLo c ℓ v' τ') :
     v = v' := by
   cases c with
   | false =>
@@ -132,7 +132,7 @@ theorem resLo_inj {v' : LLBC.Value} {τ' : BC.Value} (h : resLo c ℓ v τ = res
       simp only [resLo, LLBC.Value.cyclicResLoan.injEq] at h
       exact h.2.2
 
-theorem resLo_ne_mutLoan {ℓ' : LLBC.LoanId} {τ' : BC.Value} : resLo c ℓ v τ ≠ .mutLoan ℓ' τ' := by
+theorem resLo_ne_mutLoan {ℓ' : LLBC.LoanId} {τ' : BC.Ty} : resLo c ℓ v τ ≠ .mutLoan ℓ' τ' := by
   cases c with
   | false => exact fun h => by cases h
   | true => exact fun h => by cases h
@@ -143,7 +143,7 @@ theorem resLo_ne_mutBorrow {ℓ' : LLBC.LoanId} {w : LLBC.Value} :
   | false => exact fun h => by cases h
   | true => exact fun h => by cases h
 
-theorem resLo_ne_cyclicMutBorrow {ℓ' : LLBC.LoanId} {τ' : BC.Value} {w : LLBC.Value} :
+theorem resLo_ne_cyclicMutBorrow {ℓ' : LLBC.LoanId} {τ' : BC.Ty} {w : LLBC.Value} :
     resLo c ℓ v τ ≠ .cyclicMutBorrow ℓ' τ' w := by
   cases c with
   | false => exact fun h => by cases h
@@ -209,7 +209,7 @@ theorem resBo_ne_mutBorrow {ℓ' : LLBC.LoanId} {w : LLBC.Value} :
   | false => exact fun h => by cases h
   | true => exact fun h => by cases h
 
-theorem resBo_ne_cyclicMutBorrow {ℓ' : LLBC.LoanId} {τ' : BC.Value} {w : LLBC.Value} :
+theorem resBo_ne_cyclicMutBorrow {ℓ' : LLBC.LoanId} {τ' : BC.Ty} {w : LLBC.Value} :
     resBo c ℓ τ_b ≠ .cyclicMutBorrow ℓ' τ' w := by
   cases c with
   | false => exact fun h => by cases h
@@ -227,7 +227,7 @@ theorem resBo_ne_shrLoan {ℓ' : LLBC.LoanId} {w : LLBC.Value} : resBo c ℓ τ_
 
 /-- One-layer inversion of the transported relation at the old loan. -/
 theorem RelF.resLo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
-    {MS : Nat → Path → BC.Value → LLBC.Value → Prop} {D : BC.DeclCtx} {H : Heap}
+    {MS : Nat → Path → BC.Ty → LLBC.Value → Prop} {D : BC.DeclCtx} {H : Heap}
     {Ω : LLBC.Env} {σ : IdSubst} {n : Nat} {π : Path} {v_l : Value}
     (h : RelF M MS D H Ω σ n π v_l (resLo c ℓ v τ)) :
     n = 0 ∨ ∃ k, n = k + 1 ∧ σ.loan ℓ = some π ∧ M (k + 1) π v_l v ∧
@@ -256,7 +256,7 @@ theorem RelF.resLo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
 
 /-- One-layer inversion of the transported relation at the old borrow. -/
 theorem RelF.resBo_inv {M : Nat → Path → Value → LLBC.Value → Prop}
-    {MS : Nat → Path → BC.Value → LLBC.Value → Prop} {D : BC.DeclCtx} {H : Heap}
+    {MS : Nat → Path → BC.Ty → LLBC.Value → Prop} {D : BC.DeclCtx} {H : Heap}
     {Ω : LLBC.Env} {σ : IdSubst} {n : Nat} {π : Path} {v_l : Value}
     (h : RelF M MS D H Ω σ n π v_l (resBo c ℓ τ_b)) :
     n = 0 ∨ ∃ k π' τ' v_t v_r ρ_l τ_f, n = k + 1 ∧ v_l = .ptr π' τ' ∧ σ.loan ℓ = some π' ∧
@@ -329,7 +329,7 @@ theorem reloc_snoc_ne {X Y ρ : LLBC.Path} {e e' : LLBC.PathElem} {π : LLBC.Pat
     · exact absurd h1 h
 
 variable {D : BC.DeclCtx} {Ω Ω₁ Ω' : LLBC.Env} {π_l π_b : LLBC.Path} {ℓ : LLBC.LoanId}
-  {v : LLBC.Value} {τ_l τ_b : BC.Value} {c : Bool}
+  {v : LLBC.Value} {τ_l τ_b : BC.Ty} {c : Bool}
 
 theorem rG_append (R : LLBC.PathElems) :
     rG π_l π_b (π_b ++ [LLBC.PathElem.deref] ++ R) = π_l ++ [LLBC.PathElem.loan] ++ R :=
@@ -457,7 +457,7 @@ theorem RSetup.hjl (h : RSetup D Ω Ω₁ Ω' π_l π_b ℓ v τ_l τ_b c) {u u'
     intro τ hτ
     rw [layout_resLo] at hτ
     cases hτ
-    exact ⟨τ_l, by simp [LLBC.Value.layout], .refl rfl⟩
+    exact ⟨τ_l, by simp [LLBC.Value.layout], .refl⟩
   · subst hu hu'
     intro τ hτ
     have hlb : (resBo c ℓ τ_b).layout D =

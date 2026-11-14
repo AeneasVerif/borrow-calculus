@@ -2,7 +2,7 @@
   BorrowCheck.BC.Proofs.HR.Closing — closing the intermediate types of
   subtyping derivations.
 
-  `Value.sanitize A τ` replaces by `∅` every bound lifetime of `τ` that does not
+  `Ty.sanitize A τ` replaces by `∅` every bound lifetime of `τ` that does not
   refer to an enclosing binder, the arities of the binders enclosing `τ` being
   `A` (innermost first), in every position: layout annotations and
   function-pointer constraints included. Its image is locally closed.
@@ -16,6 +16,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.LayoutEquivalentSubtyping
+public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.Substitution
 
 @[expose] public section
@@ -39,7 +40,7 @@ def LftVarConstraint.sanitize (A : List Nat) (C : List LftVarConstraint) :
   C.map (fun c => ⟨LftVar.sanitize A c.shorter, LftVar.sanitize A c.longer⟩)
 
 /-- Replace every dangling bound lifetime of a value by `∅`. Proof-only. -/
-def Value.sanitize (A : List Nat) : Value → Value
+def Ty.sanitize (A : List Nat) : Ty → Ty
   | .lit τ => .lit τ
   | .var a => .var a
   | .tuple τs => .tuple (τs.map (sanitize A))
@@ -76,7 +77,8 @@ theorem LftVar.closedIn_sanitize (A : List Nat) (α : Option LftVar) :
     | some m =>
         simp only
         split
-        · simp [LftVar.ClosedIn, *]
+        · rename_i hi
+          exact (LftVar.LC_bound_iff A ⟨d, i⟩).mpr ⟨m, h, hi⟩
         · trivial
 
 theorem LftVar.sanitize_of_LC {A : List Nat} {α : Option LftVar} (h : LftVar.ClosedIn A α) :
@@ -84,13 +86,9 @@ theorem LftVar.sanitize_of_LC {A : List Nat} {α : Option LftVar} (h : LftVar.Cl
   rcases α with _ | ⟨α⟩ | ⟨d, i⟩
   · rfl
   · rfl
-  · simp only [LftVar.ClosedIn] at h
-    simp only [LftVar.sanitize]
-    cases hd : A[d]? with
-    | none => simp [hd] at h
-    | some m =>
-        simp only [hd] at h
-        simp [h]
+  · obtain ⟨m, hm, hi⟩ := (LftVar.LC_bound_iff A ⟨d, i⟩).mp h
+    simp only [LftVar.sanitize, hm]
+    simp [hi]
 
 @[simp] theorem LftVar.sanitize_none (A : List Nat) : LftVar.sanitize A none = none := rfl
 
@@ -172,28 +170,28 @@ theorem LftVar.sanitize_shift (B A : List Nat) (m : Nat) (α : Option LftVar) :
 /-- Sanitizing an opened lifetime, or opening a sanitized one. -/
 theorem LftVar.sanitize_open (B : List Nat) {n : Nat} {βs : List (Option Lifetime)}
     (hβ : βs.length = n) (α : Option LftVar) :
-    LftVar.sanitize B (α.bind (LftVar.openLft B.length βs)) =
-      (LftVar.sanitize (B ++ [n]) α).bind (LftVar.openLft B.length βs) := by
+    LftVar.sanitize B (α.bind (LftVar.open βs B.length)) =
+      (LftVar.sanitize (B ++ [n]) α).bind (LftVar.open βs B.length) := by
   rcases α with _ | ⟨α⟩ | ⟨d, i⟩
   · rfl
   · rfl
   · rcases Nat.lt_trichotomy d B.length with hlt | heq | hgt
     · have h₁ : (B ++ [n])[d]? = B[d]? := List.getElem?_append_left hlt
-      simp only [Option.bind_some, LftVar.openLft, if_neg (Nat.ne_of_lt hlt), LftVar.sanitize,
+      simp only [Option.bind_some, LftVar.open, if_neg (Nat.ne_of_lt hlt), LftVar.sanitize,
         h₁]
       cases B[d]? with
       | none => rfl
       | some k =>
           simp only
           split
-          · simp [LftVar.openLft, Nat.ne_of_lt hlt]
+          · simp [LftVar.open, Nat.ne_of_lt hlt]
           · rfl
     · subst heq
       have h₁ : (B ++ [n])[B.length]? = some n := by simp
-      simp only [Option.bind_some, LftVar.openLft, LftVar.sanitize, h₁]
+      simp only [Option.bind_some, LftVar.open, LftVar.sanitize, h₁]
       by_cases hi : i < n
       · have hβi : βs[i]? = some βs[i] := List.getElem?_eq_getElem (by omega)
-        simp only [hβi, if_pos hi, Option.bind_some, LftVar.openLft]
+        simp only [hβi, if_pos hi, Option.bind_some, LftVar.open]
         rcases βs[i] with _ | β
         · rfl
         · rfl
@@ -201,7 +199,7 @@ theorem LftVar.sanitize_open (B : List Nat) {n : Nat} {βs : List (Option Lifeti
         simp [hβi, hi]
     · have h₁ : (B ++ [n])[d]? = none := List.getElem?_eq_none (by simp; omega)
       have h₂ : B[d]? = none := List.getElem?_eq_none (by omega)
-      simp [LftVar.openLft, Nat.ne_of_gt hgt, LftVar.sanitize, h₁, h₂]
+      simp [LftVar.open, Nat.ne_of_gt hgt, LftVar.sanitize, h₁, h₂]
 
 /-! ### Values -/
 
@@ -209,120 +207,120 @@ theorem LftVarConstraint.sanitize_eq_map (A : List Nat) (C : List LftVarConstrai
     LftVarConstraint.sanitize A C =
       C.map (fun c => ⟨LftVar.sanitize A c.shorter, LftVar.sanitize A c.longer⟩) := rfl
 
-@[simp] theorem Value.shape_sanitize (τ : Value) : ∀ A, (τ.sanitize A).shape = τ.shape := by
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro A; simp only [Value.sanitize]
+@[simp] theorem Ty.shape_sanitize (τ : Ty) : ∀ A, (τ.sanitize A).shape = τ.shape := by
+  induction τ using Ty.induct with
+  | lit | var | symbolic => intro A; simp only [Ty.sanitize]
   | tuple τs ih =>
       intro A
-      simp only [Value.sanitize, Value.shape, List.map_map, Function.comp_def]
+      simp only [Ty.sanitize, Ty.shape, List.map_map, Function.comp_def]
       exact congrArg Shape.tuple (List.map_congr_left (fun τ hτ => ih τ hτ A))
-  | mutBorrow α p c ihp ihc => intro A; simp only [Value.sanitize, Value.shape, ihp, ihc]
-  | shrBorrow α τ ih => intro A; simp only [Value.sanitize, Value.shape, ih]
-  | mutLoan α τ ih => intro A; simp only [Value.sanitize, Value.shape, ih]
-  | shrLoan α τ ih => intro A; simp only [Value.sanitize, Value.shape, ih]
-  | resLoan α p c β f _ ihc _ => intro A; simp only [Value.sanitize, Value.shape, ihc]
-  | resBorrow α p β f ihp ihf => intro A; simp only [Value.sanitize, Value.shape, ihp, ihf]
-  | box τ ih => intro A; simp only [Value.sanitize, Value.shape, ih]
+  | mutBorrow α p c ihp ihc => intro A; simp only [Ty.sanitize, Ty.shape, ihp, ihc]
+  | shrBorrow α τ ih => intro A; simp only [Ty.sanitize, Ty.shape, ih]
+  | mutLoan α τ ih => intro A; simp only [Ty.sanitize, Ty.shape, ih]
+  | shrLoan α τ ih => intro A; simp only [Ty.sanitize, Ty.shape, ih]
+  | resLoan α p c β f _ ihc _ => intro A; simp only [Ty.sanitize, Ty.shape, ihc]
+  | resBorrow α p β f ihp ihf => intro A; simp only [Ty.sanitize, Ty.shape, ihp, ihf]
+  | box τ ih => intro A; simp only [Ty.sanitize, Ty.shape, ih]
   | adt T αs τs ih =>
       intro A
-      simp only [Value.sanitize, Value.shape, List.map_map, Function.comp_def]
+      simp only [Ty.sanitize, Ty.shape, List.map_map, Function.comp_def]
       exact congrArg (Shape.adt T) (List.map_congr_left (fun τ hτ => ih τ hτ A))
   | cons T n τs υs ih _ =>
       intro A
-      simp only [Value.sanitize, Value.shape, List.map_map, Function.comp_def]
+      simp only [Ty.sanitize, Ty.shape, List.map_map, Function.comp_def]
       exact congrArg (Shape.adt T) (List.map_congr_left (fun τ hτ => ih τ hτ A))
-  | bot τ ih => intro A; simp only [Value.sanitize, Value.shape, ih]
+  | bot τ ih => intro A; simp only [Ty.sanitize, Ty.shape, ih]
   | fnPtr n C τs τ ihs ih =>
       intro A
-      simp only [Value.sanitize, Value.shape, List.map_map, Function.comp_def, ih]
+      simp only [Ty.sanitize, Ty.shape, List.map_map, Function.comp_def, ih]
       exact congrArg (Shape.fnPtr · τ.shape)
         (List.map_congr_left (fun τ hτ => ihs τ hτ (n :: A)))
-  | ifThenElse s τ₀ τ₁ ih₀ _ => intro A; simp only [Value.sanitize, Value.shape, ih₀]
+  | ifThenElse s τ₀ τ₁ ih₀ _ => intro A; simp only [Ty.sanitize, Ty.shape, ih₀]
 
 /-- Sanitizing closes a value under the enclosing binders. -/
-theorem Value.closedIn_sanitize (τ : Value) : ∀ A, (τ.sanitize A).ClosedIn A := by
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro A; simp only [Value.sanitize, Value.ClosedIn]
+theorem Ty.closedIn_sanitize (τ : Ty) : ∀ A, (τ.sanitize A).ClosedIn A := by
+  induction τ using Ty.induct with
+  | lit | var | symbolic => intro A; simp only [Ty.sanitize, Ty.ClosedIn]
   | tuple τs ih =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn, Values.LC_iff, List.forall_mem_map]
+      simp only [Ty.sanitize, Ty.ClosedIn, Tys.LC_iff, List.forall_mem_map]
       exact fun τ hτ => ih τ hτ A
   | mutBorrow α p c ihp ihc =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn]
+      simp only [Ty.sanitize, Ty.ClosedIn]
       exact ⟨LftVar.closedIn_sanitize A α, ihp A, ihc A⟩
-  | shrBorrow α τ ih => intro A; simp only [Value.sanitize, Value.ClosedIn]; exact ⟨LftVar.closedIn_sanitize A α, ih A⟩
-  | mutLoan α τ ih => intro A; simp only [Value.sanitize, Value.ClosedIn]; exact ⟨LftVar.closedIn_sanitize A α, ih A⟩
-  | shrLoan α τ ih => intro A; simp only [Value.sanitize, Value.ClosedIn]; exact ⟨LftVar.closedIn_sanitize A α, ih A⟩
+  | shrBorrow α τ ih => intro A; simp only [Ty.sanitize, Ty.ClosedIn]; exact ⟨LftVar.closedIn_sanitize A α, ih A⟩
+  | mutLoan α τ ih => intro A; simp only [Ty.sanitize, Ty.ClosedIn]; exact ⟨LftVar.closedIn_sanitize A α, ih A⟩
+  | shrLoan α τ ih => intro A; simp only [Ty.sanitize, Ty.ClosedIn]; exact ⟨LftVar.closedIn_sanitize A α, ih A⟩
   | resLoan α p c β f ihp ihc ihf =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn]
+      simp only [Ty.sanitize, Ty.ClosedIn]
       exact ⟨LftVar.closedIn_sanitize A α, ihp A, ihc A, LftVar.closedIn_sanitize A β, ihf A⟩
   | resBorrow α p β f ihp ihf =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn]
+      simp only [Ty.sanitize, Ty.ClosedIn]
       exact ⟨LftVar.closedIn_sanitize A α, ihp A, LftVar.closedIn_sanitize A β, ihf A⟩
-  | box τ ih => intro A; simp only [Value.sanitize, Value.ClosedIn]; exact ih A
+  | box τ ih => intro A; simp only [Ty.sanitize, Ty.ClosedIn]; exact ih A
   | adt T αs τs ih =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn, Values.LC_iff, List.forall_mem_map]
+      simp only [Ty.sanitize, Ty.ClosedIn, Tys.LC_iff, List.forall_mem_map]
       exact ⟨fun α _ => LftVar.closedIn_sanitize A α, fun τ hτ => ih τ hτ A⟩
   | cons T n τs υs ihτ ihυ =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn, Values.LC_iff, List.forall_mem_map]
+      simp only [Ty.sanitize, Ty.ClosedIn, Tys.LC_iff, List.forall_mem_map]
       exact ⟨fun τ hτ => ihτ τ hτ A, fun υ hυ => ihυ υ hυ A⟩
-  | bot τ ih => intro A; simp only [Value.sanitize, Value.ClosedIn]; exact ih A
+  | bot τ ih => intro A; simp only [Ty.sanitize, Ty.ClosedIn]; exact ih A
   | fnPtr n C τs τ ihs ih =>
       intro A
-      simp only [Value.sanitize, Value.ClosedIn, Values.LC_iff, List.forall_mem_map,
+      simp only [Ty.sanitize, Ty.ClosedIn, Tys.LC_iff, List.forall_mem_map,
         LftVarConstraint.sanitize_eq_map]
       exact ⟨fun c _ => ⟨LftVar.closedIn_sanitize _ _, LftVar.closedIn_sanitize _ _⟩,
         fun τ hτ => ihs τ hτ (n :: A), ih (n :: A)⟩
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro A; simp only [Value.sanitize, Value.ClosedIn]; exact ⟨ih₀ A, ih₁ A⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro A; simp only [Ty.sanitize, Ty.ClosedIn]; exact ⟨ih₀ A, ih₁ A⟩
 
-theorem Value.sanitize_of_LC (τ : Value) : ∀ A, τ.ClosedIn A → τ.sanitize A = τ := by
-  have hlist : ∀ (τs : List Value) (A : List Nat),
-      (∀ τ ∈ τs, ∀ A, τ.ClosedIn A → τ.sanitize A = τ) → Values.ClosedIn A τs →
-        τs.map (Value.sanitize A) = τs := by
+theorem Ty.sanitize_of_LC (τ : Ty) : ∀ A, τ.ClosedIn A → τ.sanitize A = τ := by
+  have hlist : ∀ (τs : List Ty) (A : List Nat),
+      (∀ τ ∈ τs, ∀ A, τ.ClosedIn A → τ.sanitize A = τ) → Tys.ClosedIn A τs →
+        τs.map (Ty.sanitize A) = τs := by
     intro τs A ih h
-    rw [Values.LC_iff] at h
+    rw [Tys.LC_iff] at h
     exact (List.map_congr_left (g := id) (fun τ hτ => ih τ hτ A (h τ hτ))).trans (List.map_id _)
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro A _; simp only [Value.sanitize]
+  induction τ using Ty.induct with
+  | lit | var | symbolic => intro A _; simp only [Ty.sanitize]
   | tuple τs ih =>
       intro A h
-      simp only [Value.sanitize, hlist τs A ih h]
+      simp only [Ty.sanitize, hlist τs A ih h]
   | mutBorrow α p c ihp ihc =>
       intro A h
-      simp only [Value.sanitize, LftVar.sanitize_of_LC h.1, ihp A h.2.1, ihc A h.2.2]
+      simp only [Ty.sanitize, LftVar.sanitize_of_LC h.1, ihp A h.2.1, ihc A h.2.2]
   | shrBorrow α τ ih =>
       intro A h
-      simp only [Value.sanitize, LftVar.sanitize_of_LC h.1, ih A h.2]
+      simp only [Ty.sanitize, LftVar.sanitize_of_LC h.1, ih A h.2]
   | mutLoan α τ ih =>
       intro A h
-      simp only [Value.sanitize, LftVar.sanitize_of_LC h.1, ih A h.2]
+      simp only [Ty.sanitize, LftVar.sanitize_of_LC h.1, ih A h.2]
   | shrLoan α τ ih =>
       intro A h
-      simp only [Value.sanitize, LftVar.sanitize_of_LC h.1, ih A h.2]
+      simp only [Ty.sanitize, LftVar.sanitize_of_LC h.1, ih A h.2]
   | resLoan α p c β f ihp ihc ihf =>
       intro A h
-      simp only [Value.sanitize, LftVar.sanitize_of_LC h.1, ihp A h.2.1, ihc A h.2.2.1,
+      simp only [Ty.sanitize, LftVar.sanitize_of_LC h.1, ihp A h.2.1, ihc A h.2.2.1,
         LftVar.sanitize_of_LC h.2.2.2.1, ihf A h.2.2.2.2]
   | resBorrow α p β f ihp ihf =>
       intro A h
-      simp only [Value.sanitize, LftVar.sanitize_of_LC h.1, ihp A h.2.1,
+      simp only [Ty.sanitize, LftVar.sanitize_of_LC h.1, ihp A h.2.1,
         LftVar.sanitize_of_LC h.2.2.1, ihf A h.2.2.2]
-  | box τ ih => intro A h; simp only [Value.sanitize, ih A h]
+  | box τ ih => intro A h; simp only [Ty.sanitize, ih A h]
   | adt T αs τs ih =>
       intro A h
       have hαs : αs.map (LftVar.sanitize A) = αs :=
         (List.map_congr_left (g := id) (fun α hα => LftVar.sanitize_of_LC (h.1 α hα))).trans
           (List.map_id _)
-      simp only [Value.sanitize, hαs, hlist τs A ih h.2]
+      simp only [Ty.sanitize, hαs, hlist τs A ih h.2]
   | cons T n τs υs ihτ ihυ =>
       intro A h
-      simp only [Value.sanitize, hlist τs A ihτ h.1, hlist υs A ihυ h.2]
-  | bot τ ih => intro A h; simp only [Value.sanitize, ih A h]
+      simp only [Ty.sanitize, hlist τs A ihτ h.1, hlist υs A ihυ h.2]
+  | bot τ ih => intro A h; simp only [Ty.sanitize, ih A h]
   | fnPtr n C τs τ ihs ih =>
       intro A h
       have hC : LftVarConstraint.sanitize (n :: A) C = C := by
@@ -330,51 +328,51 @@ theorem Value.sanitize_of_LC (τ : Value) : ∀ A, τ.ClosedIn A → τ.sanitize
         refine (List.map_congr_left (g := id) (fun c hc => ?_)).trans (List.map_id _)
         rw [LftVar.sanitize_of_LC (h.1 c hc).1, LftVar.sanitize_of_LC (h.1 c hc).2]
         rfl
-      simp only [Value.sanitize, hC, hlist τs (n :: A) ihs h.2.1, ih (n :: A) h.2.2]
+      simp only [Ty.sanitize, hC, hlist τs (n :: A) ihs h.2.1, ih (n :: A) h.2.2]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro A h
-      simp only [Value.sanitize, ih₀ A h.1, ih₁ A h.2]
+      simp only [Ty.sanitize, ih₀ A h.1, ih₁ A h.2]
 
 /-- Sanitizing then shifting, or shifting then sanitizing under one more
     binder. -/
-theorem Value.sanitize_shiftLft (A : List Nat) (m : Nat) (τ : Value) :
+theorem Ty.sanitize_shiftLft (A : List Nat) (m : Nat) (τ : Ty) :
     ∀ B : List Nat, (τ.shiftLft B.length).sanitize (B ++ m :: A) =
       (τ.sanitize (B ++ A)).shiftLft B.length := by
-  have hlist : ∀ (τs : List Value) (B : List Nat),
+  have hlist : ∀ (τs : List Ty) (B : List Nat),
       (∀ τ ∈ τs, ∀ B : List Nat, (τ.shiftLft B.length).sanitize (B ++ m :: A) =
         (τ.sanitize (B ++ A)).shiftLft B.length) →
-      (τs.map (Value.shiftLft B.length)).map (Value.sanitize (B ++ m :: A)) =
-        (τs.map (Value.sanitize (B ++ A))).map (Value.shiftLft B.length) := by
+      (τs.map (Ty.shiftLft B.length)).map (Ty.sanitize (B ++ m :: A)) =
+        (τs.map (Ty.sanitize (B ++ A))).map (Ty.shiftLft B.length) := by
     intro τs B ih
     simp only [List.map_map]
     exact List.map_congr_left (fun τ hτ => ih τ hτ B)
   have hα := LftVar.sanitize_shift
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro B; simp only [Value.shiftLft, Value.sanitize]
-  | tuple τs ih => intro B; simp only [Value.shiftLft, Value.sanitize, hlist τs B ih]
+  induction τ using Ty.induct with
+  | lit | var | symbolic => intro B; simp only [Ty.shiftLft, Ty.sanitize]
+  | tuple τs ih => intro B; simp only [Ty.shiftLft, Ty.sanitize, hlist τs B ih]
   | mutBorrow α p c ihp ihc =>
-      intro B; simp only [Value.shiftLft, Value.sanitize, hα, ihp B, ihc B]
-  | shrBorrow α τ ih => intro B; simp only [Value.shiftLft, Value.sanitize, hα, ih B]
-  | mutLoan α τ ih => intro B; simp only [Value.shiftLft, Value.sanitize, hα, ih B]
-  | shrLoan α τ ih => intro B; simp only [Value.shiftLft, Value.sanitize, hα, ih B]
+      intro B; simp only [Ty.shiftLft, Ty.sanitize, hα, ihp B, ihc B]
+  | shrBorrow α τ ih => intro B; simp only [Ty.shiftLft, Ty.sanitize, hα, ih B]
+  | mutLoan α τ ih => intro B; simp only [Ty.shiftLft, Ty.sanitize, hα, ih B]
+  | shrLoan α τ ih => intro B; simp only [Ty.shiftLft, Ty.sanitize, hα, ih B]
   | resLoan α p c β f ihp ihc ihf =>
-      intro B; simp only [Value.shiftLft, Value.sanitize, hα, ihp B, ihc B, ihf B]
+      intro B; simp only [Ty.shiftLft, Ty.sanitize, hα, ihp B, ihc B, ihf B]
   | resBorrow α p β f ihp ihf =>
-      intro B; simp only [Value.shiftLft, Value.sanitize, hα, ihp B, ihf B]
-  | box τ ih => intro B; simp only [Value.shiftLft, Value.sanitize, ih B]
+      intro B; simp only [Ty.shiftLft, Ty.sanitize, hα, ihp B, ihf B]
+  | box τ ih => intro B; simp only [Ty.shiftLft, Ty.sanitize, ih B]
   | adt T αs τs ih =>
       intro B
-      simp only [Value.shiftLft, Value.sanitize, hlist τs B ih, List.map_map,
+      simp only [Ty.shiftLft, Ty.sanitize, hlist τs B ih, List.map_map,
         Function.comp_def, hα]
   | cons T n τs υs ihτ ihυ =>
-      intro B; simp only [Value.shiftLft, Value.sanitize, hlist τs B ihτ, hlist υs B ihυ]
-  | bot τ ih => intro B; simp only [Value.shiftLft, Value.sanitize, ih B]
+      intro B; simp only [Ty.shiftLft, Ty.sanitize, hlist τs B ihτ, hlist υs B ihυ]
+  | bot τ ih => intro B; simp only [Ty.shiftLft, Ty.sanitize, ih B]
   | fnPtr n C τs τ ihs ih =>
       intro B
       have h₁ := hlist τs (n :: B) ihs
       have h₂ := ih (n :: B)
       simp only [List.length_cons, List.cons_append] at h₁ h₂
-      simp only [Value.shiftLft, Value.sanitize, h₁, h₂, LftVarConstraint.sanitize_eq_map,
+      simp only [Ty.shiftLft, Ty.sanitize, h₁, h₂, LftVarConstraint.sanitize_eq_map,
         LftVarConstraint.shift, List.map_map, Function.comp_def]
       congr 2
       funext c
@@ -383,49 +381,49 @@ theorem Value.sanitize_shiftLft (A : List Nat) (m : Nat) (τ : Value) :
       simp only [List.length_cons, List.cons_append] at e₁ e₂
       rw [e₁, e₂]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro B; simp only [Value.shiftLft, Value.sanitize, ih₀ B, ih₁ B]
+      intro B; simp only [Ty.shiftLft, Ty.sanitize, ih₀ B, ih₁ B]
 
 /-- Sanitizing an opened value, or opening a sanitized one. -/
-theorem Value.sanitize_openLft {n : Nat} {βs : List (Option Lifetime)}
-    (hβ : βs.length = n) (τ : Value) :
-    ∀ B : List Nat, (τ.openLft B.length βs).sanitize B =
-      (τ.sanitize (B ++ [n])).openLft B.length βs := by
-  have hlist : ∀ (τs : List Value) (B : List Nat),
-      (∀ τ ∈ τs, ∀ B : List Nat, (τ.openLft B.length βs).sanitize B =
-        (τ.sanitize (B ++ [n])).openLft B.length βs) →
-      (τs.map (Value.openLft B.length βs)).map (Value.sanitize B) =
-        (τs.map (Value.sanitize (B ++ [n]))).map (Value.openLft B.length βs) := by
+theorem Ty.sanitize_openLft {n : Nat} {βs : List (Option Lifetime)}
+    (hβ : βs.length = n) (τ : Ty) :
+    ∀ B : List Nat, (τ.open βs B.length).sanitize B =
+      (τ.sanitize (B ++ [n])).open βs B.length := by
+  have hlist : ∀ (τs : List Ty) (B : List Nat),
+      (∀ τ ∈ τs, ∀ B : List Nat, (τ.open βs B.length).sanitize B =
+        (τ.sanitize (B ++ [n])).open βs B.length) →
+      (τs.map (Ty.open βs B.length)).map (Ty.sanitize B) =
+        (τs.map (Ty.sanitize (B ++ [n]))).map (Ty.open βs B.length) := by
     intro τs B ih
     simp only [List.map_map]
     exact List.map_congr_left (fun τ hτ => ih τ hτ B)
   have hα := fun B => LftVar.sanitize_open B hβ
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro B; simp only [Value.openLft, Value.sanitize]
-  | tuple τs ih => intro B; simp only [Value.openLft, Value.sanitize, hlist τs B ih]
+  induction τ using Ty.induct with
+  | lit | var | symbolic => intro B; simp only [Ty.open, Ty.sanitize]
+  | tuple τs ih => intro B; simp only [Ty.open, Ty.sanitize, hlist τs B ih]
   | mutBorrow α p c ihp ihc =>
-      intro B; simp only [Value.openLft, Value.sanitize, hα, ihp B, ihc B]
-  | shrBorrow α τ ih => intro B; simp only [Value.openLft, Value.sanitize, hα, ih B]
-  | mutLoan α τ ih => intro B; simp only [Value.openLft, Value.sanitize, hα, ih B]
-  | shrLoan α τ ih => intro B; simp only [Value.openLft, Value.sanitize, hα, ih B]
+      intro B; simp only [Ty.open, Ty.sanitize, hα, ihp B, ihc B]
+  | shrBorrow α τ ih => intro B; simp only [Ty.open, Ty.sanitize, hα, ih B]
+  | mutLoan α τ ih => intro B; simp only [Ty.open, Ty.sanitize, hα, ih B]
+  | shrLoan α τ ih => intro B; simp only [Ty.open, Ty.sanitize, hα, ih B]
   | resLoan α p c β f ihp ihc ihf =>
-      intro B; simp only [Value.openLft, Value.sanitize, hα, ihp B, ihc B, ihf B]
+      intro B; simp only [Ty.open, Ty.sanitize, hα, ihp B, ihc B, ihf B]
   | resBorrow α p β f ihp ihf =>
-      intro B; simp only [Value.openLft, Value.sanitize, hα, ihp B, ihf B]
-  | box τ ih => intro B; simp only [Value.openLft, Value.sanitize, ih B]
+      intro B; simp only [Ty.open, Ty.sanitize, hα, ihp B, ihf B]
+  | box τ ih => intro B; simp only [Ty.open, Ty.sanitize, ih B]
   | adt T αs τs ih =>
       intro B
-      simp only [Value.openLft, Value.sanitize, hlist τs B ih, List.map_map,
+      simp only [Ty.open, Ty.sanitize, hlist τs B ih, List.map_map,
         Function.comp_def, hα]
   | cons T k τs υs ihτ ihυ =>
-      intro B; simp only [Value.openLft, Value.sanitize, hlist τs B ihτ, hlist υs B ihυ]
-  | bot τ ih => intro B; simp only [Value.openLft, Value.sanitize, ih B]
+      intro B; simp only [Ty.open, Ty.sanitize, hlist τs B ihτ, hlist υs B ihυ]
+  | bot τ ih => intro B; simp only [Ty.open, Ty.sanitize, ih B]
   | fnPtr k C τs τ ihs ih =>
       intro B
       have h₁ := hlist τs (k :: B) ihs
       have h₂ := ih (k :: B)
       simp only [List.length_cons, List.cons_append] at h₁ h₂
-      simp only [Value.openLft, Value.sanitize, h₁, h₂, LftVarConstraint.sanitize_eq_map,
-        LftVarConstraint.openLft, List.map_map, Function.comp_def]
+      simp only [Ty.open, Ty.sanitize, h₁, h₂, LftVarConstraint.sanitize_eq_map,
+        LftVarConstraint.open, List.map_map, Function.comp_def]
       congr 2
       funext c
       have e₁ := hα (k :: B) c.shorter
@@ -433,19 +431,19 @@ theorem Value.sanitize_openLft {n : Nat} {βs : List (Option Lifetime)}
       simp only [List.length_cons, List.cons_append] at e₁ e₂
       rw [e₁, e₂]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro B; simp only [Value.openLft, Value.sanitize, ih₀ B, ih₁ B]
+      intro B; simp only [Ty.open, Ty.sanitize, ih₀ B, ih₁ B]
 
-theorem Value.sanitize_openBody {n : Nat} {βs : List (Option Lifetime)}
-    (hβ : βs.length = n) (τ : Value) :
-    (τ.openBody βs).sanitize [] = (τ.sanitize [n]).openBody βs :=
-  Value.sanitize_openLft hβ τ []
+theorem Ty.sanitize_openBody {n : Nat} {βs : List (Option Lifetime)}
+    (hβ : βs.length = n) (τ : Ty) :
+    (τ.open βs).sanitize [] = (τ.sanitize [n]).open βs :=
+  Ty.sanitize_openLft hβ τ []
 
 theorem LftVarConstraint.sanitize_openBody {n : Nat} {βs : List (Option Lifetime)}
     (hβ : βs.length = n) (C : List LftVarConstraint) :
-    LftVarConstraint.sanitize [] (LftVarConstraint.openBody βs C) =
-      LftVarConstraint.openBody βs (LftVarConstraint.sanitize [n] C) := by
-  simp only [LftVarConstraint.sanitize_eq_map, LftVarConstraint.openBody,
-    LftVarConstraint.openLft, List.map_map, Function.comp_def]
+    LftVarConstraint.sanitize [] (LftVarConstraint.open βs 0 C) =
+      LftVarConstraint.open βs 0 (LftVarConstraint.sanitize [n] C) := by
+  simp only [LftVarConstraint.sanitize_eq_map,
+    LftVarConstraint.open, List.map_map, Function.comp_def]
   refine List.map_congr_left (fun c _ => ?_)
   have e := LftVar.sanitize_open [] hβ
   simp only [List.length_nil, List.nil_append] at e
@@ -455,22 +453,22 @@ theorem LftVarConstraint.sanitize_openBody {n : Nat} {βs : List (Option Lifetim
     opened. -/
 theorem LftVarConstraint.openBody_sanitize_of_closed {n : Nat} {βs : List (Option Lifetime)}
     (hβ : βs.length = n) {C : List LftVarConstraint}
-    (h : LftVarConstraint.Closed (LftVarConstraint.openBody βs C)) :
-    LftVarConstraint.openBody βs (LftVarConstraint.sanitize [n] C) =
-      LftVarConstraint.openBody βs C := by
+    (h : LftVarConstraint.Closed (LftVarConstraint.open βs 0 C)) :
+    LftVarConstraint.open βs 0 (LftVarConstraint.sanitize [n] C) =
+      LftVarConstraint.open βs 0 C := by
   rw [← LftVarConstraint.sanitize_openBody hβ, LftVarConstraint.sanitize_of_LC h]
 
 theorem LftVarConstraint.openFree_sanitize_of_closed {n : Nat} {βs : List (Option Lifetime)}
     (hβ : βs.length = n) {C : List LftVarConstraint}
-    (h : LftVarConstraint.Closed (LftVarConstraint.openBody βs C)) :
+    (h : LftVarConstraint.Closed (LftVarConstraint.open βs 0 C)) :
     LftVarConstraint.openFree βs (LftVarConstraint.sanitize [n] C) =
       LftVarConstraint.openFree βs C := by
   simp only [LftVarConstraint.openFree, LftVarConstraint.openBody_sanitize_of_closed hβ h]
 
 /-! ### Instantiation -/
 
-private theorem TypeDecl.tyArg_map_sanitize {T_d : TypeDecl} {τs : List Value}
-    {e : Value → Value} {a : String} :
+private theorem TypeDecl.tyArg_map_sanitize {T_d : TypeDecl} {τs : List Ty}
+    {e : Ty → Ty} {a : String} :
     T_d.tyArg (τs.map e) a = (T_d.tyArg τs a).map e := by
   cases h : T_d.typeVars.findIdx? (fun b => b.name = a) with
   | none => simp [TypeDecl.tyArg, h]
@@ -486,82 +484,82 @@ theorem LftVar.sanitize_substLftVar {T_d : TypeDecl} {A : List Nat}
   · exact LftVar.sanitize_of_LC h
 
 /-- A type closed under no binder is closed under any binders. -/
-theorem Value.closedIn_of_closed {τ : Value} (h : τ.Closed) : ∀ A : List Nat, τ.ClosedIn A := by
+theorem Ty.closedIn_of_closed {τ : Ty} (h : τ.Closed) : ∀ A : List Nat, τ.ClosedIn A := by
   intro A
   induction A using List.reverseRecOn with
   | nil => exact h
   | append_singleton B m ih =>
-      have hlc := Value.LC_shiftLft τ B B.length m ih
-      rwa [Value.shiftLft_of_LC τ B B.length ih (Nat.le_refl _),
+      have hlc := Ty.LC_shiftLft τ B B.length m ih
+      rwa [Ty.shiftLft_of_LC τ B B.length ih (Nat.le_refl _),
         List.insertIdx_length_self] at hlc
 
-/-- `Value.sanitize_substDecl` for a type closed under the binders `A`. -/
-private theorem Value.sanitize_substDecl_gen (T_d : TypeDecl) (f : Value) :
-    ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Value), f.ClosedIn A →
+/-- `Ty.sanitize_substDecl` for a type closed under the binders `A`. -/
+private theorem Ty.sanitize_substDecl_gen (T_d : TypeDecl) (f : Ty) :
+    ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Ty), f.ClosedIn A →
       (f.substDecl T_d αs τs).sanitize A =
-        f.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Value.sanitize A)) := by
-  have hlist : ∀ (fs : List Value) (A : List Nat) (αs : List (Option LftVar))
-      (τs : List Value),
-      (∀ f ∈ fs, ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Value), f.ClosedIn A →
+        f.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Ty.sanitize A)) := by
+  have hlist : ∀ (fs : List Ty) (A : List Nat) (αs : List (Option LftVar))
+      (τs : List Ty),
+      (∀ f ∈ fs, ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Ty), f.ClosedIn A →
         (f.substDecl T_d αs τs).sanitize A =
-          f.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Value.sanitize A))) →
-      Values.ClosedIn A fs →
-      (fs.map (Value.substDecl T_d αs τs)).map (Value.sanitize A) =
-        fs.map (Value.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Value.sanitize A))) := by
+          f.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Ty.sanitize A))) →
+      Tys.ClosedIn A fs →
+      (fs.map (Ty.substDecl T_d αs τs)).map (Ty.sanitize A) =
+        fs.map (Ty.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Ty.sanitize A))) := by
     intro fs A αs τs ih h
-    rw [Values.LC_iff] at h
+    rw [Tys.LC_iff] at h
     simp only [List.map_map]
     exact List.map_congr_left (fun f hf => ih f hf A αs τs (h f hf))
   have hl := fun {A αs α} (h : LftVar.ClosedIn A α) =>
     LftVar.sanitize_substLftVar (T_d := T_d) (αs := αs) h
-  induction f using Value.induct with
-  | lit | symbolic => intro A αs τs _; simp only [Value.substDecl, Value.sanitize]
+  induction f using Ty.induct with
+  | lit | symbolic => intro A αs τs _; simp only [Ty.substDecl, Ty.sanitize]
   | var a =>
       intro A αs τs _
-      simp only [Value.substDecl, TypeDecl.tyArg_map_sanitize]
+      simp only [Ty.substDecl, TypeDecl.tyArg_map_sanitize]
       cases T_d.tyArg τs a with
-      | none => simp only [Option.getD_none, Option.map_none, Value.sanitize]
+      | none => simp only [Option.getD_none, Option.map_none, Ty.sanitize]
       | some τ => simp only [Option.getD_some, Option.map_some]
   | tuple fs ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hlist fs A αs τs ih h]
+      simp only [Ty.substDecl, Ty.sanitize, hlist fs A αs τs ih h]
   | mutBorrow α p c ihp ihc =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hl h.1, ihp A αs τs h.2.1,
+      simp only [Ty.substDecl, Ty.sanitize, hl h.1, ihp A αs τs h.2.1,
         ihc A αs τs h.2.2]
   | shrBorrow α τ ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hl h.1, ih A αs τs h.2]
+      simp only [Ty.substDecl, Ty.sanitize, hl h.1, ih A αs τs h.2]
   | mutLoan α τ ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hl h.1, ih A αs τs h.2]
+      simp only [Ty.substDecl, Ty.sanitize, hl h.1, ih A αs τs h.2]
   | shrLoan α τ ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hl h.1, ih A αs τs h.2]
+      simp only [Ty.substDecl, Ty.sanitize, hl h.1, ih A αs τs h.2]
   | resLoan α p c β f ihp ihc ihf =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hl h.1, ihp A αs τs h.2.1,
+      simp only [Ty.substDecl, Ty.sanitize, hl h.1, ihp A αs τs h.2.1,
         ihc A αs τs h.2.2.1, hl h.2.2.2.1, ihf A αs τs h.2.2.2.2]
   | resBorrow α p β f ihp ihf =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hl h.1, ihp A αs τs h.2.1, hl h.2.2.1,
+      simp only [Ty.substDecl, Ty.sanitize, hl h.1, ihp A αs τs h.2.1, hl h.2.2.1,
         ihf A αs τs h.2.2.2]
   | box τ ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, ih A αs τs h]
+      simp only [Ty.substDecl, Ty.sanitize, ih A αs τs h]
   | adt U βs fs ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hlist fs A αs τs ih h.2, List.map_map,
+      simp only [Ty.substDecl, Ty.sanitize, hlist fs A αs τs ih h.2, List.map_map,
         Function.comp_def]
       congr 1
       exact List.map_congr_left (fun β hβ => hl (h.1 β hβ))
   | cons U k fs gs ihf ihg =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, hlist fs A αs τs ihf h.1,
+      simp only [Ty.substDecl, Ty.sanitize, hlist fs A αs τs ihf h.1,
         hlist gs A αs τs ihg h.2]
   | bot τ ih =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, ih A αs τs h]
+      simp only [Ty.substDecl, Ty.sanitize, ih A αs τs h]
   | fnPtr n C fs τ ihs ih =>
       intro A αs τs h
       have hαs : (αs.map (·.map (LftVar.shift 0))).map (LftVar.sanitize (n :: A)) =
@@ -569,12 +567,12 @@ private theorem Value.sanitize_substDecl_gen (T_d : TypeDecl) (f : Value) :
         simp only [List.map_map]
         refine List.map_congr_left (fun α _ => ?_)
         exact LftVar.sanitize_shift [] A n α
-      have hτs : (τs.map (Value.shiftLft 0)).map (Value.sanitize (n :: A)) =
-          (τs.map (Value.sanitize A)).map (Value.shiftLft 0) := by
+      have hτs : (τs.map (Ty.shiftLft 0)).map (Ty.sanitize (n :: A)) =
+          (τs.map (Ty.sanitize A)).map (Ty.shiftLft 0) := by
         simp only [List.map_map]
         refine List.map_congr_left (fun τ _ => ?_)
-        exact Value.sanitize_shiftLft A n τ []
-      simp only [Value.substDecl, Value.sanitize, hlist fs (n :: A) _ _ ihs h.2.1,
+        exact Ty.sanitize_shiftLft A n τ []
+      simp only [Ty.substDecl, Ty.sanitize, hlist fs (n :: A) _ _ ihs h.2.1,
         ih (n :: A) _ _ h.2.2, hαs, hτs, LftVarConstraint.sanitize_eq_map,
         TypeDecl.substConstraints, List.map_map, Function.comp_def]
       congr 1
@@ -583,19 +581,19 @@ private theorem Value.sanitize_substDecl_gen (T_d : TypeDecl) (f : Value) :
       rfl
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro A αs τs h
-      simp only [Value.substDecl, Value.sanitize, ih₀ A αs τs h.1, ih₁ A αs τs h.2]
+      simp only [Ty.substDecl, Ty.sanitize, ih₀ A αs τs h.1, ih₁ A αs τs h.2]
 
 /-- Instantiating a locally closed declared type commutes with sanitizing. -/
-theorem Value.sanitize_substDecl (T_d : TypeDecl) (f : Value) :
-    ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Value), f.Closed →
+theorem Ty.sanitize_substDecl (T_d : TypeDecl) (f : Ty) :
+    ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Ty), f.Closed →
       (f.substDecl T_d αs τs).sanitize A =
-        f.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Value.sanitize A)) :=
-  fun A αs τs h => Value.sanitize_substDecl_gen T_d f A αs τs (Value.closedIn_of_closed h A)
+        f.substDecl T_d (αs.map (LftVar.sanitize A)) (τs.map (Ty.sanitize A)) :=
+  fun A αs τs h => Ty.sanitize_substDecl_gen T_d f A αs τs (Ty.closedIn_of_closed h A)
 
 /-- The fields of a well-formed declaration are locally closed. -/
 private theorem TypeDecl.ctor_fields_LC' {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat)
-    {f : Value} (hf : f ∈ (T_d.ctor n).types) : f.ClosedIn [] := by
+    {f : Ty} (hf : f ∈ (T_d.ctor n).types) : f.ClosedIn [] := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
@@ -607,181 +605,181 @@ private theorem TypeDecl.ctor_fields_LC' {D : DeclCtx} (hD : D.WellFormed)
 /-- The field types of a declared constructor commute with sanitizing. -/
 theorem TypeDecl.sanitize_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat) (αs : List (Option Lifetime))
-    (τs : List Value) (γs : List (Option Lifetime)) :
-    (T_d.fieldTypes n αs τs γs).map (Value.sanitize []) =
-      T_d.fieldTypes n αs (τs.map (Value.sanitize [])) γs := by
-  simp only [TypeDecl.fieldTypes, List.map_map]
+    (τs : List Ty) :
+    (T_d.fieldTypes n αs τs).map (Ty.sanitize []) =
+      T_d.fieldTypes n αs (τs.map (Ty.sanitize [])) := by
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.map_map]
   refine List.map_congr_left (fun f hf => ?_)
   simp only [Function.comp_apply]
-  rw [Value.sanitize_substDecl (T_d.ctorBinders n) f [] _ τs
+  rw [Ty.sanitize_substDecl T_d f [] (αs.map LftVar.ofOpt) τs
     (TypeDecl.ctor_fields_LC' hD hd n hf), LftVar.map_sanitize_ofOpt]
 
 /-! ### Well-formedness and compatibility -/
 
 /-- Sanitizing both sides preserves compatibility. -/
-theorem Compat.sanitize_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
+theorem Compat.sanitize_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
     (h : Compat D τ τ') : Compat D (τ.sanitize []) (τ'.sanitize []) := by
   induction h with
-  | refl he => subst he; exact .refl rfl
+  | refl he => subst he; exact .refl
   | symm _ ih => exact ih.symm
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
   | tuple h₀ h₁ hlen _ ih =>
       subst h₀ h₁
-      simp only [Value.sanitize]
+      simp only [Ty.sanitize]
       exact .tuple rfl rfl (by simpa using hlen) (fun i hi => by
         simp only [List.getElem_map]; exact ih i (by simpa using hi))
   | literalValue h₀ h₁ =>
       subst h₀ h₁
-      simp only [Value.sanitize, Literal.Val.toType]
+      simp only [Ty.sanitize, Literal.Val.toType]
       exact .literalValue rfl rfl
   | mutBorrow h₀ h₁ _ _ ih₁ ih₂ =>
       subst h₀ h₁
-      simp only [Value.sanitize, LftVar.sanitize_bind_free]
+      simp only [Ty.sanitize, LftVar.sanitize_bind_free]
       exact .mutBorrow rfl rfl ih₁ ih₂
   | shrBorrow h₀ h₁ _ ih =>
       subst h₀ h₁
-      simp only [Value.sanitize, LftVar.sanitize_bind_free]
+      simp only [Ty.sanitize, LftVar.sanitize_bind_free]
       exact .shrBorrow rfl rfl ih
   | box h₀ h₁ _ ih =>
       subst h₀ h₁
-      simp only [Value.sanitize]
+      simp only [Ty.sanitize]
       exact .box rfl rfl ih
   | mutLoan h₀ _ ih =>
       subst h₀
-      simp only [Value.sanitize, LftVar.sanitize_bind_free]
+      simp only [Ty.sanitize, LftVar.sanitize_bind_free]
       exact .mutLoan rfl ih
   | shrLoan h₀ _ ih =>
       subst h₀
-      simp only [Value.sanitize, LftVar.sanitize_bind_free]
+      simp only [Ty.sanitize, LftVar.sanitize_bind_free]
       exact .shrLoan rfl ih
   | resBorrow h₀ _ ih =>
       subst h₀
-      simp only [Value.sanitize, LftVar.sanitize_bind_free] at ih ⊢
+      simp only [Ty.sanitize, LftVar.sanitize_bind_free] at ih ⊢
       exact .resBorrow rfl ih
   | resLoan h₀ _ _ _ ihpc ihcf ihc =>
       subst h₀
-      simp only [Value.sanitize, LftVar.sanitize_bind_free]
+      simp only [Ty.sanitize, LftVar.sanitize_bind_free]
       exact .resLoan rfl ihpc ihcf ihc
   | bot h₀ _ ih =>
       subst h₀
-      simp only [Value.sanitize]
+      simp only [Ty.sanitize]
       exact .bot rfl ih
   | adt h₀ h₁ hlenα hlen _ ih =>
       subst h₀ h₁
-      simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
+      simp only [Ty.sanitize, LftVar.map_sanitize_ofOpt]
       exact .adt rfl rfl hlenα (by simpa using hlen) (fun j hj => by
         simp only [List.getElem_map]; exact ih j (by simpa using hj))
-  | consAdt h₀ h₁ hd hlenα hlenτ _ hn hτf hlenυ _ ihτ ihυ =>
+  | consAdt h₀ h₁ hd hlenα hlenτ _ hn hτf hlenυ _ ihτ ihυ harity =>
       subst h₀ h₁ hτf
-      simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
-      refine .consAdt rfl rfl hd hlenα (by simpa using hlenτ) (fun j hj => by
+      simp only [Ty.sanitize, LftVar.map_sanitize_ofOpt]
+      refine .consAdtOld rfl rfl hd hlenα (by simpa using hlenτ) (fun j hj => by
           simp only [List.getElem_map]; exact ihτ j (by simpa using hj)) hn
-        (TypeDecl.sanitize_fieldTypes hD hd _ _ _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
+        (TypeDecl.sanitize_fieldTypes hD hd _ _ _).symm (by simpa using hlenυ) (fun k hk => ?_)
+          (by simpa using harity)
       simp only [List.getElem_map]
       exact ihυ k (by simpa using hk)
   | @fnPtr _ _ n n' C C' τs τs' τ τ' γs γs' h₀ h₁ hγ hγ' hlen hC hC' _ _ ihs ih =>
       subst h₀ h₁
       have hγl : (γs.map some).length = n := by simpa using hγ
       have hγl' : (γs'.map some).length = n' := by simpa using hγ'
-      simp only [Value.sanitize]
+      simp only [Ty.sanitize]
       refine .fnPtr rfl rfl hγ hγ' (by simpa using hlen)
         (by rw [LftVarConstraint.openBody_sanitize_of_closed hγl hC]; exact hC)
         (by rw [LftVarConstraint.openBody_sanitize_of_closed hγl' hC']; exact hC')
         (fun k hk => ?_) ?_
-      · simp only [List.getElem_map, ← Value.sanitize_openBody hγl, ← Value.sanitize_openBody hγl']
+      · simp only [List.getElem_map, ← Ty.sanitize_openBody hγl, ← Ty.sanitize_openBody hγl']
         exact ihs k (by simpa using hk)
-      · rw [← Value.sanitize_openBody hγl, ← Value.sanitize_openBody hγl']
+      · rw [← Ty.sanitize_openBody hγl, ← Ty.sanitize_openBody hγl']
         exact ih
   | symbolic h₀ _ ih =>
       subst h₀
-      simp only [Value.sanitize] at ih ⊢
+      simp only [Ty.sanitize] at ih ⊢
       exact .symbolic rfl ih
   | ifThenElse h₀ _ _ ih₀ ih₁ =>
       subst h₀
-      simp only [Value.sanitize]
+      simp only [Ty.sanitize]
       exact .ifThenElse rfl ih₀ ih₁
 
 
 /-- Sanitizing preserves well-formedness. -/
-theorem Value.WellFormedL.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
-    ∀ (τ : Value), τ.WellFormedL D Δ → (τ.sanitize []).WellFormedL D Δ := by
+theorem Ty.WellFormedL.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
+    ∀ (τ : Ty), τ.WellFormedL D Δ → (τ.sanitize []).WellFormedL D Δ := by
   intro τ
-  induction τ using Value.induct_open with
-  | lit => intro h; simpa only [Value.sanitize] using h
-  | var => intro h; simpa only [Value.sanitize] using h
-  | symbolic => intro h; simpa only [Value.sanitize] using h
+  induction τ using Ty.induct_open with
+  | lit => intro h; simpa only [Ty.sanitize] using h
+  | var => intro h; simpa only [Ty.sanitize] using h
+  | symbolic => intro h; simpa only [Ty.sanitize] using h
   | tuple τs ih =>
       intro h
-      rw [Value.WellFormedL.tuple_iff] at h
-      simp only [Value.sanitize, Value.WellFormedL.tuple_iff, List.mem_map]
+      rw [Ty.WellFormedL.tuple_iff] at h
+      simp only [Ty.sanitize, Ty.WellFormedL.tuple_iff, List.mem_map]
       rintro _ ⟨τ, hτ, rfl⟩
       exact ih τ hτ (h τ hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h
-      rw [Value.WellFormedL.mutBorrow_iff] at h
-      simp only [Value.sanitize, Value.WellFormedL.mutBorrow_iff]
+      rw [Ty.WellFormedL.mutBorrow_iff] at h
+      simp only [Ty.sanitize, Ty.WellFormedL.mutBorrow_iff]
       exact ⟨Compat.sanitize_nil hD h.1, ihp h.2.1, ihc h.2.2⟩
   | shrBorrow α τ ih =>
       intro h
-      simp only [Value.sanitize, Value.WellFormedL.shrBorrow_iff] at h ⊢
+      simp only [Ty.sanitize, Ty.WellFormedL.shrBorrow_iff] at h ⊢
       exact ih h
   | mutLoan α τ ih =>
       intro h
-      simp only [Value.sanitize, Value.WellFormedL.mutLoan_iff] at h ⊢
+      simp only [Ty.sanitize, Ty.WellFormedL.mutLoan_iff] at h ⊢
       exact ih h
   | shrLoan α τ ih =>
       intro h
-      simp only [Value.sanitize, Value.WellFormedL.shrLoan_iff] at h ⊢
+      simp only [Ty.sanitize, Ty.WellFormedL.shrLoan_iff] at h ⊢
       exact ih h
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro h
-      rw [Value.WellFormedL.resBorrow_iff] at h
-      simp only [Value.sanitize, Value.WellFormedL.resBorrow_iff]
+      rw [Ty.WellFormedL.resBorrow_iff] at h
+      simp only [Ty.sanitize, Ty.WellFormedL.resBorrow_iff]
       exact ⟨Compat.sanitize_nil hD h.1, ihp h.2.1, ihf h.2.2⟩
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro h
-      rw [Value.WellFormedL.resLoan_iff] at h
-      simp only [Value.sanitize, Value.WellFormedL.resLoan_iff]
+      rw [Ty.WellFormedL.resLoan_iff] at h
+      simp only [Ty.sanitize, Ty.WellFormedL.resLoan_iff]
       exact ⟨Compat.sanitize_nil hD h.1, Compat.sanitize_nil hD h.2.1, ihp h.2.2.1,
         ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | box τ ih =>
       intro h
-      simp only [Value.sanitize, Value.WellFormedL.box_iff] at h ⊢
+      simp only [Ty.sanitize, Ty.WellFormedL.box_iff] at h ⊢
       exact ih h
   | bot τ ih =>
       intro h
-      simp only [Value.sanitize, Value.WellFormedL.bot_iff] at h ⊢
+      simp only [Ty.sanitize, Ty.WellFormedL.bot_iff] at h ⊢
       exact ih h
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      rw [Value.WellFormedL.ifThenElse_iff] at h
-      simp only [Value.sanitize, Value.WellFormedL.ifThenElse_iff]
+      rw [Ty.WellFormedL.ifThenElse_iff] at h
+      simp only [Ty.sanitize, Ty.WellFormedL.ifThenElse_iff]
       exact ⟨Compat.sanitize_nil hD h.1, ih₀ h.2.1, ih₁ h.2.2⟩
   | adt T αs τs ih =>
       intro h
-      rw [Value.WellFormedL.adt_iff] at h
-      simp only [Value.sanitize]
-      rw [Value.WellFormedL.adt_iff]
+      rw [Ty.WellFormedL.adt_iff] at h
+      simp only [Ty.sanitize]
+      rw [Ty.WellFormedL.adt_iff]
       refine ⟨by simpa only [List.length_map] using h.1, ?_⟩
       simp only [List.mem_map]
       rintro _ ⟨τ, hτ, rfl⟩
       exact ih τ hτ (h.2 τ hτ)
   | cons T m τs υs ihτ ihυ =>
       intro h
-      rw [Value.WellFormedL.cons_iff] at h
+      rw [Ty.WellFormedL.cons_iff] at h
       obtain ⟨hτs, ⟨T_d, hd, hlenτ, hm, hlen, hcomp⟩, hυs⟩ := h
-      simp only [Value.sanitize]
+      simp only [Ty.sanitize]
       have hf := TypeDecl.sanitize_fieldTypes hD hd m
-        (List.replicate T_d.lifetimes.length none) τs (T_d.emptyExistsArgs m)
-      rw [Value.WellFormedL.cons_iff]
+        (List.replicate T_d.lifetimes.length none) τs
+      rw [Ty.WellFormedL.cons_iff]
       refine ⟨?_, ⟨T_d, hd, by simpa using hlenτ, hm, ?_, ?_⟩, ?_⟩
       · simp only [List.mem_map]
         rintro _ ⟨τ, hτ, rfl⟩
         exact ihτ τ hτ (hτs τ hτ)
       · rw [← hf]; simpa using hlen
       · intro k hk hk'
-        have hk₀ : k < (T_d.fieldTypes m (List.replicate T_d.lifetimes.length none) τs
-            (T_d.emptyExistsArgs m)).length := by
+        have hk₀ : k < (T_d.fieldTypes m (List.replicate T_d.lifetimes.length none) τs).length := by
           rw [← hf] at hk; simpa using hk
         simp only [← hf, List.getElem_map]
         exact Compat.sanitize_nil hD (hcomp k hk₀ (by simpa using hk'))
@@ -790,32 +788,32 @@ theorem Value.WellFormedL.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         exact ihυ υ hυ (hυs υ hυ)
   | fnPtr n C τs τ _ _ ihopen =>
       intro h
-      rw [Value.WellFormedL.fnPtr_iff] at h
+      rw [Ty.WellFormedL.fnPtr_iff] at h
       obtain ⟨βs, hlen, hC, hτs, hτ⟩ := h
       have hlen' : (βs.map some).length = n := by simp [hlen]
-      simp only [Value.sanitize]
-      rw [Value.WellFormedL.fnPtr_iff]
+      simp only [Ty.sanitize]
+      rw [Ty.WellFormedL.fnPtr_iff]
       refine ⟨βs, hlen, by rw [LftVarConstraint.openBody_sanitize_of_closed hlen' hC]; exact hC,
         ?_, ?_⟩
       · simp only [List.mem_map]
         rintro _ ⟨τ', hτ', rfl⟩
-        rw [← Value.sanitize_openBody hlen']
+        rw [← Ty.sanitize_openBody hlen']
         exact (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')
-      · rw [← Value.sanitize_openBody hlen']
+      · rw [← Ty.sanitize_openBody hlen']
         exact (ihopen 0 (βs.map some)).2 hτ
 
 /-- A closed value is compatible with its sanitized form, which is itself.
     (For a value with a dangling bound lifetime this fails: the rules of `Compat`
     only relate free lifetimes, `Compat-Refl` aside.) -/
-theorem Value.compat_sanitize {D : DeclCtx} {τ : Value} (hc : τ.Closed) (A : List Nat) :
+theorem Ty.compat_sanitize {D : DeclCtx} {τ : Ty} (hc : τ.Closed) (A : List Nat) :
     Compat D τ (τ.sanitize A) := by
-  rw [Value.sanitize_of_LC τ A (Value.closedIn_of_closed hc A)]
-  exact .refl rfl
+  rw [Ty.sanitize_of_LC τ A (Ty.closedIn_of_closed hc A)]
+  exact .refl
 
 /-- A closed value is layout-equivalent to its sanitized form, which is itself. -/
-theorem Value.layoutEquivalent_sanitize {D : DeclCtx} (τ : Value) (A : List Nat)
-    (hc : τ.Closed) : Value.LayoutEquivalent D τ (τ.sanitize A) := by
-  rw [Value.sanitize_of_LC τ A (Value.closedIn_of_closed hc A)]
+theorem Ty.layoutEquivalent_sanitize {D : DeclCtx} (τ : Ty) (A : List Nat)
+    (hc : τ.Closed) : Ty.LayoutEquivalent D τ (τ.sanitize A) := by
+  rw [Ty.sanitize_of_LC τ A (Ty.closedIn_of_closed hc A)]
   exact .refl rfl
 
 /-! ### Contexts -/
@@ -844,59 +842,58 @@ theorem LftVarConstraint.lifetimes_sanitize (A : List Nat) (C : List LftVarConst
     LftVar.freeLifetimes_sanitize]
 
 /-- Sanitizing does not change the free lifetimes of a value. -/
-theorem Value.allLifetimes_sanitize (τ : Value) :
-    ∀ A, (τ.sanitize A).allLifetimes = τ.allLifetimes := by
-  have hlist : ∀ (τs : List Value) (A : List Nat),
-      (∀ τ ∈ τs, (τ.sanitize A).allLifetimes = τ.allLifetimes) →
-      (τs.map (Value.sanitize A)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ =
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+theorem Ty.lifetimes_sanitize (τ : Ty) :
+    ∀ A, (τ.sanitize A).lifetimes = τ.lifetimes := by
+  have hlist : ∀ (τs : List Ty) (A : List Nat),
+      (∀ τ ∈ τs, (τ.sanitize A).lifetimes = τ.lifetimes) →
+      (τs.map (Ty.sanitize A)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ =
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs A ih
     rw [List.foldl_map]
     exact List.foldl_ext _ _ _ (fun acc τ hτ => by rw [ih τ hτ])
-  induction τ using Value.induct with
-  | lit => intro A; simp only [Value.sanitize]
-  | var => intro A; simp only [Value.sanitize]
-  | symbolic => intro A; simp only [Value.sanitize]
+  induction τ using Ty.induct with
+  | lit => intro A; simp only [Ty.sanitize]
+  | var => intro A; simp only [Ty.sanitize]
+  | symbolic => intro A; simp only [Ty.sanitize]
   | tuple vs ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, hlist vs A (fun v hv => ih v hv A)]
+      intro A; simp only [Ty.sanitize, Ty.lifetimes, hlist vs A (fun v hv => ih v hv A)]
   | mutBorrow α p q ihp ihq =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, ihp A, ihq A, LftVar.freeLifetimes_sanitize]
+      simp only [Ty.sanitize, Ty.lifetimes, ihp A, ihq A, LftVar.freeLifetimes_sanitize]
   | shrBorrow α v ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, ih A, LftVar.freeLifetimes_sanitize]
+      intro A; simp only [Ty.sanitize, Ty.lifetimes, ih A, LftVar.freeLifetimes_sanitize]
   | mutLoan α v ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, ih A, LftVar.freeLifetimes_sanitize]
+      intro A; simp only [Ty.sanitize, Ty.lifetimes, ih A, LftVar.freeLifetimes_sanitize]
   | shrLoan α v ih =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, ih A, LftVar.freeLifetimes_sanitize]
+      intro A; simp only [Ty.sanitize, Ty.lifetimes, ih A, LftVar.freeLifetimes_sanitize]
   | resBorrow α p β f ihp ihf =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, ihp A, ihf A, LftVar.freeLifetimes_sanitize]
+      simp only [Ty.sanitize, Ty.lifetimes, ihp A, ihf A, LftVar.freeLifetimes_sanitize]
   | resLoan α p q β f ihp ihq ihf =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, ihp A, ihq A, ihf A,
+      simp only [Ty.sanitize, Ty.lifetimes, ihp A, ihq A, ihf A,
         LftVar.freeLifetimes_sanitize]
-  | box v ih => intro A; simp only [Value.sanitize, Value.allLifetimes, ih A]
+  | box v ih => intro A; simp only [Ty.sanitize, Ty.lifetimes, ih A]
   | adt T αs vs ih =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, hlist vs A (fun v hv => ih v hv A),
+      simp only [Ty.sanitize, Ty.lifetimes, hlist vs A (fun v hv => ih v hv A),
         List.flatMap_map, LftVar.toFree?_sanitize]
-  | cons T n ts vs iht ihv =>
+  | cons T n ts vs _ ihv =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes, hlist ts A (fun v hv => iht v hv A),
-        hlist vs A (fun v hv => ihv v hv A)]
-  | bot v ih => intro A; simp only [Value.sanitize, Value.allLifetimes, ih A]
+      simp only [Ty.sanitize, Ty.lifetimes, hlist vs A (fun v hv => ihv v hv A)]
+  | bot v _ => intro A; simp only [Ty.sanitize, Ty.lifetimes]
   | fnPtr n C τs τ ihs ih =>
       intro A
-      simp only [Value.sanitize, Value.allLifetimes,
+      simp only [Ty.sanitize, Ty.lifetimes,
         hlist τs (n :: A) (fun v hv => ihs v hv (n :: A)), ih (n :: A),
         LftVarConstraint.lifetimes_sanitize]
   | ifThenElse s a b iha ihb =>
-      intro A; simp only [Value.sanitize, Value.allLifetimes, iha A, ihb A]
+      intro A; simp only [Ty.sanitize, Ty.lifetimes, iha A, ihb A]
 
 /-! ### Sanitizing preserves subtyping -/
 
 /-- Compatibility survives sanitizing both sides. -/
-theorem Compat.sanitize {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
+theorem Compat.sanitize {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
     (h : Compat D τ τ') :
     Compat D (τ.sanitize []) (τ'.sanitize []) :=
   Compat.sanitize_nil hD h

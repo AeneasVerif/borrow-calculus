@@ -69,37 +69,37 @@ end HiddenCollapse
 open HiddenCollapse
 
 /-- Renaming symbols does not change the non-layout lifetimes of a value. -/
-theorem BC.Value.lifetimes_substSymbols (σ : SymbolId → SymbolId) (v : BC.Value) :
-    (v.substSymbols σ).lifetimes = v.lifetimes := by
-  have hlist : ∀ τs : List BC.Value,
-      (∀ τ ∈ τs, (τ.substSymbols σ).lifetimes = τ.lifetimes) →
-      (τs.map (BC.Value.substSymbols σ)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ =
+theorem BC.Ty.lifetimes_substSymbols (σ : SymbolicId → SymbolicId) (v : BC.Ty) :
+    (v.substSymbolicIds σ).lifetimes = v.lifetimes := by
+  have hlist : ∀ τs : List BC.Ty,
+      (∀ τ ∈ τs, (τ.substSymbolicIds σ).lifetimes = τ.lifetimes) →
+      (τs.map (BC.Ty.substSymbolicIds σ)).foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ =
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := by
     intro τs ih
     rw [List.foldl_map]
     exact List.foldl_ext _ _ _ (fun acc τ hτ => by rw [ih τ hτ])
-  induction v using BC.Value.induct with
-  | lit => simp only [BC.Value.substSymbols]
-  | var => simp only [BC.Value.substSymbols]
-  | tuple vs ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, hlist vs ih]
-  | mutBorrow α p c ihp ihc => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ihp, ihc]
-  | shrBorrow α v ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
-  | mutLoan α v ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
-  | shrLoan α v ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
+  induction v using BC.Ty.induct with
+  | lit => simp only [BC.Ty.substSymbolicIds]
+  | var => simp only [BC.Ty.substSymbolicIds]
+  | tuple vs ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, hlist vs ih]
+  | mutBorrow α p c ihp ihc => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihc]
+  | shrBorrow α v ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
+  | mutLoan α v ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
+  | shrLoan α v ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
   | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.substSymbols, BC.Value.lifetimes, ihp, ihf]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihf]
   | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.substSymbols, BC.Value.lifetimes, ihp, ihc, ihf]
-  | box v ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, ih]
-  | adt T αs vs ih => simp only [BC.Value.substSymbols, BC.Value.lifetimes, hlist vs ih]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihc, ihf]
+  | box v ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
+  | adt T αs vs ih => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, hlist vs ih]
   | cons T n ts vs iht ihv =>
-      simp only [BC.Value.substSymbols, BC.Value.lifetimes, hlist vs ihv]
-  | bot v _ => simp only [BC.Value.substSymbols, BC.Value.lifetimes]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, hlist vs ihv]
+  | bot v _ => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes]
   | fnPtr n C τs τ ihs ih =>
-      simp only [BC.Value.substSymbols, BC.Value.lifetimes, hlist τs ihs, ih]
-  | symbolic s l => simp only [BC.Value.substSymbols, BC.Value.lifetimes]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, hlist τs ihs, ih]
+  | symbolic s l => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes]
   | ifThenElse s a b iha ihb =>
-      simp only [BC.Value.substSymbols, BC.Value.lifetimes, iha, ihb]
+      simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, iha, ihb]
 
 open Classical in
 /-- The kept anchor of `η` in `Γ^Ω`, or `η` itself. -/
@@ -158,11 +158,11 @@ theorem Env.hctx_collapse_lftMorph {Γ Ξ' : BC.LftCtx} {Ω : Env} (ρ : Lifetim
       exact .assum (hc k hk)
     · simp only [Option.map_some]
       rw [hedge k (Env.mem_hctxAnchors.mpr ⟨hk, hs⟩)]
-      exact .refl rfl
+      exact .reflOld rfl
   · have hxΓ : x ∉ Γ.live := fun h => hx (Finset.mem_union_left _ h)
     have hxH : x ∉ Ω.hidden := fun h => hx (Finset.mem_union_right _ (List.mem_toFinset.mpr h))
     simp only [Option.map_some, hfix x hxH]
-    exact .mem (hl x hxΓ hxH)
+    exact .dead rfl (hl x hxΓ hxH)
   · refine ⟨Ω.hidden.toFinset ∪ Ω.hidden.toFinset.image ρ, fun x hx => ⟨?_, ?_⟩⟩
     · have hxH : x ∉ Ω.hidden := fun h => hx (Finset.mem_union_left _ (List.mem_toFinset.mpr h))
       simp only [Option.map_some, hfix x hxH]
@@ -180,12 +180,12 @@ theorem Env.hctx_collapse_lftMorph {Γ Ξ' : BC.LftCtx} {Ω : Env} (ρ : Lifetim
     whose hidden non-layout lifetimes lie in `γ⃗` holds in `Γ ∪ {γ⃗, ∅}`, when `γ⃗` is hidden and no
     kept anchor pair enters it: collapse onto the anchor roots (`BC.SubtypeM.collapse`), which
     fixes `γ⃗` and the endpoints' non-layout lifetimes, then undo the collapse on the layout
-    annotations (`BC.Value.layoutEquivalent_substLifetimes_agree`). -/
+    annotations (`BC.Ty.layoutEquivalent_substLifetimes_agree`). -/
 theorem BC.Subtype.hctx_reflect_extend {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {γs : List Lifetime} (hD : D.WellFormed) (hnd : Ω.hidden.Nodup)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hγh : ∀ a ∈ γs, a ∈ Ω.hidden)
     (hγ : ∀ c ∈ Env.hctxAnchors Γ Ω, c.longer ∉ γs)
-    {τ₀ τ₁ : BC.Value}
+    {τ₀ τ₁ : BC.Ty}
     (h₀ : ∀ x ∈ τ₀.lifetimes, x ∈ Ω.hidden → x ∈ γs)
     (h₁ : ∀ x ∈ τ₁.lifetimes, x ∈ Ω.hidden → x ∈ γs)
     (hw₀ : τ₀.WellFormed D Δ) (hw₁ : τ₁.WellFormed D Δ)
@@ -215,11 +215,11 @@ theorem BC.Subtype.hctx_reflect_extend {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
     by_cases hH : a ∈ Ω.hidden
     · exact hfixγ a (h₁ a ha hH)
     · exact hfix a hH
-  have hL₀ := BC.Value.layoutEquivalent_substLifetimes_agree hD (τ₀.size + 1) τ₀
+  have hL₀ := BC.Ty.layoutEquivalent_substLifetimes_agree hD (τ₀.size + 1) τ₀
     (Nat.lt_succ_self _) hw₀.toLayout ρ id hfix₀
-  have hL₁ := BC.Value.layoutEquivalent_substLifetimes_agree hD (τ₁.size + 1) τ₁
+  have hL₁ := BC.Ty.layoutEquivalent_substLifetimes_agree hD (τ₁.size + 1) τ₁
     (Nat.lt_succ_self _) hw₁.toLayout ρ id hfix₁
-  rw [BC.Value.substLifetimes_id] at hL₀ hL₁
+  rw [BC.Ty.substLifetimes_id] at hL₀ hL₁
   have hρw₀ := hw₀.substLifetimes ρ
   have hρw₁ := hw₁.substLifetimes ρ
   have hc := h.collapse hm
@@ -228,7 +228,7 @@ theorem BC.Subtype.hctx_reflect_extend {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
     hρw₀.toL hw₀.toL).2
   have h₁' := (hL₁.subtypeRecCS hD .regular Δ (Γ.extend γs []) ∅ hρw₁.closed hw₁.closed
     hρw₁.toL hw₁.toL).1
-  exact BC.SubtypeM.transRule h₀' (BC.SubtypeM.transRule hc h₁')
+  exact BC.SubtypeM.trans h₀' (BC.SubtypeM.trans hc h₁')
 
 end BorrowCheck.LLBCA
 

@@ -73,8 +73,8 @@ theorem Env.anchors_dropDeadHidden (Ω : Env) : Ω.dropDeadHidden.anchors = Ω.a
 theorem Env.outerProt_persist {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
-    (hfr : Γ.frozen ⊆ (Γ.killSet Alpha).live)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
+    (hfr : Γ.frozen ⊆ (Γ.kill Alpha).live)
     (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Env.frz Γ Ω₀ ⊆ Env.frz Γ Ω_w := by
   have h₁ : Env.frz Γ Ω₀ ⊆ Env.frz Γ Ω_b :=
@@ -94,12 +94,12 @@ theorem Env.outerProt_persist {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx
 theorem Env.outerProt_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
     (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Env.frz Γ Ω₀ ⊆ Env.prot (Γ.endLifetimes Alpha) Ω_w := by
-  have hfr : Γ.frozen ⊆ (Γ.killSet Alpha).live := by
+  have hfr : Γ.frozen ⊆ (Γ.kill Alpha).live := by
     rw [← hno.killSet_frozen]
-    exact (Γ.killSet Alpha).frozenLive
+    exact (Γ.kill Alpha).frozenLive
   exact (Env.outerProt_persist hbatch hsteps hend hfr hwa).trans (Env.reach_mono hfr)
 
 /-- **Protection at the phase entry, in the killed context, is protection at the End exit**: the
@@ -108,16 +108,16 @@ theorem Env.outerProt_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
 theorem Env.prot_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) :
-    Env.prot (Γ.killSet Alpha) Ω₀ ⊆ Env.prot (Γ.endLifetimes Alpha) Ω.dropDeadHidden := by
-  have h₁ : Env.prot (Γ.killSet Alpha) Ω₀ ⊆ Env.prot (Γ.killSet Alpha) Ω_b :=
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) :
+    Env.prot (Γ.kill Alpha) Ω₀ ⊆ Env.prot (Γ.endLifetimes Alpha) Ω.dropDeadHidden := by
+  have h₁ : Env.prot (Γ.kill Alpha) Ω₀ ⊆ Env.prot (Γ.kill Alpha) Ω_b :=
     Env.prot_mono_of_anchors subset_rfl fun p hp =>
       ((ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hbatch).anchors_iff p).mpr hp
-  have h₂ : Env.prot (Γ.killSet Alpha) Ω_b ⊆ Env.prot (Γ.killSet Alpha) Ω_f :=
+  have h₂ : Env.prot (Γ.kill Alpha) Ω_b ⊆ Env.prot (Γ.kill Alpha) Ω_f :=
     Env.prot_mono_of_anchors subset_rfl fun p hp => (hsteps.toReorgEnd.anchors_iff p).mpr hp
-  have h₃ : Env.prot (Γ.killSet Alpha) Ω_f ⊆ Env.prot (Γ.killSet Alpha) Ω :=
+  have h₃ : Env.prot (Γ.kill Alpha) Ω_f ⊆ Env.prot (Γ.kill Alpha) Ω :=
     hend.reach_subset subset_rfl
-  have h₄ : Env.prot (Γ.killSet Alpha) Ω ⊆ Env.prot (Γ.endLifetimes Alpha) Ω.dropDeadHidden :=
+  have h₄ : Env.prot (Γ.kill Alpha) Ω ⊆ Env.prot (Γ.endLifetimes Alpha) Ω.dropDeadHidden :=
     Env.prot_mono_of_anchors subset_rfl fun p hp => by
       rw [Env.anchors_dropDeadHidden]
       exact hp
@@ -132,7 +132,7 @@ theorem Env.prot_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     type for the returned ones. -/
 def Env.VisibleHiddenProt (K : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (x : String) (root : Value) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     (BC.Binder.named x, root) ∈ Ω.curFrame.bindings → root.VisibleAlong P →
     Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ Ω.hidden →
     α₀ ∈ Env.prot K Ω
@@ -142,11 +142,11 @@ def Env.VisibleHiddenProt (K : BC.LftCtx) (Ω : Env) : Prop :=
     with a hidden initial lifetime stays protected at the End exit. -/
 theorem Env.VisibleHiddenProt.prot_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env}
-    (hR1' : Env.VisibleHiddenProt (Γ.killSet Alpha) Ω₀)
+    (hR1' : Env.VisibleHiddenProt (Γ.kill Alpha) Ω₀)
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
     {x : String} {v : Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hv : (BC.Binder.named x, v) ∈ Ω₀.curFrame.bindings) (hva : v.VisibleAlong P)
     (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hα₀ : α₀ ∈ Ω.dropDeadHidden.hidden) :
     α₀ ∈ Env.prot (Γ.endLifetimes Alpha) Ω.dropDeadHidden := by
@@ -239,7 +239,7 @@ theorem Env.HiddenPinned2Pending.writeBlocker {Γ : BC.LftCtx} {Ω Ω' : Env} {�
     pinnable for its hidden initial lifetime has it unprotected (the live half of
     `Env.HiddenPinned2Pending` in the outer frames). -/
 def Env.OuterLivePending (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  ∀ (π : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → Ω.PinnablePath α₀ π → α₀ ∈ Ω.hidden →
       α₀ ∉ Env.prot Γ Ω → ¬ Ω.OutsideCurFrame π
 
@@ -421,7 +421,7 @@ theorem end_pins_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
 /-- The outer live borrows are protected: every unpinned live mutable borrow of an outer frame at a
     pin path of a named binding with a hidden initial lifetime has it protected. -/
 def Env.OuterLivePinned (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → root.PinAlong π.projs →
     Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden → α₀ ∈ Env.prot Γ Ω
@@ -463,7 +463,7 @@ theorem Env.HiddenPinned2Pending.of_outer {Γ : BC.LftCtx} {Ω : Env}
     callee give-back into an outer loan, or one that was blocked or in the current frame at the
     phase entry. -/
 def Env.OuterLiveArrivalsPinned (Γ₀ Γ : BC.LftCtx) (Ω₀ Ω : Env) : Prop :=
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → root.PinAlong π.projs →
     Ω.OutsideCurFrame π → α₀ ∈ Ω.hidden → α₀ ∉ Env.frz Γ₀ Ω₀ → α₀ ∈ Env.prot Γ Ω

@@ -58,7 +58,7 @@ theorem Env.OtherBindingStep.insideFoldedHidingChain {Γ : LftCtx} {Ω Ω' : Env
 theorem Env.DeadFormsOuter.of_otherBinding {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {i : Nat} (hd : Env.DeadFormsOuter D Δ Γ Ω)
     (h : Env.OtherBindingStep Γ Ω Ω' i)
-    (hi : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hi : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       ¬ EnvRead Ω' ⟨i, P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     Env.DeadFormsOuter D Δ Γ Ω' := by
   intro π_b ℓ α₀ τ_p_0 τ_p w hr hfold ho
@@ -76,7 +76,7 @@ theorem Env.DeadFormsOuter.of_otherBinding {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 theorem Env.PinnedDeadForms.of_otherBinding {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {i : Nat} (hd : Env.PinnedDeadForms D Δ Γ Ω)
     (h : Env.OtherBindingStep Γ Ω Ω' i)
-    (hi : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hi : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       ¬ EnvRead Ω' ⟨i, P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     Env.PinnedDeadForms D Δ Γ Ω' := by
   intro π_b ℓ α₀ τ_p_0 τ_p w hr hent hα hfold

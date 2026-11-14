@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ForgetInversion
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -130,7 +131,7 @@ theorem BC.LftSet.cover_ite_insert {Γ : LftCtx} {Α Α' : BC.LftSet} {inside vi
   by_cases hvt : vis = true
   · rw [if_pos hvt] at hb ⊢
     rcases Finset.mem_insert.mp hb with rfl | hbΑ
-    · exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩)
+    · exact Or.inr (Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.reflOld rfl⟩)
     · exact BC.LftSet.allowed_insert (hΑ b hbΑ)
   · rw [if_neg hvt] at hb ⊢
     exact hΑ b hb
@@ -206,7 +207,7 @@ end
 theorem Value.FoldsOk.mono_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {inside : Bool} {v : Value} (h : v.FoldsOk D Δ Γ Α inside)
     (hsub : Α ⊆ Α') (hl : v.HiddenLive Γ) : v.FoldsOk D Δ Γ Α' inside :=
-  h.change_alpha (fun β hβ => Or.inr (Or.inr ⟨β, hsub hβ, BC.LftLe.refl rfl⟩)) hl
+  h.change_alpha (fun β hβ => Or.inr (Or.inr ⟨β, hsub hβ, BC.LftLe.reflOld rfl⟩)) hl
 
 /-- A forgettable value meets `Value.FoldsOk` at the same context, index and position. -/
 theorem Forgettable.foldsOk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
@@ -331,8 +332,8 @@ theorem Value.FoldsKept.apply_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γe : 
     its wrapper is rebuilt at the dead current lifetime. -/
 private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {v : Value} {τ : BC.Ty} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hv : v = .mutLoan false ℓ α₀ α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
@@ -345,8 +346,8 @@ private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The analogous reconstruction for a hidden cyclic mutable loan. -/
 private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {ℓ : LoanId}
-    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {v : Value} {τ : BC.Ty} {ℓ : LoanId}
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hv : v = .cyclicMutLoan false ℓ Α_c α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
@@ -361,7 +362,7 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
     BC's forgettability of a folded value only speaks of its header. -/
 theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
@@ -466,7 +467,7 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
               have hbaseForget : BC.Forgettable D Δ.toBC Γ Α false τ_f :=
                 (hwf.2.2.2.1.baseToLatest).forgettable_left hinner
               have hkillForget :
-                  BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
+                  BC.Forgettable D Δ.toBC (Γ.killOpt (some α₀)) Α false inner.toBC :=
                 hwf.2.2.1.forgettable_leftRecCS
                   (hbaseForget.mono (BC.Ctx.Le.kill_self Γ (some α₀)))
               have hcurrentForget :=
@@ -562,7 +563,8 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
           obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hc, hnc, hlen, hcomp, htype, hvsW, -⟩ :=
             hwf
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
-            simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hlen
+            simpa only [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.types,
+              List.length_map] using hlen
           have hvs : Values.AllValidLifetimes Γv vs := by
             cases αs with
             | none => exact hval.2
@@ -605,7 +607,7 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
                    of the folded type covers. -/
                 have hηs : ∀ η ∈ ηs, η ∈ Γ.live := fun η hη => hHL η (List.mem_append_left _ hη)
                 have hΓh := BC.LftCtx.extend_anchor_eq_of_live (ζ := ζ) hηs hdead
-                have hkill : Γ.kill ζ = Γ := BC.LftCtx.kill_eq_of_dead hdead
+                have hkill : Γ.killOpt ζ = Γ := BC.LftCtx.kill_eq_of_dead hdead
                 have hfo : Values.FoldsOk D Δ Γ Α inside vs := by
                   have h := hanc.2
                   rwa [hΓh] at h
@@ -632,7 +634,7 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- `transportForgettableBackwardFolds` for a value whose fold anchors are dead. -/
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value}
+    {v : Value} {τ : BC.Ty}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
@@ -647,7 +649,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The content of a pinned mutable borrow is forgettable (Forgettable-PinnedMutableBorrow). -/
 theorem Forgettable.pinnedMutBorrow_content {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
-    {τ_p_0 τ_p τ_c : BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c : BC.Ty} {v : Value}
     (h : Forgettable D Δ K Α inside (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v)) :
     Forgettable D Δ K ∅ true v := by
   generalize hy : Value.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v = y at h
@@ -661,7 +663,7 @@ theorem Forgettable.pinnedMutBorrow_content {D : BC.DeclCtx} {Δ : TyVarCtx} {K 
 /-- The content of a cyclic mutable borrow is forgettable (Forgettable-CyclicMutableBorrow). -/
 theorem Forgettable.cyclicMutBorrow_content {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (h : Forgettable D Δ K Α inside (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
     Forgettable D Δ K ∅ true v := by
   generalize hy : Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v = y at h

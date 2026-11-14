@@ -29,7 +29,7 @@ variable {D : BC.DeclCtx}
 /-- **Lemma (D)**, for any value: a value typed against a BC-forgettable bound is LLBCα
     forgettable, under `HiddenLive` and `AnchorsDead`. -/
 theorem Value.forgettable_of_bound {Δ : TyVarCtx} {Γ Γv : BC.LftCtx} {Α : BC.LftSet}
-    {inside ad : Bool} {v : Value} {σ : BC.Value} (hD : D.WellFormed)
+    {inside ad : Bool} {v : Value} {σ : BC.Ty} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α ad) (hval : v.AllValidLifetimes Γv)
     (hty : HasType D Δ Γ Α v σ) (hf : BC.Forgettable D Δ.toBC Γ Α inside σ)
     (hHL : v.HiddenLive Γ) (hanc : v.AnchorsDead Γ) :
@@ -40,13 +40,13 @@ theorem Value.forgettable_of_bound {Δ : TyVarCtx} {Γ Γv : BC.LftCtx} {Α : BC
     BC-forgettable bound has its kill-step at its view, unless the read crosses a `var` payload or
     an anchored fold. -/
 theorem Value.killStep_of_forgettableBound {Δ : TyVarCtx} {Γ Γv : BC.LftCtx} {Α : BC.LftSet}
-    {inside ad : Bool} {v : Value} {σ : BC.Value} (hD : D.WellFormed)
+    {inside ad : Bool} {v : Value} {σ : BC.Ty} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α ad) (hval : v.AllValidLifetimes Γv)
     (hty : HasType D Δ Γ Α v σ) (hf : BC.Forgettable D Δ.toBC Γ Α inside σ)
     (hHL : v.HiddenLive Γ) (hanc : v.AnchorsDead Γ)
-    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ (Γ.kill α) ∅ w τ_p ∨
+    HasType D Δ (Γ.killOpt α) ∅ w τ_p ∨
       ∃ (Q : PathElems) (e : PathElem) (R' : PathElems) (y d : Value),
         R = Q ++ e :: R' ∧ Read v Q y ∧ y.childAt e = some d ∧
         Read d R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧

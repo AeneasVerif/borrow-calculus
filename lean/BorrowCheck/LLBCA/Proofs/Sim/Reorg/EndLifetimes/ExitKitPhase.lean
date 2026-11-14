@@ -25,7 +25,7 @@ namespace BorrowCheck.LLBCA
 /-- **A WRAP keeps the End-exit kit but its outer half**: the wrapped value keeps its hidden
     lifetimes, fold anchors and pinned contents below the `⊥`, and a `⊥` is no fold. -/
 theorem Env.ExitKitRest.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Env.ExitKitRest D Δ Γ Ω) {π : Path} {c : Value} {τ_b : BC.Value}
+    {Ω Ω' : Env} (h : Env.ExitKitRest D Δ Γ Ω) {π : Path} {c : Value} {τ_b : BC.Ty}
     (hr : EnvRead Ω π c) (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') :
     Env.ExitKitRest D Δ Γ Ω' := by
   have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
@@ -66,7 +66,7 @@ theorem Env.ExitKitRest.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     untouched). -/
 theorem Value.dropDeadHidden_eq_pinned :
     ∀ (v : Value) {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
-      {τ_p_0 τ_p τ_c : BC.Value} {c : Value},
+      {τ_p_0 τ_p τ_c : BC.Ty} {c : Value},
       v.dropDeadHidden = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c c →
       ∃ Q : PathElems, Read v Q (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c c)
   | .pinnedMutBorrow _ _ _ _ _ _ _, _, _, _, _, _, _, _, h => by
@@ -83,7 +83,7 @@ theorem Value.dropDeadHidden_eq_pinned :
   | .var _ _, _, _, _, _, _, _, _, h | .tuple _, _, _, _, _, _, _, _, h
   | .mutLoan _ _ _ _ _ _, _, _, _, _, _, _, _, h
   | .mutBorrow _ _ _ _ _ _, _, _, _, _, _, _, _, h
-  | .deadMutBorrow _ _ _ _ _, _, _, _, _, _, _, _, h
+  | .deadMutBorrow _ _ _ _ _ _, _, _, _, _, _, _, _, h
   | .cyclicMutLoan _ _ _ _ _ _, _, _, _, _, _, _, _, h
   | .cyclicMutBorrow _ _ _ _ _ _ _ _, _, _, _, _, _, _, _, h
   | .virtualMutLoan _ _ _ _ _, _, _, _, _, _, _, _, h
@@ -91,7 +91,7 @@ theorem Value.dropDeadHidden_eq_pinned :
   | .shrLoan false _ (some _) _, _, _, _, _, _, _, _, h
   | .shrLoan true _ _ _, _, _, _, _, _, _, _, h
   | .shrBorrow _ _ _ _ _, _, _, _, _, _, _, _, h
-  | .deadShrBorrow _ _ _, _, _, _, _, _, _, _, h
+  | .deadShrBorrow _ _ _ _, _, _, _, _, _, _, _, h
   | .box _, _, _, _, _, _, _, _, h | .adt _ _ _ _ _ _ _ _ _, _, _, _, _, _, _, _, h
   | .bot none _, _, _, _, _, _, _, _, h | .bot (some _) _, _, _, _, _, _, _, _, h
   | .ifThenElse .., _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
@@ -100,7 +100,7 @@ theorem Value.dropDeadHidden_eq_pinned :
     data, up to a stack of erased hidden shared loans. -/
 theorem Value.dropDeadHidden_eq_adt :
     ∀ (v : Value) {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader}
-      {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool},
       v.dropDeadHidden = .adt T n cons hdr τs vs ηs ζ φ →
       ∃ (Q : PathElems) (vs₀ : List Value), Read v Q (.adt T n cons hdr τs vs₀ ηs ζ φ)
@@ -121,7 +121,7 @@ theorem Value.dropDeadHidden_eq_adt :
   | .mutLoan _ _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
   | .mutBorrow _ _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
   | .pinnedMutBorrow _ _ _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
-  | .deadMutBorrow _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
+  | .deadMutBorrow _ _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
   | .cyclicMutLoan _ _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
   | .cyclicMutBorrow _ _ _ _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
   | .virtualMutLoan _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
@@ -129,7 +129,7 @@ theorem Value.dropDeadHidden_eq_adt :
   | .shrLoan false _ (some _) _, _, _, _, _, _, _, _, _, _, h
   | .shrLoan true _ _ _, _, _, _, _, _, _, _, _, _, h
   | .shrBorrow _ _ _ _ _, _, _, _, _, _, _, _, _, _, h
-  | .deadShrBorrow _ _ _, _, _, _, _, _, _, _, _, _, h
+  | .deadShrBorrow _ _ _ _, _, _, _, _, _, _, _, _, _, h
   | .box _, _, _, _, _, _, _, _, _, _, h
   | .bot none _, _, _, _, _, _, _, _, _, _, h | .bot (some _) _, _, _, _, _, _, _, _, _, _, h
   | .ifThenElse .., _, _, _, _, _, _, _, _, _, h => by simp [Value.dropDeadHidden] at h
@@ -184,16 +184,16 @@ open Classical in
     (`Env.PmbAnchorsHidden.endLifetimes`). -/
 theorem Env.PmbAnchorsHidden.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} (h : Env.PmbAnchorsHidden Γ Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) :
-    Env.PmbAnchorsHidden (Γ.killSet Alpha) Ω := by
-  have hk : Env.PmbAnchorsHidden (Γ.killSet Alpha) Ω₀ := h.mono fun x hx => by
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) :
+    Env.PmbAnchorsHidden (Γ.kill Alpha) Ω := by
+  have hk : Env.PmbAnchorsHidden (Γ.kill Alpha) Ω₀ := h.mono fun x hx => by
     rw [Env.hctx_live] at hx ⊢
     rcases Finset.mem_union.mp hx with hx | hx
     · exact Finset.mem_union_left _ (Finset.mem_filter.mp hx).1
     · exact Finset.mem_union_right _ hx
-  have hb : Env.PmbAnchorsHidden (Γ.killSet Alpha) Ω_b := by
+  have hb : Env.PmbAnchorsHidden (Γ.kill Alpha) Ω_b := by
     clear hsteps hend
     induction hbatch with
     | refl => exact hk
@@ -203,9 +203,9 @@ theorem Env.PmbAnchorsHidden.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
             exact ih.envWrite_leaf hw hr (by simp [Value.folds]) (by intros; simp)
               (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
               (fun _ _ => trivial)
-  have hbK : Env.hctx (Γ.killSet Alpha) Ω_b = Env.hctx (Γ.killSet Alpha) Ω₀ :=
+  have hbK : Env.hctx (Γ.kill Alpha) Ω_b = Env.hctx (Γ.kill Alpha) Ω₀ :=
     ReorgEnd.hctx_eq (hbatch.reorgEnd (D := D) (Δ := Δ))
-  have hin : Env.PmbAnchorsHiddenIn (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_f := by
+  have hin : Env.PmbAnchorsHiddenIn (Env.hctx (Γ.kill Alpha) Ω₀) Ω_f := by
     have hb' := Env.pmbAnchorsHidden_iff_in.mp hb
     rw [hbK] at hb'
     clear hend
@@ -213,16 +213,16 @@ theorem Env.PmbAnchorsHidden.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     | refl => exact hb'
     | @tail s t _ hlast ih =>
         obtain ⟨-, -, hdir, Γ₀, A₀, Ωr, heq, hri⟩ := hlast
-        have hs : Env.PmbAnchorsHidden (Γ₀.killSet A₀) s :=
+        have hs : Env.PmbAnchorsHidden (Γ₀.kill A₀) s :=
           Env.pmbAnchorsHidden_iff_in.mpr (heq ▸ ih)
         have ht := Env.PmbAnchorsHidden.reorgEndStep (fun x => by rw [heq]) hri.hiddenWf hdir hs
-        have hK : Env.hctx (Γ₀.killSet A₀) t = Env.hctx (Γ₀.killSet A₀) s :=
+        have hK : Env.hctx (Γ₀.kill A₀) t = Env.hctx (Γ₀.kill A₀) s :=
           ReorgEnd.hctx_eq (Relation.ReflTransGen.single hdir)
         have := Env.pmbAnchorsHidden_iff_in.mp ht
         rwa [hK, ← heq] at this
-  have hfK : Env.hctx (Γ.killSet Alpha) Ω_f = Env.hctx (Γ.killSet Alpha) Ω₀ :=
+  have hfK : Env.hctx (Γ.kill Alpha) Ω_f = Env.hctx (Γ.kill Alpha) Ω₀ :=
     (ReorgEnd.hctx_eq hsteps.toReorgEnd).trans hbK
-  have hf : Env.PmbAnchorsHidden (Γ.killSet Alpha) Ω_f := by
+  have hf : Env.PmbAnchorsHidden (Γ.kill Alpha) Ω_f := by
     rw [Env.pmbAnchorsHidden_iff_in, hfK]
     exact hin
   exact Env.PmbAnchorsHidden.endLifetimes hf hend
@@ -237,9 +237,9 @@ theorem Env.PmbAnchorsHidden.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 theorem Env.ExitKit.endPhaseRest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) :
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) :
     Env.PhiFoldExists Ω := by
   have h₀ : Env.PhiFoldExists Ω₀ := hinv.phiFoldExists
   have hb : Env.PhiFoldExists Ω_b := h₀.reorgEnd (hbatch.reorgEnd (D := D) (Δ := Δ))
@@ -253,11 +253,11 @@ theorem Env.ExitKit.endPhaseRest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 theorem Env.ExitKitRest.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.killSet Alpha) Ω₀) Ω₀ Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.killSet Alpha) Ω₀) Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) :
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) :
     Env.ExitKitRest D Δ (Γ.endLifetimes Alpha) Ω.dropDeadHidden := by
-  have hpmb : Env.PmbAnchorsHidden (Γ.killSet Alpha) Ω :=
+  have hpmb : Env.PmbAnchorsHidden (Γ.kill Alpha) Ω :=
     Env.PmbAnchorsHidden.endPhase (show Env.PmbAnchorsHidden Γ Ω₀ from hinv.pmbAnchorsHidden)
       hbatch hsteps hend
   exact ⟨hpmb.dropDeadHidden,

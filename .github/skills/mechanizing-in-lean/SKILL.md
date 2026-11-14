@@ -41,6 +41,51 @@ inductive Compat (v₀ v₁ : Value) : Prop where
 
 This avoids dependent elimination issues in Lean 4 and makes case analysis simpler.
 
+### Uniform arguments are parameters
+
+An argument that every constructor uses uniformly (the same variable in every
+conclusion and in every recursive premise) is declared as a parameter of the
+inductive, not as an index:
+
+```lean
+inductive Copyable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop where ...
+```
+
+not `inductive Copyable (D : DeclCtx) : TyVarCtx → Value → Prop`. Only
+arguments that some constructor changes (e.g. the lifetime context of a rule
+that kills a lifetime in its premise) stay indices. Lean only accepts a leading
+run of arguments as parameters: a uniform argument that comes after an index
+(e.g. the result of `Read`) stays an index; do not reorder the arguments of a
+judgement to make it a parameter.
+
+### Finite sequences
+
+When a rule of the reference uses a finite sequence (`Ω_0, …, Ω_n`,
+`υ_0, …, υ_(n-1)`), mechanize it with a `List` (with length premises) or a
+`Vector`/`Vec` when the length is part of the rule, never with a total function
+`Nat → X`. When a function is the natural encoding (e.g. a continuation),
+prefer a partial function.
+
+### Index proofs by `grind`
+
+Proofs about indices (bounds of `xs[i]`, lengths) are discharged by `grind`
+(the default `get_elem_tactic` is `grind`, see `BC/Ty.lean`); avoid explicit
+index proofs such as `xs[i]'(by simp …; omega)`, in definitions and in proofs.
+The definitions are *not* shaped to make these `grind` calls succeed: the
+criterion for a definition is its closeness to the reference. Instead, annotate
+definitions and lemmas with `grind` attributes (e.g. `@[grind =]` on the
+definition whose length `grind` needs to see, `@[grind]` lemmas) so that the
+default `grind` goes through. Lemmas whose only purpose is to let the proof
+obligations of the definitions go through (index bounds, `by grind` fields of
+structures) may live in the definition layer, next to the definitions that
+need them (owner-approved exception to "Separate definitions from proofs").
+
+### Docstrings of constructors
+
+Every constructor of an inductive that mechanizes reference rules has a
+docstring that at least names the corresponding reference rule, e.g.
+`/-- End-Literal -/`.
+
 ## Separate definitions from proofs
 
 Except for the import-only `Proofs.lean` aggregator, files directly under
@@ -120,6 +165,30 @@ enough.
   premises, reorder the Lean ones too. Lean-only artefacts (equality premises
   for indices, `hlen`) go next to the premise they support.
 - Do not split, merge, or strengthen/weaken premises in only one of the two.
+  If Lean forces a split (e.g. a positivity restriction), say so in the
+  docstring of the constructor.
+- Do not add useless variable equalities (e.g. a premise `τ = τ_fn` with `τ`
+  in the conclusion): use `τ_fn` directly in the conclusion.
+- Index bounds, quantifiers and length equalities are explicit **in the
+  reference too**: if Lean needs `i < T_d.typeVars.length` or
+  `τs.length = τs'.length`, the reference writes `i < |…|` / `|τ⃗| = |τ⃗'|`, and
+  every index has its quantifier. The *bound* of a quantifier is left
+  implicit when the quantified index is the index of a vector `τ⃗_i` that
+  occurs in the same rule or definition (e.g. `∀ i. τ_i ≤ τ'_i` with `(τ⃗_i)`
+  in the conclusion: `i` ranges over the indices of `τ⃗_i`). Otherwise the
+  bound is explicit: e.g. `∀ i < n` when the rule writes the sequence
+  `(op_0, …, op_(n-1))` with environments `Ω_i` / `Ω_(i+1)`, `∀ k < |T_d.C_n.fields|`
+  when `k` ranges over the fields of a declaration, `i < |τ⃗_i|` when `i` is not
+  bound by a quantifier (e.g. a projected field index).
+- Length equalities that share a vector are grouped into one chain, e.g.
+  `|τ⃗_k| = |τ⃗'_k| = |τ⃗''_k|` rather than `|τ⃗_k| = |τ⃗''_k|` and
+  `|τ⃗_k| = |τ⃗'_k|`, or `|τ⃗_j| = |τ⃗'_j| = |T_d.typeVars|`. In Lean, a chain
+  `a = b = c` is mechanized as adjacent premises `a = b` and `b = c`, in the
+  order of the chain.
+- Substitutions are named as in the reference: when the reference writes
+  `σ = {…}` and `σ(T_d.C_n.fields[k])`, Lean defines the substitution `σ` (a
+  `Subst`) and applies it, rather than an ad-hoc helper computing the
+  substituted fields.
 - Do not encode a premise differently in Lean (e.g. cofinite quantification
   `∀ βs ∉ L` against an existential "fresh" premise in the reference).
 - Lean-only artefacts are limited to what Lean forces: equality premises
@@ -147,7 +216,8 @@ enough.
   (Technical consequence only: a clause `if c then A else B` whose branches
   mention the judgement itself cannot stay an `if` in a constructor premise, as
   Lean rejects the nested occurrence; split it into one constructor with premise
-  `c` and one with `¬ c`, as in `has_dead_borrow` and `strong_endable`.)
+  `c` and one with `¬ c`, as in `has_dead_borrow` and `strong_endable`; the
+  `then` constructor comes before the `else` constructor.)
   Register the inductive with `@[rules]`, `@[docRule]` and
   `DocGen/Sections.lean`, and record its generated rule names in
   `scripts/check-doc-allow.txt` when the reference states it as equations.
@@ -156,10 +226,42 @@ When a mismatch is found, choose one formulation and update both sides (a rule
 change on either side follows "Reference-first rule changes" and the owner's
 approval policy).
 
+## Order follows the reference
+
+Whenever possible, the Lean follows the order of the reference:
+
+- the constructors of an inductive follow the order of the rules (or grammar
+  productions, or clauses) in the reference (e.g. `Copyable-Literal` before
+  `Copyable-Var`);
+- the fields of a structure follow the order of the reference (e.g.
+  the lifetime constraints of a type declaration precede its `Move` clause);
+- the conjuncts of a definition follow the order of the reference conditions
+  (e.g. the well-formedness conditions of type and function declarations);
+- the premises of a rule follow the order of the reference premises (see
+  above);
+- the definitions inside a file, and the files, follow the order in which the
+  reference introduces them; auxiliary definitions (e.g.
+  `TypeDecl.tyVarCtx`) come before the definitions that use them, at the top
+  of the file, not in the middle of unrelated definitions.
+
+When the reference order is not the natural one, change the order in the
+reference (with the owner's approval) rather than diverging silently.
+
+The reference itself uses one order for the borrow and loan cases of every
+judgement, rule set and definition by cases: borrows before loans, and within
+borrows (resp. loans) mutable before shared before reserved; variants of a rule
+(`-Dead`, `-Live`, `-Activate`, …) stay next to it, and groups of special rules
+(e.g. the `-Dead-Left`/`-Right` subtyping rules) follow the same order
+internally. The grammar of types is the exception: there each loan sits just
+below the corresponding borrow (and the Lean type constructors follow the
+grammar).
+
 ## Rule names
 
-Lean judgement and constructor names must stay close to the corresponding
-reference names across BC, LLBC, and LLBCα. Follow Lean naming conventions:
+Lean names (judgements, constructors, functions, predicates) match the
+reference names as closely as possible; when the reference name changes, the
+Lean name changes too. Lean judgement and constructor names must stay close to
+the corresponding reference names across BC, LLBC, and LLBCα. Follow Lean naming conventions:
 use the judgement namespace for the rule prefix and lower camel case for
 constructors. Established abbreviations such as `mut` for `Mutable` and `res`
 for `Reserved` are fine, but retain distinguishing suffixes such as `End` and
@@ -189,6 +291,9 @@ that judgement: similarly named value constructors and rules of other
 judgements or languages must not be renamed incidentally.
 
 ## Variable names
+
+Do not use combining characters (e.g. U+20D7 `⃗`, U+0304 `̄`) in Lean comments
+and docstrings: editors render them as placeholder boxes.
 
 Pay attention to follow the reference closely when naming variables.
 
@@ -475,8 +580,9 @@ it: rerun the script); its header has the GitHub permalink and the Rust source.
 A crate with external declarations (std items, the intrinsics `drop_glue` and
 `checked_⊙_τ`) takes their unknown parts `ext : X.Externals`, assumed well formed and
 borrow-checking: `Proofs.lean` proves `wellFormed'` (`bc_wf h`, `h :
-ext.WellFormed`) and `borrowChecks'` (`bc_borrow_checks h`, `h :
-ext.BorrowChecks`); the script writes
+ext.WellFormed`) and `borrowChecks'` (from `h_wf : ext.WellFormed` and `h :
+ext.BorrowChecks`, using `wellFormed' ext h_wf` for the well-formedness of the
+crate: `ext.BorrowChecks` assumes nothing about the other declarations); the script writes
 `Proofs.lean` only when it does not exist, so the proofs survive a rerun.
 
 ## Present theorem examples and counterexamples inline

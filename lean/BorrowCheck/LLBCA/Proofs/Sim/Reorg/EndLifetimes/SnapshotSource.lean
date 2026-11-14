@@ -54,9 +54,9 @@ theorem Env.not_foldHidden_of_outer (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (h
     (`hval`) is neither in `γs` nor hidden. -/
 theorem Env.not_foldHidden_of_valid (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
     {x : String} {v : Value} (hm : (BC.Binder.named x, v) ∈ Ω.bindings)
-    (hval : v.toBC.AllValidLifetimes (Γ.killSet γs.toFinset)) {y : Lifetime}
+    (hval : v.toBC.ValidLifetimes (Γ.kill γs.toFinset)) {y : Lifetime}
     (hy : y ∈ v.toBC.lifetimes) : ¬ Env.FoldHidden γs Ω y := by
-  have hl := BC.Value.AllValidLifetimes.live_of_mem _ hval hy
+  have hl := BC.Ty.ValidLifetimes.live_of_mem _ hval hy
   obtain ⟨-, hnγ⟩ := hh.mem_kill_live.mp hl
   rintro (hγ | hhid)
   · exact hnγ hγ
@@ -74,7 +74,7 @@ theorem Env.snapBelow_of_le {Θ : LftCtx} {Sh : Lifetime → Prop} {x : Lifetime
 /-- A target outside every fold hiding `α₀`'s chain: the existentials of a fold above it are
     neither `α₀` nor in its chain. -/
 theorem Env.existential_not_chain {π π_f : Path} {α₀ : Lifetime} {e : PathElem} {S : PathElems}
-    {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Value} {υs : List Value}
+    {Tau : String} {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty} {υs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} (hpos : π_f.pos = π.pos)
     (hprojs : π.projs = π_f.projs ++ e :: S)
     (hK : EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ))
@@ -103,7 +103,8 @@ theorem Env.existentialRegion_not_bad {Γ : LftCtx} (hhw : Env.HiddenWf Γ Ω) {
   have hγη : γ = η := by
     rcases Env.liveLe_hidden_cases hhw hη (hγx.trans hx) with hd | hp | ⟨ζ, hζ, -, hr⟩
     · cases hd with
-      | mem hn => exact absurd hγ hn
+      | emptyDead hα_eq => cases hα_eq
+      | dead hα_eq hn => cases hα_eq; exact absurd hγ hn
     · obtain ⟨z, -, hz⟩ := Env.mem_reach.mp hp
       exact (hlast hz).elim
     · cases hζ

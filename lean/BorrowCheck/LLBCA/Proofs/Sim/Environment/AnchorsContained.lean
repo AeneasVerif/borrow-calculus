@@ -19,7 +19,7 @@ theorem Write.anchorsDead_of_bot {Γ : BC.LftCtx} {w w' nt : Value} {P : PathEle
     (h : Write w P nt w') (hP : PathElem.bot ∈ P) : w.AnchorsDead Γ → w'.AnchorsDead Γ := by
   induction h with
   | base hP' _ => subst hP'; simp at hP
-  | bot hv _ hout _ _ => subst hv hout; intro; trivial
+  | bot hv _ hout _ _ | deadShrBorrow hv _ hout _ _ | deadMutBorrow hv _ hout _ _ => subst hv hout; intro; trivial
   | var hv hP' hout _ ih | derefBox hv hP' hout _ ih | derefMutBorrow hv hP' hout _ ih
   | pinnedMutBorrow hv hP' hout _ ih | cyclicMutBorrow hv hP' hout _ ih
   | virtualMutLoan hv hP' hout _ ih | fakeMutLoan hv hP' hout _ ih | shrLoan hv hP' hout _ ih
@@ -98,9 +98,10 @@ theorem Value.anchorsDead_eraseCyclicSets {Γ : BC.LftCtx} :
       simp only [Value.eraseCyclicSets, Value.AnchorsDead, Value.anchorsDead_eraseCyclicSets v]
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseCyclicSets, Value.AnchorsDead, Values.anchorsDead_eraseCyclicSets vs]
-  | .bot (some v) _ => by simp only [Value.eraseCyclicSets, Value.AnchorsDead]
+  | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => by
+      simp only [Value.eraseCyclicSets, Value.AnchorsDead]
   | .cyclicMutLoan .. | .cyclicResBorrow .. | .bot none _ | .lit .. | .mutLoan .. | .shrBorrow ..
-  | .deadMutBorrow .. | .deadShrBorrow .. | .resBorrow .. | .fnPtr .. => by
+  | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .resBorrow .. | .fnPtr .. => by
       simp only [Value.eraseCyclicSets, Value.AnchorsDead]
 
 theorem Values.anchorsDead_eraseCyclicSets {Γ : BC.LftCtx} :
@@ -160,11 +161,11 @@ theorem Value.anchorsContained_eraseCyclicSets {Γ : BC.LftCtx} :
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseCyclicSets, Value.AnchorsContained,
         Values.anchorsContained_eraseCyclicSets vs]
-  | .bot (some v) _ => by
+  | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => by
       simp only [Value.eraseCyclicSets, Value.AnchorsContained,
         Value.anchorsContained_eraseCyclicSets v]
   | .cyclicMutLoan .. | .cyclicResBorrow .. | .bot none _ | .lit .. | .mutLoan .. | .shrBorrow ..
-  | .deadMutBorrow .. | .deadShrBorrow .. | .resBorrow .. | .fnPtr .. => by
+  | .deadMutBorrow _ _ _ _ _ none | .deadShrBorrow _ _ _ none | .resBorrow .. | .fnPtr .. => by
       simp only [Value.eraseCyclicSets, Value.AnchorsContained]
 
 theorem Values.anchorsContained_eraseCyclicSets {Γ : BC.LftCtx} :
@@ -202,28 +203,29 @@ theorem Values.AnchorsContained.set {Γ : BC.LftCtx} {vs : List Value} {i : Nat}
 
 /-- Fold anchors dead in `Γ` are dead in `kill(Γ, α^?)`. -/
 theorem Value.AnchorsDead.kill {Γ : BC.LftCtx} {v : Value} (α : Option Lifetime)
-    (h : v.AnchorsDead Γ) : v.AnchorsDead (Γ.kill α) :=
+    (h : v.AnchorsDead Γ) : v.AnchorsDead (Γ.killOpt α) :=
   h.mono fun _ hζ => hζ.kill_mono α
 
 open Classical in
 /-- A lifetime dead in `kill(K, α)` is dead in `kill(kill(K, Α'), α)`: a derivation of `ζ ≤ α`
     survives the kill of `Α'` unless `ζ` is killed with it. -/
 theorem BC.LftDead.kill_killSet {K : BC.LftCtx} (A : Finset Lifetime) {a : Lifetime}
-    {ζ : Option Lifetime} (h : BC.LftDead (K.kill (some a)) ζ) :
-    BC.LftDead ((K.killSet A).kill (some a)) ζ := by
+    {ζ : Option Lifetime} (h : BC.LftDead (K.killOpt (some a)) ζ) :
+    BC.LftDead ((K.kill A).killOpt (some a)) ζ := by
   cases ζ with
-  | none => exact .empty
+  | none => exact .emptyDead rfl
   | some z =>
-      refine .mem fun hl => ?_
+      refine .dead rfl fun hl => ?_
       obtain ⟨hlA, hnle⟩ := BC.LftLive.kill_some_iff.mp hl
       have hzK : BC.LftLive K z := (Finset.mem_filter.mp hlA).1
       cases h with
-      | mem hn => exact hnle ((BC.LftLive.le_of_not_live_kill hzK hn).killSet_mono A)
+      | dead hdeq hn => cases hdeq; exact hnle ((BC.LftLive.le_of_not_live_kill hzK hn).killSet_mono A)
+      | emptyDead hdeq => cases hdeq
 
 mutual
 /-- Contained fold anchors survive killing more lifetimes. -/
 theorem Value.AnchorsContained.killSet {K : BC.LftCtx} (A : Finset Lifetime) :
-    ∀ {v : Value}, v.AnchorsContained K → v.AnchorsContained (K.killSet A)
+    ∀ {v : Value}, v.AnchorsContained K → v.AnchorsContained (K.kill A)
   | .lit _ _, _ => trivial
   | .var _ v, h => Value.AnchorsContained.killSet A (v := v) h
   | .tuple vs, h => Values.AnchorsContained.killSet A (vs := vs) h
@@ -232,7 +234,8 @@ theorem Value.AnchorsContained.killSet {K : BC.LftCtx} (A : Finset Lifetime) :
       ⟨h.1.mono fun _ hζ => BC.LftDead.kill_killSet A hζ, Value.AnchorsContained.killSet A (v := v) h.2⟩
   | .pinnedMutBorrow _ _ _ _ _ _ v, h =>
       ⟨h.1.mono fun _ hζ => BC.LftDead.kill_killSet A hζ, Value.AnchorsContained.killSet A (v := v) h.2⟩
-  | .deadMutBorrow .., _ => trivial
+  | .deadMutBorrow _ _ _ _ _ none, _ => trivial
+  | .deadMutBorrow _ _ _ _ _ (some v), h => Value.AnchorsContained.killSet A (v := v) h
   | .cyclicMutLoan .., _ => trivial
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h =>
       ⟨h.1.mono fun _ hζ => BC.LftDead.killSet_mono A hζ,
@@ -242,7 +245,8 @@ theorem Value.AnchorsContained.killSet {K : BC.LftCtx} (A : Finset Lifetime) :
   | .fakeMutLoan _ v, h => Value.AnchorsContained.killSet A (v := v) h
   | .shrLoan _ _ _ v, h => Value.AnchorsContained.killSet A (v := v) h
   | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
+  | .deadShrBorrow _ _ _ none, _ => trivial
+  | .deadShrBorrow _ _ _ (some v), h => Value.AnchorsContained.killSet A (v := v) h
   | .resBorrow .., _ => trivial
   | .activatedResBorrow _ _ _ _ v, h => Value.AnchorsContained.killSet A (v := v) h
   | .cyclicResBorrow .., _ => trivial
@@ -260,7 +264,7 @@ theorem Value.AnchorsContained.killSet {K : BC.LftCtx} (A : Finset Lifetime) :
   | .ifThenElse _ _ v _ _, h => Value.AnchorsContained.killSet A (v := v) h
 
 theorem Values.AnchorsContained.killSet {K : BC.LftCtx} (A : Finset Lifetime) :
-    ∀ {vs : List Value}, Values.AnchorsContained K vs → Values.AnchorsContained (K.killSet A) vs
+    ∀ {vs : List Value}, Values.AnchorsContained K vs → Values.AnchorsContained (K.kill A) vs
   | [], _ => trivial
   | _ :: _, ⟨h, hs⟩ =>
       ⟨Value.AnchorsContained.killSet A h, Values.AnchorsContained.killSet A hs⟩
@@ -272,7 +276,7 @@ mutual
 /-- Contained fold anchors move to a context in which every `kill(·, α^?)` kills at least the
     lifetimes killed in the old one. -/
 theorem Value.AnchorsContained.mono_kill {K K' : BC.LftCtx}
-    (hd : ∀ (α ζ : Option Lifetime), BC.LftDead (K.kill α) ζ → BC.LftDead (K'.kill α) ζ) :
+    (hd : ∀ (α ζ : Option Lifetime), BC.LftDead (K.killOpt α) ζ → BC.LftDead (K'.killOpt α) ζ) :
     ∀ {v : Value}, v.AnchorsContained K → v.AnchorsContained K'
   | .lit _ _, _ => trivial
   | .var _ v, h => Value.AnchorsContained.mono_kill hd (v := v) h
@@ -282,7 +286,8 @@ theorem Value.AnchorsContained.mono_kill {K K' : BC.LftCtx}
       ⟨h.1.mono (hd (some α₀)), Value.AnchorsContained.mono_kill hd (v := v) h.2⟩
   | .pinnedMutBorrow _ α₀ _ _ _ _ v, h =>
       ⟨h.1.mono (hd (some α₀)), Value.AnchorsContained.mono_kill hd (v := v) h.2⟩
-  | .deadMutBorrow .., _ => trivial
+  | .deadMutBorrow _ _ _ _ _ none, _ => trivial
+  | .deadMutBorrow _ _ _ _ _ (some v), h => Value.AnchorsContained.mono_kill hd (v := v) h
   | .cyclicMutLoan .., _ => trivial
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, h =>
       ⟨h.1.mono (hd none), Value.AnchorsContained.mono_kill hd (v := v) h.2⟩
@@ -291,7 +296,8 @@ theorem Value.AnchorsContained.mono_kill {K K' : BC.LftCtx}
   | .fakeMutLoan _ v, h => Value.AnchorsContained.mono_kill hd (v := v) h
   | .shrLoan _ _ _ v, h => Value.AnchorsContained.mono_kill hd (v := v) h
   | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
+  | .deadShrBorrow _ _ _ none, _ => trivial
+  | .deadShrBorrow _ _ _ (some v), h => Value.AnchorsContained.mono_kill hd (v := v) h
   | .resBorrow .., _ => trivial
   | .activatedResBorrow _ _ _ _ v, h => Value.AnchorsContained.mono_kill hd (v := v) h
   | .cyclicResBorrow .., _ => trivial
@@ -308,7 +314,7 @@ theorem Value.AnchorsContained.mono_kill {K K' : BC.LftCtx}
   | .ifThenElse _ _ v _ _, h => Value.AnchorsContained.mono_kill hd (v := v) h
 
 theorem Values.AnchorsContained.mono_kill {K K' : BC.LftCtx}
-    (hd : ∀ (α ζ : Option Lifetime), BC.LftDead (K.kill α) ζ → BC.LftDead (K'.kill α) ζ) :
+    (hd : ∀ (α ζ : Option Lifetime), BC.LftDead (K.killOpt α) ζ → BC.LftDead (K'.killOpt α) ζ) :
     ∀ {vs : List Value}, Values.AnchorsContained K vs → Values.AnchorsContained K' vs
   | [], _ => trivial
   | _ :: _, ⟨h, hs⟩ =>
@@ -324,10 +330,10 @@ theorem Value.AnchorsContained.ctxLe {K K' : BC.LftCtx} (hle : BC.Ctx.Le K K') {
     `K` and dead in `Γ` is. -/
 theorem BC.LftDead.of_liveOpt {K Γ Γ' : BC.LftCtx}
     (hd : ∀ z, BC.LftLive K z → BC.LftDead Γ (some z) → BC.LftDead Γ' (some z))
-    {ζ : Option Lifetime} (hl : BC.LftLiveOpt K ζ) (h : BC.LftDead Γ ζ) : BC.LftDead Γ' ζ := by
+    {ζ : Option Lifetime} (hl : BC.LftValid K ζ) (h : BC.LftDead Γ ζ) : BC.LftDead Γ' ζ := by
   cases ζ with
-  | none => exact .empty
-  | some z => exact hd z hl h
+  | none => exact .emptyDead rfl
+  | some z => exact hd z (BC.LftValid_some.mp hl) h
 
 mutual
 /-- Dead fold anchors of a value with valid lifetimes in `K` move to a context killing every
@@ -382,8 +388,8 @@ mutual
 /-- Contained fold anchors of a value with valid lifetimes in `K` move to a context in which
     every `kill(·, α^?)` kills the lifetimes live in `K` killed in the old one. -/
 theorem Value.AnchorsContained.mono_valid {K K' : BC.LftCtx}
-    (hd : ∀ (α : Option Lifetime) z, BC.LftLive K z → BC.LftDead (K.kill α) (some z) →
-      BC.LftDead (K'.kill α) (some z)) :
+    (hd : ∀ (α : Option Lifetime) z, BC.LftLive K z → BC.LftDead (K.killOpt α) (some z) →
+      BC.LftDead (K'.killOpt α) (some z)) :
     ∀ {v : Value}, v.AllValidLifetimes K → v.AnchorsContained K → v.AnchorsContained K'
   | .lit _ _, _, _ => trivial
   | .var _ v, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv h
@@ -395,7 +401,9 @@ theorem Value.AnchorsContained.mono_valid {K K' : BC.LftCtx}
   | .pinnedMutBorrow _ α₀ _ _ _ _ v, hv, h =>
       ⟨h.1.mono_valid (hd (some α₀)) hv.2.2.2.2.2,
         Value.AnchorsContained.mono_valid hd (v := v) hv.2.2.2.2.2 h.2⟩
-  | .deadMutBorrow .., _, _ => trivial
+  | .deadMutBorrow _ _ _ _ _ none, _, _ => trivial
+  | .deadMutBorrow _ _ _ _ _ (some v), hv, h =>
+      Value.AnchorsContained.mono_valid hd (v := v) hv.2.2.2.2.2 h
   | .cyclicMutLoan .., _, _ => trivial
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, hv, h =>
       ⟨h.1.mono_valid (hd none) hv.2.2.2.2.2.2,
@@ -406,7 +414,9 @@ theorem Value.AnchorsContained.mono_valid {K K' : BC.LftCtx}
   | .fakeMutLoan _ v, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv.2 h
   | .shrLoan _ _ _ v, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv.2 h
   | .shrBorrow .., _, _ => trivial
-  | .deadShrBorrow .., _, _ => trivial
+  | .deadShrBorrow _ _ _ none, _, _ => trivial
+  | .deadShrBorrow _ _ _ (some v), hv, h =>
+      Value.AnchorsContained.mono_valid hd (v := v) hv.2.2.2 h
   | .resBorrow .., _, _ => trivial
   | .activatedResBorrow _ _ _ _ v, hv, h =>
       Value.AnchorsContained.mono_valid hd (v := v) hv.2.2.1 h
@@ -429,8 +439,8 @@ theorem Value.AnchorsContained.mono_valid {K K' : BC.LftCtx}
   | .ifThenElse _ _ v _ _, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv.1 h
 
 theorem Values.AnchorsContained.mono_valid {K K' : BC.LftCtx}
-    (hd : ∀ (α : Option Lifetime) z, BC.LftLive K z → BC.LftDead (K.kill α) (some z) →
-      BC.LftDead (K'.kill α) (some z)) :
+    (hd : ∀ (α : Option Lifetime) z, BC.LftLive K z → BC.LftDead (K.killOpt α) (some z) →
+      BC.LftDead (K'.killOpt α) (some z)) :
     ∀ {vs : List Value}, Values.AllValidLifetimes K vs → Values.AnchorsContained K vs →
       Values.AnchorsContained K' vs
   | [], _, _ => trivial
@@ -444,14 +454,16 @@ end
 theorem BC.LftDead.kill_of_lftLe {K K' : BC.LftCtx}
     (hle : ∀ z b, BC.LftLive K z → BC.LftLe K (some z) b → BC.LftLe K' (some z) b)
     (α : Option Lifetime) {z : Lifetime}
-    (hz : BC.LftLive K z) (h : BC.LftDead (K.kill α) (some z)) :
-    BC.LftDead (K'.kill α) (some z) := by
+    (hz : BC.LftLive K z) (h : BC.LftDead (K.killOpt α) (some z)) :
+    BC.LftDead (K'.killOpt α) (some z) := by
   cases h with
-  | mem hn =>
+  | dead hdeq hn =>
+      cases hdeq
       have hzα := hle _ _ hz (BC.LftLive.le_of_not_live_kill hz hn)
       rcases α with _ | a
       · exact (hn hz).elim
-      · exact .mem fun hl => (BC.LftLive.kill_some_iff.mp hl).2 hzα
+      · exact .dead rfl fun hl => (BC.LftLive.kill_some_iff.mp hl).2 hzα
+  | emptyDead hdeq => cases hdeq
 
 /-- Contained fold anchors of a value with valid lifetimes in `K` move to a context deriving
     the orderings of `K` from its live lifetimes (which may make live a lifetime dead in `K`). -/
@@ -466,7 +478,7 @@ theorem Env.SimInvariant.anchorsContained_end {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (Alpha : Finset Lifetime) :
     ∀ b v, (b, v) ∈ Ω.bindings →
-      v.AnchorsContained (Env.hctx (Γ.killSet Alpha) Ω) := by
+      v.AnchorsContained (Env.hctx (Γ.kill Alpha) Ω) := by
   intro b v hv
   have hac : Env.AnchorsContained Γ Ω := hinv.anchorsContained
   exact ((hac b v hv).killSet (Alpha.filter (· ∉ Ω.hidden))).ctxLe (Env.hctx_killSet_le hX Alpha)
@@ -483,9 +495,14 @@ theorem Subtype.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : 
   case transRule =>
     intro _ _ _ _ _ _ _ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
-  case literalValue | mutLoan | cyclicMutLoan | deadMutBorrow | shrBorrow | deadShrBorrow
+  case literalValue | mutLoan | cyclicMutLoan | shrBorrow
   | resBorrow | cyclicResBorrow | fnPtr | botBotEmpty | symbolicElim | symbolicSubtype
-  | bot | botBotValue =>
+  | deadMutBorrow | deadShrBorrow =>
+    intros
+    subst_vars
+    trivial
+  case bot | botBotValue | deadMutBorrowValue | deadShrBorrowValue | mutBorrowDeadRight
+  | shrBorrowDeadRight =>
     intros
     subst_vars
     trivial
@@ -527,12 +544,12 @@ theorem Subtype.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : 
     refine ⟨?_, Values.AnchorsDead.of_get fun k hk =>
         (ih k (by omega)) (Values.AnchorsDead.get h.2 k (by omega))⟩
     cases cons' with
-    | true => exact BC.LftDead.empty
+    | true => exact BC.LftDead.emptyDead rfl
     | false => exact h.1
 
 /-- A subtyped-value sequence sets no fold anchor. -/
 theorem subtypedValSequence.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Γa : BC.LftCtx} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Value}
+    {Α : BC.LftSet} {Γa : BC.LftCtx} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Ty}
     {v_f : Value}, subtypedValSequence D Δ Γ Α Λ v τs v_f →
       v.AnchorsDead Γa → v_f.AnchorsDead Γa
   | _, _, [], _, h => h ▸ id
@@ -546,7 +563,7 @@ theorem Read.anchorsContained {Γ : BC.LftCtx} {w r : Value} {P : PathElems} (h 
   | base _ hv => subst hv; exact id
   | var hv hp _ ih | derefBox hv hp _ ih | fakeMutLoan hv hp _ ih
   | shrLoan hv hp _ ih | activatedResBorrow hv hp _ ih | activatedResLoan hv hp _ ih
-  | ifThenElse hv hp _ ih | bot hv hp _ ih =>
+  | ifThenElse hv hp _ ih | bot hv hp _ ih | deadShrBorrow hv hp _ ih | deadMutBorrow hv hp _ ih =>
       subst hv hp
       exact ih
   | derefMutBorrow hv hp _ ih | pinnedMutBorrow hv hp _ ih | cyclicMutBorrow hv hp _ ih
@@ -573,7 +590,7 @@ theorem Write.anchorsDead_of_read {Γ : BC.LftCtx} {w w' nt old : Value} {P : Pa
     enclosing containers check their contents). -/
 theorem Write.anchorsContained {Γ : BC.LftCtx} {w w' nt old : Value} {P : PathElems}
     (h : Write w P nt w') (hr : Read w P old) (hnc : nt.AnchorsContained Γ)
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Γ.kill α) → nt.AnchorsDead (Γ.kill α)) :
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Γ.killOpt α) → nt.AnchorsDead (Γ.killOpt α)) :
     w.AnchorsContained Γ → w'.AnchorsContained Γ := by
   induction h generalizing old with
   | base hp hout =>
@@ -581,7 +598,7 @@ theorem Write.anchorsContained {Γ : BC.LftCtx} {w w' nt old : Value} {P : PathE
       intro
       exact hnc
   | var hv hp hout hw ih | derefBox hv hp hout hw ih
-  | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih | shrLoan hv hp hout hw ih
+  | fakeMutLoan hv hp hout hw ih | bot hv hp hout hw ih | deadShrBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih | shrLoan hv hp hout hw ih
   | activatedResBorrow hv hp hout hw ih | activatedResLoan hv hp hout hw ih
   | ifThenElse hv hp hout hw ih =>
       subst hv hp hout
@@ -638,7 +655,7 @@ theorem Value.ACKept.of_anchors {v v' : Value}
 /-- Replacing a field of an ADT keeps the dead and contained fold anchors when the new field
     keeps those of the old one. -/
 theorem Value.anchors_setField {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} {k : Nat} (hk : k < vs.length) {u : Value} {Γa : BC.LftCtx}
     (hu : (vs[k].AnchorsDead Γa → u.AnchorsDead Γa) ∧
       (vs[k].AnchorsContained Γa → u.AnchorsContained Γa)) :
@@ -653,7 +670,7 @@ theorem Value.anchors_setField {T : String} {n : Nat} {cons : Bool} {αs : Optio
     `Write.anchorsContained`. -/
 theorem EnvWrite.anchorsContained {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
     (hw : EnvWrite Ω π new Ω') (hr : EnvRead Ω π old) (hnc : new.AnchorsContained Γ)
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Γ.kill α) → new.AnchorsDead (Γ.kill α))
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead (Γ.killOpt α) → new.AnchorsDead (Γ.killOpt α))
     (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ) :
     ∀ b v, (b, v) ∈ Ω'.bindings → v.AnchorsContained Γ := by
   cases hw with
@@ -689,8 +706,8 @@ theorem EnvRead.anchorsContained {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Va
 /-- The content of a reserved loan read in an environment with contained fold anchors has dead
     fold anchors once the loan's initial lifetime is dead. -/
 theorem EnvRead.resLoan_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {res vis : Bool}
-    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {p_l f_l : BC.Value}
-    {ts_l : List BC.Value} {current : Value}
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {p_l f_l : BC.Ty}
+    {ts_l : List BC.Ty} {current : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ)
     (hdead : BC.LftDead Γ (some α₀)) : current.AnchorsDead Γ := by
@@ -700,7 +717,7 @@ theorem EnvRead.resLoan_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {res
 /-- The content of a mutable borrow read in an environment with contained fold anchors has dead
     fold anchors once the borrow's initial lifetime is dead. -/
 theorem EnvRead.mutBorrow_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_0 τ : BC.Value} {v : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_0 τ : BC.Ty} {v : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_0 τ v))
     (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ)
     (hdead : BC.LftDead Γ (some α₀)) : v.AnchorsDead Γ := by
@@ -710,7 +727,7 @@ theorem EnvRead.mutBorrow_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {�
 /-- The content of a pinned mutable borrow read in an environment with contained fold anchors
     has dead fold anchors once the borrow's initial lifetime is dead. -/
 theorem EnvRead.pinnedMutBorrow_anchorsDead {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId}
-    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_0 τ τ_c : BC.Value} {v : Value}
+    {α₀ : Lifetime} {β_c : Option Lifetime} {τ_0 τ τ_c : BC.Ty} {v : Value}
     (hr : EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β_c τ_0 τ τ_c v))
     (hall : ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Γ)
     (hdead : BC.LftDead Γ (some α₀)) : v.AnchorsDead Γ := by
@@ -768,8 +785,8 @@ theorem Env.AnchorsContained.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (ha : old.anchorList.Subperm new.anchorList)
     (hnc : new.AnchorsContained (Env.hctx Γ Ω))
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Env.hctx Γ Ω).kill α) →
-      new.AnchorsDead ((Env.hctx Γ Ω).kill α)) :
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Env.hctx Γ Ω).killOpt α) →
+      new.AnchorsDead ((Env.hctx Γ Ω).killOpt α)) :
     Env.AnchorsContained Γ Ω' := fun b v hv =>
   (hw.anchorsContained hr hnc hnd h b v hv).ctxLe
     (Env.hctx_le_of_anchors (fun x hx => (hhid x).mp hx) (hw.anchors_sub hr ha))
@@ -779,7 +796,7 @@ theorem Env.AnchorsContained.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path
 theorem Env.AnchorsContained.moveOut {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v new : Value}
     (h : Env.AnchorsContained Γ Ω) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π new Ω')
     (hnc : new.AnchorsContained (Env.hctx Γ Ω))
-    (hnd : ∀ α : Option Lifetime, new.AnchorsDead ((Env.hctx Γ Ω).kill α))
+    (hnd : ∀ α : Option Lifetime, new.AnchorsDead ((Env.hctx Γ Ω).killOpt α))
     (hhid : ∀ a, a ∈ (Env.consAnon v Ω').hidden ↔ a ∈ Ω.hidden) :
     Env.AnchorsContained Γ (Env.consAnon v Ω') := by
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ (Env.consAnon v Ω')) :=
@@ -826,8 +843,8 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
     (∀ {Γa : BC.LftCtx}, v.AnchorsDead Γa → v'.AnchorsDead Γa) ∧
       (∀ {Γa : BC.LftCtx}, v.AnchorsContained Γa → v'.AnchorsContained Γa) := by
   induction h with
-  | lit | mutLoan | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow
-  | botNone | deadMutBorrow | fnPtr =>
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | deadShrBorrowNone | resBorrow | cyclicResBorrow
+  | botNone | deadMutBorrowNone | fnPtr =>
       subst_vars
       exact ⟨fun _ => trivial, fun _ => trivial⟩
   | var hv hv' _ ih | fakeMutLoan hv hv' _ ih | shrLoan hv hv' _ ih | box hv hv' _ ih
@@ -835,7 +852,8 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
   | ifThenElse hv hv' _ _ _ ih | activatedResLoan hv hv' _ _ _ _ ih =>
       subst hv hv'
       exact ih
-  | botSome hv hv' _ _ ih =>
+  | botSome hv hv' _ _ ih | deadMutBorrowSome hv hv' _ _ _ _ _ ih
+  | deadShrBorrowSome hv hv' _ _ _ ih =>
       subst hv hv'
       exact ⟨fun _ => trivial, ih.2⟩
   | mutBorrow hv hv' _ _ _ ih | pinnedMutBorrow hv hv' _ _ _ _ ih
@@ -857,7 +875,7 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
           (ih k (by omega)).2 (Values.AnchorsContained.get ha k (by omega))⟩
       unfold BC.LftCtx.endLft
       split
-      · exact .empty
+      · exact .emptyDead rfl
       · exact hd
   | cons hv hv' _ _ hlen _ ih =>
       subst hv hv'
@@ -872,8 +890,8 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
 theorem Env.AnchorsContained.writePush {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {old new w : Value} (h : Env.AnchorsContained Γ Ω) (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π new Ω') (hnc : new.AnchorsContained (Env.hctx Γ Ω))
-    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Env.hctx Γ Ω).kill α) →
-      new.AnchorsDead ((Env.hctx Γ Ω).kill α))
+    (hnd : ∀ α : Option Lifetime, old.AnchorsDead ((Env.hctx Γ Ω).killOpt α) →
+      new.AnchorsDead ((Env.hctx Γ Ω).killOpt α))
     (hwc : w.AnchorsContained (Env.hctx Γ Ω))
     (hhid : ∀ a, a ∈ (Env.consAnon w Ω').hidden ↔ a ∈ Ω.hidden)
     (ha : old.anchorList.Subperm (new.anchorList ++ w.anchorList)) :

@@ -17,7 +17,7 @@ compatible layout. -/
 
 variable {D : BC.DeclCtx}
 
-theorem PLayRel.compatible {v v' : Value} {τ : BC.Value} (h : PLayRel D v v')
+theorem PLayRel.compatible {v v' : Value} {τ : BC.Ty} (h : PLayRel D v v')
     (hc : v.Compatible D τ) : v'.Compatible D τ := by
   obtain ⟨τ_v, hτ, hcomp⟩ := hc
   obtain ⟨τ', hτ', hc'⟩ := h τ_v hτ

@@ -41,6 +41,9 @@ def Value.setChildTuD : Value → PathElem → Value → Value
   | .activatedResBorrow α τ_p β τ_f _, .loan, c => .activatedResBorrow α τ_p β τ_f c
   | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs _, .loan, c => .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c
   | .bot (some _) τ, .bot, c => .bot (some c) τ
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some _), .bot, c =>
+      .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c)
+  | .deadShrBorrow α τ₀ τ (some _), .bot, c => .deadShrBorrow α τ₀ τ (some c)
   | .shrLoan vis ℓ α _, .loan, c => .shrLoan vis ℓ α c
   | .tuple vs, .field i, c => .tuple (vs.set i c)
   | .adt T n cn h τs vs ηs ζ φ, .field i, c => .adt T n cn h τs (vs.set i c) ηs ζ φ
@@ -56,6 +59,7 @@ theorem Write.cons_tuD {v x v' : Value} {e : PathElem} {W : PathElems}
   | var hv hp ho hw' | derefBox hv hp ho hw' | derefMutBorrow hv hp ho hw'
   | cyclicMutBorrow hv hp ho hw' | pinnedMutBorrow hv hp ho hw' | virtualMutLoan hv hp ho hw'
   | fakeMutLoan hv hp ho hw' | bot hv hp ho hw' | shrLoan hv hp ho hw'
+  | deadMutBorrow hv hp ho hw' | deadShrBorrow hv hp ho hw'
   | activatedResBorrow hv hp ho hw' | resLoan hv hp ho hw' | activatedResLoan hv hp ho hw'
   | cyclicResLoan hv hp ho hw' | ifThenElse hv hp ho hw' =>
       subst hv ho
@@ -91,7 +95,16 @@ theorem Value.childAt_setChildTuD_self {v c c' : Value} {e : PathElem}
           cases e with
           | bot => simp [Value.setChildTuD, Value.childAt]
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c o | deadShrBorrow α τ_p τ_c o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+      | some u =>
+          cases e with
+          | bot => simp [Value.setChildTuD, Value.childAt]
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
@@ -109,12 +122,12 @@ theorem Value.childAt_ite_setChildTuD {v c' : Value} {e : PathElem} (he : e ≠ 
       cases e with
       | ifThenElse => exact absurd rfl he
       | var | deref | loan | cycle | bot | field => rfl
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none => cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
       | some u => cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | adt | fnPtr =>
       cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
@@ -187,6 +200,30 @@ theorem Write.of_cons_tuD {v c x c' : Value} {e : PathElem} {W : PathElems}
               simp only [Value.childAt, Option.some.injEq] at hc
               subst hc
               exact .bot rfl rfl rfl hw
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some u =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact .deadMutBorrow rfl rfl rfl hw
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some u =>
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact .deadShrBorrow rfl rfl rfl hw
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
   | var a u =>
       cases e with
@@ -279,7 +316,7 @@ theorem Write.of_cons_tuD {v c x c' : Value} {e : PathElem} {W : PathElems}
           subst hc
           exact .ifThenElse rfl rfl rfl hw
       | var | deref | loan | cycle | bot | field => simp [Value.childAt] at hc
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
@@ -302,7 +339,7 @@ theorem Value.setChildTuD_setChildTuD_self {v c c' : Value} {e : PathElem}
           obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           simp [Value.setChildTuD, List.set_set]
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none =>
           cases e with
@@ -311,7 +348,7 @@ theorem Value.setChildTuD_setChildTuD_self {v c c' : Value} {e : PathElem}
           cases e with
           | bot => simp_all [Value.setChildTuD, Value.childAt]
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
@@ -387,7 +424,7 @@ theorem Write.foldedSpineAlong_single {v x v' : Value} {e₁ : PathElem} {P : Pa
       | field j => exact hlen _ _ j _
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong]
   | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
+  | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
   | ifThenElse =>
       subst_vars
       cases e with
@@ -453,15 +490,15 @@ theorem Value.isLiveRes_setChildTuD {v c : Value} {e : PathElem} :
           | true => exact Iff.rfl
           | false => exact Iff.rfl
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.setChildTuD]
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none => cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
       | some u =>
           cases e with
           | bot => simp [Value.setChildTuD, Value.IsLiveRes]
           | var | deref | loan | cycle | field | ifThenElse => rfl
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
   | adt | fnPtr | ifThenElse =>
       cases e with
@@ -503,7 +540,7 @@ theorem Value.holdsLiveRes_setChildTuD {v c c' : Value} {e : PathElem}
           subst hc
           exact hcc h
       | _ => simp [Value.childAt] at hc
-  | bot o τ =>
+  | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none => cases e with | _ => simp [Value.childAt] at hc
       | some u =>
@@ -574,8 +611,8 @@ theorem Write.headKept_end_tuD {lt : Bool} {v x v' : Value} {W : PathElems}
 
 /-- **The structural walk is kept by a write that is not strictly above its end**; at its end, the
     new node keeps the head the walk's type-only steps read (`hx`, F6″). -/
-theorem Value.StructAtD.write_tuD {lt : Bool} {v : Value} {τ : BC.Value} {P : PathElems}
-    {u : BC.Value} (h : Value.StructAtD D lt v τ P u) {W : PathElems} {x v' : Value}
+theorem Value.StructAtD.write_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P : PathElems}
+    {u : BC.Ty} (h : Value.StructAtD D lt v τ P u) {W : PathElems} {x v' : Value}
     (hw : Write v W x v') (hW : ∀ e Y, P ≠ W ++ e :: Y)
     (hx : W = P → ∀ n, Read v W n → Value.HeadKeptTuD lt n x)
     (hxH : lt = true → x.HoldsLiveRes → ∀ n, Read v W n → n.HoldsLiveRes := by
@@ -818,7 +855,7 @@ theorem Write.read_not_below_tuD {root root' x n : Value} {W R : PathElems}
 
 /-- A write strictly below a folded or constructed value keeps its header. -/
 theorem Write.adt_fwd_tuD {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {Z : PathElems} {x n' : Value} (hw : Write (.adt T n c h τs vs ηs ζ φ) Z x n')
     (hZ : Z ≠ []) : ∃ vs', n' = .adt T n c h τs vs' ηs ζ φ := by
   cases Z with
@@ -830,7 +867,7 @@ theorem Write.adt_fwd_tuD {T : String} {n : Nat} {c : Bool} {h : Option AdtHeade
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- A write strictly below an activated reserved borrow keeps its fields. -/
-theorem Write.arb_fwd_tuD {α β : Option Lifetime} {τ_p τ_f : BC.Value} {c : Value}
+theorem Write.arb_fwd_tuD {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {c : Value}
     {Z : PathElems} {x n' : Value} (hw : Write (.activatedResBorrow α τ_p β τ_f c) Z x n')
     (hZ : Z ≠ []) : ∃ c', n' = .activatedResBorrow α τ_p β τ_f c' := by
   cases Z with
@@ -842,7 +879,7 @@ theorem Write.arb_fwd_tuD {α β : Option Lifetime} {τ_p τ_f : BC.Value} {c : 
       | var | deref | field | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- A write strictly below an activated reserved loan keeps its fields. -/
-theorem Write.arl_fwd_tuD {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {c : Value}
+theorem Write.arl_fwd_tuD {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {c : Value}
     {Z : PathElems} {x n' : Value} (hw : Write (.activatedResLoan α τ_p τ_c β τ_f c) Z x n')
     (hZ : Z ≠ []) : ∃ c', n' = .activatedResLoan α τ_p τ_c β τ_f c' := by
   cases Z with
@@ -855,7 +892,7 @@ theorem Write.arl_fwd_tuD {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} 
 
 /-- A write strictly below a mutable borrow keeps its head. -/
 theorem Write.mutBorrow_fwd_tuD {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {Z : PathElems} {x n' : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {Z : PathElems} {x n' : Value}
     (hw : Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) Z x n') (hZ : Z ≠ []) :
     ∃ w', n' = .mutBorrow ℓ α₀ α τ_p_0 τ_p w' := by
   cases Z with
@@ -897,6 +934,7 @@ theorem Write.nil_eq_tuD {v x v' : Value} (hw : Write v [] x v') : v' = x := by
   | base _ ho => exact ho
   | var _ hp | derefBox _ hp | derefMutBorrow _ hp | cyclicMutBorrow _ hp | pinnedMutBorrow _ hp
   | virtualMutLoan _ hp | fakeMutLoan _ hp | bot _ hp | shrLoan _ hp | activatedResBorrow _ hp
+  | deadMutBorrow _ hp | deadShrBorrow _ hp
   | resLoan _ hp | activatedResLoan _ hp | cyclicResLoan _ hp | ifThenElse _ hp => cases hp
   | fieldTuple _ _ hp | fieldAdt _ _ hp => cases hp
 
@@ -1075,7 +1113,7 @@ theorem Value.not_hardLoanAt_tuD {x : Value} (hxL : ∀ α, ¬ x.LoanAt [] α)
 
 /-- **A typing anchor is kept by a write not above it**; its typed node is kept, or written
     strictly below. -/
-theorem Value.TypeAnchor.write_tuD {root root' x v : Value} {W Q : PathElems} {τ : BC.Value}
+theorem Value.TypeAnchor.write_tuD {root root' x v : Value} {W Q : PathElems} {τ : BC.Ty}
     (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hW : ¬ W <+: Q)
     (hxH : x.HoldsLiveRes → ∀ n, Read root W n → n.HoldsLiveRes := by
       intro h; simp [Value.HoldsLiveRes] at h) :
@@ -1135,7 +1173,7 @@ theorem Value.TypeAnchor.write_tuD {root root' x v : Value} {W Q : PathElems} {�
     written node holds a live reservation only if the replaced one does, the open obligation
     `Env.P3DTransportOpen.anchorHolder` otherwise (F2′ under fix T). -/
 theorem Value.TypeAnchor.write_res_tuD {root root' x n v : Value} {W Q : PathElems}
-    {τ : BC.Value} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
+    {τ : BC.Ty} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
     (hW : ¬ W <+: Q) :
     ∃ v', root'.TypeAnchor D Q v' τ ∧ (v' = v ∨ ∃ Z, W = Q ++ Z ∧ Z ≠ [] ∧ Write v Z x v') := by
   by_cases hxn : x.HoldsLiveRes → n.HoldsLiveRes
@@ -1218,7 +1256,7 @@ theorem Value.LandedAt.write_tuD {E : Env} {root root' x u : Value} {W P : PathE
 
 /-- **The walk reads the node at each position it passes**: a walk through `A ++ B` continues
     from the node at `A` along `B`. -/
-theorem Value.StructAtD.split_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P : PathElems}
+theorem Value.StructAtD.split_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt v τ P u) :
     ∀ {A B : PathElems} {n : Value}, P = A ++ B → Read v A n →
       ∃ τ', Value.StructAtD D lt n τ' B u := by
@@ -1365,11 +1403,11 @@ theorem Value.StructAtD.split_tuD {lt : Bool} {v : Value} {τ u : BC.Value} {P :
     node holds a live reservation only if the replaced one does, `hxH`.) -/
 theorem Value.CrossableD.write_back_tuD {root root' x u : Value} {W S : PathElems}
     (hw : Write root W x root') (hr : Read root W u) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hxH : x.HoldsLiveRes → u.HoldsLiveRes := by intro h; simp [Value.HoldsLiveRes] at h) :
     (root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀)) ∨
-    ∃ (Q : PathElems) (v : Value) (τ : BC.Value) (R P₂ : PathElems) (A : BC.Value),
+    ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (R P₂ : PathElems) (A : BC.Ty),
       S = Q ++ R ∧ root'.TypeAnchor D Q v τ ∧
       Value.StructAtD D false v τ (R ++ .deref :: P₂) (.bot A) ∧
       (W <+: Q ∨ ∃ Z e Y, W = Q ++ Z ∧ R ++ .deref :: P₂ = Z ++ e :: Y) := by
@@ -1444,7 +1482,7 @@ theorem Value.not_foldedSpineAlong_of_childAt_tuD {x : Value}
 /-- A crossing walk at a node whose children are all entered by `.bot` does not leave it (its
     type-only steps keep the node). -/
 theorem Value.StructAtD.nil_of_childAt_tuD {x : Value}
-    (hxc : ∀ e c, x.childAt e = some c → e = .bot) {v : Value} {τ u : BC.Value} {P : PathElems}
+    (hxc : ∀ e c, x.childAt e = some c → e = .bot) {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D false v τ P u) (hv : v = x) : P = [] := by
   induction h with
   | nil => rfl
@@ -1484,12 +1522,12 @@ theorem Value.StructAtD.nil_of_childAt_tuD {x : Value}
 
 /-- No crossing walk passes a node whose children are all entered by `.bot`. -/
 theorem Value.StructAtD.not_of_childAt_tuD {x : Value}
-    (hxc : ∀ e c, x.childAt e = some c → e = .bot) {τ u : BC.Value} {e : PathElem}
+    (hxc : ∀ e c, x.childAt e = some c → e = .bot) {τ u : BC.Ty} {e : PathElem}
     {Y : PathElems} : ¬ Value.StructAtD D false x τ (e :: Y) u := fun h =>
   List.cons_ne_nil e Y (Value.StructAtD.nil_of_childAt_tuD hxc h rfl)
 
 /-- **A typing anchor's position is on a folded spine.** -/
-theorem Value.TypeAnchor.spine_tuD {root v : Value} {Q : PathElems} {τ : BC.Value}
+theorem Value.TypeAnchor.spine_tuD {root v : Value} {Q : PathElems} {τ : BC.Ty}
     (h : root.TypeAnchor D Q v τ) : root.FoldedSpineAlong Q := by
   obtain ⟨Q₀, hsp, hrQ, hcase⟩ := h
   rcases hcase with ⟨k, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, T_d, rfl, hrK, -, -⟩ |
@@ -1504,7 +1542,7 @@ theorem Value.TypeAnchor.spine_tuD {root v : Value} {Q : PathElems} {τ : BC.Val
 
 /-- **A node no folded spine passes is at most a typing anchor's own position**, never strictly
     above it. -/
-theorem Value.TypeAnchor.eq_of_deadEnd_tuD {root x v : Value} {W Q : PathElems} {τ : BC.Value}
+theorem Value.TypeAnchor.eq_of_deadEnd_tuD {root x v : Value} {W Q : PathElems} {τ : BC.Ty}
     (h : root.TypeAnchor D Q v τ) (hrx : Read root W x)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hWQ : W <+: Q) : W = Q := by
   obtain ⟨T, rfl⟩ := hWQ
@@ -1519,7 +1557,7 @@ theorem Value.CrossableD.write_back_deadEnd_tuD {root root' x u : Value} {W S : 
     (hw : Write root W x root') (hr : Read root W u)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) := by
   rcases Value.CrossableD.write_back_tuD hw hr hc hm
@@ -1623,10 +1661,10 @@ theorem Write.read_source_tuD {v x v' : Value} {W : PathElems} (hw : Write v W x
 theorem Env.P3D.update_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out : Value} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hTU : ∀ (k : Nat) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Env.TrackedAtD L Φ k α₀ α → out.CrossableD D S →
       ∃ (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
-        (τ₁ τ₂ : BC.Value) (w₀ : Value), Read root S₀ (.mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀) ∧
+        (τ₁ τ₂ : BC.Ty) (w₀ : Value), Read root S₀ (.mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀) ∧
         Env.TrackedAtD L Φ k α₀' α' ∧ root.CrossableD D S₀)
     (hLL : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.HardLoanAt P α₀ → α₀ ∉ Φ k →
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
@@ -1715,7 +1753,7 @@ theorem Env.P3D.envWrite_deadEnd_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : 
       exact h.update_deadEnd_tuD hget hwr hxS hxW hxL hC hxs
 
 /-- A `⊥` value node is a dead end. -/
-theorem Value.bot_deadEnd_tuD {o : Option Value} {τ : BC.Value} :
+theorem Value.bot_deadEnd_tuD {o : Option Value} {τ : BC.Ty} :
     ∀ e c, (Value.bot o τ).childAt e = some c → e = .bot := by
   intro e c hc
   cases o with
@@ -1727,7 +1765,7 @@ theorem Value.bot_deadEnd_tuD {o : Option Value} {τ : BC.Value} :
     | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
 
 /-- A `⊥` value node is not a loan. -/
-theorem Value.bot_not_loanAt_tuD {o : Option Value} {τ : BC.Value} (α : Lifetime) :
+theorem Value.bot_not_loanAt_tuD {o : Option Value} {τ : BC.Ty} (α : Lifetime) :
     ¬ (Value.bot o τ).LoanAt [] α := by
   rintro (⟨vis, ℓ, a, τ_f, τs, hr⟩ | ⟨a, v, τ_f, τs, hr⟩)
   · cases Read.det hr (.base rfl rfl)
@@ -1736,7 +1774,7 @@ theorem Value.bot_not_loanAt_tuD {o : Option Value} {τ : BC.Value} (α : Lifeti
 /-- **P3D across a `⊥` insertion** (the wrap of the fold pass and of the post-phase walk; the
     twin of `Env.TrackedUncrossable.envWrite_bot`). -/
 theorem Env.P3D.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {o : Option Value} {τ_b : BC.Value} (h : Env.P3D D L Φ Ω)
+    {o : Option Value} {τ_b : BC.Ty} (h : Env.P3D D L Φ Ω)
     (hw : EnvWrite Ω π (.bot o τ_b) Ω')
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) : Env.P3D D L Φ Ω' :=
   h.envWrite_deadEnd_tuD hw (fun _ _ => Value.not_foldedSpineAlong_of_childAt_tuD

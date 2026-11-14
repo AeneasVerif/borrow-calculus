@@ -85,11 +85,21 @@ theorem Value.headCover_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
   have bw : ∀ {v : Value} {Α : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Ξ Α ad →
       v.toBC.WellFormed D Δ.toBC := fun h => h.toBC.toWF h.toBC_closed
   cases x with
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
     | cyclicResBorrow | fnPtr =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp only [Value.childAt, reduceCtorEq] at hc
+  | deadMutBorrow | deadShrBorrow =>
+      cases e with
+      | deref | loan | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | bot =>
+          simp only [Value.childAt] at hc
+          rename_i o
+          cases o
+          · simp at hc
+          · simp [Value.forgetSourceAt] at hfs
   | var =>
       cases e with
       | deref | loan | bot | cycle | field | ifThenElse =>
@@ -241,7 +251,7 @@ theorem Value.headCover_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
                   have hγ : ∀ u ∈ U, some u ∉ ηs.map some := by
                     simp only [List.mem_map, Option.some.injEq, exists_eq_right]
                     exact fun u hu h => hhid u hu (by simpa [Value.foldHidden] using h)
-                  have hkf : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+                  have hkf : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
                   exact .inl (Cover.headCover hD hfree (.sub (hty trivial k hk hkf) (bw (hvs.get k hk))
                     (hU T_d hd n _ hγ _ (by
                       convert List.getElem_mem hkf using 2
@@ -286,11 +296,21 @@ theorem Values.AnchorsHidden.of_getElem? :
 theorem Value.AnchorsHidden.child {x x' : Value} {e : PathElem} (h : x.AnchorsHidden)
     (hfs : x.forgetSourceAt e = none) (hc : x.childAt e = some x') : x'.AnchorsHidden := by
   cases x with
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
     | cyclicResBorrow | fnPtr =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp only [Value.childAt, reduceCtorEq] at hc
+  | deadMutBorrow | deadShrBorrow =>
+      cases e with
+      | deref | loan | var | cycle | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | bot =>
+          simp only [Value.childAt] at hc
+          rename_i o
+          cases o
+          · simp at hc
+          · simp [Value.forgetSourceAt] at hfs
   | var =>
       cases e with
       | deref | loan | bot | cycle | field | ifThenElse =>
@@ -526,7 +546,8 @@ theorem Value.not_unpacked_of_hard {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lft
         · rcases hfree.le_eq' hα₀β₀ rfl with h | h
           · exact h
           · cases h with
-            | mem hn => exact absurd hval.1 hn
+            | dead hdeq hn => cases hdeq; exact absurd hval.1 hn
+            | emptyDead hdeq => cases hdeq
       obtain ⟨u', hu', hα⟩ := hup.le_mem hα₀α a hfree.mem hα₀
       cases res with
       | false => exact absurd hα (live (hres rfl) hu')

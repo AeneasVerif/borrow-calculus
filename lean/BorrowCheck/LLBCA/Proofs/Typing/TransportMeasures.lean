@@ -6,19 +6,19 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 
 namespace BorrowCheck.LLBCA
 
-@[simp] theorem latestFuture_append_one (τ_f τ' : BC.Value) (τs : List BC.Value) :
+@[simp] theorem latestFuture_append_one (τ_f τ' : BC.Ty) (τs : List BC.Ty) :
     latestFuture τ_f (τs ++ [τ']) = τ' := by
   induction τs generalizing τ_f with
   | nil => rfl
   | cons τ τs ih => exact ih τ
 
-noncomputable def bcValueWork (τ : BC.Value) : Nat := 4 * (sizeOf τ + 1)
+noncomputable def bcValueWork (τ : BC.Ty) : Nat := 4 * (sizeOf τ + 1)
 
-noncomputable def bcListWork : List BC.Value → Nat
+noncomputable def bcListWork : List BC.Ty → Nat
   | [] => 0
   | τ :: τs => bcValueWork τ + bcListWork τs
 
-@[simp] theorem bcListWork_append_one (τs : List BC.Value) (τ : BC.Value) :
+@[simp] theorem bcListWork_append_one (τs : List BC.Ty) (τ : BC.Ty) :
     bcListWork (τs ++ [τ]) = bcListWork τs + bcValueWork τ := by
   induction τs with
   | nil => simp [bcListWork]
@@ -33,7 +33,9 @@ noncomputable def Value.transportWork : Value → Nat
   | .tuple vs => 2 + Values.transportWork vs + vs.length
   | .mutLoan _ _ α₀ α f ts => 1 + 3 * sizeOf α₀ + 3 * sizeOf α + bcValueWork f + bcListWork ts
   | .mutBorrow _ α₀ α _ p v => 1 + 3 * sizeOf α₀ + 3 * sizeOf α + sizeOf p + v.transportWork
-  | .deadMutBorrow α _ p _ c => 1 + 3 * sizeOf α + sizeOf p + sizeOf c
+  | .deadMutBorrow α _ p _ c none => 1 + 3 * sizeOf α + sizeOf p + sizeOf c
+  | .deadMutBorrow α _ p _ c (some v) =>
+      1 + 3 * sizeOf α + sizeOf p + sizeOf c + v.transportWork
   | .cyclicMutLoan _ _ _ α f ts => 1 + 3 * sizeOf α + bcValueWork f + bcListWork ts
   | .cyclicMutBorrow _ _ β _ p _ c v => 1 + 3 * sizeOf β + sizeOf p + sizeOf c + v.transportWork
   | .pinnedMutBorrow _ α₀ β _ p c v =>
@@ -42,7 +44,8 @@ noncomputable def Value.transportWork : Value → Nat
       1 + 3 * sizeOf α₀ + 3 * sizeOf α + v.transportWork + bcValueWork f + bcListWork ts + ts.length
   | .fakeMutLoan α v | .shrLoan _ _ α v => 1 + 3 * sizeOf α + v.transportWork
   | .shrBorrow _ α₀ τ₀ α τ => 1 + 3 * sizeOf α₀ + sizeOf τ₀ + 3 * sizeOf α + sizeOf τ
-  | .deadShrBorrow α _ τ => 1 + 3 * sizeOf α + sizeOf τ
+  | .deadShrBorrow α _ τ none => 1 + 3 * sizeOf α + sizeOf τ
+  | .deadShrBorrow α _ τ (some v) => 1 + 3 * sizeOf α + sizeOf τ + v.transportWork
   | .resLoan _ _ α₀ α p v _ β₀ β f ts =>
       1 + 3 * sizeOf α₀ + 3 * sizeOf α + 3 * sizeOf β₀ + 3 * sizeOf β +
         bcValueWork p + v.transportWork + bcValueWork f + bcListWork ts
@@ -80,14 +83,16 @@ def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
   | .tuple vs => Values.NoHardPending Alpha vs
   | .mutLoan _ _ α₀ α _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha
   | .mutBorrow _ α₀ _ _ _ v => α₀ ∉ Alpha ∧ v.NoHardPending Alpha
-  | .deadMutBorrow _ _ _ _ _ => True
+  | .deadMutBorrow _ _ _ _ _ none => True
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.NoHardPending Alpha
   | .cyclicMutLoan _ _ _ α _ _ => α ∉ Alpha.image some
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.NoHardPending Alpha
   | .pinnedMutBorrow _ α₀ _ _ _ _ v => α₀ ∉ Alpha ∧ v.NoHardPending Alpha
   | .virtualMutLoan α₀ α v _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ v.NoHardPending Alpha
   | .fakeMutLoan _ v | .shrLoan _ _ _ v => v.NoHardPending Alpha
   | .shrBorrow _ α₀ _ _ _ => α₀ ∉ Alpha
-  | .deadShrBorrow _ _ _ => True
+  | .deadShrBorrow _ _ _ none => True
+  | .deadShrBorrow _ _ _ (some v) => v.NoHardPending Alpha
   | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
       α₀ ∉ Alpha ∧ β₀ ∉ Alpha ∧ β₀ ∉ Alpha ∧ v.NoHardPending Alpha
   | .resBorrow _ _ α₀ α _ _ β₀ _ _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ β₀ ∉ Alpha
@@ -115,7 +120,8 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .tuple vs => Values.hardCount Alpha vs
   | .mutLoan _ _ α₀ α _ _ => (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0)
   | .mutBorrow _ α₀ _ _ _ v => (if α₀ ∈ Alpha then 1 else 0) + v.hardCount Alpha
-  | .deadMutBorrow _ _ _ _ _ => 0
+  | .deadMutBorrow _ _ _ _ _ none => 0
+  | .deadMutBorrow _ _ _ _ _ (some v) => v.hardCount Alpha
   | .cyclicMutLoan _ _ _ α _ _ => if α ∈ Alpha.image some then 1 else 0
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.hardCount Alpha
   | .pinnedMutBorrow _ α₀ _ _ _ _ v => (if α₀ ∈ Alpha then 1 else 0) + v.hardCount Alpha
@@ -123,7 +129,8 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
       (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0) + v.hardCount Alpha
   | .fakeMutLoan _ v | .shrLoan _ _ _ v => v.hardCount Alpha
   | .shrBorrow _ α₀ _ _ _ => if α₀ ∈ Alpha then 1 else 0
-  | .deadShrBorrow _ _ _ => 0
+  | .deadShrBorrow _ _ _ none => 0
+  | .deadShrBorrow _ _ _ (some v) => v.hardCount Alpha
   | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if β₀ ∈ Alpha then 1 else 0) +
         (if β₀ ∈ Alpha then 1 else 0) + v.hardCount Alpha
@@ -205,7 +212,13 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
       | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ Α_c β₀ β f ts w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, hw, and_assoc]
-      | deadMutBorrow | deadShrBorrow | fnPtr => simp [Value.hardCount, Value.NoHardPending]
+      | fnPtr => simp [Value.hardCount, Value.NoHardPending]
+      | deadMutBorrow α p₀ p c₀ c ov | deadShrBorrow α p c ov =>
+          cases ov with
+          | none => simp [Value.hardCount, Value.NoHardPending]
+          | some w =>
+              have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
+              simpa only [Value.hardCount, Value.NoHardPending] using hw
       | bot ov τ =>
           cases ov with
           | none => simp [Value.hardCount, Value.NoHardPending]
@@ -246,9 +259,9 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime} {vs : List Value}
   | nil => simp [Values.hardCount]
   | cons head tail ih => simp only [List.cons_append, Values.hardCount, ih, Nat.add_assoc]
 
-theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value}
-    (h : BC.Values.AllValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] :=
+theorem BC.Tys.ValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Ty}
+    (h : BC.Tys.ValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
+    BC.Ty.ValidLifetimes Γ τs[i] :=
   h _ (List.getElem_mem hi)
 
 end BorrowCheck.LLBCA

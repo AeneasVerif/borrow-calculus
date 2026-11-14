@@ -29,26 +29,26 @@ which keeps the read of the folded value `K` at `Q₀`, its visibility and the i
 along `Q₀`, and whose BC view is valid in `kill(Γ, γ⃗)`. Proof-only. -/
 
 /-- A BC read along `P` can be turned into a write of any value along `P`. -/
-theorem bcRead_write_exists_w2 {v r : BC.Value} {P : BC.PathElems} (h : BC.Read v P r) :
-    ∀ nv, ∃ out, BC.Write v P nv out := by
+theorem bcRead_write_exists_w2 {v r : BC.Ty} {P : BC.PathElems} (h : BC.Ty.Read v P r) :
+    ∀ nv, ∃ out, BC.Ty.Write v P nv out := by
   induction h with
-  | base hp _ => exact fun nv => ⟨nv, .base hp rfl⟩
+  | empty hp _ => exact fun nv => ⟨nv, .emptyOld hp rfl⟩
   | derefBox hv hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
       exact ⟨_, .derefBox hv hp rfl ho⟩
-  | derefMutBorrow hv hp _ ih =>
+  | mutBorrow hv hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
-      exact ⟨_, .derefMutBorrow hv hp rfl ho⟩
+      exact ⟨_, .mutBorrow hv hp rfl ho⟩
   | mutLoan hv hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
       exact ⟨_, .mutLoan hv hp rfl ho⟩
-  | derefShrBorrow hv hp _ ih =>
+  | shrBorrow hv hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
-      exact ⟨_, .derefShrBorrow hv hp rfl ho⟩
+      exact ⟨_, .shrBorrow hv hp rfl ho⟩
   | shrLoan hv hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
@@ -60,11 +60,11 @@ theorem bcRead_write_exists_w2 {v r : BC.Value} {P : BC.PathElems} (h : BC.Read 
   | fieldTuple hv hg hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
-      exact ⟨_, .fieldTuple hv hg hp rfl ho⟩
+      exact ⟨_, .fieldTupleOld hv hg hp rfl ho⟩
   | fieldCons hv hg hp _ ih =>
       intro nv
       obtain ⟨o, ho⟩ := ih nv
-      exact ⟨_, .fieldCons hv hg hp rfl ho⟩
+      exact ⟨_, .fieldConsOld hv hg hp rfl ho⟩
 
 /-- Every element of `l.set i a` other than the `i`-th is an element of `l.set i b`. -/
 private theorem mem_set_cases_w2 {α : Type} {l : List α} {i : Nat} {a b x : α}
@@ -83,18 +83,18 @@ private theorem mem_set_cases_w2 {α : Type} {l : List α} {i : Nat} {a b x : α
 
 /-- **Two writes along the same path**: the result of writing a valid `n` is valid when the result
     of writing another value `n'` along the same path is. -/
-theorem bcWrite_valid_of_write_w2 {Γ : BC.LftCtx} {τ n' out' : BC.Value} {P : BC.PathElems}
-    (hw' : BC.Write τ P n' out') (hout' : out'.AllValidLifetimes Γ) :
-    ∀ {n out : BC.Value}, BC.Write τ P n out → n.AllValidLifetimes Γ → out.AllValidLifetimes Γ := by
+theorem bcWrite_valid_of_write_w2 {Γ : BC.LftCtx} {τ n' out' : BC.Ty} {P : BC.PathElems}
+    (hw' : BC.Ty.Write τ P n' out') (hout' : out'.ValidLifetimes Γ) :
+    ∀ {n out : BC.Ty}, BC.Ty.Write τ P n out → n.ValidLifetimes Γ → out.ValidLifetimes Γ := by
   induction hw' with
-  | base hp ho =>
+  | empty hp ho =>
       intro n out hw hn
       cases hw with
-      | base _ ho' => subst ho'; exact hn
+      | empty _ ho' => subst ho'; exact hn
       | derefBox _ hp' => subst hp; cases hp'
-      | derefMutBorrow _ hp' => subst hp; cases hp'
+      | mutBorrow _ hp' => subst hp; cases hp'
       | mutLoan _ hp' => subst hp; cases hp'
-      | derefShrBorrow _ hp' => subst hp; cases hp'
+      | shrBorrow _ hp' => subst hp; cases hp'
       | shrLoan _ hp' => subst hp; cases hp'
       | resLoan _ hp' => subst hp; cases hp'
       | fieldTuple _ _ hp' => subst hp; cases hp'
@@ -102,97 +102,97 @@ theorem bcWrite_valid_of_write_w2 {Γ : BC.LftCtx} {τ n' out' : BC.Value} {P : 
   | derefBox hv hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_box] at hout'
+      rw [BC.Ty.ValidLifetimes_box] at hout'
       cases hw with
-      | base hp' => cases hp'
+      | empty hp' => cases hp'
       | derefBox hv' hp' ho' hw =>
           cases hv'
           injection hp' with _ hp'
           subst hp' ho'
-          rw [BC.Value.AllValidLifetimes_box]
+          rw [BC.Ty.ValidLifetimes_box]
           exact ih hout' hw hn
-      | derefMutBorrow hv' | mutLoan hv' | derefShrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
-  | derefMutBorrow hv hp ho _ ih =>
+      | mutBorrow hv' | mutLoan hv' | shrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
+  | mutBorrow hv hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_mutBorrow] at hout'
+      rw [BC.Ty.ValidLifetimes_mutBorrow] at hout'
       cases hw with
-      | base hp' => cases hp'
-      | derefMutBorrow hv' hp' ho' hw =>
+      | empty hp' => cases hp'
+      | mutBorrow hv' hp' ho' hw =>
           injection hv' with hα hτp hτc
           subst hτp hτc
           injection hp' with _ hp'
           subst hp' ho'
           rw [← hα]
-          rw [BC.Value.AllValidLifetimes_mutBorrow]
+          rw [BC.Ty.ValidLifetimes_mutBorrow]
           exact ⟨hout'.1, hout'.2.1, ih hout'.2.2 hw hn⟩
-      | derefBox hv' | mutLoan hv' | derefShrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
+      | derefBox hv' | mutLoan hv' | shrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
   | mutLoan hv hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_mutLoan] at hout'
+      rw [BC.Ty.ValidLifetimes_mutLoan] at hout'
       cases hw with
-      | base hp' => cases hp'
+      | empty hp' => cases hp'
       | mutLoan hv' hp' ho' hw =>
           injection hv' with hα hτ
           subst hτ
           injection hp' with _ hp'
           subst hp' ho'
           rw [← hα]
-          rw [BC.Value.AllValidLifetimes_mutLoan]
+          rw [BC.Ty.ValidLifetimes_mutLoan]
           exact ⟨hout'.1, ih hout'.2 hw hn⟩
-      | derefBox hv' | derefMutBorrow hv' | derefShrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
-  | derefShrBorrow hv hp ho _ ih =>
+      | derefBox hv' | mutBorrow hv' | shrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
+  | shrBorrow hv hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_shrBorrow] at hout'
+      rw [BC.Ty.ValidLifetimes_shrBorrow] at hout'
       cases hw with
-      | base hp' => cases hp'
-      | derefShrBorrow hv' hp' ho' hw =>
+      | empty hp' => cases hp'
+      | shrBorrow hv' hp' ho' hw =>
           injection hv' with hα hτ
           subst hτ
           injection hp' with _ hp'
           subst hp' ho'
           rw [← hα]
-          rw [BC.Value.AllValidLifetimes_shrBorrow]
+          rw [BC.Ty.ValidLifetimes_shrBorrow]
           exact ⟨hout'.1, ih hout'.2 hw hn⟩
-      | derefBox hv' | derefMutBorrow hv' | mutLoan hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
+      | derefBox hv' | mutBorrow hv' | mutLoan hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
   | shrLoan hv hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_shrLoan] at hout'
+      rw [BC.Ty.ValidLifetimes_shrLoan] at hout'
       cases hw with
-      | base hp' => cases hp'
+      | empty hp' => cases hp'
       | shrLoan hv' hp' ho' hw =>
           injection hv' with hα hτ
           subst hτ
           injection hp' with _ hp'
           subst hp' ho'
           rw [← hα]
-          rw [BC.Value.AllValidLifetimes_shrLoan]
+          rw [BC.Ty.ValidLifetimes_shrLoan]
           exact ⟨hout'.1, ih hout'.2 hw hn⟩
-      | derefBox hv' | derefMutBorrow hv' | mutLoan hv' | derefShrBorrow hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
+      | derefBox hv' | mutBorrow hv' | mutLoan hv' | shrBorrow hv' | resLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
   | resLoan hv hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_resLoan] at hout'
+      rw [BC.Ty.ValidLifetimes_resLoan] at hout'
       cases hw with
-      | base hp' => cases hp'
+      | empty hp' => cases hp'
       | resLoan hv' hp' ho' hw =>
           injection hv' with hα hτp hτc hβ hτf
           subst hτp hτc hτf
           injection hp' with _ hp'
           subst hp' ho'
           rw [← hα, ← hβ]
-          rw [BC.Value.AllValidLifetimes_resLoan]
+          rw [BC.Ty.ValidLifetimes_resLoan]
           exact ⟨hout'.1, hout'.2.1, hout'.2.2.1, ih hout'.2.2.2.1 hw hn, hout'.2.2.2.2⟩
-      | derefBox hv' | derefMutBorrow hv' | mutLoan hv' | derefShrBorrow hv' | shrLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
+      | derefBox hv' | mutBorrow hv' | mutLoan hv' | shrBorrow hv' | shrLoan hv' | fieldTuple hv' | fieldCons hv' => cases hv'
   | fieldTuple hv hg hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_tuple] at hout'
+      rw [BC.Ty.ValidLifetimes_tuple] at hout'
       cases hw with
-      | base hp' => cases hp'
+      | empty hp' => cases hp'
       | fieldTuple hv' hg' hp' ho' hw =>
           cases hv'
           injection hp' with hi hp'
@@ -200,20 +200,20 @@ theorem bcWrite_valid_of_write_w2 {Γ : BC.LftCtx} {τ n' out' : BC.Value} {P : 
           subst hi hp' ho'
           rw [hg] at hg'
           cases hg'
-          rw [BC.Value.AllValidLifetimes_tuple]
+          rw [BC.Ty.ValidLifetimes_tuple]
           intro x hx
           rcases mem_set_cases_w2 (b := _) hx with rfl | hx
           · refine ih (hout' _ ?_) hw hn
             have hlt := (List.getElem?_eq_some_iff.mp hg).1
             exact List.mem_iff_getElem?.mpr ⟨_, List.getElem?_set_self hlt⟩
           · exact hout' x hx
-      | derefBox hv' | derefMutBorrow hv' | mutLoan hv' | derefShrBorrow hv' | shrLoan hv' | resLoan hv' | fieldCons hv' => cases hv'
+      | derefBox hv' | mutBorrow hv' | mutLoan hv' | shrBorrow hv' | shrLoan hv' | resLoan hv' | fieldCons hv' => cases hv'
   | fieldCons hv hg hp ho _ ih =>
       intro n out hw hn
       subst hv hp ho
-      rw [BC.Value.AllValidLifetimes_cons] at hout'
+      rw [BC.Ty.ValidLifetimes_cons] at hout'
       cases hw with
-      | base hp' => cases hp'
+      | empty hp' => cases hp'
       | fieldCons hv' hg' hp' ho' hw =>
           cases hv'
           injection hp' with hi hp'
@@ -221,21 +221,21 @@ theorem bcWrite_valid_of_write_w2 {Γ : BC.LftCtx} {τ n' out' : BC.Value} {P : 
           subst hi hp' ho'
           rw [hg] at hg'
           cases hg'
-          rw [BC.Value.AllValidLifetimes_cons]
+          rw [BC.Ty.ValidLifetimes_cons]
           intro x hx
           rcases mem_set_cases_w2 (b := _) hx with rfl | hx
           · refine ih (hout' _ ?_) hw hn
             have hlt := (List.getElem?_eq_some_iff.mp hg).1
             exact List.mem_iff_getElem?.mpr ⟨_, List.getElem?_set_self hlt⟩
           · exact hout' x hx
-      | derefBox hv' | derefMutBorrow hv' | mutLoan hv' | derefShrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' => cases hv'
+      | derefBox hv' | mutBorrow hv' | mutLoan hv' | shrBorrow hv' | shrLoan hv' | resLoan hv' | fieldTuple hv' => cases hv'
 
 /-- **Two environment writes along the same path**: the environment after writing a valid `n` is
     valid when the environment after writing another value along the same path is. -/
 theorem bcEnvWrite_valid_of_envWrite_w2 {Γ : BC.LftCtx} {E E₁ E₂ : BC.Env} {π : BC.Path}
-    {n n' : BC.Value} (h₁ : BC.EnvWrite E π n E₁) (h₂ : BC.EnvWrite E π n' E₂)
-    (hv₂ : BC.Env.AllValidLifetimes Γ E₂) (hn : n.AllValidLifetimes Γ) :
-    BC.Env.AllValidLifetimes Γ E₁ := by
+    {n n' : BC.Ty} (h₁ : BC.Env.Write E π n E₁) (h₂ : BC.Env.Write E π n' E₂)
+    (hv₂ : BC.Env.ValidLifetimes Γ E₂) (hn : n.ValidLifetimes Γ) :
+    BC.Env.ValidLifetimes Γ E₁ := by
   cases h₁ with
   | @base τ₁ out₁ hl₁ hw₁ he₁ =>
       cases h₂ with
@@ -249,18 +249,19 @@ theorem bcEnvWrite_valid_of_envWrite_w2 {Γ : BC.LftCtx} {E E₁ E₂ : BC.Env} 
           unfold BC.Env.update at hv₂ ⊢
           simp only [hget] at hv₂ ⊢
           have hlt : π.pos < E.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-          have hout₂ : out₂.AllValidLifetimes Γ :=
-            hv₂ _ (List.mem_iff_getElem?.mpr ⟨_, List.getElem?_set_self hlt⟩)
+          have hout₂ : out₂.ValidLifetimes Γ :=
+            hv₂ _ _ (List.mem_iff_getElem?.mpr ⟨_, List.getElem?_set_self hlt⟩)
           have hout₁ := bcWrite_valid_of_write_w2 hw₂ hout₂ hw₁ hn
-          intro q hq
-          rcases mem_set_cases_w2 (b := (x, out₂)) hq with rfl | hq
-          · exact hout₁
-          · exact hv₂ q hq
+          intro y q hq
+          rcases mem_set_cases_w2 (b := (x, out₂)) hq with he | hq
+          · obtain ⟨-, rfl⟩ := Prod.mk.inj he
+            exact hout₁
+          · exact hv₂ y q hq
 
 /-- A path that is unfolded cannot enter a field of a folded ADT. -/
 theorem Value.UnfoldedPath.not_through_folded_w2 {e : PathElem} {R : PathElems} :
     ∀ {Q₀ : PathElems} {root : Value}, root.UnfoldedPath (Q₀ ++ e :: R) →
-      ∀ {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+      ∀ {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
         {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
         Read root Q₀ (.adt T n false hdr τs vs ηs ζ φ) → False
   | [], root, hu, T, n, hdr, τs, vs, ηs, ζ, φ, hr => by
@@ -280,19 +281,19 @@ theorem Value.UnfoldedPath.not_through_folded_w2 {e : PathElem} {R : PathElems} 
 
 /-- **A BC access on the renamed image is an access on the image** (for an injective renaming):
     the renaming agrees on the symbols of `Ω` with a permutation `η`, whose inverse undoes it. -/
-theorem envAccess_toBC_of_withSymbols_w2 {Γ : BC.LftCtx} {Ω : Env} {σ : SymbolId → SymbolId}
-    (hinj : Function.Injective σ) {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p k τ π) :
-    ∃ τ₀, BC.EnvAccess Γ Ω.toBC p k τ₀ π := by
-  obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbols
-  have he : Ω.toBCWithSymbols σ = Ω.toBCWithSymbols η :=
-    Ω.toBCWithSymbols_congr_of_symbols fun s hs => (hη s hs).symm
+theorem envAccess_toBC_of_withSymbols_w2 {Γ : BC.LftCtx} {Ω : Env} {σ : SymbolicId → SymbolicId}
+    (hinj : Function.Injective σ) {p : BC.Place} {k : BC.Capa} {τ : BC.Ty} {π : BC.Path}
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p k τ π) :
+    ∃ τ₀, BC.Env.PlaceProj Γ Ω.toBC p k τ₀ π := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbolicIds
+  have he : Ω.toBCWithSymbolicIds σ = Ω.toBCWithSymbolicIds η :=
+    Ω.toBCWithSymbolicIds_congr_of_symbolicIds fun s hs => (hη s hs).symm
   rw [he] at hacc
-  have h := hacc.substSymbols η.symm
-  have hid : (Ω.toBCWithSymbols η).substSymbols η.symm = Ω.toBC := by
-    rw [Env.toBCWithSymbols, BC.Env.substSymbols_comp]
-    have hc : (η.symm : SymbolId → SymbolId) ∘ η = id := funext η.symm_apply_apply
-    rw [hc, BC.Env.substSymbols_id]
+  have h := hacc.substSymbolicIds η.symm
+  have hid : (Ω.toBCWithSymbolicIds η).substSymbolicIds η.symm = Ω.toBC := by
+    rw [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp]
+    have hc : (η.symm : SymbolicId → SymbolicId) ∘ η = id := funext η.symm_apply_apply
+    rw [hc, BC.Env.substSymbolicIds_id]
   rw [hid] at h
   exact ⟨_, h⟩
 
@@ -305,48 +306,48 @@ theorem envAccess_toBC_of_withSymbols_w2 {Γ : BC.LftCtx} {Ω : Env} {σ : Symbo
 theorem fold_pass_wacc_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) {p : BC.Place} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
-    {π : BC.Path} {τ' : BC.Value} {σ : SymbolId → SymbolId} (hval : Env.FoldHval Γ γs π τ' σ Ω)
-    (hacc₀ : ∃ τ, BC.EnvAccess Γ Ω.toBC p .mut τ π)
+    {π : BC.Path} {τ' : BC.Ty} {σ : SymbolicId → SymbolicId} (hval : Env.FoldHval Γ γs π τ' σ Ω)
+    (hacc₀ : ∃ τ, BC.Env.PlaceProj Γ Ω.toBC p .mut τ π)
     {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hcur : π_b.pos < Ω.curFrame.bindings.length)
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hnU : ¬ ∀ π_U v, Place (hideBase Γ γs) Ω p .mut v π_U → ∃ S : PathElems, π_b = π_U ++ S)
     {Q₀ Q : PathElems} {k : Nat} {T : String} {n : Nat} {hdr : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hP : π_b.projs = Q₀ ++ .field k :: Q) (hK : Read root Q₀ (.adt T n false hdr τs vs ηs ζ φ))
     (hvQ₀ : root.VisibleAlong Q₀) :
     ∃ r' : Value, r'.VisibleAlong Q₀ ∧ Read r' Q₀ (.adt T n false hdr τs vs ηs ζ φ) ∧
       (∀ (Θ : BC.LftCtx) (Α : BC.LftSet), Value.alphaAt Θ Α r' Q₀ = Value.alphaAt Θ Α root Q₀) ∧
-      ∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.killSet γs.toFinset).live := by
+      ∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
   have hcc : Ω.ClosedCycles := hcons ▸ hinv.closedCycles
   obtain ⟨τ, hacc⟩ := hacc₀
   obtain ⟨i_r, Pi⟩ := π
-  have hacc' : BC.EnvAccess (hideBase Γ γs) Ω.toBC p .mut τ ⟨i_r, Pi⟩ :=
-    bcEnvAccess_congr_ctx (fun _ => hh.base_live.symm) hh.le_base.2.2 hacc
+  have hacc' : BC.Env.PlaceProj (hideBase Γ γs) Ω.toBC p .mut τ ⟨i_r, Pi⟩ :=
+    bcEnvAccess_congr_ctx (fun _ => hh.base_live.symm) (fun _ _ hab => hh.lftLe_base hab) hacc
   obtain ⟨v, i_l, hpl, -, -, hu, hm⟩ := access_toBC_mut_supported hwf hhw hcc hacc'
   -- the LLBCα write of a literal at the place, and its BC image
   let nv : Value := .lit none ⟨true, .bool true⟩
   obtain ⟨Ω', hwl⟩ := writeExists_of_place hpl nv
-  obtain ⟨R, hlR, hRd⟩ : ∃ R, Ω.toBC.lookup i_r = some R ∧ BC.Read R Pi τ := by
+  obtain ⟨R, hlR, hRd⟩ : ∃ R, Ω.toBC.lookup i_r = some R ∧ BC.Ty.Read R Pi τ := by
     cases hacc'.toRead with
     | base hl hrd => exact ⟨_, hl, hrd⟩
   obtain ⟨outR, hwR⟩ := bcRead_write_exists_w2 hRd nv.toBC
-  have hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nv.toBC (Ω.toBC.update i_r outR) := .base hlR hwR rfl
+  have hwr : BC.Env.Write Ω.toBC ⟨i_r, Pi⟩ nv.toBC (Ω.toBC.update i_r outR) := .baseOld hlR hwR rfl
   have hto' : Ω'.toBC = Ω.toBC.update i_r outR :=
     envWrite_toBC hpl hacc' hwl hwr rfl hcc hm hu
   -- the BC image of `Ω'` is valid in `kill(Γ, γ⃗)`
   obtain ⟨E_r, hwE, hvalE⟩ := hval
-  have hvalΩ' : BC.Env.AllValidLifetimes (Γ.killSet γs.toFinset)
-      ((Ω.toBC.update i_r outR).substSymbols σ) :=
-    bcEnvWrite_valid_of_envWrite_w2 (hwr.substSymbols σ) hwE hvalE (by
-      simp [nv, Value.toBC, BC.Value.substSymbols])
+  have hvalΩ' : BC.Env.ValidLifetimes (Γ.kill γs.toFinset)
+      ((Ω.toBC.update i_r outR).substSymbolicIds σ) :=
+    bcEnvWrite_valid_of_envWrite_w2 (hwr.substSymbolicIds σ) hwE hvalE (by
+      simp [nv, Value.toBC, BC.Ty.substSymbolicIds])
   have hlive' : ∀ {x' : String} {r : Value}, Ω'.bindings[π_b.pos]? = some (.named x', r) →
-      ∀ y ∈ r.toBC.lifetimes, y ∈ (Γ.killSet γs.toFinset).live := by
+      ∀ y ∈ r.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live := by
     intro x' r hb' y hy
     have hcur' : π_b.pos < Ω'.curFrame.bindings.length := by
       rw [hwl.curFrame_bindings_length]
@@ -355,10 +356,10 @@ theorem fold_pass_wacc_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       List.mem_of_getElem? (by rw [Env.curFrame_bindings_getElem? hcur']; exact hb')
     have hmemBC := Env.mem_toBC_of_mem_curFrame hmem
     rw [hto'] at hmemBC
-    have hmemσ : (x', r.toBC.substSymbols σ) ∈ ((Ω.toBC.update i_r outR).substSymbols σ).bindings :=
+    have hmemσ : (x', r.toBC.substSymbolicIds σ) ∈ ((Ω.toBC.update i_r outR).substSymbolicIds σ).bindings :=
       List.mem_map.mpr ⟨_, hmemBC, rfl⟩
-    have hv := (allValidLifetimes_substSymbols _ _ _).mp (hvalΩ' _ hmemσ)
-    exact BC.Value.lifetimes_allLive hv y hy
+    have hv := (allValidLifetimes_substSymbolicIds _ _ _).mp (hvalΩ' _ _ hmemσ)
+    exact BC.Ty.lifetimes_allLive hv y hy
   obtain ⟨b, r₀, out, hb, hb', hW⟩ := hwl.binding_cases
   by_cases hpos : i_l = π_b.pos
   · simp only at hb hb' hW

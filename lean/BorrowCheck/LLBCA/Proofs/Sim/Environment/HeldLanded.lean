@@ -99,7 +99,7 @@ theorem Value.LandSubjectAt.append {root v : Value} {π P : PathElems} {a : Life
     exact .inr (Value.softLoanAt_iff.mpr ⟨n, hr.append hr', hn⟩)
 
 /-- A literal holds no landing subject. -/
-theorem Value.lit_not_hardLoanAt {q : Option (SymbolId × Bool)} {l : Literal} :
+theorem Value.lit_not_hardLoanAt {q : Option (SymbolicId × Bool)} {l : Literal} :
     ∀ P a, ¬ (Value.lit q l).LandSubjectAt P a := by
   intro P a h
   cases P with
@@ -203,7 +203,7 @@ theorem Copy.not_hardLoanAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
   | fakeMutLoanSkip _ _ ih => exact ih
   | activatedResBorrowSkip _ _ ih => exact ih
   | activatedResLoanSkip _ _ ih => exact ih
-  | botSkip _ _ ih => exact ih
+  | botSkip _ _ ih | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih => exact ih
   | symbolicElim _ hw _ _ =>
       subst hw
       exact Value.lit_not_hardLoanAt
@@ -251,7 +251,7 @@ variable {f v : Value} {e : PathElem}
 
 theorem Value.TypeAnchor.cons (hc : f.childAt e = some v)
     (hsp : ∀ Y, f.FoldedSpineAlong (e :: Y) ↔ v.FoldedSpineAlong Y) {Q : PathElems} {w : Value}
-    {τ : BC.Value} (h : v.TypeAnchor D Q w τ) : f.TypeAnchor D (e :: Q) w τ := by
+    {τ : BC.Ty} (h : v.TypeAnchor D Q w τ) : f.TypeAnchor D (e :: Q) w τ := by
   have hrd : ∀ {Q : PathElems} {N : Value}, Read v Q N → Read f (e :: Q) N := fun hr =>
     Read.cons_iff.mpr ⟨v, hc, hr⟩
   obtain ⟨Q₀, hsQ, hr, hk⟩ := h
@@ -314,7 +314,7 @@ private theorem read_uncons (hc : f.childAt e = some v) {Q : PathElems} {N : Val
   cases hc'
   exact hr'
 
-theorem Value.TypeAnchor.ne_nil {Q : PathElems} {w : Value} {τ : BC.Value}
+theorem Value.TypeAnchor.ne_nil {Q : PathElems} {w : Value} {τ : BC.Ty}
     (h : f.TypeAnchor D Q w τ) : Q ≠ [] := by
   obtain ⟨Q₀, -, -, hk⟩ := h
   rcases hk with ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ | ⟨_, _, _, _, _, rfl, -⟩ |
@@ -325,7 +325,7 @@ theorem Value.TypeAnchor.ne_nil {Q : PathElems} {w : Value} {τ : BC.Value}
 
 theorem Value.TypeAnchor.uncons (hc : f.childAt e = some v)
     (hsp : ∀ Y, f.FoldedSpineAlong (e :: Y) ↔ v.FoldedSpineAlong Y) (hf : f.UnconsHead)
-    {Q : PathElems} {w : Value} {τ : BC.Value} (h : f.TypeAnchor D (e :: Q) w τ) :
+    {Q : PathElems} {w : Value} {τ : BC.Ty} (h : f.TypeAnchor D (e :: Q) w τ) :
     v.TypeAnchor D Q w τ := by
   obtain ⟨Q₀, hsQ, hr, hk⟩ := h
   cases Q₀ with
@@ -615,7 +615,7 @@ theorem Value.tuple_packStep {vs : List Value} :
 
 /-- The aggregate-step data of `Env.HeldLoansLanded.pack` for a constructed ADT. -/
 theorem Value.adt_packStep {T : String} {n : Nat} {c₀ : Bool} {αs : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} :
     (∀ e c, (Value.adt T n c₀ αs τs vs ηs ζ φ).childAt e = some c →
       c ∈ vs ∧ ∀ Y, (Value.adt T n c₀ αs τs vs ηs ζ φ).FoldedSpineAlong (e :: Y) ↔
@@ -653,7 +653,7 @@ theorem Value.LandedAt.wrapOne {f c : Value} {e : PathElem} {E : Env} {a : Lifet
 
 /-- A mutable borrow is no hard loan. -/
 theorem Value.mutBorrow_not_hardLoanAt_nil {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} {a : Lifetime} :
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {a : Lifetime} :
     ¬ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).LandSubjectAt [] a := fun hl => by
   rcases (Value.LandSubjectAt.nil_cases hl) with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
       ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
@@ -686,8 +686,8 @@ theorem Value.box_packStep {w : Value} :
   | _ => simp [Value.childAt] at hc
 
 /-- A shared borrow holds no landing subject. -/
-theorem Value.shrBorrow_not_hardLoanAt {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
-    {α : Option Lifetime} {τ : BC.Value} :
+theorem Value.shrBorrow_not_hardLoanAt {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
+    {α : Option Lifetime} {τ : BC.Ty} :
     ∀ P a, ¬ (Value.shrBorrow ℓ α₀ τ₀ α τ).LandSubjectAt P a := by
   intro P a hl
   cases P with
@@ -705,7 +705,7 @@ theorem Value.shrBorrow_not_hardLoanAt {ℓ : LoanId} {α₀ : Lifetime} {τ₀ 
 
 /-- A reserved borrow holds no landing subject. -/
 theorem Value.resBorrow_not_hardLoanAt {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
-    {τ_p : BC.Value} {τs : List BC.Value} {β : Option Lifetime} {τ_f_0 τ_f : BC.Value} :
+    {τ_p : BC.Ty} {τs : List BC.Ty} {β : Option Lifetime} {τ_f_0 τ_f : BC.Ty} :
     ∀ P a, ¬ (Value.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f).LandSubjectAt P a := by
   intro P a hl
   cases P with
@@ -722,7 +722,7 @@ theorem Value.resBorrow_not_hardLoanAt {res : Bool} {ℓ : LoanId} {α₀ α β�
       | _ => simp [Value.childAt] at hc
 
 /-- A function pointer holds no landing subject. -/
-theorem Value.fnPtr_not_hardLoanAt {f : String} {τs : List BC.Value} {τ τ' : BC.Value} :
+theorem Value.fnPtr_not_hardLoanAt {f : String} {τs : List BC.Ty} {τ τ' : BC.Ty} :
     ∀ P a, ¬ (Value.fnPtr f τs τ τ').LandSubjectAt P a := by
   intro P a hl
   cases P with

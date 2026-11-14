@@ -52,6 +52,7 @@ public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.Tactics.LCv
+public import BorrowCheck.BC.Proofs.Basic
 
 @[expose] public section
 
@@ -63,122 +64,122 @@ mutual
     with a folded structure comparison and focused reserved conversions.
     Recursive continuations retain their explicit height certificates. -/
 inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
-    LftCtx → LftSet → Value → Value → Prop where
+    LftCtx → LftSet → Ty → Ty → Prop where
   /-- Subtype-Refl -/
-  | refl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ : Value},
+  | refl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ : Ty},
       v₀ = τ →
       SubtypeTF D Δ Γ Α v₀ τ
-  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
+  | literalValue : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {lit : Literal.Val},
       v₀ = .lit (.val lit) → v₁ = lit.toType →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {s : SymbolicId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
+  | symbolicSubtype : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {s : SymbolicId} {τ_lit τ'_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
       SubtypeTF D Δ Γ Α (.lit τ_lit) (.lit τ'_lit) →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value}
-      {s : SymbolId},
+  | ifThenElse : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Ty}
+      {s : SymbolicId},
       v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
       SubtypeTF D Δ Γ Α τ₀ τ'₀ → SubtypeTF D Δ Γ Α τ₁ τ'₁ →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Focus symbolic elimination at the literal annotation of the source. -/
-  | symbolicLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}
-      {s : SymbolId} {τ_lit : Literal.Ty},
+  | symbolicLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v w : Ty}
+      {s : SymbolicId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
       SubtypeTF D Δ Γ Α (.lit τ_lit) w →
       SubtypeTF D Δ Γ Α v w
   /-- Subtype-MutableBorrow -/
-  | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
+  | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Ty},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SubtypeTF D Δ Γ ∅ τ'_p τ_p →
       SubtypeTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      Value.WellFormed D Δ τ'_p →
+      Ty.WellFormed D Δ τ'_p →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
+  | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ τ' : Ty},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
+  | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ τ' : Ty},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
       SubtypeTF D Δ Γ Α τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
+  | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ τ' : Ty},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
       SubtypeTF D Δ Γ (insert β Α) τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | resLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+  | resLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Ty},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       SubtypeTF D Δ Γ ∅ τ'_p τ_p →
       SubtypeTF D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       SubtypeTF D Δ Γ Α τ_f τ'_f →
-      Value.WellFormed D Δ τ'_p →
+      Ty.WellFormed D Δ τ'_p →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
+  | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Ty},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
       SubtypeTF D Δ Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       SubtypeTF D Δ Γ ∅ τ'_f τ_f →
-      Value.WellFormed D Δ τ'_f →
+      Ty.WellFormed D Δ τ'_f →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Focused activation after shortening the reservation to none. The current
       is first relaxed (core `Subtype`, at the reservation's filter) to an
       intermediate `e`, which carries the activation guard. -/
-  | resLoanLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
+  | resLoanLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ_p τ_c τ_f e : Ty},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
       Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e) →
       SubtypeTF D Δ Γ Α (.mutLoan β τ_f) v₁ →
-      Value.WellFormed D Δ τ_p →
+      Ty.WellFormed D Δ τ_p →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | resBorrowLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrowLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ_p τ_f : Ty},
       v₀ = .resBorrow α τ_p β τ_f →
       LftDead Γ α →
       SubtypeTF D Δ Γ Α (.mutBorrow β τ_f τ_p) v₁ →
       SubtypeTF D Δ Γ Α v₀ v₁
-  | resLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+  | resLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Ty},
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
       SubtypeTF D Δ Γ Α v₀ (.mutLoan β τ_f) →
-      Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
+      Ty.WellFormed D Δ τ_p → Ty.WellFormed D Δ τ_c →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Reverse at none, followed by the permitted increase of reservation α. -/
-  | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_f : Value},
+  | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ_p τ_f : Ty},
       v₁ = .resBorrow α τ_p β τ_f →
       SubtypeTF D Δ Γ Α v₀ (.mutBorrow β τ_f τ_p) →
-      Value.WellFormed D Δ τ_f →
+      Ty.WellFormed D Δ τ_f →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Subsumed -/
-  | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
+  | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α β : Option Lifetime} {τ τ' : Ty},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       β ∈ Α →
@@ -186,13 +187,13 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTF D Δ Γ Α τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Box -/
-  | box : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value},
+  | box : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Ty},
       v₀ = .box τ →
       v₁ = .box τ' →
       SubtypeTF D Δ Γ Α τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Tuple -/
-  | tuple : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τs τs' : List Value},
+  | tuple : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {τs τs' : List Ty},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
@@ -200,55 +201,72 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
         SubtypeTF D Δ Γ Α τs[i] τs'[i]) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Bot -/
-  | bot : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
+  | bot : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Ty},
       v₀ = τ →
       v₁ = .bot τ_b →
       Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
-      Value.WellFormed D Δ τ_b →
+      Ty.WellFormed D Δ τ_b →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-MutableBorrow-Dead-Right -/
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ_p τ_c : Ty},
+      v₁ = .mutBorrow α τ_p τ_c →
+      LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ →
+      Compat D τ_p τ_c →
+      Compat D v₀ (.mutBorrow α τ_p τ_c) →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedBorrow-Dead-Right -/
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ : Ty},
+      v₁ = .shrBorrow α τ →
+      LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ →
+      Compat D v₀ (.shrBorrow α τ) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ τ' : Ty},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
       SubtypeTF D Δ Γ Α τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
-  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
+  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ τ' : Ty},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
       SubtypeTF D Δ Γ Α τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-RightForget -/
-  | mutLoanRightForget : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
+  | mutLoanRightForget : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ τ' : Ty},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeTF D Δ (Γ.kill α) Α τ τ' →
+      SubtypeTF D Δ (Γ.killOpt α) Α τ τ' →
       Forgettable D Δ Γ Α true τ →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
+  | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ τ' : Ty},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeTF D Δ Γ Α τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value},
+  | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {α : Option Lifetime} {τ τ' : Ty},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
       SubtypeTF D Δ Γ (insert α Α) τ τ' →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Adt -/
-  | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Ty},
       v₀ = .adt T (αs.map LftVar.ofOpt) τs →
       v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
@@ -258,44 +276,46 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), T_d.callClause j = true →
+      (∀ j (hj : j < τs.length), T_d.varIsCall j = true →
         SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Cons -/
-  | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
       {T : String} {n : Nat}
-      {τs τs' υs υs' : List Value},
+      {τs τs' υs υs' : List Ty},
       v₀ = .cons T n τs υs →
       v₁ = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ Α υs[k] υs'[k]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
-  | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
       {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty},
+      τs'.length = T_d.typeVars.length →
       v₀ = .cons T n τs υs →
       v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
       n < T_d.constructors.length →
       T_d.ctorExists n = [] →
-      T_d.fieldTypes n αs' τs' [] = τf →
+      T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ Α υs[k] τf[k]) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
-  | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
       {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty},
+      τs'.length = T_d.typeVars.length →
       v₀ = .adt T (αs.map LftVar.ofOpt) τs →
       v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
@@ -304,17 +324,18 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       T_d.ctorExists 0 = [] →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      T_d.fieldTypes 0 αs τs [] = τf →
+      T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SubtypeTF D Δ Γ Α τf[k] υs[k]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Proof-only folded comparison via a structure's unfold/refold round trip.
       Metadata is compatible; instantiated fields carry the recursive comparison. -/
-  | adtStructAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | adtStructAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Ty},
+      τs'.length = T_d.typeVars.length →
       v₀ = .adt T (αs.map LftVar.ofOpt) τs →
       v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
@@ -324,18 +345,18 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
-        SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs [])[k]
-          ((T_d.fieldTypes 0 αs' τs' [])[k]'(by
-            simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
+        SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs)[k]
+          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+            simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
       SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-FnPtr. Function pointer types are opaque to the trans-free normal
       form: the comparison is a core derivation (at `∅`; the rule ignores the
       index). -/
-  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
+  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+      {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Ty} {τ τ' : Ty},
       v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n' C' τs' τ' →
       Subtype D Δ Γ ∅ v₀ v₁ →
       SubtypeTF D Δ Γ Α v₀ v₁
@@ -343,17 +364,17 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
 /-- Trans-free mirror of `SubtypeV`. Like `SubtypeV` it carries no index; its
     three constructors call `SubtypeTF` at `∅`. -/
 inductive SubtypeVTF (D : DeclCtx) (Δ : TyVarCtx) :
-    LftCtx → Variance → Value → Value → Prop where
+    LftCtx → Variance → Ty → Ty → Prop where
   /-- SubtypeV-Covariant -/
-  | covariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+  | covariant : ∀ {Γ : LftCtx} {τ τ' : Ty},
       SubtypeTF D Δ Γ ∅ τ τ' →
       SubtypeVTF D Δ Γ .covariant τ τ'
   /-- SubtypeV-Contravariant -/
-  | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+  | contravariant : ∀ {Γ : LftCtx} {τ τ' : Ty},
       SubtypeTF D Δ Γ ∅ τ' τ →
       SubtypeVTF D Δ Γ .contravariant τ τ'
   /-- SubtypeV-Invariant -/
-  | invariant : ∀ {Γ : LftCtx} {τ τ' : Value},
+  | invariant : ∀ {Γ : LftCtx} {τ τ' : Ty},
       SubtypeTF D Δ Γ ∅ τ τ' →
       SubtypeTF D Δ Γ ∅ τ' τ →
       SubtypeVTF D Δ Γ .invariant τ τ'
@@ -366,7 +387,7 @@ end
 mutual
 
 private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
-    Nat → LftCtx → LftSet → Value → Value → Prop where
+    Nat → LftCtx → LftSet → Ty → Ty → Prop where
   | refl {n Γ Α v₀ τ} :
       v₀ = τ → SubtypeTFHeight D Δ (n + 1) Γ Α v₀ τ
   | literalValue {n Γ Α v₀ v₁ lit} :
@@ -392,7 +413,7 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       LftGe Γ α β →
       SubtypeTFHeight D Δ n Γ ∅ τ'_p τ_p →
       SubtypeTFHeight D Δ n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      Value.WellFormed D Δ τ'_p →
+      Ty.WellFormed D Δ τ'_p →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | shrBorrow {n Γ Α v₀ v₁ τ τ'} {α β : Option Lifetime} :
       v₀ = .shrBorrow α τ → v₁ = .shrBorrow β τ' →
@@ -412,14 +433,14 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTFHeight D Δ n Γ ∅ τ'_p τ_p →
       SubtypeTFHeight D Δ n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       SubtypeTFHeight D Δ n Γ Α τ_f τ'_f →
-      Value.WellFormed D Δ τ'_p →
+      Ty.WellFormed D Δ τ'_p →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | resBorrow {n Γ Α v₀ v₁ τ_p τ'_p τ_f τ'_f} {α α' β β' : Option Lifetime} :
       v₀ = .resBorrow α τ_p β τ_f → v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
       SubtypeTFHeight D Δ n Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
       SubtypeTFHeight D Δ n Γ ∅ τ'_f τ_f →
-      Value.WellFormed D Δ τ'_f →
+      Ty.WellFormed D Δ τ'_f →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | resLoanLeft {n Γ Α v₀ v₁ τ_p τ_c τ_f e} {α β : Option Lifetime} :
       v₀ = .resLoan α τ_p τ_c β τ_f →
@@ -427,7 +448,7 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
       Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e) →
       SubtypeTFHeight D Δ n Γ Α (.mutLoan β τ_f) v₁ →
-      Value.WellFormed D Δ τ_p →
+      Ty.WellFormed D Δ τ_p →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | resBorrowLeft {n Γ Α v₀ v₁ τ_p τ_f} {α β : Option Lifetime} :
       v₀ = .resBorrow α τ_p β τ_f → LftDead Γ α →
@@ -437,12 +458,12 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
       SubtypeTFHeight D Δ n Γ Α v₀ (.mutLoan β τ_f) →
-      Value.WellFormed D Δ τ_p → Value.WellFormed D Δ τ_c →
+      Ty.WellFormed D Δ τ_p → Ty.WellFormed D Δ τ_c →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | resBorrowRight {n Γ Α v₀ v₁ τ_p τ_f} {α β : Option Lifetime} :
       v₁ = .resBorrow α τ_p β τ_f →
       SubtypeTFHeight D Δ n Γ Α v₀ (.mutBorrow β τ_f τ_p) →
-      Value.WellFormed D Δ τ_f →
+      Ty.WellFormed D Δ τ_f →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | shrLoanSubsumed {n Γ Α v₀ v₁ τ τ'} {α β : Option Lifetime} :
       v₀ = .shrLoan α τ → v₁ = τ' → β ∈ Α → LftLe Γ α β →
@@ -458,7 +479,16 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | bot {n Γ Α v₀ v₁ τ τ_b} :
       v₀ = τ → v₁ = .bot τ_b → Forgettable D Δ Γ Α false τ → Compat D τ_b τ →
-      Value.WellFormed D Δ τ_b →
+      Ty.WellFormed D Δ τ_b →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | mutBorrowDeadRight {n Γ Α v₀ v₁ α τ_p τ_c} :
+      v₁ = .mutBorrow α τ_p τ_c → LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ → Compat D τ_p τ_c →
+      Compat D v₀ (.mutBorrow α τ_p τ_c) →
+      SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
+  | shrBorrowDeadRight {n Γ Α v₀ v₁ α τ} :
+      v₁ = .shrBorrow α τ → LftDead Γ α →
+      Forgettable D Δ Γ Α false v₀ → Compat D v₀ (.shrBorrow α τ) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanDeadLeft {n Γ Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = .mutLoan α τ → v₁ = τ' → LftDead Γ α →
@@ -470,7 +500,7 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanRightForget {n Γ Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = τ → v₁ = .mutLoan α τ' →
-      SubtypeTFHeight D Δ n (Γ.kill α) Α τ τ' → Forgettable D Δ Γ Α true τ →
+      SubtypeTFHeight D Δ n (Γ.killOpt α) Α τ τ' → Forgettable D Δ Γ Α true τ →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanRight {n Γ Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = τ → v₁ = .mutLoan α τ' → SubtypeTFHeight D Δ n Γ Α τ τ' →
@@ -486,10 +516,10 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVTFHeight D Δ n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), T_d.callClause j = true →
+      (∀ j (hj : j < τs.length), T_d.varIsCall j = true →
         SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | cons {n Γ Α v₀ v₁ T i τs τs' υs υs'} :
       v₀ = .cons T i τs υs → v₁ = .cons T i τs' υs' →
@@ -497,40 +527,43 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), SubtypeTFHeight D Δ n Γ Α υs[k] υs'[k]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | consAdt {n Γ Α v₀ v₁ T T_d i τs τs' υs τf} {αs' : List (Option Lifetime)} :
+      τs'.length = T_d.typeVars.length →
       v₀ = .cons T i τs υs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' → D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      i < T_d.constructors.length → T_d.ctorExists i = [] → T_d.fieldTypes i αs' τs' [] = τf →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
+      i < T_d.constructors.length → T_d.ctorExists i = [] → T_d.fieldTypes i αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SubtypeTFHeight D Δ n Γ Α υs[k] τf[k]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | adtStruct {n Γ Α v₀ v₁ T T_d τs τs' υs τf} {αs : List (Option Lifetime)} :
+      τs'.length = T_d.typeVars.length →
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .cons T 0 τs' υs → D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length → T_d.constructors.length = 1 → T_d.ctorExists 0 = [] →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      T_d.fieldTypes 0 αs τs [] = τf → (hlenυ : τf.length = υs.length) →
+      T_d.fieldTypes 0 αs τs = τf → (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SubtypeTFHeight D Δ n Γ Α τf[k] υs[k]) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | adtStructAdt {n Γ Α v₀ v₁ T T_d τs τs'} {αs αs' : List (Option Lifetime)} :
+      τs'.length = T_d.typeVars.length →
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' → D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 → T_d.ctorExists 0 = [] →
       αs.length = T_d.lifetimes.length → αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
-      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs []).length),
-        SubtypeTFHeight D Δ n Γ Α (T_d.fieldTypes 0 αs τs [])[k]
-          ((T_d.fieldTypes 0 αs' τs' [])[k]'(by
-            simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
-      (∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
+        SubtypeTFHeight D Δ n Γ Α (T_d.fieldTypes 0 αs τs)[k]
+          ((T_d.fieldTypes 0 αs' τs')[k]'(by
+            simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))) →
+      (∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) →
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
   | fnPtr {n Γ Α v₀ v₁ m m' C C' τs τs' τ τ'} :
       v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m' C' τs' τ' →
@@ -538,7 +571,7 @@ private inductive SubtypeTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeTFHeight D Δ (n + 1) Γ Α v₀ v₁
 
 private inductive SubtypeVTFHeight (D : DeclCtx) (Δ : TyVarCtx) :
-    Nat → LftCtx → Variance → Value → Value → Prop where
+    Nat → LftCtx → Variance → Ty → Ty → Prop where
   | covariant {n Γ τ τ'} :
       SubtypeTFHeight D Δ n Γ ∅ τ τ' →
       SubtypeVTFHeight D Δ (n + 1) Γ .covariant τ τ'
@@ -555,7 +588,7 @@ end
 
 private theorem symbolicNormalizationRegression {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} :
-    (Value.symbolic ⟨0⟩ (.val (.bool true))).WellFormed D Δ ∧
+    (Ty.symbolic ⟨0⟩ (.val (.bool true))).WellFormed D Δ ∧
     SubtypeTF D Δ Γ Α (.symbolic ⟨0⟩ (.val (.bool true))) (.symbolic ⟨0⟩ .bool) ∧
     SubtypeTF D Δ Γ Α (.symbolic ⟨0⟩ .bool) (.lit .bool) ∧
     SubtypeTF D Δ Γ Α (.symbolic ⟨0⟩ (.val (.bool true))) (.lit .bool) := by
@@ -565,7 +598,7 @@ private theorem symbolicNormalizationRegression {D : DeclCtx} {Δ : TyVarCtx}
 /-- `SubtypeTF … → Subtype …`. The structural folded comparison maps to
     an unfold/refold round trip; the other rules map to their core twins. -/
 theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁) : Subtype D Δ Γ Α v₀ v₁ := by
+    {v₀ v₁ : Ty} (h : SubtypeTF D Δ Γ Α v₀ v₁) : Subtype D Δ Γ Α v₀ v₁ := by
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v₀ v₁ _ => Subtype D Δ Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => SubtypeV D Δ Γ q τ τ')
@@ -573,6 +606,7 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -585,22 +619,22 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
   case resLoanLeft =>
       intros; rename_i he _ hcf hs hce hguard _ _ ih
       subst he
-      exact .transRule
-        (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hs (.refl rfl))
-        (.transRule (.resLoanActivate rfl rfl (by decide) .empty (hce.symm.trans hcf) hguard)
+      exact SubtypeM.trans
+        (.resLoan rfl rfl (.deadLe (.emptyDead rfl)) (.refl) (.refl) hs (.refl))
+        (SubtypeM.trans (.resLoanActivate rfl rfl (by decide) (.emptyDead rfl) (hce.symm.trans hcf) hguard)
           ih)
   case resBorrowLeft =>
       intros; rename_i he hd _ ih
-      exact .transRule (.resBorrowActivate he rfl (by decide) hd) ih
+      exact SubtypeM.trans (.resBorrowActivate he rfl (by decide) hd) ih
   case resLoanRight =>
       intros; rename_i he hd hpc hcf _ _ _ ih
-      exact .transRule ih (.resLoanDeadRight rfl he (by decide) hd hpc hcf)
+      exact SubtypeM.trans ih (.resLoanDeadRight rfl he (by decide) hd hpc hcf)
   case resBorrowRight =>
       intros; rename_i he _ _ ih
-      exact .transRule ih
-        (.transRule (.resBorrowRight (α := none) rfl rfl)
-          (.resBorrow rfl he (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
-  case refl => intro _ _ _ _ he; exact .refl he
+      exact SubtypeM.trans ih
+        (SubtypeM.trans (.resBorrowRight (α := none) rfl rfl)
+          (.resBorrow rfl he (.deadLe (.emptyDead rfl)) (.refl) (.refl) (.refl)))
+  case refl => intro _ _ _ _ he; exact .reflOld he
   case fnPtr =>
       intros; rename_i h
       exact h.of_empty_alpha
@@ -615,7 +649,7 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       exact .ifThenElse he₀ he₁ ih₀ ih₁
   case symbolicLeft =>
       intros; rename_i he hs ih
-      exact .transRule (.symbolicElim he rfl (by decide)) ih
+      exact SubtypeM.trans (.symbolicElim he rfl (by decide)) ih
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ _ ihp ihc
       exact .mutBorrow he₀ he₁ hlft ihp ihc
@@ -627,10 +661,10 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       exact .mutLoan he₀ he₁ hlft ih
   case shrLoan =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
-      exact .shrLoan he₀ he₁ hlft ih
+      exact .shrLoanOld he₀ he₁ hlft ih
   case shrLoanSubsumed =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hlft _ ih
-      exact .shrLoanSubsumed he₀ he₁ (by decide) hmem hlft ih
+      exact .shrLoanSubsumedOld he₀ he₁ (by decide) hmem hlft ih
   case box =>
       intro _ _ _ _ _ _ he₀ he₁ _ ih
       exact .box he₀ he₁ ih
@@ -639,25 +673,31 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       exact .tuple he₀ he₁ hlen ih
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc _
-      exact .bot he₀ he₁ hf hc nofun
+      exact .botOld he₀ he₁ hf hc nofun
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc
+      exact .mutBorrowDeadRightOld rfl he (by decide) hdead hf hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc
+      exact .shrBorrowDeadRightOld rfl he (by decide) hdead hf hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
-      exact .mutLoanDeadLeft he₀ he₁ (by decide) hdead ih
+      exact .mutLoanDeadLeftOld he₀ he₁ (by decide) hdead ih
   case shrLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
-      exact .shrLoanDeadLeft he₀ he₁ (by decide) hdead ih
+      exact .shrLoanDeadLeftOld he₀ he₁ (by decide) hdead ih
   case mutLoanRightForget =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih
-      exact .mutLoanRightForget he₀ he₁ (by decide) ih hf
+      exact .mutLoanRightForgetOld he₀ he₁ (by decide) ih hf
   case mutLoanRight =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih
-      exact .mutLoanRight he₀ he₁ ih
+      exact .mutLoanRightOld he₀ he₁ ih
   case shrLoanRight =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih
-      exact .shrLoanRight he₀ he₁ ih
+      exact .shrLoanRightOld he₀ he₁ ih
   case adt =>
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ hfn _ _ ihτ
-      refine .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => ?_)
+      refine .adtOld he₀ he₁ hd hlenα hα hlenτ (fun j hj => ?_)
       unfold TypeDecl.adtMode
       split
       · exact hfn j hj ‹_›
@@ -666,34 +706,34 @@ theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : Lf
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ _ ihυ
       exact .cons he₀ he₁ hlenτ hcompat hlenυ ihυ
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat _ hn hex hτf hlenυ _ ihυ
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ ihυ
+      intros; rename_i harity he₀ he₁ hd hlenα hlenτ hcompat _ hn hex hτf hlenυ _ ihυ
+      exact .consAdtOld he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ ihυ harity hex
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ _ _ ihυ
-      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ ihυ
+      intros; rename_i harity he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ _ _ ihυ
+      exact .adtStructOld he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ ihυ harity hex
   case adtStructAdt =>
-      intro Γ Α v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat _ _
-        _ ih
-      have hu : Subtype D Δ Γ Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs [])) :=
-        .adtStruct he₀ rfl hd hlenα hone hex rfl (fun _ _ => .refl rfl) rfl rfl
-          (fun _ _ => .refl rfl)
+      intro Γ Α v₀ v₁ T T_d αs αs' τs τs' harity he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat
+        _ _ _ ih
+      have hu : Subtype D Δ Γ Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
+        .adtStructOld he₀ rfl hd hlenα hone rfl (fun _ _ => .refl) rfl rfl
+          (fun _ _ => .reflOld rfl) (hlenτ.trans harity) hex
       have hn : 0 < T_d.constructors.length := by omega
-      have hlenf : (T_d.fieldTypes 0 αs τs []).length =
-          (T_d.fieldTypes 0 αs' τs' []).length := by
-        simp only [TypeDecl.fieldTypes, List.length_map]
-      exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hcompat hn hex rfl hlenf ih)
+      have hlenf : (T_d.fieldTypes 0 αs τs).length =
+          (T_d.fieldTypes 0 αs' τs').length := by
+        simp only [TypeDecl.fieldTypes_eq_substDecl, List.length_map]
+      exact SubtypeM.trans hu (.consAdtOld rfl he₁ hd hlenα' hlenτ hcompat hn rfl hlenf ih harity hex)
   case covariant => intro _ _ _ _ ih; exact .covariant ih
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
   case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
 
 /-- Trans-free subtyping relates closed values to closed values. -/
 theorem SubtypeTF.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁) : v₀.Closed ↔ v₁.Closed :=
+    {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeTF D Δ Γ Α v₀ v₁) : v₀.Closed ↔ v₁.Closed :=
   h.toSubtype.closed_iff hD
 
 /-- The `SubtypeVTF` companion of `SubtypeTF.toSubtype`. -/
 theorem SubtypeVTF.toSubtypeV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {q : Variance} {τ τ' : Value} (h : SubtypeVTF D Δ Γ q τ τ') :
+    {q : Variance} {τ τ' : Ty} (h : SubtypeVTF D Δ Γ q τ τ') :
     SubtypeV D Δ Γ q τ τ' := by
   cases h with
   | covariant h => exact .covariant h.toSubtype
@@ -721,12 +761,12 @@ abbrev AlphaRetarget (Γ : LftCtx) (Α Α' : LftSet) : Prop :=
 
 /-- Every lifetime subsumes itself. -/
 theorem AlphaRetarget.same {Γ : LftCtx} {Α : LftSet} : AlphaRetarget Γ Α Α :=
-  fun β hβ => Or.inr ⟨β, hβ, LftLe.refl rfl⟩
+  fun β hβ => Or.inr ⟨β, hβ, LftLe.refl⟩
 
 /-- A larger target index retargets from a smaller source index. -/
 theorem AlphaRetarget.of_subset {Γ : LftCtx} {Α Α' : LftSet} (hsub : Α ⊆ Α') :
     AlphaRetarget Γ Α Α' :=
-  fun β hβ => Or.inr ⟨β, hsub hβ, LftLe.refl rfl⟩
+  fun β hβ => Or.inr ⟨β, hsub hβ, LftLe.refl⟩
 
 /-- The empty index retargets to anything. -/
 theorem AlphaRetarget.empty {Γ : LftCtx} {Α : LftSet} : AlphaRetarget Γ ∅ Α :=
@@ -744,7 +784,7 @@ theorem AlphaRetarget.mono {Γ Γ' : LftCtx} {Α Α' : LftSet} (hΓ : Ctx.Le Γ 
 /-- The side condition survives killing a lifetime — what
     `Subtype-MutableLoan-RightForget` needs, since its premise sits under `Γ[α? ↦ †]`. -/
 theorem AlphaRetarget.kill {Γ : LftCtx} {Α Α' : LftSet} (h : AlphaRetarget Γ Α Α')
-    (α : Option Lifetime) : AlphaRetarget (Γ.kill α) Α Α' :=
+    (α : Option Lifetime) : AlphaRetarget (Γ.killOpt α) Α Α' :=
   h.mono (Ctx.Le.kill_self Γ α)
 
 /-- Retargeting under a shared loan: the innermost element moves up the
@@ -795,7 +835,7 @@ theorem AlphaRetarget.of_mem_or_dead {Γ : LftCtx} {Α Α' : LftSet}
     (h : ∀ β ∈ Α, β ∈ Α' ∨ LftDead Γ β) : AlphaRetarget Γ Α Α' := by
   intro β hβ
   rcases h β hβ with hmem | hdead
-  · exact Or.inr ⟨β, hmem, LftLe.refl rfl⟩
+  · exact Or.inr ⟨β, hmem, LftLe.refl⟩
   · exact Or.inl hdead
 
 /-- Retargeting `Α` retargets its filter below `μ`. -/
@@ -807,7 +847,7 @@ theorem AlphaRetarget.filterLe {Γ : LftCtx} {μ : Option Lifetime} {Α Α' : Lf
   rcases h γ hγ with hdead | ⟨δ, hδ, hγδ⟩
   · exact Or.inl (hdead.leDead hβγ)
   · exact Or.inr ⟨β, LftSet.mem_filterLe.mpr ⟨hv, hle, δ, hδ, .trans hβγ hγδ⟩,
-      LftLe.refl rfl⟩
+      LftLe.refl⟩
 
 /-- Retargeting the filter across a context weakening. -/
 theorem AlphaRetarget.filterLe_ctxLe {Γ Γ' : LftCtx} {μ : Option Lifetime} {Α Α' : LftSet}
@@ -824,7 +864,7 @@ theorem AlphaRetarget.filterLe_le {Γ : LftCtx} {μ μ' : Option Lifetime} {Α :
     AlphaRetarget Γ (LftSet.filterLe Γ μ Α) (LftSet.filterLe Γ μ' Α) := by
   intro β hβ
   obtain ⟨hv, hβμ, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
-  exact Or.inr ⟨β, LftSet.mem_filterLe.mpr ⟨hv, .trans hβμ hle, γ, hγ, hβγ⟩, LftLe.refl rfl⟩
+  exact Or.inr ⟨β, LftSet.mem_filterLe.mpr ⟨hv, .trans hβμ hle, γ, hγ, hβγ⟩, LftLe.refl⟩
 
 /-- Below a dead bound every member of the filter is dead, so it retargets to
     anything. -/
@@ -835,7 +875,7 @@ theorem AlphaRetarget.filterLe_dead {Γ : LftCtx} {μ : Option Lifetime} {Α Α'
 /-- **Retargeting the enclosing shared-loan index of a trans-free derivation.**
     The union of `Subtype.change_alpha` and `Subtype.relax_alpha`. -/
 theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : LftSet} {v₀ v₁ : Value}
+    {Α Α' : LftSet} {v₀ v₁ : Ty}
     (h : SubtypeTF D Δ Γ Α v₀ v₁) (hΑ : AlphaRetarget Γ Α Α') :
     SubtypeTF D Δ Γ Α' v₀ v₁ := by
   refine SubtypeTF.rec
@@ -846,6 +886,7 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h Α' hΑ
@@ -893,7 +934,7 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoan he₀ he₁ hle (ih Α'' hΑ'')
   case shrLoan =>
       intro _ _ _ _ _ β _ _ he₀ he₁ hle _ ih Α'' hΑ''
-      exact .shrLoan he₀ he₁ hle (ih (insert β Α'') (hΑ''.insert_le (LftLe.refl rfl)))
+      exact .shrLoan he₀ he₁ hle (ih (insert β Α'') (hΑ''.insert_le (LftLe.refl)))
   case shrLoanSubsumed =>
       intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hle _ ih Α'' hΑ''
       rcases hΑ'' _ hmem with hdead | ⟨β', hmem', hle'⟩
@@ -908,6 +949,12 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc hwf _ hΑ''
       exact .bot he₀ he₁ (hf.change_alpha hΑ''.forgettable) hc hwf
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _ hΑ''
+      exact .mutBorrowDeadRight he hdead (hf.change_alpha hΑ''.forgettable) hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc _ hΑ''
+      exact .shrBorrowDeadRight he hdead (hf.change_alpha hΑ''.forgettable) hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih Α'' hΑ''
       exact .mutLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
@@ -922,7 +969,7 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutLoanRight he₀ he₁ (ih Α'' hΑ'')
   case shrLoanRight =>
       intro _ _ _ _ α _ _ he₀ he₁ _ ih Α'' hΑ''
-      exact .shrLoanRight he₀ he₁ (ih (insert α Α'') (hΑ''.insert_le (LftLe.refl rfl)))
+      exact .shrLoanRight he₀ he₁ (ih (insert α Α'') (hΑ''.insert_le (LftLe.refl)))
   case adt =>
       intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ hτ hcall hwf hwS _ _ _
       exact .adt he₀ he₁ hd hlenα hα hlenτ hτ hcall hwf hwS
@@ -930,16 +977,16 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ hwf ihυ Α'' hΑ''
       exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => ihυ k hk Α'' hΑ'') hwf
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ _ ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ
+      intros; rename_i harity he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ _ ihυ Α'' hΑ''
+      exact .consAdt harity he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ hws hws' ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ
+      intros; rename_i harity he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ hws hws' ihυ Α'' hΑ''
+      exact .adtStruct harity he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'') hws hws'
   case adtStructAdt =>
-      intros; rename_i he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih Α'' hΑ''
-      exact .adtStructAdt he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf
+      intros; rename_i harity he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih Α'' hΑ''
+      exact .adtStructAdt harity he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf
         (fun k hk => ih k hk Α'' hΑ'') hws₀
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -947,20 +994,20 @@ theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- **Weakening in `Α`.** -/
 theorem SubtypeTF.mono_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : LftSet} {v₀ v₁ : Value}
+    {Α Α' : LftSet} {v₀ v₁ : Ty}
     (h : SubtypeTF D Δ Γ Α v₀ v₁) (hsub : Α ⊆ Α') :
     SubtypeTF D Δ Γ Α' v₀ v₁ :=
   h.retarget_alpha (AlphaRetarget.of_subset hsub)
 
 /-- A derivation with no enclosing shared loan is a derivation at any `Α`. -/
 theorem SubtypeTF.of_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ ∅ v₀ v₁) :
+    {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeTF D Δ Γ ∅ v₀ v₁) :
     SubtypeTF D Δ Γ Α v₀ v₁ :=
   h.mono_alpha (Finset.empty_subset Α)
 
 /-- Moving the innermost element of the index up the lifetime order. -/
 theorem SubtypeTF.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {β β' : Option Lifetime} {v₀ v₁ : Value}
+    {β β' : Option Lifetime} {v₀ v₁ : Ty}
     (h : SubtypeTF D Δ Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
     SubtypeTF D Δ Γ (insert β' Α) v₀ v₁ :=
   h.retarget_alpha (AlphaRetarget.same.insert_le hle)
@@ -969,7 +1016,7 @@ theorem SubtypeTF.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
 
 /-- Trans-free subtyping is preserved by context weakening. -/
 theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeTF D Δ Γ Α v₀ v₁) :
+    {v₀ v₁ : Ty} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeTF D Δ Γ Α v₀ v₁) :
     SubtypeTF D Δ Γ' Α v₀ v₁ := by
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeTF D Δ Γ' Α v₀ v₁)
@@ -978,6 +1025,7 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h Γ' hΓΓ'
@@ -1045,6 +1093,12 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc hwf _ hΓ
       exact .bot he₀ he₁ (hf.mono hΓ) hc hwf
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _ hΓ
+      exact .mutBorrowDeadRight he (hΓ.lftDead hdead) (hf.mono hΓ) hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc _ hΓ
+      exact .shrBorrowDeadRight he (hΓ.lftDead hdead) (hf.mono hΓ) hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ
       exact .mutLoanDeadLeft he₀ he₁ (hΓ.lftDead hdead) (ih _ hΓ)
@@ -1068,16 +1122,16 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ hwf ihυ _ hΓ
       exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => ihυ k hk _ hΓ) hwf
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ _ ihυ _ hΓ
-      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ
+      intros; rename_i harity he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ _ ihυ _ hΓ
+      exact .consAdt harity he₀ he₁ hd hlenα hlenτ hcompat hwf hn hex hτf hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ hws hws' ihυ _ hΓ
-      exact .adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ
+      intros; rename_i harity he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ _ hws hws' ihυ _ hΓ
+      exact .adtStruct harity he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ
         (fun k hk => ihυ k hk _ hΓ) hws hws'
   case adtStructAdt =>
-      intros; rename_i he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih _ hΓ
-      exact .adtStructAdt he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf
+      intros; rename_i harity he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf _ hws₀ ih _ hΓ
+      exact .adtStructAdt harity he₀ he₁ hd hone hex hlenα hlenα' hlenτ hcompat hwf
         (fun k hk => ih k hk _ hΓ) hws₀
   case covariant => intro _ _ _ _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intro _ _ _ _ ih _ hΓ; exact .contravariant (ih _ hΓ)
@@ -1086,7 +1140,7 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : Lft
 
 /-- The `SubtypeVTF` companion of `SubtypeTF.mono`. -/
 private theorem SubtypeVTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {q : Variance} {τ τ' : Value} (hΓΓ' : Ctx.Le Γ Γ')
+    {q : Variance} {τ τ' : Ty} (hΓΓ' : Ctx.Le Γ Γ')
     (h : SubtypeVTF D Δ Γ q τ τ') : SubtypeVTF D Δ Γ' q τ τ' := by
   cases h with
   | covariant h => exact .covariant (h.mono hΓΓ')
@@ -1096,7 +1150,7 @@ private theorem SubtypeVTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 /-! ### Compatibility and well-formedness, routed through soundness -/
 
 private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Value}
+    {n : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Ty}
     (h : SubtypeTFHeight D Δ n Γ Α v w) : SubtypeTF D Δ Γ Α v w := by
   refine SubtypeTFHeight.rec
     (motive_1 := fun _ Γ Α v w _ => SubtypeTF D Δ Γ Α v w)
@@ -1105,6 +1159,7 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -1159,6 +1214,12 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
   case box => intros; rename_i he₀ he₁ _ ih; exact .box he₀ he₁ ih
   case tuple => intros; rename_i he₀ he₁ hn _ ih; exact .tuple he₀ he₁ hn ih
   case bot => intros; rename_i he₀ he₁ hf hc hwf; exact .bot he₀ he₁ hf hc hwf
+  case mutBorrowDeadRight =>
+    intros; rename_i he hd hf hpc hc
+    exact .mutBorrowDeadRight he hd hf hpc hc
+  case shrBorrowDeadRight =>
+    intros; rename_i he hd hf hc
+    exact .shrBorrowDeadRight he hd hf hc
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih
     exact .mutLoanDeadLeft he₀ he₁ hd ih
@@ -1181,34 +1242,34 @@ private theorem SubtypeTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hnτ hc hnυ _ hwf ih
     exact .cons he₀ he₁ hnτ hc hnυ ih hwf
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih
-    exact .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ ih
+    intros; rename_i harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih
+    exact .consAdt harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ ih
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hws hws' ih
-    exact .adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ ih hws hws'
+    intros; rename_i harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hws hws' ih
+    exact .adtStruct harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ ih hws hws'
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hws₀ ih
-    exact .adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf ih hws₀
+    intros; rename_i harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hws₀ ih
+    exact .adtStructAdt harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf ih hws₀
   case covariant => intros; rename_i _ ih; exact .covariant ih
   case contravariant => intros; rename_i _ ih; exact .contravariant ih
   case invariant => intros; rename_i _ _ ih ih'; exact .invariant ih ih'
 
 private theorem SubtypeTFHeight.pos {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Value}
+    {n : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Ty}
     (h : SubtypeTFHeight D Δ n Γ Α v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
 private theorem SubtypeVTFHeight.pos {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {Γ : LftCtx} {p : Variance} {v w : Value}
+    {n : Nat} {Γ : LftCtx} {p : Variance} {v w : Ty}
     (h : SubtypeVTFHeight D Δ n Γ p v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
 private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Value}
+    {n : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Ty}
     (h : SubtypeTFHeight D Δ n Γ Α v w) :
     ∀ {m Γ' Α'}, n ≤ m → Ctx.Le Γ Γ' → AlphaRetarget Γ' Α Α' →
       SubtypeTFHeight D Δ m Γ' Α' v w := by
@@ -1222,6 +1283,7 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -1301,7 +1363,7 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hle _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .shrLoan he₀ he₁ (hΓ.lftLe hle)
-      (ih (by omega) hΓ (hΑ.insert_le (.refl rfl)))
+      (ih (by omega) hΓ (hΑ.insert_le (.refl)))
   case shrLoanSubsumed =>
     intros; rename_i he₀ he₁ hm hle _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1322,6 +1384,16 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     intros; rename_i he₀ he₁ hf hc hwA m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .bot he₀ he₁ ((hf.mono hΓ).change_alpha hΑ.forgettable) hc hwA
+  case mutBorrowDeadRight =>
+    intros; rename_i he hd hf hpc hc m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .mutBorrowDeadRight he (hΓ.lftDead hd)
+      ((hf.mono hΓ).change_alpha hΑ.forgettable) hpc hc
+  case shrBorrowDeadRight =>
+    intros; rename_i he hd hf hc m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .shrBorrowDeadRight he (hΓ.lftDead hd)
+      ((hf.mono hΓ).change_alpha hΑ.forgettable) hc
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1342,7 +1414,7 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
   case shrLoanRight =>
     intros; rename_i he₀ he₁ _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .shrLoanRight he₀ he₁ (ih (by omega) hΓ (hΑ.insert_le (.refl rfl)))
+    exact .shrLoanRight he₀ he₁ (ih (by omega) hΓ (hΑ.insert_le (.refl)))
   case adt =>
     intros; rename_i he₀ he₁ hd hnα hl hnτ _ hcall hwA hwS ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1353,18 +1425,18 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .cons he₀ he₁ hnτ hc hnυ (fun k hk => ih k hk (by omega) hΓ hΑ) hwA
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ (fun k hk => ih k hk (by omega) hΓ hΑ)
+    exact .consAdt harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ (fun k hk => ih k hk (by omega) hΓ hΑ)
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hwB hwC ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hwB hwC ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ
+    exact .adtStruct harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ
       (fun k hk => ih k hk (by omega) hΓ hΑ) hwB hwC
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hwB ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hwB ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf
+    exact .adtStructAdt harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf
       (fun k hk => ih k hk (by omega) hΓ hΑ) hwB
   case covariant =>
     intros; rename_i _ ih m Γ' hn hΓ
@@ -1381,19 +1453,19 @@ private theorem SubtypeTFHeight.transport {D : DeclCtx} {Δ : TyVarCtx}
       (ih' (by omega) hΓ AlphaRetarget.empty)
 
 private theorem SubtypeTFHeight.retarget {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {Γ : LftCtx} {Α Α' : LftSet} {v w : Value}
+    {n : Nat} {Γ : LftCtx} {Α Α' : LftSet} {v w : Ty}
     (h : SubtypeTFHeight D Δ n Γ Α v w) (hΑ : AlphaRetarget Γ Α Α') :
     SubtypeTFHeight D Δ n Γ Α' v w :=
   h.transport (Nat.le_refl n) (Ctx.Le.refl Γ) hΑ
 
 private theorem SubtypeTFHeight.widen {D : DeclCtx} {Δ : TyVarCtx}
-    {n m : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Value}
+    {n m : Nat} {Γ : LftCtx} {Α : LftSet} {v w : Ty}
     (h : SubtypeTFHeight D Δ n Γ Α v w) (hn : n ≤ m) :
     SubtypeTFHeight D Δ m Γ Α v w :=
   h.transport hn (Ctx.Le.refl Γ) AlphaRetarget.same
 
 private theorem SubtypeVTFHeight.widen {D : DeclCtx} {Δ : TyVarCtx}
-    {n m : Nat} {Γ : LftCtx} {p : Variance} {v w : Value}
+    {n m : Nat} {Γ : LftCtx} {p : Variance} {v w : Ty}
     (h : SubtypeVTFHeight D Δ n Γ p v w) (hn : n ≤ m) :
     SubtypeVTFHeight D Δ m Γ p v w := by
   have hm : m ≠ 0 := by have := h.pos; omega
@@ -1419,7 +1491,7 @@ theorem finiteUniformBound {N : Nat} {P : Fin N → Nat → Prop}
       (fun j => hmono j.succ n₁ _ (Nat.le_max_right _ _) (hn₁ j)) i
 
 private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {v w : Value} (h : SubtypeTF D Δ Γ Α v w) :
+    {Γ : LftCtx} {Α : LftSet} {v w : Ty} (h : SubtypeTF D Δ Γ Α v w) :
     ∃ n, SubtypeTFHeight D Δ n Γ Α v w := by
   refine SubtypeTF.rec
     (motive_1 := fun Γ Α v w _ => ∃ n, SubtypeTFHeight D Δ n Γ Α v w)
@@ -1428,6 +1500,7 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -1511,6 +1584,12 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     exact ⟨n + 1, .tuple he₀ he₁ hlen (fun i hi => hs ⟨i, hi⟩)⟩
   case bot => intros; rename_i he₀ he₁ hf hc hwA; exact ⟨1, .bot he₀ he₁ hf hc hwA⟩
+  case mutBorrowDeadRight =>
+    intros; rename_i he hd hf hpc hc
+    exact ⟨1, .mutBorrowDeadRight he hd hf hpc hc⟩
+  case shrBorrowDeadRight =>
+    intros; rename_i he hd hf hc
+    exact ⟨1, .shrBorrowDeadRight he hd hf hc⟩
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih
     obtain ⟨n, h⟩ := ih
@@ -1542,20 +1621,20 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     exact ⟨n + 1, .cons he₀ he₁ hnτ hc hnυ (fun k hk => hs ⟨k, hk⟩) hwA⟩
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih
+    intros; rename_i harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ _ ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ (fun k hk => hs ⟨k, hk⟩)⟩
+    exact ⟨n + 1, .consAdt harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ (fun k hk => hs ⟨k, hk⟩)⟩
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hwB hwC ih
+    intros; rename_i harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ _ hwB hwC ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ (fun k hk => hs ⟨k, hk⟩) hwB hwC⟩
+    exact ⟨n + 1, .adtStruct harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ (fun k hk => hs ⟨k, hk⟩) hwB hwC⟩
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hwB ih
+    intros; rename_i harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf _ hwB ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf (fun k hk => hs ⟨k, hk⟩) hwB⟩
+    exact ⟨n + 1, .adtStructAdt harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf (fun k hk => hs ⟨k, hk⟩) hwB⟩
   case covariant =>
     intros; rename_i _ ih
     obtain ⟨n, h⟩ := ih
@@ -1573,19 +1652,19 @@ private theorem SubtypeTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx}
 
 /-- Trans-free subtyping implies compatibility (source well formed). -/
 private theorem SubtypeTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁)
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeTF D Δ Γ Α v₀ v₁)
     (h₀ : v₀.WellFormedL D Δ) (hc : v₀.Closed := by lcv_close) : Compat D v₀ v₁ :=
   h.toSubtype.toCompatRec hD h₀ hc
 
 /-- `SubtypeTF.toCompat` read from the target. -/
 private theorem SubtypeTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁)
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeTF D Δ Γ Α v₀ v₁)
     (h₁ : v₁.WellFormedL D Δ) (hc : v₁.Closed := by lcv_close) : Compat D v₀ v₁ :=
   h.toSubtype.toCompatRec_target hD h₁ hc
 
 /-- Trans-free subtyping preserves recursive well-formedness. -/
 private theorem SubtypeTF.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁)
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} (h : SubtypeTF D Δ Γ Α v₀ v₁)
     (hc : v₀.Closed := by lcv_close) :
     v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ :=
   h.toSubtype.wellFormedL_iff hD hc
@@ -1604,21 +1683,21 @@ composes. -/
     `AlphaRetarget Γ ∅ Α` holds for every `Α`. `SubstHdrTF` needs that
     generality. A composition only needs the closedness of the composed types. -/
 def SubtypeVTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
-    (a b : Value) : Prop :=
-  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
+    (a b : Ty) : Prop :=
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Ty}, Ctx.Le Γ Γ' →
       a.Closed → z.Closed → SubtypeTF D Δ Γ' Α b z → SubtypeTF D Δ Γ' Α a z) ∧
-  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
       w.Closed → b.Closed → SubtypeTF D Δ Γ' Α w a →
       SubtypeTF D Δ Γ' Α w b) ∧
-  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Ty}, Ctx.Le Γ Γ' →
       b.Closed → z.Closed → SubtypeTF D Δ Γ' Α a z → SubtypeTF D Δ Γ' Α b z) ∧
-  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
       w.Closed → a.Closed → SubtypeTF D Δ Γ' Α w b →
       SubtypeTF D Δ Γ' Α w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
 private theorem SubtypeVTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {q : Variance} {a b c : Value}
+    {q : Variance} {a b c : Ty}
     (h : SubtypeVTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (ha : a.Closed) (hc : c.Closed)
     (g : SubtypeVTF D Δ Γ' q b c) : SubtypeVTF D Δ Γ' q a c := by
   cases g with
@@ -1630,7 +1709,7 @@ private theorem SubtypeVTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
 
 /-- Compose the package on the right of a variance-indexed partner. -/
 private theorem SubtypeVTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {q : Variance} {a b c : Value}
+    {q : Variance} {a b c : Ty}
     (h : SubtypeVTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (hb : b.Closed) (hc : c.Closed)
     (g : SubtypeVTF D Δ Γ' q c a) : SubtypeVTF D Δ Γ' q c b := by
   cases g with
@@ -1647,7 +1726,7 @@ Trans-free mirrors of the `SubtypeV.*` congruence combinators in
 declared-field-type transport `WfVariance.substDeclTF` below. -/
 
 private theorem SubtypeVTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p q : Variance} {τ τ' : Value}
+    {p q : Variance} {τ τ' : Ty}
     (hpq : p ≤ q) (h : SubtypeVTF D Δ Γ q τ τ') : SubtypeVTF D Δ Γ p τ τ' := by
   rcases Variance.le_elim hpq with rfl | rfl
   · cases h with
@@ -1659,7 +1738,7 @@ private theorem SubtypeVTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact h
 
 private theorem SubtypeVTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τ τ' : Value}
+    {p : Variance} {τ τ' : Ty}
     (h : SubtypeVTF D Δ Γ p.reverse τ τ') : SubtypeVTF D Δ Γ p τ' τ := by
   cases p
   · cases h with | contravariant h₀ => exact .covariant h₀
@@ -1667,7 +1746,7 @@ private theorem SubtypeVTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
 
 private theorem SubtypeMV.of_reverseTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {m : SubtypeMode} {p : Variance} {τ τ' : Value}
+    {m : SubtypeMode} {p : Variance} {τ τ' : Ty}
     (h : SubtypeMV D Δ Γ m p.reverse τ τ') : SubtypeMV D Δ Γ m p τ' τ := by
   cases p
   · cases h with | contravariant h₀ => exact .covariant h₀
@@ -1675,7 +1754,7 @@ private theorem SubtypeMV.of_reverseTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
 
 private theorem SubtypeMV.of_leTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {m : SubtypeMode} {p q : Variance} {τ τ' : Value}
+    {m : SubtypeMode} {p q : Variance} {τ τ' : Ty}
     (hpq : p ≤ q) (h : SubtypeMV D Δ Γ m q τ τ') : SubtypeMV D Δ Γ m p τ τ' := by
   rcases Variance.le_elim hpq with rfl | rfl
   · cases h with
@@ -1686,21 +1765,21 @@ private theorem SubtypeMV.of_leTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact .invariant h₀ h₁
   · exact h
 
-private theorem SubtypeVTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeVTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Ty}
     (h : SubtypeVTF D Δ Γ .covariant τ τ') : SubtypeTF D Δ Γ ∅ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
-private theorem SubtypeVTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeVTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Ty}
     (h : SubtypeVTF D Δ Γ .contravariant τ τ') : SubtypeTF D Δ Γ ∅ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
-private theorem SubtypeVTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeVTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Ty}
     (h : SubtypeVTF D Δ Γ .invariant τ τ') :
     SubtypeTF D Δ Γ ∅ τ τ' ∧ SubtypeTF D Δ Γ ∅ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
 private theorem SubtypeVTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τ τ' : Value}
+    {p : Variance} {τ τ' : Ty}
     (h : SubtypeTF D Δ Γ ∅ τ τ') (h' : SubtypeTF D Δ Γ ∅ τ' τ) :
     SubtypeVTF D Δ Γ p τ τ' := by
   cases p
@@ -1709,18 +1788,18 @@ private theorem SubtypeVTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact .invariant h h'
 
 private theorem SubtypeVTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τ : Value} : SubtypeVTF D Δ Γ p τ τ :=
+    {τ : Ty} : SubtypeVTF D Δ Γ p τ τ :=
   SubtypeVTF.of_both (.refl rfl) (.refl rfl)
 
 private theorem SubtypeVTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {a b : Value} (hc : Compat D a b) (wa : a.WellFormed D Δ) (wb : b.WellFormed D Δ) :
+    {a b : Ty} (hc : Compat D a b) (wa : a.WellFormed D Δ) (wb : b.WellFormed D Δ) :
     SubtypeVTF D Δ Γ p (.bot a) (.bot b) :=
   SubtypeVTF.of_both
     (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)) wb)
     (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))) wa)
 
 private theorem SubtypeVTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τ τ' : Value} (h : SubtypeVTF D Δ Γ p τ τ') :
+    {τ τ' : Ty} (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.box τ) (.box τ') := by
   cases p
   · exact .covariant (.box rfl rfl h.out_cov)
@@ -1728,7 +1807,7 @@ private theorem SubtypeVTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p :
   · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
 
 private theorem SubtypeVTF.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    {τs τs' : List Ty} (hlen : τs.length = τs'.length)
     (h : ∀ i (hi : i < τs.length), SubtypeVTF D Δ Γ p τs[i] τs'[i]) :
     SubtypeVTF D Δ Γ p (.tuple τs) (.tuple τs') := by
   cases p
@@ -1739,7 +1818,7 @@ private theorem SubtypeVTF.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p
       (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_inv.2)
 
 private theorem SubtypeVTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
+    {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Ty}
     (hlft : LftComp Γ p α β)
     (hp : SubtypeVTF D Δ Γ p.reverse τ_p τ'_p)
     (hc : SubtypeVTF D Δ Γ p τ_c τ'_c)
@@ -1753,7 +1832,7 @@ private theorem SubtypeVTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha wp)
 
 private theorem SubtypeVTF.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Ty}
     (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
     (hp : SubtypeVTF D Δ Γ p.reverse τ_p τ'_p)
     (hc : SubtypeVTF D Δ Γ p τ_c τ'_c) (hf : SubtypeVTF D Δ Γ p τ_f τ'_f)
@@ -1771,7 +1850,7 @@ private theorem SubtypeVTF.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2 wp)
 
 private theorem SubtypeVTF.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Ty}
     (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
     (hp : SubtypeVTF D Δ Γ p τ_p τ'_p) (hf : SubtypeVTF D Δ Γ p.reverse τ_f τ'_f)
     (wf : τ_f.WellFormed D Δ) (wf' : τ'_f.WellFormed D Δ) :
@@ -1786,7 +1865,7 @@ private theorem SubtypeVTF.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1 wf)
 
 private theorem SubtypeVTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option Lifetime} {τ τ' : Ty}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
   cases p
@@ -1796,7 +1875,7 @@ private theorem SubtypeVTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
 private theorem SubtypeVTF.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option Lifetime} {τ τ' : Ty}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
   cases p
@@ -1806,7 +1885,7 @@ private theorem SubtypeVTF.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
 private theorem SubtypeVTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option Lifetime} {τ τ' : Ty}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
   /- `Subtype-SharedLoan` recurses under the *target*'s shared loan, so its
@@ -1819,7 +1898,7 @@ private theorem SubtypeVTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
 
 private theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {U_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hd : D.HasTypeDecl U U_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -1827,7 +1906,7 @@ private theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : 
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), U_d.callClause j = true →
+    (hcall : ∀ j (hj : j < τs.length), U_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j])
     (w : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ)
     (w' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ) :
@@ -1858,7 +1937,7 @@ private theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : 
 
 private theorem SubtypeVTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {n : Nat}
-    {τs τs' υs υs' : List Value}
+    {τs τs' υs υs' : List Ty}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hlen : υs.length = υs'.length)
@@ -1880,10 +1959,10 @@ private theorem SubtypeVTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p 
           hlen.symm (fun k hk => (h k (by omega)).out_inv.2) w)
 
 private theorem SubtypeVTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {ps : Nat → Variance} {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    {ps : Nat → Variance} {τs τs' : List Ty} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (ps j) τs[j] (τs'[j]'(by omega))) :
-    τs.map Value.shape = τs'.map Value.shape := by
+    τs.map Ty.shape = τs'.map Ty.shape := by
   refine List.ext_getElem (by simp [hlen]) (fun i h₀ h₁ => ?_)
   simp only [List.length_map] at h₀ h₁
   simp only [List.getElem_map]
@@ -1893,7 +1972,7 @@ private theorem SubtypeVTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     trans-free premises at the non-`Call` type variables and `fnptr` premises at the
     `Call` ones. -/
 private theorem VarHyp.ofTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-    {m : SubtypeMode} (hm : SubtypeMode.Le .regular m) {τs τs' : List Value}
+    {m : SubtypeMode} (hm : SubtypeMode.Le .regular m) {τs τs' : List Ty}
     {X : Finset String}
     (hτ : ∀ j (hj : j < T_d.typeVars.length),
       SubtypeVTF D Δ Γ (T_d.typeVars[j]).variance
@@ -1913,7 +1992,7 @@ private theorem VarHyp.ofTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : T
 /-- The binder-indexed `fnptr` hypothesis of the core variance lemma, at type variables
     that are all `Call`. -/
 private theorem VarHyp.fnptrOfTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-    {τs τs' : List Value} {X : Finset String}
+    {τs τs' : List Ty} {X : Finset String}
     (hfn : ∀ j (hj : j < T_d.typeVars.length), (T_d.typeVars[j]).name ∈ T_d.callVars →
       SubtypeMV D Δ Γ .fnptr (T_d.typeVars[j]).variance
         ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
@@ -1937,10 +2016,10 @@ arguments), whose trans-free premises are core derivations, and under a shared
 borrow, it wraps the core transport `WfVariance.substDeclM`; the type variables
 there are `Call`, whose arguments are related in the `fnptr` mode (`hfn`). -/
 private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T_d : TypeDecl} {p : Variance} {τ : Value}
+    {T_d : TypeDecl} {p : Variance} {τ : Ty}
     (h : WfVariance D p T_d τ) :
-    ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
-      τs.map Value.shape = τs'.map Value.shape →
+    ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Ty},
+      τs.map Ty.shape = τs'.map Ty.shape →
       (∀ l (hl : l < T_d.lifetimes.length),
         LftComp Γ (T_d.lifetimes[l]).variance
           (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -1955,7 +2034,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
           ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD
             (.var (T_d.typeVars[j]).name))) →
-      Value.fnVars D τ ⊆ T_d.callVars →
+      Ty.fnVars D τ ⊆ T_d.callVars →
       SubstWfOkC D T_d Δ τs τs' →
       τ.WellFormed D T_d.tyVarCtx →
       τ.ArityOk D →
@@ -1966,28 +2045,28 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   | @resLoan _ _ _ ℓ ℓ' τ_p τ_c τ_f heq hℓ hℓ' _ _ _ ihp ihc ihf =>
     subst heq
     intro _ _ _ _ hs hα hτ hfn hfv hok hw ha hne
-    rw [Value.WellFormed.resLoan_iff] at hw
-    simp only [Value.noEmptyLifetime] at hne
-    simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+    rw [Ty.WellFormed.resLoan_iff] at hw
+    simp only [Ty.noEmptyLifetime] at hne
+    simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
     exact SubtypeVTF.resLoanV (hℓ.lftComp hα)
       (hℓ'.lftComp hα)
-      (ihp hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.resLoanPromised rfl ha)) hok
+      (ihp hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.resLoanPromised rfl ha)) hok
         hw.2.2.1 ha.1 hne.2.2.1)
-      (ihc hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.resLoanCurrent rfl ha)) hok
+      (ihc hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.resLoanCurrent rfl ha)) hok
         hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
-      (ihf hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.resLoanFuture rfl ha)) hok
+      (ihf hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.resLoanFuture rfl ha)) hok
         hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
       (hok.wfInst hw.2.2.1) (hok.wfInst' hw.2.2.1)
   | @fnPtr _ _ _ n C fs f₀ βs heq hfr hfs hf₀ hC hCv _ _ =>
       /- The components of a function pointer are compared by the core transport
          (`WfVariance.substDeclM`), and `SubtypeTF-FnPtr` accepts any subtyping
          between function pointers. -/
-      have hW : WfVariance D _ _ _ := .fnPtr heq hfr hfs hf₀ hC hCv
+      have hW : WfVariance D _ _ _ := .fnPtrOld heq hfr hfs hf₀ hC hCv
       subst heq
       intro _ _ _ _ hs hα hτ hfn hfv hok hw ha hne
       have hV := hW.substDeclM hfv .regular hs hα
         (VarHyp.ofTF (m := .regular) trivial hτ hfn) hok hw ha hne
-      simp only [Value.substDecl] at hV ⊢
+      simp only [Ty.substDecl] at hV ⊢
       cases hV with
       | covariant h => exact .covariant (.fnPtr rfl rfl h)
       | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
@@ -1995,104 +2074,104 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   | @resBorrow _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' _ _ ihp ihf =>
     subst heq
     intro _ _ _ _ hs hα hτ hfn hfv hok hw ha hne
-    rw [Value.WellFormed.resBorrow_iff] at hw
-    simp only [Value.noEmptyLifetime] at hne
-    simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+    rw [Ty.WellFormed.resBorrow_iff] at hw
+    simp only [Ty.noEmptyLifetime] at hne
+    simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
     exact SubtypeVTF.resBorrowV (hℓ.lftComp hα) (hℓ'.lftComp hα)
-      (ihp hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.resBorrowPromised rfl ha)) hok
+      (ihp hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.resBorrowPromised rfl ha)) hok
         hw.2.1 ha.1 hne.2.2.1)
-      (ihf hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.resBorrowFuture rfl ha)) hok
+      (ihf hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.resBorrowFuture rfl ha)) hok
         hw.2.2.1 ha.2 hne.2.2.2)
       (hok.wfInst hw.2.2.1) (hok.wfInst' hw.2.2.1)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ _ _ _ _
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact SubtypeVTF.refl_self
   | bot heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ hok hwfτ haτ _
-      rw [Value.WellFormed.bot_iff] at hwfτ
-      simp only [Value.substDecl]
-      exact SubtypeVTF.botV (Value.compat_substDecl hok.toSubstWfOk hwfτ.toLayout.toBound)
+      rw [Ty.WellFormed.bot_iff] at hwfτ
+      simp only [Ty.substDecl]
+      exact SubtypeVTF.botV (Ty.compat_substDecl hok.toSubstWfOk hwfτ.toLayout.toBound)
         (hok.wfInst hwfτ) (hok.wfInst' hwfτ)
   | @var _ _ _ a i hi heq hname hle =>
       subst heq; subst hname
       intro _ _ _ _ _ _ hτ _ _ _ _ _ _
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       exact SubtypeVTF.of_le hle (hτ i hi)
   | @tuple _ _ _ vs heq _ ih =>
       subst heq
       intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-      rw [Value.WellFormed.tuple_iff] at hwfτ
-      simp only [Value.ArityOk] at haτ
-      simp only [Value.noEmptyLifetime] at hne
-      simp only [Value.substDecl]
+      rw [Ty.WellFormed.tuple_iff] at hwfτ
+      simp only [Ty.ArityOk] at haτ
+      simp only [Ty.noEmptyLifetime] at hne
+      simp only [Ty.substDecl]
       refine SubtypeVTF.tupleV (by simp) ?_
       intro i hi
       have hi' : i < vs.length := by simpa using hi
       simp only [List.getElem_map]
-      exact ih i hi' hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.tuple rfl hi' ha)) hok
+      exact ih i hi' hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.tuple rfl hi' ha)) hok
         (hwfτ vs[i] (List.getElem_mem hi')) (haτ.get i hi') (hne _ (List.getElem_mem hi'))
   | @box _ _ _ v₀ heq _ ih =>
       subst heq
       intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-      simp only [Value.substDecl]
-      rw [Value.WellFormed.box_iff] at hwfτ
-      simp only [Value.noEmptyLifetime] at hne
-      exact SubtypeVTF.boxV (ih hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.box rfl ha)) hok
+      simp only [Ty.substDecl]
+      rw [Ty.WellFormed.box_iff] at hwfτ
+      simp only [Ty.noEmptyLifetime] at hne
+      exact SubtypeVTF.boxV (ih hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.box rfl ha)) hok
         hwfτ haτ hne)
   | @mutBorrow _ _ _ ℓ τ_p τ_c heq hℓ _ _ ihp ihc =>
     subst heq
     intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-    simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-    rw [Value.WellFormed.mutBorrow_iff] at hwfτ
-    simp only [Value.noEmptyLifetime] at hne
+    simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
+    rw [Ty.WellFormed.mutBorrow_iff] at hwfτ
+    simp only [Ty.noEmptyLifetime] at hne
     exact SubtypeVTF.mutBorrowV (hℓ.lftComp hα)
-      (ihp hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.mutBorrowPromised rfl ha)) hok
+      (ihp hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.mutBorrowPromised rfl ha)) hok
         hwfτ.2.1 haτ.1 hne.2.1)
-      (ihc hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.mutBorrowCurrent rfl ha)) hok
+      (ihc hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.mutBorrowCurrent rfl ha)) hok
         hwfτ.2.2.1 haτ.2 hne.2.2)
       (hok.wfInst hwfτ.2.1) (hok.wfInst' hwfτ.2.1)
   | @shrBorrow _ _ _ ℓ τ₀ heq hℓ hwf _ =>
     subst heq
     intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-    simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-    rw [Value.WellFormed.shrBorrow_iff] at hwfτ
-    simp only [Value.noEmptyLifetime] at hne
+    simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
+    rw [Ty.WellFormed.shrBorrow_iff] at hwfτ
+    simp only [Ty.noEmptyLifetime] at hne
     exact SubtypeVTF.shrBorrowV (hℓ.lftComp hα)
-      (hwf.substDeclM (fun a ha => hfv (Value.InFnVars.shrBorrow rfl ha)) .shared hs hα
+      (hwf.substDeclM (fun a ha => hfv (Ty.InFnVars.shrBorrow rfl ha)) .shared hs hα
         (VarHyp.ofTF (m := .shared) trivial hτ hfn) hok hwfτ.1 haτ hne.2)
   | @mutLoan _ _ _ ℓ τ₀ heq hℓ _ ih =>
     subst heq
     intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-    simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-    rw [Value.WellFormed.mutLoan_iff] at hwfτ
-    simp only [Value.noEmptyLifetime] at hne
+    simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
+    rw [Ty.WellFormed.mutLoan_iff] at hwfτ
+    simp only [Ty.noEmptyLifetime] at hne
     exact SubtypeVTF.mutLoanV (hℓ.lftComp hα)
-      (ih hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.mutLoan rfl ha)) hok hwfτ.1 haτ hne.2)
+      (ih hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.mutLoan rfl ha)) hok hwfτ.1 haτ hne.2)
   | @shrLoan _ _ _ ℓ τ₀ heq hℓ _ ih =>
     subst heq
     intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-    simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-    rw [Value.WellFormed.shrLoan_iff] at hwfτ
-    simp only [Value.noEmptyLifetime] at hne
+    simp only [Ty.substDecl, TypeDecl.substLftVar_bind]
+    rw [Ty.WellFormed.shrLoan_iff] at hwfτ
+    simp only [Ty.noEmptyLifetime] at hne
     exact SubtypeVTF.shrLoanV (hℓ.lftComp hα)
-      (ih hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.shrLoan rfl ha)) hok hwfτ.1 haτ hne.2)
+      (ih hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.shrLoan rfl ha)) hok hwfτ.1 haτ hne.2)
   | @adt p T_d _ U U_d as ts heq hd _ _ hlftarg hwv ihf =>
       subst heq
       intro αs αs' τs τs' hs hα hτ hfn hfv hok hwfτ haτ hne
-      rw [Value.WellFormed.adt_iff] at hwfτ
-      simp only [Value.ArityOk] at haτ
-      simp only [Value.noEmptyLifetime] at hne
+      rw [Ty.WellFormed.adt_iff] at hwfτ
+      simp only [Ty.ArityOk] at haτ
+      simp only [Ty.noEmptyLifetime] at hne
       obtain ⟨_, _, _, haτ⟩ := haτ
       obtain ⟨_, hwfArgs, hαLC⟩ := hwfτ
-      have hfvj : ∀ j (hj : j < ts.length), Value.fnVars D ts[j] ⊆ T_d.callVars := by
+      have hfvj : ∀ j (hj : j < ts.length), Ty.fnVars D ts[j] ⊆ T_d.callVars := by
         intro j hj a ha
-        by_cases hcj : U_d.callClause j = true
-        · exact hfv (Value.InFnVars.adtCall rfl hd hj hcj (Value.InFnVars.mem_tyvars ha))
-        · exact hfv (Value.InFnVars.adtNotCall rfl hd hj hcj ha)
-      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+        by_cases hcj : U_d.varIsCall j = true
+        · exact hfv (Ty.InFnVars.adtCall rfl hd hj hcj (Ty.InFnVars.mem_tyvars ha))
+        · exact hfv (Ty.InFnVars.adtNotCall rfl hd hj hcj ha)
+      simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine SubtypeVTF.adt hd (by simp) ?_ (by simp) ?_ ?_ ?_ ?_
       · intro i hi
         simp only [List.length_map] at hi
@@ -2108,7 +2187,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         simp only [List.getElem_map]
         exact (hwv j hj').substDeclM (hfvj j hj') .fnptr hs hα
           (VarHyp.fnptrOfTF hfn (fun a ha => hfv
-            (Value.InFnVars.adtCall rfl hd hj' hcj ha))) hok
+            (Ty.InFnVars.adtCall rfl hd hj' hcj ha))) hok
           (hwfArgs ts[j] (List.getElem_mem hj')) (haτ.get j hj') (hne.2 _ (List.getElem_mem hj'))
       · intro j hj
         simpa only [List.getElem_map] using
@@ -2119,20 +2198,20 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   | @cons _ _ _ _ _ _ υs heq _ ihf =>
       subst heq
       intro _ _ _ _ hs hα hτ hfn hfv hok hwfτ haτ hne
-      rw [Value.WellFormed.cons_iff] at hwfτ
-      simp only [Value.ArityOk] at haτ
-      simp only [Value.noEmptyLifetime] at hne
+      rw [Ty.WellFormed.cons_iff] at hwfτ
+      simp only [Ty.ArityOk] at haτ
+      simp only [Ty.noEmptyLifetime] at hne
       obtain ⟨U_d, hd, hlend, haτs, haυs⟩ := haτ
-      simp only [Value.substDecl]
+      simp only [Ty.substDecl]
       refine SubtypeVTF.consV (by simp) ?_ (by simp) ?_ ?_ ?_
       · intro j hj
         simp only [List.getElem_map]
-        exact Value.compat_substDecl hok.toSubstWfOk
+        exact Ty.compat_substDecl hok.toSubstWfOk
           (hwfτ.1 _ (List.getElem_mem (by simpa using hj))).toLayout.toBound
       · intro k hk
         simp only [List.getElem_map]
         have hk' : k < υs.length := by simpa using hk
-        exact ihf k hk' hs hα hτ hfn (fun a ha => hfv (Value.InFnVars.cons rfl hk' ha)) hok
+        exact ihf k hk' hs hα hτ hfn (fun a ha => hfv (Ty.InFnVars.cons rfl hk' ha)) hok
           (hwfτ.2.2 _ (List.getElem_mem hk'))
           (haυs.get k hk') (hne.2 _ (List.getElem_mem hk'))
       · intro j hj
@@ -2145,7 +2224,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 /-- Trans-free positional-to-binder bridge, mirror of `TypeDecl.tyArg_bridge`. -/
 private theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    {τs τs' : List Ty} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ j (hj : j < T_d.typeVars.length),
@@ -2167,8 +2246,8 @@ private theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 /-- The positional `fnptr` premises at the `Call` parameters, at the binders. -/
 private theorem TypeDecl.tyArg_bridgeFnTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {τs τs' : List Value} (hlen : τs.length = τs'.length)
-    (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
+    {τs τs' : List Ty} (hlen : τs.length = τs'.length)
+    (hcall : ∀ j (hj : j < τs.length), T_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ j (hj : j < T_d.typeVars.length), (T_d.typeVars[j]).name ∈ T_d.callVars →
       SubtypeMV D Δ Γ .fnptr (T_d.typeVars[j]).variance
@@ -2192,28 +2271,27 @@ private theorem TypeDecl.tyArg_bridgeFnTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D) (hcallc : T_d.WfCall D)
-    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
+    (hcall : ∀ j (hj : j < τs.length), T_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ)
-    (hex : T_d.ctorExists n = []) {γs : List (Option Lifetime)} :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs γs).length),
-      SubtypeTF D Δ Γ ∅ (T_d.fieldTypes n αs τs γs)[k]
-        ((T_d.fieldTypes n αs' τs' γs)[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  have hshape : τs.map Value.shape = τs'.map Value.shape := by
+    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hargs' : ∀ v ∈ τs', v.WellFormed D Δ) :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
+      SubtypeTF D Δ Γ ∅ (T_d.fieldTypes n αs τs)[k]
+        ((T_d.fieldTypes n αs' τs')[k]'(by
+          simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) := by
+  have hshape : τs.map Ty.shape = τs'.map Ty.shape := by
     refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
     simp only [List.getElem_map]
     exact (hτ j (by simpa using hj)).toSubtypeV.toShape
   intro k hk
-  simp only [TypeDecl.fieldTypes, List.length_map] at hk
-  simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, List.getElem_map]
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] at hk
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
     have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
@@ -2223,16 +2301,16 @@ private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     rw [hempty] at hk
     simp at hk
   have hwf : WfVariance D .covariant T_d ((T_d.ctor n).types[k]'hk) :=
-    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
+    hvar.types (TypeDecl.ctor_mem hn) (List.getElem_mem hk)
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
   exact (hwf.substDeclTF hshape
-    (TypeDecl.lftArg_bridge hcons.lifetimes_nodup hlenα hα)
-    (TypeDecl.tyArg_bridgeTF hcons.typeVars_nodup hlenτ hτ)
-    (TypeDecl.tyArg_bridgeFnTF hcons.typeVars_nodup hlenτ hcall)
-    (hcallc.field (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.typeVars_nodup) hwff
-    (Value.WellFormed.arityOk hwff)
+    (TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hα)
+    (TypeDecl.tyArg_bridgeTF hcons.2.2.2.2.2.1 hlenτ hτ)
+    (TypeDecl.tyArg_bridgeFnTF hcons.2.2.2.2.2.1 hlenτ hcall)
+    (hcallc.field hctors (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
+    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.2.1) hwff
+    (Ty.WellFormed.arityOk hwff)
     (hcons.2.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
 
 /-! ### The fused trans-free substitution transport
@@ -2252,15 +2330,15 @@ facts) together with the four directional `SubtypeTF` type-argument transports. 
 
 /-- The declared type-argument slot at binder position `j`, trans-free copy of
     `tyD`/`tyDT`. -/
-def tyDTF (T_d : TypeDecl) (τs : List Value) (j : Nat)
-    (hj : j < T_d.typeVars.length) : Value :=
+def tyDTF (T_d : TypeDecl) (τs : List Ty) (j : Nat)
+    (hj : j < T_d.typeVars.length) : Ty :=
   (T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)
 
 /-- Header data relating the two instantiations `(αs, τs)` and `(αs', τs')` of
     `T_d`, trans-free version: the shared `SubstHdr` plus the four directional
     `SubtypeTF` type-argument transports. -/
 structure SubstHdrTF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
-    (αs αs' : List (Option Lifetime)) (τs τs' : List Value) : Prop where
+    (αs αs' : List (Option Lifetime)) (τs τs' : List Ty) : Prop where
   shared : SubstHdr D Δ Γ T_d αs αs' τs τs'
   /- The raw type-argument comparison at binder position `j`. -/
   tyV : ∀ j (hj : j < T_d.typeVars.length),
@@ -2269,25 +2347,25 @@ structure SubstHdrTF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl
      their layout annotations, as the forgettability premises need. -/
   post : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
       w.Closed → (tyDTF T_d τs' j hj).Closed →
       SubtypeTF D Δ Γ' Α w (tyDTF T_d τs j hj) →
       SubtypeTF D Δ Γ' Α w (tyDTF T_d τs' j hj)
   postRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
       w.Closed → (tyDTF T_d τs j hj).Closed →
       SubtypeTF D Δ Γ' Α w (tyDTF T_d τs' j hj) →
       SubtypeTF D Δ Γ' Α w (tyDTF T_d τs j hj)
   pre : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
       (tyDTF T_d τs j hj).Closed → w.Closed →
       SubtypeTF D Δ Γ' Α (tyDTF T_d τs' j hj) w →
       SubtypeTF D Δ Γ' Α (tyDTF T_d τs j hj) w
   preRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
       (tyDTF T_d τs' j hj).Closed → w.Closed →
       SubtypeTF D Δ Γ' Α (tyDTF T_d τs j hj) w →
       SubtypeTF D Δ Γ' Α (tyDTF T_d τs' j hj) w
@@ -2298,7 +2376,7 @@ structure SubstHdrTF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl
 
 /-- The header's lifetime comparison at binder position `i`. -/
 private theorem SubstHdrTF.lftAt {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {i : Nat} (hi : i < T_d.lifetimes.length) {q : Variance}
     (hq : q ≤ (T_d.lifetimes[i]).variance) :
@@ -2308,32 +2386,32 @@ private theorem SubstHdrTF.lftAt {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 
 /-- The two instantiations of any well-formed declared type are compatible. -/
 private theorem SubstHdrTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Ty}
     (hg : g.WellFormed D T_d.tyVarCtx) :
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hdr.shared.compat hg
 
 /-- `SubstHdrTF.compat` for a declared well-formed layout (e.g. an annotation). -/
 private theorem SubstHdrTF.compatL {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Ty}
     (hg : g.WellFormedLayout D T_d.tyVarCtx) :
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  Value.compat_substDecl hdr.shared.wf.toSubstWfOk hg.toBound
+  Ty.compat_substDecl hdr.shared.wf.toSubstWfOk hg.toBound
 
 /-- Either instantiation of a well-formed declared type is well formed. -/
 private theorem SubstHdrTF.wfInst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Ty}
     (hg : g.WellFormed D T_d.tyVarCtx) :
     (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
   hdr.shared.wfInst hg
 
 /-- The second instantiation of a well-formed declared type is well formed. -/
 private theorem SubstHdrTF.wfInst' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Ty}
     (hg : g.WellFormed D T_d.tyVarCtx) :
     (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
   hdr.shared.wfInst' hg
@@ -2342,9 +2420,9 @@ private theorem SubstHdrTF.wfInst' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     well-varianced declared type are related at the polarity `p`. This is
     `WfVariance.substDeclTF` fed the header premises. -/
 private theorem SubstHdrTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
-    {p : Variance} {f : Value} (hf : WfDeclTy D p T_d f) :
+    {p : Variance} {f : Ty} (hf : WfDeclTy D p T_d f) :
     SubtypeVTF D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hf.variance.substDeclTF hdr.shared.shape
     (fun l hl => (hdr.shared.lft l hl).mono hΓ)
@@ -2355,30 +2433,30 @@ private theorem SubstHdrTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
 /-- The `f = .var a` case of the transport: no recursion, the composed header
     hypotheses are exactly the four statements. -/
 private theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D p T_d (.var a))
-    {Α : LftSet} {v w : Value} (d : SubtypeTF D Δ Γ' Α v w) :
-    (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
-       v.Closed → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-       SubtypeTF D Δ Γ' Α v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
-    (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-       v.Closed → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-       SubtypeTF D Δ Γ' Α v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
-    (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
-       SubtypeTF D Δ Γ' Α ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
-    (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
-       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
-       SubtypeTF D Δ Γ' Α ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
+    {Α : LftSet} {v w : Ty} (d : SubtypeTF D Δ Γ' Α v w) :
+    (.covariant ≤ p → w = (Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       v.Closed → ((Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
+       SubtypeTF D Δ Γ' Α v ((Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+    (.contravariant ≤ p → w = (Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       v.Closed → ((Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
+       SubtypeTF D Δ Γ' Α v ((Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+    (.covariant ≤ p → v = (Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       ((Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
+       SubtypeTF D Δ Γ' Α ((Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+    (.contravariant ≤ p → v = (Ty.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       ((Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
+       SubtypeTF D Δ Γ' Α ((Ty.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   cases hf.variance with
   | @var _ _ _ _ i hi heq hname hle =>
       injection heq with ha
       subst ha
-      have hsub : ∀ (βs : List (Option Lifetime)) (ρs : List Value),
-          (Value.var a).substDecl T_d (βs.map LftVar.ofOpt) ρs = tyDTF T_d ρs i hi := by
+      have hsub : ∀ (βs : List (Option Lifetime)) (ρs : List Ty),
+          (Ty.var a).substDecl T_d (βs.map LftVar.ofOpt) ρs = tyDTF T_d ρs i hi := by
         intro _ _
-        simp only [Value.substDecl, tyDTF, hname]
+        simp only [Ty.substDecl, tyDTF, hname]
       simp only [hsub]
       exact ⟨fun hp he hl hl' => hdr.post i hi (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
         fun hp he hl hl' => hdr.postRev i hi (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
@@ -2392,29 +2470,29 @@ private theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
     receive `.var` on both sides where all four transports are the identity. -/
 private theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (shared : SubstHdr D Δ Γ T_d αs αs' τs τs')
     (hlenτ : τs.length = τs'.length)
     (htyV : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
     (hpost : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
         w.Closed → (τs'[j]'(by omega)).Closed →
         SubtypeTF D Δ Γ' Α w τs[j] → SubtypeTF D Δ Γ' Α w (τs'[j]'(by omega)))
     (hpostRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
         w.Closed → τs[j].Closed →
         SubtypeTF D Δ Γ' Α w (τs'[j]'(by omega)) → SubtypeTF D Δ Γ' Α w τs[j])
     (hpre : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
         τs[j].Closed → w.Closed →
         SubtypeTF D Δ Γ' Α (τs'[j]'(by omega)) w → SubtypeTF D Δ Γ' Α τs[j] w)
     (hpreRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Ty}, Ctx.Le Γ Γ' →
         (τs'[j]'(by omega)).Closed → w.Closed →
         SubtypeTF D Δ Γ' Α τs[j] w → SubtypeTF D Δ Γ' Α (τs'[j]'(by omega)) w) :
     SubstHdrTF D Δ Γ T_d αs αs' τs τs' := by
@@ -2501,11 +2579,12 @@ private theorem tfCounterCtx_wellFormed : tfCounterCtx.WellFormed := by
   simp [tfCounterCtx, DeclCtx.WellFormed, DeclCtx.empty, tfCounterDecl, TypeDecl.default,
     TypeDecl.WellFormed, TypeDecl.Consistent, TypeDecl.WellFormedCtors,
     TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfCopyable, TypeDecl.WfCall,
-    TypeDecl.WfForgettable, TypeDecl.WfExists, TypeDecl.ctor]
+    TypeDecl.WfForgettable, TypeDecl.ctor]
+  exact ⟨.cons rfl (fun k hk => absurd hk (by simp)), by simp [TypeDecl.WfExists, TypeDecl.ctor]⟩
 
 private theorem symbolicCutRegression {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} :
     tfCounterCtx.WellFormed ∧
-    (Value.symbolic ⟨0⟩ (.val (.bool true))).WellFormed tfCounterCtx Δ ∧
+    (Ty.symbolic ⟨0⟩ (.val (.bool true))).WellFormed tfCounterCtx Δ ∧
     SubtypeTFHeight tfCounterCtx Δ 2 Γ Α
       (.symbolic ⟨0⟩ (.val (.bool true))) (.symbolic ⟨0⟩ .bool) ∧
     SubtypeTFHeight tfCounterCtx Δ 1 Γ Α (.symbolic ⟨0⟩ .bool) (.lit .bool) ∧
@@ -2516,15 +2595,15 @@ private theorem symbolicCutRegression {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
     .symbolicElim rfl rfl, symbolicNormalizationRegression.2.2.2⟩
 
 private theorem tfCounterSource_wellFormed {Δ : TyVarCtx} :
-    (Value.adt "Empty" [none] []).WellFormed tfCounterCtx Δ := by
-  apply Value.WellFormed.adt_iff.mpr
+    (Ty.adt "Empty" [none] []).WellFormed tfCounterCtx Δ := by
+  apply Ty.WellFormed.adt_iff.mpr
   exact ⟨⟨tfCounterDecl, rfl, rfl, rfl⟩, by simp⟩
 
 private theorem tfCounterUnfold {Δ : TyVarCtx} :
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.adt "Empty" [none] []) (.cons "Empty" 0 [] []) := by
   refine .adtStruct (T_d := tfCounterDecl) (τf := []) (αs := [none])
-    rfl rfl rfl rfl rfl rfl rfl ?_ rfl rfl ?_ (fun _ hj => by simp at hj)
+    rfl rfl rfl rfl rfl rfl rfl rfl ?_ rfl rfl ?_ (fun _ hj => by simp at hj)
     (fun _ hj => by simp at hj)
   · intro j hj
     simp at hj
@@ -2535,7 +2614,7 @@ private theorem tfCounterFold {Δ : TyVarCtx} :
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.cons "Empty" 0 [] []) (.adt "Empty" [some (.free ⟨"a"⟩)] []) := by
   refine .consAdt (T_d := tfCounterDecl) (τf := []) (αs' := [some ⟨"a"⟩])
-    rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) (by decide) rfl rfl rfl ?_
+    rfl rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) (by decide) rfl rfl rfl ?_
   · intro j hj
     simp at hj
   · intro k hk
@@ -2548,45 +2627,43 @@ private theorem tfStructureNormalForm {Δ : TyVarCtx} :
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.adt "Empty" [none] []) (.adt "Empty" [some (.free ⟨"a"⟩)] []) := by
   refine .adtStructAdt (T_d := tfCounterDecl) (αs := [none]) (αs' := [some ⟨"a"⟩])
-    rfl rfl rfl rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) ?_
+    rfl rfl rfl rfl rfl rfl rfl rfl rfl ?_ (fun _ hj => by simp at hj) ?_
     (fun _ hj => by simp at hj)
   · intro j hj
     simp at hj
   · intro k hk
-    simp [TypeDecl.fieldTypes, TypeDecl.ctor, tfCounterDecl] at hk
+    simp [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.ctor, tfCounterDecl] at hk
 
 private theorem tfStructureRegression {Δ : TyVarCtx} :
     tfCounterCtx.WellFormed ∧
-    (Value.adt "Empty" [none] []).WellFormed tfCounterCtx Δ ∧
+    (Ty.adt "Empty" [none] []).WellFormed tfCounterCtx Δ ∧
     Subtype tfCounterCtx Δ tfCounterLfts ∅
       (.adt "Empty" [none] []) (.adt "Empty" [some (.free ⟨"a"⟩)] []) ∧
     SubtypeTF tfCounterCtx Δ tfCounterLfts ∅
       (.adt "Empty" [none] []) (.adt "Empty" [some (.free ⟨"a"⟩)] []) :=
   ⟨tfCounterCtx_wellFormed, tfCounterSource_wellFormed,
-    .transRule tfCounterUnfold.toSubtype tfCounterFold.toSubtype, tfStructureNormalForm⟩
+    SubtypeM.trans tfCounterUnfold.toSubtype tfCounterFold.toSubtype, tfStructureNormalForm⟩
 
 /-- A field type of an instantiated declared ADT is closed outside its layout
     annotations when the instantiated ADT is. -/
 theorem TypeDecl.fieldType_substDecl_lcv {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}
-    {cs : List (Option Lifetime)} {gs : List Value}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {cs : List (Option Lifetime)} {gs : List Ty}
+    {αs : List (Option Lifetime)} {τs : List Ty}
     (hd : D.HasTypeDecl U U_d) (hgl : U_d.typeVars.length ≤ gs.length)
-    (h : ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [])
-    {γs : List (Option Lifetime)}
-    (k : Nat) (hk : k < (U_d.fieldTypes n cs gs γs).length) :
-    (((U_d.fieldTypes n cs gs γs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] := by
-  have he := congrArg (·[k]?) (TypeDecl.fieldTypes_substDecl (T_d := T_d) (αs := αs)
-    (τs := τs) (n := n) (βs := cs) (γs := γs) hD hd hgl)
+    (h : ((Ty.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [])
+    (k : Nat) (hk : k < (U_d.fieldTypes n cs gs).length) :
+    (((U_d.fieldTypes n cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] := by
+  have he := congrArg (·[k]?) (TypeDecl.fieldTypes_substDecl (T_d := T_d) (αs := αs) (τs := τs)
+    (n := n) (βs := cs) hD hd hgl)
   simp only [List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some] at he
-  simp only [Value.substDecl, Value.LCv, Values.LCv_iff] at h
+  simp only [Ty.substDecl, Ty.LCv, Tys.LCv_iff] at h
   have hk' : k < (U_d.fieldTypes n (cs.map (fun b => b.bind (T_d.lftArg αs)))
-      (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))
-      (γs.map (fun b => b.bind (T_d.lftArg αs)))).length := by
-    simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+      (gs.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) τs))).length := by
+    simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
   rw [List.getElem?_eq_getElem hk', Option.some.injEq] at he
   rw [he]
-  exact TypeDecl.fieldTypes_LCv hD hd (Values.LCv_iff.mpr h.2) k hk'
+  exact TypeDecl.fieldTypes_LCv hD hd (Tys.LCv_iff.mpr h.2) k hk'
 
 /-- Instantiating a declared lifetime with free arguments yields a free
     lifetime (in the coerced form of the rule metavariables). -/
@@ -2602,13 +2679,13 @@ theorem LftVar.monadLift_some (x : Lifetime) :
 
 /-- A reservation guard survives strengthening its promise. -/
 theorem Forgettable.guardPre {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p p' e : Value} (hg : Forgettable D Δ Γ ∅ false (.mutBorrow none p' e))
+    {p p' e : Ty} (hg : Forgettable D Δ Γ ∅ false (.mutBorrow none p' e))
     (hp : Subtype D Δ Γ ∅ p' p) :
     Forgettable D Δ Γ ∅ false (.mutBorrow none p e) :=
-  .subtype (.mutBorrow (α := none) (β := none) rfl rfl (LftLe.refl rfl) hp (.refl rfl)) hg
+  .subtype (.mutBorrow (α := none) (β := none) rfl rfl (LftLe.refl) hp (.refl)) hg
 
 theorem WfVariance.staticHead {D : DeclCtx} {p : Variance}
-    {T_d : TypeDecl} {f : Value} (h : WfVariance D p T_d f) :
+    {T_d : TypeDecl} {f : Ty} (h : WfVariance D p T_d f) :
     match f with
     | .symbolic _ _ => False
     | .ifThenElse _ _ _ => False
@@ -2630,7 +2707,7 @@ theorem WfVariance.staticHead {D : DeclCtx} {p : Variance}
   | bot he => subst he; trivial
 
 private theorem SubtypeVTF.fwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance}
-    {a b : Value} (h : SubtypeVTF D Δ Γ q a b) (hq : Variance.covariant ≤ q) :
+    {a b : Ty} (h : SubtypeVTF D Δ Γ q a b) (hq : Variance.covariant ≤ q) :
     Subtype D Δ Γ ∅ a b := by
   cases h with
   | covariant h₀ => exact h₀.toSubtype
@@ -2638,7 +2715,7 @@ private theorem SubtypeVTF.fwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : 
   | invariant h₀ _ => exact h₀.toSubtype
 
 private theorem SubtypeVTF.bwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance}
-    {a b : Value} (h : SubtypeVTF D Δ Γ q a b) (hq : Variance.contravariant ≤ q) :
+    {a b : Ty} (h : SubtypeVTF D Δ Γ q a b) (hq : Variance.contravariant ≤ q) :
     Subtype D Δ Γ ∅ b a := by
   cases h with
   | covariant _ => exact absurd hq Variance.contravariant_not_le_covariant
@@ -2646,22 +2723,22 @@ private theorem SubtypeVTF.bwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : 
   | invariant _ h₁ => exact h₁.toSubtype
 
 /-- The Cons-Adt premise (well-formed arguments) on the arguments of a well-formed ADT. -/
-theorem Value.WellFormed.consAdtArgs {D : DeclCtx} {Δ : TyVarCtx} {T : String}
-    {αs : List (Option LftVar)} {τs : List Value}
-    (hw : (Value.adt T αs τs).WellFormed D Δ) :
+theorem Ty.WellFormed.consAdtArgs {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {αs : List (Option LftVar)} {τs : List Ty}
+    (hw : (Ty.adt T αs τs).WellFormed D Δ) :
     ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ := by
-  obtain ⟨-, hτs, -⟩ := Value.WellFormed.adt_iff.mp hw
+  obtain ⟨-, hτs, -⟩ := Ty.WellFormed.adt_iff.mp hw
   exact fun j hj => hτs _ (List.getElem_mem hj)
 
 /-- An ADT at the declared arity whose arguments satisfy the Cons-Adt premise is well
     formed. -/
-theorem Value.WellFormed.adt_of_consAdtArgs {D : DeclCtx} {Δ : TyVarCtx}
-    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
+theorem Ty.WellFormed.adt_of_consAdtArgs {D : DeclCtx} {Δ : TyVarCtx}
+    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty}
     (hd : D.HasTypeDecl T T_d) (hlenα : αs.length = T_d.lifetimes.length)
     (hlenτ : T_d.typeVars.length = τs.length)
     (hwf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ) :
-    (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ := by
-  refine Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp only [List.length_map, hlenα],
+    (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ := by
+  refine Ty.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp only [List.length_map, hlenα],
     hlenτ⟩, fun τ hτ => ?_, fun _ hα => LftVar.closed_of_mem_map_ofOpt hα⟩
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
   exact hwf j hj
@@ -2669,28 +2746,28 @@ theorem Value.WellFormed.adt_of_consAdtArgs {D : DeclCtx} {Δ : TyVarCtx}
 /-- The Cons-Adt premise of an instance `U<…, gs>[βs, σs]` of a declared type, transported
     to another instance `U<…, gs>[βs', σs']` along a well-formedness transport between the
     two instances. -/
-theorem Value.adtSubstDecl_consAdtArgs {D : DeclCtx} {Δ : TyVarCtx}
+theorem Ty.adtSubstDecl_consAdtArgs {D : DeclCtx} {Δ : TyVarCtx}
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {cs : List (Option Lifetime)}
-    {gs : List Value} (hd : D.HasTypeDecl U U_d) (hlenc : cs.length = U_d.lifetimes.length)
+    {gs : List Ty} (hd : D.HasTypeDecl U U_d) (hlenc : cs.length = U_d.lifetimes.length)
     (hlenτ : gs.length = U_d.typeVars.length)
-    {βs βs' : List (Option Lifetime)} {σs σs' : List Value}
-    (htr : ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt)
+    {βs βs' : List (Option Lifetime)} {σs σs' : List Ty}
+    (htr : ((Ty.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt)
         σs).WellFormed D Δ →
-      ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs'.map LftVar.ofOpt)
+      ((Ty.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs'.map LftVar.ofOpt)
         σs').WellFormed D Δ)
-    (hwf : ∀ j (hj : j < (gs.map (Value.substDecl T_d (βs.map LftVar.ofOpt) σs)).length),
-      Value.WellFormed D Δ (gs.map (Value.substDecl T_d (βs.map LftVar.ofOpt) σs))[j]) :
-    ∀ j (hj : j < (gs.map (Value.substDecl T_d (βs'.map LftVar.ofOpt) σs')).length),
-      Value.WellFormed D Δ (gs.map (Value.substDecl T_d (βs'.map LftVar.ofOpt) σs'))[j] := by
-  have hsrc : ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt)
+    (hwf : ∀ j (hj : j < (gs.map (Ty.substDecl T_d (βs.map LftVar.ofOpt) σs)).length),
+      Ty.WellFormed D Δ (gs.map (Ty.substDecl T_d (βs.map LftVar.ofOpt) σs))[j]) :
+    ∀ j (hj : j < (gs.map (Ty.substDecl T_d (βs'.map LftVar.ofOpt) σs')).length),
+      Ty.WellFormed D Δ (gs.map (Ty.substDecl T_d (βs'.map LftVar.ofOpt) σs'))[j] := by
+  have hsrc : ((Ty.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt)
       σs).WellFormed D Δ := by
-    simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
-    exact Value.WellFormed.adt_of_consAdtArgs hd
+    simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
+    exact Ty.WellFormed.adt_of_consAdtArgs hd
       (by simpa only [List.length_map] using hlenc)
       (by simpa only [List.length_map] using hlenτ.symm) hwf
   have htgt := htr hsrc
-  simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at htgt
-  exact Value.WellFormed.consAdtArgs htgt
+  simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at htgt
+  exact Ty.WellFormed.consAdtArgs htgt
 
 /-- The Cons-Adt premise of an ADT instance `U<…, gs>` of a declared type, transported
     from one header instantiation to the other along the header's variance transport
@@ -2699,39 +2776,39 @@ theorem Value.adtSubstDecl_consAdtArgs {D : DeclCtx} {Δ : TyVarCtx}
     through the forward preservation `Subtype.wf_fwd` along the direction of the
     transport. -/
 private theorem SubstHdrTF.consAdtArgs {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {Γ Γ' : LftCtx} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ') {p : Variance}
-    {U : String} {U_d : TypeDecl} {cs : List (Option Lifetime)} {gs : List Value}
+    {U : String} {U_d : TypeDecl} {cs : List (Option Lifetime)} {gs : List Ty}
     (hf : WfDeclTy D p T_d (.adt U (cs.map LftVar.ofOpt) gs))
     (hd : D.HasTypeDecl U U_d) (dir : Bool)
     (hp : (if dir then Variance.covariant else Variance.contravariant) ≤ p)
-    (hwf : ∀ j (hj : j < (gs.map (Value.substDecl T_d
+    (hwf : ∀ j (hj : j < (gs.map (Ty.substDecl T_d
         ((if dir then αs else αs').map LftVar.ofOpt) (if dir then τs else τs'))).length),
-      Value.WellFormed D Δ (gs.map (Value.substDecl T_d
+      Ty.WellFormed D Δ (gs.map (Ty.substDecl T_d
         ((if dir then αs else αs').map LftVar.ofOpt) (if dir then τs else τs')))[j]) :
-    ∀ j (hj : j < (gs.map (Value.substDecl T_d
+    ∀ j (hj : j < (gs.map (Ty.substDecl T_d
         ((if dir then αs' else αs).map LftVar.ofOpt) (if dir then τs' else τs))).length),
-      Value.WellFormed D Δ (gs.map (Value.substDecl T_d
+      Ty.WellFormed D Δ (gs.map (Ty.substDecl T_d
         ((if dir then αs' else αs).map LftVar.ofOpt) (if dir then τs' else τs)))[j] := by
   obtain ⟨hlenc, -, hlenτ, -⟩ := hf.adt_inv hd
-  have hsrc : ∀ (βs : List (Option Lifetime)) (σs : List Value),
-      (∀ j (hj : j < (gs.map (Value.substDecl T_d (βs.map LftVar.ofOpt) σs)).length),
-        Value.WellFormed D Δ (gs.map (Value.substDecl T_d (βs.map LftVar.ofOpt) σs))[j]) →
-      ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt) σs).WellFormed
+  have hsrc : ∀ (βs : List (Option Lifetime)) (σs : List Ty),
+      (∀ j (hj : j < (gs.map (Ty.substDecl T_d (βs.map LftVar.ofOpt) σs)).length),
+        Ty.WellFormed D Δ (gs.map (Ty.substDecl T_d (βs.map LftVar.ofOpt) σs))[j]) →
+      ((Ty.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt) σs).WellFormed
         D Δ := by
     intro βs σs hw
-    simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
-    exact Value.WellFormed.adt_of_consAdtArgs hd
+    simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
+    exact Ty.WellFormed.adt_of_consAdtArgs hd
       (by simpa only [List.length_map] using hlenc)
       (by simpa only [List.length_map] using hlenτ.symm) hw
-  have htgt : ∀ (βs : List (Option Lifetime)) (σs : List Value),
-      ((Value.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt) σs).WellFormed
+  have htgt : ∀ (βs : List (Option Lifetime)) (σs : List Ty),
+      ((Ty.adt U (cs.map LftVar.ofOpt) gs).substDecl T_d (βs.map LftVar.ofOpt) σs).WellFormed
         D Δ →
-      (∀ j (hj : j < (gs.map (Value.substDecl T_d (βs.map LftVar.ofOpt) σs)).length),
-        Value.WellFormed D Δ (gs.map (Value.substDecl T_d (βs.map LftVar.ofOpt) σs))[j]) := by
+      (∀ j (hj : j < (gs.map (Ty.substDecl T_d (βs.map LftVar.ofOpt) σs)).length),
+        Ty.WellFormed D Δ (gs.map (Ty.substDecl T_d (βs.map LftVar.ofOpt) σs))[j]) := by
     intro βs σs hw
-    simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at hw
-    exact Value.WellFormed.consAdtArgs hw
+    simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at hw
+    exact Ty.WellFormed.consAdtArgs hw
   have htr := hdr.transport hΓ hf
   cases dir with
   | true =>
@@ -2741,54 +2818,54 @@ private theorem SubstHdrTF.consAdtArgs {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
 
 /-- Transitivity of the variance-indexed comparison, in every mode. -/
 private theorem SubtypeMV.transTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {m : SubtypeMode} {q : Variance} {a b c : Value}
+    {m : SubtypeMode} {q : Variance} {a b c : Ty}
     (h₁ : SubtypeMV D Δ Γ m q a b) (h₂ : SubtypeMV D Δ Γ m q b c) :
     SubtypeMV D Δ Γ m q a c := by
   cases h₁ with
   | covariant h₁ =>
       cases h₂ with
-      | covariant h₂ => exact .covariant (.transRule h₁ h₂)
+      | covariant h₂ => exact .covariant (SubtypeM.trans h₁ h₂)
   | contravariant h₁ =>
       cases h₂ with
-      | contravariant h₂ => exact .contravariant (.transRule h₂ h₁)
+      | contravariant h₂ => exact .contravariant (SubtypeM.trans h₂ h₁)
   | invariant h₁ h₁' =>
       cases h₂ with
-      | invariant h₂ h₂' => exact .invariant (.transRule h₁ h₂) (.transRule h₂' h₁')
+      | invariant h₂ h₂' => exact .invariant (SubtypeM.trans h₁ h₂) (SubtypeM.trans h₂' h₁')
 
 /-- The header's variance transport in the `fnptr` mode, at a declared type all of whose
     type variables are `Call`-marked. -/
 private theorem SubstHdrTF.transportFn {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
-    {p : Variance} {f : Value} (hf : WfDeclTy D p T_d f)
-    (hX : ∀ a ∈ f.tyvars, a ∈ T_d.callVars) :
+    {p : Variance} {f : Ty} (hf : WfDeclTy D p T_d f)
+    (hX : ∀ a ∈ f.typeVars, a ∈ T_d.callVars) :
     SubtypeMV D Δ Γ' .fnptr p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
       (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  hf.variance.substDeclM (fun a ha => hX a (Value.InFnVars.mem_tyvars ha)) .fnptr
+  hf.variance.substDeclM (fun a ha => hX a (Ty.InFnVars.mem_tyvars ha)) .fnptr
     hdr.shared.shape (fun l hl => (hdr.shared.lft l hl).mono hΓ)
     (VarHyp.fnptrOfTF (fun j hj hm => (hdr.fnN j hj hm).ctxLe_fnptr hΓ) hX)
     hdr.shared.wf hf.wf hf.arity hf.noEmpty
 
 /-- `SubstHdrTF.transportFn` at a `Call` argument of a declared ADT type. -/
 private theorem SubstHdrTF.adtArgFn {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {U : String} {U_d : TypeDecl} {cs : List (Option Lifetime)}
-    {gs : List Value} (hf : WfDeclTy D p T_d (.adt U (cs.map LftVar.ofOpt) gs))
+    {gs : List Ty} (hf : WfDeclTy D p T_d (.adt U (cs.map LftVar.ofOpt) gs))
     (hd : D.HasTypeDecl U U_d) {j : Nat} (hj : j < gs.length)
-    (hcj : U_d.callClause j = true) :
+    (hcj : U_d.varIsCall j = true) :
     SubtypeMV D Δ Γ' .fnptr (p.compose (U_d.tyVarVariance j))
       (gs[j].substDecl T_d (αs.map LftVar.ofOpt) τs)
       (gs[j].substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hdr.transportFn hΓ ((hf.adt_inv hd).2.2.2 j hj)
-    (fun a ha => hf.fnv a (Value.InFnVars.adtCall rfl hd hj hcj ha))
+    (fun a ha => hf.fnv a (Ty.InFnVars.adtCall rfl hd hj hcj ha))
 
 private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs')
-    {Γ₀ : LftCtx} {Α : LftSet} {v₀ w₀ : Value} (d : SubtypeTF D Δ Γ₀ Α v₀ w₀) :
-    Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D p T_d f →
+    {Γ₀ : LftCtx} {Α : LftSet} {v₀ w₀ : Ty} (d : SubtypeTF D Δ Γ₀ Α v₀ w₀) :
+    Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Ty}, WfDeclTy D p T_d f →
       (.covariant ≤ p → w₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
          v₀.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
          SubtypeTF D Δ Γ₀ Α v₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
@@ -2803,7 +2880,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
          SubtypeTF D Δ Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀) := by
   refine SubtypeTF.rec
     (motive_1 := fun Γ' Α v w _ =>
-      Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D p T_d f →
+      Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Ty}, WfDeclTy D p T_d f →
         (.covariant ≤ p → w = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
            v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
            SubtypeTF D Δ Γ' Α v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
@@ -2817,7 +2894,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
            SubtypeTF D Δ Γ' Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w))
     (motive_2 := fun Γ' q a b _ =>
-      Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D p T_d f →
+      Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Ty}, WfDeclTy D p T_d f →
         (q ≤ p → b = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
            a.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
            SubtypeVTF D Δ Γ' q a (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
@@ -2834,6 +2911,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant d
@@ -2849,25 +2927,25 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
           have tr := hdr.transport hΓ hf
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
-          · simp only [Value.substDecl] at he tr ⊢
+          · simp only [Ty.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (SubtypeM.transRule h (tr.fwd hp))
-          · simp only [Value.substDecl] at he tr ⊢
+            exact .fnPtr rfl rfl (SubtypeM.trans h (tr.fwd hp))
+          · simp only [Ty.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (SubtypeM.transRule h (tr.bwd hp))
-          · simp only [Value.substDecl] at he tr ⊢
+            exact .fnPtr rfl rfl (SubtypeM.trans h (tr.bwd hp))
+          · simp only [Ty.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (SubtypeM.transRule (tr.fwd hp) h)
-          · simp only [Value.substDecl] at he tr ⊢
+            exact .fnPtr rfl rfl (SubtypeM.trans (tr.fwd hp) h)
+          · simp only [Ty.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (SubtypeM.transRule (tr.bwd hp) h)
+            exact .fnPtr rfl rfl (SubtypeM.trans (tr.bwd hp) h)
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case symbolicLeft =>
       intro Γ' Α v w s l he hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α v w := .symbolicLeft he hs
@@ -2883,8 +2961,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ | fnPtr _ _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case literalValue =>
       intro Γ' Α v w lit he₀ he₁ hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α v w := .literalValue he₀ he₁
@@ -2892,7 +2970,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
       | lit l =>
-          simp only [Value.substDecl]
+          simp only [Ty.substDecl]
           exact ⟨fun _ he _ _ => he ▸ d, fun _ he _ _ => he ▸ d,
             fun _ he _ _ => he ▸ d, fun _ he _ _ => he ▸ d⟩
       | symbolic s l => exact hf.variance.staticHead.elim
@@ -2900,10 +2978,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ | fnPtr _ _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl, Literal.Val.toType] at he,
-            fun _ he => by simp [Value.substDecl, Literal.Val.toType] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl, Literal.Val.toType] at he,
+            fun _ he => by simp [Ty.substDecl, Literal.Val.toType] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case symbolicElim =>
       intro Γ' Α v w s l he₀ he₁ hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α v w := .symbolicElim he₀ he₁
@@ -2911,7 +2989,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
       | lit l' =>
-          simp only [Value.substDecl]
+          simp only [Ty.substDecl]
           exact ⟨fun _ he _ _ => he ▸ d, fun _ he _ _ => he ▸ d,
             (fun _ he => by cases he), (fun _ he => by cases he)⟩
       | symbolic s' l' => exact hf.variance.staticHead.elim
@@ -2919,10 +2997,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ | fnPtr _ _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case symbolicSubtype =>
       intro Γ' Α v w s l l' he₀ he₁ hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α v w := .symbolicSubtype he₀ he₁ hs
@@ -2934,10 +3012,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ | fnPtr _ _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case ifThenElse =>
       intro Γ' Α v w τ₀ τ₁ τ'₀ τ'₁ s he₀ he₁ hs₀ hs₁ ih₀ ih₁ hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α v w := .ifThenElse he₀ he₁ hs₀ hs₁
@@ -2949,37 +3027,37 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ | fnPtr _ _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case resLoanLeft =>
       intro Γ' Α₀ v w α β τp τc τf e he hpc₀ hcf₀ hsub hce hguard hs hwp ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hsub hce hguard hs hwp
       subst he
       have hpre :
-          (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+          (.covariant ≤ p → Ty.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
             SubtypeTF D Δ Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
-          (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
+          (.contravariant ≤ p → Ty.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
             SubtypeTF D Δ Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resLoan γ gp gc δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_invTF
             have hml : WfDeclTy D p T_d (.mutLoan (some (.free (T_d.lifetimes[j]).name)) gf) :=
-              ⟨.mutLoan (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance,
-                Value.WellFormed.mutLoan_iff.mpr ⟨hgf.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩,
+              ⟨.mutLoan (α := some (T_d.lifetimes[j]).name) rfl (LftVariance.some_iff_old.mpr (Or.inr ⟨j, hj, rfl, hqβ⟩)) hgf.variance,
+                Ty.WellFormed.mutLoan_iff.mpr ⟨hgf.wf, by simp⟩,
+                by simp only [Ty.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩,
                 fun x hx => by
-                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  simp only [Ty.lifetimes, Finset.mem_union] at hx
                   exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.lftScoped x),
                 fun a ha => hgf.fnv a ha.mutLoan_inv⟩
-            have hpc := (Value.WellFormed.resLoan_iff.mp hf.wf).1
-            have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hf.wf).2.1
+            have hpc := (Ty.WellFormed.resLoan_iff.mp hf.wf).1
+            have hcf := hpc.symm.trans (Ty.WellFormed.resLoan_iff.mp hf.wf).2.1
             constructor
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               have hcv := ((hdr.transport hΓ hgc).toSubtypeV.of_le hp).out_cov
@@ -2991,12 +3069,12 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst hgc.wf)).trans hce)
               · exact hguard.guardPre hpv
-              · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                  (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
+              · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                  (ih hΓ hml).2.2.1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
               · exact hdr.shared.wf.wfInst hgp.wf
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               have hcv := ((hdr.transport hΓ hgc).toSubtypeV.of_le hp).out_contra
@@ -3008,13 +3086,13 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst' hgc.wf)).trans hce)
               · exact hguard.guardPre hpv
-              · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                  (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
+              · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                  (ih hΓ hml).2.2.2 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
               · exact hdr.shared.wf.wfInst' hgp.wf
         | var a => exact ⟨(hdr.varTrans hΓ hf d).2.2.1, (hdr.varTrans hΓ hf d).2.2.2⟩
-        | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+        | _ => exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
       exact ⟨fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀ hsub hce hguard ((ih hΓ hf).1 hp he
           (by lcv_close) (by lcv_close)) hwp,
         fun hp he hlv hlw => .resLoanLeft rfl hpc₀ hcf₀ hsub hce hguard ((ih hΓ hf).2.1 hp he
@@ -3024,22 +3102,22 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       have d : SubtypeTF D Δ Γ' Α₀ v w := .resBorrowLeft he hd hs
       subst he
       have hpre :
-          (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+          (.covariant ≤ p → Ty.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
             SubtypeTF D Δ Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
-          (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
+          (.contravariant ≤ p → Ty.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
             SubtypeTF D Δ Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resBorrow γ gp δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
-            have hw := Value.WellFormed.resBorrow_iff.mp hf.wf
+            have hw := Ty.WellFormed.resBorrow_iff.mp hf.wf
             have hmb : WfDeclTy D p T_d (.mutBorrow (some (.free (T_d.lifetimes[j]).name)) gf gp) :=
-              ⟨.mutBorrow (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance hgp.variance,
-                Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩,
+              ⟨.mutBorrow (α := some (T_d.lifetimes[j]).name) rfl (LftVariance.some_iff_old.mpr (Or.inr ⟨j, hj, rfl, hqβ⟩)) hgf.variance hgp.variance,
+                Ty.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf, by simp⟩,
+                by simp only [Ty.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩,
                 fun x hx => by
-                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  simp only [Ty.lifetimes, Finset.mem_union] at hx
                   rcases hx with (hx | hx) | hx
                   · exact TypeDecl.freeLifetimes_binder hj x hx
                   · exact hgf.lftScoped x hx
@@ -3047,26 +3125,26 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 fun a ha => ha.mutBorrow_inv.elim (hgf.fnv a) (hgp.fnv a)⟩
             constructor
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               apply SubtypeTF.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
-              · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                  (ih hΓ hmb).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
+              · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                  (ih hΓ hmb).2.2.1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               apply SubtypeTF.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
-              · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                  (ih hΓ hmb).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
+              · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                  (ih hΓ hmb).2.2.2 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
         | var a => exact ⟨(hdr.varTrans hΓ hf d).2.2.1, (hdr.varTrans hΓ hf d).2.2.2⟩
-        | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+        | _ => exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
       exact ⟨fun hp he hlv hlw => .resBorrowLeft rfl hd ((ih hΓ hf).1 hp he (by lcv_close) (by
           lcv_close)),
         fun hp he hlv hlw => .resBorrowLeft rfl hd ((ih hΓ hf).2.1 hp he (by lcv_close) (by
@@ -3076,55 +3154,55 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       have d : SubtypeTF D Δ Γ' Α₀ v w := .resLoanRight he hd hpc hcf hs hwp hwc
       subst he
       have hpost :
-          (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
+          (.covariant ≤ p → Ty.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
             SubtypeTF D Δ Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
-          (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+          (.contravariant ≤ p → Ty.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
             SubtypeTF D Δ Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resLoan γ gp gc δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_invTF
             have hml : WfDeclTy D p T_d (.mutLoan (some (.free (T_d.lifetimes[j]).name)) gf) :=
-              ⟨.mutLoan (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance,
-                Value.WellFormed.mutLoan_iff.mpr ⟨hgf.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩,
+              ⟨.mutLoan (α := some (T_d.lifetimes[j]).name) rfl (LftVariance.some_iff_old.mpr (Or.inr ⟨j, hj, rfl, hqβ⟩)) hgf.variance,
+                Ty.WellFormed.mutLoan_iff.mpr ⟨hgf.wf, by simp⟩,
+                by simp only [Ty.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩,
                 fun x hx => by
-                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  simp only [Ty.lifetimes, Finset.mem_union] at hx
                   exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.lftScoped x),
                 fun a ha => hgf.fnv a ha.mutLoan_inv⟩
-            have hw := Value.WellFormed.resLoan_iff.mp hf.wf
+            have hw := Ty.WellFormed.resLoan_iff.mp hf.wf
             constructor
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               apply SubtypeTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact (by first | exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hw.1 hgp.wf hgc.wf)
               · exact (by first | exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf)
-              · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                  (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
+              · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                  (ih hΓ hml).1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
               · exact hdr.shared.wf.wfInst' hgp.wf
               · exact hdr.shared.wf.wfInst' hgc.wf
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               apply SubtypeTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf
               · exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf
-              · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                  (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
+              · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                  (ih hΓ hml).2.1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
               · exact hdr.shared.wf.wfInst hgp.wf
               · exact hdr.shared.wf.wfInst hgc.wf
         | var a =>
             exact ⟨fun hp he hl hl' => (hdr.varTrans hΓ hf d).1 hp he hl hl',
               fun hp he hl hl' => (hdr.varTrans hΓ hf d).2.1 hp he hl hl'⟩
-        | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+        | _ => exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
       exact ⟨hpost.1, hpost.2,
         fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)) hwp hwc,
         fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close)) hwp hwc⟩
@@ -3133,22 +3211,22 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       have d : SubtypeTF D Δ Γ' Α₀ v w := .resBorrowRight he hs hwf
       subst he
       have hpost :
-          (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
+          (.covariant ≤ p → Ty.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
             SubtypeTF D Δ Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
-          (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+          (.contravariant ≤ p → Ty.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
             SubtypeTF D Δ Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resBorrow γ gp δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
-            have hw := Value.WellFormed.resBorrow_iff.mp hf.wf
+            have hw := Ty.WellFormed.resBorrow_iff.mp hf.wf
             have hmb : WfDeclTy D p T_d (.mutBorrow (some (.free (T_d.lifetimes[j]).name)) gf gp) :=
-              ⟨.mutBorrow (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance hgp.variance,
-                Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩,
+              ⟨.mutBorrow (α := some (T_d.lifetimes[j]).name) rfl (LftVariance.some_iff_old.mpr (Or.inr ⟨j, hj, rfl, hqβ⟩)) hgf.variance hgp.variance,
+                Ty.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf, by simp⟩,
+                by simp only [Ty.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩,
                 fun x hx => by
-                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  simp only [Ty.lifetimes, Finset.mem_union] at hx
                   rcases hx with (hx | hx) | hx
                   · exact TypeDecl.freeLifetimes_binder hj x hx
                   · exact hgf.lftScoped x hx
@@ -3156,26 +3234,26 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 fun a ha => ha.mutBorrow_inv.elim (hgf.fnv a) (hgp.fnv a)⟩
             constructor
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               apply SubtypeTF.resBorrowRight rfl
-              simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                (ih hΓ hmb).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
+              simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                (ih hΓ hmb).1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
               exact hdr.shared.wf.wfInst' hgf.wf
             · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
+              simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
               apply SubtypeTF.resBorrowRight rfl
-              simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
-                (ih hΓ hmb).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
+              simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
+                (ih hΓ hmb).2.1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
               exact hdr.shared.wf.wfInst hgf.wf
         | var a =>
             exact ⟨fun hp he hl hl' => (hdr.varTrans hΓ hf d).1 hp he hl hl',
               fun hp he hl hl' => (hdr.varTrans hΓ hf d).2.1 hp he hl hl'⟩
-        | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+        | _ => exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
       exact ⟨hpost.1, hpost.2,
         fun hp he hlv hlw => .resBorrowRight rfl ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)) hwf,
         fun hp he hlv hlw => .resBorrowRight rfl ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close)) hwf⟩
@@ -3187,7 +3265,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       cases f with
       | resLoan γ gp gc δ gf =>
           obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_invTF
-          simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]
           refine ⟨fun hpol he hlv hlw => ?_, fun hpol he hlv hlw => ?_,
             fun hpol he hlv hlw => ?_, fun hpol he hlv hlw => ?_⟩
           · injection he with ha hep hec hb hef
@@ -3225,10 +3303,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (AlphaRetarget.filterLe_le (ha ▸ hdr.lftAt hΓ hi (Variance.le_trans hpol hqα))))
               ((ihf hΓ hgf).2.2.2 hpol hef (by lcv_close) (by lcv_close)) hwp
       | var a => exact hdr.varTrans hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-          fun _ he => by simp [Value.substDecl] at he,
-          fun _ he => by simp [Value.substDecl] at he,
-          fun _ he => by simp [Value.substDecl] at he⟩
+      | _ => exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+          fun _ he => by simp [Ty.substDecl] at he,
+          fun _ he => by simp [Ty.substDecl] at he,
+          fun _ he => by simp [Ty.substDecl] at he⟩
   case resBorrow =>
       intro Γ' Α₀ v w α α' β β' τp τ'p τf τ'f
         he0 he1 hα hβ hp hff hwf ihp ihf hΓ p f hf
@@ -3237,7 +3315,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       cases f with
       | resBorrow γ gp δ gf =>
           obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
-          simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]
+          simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]
           refine ⟨fun hpol he hlv hlw => ?_, fun hpol he hlv hlw => ?_,
             fun hpol he hlv hlw => ?_, fun hpol he hlv hlw => ?_⟩
           · injection he with ha hep hb hef
@@ -3273,10 +3351,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (AlphaRetarget.filterLe_le (hb ▸ hdr.lftAt hΓ hj (Variance.le_trans hpol hqβ))))
               ((ihf hΓ hgf).1 (Variance.reverse_le_reverse hpol) hef (by lcv_close) (by lcv_close)) hwf
       | var a => exact hdr.varTrans hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-          fun _ he => by simp [Value.substDecl] at he,
-          fun _ he => by simp [Value.substDecl] at he,
-          fun _ he => by simp [Value.substDecl] at he⟩
+      | _ => exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+          fun _ he => by simp [Ty.substDecl] at he,
+          fun _ he => by simp [Ty.substDecl] at he,
+          fun _ he => by simp [Ty.substDecl] at he⟩
   case refl =>
       intro Γ' Α₀ v w he₀ hΓ p f hf
       subst he₀
@@ -3300,7 +3378,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               LftLe Γ' (T_d.lftArg αs (T_d.lifetimes[i]).name)
                 (T_d.lftArg αs' (T_d.lifetimes[i]).name) :=
             fun hp => hdr.lftAt hΓ hi (Variance.le_trans hp hq)
-          simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
+          simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
           · injection he with hβ hgpe hgce
@@ -3327,10 +3405,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (AlphaRetarget.filterLe_le (hα ▸ hcon hp))) hwp
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case shrBorrow =>
       intro Γ' Α₀ v w α β τ τ' he0 he1 hle hss hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .shrBorrow he0 he1 hle hss
@@ -3347,7 +3425,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (T_d.lftArg αs' (T_d.lifetimes[i]).name) :=
             fun hp => hdr.lftAt hΓ hi (Variance.le_trans hp hq)
           have hst := SharedSubtype.substDeclTrans hD hdr.shared hss hΓ hg
-          simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
+          simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
           · injection he with hβ hge
@@ -3364,10 +3442,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             exact .shrBorrow rfl rfl (LftLe.trans (by subst hα; exact hle) (hcon hp)) (hst.2.2.2 hp hge)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case mutLoan =>
       intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoan he0 he1 hle hs
@@ -3383,7 +3461,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               LftLe Γ' (T_d.lftArg αs' (T_d.lifetimes[i]).name)
                 (T_d.lftArg αs (T_d.lifetimes[i]).name) :=
             fun hp => hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)
-          simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
+          simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
           · injection he with hβ hge
@@ -3404,10 +3482,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 ((ih hΓ hg).2.2.2 hp hge (by lcv_close) (by lcv_close))
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case shrLoan =>
       intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoan he0 he1 hle hs
@@ -3423,18 +3501,18 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               LftLe Γ' (T_d.lftArg αs' (T_d.lifetimes[i]).name)
                 (T_d.lftArg αs (T_d.lifetimes[i]).name) :=
             fun hp => hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)
-          simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
+          simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some]
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
           · injection he with hβ hge
             rw [LftVar.monadLift_inj] at hβ
             exact .shrLoan rfl rfl (LftLe.trans (by subst hβ; exact hle) (hfwd hp))
-              (((ih hΓ hg).1 hp hge (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans (LftLe.refl hβ) (hfwd hp)))
+              (((ih hΓ hg).1 hp hge (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans (LftLe.reflOld hβ) (hfwd hp)))
           · injection he with hβ hge
             rw [LftVar.monadLift_inj] at hβ
             exact .shrLoan rfl rfl (LftLe.trans (by subst hβ; exact hle) (hbwd hp))
               (((ih hΓ hg).2.1 hp hge (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans
-                  (LftLe.refl hβ) (hbwd hp)))
+                  (LftLe.reflOld hβ) (hbwd hp)))
           · injection he with hα hge
             rw [LftVar.monadLift_inj] at hα
             exact .shrLoan rfl rfl (LftLe.trans (hfwd hp) (by subst hα; exact hle))
@@ -3445,10 +3523,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 ((ih hΓ hg).2.2.2 hp hge (by lcv_close) (by lcv_close))
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case shrLoanSubsumed =>
       /- The target is the inner type itself, so — exactly as in
          `Subtype-SharedLoan-Dead-Left` — the source keeps its shared loan and
@@ -3465,7 +3543,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ
             rw [LftVar.monadLift_inj] at hα
             exact .shrLoanSubsumed rfl rfl hmem
@@ -3474,12 +3552,12 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (by subst hα; exact hle))
               ((ih hΓ hg).2.2.1 hp hτ (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ
             rw [LftVar.monadLift_inj] at hα
             exact .shrLoanSubsumed rfl rfl hmem
@@ -3488,7 +3566,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (by subst hα; exact hle))
               ((ih hΓ hg).2.2.2 hp hτ (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case box =>
       intro Γ' Α₀ v w τ τ' he0 he1 hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .box he0 he1 hs
@@ -3496,7 +3574,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       cases f with
       | box g =>
           have hg := hf.box_inv
-          simp only [Value.substDecl]
+          simp only [Ty.substDecl]
           exact ⟨fun hp he hlv hlw => .box rfl rfl ((ih hΓ hg).1 hp (by injection he) (by lcv_close)
               (by lcv_close)),
             fun hp he hlv hlw => .box rfl rfl ((ih hΓ hg).2.1 hp (by injection he) (by lcv_close)
@@ -3505,10 +3583,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun hp he hlv hlw => .box rfl rfl ((ih hΓ hg).2.2.2 hp (by injection he) (by lcv_close) (by lcv_close))⟩
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case tuple =>
       intro Γ' Α₀ v w as bs he0 he1 hlen hss ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .tuple he0 he1 hlen hss
@@ -3518,7 +3596,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
           have hg := hf.tuple_inv
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with hbs
             subst hbs
             refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
@@ -3528,7 +3606,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               omega
             simp only [List.getElem_map]
             exact (ih i hi hΓ (hg i hig)).1 hp (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with hbs
             subst hbs
             refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
@@ -3538,7 +3616,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               omega
             simp only [List.getElem_map]
             exact (ih i hi hΓ (hg i hig)).2.1 hp (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with has
             subst has
             refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
@@ -3547,7 +3625,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             simp only [List.getElem_map]
             exact (ih i (by simpa only [List.length_map] using hi) hΓ (hg i hi)).2.2.1 hp
               (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with has
             subst has
             refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
@@ -3558,10 +3636,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case bot =>
       intro Γ' Α₀ v w τ τb he0 he1 hforget hcompat hwb hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .bot he0 he1 hforget hcompat hwb
@@ -3579,22 +3657,110 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
         | bot g =>
-            simp only [Value.substDecl] at he ⊢
+            simp only [Ty.substDecl] at he ⊢
             injection he with hg
             exact .bot rfl rfl hforget
-              (Compat.trans ((hdr.compatL (Value.WellFormed.bot_iff.mp hf.wf).toLayout).symm) (hg ▸ hcompat))
-              (hdr.shared.wf.wfInst' (Value.WellFormed.bot_iff.mp hf.wf))
-        | _ => simp [Value.substDecl] at he
+              (Compat.trans ((hdr.compatL (Ty.WellFormed.bot_iff.mp hf.wf).toLayout).symm) (hg ▸ hcompat))
+              (hdr.shared.wf.wfInst' (Ty.WellFormed.bot_iff.mp hf.wf))
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | bot g =>
-            simp only [Value.substDecl] at he ⊢
+            simp only [Ty.substDecl] at he ⊢
             injection he with hg
             exact .bot rfl rfl hforget
-              (Compat.trans (hdr.compatL (Value.WellFormed.bot_iff.mp hf.wf).toLayout) (hg ▸ hcompat))
-              (hdr.shared.wf.wfInst (Value.WellFormed.bot_iff.mp hf.wf))
-        | _ => simp [Value.substDecl] at he
+              (Compat.trans (hdr.compatL (Ty.WellFormed.bot_iff.mp hf.wf).toLayout) (hg ▸ hcompat))
+              (hdr.shared.wf.wfInst (Ty.WellFormed.bot_iff.mp hf.wf))
+        | _ => simp [Ty.substDecl] at he
+  case mutBorrowDeadRight =>
+      intro Γ' Α₀ v w α τp τc he1 hd hforget hpc hc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutBorrowDeadRight he1 hd hforget hpc hc
+      subst he1
+      refine ⟨?_, ?_,
+        fun hp he hlv hlw => .mutBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget)) hpc
+          (Compat.trans (hdr.compat hf.wf) (he ▸ hc)),
+        fun hp he hlv hlw => .mutBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget)) hpc
+          (Compat.trans ((hdr.compat hf.wf).symm) (he ▸ hc))⟩
+      · intro hp he hlv hlw
+        cases f with
+        | mutBorrow γ gp gc =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutBorrow_inv
+            have hgp := hf.mutBorrow_inv_promise
+            have hcv := Compat.trans (he ▸ hc) (hdr.compat hf.wf)
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα hgpe hgce
+            rw [LftVar.monadLift_inj] at hα
+            subst hgpe; subst hgce
+            exact .mutBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget
+              (Compat.trans ((hdr.compat hgp.wf).symm) (Compat.trans hpc (hdr.compat hg.wf))) hcv
+        | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Ty.substDecl] at he
+      · intro hp he hlv hlw
+        cases f with
+        | mutBorrow γ gp gc =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutBorrow_inv
+            have hgp := hf.mutBorrow_inv_promise
+            have hcv := Compat.trans (he ▸ hc) ((hdr.compat hf.wf).symm)
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα hgpe hgce
+            rw [LftVar.monadLift_inj] at hα
+            subst hgpe; subst hgce
+            exact .mutBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget
+              (Compat.trans (hdr.compat hgp.wf) (Compat.trans hpc ((hdr.compat hg.wf).symm))) hcv
+        | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Ty.substDecl] at he
+  case shrBorrowDeadRight =>
+      intro Γ' Α₀ v w α τ he1 hd hforget hc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrBorrowDeadRight he1 hd hforget hc
+      subst he1
+      refine ⟨?_, ?_,
+        fun hp he hlv hlw => .shrBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
+          (Compat.trans (hdr.compat hf.wf) (he ▸ hc)),
+        fun hp he hlv hlw => .shrBorrowDeadRight rfl hd
+          (Forgettable.of_subtype
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
+          (Compat.trans ((hdr.compat hf.wf).symm) (he ▸ hc))⟩
+      · intro hp he hlv hlw
+        cases f with
+        | shrBorrow γ g =>
+            obtain ⟨i, hi, rfl, hq, _⟩ := hf.shrBorrow_inv
+            have hcv := Compat.trans (he ▸ hc) (hdr.compat hf.wf)
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα _
+            rw [LftVar.monadLift_inj] at hα
+            exact .shrBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget hcv
+        | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Ty.substDecl] at he
+      · intro hp he hlv hlw
+        cases f with
+        | shrBorrow γ g =>
+            obtain ⟨i, hi, rfl, hq, _⟩ := hf.shrBorrow_inv
+            have hcv := Compat.trans (he ▸ hc) ((hdr.compat hf.wf).symm)
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt,
+              LftVar.monadLift_some] at he hcv ⊢
+            injection he with hα _
+            rw [LftVar.monadLift_inj] at hα
+            exact .shrBorrowDeadRight rfl
+              (LftDead.leDead (by subst hα; exact hd) (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+              hforget hcv
+        | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
+        | _ => simp [Ty.substDecl] at he
   case mutLoanDeadLeft =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoanDeadLeft he0 he1 hd hs
@@ -3607,7 +3773,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | mutLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ
             rw [LftVar.monadLift_inj] at hα
             exact .mutLoanDeadLeft rfl rfl
@@ -3615,12 +3781,12 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
               ((ih hΓ hg).2.2.1 hp hτ (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | mutLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ
             rw [LftVar.monadLift_inj] at hα
             exact .mutLoanDeadLeft rfl rfl
@@ -3628,7 +3794,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
               ((ih hΓ hg).2.2.2 hp hτ (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case shrLoanDeadLeft =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoanDeadLeft he0 he1 hd hs
@@ -3641,7 +3807,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ
             rw [LftVar.monadLift_inj] at hα
             exact .shrLoanDeadLeft rfl rfl
@@ -3649,12 +3815,12 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
               ((ih hΓ hg).2.2.1 hp hτ (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ
             rw [LftVar.monadLift_inj] at hα
             exact .shrLoanDeadLeft rfl rfl
@@ -3662,12 +3828,12 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
               ((ih hΓ hg).2.2.2 hp hτ (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case mutLoanRightForget =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hs hforget ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoanRightForget he0 he1 hs hforget
       subst he0; subst he1
-      have hkill : Ctx.Le Γ (Γ'.kill α) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' α)
+      have hkill : Ctx.Le Γ (Γ'.killOpt α) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' α)
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .mutLoanRightForget rfl rfl ((ih hkill hf).2.2.1 hp he (by lcv_close) (by lcv_close))
           (Forgettable.of_subtype
@@ -3679,7 +3845,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | mutLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ'
             rw [LftVar.monadLift_inj] at hα
             subst hα
@@ -3688,12 +3854,12 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
               hforget
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | mutLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα hτ'
             rw [LftVar.monadLift_inj] at hα
             subst hα
@@ -3702,7 +3868,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
               hforget
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case mutLoanRight =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoanRight he0 he1 hs
@@ -3714,20 +3880,20 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | mutLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with _ hτ'
             exact .mutLoanRight rfl rfl ((ih hΓ hg).1 hp hτ' (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | mutLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with _ hτ'
             exact .mutLoanRight rfl rfl ((ih hΓ hg).2.1 hp hτ' (by lcv_close) (by lcv_close))
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case shrLoanRight =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoanRight he0 he1 hs
@@ -3739,26 +3905,26 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         cases f with
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα' hτ'
             rw [LftVar.monadLift_inj] at hα'
             exact .shrLoanRight rfl rfl
-              (((ih hΓ hg).1 hp hτ' (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans (LftLe.refl hα')
+              (((ih hΓ hg).1 hp hτ' (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans (LftLe.reflOld hα')
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · intro hp he hlv hlw
         cases f with
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-            simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
+            simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, LftVar.monadLift_some] at he ⊢
             injection he with hα' hτ'
             rw [LftVar.monadLift_inj] at hα'
             exact .shrLoanRight rfl rfl
-              (((ih hΓ hg).2.1 hp hτ' (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans (LftLe.refl hα')
+              (((ih hΓ hg).2.1 hp hτ' (by lcv_close) (by lcv_close)).relax_insert (LftLe.trans (LftLe.reflOld hα')
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case adt =>
       intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv hcall hwσ hwsσ ihv hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv hcall hwσ hwsσ
@@ -3766,8 +3932,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
       cases f with
       | adt U' cs gs =>
           obtain ⟨cs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed
-            (Value.WellFormed.adt_iff.mp hf.wf).2.2
-          obtain ⟨⟨U'_d, hdU', _, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hf.wf
+            (Ty.WellFormed.adt_iff.mp hf.wf).2.2
+          obtain ⟨⟨U'_d, hdU', _, _⟩, _⟩ := Ty.WellFormed.adt_iff.mp hf.wf
           obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hdU'
           have hcl' : ∀ i (hi : i < cs.length), ∃ l, ∃ hl : l < T_d.lifetimes.length,
               cs[i] = some (T_d.lifetimes[l]).name ∧
@@ -3793,7 +3959,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               (hdr.lftAt hΓ hl (Variance.le_trans (Variance.reverse_le_compose hp) hle))
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
@@ -3821,7 +3987,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map]
               exact (ihv j hj hΓ (hgl j (by omega))).1 (Variance.le_compose hp)
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
@@ -3850,7 +4016,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map]
               exact (ihv j hj hΓ (hgl j (by omega))).2.1 (Variance.reverse_le_compose hp)
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
@@ -3880,7 +4046,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (ihv j (by simpa only [List.length_map] using hj) hΓ (hgl j hj)).2.2.1
                 (Variance.le_compose hp) (by simp only [List.getElem_map])
                 (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
@@ -3913,10 +4079,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (by lcv_close) (by lcv_close)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case cons =>
       intro Γ' Α₀ v w U n σs σs' us us' he0 he1 hlenσ hcompat hlenu hus hwσ ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w := .cons he0 he1 hlenσ hcompat hlenu hus hwσ
@@ -3926,7 +4092,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
           obtain ⟨hfa, hfw⟩ := hf.cons_inv
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
@@ -3934,7 +4100,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst'
-                  ((Value.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
@@ -3945,7 +4111,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (ihus k hk hΓ (hfw k (by
                 simp only [List.length_map] at hlenu; omega))).1 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
@@ -3953,7 +4119,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst
-                  ((Value.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
@@ -3964,7 +4130,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (ihus k hk hΓ (hfw k (by
                 simp only [List.length_map] at hlenu; omega))).2.1 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
@@ -3979,7 +4145,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map]
               exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.1 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl] at he ⊢
+          · simp only [Ty.substDecl] at he ⊢
             injection he with hU hn hg hw
             subst hU; subst hn; subst hg; subst hw
             refine .cons rfl rfl (by simpa only [List.length_map] using hlenσ) ?_
@@ -3996,87 +4162,93 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case consAdt =>
-      intro Γ' Α₀ v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hwf hn hex htf hlenu
+      intro Γ' Α₀ v w U U_d n bs' σs σs' us tf harity he0 he1 hd hlenb hlenσ hcompat hwf hn hex htf hlenu
         hus ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w :=
-        .consAdt he0 he1 hd hlenb hlenσ hcompat hwf hn hex htf hlenu hus
+        .consAdt harity he0 he1 hd hlenb hlenσ hcompat hwf hn hex htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he
           hlv hlw => ?_⟩
       · cases f with
         | adt U' cs gs =>
             obtain ⟨cs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed
-              (Value.WellFormed.adt_iff.mp hf.wf).2.2
-            simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+              (Ty.WellFormed.adt_iff.mp hf.wf).2.2
+            simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm] at htf
-            have hlenf : us.length = (U_d.fieldTypes n cs gs []).length := by
+            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
+            have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
             have hcw := hdr.consAdtArgs hD hΓ hf hd true hp hwf
-            refine .consAdt rfl rfl hd
+            refine .consAdt (by simpa using harity) rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
               (by simpa only [List.length_map] using hlenσ) ?_ hcw hn hex
-              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm
+              (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact hprev.trans (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
               simp only [List.getElem_map]
-              refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex (by omega))).1 hp ?_
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType (n := n) (k := k) hD hd hf hex (by omega)
+              have hih := (ihus k hk hΓ hf').1 hp
+              simp only [hfe] at hih
+              refine hih ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · cases f with
         | adt U' cs gs =>
             obtain ⟨cs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed
-              (Value.WellFormed.adt_iff.mp hf.wf).2.2
-            simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+              (Ty.WellFormed.adt_iff.mp hf.wf).2.2
+            simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm] at htf
-            have hlenf : us.length = (U_d.fieldTypes n cs gs []).length := by
+            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm] at htf
+            have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
             have hcw := hdr.consAdtArgs hD hΓ hf hd false hp hwf
-            refine .consAdt rfl rfl hd
+            refine .consAdt (by simpa using harity) rfl rfl hd
               (by simpa only [List.length_map] using hlenb)
               (by simpa only [List.length_map] using hlenσ) ?_ hcw hn hex
-              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := n) hgl).symm
+              (TypeDecl.fieldTypes_substDecl hD hd (n := n) hgl).symm
               (by simp only [List.length_map]; omega) ?_
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact hprev.trans (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
               simp only [List.getElem_map]
-              refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex (by omega))).2.1 hp ?_
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType (n := n) (k := k) hD hd hf hex (by omega)
+              have hih := (ihus k hk hΓ hf').2.1 hp
+              simp only [hfe] at hih
+              refine hih ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · cases f with
         | cons U' n' gs ws =>
             obtain ⟨hfa, hfw⟩ := hf.cons_inv
-            simp only [Value.substDecl] at he ⊢
+            simp only [Ty.substDecl] at he ⊢
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
-            refine .consAdt rfl rfl hd hlenb
+            refine .consAdt (by simpa using harity) rfl rfl hd hlenb
               (by simpa only [List.length_map] using hlenσ) ?_ hwf hn hex htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
@@ -4085,9 +4257,9 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compatL (hfa _ (List.getElem_mem hj))).trans hprev
             · intro k hk
-              have htfl : Values.LCv [] tf := by
+              have htfl : Tys.LCv [] tf := by
                 rw [← htf]
-                refine Values.LCv_iff.mpr fun x hx => ?_
+                refine Tys.LCv_iff.mpr fun x hx => ?_
                 obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
                 exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
               simp only [List.length_map] at hk
@@ -4095,14 +4267,14 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.1 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · cases f with
         | cons U' n' gs ws =>
             obtain ⟨hfa, hfw⟩ := hf.cons_inv
-            simp only [Value.substDecl] at he ⊢
+            simp only [Ty.substDecl] at he ⊢
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
-            refine .consAdt rfl rfl hd hlenb
+            refine .consAdt (by simpa using harity) rfl rfl hd hlenb
               (by simpa only [List.length_map] using hlenσ) ?_ hwf hn hex htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             · intro j hj
@@ -4111,9 +4283,9 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compatL (hfa _ (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
-              have htfl : Values.LCv [] tf := by
+              have htfl : Tys.LCv [] tf := by
                 rw [← htf]
-                refine Values.LCv_iff.mpr fun x hx => ?_
+                refine Tys.LCv_iff.mpr fun x hx => ?_
                 obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
                 exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
               simp only [List.length_map] at hk
@@ -4121,43 +4293,43 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.2 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case adtStruct =>
-      intro Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hex hlenσ hcompat htf hlenu hus
+      intro Γ' Α₀ v w U U_d bs σs σs' us tf harity he0 he1 hd hlenb hcl hex hlenσ hcompat htf hlenu hus
         hws hws' ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w :=
-        .adtStruct he0 he1 hd hlenb hcl hex hlenσ hcompat htf hlenu hus hws hws'
+        .adtStruct harity he0 he1 hd hlenb hcl hex hlenσ hcompat htf hlenu hus hws hws'
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he
           hlv hlw => ?_⟩
       · cases f with
         | cons U' n' gs ws =>
             obtain ⟨hfa, hfw⟩ := hf.cons_inv
-            simp only [Value.substDecl] at he ⊢
+            simp only [Ty.substDecl] at he ⊢
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             have hlenU : U_d.typeVars.length = σs.length := by
-              obtain ⟨-, ⟨U₀, hd₀, hl₀, -⟩, -⟩ := Value.WellFormed.cons_iff.mp hf.wf
+              obtain ⟨-, ⟨U₀, hd₀, hl₀, -⟩, -⟩ := Ty.WellFormed.cons_iff.mp hf.wf
               obtain rfl := hd.unique hd₀
               simp only [List.length_map] at hlenσ
               omega
-            refine .adtStruct rfl rfl hd hlenb hcl hex
+            refine .adtStruct (by simpa using harity) rfl rfl hd hlenb hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
               hws
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst'
-                  ((Value.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
-              have htfl : Values.LCv [] tf := by
+              have htfl : Tys.LCv [] tf := by
                 rw [← htf]
-                refine Values.LCv_iff.mpr fun x hx => ?_
+                refine Tys.LCv_iff.mpr fun x hx => ?_
                 obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
                 exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
               simp only [List.getElem_map]
@@ -4165,35 +4337,35 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 simp only [List.length_map] at hlenu; omega))).1 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · cases f with
         | cons U' n' gs ws =>
             obtain ⟨hfa, hfw⟩ := hf.cons_inv
-            simp only [Value.substDecl] at he ⊢
+            simp only [Ty.substDecl] at he ⊢
             injection he with hU hn' hg hw
             subst hU; subst hn'; subst hg; subst hw
             have hlenU : U_d.typeVars.length = σs.length := by
-              obtain ⟨-, ⟨U₀, hd₀, hl₀, -⟩, -⟩ := Value.WellFormed.cons_iff.mp hf.wf
+              obtain ⟨-, ⟨U₀, hd₀, hl₀, -⟩, -⟩ := Ty.WellFormed.cons_iff.mp hf.wf
               obtain rfl := hd.unique hd₀
               simp only [List.length_map] at hlenσ
               omega
-            refine .adtStruct rfl rfl hd hlenb hcl hex
+            refine .adtStruct (by simpa using harity) rfl rfl hd hlenb hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_ htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
               hws
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst
-                  ((Value.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.cons_iff.mp hf.wf).1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compatL (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
-              have htfl : Values.LCv [] tf := by
+              have htfl : Tys.LCv [] tf := by
                 rw [← htf]
-                refine Values.LCv_iff.mpr fun x hx => ?_
+                refine Tys.LCv_iff.mpr fun x hx => ?_
                 obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
                 exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
               simp only [List.getElem_map]
@@ -4201,96 +4373,100 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
                 simp only [List.length_map] at hlenu; omega))).2.1 hp
                 (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · cases f with
         | adt U' cs gs =>
             obtain ⟨cs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed
-              (Value.WellFormed.adt_iff.mp hf.wf).2.2
-            simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+              (Ty.WellFormed.adt_iff.mp hf.wf).2.2
+            simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm] at htf
-            have hlenf : (U_d.fieldTypes 0 cs gs []).length = us.length := by
+            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm] at htf
+            have hlenf : (U_d.fieldTypes 0 cs gs).length = us.length := by
               rw [← hlenu, ← htf, List.length_map]
-            refine .adtStruct rfl rfl hd
+            refine .adtStruct (by simpa using harity) rfl rfl hd
               (by simpa only [List.length_map] using hlenb) hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_
-              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm
+              (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst
-                  ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
               hws'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
-              refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-                (WfDeclTy.fieldType hD hd hf hex hk)).2.2.1 hp ?_
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hf hex hk
+              have hih := (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ hf').2.2.1 hp
+              simp only [hfe] at hih
+              refine hih ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
       · cases f with
         | adt U' cs gs =>
             obtain ⟨cs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed
-              (Value.WellFormed.adt_iff.mp hf.wf).2.2
-            simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+              (Ty.WellFormed.adt_iff.mp hf.wf).2.2
+            simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl : (U_d.typeVars.length ≤ gs.length) :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm] at htf
-            have hlenf : (U_d.fieldTypes 0 cs gs []).length = us.length := by
+            rw [(TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm] at htf
+            have hlenf : (U_d.fieldTypes 0 cs gs).length = us.length := by
               rw [← hlenu, ← htf, List.length_map]
-            refine .adtStruct rfl rfl hd
+            refine .adtStruct (by simpa using harity) rfl rfl hd
               (by simpa only [List.length_map] using hlenb) hcl hex
               (by simpa only [List.length_map] using hlenσ) ?_
-              (TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl).symm
+              (TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl).symm
               (by simp only [List.length_map]; omega) ?_
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst'
-                  ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
               hws'
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
               simp only [List.length_map] at hk
               simp only [List.getElem_map]
-              refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-                (WfDeclTy.fieldType hD hd hf hex hk)).2.2.2 hp ?_
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hf hex hk
+              have hih := (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ hf').2.2.2 hp
+              simp only [hfe] at hih
+              refine hih ?_
                 (by lcv_close) (by lcv_close)
               simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
-        | _ => simp [Value.substDecl] at he
+        | _ => simp [Ty.substDecl] at he
   case adtStructAdt =>
-      intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hone hex hlenb hlenb' hlenσ hcompat hwf
+      intro Γ' Α₀ v w U U_d bs bs' σs σs' harity he0 he1 hd hone hex hlenb hlenb' hlenσ hcompat hwf
         hus hws₀ ihus hΓ p f hf
       have d : SubtypeTF D Δ Γ' Α₀ v w :=
-        .adtStructAdt he0 he1 hd hone hex hlenb hlenb' hlenσ hcompat hwf hus hws₀
+        .adtStructAdt harity he0 he1 hd hone hex hlenb hlenb' hlenσ hcompat hwf hus hws₀
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
           obtain ⟨cs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed
-            (Value.WellFormed.adt_iff.mp hf.wf).2.2
+            (Ty.WellFormed.adt_iff.mp hf.wf).2.2
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp
               he hlv hlw => ?_⟩
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
@@ -4301,27 +4477,29 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             have hcw := hdr.consAdtArgs hD hΓ hf hd true hp hwf
-            refine .adtStructAdt rfl rfl hd hone hex hlenb
+            refine .adtStructAdt (by simpa using harity) rfl rfl hd hone hex hlenb
               (by simpa only [List.length_map] using hlenb')
               (by simpa only [List.length_map] using hlenσ) ?_ hcw ?_ hws₀
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact hprev.trans (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega))))
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).1 hp
+              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+                simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hf hex hkf
+              have hfield := (ihus k hk hΓ hf').1 hp
+              simp only [hfe] at hfield
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs)))
-                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) [])[k]'(by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+                  (gs.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k]'(by
+                    simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk) =
+                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
+                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
@@ -4332,100 +4510,106 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
             have hcw := hdr.consAdtArgs hD hΓ hf hd false hp hwf
-            refine .adtStructAdt rfl rfl hd hone hex hlenb
+            refine .adtStructAdt (by simpa using harity) rfl rfl hd hone hex hlenb
               (by simpa only [List.length_map] using hlenb')
               (by simpa only [List.length_map] using hlenσ) ?_ hcw ?_ hws₀
             · intro j hj
               have hprev := hcompat j hj
               simp only [List.getElem_map] at hprev ⊢
-              exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact hprev.trans (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega)))).symm
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).2.1 hp
+              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+                simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hf hex hkf
+              have hfield := (ihus k hk hΓ hf').2.1 hp
+              simp only [hfe] at hfield
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs')))
-                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) [])[k]'(by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+                  (gs.map (Ty.substDecl T_d (αs'.map LftVar.ofOpt) τs')))[k]'(by
+                    simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk) =
+                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
+                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            refine .adtStructAdt rfl rfl hd hone hex
+            refine .adtStructAdt (by simpa using harity) rfl rfl hd hone hex
               (by simpa only [List.length_map] using hlenb) hlenb'
               (by simpa only [List.length_map] using hlenσ) ?_ hwf ?_
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst
-                  ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).trans hprev
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+                simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
               have hki : k < (U_d.fieldTypes 0
                   (cs.map (fun b => b.bind (T_d.lftArg αs')))
-                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) []).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).2.2.1 hp
+                  (gs.map (Ty.substDecl T_d (αs'.map LftVar.ofOpt) τs'))).length := by
+                simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hf hex hkf
+              have hfield := (ihus k hki hΓ hf').2.2.1 hp
+              simp only [hfe] at hfield
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs')))
-                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')) [])[k] =
-                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+                  (gs.map (Ty.substDecl T_d (αs'.map LftVar.ofOpt) τs')))[k] =
+                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
+                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
-          · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
+          · simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
             subst hU; subst hb; subst hg
             have hgl : U_d.typeVars.length ≤ gs.length :=
               Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
-            refine .adtStructAdt rfl rfl hd hone hex
+            refine .adtStructAdt (by simpa using harity) rfl rfl hd hone hex
               (by simpa only [List.length_map] using hlenb) hlenb'
               (by simpa only [List.length_map] using hlenσ) ?_ hwf ?_
               (fun j (hj : j < _) => by
                 simp only [List.getElem_map]
                 exact hdr.shared.wf.wfInst'
-                  ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
+                  ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _ (List.getElem_mem (by simpa using hj))))
             · intro j hj
               simp only [List.length_map] at hj
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
-              exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
+              exact (hdr.compat ((Ty.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).symm.trans hprev
             · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs []).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+                simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
               have hki : k < (U_d.fieldTypes 0
                   (cs.map (fun b => b.bind (T_d.lftArg αs)))
-                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) []).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType hD hd hf hex hkf)).2.2.2 hp
+                  (gs.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) τs))).length := by
+                simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
+              obtain ⟨f', hf', hfe⟩ := WfDeclTy.fieldType hD hd hf hex hkf
+              have hfield := (ihus k hki hΓ hf').2.2.2 hp
+              simp only [hfe] at hfield
               have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs)))
-                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) [])[k] =
-                  ((U_d.fieldTypes 0 cs gs [])[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+                  (gs.map (Ty.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k] =
+                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
+                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                   List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl_nil hD hd (n := 0) hgl,
+              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
                 List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
-          exact ⟨fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he,
-            fun _ he => by simp [Value.substDecl] at he⟩
+          exact ⟨fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he,
+            fun _ he => by simp [Ty.substDecl] at he⟩
   case covariant =>
       intro Γ' a b _ ih hΓ p f hf
       exact ⟨fun hp he hlv hlw => .covariant ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
@@ -4456,22 +4640,22 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
 
 /-- A shared composition package follows from the core shared-transitivity
     theorem, independently of TF cut elimination. -/
-private theorem SharedSubtypeV.Comp.of_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance} {a b : Value}
+private theorem SharedSubtypeV.Comp.of_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance} {a b : Ty}
     (h : SharedSubtypeV D Δ Γ q a b) :
     SharedSubtypeV.Comp D Δ Γ q a b := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hq Γ' z hΓ hbz
-    exact .transRule (((h.of_le hq).out_cov).mono hΓ) hbz
+    exact SubtypeM.trans (((h.of_le hq).out_cov).mono hΓ) hbz
   · intro hq Γ' w hΓ hwa'
-    exact .transRule hwa' (((h.of_le hq).out_cov).mono hΓ)
+    exact SubtypeM.trans hwa' (((h.of_le hq).out_cov).mono hΓ)
   · intro hq Γ' z hΓ haz
-    exact .transRule (((h.of_le hq).out_contra).mono hΓ) haz
+    exact SubtypeM.trans (((h.of_le hq).out_contra).mono hΓ) haz
   · intro hq Γ' w hΓ hwb'
-    exact .transRule hwb' (((h.of_le hq).out_contra).mono hΓ)
+    exact SubtypeM.trans hwb' (((h.of_le hq).out_contra).mono hΓ)
 
 /-- Indexed well-formedness of a list, as membership well-formedness. -/
-private theorem Values.wf_of_getElem {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value}
-    (h : ∀ j (hj : j < τs.length), Value.WellFormed D Δ τs[j]) :
+private theorem Tys.wf_of_getElem {D : DeclCtx} {Δ : TyVarCtx} {τs : List Ty}
+    (h : ∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j]) :
     ∀ v ∈ τs, v.WellFormed D Δ := fun v hv => by
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
   exact h j hj
@@ -4480,18 +4664,18 @@ private theorem Values.wf_of_getElem {D : DeclCtx} {Δ : TyVarCtx} {τs : List V
    is being proved. Partners are unrestricted only in the induction hypothesis
    for strictly smaller distinguished heights. -/
 private def TFHeightComposable (D : DeclCtx) (Δ : TyVarCtx) (n : Nat) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {a b : Value},
+  ∀ {Γ : LftCtx} {Α : LftSet} {a b : Ty},
     SubtypeTFHeight D Δ n Γ Α a b →
-    (a.WellFormedL D Δ → ∀ {c : Value}, a.Closed → c.Closed →
+    (a.WellFormedL D Δ → ∀ {c : Ty}, a.Closed → c.Closed →
       SubtypeTF D Δ Γ Α b c →
       SubtypeTF D Δ Γ Α a c) ∧
-    (b.WellFormedL D Δ → ∀ {c : Value}, c.Closed → b.Closed →
+    (b.WellFormedL D Δ → ∀ {c : Ty}, c.Closed → b.Closed →
       SubtypeTF D Δ Γ Α c a →
       SubtypeTF D Δ Γ Α c b)
 
 private theorem SubtypeVTFHeight.comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     {n k : Nat} (ih : ∀ m < n, TFHeightComposable D Δ m)
-    {Γ : LftCtx} {q : Variance} {a b : Value}
+    {Γ : LftCtx} {q : Variance} {a b : Ty}
     (h : SubtypeVTFHeight D Δ k Γ q a b) (hk : k < n)
     (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ) :
     SubtypeVTF.Comp D Δ Γ q a b := by
@@ -4532,7 +4716,7 @@ private theorem SubtypeVTFHeight.comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
       exact (ih _ (by omega) (h'.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).2 hwa hlw hla hwb'
 
 private theorem SubtypeVTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
-    {n : Nat} {Γ : LftCtx} {p : Variance} {a b : Value}
+    {n : Nat} {Γ : LftCtx} {p : Variance} {a b : Ty}
     (h : SubtypeVTFHeight D Δ n Γ p a b) : SubtypeVTF D Δ Γ p a b := by
   cases h with
   | covariant h => exact .covariant h.erase
@@ -4540,7 +4724,7 @@ private theorem SubtypeVTFHeight.erase {D : DeclCtx} {Δ : TyVarCtx}
   | invariant h h' => exact .invariant h.erase h'.erase
 
 private theorem SubtypeVTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {a b : Value} (h : SubtypeVTF D Δ Γ p a b)
+    {p : Variance} {a b : Ty} (h : SubtypeVTF D Δ Γ p a b)
     (hD : D.WellFormed) (hw : a.WellFormedL D Δ) (hc : a.Closed := by lcv_close) :
     Compat D a b := by
   cases h with
@@ -4550,28 +4734,28 @@ private theorem SubtypeVTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- The type arguments of two closed ADT endpoints are closed, as the
     `SubstWfOk.closed`/`closed'` fields ask. -/
-theorem Value.WellFormedL.adt_args_closed {T : String}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed)
-    (hc' : (Value.adt T (αs'.map LftVar.ofOpt) τs').Closed) :
+theorem Ty.WellFormedL.adt_args_closed {T : String}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hc : (Ty.adt T (αs.map LftVar.ofOpt) τs).Closed)
+    (hc' : (Ty.adt T (αs'.map LftVar.ofOpt) τs').Closed) :
     (∀ v ∈ τs, v.Closed) ∧ ∀ v ∈ τs', v.Closed :=
-  ⟨Values.LC_iff.mp hc.2, Values.LC_iff.mp hc'.2⟩
+  ⟨Tys.LC_iff.mp hc.2, Tys.LC_iff.mp hc'.2⟩
 
 private theorem SubtypeTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hd : D.HasTypeDecl T T_d) (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
     (_hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (ht : ∀ j (hj : j < τs.length), SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (_hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
+    (_hcall : ∀ j (hj : j < τs.length), T_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
+    (hc : (Ty.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ τs τs' := by
-  obtain ⟨⟨T₀, hd₀, _, hn₀⟩, ha⟩ := Value.WellFormedL.adt_iff.mp hw
+  obtain ⟨⟨T₀, hd₀, _, hn₀⟩, ha⟩ := Ty.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
-  have hcτ : ∀ v ∈ τs, v.Closed := Values.LC_iff.mp hc.2
+  have hcτ : ∀ v ∈ τs, v.Closed := Tys.LC_iff.mp hc.2
   have hcτ' : ∀ v ∈ τs', v.Closed := by
     intro v hv
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
@@ -4593,40 +4777,39 @@ private theorem SubtypeTF.adt_args_wf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 private theorem SubtypeTF.adt_fields {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hd : D.HasTypeDecl T T_d) (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (ht : ∀ j (hj : j < τs.length), SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
+    (hcall : ∀ j (hj : j < τs.length), T_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
     (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
-    (i : Nat) (hex : T_d.ctorExists i = []) {γs : List (Option Lifetime)}
-    (k : Nat) (hk : k < (T_d.fieldTypes i αs τs γs).length)
-    (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
-    SubtypeTF D Δ Γ Α (T_d.fieldTypes i αs τs γs)[k]
-      ((T_d.fieldTypes i αs' τs' γs)[k]'(by
-        simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) :=
+    (i k : Nat) (hk : k < (T_d.fieldTypes i αs τs).length)
+    (hc : (Ty.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
+    SubtypeTF D Δ Γ Α (T_d.fieldTypes i αs τs)[k]
+      ((T_d.fieldTypes i αs' τs')[k]'(by
+        simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)) :=
   (TypeDecl.fieldTypes_subtypeTF (hD.consistent hd) (hD.wfVarianceCond hd)
     (hD.wellFormedCtors hd) (hD.wfCall hd)
     (SubtypeTF.adt_args_wf hD hd hw hlenα hα hlenτ ht hcall)
-    hlenα hα hlenτ ht hcall hwτ hwτ' hex k hk).of_empty_alpha
+    hlenα hα hlenτ ht hcall hwτ hwτ' k hk).of_empty_alpha
 
 private theorem SubstHdrTF.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, TFHeightComposable D Δ m)
     (hk : k < n) {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hd : D.HasTypeDecl T T_d) (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTFHeight D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
+    (hcall : ∀ j (hj : j < τs.length), T_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
     (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ)
-    (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
+    (hc : (Ty.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstHdrTF D Δ Γ T_d αs αs' τs τs' := by
   have ht : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
@@ -4641,16 +4824,16 @@ private theorem SubstHdrTF.of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     fun j hj => SharedSubtypeV.Comp.of_wf
       ((ht j hj).toSubtypeV.toSharedRec)
   have shared : SubstHdr D Δ Γ T_d αs αs' τs τs' :=
-    SubstHdr.ofPositional (hD.consistent hd).lifetimes_nodup
-      (hD.consistent hd).typeVars_nodup hok hlenα hα hlenτ
+    SubstHdr.ofPositional (hD.consistent hd).2.2.2.2.1
+      (hD.consistent hd).2.2.2.2.2.1 hok hlenα hα hlenτ
       (fun j hj => (hs j hj).2.1) (fun j hj => (hs j hj).2.2.2)
       (fun j hj => (hs j hj).1) (fun j hj => (hs j hj).2.2.1) hcall hwτ hwτ'
-  exact SubstHdrTF.ofPositional (hD.consistent hd).typeVars_nodup shared hlenτ ht
+  exact SubstHdrTF.ofPositional (hD.consistent hd).2.2.2.2.2.1 shared hlenτ ht
     (fun j hj hq Γ' Α w hΓ hlw hlb h => (hc j hj).2.1 hq hΓ hlw hlb h)
     (fun j hj hq Γ' Α w hΓ hlw hla h => (hc j hj).2.2.2 hq hΓ hlw hla h)
     (fun j hj => (hc j hj).1) (fun j hj => (hc j hj).2.2.1)
 
-def TypeDecl.headerTemplate (T_d : TypeDecl) (T : String) : Value :=
+def TypeDecl.headerTemplate (T_d : TypeDecl) (T : String) : Ty :=
   .adt T (T_d.lifetimes.map (fun b => some (.free b.name)))
     (T_d.typeVars.map (fun b => .var b.name))
 
@@ -4658,8 +4841,8 @@ def TypeDecl.headerTemplate (T_d : TypeDecl) (T : String) : Value :=
     `Call` variables. -/
 theorem TypeDecl.headerTemplate_fnVars {D : DeclCtx} {T : String} {T_d : TypeDecl}
     (hd : D.HasTypeDecl T T_d) {a : String}
-    (ha : Value.InFnVars D (T_d.headerTemplate T) a) : a ∈ T_d.callVars := by
-  have hvar : ∀ {b : String}, ¬ Value.InFnVars D (.var b) a := by
+    (ha : Ty.InFnVars D (T_d.headerTemplate T) a) : a ∈ T_d.callVars := by
+  have hvar : ∀ {b : String}, ¬ Ty.InFnVars D (.var b) a := by
     intro b h
     cases h with
     | _ => simp only [reduceCtorEq] at *
@@ -4671,7 +4854,7 @@ theorem TypeDecl.headerTemplate_fnVars {D : DeclCtx} {T : String} {T_d : TypeDec
       obtain rfl := hd.unique hd'
       subst hτ
       have hj' : j < T_d.typeVars.length := by simpa using hj
-      simp only [List.getElem_map, Value.tyvars, Finset.mem_singleton] at hmem
+      simp only [List.getElem_map, Ty.typeVars, Finset.mem_singleton] at hmem
       exact ⟨j, hj', hmem.symm, hc⟩
   | adtNotCall he hd' hj hc hin =>
       injection he with hT _ hτ
@@ -4690,31 +4873,31 @@ theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
     · simp [TypeDecl.headerTemplate, List.map_map, Function.comp_def, LftVar.ofOpt]
     · intro i hi
       have hi' : i < T_d.lifetimes.length := by simpa using hi
-      simp only [List.getElem_map, WfVarLft]
-      refine Or.inr ⟨i, hi', rfl, ?_⟩
+      simp only [List.getElem_map]
+      refine LftVariance.some_iff_old.mpr (Or.inr ⟨i, hi', rfl, ?_⟩)
       simp only [Variance.compose, TypeDecl.lftVariance, List.getElem?_eq_getElem hi',
         Option.map_some, Option.getD_some]
       exact Variance.le_refl
     · intro j hj
       have hj' : j < T_d.typeVars.length := by simpa [TypeDecl.headerTemplate] using hj
       simp only [List.getElem_map]
-      refine .var hj' rfl rfl ?_
+      refine .varOld hj' rfl rfl ?_
       simp only [Variance.compose, TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj',
         Option.map_some, Option.getD_some]
       exact Variance.le_refl
-  · refine Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, by simp⟩, ?_, ?_⟩
+  · refine Ty.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, by simp⟩, ?_, ?_⟩
     · intro τ hτ
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hτ
-      exact Value.WellFormed.var_iff.mpr (by
+      exact Ty.WellFormed.var_iff.mpr (by
         change b.name ∈ T_d.boundTypeVars
         simp only [TypeDecl.boundTypeVars, List.mem_toFinset]
         exact List.mem_map_of_mem hb)
     · intro α hα
       obtain ⟨b, -, rfl⟩ := List.mem_map.mp hα
       exact LftVar.LC_free _ _
-  · simp [TypeDecl.headerTemplate, Value.noEmptyLifetime]
+  · simp [TypeDecl.headerTemplate, Ty.noEmptyLifetime]
   · intro x hx
-    simp only [TypeDecl.headerTemplate, Value.allLifetimes, Finset.mem_union, List.mem_toFinset,
+    simp only [TypeDecl.headerTemplate, Ty.lifetimes, Finset.mem_union, List.mem_toFinset,
       List.mem_flatMap, List.mem_map] at hx
     rcases hx with ⟨_, ⟨b, hb, rfl⟩, hx⟩ | hx
     · simp only [LftVar.toFree?, Option.toList_some, List.mem_singleton] at hx
@@ -4723,15 +4906,15 @@ theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
       exact ⟨b, hb, rfl⟩
     · exfalso
       have key : ∀ (l : List TyVarBinder) (acc : Finset Lifetime),
-          x ∈ (l.map (fun b => Value.var b.name)).foldl
-            (fun acc τ => acc ∪ τ.allLifetimes) acc → x ∈ acc := by
+          x ∈ (l.map (fun b => Ty.var b.name)).foldl
+            (fun acc τ => acc ∪ τ.lifetimes) acc → x ∈ acc := by
         intro l
         induction l with
         | nil => intro acc h; simpa using h
         | cons b l ih =>
             intro acc h
             simp only [List.map_cons, List.foldl_cons] at h
-            simpa [Value.allLifetimes] using ih _ h
+            simpa [Ty.lifetimes] using ih _ h
       simpa using key _ ∅ hx
   · intro a ha
     exact TypeDecl.headerTemplate_fnVars hd ha
@@ -4739,11 +4922,11 @@ theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
 theorem TypeDecl.headerTemplate_subst {T_d : TypeDecl} {T : String}
     (hndα : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndτ : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Ty}
     (hlenα : αs.length = T_d.lifetimes.length)
     (hlenτ : τs.length = T_d.typeVars.length) :
     (T_d.headerTemplate T).substDecl T_d (αs.map LftVar.ofOpt) τs = .adt T (αs.map LftVar.ofOpt) τs := by
-  simp only [TypeDecl.headerTemplate, Value.substDecl, List.map_map]
+  simp only [TypeDecl.headerTemplate, Ty.substDecl, List.map_map]
   congr 1
   · refine List.ext_getElem (by simp [hlenα]) ?_
     intro i hi hi'
@@ -4754,33 +4937,33 @@ theorem TypeDecl.headerTemplate_subst {T_d : TypeDecl} {T : String}
   · refine List.ext_getElem (by simp [hlenτ]) ?_
     intro j hj hj'
     have hj'' : j < T_d.typeVars.length := by simpa using hj
-    simp only [List.getElem_map, Function.comp_apply, Value.substDecl, TypeDecl.tyArg_getElem hndτ hj'',
+    simp only [List.getElem_map, Function.comp_apply, Ty.substDecl, TypeDecl.tyArg_getElem hndτ hj'',
       List.getElem?_eq_getElem hj', Option.getD_some]
 
 private theorem SubtypeTF.adt_comp_of_smaller {D : DeclCtx} {Δ : TyVarCtx}
     {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, TFHeightComposable D Δ m)
     (hk : k < n) {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Ty}
+    (hd : D.HasTypeDecl T T_d) (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTFHeight D Δ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hcall : ∀ j (hj : j < τs.length), T_d.callClause j = true →
+    (hcall : ∀ j (hj : j < τs.length), T_d.varIsCall j = true →
       SubtypeMV D Δ Γ .fnptr (T_d.tyVarVariance j) τs[j] τs'[j])
     (hwτ : ∀ v ∈ τs, v.WellFormed D Δ) (hwτ' : ∀ v ∈ τs', v.WellFormed D Δ) :
     SubtypeVTF.Comp D Δ Γ .covariant (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
-  obtain ⟨⟨T₀, hd₀, hnα, hnτ⟩, _⟩ := Value.WellFormedL.adt_iff.mp hw
+  obtain ⟨⟨T₀, hd₀, hnα, hnτ⟩, _⟩ := Ty.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
   simp only [List.length_map] at hnα
   have hf := TypeDecl.headerTemplate_wf hd
   have he₀ := TypeDecl.headerTemplate_subst (T := T)
-    (hD.consistent hd).lifetimes_nodup (hD.consistent hd).typeVars_nodup hnα.symm hnτ.symm
+    (hD.consistent hd).2.2.2.2.1 (hD.consistent hd).2.2.2.2.2.1 hnα.symm hnτ.symm
   have hnα' : αs'.length = T_d.lifetimes.length := by omega
   have hnτ' : τs'.length = T_d.typeVars.length := by omega
   have he₁ := TypeDecl.headerTemplate_subst (T := T)
-    (hD.consistent hd).lifetimes_nodup (hD.consistent hd).typeVars_nodup hnα' hnτ'
+    (hD.consistent hd).2.2.2.2.1 (hD.consistent hd).2.2.2.2.2.1 hnα' hnτ'
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro hq Γ' Α z hΓ hla hlz hz
     have hdr := SubstHdrTF.of_smaller hD ih hk hd hw hlenα hα hlenτ hτ hcall hwτ hwτ'
@@ -4813,7 +4996,7 @@ theorem natLex_right_of_eq {a b c d : Nat} (he : a = c) (hlt : b < d) :
    (`Forgettable.of_subtypeRecCS`). -/
 set_option maxHeartbeats 2000000 in
 private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {n m : Nat} {Γ : LftCtx} {Α : LftSet} {a b c : Value}
+    {n m : Nat} {Γ : LftCtx} {Α : LftSet} {a b c : Ty}
     (h₀ : SubtypeTFHeight D Δ n Γ Α a b) (h₁ : SubtypeTFHeight D Δ m Γ Α b c)
     (hw : a.WellFormedL D Δ) (focus : Bool)
     (hlA : a.Closed := by lcv_close) (hlC : c.Closed := by lcv_close) :
@@ -4845,30 +5028,30 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hp hc hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he₁ hd g =>
           subst he₀; subst he₁
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he₁ hd g =>
           subst he₀; subst he₁
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he₁ hm hl g =>
           subst he₀; subst he₁
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | literalValue _ he | symbolicElim _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
-      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | cons _ he | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | symbolicElim he₀ he₁ =>
       subst he₀; subst he₁
       cases h₀ with
@@ -4882,30 +5065,30 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hp hc hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he₁ hd g =>
           subst he₀; subst he₁
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he₁ hd g =>
           subst he₀; subst he₁
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he₁ hm hl g =>
           subst he₀; subst he₁
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | literalValue _ he | symbolicElim _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
-      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | cons _ he | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | symbolicSubtype he₀ he₁ h =>
       subst he₀
       cases h₀ with
@@ -4919,30 +5102,30 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hp hc hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | literalValue _ he | symbolicElim _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
-      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | cons _ he | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | literalValue he₀ he₁ =>
       subst he₀
       cases h₀ with
@@ -4961,30 +5144,30 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hp hc hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | symbolicSubtype _ he | ifThenElse _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
-      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | cons _ he | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | ifThenElse he₀ he₁ h₀' h₁' =>
       subst he₀
       cases h₀ with
@@ -4992,7 +5175,7 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | ifThenElse he₀ he g₀ g₁ =>
           cases he
           subst he₀
-          have hr := Value.WellFormedL.ifThenElse_iff.mp hw
+          have hr := Ty.WellFormedL.ifThenElse_iff.mp hw
           exact .ifThenElse rfl he₁
             (SubtypeTFHeight.cut hD g₀ h₀' hr.2.1 focus)
             (SubtypeTFHeight.cut hD g₁ h₁' hr.2.2 focus)
@@ -5002,30 +5185,30 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hp hc hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hp hc hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
       | resLoan _ he | resBorrow _ he | resLoanRight he | resBorrowRight he
-      | box _ he | tuple _ he | bot _ he
+      | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he | mutLoanRight _ he | shrLoanRight _ he | adt _ he
-      | cons _ he | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | cons _ he | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | resLoanRight he hd hpc hcf g hwp hwc =>
       exact .resLoanRight he hd hpc hcf (SubtypeTFHeight.cut hD h₀ g hw focus) hwp hwc
   | resBorrowRight he g hwf =>
@@ -5042,13 +5225,13 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoan he₀ he hα hβ gp gc gf hwpb =>
           injection he
           subst_free
-          have hr := Value.WellFormedL.resLoan_iff.mp hw
+          have hr := Ty.WellFormedL.resLoan_iff.mp hw
           have gc' := gc.erase.toSubtype
           refine .resLoanLeft rfl hr.1 (hr.1.symm.trans hr.2.1)
             (Subtype.trans gc' (hsub.retarget_alpha (AlphaRetarget.filterLe_le hα)))
             ((gc'.toCompatRec hD hr.2.2.2.1).trans hce) (hguard.guardPre gp.erase.toSubtype)
             (SubtypeTFHeight.cut hD (.mutLoan rfl rfl hβ gf) h
-              (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) focus)
+              (Ty.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) focus)
             (gp.erase.toSubtype.wf_fwd hD hwpb)
       | resLoanRight he hd hpc hcf g =>
           injection he
@@ -5057,29 +5240,29 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he
+      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
-      | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | resBorrowLeft he hd h =>
       subst he
       cases h₀ with
@@ -5092,11 +5275,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow he₀ he hα hβ gp gf hwfb =>
           injection he
           subst_free
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl (LftDead.leDead hd hα)
             (SubtypeTFHeight.cut hD
               (.mutBorrow rfl rfl hβ gf gp hwfb) h
-              (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+              (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | resBorrowRight he g =>
           injection he
           subst_free
@@ -5104,29 +5287,29 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he
+      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
-      | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | resLoan he₀ he₁ hα hβ hp hc hf hwpc =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       have hfinal := (hright.erase.wellFormedL_iff hD).mp hmid
@@ -5141,8 +5324,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoan he₀ he gα gβ gp gc gf =>
           injection he
           subst_free
-          have hr := Value.WellFormedL.resLoan_iff.mp hw
-          have hz := Value.WellFormedL.resLoan_iff.mp hfinal
+          have hr := Ty.WellFormedL.resLoan_iff.mp hw
+          have hz := Ty.WellFormedL.resLoan_iff.mp hfinal
           exact .resLoan rfl rfl (.trans hα gα) (.trans gβ hβ)
             (SubtypeTFHeight.cut hD hp gp hz.2.2.1 (!focus))
             (SubtypeTFHeight.cut hD gc (hc.retarget (AlphaRetarget.filterLe_le gα))
@@ -5151,36 +5334,36 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanRight he hd hpc hcf g _ hwcb =>
           injection he
           subst_free
-          have hz := Value.WellFormedL.resLoan_iff.mp hfinal
+          have hz := Ty.WellFormedL.resLoan_iff.mp hfinal
           exact .resLoanRight rfl (LftDead.leDead hd hα) hz.1 (hz.1.symm.trans hz.2.1)
             (SubtypeTFHeight.cut hD g (.mutLoan rfl rfl hβ hf) hw focus) hwpc
             (hc.erase.toSubtype.wf_fwd hD hwcb)
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he
+      | resBorrow _ he | resBorrowRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
-      | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | resBorrow he₀ he₁ hα hβ hp hf hwfc =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       have hfinal := (hright.erase.wellFormedL_iff hD).mp hmid
@@ -5195,8 +5378,8 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resBorrow he₀ he gα gβ gp gf =>
           injection he
           subst_free
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
-          have hz := Value.WellFormedL.resBorrow_iff.mp hfinal
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
+          have hz := Ty.WellFormedL.resBorrow_iff.mp hfinal
           exact .resBorrow rfl rfl (.trans gα hα) (.trans hβ gβ)
             (SubtypeTFHeight.cut hD gp (hp.retarget (AlphaRetarget.filterLe_le gβ)) hr.2.1 focus)
             (SubtypeTFHeight.cut hD hf gf hz.2.2 (!focus)) hwfc
@@ -5208,29 +5391,29 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutBorrow _ he | shrBorrow _ he | mutLoan _ he | shrLoan _ he
-      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he
+      | resLoan _ he | resLoanRight he | box _ he | tuple _ he | bot _ he | mutBorrowDeadRight he | shrBorrowDeadRight he
       | mutLoanRightForget _ he
       | mutLoanRight _ he | shrLoanRight _ he | adt _ he | cons _ he
-      | consAdt _ he | adtStruct _ he | adtStructAdt _ he | fnPtr _ he => cases he
+      | consAdt _ _ he | adtStruct _ _ he | adtStructAdt _ _ he | fnPtr _ he => cases he
   | refl he =>
       subst he
       exact h₀.erase
@@ -5253,20 +5436,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact right
       | mutBorrow he₀ he hl gp gc =>
           injection he
           subst_free
           exact .mutBorrow rfl rfl (LftLe.trans hle hl)
-            (SubtypeTFHeight.cut hD hp gp (Value.WellFormedL.mutBorrow_iff.mp hfinal).2.1 (!focus))
+            (SubtypeTFHeight.cut hD hp gp (Ty.WellFormedL.mutBorrow_iff.mp hfinal).2.1 (!focus))
             (SubtypeTFHeight.cut hD gc (hc.retarget (AlphaRetarget.filterLe_le hl))
-              (Value.WellFormedL.mutBorrow_iff.mp hw).2.2 focus) hwpc
+              (Ty.WellFormedL.mutBorrow_iff.mp hw).2.2 focus) hwpc
       | shrBorrow _ he _ _ => cases he
       | mutLoan _ he _ _ => cases he
       | shrLoan _ he _ _ => cases he
@@ -5274,28 +5457,34 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
             (SubtypeTFHeight.cut hD g (.mutBorrow rfl he₁ hle hp hc hwpc)
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he hd hf _ hcomp =>
+          injection he
+          subst_free
+          exact .mutBorrowDeadRight rfl (LftDead.leDead hd hle) hf
+            (Ty.WellFormedL.mutBorrow_iff.mp hfinal).1 (hcomp.trans hcompat)
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g (.mutBorrow rfl he₁ hle hp hc hwpc)
-              (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g (.mutBorrow rfl he₁ hle hp hc hwpc)
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | shrBorrow he₀ he₁ hle hs =>
       have right : SubtypeTF D Δ Γ Α b c := .shrBorrow he₀ he₁ hle hs
@@ -5314,46 +5503,51 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact right
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow he₀ he hl g =>
           injection he
           subst_free
-          exact .shrBorrow rfl rfl (LftLe.trans hle hl) (.transRule g hs)
+          exact .shrBorrow rfl rfl (LftLe.trans hle hl) (SubtypeM.trans g hs)
       | mutLoan _ he _ _ => cases he
       | shrLoan _ he _ _ => cases he
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
             (SubtypeTFHeight.cut hD g hright
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he hd hf hcomp =>
+          injection he
+          subst_free
+          exact .shrBorrowDeadRight rfl (LftDead.leDead hd hle) hf (hcomp.trans hcompat)
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g hright
-              (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g hright
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | mutLoan he₀ he₁ hle h =>
       subst he₀
@@ -5370,12 +5564,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .mutLoan rfl he₁ hle h.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5383,23 +5577,25 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           injection he
           subst_free
           exact .mutLoan rfl rfl (LftLe.trans hl hle)
-            (SubtypeTFHeight.cut hD g h (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g h (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoan _ he _ _ => cases he
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget he₀ he g hf =>
           injection he
           subst_free
@@ -5415,9 +5611,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | shrLoan he₀ he₁ hle h =>
       subst he₀
@@ -5434,12 +5630,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .shrLoan rfl he₁ hle h.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5450,22 +5646,24 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .shrLoan rfl rfl (LftLe.trans hl hle)
             (SubtypeTFHeight.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ) (AlphaRetarget.same.insert_le hle))
-              h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              h (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight he₀ he g =>
@@ -5477,9 +5675,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
               h hw focus)
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | shrLoanSubsumed he₀ he₁ hm hle h =>
       subst he₀
@@ -5496,12 +5694,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .shrLoanSubsumed rfl he₁ hm hle h.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5513,22 +5711,24 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             (SubtypeTFHeight.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ)
                 (AlphaRetarget.same.insert_head (Or.inr ⟨_, hm, hle⟩)))
-              h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              h (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm' hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm' hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight he₀ he g =>
@@ -5540,9 +5740,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             h hw focus
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | box he₀ he₁ h =>
       subst he₀
@@ -5559,12 +5759,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .box rfl he₁ h.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5574,32 +5774,34 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hle
             (SubtypeTFHeight.cut hD g (.box rfl he₁ h)
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box he₀ he g =>
           cases he
           subst he₀
           exact .box rfl he₁
-            (SubtypeTFHeight.cut hD g h (Value.WellFormedL.box_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g h (Ty.WellFormedL.box_iff.mp hw) focus)
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g (.box rfl he₁ h)
-              (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g (.box rfl he₁ h)
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | tuple he₀ he₁ hlen h =>
       subst he₀
@@ -5616,12 +5818,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .tuple rfl he₁ hlen (fun i hi => (h i hi).erase)
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5631,33 +5833,35 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
             (SubtypeTFHeight.cut hD g (.tuple rfl he₁ hlen h)
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple he₀ he hn g =>
           cases he
           subst he₀
           exact .tuple rfl he₁ (hn.trans hlen) (fun i hi =>
             SubtypeTFHeight.cut hD (g i hi) (h i (by omega))
-              (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi)) focus)
+              (Ty.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi)) focus)
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g (.tuple rfl he₁ hlen h)
-              (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
             (SubtypeTFHeight.cut hD g (.tuple rfl he₁ hlen h)
-              (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | fnPtr he₀ he₁ h =>
       subst he₀
@@ -5674,12 +5878,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hsub hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hsub hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .fnPtr rfl he₁ h
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5688,34 +5892,42 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanSubsumed he₀ he hm hle g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hle
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr he₀ he h' =>
           cases he
           subst he₀
-          exact .fnPtr rfl he₁ (SubtypeM.transRule h' h)
+          exact .fnPtr rfl he₁ (SubtypeM.trans h' h)
   | bot he₀ he₁ hf hc hwb =>
       subst he₀
       exact .bot rfl he₁ (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf)
         (hc.trans (h₀.erase.toCompat hD hw).symm) hwb
+  | mutBorrowDeadRight he hd hf hpc hc =>
+      exact .mutBorrowDeadRight he hd (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf) hpc
+        ((h₀.erase.toCompat hD hw).trans hc)
+  | shrBorrowDeadRight he hd hf hc =>
+      exact .shrBorrowDeadRight he hd (Forgettable.of_subtypeRecCS h₀.erase.toSubtype hf)
+        ((h₀.erase.toCompat hD hw).trans hc)
   | mutLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
@@ -5731,12 +5943,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .mutLoanDeadLeft rfl he₁ hd h.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5744,23 +5956,25 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           injection he
           subst_free
           exact .mutLoanDeadLeft rfl rfl (LftDead.leDead hd hl)
-            (SubtypeTFHeight.cut hD g h (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g h (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoan _ he _ _ => cases he
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget he₀ he g hf =>
           injection he
           subst_free
@@ -5773,9 +5987,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | shrLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
@@ -5792,12 +6006,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact .shrLoanDeadLeft rfl he₁ hd h.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5808,22 +6022,24 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .shrLoanDeadLeft rfl rfl (LftDead.leDead hd hl)
             (SubtypeTFHeight.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ) (AlphaRetarget.same.insert_dead hd))
-              h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+              h (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight he₀ he g =>
@@ -5834,9 +6050,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
             h hw focus
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | mutLoanRightForget he₀ he₁ h hf =>
       subst he₀
@@ -5861,11 +6077,11 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte] at small
           have hc := SubtypeTF.adt_comp_of_smaller hD small (by omega)
-            hd hmid hnα hl hnτ hτ hcall (Values.wf_of_getElem hwS) (Values.wf_of_getElem hwT)
+            hd hmid hnα hl hnτ hτ hcall (Tys.wf_of_getElem hwS) (Tys.wf_of_getElem hwT)
           exact hc.2.1 Variance.le_refl (Ctx.Le.refl Γ) (by lcv_close) (by lcv_close) h₀.erase
       | true =>
           simp only [↓reduceIte] at small
-          have hargs := (Value.WellFormedL.adt_iff.mp hmid).2
+          have hargs := (Ty.WellFormedL.adt_iff.mp hmid).2
           cases h₀ with
           | symbolicLeft he g =>
               subst he
@@ -5880,12 +6096,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | resLoanLeft he hpc hcf hs hce hf g hwL =>
               subst he
               exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-                (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) true) hwL
+                (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) true) hwL
           | resBorrowLeft he hd g =>
               subst he
-              have hr := Value.WellFormedL.resBorrow_iff.mp hw
+              have hr := Ty.WellFormedL.resBorrow_iff.mp hw
               exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-                (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) true)
+                (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) true)
           | refl he => subst he; exact hright.erase
           | mutBorrow _ he _ _ _ => cases he
           | shrBorrow _ he _ _ => cases he
@@ -5894,18 +6110,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | shrLoanSubsumed he₀ he hm hl' g =>
               subst he₀; subst he
               exact .shrLoanSubsumed rfl rfl hm hl'
-                (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) true)
+                (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) true)
           | box _ he _ => cases he
           | tuple _ he _ _ => cases he
           | bot _ he _ _ => cases he
+          | mutBorrowDeadRight he _ _ _ _ => cases he
+          | shrBorrowDeadRight he _ _ _ => cases he
           | mutLoanDeadLeft he₀ he hd' g =>
               subst he₀; subst he
               exact .mutLoanDeadLeft rfl rfl hd'
-                (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) true)
+                (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) true)
           | shrLoanDeadLeft he₀ he hd' g =>
               subst he₀; subst he
               exact .shrLoanDeadLeft rfl rfl hd'
-                (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) true)
+                (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) true)
           | mutLoanRightForget _ he _ _ => cases he
           | mutLoanRight _ he _ => cases he
           | shrLoanRight _ he _ => cases he
@@ -5913,31 +6131,31 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
               injection he
               subst_free
               have hc := SubtypeTF.adt_comp_of_smaller hD small (by omega)
-                hd' hw hnα' hl' hnσ g hcall' (Values.wf_of_getElem hwS₀) (Values.wf_of_getElem hwT₀)
+                hd' hw hnα' hl' hnσ g hcall' (Tys.wf_of_getElem hwS₀) (Tys.wf_of_getElem hwT₀)
               exact hc.1 Variance.le_refl (Ctx.Le.refl Γ) (by lcv_close) (by lcv_close) hright.erase
           | cons _ he _ _ _ _ => cases he
-          | consAdt he₀ he hd' hnα' hnσ hc hwf₀ hi hex hf hnυ g =>
+          | consAdt harity he₀ he hd' hnα' hnσ hc hwf₀ hi hex hf hnυ g =>
               injection he
               subst_free
               obtain rfl := hd'.unique hd
-              refine .consAdt rfl rfl hd (by omega) (hnσ.trans hnτ) ?_
+              refine .consAdt (by grind) rfl rfl hd (by omega) (hnσ.trans hnτ) ?_
                 (fun j hj => hwT j (by omega)) hi hex rfl ?_ ?_
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
                   (hargs _ (List.getElem_mem (by omega))))
-              · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
+              · simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hnυ
               · intro k hk
                 exact (small _ (by omega) (g k hk)).1
-                  ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) (by lcv_close) (by lcv_close)
+                  ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hmid hnα hl hnτ
-                    (fun j hj => (hτ j hj).erase) hcall (Values.wf_of_getElem hwS)
-                    (Values.wf_of_getElem hwT) _ hex k (by omega))
-          | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-          | adtStructAdt he₀ he hd' hone hex hnα₀ hnα₁ hnσ hc hwf₀ g hwsA =>
+                    (fun j hj => (hτ j hj).erase) hcall (Tys.wf_of_getElem hwS)
+                    (Tys.wf_of_getElem hwT) _ k (by omega))
+          | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+          | adtStructAdt harity he₀ he hd' hone hex hnα₀ hnα₁ hnσ hc hwf₀ g hwsA =>
               injection he
               subst_free
               obtain rfl := hd'.unique hd
-              refine .adtStructAdt rfl rfl hd hone hex hnα₀ (by omega) (hnσ.trans hnτ) ?_
+              refine .adtStructAdt (by grind) rfl rfl hd hone hex hnα₀ (by omega) (hnσ.trans hnτ) ?_
                 (fun j hj => hwT j (by omega)) ?_ hwsA
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
@@ -5946,9 +6164,9 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
                 exact (small _ (by omega) (g k hk)).1
                   (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hmid hnα hl hnτ
-                    (fun j hj => (hτ j hj).erase) hcall (Values.wf_of_getElem hwS)
-                    (Values.wf_of_getElem hwT) 0 hex k (by
-                      simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                    (fun j hj => (hτ j hj).erase) hcall (Tys.wf_of_getElem hwS)
+                    (Tys.wf_of_getElem hwT) 0 k (by
+                      simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))
   | cons he₀ he₁ hnτ hc hnυ hυ hwT =>
       subst he₀
       cases h₀ with
@@ -5964,12 +6182,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact hright.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -5978,18 +6196,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
@@ -6000,18 +6220,18 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .cons rfl he₁ (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (hnᵥ.trans hnυ)
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
-              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus) hwT
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct he₀ he hd hnα hone hex hnσ hg htf hnᵥ g hwsA _ =>
+              ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus) hwT
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct harity he₀ he hd hnα hone hex hnσ hg htf hnᵥ g hwsA _ =>
         cases he
         subst he₀; subst htf
-        exact .adtStruct rfl he₁ hd hnα hone hex (hnσ.trans hnτ)
+        exact .adtStruct (by grind) rfl he₁ hd hnα hone hex (hnσ.trans hnτ)
           (fun j hj => (hg j hj).trans (hc j (by omega))) rfl (hnᵥ.trans hnυ)
           (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
             (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus) hwsA hwT
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
-  | consAdt he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ hυ =>
+  | consAdt harity he₀ he₁ hd hnα hnτ hc hwf hi hex hf hnυ hυ =>
       subst he₀
       cases h₀ with
       | symbolicLeft he g =>
@@ -6026,12 +6246,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact hright.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -6040,18 +6260,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
@@ -6059,22 +6281,22 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | cons he₀ he hnσ hg hnᵥ g =>
           cases he
           subst he₀
-          exact .consAdt rfl he₁ hd hnα (hnσ.trans hnτ)
+          exact .consAdt (by simpa using harity) rfl he₁ hd hnα (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) hwf hi hex hf (hnᵥ.trans hnυ)
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
-              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
-      | consAdt _ he _ _ _ _ _ _ _ _ _ => cases he
-      | adtStruct he₀ he hd' hnα' hone hex hnσ hg htf hnᵥ g hwsA _ =>
+              ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
+      | consAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStruct harity' he₀ he hd' hnα' hone hex₀ hnσ hg htf hnᵥ g hwsA _ =>
           cases he
           obtain rfl := hd'.unique hd
           subst he₀; subst htf; subst hf
-          exact .adtStructAdt rfl he₁ hd hone hex hnα' hnα (hnσ.trans hnτ)
+          exact .adtStructAdt (by grind) rfl he₁ hd hone hex₀ hnα' hnα (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) hwf
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus) hwsA
-      | adtStructAdt _ he _ _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt _ _ he _ _ _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
-  | adtStruct he₀ he₁ hd hnα hone hex hnτ hc hf hnυ hυ hwsB hwT =>
+  | adtStruct harity he₀ he₁ hd hnα hone hex hnτ hc hf hnυ hυ hwsB hwT =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀; subst hf
       cases h₀ with
@@ -6091,12 +6313,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact hright.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -6105,18 +6327,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
@@ -6128,30 +6352,30 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | true =>
               simp only [↓reduceIte] at small
               exact (SubtypeTF.adt_comp_of_smaller hD small (by omega)
-                hd hw hnα' hl hnσ g hcall (Values.wf_of_getElem hwS₀)
-                (Values.wf_of_getElem hwT₀)).1 Variance.le_refl (Ctx.Le.refl Γ)
+                hd hw hnα' hl hnσ g hcall (Tys.wf_of_getElem hwS₀)
+                (Tys.wf_of_getElem hwT₀)).1 Variance.le_refl (Ctx.Le.refl Γ)
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStruct rfl rfl hd (by omega) hone hex (hnσ.trans hnτ) ?_ rfl ?_ ?_
+              refine .adtStruct (by simpa using harity) rfl rfl hd (by omega) hone hex (hnσ.trans hnτ) ?_ rfl ?_ ?_
                 hwS₀ hwT
               · intro j hj
                 exact ((g j hj).erase.compat hD
-                  ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
+                  ((Ty.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
                   (hc j (by omega))
-              · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
+              · simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hnυ
               · intro k hk
                 have hfield := hυ k (by
-                  simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+                  simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)
                 have hwt := (hfield.erase.wellFormedL_iff hD).mp
                   (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                    simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))
                 exact (small _ (by omega) hfield).2 hwt (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hw hnα' hl hnσ
-                    (fun j hj => (g j hj).erase) hcall (Values.wf_of_getElem hwS₀)
-                    (Values.wf_of_getElem hwT₀) 0 hex k hk)
+                    (fun j hj => (g j hj).erase) hcall (Tys.wf_of_getElem hwS₀)
+                    (Tys.wf_of_getElem hwT₀) 0 k hk)
       | cons _ he _ _ _ _ => cases he
-      | consAdt he₀ he hd' hnα' hnσ hg hwf₀ hi _ htf hnᵥ g =>
+      | consAdt harity' he₀ he hd' hnα' hnσ hg hwf₀ hi _ htf hnᵥ g =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
@@ -6160,20 +6384,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           exact .cons rfl rfl (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (hnᵥ.trans hnυ)
             (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
-              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus) hwT
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt he₀ he hd' hone' _ hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
+              ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus) hwT
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt harity' he₀ he hd' hone' _ hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
-          refine .adtStruct rfl rfl hd hnα₀ hone hex (hnσ.trans hnτ)
+          refine .adtStruct (by simpa using harity) rfl rfl hd hnα₀ hone hex (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) rfl ?_ ?_ hwsA hwT
-          · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
+          · simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hnυ
           · intro k hk
             exact SubtypeTFHeight.cut hD (g k hk) (hυ k (by
-              simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+              simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus
-  | adtStructAdt he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf hυ hwsB =>
+  | adtStructAdt harity he₀ he₁ hd hone hex hnα hnα' hnτ hc hwf hυ hwsB =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀
       cases h₀ with
@@ -6190,12 +6414,12 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | resLoanLeft he hpc hcf hs hce hf g hwL =>
           subst he
           exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
+            (Ty.WellFormedL.mutLoan_iff.mpr (Ty.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus) hwL
       | resBorrowLeft he hd g =>
           subst he
-          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          have hr := Ty.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl hd (SubtypeTFHeight.cut hD g hright
-            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+            (Ty.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact hright.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -6204,18 +6428,20 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanSubsumed he₀ he hm hl g =>
           subst he₀; subst he
           exact .shrLoanSubsumed rfl rfl hm hl
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
       | bot _ he _ _ => cases he
+      | mutBorrowDeadRight he _ _ _ _ => cases he
+      | shrBorrowDeadRight he _ _ _ => cases he
       | mutLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .mutLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoanDeadLeft he₀ he hd' g =>
           subst he₀; subst he
           exact .shrLoanDeadLeft rfl rfl hd'
-            (SubtypeTFHeight.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+            (SubtypeTFHeight.cut hD g hright (Ty.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRightForget _ he _ _ => cases he
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
@@ -6227,49 +6453,49 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           | true =>
               simp only [↓reduceIte] at small
               exact (SubtypeTF.adt_comp_of_smaller hD small (by omega)
-                hd hw hnα₀ hl hnσ g hcall (Values.wf_of_getElem hwS₀)
-                (Values.wf_of_getElem hwT₀)).1 Variance.le_refl (Ctx.Le.refl Γ)
+                hd hw hnα₀ hl hnσ g hcall (Tys.wf_of_getElem hwS₀)
+                (Tys.wf_of_getElem hwT₀)).1 Variance.le_refl (Ctx.Le.refl Γ)
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStructAdt rfl rfl hd hone hex (by omega) hnα' (hnσ.trans hnτ) ?_ hwf ?_
+              refine .adtStructAdt (by simpa using harity) rfl rfl hd hone hex (by omega) hnα' (hnσ.trans hnτ) ?_ hwf ?_
                 hwS₀
               · intro j hj
                 exact ((g j hj).erase.compat hD
-                  ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
+                  ((Ty.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
                   (hc j (by omega))
               · intro k hk
                 have hfield := hυ k (by
-                  simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+                  simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk)
                 have hwt := (hfield.erase.wellFormedL_iff hD).mp
                   (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                    simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))
                 exact (small _ (by omega) hfield).2 hwt (by lcv_close) (by lcv_close)
                   (SubtypeTF.adt_fields hD hd hw hnα₀ hl hnσ
-                    (fun j hj => (g j hj).erase) hcall (Values.wf_of_getElem hwS₀)
-                    (Values.wf_of_getElem hwT₀) 0 hex k hk)
+                    (fun j hj => (g j hj).erase) hcall (Tys.wf_of_getElem hwS₀)
+                    (Tys.wf_of_getElem hwT₀) 0 k hk)
       | cons _ he _ _ _ _ => cases he
-      | consAdt he₀ he hd' hnα₀ hnσ hg hwf₀ hi _ htf hnυ g =>
+      | consAdt harity' he₀ he hd' hnα₀ hnσ hg hwf₀ hi _ htf hnυ g =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
           have hi0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (hone ▸ hi))
           subst hi0
-          refine .consAdt rfl rfl hd hnα' (hnσ.trans hnτ)
+          refine .consAdt (by grind) rfl rfl hd hnα' (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) hwf (by omega) hex rfl ?_ ?_
-          · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
+          · simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hnυ
           · intro k hk
             exact SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
-              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus
-      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
-      | adtStructAdt he₀ he hd' hone' _ hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
+              ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus
+      | adtStruct _ _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt harity' he₀ he hd' hone' _ hnα₀ hnα₁ hnσ hg hwf₀ g hwsA =>
         injection he
         subst_free
         obtain rfl := hd'.unique hd
-        exact .adtStructAdt rfl rfl hd hone hex hnα₀ hnα' (hnσ.trans hnτ)
+        exact .adtStructAdt (by simpa using harity) rfl rfl hd hone hex hnα₀ hnα' (hnσ.trans hnτ)
           (fun j hj => (hg j hj).trans (hc j (by omega))) hwf
           (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by
-            simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+            simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk))
             (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus) hwsA
 termination_by (if focus then n else m, if focus then m else n)
 decreasing_by
@@ -6286,7 +6512,7 @@ decreasing_by
 
 /-- Cut elimination for the enriched trans-free judgement. -/
 private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ v₂ : Value} (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ) (hl₂ : v₂.Closed)
+    {v₀ v₁ v₂ : Ty} (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ) (hl₂ : v₂.Closed)
     (h₀ : SubtypeTF D Δ Γ Α v₀ v₁) (h₁ : SubtypeTF D Δ Γ Α v₁ v₂) :
     SubtypeTF D Δ Γ Α v₀ v₂ := by
   obtain ⟨n, h₀⟩ := h₀.hasHeight
@@ -6300,7 +6526,7 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
     `Subtype-Trans` is the cut-elimination theorem `SubtypeTF.trans`, whose
     endpoints are then locally closed. -/
 private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
     (h : Subtype D Δ Γ Α v₀ v₁) (hw₀ : v₀.WellFormedL D Δ) (hw₁ : v₁.WellFormedL D Δ)
     (hc₀ : v₀.Closed) (hc₁ : v₁.Closed) :
     (v₀.sanitize []).WellFormed D Δ → SubtypeTF D Δ Γ Α (v₀.sanitize []) (v₁.sanitize []) := by
@@ -6319,11 +6545,11 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutLoanRight
+      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
-      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt
+      ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt
       ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
@@ -6335,7 +6561,8 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       ?fIfThenElse).2.1 h hw₀ hw₁ hc₀ hc₁
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
     | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
-    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sMutLoanDeadLeft | sSharedShrLoanLeft
+    | sResLoanDeadRight | sBox | sTuple | sSharedBot | sSharedMutBorrowDeadRight
+    | sSharedShrBorrowDeadRight | sMutLoanDeadLeft | sSharedShrLoanLeft
     | sSharedMutLoanRight | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
     | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
     | sInvariant =>
@@ -6353,29 +6580,29 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       intros; intros
       rename_i hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃ hιlen hιlive hcl hsat hs ht
         _ _ _ _ _ _ _
-      obtain ⟨_, _, _, hw₀⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₀
-      obtain ⟨_, _, _, hw₁⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
-      exact .fnPtr hw₀ hw₁ (.fnPtr hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃ hιlen
+      obtain ⟨_, _, _, hw₀⟩ := Ty.eq_fnPtr_of_mapOptLifetimes he₀
+      obtain ⟨_, _, _, hw₁⟩ := Ty.eq_fnPtr_of_mapOptLifetimes he₁
+      exact .fnPtr hw₀ hw₁ (.fnPtrOld hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃ hιlen
         hιlive hcl hsat hs ht)
   case symbolicSubtype =>
       intros; intros; rename_i he₀ he₁ _ ih _ _ _ _ _
-      exact .symbolicSubtype he₀ he₁ (ih (by simp) (by simp) (by simp [Value.ClosedIn])
-        (by simp [Value.ClosedIn]) (.lit rfl))
+      exact .symbolicSubtype he₀ he₁ (ih (by simp) (by simp) (by simp [Ty.ClosedIn])
+        (by simp [Ty.ClosedIn]) (.lit rfl))
   case ifThenElse =>
       intros; intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hw hw' hc hc' hW
       subst he₀; subst he₁
-      rw [Value.WellFormedL.ifThenElse_iff] at hw hw'
-      rw [Value.WellFormed.ifThenElse_iff] at hW
+      rw [Ty.WellFormedL.ifThenElse_iff] at hw hw'
+      rw [Ty.WellFormed.ifThenElse_iff] at hW
       exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 (by lcv_close) (by lcv_close) hW.2.1)
         (ih₁ hw.2.2 hw'.2.2 (by lcv_close) (by lcv_close) hW.2.2)
   case resLoan =>
       intros; intros; rename_i he₀ he₁ hα hβ hp hcur hfut ihp ihc ihf hw hw' hc hc' hW
       have hW' := (SubtypeM.resLoan he₀ he₁ hα hβ hp hcur hfut).wf_fwd hD hW
       subst he₀; subst he₁
-      have hr := Value.WellFormedL.resLoan_iff.mp hw
-      have hr' := Value.WellFormedL.resLoan_iff.mp hw'
-      have hR := Value.WellFormed.resLoan_iff.mp hW
-      have hwfp := (Value.WellFormed.resLoan_iff.mp hW').2.2.1
+      have hr := Ty.WellFormedL.resLoan_iff.mp hw
+      have hr' := Ty.WellFormedL.resLoan_iff.mp hw'
+      have hR := Ty.WellFormed.resLoan_iff.mp hW
+      have hwfp := (Ty.WellFormed.resLoan_iff.mp hW').2.2.1
       exact .resLoan rfl rfl hα hβ
         (ihp hr'.2.2.1 hr.2.2.1 (by lcv_close) (by lcv_close) hwfp)
         (ihc hr.2.2.2.1 hr'.2.2.2.1 (by lcv_close) (by lcv_close) hR.2.2.2.1)
@@ -6384,20 +6611,20 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       intros; intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hw' hc hc' hW
       have hW' := (SubtypeM.resBorrow he₀ he₁ hα hβ hp hf).wf_fwd hD hW
       subst he₀; subst he₁
-      have hr := Value.WellFormedL.resBorrow_iff.mp hw
-      have hr' := Value.WellFormedL.resBorrow_iff.mp hw'
-      have hwff := (Value.WellFormed.resBorrow_iff.mp hW').2.2.1
+      have hr := Ty.WellFormedL.resBorrow_iff.mp hw
+      have hr' := Ty.WellFormedL.resBorrow_iff.mp hw'
+      have hwff := (Ty.WellFormed.resBorrow_iff.mp hW').2.2.1
       exact .resBorrow rfl rfl hα hβ
         (ihp hr.2.1 hr'.2.1 (by lcv_close) (by lcv_close)
-          (Value.WellFormed.resBorrow_iff.mp hW).2.1)
+          (Ty.WellFormed.resBorrow_iff.mp hW).2.1)
         (ihf hr'.2.2 hr.2.2 (by lcv_close) (by lcv_close) hwff) hwff
   case resLoanActivate =>
       intros; intros; rename_i he₀ he₁ hd hcf hf _ hw _ hc _ hW
       subst he₀; subst he₁
-      have hr := Value.WellFormedL.resLoan_iff.mp hw
-      have hwp := (Value.WellFormed.resLoan_iff.mp hW).2.2.1
-      refine .resLoanLeft rfl hr.1 hcf (.refl rfl) (Compat.refl rfl) ?_ (.refl rfl) hwp
-      exact .subtype (.mutBorrow (α := none) rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)) hf
+      have hr := Ty.WellFormedL.resLoan_iff.mp hw
+      have hwp := (Ty.WellFormed.resLoan_iff.mp hW).2.2.1
+      refine .resLoanLeft rfl hr.1 hcf (.refl) (Compat.reflOld rfl) ?_ (.refl rfl) hwp
+      exact .subtype (.mutBorrow (α := none) rfl rfl (.deadLe hd) (.refl) (.refl)) hf
   case resBorrowActivate =>
       intros; intros; rename_i he₀ he₁ hd _ _ _ _ _
       subst he₁
@@ -6407,21 +6634,21 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       have hW' := (SubtypeM.resLoanDeadRight (m := .regular) (Α := ∅) he₀ he₁ (by decide) hd
         hpc hcf).wf_fwd hD hW
       subst he₀; subst he₁
-      have hR := Value.WellFormed.resLoan_iff.mp hW'
+      have hR := Ty.WellFormed.resLoan_iff.mp hW'
       exact .resLoanRight rfl hd hpc hcf (.refl rfl) hR.2.2.1 hR.2.2.2.1
   case resBorrowRight =>
       intros; intros; rename_i he₀ he₁ _ _ _ _ hW
       subst he₀
-      exact .resBorrowRight he₁ (.refl rfl) (Value.WellFormed.mutBorrow_iff.mp hW).2.1
+      exact .resBorrowRight he₁ (.refl rfl) (Ty.WellFormed.mutBorrow_iff.mp hW).2.1
   case mutBorrow =>
       intros; intros; rename_i he₀ he₁ hle hp hcur ihp ihc hw hw' hc hc' hW
       have hW' := (SubtypeM.mutBorrow he₀ he₁ hle hp hcur).wf_fwd hD hW
       subst he₀; subst he₁
-      obtain ⟨_, hwp, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
-      obtain ⟨_, hwp', hwc'⟩ := Value.WellFormedL.mutBorrow_iff.mp hw'
-      have hwfp := (Value.WellFormed.mutBorrow_iff.mp hW').2.1
+      obtain ⟨_, hwp, hwc⟩ := Ty.WellFormedL.mutBorrow_iff.mp hw
+      obtain ⟨_, hwp', hwc'⟩ := Ty.WellFormedL.mutBorrow_iff.mp hw'
+      have hwfp := (Ty.WellFormed.mutBorrow_iff.mp hW').2.1
       exact .mutBorrow rfl rfl hle (ihp hwp' hwp (by lcv_close) (by lcv_close) hwfp)
-        (ihc hwc hwc' (by lcv_close) (by lcv_close) (Value.WellFormed.mutBorrow_iff.mp hW).2.2.1)
+        (ihc hwc hwc' (by lcv_close) (by lcv_close) (Ty.WellFormed.mutBorrow_iff.mp hW).2.2.1)
         hwfp
   case shrBorrow =>
       intros; intros; rename_i he₀ he₁ hle hss _ _ _ _ _ _
@@ -6430,72 +6657,80 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
   case mutLoan =>
       intros; intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .mutLoan rfl rfl hle (ih (Value.WellFormedL.mutLoan_iff.mp hw)
-        (Value.WellFormedL.mutLoan_iff.mp hw') (by lcv_close) (by lcv_close)
-        (Value.WellFormed.mutLoan_iff.mp hW).1)
+      exact .mutLoan rfl rfl hle (ih (Ty.WellFormedL.mutLoan_iff.mp hw)
+        (Ty.WellFormedL.mutLoan_iff.mp hw') (by lcv_close) (by lcv_close)
+        (Ty.WellFormed.mutLoan_iff.mp hW).1)
   case shrLoan =>
       intros; intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .shrLoan rfl rfl hle (ih (Value.WellFormedL.shrLoan_iff.mp hw)
-        (Value.WellFormedL.shrLoan_iff.mp hw') (by lcv_close) (by lcv_close)
-        (Value.WellFormed.shrLoan_iff.mp hW).1)
+      exact .shrLoan rfl rfl hle (ih (Ty.WellFormedL.shrLoan_iff.mp hw)
+        (Ty.WellFormedL.shrLoan_iff.mp hw') (by lcv_close) (by lcv_close)
+        (Ty.WellFormed.shrLoan_iff.mp hW).1)
   case shrLoanSubsumed =>
       intros; intros; rename_i he₀ he₁ hmem hle _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .shrLoanSubsumed rfl rfl hmem hle (ih (Value.WellFormedL.shrLoan_iff.mp hw) hw'
-        (by lcv_close) (by lcv_close) (Value.WellFormed.shrLoan_iff.mp hW).1)
+      exact .shrLoanSubsumed rfl rfl hmem hle (ih (Ty.WellFormedL.shrLoan_iff.mp hw) hw'
+        (by lcv_close) (by lcv_close) (Ty.WellFormed.shrLoan_iff.mp hW).1)
   case box =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw)
-        (Value.WellFormedL.box_iff.mp hw') (by lcv_close) (by lcv_close)
-        (Value.WellFormed.box_iff.mp hW))
+      exact .box rfl rfl (ih (Ty.WellFormedL.box_iff.mp hw)
+        (Ty.WellFormedL.box_iff.mp hw') (by lcv_close) (by lcv_close)
+        (Ty.WellFormed.box_iff.mp hW))
   case tuple =>
       intros; intros; rename_i he₀ he₁ hlen _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
       exact .tuple rfl rfl hlen fun i hi => ih i hi
-        (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi))
-        (Value.WellFormedL.tuple_iff.mp hw' _ (List.getElem_mem (by omega)))
-        (by lcv_close) (by lcv_close) (Value.WellFormed.tuple_iff.mp hW _ (List.getElem_mem hi))
+        (Ty.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi))
+        (Ty.WellFormedL.tuple_iff.mp hw' _ (List.getElem_mem (by omega)))
+        (by lcv_close) (by lcv_close) (Ty.WellFormed.tuple_iff.mp hW _ (List.getElem_mem hi))
   case bot =>
       intros; intros; rename_i he₀ he₁ hforget hcompat _ _ _ _ _ hW
-      have hW' := (SubtypeM.bot (m := .regular) he₀ he₁ hforget hcompat nofun).wf_fwd hD hW
+      have hW' := (SubtypeM.botOld (m := .regular) he₀ he₁ hforget hcompat nofun).wf_fwd hD hW
       subst he₀; subst he₁
-      exact .bot rfl rfl hforget hcompat (Value.WellFormed.bot_iff.mp hW')
+      exact .bot rfl rfl hforget hcompat (Ty.WellFormed.bot_iff.mp hW')
+  case mutBorrowDeadRight =>
+      intros; intros; rename_i he₀ he₁ hdead hforget hpc hcompat _ _ _ _ _ _
+      subst he₀; subst he₁
+      exact .mutBorrowDeadRight rfl hdead hforget hpc hcompat
+  case shrBorrowDeadRight =>
+      intros; intros; rename_i he₀ he₁ hdead hforget hcompat _ _ _ _ _ _
+      subst he₀; subst he₁
+      exact .shrBorrowDeadRight rfl hdead hforget hcompat
   case mutLoanDeadLeft =>
       intros; intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .mutLoanDeadLeft rfl rfl hdead (ih (Value.WellFormedL.mutLoan_iff.mp hw) hw'
-        (by lcv_close) (by lcv_close) (Value.WellFormed.mutLoan_iff.mp hW).1)
+      exact .mutLoanDeadLeft rfl rfl hdead (ih (Ty.WellFormedL.mutLoan_iff.mp hw) hw'
+        (by lcv_close) (by lcv_close) (Ty.WellFormed.mutLoan_iff.mp hW).1)
   case shrLoanDeadLeft =>
       intros; intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .shrLoanDeadLeft rfl rfl hdead (ih (Value.WellFormedL.shrLoan_iff.mp hw) hw'
-        (by lcv_close) (by lcv_close) (Value.WellFormed.shrLoan_iff.mp hW).1)
+      exact .shrLoanDeadLeft rfl rfl hdead (ih (Ty.WellFormedL.shrLoan_iff.mp hw) hw'
+        (by lcv_close) (by lcv_close) (Ty.WellFormed.shrLoan_iff.mp hW).1)
   case mutLoanRightForget =>
       intros; intros; rename_i he₀ he₁ _ hforget ih _ hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .mutLoanRightForget rfl rfl (ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
+      exact .mutLoanRightForget rfl rfl (ih hw (Ty.WellFormedL.mutLoan_iff.mp hw')
         (by lcv_close) (by lcv_close) hW) hforget
   case mutLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .mutLoanRight rfl rfl (ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
+      exact .mutLoanRight rfl rfl (ih hw (Ty.WellFormedL.mutLoan_iff.mp hw')
         (by lcv_close) (by lcv_close) hW)
   case shrLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .shrLoanRight rfl rfl (ih hw (Value.WellFormedL.shrLoan_iff.mp hw')
+      exact .shrLoanRight rfl rfl (ih hw (Ty.WellFormedL.shrLoan_iff.mp hw')
         (by lcv_close) (by lcv_close) hW)
   case adt =>
       intro Γ₀ Α₀ v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hα hlenτ hτ ihτ hw hw' hc hc' hW
-      have hW' := (SubtypeM.adt (Α := Α₀) he₀ he₁ hd hlenα hα hlenτ hτ).wf_fwd hD hW
+      have hW' := (SubtypeM.adtOld (Α := Α₀) he₀ he₁ hd hlenα hα hlenτ hτ).wf_fwd hD hW
       subst he₀; subst he₁
-      have hwτs := (Value.WellFormedL.adt_iff.mp hw).2
-      have hwτs' := (Value.WellFormedL.adt_iff.mp hw').2
-      have hWs := (Value.WellFormed.adt_iff.mp hW).2.1
-      have hWs' := (Value.WellFormed.adt_iff.mp hW').2.1
-      simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+      have hwτs := (Ty.WellFormedL.adt_iff.mp hw).2
+      have hwτs' := (Ty.WellFormedL.adt_iff.mp hw').2
+      have hWs := (Ty.WellFormed.adt_iff.mp hW).2.1
+      have hWs' := (Ty.WellFormed.adt_iff.mp hW').2.1
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
       refine .adt rfl rfl hd hlenα hα hlenτ (fun j hj => ?_)
         (fun j hj hcj => SubtypeMV.fnptr_of_adtMode hcj (hτ j hj))
         (fun j hj => hWs' _ (List.getElem_mem hj)) (fun j hj => hWs _ (List.getElem_mem hj))
@@ -6513,38 +6748,38 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       have hW' := (SubtypeM.cons he₀ he₁ hlenτ hcompat hlenυ hυ).wf_fwd hD hW
       subst he₀; subst he₁
       exact .cons rfl rfl hlenτ hcompat hlenυ (fun k hk => ihυ k hk
-        ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
-        ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+        ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+        ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         (by lcv_close) (by lcv_close)
-        ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk)))
-        (fun j hj => (Value.WellFormed.cons_iff.mp hW').1 _ (List.getElem_mem hj))
+        ((Ty.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk)))
+        (fun j hj => (Ty.WellFormed.cons_iff.mp hW').1 _ (List.getElem_mem hj))
   case consAdt =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ).wf_fwd hD hW
+      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ ihυ harity hex hw hw' hc hc' hW
+      have hW' := (SubtypeM.consAdtOld he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ (by simpa using harity) hex).wf_fwd hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw'.toLayout hc'
-      have hWs' := (Value.WellFormed.adt_iff.mp hW').2.1
-      simp only [Value.ClosedIn, Values.LC_iff] at hc'
-      exact .consAdt rfl rfl hd hlenα hlenτ hcompat (fun j hj => hWs' _ (List.getElem_mem hj)) hn
-        hex rfl hlenυ fun k hk => ihυ k hk
-          ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+      have hWs' := (Ty.WellFormed.adt_iff.mp hW').2.1
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc'
+      exact .consAdt (by simpa using harity) rfl rfl hd hlenα hlenτ hcompat (fun j hj => hWs' _ (List.getElem_mem hj)) hn hex
+        rfl hlenυ fun k hk => ihυ k hk
+          ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_wellFormedL hD hd hw' k (by omega))
           (by lcv_close)
           ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k (by omega)).closed _)
-          ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk))
+          ((Ty.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk))
   case adtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ).wf_fwd
+      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ ihυ harity hex hw hw' hc hc' hW
+      have hW' := (SubtypeM.adtStructOld he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ (by simpa using harity) hex).wf_fwd
         hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw.toLayout hc
-      have hWs := (Value.WellFormed.adt_iff.mp hW).2.1
-      have hWs' := (Value.WellFormed.cons_iff.mp hW').1
-      simp only [Value.ClosedIn, Values.LC_iff] at hc
-      exact .adtStruct rfl rfl hd hlenα hone hex hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
+      have hWs := (Ty.WellFormed.adt_iff.mp hW).2.1
+      have hWs' := (Ty.WellFormed.cons_iff.mp hW').1
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc
+      exact .adtStruct (by simpa using harity) rfl rfl hd hlenα hone hex hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
         (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
-        ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+        ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _)
         (by lcv_close) (TypeDecl.fieldTypes_wellFormed hD hd hW k hk))
         (fun j hj => hWs _ (List.getElem_mem hj)) (fun j hj => hWs' _ (List.getElem_mem hj))
@@ -6565,11 +6800,11 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       intros; intros; rename_i he₀ he₁ hle hp hcur ihp ihc hw hw' hc hc' hW
       have hW' := (SubtypeM.mutBorrow he₀ he₁ hle hp hcur).wf_fwd hD hW
       subst he₀; subst he₁
-      obtain ⟨_, hwp, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
-      obtain ⟨_, hwp', hwc'⟩ := Value.WellFormedL.mutBorrow_iff.mp hw'
-      have hwfp := (Value.WellFormed.mutBorrow_iff.mp hW').2.1
+      obtain ⟨_, hwp, hwc⟩ := Ty.WellFormedL.mutBorrow_iff.mp hw
+      obtain ⟨_, hwp', hwc'⟩ := Ty.WellFormedL.mutBorrow_iff.mp hw'
+      have hwfp := (Ty.WellFormed.mutBorrow_iff.mp hW').2.1
       exact .mutBorrow rfl rfl hle (ihp hwp' hwp (by lcv_close) (by lcv_close) hwfp)
-        (ihc hwc hwc' (by lcv_close) (by lcv_close) (Value.WellFormed.mutBorrow_iff.mp hW).2.2.1)
+        (ihc hwc hwc' (by lcv_close) (by lcv_close) (Ty.WellFormed.mutBorrow_iff.mp hW).2.2.1)
         hwfp
   case fnShrBorrow =>
       intros; intros; rename_i he₀ he₁ hle hss _ _ _ _ _ _
@@ -6578,38 +6813,38 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
   case fnMutLoan =>
       intros; intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .mutLoan rfl rfl hle (ih (Value.WellFormedL.mutLoan_iff.mp hw)
-        (Value.WellFormedL.mutLoan_iff.mp hw') (by lcv_close) (by lcv_close)
-        (Value.WellFormed.mutLoan_iff.mp hW).1)
+      exact .mutLoan rfl rfl hle (ih (Ty.WellFormedL.mutLoan_iff.mp hw)
+        (Ty.WellFormedL.mutLoan_iff.mp hw') (by lcv_close) (by lcv_close)
+        (Ty.WellFormed.mutLoan_iff.mp hW).1)
   case fnShrLoan =>
       intros; intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .shrLoan rfl rfl hle (ih (Value.WellFormedL.shrLoan_iff.mp hw)
-        (Value.WellFormedL.shrLoan_iff.mp hw') (by lcv_close) (by lcv_close)
-        (Value.WellFormed.shrLoan_iff.mp hW).1)
+      exact .shrLoan rfl rfl hle (ih (Ty.WellFormedL.shrLoan_iff.mp hw)
+        (Ty.WellFormedL.shrLoan_iff.mp hw') (by lcv_close) (by lcv_close)
+        (Ty.WellFormed.shrLoan_iff.mp hW).1)
   case fnResBorrow =>
       intros; intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hw' hc hc' hW
       have hW' := (SubtypeM.resBorrow he₀ he₁ hα hβ hp hf).wf_fwd hD hW
       subst he₀; subst he₁
-      have hr := Value.WellFormedL.resBorrow_iff.mp hw
-      have hr' := Value.WellFormedL.resBorrow_iff.mp hw'
-      have hwff := (Value.WellFormed.resBorrow_iff.mp hW').2.2.1
+      have hr := Ty.WellFormedL.resBorrow_iff.mp hw
+      have hr' := Ty.WellFormedL.resBorrow_iff.mp hw'
+      have hwff := (Ty.WellFormed.resBorrow_iff.mp hW').2.2.1
       exact .resBorrow rfl rfl hα hβ
         (ihp hr.2.1 hr'.2.1 (by lcv_close) (by lcv_close)
-          (Value.WellFormed.resBorrow_iff.mp hW).2.1)
+          (Ty.WellFormed.resBorrow_iff.mp hW).2.1)
         (ihf hr'.2.2 hr.2.2 (by lcv_close) (by lcv_close) hwff) hwff
   case fnResBorrowRight =>
       intros; intros; rename_i he₀ he₁ _ _ _ _ hW
       subst he₀
-      exact .resBorrowRight he₁ (.refl rfl) (Value.WellFormed.mutBorrow_iff.mp hW).2.1
+      exact .resBorrowRight he₁ (.refl rfl) (Ty.WellFormed.mutBorrow_iff.mp hW).2.1
   case fnResLoan =>
       intros; intros; rename_i he₀ he₁ hα hβ hp hcur hfut ihp ihc ihf hw hw' hc hc' hW
       have hW' := (SubtypeM.resLoan he₀ he₁ hα hβ hp hcur hfut).wf_fwd hD hW
       subst he₀; subst he₁
-      have hr := Value.WellFormedL.resLoan_iff.mp hw
-      have hr' := Value.WellFormedL.resLoan_iff.mp hw'
-      have hR := Value.WellFormed.resLoan_iff.mp hW
-      have hwfp := (Value.WellFormed.resLoan_iff.mp hW').2.2.1
+      have hr := Ty.WellFormedL.resLoan_iff.mp hw
+      have hr' := Ty.WellFormedL.resLoan_iff.mp hw'
+      have hR := Ty.WellFormed.resLoan_iff.mp hW
+      have hwfp := (Ty.WellFormed.resLoan_iff.mp hW').2.2.1
       exact .resLoan rfl rfl hα hβ
         (ihp hr'.2.2.1 hr.2.2.1 (by lcv_close) (by lcv_close) hwfp)
         (ihc hr.2.2.2.1 hr'.2.2.2.1 (by lcv_close) (by lcv_close) hR.2.2.2.1)
@@ -6617,40 +6852,40 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
   case fnBox =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw)
-        (Value.WellFormedL.box_iff.mp hw') (by lcv_close) (by lcv_close)
-        (Value.WellFormed.box_iff.mp hW))
+      exact .box rfl rfl (ih (Ty.WellFormedL.box_iff.mp hw)
+        (Ty.WellFormedL.box_iff.mp hw') (by lcv_close) (by lcv_close)
+        (Ty.WellFormed.box_iff.mp hW))
   case fnTuple =>
       intros; intros; rename_i he₀ he₁ hlen _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
       exact .tuple rfl rfl hlen fun i hi => ih i hi
-        (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi))
-        (Value.WellFormedL.tuple_iff.mp hw' _ (List.getElem_mem (by omega)))
-        (by lcv_close) (by lcv_close) (Value.WellFormed.tuple_iff.mp hW _ (List.getElem_mem hi))
+        (Ty.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi))
+        (Ty.WellFormedL.tuple_iff.mp hw' _ (List.getElem_mem (by omega)))
+        (by lcv_close) (by lcv_close) (Ty.WellFormed.tuple_iff.mp hW _ (List.getElem_mem hi))
   case fnBot =>
       intros; intros; rename_i he₀ he₁ hforget hcompat hside _ _ _ _ _ hW
-      have hW' := (SubtypeM.bot (m := .fnptr) he₀ he₁ hforget hcompat hside).wf_fwd hD hW
+      have hW' := (SubtypeM.botOld (m := .fnptr) he₀ he₁ hforget hcompat hside).wf_fwd hD hW
       subst he₀; subst he₁
-      exact .bot rfl rfl hforget hcompat (Value.WellFormed.bot_iff.mp hW')
+      exact .bot rfl rfl hforget hcompat (Ty.WellFormed.bot_iff.mp hW')
   case fnMutLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .mutLoanRight rfl rfl (ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
+      exact .mutLoanRight rfl rfl (ih hw (Ty.WellFormedL.mutLoan_iff.mp hw')
         (by lcv_close) (by lcv_close) hW)
   case fnShrLoanRight =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc' hW
       subst he₀; subst he₁
-      exact .shrLoanRight rfl rfl (ih hw (Value.WellFormedL.shrLoan_iff.mp hw')
+      exact .shrLoanRight rfl rfl (ih hw (Ty.WellFormedL.shrLoan_iff.mp hw')
         (by lcv_close) (by lcv_close) hW)
   case fnAdt =>
       intro Γ₀ Α₀ v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hα hlenτ hτ ihτ hw hw' hc hc' hW
-      have hW' := (SubtypeM.adt (Α := Α₀) he₀ he₁ hd hlenα hα hlenτ hτ).wf_fwd hD hW
+      have hW' := (SubtypeM.adtOld (Α := Α₀) he₀ he₁ hd hlenα hα hlenτ hτ).wf_fwd hD hW
       subst he₀; subst he₁
-      have hwτs := (Value.WellFormedL.adt_iff.mp hw).2
-      have hwτs' := (Value.WellFormedL.adt_iff.mp hw').2
-      have hWs := (Value.WellFormed.adt_iff.mp hW).2.1
-      have hWs' := (Value.WellFormed.adt_iff.mp hW').2.1
-      simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+      have hwτs := (Ty.WellFormedL.adt_iff.mp hw).2
+      have hwτs' := (Ty.WellFormedL.adt_iff.mp hw').2
+      have hWs := (Ty.WellFormed.adt_iff.mp hW).2.1
+      have hWs' := (Ty.WellFormed.adt_iff.mp hW').2.1
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc hc'
       refine .adt rfl rfl hd hlenα hα hlenτ (fun j hj => ?_)
         (fun j hj hcj => SubtypeMV.fnptr_of_adtMode hcj (hτ j hj))
         (fun j hj => hWs' _ (List.getElem_mem hj)) (fun j hj => hWs _ (List.getElem_mem hj))
@@ -6668,38 +6903,38 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       have hW' := (SubtypeM.cons he₀ he₁ hlenτ hcompat hlenυ hυ).wf_fwd hD hW
       subst he₀; subst he₁
       exact .cons rfl rfl hlenτ hcompat hlenυ (fun k hk => ihυ k hk
-        ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
-        ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+        ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+        ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         (by lcv_close) (by lcv_close)
-        ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk)))
-        (fun j hj => (Value.WellFormed.cons_iff.mp hW').1 _ (List.getElem_mem hj))
+        ((Ty.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk)))
+        (fun j hj => (Ty.WellFormed.cons_iff.mp hW').1 _ (List.getElem_mem hj))
   case fnConsAdt =>
-      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hex hτf hlenυ hυ).wf_fwd hD hW
+      intros; intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ ihυ harity hex hw hw' hc hc' hW
+      have hW' := (SubtypeM.consAdtOld he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hυ (by simpa using harity) hex).wf_fwd hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw'.toLayout hc'
-      have hWs' := (Value.WellFormed.adt_iff.mp hW').2.1
-      simp only [Value.ClosedIn, Values.LC_iff] at hc'
-      exact .consAdt rfl rfl hd hlenα hlenτ hcompat (fun j hj => hWs' _ (List.getElem_mem hj)) hn
-        hex rfl hlenυ fun k hk => ihυ k hk
-          ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+      have hWs' := (Ty.WellFormed.adt_iff.mp hW').2.1
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc'
+      exact .consAdt (by simpa using harity) rfl rfl hd hlenα hlenτ hcompat (fun j hj => hWs' _ (List.getElem_mem hj)) hn hex
+        rfl hlenυ fun k hk => ihυ k hk
+          ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_wellFormedL hD hd hw' k (by omega))
           (by lcv_close)
           ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k (by omega)).closed _)
-          ((Value.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk))
+          ((Ty.WellFormed.cons_iff.mp hW).2.2 _ (List.getElem_mem hk))
   case fnAdtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ ihυ hw hw' hc hc' hW
-      have hW' := (SubtypeM.adtStruct he₀ he₁ hd hlenα hone hex hlenτ hcompat hτf hlenυ hυ).wf_fwd
+      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ ihυ harity hex hw hw' hc hc' hW
+      have hW' := (SubtypeM.adtStructOld he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hυ (by simpa using harity) hex).wf_fwd
         hD hW
       subst he₀; subst he₁; subst hτf
       have hwadt := hw.toLayout hc
-      have hWs := (Value.WellFormed.adt_iff.mp hW).2.1
-      have hWs' := (Value.WellFormed.cons_iff.mp hW').1
-      simp only [Value.ClosedIn, Values.LC_iff] at hc
-      exact .adtStruct rfl rfl hd hlenα hone hex hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
+      have hWs := (Ty.WellFormed.adt_iff.mp hW).2.1
+      have hWs' := (Ty.WellFormed.cons_iff.mp hW').1
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc
+      exact .adtStruct (by simpa using harity) rfl rfl hd hlenα hone hex hlenτ hcompat rfl hlenυ (fun k hk => ihυ k hk
         (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
-        ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+        ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         ((TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk).closed _)
         (by lcv_close) (TypeDecl.fieldTypes_wellFormed hD hd hW k hk))
         (fun j hj => hWs _ (List.getElem_mem hj)) (fun j hj => hWs' _ (List.getElem_mem hj))
@@ -6707,16 +6942,16 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       intros; intros
       rename_i hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃ hιlen hιlive hcl hsat hs ht
         _ _ _ _ _ _ _
-      obtain ⟨_, _, _, hw₀⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₀
-      obtain ⟨_, _, _, hw₁⟩ := Value.eq_fnPtr_of_mapOptLifetimes he₁
-      exact .fnPtr hw₀ hw₁ (SubtypeM.fnPtr (m := .regular) hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃
+      obtain ⟨_, _, _, hw₀⟩ := Ty.eq_fnPtr_of_mapOptLifetimes he₀
+      obtain ⟨_, _, _, hw₁⟩ := Ty.eq_fnPtr_of_mapOptLifetimes he₁
+      exact .fnPtr hw₀ hw₁ (SubtypeM.fnPtrOld (m := .regular) hγ hΓ_fb he₀ he₁ hlen hfr hcl' hΓ' hδ hΓ₃
           hιlen
         hιlive hcl hsat hs ht)
   case fnIfThenElse =>
       intros; intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hw hw' hc hc' hW
       subst he₀; subst he₁
-      rw [Value.WellFormedL.ifThenElse_iff] at hw hw'
-      rw [Value.WellFormed.ifThenElse_iff] at hW
+      rw [Ty.WellFormedL.ifThenElse_iff] at hw hw'
+      rw [Ty.WellFormed.ifThenElse_iff] at hW
       exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 (by lcv_close) (by lcv_close) hW.2.1)
         (ih₁ hw.2.2 hw'.2.2 (by lcv_close) (by lcv_close) hW.2.2)
   case fnCovariant =>
@@ -6733,16 +6968,16 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
     an enriched trans-free one (`Subtype.toTransFreeSanitized`; sanitizing a
     closed value is the identity). -/
 theorem Subtype.toTransFreeRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
+    {v₀ v₁ : Ty} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
     (hl₀ : v₀.Closed) (hl₁ : v₁.Closed)
     (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeTF D Δ Γ Α v₀ v₁ := by
   have hw₁ := (h.wellFormedL_iff hD hl₀).mp hwf.toL
   have hmid := Subtype.toTransFreeSanitized hD h hwf.toL hw₁ hl₀ hl₁
-  rw [Value.sanitize_of_LC v₀ [] hl₀, Value.sanitize_of_LC v₁ [] hl₁] at hmid
+  rw [Ty.sanitize_of_LC v₀ [] hl₀, Ty.sanitize_of_LC v₁ [] hl₁] at hmid
   exact hmid hwf
 
 theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
+    {v₀ v₁ : Ty} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
     (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeTF D Δ Γ Α v₀ v₁ :=
   Subtype.toTransFreeRec hD hwf hwf.closed ((h.closed_iff hD).mp hwf.closed) h
 

@@ -17,7 +17,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
 namespace BorrowCheck.LLBCA.Call
 
 open private wf_consAnon_scalar from BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
-open private literal_bool_of_type literal_int_of_type toBCWithSymbols_opaque_lit bit_ty shift_ty
+open private literal_bool_of_type literal_int_of_type toBCWithSymbolicIds_opaque_lit bit_ty shift_ty
   castBool_ty from BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 
 theorem tail_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {v : Value}
@@ -27,7 +27,7 @@ theorem tail_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {v : Value}
   fun b hb => h b (List.mem_cons_of_mem _ hb)
 
 theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)} {lv lv' : Literal}
+    {Γ : BC.LftCtx} {Ω : Env} {q : Option (SymbolicId × Bool)} {lv lv' : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [.lit none lv'] Ω := by
   have hhid : (Env.consAnonList [Value.lit none lv'] Ω).hidden =
@@ -81,7 +81,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ _ _ _ _ _ _ h => by cases h))
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
     (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
-      (by simp [Value.toBC, Literal.toBC, BC.Value.lifetimes])) ?_
+      (by simp [Value.toBC, Literal.toBC, BC.Ty.lifetimes])) ?_
   have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.lit q lv] Ω) :=
     id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
@@ -109,101 +109,101 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         (by simpa [Env.consAnonList] using hhw) (by simp [Value.hidden]) (fun _ => by simp [Value.AnchorsHidden])
 
 theorem rvOp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
-    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
+    {op : BC.Operand} {τ : BC.Ty} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op τ Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.op op) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = τ ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = τ ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω' ∧
         Env.HeldPinned2 Γ [v] Ω' := by
-  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op) τ Ω_r' := by
-    simpa only [operandWithSymbols_eq_self] using ho
+  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op) τ Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hp, hp2⟩ :=
     operand_sim_held_framed_pinned_of_namespace hinj hf hcs hty ho' hinv hvars
       (fun _ h => by cases h) (fun _ h => by cases h)
   exact ⟨Ω', v, .op rfl he, hi, hb, ht, hout, hv, hp, hp2⟩
 
 theorem rvBoolNot_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op : BC.Operand} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op (.lit .bool) Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op (.lit .bool) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.unOp .not op) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit .bool ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit .bool ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op) (.lit .bool) Ω_r' := by
-    simpa only [operandWithSymbols_eq_self] using ho
+  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op) (.lit .bool) Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho' hinv hvars
-  have hraw := Value.toBC_lit_of_toBCWithSymbols hinj ht
+  have hraw := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht
   obtain ⟨q, lv, heq, htype⟩ := hi.head_lit_inv hraw
   subst v
   obtain ⟨b, rfl⟩ := literal_bool_of_type htype
   exact ⟨Ω', .lit none ⟨false, .bool (!b)⟩, .boolNot rfl he hraw rfl,
     replace_literal_invariant hi, hb,
-    by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
-      BC.Literal.Val.ty, BC.Value.substSymbols], hout,
+    by simp [Value.toBCWithSymbolicIds, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Ty.substSymbolicIds], hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvBinOpArith_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {«⊙_arith» : BC.ArithOp}
     {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit (.int τ_int)) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit (.int τ_int)) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     (∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.arith «⊙_arith») op₁ op₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀)) ∨
       EvalRvAbort D Δ Γ Ω (.binOp (.arith «⊙_arith») op₁ op₂) := by
-  have ho₁' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op₁) (.lit (.int τ_int)) Ω_r₁ := by
-    simpa only [operandWithSymbols_eq_self] using ho₁
+  have ho₁' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op₁) (.lit (.int τ_int)) Ω_r₁ := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho₁
   obtain ⟨Ω₁, v₁, he₁, hi₁, hb₁, ht₁, hout₁, hv₁⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₁' hinv hvars
-  have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj ht₁
+  have hraw₁ := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht₁
   obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv hraw₁
   subst v₁
   obtain ⟨n, rfl⟩ := literal_int_of_type htype₁
   have hi₁' := simInvariant_tail_lit hi₁
-  have ho₂' : BC.EvalOp D Δ.toBC Γ (Ω₁.toBCWithSymbols ν)
-      (operandWithSymbols ν op₂) (.lit (.int τ_int)) Ω_r' := by
-    simpa only [operandWithSymbols_eq_self, hb₁] using ho₂
+  have ho₂' : BC.EvalOp D Δ.toBC Γ (Ω₁.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op₂) (.lit (.int τ_int)) Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self, hb₁] using ho₂
   obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₂' hi₁'
       (tail_var_frozen hv₁)
-  have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj ht₂
+  have hraw₂ := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht₂
   obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv hraw₂
   subst v₂
   obtain ⟨m, rfl⟩ := literal_int_of_type htype₂
@@ -211,125 +211,125 @@ theorem rvBinOpArith_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact Or.inr (.binOpAbort rfl he₁ hraw₁ he₂ hraw₂ hab)
   · exact Or.inl ⟨Ω₂, .lit none ⟨false, BC.Literal.arith «⊙_arith» τ_int n m⟩,
       .binOpArith rfl he₁ hraw₁ he₂ hraw₂ hab rfl,
-      replace_literal_invariant hi₂, hb₂, Value.toBCWithSymbols_lit_arith ν,
+      replace_literal_invariant hi₂, hb₂, Value.toBCWithSymbolicIds_lit_arith ν,
       hout₂.trans hout₁,
       consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
         (tail_var_frozen hv₂)⟩
 
 theorem rvBinOpCmp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {«⊙_cmp» : BC.CmpOp}
     {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit (.int τ_int)) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit (.int τ_int)) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.cmp «⊙_cmp») op₁ op₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit .bool ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit .bool ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have ho₁' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op₁) (.lit (.int τ_int)) Ω_r₁ := by
-    simpa only [operandWithSymbols_eq_self] using ho₁
+  have ho₁' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op₁) (.lit (.int τ_int)) Ω_r₁ := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho₁
   obtain ⟨Ω₁, v₁, he₁, hi₁, hb₁, ht₁, hout₁, hv₁⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₁' hinv hvars
-  have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj ht₁
+  have hraw₁ := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht₁
   obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv hraw₁
   subst v₁
   obtain ⟨n, rfl⟩ := literal_int_of_type htype₁
   have hi₁' := simInvariant_tail_lit hi₁
-  have ho₂' : BC.EvalOp D Δ.toBC Γ (Ω₁.toBCWithSymbols ν)
-      (operandWithSymbols ν op₂) (.lit (.int τ_int)) Ω_r' := by
-    simpa only [operandWithSymbols_eq_self, hb₁] using ho₂
+  have ho₂' : BC.EvalOp D Δ.toBC Γ (Ω₁.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op₂) (.lit (.int τ_int)) Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self, hb₁] using ho₂
   obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₂' hi₁'
       (tail_var_frozen hv₁)
-  have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj ht₂
+  have hraw₂ := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht₂
   obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv hraw₂
   subst v₂
   obtain ⟨m, rfl⟩ := literal_int_of_type htype₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.cmp «⊙_cmp» τ_int n m⟩,
     .binOpCmp rfl he₁ hraw₁ he₂ hraw₂ rfl,
     replace_literal_invariant hi₂, hb₂,
-    by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
-      BC.Literal.Val.ty, BC.Literal.cmp, BC.Value.substSymbols], hout₂.trans hout₁,
+    by simp [Value.toBCWithSymbolicIds, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.cmp, BC.Ty.substSymbolicIds], hout₂.trans hout₁,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv₂)⟩
 
 theorem rvBinOpBoolCmp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {«⊙_cmp» : BC.CmpOp} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit .bool) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit .bool) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit .bool) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.cmp «⊙_cmp») op₁ op₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit .bool ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit .bool ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have ho₁' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op₁) (.lit .bool) Ω_r₁ := by
-    simpa only [operandWithSymbols_eq_self] using ho₁
+  have ho₁' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op₁) (.lit .bool) Ω_r₁ := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho₁
   obtain ⟨Ω₁, v₁, he₁, hi₁, hb₁, ht₁, hout₁, hv₁⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₁' hinv hvars
-  have hraw₁ := Value.toBC_lit_of_toBCWithSymbols hinj ht₁
+  have hraw₁ := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht₁
   obtain ⟨q₁, lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv hraw₁
   subst v₁
   obtain ⟨n, rfl⟩ := literal_bool_of_type htype₁
   have hi₁' := simInvariant_tail_lit hi₁
-  have ho₂' : BC.EvalOp D Δ.toBC Γ (Ω₁.toBCWithSymbols ν)
-      (operandWithSymbols ν op₂) (.lit .bool) Ω_r' := by
-    simpa only [operandWithSymbols_eq_self, hb₁] using ho₂
+  have ho₂' : BC.EvalOp D Δ.toBC Γ (Ω₁.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op₂) (.lit .bool) Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self, hb₁] using ho₂
   obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho₂' hi₁'
       (tail_var_frozen hv₁)
-  have hraw₂ := Value.toBC_lit_of_toBCWithSymbols hinj ht₂
+  have hraw₂ := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht₂
   obtain ⟨q₂, lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv hraw₂
   subst v₂
   obtain ⟨m, rfl⟩ := literal_bool_of_type htype₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.cmpBool «⊙_cmp» n m⟩,
     .binOpBoolCmp rfl he₁ hraw₁ he₂ hraw₂ rfl,
     replace_literal_invariant hi₂, hb₂,
-    by simp [Value.toBCWithSymbols, Value.toBC, Literal.toBC,
-      BC.Literal.Val.ty, BC.Literal.cmpBool, BC.Value.substSymbols], hout₂.trans hout₁,
+    by simp [Value.toBCWithSymbolicIds, Value.toBC, Literal.toBC,
+      BC.Literal.Val.ty, BC.Literal.cmpBool, BC.Ty.substSymbolicIds], hout₂.trans hout₁,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv₂)⟩
 
 theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
-    {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
+    {op : BC.Operand} {τ : BC.Ty} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op τ Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op τ Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.new op) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .box τ ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .box τ ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω' ∧
         Env.HeldPinned2 Γ [v] Ω' := by
-  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op) τ Ω_r' := by
-    simpa only [operandWithSymbols_eq_self] using ho
+  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op) τ Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv, hp, hp2⟩ :=
     operand_sim_held_framed_pinned_of_namespace hinj hf hcs hty ho' hinv hvars
       (fun _ h => by cases h) (fun _ h => by cases h)
@@ -440,52 +440,52 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun u hu a ha => ⟨v, List.mem_singleton_self _, by
           simp only [List.mem_singleton] at hu
           subst hu
-          simpa only [Value.toBC, BC.Value.lifetimes] using ha⟩)),
+          simpa only [Value.toBC, BC.Ty.lifetimes] using ha⟩)),
     hb, ?_, hout, ?_, hheld, hheld2⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hw
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList
       (Value.ClosedCycles.box hc.head_consAnon)
-  · simpa only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] using
-      congrArg BC.Value.box ht
+  · simpa only [Value.toBCWithSymbolicIds, Value.toBC, BC.Ty.substSymbolicIds] using
+      congrArg BC.Ty.box ht
   · exact stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv
 
 /-- The operand of a unary operation on literals, framed. -/
 private theorem unary_lit_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op : BC.Operand} {ty : BC.Literal.Ty} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op (.lit ty) Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op (.lit ty) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' q lv, EvalOp D Δ Γ Ω op (.lit q lv) Ω' ∧
       (Value.lit q lv).toBC = .lit ty ∧ lv.toType = .lit ty ∧
       Env.SimInvariant D Δ Γ [.lit q lv] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ Ω'.outFrames = Ω.outFrames ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon (.lit q lv) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν)
-      (operandWithSymbols ν op) (.lit ty) Ω_r' := by
-    simpa only [operandWithSymbols_eq_self] using ho
+  have ho' : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (operandWithSymbolicIds ν op) (.lit ty) Ω_r' := by
+    simpa only [operandWithSymbolicIds_eq_self] using ho
   obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
     operand_sim_held_framed_of_namespace hinj hf hcs hty ho' hinv hvars
-  have hraw := Value.toBC_lit_of_toBCWithSymbols hinj ht
+  have hraw := Value.toBC_lit_of_toBCWithSymbolicIds hinj ht
   obtain ⟨q, lv, heq, htype⟩ := hi.head_lit_inv hraw
   subst v
   exact ⟨Ω', q, lv, he, hraw, htype, hi, hb, hout, hv⟩
 
 /-- The operands of a binary operation on literals, framed. -/
 private theorem binary_lit_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {ty₁ ty₂ : BC.Literal.Ty} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit ty₁) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit ty₁) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit ty₂) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -495,7 +495,7 @@ private theorem binary_lit_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       EvalOp D Δ Γ Ω₁ op₂ (.lit q₂ lv₂) Ω₂ ∧
       (Value.lit q₂ lv₂).toBC = .lit ty₂ ∧ lv₂.toType = .lit ty₂ ∧
       Env.SimInvariant D Δ Γ [.lit q₂ lv₂] Ω₂ ∧
-      Ω₂.toBCWithSymbols ν = Ω_r' ∧ Ω₂.outFrames = Ω.outFrames ∧
+      Ω₂.toBCWithSymbolicIds ν = Ω_r' ∧ Ω₂.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon (.lit q₂ lv₂) Ω₂).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨Ω₁, q₁, lv₁, he₁, hraw₁, hty₁, hi₁, hb₁, hout₁, hv₁⟩ :=
@@ -507,19 +507,19 @@ private theorem binary_lit_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hout₂.trans hout₁, hv₂⟩
 
 theorem rvIntNot_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op : BC.Operand} {τ_int : BC.IntTy} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op (.lit (.int τ_int)) Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op (.lit (.int τ_int)) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.unOp .not op) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -527,25 +527,25 @@ theorem rvIntNot_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     unary_lit_framed hinj hf hcs hty ho hinv hvars
   obtain ⟨n, rfl⟩ := literal_int_of_type htype
   exact ⟨Ω', .lit none ⟨false, BC.Literal.intNot τ_int n⟩, .intNot rfl he hraw rfl,
-    replace_literal_invariant hi, hb, toBCWithSymbols_opaque_lit _ ν, hout,
+    replace_literal_invariant hi, hb, toBCWithSymbolicIds_opaque_lit _ ν, hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvIntNeg_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op : BC.Operand} {τ_int : BC.IntTy} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op (.lit (.int τ_int)) Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op (.lit (.int τ_int)) Ω_r')
     (hsigned : τ_int.signed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.unOp .neg op) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -553,24 +553,24 @@ theorem rvIntNeg_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     unary_lit_framed hinj hf hcs hty ho hinv hvars
   obtain ⟨n, rfl⟩ := literal_int_of_type htype
   exact ⟨Ω', .lit none ⟨false, BC.Literal.neg τ_int n⟩, .intNeg rfl he hraw hsigned rfl,
-    replace_literal_invariant hi, hb, toBCWithSymbols_opaque_lit _ ν, hout,
+    replace_literal_invariant hi, hb, toBCWithSymbolicIds_opaque_lit _ ν, hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvIntCast_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op : BC.Operand} {τ_int τ'_int : BC.IntTy} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op (.lit (.int τ'_int)) Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op (.lit (.int τ'_int)) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.cast op τ_int) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -578,24 +578,24 @@ theorem rvIntCast_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     unary_lit_framed hinj hf hcs hty ho hinv hvars
   obtain ⟨n, rfl⟩ := literal_int_of_type htype
   exact ⟨Ω', .lit none ⟨false, BC.Literal.cast τ_int τ'_int n⟩, .intCast rfl he hraw rfl,
-    replace_literal_invariant hi, hb, toBCWithSymbols_opaque_lit _ ν, hout,
+    replace_literal_invariant hi, hb, toBCWithSymbolicIds_opaque_lit _ ν, hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvBoolCast_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op : BC.Operand} {τ_int : BC.IntTy} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op (.lit .bool) Ω_r')
+    (ho : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op (.lit .bool) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.cast op τ_int) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -603,25 +603,25 @@ theorem rvBoolCast_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     unary_lit_framed hinj hf hcs hty ho hinv hvars
   obtain ⟨b, rfl⟩ := literal_bool_of_type htype
   exact ⟨Ω', .lit none ⟨false, BC.Literal.castBool τ_int b⟩, .boolCast rfl he hraw rfl,
-    replace_literal_invariant hi, hb, by rw [toBCWithSymbols_opaque_lit, castBool_ty], hout,
+    replace_literal_invariant hi, hb, by rw [toBCWithSymbolicIds_opaque_lit, castBool_ty], hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvBinOpBit_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {«⊙_bit» : BC.BitOp} {τ_int : BC.IntTy} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit (.int τ_int)) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit (.int τ_int)) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.bit «⊙_bit») op₁ op₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -631,25 +631,25 @@ theorem rvBinOpBit_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨m, rfl⟩ := literal_int_of_type hty₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.bit «⊙_bit» τ_int n m⟩,
     .binOpBit rfl he₁ hraw₁ he₂ hraw₂ rfl,
-    replace_literal_invariant hi, hb, by rw [toBCWithSymbols_opaque_lit, bit_ty], hout,
+    replace_literal_invariant hi, hb, by rw [toBCWithSymbolicIds_opaque_lit, bit_ty], hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvBinOpBoolBit_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {«⊙_bit» : BC.BitOp} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit .bool) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit .bool) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit .bool) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.bit «⊙_bit») op₁ op₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit .bool ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit .bool ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -659,26 +659,26 @@ theorem rvBinOpBoolBit_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨b', rfl⟩ := literal_bool_of_type hty₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.bitBool «⊙_bit» b b'⟩,
     .binOpBoolBit rfl he₁ hraw₁ he₂ hraw₂ rfl,
-    replace_literal_invariant hi, hb, toBCWithSymbols_opaque_lit _ ν, hout,
+    replace_literal_invariant hi, hb, toBCWithSymbolicIds_opaque_lit _ ν, hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
 theorem rvBinOpShift_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolicId → SymbolicId}
     {op₁ op₂ : BC.Operand} {«⊙_shift» : BC.ShiftOp} {τ_int τ'_int : BC.IntTy}
     {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbols ν) op₁ (.lit (.int τ_int)) Ω_r₁)
+    (ho₁ : BC.EvalOp D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) op₁ (.lit (.int τ_int)) Ω_r₁)
     (ho₂ : BC.EvalOp D Δ.toBC Γ Ω_r₁ op₂ (.lit (.int τ'_int)) Ω_r')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω (.binOp (.shift «⊙_shift») op₁ op₂) v Ω' ∧
       Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols ν = Ω_r' ∧ v.toBCWithSymbols ν = .lit (.int τ_int) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = .lit (.int τ_int) ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -688,7 +688,7 @@ theorem rvBinOpShift_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨m, rfl⟩ := literal_int_of_type hty₂
   exact ⟨Ω₂, .lit none ⟨false, BC.Literal.shift «⊙_shift» τ_int n τ'_int m⟩,
     .binOpShift rfl he₁ hraw₁ he₂ hraw₂ rfl,
-    replace_literal_invariant hi, hb, by rw [toBCWithSymbols_opaque_lit, shift_ty], hout,
+    replace_literal_invariant hi, hb, by rw [toBCWithSymbolicIds_opaque_lit, shift_ty], hout,
     consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
       (tail_var_frozen hv)⟩
 
@@ -696,18 +696,18 @@ theorem rvBinOpShift_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 Borrowing uses actual no-var writes; arithmetic discards only literal heads;
 allocation retains the selected value inside its actual box. -/
 theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
-    (η : Equiv.Perm SymbolId)
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Ty} {Ω_r' : BC.Env}
+    (η : Equiv.Perm SymbolicId)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hbc : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbols η) rv τ Ω_r')
+    (hbc : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds η) rv τ Ω_r')
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBCWithSymbols η = Ω_r' ∧ v.toBCWithSymbols η = τ ∧
+      Ω'.toBCWithSymbolicIds η = Ω_r' ∧ v.toBCWithSymbolicIds η = τ ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω')) ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
@@ -721,12 +721,13 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.varFrozen
   have hbc₀ := hbc
   cases hbc with
-  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+  | resBorrow hrv hacc hα hab hpc hpf halp half hwr hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvResBorrow_sim_of_permutation η hinv hacc hα hβ hab hpc hpf halp half hwr
+        rvResBorrow_sim_of_permutation η hinv hacc hα (BC.LftLe.live hab hα) hab hpc hpf halp
+          half hwr
       obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout, hv,
@@ -755,33 +756,31 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl rfl) hal_c hwr
+        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl) hal_c hwr
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
           (fun _ h => by cases h)⟩⟩
-  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hal_c hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
-      subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
+        rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj .refl hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
           (fun _ h => by cases h)⟩⟩
-  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ hΩ =>
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hal_c hτ =>
       refine Or.inl ?_
       subst hrv
       subst hτ
-      subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj (.refl rfl) hal_c
+        rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj .refl hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
@@ -953,7 +952,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | binOpAbort he' => cases he'
 
 theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Ty} {Ω_r' : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
@@ -969,8 +968,8 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω' ∧
         Env.HeldPinned2 Γ [v] Ω') ∨
       EvalRvAbort D Δ Γ Ω rv := by
-  simpa only [Equiv.coe_refl, Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
-    rvalue_sim_framed_of_permutation (Equiv.refl SymbolId) hf hcs hty
-      (by simpa only [Equiv.coe_refl, Env.toBCWithSymbols_id] using hbc) hsym hinv hvars
+  simpa only [Equiv.coe_refl, Env.toBCWithSymbolicIds_id, Value.toBCWithSymbolicIds_id] using
+    rvalue_sim_framed_of_permutation (Equiv.refl SymbolicId) hf hcs hty
+      (by simpa only [Equiv.coe_refl, Env.toBCWithSymbolicIds_id] using hbc) hsym hinv hvars
 
 end BorrowCheck.LLBCA.Call

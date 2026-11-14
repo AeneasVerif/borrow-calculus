@@ -12,23 +12,23 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hcl : BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) (Γ.kill Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (htransform : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
+      (Γ.kill Alpha) Ω Ω'
       changed binder source target)
     {π π_out ρ : Path} {v out : Value}
     {P : Projs} {capa : Capa}
-    (hpe : PlaceEval (Γ.killSet Alpha) Ω
+    (hpe : PlaceEval (Γ.kill Alpha) Ω
       π v P capa out π_out)
     (hroot : EnvRead Ω ρ v)
     (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
     (pre' : Path) :
     ∃ out' π',
-      PlaceEval (Γ.killSet Alpha) Ω'
+      PlaceEval (Γ.kill Alpha) Ω'
         pre' v P capa out' π' ∧
-      Value.PlaceKept D Δ (Γ.killSet Alpha) out out' := by
+      Value.PlaceKept D Δ (Γ.kill Alpha) out out' := by
   induction hpe generalizing ρ pre' with
   | ifThenElse hv hi ih =>
       subst hv
@@ -108,10 +108,10 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       injection hloanValue
       subst_vars
       have hα₀Live :
-          BC.LftLive (Γ.killSet Alpha) α₀ :=
+          BC.LftLive (Γ.kill Alpha) α₀ :=
         hnosb hroot
       have husable :
-          UsableSharedLifetime (Γ.killSet Alpha) β₀ :=
+          UsableSharedLifetime (Γ.kill Alpha) β₀ :=
         ⟨α₀, hα₀Live, hα₀β₀⟩
       obtain ⟨π_l', vis_l', γ, v_l', hloan',
           hposLoan, hbranchesLoan, hβγ,
@@ -180,6 +180,22 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.bot])
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hview⟩
+  | enterDeadMutBorrow hv hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.bot])
+      exact ⟨out', π',
+        .enterDeadMutBorrow rfl hpe', hview⟩
+  | enterDeadShrBorrow hv hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.bot])
+      exact ⟨out', π',
+        .enterDeadShrBorrow rfl hpe', hview⟩
   | fieldTuple hv hlookup hP hinner ih =>
       rename_i innerPre innerOut root component output vs index
         projs rest capa'
@@ -207,31 +223,31 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
+      (Γ.kill Alpha) Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hcl : BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha))
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) (Γ.kill Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha)) :
     ∀ {π_b' : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α' : Option Lifetime} {τ' : BC.Value},
+      {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α' : Option Lifetime} {τ' : BC.Ty},
       EnvRead Ω' π_b'
         (.shrBorrow ℓ α₀ τ₀ α' τ') →
       ∃ (π_l' : Path) (vis' : Bool) (β' : Option Lifetime)
         (v_l' : Value),
         EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
-        BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
-        SharedSubtypeVT D Δ (Γ.killSet Alpha) v_l' τ₀ := by
+        BC.LftLe (Γ.kill Alpha) (some α₀) β' ∧
+        SharedSubtypeVT D Δ (Γ.kill Alpha) v_l' τ₀ := by
   intro π_b' ℓ α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
   obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, hshared⟩ :=
     hwf.sbToSl_le hcl hborrow
   have hα₀Live :
-      BC.LftLive (Γ.killSet Alpha) α₀ :=
+      BC.LftLive (Γ.kill Alpha) α₀ :=
     hnosb hborrow
   have husable :
-      UsableSharedLifetime (Γ.killSet Alpha) β :=
+      UsableSharedLifetime (Γ.kill Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
   obtain ⟨π_l', vis_l', γ, v_l', hloan', -, -, hβγ, hloanView, -⟩ :=
     h.sharedLoanTarget hloan husable
@@ -248,18 +264,18 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
-      (Γ.killSet Alpha) Ω Ω'
+      (Γ.kill Alpha) Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
       ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀))
-    (hcl : Env.hctx (Γ.killSet Alpha) Ω = Γ.killSet Alpha)
-    (hcl' : Env.hctx (Γ.killSet Alpha) Ω' = Γ.killSet Alpha) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := by
-  have hle : BC.Ctx.Le (Env.hctx (Γ.killSet Alpha) Ω) (Γ.killSet Alpha) := by
+    (hcl : Env.hctx (Γ.kill Alpha) Ω = Γ.kill Alpha)
+    (hcl' : Env.hctx (Γ.kill Alpha) Ω' = Γ.kill Alpha) :
+    Env.WellFormed D Δ (Γ.kill Alpha) Ω' true := by
+  have hle : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) (Γ.kill Alpha) := by
     rw [hcl]
     exact BC.Ctx.Le.refl _
   refine {

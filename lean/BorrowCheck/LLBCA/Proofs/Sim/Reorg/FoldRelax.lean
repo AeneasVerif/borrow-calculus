@@ -33,7 +33,7 @@ namespace BorrowCheck.LLBCA
     `θ₀ ⊑ T<αs', τs'>` by transitivity. -/
 theorem Subtype.relaxFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), BC.LftComp Γ (T_d.lftVariance i) αs[i] (αs'[i]'(hlenα ▸ hi)))
@@ -52,8 +52,8 @@ theorem Subtype.relaxFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
   obtain ⟨hαlen, hθ, hθwf, hsh⟩ := hhdr αs θ₀ rfl
   have hH : BC.Subtype D Δ.toBC Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
-    .adt rfl rfl hT hlenα hα hlenτ hτ
-  have hshape : τs.map BC.Value.shape = τs'.map BC.Value.shape := by
+    .adt rfl rfl hT hlenα hlenτ hα hτ
+  have hshape : τs.map BC.Ty.shape = τs'.map BC.Ty.shape := by
     refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
     simp only [List.getElem_map]
     exact (hτ j (by simpa using hj)).toShape
@@ -61,20 +61,20 @@ theorem Subtype.relaxFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
     ⟨hD, hτs.symm, hτs.symm.trans hlenτ, fun v hv => (hτwf v hv).toL,
       fun v hv => (hτ'wf v hv).toL, hshape, fun v hv => (hτwf v hv).closed,
       fun v hv => (hτ'wf v hv).closed⟩
-  have hfs := BC.TypeDecl.fieldTypes_subtype (Α := Α) (γs := ηs.map some) (n := n)
+  have hfs := BC.TypeDecl.fieldTypesExists_subtype (Α := Α) (γs := ηs.map some) (n := n)
     (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT) (hD.wfCall hT) hok hlenα hα
     hlenτ hτ hτwf hτ'wf
-  have hlenF : (T_d.fieldTypes n αs' τs' (ηs.map some)).length =
-      (T_d.fieldTypes n αs τs (ηs.map some)).length := by
-    simp only [BC.TypeDecl.fieldTypes, List.length_map]
-  have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length),
-      CompatType D vs[k] (T_d.fieldTypes n αs' τs' (ηs.map some))[k] ∧
-      HasType D Δ (Γ.kill none) Α vs[k] (T_d.fieldTypes n αs' τs' (ηs.map some))[k] := by
+  have hlenF : (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length =
+      (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
+    simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map]
+  have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
+      CompatType D vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] ∧
+      HasType D Δ (Γ.killOpt none) Α vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] := by
     intro k hk hk'
-    have hk₀ : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlenF ▸ hk'
+    have hk₀ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlenF ▸ hk'
     have hsub := hfs k hk₀
     refine ⟨.trans (hcompat k hk hk₀) (BC.Subtype.toCompat hD hsub
-      (BC.TypeDecl.fieldTypes_wellFormed_of_args hD hT hτs.symm hτwf k hk₀)), ?_⟩
+      (BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hT hτs.symm hτwf k hk₀)), ?_⟩
     exact BC.Subtype.trans (hty trivial k hk hk₀) hsub
   have hwf' : (Value.adt T n false (some (αs', θ₀)) τs' vs ηs none φ).WellFormed D Δ Γ Α ad := by
     refine ⟨T_d, hT, by simp, fun a t h => ?_, hlenτ.symm.trans hτs, hn, hc1, hc2, ?_, ?_, ?_, hvs,
@@ -89,7 +89,12 @@ theorem Subtype.relaxFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
     (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
     rfl (fun j _ => .refl rfl)
     (fun _ => ⟨T_d, αs', θ₀, rfl, by simp, hT, hlenα ▸ hαlen, hn, (hc2 rfl).1,
-      fun τf hτf j hj hj' => by subst hτf; exact (hnew j hj hj').2⟩)
+      fun τf hτf j hj hj' => by
+        subst hτf
+        have h := (hnew j hj (by
+          rw [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.length_types]; exact hj')).2
+        simpa only [HasType, BC.TypeDecl.fieldTypesExists, List.getElem_map,
+          BC.Constructor.getElem_types] using h⟩)
   cases h
   cases h'
   refine ⟨rfl, ?_⟩
@@ -102,17 +107,17 @@ theorem Subtype.relaxFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
     `BC.SubtypeTF.adtStructAdt`). -/
 theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hlenα : αs.length = αs'.length) (hlenτ : τs.length = τs'.length)
     (hcτ : ∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj)))
     (hτ'wf : ∀ v ∈ τs', v.WellFormed D Δ.toBC)
     (hH : BC.Subtype D Δ.toBC Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
-    (hfs : ∀ k (hk : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-      BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypes n αs τs (ηs.map some))[k]
-        ((T_d.fieldTypes n αs' τs' (ηs.map some))[k]'(by
-          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)))
+    (hfs : ∀ k (hk : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+        ((T_d.fieldTypesExists n αs' τs' (ηs.map some))[k]'(by
+          simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hk)))
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).WellFormed D Δ Γ Α ad) :
     (∀ Λ, Subtype D Δ Γ Α Λ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
       (.adt T n false (some (αs', θ₀)) τs' vs ηs none φ)) ∧
@@ -121,17 +126,17 @@ theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
   cases hT.unique hT'
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hcompat hty
   obtain ⟨hαlen, hθ, hθwf, hsh⟩ := hhdr αs θ₀ rfl
-  have hlenF : (T_d.fieldTypes n αs' τs' (ηs.map some)).length =
-      (T_d.fieldTypes n αs τs (ηs.map some)).length := by
-    simp only [BC.TypeDecl.fieldTypes, List.length_map]
-  have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length),
-      CompatType D vs[k] (T_d.fieldTypes n αs' τs' (ηs.map some))[k] ∧
-      HasType D Δ (Γ.kill none) Α vs[k] (T_d.fieldTypes n αs' τs' (ηs.map some))[k] := by
+  have hlenF : (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length =
+      (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
+    simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map]
+  have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
+      CompatType D vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] ∧
+      HasType D Δ (Γ.killOpt none) Α vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] := by
     intro k hk hk'
-    have hk₀ : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlenF ▸ hk'
+    have hk₀ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlenF ▸ hk'
     have hsub := hfs k hk₀
     refine ⟨.trans (hcompat k hk hk₀) (BC.Subtype.toCompat hD hsub
-      (BC.TypeDecl.fieldTypes_wellFormed_of_args hD hT hτs.symm hτwf k hk₀)), ?_⟩
+      (BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hT hτs.symm hτwf k hk₀)), ?_⟩
     exact BC.Subtype.trans (hty trivial k hk hk₀) hsub
   have hwf' : (Value.adt T n false (some (αs', θ₀)) τs' vs ηs none φ).WellFormed D Δ Γ Α ad := by
     refine ⟨T_d, hT, by simp, fun a t h => ?_, hlenτ.symm.trans hτs, hn, hc1, hc2, ?_, ?_, ?_, hvs,
@@ -146,7 +151,12 @@ theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
     (fun _ _ _ _ h h' => ?_) (fun _ => ⟨rfl, rfl⟩) (by simp) (by simp) (fun h => absurd rfl h)
     rfl (fun j _ => .refl rfl)
     (fun _ => ⟨T_d, αs', θ₀, rfl, by simp, hT, hlenα ▸ hαlen, hn, (hc2 rfl).1,
-      fun τf hτf j hj hj' => by subst hτf; exact (hnew j hj hj').2⟩)
+      fun τf hτf j hj hj' => by
+        subst hτf
+        have h := (hnew j hj (by
+          rw [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.length_types]; exact hj')).2
+        simpa only [HasType, BC.TypeDecl.fieldTypesExists, List.getElem_map,
+          BC.Constructor.getElem_types] using h⟩)
   cases h
   cases h'
   refine ⟨rfl, ?_⟩
@@ -157,7 +167,7 @@ theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
     (header subtyping and field-wise subtyping of the field types). -/
 def Env.RelaxHeaderData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
     (T : String) (T_d : BC.TypeDecl) (n : Nat) (αs αs' : List (Option Lifetime))
-    (τs τs' : List BC.Value) (ηs : List Lifetime) : Prop :=
+    (τs τs' : List BC.Ty) (ηs : List Lifetime) : Prop :=
   (∃ (hlen : αs.length = αs'.length) (hlenτ : τs.length = τs'.length),
     (∀ j (hj : j < αs.length), BC.LftComp Γ (T_d.lftVariance j) αs[j] (αs'[j]'(hlen ▸ hj))) ∧
     (∀ j (hj : j < τs.length), BC.SubtypeMV D Δ.toBC Γ (T_d.adtMode j .regular)
@@ -169,15 +179,15 @@ def Env.RelaxHeaderData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : 
     (∀ v ∈ τs', v.WellFormed D Δ.toBC) ∧
     BC.Subtype D Δ.toBC Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-      BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypes n αs τs (ηs.map some))[k]
-        ((T_d.fieldTypes n αs' τs' (ηs.map some))[k]'(by
-          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)))
+    ∀ k (hk : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+        ((T_d.fieldTypesExists n αs' τs' (ηs.map some))[k]'(by
+          simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hk)))
 
 /-- P-RELAX's leaf from its header data. -/
 theorem Subtype.relaxFoldedHeaderData {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Value} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ₀ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hd : Env.RelaxHeaderData D Δ Γ Α T T_d n αs αs' τs τs' ηs)
     (hwf : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).WellFormed D Δ Γ Α ad) :
@@ -191,7 +201,7 @@ theorem Subtype.relaxFoldedHeaderData {D : BC.DeclCtx} (hD : D.WellFormed) {Δ :
 /-- The walk of a header rewrite: the ADT node is crossed (no hard initial lifetime, same
     children), its fields are kept. -/
 theorem Value.walkTree_relaxHeader (T : String) (n : Nat) (cons : Bool)
-    (h h' : Option (List (Option Lifetime) × BC.Value)) (τs τs' : List BC.Value) (vs : List Value)
+    (h h' : Option (List (Option Lifetime) × BC.Ty)) (τs τs' : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) :
     Nonempty {t : Value.WalkTree (.adt T n cons h τs vs ηs ζ φ) (.adt T n cons h' τs' vs ηs ζ φ) //
       t.SpineGood []} := by
@@ -227,10 +237,10 @@ theorem Value.walkTree_relaxHeader (T : String) (n : Nat) (cons : Bool)
 def Env.RelaxStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
     (P : PathElems) (T₁ : String) (n₁ : Nat) (αs₁ αs'₁ : List (Option Lifetime))
-    (θ₁ : BC.Value) (τs₁ τs'₁ : List BC.Value) (vs₁ : List Value) (ηs₁ : List Lifetime)
+    (θ₁ : BC.Ty) (τs₁ τs'₁ : List BC.Ty) (vs₁ : List Value) (ηs₁ : List Lifetime)
     (φ₁ : Bool) (T_d₁ : BC.TypeDecl) (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
@@ -244,16 +254,16 @@ def Env.RelaxStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     Env.RelaxHeaderData D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) T₁ T_d₁ n₁
       αs₁ αs'₁ τs₁ τs'₁ ηs₁ ∧
-    (∀ a ∈ αs'₁, BC.LftLiveOpt (Env.hctx Γ Ω) a) ∧
-    (∀ v ∈ τs'₁, BC.Value.AllValidLifetimes (Env.hctx Γ Ω) v) ∧
+    (∀ a ∈ αs'₁, BC.LftValid (Env.hctx Γ Ω) a) ∧
+    (∀ v ∈ τs'₁, BC.Ty.ValidLifetimes (Env.hctx Γ Ω) v) ∧
     (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
       vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
 /-- **P-RELAX is a leaf rewrite**, hence (`Env.LeafStepAtDepthF.reorg`,
@@ -285,10 +295,10 @@ theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 def Env.DemoteStepAtDepthFG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Value)
-    (v_c : Value) (vis : Bool) (τ_f : BC.Value) (τs_f : List BC.Value) (f' : Value),
+    (P : PathElems) (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Ty)
+    (v_c : Value) (vis : Bool) (τ_f : BC.Ty) (τs_f : List BC.Ty) (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
@@ -310,9 +320,9 @@ def Env.DemoteStepAtDepthFG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i
     (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
       vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).kill ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypes n αs τs (ηs.map some))[k]) ∧
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
 /-- w3's P-DEMOTE (unguarded P37) is a guarded one. -/
@@ -340,7 +350,7 @@ theorem Env.DemoteStepAtDepthFG.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         cases hcr
         exact .inr ⟨[], rfl⟩⟩⟩, hP37, hre, rfl⟩
   · obtain ⟨h1, -, h3, h4, h5, h6, h7, h8⟩ := hv
-    exact ⟨h1, by simp [BC.LftLiveOpt], h3, h4, h5, h6, h7, h8⟩
+    exact ⟨h1, by simp, h3, h4, h5, h6, h7, h8⟩
   · simp only [Value.resFalseLoans, Bool.false_eq_true, ↓reduceIte, List.nil_append,
       List.singleton_append, List.mem_cons] at hx ⊢
     exact .inr hx

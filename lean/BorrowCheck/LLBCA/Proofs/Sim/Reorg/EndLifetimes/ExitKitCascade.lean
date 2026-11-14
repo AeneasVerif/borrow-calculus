@@ -23,15 +23,15 @@ namespace BorrowCheck.LLBCA
     lifetime changes, an ADT value whose header changes, an activated reserved loan whose future
     type changes, or a reserved loan with a current demoted. -/
 def Value.HeaderChange (old new : Value) : Prop :=
-  (∃ (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+  (∃ (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ new = .mutBorrow ℓ α₀ β τ_p_0 τ_p w) ∨
-    (∃ (T : String) (n : Nat) (cons : Bool) (h h' : Option AdtHeader) (τs : List BC.Value)
+    (∃ (T : String) (n : Nat) (cons : Bool) (h h' : Option AdtHeader) (τs : List BC.Ty)
       (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       old = .adt T n cons h τs vs ηs ζ φ ∧ new = .adt T n cons h' τs vs ηs ζ φ) ∨
-    (∃ (a β : Option Lifetime) (τ_p τ_c τ_f τ'_f : BC.Value) (c : Value),
+    (∃ (a β : Option Lifetime) (τ_p τ_c τ_f τ'_f : BC.Ty) (c : Value),
       old = .activatedResLoan a τ_p τ_c β τ_f c ∧ new = .activatedResLoan a τ_p τ_c β τ'_f c) ∨
-    ∃ (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Value) (v_c : Value)
-      (vis : Bool) (τ_f : BC.Value) (τs : List BC.Value),
+    ∃ (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Ty) (v_c : Value)
+      (vis : Bool) (τ_f : BC.Ty) (τs : List BC.Ty),
       old = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs ∧
         new = .resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs
 
@@ -77,7 +77,7 @@ theorem Value.HeaderChange.sameFold {old new : Value} (hc : old.HeaderChange new
 def Value.LowerChange (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) (old new : Value) : Prop :=
   ∀ T n αs' θ₀ τs vs ηs φ, new = .adt T n false (some (αs', θ₀)) τs vs ηs none φ →
     ∃ αs, old = .adt T n false (some (αs, θ₀)) τs vs ηs none φ ∧
-      (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D Δ.toBC ∧
+      (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormed D Δ.toBC ∧
       ∃ hlen : αs.length = αs'.length,
         ∀ i (hi : i < αs.length), BC.LftEq Θ αs[i] (αs'[i]'(hlen ▸ hi))
 
@@ -99,7 +99,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           EnvRead Ω' ρ' v' → ∃ v, EnvRead Ω ρ' v ∧ v.toBC = v'.toBC) ∧
         Value.LowerChange D Δ (Env.hctx Γ Ω) old new := by
   have key : ∀ {i : Nat} {x : String} {root out : Value} {Q P : PathElems} {T : String}
-      {n : Nat} {hd : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+      {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
       {old new f' : Value}, Ω.bindings[i]? = some (.named x, root) →
       Read root Q (.adt T n false hd τs vs ηs ζ φ) →
@@ -134,9 +134,9 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     refine ⟨αs₁, rfl, map_ofOpt_eq_flatMap αs₁ ▸ hbc, hlen₁, fun j hj => ?_⟩
     rcases hcomp j hj with h | ⟨hd, h⟩
     · rw [h]
-      exact ⟨.refl rfl, .refl rfl⟩
+      exact ⟨.reflOld rfl, .reflOld rfl⟩
     · rw [h]
-      exact ⟨.deadLe hd, .deadLe .empty⟩
+      exact ⟨.deadLe hd, .deadLe (.emptyDead rfl)⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
       f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, hΩ⟩ := hN
     exact key hk hget hrK hwK hrc hwP (.inl ⟨_, _, _, _, _, _, _, rfl, rfl⟩) hΩ

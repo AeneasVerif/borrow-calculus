@@ -19,11 +19,11 @@ inductive DirectShrEnvEnd
     (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   | kill : ∀ {π : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α : Option Lifetime} {τ : BC.Value},
+      {α₀ : Lifetime} {τ₀ : BC.Ty}
+      {α : Option Lifetime} {τ : BC.Ty},
       EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftDead Γ (some α₀) →
-      EnvWrite Ω π (.deadShrBorrow none τ₀ τ) Ω' →
+      EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω' →
       DirectShrEnvEnd Γ Ω Ω'
 
 def ShrEnvEnd (Γ : BC.LftCtx)
@@ -106,7 +106,7 @@ private theorem ShrValueEnd.mutBorrow
     {Γ : BC.LftCtx}
     {source target : Value} (h : ShrValueEnd Γ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-    (τ_p_0 τ_p : BC.Value) :
+    (τ_p_0 τ_p : BC.Ty) :
     ShrValueEnd Γ
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p source)
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) :=
@@ -117,7 +117,7 @@ private theorem ShrValueEnd.mutBorrow
 private theorem ShrValueEnd.cyclicMutBorrow
     {Γ : BC.LftCtx}
     {source target : Value} (h : ShrValueEnd Γ source target)
-    (ℓ : LoanId) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) :
+    (ℓ : LoanId) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) :
     ShrValueEnd Γ
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c source)
       (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target) :=
@@ -128,7 +128,7 @@ private theorem ShrValueEnd.cyclicMutBorrow
 private theorem ShrValueEnd.virtualMutLoan
     {Γ : BC.LftCtx}
     {source target : Value} (h : ShrValueEnd Γ source target)
-    (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
+    (α₀ α : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty) :
     ShrValueEnd Γ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.virtualMutLoan α₀ α target τ_f τs) :=
@@ -159,12 +159,33 @@ private theorem ShrValueEnd.shrLoan
 private theorem ShrValueEnd.bot
     {Γ : BC.LftCtx}
     {source target : Value} (h : ShrValueEnd Γ source target)
-    (τ : BC.Value) :
+    (τ : BC.Ty) :
     ShrValueEnd Γ
       (.bot (some source) τ) (.bot (some target) τ) :=
   h.wrap (fun v => .bot (some v) τ)
     (fun hread => .bot rfl rfl hread)
     (fun hwrite => .bot rfl rfl rfl hwrite)
+
+private theorem ShrValueEnd.deadMutBorrow
+    {Γ : BC.LftCtx}
+    {source target : Value} (h : ShrValueEnd Γ source target)
+    (α : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Ty) :
+    ShrValueEnd Γ
+      (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some source))
+      (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some target)) :=
+  h.wrap (fun v => .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v))
+    (fun hread => .deadMutBorrow rfl rfl hread)
+    (fun hwrite => .deadMutBorrow rfl rfl rfl hwrite)
+
+private theorem ShrValueEnd.deadShrBorrow
+    {Γ : BC.LftCtx}
+    {source target : Value} (h : ShrValueEnd Γ source target)
+    (α : Option Lifetime) (τ₀ τ : BC.Ty) :
+    ShrValueEnd Γ
+      (.deadShrBorrow α τ₀ τ (some source)) (.deadShrBorrow α τ₀ τ (some target)) :=
+  h.wrap (fun v => .deadShrBorrow α τ₀ τ (some v))
+    (fun hread => .deadShrBorrow rfl rfl hread)
+    (fun hwrite => .deadShrBorrow rfl rfl rfl hwrite)
 
 private theorem ShrValueEnd.tuple
     {Γ : BC.LftCtx}
@@ -197,7 +218,7 @@ private theorem ShrValueEnd.tuple
 private theorem ShrValueEnd.adt
     {Γ : BC.LftCtx}
     {source target : Value} {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty}
     {υs : List Value} {i : Nat}
     (h : ShrValueEnd Γ source target)
     (hlookup : υs[i]? = some source) :
@@ -292,7 +313,7 @@ private theorem ShrValueEnd.tuple_map_aux
 private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx}
     (f : Value → Value) {T : String} {n? : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Value} :
+    {αs : Option AdtHeader} {τs : List BC.Ty} :
     ∀ (pre values : List Value) {ηs ζ φ},
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ values[i] (f values[i])) →
@@ -370,7 +391,13 @@ private theorem Value.endHardShrBorrows_steps
         exact (ih (sizeOf current) (by
           simp at hsize ⊢
           omega) current rfl).mutBorrow ℓ α₀ α τ_p_0 τ_p
-    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact .refl
+    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c inner =>
+        cases inner with
+        | none => exact .refl
+        | some inner =>
+            exact (ih (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) inner rfl).deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c
     | virtualMutLoan α₀ α inner τ_f τs =>
         exact (ih (sizeOf inner) (by
           simp at hsize ⊢
@@ -387,7 +414,7 @@ private theorem Value.endHardShrBorrows_steps
         by_cases! hmem : ¬ BC.LftLive Ξ α₀
         · have hstep : DirectShrValueEnd Γ
               (.shrBorrow ℓ α₀ τ₀ α τ)
-              (.deadShrBorrow none τ₀ τ) :=
+              (.deadShrBorrow none τ₀ τ none) :=
             .step (.base rfl rfl) (.base rfl rfl)
               (fun hread hwrite =>
                 .kill hread (hdead α₀ hmem) hwrite)
@@ -395,7 +422,13 @@ private theorem Value.endHardShrBorrows_steps
           exact Relation.ReflTransGen.single hstep
         · simp only [Value.endHardShrBorrows, hmem, not_true_eq_false, ↓reduceIte]
           exact .refl
-    | deadShrBorrow α τ₀ τ => exact .refl
+    | deadShrBorrow α τ₀ τ inner =>
+        cases inner with
+        | none => exact .refl
+        | some inner =>
+            exact (ih (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) inner rfl).deadShrBorrow α τ₀ τ
     | box inner =>
         exact (ih (sizeOf inner) (by
           simp at hsize ⊢

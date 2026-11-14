@@ -55,8 +55,16 @@ theorem Value.foldInfo_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
       cases o with
       | none => simp [Value.substLifetimes, Value.foldInfo]
       | some => simp [Value.substLifetimes, Value.foldInfo]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.substLifetimes, Value.foldInfo]
+      | some => simp [Value.substLifetimes, Value.foldInfo]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.substLifetimes, Value.foldInfo]
+      | some => simp [Value.substLifetimes, Value.foldInfo]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.substLifetimes, Value.foldInfo]
 
@@ -74,8 +82,16 @@ theorem Value.foldInfo_rename (ρ : Lifetime → Lifetime) (v : Value) :
       cases o with
       | none => simp [Value.rename, Value.foldInfo]
       | some => simp [Value.rename, Value.foldInfo]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.rename, Value.foldInfo]
+      | some => simp [Value.rename, Value.foldInfo]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.rename, Value.foldInfo]
+      | some => simp [Value.rename, Value.foldInfo]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.rename, Value.foldInfo]
 
@@ -129,8 +145,16 @@ theorem Value.pinBlocks_substLifetimes (σ : Lifetime → Lifetime) (H : Lifetim
       cases res with
       | false => simp [Value.PinBlocks, Value.substLifetimes]
       | true => simp [Value.PinBlocks, Value.substLifetimes]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.PinBlocks, Value.substLifetimes]
+      | some => simp [Value.PinBlocks, Value.substLifetimes]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.PinBlocks, Value.substLifetimes]
+      | some => simp [Value.PinBlocks, Value.substLifetimes]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
   | adt | fnPtr | ifThenElse => simp [Value.PinBlocks, Value.substLifetimes]
 
@@ -155,8 +179,16 @@ theorem Value.pinBlocks_rename (ρ : Lifetime → Lifetime) (H : Lifetime → Pr
           | none => simp [Value.PinBlocks, Value.rename]
           | some => simp [Value.PinBlocks, Value.rename]
       | false => simp [Value.PinBlocks, Value.rename]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.PinBlocks, Value.rename]
+      | some => simp [Value.PinBlocks, Value.rename]
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.PinBlocks, Value.rename]
+      | some => simp [Value.PinBlocks, Value.rename]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
   | fnPtr | ifThenElse => simp [Value.PinBlocks, Value.rename]
 
@@ -546,8 +578,8 @@ theorem Value.WellFormed.hctx_tight {D : BC.DeclCtx} {Δ : TyVarCtx} {σ : Lifet
   h.mono hD (Env.hctx_tight_le hc hcΓ) (Env.hctx_tight_frozen hc hcΓ)
     (fun _ α hd => by
       cases hd with
-      | empty => exact .empty
-      | mem hn => exact .mem fun hl => hn ((Env.hctx_tight_live hc hcΓ _).mp hl))
+      | emptyDead hdeq => cases hdeq; exact .emptyDead rfl
+      | dead hdeq hn => cases hdeq; exact .dead rfl fun hl => hn ((Env.hctx_tight_live hc hcΓ _).mp hl))
     (fun η _ hl => (Env.hctx_tight_live hc hcΓ η).mp hl)
 
 end BorrowCheck.LLBCA

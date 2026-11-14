@@ -57,7 +57,7 @@ private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
     lifetimes BC sees up to a renaming moving only lifetimes outside `F`, which is what a callee
     keeps of a named caller binding (`FrameTransportOn`). -/
 def NamedView (F : Finset Lifetime) (u u' : Value) : Prop :=
-  BC.Value.skel u'.toBC = BC.Value.skel u.toBC ∧
+  BC.Ty.skel u'.toBC = BC.Ty.skel u.toBC ∧
     ∃ ρ : Lifetime → Lifetime, MovesOutside F ρ ∧ u'.initLfts = u.initLfts.image ρ
 
 /-- A lifetime of `F` that is not an initial lifetime of `u` is not one of `u'`. -/
@@ -92,13 +92,13 @@ def OutcomeCallerFrame (F : Finset Lifetime) (Pv : Value → Prop) (Pb : Env →
     the call (`Env.hctx Γ Ω`) and valid in `Γ ∪ {hidden(Ω), ∅}`, with the instantiated output
     type of `f` as BC view under the symbol map `ν`. -/
 def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (ν : SymbolId → SymbolId) (f : String) (αs : List Lifetime) (τs : List BC.Value)
+    (ν : SymbolicId → SymbolicId) (f : String) (αs : List Lifetime) (τs : List BC.Ty)
     (v : Value) : Prop :=
   (∃ Ω : Env,
     v.WellFormed D Δ (Env.hctx Γ Ω) ∅ ∧ v.AllValidLifetimes (Γ.extend Ω.hidden [])) ∧
     ∀ f_d, D.HasFunDecl f f_d →
-      v.toBCWithSymbols ν =
-        BC.Value.substFunDecl f_d αs (τs.map (BC.Value.substSymbols ν)) f_d.output
+      v.toBCWithSymbolicIds ν =
+        BC.Ty.substFunDecl f_d αs (τs.map (BC.Ty.substSymbolicIds ν)) f_d.output
 
 private theorem forall₂_mem_right {A B : Type} {R : A → B → Prop} {xs : List A} {ys : List B}
     (h : List.Forall₂ R xs ys) {y : B} (hy : y ∈ ys) : ∃ x ∈ xs, R x y := by
@@ -260,7 +260,7 @@ private theorem EnvWrite.named_mem_vis {Ω Ω' : Env} {π : Path} {new : Value}
       exact ⟨u, hm, hu⟩
 
 /-- Writing a moved-out bottom keeps the validity of the erased view. -/
-private theorem ErasedValidTransport.write_bot {u u' : Value} {P : PathElems} {τ : BC.Value}
+private theorem ErasedValidTransport.write_bot {u u' : Value} {P : PathElems} {τ : BC.Ty}
     (hw : Write u P (.bot none τ) u') : ErasedValidTransport u u' := by
   intro Ξ hv
   exact Value.AllValidLifetimes.write hv hw.eraseHidden.eraseCyclicSets trivial
@@ -271,7 +271,7 @@ private theorem callerTransport_chain {Ωs : List Env} {n : Nat}
     CallerTransport Ωs[0] Ωs[n] := by
   induction n with
   | zero => exact CallerTransport.refl _
-  | succ k ih => exact CallerTransport.trans (ih (by omega) h) (h k hn)
+  | succ k ih => exact CallerTransport.trans (ih (by omega)) (h k hn)
 
 /-- Evaluating an operand only moves values out (writing `⊥`): the named
     bindings of the current frame keep the validity of their erased view. -/
@@ -298,7 +298,7 @@ theorem EvalOp.callerTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))
-  | cons _ _ _ _ _ _ henvs h0 hlast _ _ _ _ _ ih =>
+  | cons _ _ henvs h0 _ _ _ _ _ _ _ _ _ hlast ih =>
       subst h0 hlast
       exact callerTransport_chain (by omega)
         (fun i hi => CallerTransport.consAnonList (ih i (by omega)))
@@ -317,7 +317,7 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit | fnPtr | deadMutBorrow | deadShrBorrow => trivial
+      | lit | fnPtr => trivial
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           exact h
       | ifThenElse s b w τ_i_0 τ =>
@@ -386,6 +386,12 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
           | some w =>
               simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
               exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | deadMutBorrow α p₀ p c₀ c inner | deadShrBorrow α p₀ p inner =>
+          cases inner with
+          | none => trivial
+          | some w =>
+              simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn] at h ⊢
+              exact ih (sizeOf w) (by simp at hsize; omega) h rfl
 
 /-- Erasing the cyclic sets does not touch hard heads. -/
 theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
@@ -393,7 +399,7 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | lit | fnPtr | deadMutBorrow | deadShrBorrow => trivial
+      | lit | fnPtr => trivial
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           exact h
       | ifThenElse s b w τ_i_0 τ =>
@@ -455,6 +461,12 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
             simp only [Value.adt.sizeOf_spec] at hsize
             omega) hget rfl
       | bot inner τ =>
+          cases inner with
+          | none => trivial
+          | some w =>
+              simp only [Value.eraseCyclicSets, Value.NoHardPendingIn] at h ⊢
+              exact ih (sizeOf w) (by simp at hsize; omega) h rfl
+      | deadMutBorrow α p₀ p c₀ c inner | deadShrBorrow α p₀ p inner =>
           cases inner with
           | none => trivial
           | some w =>

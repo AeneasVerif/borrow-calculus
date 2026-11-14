@@ -59,8 +59,24 @@ theorem Value.cyclicSnapshot_spineFixed (bases : SnapTable) : ∀ (A : BC.LftSet
   | A, .mutLoan .. => by simpa only [Value.cyclicSnapshot] using Value.SpineFixed.refl _
   | A, .lit .. => by simpa only [Value.cyclicSnapshot] using Value.SpineFixed.refl _
   | A, .fnPtr .. => by simpa only [Value.cyclicSnapshot] using Value.SpineFixed.refl _
-  | A, .deadMutBorrow .. => by simpa only [Value.cyclicSnapshot] using Value.SpineFixed.refl _
-  | A, .deadShrBorrow .. => by simpa only [Value.cyclicSnapshot] using Value.SpineFixed.refl _
+  | A, .deadMutBorrow .. => .inert (fun e h => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at h)
+      (fun e h => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.cyclicSnapshot, Value.FoldedSpineAlong] at h)
+      (fun _ => by simp [Value.LoanHeadSF, Value.cyclicSnapshot])
+  | A, .deadShrBorrow .. => .inert (fun e h => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at h)
+      (fun e h => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.cyclicSnapshot, Value.FoldedSpineAlong] at h)
+      (fun _ => by simp [Value.LoanHeadSF, Value.cyclicSnapshot])
   | A, .shrBorrow .. => by
       simpa only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte] using
         Value.SpineFixed.refl _

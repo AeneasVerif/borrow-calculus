@@ -209,7 +209,7 @@ theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
           simp only [Subtype.anchorList_eq hsub]) p).mpr hp
   | initial hlook hr _ _ hw hc hroot =>
       refine Env.RevealCarry.of_root hlook hroot hW
-        fun F E j hl hk => hk.write_leaf hl hr hw (fun _ => .refl (by simp [Value.toBC]))
+        fun F E j hl hk => hk.write_leaf hl hr hw (fun _ => .reflOld (by simp [Value.toBC]))
           (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           fun _ ⟨a, ha, _⟩ => by simp [Value.hardInitLfts] at ha
   | current hlook hspine _ _ _ hw hc hroot =>

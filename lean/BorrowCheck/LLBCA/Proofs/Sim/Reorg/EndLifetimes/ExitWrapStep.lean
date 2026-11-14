@@ -32,17 +32,17 @@ namespace BorrowCheck.LLBCA
     callee's Unfold, R4(ii)); PIN-E (`Env.exitLiveWalk_arlCross_pinE`) takes the pin premise from
     the failure either way. -/
 def Env.WrapCrossHAtIn (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (v : Value) (P : PathElems)
-    (c : Value) (τ_b : BC.Value) (G : BC.LftCtx) (F : Finset Lifetime) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w w' : Value),
+    (c : Value) (τ_b : BC.Ty) (G : BC.LftCtx) (F : Finset Lifetime) : Prop :=
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
     P = P₁ ++ .deref :: P₂ → Read v P₁ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
     Write w P₂ (.bot (some c) τ_b) w' → (α₀ ∈ Ω.hidden ∨ α₀ ∉ F) →
     HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p
 
 /-- The widened crossing fact gives the hidden one. -/
 theorem Env.WrapCrossHAtIn.hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-    {P : PathElems} {c : Value} {τ_b : BC.Value} {G : BC.LftCtx} {F : Finset Lifetime}
+    {P : PathElems} {c : Value} {τ_b : BC.Ty} {G : BC.LftCtx} {F : Finset Lifetime}
     (h : Env.WrapCrossHAtIn D Δ Ω v P c τ_b G F) :
-    ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w w' : Value),
+    ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
       P = P₁ ++ .deref :: P₂ → Read v P₁ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ Ω.hidden →
       HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p :=
@@ -51,7 +51,7 @@ theorem Env.WrapCrossHAtIn.hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
 /-- The activated arm of `Env.ExitWrapStep`. -/
 abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value)
-      (τ_s : BC.Value) (P : PathElems) (n : Value) (τ_b : BC.Value),
+      (τ_s : BC.Ty) (P : PathElems) (n : Value) (τ_b : BC.Ty),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q u ∧ Write root Q (u.actSet c') out ∧
     u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
@@ -62,12 +62,12 @@ abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) false n ∧
-    CompatType D n τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
+    CompatType D n τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
     (∀ P' S y, P = P' ++ S → Read c P' y → c.ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (v : Value),
+      (τ_p_0 τ_p : BC.Ty) (v : Value),
       Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ n.NoVmlAlong R) ∧
     (Ω.curFrame.bindings.length ≤ i →
       Env.WrapCrossHAtIn D Δ Ω c P n τ_b (Env.hctx Γ.thaw Ω) Γ.frozen) ∧
@@ -77,9 +77,9 @@ abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
 abbrev Env.ExitWrapStepField (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
     Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-      (αs : List (Option Lifetime)) (θ₀ : BC.Value) (τs : List BC.Value) (vs : List Value)
+      (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-      (P : PathElems) (c : Value) (τ_b A : BC.Value) (f' : Value),
+      (P : PathElems) (c : Value) (τ_b A : BC.Ty) (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
     root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
@@ -87,22 +87,22 @@ abbrev Env.ExitWrapStepField (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
     vs[k].StructAlong P ∧ Read vs[k] P c ∧ Write vs[k] P (.bot (some c) τ_b) f' ∧
     (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length),
-        BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
           (.bot A) ∧
-        (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) ∧
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) ∧
     BC.Compat D A (.bot τ_b) ∧
     c.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c ∧
-    CompatType D c τ_b ∧ BC.Value.WellFormed D Δ.toBC τ_b ∧
+    CompatType D c τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     (vs[k].ForgetFreeAlong P → ∀ a ∈ c.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (v : Value),
+      (τ_p_0 τ_p : BC.Ty) (v : Value),
       Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ c.NoVmlAlong R) ∧
     (∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), P = P₁ ++ .deref :: P₂ →
+      (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
       ¬ Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) ∧
     Ω' = Ω.update i out
 
@@ -139,7 +139,7 @@ theorem Env.ExitWrapStep.toStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     the `⊥` are those of `old`). -/
 theorem Env.exitWrap_writeAt {Ω : Env} {i : Nat} {x : String} {root out : Value}
     {Q : PathElems} {K K' : Value} {e₀ : PathElem} {P : PathElems} {c old f' : Value}
-    {τ_b : BC.Value}
+    {τ_b : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q K) (hwK : Write root Q K' out) (hctK : K.IsContentContainer)
     (hctK' : K'.IsContentContainer) (he₀ : e₀ ≠ .var)
@@ -179,19 +179,60 @@ theorem Env.exitWrap_writeAt {Ω : Env} {i : Nat} {x : String} {root out : Value
         rw [hp]
         simp
 
-/-- A node holding a mutable borrow off a `⊥` is not a `⊥`. -/
+/-- Only a `⊥` or a dead borrow holding a value has a `⊥` child. -/
+theorem Value.childAt_bot_eq {v c : Value} (h : v.childAt .bot = some c) :
+    (∃ τ, v = .bot (some c) τ) ∨
+      (∃ α τ_p_0 τ_p τ_c_0 τ_c, v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some c)) ∨
+      (∃ α τ₀ τ, v = .deadShrBorrow α τ₀ τ (some c)) := by
+  cases v with
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.childAt] at h
+      | some d =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact .inl ⟨τ, rfl⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c o =>
+      cases o with
+      | none => simp [Value.childAt] at h
+      | some d =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact .inr (.inl ⟨α, τ_p_0, τ_p, τ_c_0, τ_c, rfl⟩)
+  | deadShrBorrow α τ₀ τ o =>
+      cases o with
+      | none => simp [Value.childAt] at h
+      | some d =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact .inr (.inr ⟨α, τ₀, τ, rfl⟩)
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.childAt] at h
+
+/-- A node holding a mutable borrow off a `⊥` has no `⊥` child (it is neither a `⊥` nor a dead
+    borrow holding a value). -/
 theorem Value.not_bot_of_read_mutBorrow {v : Value} {R : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hR : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hbR : PathElem.bot ∉ R) :
-    ∀ o τ, v ≠ .bot o τ := by
-  rintro o τ rfl
+    v.childAt .bot = none := by
   cases R with
-  | nil => cases Read.det hR (.base rfl rfl)
+  | nil =>
+      cases Read.det hR (.base rfl rfl)
+      simp [Value.childAt]
   | cons e R =>
       obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hR
       cases e with
-      | bot => exact hbR (by simp)
-      | _ => cases o with | _ => simp [Value.childAt] at hd
+      | bot => exact absurd (by simp) hbR
+      | var | deref | loan | cycle | field | ifThenElse =>
+          cases hv : v.childAt .bot with
+          | none => rfl
+          | some x =>
+              rcases Value.childAt_bot_eq hv with ⟨τ, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
+              · simp [Value.childAt] at hd
+              · simp [Value.childAt] at hd
+              · simp [Value.childAt] at hd
 
 /-- A position not strictly below a written one keeps its position facts (`Env.PosKept`). -/
 theorem Env.posKept_of_write {Ω Ω' : Env} {π : Path} {nv : Value} (hw : EnvWrite Ω π nv Ω')
@@ -202,27 +243,15 @@ theorem Env.posKept_of_write {Ω Ω' : Env} {π : Path} {nv : Value} (hw : EnvWr
     fun _ h => (hw.insideFoldedNotHiding_iff q hq).mp h,
     fun h => (hw.revealablePath_iff q hq).mp h⟩
 
-/-- Only a `⊥` has a `⊥` child. -/
-theorem Value.childAt_bot_eq {v c : Value} (h : v.childAt .bot = some c) :
-    ∃ τ, v = .bot (some c) τ := by
-  cases v with
-  | bot o τ =>
-      cases o with
-      | none => simp [Value.childAt] at h
-      | some d =>
-          simp only [Value.childAt, Option.some.injEq] at h
-          subst h
-          exact ⟨τ, rfl⟩
-  | _ => simp [Value.childAt] at h
 
 /-- **`frozen_kill_steps` (v2, hence v1) after a WRAP, with pins pending**: a borrow kept from the
     source sits at a position not below the written `⊥` (the wrapped node `c` is not a `⊥`, so the
     source reads nothing at a position below the `⊥`), which keeps its position facts
     (`Env.posKept_of_write`); the others are the fresh kill-steps (`Env.FksFresh`). -/
 theorem Env.FrozenKillStepsHeld2.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Value}
+    {Ω Ω' : Env} {π : Path} {c : Value} {τ_b : BC.Ty}
     (hf : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω) (hr : EnvRead Ω π c)
-    (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') (hcb : ∀ o τ, c ≠ .bot o τ)
+    (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') (hcb : c.childAt .bot = none)
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
     (hfr : Env.FksFresh D Δ Γ Ω Ω') : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
@@ -239,9 +268,26 @@ theorem Env.FrozenKillStepsHeld2.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   obtain ⟨x₀, hx₀, -⟩ := Read.cons_iff.mp hrd₀
   cases e with
   | bot =>
-      obtain ⟨τ, rfl⟩ := Value.childAt_bot_eq hx₀
-      exact hcb _ _ rfl
+      rw [hcb] at hx₀
+      cases hx₀
   | _ => simp [Value.childAt] at hx₁
+
+/-- **Residue (merge with `main`, TODO(merge-v?))**: a structural path of a value crossing no
+    mutable borrow of the value crosses none of its BC view, so no Dead-Right-only borrow
+    (`BC.SubtypeTF.DeadRightAlong`) lies along it. Verdict: TRUE — `DeadRightAlong` gives
+    `Ty.StructAt v.toBC Q₁ (&α mut …)` with `toBCS P = Q₁ ++ deref :: Q₂`; along the structural
+    path (boxes, tuples, mutable borrows) the node of `v` at the matching prefix `P₁` has that BC
+    image (`Read.structAt_toBC`, `StructAt.det`), and a box/tuple has no mutable-borrow image, so
+    it is a mutable borrow read at `P₁` with `P = P₁ ++ deref :: P₂`, against `hncr`. Owed: the
+    prefix transport of `PathElems.toBCS` along `StructAlong`. -/
+theorem Value.StructAlong.noDeadRightAlong_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {P : PathElems} {τ : BC.Ty}
+    (hP : v.StructAlong P)
+    (hncr : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
+      ¬ Read v P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    ¬ BC.SubtypeTF.DeadRightAlong D Δ Γ Α v.toBC τ (PathElems.toBCS P) := by
+  sorry
 
 /-- **The terminal WRAP keeps everything but `frozen_kill_steps`, and removes a mutable borrow**:
     the FKS-free part of `sim_inv` in any frame (the activated arm by the wrap's walk through the
@@ -259,10 +305,10 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → ∃ ρ', EnvRead Ω ρ' (.var name w)) ∧
       Ω'.openMbCount < Ω.openMbCount ∧
-      ∃ (π : Path) (x : String) (root c : Value) (τ_b : BC.Value) (Α : BC.LftSet),
+      ∃ (π : Path) (x : String) (root c : Value) (τ_b : BC.Ty) (Α : BC.LftSet),
         Ω.bindings[π.pos]? = some (.named x, root) ∧ EnvRead Ω π c ∧
           EnvWrite Ω π (.bot (some c) τ_b) Ω' ∧ Forgettable D Δ (Env.hctx Γ Ω) Α false c ∧
-          c.WellFormed D Δ (Env.hctx Γ Ω) Α ∧ (∀ o τ, c ≠ .bot o τ) ∧
+          c.WellFormed D Δ (Env.hctx Γ Ω) Α ∧ c.childAt .bot = none ∧
           ∀ ρ' v', Ω'.VisibleInBinding ρ' → (ρ' = π ∨ ∃ S : PathElems, S ≠ [] ∧ π = ρ' ++ S) →
             EnvRead Ω' ρ' v' → ∃ v, EnvRead Ω ρ' v ∧ v.toBC = v'.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -270,7 +316,7 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
       hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ, hrK,
-      hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, hP37, hmb, -, rfl⟩
+      hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, hP37, hmb, hncr, rfl⟩
   · -- the activated arm
     have hA : Env.ActWrapStep D Δ Γ i Ω (Ω.update i out) :=
       ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hwP,
@@ -324,8 +370,22 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.visAbove_of_barrier hget hrK (Value.actStored_headerBarrier hs c').1
         (Value.actStored_headerBarrier hs c').2 hwK hwAll⟩
   · -- the folded arm
-    obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outer hinv hk hget hQ hrK hwK hwfK
-      hP hrc hwP hbot hcA hcwf hforg hcomp hτb hP37
+    have hrt : ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+            vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] →
+          BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+            f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
+      intro T_d hT hk' htf
+      obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
+      rcases BC.Subtype.replace_botAt_or_deadRight hwf.declsWf htf
+          (((hwfK.foldedField hk).1.weak hwf.declsWf).toBCWF) hwfτ
+          (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct P hP hrc hwP) hst hcA with
+        h | hdr
+      · exact h
+      · exact absurd hdr (Value.StructAlong.noDeadRightAlong_residue hP hncr)
+    obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outerRt hinv hk hget hQ hrK hwK
+      hwfK hP hrc hwP hrt hcwf hforg hcomp hτb hP37
     have hh : (Ω.update i out).hidden = Ω.hidden := hf.hidden
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     have hPf : vs[k].FoldedSpineAlong P := Value.StructAlong.foldedSpine P hP

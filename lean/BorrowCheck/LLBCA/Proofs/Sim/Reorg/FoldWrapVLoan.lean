@@ -28,20 +28,20 @@ namespace BorrowCheck.BC
     head, nor the index bound): the target node `t` reached, `u`'s subtyping below it, and the
     rebuild for any replacement of `u`. -/
 def SubtypeTF.ArlFoundAny_fwv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
-    (σ τ : Value) (P : PathElems) (u : Value) : Prop :=
-  ∃ t Α', Value.ArlPathAt D τ P t ∧ SubtypeTF D Δ Γ Α' u t ∧
-    ∀ w σ', Value.ReplaceAt σ P u w σ' → SubtypeTF D Δ Γ Α' w t → SubtypeTF D Δ Γ Α σ' τ
+    (σ τ : Ty) (P : PathElems) (u : Ty) : Prop :=
+  ∃ t Α', Ty.ArlPathAt D τ P t ∧ SubtypeTF D Δ Γ Α' u t ∧
+    ∀ w σ', Ty.ReplaceAt σ P u w σ' → SubtypeTF D Δ Γ Α' w t → SubtypeTF D Δ Γ Α σ' τ
 
 /-- One step of the descent to any node (w3's `SubtypeTF.arlPath_step`, without the head and
     the index bound of the found node). -/
 theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ σ₀ u : Value} {e : PathElem} {P : PathElems} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
-    (h₁ : Value.StructAt σ [e] σ₀)
-    (hrep : ∀ P' u' w σ', Value.ReplaceAt σ (e :: P') u' w σ' →
-      ∃ σ₀', Value.ReplaceAt σ₀ P' u' w σ₀' ∧ Value.ReplaceAt σ [e] σ₀ σ₀' σ')
-    (ih : ∀ {Α : LftSet} {τ : Value}, SubtypeTF D Δ Γ Α σ₀ τ →
+    {σ σ₀ u : Ty} {e : PathElem} {P : PathElems} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
+    (h₁ : Ty.StructAt σ [e] σ₀)
+    (hrep : ∀ P' u' w σ', Ty.ReplaceAt σ (e :: P') u' w σ' →
+      ∃ σ₀', Ty.ReplaceAt σ₀ P' u' w σ₀' ∧ Ty.ReplaceAt σ [e] σ₀ σ₀' σ')
+    (ih : ∀ {Α : LftSet} {τ : Ty}, SubtypeTF D Δ Γ Α σ₀ τ →
       SubtypeTF.ArlFoundAny_fwv D Δ Γ Α σ₀ τ P u ∨ SubtypeTF.ArlPre D Δ Γ Α σ₀ τ P)
-    {Α : LftSet} {τ : Value} (h : SubtypeTF D Δ Γ Α σ τ) :
+    {Α : LftSet} {τ : Ty} (h : SubtypeTF D Δ Γ Α σ τ) :
     SubtypeTF.ArlFoundAny_fwv D Δ Γ Α σ τ (e :: P) u ∨
       SubtypeTF.ArlPre D Δ Γ Α σ τ (e :: P) := by
   rcases SubtypeTF.arlPeel (τ.size + 1) (Nat.lt_succ_self _) hσ h with
@@ -59,10 +59,10 @@ theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     · rcases hi with hi | hi
       · rcases hit with hit | hit
         · left
-          rw [Value.alphaS_cons_arlLoan h₁]
+          rw [Ty.alphaS_cons_arlLoan h₁]
           exact hit.trans_arlLoan (AlphaRetarget.alphaS_arlLoan hst
             (AlphaRetarget.alphaS_arlLoan h₁ hi))
-        · exact .inr (Value.ArlHasShr.stepWith hp hstep hit)
+        · exact .inr (Ty.ArlHasShr.stepWith hp hstep hit)
       · exact .inr hi.nil_any
     · obtain ⟨σ₀', hr₀, hr₁⟩ := hrep P₁ u₁ w σ' hr'
       exact hr σ' (hru σ₀' σ' hr₁ (hrt w σ₀' hr₀ hw))
@@ -71,7 +71,7 @@ theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     `SubtypeTF.arlPath_inv` without its conditions on the node: the descent stops at `u` itself,
     before peeling the target there). -/
 theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ {σ P u}, Value.StructAt σ P u → ∀ {Α : LftSet} {τ : Value},
+    ∀ {σ P u}, Ty.StructAt σ P u → ∀ {Α : LftSet} {τ : Ty},
       σ.WellFormed D Δ → SubtypeTF D Δ Γ Α σ τ →
       SubtypeTF.ArlFoundAny_fwv D Δ Γ Α σ τ P u ∨ SubtypeTF.ArlPre D Δ Γ Α σ τ P := by
   intro σ P u hσ
@@ -83,15 +83,15 @@ theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       exact hw
   | @box σ₀ u P hσ₀ ih =>
       intro Α τ hwf h
-      have hwf₀ := Value.WellFormed.box_iff.mp hwf
-      refine SubtypeTF.arlPathAny_step_fwv (show (Value.box σ₀).StructHead from trivial) hwf
+      have hwf₀ := Ty.WellFormed.box_iff.mp hwf
+      refine SubtypeTF.arlPathAny_step_fwv (show (Ty.box σ₀).StructHead from trivial) hwf
         (.box .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | box hr' => exact ⟨_, hr', .box .nil⟩
   | @tuple σs i σ₀ u P hget hσ₀ ih =>
       intro Α τ hwf h
-      have hwf₀ := Value.WellFormed.tuple_iff.mp hwf _ (List.mem_of_getElem? hget)
-      refine SubtypeTF.arlPathAny_step_fwv (show (Value.tuple σs).StructHead from trivial) hwf
+      have hwf₀ := Ty.WellFormed.tuple_iff.mp hwf _ (List.mem_of_getElem? hget)
+      refine SubtypeTF.arlPathAny_step_fwv (show (Ty.tuple σs).StructHead from trivial) hwf
         (.tuple hget .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | tuple hg hr' =>
@@ -100,8 +100,8 @@ theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           exact ⟨_, hr', .tuple hget .nil⟩
   | @cons T n τs υs k υ u P hget hσ₀ ih =>
       intro Α τ hwf h
-      have hwf₀ := (Value.WellFormed.cons_iff.mp hwf).2.2 _ (List.mem_of_getElem? hget)
-      refine SubtypeTF.arlPathAny_step_fwv (show (Value.cons T n τs υs).StructHead from trivial)
+      have hwf₀ := (Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.mem_of_getElem? hget)
+      refine SubtypeTF.arlPathAny_step_fwv (show (Ty.cons T n τs υs).StructHead from trivial)
         hwf (.cons hget .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | cons hg hr' =>
@@ -110,9 +110,9 @@ theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           exact ⟨_, hr', .cons hget .nil⟩
   | @mutBorrow α τ_p τ_c u P hσ₀ ih =>
       intro Α τ hwf h
-      have hwf₀ := (Value.WellFormed.mutBorrow_iff.mp hwf).2.2.1
+      have hwf₀ := (Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1
       refine SubtypeTF.arlPathAny_step_fwv
-        (show (Value.mutBorrow α τ_p τ_c).StructHead from trivial) hwf (.mutBorrow .nil)
+        (show (Ty.mutBorrow α τ_p τ_c).StructHead from trivial) hwf (.mutBorrow .nil)
         (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | mutBorrow hr' => exact ⟨_, hr', .mutBorrow .nil⟩
@@ -177,25 +177,25 @@ theorem Value.StructAlong.loanSpine_append_fwv {act : Bool} :
     structural path `R₁` of its content (`BC.SubtypeTF.arlTop_inv`). `Env.FoldWrapVStep.of_loanIn`
     consumes the second case with `arlTop_inv`'s `ArlPreTop` outcome at a RightForget. -/
 theorem Value.fieldLoan_descent_fwv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {f v : Value} {F : BC.Value} {R₀ R₁ : PathElems} {γ : Option Lifetime}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
-    (hwff : f.toBC.WellFormed D Δ) (hsub : BC.SubtypeTF D Δ Γ Α f.toBC F)
+    {Α : BC.LftSet} {f v : Value} {F : BC.Ty} {R₀ R₁ : PathElems} {γ : Option Lifetime}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hD : D.WellFormed) (hwff : f.toBC.WellFormed D Δ) (hsub : BC.SubtypeTF D Δ Γ Α f.toBC F)
     (hR₀ : f.StructAlong R₀) (hrL : Read f R₀ (.fakeMutLoan γ v)) (hR₁ : v.StructAlong R₁)
     (hrM : Read v R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     BC.SubtypeTF.ArlPre D Δ Γ Α f.toBC F (PathElems.toBCS R₀) ∨
-      ∃ t Α₁, BC.Value.ArlPathAt D F (PathElems.toBCS R₀) t ∧
-        (∀ w σ', BC.Value.ReplaceAt f.toBC (PathElems.toBCS R₀)
+      ∃ t Α₁, BC.Ty.ArlPathAt D F (PathElems.toBCS R₀) t ∧
+        (∀ w σ', BC.Ty.ReplaceAt f.toBC (PathElems.toBCS R₀)
             (.mutLoan (BC.LftVar.ofOpt γ) v.toBC) w σ' →
           BC.SubtypeTF D Δ Γ Α₁ w t → BC.SubtypeTF D Δ Γ Α σ' F) ∧
         BC.SubtypeTF.ArlTopRes D Δ Γ Α₁ γ v.toBC t (PathElems.toBCS R₁)
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC := by
-  have hst : BC.Value.StructAt f.toBC (PathElems.toBCS R₀)
+  have hst : BC.Ty.StructAt f.toBC (PathElems.toBCS R₀)
       (.mutLoan (BC.LftVar.ofOpt γ) v.toBC) := by
     simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using Read.structAt_toBC hrL hR₀
-  have hvwf : v.toBC.WellFormed D Δ := (BC.Value.WellFormed.mutLoan_iff.mp (hst.wellFormed hwff)).1
+  have hvwf : v.toBC.WellFormed D Δ := (BC.Ty.WellFormed.mutLoan_iff.mp (hst.wellFormed hwff)).1
   rcases BC.SubtypeTF.arlPathAny_fwv hst hwff hsub with ⟨t, Α₁, hp, hs, hr⟩ | hpre
-  · exact .inr ⟨t, Α₁, hp, hr, BC.SubtypeTF.arlTop_inv (t.size + 1) (Nat.lt_succ_self _)
-      (Read.structAt_toBC hrM hR₁) (by simp [Value.toBC, BC.Value.StructHead])
+  · exact .inr ⟨t, Α₁, hp, hr, BC.SubtypeTF.arlTop_inv hD (t.size + 1) (Nat.lt_succ_self _)
+      (Read.structAt_toBC hrM hR₁) (by simp [Value.toBC, BC.Ty.StructHead])
       (fun _ _ _ _ h => by simp [Value.toBC] at h) hvwf hs⟩
   · exact .inl hpre
 
@@ -209,26 +209,26 @@ theorem Env.FoldWrapVStepM.of_loanIn {Mb : Value → Prop} {D : BC.DeclCtx} {Δ 
     {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {R₀ R₁ : PathElems} {γ : Option Lifetime}
-    {v N : Value} {ρ : Lifetime} {τ' t : BC.Value} {Α₁ Α' : BC.LftSet}
+    {v N : Value} {ρ : Lifetime} {τ' t : BC.Ty} {Α₁ Α' : BC.LftSet}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hR₀ : vs[k].StructAlong R₀) (hrL : Read vs[k] R₀ (.fakeMutLoan γ v))
     (hR₁ : v.StructAlong R₁) (hrN : Read v R₁ N) (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
-    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).kill (some ρ)) Α' N.toBC τ')
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Α' N.toBC τ')
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true N.toBC)
-    (hin : ∀ w σ', BC.Value.ReplaceAt v.toBC (PathElems.toBCS R₁) N.toBC w σ' →
+    (hin : ∀ w σ', BC.Ty.ReplaceAt v.toBC (PathElems.toBCS R₁) N.toBC w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₁ (.mutLoan (BC.LftVar.ofOpt γ) σ') t)
     (hout : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (w σ' : BC.Value),
-        BC.Value.ReplaceAt vs[k].toBC (PathElems.toBCS R₀)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (w σ' : BC.Ty),
+        BC.Ty.ReplaceAt vs[k].toBC (PathElems.toBCS R₀)
           (.mutLoan (BC.LftVar.ofOpt γ) v.toBC) w σ' →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₁ w t →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-          (T_d.fieldTypes n αs τs (ηs.map some))[k])
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hmb : Mb N) :
     ∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out) := by
   have hP : vs[k].LoanSpineAlong false (R₀ ++ .loan :: R₁) :=
@@ -257,28 +257,28 @@ theorem Env.FoldWrapVStepM.of_loanIn {Mb : Value → Prop} {D : BC.DeclCtx} {Δ 
 theorem Env.FoldWrapVStep.of_loanIn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {R₀ R₁ : PathElems} {γ : Option Lifetime}
-    {v N : Value} {ρ : Lifetime} {τ' t : BC.Value} {Α₁ Α' : BC.LftSet}
+    {v N : Value} {ρ : Lifetime} {τ' t : BC.Ty} {Α₁ Α' : BC.LftSet}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hR₀ : vs[k].StructAlong R₀) (hrL : Read vs[k] R₀ (.fakeMutLoan γ v))
     (hR₁ : v.StructAlong R₁) (hrN : Read v R₁ N) (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
-    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).kill (some ρ)) Α' N.toBC τ')
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Α' N.toBC τ')
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true N.toBC)
-    (hin : ∀ w σ', BC.Value.ReplaceAt v.toBC (PathElems.toBCS R₁) N.toBC w σ' →
+    (hin : ∀ w σ', BC.Ty.ReplaceAt v.toBC (PathElems.toBCS R₁) N.toBC w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₁ (.mutLoan (BC.LftVar.ofOpt γ) σ') t)
     (hout : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (w σ' : BC.Value),
-        BC.Value.ReplaceAt vs[k].toBC (PathElems.toBCS R₀)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (w σ' : BC.Ty),
+        BC.Ty.ReplaceAt vs[k].toBC (PathElems.toBCS R₀)
           (.mutLoan (BC.LftVar.ofOpt γ) v.toBC) w σ' →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₁ w t →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-          (T_d.fieldTypes n αs τs (ηs.map some))[k])
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hmb : ∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w : Value), Read N R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read N R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         PathElem.bot ∉ R ∧ N.NoVmlAlong R) :
     ∃ out, Env.FoldWrapVStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldWrapVStepM.of_loanIn hwf hhw hcur hget hQ hrK hk hR₀ hrL hR₁ hrN hρ hkill hfN hin hout
@@ -289,26 +289,26 @@ theorem Env.FoldWrapVStep.of_loanIn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.FoldWrapVStep₀.of_loanIn₀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} {R₀ R₁ : PathElems} {γ : Option Lifetime}
-    {v N : Value} {ρ : Lifetime} {τ' t : BC.Value} {Α₁ Α' : BC.LftSet}
+    {v N : Value} {ρ : Lifetime} {τ' t : BC.Ty} {Α₁ Α' : BC.LftSet}
     (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
     (hR₀ : vs[k].StructAlong R₀) (hrL : Read vs[k] R₀ (.fakeMutLoan γ v))
     (hR₁ : v.StructAlong R₁) (hrN : Read v R₁ N) (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
-    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).kill (some ρ)) Α' N.toBC τ')
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Α' N.toBC τ')
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true N.toBC)
-    (hin : ∀ w σ', BC.Value.ReplaceAt v.toBC (PathElems.toBCS R₁) N.toBC w σ' →
+    (hin : ∀ w σ', BC.Ty.ReplaceAt v.toBC (PathElems.toBCS R₁) N.toBC w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₁ (.mutLoan (BC.LftVar.ofOpt γ) σ') t)
     (hout : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length) (w σ' : BC.Value),
-        BC.Value.ReplaceAt vs[k].toBC (PathElems.toBCS R₀)
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (w σ' : BC.Ty),
+        BC.Ty.ReplaceAt vs[k].toBC (PathElems.toBCS R₀)
           (.mutLoan (BC.LftVar.ofOpt γ) v.toBC) w σ' →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₁ w t →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-          (T_d.fieldTypes n αs τs (ηs.map some))[k]) :
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out) :=
   Env.FoldWrapVStepM.of_loanIn hwf hhw hcur hget hQ hrK hk hR₀ hrL hR₁ hrN hρ hkill hfN hin hout
     trivial

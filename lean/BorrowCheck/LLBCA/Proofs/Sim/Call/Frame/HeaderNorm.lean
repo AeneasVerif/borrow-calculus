@@ -28,7 +28,7 @@ namespace BorrowCheck.LLBCA
 
 /-- A folded value is not visible along any of its fields. -/
 theorem Value.not_visibleAlong_folded {T : String} {n : Nat} {αs? : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     {e : PathElem} {P : PathElems} :
     ¬ (Value.adt T n false αs? τs vs ηs ζ φ).VisibleAlong (e :: P) := by
   intro h
@@ -37,7 +37,7 @@ theorem Value.not_visibleAlong_folded {T : String} {n : Nat} {αs? : Option AdtH
 
 /-- Two mutable borrows differing only in their view have the same visible paths. -/
 theorem Value.visibleAlong_mutBorrow_view {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (T : PathElems) :
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (T : PathElems) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).VisibleAlong T ↔
       (Value.mutBorrow ℓ α₀ β τ_p_0 τ_p w).VisibleAlong T := by
   cases T with
@@ -49,7 +49,7 @@ theorem Value.visibleAlong_mutBorrow_view {ℓ : LoanId} {α₀ : Lifetime} {α 
       | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt]
 
 theorem Value.visibleAlongUpToFolded_mutBorrow_view {ℓ : LoanId} {α₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} (T : PathElems) :
+    {α β : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} (T : PathElems) :
     (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).VisibleAlongUpToFolded T ↔
       (Value.mutBorrow ℓ α₀ β τ_p_0 τ_p w).VisibleAlongUpToFolded T := by
   cases T with
@@ -62,7 +62,7 @@ theorem Value.visibleAlongUpToFolded_mutBorrow_view {ℓ : LoanId} {α₀ : Life
 
 /-- Below the root, two mutable borrows differing only in their view read the same values. -/
 theorem Value.read_mutBorrow_view {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w x : Value} {e : PathElem} {T : PathElems} :
+    {τ_p_0 τ_p : BC.Ty} {w x : Value} {e : PathElem} {T : PathElems} :
     Read (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w) (e :: T) x ↔
       Read (Value.mutBorrow ℓ α₀ β τ_p_0 τ_p w) (e :: T) x := by
   simp only [Read.cons_iff, Value.childAt_mutBorrow_view (α := α) (β := β) e]
@@ -78,7 +78,7 @@ theorem Value.VisibleAlong.prefix {v : Value} :
 
 /-- **A write of a borrow differing only in its view keeps the visible paths.** -/
 theorem Write.visibleAlong_view {x x' : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α β : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hw : Write x S (.mutBorrow ℓ α₀ β τ_p_0 τ_p w) x')
     (hr : Read x S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (R : PathElems) (hv : x.VisibleAlong R) :
     x'.VisibleAlong R := by
@@ -163,26 +163,26 @@ def Value.HeaderBarrier (K : Value) : Prop :=
   K.IsContentContainer ∧ ∀ e P, ¬ K.VisibleAlong (e :: P)
 
 theorem Value.HeaderBarrier.folded {T : String} {n : Nat} {αs? : Option AdtHeader}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} :
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} :
     (Value.adt T n false αs? τs vs ηs ζ φ).HeaderBarrier :=
   ⟨trivial, fun _ _ => Value.not_visibleAlong_folded⟩
 
-theorem Value.HeaderBarrier.activatedResBorrow {α : Option Lifetime} {τ_p : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {c : Value} :
+theorem Value.HeaderBarrier.activatedResBorrow {α : Option Lifetime} {τ_p : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} :
     (Value.activatedResBorrow α τ_p β τ_f c).HeaderBarrier :=
   ⟨trivial, fun _ _ h => by
     obtain ⟨c', hc, -⟩ := Value.visibleAlong_cons.mp h
     simp [Value.visibleChildAt] at hc⟩
 
-theorem Value.HeaderBarrier.activatedResLoan {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {c : Value} :
+theorem Value.HeaderBarrier.activatedResLoan {α : Option Lifetime} {τ_p τ_c : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} :
     (Value.activatedResLoan α τ_p τ_c β τ_f c).HeaderBarrier :=
   ⟨trivial, fun _ _ h => by
     obtain ⟨c', hc, -⟩ := Value.visibleAlong_cons.mp h
     simp [Value.visibleChildAt] at hc⟩
 
 variable {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {e₀ : PathElem} {K : Value} {ℓ : LoanId}
-  {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+  {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
   (hK : EnvRead Ω ⟨p, Q⟩ K) (hKb : K.HeaderBarrier)
   (hr : EnvRead Ω ⟨p, Q ++ e₀ :: P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
   (hw : EnvWrite Ω ⟨p, Q ++ e₀ :: P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) Ω')
@@ -264,7 +264,7 @@ omit hKb in
 /-- **Folded values are kept**, with the same header; a visible position in a field stays
     visible. -/
 theorem Env.readFold_normWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Option AdtHeader}
-    {τs' : List BC.Value} {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime}
+    {τs' : List BC.Ty} {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime}
     {φ' : Bool} (hf : EnvRead Ω πf (.adt T' n' false hdr τs' vs' ηs' ζ' φ')) :
     ∃ vs'', EnvRead Ω' πf (.adt T' n' false hdr τs' vs'' ηs' ζ' φ') ∧
       ∀ (j : Nat) (v : Value) (R : PathElems), vs'[j]? = some v → v.VisibleAlong R →
@@ -317,13 +317,13 @@ theorem Env.readFold_normWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Opti
             Write.visibleAlong_view hin hrc R hvR⟩
         · exact ⟨v, by rw [List.getElem?_set_ne (Ne.symm hjj)]; exact hj', hvR⟩
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+    | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
     | cyclicResLoan | fieldTuple | ifThenElse => simp_all
   · exact ⟨vs', (EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hf, fun j v R hj hvR => ⟨v, hj, hvR⟩⟩
 
 /-- **A NORM below a folded value keeps every BC header** (item 4). -/
 theorem Env.BCHeaderAt.of_normWrite {D : BC.DeclCtx} {π : Path} {β : Option Lifetime}
-    {P' C : BC.Value} (h : Ω.BCHeaderAt D π β P' C) : Ω'.BCHeaderAt D π β P' C := by
+    {P' C : BC.Ty} (h : Ω.BCHeaderAt D π β P' C) : Ω'.BCHeaderAt D π β P' C := by
   cases h with
   | visible hvis hrd hbc =>
       obtain ⟨v', hrd', he⟩ := Env.read_visible_normWrite hK hKb hr hw hvis hrd
@@ -344,7 +344,7 @@ end NormWrite
 
 
 /-- An activated reserved node is a header barrier. -/
-theorem Value.HeaderBarrier.of_actStored {u : Value} {τ_s : BC.Value}
+theorem Value.HeaderBarrier.of_actStored {u : Value} {τ_s : BC.Ty}
     (h : u.actStored = some τ_s) : u.HeaderBarrier := by
   cases u with
   | activatedResBorrow => exact .activatedResBorrow

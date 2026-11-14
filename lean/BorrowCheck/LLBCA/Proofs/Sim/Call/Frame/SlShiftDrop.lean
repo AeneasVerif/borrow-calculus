@@ -41,7 +41,16 @@ theorem Value.setChildTuD_setChildTuD_tuD {v c a b : Value} {e : PathElem}
           cases e with
           | bot => rfl
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
-  | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
+  | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | some u =>
+          cases e with
+          | bot => rfl
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
   | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
@@ -111,7 +120,9 @@ theorem Value.dropDeadHidden_chain_tuD :
   | .mutBorrow _ _ _ _ _ c =>
       Value.SlRemoveTuD.lift_rtg_tuD (e := .deref) (Value.dropDeadHidden_chain_tuD c) rfl
   | .pinnedMutBorrow .. => .refl
-  | .deadMutBorrow .. => .refl
+  | .deadMutBorrow _ _ _ _ _ none => .refl
+  | .deadMutBorrow _ _ _ _ _ (some w) =>
+      Value.SlRemoveTuD.lift_rtg_tuD (e := .bot) (Value.dropDeadHidden_chain_tuD w) rfl
   | .cyclicMutLoan .. => .refl
   | .cyclicMutBorrow .. => .refl
   | .virtualMutLoan _ _ w _ _ =>
@@ -125,7 +136,9 @@ theorem Value.dropDeadHidden_chain_tuD :
   | .shrLoan true _ _ w =>
       Value.SlRemoveTuD.lift_rtg_tuD (e := .loan) (Value.dropDeadHidden_chain_tuD w) rfl
   | .shrBorrow .. => .refl
-  | .deadShrBorrow .. => .refl
+  | .deadShrBorrow _ _ _ none => .refl
+  | .deadShrBorrow _ _ _ (some w) =>
+      Value.SlRemoveTuD.lift_rtg_tuD (e := .bot) (Value.dropDeadHidden_chain_tuD w) rfl
   | .box w => Value.SlRemoveTuD.lift_rtg_tuD (e := .deref) (Value.dropDeadHidden_chain_tuD w) rfl
   | .adt T n cn hd τs vs ηs ζ φ => by
       have h := Values.dropDeadHidden_chain_tuD vs (fun l => .adt T n cn hd τs l ηs ζ φ)

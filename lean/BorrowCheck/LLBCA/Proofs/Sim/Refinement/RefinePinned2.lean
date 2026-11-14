@@ -23,8 +23,8 @@ namespace BorrowCheck.LLBCA
 /-- A reserved loan blocks pinning exactly when it is reserved (local copy of `Stage7Env`'s lemma,
     which is not public here). -/
 theorem Value.pinBlocks_resLoan_iff {H : Lifetime → Prop} {res : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {p f : BC.Value} {c : Value} {vis : Bool}
-    {ts : List BC.Value} :
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {p f : BC.Ty} {c : Value} {vis : Bool}
+    {ts : List BC.Ty} :
     (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).PinBlocks H ↔ res = false := by
   cases res <;> simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
@@ -45,7 +45,7 @@ theorem Write.pinnableMB_back {v v' n n' : Value} {Pi : PathElems}
     (hnmb : ∀ ℓ α₀ α τ_p_0 τ_p c, n' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p c)
     (hpb : ∀ H, n.PinBlocks H → n'.PinBlocks H)
     {H : Lifetime → Prop} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {c' : Value}
+    {τ_p_0 τ_p : BC.Ty} {c' : Value}
     (hr' : Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) (hpin : v'.PinnableAlong H P) :
     ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧ v.PinnableAlong H P := by
   have hnr : Read v' Pi n' := hw.readback
@@ -102,7 +102,7 @@ theorem CyclicRepr.pinBlocks {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
 /-- A cyclic representation of a mutable borrow represents a mutable borrow with the same
     header. -/
 theorem CyclicRepr.mutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {r c' : Value}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (h : CyclicRepr D Δ Γ r (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) :
     ∃ c, r = .mutBorrow ℓ α₀ α τ_p_0 τ_p c := by
   cases r <;> simp only [CyclicRepr] at h
@@ -114,7 +114,7 @@ theorem CyclicRepr.mutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 theorem CyclicRepr.pinnableMB_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (hrel : CyclicRepr D Δ Γ v v')
     {H : Lifetime → Prop} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {c' : Value}
+    {τ_p_0 τ_p : BC.Ty} {c' : Value}
     (hr' : Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c')) (hpin : v'.PinnableAlong H P) :
     ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧ v.PinnableAlong H P := by
   obtain ⟨r, hr, hrr⟩ := hrel.read_back hr'
@@ -130,7 +130,7 @@ theorem Env.HiddenPinned2.update_of_back {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {
     (hhid : (Ω.update i v').hidden = Ω.hidden)
     (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hback : ∀ (H : Lifetime → Prop) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (c' : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (c' : Value),
       Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') → v'.PinnableAlong H P →
       ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧ v.PinnableAlong H P) :
     Env.HiddenPinned2 Γ (Ω.update i v') := by
@@ -171,7 +171,7 @@ theorem Env.HiddenPinned2W.update_of_back {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
     (hhid : (Ω.update i v').hidden = Ω.hidden)
     (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
     (hback : ∀ (H : Lifetime → Prop) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (c' : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (c' : Value),
       Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') → v'.PinnableAlong H P →
       ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧ v.PinnableAlong H P) :
     Env.HiddenPinned2W Γ (Ω.update i v') :=

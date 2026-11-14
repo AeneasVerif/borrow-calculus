@@ -28,9 +28,9 @@ structure MutBorrowSig where
   ℓ : LoanId
   α₀ : Lifetime
   α : Option Lifetime
-  τ_p_0 : BC.Value
-  τ_p : BC.Value
-  τ_c : BC.Value
+  τ_p_0 : BC.Ty
+  τ_p : BC.Ty
+  τ_c : BC.Ty
 
 /-- `v` has, at some position, a mutable borrow of signature `s`. -/
 def Value.HasMutBorrowSig (v : Value) (s : MutBorrowSig) : Prop :=
@@ -49,16 +49,16 @@ def Value.InvisMutBorrowSig (v : Value) (s : MutBorrowSig) : Prop :=
 inductive HidingEvidence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (c : Value) : Prop where
   | forgettable {Α : BC.LftSet} {inside : Bool} :
       Forgettable D Δ Γ Α inside c → HidingEvidence D Δ Γ c
-  | activatedBorrow {Α : BC.LftSet} {β : Option Lifetime} {τ_f τ_p : BC.Value} :
+  | activatedBorrow {Α : BC.LftSet} {β : Option Lifetime} {τ_f τ_p : BC.Ty} :
       BC.Subtype D Δ.toBC Γ Α c.toBC (.mutBorrow β τ_f τ_p) → HidingEvidence D Δ Γ c
-  | activatedLoan {Α : BC.LftSet} {β : Option Lifetime} {τ_f : BC.Value} :
+  | activatedLoan {Α : BC.LftSet} {β : Option Lifetime} {τ_f : BC.Ty} :
       BC.Subtype D Δ.toBC Γ Α c.toBC (.mutLoan β τ_f) → HidingEvidence D Δ Γ c
   | foldedField {Α : BC.LftSet} {ζ : Option Lifetime} {T : String} {T_d : BC.TypeDecl}
-      {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value} {ηs : List Lifetime}
-      {τf : List BC.Value} {k : Nat} :
+      {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Ty} {ηs : List Lifetime}
+      {τf : List BC.Ty} {k : Nat} :
       D.HasTypeDecl T T_d →
-      T_d.fieldTypes n αs τs (ηs.map some) = τf →
-      (∀ hk : k < τf.length, BC.Subtype D Δ.toBC (Γ.kill ζ) Α c.toBC τf[k]) →
+      T_d.fieldTypesExists n αs τs (ηs.map some) = τf →
+      (∀ hk : k < τf.length, BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α c.toBC τf[k]) →
       HidingEvidence D Δ Γ c
 
 /-- **The dichotomy.** Every mutable borrow at a position BC does not see in `v'` is, with the
@@ -182,6 +182,22 @@ theorem of_evidence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v c : Val
 
 end InvisibleBorrows
 
+/-- `HidingEvidence.foldedField` from the field typed against its declared type in σ-form. -/
+theorem HidingEvidence.foldedField_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {c : Value} {Α : BC.LftSet} {ζ : Option Lifetime} {T : String} {T_d : BC.TypeDecl}
+    {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Ty} {ηs : List Lifetime} {k : Nat}
+    (hd : D.HasTypeDecl T T_d)
+    (h : ∀ hk : k < (T_d.ctor n).fields.length, BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α c.toBC
+      (BC.Ty.subst (T_d.substParamsExists n αs τs (ηs.map some)) (T_d.ctor n).fields[k].type)) :
+    HidingEvidence D Δ Γ c := by
+  refine .foldedField (Α := Α) (ζ := ζ) (n := n) (αs := αs) (τs := τs) (ηs := ηs) (k := k) hd rfl
+    fun hk => ?_
+  have hk' : k < (T_d.ctor n).fields.length := by
+    simpa only [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.types,
+      List.length_map] using hk
+  simpa only [BC.TypeDecl.fieldTypesExists, BC.Constructor.types, List.getElem_map] using h hk'
+
+
 open InvisibleBorrows in
 /-- **Invisible positions under LLBCα subtyping.** -/
 theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -208,9 +224,19 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         fun s hs => (ih s hs).imp_left (invis_of_child (e := .deref) rfl)
   | deadMutBorrow hv hv' =>
       subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact InvisibleBorrows.kept_leaf fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact kept_hidden_child (E := .bot) (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
+            fun s hs => .inl (invis_of_hidden_child (e := .bot) rfl rfl hs)
   | cyclicMutBorrow hv hv' =>
       subst hv hv'
       exact kept_hidden_child (E := .cycle) (fun e d h => by
@@ -236,9 +262,19 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | deadShrBorrow hv hv' =>
       subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact InvisibleBorrows.kept_leaf fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact kept_hidden_child (E := .bot) (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
+            fun s hs => .inl (invis_of_hidden_child (e := .bot) rfl rfl hs)
   | mutLoan hv hv' =>
       subst hv hv'
       exact InvisibleBorrows.kept_leaf fun e => by
@@ -410,6 +446,42 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               exact ⟨rfl, h.symm⟩
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
         (of_evidence (.forgettable hf))
+  | deadMutBorrowValue hv hv' _ _ _ _ hf =>
+      subst hv hv'
+      exact kept_hidden_child (E := .bot) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
+        (of_evidence (.forgettable hf))
+  | deadShrBorrowValue hv hv' _ _ _ hf =>
+      subst hv hv'
+      exact kept_hidden_child (E := .bot) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
+        (of_evidence (.forgettable hf))
+  | mutBorrowDeadRight hv' _ _ hf =>
+      subst hv'
+      exact kept_hidden_child (E := .bot) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
+        (of_evidence (.forgettable hf))
+  | shrBorrowDeadRight hv' _ _ hf =>
+      subst hv'
+      exact kept_hidden_child (E := .bot) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
+        (of_evidence (.forgettable hf))
   | shrLoanDeadLeft hv _ _ ih =>
       subst hv
       exact kept_of_child (e := .loan) rfl ih
@@ -471,8 +543,7 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 cases hn
             | false =>
                 obtain ⟨T_d, αs', -, -, -, hdecl, -, -, -, htyped⟩ := hfold rfl
-                exact .inr ⟨_, .foldedField hdecl rfl (fun hk' => htyped _ rfl i hlt hk'),
-                  hhas⟩
+                exact .inr ⟨_, HidingEvidence.foldedField_subst hdecl (htyped _ rfl i hlt), hhas⟩
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
   | symbolicElim hv hv' =>
       subst hv hv'
@@ -501,14 +572,14 @@ theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     fold anchor, as local well-formedness requires. -/
 def Value.UnfoldedClean (v : Value) : Prop :=
   ∀ (P : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
-    (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     Read v P (.adt Tau n true αs τs υs ηs ζ φ) → ηs = [] ∧ ζ = none
 
 namespace UnfoldedClean
 
 /-- The root of `v` is not a constructor application with hidden lifetimes or a fold anchor. -/
 def Root (v : Value) : Prop :=
-  ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v = .adt Tau n true αs τs υs ηs ζ φ → ηs = [] ∧ ζ = none
 
@@ -584,9 +655,20 @@ theorem Subtype.unfoldedClean {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (ih (child (e := .deref) hc rfl))
   | deadMutBorrow hv hv' =>
       subst hv hv'
-      exact fun _ => leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact fun _ => leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact fun hc => single (E := .bot) (fun _ _ _ _ _ _ _ _ h => by cases h)
+            (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+            (child (e := .bot) hc rfl)
   | cyclicMutBorrow hv hv' =>
       subst hv hv'
       exact fun hc => single (E := .cycle) (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e d h => by
@@ -612,9 +694,20 @@ theorem Subtype.unfoldedClean {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | deadShrBorrow hv hv' =>
       subst hv hv'
-      exact fun _ => leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact fun _ => leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact fun hc => single (E := .bot) (fun _ _ _ _ _ _ _ _ h => by cases h)
+            (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+            (child (e := .bot) hc rfl)
   | mutLoan hv hv' =>
       subst hv hv'
       exact fun _ => leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
@@ -775,6 +868,24 @@ theorem Subtype.unfoldedClean {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               exact ⟨rfl, h.symm⟩
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
         (ih (child (e := .bot) hc rfl))
+  | deadMutBorrowValue hv hv' _ _ _ _ _ _ ih | deadShrBorrowValue hv hv' _ _ _ _ _ ih =>
+      subst hv hv'
+      exact fun hc => single (E := .bot) (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (ih (child (e := .bot) hc rfl))
+  | mutBorrowDeadRight hv' _ _ _ _ _ ih | shrBorrowDeadRight hv' _ _ _ _ ih =>
+      subst hv'
+      exact fun hc => single (E := .bot) (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (ih hc)
   | shrLoanDeadLeft hv _ _ ih =>
       subst hv
       exact fun hc => ih (child (e := .loan) hc rfl)
@@ -864,7 +975,7 @@ folded ancestors are those that `frozen_kill_steps` reads (`Env.InsideFoldedHidi
     whose hidden lifetimes contain `α₀`: the value-level form of `Env.InsideFoldedHiding`. -/
 def Value.InsideFoldedHidingAlong (v : Value) (P : PathElems) (α₀ : Lifetime) : Prop :=
   ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (Tau : String) (n : Nat)
-    (αs : Option AdtHeader) (τs : List BC.Value) (υs : List Value)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     P = Q ++ e :: S ∧ Read v Q (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∈ ηs
 
@@ -1018,11 +1129,11 @@ theorem Forgettable.visibleChild_ofClean {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 /-- **Kill-steps of the borrows BC sees in a forgettable content**: Forgettable-MutableBorrow
     types the content of each at its promise once its current lifetime is killed. -/
 theorem Forgettable.visibleAlong_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} :
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
     ∀ {R : PathElems} {c : Value} {Α : BC.LftSet} {inside : Bool},
     Forgettable D Δ Γ Α inside c → c.UnfoldedClean → c.VisibleAlong R →
     Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    BC.Subtype D Δ.toBC (Γ.kill α) ∅ w.toBC τ_p
+    BC.Subtype D Δ.toBC (Γ.killOpt α) ∅ w.toBC τ_p
   | [], c, Α, inside, hf, _, _, hr => by
       have hv := Read.det hr (.base rfl rfl)
       subst hv
@@ -1044,13 +1155,13 @@ namespace InvisibleBorrowsAt
 
 /-- `v` is a folded ADT value hiding `α₀`. -/
 def FoldedHiding (v : Value) (α₀ : Lifetime) : Prop :=
-  ∃ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∃ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v = .adt Tau n false αs τs υs ηs ζ φ ∧ α₀ ∈ ηs
 
 /-- `v` is not a folded ADT value. -/
 def NotFolded (v : Value) : Prop :=
-  ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∀ (Tau : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v ≠ .adt Tau n false αs τs υs ηs ζ φ
 
@@ -1085,7 +1196,7 @@ theorem notHiding_cons {v c : Value} {e : PathElem} {P : PathElems} {α₀ : Lif
     (hc : v.childAt e = some c) :
     v.InsideFoldedNotHidingAlong (e :: P) α₀ ↔
       (∃ (k : Nat) (Tau : String) (n : Nat) (αs : Option AdtHeader)
-          (τs : List BC.Value) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
+          (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime)
           (φ : Bool), e = .field k ∧ v = .adt Tau n false αs τs υs ηs ζ φ ∧ α₀ ∉ ηs ∧
           c.VisibleAlong P) ∨
       (v.upToFoldedChildAt e = some c ∧ c.InsideFoldedNotHidingAlong P α₀) := by
@@ -1415,7 +1526,7 @@ theorem tuple_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs vs' : L
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
 
 theorem adt_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {T : String} {n : Nat}
-    {cons cons' : Bool} {αs? αs'? : Option AdtHeader} {τs τs' : List BC.Value}
+    {cons cons' : Bool} {αs? αs'? : Option AdtHeader} {τs τs' : List BC.Ty}
     {vs vs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool}
     (hη : ηs ≠ [] → cons = false ∧ cons' = false) (hlen : vs.length = vs'.length)
     (hev : cons' = false → ∀ k (hk : k < vs'.length), HidingEvidence D Δ Γ vs'[k])
@@ -1500,9 +1611,20 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           (fun _ _ _ _ _ _ _ _ h => by cases h) (.inl rfl) (ih (child (e := .deref) hcl rfl)))
   | deadMutBorrow hv hv' =>
       subst hv hv'
-      exact fun _ => dispatch_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact fun _ => dispatch_leaf fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact fun _ => same_hidden (E := .bot) (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+            rfl rfl rfl (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+            (fun h => by simp [Value.upToFoldedChildAt] at h)
   | cyclicMutBorrow hv hv' =>
       subst hv hv'
       exact fun _ => same_hidden (E := .cycle) (fun e d h => by
@@ -1530,9 +1652,20 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | deadShrBorrow hv hv' =>
       subst hv hv'
-      exact fun _ => dispatch_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact fun _ => dispatch_leaf fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact fun _ => same_hidden (E := .bot) (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+            rfl rfl rfl (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+            (fun h => by simp [Value.upToFoldedChildAt] at h)
   | mutLoan hv hv' =>
       subst hv hv'
       exact fun _ => dispatch_leaf fun e => by
@@ -1753,6 +1886,29 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           (hsub.unfoldedClean (child (e := .bot) hcl rfl))
           (hidden_lift (E := .bot) rfl rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
             (fun _ _ _ _ _ _ _ _ h => by cases h) rfl (ih (child (e := .bot) hcl rfl))))
+  | deadMutBorrowValue hv hv' _ _ _ hsub hf _ ih | deadShrBorrowValue hv hv' _ _ hsub hf _ ih =>
+      subst hv hv'
+      exact fun hcl => dispatch (E' := .bot) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (hidden_in rfl (fun _ _ _ _ _ _ _ _ h => by cases h) rfl (.forgettable hf)
+          (hsub.unfoldedClean (child (e := .bot) hcl rfl))
+          (hidden_lift (E := .bot) rfl rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+            (fun _ _ _ _ _ _ _ _ h => by cases h) rfl (ih (child (e := .bot) hcl rfl))))
+  | mutBorrowDeadRight hv' _ hsub hf _ _ ih | shrBorrowDeadRight hv' _ hsub hf _ ih =>
+      subst hv'
+      exact fun hcl => dispatch (E' := .bot) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (hidden_in rfl (fun _ _ _ _ _ _ _ _ h => by cases h) rfl (.forgettable hf)
+          (hsub.unfoldedClean hcl)
+          (wrap_lift rfl (fun _ _ _ _ _ _ _ _ h => by cases h) (ih hcl)))
   | shrLoanDeadLeft hv _ _ ih =>
       subst hv
       exact fun hcl => unwrap (E := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h) (.inl rfl)
@@ -1797,7 +1953,7 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       refine fun hcl => adt_case hη hlen (fun hc k hk => ?_) hcl
         (fun k hk _ => (hsubs k hk).unfoldedClean) fun k hk _ => ih k hk
       obtain ⟨T_d, αs', -, -, -, hdecl, -, -, -, htyped⟩ := hfold hc
-      exact .foldedField hdecl rfl (fun hk' => htyped _ rfl k hk hk')
+      exact HidingEvidence.foldedField_subst hdecl (htyped _ rfl k hk)
   | symbolicElim hv hv' =>
       subst hv hv'
       exact fun _ => dispatch_leaf fun e => by
@@ -1825,9 +1981,9 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- Every mutable borrow of `v'` is a mutable borrow of `v` with the same loan, initial
     lifetime and initial promise. -/
 def Value.MutBorrowInitOrigin (v v' : Value) : Prop :=
-  ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+  ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w' : Value), Read v' P' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-    ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Value) (w : Value),
+    ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Ty) (w : Value),
       Read v P (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p₁ w)
 
 namespace MutBorrowInitOrigin
@@ -1844,9 +2000,9 @@ theorem trans {v₀ v₁ v₂ : Value} (h₁ : v₀.MutBorrowInitOrigin v₁)
 /-- The borrows below a child the source steps to from one of its children. -/
 theorem lift {v c c' : Value} {E : PathElem} (hc : v.childAt E = some c)
     (ih : c.MutBorrowInitOrigin c') :
-    ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Value)
+    ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w' : Value), Read c' P' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Value) (w : Value),
+      ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Ty) (w : Value),
         Read v P (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p₁ w) := by
   intro P' ℓ α₀ α τ_p_0 τ_p w' hr
   obtain ⟨P, α₁, τ₁, w, hrP⟩ := ih P' ℓ α₀ α τ_p_0 τ_p w' hr
@@ -1857,8 +2013,8 @@ theorem single {v v' c' : Value} {E : PathElem}
     (hroot : ∀ ℓ α₀ α τ_p_0 τ_p w', v' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w')
     (hch : ∀ e d, v'.childAt e = some d → e = E ∧ d = c')
     (h : ∀ (P' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Value) (w' : Value), Read c' P' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Value) (w : Value),
+      (τ_p_0 τ_p : BC.Ty) (w' : Value), Read c' P' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      ∃ (P : PathElems) (α₁ : Option Lifetime) (τ_p₁ : BC.Ty) (w : Value),
         Read v P (.mutBorrow ℓ α₀ α₁ τ_p_0 τ_p₁ w)) :
     v.MutBorrowInitOrigin v' := by
   intro P' ℓ α₀ α τ_p_0 τ_p w' hr
@@ -1941,9 +2097,19 @@ theorem Subtype.mutBorrowInitOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
   | deadMutBorrow hv hv' =>
       subst hv hv'
-      exact leaf (fun _ _ _ _ _ _ h => by cases h) fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact leaf (fun _ _ _ _ _ _ h => by cases h) fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact single (E := .bot) (fun _ _ _ _ _ _ h => by cases h) (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+            (lift (E := .bot) rfl (MutBorrowInitOrigin.refl _))
   | cyclicMutBorrow hv hv' =>
       subst hv hv'
       exact single (E := .cycle) (fun _ _ _ _ _ _ h => by cases h) (fun e d h => by
@@ -1969,9 +2135,19 @@ theorem Subtype.mutBorrowInitOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | deadShrBorrow hv hv' =>
       subst hv hv'
-      exact leaf (fun _ _ _ _ _ _ h => by cases h) fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      cases ‹Option Value› with
+      | none =>
+          exact leaf (fun _ _ _ _ _ _ h => by cases h) fun e => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+      | some w =>
+          exact single (E := .bot) (fun _ _ _ _ _ _ h => by cases h) (fun e d h => by
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at h
+                  exact ⟨rfl, h.symm⟩
+              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+            (lift (E := .bot) rfl (MutBorrowInitOrigin.refl _))
   | mutLoan hv hv' =>
       subst hv hv'
       exact leaf (fun _ _ _ _ _ _ h => by cases h) fun e => by
@@ -2132,6 +2308,23 @@ theorem Subtype.mutBorrowInitOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
               exact ⟨rfl, h.symm⟩
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
         (lift (E := .bot) rfl ih)
+  | deadMutBorrowValue hv hv' _ _ _ _ _ _ ih | deadShrBorrowValue hv hv' _ _ _ _ _ ih =>
+      subst hv hv'
+      exact single (E := .bot) (fun _ _ _ _ _ _ h => by cases h) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+        (lift (E := .bot) rfl ih)
+  | mutBorrowDeadRight hv' _ _ _ _ _ ih | shrBorrowDeadRight hv' _ _ _ _ ih =>
+      subst hv'
+      exact single (E := .bot) (fun _ _ _ _ _ _ h => by cases h) (fun e d h => by
+          cases e with
+          | bot =>
+              simp only [Value.childAt, Option.some.injEq] at h
+              exact ⟨rfl, h.symm⟩
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) ih
   | shrLoanDeadLeft hv _ _ ih =>
       subst hv
       exact unwrap (E := .loan) rfl ih

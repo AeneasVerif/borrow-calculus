@@ -27,9 +27,9 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
     preserves counted acyclicity. -/
 theorem held_moveable_write_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
+    {Ω Ω' : Env} {v old : Value} {τ : BC.Ty} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
-    (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
+    (ht : v.toBC = τ) (hm : τ.Moveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
     (Ω'.pushAnon old).BorrowDepAcyclic := by

@@ -21,9 +21,9 @@ open BorrowCheck.BC (LftCtx)
 
 
 private theorem bc_valid_get {Γ : LftCtx}
-    {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs)
+    {τs : List BC.Ty} (h : BC.Tys.ValidLifetimes Γ τs)
     (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] := by
+    BC.Ty.ValidLifetimes Γ τs[i] := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
@@ -37,26 +37,26 @@ private theorem bc_valid_get {Γ : LftCtx}
     pre-open-binders `SharedReservedRoot.access`, removed upstream.) -/
 private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {observe : Bool} {observer : Option Lifetime}
-    {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
+    {current σ τ : BC.Ty} {P : BC.Projs} {Pi : BC.PathElems}
     {k : BC.Capa} {n : Nat} (hr : SharedReservedRoot D Δ Γ observe observer current σ)
-    (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
+    (hal : σ.ValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
     (P = [] ∧ τ = σ) ∨
-    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.ValidLifetimes Γ ∧
       BC.SharedSubtype D Δ Γ σ inner) ∨
-    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.AllValidLifetimes Γ ∧
+    (∃ m inner Q, m < n ∧ AccessFuel Γ m inner P k τ Q ∧ inner.ValidLifetimes Γ ∧
       observe = true ∧ BC.SharedSubtype D Δ Γ current inner ∧
-        (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        (k = .mut ∨ k = .immut ∨ k = .noDerefShr ∨
           ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) observer)) := by
   cases hacc with
   | base hp ht hi => exact Or.inl ⟨hp, ht⟩
   | enterMutableLoan hv hd hp hi hs =>
       subst hv; subst hp
       exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.unfoldStep.2,
-        .mutLoanDeadLeft rfl rfl (by decide) hd (.refl rfl)⟩)
+        .mutLoanDeadLeftOld rfl rfl (by decide) hd (.refl)⟩)
   | enterSharedLoan hv hk hp hi hs =>
       subst hv; subst hp
       exact Or.inr (Or.inl ⟨_, _, _, Nat.lt_succ_self _, hs, hal.unfoldStep.2,
-        .sharedShrLoanLeft rfl rfl rfl (.refl rfl)⟩)
+        .sharedShrLoanLeftOld rfl rfl rfl (.refl)⟩)
   | enterReservedLoan hv hl hk hp hi hs =>
       subst hv; subst hp
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift] at hr
@@ -71,7 +71,7 @@ private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | derefMutBorrow hv hp hi ha hs | derefSharedBorrow hv hp hi ha hs =>
       subst hv
       exact ((hr : BC.LftDead Γ (some _)).not_live
-        (BC.LftLiveOptV_free.mp hal.unfoldStep.1)).elim
+        (BC.LftValidV_free.mp hal.unfoldStep.1)).elim
   | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
       subst hv
       simp only [SharedReservedRoot] at hr
@@ -91,16 +91,16 @@ set_option maxHeartbeats 3000000 in
     that consumes fuel resets `V` to `∅`. -/
 private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     ∀ (n m : Nat) {Γ₀ Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
-      {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
-      {τ : BC.Value} {Pi : BC.PathElems},
+      {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
+      {τ : BC.Ty} {Pi : BC.PathElems},
     Env.WellFormedAndLive D Δ Γ₀ Ω → BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ →
     (∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ) →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     AccessFuel Γ n σ P k τ Pi → Capa.Sim k k' → ∀ (v : Value),
     SharedSubtypeVT D Δ Γ v σ →
-    ∀ (P₀ : BC.Projs), P = P₀ → ∀ (σ₀ : BC.Value), σ = σ₀ →
+    ∀ (P₀ : BC.Projs), P = P₀ → ∀ (σ₀ : BC.Ty), σ = σ₀ →
     ∀ (pre ρ : Path),
-      Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ σ → EnvRead Ω ρ v →
+      Value.AllValidLifetimes Γ v → BC.Ty.ValidLifetimes Γ σ → EnvRead Ω ρ v →
       Env.ZeroReach Ω V v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
@@ -130,8 +130,12 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           rw [BC.LftVar.monadLift_inj] at hα
           subst hα
           cases hd with
-          | empty => cases hl
-          | mem hn => exact (hn hl).elim
+          | emptyDead hempty₀ =>
+              subst hempty₀
+              cases hl
+          | dead hdeq hn =>
+              cases hdeq
+              exact (hn hl).elim
       | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
       | enterSharedLoan hs | fieldTuple hs | fieldCons hs => cases hs
   | resBorrowRight ht hi ih =>
@@ -477,6 +481,24 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             (Read.bot rfl rfl (Read.base rfl rfl)))
           (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) hacc hinner
       exact ⟨v_a, π', PlaceEval.enterVirtualBottom rfl hpe, hrel, hal_a⟩
+  | deadMutBorrowEnter hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hcl hval _ hσ₀
+          (pre ++ [PathElem.bot]) _ hal.2.2.2.2.2 halσ
+          (hread.append
+            (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
+          (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl) hacc hinner
+      exact ⟨v_a, π', PlaceEval.enterDeadMutBorrow rfl hpe, hrel, hal_a⟩
+  | deadShrBorrowEnter hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hcl hval _ hσ₀
+          (pre ++ [PathElem.bot]) _ hal.2.2.2 halσ
+          (hread.append
+            (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
+          (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl) hacc hinner
+      exact ⟨v_a, π', PlaceEval.enterDeadShrBorrow rfl hpe, hrel, hal_a⟩
   | shrLoanLeft hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
@@ -545,7 +567,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               (Value.AllValidLifetimes.monoLive
                 (fun α h => BC.Ctx.Le.mem_live_of_live hcl h) hal)
           subst hnone
-          exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+          exact (hge.not_le_none (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -569,7 +591,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead_hctx hread
           exact (LftCtxWellFormed.not_live_of_dead
             (BC.LftDead.leDead (hcl.lftDead hsourceWf.2.1) hge)
-            (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+            (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -719,7 +741,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             injection hvσ with hα' hτp hτc
             subst_vars
             exact ((hdeadb : BC.LftDead _ (some _)).not_live
-              (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+              (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -735,7 +757,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             injection hvσ with hα' hτ'
             subst_vars
             exact ((hdeadb : BC.LftDead _ (some _)).not_live
-              (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+              (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -803,14 +825,14 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               (Value.AllValidLifetimes.monoLive
                 (fun α h => BC.Ctx.Le.mem_live_of_live hcl h) hal)
           subst hnone
-          exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
+          exact (hge.not_le_none (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (BC.LftLiveNonempty.of_le (a := some _) hal.1 hle).not_dead
+        (BC.LftLiveOpt.of_le (a := some _) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -820,7 +842,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (BC.LftLiveNonempty.of_le (a := some _) hal.1 hle).not_dead
+        (BC.LftLiveOpt.of_le (a := some _) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -889,6 +911,40 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
+  | mutBorrowDeadRight hσ hdeadR hcompat =>
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP
+          subst hτ
+          subst hPi
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefMutBorrow hv hP hPi hallow hinner =>
+          injection hv with hα hτp hτc
+          subst_free
+          exact (LftCtxWellFormed.not_live_of_dead hdeadR
+            (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | shrBorrowDeadRight hσ hdeadR hcompat =>
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP
+          subst hτ
+          subst hPi
+          exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
+      | derefSharedBorrow hv hP hPi hallow hinner =>
+          injection hv with hα hτ
+          subst_free
+          exact (LftCtxWellFormed.not_live_of_dead hdeadR
+            (BC.LftValidV_free.mp halσ.unfoldStep.1)).elim
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
   | mutLoanRight hσ hinner ih =>
       rename_i sourceValue α τ_inner
       subst hσ
@@ -928,7 +984,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
   | adt hv hσ hview =>
-      -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
+      -- A folded ADT admits no projection in BC, so only `Ty.PlaceProj-Base` applies.
       subst hv
       subst hσ
       subst σ₀
@@ -957,14 +1013,14 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst hv hP hPi
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hcl hval hacyc hVempty hCardEmpty haccInner hcap _
-            (.folded rfl hne (.transRule hs (.mutLoanDeadLeft rfl rfl (by decide) hdead
-              (.refl rfl))))
+            (.folded rfl hne (BC.SubtypeM.trans hs (.mutLoanDeadLeftOld rfl rfl (by decide) hdead
+              (.reflOld rfl))))
             P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
       | enterSharedLoan hv hk hP hPi haccInner =>
           subst hv hP hPi
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hcl hval hacyc hVempty hCardEmpty haccInner hcap _
-            (.folded rfl hne (.transRule hs (.sharedShrLoanLeft rfl rfl rfl (.refl rfl))))
+            (.folded rfl hne (BC.SubtypeM.trans hs (.sharedShrLoanLeftOld rfl rfl rfl (.reflOld rfl))))
             P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
       | enterReservedLoan hv hl hk hP hPi haccInner =>
           subst hv
@@ -984,7 +1040,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | fieldTuple hv =>
           subst hv
           have hshape := hs.toShape
-          simp only [BC.Value.shape, reduceCtorEq] at hshape
+          simp only [BC.Ty.shape, reduceCtorEq] at hshape
   | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs φ
       hv hσ hlenτ hcompat hlen hcomponents ih =>
       subst hv
@@ -1053,11 +1109,11 @@ theorem placeEval_shared_subtype_of_valid_le {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
     (hacyc : Ω.BorrowDepAcyclic)
-    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
-    {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
+    {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
+    {τ : BC.Ty} {Pi : BC.PathElems}
+    (hacc : BC.Ty.PlaceProj Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
     (hrel : SharedSubtypeVT D Δ Γ v σ) (pre ρ : Path)
-    (halσ : BC.Value.AllValidLifetimes Γ σ) (hread : EnvRead Ω ρ v) :
+    (halσ : BC.Ty.ValidLifetimes Γ σ) (hread : EnvRead Ω ρ v) :
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
       SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
@@ -1068,51 +1124,51 @@ theorem placeEval_shared_subtype_of_valid_le {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
 
 /-- A BC access survives adding live lifetimes `X` unknown to `Γ` that neither the accessed
     type nor a `deref` capability mentions: its dead loans stay dead and its inclusions hold. -/
-theorem BC.Access.extend_nil {Γ : LftCtx} {X : List Lifetime} {σ τ : BC.Value}
+theorem BC.Access.extend_nil {Γ : LftCtx} {X : List Lifetime} {σ τ : BC.Ty}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems} (hX : ∀ x ∈ X, x ∉ Γ.live)
-    (h : BC.Access Γ σ P k τ Pi) (hσ : ∀ x ∈ X, x ∉ σ.lifetimes)
+    (h : BC.Ty.PlaceProj Γ σ P k τ Pi) (hσ : ∀ x ∈ X, x ∉ σ.lifetimes)
     (hk : ∀ β, k = .deref β → β ∉ X) :
-    BC.Access (Γ.extend X []) σ P k τ Pi := by
+    BC.Ty.PlaceProj (Γ.extend X []) σ P k τ Pi := by
   induction h with
-  | base hp hτ hPi => exact .base hp hτ hPi
+  | base hp hτ hPi => exact .baseOld hp hτ hPi
   | derefBox hv hp hp' _ ih =>
       subst hv
-      exact .derefBox rfl hp hp' (ih (fun x hx hm => hσ x hx (by simpa [BC.Value.lifetimes] using hm)) hk)
+      exact .derefBox rfl hp hp' (ih (fun x hx hm => hσ x hx (by simpa [BC.Ty.lifetimes] using hm)) hk)
   | derefMutBorrow hv hp hp' hcap _ ih =>
       subst hv
-      refine .derefMutBorrow rfl hp hp' ?_
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .derefMutBorrowOld rfl hp hp' ?_
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       rcases hcap with hc | hc | hc | ⟨β, hkβ, hle⟩
       · exact .inl hc
       · exact .inr (.inl hc)
       · exact .inr (.inr (.inl hc))
       · exact .inr (.inr (.inr ⟨β, hkβ, BC.LftLe.extend_nil hX hle
           (fun a ha => by cases ha; exact hk β hkβ)⟩))
-  | derefSharedBorrow hv hp hp' hcap _ ih =>
+  | derefShrBorrow hv hp hp' hcap _ ih =>
       subst hv
-      refine .derefSharedBorrow rfl hp hp' ?_
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .derefShrBorrowOld rfl hp hp' ?_
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       rcases hcap with hc | ⟨β, hkβ, hle⟩
       · exact .inl hc
       · exact .inr ⟨β, hkβ, BC.LftLe.extend_nil hX hle
           (fun a ha => by cases ha; exact hk β hkβ)⟩
-  | enterMutableLoan hv hd hp hp' _ ih =>
+  | enterMutLoan hv hd hp hp' _ ih =>
       subst hv
-      refine .enterMutableLoan rfl (BC.LftDead.extend_nil_of_not_mem hd fun a ha hm => ?_) hp hp'
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .enterMutLoanOld rfl (BC.LftDead.extend_nil_of_not_mem hd fun a ha hm => ?_) hp hp'
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       subst ha
-      exact hσ a hm (by simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-  | enterSharedLoan hv hne hp hp' _ ih =>
+      exact hσ a hm (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+  | enterShrLoan hv hne hp hp' _ ih =>
       subst hv
-      exact .enterSharedLoan rfl hne hp hp'
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
-  | enterReservedLoan hv hl hcap hp hp' _ ih =>
+      exact .enterShrLoanOld rfl hne hp hp'
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
+  | enterResLoan hv hl hcap hp hp' _ ih =>
       subst hv
-      have hlive : ∀ {α : Option Lifetime}, BC.LftLiveNonempty Γ α →
-          BC.LftLiveNonempty (Γ.extend X []) α
+      have hlive : ∀ {α : Option Lifetime}, BC.LftLiveOpt Γ α →
+          BC.LftLiveOpt (Γ.extend X []) α
         | some _, h => BC.LftCtx.live_extend_nil h
-      refine .enterReservedLoan rfl (hlive hl) ?_ hp hp'
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .enterResLoanOld rfl (hlive hl) ?_ hp hp'
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       · rcases hcap with hc | hc | hc | ⟨β, hkβ, hle⟩
         · exact .inl hc
         · exact .inr (.inl hc)
@@ -1121,63 +1177,63 @@ theorem BC.Access.extend_nil {Γ : LftCtx} {X : List Lifetime} {σ τ : BC.Value
             (fun a ha => by cases ha; exact hk β hkβ)⟩))
   | fieldTuple hv hl hp hp' _ ih =>
       subst hv
-      exact .fieldTuple rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
-        simp only [BC.Value.lifetimes]
+      exact .fieldTupleOld rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
+        simp only [BC.Ty.lifetimes]
         exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨_, List.mem_of_getElem? hl, hm⟩))) hk)
   | fieldCons hv hl hp hp' _ ih =>
       subst hv
-      exact .fieldCons rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
-        simp only [BC.Value.lifetimes]
+      exact .fieldConsOld rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
+        simp only [BC.Ty.lifetimes]
         exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨_, List.mem_of_getElem? hl, hm⟩))) hk)
 
 
 /-- `BC.Access.extend_nil` in `Env.hctx Γ Ω`. -/
-theorem BC.Access.hctx {Γ : LftCtx} {Ω : Env} {σ τ : BC.Value}
+theorem BC.Access.hctx {Γ : LftCtx} {Ω : Env} {σ τ : BC.Ty}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    (h : BC.Access Γ σ P k τ Pi) (hσ : ∀ x ∈ Ω.hidden, x ∉ σ.lifetimes)
+    (h : BC.Ty.PlaceProj Γ σ P k τ Pi) (hσ : ∀ x ∈ Ω.hidden, x ∉ σ.lifetimes)
     (hk : ∀ β, k = .deref β → β ∉ Ω.hidden) :
-    BC.Access (Env.hctx Γ Ω) σ P k τ Pi := by
+    BC.Ty.PlaceProj (Env.hctx Γ Ω) σ P k τ Pi := by
   induction h with
-  | base hp hτ hPi => exact .base hp hτ hPi
+  | base hp hτ hPi => exact .baseOld hp hτ hPi
   | derefBox hv hp hp' _ ih =>
       subst hv
-      exact .derefBox rfl hp hp' (ih (fun x hx hm => hσ x hx (by simpa [BC.Value.lifetimes] using hm)) hk)
+      exact .derefBox rfl hp hp' (ih (fun x hx hm => hσ x hx (by simpa [BC.Ty.lifetimes] using hm)) hk)
   | derefMutBorrow hv hp hp' hcap _ ih =>
       subst hv
-      refine .derefMutBorrow rfl hp hp' ?_
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .derefMutBorrowOld rfl hp hp' ?_
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       rcases hcap with hc | hc | hc | ⟨β, hkβ, hle⟩
       · exact .inl hc
       · exact .inr (.inl hc)
       · exact .inr (.inr (.inl hc))
       · exact .inr (.inr (.inr ⟨β, hkβ, BC.LftLe.hctx_of_not_hidden hX hle
           (fun a ha => by cases ha; exact hk β hkβ)⟩))
-  | derefSharedBorrow hv hp hp' hcap _ ih =>
+  | derefShrBorrow hv hp hp' hcap _ ih =>
       subst hv
-      refine .derefSharedBorrow rfl hp hp' ?_
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .derefShrBorrowOld rfl hp hp' ?_
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       rcases hcap with hc | ⟨β, hkβ, hle⟩
       · exact .inl hc
       · exact .inr ⟨β, hkβ, BC.LftLe.hctx_of_not_hidden hX hle
           (fun a ha => by cases ha; exact hk β hkβ)⟩
-  | enterMutableLoan hv hd hp hp' _ ih =>
+  | enterMutLoan hv hd hp hp' _ ih =>
       subst hv
-      refine .enterMutableLoan rfl
+      refine .enterMutLoanOld rfl
         (BC.LftDead.hctx_iff.mpr (BC.LftDead.extend_nil_of_not_mem hd fun a ha hm => ?_)) hp hp'
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       subst ha
-      exact hσ a hm (by simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-  | enterSharedLoan hv hne hp hp' _ ih =>
+      exact hσ a hm (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+  | enterShrLoan hv hne hp hp' _ ih =>
       subst hv
-      exact .enterSharedLoan rfl hne hp hp'
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
-  | enterReservedLoan hv hl hcap hp hp' _ ih =>
+      exact .enterShrLoanOld rfl hne hp hp'
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
+  | enterResLoan hv hl hcap hp hp' _ ih =>
       subst hv
-      have hlive : ∀ {α : Option Lifetime}, BC.LftLiveNonempty Γ α →
-          BC.LftLiveNonempty (Env.hctx Γ Ω) α
+      have hlive : ∀ {α : Option Lifetime}, BC.LftLiveOpt Γ α →
+          BC.LftLiveOpt (Env.hctx Γ Ω) α
         | some a, h => (Env.hctx_live_mem_iff Γ Ω a).mpr (.inl h)
-      refine .enterReservedLoan rfl (hlive hl) ?_ hp hp'
-        (ih (fun x hx hm => hσ x hx (by simp [BC.Value.lifetimes, hm])) hk)
+      refine .enterResLoanOld rfl (hlive hl) ?_ hp hp'
+        (ih (fun x hx hm => hσ x hx (by simp [BC.Ty.lifetimes, hm])) hk)
       · rcases hcap with hc | hc | hc | ⟨β, hkβ, hle⟩
         · exact .inl hc
         · exact .inr (.inl hc)
@@ -1186,13 +1242,13 @@ theorem BC.Access.hctx {Γ : LftCtx} {Ω : Env} {σ τ : BC.Value}
             (fun a ha => by cases ha; exact hk β hkβ)⟩))
   | fieldTuple hv hl hp hp' _ ih =>
       subst hv
-      exact .fieldTuple rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
-        simp only [BC.Value.lifetimes]
+      exact .fieldTupleOld rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
+        simp only [BC.Ty.lifetimes]
         exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨_, List.mem_of_getElem? hl, hm⟩))) hk)
   | fieldCons hv hl hp hp' _ ih =>
       subst hv
-      exact .fieldCons rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
-        simp only [BC.Value.lifetimes]
+      exact .fieldConsOld rfl hl hp hp' (ih (fun x hx hm => hσ x hx (by
+        simp only [BC.Ty.lifetimes]
         exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨_, List.mem_of_getElem? hl, hm⟩))) hk)
 
 /-- `placeEval_shared_subtype_of_valid` in `Env.hctx Γ Ω`, where every value of `Ω` is valid
@@ -1200,11 +1256,11 @@ theorem BC.Access.hctx {Γ : LftCtx} {Ω : Env} {σ τ : BC.Value}
     borrows are stated in that context). -/
 theorem placeEval_shared_subtype_hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
-    {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access (Env.hctx Γ Ω) σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
+    {σ : BC.Ty} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
+    {τ : BC.Ty} {Pi : BC.PathElems}
+    (hacc : BC.Ty.PlaceProj (Env.hctx Γ Ω) σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
     (hrel : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v σ)
-    (pre ρ : Path) (halσ : BC.Value.AllValidLifetimes (Env.hctx Γ Ω) σ)
+    (pre ρ : Path) (halσ : BC.Ty.ValidLifetimes (Env.hctx Γ Ω) σ)
     (hread : EnvRead Ω ρ v) :
     ∃ v_a π',
       PlaceEval (Env.hctx Γ Ω) Ω pre v P k' v_a π' ∧
@@ -1218,10 +1274,10 @@ theorem placeEval_shared_subtype_hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 /-- The shared-access simulation in `Env.hctx Γ Ω`: BC's access to a named binding, whose BC
     view avoids the hidden lifetimes (`hidden_wf`), carries over to that context. -/
 theorem access_shared_hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {π : BC.Path}
+    {τ : BC.Ty} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
       Place Γ Ω p .immut v π' ∧
       SharedSubtypeVT D Δ (Env.hctx Γ Ω) v τ ∧
@@ -1237,7 +1293,7 @@ theorem access_shared_hctx {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Plac
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind := EnvRead.base hl_l (Read.base rfl rfl)
       have hal := hwf.allLive_read_hctx hread
       obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead_hctx hread
-      have haccH : BC.Access (Env.hctx Γ Ω) v_bind.toBC p.elems .immut τ _ :=
+      have haccH : BC.Ty.PlaceProj (Env.hctx Γ Ω) v_bind.toBC p.projs .immut τ _ :=
         BC.Access.hctx hhw.not_live (hto_eq ▸ hacc)
           (fun x hx hm => hhw.not_mem_named (List.mem_of_getElem? hget) x hm hx)
           (fun _ h => by cases h)

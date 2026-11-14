@@ -21,17 +21,18 @@ private theorem live_intersection {Γ Ξ : BC.LftCtx} {α : Lifetime}
     BC.LftLive (liveIntersection Γ Ξ) α := Finset.mem_inter.mpr ⟨hΓ, hΞ⟩
 
 private theorem var_live_intersection {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
-    (hΓ : BC.LftLiveOpt Γ α) (hΞ : BC.LftLiveOpt Ξ α) :
-    BC.LftLiveOpt (liveIntersection Γ Ξ) α := by
+    (hΓ : BC.LftValid Γ α) (hΞ : BC.LftValid Ξ α) :
+    BC.LftValid (liveIntersection Γ Ξ) α := by
   rcases α with _ | α
-  · trivial
-  · exact live_intersection hΓ hΞ
+  · exact Or.inl rfl
+  · exact BC.LftValid_some.mpr
+      (live_intersection (BC.LftValid_some.mp hΓ) (BC.LftValid_some.mp hΞ))
 
 
-theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
-    (hΓ : τ.AllValidLifetimes Γ) (hΞ : τ.AllValidLifetimes Ξ) :
-    τ.AllValidLifetimes (liveIntersection Γ Ξ) :=
-  BC.Value.AllValidLifetimes.of_both τ (fun _ h₁ h₂ => live_intersection h₁ h₂) hΓ hΞ
+theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Ty}
+    (hΓ : τ.ValidLifetimes Γ) (hΞ : τ.ValidLifetimes Ξ) :
+    τ.ValidLifetimes (liveIntersection Γ Ξ) :=
+  BC.Ty.ValidLifetimes.of_both τ (fun _ h₁ h₂ => live_intersection h₁ h₂) hΓ hΞ
 
 
 private theorem values_valid_iff {Γ : BC.LftCtx} {vs : List Value} :
@@ -102,10 +103,19 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         runtime_valid_intersection v hΓ.2.2.2.2 hΞ.2.2.2.2⟩
-  | deadMutBorrow α τ_p_0 τp τ_c_0 τc =>
-      exact ⟨var_live_intersection hΓ.1 hΞ.1,
-        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
-        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1, bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+  | deadMutBorrow α τ_p_0 τp τ_c_0 τc ov =>
+      cases ov with
+      | none =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1,
+            bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+      | some v =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1,
+            bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+            bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+            runtime_valid_intersection v hΓ.2.2.2.2.2 hΞ.2.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τf τs =>
       exact ⟨var_live_intersection hΓ.1 hΞ.1,
         fun γ hγ => var_live_intersection (hΓ.2.1 γ hγ) (hΞ.2.1 γ hγ),
@@ -134,8 +144,15 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
   | shrBorrow ℓ α₀ τ₀ α τ =>
       exact ⟨live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
         var_live_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2 hΞ.2.2.2⟩
-  | deadShrBorrow α τ₀ τ =>
-      exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
+  | deadShrBorrow α τ₀ τ ov =>
+      cases ov with
+      | none =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+            bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
+      | some v =>
+          exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+            bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+            runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
   | box v => exact runtime_valid_intersection v hΓ hΞ
   | adt T n cons αs τs vs ηs ζ φ =>
       cases αs with

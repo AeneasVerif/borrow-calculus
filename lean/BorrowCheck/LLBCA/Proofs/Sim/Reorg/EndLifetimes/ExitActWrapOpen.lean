@@ -37,23 +37,23 @@ namespace BorrowCheck.LLBCA
     (`γ ≤ β`, `σ ≤ τ_f`), or (through Subtype-MutableLoan-RightForget) `γ` dead and `σ ≤ τ_f` in
     `kill(Γ, β)`, with `σ` forgettable in `Γ` inside an indirection. -/
 theorem BC.SubtypeTF.mutLoan_botAt_inv_live {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {σ τ_f : BC.Value} {γ β : Option Lifetime} (hD : D.WellFormed)
+    {Α : BC.LftSet} {σ τ_f : BC.Ty} {γ β : Option Lifetime} (hD : D.WellFormed)
     (h : BC.SubtypeTF D Δ Γ Α (.mutLoan γ σ) (.mutLoan β τ_f))
-    (hwf : (BC.Value.mutLoan γ σ).WellFormed D Δ)
+    (hwf : (BC.Ty.mutLoan γ σ).WellFormed D Δ)
     (hσ : σ.StructHead) (hτ : (∃ A, τ_f = .bot A) ∨ τ_f.StructHead) :
     (BC.LftLe Γ γ β ∧ BC.SubtypeTF D Δ Γ Α σ τ_f) ∨
-      (BC.LftDead (Γ.kill β) γ ∧ BC.SubtypeTF D Δ (Γ.kill β) Α σ τ_f ∧
+      (BC.LftDead (Γ.killOpt β) γ ∧ BC.SubtypeTF D Δ (Γ.killOpt β) Α σ τ_f ∧
         BC.Forgettable D Δ Γ Α true σ) := by
   cases h with
   | refl he =>
-      simp only [BC.Value.mutLoan.injEq] at he
+      simp only [BC.Ty.mutLoan.injEq] at he
       obtain ⟨e, rfl⟩ := he
       have e' := congrArg BC.LftVar.toFree? e
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
       subst e'
-      exact .inl ⟨BC.LftLe.refl rfl, .refl rfl⟩
+      exact .inl ⟨BC.LftLe.reflOld rfl, .refl rfl⟩
   | mutLoan h0 h1 hle hsub =>
-      simp only [BC.Value.mutLoan.injEq] at h0 h1
+      simp only [BC.Ty.mutLoan.injEq] at h0 h1
       obtain ⟨e0, rfl⟩ := h0
       obtain ⟨e1, rfl⟩ := h1
       have e0' := congrArg BC.LftVar.toFree? e0
@@ -63,7 +63,7 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live {D : BC.DeclCtx} {Δ : BC.TyVarCtx} 
       exact .inl ⟨hle, hsub⟩
   | mutLoanDeadLeft h0 h1 hd hsub =>
       subst h1
-      simp only [BC.Value.mutLoan.injEq] at h0
+      simp only [BC.Ty.mutLoan.injEq] at h0
       obtain ⟨e, rfl⟩ := h0
       have e' := congrArg BC.LftVar.toFree? e
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
@@ -73,7 +73,7 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live {D : BC.DeclCtx} {Δ : BC.TyVarCtx} 
       · exact .inr ⟨(BC.Ctx.Le.kill_self Γ β).lftDead hd, hs, hf⟩
   | mutLoanRightForget h0 h1 hsub hf =>
       subst h0
-      simp only [BC.Value.mutLoan.injEq] at h1
+      simp only [BC.Ty.mutLoan.injEq] at h1
       obtain ⟨e, rfl⟩ := h1
       have e' := congrArg BC.LftVar.toFree? e
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
@@ -84,7 +84,7 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live {D : BC.DeclCtx} {Δ : BC.TyVarCtx} 
       exact .inr ⟨hd, hs, hh.2.1⟩
   | mutLoanRight h0 h1 hsub =>
       subst h0
-      simp only [BC.Value.mutLoan.injEq] at h1
+      simp only [BC.Ty.mutLoan.injEq] at h1
       obtain ⟨-, rfl⟩ := h1
       obtain ⟨hd, hs⟩ := BC.SubtypeTF.mutLoan_structHead_inv hD hsub hwf hτ
       exact .inl ⟨.deadLe hd, hs⟩
@@ -94,7 +94,7 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live {D : BC.DeclCtx} {Δ : BC.TyVarCtx} 
     it). -/
 theorem Forgettable.mutBorrow_of_bc' {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
     (hD : D.WellFormed) {Α Α' Α_w : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hwM : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC.WellFormed D Δ.toBC)
     (hf : BC.Forgettable D Δ.toBC Θ Α' inside (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC)
     (hwfw : w.WellFormed D Δ Θ Α_w) {Γv : BC.LftCtx} (hal : w.AllValidLifetimes Γv)
@@ -114,9 +114,9 @@ theorem Forgettable.mutBorrow_of_bc' {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.L
     Forgettable-MutableLoan (inside) of a `⊥`. -/
 theorem Env.ActWrapStep.of_arlBot_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
-    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
+    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
     {β : Option Lifetime} {γ : Option Lifetime} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {A : BC.Value}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β (.bot A)
       (.fakeMutLoan γ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))) :
@@ -182,7 +182,7 @@ theorem Env.ActWrapStep.of_arlBot_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         (.mutLoan β (.bot A)) := by
       simp only [Value.toBC]
       exact (BC.SubtypeTF.mutLoan rfl rfl hle
-        (.bot rfl rfl (.bot rfl) (.symm (.bot rfl (.refl rfl))) hwA)).toSubtype
+        (.bot rfl rfl (.bot rfl) (.symm (.bot rfl (.reflOld rfl))) hwA)).toSubtype
     exact ⟨out, hwAll, x, root, out, Q, _, _, _, _, [.loan], _, A, hget, hQ, hrK, hwK, rfl,
       rfl, hwfK, hcP, hrc, hwP, hnwf, hforg, hcomp_of (by simpa only [Value.toBC] using hcA),
       hwA, hre, rfl⟩
@@ -206,7 +206,7 @@ theorem Env.ActWrapStep.of_arlBot_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 /-- **A fold read off a `⊥` in a binding is unanchored** (`hidden_wf`, `Value.AnchorsHidden`). -/
 theorem Read.adt_anchor_none {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
     {p : BC.Binder × Value} (hp : p ∈ Ω.bindings) {Q : PathElems} {T : String} {n : Nat}
-    {cons : Bool} {αs : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+    {cons : Bool} {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hr : Read p.2 Q (.adt T n cons αs τs vs ηs ζ φ)) (hQ : PathElem.bot ∉ Q) : ζ = none :=
   (hr.anchorsHidden hQ (hhw.2.2.2 p.1 p.2 hp)).1
@@ -217,17 +217,17 @@ theorem Read.adt_anchor_none {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ 
 theorem Env.WrapStepAtDepthF.of_foldBot_anchor {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Value} {τs : List BC.Value} {vs : List Value}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
-    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
-    {w : Value} {T_d : BC.TypeDecl} {A : BC.Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} {T_d : BC.TypeDecl} {A : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hR : vs[k].StructAlong R) (hrM : Read vs[k] R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length)
-    (hτR : BC.Value.StructAt (T_d.fieldTypes n αs τs (ηs.map some))[k] (PathElems.toBCS R)
+    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypes n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
     ζ = none ∧ ∃ out, Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) := by
   have hζ : ζ = none := Read.adt_anchor_none hhw (p := (.named x, root))
     (List.mem_of_getElem? hget) hrK hQ.bot_not_mem
@@ -239,17 +239,17 @@ theorem Env.WrapStepAtDepthF.of_foldBot_anchor {D : BC.DeclCtx} {Δ : TyVarCtx} 
 /-! ### Item 3: the endable future type of one root -/
 
 /-- `Env.endable_arl_future` for a single root whose BC view is endable (the `Endable` disjunct
-    of `Env.EndableOrNoHard` at `Run.lean:554`, after `BC.Value.Endable.endLifetimes`). -/
+    of `Env.EndableOrNoHard` at `Run.lean:554`, after `BC.Ty.Endable.endLifetimes`). -/
 theorem Value.endable_arl_future_root {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Value}
-    {β : Option Lifetime} {τ_f : BC.Value} {c : Value} (he : root.toBC.Endable D Δ Γ)
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} (he : root.toBC.Endable D Δ Γ)
     (hvis : root.VisibleAlong Q) (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c)) :
     τ_f.Endable D Δ Γ := by
   have hu := hrK.endable_visible hvis he
   simp only [Value.toBC] at hu
   cases hu with
   | resLoan hv _ hf _ =>
-      simp only [BC.Value.resLoan.injEq] at hv
+      simp only [BC.Ty.resLoan.injEq] at hv
       obtain ⟨-, -, -, -, rfl⟩ := hv
       exact hf
   | _ => simp_all

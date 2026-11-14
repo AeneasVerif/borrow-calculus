@@ -8,7 +8,7 @@ open BorrowCheck.BC.Tactics
 theorem wellFormed' : decls.WellFormed := by bc_wf
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks
+  bc_borrow_checks using wellFormed'
   -- p = &mut x, with loan and borrow lifetime 'b: the old borrow &'a mut T is
   -- forgotten, and is compatible with the new one without any constraint
   bc_fresh 'b

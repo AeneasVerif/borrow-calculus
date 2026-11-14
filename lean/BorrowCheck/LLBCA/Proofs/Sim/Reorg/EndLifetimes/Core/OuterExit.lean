@@ -81,7 +81,8 @@ theorem Write.isCycleEntry_of_cons {old new r : Value} {e : PathElem} {S : PathE
   | base hP => cases hP
   | var hv _ hout | derefBox hv _ hout | derefMutBorrow hv _ hout | cyclicMutBorrow hv _ hout
   | pinnedMutBorrow hv _ hout | virtualMutLoan hv _ hout | fakeMutLoan hv _ hout
-  | bot hv _ hout | shrLoan hv _ hout | activatedResBorrow hv _ hout | resLoan hv _ hout
+  | bot hv _ hout | deadMutBorrow hv _ hout | deadShrBorrow hv _ hout
+  | shrLoan hv _ hout | activatedResBorrow hv _ hout | resLoan hv _ hout
   | activatedResLoan hv _ hout | cyclicResLoan hv _ hout | ifThenElse hv _ hout =>
       subst hv hout
       rfl
@@ -244,8 +245,12 @@ theorem Value.isCycleEntry_eraseCyclicSets (v : Value) :
       cases ov with
       | none => rfl
       | some w => rfl
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | deadMutBorrow _ _ _ _ _ ov | deadShrBorrow _ _ _ ov =>
+      cases ov with
+      | none => rfl
+      | some w => rfl
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | adt | fnPtr | ifThenElse => rfl
 
@@ -261,10 +266,11 @@ theorem Env.OuterCycleFree.of_cyclicSetsEq {Ω Ω' : Env} (h : Ω.OuterCycleFree
 private theorem frozen_not_dead {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ξ : BC.LftCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha) {old : Value} {α : Lifetime}
     (hmem : α ∈ old.initLfts) (hold : old.toBC.lifetimes ∪ old.initLfts ⊆ Γ.frozen)
-    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a)
+    (hΞ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Ξ a)
     (hd : BC.LftDead Ξ (some α)) : False := by
   cases hd with
-  | mem hn => exact hn (hΞ α (hgroup.frozen_live (hold (Finset.mem_union_right _ hmem))))
+  | dead hdeq hn => cases hdeq; exact hn (hΞ α (hgroup.frozen_live (hold (Finset.mem_union_right _ hmem))))
+  | emptyDead hdeq => cases hdeq
 
 private theorem not_cycleEntry {old : Value} (h : old.VisCycleFree) :
     old.isCycleEntry = false :=
@@ -285,7 +291,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : DirectReorgEnd D Δ Ξ Ω Ω')
     (hF : Env.OuterFramesFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a := by
+    (hΞ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Ξ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
@@ -293,28 +299,28 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   cases h with
   | deadMutBorrow hr hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | deadShrBorrow hr hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | shrBorrowKeep hr hd hl hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | shrBorrowKill hr hd hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
@@ -324,7 +330,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       · cases vis with
         | false => simpa [Value.toBC, Value.initLfts] using hx
         | true =>
-            simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+            simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
               at hx ⊢
             tauto
       · exact hvcf.of_visibleChildAt rfl fun e => by
@@ -332,14 +338,14 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | mutBorrowKeep hr hd hl hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold hvcf => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact hvcf.of_visibleChildAt rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | pinnedMutBorrowReset hr hd hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold hvcf => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact hvcf.of_visibleChildAt rfl fun e => by
           cases e with
@@ -354,14 +360,14 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | fakeMutLoan hr hd hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold hvcf => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact hvcf.of_visibleChildAt rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | cyclicMutBorrowKeep hr hw =>
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
@@ -375,7 +381,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   | pinnedMutBorrowKill hb hl hdisj hd hα hw₁ hsrc hout hseq hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
-          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
           tauto), .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
@@ -383,7 +389,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         (frozen_not_dead hgroup (by simp [Value.initLfts]) hold hΞ hd).elim
   | pinnedMutBorrowCyclic hb hl hd hα hwv hw =>
       refine hF.envWrite_cycleFree hC hb hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
-      · simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      · simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
@@ -391,7 +397,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   | cyclicMutBorrow hb hl hdisj hw₁ hsrc hout hseq hw₂ =>
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hb hw₁ fun _ _ hold _ =>
         ⟨fun x hx => hold (by
-          simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+          simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
           tauto), .of_leaf rfl fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
@@ -401,11 +407,11 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
       · cases res with
         | false =>
-            simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+            simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
               at hx ⊢
             tauto
         | true =>
-            simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+            simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
               at hx ⊢
             tauto
       · exact .of_leaf rfl fun e => by
@@ -426,7 +432,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           cases vis with
           | false => simpa [Value.toBC, Value.initLfts] using hx
           | true =>
-              simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+              simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
                 at hx ⊢
               tauto), .of_leaf rfl fun e => by
           cases e with
@@ -444,7 +450,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
       · have h₁ := @endLft_eq_some Ξ α x
         have h₂ := @endLft_eq_some Ξ β x
-        simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+        simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
@@ -457,7 +463,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
             | false => simpa [Value.toBC, Value.initLfts] using hx
             | true => simpa [Value.toBC, Value.initLfts] using hx
         | true =>
-            simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes]
+            simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes]
               at hx ⊢
             tauto
       · cases res with
@@ -474,7 +480,7 @@ theorem DirectReorgEnd.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       refine hF.envWrite_cycleFree hC hr hw fun _ _ hold _ => ⟨fun x hx => hold ?_, ?_⟩
       · have h₁ := @endLft_eq_some Ξ α x
         have h₂ := @endLft_eq_some Ξ β x
-        simp [Value.toBC, Value.initLfts, BC.Value.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+        simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
         tauto
       · exact .of_leaf rfl fun e => by
           cases e with
@@ -490,7 +496,7 @@ theorem Env.OuterFramesFrozen.reorgEnd_exit_cycleFree {D : BC.DeclCtx} {Δ : TyV
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFramesFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
     (hsteps : ReorgEnd D Δ Ξ Ω Ω')
-    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a := by
+    (hΞ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Ξ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
@@ -509,7 +515,7 @@ theorem Env.OuterFramesFrozen.reorgEnd_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFramesFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
     (hsteps : ReorgEnd D Δ Ξ Ω Ω')
-    (hΞ : ∀ a, BC.LftLive (Γ.killSet Alpha) a → BC.LftLive Ξ a := by
+    (hΞ : ∀ a, BC.LftLive (Γ.kill Alpha) a → BC.LftLive Ξ a := by
       first
         | exact fun a h => (BC.LftCtx.extend_nil_live _ _ a).2 (Or.inl h)
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 (Or.inl h)) :
@@ -524,13 +530,13 @@ def Env.frozenCtx (F : Finset Lifetime) : BC.LftCtx :=
 /-- `Env.frozenCtx F` outlives nothing it kills at `∅`. -/
 theorem Env.frozenCtx_noOutlive (F : Finset Lifetime) : BC.NoOutliveFrozen (Env.frozenCtx F) ∅ := by
   intro a ha
-  show a ∈ ((Env.frozenCtx F).killSet ∅).live
-  simpa [BC.LftCtx.killSet, Env.frozenCtx] using ha
+  show a ∈ ((Env.frozenCtx F).kill ∅).live
+  simpa [BC.LftCtx.kill, Env.frozenCtx, BC.LftFrozen] using ha
 
 theorem Env.frozenCtx_killSet_live {F : Finset Lifetime} {a : Lifetime}
-    (ha : BC.LftLive ((Env.frozenCtx F).killSet ∅) a) : a ∈ F := by
-  have h' : a ∈ ((Env.frozenCtx F).killSet ∅).live := ha
-  simpa [BC.LftCtx.killSet, Env.frozenCtx] using h'
+    (ha : BC.LftLive ((Env.frozenCtx F).kill ∅) a) : a ∈ F := by
+  have h' : a ∈ ((Env.frozenCtx F).kill ∅).live := ha
+  simpa [BC.LftCtx.kill, Env.frozenCtx] using h'
 
 /-- **One runtime step keeps `outer_frozen` against any frozen set live in the step context**
     (the stored lemma at `Env.frozenCtx Γf.frozen`). -/
@@ -554,13 +560,13 @@ theorem Env.OuterFrozen.reorgEnd_exit_cycleFree {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
     (hsteps : ReorgEnd D Δ Ξ Ω Ω')
-    (hΞ : ∀ a, a ∈ (Γ.killSet Alpha).live ∨ a ∈ Ω.hidden → BC.LftLive Ξ a := by
+    (hΞ : ∀ a, a ∈ (Γ.kill Alpha).live ∨ a ∈ Ω.hidden → BC.LftLive Ξ a := by
       first
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 h) :
     Env.OuterFrozen Γ Ω' ∧ Ω'.OuterCycleFree := by
   set F := (Env.hctx Γ Ω).frozen
   have hgroupF : BC.NoOutliveFrozen (Env.frozenCtx F) ∅ := Env.frozenCtx_noOutlive F
-  have hΞF : ∀ a, BC.LftLive ((Env.frozenCtx F).killSet ∅) a → BC.LftLive Ξ a := by
+  have hΞF : ∀ a, BC.LftLive ((Env.frozenCtx F).kill ∅) a → BC.LftLive Ξ a := by
     intro a ha
     have haF : a ∈ F := Env.frozenCtx_killSet_live ha
     rcases Finset.mem_union.mp (show a ∈ Γ.frozen ∪ Env.frz Γ Ω from haF) with hf | hf
@@ -578,7 +584,7 @@ theorem Env.OuterFrozen.reorgEnd_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : Env.OuterFrozen Γ Ω) (hclosed : Ω.ClosedCycles)
     (hsteps : ReorgEnd D Δ Ξ Ω Ω')
-    (hΞ : ∀ a, a ∈ (Γ.killSet Alpha).live ∨ a ∈ Ω.hidden → BC.LftLive Ξ a := by
+    (hΞ : ∀ a, a ∈ (Γ.kill Alpha).live ∨ a ∈ Ω.hidden → BC.LftLive Ξ a := by
       first
         | exact fun a h => (Env.hctx_live_mem_iff _ _ a).2 h) :
     Env.OuterFrozen Γ Ω' :=

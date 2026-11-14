@@ -25,7 +25,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.reach_persist_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env} {Z : Finset Lifetime}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) (hZ : Z ⊆ (Γ.killSet Alpha).live)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) (hZ : Z ⊆ (Γ.kill Alpha).live)
     (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Ω₀.reach Z ⊆ Ω_w.reach Z := by
   have h₁ : Ω₀.reach Z ⊆ Ω_b.reach Z :=
@@ -45,12 +45,12 @@ theorem Env.reach_persist_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.Lf
 theorem Env.reach_frozen_persist_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env} {Z : Finset Lifetime}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
     (hZ : Z ⊆ Γ.frozen) (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Ω₀.reach Z ⊆ Ω_w.reach Z := by
-  have hfr : Γ.frozen ⊆ (Γ.killSet Alpha).live := by
+  have hfr : Γ.frozen ⊆ (Γ.kill Alpha).live := by
     rw [← hno.killSet_frozen]
-    exact (Γ.killSet Alpha).frozenLive
+    exact (Γ.kill Alpha).frozenLive
   exact Env.reach_persist_endExit hbatch hsteps hend (hZ.trans hfr) hwa
 
 /-- **`reach_Ω(Z)` for `Z ⊆ Γ.frozen` at the phase entry is protection at the End exit**
@@ -58,12 +58,12 @@ theorem Env.reach_frozen_persist_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K 
 theorem Env.reach_frozen_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env} {Z : Finset Lifetime}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
     (hZ : Z ⊆ Γ.frozen) (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Ω₀.reach Z ⊆ Env.prot (Γ.endLifetimes Alpha) Ω_w := by
-  have hfr : Γ.frozen ⊆ (Γ.killSet Alpha).live := by
+  have hfr : Γ.frozen ⊆ (Γ.kill Alpha).live := by
     rw [← hno.killSet_frozen]
-    exact (Γ.killSet Alpha).frozenLive
+    exact (Γ.kill Alpha).frozenLive
   exact (Env.reach_frozen_persist_endExit hbatch hsteps hend hno hZ hwa).trans
     (Env.reach_mono (hZ.trans hfr))
 
@@ -71,8 +71,8 @@ theorem Env.reach_frozen_exit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx
 theorem Env.outerProt_persist' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω)
-    (hfr : Γ.frozen ⊆ (Γ.killSet Alpha).live)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
+    (hfr : Γ.frozen ⊆ (Γ.kill Alpha).live)
     (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Env.frz Γ Ω₀ ⊆ Env.frz Γ Ω_w :=
   Env.reach_persist_endExit hbatch hsteps hend hfr hwa
@@ -81,7 +81,7 @@ theorem Env.outerProt_persist' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCt
 theorem Env.outerProt_exit' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env}
     (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) (hno : BC.NoOutliveFrozen Γ Alpha)
     (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
     Env.frz Γ Ω₀ ⊆ Env.prot (Γ.endLifetimes Alpha) Ω_w :=
   Env.reach_frozen_exit hbatch hsteps hend hno subset_rfl hwa
@@ -91,9 +91,9 @@ theorem Env.outerProt_exit' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
     those with a live anchor. -/
 theorem Env.reach_persist_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_e Ω' : Env} {Z : Finset Lifetime}
-    (hZ : Z ⊆ (Γ.killSet Alpha).live)
-    (hsteps : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_e)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_e Ω') :
+    (hZ : Z ⊆ (Γ.kill Alpha).live)
+    (hsteps : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_e)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_e Ω') :
     Ω.reach Z ⊆ Ω'.reach Z :=
   (Env.reach_mono_of_anchors subset_rfl fun p hp => (hsteps.anchors_iff p).mpr hp).trans
     (hend.reach_subset hZ)
@@ -102,13 +102,13 @@ theorem Env.reach_persist_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     frozen lifetimes are kept (`NoOutliveFrozen`). -/
 theorem Env.frz_persist_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_e Ω' : Env} (hno : BC.NoOutliveFrozen Γ Alpha)
-    (hsteps : ReorgEnd D Δ (Env.hctx (Γ.killSet Alpha) Ω) Ω Ω_e)
-    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω_e Ω') :
-    Env.frz Γ Ω ⊆ Env.frz (Γ.killSet Alpha) Ω' := by
-  have hfr : Γ.frozen ⊆ (Γ.killSet Alpha).live := by
+    (hsteps : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_e)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_e Ω') :
+    Env.frz Γ Ω ⊆ Env.frz (Γ.kill Alpha) Ω' := by
+  have hfr : Γ.frozen ⊆ (Γ.kill Alpha).live := by
     rw [← hno.killSet_frozen]
-    exact (Γ.killSet Alpha).frozenLive
-  have h₃ : Ω'.reach Γ.frozen = Env.frz (Γ.killSet Alpha) Ω' := by
+    exact (Γ.kill Alpha).frozenLive
+  have h₃ : Ω'.reach Γ.frozen = Env.frz (Γ.kill Alpha) Ω' := by
     unfold Env.frz
     rw [hno.killSet_frozen]
   exact (Env.reach_persist_endLifetimes hfr hsteps hend).trans h₃.le

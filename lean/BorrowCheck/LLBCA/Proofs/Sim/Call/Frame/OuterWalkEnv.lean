@@ -35,7 +35,7 @@ theorem Value.IsContentContainer.visibleChildAt_none {y : Value} (h : y.IsConten
 
 /-- The BC view of a folded value does not read its fields. -/
 theorem Value.toBC_fold_content {T : String} {n : Nat} (a : Option AdtHeader)
-    {τs : List BC.Value} (vs vs' : List Value) {ηs : List Lifetime} {ζ : Option Lifetime}
+    {τs : List BC.Ty} (vs vs' : List Value) {ηs : List Lifetime} {ζ : Option Lifetime}
     {φ : Bool} :
     (Value.adt T n false a τs vs' ηs ζ φ).toBC = (Value.adt T n false a τs vs ηs ζ φ).toBC := by
   cases a with
@@ -56,7 +56,8 @@ theorem Write.toBC_container {K c' K' : Value} {e : PathElem} (hct : K.IsContent
       · simp [Value.IsContentContainer] at hct
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | fieldTuple | ifThenElse => subst_vars; simp_all [Value.toBC, Value.IsContentContainer]
+  | cyclicResLoan | fieldTuple | ifThenElse | deadMutBorrow | deadShrBorrow =>
+      subst_vars; simp_all [Value.toBC, Value.IsContentContainer]
 
 /-- **A write in the content of a typed container keeps the BC view of every node at or above
     the container.** -/

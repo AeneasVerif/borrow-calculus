@@ -45,7 +45,8 @@ theorem LowerBad.up (Θ₀ : LftCtx) (T_d : TypeDecl) (αs αs' : List (Option L
   refine ⟨?_, ?_⟩
   · rintro ⟨j, a, -, -, -, γ, hγ, -, hle⟩
     cases LftLe.dead_of_le_none hle rfl with
-    | mem hn => exact hn hγ
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact hn hγ
   · rintro ν δ - ⟨j, a, ha, ha', hv, γ, hγ, hγa, hγν⟩ hνδ
     exact ⟨j, a, ha, ha', hv, γ, hγ, hγa, .trans hγν hνδ⟩
 
@@ -67,11 +68,11 @@ theorem LftComp.lower {Θ₀ Θ : LftCtx} (hΘ : CtxBelow Θ₀ Θ) {v : Varianc
     have hle : LftLe Θ x a := h
     have hx : LftDead Θ x := by
       cases x with
-      | none => exact .empty
+      | none => exact (.emptyDead rfl)
       | some x' =>
           by_cases hl : x' ∈ Θ.live
           · exact (hsafe rfl he x' rfl hl hle).elim
-          · exact .mem hl
+          · exact .dead rfl hl
     exact (LftLe.deadLe hx : LftLe Θ x a')
   · have hdΘ := hΘ.le.lftDead hd
     have hdΘ' := hΘ.le.lftDead hd'
@@ -99,10 +100,10 @@ theorem LftVar.ofOpt_injective : Function.Injective LftVar.ofOpt := by
           rw [h]
 
 /-- A free argument of an ADT type is one of its lifetimes. -/
-theorem mem_lifetimes_adt_arg {T : String} {αs : List (Option Lifetime)} {τs : List Value}
+theorem mem_lifetimes_adt_arg {T : String} {αs : List (Option Lifetime)} {τs : List Ty}
     {j : Nat} {x : Lifetime} (h : αs[j]? = some (some x)) :
-    x ∈ (Value.adt T (αs.map LftVar.ofOpt) τs).lifetimes := by
-  simp only [Value.lifetimes]
+    x ∈ (Ty.adt T (αs.map LftVar.ofOpt) τs).lifetimes := by
+  simp only [Ty.lifetimes]
   refine Finset.mem_union_left _ (List.mem_toFinset.mpr (List.mem_flatMap.mpr ?_))
   exact ⟨LftVar.ofOpt (some x), List.mem_map_of_mem (List.mem_of_getElem? h),
     by simp [LftVar.ofOpt, LftVar.toFree?]⟩
@@ -110,7 +111,7 @@ theorem mem_lifetimes_adt_arg {T : String} {αs : List (Option Lifetime)} {τs :
 section Lower
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {T : String} {T_d : TypeDecl}
-  {αs αs' : List (Option Lifetime)} {τs : List Value}
+  {αs αs' : List (Option Lifetime)} {τs : List Ty}
 
 /-- The safety condition at one position, from a safe target naming the region. -/
 theorem LowerBad.safe {Θ : LftCtx} (hΘ : CtxBelow Θ₀ Θ) {j : Nat} {a a' x : Option Lifetime}
@@ -120,10 +121,11 @@ theorem LowerBad.safe {Θ : LftCtx} (hΘ : CtxBelow Θ₀ Θ) {j : Nat} {a a' x 
       LftLe Θ (some x') a → False := by
   intro hv hne x' hx' hl hle
   refine hx x' hx' ⟨j, a, ha, by rw [ha']; exact fun h => hne (Option.some.inj h), hv, x',
-    hΘ.live x' hl, (hΘ.lftLe _ _ hle).resolve_left ?_, .refl rfl⟩
+    hΘ.live x' hl, (hΘ.lftLe _ _ hle).resolve_left ?_, .reflOld rfl⟩
   intro hd
   cases hd with
-  | mem hn => exact hn hl
+  | emptyDead hα_eq => cases hα_eq
+  | dead hα_eq hn => cases hα_eq; exact hn hl
 
 /-- The lowered value is a subtype of the old one under the safety condition (the `Refl` case). -/
 theorem SubtypeTF.lower_refl (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d αs αs')
@@ -147,7 +149,7 @@ theorem SubtypeTF.lower_refl (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d
 /-- The lowered value is compatible with the old one. -/
 theorem Compat.lower (hlen : αs.length = αs'.length) :
     Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs) :=
-  .adt rfl rfl hlen rfl fun _ _ => .refl rfl
+  .adt rfl rfl hlen rfl fun _ _ => .reflOld rfl
 
 /-- **The LOWER leaf**: the derivations of a folded value against a safe target keep it with the
     lowered header (Subtype-Adt position by position; the target-side rules and Subtype-Bot by
@@ -157,7 +159,7 @@ theorem SubtypeTF.lower_leaf (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hB : SpineRecB D Δ Θ₀ (LowerBad Θ₀ T_d αs αs') (.adt T (αs.map LftVar.ofOpt) τs)
       (.adt T (αs'.map LftVar.ofOpt) τs))
-    (Θ : LftCtx) (Α : LftSet) (τ : Value)
+    (Θ : LftCtx) (Α : LftSet) (τ : Ty)
     (hrec : SpineRecA D Δ Θ₀ (LowerBad Θ₀ T_d αs αs') (.adt T (αs.map LftVar.ofOpt) τs)
       (.adt T (αs'.map LftVar.ofOpt) τs) (sizeOf τ))
     (hΘ : CtxBelow Θ₀ Θ) (hΑ : SpineIdxOK (LowerBad Θ₀ T_d αs αs') Α)
@@ -171,7 +173,7 @@ theorem SubtypeTF.lower_leaf (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d
       subst he
       exact SubtypeTF.lower_refl hT hok hτs hΘ hτ Α
   | adt h0 h1 hT' hlenα hcmp hlenτ hargs hcall hwf' hwf =>
-      simp only [Value.adt.injEq] at h0
+      simp only [Ty.adt.injEq] at h0
       obtain ⟨rfl, hαs, rfl⟩ := h0
       obtain rfl := (List.map_injective_iff.mpr LftVar.ofOpt_injective) hαs
       subst h1
@@ -186,13 +188,13 @@ theorem SubtypeTF.lower_leaf (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d
           refine mem_lifetimes_adt_arg (j := i) ?_
           rw [List.getElem?_eq_getElem (hlenα ▸ hi'), hx']))
         (hcmp i hi')
-  | adtStruct h0 h1 hT' _ hc1 hc2 =>
-      simp only [Value.adt.injEq] at h0
+  | adtStruct _ h0 h1 hT' _ hc1 hc2 =>
+      simp only [Ty.adt.injEq] at h0
       obtain ⟨rfl, -, -⟩ := h0
       obtain rfl := hT.unique hT'
       exact absurd ⟨hc1, hc2⟩ hns
-  | adtStructAdt h0 h1 hT' hc1 hc2 =>
-      simp only [Value.adt.injEq] at h0
+  | adtStructAdt _ h0 h1 hT' hc1 hc2 =>
+      simp only [Ty.adt.injEq] at h0
       obtain ⟨rfl, -, -⟩ := h0
       obtain rfl := hT.unique hT'
       exact absurd ⟨hc1, hc2⟩ hns
@@ -214,6 +216,10 @@ theorem SubtypeTF.lower_leaf (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d
   | bot h0 h1 hf hc hw =>
       subst h0 h1
       exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+  | mutBorrowDeadRight h1 hd hf hpc hc =>
+      exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+  | shrBorrowDeadRight h1 hd hf hc =>
+      exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
   | _ => simp only [reduceCtorEq] at *
 
 /-- **The LOWER crossing.** -/
@@ -222,12 +228,12 @@ theorem SubtypeTF.lowerPath (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hB : SpineRecB D Δ Θ₀ (LowerBad Θ₀ T_d αs αs') (.adt T (αs.map LftVar.ofOpt) τs)
       (.adt T (αs'.map LftVar.ofOpt) τs))
-    {E : Value → Value → Value → Prop}
+    {E : Ty → Ty → Ty → Prop}
     (hE : ∀ τ_p σ₀ σ₀', E τ_p σ₀ σ₀' → SpineResRechoice D Δ Θ₀ (LowerBad Θ₀ T_d αs αs') τ_p σ₀)
-    {σ σ' : Value}
+    {σ σ' : Ty}
     (hp : SpineSafePath (LowerBad Θ₀ T_d αs αs') E (.adt T (αs.map LftVar.ofOpt) τs)
       (.adt T (αs'.map LftVar.ofOpt) τs) σ σ') (hwf : σ.WellFormed D Δ)
-    {Θ : LftCtx} {Α : LftSet} {τ : Value} (hΘ : CtxBelow Θ₀ Θ)
+    {Θ : LftCtx} {Α : LftSet} {τ : Ty} (hΘ : CtxBelow Θ₀ Θ)
     (hΑ : SpineIdxOK (LowerBad Θ₀ T_d αs αs') Α) (hτ : SpineTgtOK (LowerBad Θ₀ T_d αs αs') τ)
     (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ :=
   SubtypeTF.spinePath hD (LowerBad.up Θ₀ T_d αs αs') (Compat.lower hok.1)
@@ -243,11 +249,11 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- The BC view of an unanchored folded value. -/
-theorem Value.toBC_folded {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Value}
-    {τs : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool} :
+theorem Value.toBC_folded {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} :
     (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).toBC =
-      BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs := by
-  simp only [Value.toBC, BC.Value.adt.injEq, true_and, and_true]
+      BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs := by
+  simp only [Value.toBC, BC.Ty.adt.injEq, true_and, and_true]
   induction αs with
   | nil => rfl
   | cons a l ih =>
@@ -255,16 +261,16 @@ theorem Value.toBC_folded {T : String} {n : Nat} {αs : List (Option Lifetime)} 
       rw [← ih]
       simp
 
-/-- **The BC view of a write along a loan spine is a spine path** (`BC.Value.SpinePath`) of the
+/-- **The BC view of a write along a loan spine is a spine path** (`BC.Ty.SpinePath`) of the
     BC views of the old and new nodes: hidden shared loans are transparent, activated reserved
     nodes keep the view. -/
-theorem Write.toBC_spinePath {S : BC.Value → Prop} {R : Option Lifetime → Prop} {E : BC.Value → BC.Value → BC.Value → Prop}
+theorem Write.toBC_spinePath {S : BC.Ty → Prop} {R : Option Lifetime → Prop} {E : BC.Ty → BC.Ty → BC.Ty → Prop}
     {act : Bool}
     {old new : Value} :
     ∀ (P : PathElems) {source target : Value},
       source.LoanSpineAlong act P → source.NormSpineOK S R P →
       Read source P old → Write source P new target →
-      BC.Value.SpinePath (fun _ _ p => S p) R E old.toBC new.toBC source.toBC target.toBC
+      BC.Ty.SpinePath (fun _ _ p => S p) R E old.toBC new.toBC source.toBC target.toBC
   | [], source, target, _, _, hr, hw => by
       obtain rfl := hr.det (.base rfl rfl)
       cases hw with
@@ -419,8 +425,8 @@ theorem Write.toBC_spinePath {S : BC.Value → Prop} {R : Option Lifetime → Pr
     `BC.LowerBad` lifetime, given the forgettability of the lowered header (`hB`). -/
 theorem Value.LoanSpineCrossFact.of_lowerSafe {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Θ₀ Θ : LftCtx} (hΘ : BC.CtxBelow Θ₀ Θ) {w : Value} {S : PathElems}
-    {τ : BC.Value} {act : Bool} {T₁ : String} {n₁ : Nat} {αs₁ αs'₁ : List (Option Lifetime)}
-    {θ₁ : BC.Value} {τs₁ : List BC.Value} {vs₁ : List Value} {ηs₁ : List Lifetime} {φ₁ : Bool}
+    {τ : BC.Ty} {act : Bool} {T₁ : String} {n₁ : Nat} {αs₁ αs'₁ : List (Option Lifetime)}
+    {θ₁ : BC.Ty} {τs₁ : List BC.Ty} {vs₁ : List Value} {ηs₁ : List Lifetime} {φ₁ : Bool}
     {T_d₁ : BC.TypeDecl} (hT : D.HasTypeDecl T₁ T_d₁) (hok : BC.LowerOK Θ₀ T_d₁ αs₁ αs'₁)
     (hns : ¬ (T_d₁.constructors.length = 1 ∧ T_d₁.ctorExists 0 = []))
     (hτs : ∀ τ' ∈ τs₁, τ'.WellFormed D Δ.toBC)
@@ -447,7 +453,7 @@ theorem Value.LoanSpineCrossFact.of_lowerSafe {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.LowerStepAtDepthF.crossTracked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {i : Nat} {Ω Ω' : Env} (h : Env.LowerStepAtDepthF D Δ Γ i Ω Ω') :
     ∃ (f f' : Value) (P : PathElems) (T₁ : String) (n₁ : Nat)
-      (αs₁ αs'₁ : List (Option Lifetime)) (θ₁ : BC.Value) (τs₁ : List BC.Value)
+      (αs₁ αs'₁ : List (Option Lifetime)) (θ₁ : BC.Ty) (τs₁ : List BC.Ty)
       (vs₁ : List Value) (ηs₁ : List Lifetime) (φ₁ : Bool) (T_d₁ : BC.TypeDecl),
       Env.FieldSpineAt Ω Ω' i f f' ∧ f.LoanSpineAlong false P ∧ Read f P (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) ∧
       Write f P (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) f' ∧

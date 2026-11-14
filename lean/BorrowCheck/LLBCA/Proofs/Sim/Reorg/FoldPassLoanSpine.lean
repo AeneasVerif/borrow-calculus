@@ -9,8 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassInvisible
 path `R` from the field of the BC-visible folded value `K₀` to the invisible folded value `K`
 crosses, besides structural heads, fake mutable loans and shared loans (visible or hidden).
 
-* **BC side.** `BC.Value.LoanAtFP` (a path through structural heads and mutable / shared loans),
-  `BC.Value.LoanReplaceFP` (the replacement along it), and `BC.LoanCongrFP` (a trans-free subtyping
+* **BC side.** `BC.Ty.LoanAtFP` (a path through structural heads and mutable / shared loans),
+  `BC.Ty.LoanReplaceFP` (the replacement along it), and `BC.LoanCongrFP` (a trans-free subtyping
   decomposed by congruences along such a path, down to the leaf `u ≤ t` at the tracked index).
   `BC.SubtypeTF.loanPath_inv_FP`: a trans-free subtyping whose source and target both follow the
   path decomposes by congruences, or at some loan node of the path the congruence premises
@@ -34,130 +34,130 @@ namespace BorrowCheck.BC
 
 /-- `τ` reads `u` at the path `P` through boxes, tuples, constructor values, mutable-borrow
     currents, and the contents of mutable and shared loans. -/
-inductive Value.LoanAtFP : Value → PathElems → Value → Prop
-  | nil {τ : Value} : Value.LoanAtFP τ [] τ
-  | box {τ u : Value} {P : PathElems} :
-      Value.LoanAtFP τ P u → Value.LoanAtFP (.box τ) (.deref :: P) u
-  | tuple {τs : List Value} {i : Nat} {τ u : Value} {P : PathElems} :
-      τs[i]? = some τ → Value.LoanAtFP τ P u → Value.LoanAtFP (.tuple τs) (.field i :: P) u
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {υ u : Value} {P : PathElems} :
-      υs[k]? = some υ → Value.LoanAtFP υ P u →
-      Value.LoanAtFP (.cons T n τs υs) (.field k :: P) u
-  | mutBorrow {α : Option LftVar} {τ_p τ_c u : Value} {P : PathElems} :
-      Value.LoanAtFP τ_c P u → Value.LoanAtFP (.mutBorrow α τ_p τ_c) (.deref :: P) u
-  | mutLoan {α : Option LftVar} {τ u : Value} {P : PathElems} :
-      Value.LoanAtFP τ P u → Value.LoanAtFP (.mutLoan α τ) (.loan :: P) u
-  | shrLoan {α : Option LftVar} {τ u : Value} {P : PathElems} :
-      Value.LoanAtFP τ P u → Value.LoanAtFP (.shrLoan α τ) (.loan :: P) u
+inductive Ty.LoanAtFP : Ty → PathElems → Ty → Prop
+  | nil {τ : Ty} : Ty.LoanAtFP τ [] τ
+  | box {τ u : Ty} {P : PathElems} :
+      Ty.LoanAtFP τ P u → Ty.LoanAtFP (.box τ) (.deref :: P) u
+  | tuple {τs : List Ty} {i : Nat} {τ u : Ty} {P : PathElems} :
+      τs[i]? = some τ → Ty.LoanAtFP τ P u → Ty.LoanAtFP (.tuple τs) (.field i :: P) u
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {υ u : Ty} {P : PathElems} :
+      υs[k]? = some υ → Ty.LoanAtFP υ P u →
+      Ty.LoanAtFP (.cons T n τs υs) (.field k :: P) u
+  | mutBorrow {α : Option LftVar} {τ_p τ_c u : Ty} {P : PathElems} :
+      Ty.LoanAtFP τ_c P u → Ty.LoanAtFP (.mutBorrow α τ_p τ_c) (.deref :: P) u
+  | mutLoan {α : Option LftVar} {τ u : Ty} {P : PathElems} :
+      Ty.LoanAtFP τ P u → Ty.LoanAtFP (.mutLoan α τ) (.loan :: P) u
+  | shrLoan {α : Option LftVar} {τ u : Ty} {P : PathElems} :
+      Ty.LoanAtFP τ P u → Ty.LoanAtFP (.shrLoan α τ) (.loan :: P) u
   /-- The first branch of an if-then-else type, encoded as its field `0`. -/
-  | ite0 {s : SymbolId} {τ₀ τ₁ u : Value} {P : PathElems} :
-      Value.LoanAtFP τ₀ P u → Value.LoanAtFP (.ifThenElse s τ₀ τ₁) (.field 0 :: P) u
+  | ite0 {s : SymbolicId} {τ₀ τ₁ u : Ty} {P : PathElems} :
+      Ty.LoanAtFP τ₀ P u → Ty.LoanAtFP (.ifThenElse s τ₀ τ₁) (.field 0 :: P) u
   /-- The second branch of an if-then-else type, encoded as its field `1`. -/
-  | ite1 {s : SymbolId} {τ₀ τ₁ u : Value} {P : PathElems} :
-      Value.LoanAtFP τ₁ P u → Value.LoanAtFP (.ifThenElse s τ₀ τ₁) (.field 1 :: P) u
+  | ite1 {s : SymbolicId} {τ₀ τ₁ u : Ty} {P : PathElems} :
+      Ty.LoanAtFP τ₁ P u → Ty.LoanAtFP (.ifThenElse s τ₀ τ₁) (.field 1 :: P) u
 
-/-- `σ'` is `σ` with its node `u` at the path `P` (`Value.LoanAtFP`) replaced by `w`. -/
-inductive Value.LoanReplaceFP : Value → PathElems → Value → Value → Value → Prop
-  | nil {σ w : Value} : Value.LoanReplaceFP σ [] σ w w
-  | box {τ τ' u w : Value} {P : PathElems} :
-      Value.LoanReplaceFP τ P u w τ' → Value.LoanReplaceFP (.box τ) (.deref :: P) u w (.box τ')
-  | tuple {τs : List Value} {i : Nat} {τ τ' u w : Value} {P : PathElems} :
-      τs[i]? = some τ → Value.LoanReplaceFP τ P u w τ' →
-      Value.LoanReplaceFP (.tuple τs) (.field i :: P) u w (.tuple (τs.set i τ'))
-  | cons {T : String} {n : Nat} {τs υs : List Value} {k : Nat} {υ υ' u w : Value}
+/-- `σ'` is `σ` with its node `u` at the path `P` (`Ty.LoanAtFP`) replaced by `w`. -/
+inductive Ty.LoanReplaceFP : Ty → PathElems → Ty → Ty → Ty → Prop
+  | nil {σ w : Ty} : Ty.LoanReplaceFP σ [] σ w w
+  | box {τ τ' u w : Ty} {P : PathElems} :
+      Ty.LoanReplaceFP τ P u w τ' → Ty.LoanReplaceFP (.box τ) (.deref :: P) u w (.box τ')
+  | tuple {τs : List Ty} {i : Nat} {τ τ' u w : Ty} {P : PathElems} :
+      τs[i]? = some τ → Ty.LoanReplaceFP τ P u w τ' →
+      Ty.LoanReplaceFP (.tuple τs) (.field i :: P) u w (.tuple (τs.set i τ'))
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {k : Nat} {υ υ' u w : Ty}
       {P : PathElems} :
-      υs[k]? = some υ → Value.LoanReplaceFP υ P u w υ' →
-      Value.LoanReplaceFP (.cons T n τs υs) (.field k :: P) u w (.cons T n τs (υs.set k υ'))
-  | mutBorrow {α : Option LftVar} {τ_p τ_c τ'_c u w : Value} {P : PathElems} :
-      Value.LoanReplaceFP τ_c P u w τ'_c →
-      Value.LoanReplaceFP (.mutBorrow α τ_p τ_c) (.deref :: P) u w (.mutBorrow α τ_p τ'_c)
-  | mutLoan {α : Option LftVar} {τ τ' u w : Value} {P : PathElems} :
-      Value.LoanReplaceFP τ P u w τ' →
-      Value.LoanReplaceFP (.mutLoan α τ) (.loan :: P) u w (.mutLoan α τ')
-  | shrLoan {α : Option LftVar} {τ τ' u w : Value} {P : PathElems} :
-      Value.LoanReplaceFP τ P u w τ' →
-      Value.LoanReplaceFP (.shrLoan α τ) (.loan :: P) u w (.shrLoan α τ')
-  | ite0 {s : SymbolId} {τ₀ τ₀' τ₁ u w : Value} {P : PathElems} :
-      Value.LoanReplaceFP τ₀ P u w τ₀' →
-      Value.LoanReplaceFP (.ifThenElse s τ₀ τ₁) (.field 0 :: P) u w (.ifThenElse s τ₀' τ₁)
-  | ite1 {s : SymbolId} {τ₀ τ₁ τ₁' u w : Value} {P : PathElems} :
-      Value.LoanReplaceFP τ₁ P u w τ₁' →
-      Value.LoanReplaceFP (.ifThenElse s τ₀ τ₁) (.field 1 :: P) u w (.ifThenElse s τ₀ τ₁')
+      υs[k]? = some υ → Ty.LoanReplaceFP υ P u w υ' →
+      Ty.LoanReplaceFP (.cons T n τs υs) (.field k :: P) u w (.cons T n τs (υs.set k υ'))
+  | mutBorrow {α : Option LftVar} {τ_p τ_c τ'_c u w : Ty} {P : PathElems} :
+      Ty.LoanReplaceFP τ_c P u w τ'_c →
+      Ty.LoanReplaceFP (.mutBorrow α τ_p τ_c) (.deref :: P) u w (.mutBorrow α τ_p τ'_c)
+  | mutLoan {α : Option LftVar} {τ τ' u w : Ty} {P : PathElems} :
+      Ty.LoanReplaceFP τ P u w τ' →
+      Ty.LoanReplaceFP (.mutLoan α τ) (.loan :: P) u w (.mutLoan α τ')
+  | shrLoan {α : Option LftVar} {τ τ' u w : Ty} {P : PathElems} :
+      Ty.LoanReplaceFP τ P u w τ' →
+      Ty.LoanReplaceFP (.shrLoan α τ) (.loan :: P) u w (.shrLoan α τ')
+  | ite0 {s : SymbolicId} {τ₀ τ₀' τ₁ u w : Ty} {P : PathElems} :
+      Ty.LoanReplaceFP τ₀ P u w τ₀' →
+      Ty.LoanReplaceFP (.ifThenElse s τ₀ τ₁) (.field 0 :: P) u w (.ifThenElse s τ₀' τ₁)
+  | ite1 {s : SymbolicId} {τ₀ τ₁ τ₁' u w : Ty} {P : PathElems} :
+      Ty.LoanReplaceFP τ₁ P u w τ₁' →
+      Ty.LoanReplaceFP (.ifThenElse s τ₀ τ₁) (.field 1 :: P) u w (.ifThenElse s τ₀ τ₁')
 
 /-- The empty path reads the value itself. -/
-theorem Value.LoanAtFP.nil_inv {τ m : Value} (h : Value.LoanAtFP τ [] m) : m = τ := by
+theorem Ty.LoanAtFP.nil_inv {τ m : Ty} (h : Ty.LoanAtFP τ [] m) : m = τ := by
   cases h
   rfl
 
 /-- A path through loans reads a type whose lifetimes are lifetimes of its source. -/
-theorem Value.LoanAtFP.lifetimes_subset : ∀ {τ R m}, Value.LoanAtFP τ R m →
+theorem Ty.LoanAtFP.lifetimes_subset : ∀ {τ R m}, Ty.LoanAtFP τ R m →
     m.lifetimes ⊆ τ.lifetimes := by
   intro τ R m h
   induction h with
   | nil => exact Finset.Subset.refl _
-  | box _ ih => simpa only [Value.lifetimes] using ih
+  | box _ ih => simpa only [Ty.lifetimes] using ih
   | @tuple τs i τ u P hget _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes]
+      simp only [Ty.lifetimes]
       exact (mem_foldl_union _ _ _ _).mpr (.inr ⟨τ, List.mem_of_getElem? hget, hx⟩)
   | @cons T n τs υs k υ u P hget _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes]
+      simp only [Ty.lifetimes]
       exact (mem_foldl_union _ _ _ _).mpr (.inr ⟨υ, List.mem_of_getElem? hget, hx⟩)
   | mutBorrow _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes, Finset.mem_union]
+      simp only [Ty.lifetimes, Finset.mem_union]
       exact .inr hx
   | mutLoan _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes, Finset.mem_union]
+      simp only [Ty.lifetimes, Finset.mem_union]
       exact .inr hx
   | shrLoan _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes, Finset.mem_union]
+      simp only [Ty.lifetimes, Finset.mem_union]
       exact .inr hx
   | ite0 _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes, Finset.mem_union]
+      simp only [Ty.lifetimes, Finset.mem_union]
       exact .inl hx
   | ite1 _ ih =>
       refine ih.trans fun x hx => ?_
-      simp only [Value.lifetimes, Finset.mem_union]
+      simp only [Ty.lifetimes, Finset.mem_union]
       exact .inr hx
 
 /-- Validity descends along a path through loans. -/
-theorem Value.LoanAtFP.allValid {Γ : LftCtx} {τ u : Value} {R : PathElems}
-    (h : Value.LoanAtFP τ R u) (hv : Value.AllValidLifetimes Γ τ) :
-    Value.AllValidLifetimes Γ u := by
+theorem Ty.LoanAtFP.allValid {Γ : LftCtx} {τ u : Ty} {R : PathElems}
+    (h : Ty.LoanAtFP τ R u) (hv : Ty.ValidLifetimes Γ τ) :
+    Ty.ValidLifetimes Γ u := by
   induction h with
   | nil => exact hv
-  | box _ ih => exact ih (Value.AllValidLifetimes_box.mp hv)
+  | box _ ih => exact ih (Ty.ValidLifetimes_box.mp hv)
   | tuple hget _ ih =>
-      exact ih (Value.AllValidLifetimes_tuple.mp hv _ (List.mem_of_getElem? hget))
+      exact ih (Ty.ValidLifetimes_tuple.mp hv _ (List.mem_of_getElem? hget))
   | cons hget _ ih =>
-      exact ih (Value.AllValidLifetimes_cons.mp hv _ (List.mem_of_getElem? hget))
-  | mutBorrow _ ih => exact ih (Value.AllValidLifetimes_mutBorrow.mp hv).2.2
-  | mutLoan _ ih => exact ih (Value.AllValidLifetimes_mutLoan.mp hv).2
-  | shrLoan _ ih => exact ih (Value.AllValidLifetimes_shrLoan.mp hv).2
-  | ite0 _ ih => exact ih (Value.AllValidLifetimes_ifThenElse.mp hv).1
-  | ite1 _ ih => exact ih (Value.AllValidLifetimes_ifThenElse.mp hv).2
+      exact ih (Ty.ValidLifetimes_cons.mp hv _ (List.mem_of_getElem? hget))
+  | mutBorrow _ ih => exact ih (Ty.ValidLifetimes_mutBorrow.mp hv).2.2
+  | mutLoan _ ih => exact ih (Ty.ValidLifetimes_mutLoan.mp hv).2
+  | shrLoan _ ih => exact ih (Ty.ValidLifetimes_shrLoan.mp hv).2
+  | ite0 _ ih => exact ih (Ty.ValidLifetimes_ifThenElse.mp hv).1
+  | ite1 _ ih => exact ih (Ty.ValidLifetimes_ifThenElse.mp hv).2
 
 /-- Well-formedness descends along a path through loans. -/
-theorem Value.LoanAtFP.wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
-    ∀ {u R m}, Value.LoanAtFP u R m → u.WellFormed D Δ → m.WellFormed D Δ := by
+theorem Ty.LoanAtFP.wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
+    ∀ {u R m}, Ty.LoanAtFP u R m → u.WellFormed D Δ → m.WellFormed D Δ := by
   intro u R m h
   induction h with
   | nil => exact id
-  | box _ ih => exact fun hw => ih (Value.WellFormed.box_iff.mp hw)
+  | box _ ih => exact fun hw => ih (Ty.WellFormed.box_iff.mp hw)
   | tuple hget _ ih =>
-      exact fun hw => ih (Value.WellFormed.tuple_iff.mp hw _ (List.mem_of_getElem? hget))
+      exact fun hw => ih (Ty.WellFormed.tuple_iff.mp hw _ (List.mem_of_getElem? hget))
   | cons hget _ ih =>
-      exact fun hw => ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.mem_of_getElem? hget))
-  | mutBorrow _ ih => exact fun hw => ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
-  | mutLoan _ ih => exact fun hw => ih (Value.WellFormed.mutLoan_iff.mp hw).1
-  | shrLoan _ ih => exact fun hw => ih (Value.WellFormed.shrLoan_iff.mp hw).1
-  | ite0 _ ih => exact fun hw => ih (Value.WellFormed.ifThenElse_iff.mp hw).2.1
-  | ite1 _ ih => exact fun hw => ih (Value.WellFormed.ifThenElse_iff.mp hw).2.2
+      exact fun hw => ih ((Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.mem_of_getElem? hget))
+  | mutBorrow _ ih => exact fun hw => ih (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1
+  | mutLoan _ ih => exact fun hw => ih (Ty.WellFormed.mutLoan_iff.mp hw).1
+  | shrLoan _ ih => exact fun hw => ih (Ty.WellFormed.shrLoan_iff.mp hw).1
+  | ite0 _ ih => exact fun hw => ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.1
+  | ite1 _ ih => exact fun hw => ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2
 
 /-- **A trans-free subtyping decomposed by congruences along a path through loans**:
     `LoanCongrFP Γ Α σ τ P u t Α'` — `σ` and `τ` follow `P` to `u` and `t`, every node strictly
@@ -166,67 +166,72 @@ theorem Value.LoanAtFP.wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
     `Α'` reached (filtered at a borrow by the source's view, grown at a shared loan by the target's
     lifetime). -/
 inductive LoanCongrFP (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
-    LftSet → Value → Value → PathElems → Value → Value → LftSet → Prop
-  | nil {Α : LftSet} {σ τ : Value} :
+    LftSet → Ty → Ty → PathElems → Ty → Ty → LftSet → Prop
+  | nil {Α : LftSet} {σ τ : Ty} :
       SubtypeTF D Δ Γ Α σ τ → LoanCongrFP D Δ Γ Α σ τ [] σ τ Α
-  | box {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems} :
+  | box {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems} :
       LoanCongrFP D Δ Γ Α σ τ P u t Α' →
       LoanCongrFP D Δ Γ Α (.box σ) (.box τ) (.deref :: P) u t Α'
-  | mutBorrow {Α Α' : LftSet} {α β : Option Lifetime} {τ_p τ'_p σ τ u t : Value}
+  | mutBorrow {Α Α' : LftSet} {α β : Option Lifetime} {τ_p τ'_p σ τ u t : Ty}
       {P : PathElems} :
-      LftGe Γ α β → SubtypeTF D Δ Γ ∅ τ'_p τ_p → Value.WellFormed D Δ τ'_p →
+      LftGe Γ α β → SubtypeTF D Δ Γ ∅ τ'_p τ_p → Ty.WellFormed D Δ τ'_p →
       LoanCongrFP D Δ Γ (LftSet.filterLe Γ α Α) σ τ P u t Α' →
       LoanCongrFP D Δ Γ Α (.mutBorrow α τ_p σ) (.mutBorrow β τ'_p τ) (.deref :: P) u t Α'
-  | tuple {Α Α' : LftSet} {τs τs' : List Value} {i : Nat} {σ τ u t : Value} {P : PathElems} :
+  | tuple {Α Α' : LftSet} {τs τs' : List Ty} {i : Nat} {σ τ u t : Ty} {P : PathElems} :
       τs[i]? = some σ → τs'[i]? = some τ → (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), SubtypeTF D Δ Γ Α τs[j] τs'[j]) →
       LoanCongrFP D Δ Γ Α σ τ P u t Α' →
       LoanCongrFP D Δ Γ Α (.tuple τs) (.tuple τs') (.field i :: P) u t Α'
-  | cons {Α Α' : LftSet} {T : String} {n : Nat} {τs τs' υs υs' : List Value} {k : Nat}
-      {σ τ u t : Value} {P : PathElems} :
+  | cons {Α Α' : LftSet} {T : String} {n : Nat} {τs τs' υs υs' : List Ty} {k : Nat}
+      {σ τ u t : Ty} {P : PathElems} :
       υs[k]? = some σ → υs'[k]? = some τ → (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlen : υs.length = υs'.length) →
       (∀ j (hj : j < υs.length), SubtypeTF D Δ Γ Α υs[j] υs'[j]) →
-      (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) →
+      (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) →
       LoanCongrFP D Δ Γ Α σ τ P u t Α' →
       LoanCongrFP D Δ Γ Α (.cons T n τs υs) (.cons T n τs' υs') (.field k :: P) u t Α'
-  | mutLoan {Α Α' : LftSet} {α β : Option Lifetime} {σ τ u t : Value} {P : PathElems} :
+  | mutLoan {Α Α' : LftSet} {α β : Option Lifetime} {σ τ u t : Ty} {P : PathElems} :
       LftLe Γ α β → LoanCongrFP D Δ Γ Α σ τ P u t Α' →
       LoanCongrFP D Δ Γ Α (.mutLoan α σ) (.mutLoan β τ) (.loan :: P) u t Α'
-  | shrLoan {Α Α' : LftSet} {α β : Option Lifetime} {σ τ u t : Value} {P : PathElems} :
+  | shrLoan {Α Α' : LftSet} {α β : Option Lifetime} {σ τ u t : Ty} {P : PathElems} :
       LftLe Γ α β → LoanCongrFP D Δ Γ (insert β Α) σ τ P u t Α' →
       LoanCongrFP D Δ Γ Α (.shrLoan α σ) (.shrLoan β τ) (.loan :: P) u t Α'
-  | ite0 {Α Α' : LftSet} {s : SymbolId} {σ₀ σ₁ τ₀ τ₁ u t : Value} {P : PathElems} :
+  | ite0 {Α Α' : LftSet} {s : SymbolicId} {σ₀ σ₁ τ₀ τ₁ u t : Ty} {P : PathElems} :
       SubtypeTF D Δ Γ Α σ₁ τ₁ → LoanCongrFP D Δ Γ Α σ₀ τ₀ P u t Α' →
       LoanCongrFP D Δ Γ Α (.ifThenElse s σ₀ σ₁) (.ifThenElse s τ₀ τ₁) (.field 0 :: P) u t Α'
-  | ite1 {Α Α' : LftSet} {s : SymbolId} {σ₀ σ₁ τ₀ τ₁ u t : Value} {P : PathElems} :
+  | ite1 {Α Α' : LftSet} {s : SymbolicId} {σ₀ σ₁ τ₀ τ₁ u t : Ty} {P : PathElems} :
       SubtypeTF D Δ Γ Α σ₀ τ₀ → LoanCongrFP D Δ Γ Α σ₁ τ₁ P u t Α' →
       LoanCongrFP D Δ Γ Α (.ifThenElse s σ₀ σ₁) (.ifThenElse s τ₀ τ₁) (.field 1 :: P) u t Α'
 
 /-- The congruence premises at a loan node (Subtype-MutableLoan, Subtype-SharedLoan). -/
-def LoanNodeCongrFP (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (σ τ : Value) :
+def LoanNodeCongrFP (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (σ τ : Ty) :
     Prop :=
-  (∃ (α β : Option Lifetime) (σ₂ τ₂ : Value), σ = .mutLoan α σ₂ ∧ τ = .mutLoan β τ₂ ∧
+  (∃ (α β : Option Lifetime) (σ₂ τ₂ : Ty), σ = .mutLoan α σ₂ ∧ τ = .mutLoan β τ₂ ∧
     LftLe Γ α β ∧ SubtypeTF D Δ Γ Α σ₂ τ₂) ∨
-  (∃ (α β : Option Lifetime) (σ₂ τ₂ : Value), σ = .shrLoan α σ₂ ∧ τ = .shrLoan β τ₂ ∧
+  (∃ (α β : Option Lifetime) (σ₂ τ₂ : Ty), σ = .shrLoan α σ₂ ∧ τ = .shrLoan β τ₂ ∧
     LftLe Γ α β ∧ SubtypeTF D Δ Γ (insert β Α) σ₂ τ₂)
 
 /-- **The one-sided residue**: below a congruent prefix `P₁` of `P`, the two loan nodes at `P₁`
     are related (`LoanCongrFP` at `P₁` ends with their subtyping) but not by their congruence
     premises: only by Subtype-SharedLoan-Subsumed, Subtype-*Loan-Dead-Left, Subtype-*Loan-Right
-    or Subtype-MutableLoan-RightForget. -/
-def LoanOneSidedFP (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (σ τ : Value)
+    or Subtype-MutableLoan-RightForget; or (merge with `main`) the two mutable borrows at `P₁`
+    are related only by Subtype-MutableBorrow-Dead-Right (`SubtypeTF.OnlyDeadRight`). -/
+def LoanOneSidedFP (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (σ τ : Ty)
     (P : PathElems) : Prop :=
-  ∃ (P₁ P₂ : PathElems) (Α₁ : LftSet) (σ₁ τ₁ : Value), P = P₁ ++ .loan :: P₂ ∧
-    LoanCongrFP D Δ Γ Α σ τ P₁ σ₁ τ₁ Α₁ ∧ ¬ LoanNodeCongrFP D Δ Γ Α₁ σ₁ τ₁
+  ∃ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (Α₁ : LftSet) (σ₁ τ₁ : Ty),
+    P = P₁ ++ e :: P₂ ∧ LoanCongrFP D Δ Γ Α σ τ P₁ σ₁ τ₁ Α₁ ∧
+    ((e = .loan ∧ ¬ LoanNodeCongrFP D Δ Γ Α₁ σ₁ τ₁) ∨
+      (e = .deref ∧ ∃ (α β : Option Lifetime) (τ_p τ_c τ'_p τ'_c : Ty),
+        σ₁ = .mutBorrow α τ_p τ_c ∧ τ₁ = .mutBorrow β τ'_p τ'_c ∧
+        SubtypeTF.OnlyDeadRight D Δ Γ Α₁ α β τ_p τ_c τ'_p τ'_c))
 
 namespace LoanCongrFP
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- The leaf of a congruent decomposition. -/
-theorem leaf {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
+theorem leaf {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Γ Α σ τ P u t Α') : SubtypeTF D Δ Γ Α' u t := by
   induction h with
   | nil h => exact h
@@ -240,8 +245,8 @@ theorem leaf {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
   | ite1 _ _ ih => exact ih
 
 /-- The target follows the path. -/
-theorem tgt {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
-    (h : LoanCongrFP D Δ Γ Α σ τ P u t Α') : Value.LoanAtFP τ P t := by
+theorem tgt {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
+    (h : LoanCongrFP D Δ Γ Α σ τ P u t Α') : Ty.LoanAtFP τ P t := by
   induction h with
   | nil _ => exact .nil
   | box _ ih => exact .box ih
@@ -255,9 +260,9 @@ theorem tgt {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
 
 /-- **The replacement congruence**: replacing the source's leaf by any subtype of the target's
     leaf at the reached index keeps the subtyping. -/
-theorem replace {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
+theorem replace {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Γ Α σ τ P u t Α') :
-    ∀ {w σ'}, Value.LoanReplaceFP σ P u w σ' → SubtypeTF D Δ Γ Α' w t →
+    ∀ {w σ'}, Ty.LoanReplaceFP σ P u w σ' → SubtypeTF D Δ Γ Α' w t →
       SubtypeTF D Δ Γ Α σ' τ := by
   induction h with
   | nil _ =>
@@ -321,11 +326,11 @@ theorem replace {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
 
 /-- **A shared loan of the source crossed by a congruent decomposition is below the target's**
     shared loan at the same position (Subtype-SharedLoan: `α ≤ β`). -/
-theorem shrLoan_upper {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
+theorem shrLoan_upper {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Γ Α σ τ P u t Α') :
-    ∀ (P₁ P₂ : PathElems) (α : Option Lifetime) (σ₂ : Value), P = P₁ ++ .loan :: P₂ →
-      Value.LoanAtFP σ P₁ (.shrLoan α σ₂) →
-      ∃ (β : Option Lifetime) (τ₂ : Value), LftLe Γ α β ∧ Value.LoanAtFP τ P₁ (.shrLoan β τ₂) := by
+    ∀ (P₁ P₂ : PathElems) (α : Option Lifetime) (σ₂ : Ty), P = P₁ ++ .loan :: P₂ →
+      Ty.LoanAtFP σ P₁ (.shrLoan α σ₂) →
+      ∃ (β : Option Lifetime) (τ₂ : Ty), LftLe Γ α β ∧ Ty.LoanAtFP τ P₁ (.shrLoan β τ₂) := by
   induction h with
   | nil _ =>
       intro P₁ P₂ α σ₂ hP _
@@ -418,7 +423,7 @@ theorem shrLoan_upper {Α Α' : LftSet} {σ τ u t : Value} {P : PathElems}
           simp only [List.nil_append, List.cons.injEq, true_and] at hP
           subst hP
           have he := hr.nil_inv
-          simp only [Value.shrLoan.injEq] at he
+          simp only [Ty.shrLoan.injEq] at he
           obtain ⟨e0, rfl⟩ := he
           have e0' := congrArg LftVar.toFree? e0
           simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -440,8 +445,8 @@ end LoanCongrFP
     congruence premises fail (`LoanOneSidedFP`). At a structural node only the congruence (or
     Subtype-Refl) relates two structural heads; at a loan node the premises are tested. -/
 theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ {σ P u}, Value.LoanAtFP σ P u → ∀ {Α : LftSet} {τ t : Value}, σ.WellFormed D Δ →
-      SubtypeTF D Δ Γ Α σ τ → Value.LoanAtFP τ P t →
+    ∀ {σ P u}, Ty.LoanAtFP σ P u → ∀ {Α : LftSet} {τ t : Ty}, σ.WellFormed D Δ →
+      SubtypeTF D Δ Γ Α σ τ → Ty.LoanAtFP τ P t →
       (∃ Α', LoanCongrFP D Δ Γ Α σ τ P u t Α') ∨ LoanOneSidedFP D Δ Γ Α σ τ P := by
   intro σ P u hσ
   induction hσ with
@@ -453,7 +458,7 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       intro Α τ t hwf h ht
       cases ht with
       | @box τ₀ _ _ ht' =>
-          have hwf₀ := Value.WellFormed.box_iff.mp hwf
+          have hwf₀ := Ty.WellFormed.box_iff.mp hwf
           have hc : SubtypeTF D Δ Γ Α σ₀ τ₀ := by
             cases h with
             | refl he =>
@@ -466,18 +471,19 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
             | _ =>
                 subst_vars
                 simp only [reduceCtorEq] at *
-          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
+          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
           · exact .inl ⟨Α', .box hcg⟩
-          · exact .inr ⟨.deref :: P₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .box hcg, hn⟩
+          · exact .inr ⟨.deref :: P₁, e₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .box hcg, hn⟩
       | mutBorrow _ =>
           exfalso
           cases h with
+          | mutBorrowDeadRight _ _ _ _ hc => exact absurd hc.toShape (by simp [Ty.shape])
           | _ =>
               subst_vars
               simp only [reduceCtorEq] at *
   | @mutBorrow α τ_p σ₀ u P _ ih =>
       intro Α τ t hwf h ht
-      obtain ⟨-, hwfp, hwf₀, hcl⟩ := Value.WellFormed.mutBorrow_iff.mp hwf
+      obtain ⟨-, hwfp, hwf₀, hcl⟩ := Ty.WellFormed.mutBorrow_iff.mp hwf
       obtain ⟨a, rfl⟩ : ∃ a : Option Lifetime, (a : Option LftVar) = α := by
         rcases α with _ | (x | ⟨d, i⟩)
         · exact ⟨none, rfl⟩
@@ -485,29 +491,37 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
         · simp [LftVar.ClosedIn] at hcl
       cases ht with
       | @mutBorrow β' τ'_p τ₀ _ _ ht' =>
-          obtain ⟨b, rfl, hge, hp, hwfp', hc⟩ : ∃ b : Option Lifetime, (b : Option LftVar) = β' ∧
-              LftGe Γ a b ∧ SubtypeTF D Δ Γ ∅ τ'_p τ_p ∧ Value.WellFormed D Δ τ'_p ∧
-              SubtypeTF D Δ Γ (LftSet.filterLe Γ a Α) σ₀ τ₀ := by
+          by_cases hcon : ∃ b : Option Lifetime, (b : Option LftVar) = β' ∧
+              LftGe Γ a b ∧ SubtypeTF D Δ Γ ∅ τ'_p τ_p ∧ Ty.WellFormed D Δ τ'_p ∧
+              SubtypeTF D Δ Γ (LftSet.filterLe Γ a Α) σ₀ τ₀
+          · obtain ⟨b, rfl, hge, hp, hwfp', hc⟩ := hcon
+            rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
+            · exact .inl ⟨Α', .mutBorrow hge hp hwfp' hcg⟩
+            · exact .inr ⟨.deref :: P₁, e₁, P₂, Α₁, σ₁, τ₁, by simp [hP],
+                .mutBorrow hge hp hwfp' hcg, hn⟩
+          · have h₀ := h
             cases h with
             | refl he =>
-                simp only [Value.mutBorrow.injEq] at he
+                simp only [Ty.mutBorrow.injEq] at he
                 obtain ⟨rfl, rfl, rfl⟩ := he
-                exact ⟨a, rfl, BC.LftLe.refl rfl, .refl rfl, hwfp, .refl rfl⟩
+                exact absurd ⟨a, rfl, BC.LftLe.reflOld rfl, .refl rfl, hwfp, .refl rfl⟩ hcon
             | mutBorrow h0 h1 hge hp hc hwfp' =>
-                simp only [Value.mutBorrow.injEq] at h0 h1
+                simp only [Ty.mutBorrow.injEq] at h0 h1
                 obtain ⟨e0, rfl, rfl⟩ := h0
                 obtain ⟨rfl, rfl, rfl⟩ := h1
                 have e0' := congrArg LftVar.toFree? e0
                 simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
                 subst e0'
-                exact ⟨_, rfl, hge, hp, hwfp', hc⟩
+                exact absurd ⟨_, rfl, hge, hp, hwfp', hc⟩ hcon
+            | mutBorrowDeadRight h1 hd _ _ _ =>
+                simp only [Ty.mutBorrow.injEq] at h1
+                obtain ⟨rfl, rfl, rfl⟩ := h1
+                exact .inr ⟨[], .deref, P, Α, _, _, by simp, .nil h₀,
+                  .inr ⟨rfl, a, _, τ_p, σ₀, τ'_p, τ₀, rfl, rfl, hd,
+                    fun ⟨hge, hp, hc, hwfp'⟩ => hcon ⟨_, rfl, hge, hp, hwfp', hc⟩⟩⟩
             | _ =>
                 subst_vars
                 simp only [reduceCtorEq] at *
-          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
-          · exact .inl ⟨Α', .mutBorrow hge hp hwfp' hcg⟩
-          · exact .inr ⟨.deref :: P₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .mutBorrow hge hp hwfp' hcg,
-              hn⟩
       | box _ =>
           exfalso
           cases h with
@@ -517,7 +531,7 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @tuple τs i σ₀ u P hget _ ih =>
       intro Α τ t hwf h ht
       have hwf₀ : σ₀.WellFormed D Δ :=
-        Value.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget)
+        Ty.WellFormed.tuple_iff.mp hwf σ₀ (List.mem_of_getElem? hget)
       cases ht with
       | @tuple τs' _ τ₀ _ _ hget' ht' =>
           obtain ⟨hlen, hall⟩ : ∃ hlen : τs.length = τs'.length,
@@ -540,9 +554,9 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
             have e₁ : τs'[i] = τ₀ := (List.getElem?_eq_some_iff.mp hget').2
             rw [e₀, e₁] at h₁
             exact h₁
-          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
+          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
           · exact .inl ⟨Α', .tuple hget hget' hlen hall hcg⟩
-          · exact .inr ⟨.field i :: P₁, P₂, Α₁, σ₁, τ₁, by simp [hP],
+          · exact .inr ⟨.field i :: P₁, e₁, P₂, Α₁, σ₁, τ₁, by simp [hP],
               .tuple hget hget' hlen hall hcg, hn⟩
       | cons _ _ =>
           exfalso
@@ -564,7 +578,7 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               simp only [reduceCtorEq] at *
   | @cons T n τs υs k σ₀ u P hget _ ih =>
       intro Α τ t hwf h ht
-      obtain ⟨hwfτs, -, hwfυs⟩ := Value.WellFormed.cons_iff.mp hwf
+      obtain ⟨hwfτs, -, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
       have hwf₀ : σ₀.WellFormed D Δ := hwfυs σ₀ (List.mem_of_getElem? hget)
       cases ht with
       | @cons T' n' τs' υs' _ τ₀ _ _ hget' ht' =>
@@ -573,14 +587,14 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) ∧
               ∃ hlen : υs.length = υs'.length,
               (∀ j (hj : j < υs.length), SubtypeTF D Δ Γ Α υs[j] υs'[j]) ∧
-              (∀ j (hj : j < τs'.length), Value.WellFormed D Δ τs'[j]) := by
+              (∀ j (hj : j < τs'.length), Ty.WellFormed D Δ τs'[j]) := by
             cases h with
             | refl he =>
                 cases he
-                exact ⟨rfl, rfl, rfl, fun _ _ => Compat.refl rfl, rfl, fun _ _ => .refl rfl,
+                exact ⟨rfl, rfl, rfl, fun _ _ => Compat.reflOld rfl, rfl, fun _ _ => .refl rfl,
                   fun j hj => hwfτs _ (List.getElem_mem hj)⟩
             | cons h0 h1 hlenτ hcomp hlen hall hwf' =>
-                simp only [Value.cons.injEq] at h0 h1
+                simp only [Ty.cons.injEq] at h0 h1
                 obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
                 obtain ⟨rfl, rfl, rfl, rfl⟩ := h1
                 exact ⟨rfl, rfl, hlenτ, hcomp, hlen, hall, hwf'⟩
@@ -594,9 +608,9 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
             have e₁ : υs'[k] = τ₀ := (List.getElem?_eq_some_iff.mp hget').2
             rw [e₀, e₁] at h₁
             exact h₁
-          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
+          rcases ih hwf₀ hc ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
           · exact .inl ⟨Α', .cons hget hget' hlenτ hcomp hlen hall hwf' hcg⟩
-          · exact .inr ⟨.field k :: P₁, P₂, Α₁, σ₁, τ₁, by simp [hP],
+          · exact .inr ⟨.field k :: P₁, e₁, P₂, Α₁, σ₁, τ₁, by simp [hP],
               .cons hget hget' hlenτ hcomp hlen hall hwf' hcg, hn⟩
       | tuple _ _ =>
           exfalso
@@ -618,17 +632,17 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               simp only [reduceCtorEq] at *
   | @ite0 s σ₀ σ₁ u P _ ih =>
       intro Α τ t hwf h ht
-      have hwf₀ := (Value.WellFormed.ifThenElse_iff.mp hwf).2.1
+      have hwf₀ := (Ty.WellFormed.ifThenElse_iff.mp hwf).2.1
       cases ht with
       | @ite0 s' τ₀ τ₁ _ _ ht' =>
           obtain ⟨hc₀, hc₁⟩ : SubtypeTF D Δ Γ Α σ₀ τ₀ ∧ SubtypeTF D Δ Γ Α σ₁ τ₁ := by
             cases h with
             | refl he =>
-                simp only [Value.ifThenElse.injEq] at he
+                simp only [Ty.ifThenElse.injEq] at he
                 obtain ⟨rfl, rfl, rfl⟩ := he
                 exact ⟨.refl rfl, .refl rfl⟩
             | ifThenElse h0 h1 hc₀ hc₁ =>
-                simp only [Value.ifThenElse.injEq] at h0 h1
+                simp only [Ty.ifThenElse.injEq] at h0 h1
                 obtain ⟨rfl, rfl, rfl⟩ := h0
                 obtain ⟨rfl, rfl, rfl⟩ := h1
                 exact ⟨hc₀, hc₁⟩
@@ -638,19 +652,19 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           have hs : s' = s := by
             cases h with
             | refl he =>
-                simp only [Value.ifThenElse.injEq] at he
+                simp only [Ty.ifThenElse.injEq] at he
                 exact he.1.symm
             | ifThenElse h0 h1 =>
-                simp only [Value.ifThenElse.injEq] at h0 h1
+                simp only [Ty.ifThenElse.injEq] at h0 h1
                 obtain ⟨rfl, -, -⟩ := h0
                 exact h1.1
             | _ =>
                 subst_vars
                 simp only [reduceCtorEq] at *
           subst hs
-          rcases ih hwf₀ hc₀ ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁', τ₁', hP, hcg, hn⟩
+          rcases ih hwf₀ hc₀ ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁', τ₁', hP, hcg, hn⟩
           · exact .inl ⟨Α', .ite0 hc₁ hcg⟩
-          · exact .inr ⟨.field 0 :: P₁, P₂, Α₁, σ₁', τ₁', by simp [hP], .ite0 hc₁ hcg, hn⟩
+          · exact .inr ⟨.field 0 :: P₁, e₁, P₂, Α₁, σ₁', τ₁', by simp [hP], .ite0 hc₁ hcg, hn⟩
       | tuple _ _ =>
           exfalso
           cases h with
@@ -665,17 +679,17 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               simp only [reduceCtorEq] at *
   | @ite1 s σ₀ σ₁ u P _ ih =>
       intro Α τ t hwf h ht
-      have hwf₀ := (Value.WellFormed.ifThenElse_iff.mp hwf).2.2
+      have hwf₀ := (Ty.WellFormed.ifThenElse_iff.mp hwf).2.2
       cases ht with
       | @ite1 s' τ₀ τ₁ _ _ ht' =>
           obtain ⟨hc₀, hc₁⟩ : SubtypeTF D Δ Γ Α σ₀ τ₀ ∧ SubtypeTF D Δ Γ Α σ₁ τ₁ := by
             cases h with
             | refl he =>
-                simp only [Value.ifThenElse.injEq] at he
+                simp only [Ty.ifThenElse.injEq] at he
                 obtain ⟨rfl, rfl, rfl⟩ := he
                 exact ⟨.refl rfl, .refl rfl⟩
             | ifThenElse h0 h1 hc₀ hc₁ =>
-                simp only [Value.ifThenElse.injEq] at h0 h1
+                simp only [Ty.ifThenElse.injEq] at h0 h1
                 obtain ⟨rfl, rfl, rfl⟩ := h0
                 obtain ⟨rfl, rfl, rfl⟩ := h1
                 exact ⟨hc₀, hc₁⟩
@@ -685,19 +699,19 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           have hs : s' = s := by
             cases h with
             | refl he =>
-                simp only [Value.ifThenElse.injEq] at he
+                simp only [Ty.ifThenElse.injEq] at he
                 exact he.1.symm
             | ifThenElse h0 h1 =>
-                simp only [Value.ifThenElse.injEq] at h0 h1
+                simp only [Ty.ifThenElse.injEq] at h0 h1
                 obtain ⟨rfl, -, -⟩ := h0
                 exact h1.1
             | _ =>
                 subst_vars
                 simp only [reduceCtorEq] at *
           subst hs
-          rcases ih hwf₀ hc₁ ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁', τ₁', hP, hcg, hn⟩
+          rcases ih hwf₀ hc₁ ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁', τ₁', hP, hcg, hn⟩
           · exact .inl ⟨Α', .ite1 hc₀ hcg⟩
-          · exact .inr ⟨.field 1 :: P₁, P₂, Α₁, σ₁', τ₁', by simp [hP], .ite1 hc₀ hcg, hn⟩
+          · exact .inr ⟨.field 1 :: P₁, e₁, P₂, Α₁, σ₁', τ₁', by simp [hP], .ite1 hc₀ hcg, hn⟩
       | tuple _ _ =>
           exfalso
           cases h with
@@ -712,34 +726,34 @@ theorem SubtypeTF.loanPath_inv_FP {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               simp only [reduceCtorEq] at *
   | @mutLoan α σ₀ u P _ ih =>
       intro Α τ t hwf h ht
-      have hwf₀ := (Value.WellFormed.mutLoan_iff.mp hwf).1
+      have hwf₀ := (Ty.WellFormed.mutLoan_iff.mp hwf).1
       by_cases hc : LoanNodeCongrFP D Δ Γ Α (.mutLoan α σ₀) τ
       · rcases hc with ⟨a, b, σ₂, τ₂, h0, h1, hle, hsub⟩ | ⟨a, b, σ₂, τ₂, h0, -, -, -⟩
-        · simp only [Value.mutLoan.injEq] at h0
+        · simp only [Ty.mutLoan.injEq] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
           cases ht with
           | mutLoan ht' =>
-              rcases ih hwf₀ hsub ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
+              rcases ih hwf₀ hsub ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
               · exact .inl ⟨Α', .mutLoan hle hcg⟩
-              · exact .inr ⟨.loan :: P₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .mutLoan hle hcg, hn⟩
+              · exact .inr ⟨.loan :: P₁, e₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .mutLoan hle hcg, hn⟩
         · simp only [reduceCtorEq] at h0
-      · exact .inr ⟨[], P, Α, _, τ, by simp, .nil h, hc⟩
+      · exact .inr ⟨[], .loan, P, Α, _, τ, by simp, .nil h, .inl ⟨rfl, hc⟩⟩
   | @shrLoan α σ₀ u P _ ih =>
       intro Α τ t hwf h ht
-      have hwf₀ := (Value.WellFormed.shrLoan_iff.mp hwf).1
+      have hwf₀ := (Ty.WellFormed.shrLoan_iff.mp hwf).1
       by_cases hc : LoanNodeCongrFP D Δ Γ Α (.shrLoan α σ₀) τ
       · rcases hc with ⟨a, b, σ₂, τ₂, h0, -, -, -⟩ | ⟨a, b, σ₂, τ₂, h0, h1, hle, hsub⟩
         · simp only [reduceCtorEq] at h0
-        · simp only [Value.shrLoan.injEq] at h0
+        · simp only [Ty.shrLoan.injEq] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
           cases ht with
           | shrLoan ht' =>
-              rcases ih hwf₀ hsub ht' with ⟨Α', hcg⟩ | ⟨P₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
+              rcases ih hwf₀ hsub ht' with ⟨Α', hcg⟩ | ⟨P₁, e₁, P₂, Α₁, σ₁, τ₁, hP, hcg, hn⟩
               · exact .inl ⟨Α', .shrLoan hle hcg⟩
-              · exact .inr ⟨.loan :: P₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .shrLoan hle hcg, hn⟩
-      · exact .inr ⟨[], P, Α, _, τ, by simp, .nil h, hc⟩
+              · exact .inr ⟨.loan :: P₁, e₁, P₂, Α₁, σ₁, τ₁, by simp [hP], .shrLoan hle hcg, hn⟩
+      · exact .inr ⟨[], .loan, P, Α, _, τ, by simp, .nil h, .inl ⟨rfl, hc⟩⟩
 
 end BorrowCheck.BC
 
@@ -759,14 +773,14 @@ inductive Value.SLPathFP : Value → PathElems → BC.PathElems → Prop
   | nil {v : Value} : Value.SLPathFP v [] []
   | box {v : Value} {P : PathElems} {P' : BC.PathElems} :
       Value.SLPathFP v P P' → Value.SLPathFP (.box v) (.deref :: P) (.deref :: P')
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {v : Value} {P : PathElems} {P' : BC.PathElems} :
       Value.SLPathFP v P P' →
       Value.SLPathFP (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) (.deref :: P) (.deref :: P')
   | tuple {vs : List Value} {i : Nat} {v : Value} {P : PathElems} {P' : BC.PathElems} :
       vs[i]? = some v → Value.SLPathFP v P P' →
       Value.SLPathFP (.tuple vs) (.field i :: P) (.field i :: P')
-  | adt {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+  | adt {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {i : Nat} {v : Value}
       {P : PathElems} {P' : BC.PathElems} :
       vs[i]? = some v → Value.SLPathFP v P P' →
@@ -780,11 +794,11 @@ inductive Value.SLPathFP : Value → PathElems → BC.PathElems → Prop
       {P' : BC.PathElems} :
       Value.SLPathFP v P P' → Value.SLPathFP (.shrLoan false ℓ α v) (.loan :: P) P'
   /-- The live branch of an if-then-else value: the first branch of its BC view when `b`. -/
-  | iteT {s : SymbolId} {v : Value} {τ_i_0 τ : BC.Value} {P : PathElems} {P' : BC.PathElems} :
+  | iteT {s : SymbolicId} {v : Value} {τ_i_0 τ : BC.Ty} {P : PathElems} {P' : BC.PathElems} :
       Value.SLPathFP v P P' →
       Value.SLPathFP (.ifThenElse s true v τ_i_0 τ) (.ifThenElse :: P) (.field 0 :: P')
   /-- The live branch of an if-then-else value: the second branch of its BC view when `¬ b`. -/
-  | iteF {s : SymbolId} {v : Value} {τ_i_0 τ : BC.Value} {P : PathElems} {P' : BC.PathElems} :
+  | iteF {s : SymbolicId} {v : Value} {τ_i_0 τ : BC.Ty} {P : PathElems} {P' : BC.PathElems} :
       Value.SLPathFP v P P' →
       Value.SLPathFP (.ifThenElse s false v τ_i_0 τ) (.ifThenElse :: P) (.field 1 :: P')
 
@@ -807,7 +821,7 @@ theorem loanSpine {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathF
 
 /-- A read along the path is a read of the BC view along `P'`. -/
 theorem read_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathFP P P') :
-    ∀ {r : Value}, Read v P r → BC.Value.LoanAtFP v.toBC P' r.toBC := by
+    ∀ {r : Value}, Read v P r → BC.Ty.LoanAtFP v.toBC P' r.toBC := by
   induction h with
   | nil =>
       intro r hr
@@ -880,7 +894,7 @@ theorem read_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathF
 /-- A write along the path is a replacement of the BC view along `P'`. -/
 theorem write_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathFP P P') :
     ∀ {old new out : Value}, Read v P old → Write v P new out →
-      BC.Value.LoanReplaceFP v.toBC P' old.toBC new.toBC out.toBC := by
+      BC.Ty.LoanReplaceFP v.toBC P' old.toBC new.toBC out.toBC := by
   induction h with
   | nil =>
       intro old new out hr hw
@@ -997,8 +1011,8 @@ theorem write_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPath
     those loans' lifetimes is not `NormBad`. -/
 theorem alphaAt_normIdxOK {Θ₀ : BC.LftCtx} {a : Lifetime} {v : Value} {P : PathElems}
     {P' : BC.PathElems} (h : v.SLPathFP P P') :
-    (∀ (P₁ P₂ : BC.PathElems) (α : Option Lifetime) (σ₂ : BC.Value), P' = P₁ ++ .loan :: P₂ →
-      BC.Value.LoanAtFP v.toBC P₁ (.shrLoan α σ₂) → ¬ BC.NormBad Θ₀ a α) →
+    (∀ (P₁ P₂ : BC.PathElems) (α : Option Lifetime) (σ₂ : BC.Ty), P' = P₁ ++ .loan :: P₂ →
+      BC.Ty.LoanAtFP v.toBC P₁ (.shrLoan α σ₂) → ¬ BC.NormBad Θ₀ a α) →
     ∀ {Α : BC.LftSet}, BC.NormIdxOK Θ₀ a Α → BC.NormIdxOK Θ₀ a (Value.alphaAt Θ₀ Α v P) := by
   induction h with
   | @nil v =>
@@ -1075,29 +1089,29 @@ end Value.SLPathFP
     index at `K'` stays safe when `K₀`'s is and no lifetime of `K₀`'s field type is bad. -/
 theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ₀ [] Ω) {π_b : Path} {x : String} {root : Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hcur : π_b.pos < Ω.curFrame.bindings.length)
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hpin : Ω.PinnablePath α₀ π_b) {P R Q : PathElems} {R' : BC.PathElems} {k₀ k : Nat}
-    {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Value} {τs₀ : List BC.Value}
+    {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Ty} {τs₀ : List BC.Ty}
     {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ : BC.Value} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool}
     (hP : π_b.projs = P ++ .field k₀ :: (R ++ .field k :: Q))
     (hK₀ : Read root P (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
     (hk₀ : k₀ < vs₀.length) (hR : vs₀[k₀].SLPathFP R R')
     (hK : Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs ηs none φ))
     {T_d₀ : BC.TypeDecl} (hT₀ : D.HasTypeDecl T₀ T_d₀)
-    (hk₀' : k₀ < (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length) {Α' : BC.LftSet}
+    (hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length) {Α' : BC.LftSet}
     (hcg : BC.LoanCongrFP D Δ.toBC (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P)
-      vs₀[k₀].toBC (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
+      vs₀[k₀].toBC (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
       (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).toBC
       (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC Α')
     (hcov : (∀ T_d, D.HasTypeDecl T T_d → ¬ (T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [])) ∨
       BC.AlphaRetarget (Env.hctx Γ₀ Ω) Α'
         (Value.alphaAt (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) vs₀[k₀] R))
-    (hτok : ∀ y ∈ (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes,
+    (hτok : ∀ y ∈ (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes,
       ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y))
     (hΑ : BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P)) :
     ∃ out, Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) ∧
@@ -1128,7 +1142,7 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   have hwfK := Value.WellFormed.read_at_spine hrK hwfR hspK
   obtain ⟨T_d, hT, -, -, -, hn, -, hηs, -, -, -, -, hτwf⟩ := id hwfK
   set Γh := Env.hctx Γ₀ Ω with hΓh
-  have hkill : Γh.kill none = Γh := BC.LftCtx.kill_eq_of_dead .empty
+  have hkill : Γh.killOpt none = Γh := BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
   have hst' := hcg.tgt
   have hsub := hcg.leaf
   simp only [Value.toBC, List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] at hsub
@@ -1145,7 +1159,12 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
         have hηs0 : ηs = [] := List.eq_nil_of_length_eq_zero (by rw [hηs.1, hex]; rfl)
         subst hηs0
         exact .inr ⟨hlen, hlenτ, hcτ, hτ'wf, (hsub.retarget_alpha hAR).toSubtype,
-          fun k hk => ((hfs k hk).retarget_alpha hAR).toSubtype⟩
+          fun k hk => by
+            have he := BC.TypeDecl.fieldTypesExists_replicate_none T_d 0 αs τs 0
+            have he' := BC.TypeDecl.fieldTypesExists_replicate_none T_d 0 αs' τs' 0
+            simp only [List.replicate_zero] at he he'
+            simp only [List.map_nil, he, he']
+            exact ((hfs k (he ▸ hk)).retarget_alpha hAR).toSubtype⟩
   obtain ⟨f₀', hwP⟩ := read_write_exists hK (.adt T n false (some (αs', θ)) τs' vs ηs none φ)
   obtain ⟨out, hwK⟩ := read_write_exists hK₀
     (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ (vs₀.set k₀ f₀') ηs₀ none φ₀)
@@ -1160,15 +1179,14 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
     exact (Env.hctx_live_mem_iff _ Ω η).mpr
       (.inr ((EnvRead.base (π := ⟨π_b.pos, P⟩) hl hK₀).hidden_subset η (by simp [Value.hidden, hη])))
-  have hτf := BC.TypeDecl.fieldTypes_allLive hD hT₀ hαs₀ hτs₀ n₀ hηs₀ (List.getElem_mem hk₀')
+  have hτf := BC.TypeDecl.fieldTypesExists_allLive hαs₀ hτs₀ n₀
+    (fun γ hγ => (hηs₀ γ hγ).valid) (List.getElem_mem hk₀')
   have hK'v := hst'.allValid hτf
   simp only [Value.toBC, List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] at hK'v
-  obtain ⟨hα'v, hτ'v⟩ := BC.Value.AllValidLifetimes_adt.mp hK'v
-  have hlive' : ∀ a ∈ αs', BC.LftLiveOpt Γh a := by
+  obtain ⟨hα'v, hτ'v⟩ := BC.Ty.ValidLifetimes_adt.mp hK'v
+  have hlive' : ∀ a ∈ αs', BC.LftValid Γh a := by
     intro a' ha'
-    obtain ⟨b, hb, hbl⟩ := hα'v _ (List.mem_map_of_mem ha')
-    rw [BC.LftVar.ofOpt_injective_foldPass hb]
-    exact hbl
+    exact BC.LftValidV_ofOpt.mp (hα'v _ (List.mem_map_of_mem ha'))
   have hrelax : Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) := by
     refine ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, αs, αs',
       θ, τs, τs', vs, ηs, φ, T_d, f₀', hget, hspK₀, hK₀, hwK, hwfK₀,
@@ -1221,8 +1239,8 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       simp only [List.length_append, List.length_cons] at this
       omega
     rw [Value.alphaAt_write hwAll hnp']
-  have hsl : ∀ (P₁ P₂ : BC.PathElems) (α' : Option Lifetime) (σ₂ : BC.Value),
-      R' = P₁ ++ .loan :: P₂ → BC.Value.LoanAtFP vs₀[k₀].toBC P₁ (.shrLoan α' σ₂) →
+  have hsl : ∀ (P₁ P₂ : BC.PathElems) (α' : Option Lifetime) (σ₂ : BC.Ty),
+      R' = P₁ ++ .loan :: P₂ → BC.Ty.LoanAtFP vs₀[k₀].toBC P₁ (.shrLoan α' σ₂) →
       ¬ BC.NormBad Γh a α' := by
     intro P₁ P₂ α' σ₂ hR' hr hbad
     obtain ⟨β, τ₂, hle, ht⟩ := hcg.shrLoan_upper P₁ P₂ α' σ₂ hR' hr
@@ -1231,7 +1249,7 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     | none => exact BC.NormBad.not_none hbβ
     | some y =>
         refine hτok y (ht.lifetimes_subset ?_) hbβ
-        simp only [BC.Value.lifetimes]
+        simp only [BC.Ty.lifetimes]
         exact Finset.mem_union_left _ BC.mem_freeLifetimes_some
   refine ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hwAll.readback, hidx, ?_⟩
   rw [hidx]
@@ -1241,14 +1259,14 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     field typing and the round-trip shapes excluded. -/
 theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ₀ [] Ω) {π_b : Path} {x : String} {root : Value} {ℓ : LoanId}
-    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hcur : π_b.pos < Ω.curFrame.bindings.length)
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hpin : Ω.PinnablePath α₀ π_b) {P R Q : PathElems} {R' : BC.PathElems} {k₀ k : Nat}
-    {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Value} {τs₀ : List BC.Value}
+    {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Ty} {τs₀ : List BC.Ty}
     {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {θ : BC.Value} {τs τs' : List BC.Value} {vs : List Value}
+    {αs αs' : List (Option Lifetime)} {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool}
     (hP : π_b.projs = P ++ .field k₀ :: (R ++ .field k :: Q))
     (hK₀ : Read root P (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
@@ -1256,13 +1274,13 @@ theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
     (hK : Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs ηs none φ))
     (hns : ∀ T_d, D.HasTypeDecl T T_d → ¬ (T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = []))
     {T_d₀ : BC.TypeDecl} (hT₀ : D.HasTypeDecl T₀ T_d₀)
-    (hk₀' : k₀ < (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length)
-    (hst' : BC.Value.LoanAtFP (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
+    (hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length)
+    (hst' : BC.Ty.LoanAtFP (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
       (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC)
     (hnos : ¬ BC.LoanOneSidedFP D Δ.toBC (Env.hctx Γ₀ Ω)
       (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) vs₀[k₀].toBC
-      (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R')
-    (hτok : ∀ y ∈ (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes,
+      (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R')
+    (hτok : ∀ y ∈ (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes,
       ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y))
     (hΑ : BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P)) :
     ∃ out, Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) ∧
@@ -1282,7 +1300,7 @@ theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
     rw [hP] at hpa₀
     exact Value.PinAlong.foldedSpine P (Value.PinAlong.prefix_of_append P hpa₀)
   have hwfK₀ := Value.WellFormed.read_at_spine hK₀ (hwf.bindingsWf _ hmemΩ) hspK₀
-  have hkill : (Env.hctx Γ₀ Ω).kill none = Env.hctx Γ₀ Ω := BC.LftCtx.kill_eq_of_dead .empty
+  have hkill : (Env.hctx Γ₀ Ω).killOpt none = Env.hctx Γ₀ Ω := BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
   obtain ⟨hwff, hfield⟩ := hwfK₀.foldedField hk₀
   obtain ⟨-, hty⟩ := hfield T_d₀ hT₀ hk₀'
   have hwfσ : vs₀[k₀].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
@@ -1302,40 +1320,40 @@ theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
     typed against `K'`'s field type (`step`); or, at the last fold, any ADT with the borrow
     reached structurally in its field (`stepRT`). -/
 inductive Env.FoldChainFP (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) :
-    BC.LftSet → Value → BC.Value → PathElems → Prop
-  | leaf {Α : BC.LftSet} {f : Value} {τ : BC.Value} {Q : PathElems} {β : Option Lifetime}
-      {τ'_p τ'_c : BC.Value} :
-      f.StructAlong Q → BC.Value.StructAt τ (PathElems.toBCS Q) (.mutBorrow β τ'_p τ'_c) →
+    BC.LftSet → Value → BC.Ty → PathElems → Prop
+  | leaf {Α : BC.LftSet} {f : Value} {τ : BC.Ty} {Q : PathElems} {β : Option Lifetime}
+      {τ'_p τ'_c : BC.Ty} :
+      f.StructAlong Q → BC.Ty.StructAt τ (PathElems.toBCS Q) (.mutBorrow β τ'_p τ'_c) →
       Env.FoldChainFP D Δ Θ Α f τ Q
-  | step {Α : BC.LftSet} {f : Value} {τ : BC.Value} {R Q : PathElems} {R' : BC.PathElems}
-      {T : String} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
+  | step {Α : BC.LftSet} {f : Value} {τ : BC.Ty} {R Q : PathElems} {R' : BC.PathElems}
+      {T : String} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
       {f' : Value} :
       f.SLPathFP R R' → Read f R (.adt T n false (some (αs, θ)) τs vs ηs none φ) →
       vs[k]? = some f' →
       (∀ T_d, D.HasTypeDecl T T_d → ¬ (T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [])) →
-      BC.Value.LoanAtFP τ R' (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC →
+      BC.Ty.LoanAtFP τ R' (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC →
       ¬ BC.LoanOneSidedFP D Δ.toBC Θ Α f.toBC τ R' →
       (∀ T_d, D.HasTypeDecl T T_d →
-        ∀ (hk : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length),
+        ∀ (hk : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
           Env.FoldChainFP D Δ Θ (Value.alphaAt Θ Α f R) f'
-            (T_d.fieldTypes n αs' τs' (ηs.map some))[k] Q) →
+            (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] Q) →
       Env.FoldChainFP D Δ Θ Α f τ (R ++ .field k :: Q)
   /-- The last fold of the chain, any ADT (structure round trip included, #15 (b′-loan-rt)),
       with the pass's borrow reached structurally in its field: P-RETYPE
       (`fold_pass_retype_level`) then NORM. -/
-  | stepRT {Α : BC.LftSet} {f : Value} {τ : BC.Value} {R Q : PathElems} {R' : BC.PathElems}
-      {T : String} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Value}
-      {τs τs' : List BC.Value} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
+  | stepRT {Α : BC.LftSet} {f : Value} {τ : BC.Ty} {R Q : PathElems} {R' : BC.PathElems}
+      {T : String} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
       {f' : Value} :
       f.SLPathFP R R' → Read f R (.adt T n false (some (αs, θ)) τs vs ηs none φ) →
       vs[k]? = some f' →
-      BC.Value.LoanAtFP τ R' (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC →
+      BC.Ty.LoanAtFP τ R' (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC →
       ¬ BC.LoanOneSidedFP D Δ.toBC Θ Α f.toBC τ R' → f'.StructAlong Q →
       (∀ T_d, D.HasTypeDecl T T_d →
-        ∀ (hk : k < (T_d.fieldTypes n αs' τs' (ηs.map some)).length),
-          ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Value),
-            BC.Value.StructAt (T_d.fieldTypes n αs' τs' (ηs.map some))[k] (PathElems.toBCS Q)
+        ∀ (hk : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
+          ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+            BC.Ty.StructAt (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] (PathElems.toBCS Q)
               (.mutBorrow β τ'_p τ'_c)) →
       Env.FoldChainFP D Δ Θ Α f τ (R ++ .field k :: Q)
 
@@ -1346,15 +1364,15 @@ def Env.FoldPassInvisibleFoldDeep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.L
     (π : BC.Path) (x : String) (root : Value) (π_b : Path) : Prop :=
   π_b.pos < Ω.curFrame.bindings.length ∧ (∀ τ₀, Ω.toBC.bindings[π.pos]? ≠ some (x, τ₀)) ∧
   ∃ (Q₀ rest : PathElems) (k₀ : Nat) (T₀ : String) (n₀ : Nat) (αs₀ : List (Option Lifetime))
-    (θ₀ : BC.Value) (τs₀ : List BC.Value) (vs₀ : List Value) (ηs₀ : List Lifetime) (φ₀ : Bool)
+    (θ₀ : BC.Ty) (τs₀ : List BC.Ty) (vs₀ : List Value) (ηs₀ : List Lifetime) (φ₀ : Bool)
     (f₀ : Value),
     π_b.projs = Q₀ ++ .field k₀ :: rest ∧
     Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀) ∧ root.VisibleAlong Q₀ ∧
     vs₀[k₀]? = some f₀ ∧
     ∀ T_d₀, D.HasTypeDecl T₀ T_d₀ →
-      ∀ (hk₀ : k₀ < (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some)).length),
+      ∀ (hk₀ : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
         Env.FoldChainFP D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q₀) f₀
-          (T_d₀.fieldTypes n₀ αs₀ τs₀ (ηs₀.map some))[k₀] rest
+          (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] rest
 
 end BorrowCheck.LLBCA
 

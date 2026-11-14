@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 
 /-- A BC forgettability at any position also holds inside a mutable borrow. -/
 private theorem bcForgettable_to_inside_true {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Ty}
     (h : BC.Forgettable D Δ Γ Α inside τ) :
     BC.Forgettable D Δ Γ Α true τ := by
   cases inside with

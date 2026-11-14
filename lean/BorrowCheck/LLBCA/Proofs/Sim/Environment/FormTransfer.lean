@@ -25,7 +25,7 @@ open BorrowCheck.BC (LftCtx)
   hidden lifetimes are not live (generalises `Env.hctx_le_hctx_killSet`).
 * (a) `HasType.restrict_fresh`: a form depends only on the lifetimes of `w`, `τ_p` and `Α`:
   lifetimes made live that occur in none of them, and kept constraints, keep it.
-* (c) `HasType.of_killTie`: a tie made in `Γ_t.kill β` transfers to every weakening `Γ'` of
+* (c) `HasType.of_killTie`: a tie made in `Γ_t.killOpt β` transfers to every weakening `Γ'` of
   `Γ_t` in which `β` is dead (`BC.Ctx.Le.kill_of_dead`, `BC.Ctx.Le.killSet_of_dead`).
 * Equivariance of forms: `HasType.renameLifetimes` (and `HasType.substLifetimes`,
   `Forgettable.substLifetimes`, `Reorg/Substitution.lean`; `Forgettable.addLive`, `HasType.addLive`,
@@ -39,7 +39,7 @@ open BorrowCheck.BC (LftCtx)
     context `Γ'` keeping the constraints of `Γ` whose new live lifetimes occur neither in `w`,
     nor in `τ`, nor in `Α`. In particular adding fresh live lifetimes keeps it. -/
 theorem HasType.restrict_fresh {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Α : BC.LftSet} {w : Value} {τ : BC.Value}
+    {Γ Γ' : LftCtx} {Α : BC.LftSet} {w : Value} {τ : BC.Ty}
     (hcon : Γ.constraints ⊆ Γ'.constraints)
     (hfresh : ∀ x ∈ Γ'.live, x ∉ Γ.live →
       x ∉ w.toBC.lifetimes ∧ x ∉ τ.lifetimes ∧ some x ∉ Α)
@@ -69,7 +69,7 @@ theorem HasType.restrict_fresh {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarC
 /-- `HasType.restrict_fresh` for a well-formed value: the BC view of `w` is well formed and
     closed. -/
 theorem HasType.restrict_fresh_wf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ Γ' Γ_w : LftCtx} {Α Α_w : BC.LftSet} {ad : Bool} {w : Value} {τ : BC.Value}
+    {Γ Γ' Γ_w : LftCtx} {Α Α_w : BC.LftSet} {ad : Bool} {w : Value} {τ : BC.Ty}
     (hwf : w.WellFormed D Δ Γ_w Α_w ad)
     (hcon : Γ.constraints ⊆ Γ'.constraints)
     (hfresh : ∀ x ∈ Γ'.live, x ∉ Γ.live →
@@ -79,26 +79,26 @@ theorem HasType.restrict_fresh_wf {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
 
 /-! ### (c) Kill-context ties -/
 
-/-- A tie made in `Γ_t.kill β` (VML, ADT fields at `ζ`, …) transfers to every weakening `Γ'` of
+/-- A tie made in `Γ_t.killOpt β` (VML, ADT fields at `ζ`, …) transfers to every weakening `Γ'` of
     `Γ_t` in which `β` is dead (A7, A11). -/
 theorem HasType.of_killTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_t Γ' : LftCtx}
-    {β : Option Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Value}
-    (h : HasType D Δ (Γ_t.kill β) Α w τ) (hle : BC.Ctx.Le Γ_t Γ') (hβ : BC.LftDead Γ' β) :
+    {β : Option Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Ty}
+    (h : HasType D Δ (Γ_t.killOpt β) Α w τ) (hle : BC.Ctx.Le Γ_t Γ') (hβ : BC.LftDead Γ' β) :
     HasType D Δ Γ' Α w τ :=
   HasType.mono (BC.Ctx.Le.kill_of_dead hle hβ) h
 
 /-- `HasType.of_killTie` for a set of killed lifetimes. -/
 theorem HasType.of_killSetTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_t Γ' : LftCtx}
-    {K : Finset Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Value}
-    (h : HasType D Δ (Γ_t.killSet K) Α w τ) (hle : BC.Ctx.Le Γ_t Γ')
+    {K : Finset Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Ty}
+    (h : HasType D Δ (Γ_t.kill K) Α w τ) (hle : BC.Ctx.Le Γ_t Γ')
     (hK : ∀ γ ∈ K, BC.LftDead Γ' (some γ)) : HasType D Δ Γ' Α w τ :=
   HasType.mono (BorrowCheck.BC.Ctx.Le.killSet_of_dead hle hK) h
 
-/-- A tie in `(Γ^Ω).kill β` transfers to `Γ'^Ω` for a weakening `Γ'` of `Γ` killing `β`. -/
+/-- A tie in `(Γ^Ω).killOpt β` transfers to `Γ'^Ω` for a weakening `Γ'` of `Γ` killing `β`. -/
 theorem HasType.hctx_of_killTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
-    {β : Option Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Value} (hhw : Env.HiddenWf Γ Ω)
+    {β : Option Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Ty} (hhw : Env.HiddenWf Γ Ω)
     (hle : BC.Ctx.Le Γ Γ') (hβ : BC.LftDead (Env.hctx Γ' Ω) β)
-    (h : HasType D Δ ((Env.hctx Γ Ω).kill β) Α w τ) :
+    (h : HasType D Δ ((Env.hctx Γ Ω).killOpt β) Α w τ) :
     HasType D Δ (Env.hctx Γ' Ω) Α w τ :=
   HasType.of_killTie h (Env.hctx_le_of_le hhw hle) hβ
 
@@ -113,7 +113,7 @@ Along a substitution compatible with the context, in the tight substituted conte
     `σ(Γ)`, from the public BC lemma `BC.subtypeBlock_substLifetimes`. -/
 theorem HasType.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) [BC.LftRenaming σ] {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
-    {τ : BC.Value} (h : HasType D Δ Γ Α v τ) :
+    {τ : BC.Ty} (h : HasType D Δ Γ Α v τ) :
     HasType D Δ (BC.LftCtx.substLifetimes σ Γ) (Α.image (Option.map σ))
       (v.substLifetimes σ) (τ.substLifetimes σ) := by
   unfold HasType at h ⊢

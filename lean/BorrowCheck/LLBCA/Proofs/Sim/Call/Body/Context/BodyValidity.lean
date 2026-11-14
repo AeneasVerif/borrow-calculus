@@ -3,42 +3,25 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyEnvironment
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
+public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
 
-private theorem opt_rename_valid {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
-    (h : BC.LftLiveOptV Ξ α) : BC.LftLiveOptV Γ (α.map (BC.LftVar.rename f)) := by
-  obtain ⟨a, rfl, ha⟩ := h
-  refine ⟨a.map f, BC.LftVar.map_rename_ofOpt f a, ?_⟩
-  cases a with
-  | none => trivial
-  | some β => exact hlive β ha
-
-private theorem list_subst_valid {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
-    (h : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ → (τ.subst σ).AllValidLifetimes Γ)
-    (ha : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ) :
-    ∀ υ ∈ τs.map (BC.Value.subst σ), υ.AllValidLifetimes Γ := by
+private theorem list_subst_valid {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Ty}
+    (h : ∀ τ ∈ τs, τ.ValidLifetimes Ξ → (τ.subst σ).ValidLifetimes Γ)
+    (ha : ∀ τ ∈ τs, τ.ValidLifetimes Ξ) :
+    ∀ υ ∈ τs.map (BC.Ty.subst σ), υ.ValidLifetimes Γ := by
   intro υ hυ
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
   exact h τ hτ (ha τ hτ)
 
-private theorem opt_rename_live {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
-    (h : BC.LftLiveNonemptyV Ξ α) : BC.LftLiveNonemptyV Γ (α.map (BC.LftVar.rename f)) := by
-  obtain ⟨a, rfl, ha⟩ := h
-  refine ⟨a.map f, BC.LftVar.map_rename_ofOpt f a, ?_⟩
-  cases a with
-  | none => exact ha.elim
-  | some β => exact hlive β ha
-
-private theorem list_subst_live {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
-    (h : ∀ τ ∈ τs, τ.AllLiveLifetimes Ξ → (τ.subst σ).AllLiveLifetimes Γ)
-    (ha : ∀ τ ∈ τs, τ.AllLiveLifetimes Ξ) :
-    ∀ υ ∈ τs.map (BC.Value.subst σ), υ.AllLiveLifetimes Γ := by
+private theorem list_subst_live {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Ty}
+    (h : ∀ τ ∈ τs, τ.LiveLifetimes Ξ → (τ.subst σ).LiveLifetimes Γ)
+    (ha : ∀ τ ∈ τs, τ.LiveLifetimes Ξ) :
+    ∀ υ ∈ τs.map (BC.Ty.subst σ), υ.LiveLifetimes Γ := by
   intro υ hυ
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
   exact h τ hτ (ha τ hτ)
@@ -57,93 +40,93 @@ private theorem fold_union_forall {A B : Type*} [DecidableEq B] {P : B → Prop}
       · exact hx x (List.mem_cons_self ..) a ha
 
 private theorem wellFormedL_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
-    ∀ {τ : BC.Value}, τ.WellFormedL D Δ → ∀ a ∈ τ.typeVars, a ∈ Δ.names := by
+    ∀ {τ : BC.Ty}, τ.WellFormedL D Δ → ∀ a ∈ τ.allTypeVars, a ∈ Δ.names := by
   intro τ
-  induction τ using BC.Value.induct_open with
-  | symbolic s l => intro h; simp [BC.Value.typeVars]
+  induction τ using BC.Ty.induct_open with
+  | symbolic s l => intro h; simp [BC.Ty.allTypeVars]
   | ifThenElse s left right ihl ihr =>
       intro h a ha
-      rw [BC.Value.WellFormedL.ifThenElse_iff] at h
-      simp only [BC.Value.typeVars] at ha
+      rw [BC.Ty.WellFormedL.ifThenElse_iff] at h
+      simp only [BC.Ty.allTypeVars] at ha
       rcases Finset.mem_union.mp ha with ha | ha
       · exact ihl h.2.1 a ha
       · exact ihr h.2.2 a ha
-  | lit l => intro h; simp [BC.Value.typeVars]
+  | lit l => intro h; simp [BC.Ty.allTypeVars]
   | fnPtr n C τs τ ihs ih ihopen =>
       intro h
-      rw [BC.Value.WellFormedL.fnPtr_iff] at h
+      rw [BC.Ty.WellFormedL.fnPtr_iff] at h
       obtain ⟨βs, -, -, hτs, hτ⟩ := h
       obtain ⟨ihopens, ihopen⟩ := ihopen 0 (βs.map some)
-      simp only [BC.Value.typeVars]
+      simp only [BC.Ty.allTypeVars]
       intro a ha
       rcases Finset.mem_union.mp ha with ha | ha
       · refine fold_union_forall (by simp) (fun τ' hτ' b hb => ?_) a ha
         have := ihopens τ' hτ' (hτs τ' hτ')
-        rw [← BC.Value.typeVars_openBody (βs.map some) τ'] at hb
+        rw [← BC.Ty.allTypeVars_openBody (βs.map some) τ'] at hb
         exact this b hb
-      · rw [← BC.Value.typeVars_openBody (βs.map some) τ] at ha
+      · rw [← BC.Ty.allTypeVars_openBody (βs.map some) τ] at ha
         exact ihopen hτ a ha
   | var x =>
       intro h a ha
-      have he : a = x := by simpa only [BC.Value.typeVars, Finset.mem_singleton] using ha
+      have he : a = x := by simpa only [BC.Ty.allTypeVars, Finset.mem_singleton] using ha
       subst a
-      exact BC.Value.WellFormedL.var_iff.mp h
+      exact BC.Ty.WellFormedL.var_iff.mp h
   | tuple τs ih =>
       intro h
-      rw [BC.Value.WellFormedL.tuple_iff] at h
-      simp only [BC.Value.typeVars]
+      rw [BC.Ty.WellFormedL.tuple_iff] at h
+      simp only [BC.Ty.allTypeVars]
       exact fold_union_forall (by simp) (fun τ hτ => ih τ hτ (h τ hτ))
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h a ha
-      rw [BC.Value.WellFormedL.mutBorrow_iff] at h
-      simp only [BC.Value.typeVars] at ha
+      rw [BC.Ty.WellFormedL.mutBorrow_iff] at h
+      simp only [BC.Ty.allTypeVars] at ha
       rcases Finset.mem_union.mp ha with ha | ha
       · exact ihp h.2.1 a ha
       · exact ihc h.2.2 a ha
   | resLoan α p c β f ihp ihc ihf =>
       intro h a ha
-      rw [BC.Value.WellFormedL.resLoan_iff] at h
-      simp only [BC.Value.typeVars, Finset.mem_union] at ha
+      rw [BC.Ty.WellFormedL.resLoan_iff] at h
+      simp only [BC.Ty.allTypeVars, Finset.mem_union] at ha
       rcases ha with (ha | ha) | ha
       · exact ihp h.2.2.1 a ha
       · exact ihc h.2.2.2.1 a ha
       · exact ihf h.2.2.2.2 a ha
   | resBorrow α p β f ihp ihf =>
       intro h a ha
-      rw [BC.Value.WellFormedL.resBorrow_iff] at h
-      simp only [BC.Value.typeVars, Finset.mem_union] at ha
+      rw [BC.Ty.WellFormedL.resBorrow_iff] at h
+      simp only [BC.Ty.allTypeVars, Finset.mem_union] at ha
       rcases ha with ha | ha
       · exact ihp h.2.1 a ha
       · exact ihf h.2.2 a ha
   | shrBorrow α τ ih =>
-      simpa only [BC.Value.WellFormedL.shrBorrow_iff, BC.Value.typeVars] using ih
+      simpa only [BC.Ty.WellFormedL.shrBorrow_iff, BC.Ty.allTypeVars] using ih
   | mutLoan α τ ih =>
-      simpa only [BC.Value.WellFormedL.mutLoan_iff, BC.Value.typeVars] using ih
+      simpa only [BC.Ty.WellFormedL.mutLoan_iff, BC.Ty.allTypeVars] using ih
   | shrLoan α τ ih =>
-      simpa only [BC.Value.WellFormedL.shrLoan_iff, BC.Value.typeVars] using ih
-  | box τ ih => simpa only [BC.Value.WellFormedL.box_iff, BC.Value.typeVars] using ih
+      simpa only [BC.Ty.WellFormedL.shrLoan_iff, BC.Ty.allTypeVars] using ih
+  | box τ ih => simpa only [BC.Ty.WellFormedL.box_iff, BC.Ty.allTypeVars] using ih
   | adt T αs τs ih =>
       intro h
-      rw [BC.Value.WellFormedL.adt_iff] at h
-      simp only [BC.Value.typeVars]
+      rw [BC.Ty.WellFormedL.adt_iff] at h
+      simp only [BC.Ty.allTypeVars]
       exact fold_union_forall (by simp) (fun τ hτ => ih τ hτ (h.2 τ hτ))
   | cons T n τs υs ihτ ihυ =>
       intro h a ha
-      rw [BC.Value.WellFormedL.cons_iff] at h
-      simp only [BC.Value.typeVars] at ha
+      rw [BC.Ty.WellFormedL.cons_iff] at h
+      simp only [BC.Ty.allTypeVars] at ha
       rcases Finset.mem_union.mp ha with ha | ha
       · exact fold_union_forall (by simp)
           (fun τ hτ => ihτ τ hτ (h.1 τ hτ)) a ha
       · exact fold_union_forall (by simp)
           (fun υ hυ => ihυ υ hυ (h.2.2 υ hυ)) a ha
-  | bot τ ih => simpa only [BC.Value.WellFormedL.bot_iff, BC.Value.typeVars] using ih
+  | bot τ ih => simpa only [BC.Ty.WellFormedL.bot_iff, BC.Ty.allTypeVars] using ih
 
-theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Value}
-    (h : τ.WellFormed D Δ) : ∀ a ∈ τ.typeVars, a ∈ Δ.names :=
+theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Ty}
+    (h : τ.WellFormed D Δ) : ∀ a ∈ τ.allTypeVars, a ∈ Δ.names :=
   wellFormedL_typeVars h.toL
 
 theorem callee_wellFormed_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Ty} {τ : BC.Ty}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlen : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -155,7 +138,7 @@ theorem callee_wellFormed_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   exact List.mem_toFinset.mpr (wellFormed_typeVars h a ha)
 
 theorem callee_wellFormedV_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Ty} {τ : BC.Ty}
     (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
     (hlen : τs.length = f_d.typeVars.length)
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))

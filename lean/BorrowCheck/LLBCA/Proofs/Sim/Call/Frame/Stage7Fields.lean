@@ -43,18 +43,19 @@ theorem Value.PinBlocks.mono {H H' : Lifetime → Prop} {w : Value} (hb : w.PinB
       | true =>
           simp only [Value.PinBlocks] at hb ⊢
           exact hmono hb
-  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan | deadMutBorrow
+  | deadShrBorrow =>
       simp only [Value.PinBlocks]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
-  | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
+  | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | box | adt | fnPtr | ifThenElse =>
       simp only [Value.PinBlocks] at hb ⊢
       exact hmono hb
 
 /-- A reserved loan blocks pinning exactly when it is no longer reserved. -/
 @[simp] theorem Value.PinBlocks.resLoan_iff {H : Lifetime → Prop} {res : Bool} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool}
-    {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} :
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool}
+    {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} :
     (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).PinBlocks H ↔ res = false := by
   cases res with | false | true => simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
@@ -72,10 +73,11 @@ theorem Value.PinnableAlong.mono {H H' : Lifetime → Prop} {v : Value} {P : Pat
         | true =>
             simp only [Value.PinBlocks] at hb ⊢
             exact hmono hb
-    | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+    | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan | deadMutBorrow
+    | deadShrBorrow =>
         simp only [Value.PinBlocks]
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
-    | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
+    | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
+    | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
     | activatedResLoan | box | adt | fnPtr | ifThenElse =>
         simp only [Value.PinBlocks] at hb ⊢
         exact hmono hb
@@ -208,8 +210,8 @@ theorem Env.consAnonList_named {held held' : List Value} {Ω : Env} {x : String}
   · exact .inr h
 
 /-- A bottom without content holds no mutable borrow. -/
-theorem Value.not_read_mutBorrow_bot {τ : BC.Value} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} :
+theorem Value.not_read_mutBorrow_bot {τ : BC.Ty} {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
     ¬ Read (.bot none τ) P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
   intro h
   cases P with
@@ -264,19 +266,19 @@ theorem Write.pinBlocks_iff {old nt r : Value} {e : PathElem} {S : PathElems}
       simp only [Value.PinBlocks.resLoan_iff]
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
-  | fieldTuple | fieldAdt | ifThenElse =>
+  | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow | deadShrBorrow =>
       subst_vars
       simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- A write below a mutable borrow keeps it a mutable borrow with the same fields. -/
 theorem Write.eq_mutBorrow {old nt : Value} {e : PathElem} {S : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (h : Write old (e :: S) nt (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ w₀, old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w₀ := by
   cases h with
   | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | fieldTuple | fieldAdt | ifThenElse => simp_all
+  | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow | deadShrBorrow => simp_all
 
 /-- **A pinnable mutable borrow after a write of a value holding none** was a pinnable mutable
     borrow with the same initial lifetime before it, for fewer pinning lifetimes. -/
@@ -284,7 +286,7 @@ theorem Write.pinnable_mutBorrow {root root' nt : Value} {P R : PathElems}
     {H H' : Lifetime → Prop} (hw : Write root P nt root')
     (hnt : ∀ S ℓ α₀ α τ_p_0 τ_p w, ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hH : ∀ η, H η → H' η) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Value} {w : Value} (hr : Read root' R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hr : Read root' R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hp : root'.PinnableAlong H' R) :
     (∃ w₀, Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀)) ∧ root.PinnableAlong H R := by
   constructor

@@ -46,35 +46,35 @@ theorem Value.NormSpineOKR.of_read {R : Option Lifetime → Prop} {source x : Va
 
 /-- Every reserved loan with a current strictly above the end of `P` satisfies `S₃` on its
     promise and `E₃` (the re-choice), relative to its current's BC view before and after. -/
-def Value.SpineResS (S₃ E₃ : BC.Value → BC.Value → BC.Value → Prop) (source : Value)
+def Value.SpineResS (S₃ E₃ : BC.Ty → BC.Ty → BC.Ty → Prop) (source : Value)
     (P : PathElems) (new : Value) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Value)
-    (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value)
-    (τs : List BC.Value), P = P₁ ++ .loan :: P₂ →
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty)
+    (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty)
+    (τs : List BC.Ty), P = P₁ ++ .loan :: P₂ →
     Read source P₁ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) →
     ∀ v_c', Write v_c P₂ new v_c' → S₃ v_c.toBC v_c'.toBC τ_p ∧ E₃ τ_p v_c.toBC v_c'.toBC
 
-theorem Value.SpineResS.child {S₃ E₃ : BC.Value → BC.Value → BC.Value → Prop}
+theorem Value.SpineResS.child {S₃ E₃ : BC.Ty → BC.Ty → BC.Ty → Prop}
     {source c new : Value} {e : PathElem} {P : PathElems} (h : source.SpineResS S₃ E₃ (e :: P) new)
     (hc : source.childAt e = some c) : c.SpineResS S₃ E₃ P new :=
   fun P₁ P₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hP hr =>
     h (e :: P₁) P₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs (by rw [hP]; rfl) (Read.cons_iff.mpr ⟨c, hc, hr⟩)
 
-theorem Value.SpineResS.of_read {S₃ E₃ : BC.Value → BC.Value → BC.Value → Prop}
+theorem Value.SpineResS.of_read {S₃ E₃ : BC.Ty → BC.Ty → BC.Ty → Prop}
     {source x new : Value} {P₁ P₂ : PathElems} (h : source.SpineResS S₃ E₃ (P₁ ++ P₂) new)
     (hr : Read source P₁ x) : x.SpineResS S₃ E₃ P₂ new :=
   fun Q₁ Q₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs hP hy =>
     h (P₁ ++ Q₁) Q₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs (by rw [hP, List.append_assoc]) (hr.append hy)
 
 /-- **The BC view of a write along a loan spine with reserved loans** is a spine path. -/
-theorem Write.toBC_spinePathR {S₃ : BC.Value → BC.Value → BC.Value → Prop}
-    {R : Option Lifetime → Prop} {E : BC.Value → BC.Value → BC.Value → Prop} {act : Bool}
+theorem Write.toBC_spinePathR {S₃ : BC.Ty → BC.Ty → BC.Ty → Prop}
+    {R : Option Lifetime → Prop} {E : BC.Ty → BC.Ty → BC.Ty → Prop} {act : Bool}
     {old new : Value} :
     ∀ (P : PathElems) {source target : Value},
       source.LoanSpineAlong act P → source.NormSpineOKR R P →
       Value.SpineNodeS S₃ source P new → Value.SpineResS S₃ E source P new →
       Read source P old → Write source P new target →
-      BC.Value.SpinePath S₃ R E old.toBC new.toBC source.toBC target.toBC
+      BC.Ty.SpinePath S₃ R E old.toBC new.toBC source.toBC target.toBC
   | [], source, target, _, _, _, _, hr, hw => by
       obtain rfl := hr.det (.base rfl rfl)
       cases hw with
@@ -247,7 +247,7 @@ theorem Write.toBC_spinePathR {S₃ : BC.Value → BC.Value → BC.Value → Pro
     satisfies the path-image condition and whose intermediate type can be re-chosen. -/
 theorem Value.LoanSpineCrossFact.of_normImgR {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Θ₀ Θ : LftCtx} (hΘ : BC.CtxBelow Θ₀ Θ) {w : Value} {S : PathElems}
-    {τ : BC.Value} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Value} {v : Value}
+    {τ : BC.Ty} {act : Bool} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τp : BC.Ty} {v : Value}
     (hwfσ : w.toBC.WellFormed D Δ.toBC) (hS : w.LoanSpineAlong act S)
     (hR : w.NormSpineOKR (fun β => ¬ BC.NormBad Θ₀ a β) S)
     (hN : w.SpineNodeS (BC.NormImgOK D Θ₀ a τp v.toBC) S (.mutBorrow ℓ α₀ none τ_p_0 τp v))
@@ -275,7 +275,7 @@ theorem Value.LoanSpineCrossFact.of_normImgR {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.NormStepAtDepthF.crossTracked_imgR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {i : Nat} {Ω Ω' : Env} (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') :
     ∃ (f f' : Value) (P : PathElems) (act : Bool) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Env.FieldSpineAt Ω Ω' i f f' ∧
       f.LoanSpineAlong act P ∧ Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧

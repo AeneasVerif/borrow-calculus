@@ -24,7 +24,7 @@ reduction `Env.DeadFormsOuter.of_fks_w2` and, since round 13, the derived
 theorem Env.DeadFormsOuter.of_perm_w2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {E E' : Env} (ho : Env.DeadFormsOuter D Δ Γ E)
     (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors)
-    (hcorr : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hcorr : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead E' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → ¬ E'.InsideFoldedHidingChain π' α₀ →
       (E'.OutsideCurFrame π' ∨ E'.EntersPinnedContent π') →
       ∃ π, EnvRead E π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ ¬ E.InsideFoldedHidingChain π α₀ ∧
@@ -95,7 +95,7 @@ theorem Env.OuterProtForms.consAnon_swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (FKS's outer class) or hidden and not protected (FKS's hidden class). -/
 theorem Env.DeadFormsOuter.of_fks_w2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hfks : Env.FrozenKillStepsV1 D Δ Γ Ω) (hof : Env.OuterFrozen Γ Ω)
-    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+    (hres : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
       Ω.OutsideCurFrame π_b → ¬ Ω.VisiblePath π_b → α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω →
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨ α₀ ∈ Γ.frozen ∪ Env.frz Γ Ω) :

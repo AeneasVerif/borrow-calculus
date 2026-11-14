@@ -169,6 +169,12 @@ theorem Copy.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : L
   | botSkip hv₀ _ ih =>
       subst hv₀
       exact ih (hv.child (e := .bot) rfl)
+  | deadMutBorrowSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .bot) rfl)
+  | deadShrBorrowSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .bot) rfl)
   | ifThenElseSkip hv₀ _ ih =>
       subst hv₀
       exact ih (hv.child (e := .ifThenElse) rfl)
@@ -283,8 +289,8 @@ theorem EvalOp.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a :
           obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           exact hvs i hi
       | _ => simp [Value.childAt] at hc
-  | @cons Ω₀ _ v₀ Ω₁ _ _ _ ops υs _ Ωs _ _ hv _ _ _ _ henvs h0 hlast hvalues _ _ _ _ ih =>
-      obtain ⟨hvs, hΩ₁⟩ := EvalOp.avoidsHard_seq henvs h0 hvalues ih hΩ
+  | cons _ hv henvs h0 _ _ _ _ _ _ _ hvalues _ hlast ih =>
+      obtain ⟨hvs, hΩ₁⟩ := EvalOp.avoidsHard_seq henvs h0.symm hvalues ih hΩ
       subst hv
       refine ⟨Value.AvoidsHard.of_children ⟨by simp [Value.hardInitLfts], by simp⟩
         fun e c hc => ?_, by rw [← hlast]; exact hΩ₁⟩

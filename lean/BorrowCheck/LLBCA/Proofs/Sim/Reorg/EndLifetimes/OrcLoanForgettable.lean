@@ -13,7 +13,7 @@ need (`reports/bc3-atk-walk2.md` §3) is **derived** from the existing conjunct
 `outer_revealed_covered` (`Env.OuterRevealedCovered`), not a new conjunct. Mechanized here:
 
 * `Value.BcSeeAt`: a read through nodes whose BC view shows the child (tuple, box, mutable-borrow
-  current, constructed ADT field, fake mutable loan, shared loan); it is a `BC.Value.ForgetAt` path
+  current, constructed ADT field, fake mutable loan, shared loan); it is a `BC.Ty.ForgetAt` path
   of the BC views (`Value.BcSeeAt.forgetAt`), closed under prefixes and suffixes;
 * `Env.OuterRevealedCovered.loanForgettable_bc`: an outer mutable loan below a visible typed
   container, reached from the container's child by `Value.BcSeeAt` on a forgettability-source-free
@@ -39,17 +39,17 @@ namespace BorrowCheck.LLBCA
 /-- Proof-only: **`v` reads `m` at `P` through nodes whose BC view shows the child** (round 32):
     tuple components, box contents, mutable-borrow currents, fields of constructed ADT values, and
     the contents of fake mutable loans and shared loans. Along such a path the BC view of `m` is a
-    `BC.Value.ForgetAt` node of `v`'s (`Value.BcSeeAt.forgetAt`). -/
+    `BC.Ty.ForgetAt` node of `v`'s (`Value.BcSeeAt.forgetAt`). -/
 inductive Value.BcSeeAt : Value → PathElems → Value → Prop
   | nil {v : Value} : Value.BcSeeAt v [] v
   | tuple {vs : List Value} {i : Nat} {c m : Value} {P : PathElems} :
       vs[i]? = some c → Value.BcSeeAt c P m → Value.BcSeeAt (.tuple vs) (.field i :: P) m
   | box {c m : Value} {P : PathElems} :
       Value.BcSeeAt c P m → Value.BcSeeAt (.box c) (.deref :: P) m
-  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
+  | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {c m : Value} {P : PathElems} :
       Value.BcSeeAt c P m → Value.BcSeeAt (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) (.deref :: P) m
-  | cons {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Value} {vs : List Value}
+  | cons {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {i : Nat} {c m : Value}
       {P : PathElems} :
       vs[i]? = some c → Value.BcSeeAt c P m →
@@ -72,7 +72,7 @@ theorem read {v m : Value} {P : PathElems} (h : Value.BcSeeAt v P m) : Read v P 
   | shrLoan _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
 
 theorem forgetAt {v m : Value} {P : PathElems} (h : Value.BcSeeAt v P m) :
-    BC.Value.ForgetAt v.toBC m.toBC := by
+    BC.Ty.ForgetAt v.toBC m.toBC := by
   induction h with
   | nil => exact .nil
   | tuple hget _ ih =>
@@ -197,7 +197,7 @@ theorem Env.WellFormed.childToBCWF_orl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γw : B
 theorem Env.OuterRevealedCovered.loanForgettable_bc {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed) (horc : Env.OuterRevealedCovered D Δ Γ Ω)
     {x : String} {root : Value} {Q₀ : PathElems} {e : PathElem} {R : PathElems} {y c : Value}
-    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings) (hvis : root.VisibleAlong Q₀)
     (hry : Read root Q₀ y) (hcont : y.IsContentContainer) (hc : y.childAt e = some c)
     (hsee : Value.BcSeeAt c R (.mutLoan vis ℓ α₀ α τ_f τs))
@@ -212,7 +212,7 @@ theorem Env.OuterRevealedCovered.loanForgettable_bc {D : BC.DeclCtx} {Δ : TyVar
   cases vis with
   | true =>
       simp only [Value.toBC] at hfl
-      exact ⟨_, _, .subtype (.mutLoanRight (α := some α) rfl rfl (.refl rfl)) hfl⟩
+      exact ⟨_, _, .subtype (.mutLoanRightOld (α := some α) rfl rfl (.reflOld rfl)) hfl⟩
   | false =>
       simp only [Value.toBC] at hfl
       exact ⟨_, _, hfl⟩
@@ -225,12 +225,12 @@ theorem Env.OuterRevealedCovered.loanForgettable_bc {D : BC.DeclCtx} {Δ : TyVar
     (`Env.OuterRevealedCovered.loanForgettable`), this is K4 for every kind of view (frozen, `∅`,
     dead, live non-frozen; `reports/bc3-atk-walk2.md` §3). -/
 theorem Env.landedKillForm_of_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ Ξ : BC.LftCtx}
-    (hD : D.WellFormed) {Α : BC.LftSet} {inside : Bool} {τ : BC.Value} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    (hD : D.WellFormed) {Α : BC.LftSet} {inside : Bool} {τ : BC.Ty} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hf : BC.Forgettable D Δ.toBC Θ Α inside τ) (hwτ : τ.WellFormed D Δ.toBC)
-    (hat : BC.Value.ForgetAt τ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC)
+    (hat : BC.Ty.ForgetAt τ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC)
     (hle : BC.Ctx.Le Θ Ξ) :
-    HasType D Δ (Ξ.kill α) ∅ w τ_p := by
+    HasType D Δ (Ξ.killOpt α) ∅ w τ_p := by
   simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at hat
   have h := BC.Forgettable.forgetAt_kill hD hat rfl hwτ hf
   simp only [BC.LftVar.toFree?_ofOpt] at h
@@ -243,13 +243,13 @@ theorem Env.landedKillForm_of_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ �
     (`Env.landedKillForm_of_forgettable`). -/
 theorem Env.landedKillForm_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γs Θ Ξ : BC.LftCtx}
     (hD : D.WellFormed) {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value}
-    {τ_f : BC.Value} {τs : List BC.Value} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value} {Α : BC.LftSet} {inside : Bool}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {Α : BC.LftSet} {inside : Bool}
     (hseq : subtypedValSequence D Δ Γs Α_l Λ v_c (τ_f :: τs) v_f) (hR : v_f.StructAlong R)
     (hr : Read v_f R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hf : BC.Forgettable D Δ.toBC Θ Α inside (latestFuture τ_f τs))
     (hwf : (latestFuture τ_f τs).WellFormed D Δ.toBC) (hle : BC.Ctx.Le Θ Ξ) :
-    HasType D Δ (Ξ.kill α) ∅ w τ_p := by
+    HasType D Δ (Ξ.killOpt α) ∅ w τ_p := by
   have hat := (Read.structAt_toBC hr hR).forgetAt
   rw [subtypedValSequence.toBC_latest hseq] at hat
   exact Env.landedKillForm_of_forgettable hD hf hwf hat hle
@@ -265,7 +265,7 @@ theorem Env.landedKillForm_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γs Θ Ξ : 
 theorem Env.giveBack_landedKillForm {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {s : Env}
     (hD : D.WellFormed) (horc : Env.OuterRevealedCovered D Δ K s) {x : String}
     {root : Value} {Q₀ : PathElems} {e : PathElem} {R : PathElems} {y c : Value} {vis : Bool}
-    {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {ℓ : LoanId} {α₀ α_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hmem : (BC.Binder.named x, root) ∈ s.outFrames.bindings) (hvis : root.VisibleAlong Q₀)
     (hry : Read root Q₀ y) (hcont : y.IsContentContainer) (hc : y.childAt e = some c)
     (hsee : Value.BcSeeAt c R (.mutLoan vis ℓ α₀ α_l τ_f τs))
@@ -274,12 +274,13 @@ theorem Env.giveBack_landedKillForm {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.Lft
     (hwfτ : (latestFuture τ_f τs).WellFormed D Δ.toBC)
     {Γs : BC.LftCtx} {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value}
     (hseq : subtypedValSequence D Δ Γs Α_l Λ v_c (τ_f :: τs) v_f) {RE : PathElems}
-    {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Value} {w : Value}
+    {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
     (hRE : v_f.StructAlong RE) (hrE : Read v_f RE (.mutBorrow ℓ' β₀ β σ_0 σ w)) :
-    HasType D Δ ((Env.hctx K s).kill β) ∅ w σ := by
+    HasType D Δ ((Env.hctx K s).killOpt β) ∅ w σ := by
   have hnl : α₀ ∉ (Env.hctx K s).live := by
     cases hdead with
-    | mem h => exact h
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq h => cases hα_eq; exact h
   have hfz : α₀ ∉ K.frozen := fun h =>
     hnl ((Env.hctx K s).frozenLive (Env.frozen_subset_hctx K s h))
   have hh : α₀ ∉ s.hidden := fun h => hnl ((Env.hctx_live_mem_iff K s α₀).mpr (.inr h))

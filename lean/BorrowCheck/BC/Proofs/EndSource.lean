@@ -19,28 +19,28 @@ can always be emptied by wrapping the target in target-side shared loans
 forgettable target (`SubtypeTF.endSrcChildren`). No BC rule is changed. -/
 
 /-- `τ` is below a type that is endable, or forgettable inside an indirection. -/
-def EndSrc (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : Value) : Prop :=
-  ∃ (Α : LftSet) (τ' : Value), Subtype D Δ Γ Α τ τ' ∧
+def EndSrc (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : Ty) : Prop :=
+  ∃ (Α : LftSet) (τ' : Ty), Subtype D Δ Γ Α τ τ' ∧
     (τ'.Endable D Δ Γ ∨ Forgettable D Δ Γ Α true τ')
 
 /-- The structural children of `τ` that `EndSrc` descends into. -/
-def EndSrcChildren (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+def EndSrcChildren (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop
   | .box τ => EndSrc D Δ Γ τ
   | .tuple τs => ∀ τ ∈ τs, EndSrc D Δ Γ τ
   | .mutBorrow _ _ c => EndSrc D Δ Γ c
   | _ => True
 
-theorem EndSrc.of_endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
+theorem EndSrc.of_endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty}
     (h : τ.Endable D Δ Γ) : EndSrc D Δ Γ τ :=
-  ⟨∅, τ, .refl rfl, .inl h⟩
+  ⟨∅, τ, .reflOld rfl, .inl h⟩
 
 theorem EndSrc.of_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {inside : Bool} {τ : Value} (h : Forgettable D Δ Γ Α inside τ) : EndSrc D Δ Γ τ :=
-  ⟨Α, τ, .refl rfl, .inr (h.mono_inside fun _ => rfl)⟩
+    {inside : Bool} {τ : Ty} (h : Forgettable D Δ Γ Α inside τ) : EndSrc D Δ Γ τ :=
+  ⟨Α, τ, .reflOld rfl, .inr (h.mono_inside fun _ => rfl)⟩
 
 /-- `EndSrc` is closed downward under subtyping. -/
 theorem EndSrc.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {σ τ : Value} (hsub : Subtype D Δ Γ Α σ τ) (h : EndSrc D Δ Γ τ) : EndSrc D Δ Γ σ := by
+    {σ τ : Ty} (hsub : Subtype D Δ Γ Α σ τ) (h : EndSrc D Δ Γ τ) : EndSrc D Δ Γ σ := by
   obtain ⟨Α', τ', h', hτ'⟩ := h
   refine ⟨Α ∪ Α', τ', (hsub.mono_alpha Finset.subset_union_left).trans
     (h'.mono_alpha Finset.subset_union_right), ?_⟩
@@ -51,7 +51,7 @@ theorem EndSrc.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
 /-- **The index of an endable source can be emptied**, member by member, by wrapping the target in
     target-side shared loans. -/
 theorem EndSrc.wrap {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (Α : LftSet) :
-    ∀ (S : LftSet) {τ T : Value} {Α' : LftSet}, Subtype D Δ Γ (S ∪ Α) τ T →
+    ∀ (S : LftSet) {τ T : Ty} {Α' : LftSet}, Subtype D Δ Γ (S ∪ Α) τ T →
       (T.Endable D Δ Γ ∨ Forgettable D Δ Γ Α' true T) →
       ∃ T', Subtype D Δ Γ Α τ T' ∧ (T'.Endable D Δ Γ ∨ Forgettable D Δ Γ Α true T') := by
   intro S
@@ -65,13 +65,13 @@ theorem EndSrc.wrap {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (Α : LftSet) :
   | insert a S _ ih =>
       intro τ T Α' hsub hT
       rw [Finset.insert_union] at hsub
-      refine ih (Α' := S ∪ Α) (.shrLoanRight rfl rfl hsub) ?_
+      refine ih (Α' := S ∪ Α) (.shrLoanRightOld rfl rfl hsub) ?_
       rcases hT with hend | hf
       · exact .inl (.shrLoan rfl hend)
-      · exact .inr (.shrLoan rfl hf.change_alpha_inside (.inl rfl))
+      · exact .inr (.shrLoanOld rfl hf.change_alpha_inside (.inl rfl))
 
 /-- `EndSrc` at a given index. -/
-theorem EndSrc.at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value} (h : EndSrc D Δ Γ τ)
+theorem EndSrc.at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (h : EndSrc D Δ Γ τ)
     (Α : LftSet) :
     ∃ T, Subtype D Δ Γ Α τ T ∧ (T.Endable D Δ Γ ∨ Forgettable D Δ Γ Α true T) := by
   obtain ⟨Α₀, T, hsub, hT⟩ := h
@@ -79,15 +79,15 @@ theorem EndSrc.at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value} (h : 
 
 /-- A loan's content is below the loan. -/
 theorem EndSrc.mutLoan_content {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {γ : Option Lifetime} {τ : Value} (h : EndSrc D Δ Γ (.mutLoan γ τ)) : EndSrc D Δ Γ τ :=
-  h.of_subtype (Α := ∅) (.mutLoanRight rfl rfl (.refl rfl))
+    {γ : Option Lifetime} {τ : Ty} (h : EndSrc D Δ Γ (.mutLoan γ τ)) : EndSrc D Δ Γ τ :=
+  h.of_subtype (Α := ∅) (.mutLoanRightOld rfl rfl (.reflOld rfl))
 
 theorem EndSrc.shrLoan_content {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {γ : Option Lifetime} {τ : Value} (h : EndSrc D Δ Γ (.shrLoan γ τ)) : EndSrc D Δ Γ τ :=
-  h.of_subtype (Α := ∅) (.shrLoanRight rfl rfl (.refl rfl))
+    {γ : Option Lifetime} {τ : Ty} (h : EndSrc D Δ Γ (.shrLoan γ τ)) : EndSrc D Δ Γ τ :=
+  h.of_subtype (Α := ∅) (.shrLoanRightOld rfl rfl (.reflOld rfl))
 
-private theorem Value.Endable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {τ : Value} (h : τ.Endable D Δ Γ) : EndSrcChildren D Δ Γ τ := by
+private theorem Ty.Endable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {τ : Ty} (h : τ.Endable D Δ Γ) : EndSrcChildren D Δ Γ τ := by
   cases h with
   | box e h => subst e; exact .of_endable h
   | tuple e h =>
@@ -101,7 +101,7 @@ private theorem Value.Endable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ :
   | ifThenElse e _ _ => subst e; trivial
 
 private theorem Forgettable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {τ : Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
+    {Α : LftSet} {inside : Bool} {τ : Ty} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
     (h : Forgettable D Δ Γ Α inside τ) : EndSrcChildren D Δ Γ τ := by
   have hh := h.forgetHead hD hw
   cases τ with
@@ -115,15 +115,15 @@ private theorem Forgettable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
   | lit | var | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | bot | fnPtr | adt | cons
   | symbolic | ifThenElse => trivial
 
-private theorem Value.Endable.mutLoan_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option LftVar} {τ : Value} (h : (Value.mutLoan α τ).Endable D Δ Γ) :
+private theorem Ty.Endable.mutLoan_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α : Option LftVar} {τ : Ty} (h : (Ty.mutLoan α τ).Endable D Δ Γ) :
     τ.Endable D Δ Γ := by
   cases h with
   | mutLoan e h => cases e; exact h
   | _ => simp only [reduceCtorEq] at *
 
-private theorem Value.Endable.shrLoan_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option LftVar} {τ : Value} (h : (Value.shrLoan α τ).Endable D Δ Γ) :
+private theorem Ty.Endable.shrLoan_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α : Option LftVar} {τ : Ty} (h : (Ty.shrLoan α τ).Endable D Δ Γ) :
     τ.Endable D Δ Γ := by
   cases h with
   | shrLoan e h => cases e; exact h
@@ -132,7 +132,7 @@ private theorem Value.Endable.shrLoan_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 /-- **The children of a source below an endable or inside-forgettable target have endable
     sources.** -/
 theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    {Γ : LftCtx} {Α : LftSet} {a T : Value} (h : SubtypeTF D Δ Γ Α a T) :
+    {Γ : LftCtx} {Α : LftSet} {a T : Ty} (h : SubtypeTF D Δ Γ Α a T) :
     a.WellFormed D Δ → (T.Endable D Δ Γ ∨ Forgettable D Δ Γ Α true T) →
       EndSrcChildren D Δ Γ a := by
   refine SubtypeTF.rec
@@ -142,7 +142,7 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
-    ?shrLoanSubsumed ?box ?tuple ?bot
+    ?shrLoanSubsumed ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
@@ -188,6 +188,12 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     intro Γ Α a T τ τ_b e₀ _ hf _ _ hw _
     subst e₀
     exact hf.endSrcChildren hD hw
+  case mutBorrowDeadRight =>
+    intro _ _ _ _ _ _ _ _ _ hf _ _ hw _
+    exact hf.endSrcChildren hD hw
+  case shrBorrowDeadRight =>
+    intro _ _ _ _ _ _ _ _ hf _ hw _
+    exact hf.endSrcChildren hD hw
   case mutLoanRightForget =>
     intro Γ Α a T α τ τ' e₀ _ _ hf _ hw _
     subst e₀
@@ -221,7 +227,7 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     rcases hT with hend | hf
     · cases hend with
       | resLoan e _ hf' _ =>
-          simp only [Value.resLoan.injEq, LftVar.monadLift_inj] at e
+          simp only [Ty.resLoan.injEq, LftVar.monadLift_inj] at e
           obtain ⟨-, -, -, -, rfl⟩ := e
           exact .inl (.mutLoan rfl hf')
       | _ => simp only [reduceCtorEq] at *
@@ -237,7 +243,7 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     rcases hT with hend | hf
     · cases hend with
       | resBorrow e hp hd =>
-          simp only [Value.resBorrow.injEq, LftVar.monadLift_inj] at e
+          simp only [Ty.resBorrow.injEq, LftVar.monadLift_inj] at e
           obtain ⟨-, rfl, rfl, rfl⟩ := e
           exact .inl (.mutBorrow rfl hd hp)
       | _ => simp only [reduceCtorEq] at *
@@ -256,31 +262,31 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
   case covariant | contravariant | invariant => intros; trivial
 
 /-- An endable source of a well-formed type gives endable sources of its structural children. -/
-theorem EndSrc.children {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value} (hD : D.WellFormed)
+theorem EndSrc.children {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hD : D.WellFormed)
     (hw : τ.WellFormed D Δ) (h : EndSrc D Δ Γ τ) : EndSrcChildren D Δ Γ τ := by
   obtain ⟨Α, T, hsub, hT⟩ := h
   exact (hsub.toTransFree hD hw).endSrcChildren hD hw hT
 
 /-- One step of the descent of `EndSrc`: a box content, a tuple component, a mutable-borrow
     current or a loan content. -/
-inductive Value.SrcChild : Value → Value → Prop
-  | box {τ : Value} : Value.SrcChild (.box τ) τ
-  | tuple {τs : List Value} {τ : Value} : τ ∈ τs → Value.SrcChild (.tuple τs) τ
-  | mutBorrow {α : Option LftVar} {p c : Value} : Value.SrcChild (.mutBorrow α p c) c
-  | mutLoan {α : Option Lifetime} {τ : Value} : Value.SrcChild (.mutLoan α τ) τ
-  | shrLoan {α : Option Lifetime} {τ : Value} : Value.SrcChild (.shrLoan α τ) τ
+inductive Ty.SrcChild : Ty → Ty → Prop
+  | box {τ : Ty} : Ty.SrcChild (.box τ) τ
+  | tuple {τs : List Ty} {τ : Ty} : τ ∈ τs → Ty.SrcChild (.tuple τs) τ
+  | mutBorrow {α : Option LftVar} {p c : Ty} : Ty.SrcChild (.mutBorrow α p c) c
+  | mutLoan {α : Option Lifetime} {τ : Ty} : Ty.SrcChild (.mutLoan α τ) τ
+  | shrLoan {α : Option Lifetime} {τ : Ty} : Ty.SrcChild (.shrLoan α τ) τ
 
-theorem Value.SrcChild.wellFormed {D : DeclCtx} {Δ : TyVarCtx} {τ τ₀ : Value}
-    (h : Value.SrcChild τ τ₀) (hw : τ.WellFormed D Δ) : τ₀.WellFormed D Δ := by
+theorem Ty.SrcChild.wellFormed {D : DeclCtx} {Δ : TyVarCtx} {τ τ₀ : Ty}
+    (h : Ty.SrcChild τ τ₀) (hw : τ.WellFormed D Δ) : τ₀.WellFormed D Δ := by
   cases h with
-  | box => exact Value.WellFormed.box_iff.mp hw
-  | tuple hm => exact Value.WellFormed.tuple_iff.mp hw _ hm
-  | mutBorrow => exact (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1
-  | mutLoan => exact (Value.WellFormed.mutLoan_iff.mp hw).1
-  | shrLoan => exact (Value.WellFormed.shrLoan_iff.mp hw).1
+  | box => exact Ty.WellFormed.box_iff.mp hw
+  | tuple hm => exact Ty.WellFormed.tuple_iff.mp hw _ hm
+  | mutBorrow => exact (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1
+  | mutLoan => exact (Ty.WellFormed.mutLoan_iff.mp hw).1
+  | shrLoan => exact (Ty.WellFormed.shrLoan_iff.mp hw).1
 
-theorem EndSrc.child {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ₀ : Value}
-    (hD : D.WellFormed) (hc : Value.SrcChild τ τ₀) (hw : τ.WellFormed D Δ)
+theorem EndSrc.child {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ₀ : Ty}
+    (hD : D.WellFormed) (hc : Ty.SrcChild τ τ₀) (hw : τ.WellFormed D Δ)
     (h : EndSrc D Δ Γ τ) : EndSrc D Δ Γ τ₀ := by
   cases hc with
   | box => exact h.children hD hw
@@ -291,8 +297,8 @@ theorem EndSrc.child {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ₀ : Val
 
 /-- **`EndSrc.descend`** (v17.4 §R4.4): an endable source descends along box contents, tuple
     components, mutable-borrow currents and loan contents. -/
-theorem EndSrc.descend {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ₀ : Value}
-    (hD : D.WellFormed) (hp : Relation.ReflTransGen Value.SrcChild τ τ₀)
+theorem EndSrc.descend {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ₀ : Ty}
+    (hD : D.WellFormed) (hp : Relation.ReflTransGen Ty.SrcChild τ τ₀)
     (hw : τ.WellFormed D Δ) (h : EndSrc D Δ Γ τ) : EndSrc D Δ Γ τ₀ := by
   induction hp with
   | refl => exact h

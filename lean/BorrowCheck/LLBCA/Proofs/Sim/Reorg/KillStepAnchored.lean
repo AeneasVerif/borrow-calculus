@@ -25,7 +25,7 @@ variable {D : BC.DeclCtx}
 
 /-- Forgettable-Adt at a field, when the field context of the fold is the context. -/
 theorem Forgettable.adt_field {Δ : TyVarCtx} {K : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader} {τs : List BC.Value}
+    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {d : Value}
     (hf : Forgettable D Δ K Α inside (.adt T n cons αs τs vs ηs ζ φ)) (hd : vs[k]? = some d)
     (hΓ : K.extend ηs (ζ.toList.flatMap fun ζ => ηs.map fun η =>
@@ -43,7 +43,7 @@ theorem Forgettable.adt_field {Δ : TyVarCtx} {K : BC.LftCtx} {Α : BC.LftSet} {
     one: through Forgettable-Adt (`BC.LftCtx.extend_anchor_eq_of_live`), or through the BC view
     and the declared field types, which the well-formedness types in `kill(K, ζ) = K`. -/
 theorem Value.ForgetSource.adt_field_dead {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
-    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader} {τs : List BC.Value}
+    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {z : Lifetime} {φ : Bool} {k : Nat} {d : Value}
     {Α' : BC.LftSet} {a : Bool}
     (hs : (Value.adt T n cons αs τs vs ηs (some z) φ).ForgetSource D Δ K)
@@ -67,7 +67,7 @@ theorem Value.ForgetSource.adt_field_dead {Δ : TyVarCtx} {K : BC.LftCtx} (hD : 
             obtain ⟨αs, θ₀⟩ := hdr
             simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
               at hlen hty'
-            have hk' : k < (T_d.fieldTypes n αs τs (ηs.map some)).length := hlen ▸ hk
+            have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
             have hfield := hty' trivial k hk hk'
             rw [BC.LftCtx.kill_eq_of_dead hdead] at hfield
             simp only [Value.toBC, BC.ForgetHead] at hh
@@ -88,7 +88,7 @@ def Value.ForgetMode (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (v : Value
   (∃ Α inside, Forgettable D Δ K Α inside c) ∨
     (c.ForgetSource D Δ K ∧ c.AnchorsDead K) ∨
     (c.ForgetSource D Δ K ∧ ∃ (Q₀ Q₁ : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-      (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Value) (u : Value),
+      (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Ty) (u : Value),
       Qc = Q₀ ++ .deref :: Q₁ ∧ PathElem.bot ∉ Q₁ ∧
       Read v Q₀ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) ∧ Read u Q₁ c)
 
@@ -103,11 +103,11 @@ theorem Value.ForgetMode.source {Δ : TyVarCtx} {K : BC.LftCtx} {v : Value} {Qc 
     at `Q` in `v`, is an anchored fold whose anchor is live in `K`, below the content `u` of a
     pinned mutable borrow of `v`, with no bottom between them. -/
 def Value.PinnedAnchoredAt (K : BC.LftCtx) (v : Value) (Q : PathElems) (y : Value) : Prop :=
-  ∃ (T : String) (n : Nat) (cons : Bool) (αs : Option AdtHeader) (τs : List BC.Value)
+  ∃ (T : String) (n : Nat) (cons : Bool) (αs : Option AdtHeader) (τs : List BC.Ty)
     (υs : List Value) (ηs : List Lifetime) (z : Lifetime) (φ : Bool),
     y = .adt T n cons αs τs υs ηs (some z) φ ∧ z ∈ K.live ∧
     ∃ (Q₀ Q₁ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-      (τ_p_0 τ_p τ_c : BC.Value) (u : Value),
+      (τ_p_0 τ_p τ_c : BC.Ty) (u : Value),
       Q = Q₀ ++ .deref :: Q₁ ∧ PathElem.bot ∉ Q₁ ∧
       Read v Q₀ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) ∧ Read u Q₁ y
 
@@ -151,7 +151,7 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
         · exact .inr ⟨Q, e', R', y, d', hP.trans hP', hQ, hy, hR', hb⟩
       have hpin : e ≠ .bot → d.ForgetSource D Δ K →
           (∃ (Q₀ Q₁ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime)
-            (τ_p_0 τ_p τ_c : BC.Value) (u : Value), Qc = Q₀ ++ .deref :: Q₁ ∧
+            (τ_p_0 τ_p τ_c : BC.Ty) (u : Value), Qc = Q₀ ++ .deref :: Q₁ ∧
             PathElem.bot ∉ Q₁ ∧ Read v Q₀ (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) ∧
             Read u Q₁ c) →
           Value.ForgetMode D Δ K v (Qc ++ [e]) d := by
@@ -220,7 +220,7 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
                       exact .inr ⟨Qc, .field k, R, _, d, rfl, hQc, hcd, hdR,
                         .inr ⟨T, n, cons, αs, τs, vs, ηs, z, φ, rfl, hz, Q₀, Q₁, ℓ', α₀', β, τ₀',
                           τ', τ_c, u, hQ, hb, hpmb, hu⟩⟩
-                    · exact hrec (hpin (by simp) (hs.adt_field_dead hD hwfc hηs (.mem hz) hcd) hpm)
+                    · exact hrec (hpin (by simp) (hs.adt_field_dead hD hwfc hηs (.dead rfl hz) hcd) hpm)
               | _ => simp [Value.childAt] at hcd
       | bot o τ =>
           cases o with
@@ -233,6 +233,32 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
                   simp only [Value.childAt, Option.some.injEq] at hcd
                   subst hcd
                   exact hrec (.inl ⟨_, _, hwfc.1⟩)
+              | _ => simp [Value.childAt] at hcd
+      | deadMutBorrow _ _ _ _ _ o =>
+          cases o with
+          | none =>
+              cases e with
+              | _ => simp [Value.childAt] at hcd
+          | some u =>
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at hcd
+                  subst hcd
+                  obtain ⟨-, -, -, -, -, -, -, hfu, -⟩ := hwfc
+                  exact hrec (.inl ⟨_, _, hfu⟩)
+              | _ => simp [Value.childAt] at hcd
+      | deadShrBorrow _ _ _ o =>
+          cases o with
+          | none =>
+              cases e with
+              | _ => simp [Value.childAt] at hcd
+          | some u =>
+              cases e with
+              | bot =>
+                  simp only [Value.childAt, Option.some.injEq] at hcd
+                  subst hcd
+                  obtain ⟨-, -, -, -, hfu, -⟩ := hwfc
+                  exact hrec (.inl ⟨_, _, hfu⟩)
               | _ => simp [Value.childAt] at hcd
       | cyclicMutBorrow ℓ' Α_c β τ₀' τ' τ_c0 τ_c u =>
           cases e with
@@ -253,8 +279,8 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
               exact hrec (.inr (.inr ⟨hsd, Qc, [], ℓ', α₀', β, τ₀', τ', τ_c, u, rfl, by simp, hQc,
                 .base rfl rfl⟩))
           | _ => simp [Value.childAt] at hcd
-      | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
-        | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
+      | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | virtualMutLoan
+        | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
         | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr
         | ifThenElse =>
           refine hgen (fun _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ h => nomatch h)
@@ -268,12 +294,12 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
     below a var payload or below an anchored fold with a live anchor reached only through the
     content of a pinned mutable borrow (`Value.PinnedAnchoredAt`). -/
 theorem Forgettable.killStep_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {w : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     {v : Value} {Α : BC.LftSet} {a : Bool} (hwf : v.WellFormed D Δ K Α a)
     (hlive : ∀ η ∈ v.hidden, η ∈ K.live) (hac : v.AnchorClosed K)
     (hcont : v.AnchorsContained K) {R Qc : PathElems} {c : Value} (hQc : Read v Qc c)
     (hm : Value.ForgetMode D Δ K v Qc c) (hR : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    HasType D Δ (K.kill α) ∅ w τ_p ∨
+    HasType D Δ (K.killOpt α) ∅ w τ_p ∨
       ∃ (Q : PathElems) (e : PathElem) (R' : PathElems) (y d : Value),
         Qc ++ R = Q ++ e :: R' ∧ Read v Q y ∧ y.childAt e = some d ∧
         Read d R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧

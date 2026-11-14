@@ -29,16 +29,16 @@ namespace BorrowCheck.BC
 /-- `t` reaches `i` through the loan wrappers of the target-side rules: mutable, shared and
     reserved loans (a reserved loan read as its future `mutLoan β τ_f`) and reserved borrows (read
     as `&β mut (τ_f | τ_p)`). -/
-inductive Value.LoanWrap : Value → Value → Prop
-  | self {t : Value} : Value.LoanWrap t t
-  | mutLoan {α : Option LftVar} {t i : Value} : Value.LoanWrap t i →
-      Value.LoanWrap (.mutLoan α t) i
-  | shrLoan {α : Option LftVar} {t i : Value} : Value.LoanWrap t i →
-      Value.LoanWrap (.shrLoan α t) i
-  | resLoan {α β : Option LftVar} {τ_p τ_c τ_f i : Value} :
-      Value.LoanWrap (.mutLoan β τ_f) i → Value.LoanWrap (.resLoan α τ_p τ_c β τ_f) i
-  | resBorrow {α β : Option LftVar} {τ_p τ_f i : Value} :
-      Value.LoanWrap (.mutBorrow β τ_f τ_p) i → Value.LoanWrap (.resBorrow α τ_p β τ_f) i
+inductive Ty.LoanWrap : Ty → Ty → Prop
+  | self {t : Ty} : Ty.LoanWrap t t
+  | mutLoan {α : Option LftVar} {t i : Ty} : Ty.LoanWrap t i →
+      Ty.LoanWrap (.mutLoan α t) i
+  | shrLoan {α : Option LftVar} {t i : Ty} : Ty.LoanWrap t i →
+      Ty.LoanWrap (.shrLoan α t) i
+  | resLoan {α β : Option LftVar} {τ_p τ_c τ_f i : Ty} :
+      Ty.LoanWrap (.mutLoan β τ_f) i → Ty.LoanWrap (.resLoan α τ_p τ_c β τ_f) i
+  | resBorrow {α β : Option LftVar} {τ_p τ_f i : Ty} :
+      Ty.LoanWrap (.mutBorrow β τ_f τ_p) i → Ty.LoanWrap (.resBorrow α τ_p β τ_f) i
 
 /-- **`killStep_loan_snapshot_le`** (R18.2): a trans-free derivation from a mutable loan
     `mutLoan β τ_f` (the BC view of a loan whose latest type is `τ_f`) to `t` reads, through the
@@ -46,12 +46,16 @@ inductive Value.LoanWrap : Value → Value → Prop
     mutable loan whose content is above the latest (`τ_f ≤ τ'`), or `τ_f ≤ i` with `β` dead
     (Subtype-MutableLoan-Dead-Left), or a `⊥` (the separate `⊥`-above case). -/
 theorem SubtypeTF.loan_snapshot {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {β : Option Lifetime}
-    {τ_f : Value} : ∀ (m : Nat) (Γ : LftCtx) (Α : LftSet) (t : Value), sizeOf t < m →
+    {τ_f : Ty} (hD : D.WellFormed) (hwfτ : τ_f.WellFormed D Δ) : ∀ (m : Nat) (Γ : LftCtx) (Α : LftSet) (t : Ty), sizeOf t < m →
       CtxBelow Θ₀ Γ → SubtypeTF D Δ Γ Α (.mutLoan β τ_f) t →
-      ∃ (Γ' : LftCtx) (Α' : LftSet) (i : Value), CtxBelow Θ₀ Γ' ∧ Value.LoanWrap t i ∧
-        ((∃ (β' : Option Lifetime) (τ' : Value), i = .mutLoan β' τ' ∧
+      ∃ (Γ' : LftCtx) (Α' : LftSet) (i : Ty), CtxBelow Θ₀ Γ' ∧ Ty.LoanWrap t i ∧
+        ((∃ (β' : Option Lifetime) (τ' : Ty), i = .mutLoan β' τ' ∧
             SubtypeTF D Δ Γ' Α' τ_f τ') ∨
           (LftDead Γ' β ∧ SubtypeTF D Δ Γ' Α' τ_f i) ∨ ∃ τ_b, i = .bot τ_b) := by
+  have hcl : LftVar.ClosedIn [] (β : Option LftVar) := by
+    rcases β with _ | g
+    · simp [LftVar.ClosedIn]
+    · simp [LftVar.ClosedIn]
   intro m
   induction m with
   | zero => intro _ _ _ hlt; omega
@@ -62,12 +66,12 @@ theorem SubtypeTF.loan_snapshot {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {
         subst he
         exact ⟨Γ, Α, _, hΓ, .self, .inl ⟨β, τ_f, rfl, .refl rfl⟩⟩
     | mutLoan h0 h1 hle hsub =>
-        simp only [Value.mutLoan.injEq] at h0
+        simp only [Ty.mutLoan.injEq] at h0
         obtain ⟨e0, rfl⟩ := h0
         subst h1
         exact ⟨Γ, Α, _, hΓ, .self, .inl ⟨_, _, rfl, hsub⟩⟩
     | mutLoanDeadLeft h0 h1 hd hsub =>
-        simp only [Value.mutLoan.injEq] at h0
+        simp only [Ty.mutLoan.injEq] at h0
         obtain ⟨e0, rfl⟩ := h0
         have e0' := congrArg LftVar.toFree? e0
         simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
@@ -76,24 +80,24 @@ theorem SubtypeTF.loan_snapshot {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {
     | mutLoanRightForget h0 h1 hsub hf =>
         subst h1
         obtain ⟨Γ', Α', i, hΓ', hw, hi⟩ := ih _ Α _
-          (by simp only [Value.mutLoan.sizeOf_spec] at hlt; omega) (hΓ.kill _) (h0 ▸ hsub)
+          (by simp only [Ty.mutLoan.sizeOf_spec] at hlt; omega) (hΓ.kill _) (h0 ▸ hsub)
         exact ⟨Γ', Α', i, hΓ', .mutLoan hw, hi⟩
     | mutLoanRight h0 h1 hsub =>
         subst h1
         obtain ⟨Γ', Α', i, hΓ', hw, hi⟩ := ih _ Α _
-          (by simp only [Value.mutLoan.sizeOf_spec] at hlt; omega) hΓ (h0 ▸ hsub)
+          (by simp only [Ty.mutLoan.sizeOf_spec] at hlt; omega) hΓ (h0 ▸ hsub)
         exact ⟨Γ', Α', i, hΓ', .mutLoan hw, hi⟩
     | shrLoanRight h0 h1 hsub =>
         subst h1
         obtain ⟨Γ', Α', i, hΓ', hw, hi⟩ := ih _ _ _
-          (by simp only [Value.shrLoan.sizeOf_spec] at hlt; omega) hΓ (h0 ▸ hsub)
+          (by simp only [Ty.shrLoan.sizeOf_spec] at hlt; omega) hΓ (h0 ▸ hsub)
         exact ⟨Γ', Α', i, hΓ', .shrLoan hw, hi⟩
     | resLoanRight h1 hd hc₁ hc₂ hsub hw₁ hw₂ =>
         rename_i α' _ _ _ _
         subst h1
         obtain ⟨Γ', Α', i, hΓ', hw, hi⟩ := ih _ Α _
           (by
-            simp only [Value.resLoan.sizeOf_spec, Value.mutLoan.sizeOf_spec] at hlt ⊢
+            simp only [Ty.resLoan.sizeOf_spec, Ty.mutLoan.sizeOf_spec] at hlt ⊢
             have := sizeOf_optLftVar_pos (α' : Option LftVar)
             omega) hΓ hsub
         exact ⟨Γ', Α', i, hΓ', .resLoan hw, hi⟩
@@ -102,13 +106,23 @@ theorem SubtypeTF.loan_snapshot {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ : LftCtx} {
         subst h1
         obtain ⟨Γ', Α', i, hΓ', hw, hi⟩ := ih _ Α _
           (by
-            simp only [Value.resBorrow.sizeOf_spec, Value.mutBorrow.sizeOf_spec] at hlt ⊢
+            simp only [Ty.resBorrow.sizeOf_spec, Ty.mutBorrow.sizeOf_spec] at hlt ⊢
             have := sizeOf_optLftVar_pos (α' : Option LftVar)
             omega) hΓ hsub
         exact ⟨Γ', Α', i, hΓ', .resBorrow hw, hi⟩
     | bot h0 h1 hf hc hw =>
         subst h1
         exact ⟨Γ, Α, _, hΓ, .self, .inr (.inr ⟨_, rfl⟩)⟩
+    | mutBorrowDeadRight h1 hd hf hpc hc =>
+        have hh := hf.forgetHead hD (Ty.WellFormed.mutLoan_iff.mpr ⟨hwfτ, hcl⟩)
+        simp only [ForgetHead, LftVar.toFree?_bind_free, Bool.false_eq_true, false_or] at hh
+        exact ⟨Γ, Α, _, hΓ, .self, .inr (.inl ⟨hh.1,
+          .mutBorrowDeadRight h1 hd hh.2.1 hpc (Compat.mutLoan_left hc)⟩)⟩
+    | shrBorrowDeadRight h1 hd hf hc =>
+        have hh := hf.forgetHead hD (Ty.WellFormed.mutLoan_iff.mpr ⟨hwfτ, hcl⟩)
+        simp only [ForgetHead, LftVar.toFree?_bind_free, Bool.false_eq_true, false_or] at hh
+        exact ⟨Γ, Α, _, hΓ, .self, .inr (.inl ⟨hh.1,
+          .shrBorrowDeadRight h1 hd hh.2.1 (Compat.mutLoan_left hc)⟩)⟩
     | _ => simp only [reduceCtorEq] at *
 
 end BorrowCheck.BC
@@ -159,8 +173,7 @@ theorem Env.foldHidden_up (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ
         · exfalso
           rcases hζh with hγ | hhid
           · exact (hh.mem_base_constraints.mp hc).2.1 hγ
-          · exact hnh _ (Finset.mem_union_right _
-              (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hc))) hhid
+          · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).1) hhid
         · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
           obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
           have hanc : (c₁, c₂) ∈ Ω.anchors := by
@@ -176,7 +189,9 @@ theorem Env.foldHidden_up (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ
         intro ζ hζ hζh
         subst hζ
         cases hd with
-        | mem hn =>
+        | emptyDead hα_eq => cases hα_eq
+        | dead hα_eq hn =>
+            cases hα_eq
             exfalso
             apply hn
             rcases hζh with hγ | hhid
@@ -214,8 +229,7 @@ theorem Env.foldPass_liveLe_cases (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hid
           · exfalso
             rcases hζh with hγ | hhid
             · exact (hh.mem_base_constraints.mp hc).2.2 hγ
-            · exact hnh _ (Finset.mem_union_right _
-                (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hc))) hhid
+            · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).2) hhid
           · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
             obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
             have hanc : (c₁, c₂) ∈ Ω.anchors := by
@@ -247,7 +261,8 @@ theorem Env.foldPass_normBad (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase
   obtain ⟨γ, hγ, hγa, hγμ⟩ := hbad
   rcases Env.foldPass_liveLe_cases hh hhw hα₀ (hγa.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
   · cases hd with
-    | mem hn => exact absurd hγ hn
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact absurd hγ hn
   · exact absurd hp hnp
   · cases hζ
     exact Env.foldHidden_up hh hhw hζh hγμ
@@ -285,7 +300,7 @@ theorem Env.not_normBad_of_le_visible {Γ : LftCtx} {Ω : Env} {a : Lifetime}
   exact hy y' rfl hy'h
 
 /-- `Value.NormSpineOK` is monotone in its node conditions. -/
-theorem Value.NormSpineOK.mono {S S' : BC.Value → Prop} {R R' : Option Lifetime → Prop}
+theorem Value.NormSpineOK.mono {S S' : BC.Ty → Prop} {R R' : Option Lifetime → Prop}
     {source : Value} {P : PathElems} (h : source.NormSpineOK S R P) (hS : ∀ τ, S τ → S' τ)
     (hR : ∀ β, R β → R' β) : source.NormSpineOK S' R' P := by
   intro P₁ P₂ x hP hne hrx
@@ -305,7 +320,7 @@ theorem Value.NormSpineOK.mono {S S' : BC.Value → Prop} {R R' : Option Lifetim
 theorem Env.NormStepAtDepthF.crossTracked_normSafe {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {i : Nat} {Ω Ω' : Env} (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') :
     ∃ (f f' : Value) (P : PathElems) (act : Bool) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Env.FieldSpineAt Ω Ω' i f f' ∧
       f.LoanSpineAlong act P ∧ Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧
@@ -353,7 +368,7 @@ theorem Env.NormStepAtDepthF.crossTracked_foldPass {D : BC.DeclCtx} {Δ : TyVarC
     {Γ : LftCtx} {γs : List Lifetime} (hh : HideCtx Γ γs) {i : Nat} {Ω Ω' : Env}
     (h : Env.NormStepAtDepthF D Δ (hideBase Γ γs) i Ω Ω') :
     ∃ (f f' : Value) (P : PathElems) (act : Bool) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Value) (w : Value),
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Env.FieldSpineAt Ω Ω' i f f' ∧
       f.LoanSpineAlong act P ∧ Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧

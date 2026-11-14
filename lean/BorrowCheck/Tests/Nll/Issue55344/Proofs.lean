@@ -22,6 +22,6 @@ theorem borrowChecks_main' :
   bc_run
 
 theorem borrowChecks' : decls.BorrowChecks := by
-  bc_borrow_checks using borrowChecks_foo', borrowChecks_main'
+  bc_borrow_checks using wellFormed', borrowChecks_foo', borrowChecks_main'
 
 end BorrowCheck.Tests.Nll.Issue55344

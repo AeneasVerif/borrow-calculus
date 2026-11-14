@@ -36,7 +36,7 @@ variable {D : BC.DeclCtx}
 /-- A subtyped sequence keeps the value-level form (its pinned mutable borrows are those of its
     source, `Subtype.pmbExactOrigins`). -/
 theorem subtypedValSequence.pmbAnchorsHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {G : Lifetime → Prop} {K : BC.LftCtx} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Value}
+    {G : Lifetime → Prop} {K : BC.LftCtx} : ∀ {Λ : Finset LoanId} {v : Value} {τs : List BC.Ty}
     {v_f : Value},
     subtypedValSequence D Δ Γ Α Λ v τs v_f →
       Value.PmbAnchorsHiddenG G K v → Value.PmbAnchorsHiddenG G K v_f
@@ -107,7 +107,7 @@ theorem Value.AnchorsDead.ite_fake {K : BC.LftCtx} {c : Bool} {α : Option Lifet
 /-- A node with the children of a pinned mutable borrow, its initial lifetime kept. -/
 theorem Value.PmbAnchorsHiddenG.pinnedMutBorrow_header {G : Lifetime → Prop} {K : BC.LftCtx}
     {ℓ ℓ' : LoanId}
-    {α₀ : Lifetime} {β β' : Option Lifetime} {τ_p_0 τ_p τ_c σ_p_0 σ_p σ_c : BC.Value} {v : Value}
+    {α₀ : Lifetime} {β β' : Option Lifetime} {τ_p_0 τ_p τ_c σ_p_0 σ_p σ_c : BC.Ty} {v : Value}
     (h : Value.PmbAnchorsHiddenG G K (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v)) :
     Value.PmbAnchorsHiddenG G K (.pinnedMutBorrow ℓ' α₀ β' σ_p_0 σ_p σ_c v) := by
   intro Q ℓ'' α₀' β'' τ_p_0' τ_p' τ_c' u hread hα
@@ -129,7 +129,7 @@ theorem Value.PmbAnchorsHiddenG.pinnedMutBorrow_header {G : Lifetime → Prop} {
 
 /-- `Value.PmbAnchorsHiddenG.pinnedMutBorrow_header` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Value.PmbAnchorsHidden.pinnedMutBorrow_header {K : BC.LftCtx} {ℓ ℓ' : LoanId}
-    {α₀ : Lifetime} {β β' : Option Lifetime} {τ_p_0 τ_p τ_c σ_p_0 σ_p σ_c : BC.Value} {v : Value}
+    {α₀ : Lifetime} {β β' : Option Lifetime} {τ_p_0 τ_p τ_c σ_p_0 σ_p σ_c : BC.Ty} {v : Value}
     (h : Value.PmbAnchorsHidden K (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v)) :
     Value.PmbAnchorsHidden K (.pinnedMutBorrow ℓ' α₀ β' σ_p_0 σ_p σ_c v) :=
   Value.PmbAnchorsHiddenG.pinnedMutBorrow_header h
@@ -139,7 +139,7 @@ theorem Value.PmbAnchorsHidden.pinnedMutBorrow_header {K : BC.LftCtx} {ℓ ℓ' 
     (fake) loan around `v`. -/
 theorem Value.PmbAnchorsHiddenG.activatedResLoan {G : Lifetime → Prop} {K : BC.LftCtx}
     {α β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {v : Value} (h : Value.PmbAnchorsHiddenG G K v) :
+    {τ_p τ_c τ_f : BC.Ty} {v : Value} (h : Value.PmbAnchorsHiddenG G K v) :
     Value.PmbAnchorsHiddenG G K (.activatedResLoan α τ_p τ_c β τ_f v) :=
   Value.PmbAnchorsHiddenG.of_children (by intros; simp) fun e c hc => by
     cases e with
@@ -151,13 +151,13 @@ theorem Value.PmbAnchorsHiddenG.activatedResLoan {G : Lifetime → Prop} {K : BC
 
 /-- `Value.PmbAnchorsHiddenG.activatedResLoan` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Value.PmbAnchorsHidden.activatedResLoan {K : BC.LftCtx} {α β : Option Lifetime}
-    {τ_p τ_c τ_f : BC.Value} {v : Value} (h : Value.PmbAnchorsHidden K v) :
+    {τ_p τ_c τ_f : BC.Ty} {v : Value} (h : Value.PmbAnchorsHidden K v) :
     Value.PmbAnchorsHidden K (.activatedResLoan α τ_p τ_c β τ_f v) :=
   Value.PmbAnchorsHiddenG.activatedResLoan h
 
 theorem Value.PmbAnchorsHiddenG.activatedResBorrow {G : Lifetime → Prop} {K : BC.LftCtx}
     {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {v : Value} (h : Value.PmbAnchorsHiddenG G K v) :
+    {τ_p τ_f : BC.Ty} {v : Value} (h : Value.PmbAnchorsHiddenG G K v) :
     Value.PmbAnchorsHiddenG G K (.activatedResBorrow α τ_p β τ_f v) :=
   Value.PmbAnchorsHiddenG.of_children (by intros; simp) fun e c hc => by
     cases e with
@@ -169,13 +169,13 @@ theorem Value.PmbAnchorsHiddenG.activatedResBorrow {G : Lifetime → Prop} {K : 
 
 /-- `Value.PmbAnchorsHiddenG.activatedResBorrow` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Value.PmbAnchorsHidden.activatedResBorrow {K : BC.LftCtx} {α β : Option Lifetime}
-    {τ_p τ_f : BC.Value} {v : Value} (h : Value.PmbAnchorsHidden K v) :
+    {τ_p τ_f : BC.Ty} {v : Value} (h : Value.PmbAnchorsHidden K v) :
     Value.PmbAnchorsHidden K (.activatedResBorrow α τ_p β τ_f v) :=
   Value.PmbAnchorsHiddenG.activatedResBorrow h
 
 theorem Value.PmbAnchorsHiddenG.mutBorrow {G : Lifetime → Prop} {K : BC.LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value} (h : Value.PmbAnchorsHiddenG G K v) :
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v : Value} (h : Value.PmbAnchorsHiddenG G K v) :
     Value.PmbAnchorsHiddenG G K (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) :=
   Value.PmbAnchorsHiddenG.of_children (by intros; simp) fun e c hc => by
     cases e with
@@ -187,13 +187,13 @@ theorem Value.PmbAnchorsHiddenG.mutBorrow {G : Lifetime → Prop} {K : BC.LftCtx
 
 /-- `Value.PmbAnchorsHiddenG.mutBorrow` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Value.PmbAnchorsHidden.mutBorrow {K : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value} (h : Value.PmbAnchorsHidden K v) :
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v : Value} (h : Value.PmbAnchorsHidden K v) :
     Value.PmbAnchorsHidden K (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) :=
   Value.PmbAnchorsHiddenG.mutBorrow h
 
 theorem Value.PmbAnchorsHiddenG.cyclicMutBorrow {G : Lifetime → Prop} {K : BC.LftCtx} {ℓ : LoanId}
     {Α_c : BC.LftSet}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (h : Value.PmbAnchorsHiddenG G K v) :
     Value.PmbAnchorsHiddenG G K (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) :=
   Value.PmbAnchorsHiddenG.of_children (by intros; simp) fun e c hc => by
@@ -206,14 +206,14 @@ theorem Value.PmbAnchorsHiddenG.cyclicMutBorrow {G : Lifetime → Prop} {K : BC.
 
 /-- `Value.PmbAnchorsHiddenG.cyclicMutBorrow` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Value.PmbAnchorsHidden.cyclicMutBorrow {K : BC.LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v : Value}
     (h : Value.PmbAnchorsHidden K v) :
     Value.PmbAnchorsHidden K (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) :=
   Value.PmbAnchorsHiddenG.cyclicMutBorrow h
 
 theorem Value.PmbAnchorsHiddenG.cyclicResLoan {G : Lifetime → Prop} {K : BC.LftCtx} {vis : Bool}
     {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value}
     (h : Value.PmbAnchorsHiddenG G K v) :
     Value.PmbAnchorsHiddenG G K (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) :=
   Value.PmbAnchorsHiddenG.of_children (by intros; simp) fun e c hc => by
@@ -226,7 +226,7 @@ theorem Value.PmbAnchorsHiddenG.cyclicResLoan {G : Lifetime → Prop} {K : BC.Lf
 
 /-- `Value.PmbAnchorsHiddenG.cyclicResLoan` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Value.PmbAnchorsHidden.cyclicResLoan {K : BC.LftCtx} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
+    {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v : Value}
     (h : Value.PmbAnchorsHidden K v) :
     Value.PmbAnchorsHidden K (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v) :=
   Value.PmbAnchorsHiddenG.cyclicResLoan h
@@ -243,7 +243,7 @@ theorem Value.PmbAnchorsHidden.cyclicResLoan {K : BC.LftCtx} {vis : Bool} {ℓ :
     binding's dead anchors, inside a bottom payload they are dead in `kill(K, α₀)` for the dying
     initial lifetime `α₀`, which is `K`. -/
 theorem Env.PmbAnchorsHiddenGIn.giveBack {Δ : TyVarCtx} {Γ' K : BC.LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {τs : List BC.Value} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {e : PathElem}
+    {Λ : Finset LoanId} {τs : List BC.Ty} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {e : PathElem}
     {c nt_b old_l v_c v_f : Value} (h : Env.PmbAnchorsHiddenGIn G K Ω)
     (hb : EnvRead Ω π_b c) (hc : c.childAt e = some v_c) (hw₀ : EnvWrite Ω π_b nt_b Ω₁)
     (hroot_b : ∀ ℓ α₀ β τ_p_0 τ_p τ_c u, nt_b ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)
@@ -258,7 +258,7 @@ theorem Env.PmbAnchorsHiddenGIn.giveBack {Δ : TyVarCtx} {Γ' K : BC.LftCtx} {Α
 
 /-- `Env.PmbAnchorsHiddenGIn.giveBack` at the guard of `Value.PmbAnchorsHidden`. -/
 theorem Env.PmbAnchorsHiddenIn.giveBack {Δ : TyVarCtx} {Γ' K : BC.LftCtx} {Α : BC.LftSet}
-    {Λ : Finset LoanId} {τs : List BC.Value} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {e : PathElem}
+    {Λ : Finset LoanId} {τs : List BC.Ty} {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {e : PathElem}
     {c nt_b old_l v_c v_f : Value} (h : Env.PmbAnchorsHiddenIn K Ω)
     (hb : EnvRead Ω π_b c) (hc : c.childAt e = some v_c) (hw₀ : EnvWrite Ω π_b nt_b Ω₁)
     (hroot_b : ∀ ℓ α₀ β τ_p_0 τ_p τ_c u, nt_b ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)
@@ -276,40 +276,54 @@ theorem Env.PmbAnchorsHiddenIn.giveBack {Δ : TyVarCtx} {Γ' K : BC.LftCtx} {Α 
     `kill(Γ, Α)^Ω`. -/
 theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVarCtx}
     {Ξ Γ : BC.LftCtx} {Α : Finset Lifetime} {Ω Ω' : Env}
-    (hK : ∀ x, x ∈ Ξ.live ↔ x ∈ (Env.hctx (Γ.killSet Α) Ω).live)
+    (hK : ∀ x, x ∈ Ξ.live ↔ x ∈ (Env.hctx (Γ.kill Α) Ω).live)
     (hwf : Env.HiddenWfEnd Γ Α Ω) (hstep : DirectReorgEnd D Δ Ξ Ω Ω')
-    (hin : Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.killSet Α) Ω) Ω) :
-    Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.killSet Α) Ω) Ω' := by
-  have hdK : ∀ {a : Option Lifetime}, BC.LftDead Ξ a → BC.LftDead (Env.hctx (Γ.killSet Α) Ω) a :=
+    (hin : Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.kill Α) Ω) Ω) :
+    Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.kill Α) Ω) Ω' := by
+  have hdK : ∀ {a : Option Lifetime}, BC.LftDead Ξ a → BC.LftDead (Env.hctx (Γ.kill Α) Ω) a :=
     fun ha => by
       cases ha with
-      | mem hn => exact .mem fun hl => hn ((hK _).mpr hl)
-      | empty => exact .empty
+      | dead hα_eq hn => exact .dead hα_eq fun hl => hn ((hK _).mpr hl)
+      | emptyDead h => exact .emptyDead h
   have hallC := hwf.2.2.2.2
   have hsame : ∀ {π : Path} {old nt : Value}, EnvRead Ω π old → EnvWrite Ω π nt Ω' →
       (∀ e, nt.childAt e = old.childAt e) →
       (∀ ℓ α₀ β τ_p_0 τ_p τ_c u, nt ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) →
-      (old.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) → nt.AnchorsDead (Env.hctx (Γ.killSet Α) Ω)) →
-      Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.killSet Α) Ω) Ω' := fun hr hw hch hroot hnd =>
+      (old.AnchorsDead (Env.hctx (Γ.kill Α) Ω) → nt.AnchorsDead (Env.hctx (Γ.kill Α) Ω)) →
+      Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.kill Α) Ω) Ω' := fun hr hw hch hroot hnd =>
     hin.envWrite hw hr ((hin.envRead hr).of_sameChildren hch hroot) (fun _ => hnd)
   have hleaf : ∀ {π : Path} {old nt : Value}, EnvRead Ω π old → EnvWrite Ω π nt Ω' →
       (∀ e, nt.childAt e = none) →
       (∀ ℓ α₀ β τ_p_0 τ_p τ_c u, nt ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u) →
-      nt.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) →
-      Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.killSet Α) Ω) Ω' := fun hr hw hch hroot hnd =>
+      nt.AnchorsDead (Env.hctx (Γ.kill Α) Ω) →
+      Env.PmbAnchorsHiddenGIn G (Env.hctx (Γ.kill Α) Ω) Ω' := fun hr hw hch hroot hnd =>
     hin.envWrite hw hr (Value.PmbAnchorsHiddenG.of_leaf hroot hch) (fun _ _ => hnd)
   cases hstep with
-  | deadMutBorrow hr hw =>
-      exact hleaf hr hw (fun e => by
-        cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
-        (by intros; simp) trivial
+  | @deadMutBorrow _ _ _ _ _ _ v? hr hw =>
+      cases v? with
+      | none =>
+          exact hleaf hr hw (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+            (by intros; simp) trivial
+      | some w =>
+          exact hin.envWrite hw hr (Value.PmbAnchorsHiddenG.of_sameChildren
+            (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+            (fun _ _ _ _ _ _ _ h => by cases h) (hin.envRead hr))
+            (fun _ _ => trivial)
   | pinnedMutBorrowReset hr _ hw =>
       exact hin.envWrite hw hr (hin.envRead hr).pinnedMutBorrow_header
         (fun _ => by simp only [Value.AnchorsDead]; exact id)
-  | deadShrBorrow hr hw =>
-      exact hleaf hr hw (fun e => by
-        cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
-        (by intros; simp) trivial
+  | @deadShrBorrow _ _ _ _ v? hr hw =>
+      cases v? with
+      | none =>
+          exact hleaf hr hw (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+            (by intros; simp) trivial
+      | some w =>
+          exact hin.envWrite hw hr (Value.PmbAnchorsHiddenG.of_sameChildren
+            (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+            (fun _ _ _ _ _ _ _ h => by cases h) (hin.envRead hr))
+            (fun _ _ => trivial)
   | shrBorrowKeep hr _ _ hw =>
       exact hleaf hr hw (fun e => by
         cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
@@ -328,7 +342,7 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
         (by intros; simp) (by simp only [Value.AnchorsDead]; exact id)
   | @mutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f v_src Ω₁ Α_l
       P_src hb hl hdisj hα₀ _ hw₀ _ _ hseq hw₁ =>
-      have hd : v_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) :=
+      have hd : v_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) :=
         Value.MovedContainer.anchorsDead (c := .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c) (hdK hα₀)
           (hb.anchorsContained hallC)
       have hvc := (hin.envRead hb).read (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
@@ -364,7 +378,7 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
       exact hin.envWrite hw hb hv'.cyclicMutBorrow (fun _ hd => hwi.anchorsDead trivial hd)
   | @pinnedMutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l β_c α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f v_src
       Ω₁ Α_l P_src hb hl hdisj hα₀ _ hw₀ _ _ hseq hw₁ =>
-      have hd : v_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) :=
+      have hd : v_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) :=
         Value.MovedContainer.anchorsDead (c := .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c)
           (hdK hα₀) (hb.anchorsContained hallC)
       have hvc := (hin.envRead hb).read (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))
@@ -384,7 +398,7 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
       exact hin.envWrite hw hb hv'.cyclicMutBorrow (fun _ hd => hwi.anchorsDead trivial hd)
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src Ω₁
       Α_l P_src hb hl hdisj hw₀ _ _ hseq hw₁ =>
-      have hd : v_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) := (hb.anchorsContained hallC).1
+      have hd : v_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) := (hb.anchorsContained hallC).1
       have hvc := (hin.envRead hb).read (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
       have h₁ := hin.envWrite hw₀ hb (Value.PmbAnchorsHiddenG.of_leaf (by intros; simp)
         (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl))
@@ -399,17 +413,17 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
       τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
       hl hb hα₀ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-      have hd : v_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) :=
+      have hd : v_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) :=
         Value.MovedContainer.anchorsDead
           (c := .resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) (hdK hα₀)
           (hl.anchorsContained hallC)
       have hvc := (hin.envRead hl).read (Read.resLoan rfl rfl (Read.base rfl rfl))
       have hml : ∀ {vis'' : Bool} {β'' : Lifetime},
-          Value.PmbAnchorsHiddenG G (Env.hctx (Γ.killSet Α) Ω)
+          Value.PmbAnchorsHiddenG G (Env.hctx (Γ.kill Α) Ω)
             (Value.mutLoan vis'' ℓ β₀ β'' τ_f_l τ_s_l) := fun {_ _} =>
         Value.PmbAnchorsHiddenG.of_leaf (by intros; simp)
           (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
-      have hshell : Value.PmbAnchorsHiddenG G (Env.hctx (Γ.killSet Α) Ω)
+      have hshell : Value.PmbAnchorsHiddenG G (Env.hctx (Γ.kill Α) Ω)
           (if res_l then .activatedResLoan α_l τ_p_l v_c.toBC β_l (latestFuture τ_f_l τ_s_l)
             (if (vis && β_l.isNone) then .fakeMutLoan none
               (.mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) τ_f_l τ_s_l)
@@ -427,7 +441,7 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
       have hvp := (hseq.pmbAnchorsHidden hvc).mutBorrow (ℓ := ℓ) (α₀ := β₀) (α := β_b)
         (τ_p_0 := τ_f_b_0) (τ_p := τ_f_b)
       have hdp : (Value.mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p).AnchorsDead
-          (Env.hctx (Γ.killSet Α) Ω) := hseq.anchors hd
+          (Env.hctx (Γ.kill Α) Ω) := hseq.anchors hd
       refine h₁.envWrite hw₁ ((hw₀.read_disjoint hdisj).mpr hb) ?_ (fun _ _ => ?_)
       · cases res_b with
         | true => exact hvp.activatedResBorrow
@@ -440,11 +454,11 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
       hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       have hvc := (hin.envRead hl).read (Read.resLoan rfl rfl (Read.base rfl rfl))
-      have hcrb : Value.PmbAnchorsHiddenG G (Env.hctx (Γ.killSet Α) Ω)
+      have hcrb : Value.PmbAnchorsHiddenG G (Env.hctx (Γ.kill Α) Ω)
           (Value.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p_b τ_s_b) :=
         Value.PmbAnchorsHiddenG.of_leaf (by intros; simp)
           (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
-      have hb' : Value.PmbAnchorsHiddenG G (Env.hctx (Γ.killSet Α) Ω)
+      have hb' : Value.PmbAnchorsHiddenG G (Env.hctx (Γ.kill Α) Ω)
           (if res_b then .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
             (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p_b τ_s_b)
           else .cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p_b τ_s_b) := by
@@ -455,8 +469,8 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
         cases res_b with
         | true => trivial
         | false => trivial)
-      have hwd : v_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) →
-          v'_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) :=
+      have hwd : v_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) →
+          v'_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) :=
         fun hc => hwi.anchorsDead (by
           cases res_b with
           | true => trivial
@@ -468,13 +482,13 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
         | true => exact (Value.PmbAnchorsHiddenG.ite_fake hcl).activatedResLoan
         | false => exact Value.PmbAnchorsHiddenG.ite_fake hcl
       · have hc' : (Value.cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) τ_f_l τ_s_l
-            v'_c).AnchorsDead (Env.hctx (Γ.killSet Α) Ω) := hwd hc
+            v'_c).AnchorsDead (Env.hctx (Γ.kill Α) Ω) := hwd hc
         cases res_l with
         | true => exact Value.AnchorsDead.ite_fake hc'
         | false => exact Value.AnchorsDead.ite_fake hc'
   | @cyclicResBorrow π_l π_b π_src vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p v_src Ω₁
       P_src Α_b hl hb hdisj _ _ hseq hw₀ hw₁ =>
-      have hd : v_c.AnchorsDead (Env.hctx (Γ.killSet Α) Ω) := (hl.anchorsContained hallC).1
+      have hd : v_c.AnchorsDead (Env.hctx (Γ.kill Α) Ω) := (hl.anchorsContained hallC).1
       have hvc := (hin.envRead hl).read (Read.cyclicResLoan rfl rfl (Read.base rfl rfl))
       have h₁ := hin.envWrite hw₀ hl (Value.PmbAnchorsHiddenG.of_leaf (by intros; simp)
         (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl))
@@ -515,10 +529,10 @@ theorem Env.PmbAnchorsHiddenGIn.reorgEndStep {G : Lifetime → Prop} {Δ : TyVar
     `Ξ = kill(Γ, Α)^Ω₀` and `Γ^Ω` is invariant, `ReorgEnd.hctx_eq`):
     `Env.PmbAnchorsHiddenGIn.reorgEndStep` at the guard "live in `kill(Γ, Α)^Ω`". -/
 theorem Env.PmbAnchorsHidden.reorgEndStep {Δ : TyVarCtx} {Ξ Γ : BC.LftCtx} {Α : Finset Lifetime}
-    {Ω Ω' : Env} (hK : ∀ x, x ∈ Ξ.live ↔ x ∈ (Env.hctx (Γ.killSet Α) Ω).live)
+    {Ω Ω' : Env} (hK : ∀ x, x ∈ Ξ.live ↔ x ∈ (Env.hctx (Γ.kill Α) Ω).live)
     (hwf : Env.HiddenWfEnd Γ Α Ω) (hstep : DirectReorgEnd D Δ Ξ Ω Ω')
-    (h : Env.PmbAnchorsHidden (Γ.killSet Α) Ω) : Env.PmbAnchorsHidden (Γ.killSet Α) Ω' := by
-  have hW : Env.hctx (Γ.killSet Α) Ω' = Env.hctx (Γ.killSet Α) Ω :=
+    (h : Env.PmbAnchorsHidden (Γ.kill Α) Ω) : Env.PmbAnchorsHidden (Γ.kill Α) Ω' := by
+  have hW : Env.hctx (Γ.kill Α) Ω' = Env.hctx (Γ.kill Α) Ω :=
     (DirectReorgEnd.hiddenEndStep (K := Ξ) (fun _ => Iff.rfl) hstep).hctx_eq
   have key := Env.PmbAnchorsHiddenGIn.reorgEndStep hK hwf hstep (Env.pmbAnchorsHidden_iff_in.mp h)
   rw [Env.pmbAnchorsHidden_iff_in, hW]
