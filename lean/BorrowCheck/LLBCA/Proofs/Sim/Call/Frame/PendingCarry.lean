@@ -40,6 +40,24 @@ theorem Env.KillStepsOutsideP.of_plain {Γ : BC.LftCtx} {F : Finset Lifetime}
     have h' := h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
     ⟨fun hc => .inl (h'.1 hc), h'.2⟩
 
+/-- **The release of the pending kill-steps** (round m26, w3; `reports/bc3-w2-m32.md` §2.3): when
+    every pending position holding a mutable borrow has a live view and is not inside a folded
+    value not hiding its initial lifetime (the walk rewrote it below a VML or a `⊥`), the pending
+    kill-steps are the plain ones. -/
+theorem Env.KillStepsOutsideP.plain_of_released {Γ : BC.LftCtx} {F : Finset Lifetime}
+    {X : List Lifetime} {Pd : Path → Prop} {Ω : Env} (h : Env.KillStepsOutsideP D Δ Γ F X Pd Ω)
+    (hrel : ∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+      (w : Value), Pd q → EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      α ≠ none ∧ ¬ Ω.InsideFoldedNotHiding q α₀) :
+    Env.KillStepsOutside D Δ Γ F X Ω :=
+  fun π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold =>
+    have h' := h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
+    ⟨fun hc => (h'.1 hc).resolve_right fun hp => by
+      obtain ⟨hne, hn⟩ := hrel π_b ℓ α₀ α τ_p_0 τ_p w hp hr
+      rcases hc with hc | hc
+      · exact hne hc
+      · exact hn hc, h'.2⟩
+
 theorem Env.KillStepsOutsideP.plain {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Ω : Env} (h : Env.KillStepsOutsideP D Δ Γ F X (fun _ => False) Ω) :
     Env.KillStepsOutside D Δ Γ F X Ω :=

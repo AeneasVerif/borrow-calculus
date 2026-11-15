@@ -397,13 +397,301 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     .single_move h0 (.cur hout)⟩,
     Env.openMbCount_update_lt hget hlt, hrl⟩
 
+/-- **The outer-class rows at the good crossings of an outer DEAD-RIGHT-F step** (round m22): a
+    borrow crossed strictly above the written node, above the folded value `K` keeps its content's
+    BC view (`K` is a content container), and inside `K`'s field, where the good-header gate holds,
+    its new content is typed wherever the old one is (`Value.DrCrossGood_m19w3.hasType`); the rows
+    of the old content are the source's (`RetargetedBindings.outerClass_of_keptFrom1`,
+    `Env.OuterProtForms.form_of_keptFrom`, with `Env.KeptFrom` off the write path). -/
+theorem Env.passRowsCrossGood_m22 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {x : String} {root out : Value} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hf : Env.RetargetFacts D Δ Γ Ω (Ω.update i out))
+    (hget : Ω.bindings[i]? = some (.named x, root)) {Q P : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {f' x₀ old : Value}
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
+    (hrN : Read vs[k] P old) (hwP : Write vs[k] P x₀ f')
+    (hwf' : f'.toBC.WellFormed D Δ.toBC)
+    (hre : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hTd : ∃ T_d, D.HasTypeDecl T T_d ∧
+      k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) :
+    Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (fun q =>
+      (Env.PassCrossedAt (Q ++ .field k :: P) q ∧ q ≠ Q ++ .field k :: P) ∧
+        ¬ ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+          ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁) := by
+  have hD : D.WellFormed := by
+    have h : Env.WellFormedAndLive D Δ Γ (Env.consAnonList [] Ω) := hinv.core.wellFormedAndLive
+    exact h.declsWf
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hkc : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk
+  have hrAll : Read root (Q ++ .field k :: P) old := hrK.append (.fieldAdt rfl hkc rfl hrN)
+  have hwAll : Write root (Q ++ .field k :: P) x₀ out :=
+    Write.append hrK (.fieldAdt rfl hkc rfl rfl hwP) hwK
+  have hrev := Write.reverse_tuD hwAll hrAll
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ x₀ (Ω.update i out) := .base hl hwAll rfl
+  have hb := Env.update_sameBinder hget out
+  have hctxE : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := hf.bindings.hctx_eq
+  have hleE : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ (Ω.update i out)) := by
+    rw [hctxE]
+    exact BC.Ctx.Le.refl _
+  have hlu : (Ω.update i out).lookup i = some out := Env.lookup_update_self hl
+  have hrK' : Read out Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) :=
+    hwK.readback
+  have hkc' : (vs.set k f')[k]? = some f' := List.getElem?_set_self hk
+  /- the common part: a crossed borrow of the target, the source's at the same position, and the
+     transfer of its content's typings -/
+  have key : ∀ (q : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      ((Env.PassCrossedAt (Q ++ .field k :: P) q ∧ q ≠ Q ++ .field k :: P) ∧
+        ¬ ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+          ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁) →
+      Read out q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      ∃ w, EnvRead Ω ⟨i, q⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+        ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ w τ_p →
+          HasType D Δ G ∅ w' τ_p := by
+    intro q ℓ α₀ α τ_p_0 τ_p w' ⟨⟨⟨S, hS⟩, hne⟩, hgood⟩ hrq
+    have hnot : ¬ (Q ++ .field k :: P) <+: q := fun ⟨Z, hZ⟩ => hne (by
+      have h1 := congrArg List.length hZ
+      have h2 := congrArg List.length hS
+      simp only [List.length_append] at h1 h2
+      have hZ0 : Z = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst hZ0
+      simpa using hZ.symm)
+    obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hrq hnot
+    obtain ⟨w, rfl⟩ : ∃ w, n' = .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
+      rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
+      · exact ⟨w', rfl⟩
+      · exact Write.mutBorrow_fwd_tuD hwZ hZ
+    refine ⟨w, .base hl hrn', fun G hG hold => ?_⟩
+    -- inside the field `k`, or above the folded value
+    by_cases hin : ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁
+    · obtain ⟨P₁, R, hPR, hR, rfl⟩ := hin
+      have hgate : Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁ :=
+        Classical.byContradiction fun hng => hgood ⟨P₁, R, hPR, hR, rfl, hng⟩
+      have hr₁ : Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+        have h₁ := Read.down_m18 hrK hrn'
+        obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp h₁
+        simp only [Value.childAt, hkc, Option.some.injEq] at hc
+        subst hc
+        exact hcr
+      have hr₂ : Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := by
+        have h₁ := Read.down_m18 hrK' hrq
+        obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp h₁
+        simp only [Value.childAt, hkc', Option.some.injEq] at hc
+        subst hc
+        exact hcr
+      obtain ⟨T_d, hT, hk'⟩ := hTd
+      exact (hgate vs[k] ℓ α₀ α τ_p_0 τ_p w w' hkc hr₁ hr₂ G hG hold T_d hT hk').hasType hD hG
+        hwf' (hre T_d hT hk') hr₂
+    · -- above the folded value: the content's view is kept
+      have hqQ : q <+: Q := by
+        obtain ⟨S', hS'⟩ : q <+: Q ++ .field k :: P := ⟨S, hS.symm⟩
+        rcases List.prefix_or_prefix_of_prefix ⟨S, hS.symm⟩ (List.prefix_append Q (.field k :: P))
+          with h₁ | ⟨Z, hZ⟩
+        · exact h₁
+        · exfalso
+          cases Z with
+          | nil =>
+              simp only [List.append_nil] at hZ
+              subst hZ
+              cases Read.det hrq hrK'
+          | cons e Z =>
+              have h₂ : Q ++ e :: Z <+: Q ++ .field k :: P := ⟨S', by rw [hZ]; exact hS'⟩
+              obtain ⟨rfl, hZP⟩ := List.cons_prefix_cons.mp ((List.prefix_append_right_inj Q).mp h₂)
+              obtain ⟨R, hR⟩ := hZP
+              refine hin ⟨Z, R, hR.symm, fun hR0 => ?_, hZ.symm⟩
+              subst hR0
+              simp only [List.append_nil] at hR
+              subst hR
+              exact hne hZ.symm
+      obtain ⟨Z, rfl⟩ := hqQ
+      cases Z with
+      | nil =>
+          rw [List.append_nil] at hrK'
+          cases Read.det hrq hrK'
+      | cons e Z =>
+      have hwe : Write root (q ++ e :: Z ++ [.field k]) f' out :=
+        Write.append hrK (.fieldAdt rfl hkc rfl rfl (.base rfl rfl)) hwK
+      obtain ⟨n₁, out₁, hr₁, hw₁, hw₂⟩ := Write.split (by simpa [List.append_assoc] using hwe)
+      obtain rfl := Read.det hr₁ hrn'
+      obtain rfl := Read.det hw₂.readback hrq
+      have hrKq : Read (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w) (e :: Z)
+          (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) := Read.down_m18 hrn' hrK
+      have hto := Write.toBC_through hw₁ hrKq (by simp [Value.IsContentContainer])
+      simp only [Value.toBC, BC.Ty.mutBorrow.injEq] at hto
+      unfold HasType at hold ⊢
+      rw [hto.2.2]
+      exact hold
+  constructor
+  · intro π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv hα₀ _
+    obtain ⟨p, q⟩ := π'
+    change p = i at hpi
+    subst hpi
+    have hrq : Read out q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := by
+      cases hr with
+      | base hl' hrd =>
+          rw [hlu] at hl'
+          cases hl'
+          exact hrd
+    obtain ⟨w, hrw, htr⟩ := key q ℓ α₀ α τ_p_0 τ_p w' hC hrq
+    have hkept : Env.KeptFrom Ω (Ω.update p out) ⟨p, q⟩ ⟨ℓ, α₀, α, τ_p_0, τ_p, w.toBC⟩ :=
+      EnvWrite.keptFrom_off hew (fun e S he => by
+        have h₁ := congrArg Path.projs he
+        change q = (Q ++ .field k :: P) ++ e :: S at h₁
+        exact hC.1.2 (by
+          obtain ⟨⟨S', hS'⟩, -⟩ := hC.1
+          have h₂ := congrArg List.length h₁
+          have h₃ := congrArg List.length hS'
+          simp only [List.length_append, List.length_cons] at h₂ h₃
+          omega)) hb hrw hnv
+    have hrows := RetargetedBindings.outerClass_of_keptFrom1 (w' := w) hf.bindings hinv
+      hf.curLen hout hα₀ hkept
+    rw [hctxE] at hrows ⊢
+    refine ⟨fun hfr hex => ⟨fun h' => htr _ (BC.Ctx.Le.refl _) ((hrows.1 hfr hex).1 h'),
+      fun h' => htr _ (BC.Ctx.Le.kill_self _ _) ((hrows.1 hfr hex).2 h')⟩,
+      fun a ha hfr => htr _ (BC.Ctx.Le.kill_self _ _) (hrows.2 a ha hfr)⟩
+  · intro π' ℓ α₀ τ_p_0 τ_p w' hpi hC hout hr hnv hex hh hp hfz _
+    obtain ⟨p, q⟩ := π'
+    change p = i at hpi
+    subst hpi
+    have hrq : Read out q (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') := by
+      cases hr with
+      | base hl' hrd =>
+          rw [hlu] at hl'
+          cases hl'
+          exact hrd
+    obtain ⟨w, hrw, htr⟩ := key q ℓ α₀ none τ_p_0 τ_p w' hC hrq
+    have hkept : Env.KeptFrom Ω (Ω.update p out) ⟨p, q⟩ ⟨ℓ, α₀, none, τ_p_0, τ_p, w.toBC⟩ :=
+      EnvWrite.keptFrom_off hew (fun e S he => by
+        have h₁ := congrArg Path.projs he
+        change q = (Q ++ .field k :: P) ++ e :: S at h₁
+        exact hC.1.2 (by
+          obtain ⟨⟨S', hS'⟩, -⟩ := hC.1
+          have h₂ := congrArg List.length h₁
+          have h₃ := congrArg List.length hS'
+          simp only [List.length_append, List.length_cons] at h₂ h₃
+          omega)) hb hrw hnv
+    have hop : Env.OuterProtForms D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtForms
+    have hform := hop.form_of_keptFrom (w' := w) (fun a ha => hf.hidden ▸ ha)
+      hf.bindings.anchors_eq hleE hf.curLen hex hout hh hp hfz hkept
+    rw [hctxE] at hform ⊢
+    exact htr _ (BC.Ctx.Le.refl _) hform
+
+/-- Below a dead borrow written at `π` over its old borrow `c`, the folded ancestors hiding a
+    lifetime are the source's one `⊥` shallower (round m22b; DEAD-RIGHT's analogue of
+    `Call.EnvWrite.insideFoldedHiding_insertBot`). -/
+theorem EnvWrite.insideFoldedHiding_insertDead_m22b {E E' : Env} {π : Path} {c : Value}
+    {β : Option Lifetime} {τ₁ τ₂ τ₃ τ₄ : BC.Ty} (hr : EnvRead E π c)
+    (hw : EnvWrite E π (.deadMutBorrow β τ₁ τ₂ τ₃ τ₄ (some c)) E') {T' : PathElems}
+    {a : Lifetime} (hi : E.InsideFoldedHiding (π ++ T') a) :
+    E'.InsideFoldedHiding (π ++ (PathElem.bot :: T')) a := by
+  have hne : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := fun e S h => by
+    have h' : π.projs = π.projs ++ e :: S := congrArg Path.projs h
+    have := congrArg List.length h'
+    simp at this
+  rcases hi.append_cases hr with hi | ⟨a', e, S, r, rfl, hra, hf⟩
+  · exact ((hw.insideFoldedHiding_iff π hne).mpr hi).append _
+  · have h₀ := Env.InsideFoldedHiding.of_read hw.read_written (a := PathElem.bot :: a') (e := e)
+      (S := S) (Read.cons_iff.mpr ⟨c, rfl, hra⟩) hf
+    simpa using h₀
+
+/-- Below a dead borrow written at `π`, no position is inside a folded value not hiding a
+    lifetime: the dead borrow has no child visible up to folded values (round m22b). -/
+theorem EnvWrite.not_insideFoldedNotHiding_insertDead_m22b {E E' : Env} {π : Path} {c : Value}
+    {β : Option Lifetime} {τ₁ τ₂ τ₃ τ₄ : BC.Ty}
+    (hw : EnvWrite E π (.deadMutBorrow β τ₁ τ₂ τ₃ τ₄ (some c)) E') (T' : PathElems)
+    (a : Lifetime) : ¬ E'.InsideFoldedNotHiding (π ++ (PathElem.bot :: T')) a := by
+  intro hi
+  obtain ⟨x, v, hv, hvis⟩ := hi.visiblePathUpToFolded
+  obtain ⟨hl, hrd⟩ := hw.read_written
+  change E'.bindings[π.pos]? = _ at hv
+  have hl' : E'.lookup π.pos = some v := by simp [Env.lookup, hv]
+  obtain rfl := Option.some.inj (hl'.symm.trans hl)
+  change v.VisibleAlongUpToFolded (π.projs ++ PathElem.bot :: T') at hvis
+  have h' := ((Read.visibleAlongUpToFolded_append hrd _).mp hvis).2
+  simp [Value.VisibleAlongUpToFolded] at h'
+
+/-- **The outer-class rows strictly below the node of an outer DEAD-RIGHT-F step** (round m22b):
+    the only child of the dead borrow `DMB(β, …, some c)` written at `Pw` is its old borrow `c`
+    (at `.bot`), so a borrow of the target strictly below `Pw` is the source's one `⊥` shallower,
+    with the same content, kept (`Env.KeptFrom`: invisible below the folded value, its hiding
+    folded ancestors kept, inside no folded value not hiding a lifetime); its rows are the
+    source's (`RetargetedBindings.outerClass_of_keptFrom1`, `Env.OuterProtForms.form_of_keptFrom`). -/
+theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {x : String} {root out : Value} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hf : Env.RetargetFacts D Δ Γ Ω (Ω.update i out))
+    (hget : Ω.bindings[i]? = some (.named x, root)) {Q P : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {c : Value} {β : Option Lifetime}
+    {τ₁ τ₂ τ₃ τ₄ : BC.Ty}
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hr₀ : EnvRead Ω ⟨i, Q ++ .field k :: P⟩ c)
+    (hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.deadMutBorrow β τ₁ τ₂ τ₃ τ₄ (some c))
+      (Ω.update i out)) :
+    Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (fun q =>
+      ∃ e S, q = (Q ++ .field k :: P) ++ e :: S) := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hb := Env.update_sameBinder hget out
+  have hctxE : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := hf.bindings.hctx_eq
+  have hleE : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ (Ω.update i out)) := by
+    rw [hctxE]
+    exact BC.Ctx.Le.refl _
+  /- a borrow strictly below the dead borrow is kept from the source's one `⊥` shallower -/
+  have key : ∀ (q : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w' : Value), (∃ e S, q = (Q ++ .field k :: P) ++ e :: S) →
+      EnvRead (Ω.update i out) ⟨i, q⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      Env.KeptFrom Ω (Ω.update i out) ⟨i, q⟩ ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ := by
+    rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨e, S, rfl⟩ hr
+    obtain ⟨u, hu, hus⟩ := EnvRead.split hr
+    obtain rfl := EnvRead.det hu hew.read_written
+    obtain ⟨c', hc', hc'S⟩ := Read.cons_iff.mp hus
+    cases e with
+    | bot =>
+        simp only [Value.childAt, Option.some.injEq] at hc'
+        subst hc'
+        have hsrc : EnvRead Ω ((⟨i, Q ++ .field k :: P⟩ : Path) ++ S) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') :=
+          EnvRead.append hr₀ hc'S
+        have hinvis : ¬ Ω.VisiblePath ((⟨i, Q ++ .field k :: P⟩ : Path) ++ S) := by
+          have h := Call.Env.not_visiblePath_field (.base hl hrK) k (P ++ S)
+          have he : ((⟨i, Q ++ .field k :: P⟩ : Path) ++ S) = ⟨i, Q ++ .field k :: (P ++ S)⟩ := by
+            change (⟨i, (Q ++ .field k :: P) ++ S⟩ : Path) = _
+            simp [List.append_assoc]
+          rw [he]
+          exact h
+        exact Env.KeptFrom.of_env (π₀ := (⟨i, Q ++ .field k :: P⟩ : Path) ++ S) rfl hb hsrc hinvis rfl
+          (fun _ h => EnvWrite.insideFoldedHiding_insertDead_m22b hr₀ hew h)
+          (fun h => absurd h (EnvWrite.not_insideFoldedNotHiding_insertDead_m22b hew S α₀))
+    | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc'
+  constructor
+  · intro π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv hα₀ _
+    obtain ⟨p, q⟩ := π'
+    change p = i at hpi
+    subst hpi
+    have hrows := RetargetedBindings.outerClass_of_keptFrom1 hf.bindings hinv hf.curLen hout hα₀
+      (key q ℓ α₀ α τ_p_0 τ_p w' hC hr)
+    exact hrows
+  · intro π' ℓ α₀ τ_p_0 τ_p w' hpi hC hout hr hnv hex hh hp hfz _
+    obtain ⟨p, q⟩ := π'
+    change p = i at hpi
+    subst hpi
+    have hop : Env.OuterProtForms D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtForms
+    exact hop.form_of_keptFrom (fun a ha => hf.hidden ▸ ha) hf.bindings.anchors_eq hleE hf.curLen
+      hex hout hh hp hfz (key q ℓ α₀ none τ_p_0 τ_p w' hC hr)
+
 /-- **DEAD-RIGHT-F at depth in an outer frame is a step of the pass** (round m5b, approved
     proposal P-a), as the outer NORM of `fold_pass_norm`: the Reorg-Subtype of
     `Env.foldFieldRewrite_reorg` (any frame); `sim_inv` by `Env.RetargetFacts.simInvariantKept`
     as for a leaf step at depth (`Env.LeafStepAtDepthF.simInvariant_outer`): the borrows off the
-    write path are kept, the crossed positions and those below the written node are the existing
-    residue `Env.RetargetFacts.passCrossed_TODO` (generic in the written node), the written node is
-    no live borrow (`Env.PassRowsAt.of_node`); `outer_revealed_covered` by the walk
+    write path are kept, the crossed positions are proved at good headers
+    (`Env.passRowsCrossGood_m22`) and the residue `Env.FoldPassOpen.drCrossBad` at bad ones, those
+    below the written node are kept from the dead borrow's old borrow (`Env.passRowsBelowDead_m22b`),
+    the written node is no live borrow (`Env.PassRowsAt.of_node`); `outer_revealed_covered` by the walk
     (`Env.OuterRevealedCovered.walk`) whose leaf is `stop` at the dead borrow (a forgettability
     source node with no hard initial lifetime), the nodes crossed above it having none
     (`Env.FoldDeadRightAt`'s P37 conjunct); P3D by `Env.P3D.envWrite_kill_tuD` (no folded spine
@@ -483,9 +771,48 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       (Env.update_keptFrom_pass hget hwAll
         (fun q => true = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
         fun e S _ _ _ _ _ _ hC _ => absurd ⟨rfl, e, S, rfl⟩ hC)
-      (fun hi => Env.PassRowsAt.union Env.passCrossed_split
-        (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre true).1
-        (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ he => by cases he))
+      (fun hi => by
+        /- round m22: the crossed borrows are the good-header ones (proved,
+           `Env.passRowsCrossGood_m22`) and the bad-header ones (`Env.FoldPassOpen.drCrossBad`);
+           below the written node the source's (round m22b, `Env.passRowsBelowDead_m22b`), at it
+           the node -/
+        have hD : D.WellFormed := hwf.declsWf
+        have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
+          EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
+            (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+        have hHLf : vs[k].HiddenLive (Env.hctx Γ₀ Ω) := fun η hη =>
+          (Env.hctx_live_mem_iff Γ₀ Ω η).mpr (.inr (hrf.hidden_subset η hη))
+        obtain ⟨hwff, -⟩ := hwfK.foldedField hk
+        have hsubf : Subtype D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q)
+            vs[k].loanSet vs[k] f' :=
+          Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) hwff hrN hwP
+            subset_rfl fun Λ'' _ => hleaf Λ''
+        have hwff' : f'.WellFormed D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) :=
+          hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD hsubf) hxwf
+        have hTd : ∃ T_d, D.HasTypeDecl T T_d ∧
+            k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
+          obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := hwfK
+          simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
+          exact ⟨T_d, hT, hlen ▸ hk⟩
+        have hgood := Env.passRowsCrossGood_m22 hinv hf hget hk hrK hwK hrN hwP
+          (hwff'.weak hD).toBCWF hre hTd
+        have hbad := Env.FoldPassOpen.residue_TODO
+          (.drCrossBad hf hinv hget hi hk hrK hwK hwP)
+        have hbelow := Env.passRowsBelowDead_m22b (D := D) (Δ := Δ) hinv hf hget hrK
+          (EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
+            (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hew
+        have hnode := Env.PassRowsAt.of_node (D := D) (Δ := Δ) (Γ := Γ₀) (Ω := Ω) hew.read_written
+          fun _ _ _ _ _ _ he => by cases he
+        refine Env.PassRowsAt.union (fun q hq => ?_) (Env.PassRowsAt.union (fun q h => h) hgood hbad)
+          (Env.PassRowsAt.union (fun q h => h) hbelow hnode)
+        by_cases hqw : q = Q ++ .field k :: P
+        · exact .inr (.inr hqw)
+        rcases hq with hc | hb'
+        · by_cases hB : ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+              ¬ Env.DrCrossGoodAt_m22 D Δ Γ₀ Ω root Q T n αs τs vs ηs k f' P₁
+          · exact .inl (.inr hB)
+          · exact .inl (.inl ⟨⟨hc, hqw⟩, hB⟩)
+        · exact .inr (.inl hb'.2))
       (hllf := fun _ => by
         simpa [Env.consAnonList] using Env.LoansLanded.update_deadEnd_m10
           (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll

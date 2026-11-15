@@ -226,7 +226,7 @@ theorem ks_refl {n : Nat} (hS : ∀ m < n, K.KS m) :
           (.refl rfl) h hwp)
         · rw [LftVar.monadLift_eq_ofOpt, hα]
         · rw [LftVar.monadLift_eq_ofOpt, hα]
-      · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow hg⟩))
+      · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow trivial hg⟩))
       · exact .inr (.inr (h.lift fun hs => .mutBorrow hs))
 
 /-- The source of a replacement of the replaced node has a structural head. -/
@@ -275,7 +275,7 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
           rcases ihc P' u τ''_c hk (by simp only [List.length_cons] at hn; omega) hwc hr hu with
               h | h | h
           · exact .inl (.mutBorrow rfl rfl hl hp h hwf)
-          · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow hg⟩))
+          · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow trivial hg⟩))
           · exact .inr (.inr (h.lift fun hs => .mutBorrow hs))
   | @box Γ Α v₀ v₁ τ τ' hs ho hsub ih =>
       intro P u s' hk hn hw hrep hu

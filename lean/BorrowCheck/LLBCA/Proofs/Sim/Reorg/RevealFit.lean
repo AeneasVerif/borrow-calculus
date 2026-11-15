@@ -753,6 +753,7 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
       Subtype D Δ Γ Α Ω.loanSet (.adt T c false (some (αs, θ₀)) τs vs γs none φ)
         (.adt T c false (some (αs, θ₀)) τs outs γs none φ) ∧
       (∀ υ ∈ outs, υ.toBC ∈ T_d.fieldTypesExists c αs τs (γs.map some)) ∧
+      Value.FieldsFitExact D T c αs τs γs outs ∧
       Value.AllValidLifetimes Γ (.adt T c false (some (αs, θ₀)) τs outs γs none φ) ∧
       Value.WellFormed D Δ Γ Α (.adt T c false (some (αs, θ₀)) τs outs γs none φ) ∧
       (Value.adt T c false (some (αs, θ₀)) τs vs γs none φ).FoldsKept D Δ Γ Α
@@ -875,7 +876,10 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
       (fun k hk => (hgood k hk hk (by omega) (by omega)).1)
       (fun _ => ⟨T_d, αs, θ₀, rfl, fun h => absurd h (by simp), hT, (hαs αs θ₀ rfl).1, hclt,
         hfold'.1, fun τf hτf k hk hk' => ?_⟩),
-    hfitOut, ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, Values.AllValidLifetimes.of_get
+    hfitOut, fun T_d' hT' k hk hk' => by
+      obtain rfl := hT.unique hT'
+      exact (hgood k (by omega) (by omega) hk' hk).2.1,
+    ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, Values.AllValidLifetimes.of_get
       (fun i hi => (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
     hwf_out, ?_, ?_, ?_, hlenOut, fun k h₁ h₂ => (hgood k h₁ h₁ (by omega) h₂).2.2.2.2.2.2.2⟩
   · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h₁)
@@ -1394,7 +1398,8 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
-      Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' := by
+      Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' ∧
+      Value.FieldsFitExact D T n αs τs γs υs' := by
   have hcore := hinv.toCore
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -1422,7 +1427,7 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hnwf := Value.WellFormed.read_pinAlong hrd hrwf hpa
   have hnwf₀ := hnwf
   obtain ⟨T_d, hT, -⟩ := hnwf₀
-  obtain ⟨υs', hsubN, hfitO, halO, hwfO, -, hresN, hacN, hlenO, hffO⟩ :=
+  obtain ⟨υs', hsubN, hfitO, hexO, halO, hwfO, -, hresN, hacN, hlenO, hffO⟩ :=
     Value.fitFoldedAdt hD hwf (BC.Ctx.Le.refl _) hT hrE hnwf (hwf.allLive_read_hctx hrE)
       (hrE.hiddenLive_hctx Γ) (hrE.anchorsDead_of_hiddenWf hhw hbot)
   obtain ⟨out, hw⟩ := read_write_exists hrd (.adt T n false (some (αs, θ₀)) τs υs' γs none φ)
@@ -1456,7 +1461,7 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt)
       (Env.curFrame_bindings_length_update Ω π.pos out)
       (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
-      (fun a => by rw [hheq]) hanc⟩
+      (fun a => by rw [hheq]) hanc, hexO⟩
   · cases hp with
     | @base i v hf hlv hpe =>
         obtain ⟨Q, v', hπ, hwv, hpe'⟩ := hpe.write_end (Ω' := Ω.update π.pos out)
@@ -1529,35 +1534,15 @@ theorem reveal_fit_prepare_kitO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
-      Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' := by
-  obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK,
-      hdoV⟩ :
-      ∃ (Ω' : Env) (υs' : List Value) (φ' : Bool),
-        Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantFit D Δ Γ Ω' π γs ∧ Ω'.toBC = Ω.toBC ∧
-        Place Γ Ω' p .mut (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') π ∧
-        Ω'.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs' γs none φ') ∧
-        Ω'.UnfoldedPath π ∧
-        (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
-        Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
-        (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
-        (∀ Γ₀ : BC.LftCtx,
-          (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
-          ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-        Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
-        Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' := by
-    by_cases hH : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs
-    · exact ⟨Ω, υs, φ, .refl, hinv.toFit π γs, rfl, hp, hm, hu, hH, rfl, fun _ h => h,
-        fun _ h => h, fun _ h => h, hinv.kitB,
-        by simpa only [Env.consAnonList_nil] using hinv.outerProtForms,
-        by simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms,
-        by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt⟩
-    · obtain ⟨Ω', υs', hr, hinv', hto, hp', hm', hu', hH', hout, hhid, hanc, hvars, hkit, hdo, hdoK,
-        hdoV⟩ := reveal_fit_construct hinv hp hm hu hbot
-      exact ⟨Ω', υs', φ, hr, hinv', hto, hp', hm', hu', hH', hout, hhid, hanc, hvars, hkit, hdo,
-        hdoK, hdoV⟩
-  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH,
-    reveal_initLfts hinv' hp' hm' hu' hbot hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK, hdoV⟩
-
+      Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' ∧
+      Value.FieldsFitExact D T n αs τs γs υs' := by
+  -- round m25: the fit is always run (its fields fit the declared types exactly, the basis of
+  -- the own-view lemma at the unfold); the fit keeps the header and the anchor
+  obtain ⟨Ω', υs', hr, hinv', hto, hp', hm', hu', hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK,
+      hdoV, hex⟩ := reveal_fit_construct hinv hp hm hu hbot
+  exact ⟨Ω', υs', φ, hr, hinv', hto, hp', hm', hu', hH,
+    reveal_initLfts hinv' hp' hm' hu' hbot hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK, hdoV,
+    hex⟩
 
 /-- **Policy P before a reveal** (Reorg-Unfold, Eval-Match-Adt), fused with the unfold
     (`reports/bc3-hcs-design-v17.md`, Revision 25): the folded value about to be unfolded at a
@@ -1591,7 +1576,7 @@ theorem reveal_fit_prepare_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimKitB D Δ Γ Ω' := by
   obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit, -, -,
-    -⟩ := reveal_fit_prepare_kitO hinv hp hm hu hbot
+    -, -⟩ := reveal_fit_prepare_kitO hinv hp hm hu hbot
   exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit⟩
 
 /-- See `reveal_fit_prepare_kit`. -/

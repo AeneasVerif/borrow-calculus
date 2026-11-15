@@ -15,6 +15,239 @@ of the caller carries (`Env.AvoidsHard`), which the evaluation of the arguments 
 
 @[expose] public section
 
+namespace BorrowCheck.LLBCA
+
+/-- Proof-only (round m39, w3): no mutable borrow of `v` has the view `a`. -/
+def Value.AvoidsView (a : Lifetime) (v : Value) : Prop :=
+  ∀ P c, Read v P c → ∀ ℓ α₀ τ_p_0 τ_p w, c ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w
+
+theorem Value.AvoidsView.read {a : Lifetime} {v c : Value} {P : PathElems}
+    (h : v.AvoidsView a) (hr : Read v P c) : c.AvoidsView a :=
+  fun Q d hd => h (P ++ Q) d (hr.append hd)
+
+theorem Value.AvoidsView.of_children {a : Lifetime} {v : Value}
+    (hhead : ∀ ℓ α₀ τ_p_0 τ_p w, v ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hch : ∀ e c, v.childAt e = some c → c.AvoidsView a) : v.AvoidsView a := by
+  intro P c hr
+  cases P with
+  | nil =>
+      obtain rfl := Read.det hr (.base rfl rfl)
+      exact hhead
+  | cons e P =>
+      obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+      exact hch e d hd P c hdr
+
+theorem Value.AvoidsView.write {a : Lifetime} {v new out : Value} {P : PathElems}
+    (h : v.AvoidsView a) (hnew : new.AvoidsView a) (hw : Write v P new out) :
+    out.AvoidsView a := by
+  intro R r hr
+  rcases hw.read_cases hr with ⟨-, hs⟩ | ⟨S, -, hs⟩ | ⟨S, -, hne, old, hold, hwo⟩
+  · exact h R r hs
+  · exact hnew S r hs
+  · obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hne
+    intro ℓ α₀ τ_p_0 τ_p w he
+    subst he
+    obtain ⟨w₀, rfl, -⟩ := hwo.cons_inv_mutBorrow
+    exact h R _ hold ℓ α₀ τ_p_0 τ_p w₀ rfl
+
+private theorem Value.AvoidsView.leaf {a : Lifetime} {v : Value}
+    (hhead : ∀ ℓ α₀ τ_p_0 τ_p w, v ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hleaf : ∀ e, v.childAt e = none) : v.AvoidsView a :=
+  Value.AvoidsView.of_children hhead fun e c hc => by rw [hleaf e] at hc; cases hc
+
+private theorem Value.AvoidsView.child {a : Lifetime} {v c : Value} {e : PathElem}
+    (h : v.AvoidsView a) (hc : v.childAt e = some c) : c.AvoidsView a :=
+  h.read (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
+
+/-- A copy creates no mutable borrow. -/
+theorem Copy.avoidsView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : Lifetime}
+    {v v' : Value} (h : Copy D Δ Γ v v') (hv : v.AvoidsView a) : v'.AvoidsView a := by
+  induction h with
+  | var hv₀ hv' _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsView.of_children (by simp) fun e c hc => ?_
+      cases e with
+      | var =>
+          simp [Value.childAt] at hc
+          subst hc
+          exact ih (hv.child (e := .var) rfl)
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+  | lit _ hv' | literalValue _ hv' | shrBorrow _ hv' | symbolicElim _ hv' | fnPtr _ hv' =>
+      subst hv'
+      exact Value.AvoidsView.leaf (by simp)
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt]
+  | tuple hv₀ hv' hlen _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsView.of_children (by simp) fun e c hc => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          have hi' : i < _ := hlen ▸ hi
+          exact ih i hi' (hv.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | adt hv₀ hv' hlen _ _ _ _ _ _ _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsView.of_children (by simp) fun e c hc => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          have hi' : i < _ := hlen ▸ hi
+          exact ih i hi' (hv.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | shrLoan hv₀ _ ih | virtualMutLoanSkip hv₀ _ ih | fakeMutLoanSkip hv₀ _ ih
+  | activatedResBorrowSkip hv₀ _ ih | activatedResLoanSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .loan) rfl)
+  | botSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .bot) rfl)
+  | deadMutBorrowSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .bot) rfl)
+  | deadShrBorrowSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .bot) rfl)
+  | ifThenElseSkip hv₀ _ ih =>
+      subst hv₀
+      exact ih (hv.child (e := .ifThenElse) rfl)
+  | ifThenElse hv₀ hv' _ _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsView.of_children (by simp) fun e c hc => ?_
+      cases e with
+      | ifThenElse =>
+          simp [Value.childAt] at hc
+          subst hc
+          exact ih (hv.child (e := .ifThenElse) rfl)
+      | deref | loan | cycle | bot | var | field => simp [Value.childAt] at hc
+
+/-- Proof-only (round m39, w3): every binding of `Ω` avoids the view `a`. -/
+def Env.AvoidsViewB (a : Lifetime) (Ω : Env) : Prop :=
+  ∀ b ∈ Ω.bindings, b.2.AvoidsView a
+
+theorem Env.AvoidsViewB.envRead {a : Lifetime} {Ω : Env} {π : Path} {v : Value}
+    (h : Ω.AvoidsViewB a) (hr : EnvRead Ω π v) : v.AvoidsView a := by
+  cases hr with
+  | base hl hrd =>
+      obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp hl
+      exact (h b (List.mem_of_getElem? hb)).read hrd
+
+theorem Env.AvoidsViewB.write {a : Lifetime} {Ω Ω' : Env} {π : Path} {new : Value}
+    (h : Ω.AvoidsViewB a) (hnew : new.AvoidsView a) (hw : EnvWrite Ω π new Ω') :
+    Ω'.AvoidsViewB a := by
+  intro b hb
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hb
+  obtain ⟨b₀, r, out, hr, hout, hwr⟩ := hw.binding_cases
+  by_cases hip : i = π.pos
+  · subst hip
+    rw [hout] at hi
+    cases hi
+    exact (h _ (List.mem_of_getElem? hr)).write hnew hwr
+  · rw [hw.bindings_getElem?_ne hip] at hi
+    exact h b (List.mem_of_getElem? hi)
+
+theorem Env.AvoidsViewB.consAnonList {a : Lifetime} {vs : List Value} {Ω : Env} :
+    (Env.consAnonList vs Ω).AvoidsViewB a ↔ (∀ v ∈ vs, v.AvoidsView a) ∧ Ω.AvoidsViewB a := by
+  simp only [Env.AvoidsViewB, Env.bindings_consAnonList, List.mem_append, List.mem_map]
+  constructor
+  · intro h
+    exact ⟨fun v hv => h _ (.inl ⟨v, hv, rfl⟩), fun b hb => h b (.inr hb)⟩
+  · rintro ⟨h₁, h₂⟩ b (⟨v, hv, rfl⟩ | hb)
+    · exact h₁ v hv
+    · exact h₂ b hb
+
+/-- A valid environment avoids every view dead in its context. -/
+theorem Env.AvoidsViewB.of_allValid {Ξ : BC.LftCtx} {a : Lifetime} {Ω : Env}
+    (h : ∀ b ∈ Ω.bindings, b.2.AllValidLifetimes Ξ) (ha : ¬ BC.LftLive Ξ a) :
+    Ω.AvoidsViewB a := by
+  intro b hb P c hr ℓ α₀ τ_p_0 τ_p w he
+  subst he
+  have hc := Value.AllValidLifetimes.read (h b hb) hr
+  rcases hc.2.1 with h0 | h1
+  · cases h0
+  · exact ha h1
+
+theorem EvalOp.avoidsView_seq {a : Lifetime} {Ω : Env} {ops : List BC.Operand}
+    {vs : List Value} {Ωs : List Env} (henvs : Ωs.length = ops.length + 1) (h0 : Ωs[0] = Ω)
+    (hvalues : vs.length = ops.length)
+    (ih : ∀ (i : Nat) (hi : i < ops.length),
+      (Env.consAnonList (vs.take i).reverse Ωs[i]).AvoidsViewB a →
+        (vs[i]'(by omega)).AvoidsView a ∧
+          (Env.consAnonList (vs.take i).reverse Ωs[i + 1]).AvoidsViewB a)
+    (hΩ : Ω.AvoidsViewB a) :
+    (∀ j (hj : j < vs.length), vs[j].AvoidsView a) ∧
+      (Ωs[ops.length]'(by omega)).AvoidsViewB a := by
+  have key : ∀ i (hi : i ≤ ops.length), (∀ j (hj : j < i), (vs[j]'(by omega)).AvoidsView a) ∧
+      (Ωs[i]'(by omega)).AvoidsViewB a := by
+    intro i
+    induction i with
+    | zero => exact fun _ => ⟨fun j hj => absurd hj (Nat.not_lt_zero _), by rw [h0]; exact hΩ⟩
+    | succ i ihi =>
+        intro hi
+        obtain ⟨hvs, hΩi⟩ := ihi (by omega)
+        have hin : (Env.consAnonList (vs.take i).reverse (Ωs[i]'(by omega))).AvoidsViewB a := by
+          refine Env.AvoidsViewB.consAnonList.mpr ⟨fun v hv => ?_, hΩi⟩
+          rw [List.mem_reverse] at hv
+          obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+          rw [List.getElem_take]
+          exact hvs j (by simp only [List.length_take] at hj; omega)
+        obtain ⟨h1, h2⟩ := ih i (by omega) hin
+        refine ⟨fun j hj => ?_, (Env.AvoidsViewB.consAnonList.mp h2).2⟩
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+        · exact hvs j hj
+        · exact h1
+  exact ⟨fun j hj => (key ops.length le_rfl).1 j (by omega), (key ops.length le_rfl).2⟩
+
+/-- **Operand evaluation creates no mutable borrow** (round m39, w3): from an environment
+    avoiding the view `a`, the evaluated value and the resulting environment avoid it. -/
+theorem EvalOp.avoidsView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : Lifetime}
+    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω')
+    (hΩ : Ω.AvoidsViewB a) : v.AvoidsView a ∧ Ω'.AvoidsViewB a := by
+  induction h with
+  | move _ hp _ _ hw =>
+      obtain ⟨ρ, hr⟩ := hp.envRead
+      exact ⟨hΩ.envRead hr, hΩ.write (Value.AvoidsView.leaf (by simp)
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt]) hw⟩
+  | copy _ hp hc hΩ' =>
+      subst hΩ'
+      obtain ⟨ρ, hr⟩ := hp.envRead
+      exact ⟨hc.avoidsView (hΩ.envRead hr), hΩ⟩
+  | lit _ hv hΩ' =>
+      subst hv hΩ'
+      exact ⟨Value.AvoidsView.leaf (by simp)
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt], hΩ⟩
+  | literalValue _ hv hΩ' =>
+      subst hv hΩ'
+      exact ⟨Value.AvoidsView.leaf (by simp)
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt], hΩ⟩
+  | @tuple Ω₀ _ v₀ Ω₁ ops vs Ωs _ hv henvs h0 hlast hvalues _ ih =>
+      obtain ⟨hvs, hΩ₁⟩ := EvalOp.avoidsView_seq henvs h0 hvalues ih hΩ
+      subst hv
+      refine ⟨Value.AvoidsView.of_children (by simp) fun e c hc => ?_,
+        by rw [← hlast]; exact hΩ₁⟩
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact hvs i hi
+      | _ => simp [Value.childAt] at hc
+  | cons _ hv henvs h0 _ _ _ _ _ _ _ hvalues _ hlast ih =>
+      obtain ⟨hvs, hΩ₁⟩ := EvalOp.avoidsView_seq henvs h0.symm hvalues ih hΩ
+      subst hv
+      refine ⟨Value.AvoidsView.of_children (by simp) fun e c hc => ?_,
+        by rw [← hlast]; exact hΩ₁⟩
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact hvs i hi
+      | _ => simp [Value.childAt] at hc
+
+end BorrowCheck.LLBCA
+
 namespace BorrowCheck.LLBCA.Call
 
 /-- A named binding of the frames below the current one lies outside the current frame. -/
@@ -89,13 +322,51 @@ theorem EvalOp.chain_avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       · exact hv
       · exact hheld v hm
 
+/-- **The arguments keep a view avoided** (round m39, w3): twin of `EvalOp.chain_avoidsHard`. -/
+theorem EvalOp.chain_avoidsView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {a : Lifetime} {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value} (h0 : Ωs 0 = Ω)
+    (hchain : ∀ k < ops.length, ∀ op_k, ops[k]? = some op_k →
+      EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)) op_k (υs k)
+        (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
+    (hΩ : Ω.AvoidsViewB a) :
+    ∀ k ≤ ops.length, (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).AvoidsViewB a := by
+  intro k
+  induction k with
+  | zero =>
+      intro _
+      simpa [Env.consAnonList, h0] using hΩ
+  | succ k ih =>
+      intro hk
+      have hprev := ih (by omega)
+      obtain ⟨hv, hΩ'⟩ := EvalOp.avoidsView (hchain k (by omega) ops[k]
+        (List.getElem?_eq_getElem (by omega))) hprev
+      obtain ⟨hheld, hrest⟩ := Env.AvoidsViewB.consAnonList.mp hΩ'
+      refine Env.AvoidsViewB.consAnonList.mpr ⟨fun v hm => ?_, hrest⟩
+      simp only [List.range_succ, List.map_append, List.map_cons, List.map_nil,
+        List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
+        List.singleton_append, List.mem_cons] at hm
+      rcases hm with rfl | hm
+      · exact hv
+      · exact hheld v hm
+
+/-- Proof-only (round m37, w3; AvoidsView of `reports/bc3-w3-m36.md`): **no mutable borrow of `Ω`
+    has view `a`**. -/
+def Env.AvoidsView (a : Lifetime) (Ω : Env) : Prop :=
+  ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    ¬ EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+
+theorem Env.AvoidsViewB.toView {a : Lifetime} {Ω : Env} (h : Ω.AvoidsViewB a) :
+    Env.AvoidsView a Ω :=
+  fun _ ℓ α₀ τ_p_0 τ_p w hr => h.envRead hr [] _ (.base rfl rfl) ℓ α₀ τ_p_0 τ_p w rfl
+
 /-- Proof-only: the container facts, at a named binding `u` of the caller's frame after a call made
     in the context `Γ` from `Ω` (reaching `Ω'`), of every set of the caller's live lifetimes that
-    no hard head of `Ω` carries. -/
+    no hard head of `Ω` carries and no mutable borrow of `Ω` has as view (round m39, w3: the
+    AvoidsView premise of `reports/bc3-w3-m36.md`). -/
 def CallerFreshFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
   ∀ F : Finset Lifetime, F ⊆ Γ.live → Disjoint F Γ.frozen → (∀ a ∈ F, Ω.AvoidsHard a) →
-    u.FreshCovered D Δ (Env.hctx Γ Ω') F
+    (∀ a ∈ F, Ω.AvoidsViewB a) → u.FreshCovered D Δ (Env.hctx Γ Ω') F
 
 end BorrowCheck.LLBCA.Call
 

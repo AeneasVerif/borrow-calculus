@@ -51,6 +51,22 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out
 
+/-- **FKS-VA below a pushed anonymous value with no hidden lifetime and no anchor pair** (round
+    m26, w3): the named positions shift by one, and visibility, the hiding chains and `Γ^Ω` are
+    kept (`consAnon_envRead_succ`, `Env.visiblePath_consAnon_succ`,
+    `Env.insideFoldedHidingChain_consAnon_succ`). -/
+theorem Env.FksViewAll.of_consAnon_m26w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} {Ω : Env} (h : Env.FksViewAll D Δ Γ (Env.consAnon v Ω))
+    (hH : (Env.consAnon v Ω).hidden = Ω.hidden) (hA : (Env.consAnon v Ω).anchors = Ω.anchors)
+    (hK : Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ Ω) : Env.FksViewAll D Δ Γ Ω := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hne hnc
+  obtain ⟨k, P⟩ := π
+  have hC : Env.chain (Env.consAnon v Ω) α₀ = Env.chain Ω α₀ := Env.chain_congr hH hA α₀
+  have h' := h ⟨k + 1, P⟩ ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_succ.mpr hr)
+    (fun hv => hnv (Env.visiblePath_consAnon_succ.mp hv)) (by rw [hH]; exact hh) hne
+    (fun hc => hnc ((Env.insideFoldedHidingChain_consAnon_succ hC).mp hc))
+  rwa [hK] at h'
+
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
@@ -75,6 +91,11 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     h.kitP3_tuD.shift_tuD (fun a => by rw [hhid]) (fun p hp => (hanc7 p).mpr hp) (.nil _ _)
   have hks : Env.SimKitKS D Δ Γ [] Ω := h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
   have hpl : Env.SimKitPL D Γ [] Ω := Env.SimKitPL.popPlain h rfl
+  have hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) := by
+    rw [Env.consAnonList_nil]
+    refine Env.FksViewAll.of_consAnon_m26w3 (v := .fnPtr f τs τ_fn τ_fn_0) h.fksViewAll
+      (by simp [Env.hidden_consAnon, Value.hidden]) (by simp [Env.anchors_consAnon,
+        Value.anchorList, Value.folds]) (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   obtain ⟨hpin', hlinks', hfks'⟩ :=
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
@@ -82,7 +103,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hkT : Env.SimKitH D Δ Γ [] Ω := hkS.popPlain rfl
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
     (hhl := hp3.heldLoansLanded)
-    (hpl := hpl) ?_
+    (hpl := hpl) (hfva := hfva) ?_
   have hK : Env.hctx Γ (Env.consAnonList [] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω) := by
     rw [Env.consAnonList_nil, show Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω =
@@ -1613,6 +1634,19 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                         · exact hγΓ h
                         · exact hγX h
                       exact (EvalOp.avoidsHard heop hΩ).2
+                    /- nor a view of a mutable borrow there (round m39, w3) -/
+                    have havVγ : ∀ a ∈ ({γ} : Finset Lifetime), (Ωl 1).AvoidsViewB a := by
+                      intro a ha
+                      obtain rfl := Finset.mem_singleton.mp ha
+                      refine (EvalOp.avoidsView heop (Env.AvoidsViewB.of_allValid
+                        (Ξ := Γ.extend Ω.hidden []) (fun b hb => ?_) fun hl => ?_)).2
+                      · have hv := hi.core.wellFormedAndLive.allLive b
+                          (by simpa only [Env.consAnonList] using hb)
+                        simp only [Env.consAnonList] at hv
+                        exact Value.AllValidLifetimes.hctx_iff.mp hv
+                      · rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hl with h | h
+                        · exact hγΓ h
+                        · exact hγX h
                     have hγF : ({γ} : Finset Lifetime) ⊆ (Γ.freshBelow γ).live :=
                       Finset.singleton_subset_iff.mpr hγlive
                     have hγZ : Disjoint ({γ} : Finset Lifetime) (Γ.freshBelow γ).frozen :=
@@ -1761,7 +1795,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                     rcases hcase with ⟨hv, hPb⟩ | ⟨u_c, P, w, hv, hPb, hPv, hvisP, hwr⟩
                     · exact Or.inr (Or.inr (Value.HardCovered.of_nodes none
                         (fun _ _ h => by cases h) fun Pc c hr hfree _ hnf =>
-                          hnode hr hfree (.inl hv) (.inl (hPb.1 {γ} hγF hγZ havγ)) hnf))
+                          hnode hr hfree (.inl hv) (.inl (hPb.1 {γ} hγF hγZ havγ havVγ)) hnf))
                     · have hwcov : w.HardCovered D Δ (Env.hctx Γ Ωr) := by
                         have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
                         obtain ⟨hwS, hsubS, -⟩ := hsig f_d hdecl
@@ -1817,7 +1851,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                       refine Or.inr (Or.inr (Value.HardCovered.of_nodes (some P)
                         (fun T c hT hr => ?_) fun Pc c hr hfree hn hnf =>
                           hnode hr hfree (.inr ⟨u_c, P, w, hv, hwr, hn P rfl⟩)
-                            (.inr ⟨u_c, P, w, hPb.1 {γ} hγF hγZ havγ, hvisP, hwr, hn P rfl⟩) hnf))
+                            (.inr ⟨u_c, P, w, hPb.1 {γ} hγF hγZ havγ havVγ, hvisP, hwr, hn P rfl⟩) hnf))
                       cases hT
                       obtain rfl := Read.det hr hwr.readback
                       exact hwcov)

@@ -23,6 +23,14 @@ the congruence (Dead-Right). Here the replacement is pushed through **the whole 
 What is left is the replaced node's own relation (`KeepCkr.hleafS`): the generic outcome
 `KeepCkr.TgtFail` (the leaf's failure at a covariant position of the target, `BC.Ty.GAtCkr`) or
 `KeepCkr.SrcFail` (the same inside the promise of a mutable borrow of the source crossed on `P`).
+
+Round m26 (`reports/bc3-w4-m26.md`): **the Dead-Right switch.** Where the old derivation crosses a
+target mutable borrow dead in the current context by congruence (or Subtype-Refl) and the leaf
+fails below it, the new source is related by Subtype-MutableBorrow-Dead-Right instead, given the
+old crossed node's forgettability (kept by `KF`). So the target failures pass only target
+borrows not dead in `Γ₀` (`Ty.GAtLiveCkr`), and the switch's own failure — the old crossed node
+not forgettable — is the new failure kind `SrcNFOf` (crate O3S: BC-reachable, the typing then
+genuinely fails).
 -/
 
 @[expose] public section
@@ -69,31 +77,59 @@ end LftCtx.KillDescCkr
     (`Ty.StructAt`), and the steps of the right rules and of Subtype-Cons-Adt (the inner type of a
     loan, the mutable loan / borrow behind a reserved type, an instantiated field type of an
     existential-free constructor of a folded ADT). The flag is `true` iff every step is
-    structural. -/
-inductive Ty.GAtCkr (D : DeclCtx) : Bool → Ty → Ty → Prop
-  | nil {t : Ty} : Ty.GAtCkr D true t t
-  | box {f : Bool} {τ n : Ty} : Ty.GAtCkr D f τ n → Ty.GAtCkr D f (.box τ) n
+    structural. Round m26: the mutable-borrow steps carry a side condition `Pm` on their region
+    (`Ty.GAtCkr` is `Pm = True`; the keep's own path records that its target borrows are not dead,
+    `Ty.GAtLiveCkr`). -/
+inductive Ty.GAtQCkr (D : DeclCtx) (Pm : Option LftVar → Prop) : Bool → Ty → Ty → Prop
+  | nil {t : Ty} : Ty.GAtQCkr D Pm true t t
+  | box {f : Bool} {τ n : Ty} : Ty.GAtQCkr D Pm f τ n → Ty.GAtQCkr D Pm f (.box τ) n
   | tuple {f : Bool} {τs : List Ty} {i : Nat} {τ n : Ty} :
-      τs[i]? = some τ → Ty.GAtCkr D f τ n → Ty.GAtCkr D f (.tuple τs) n
+      τs[i]? = some τ → Ty.GAtQCkr D Pm f τ n → Ty.GAtQCkr D Pm f (.tuple τs) n
   | cons {f : Bool} {T : String} {m : Nat} {τs υs : List Ty} {k : Nat} {υ n : Ty} :
-      υs[k]? = some υ → Ty.GAtCkr D f υ n → Ty.GAtCkr D f (.cons T m τs υs) n
+      υs[k]? = some υ → Ty.GAtQCkr D Pm f υ n → Ty.GAtQCkr D Pm f (.cons T m τs υs) n
   | mutBorrow {f : Bool} {β : Option LftVar} {p c n : Ty} :
-      Ty.GAtCkr D f c n → Ty.GAtCkr D f (.mutBorrow β p c) n
+      Pm β → Ty.GAtQCkr D Pm f c n → Ty.GAtQCkr D Pm f (.mutBorrow β p c) n
   | mutLoan {f : Bool} {β : Option LftVar} {τ n : Ty} :
-      Ty.GAtCkr D f τ n → Ty.GAtCkr D false (.mutLoan β τ) n
+      Ty.GAtQCkr D Pm f τ n → Ty.GAtQCkr D Pm false (.mutLoan β τ) n
   | shrLoan {f : Bool} {β : Option LftVar} {τ n : Ty} :
-      Ty.GAtCkr D f τ n → Ty.GAtCkr D false (.shrLoan β τ) n
+      Ty.GAtQCkr D Pm f τ n → Ty.GAtQCkr D Pm false (.shrLoan β τ) n
   | resLoan {f : Bool} {α β : Option LftVar} {τ_p τ_c τ_f n : Ty} :
-      Ty.GAtCkr D f (.mutLoan β τ_f) n → Ty.GAtCkr D false (.resLoan α τ_p τ_c β τ_f) n
+      Ty.GAtQCkr D Pm f (.mutLoan β τ_f) n →
+        Ty.GAtQCkr D Pm false (.resLoan α τ_p τ_c β τ_f) n
   | resBorrow {f : Bool} {α β : Option LftVar} {τ_p τ_f n : Ty} :
-      Ty.GAtCkr D f (.mutBorrow β τ_f τ_p) n → Ty.GAtCkr D false (.resBorrow α τ_p β τ_f) n
+      Ty.GAtQCkr D Pm f (.mutBorrow β τ_f τ_p) n →
+        Ty.GAtQCkr D Pm false (.resBorrow α τ_p β τ_f) n
   | adt {f : Bool} {T : String} {T_d : TypeDecl} {m : Nat} {αs : List (Option LftVar)}
       {τs : List Ty} {k : Nat} {φ n : Ty} :
       D.HasTypeDecl T T_d → (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ →
-      Ty.GAtCkr D f φ n → Ty.GAtCkr D false (.adt T αs τs) n
+      Ty.GAtQCkr D Pm f φ n → Ty.GAtQCkr D Pm false (.adt T αs τs) n
+
+/-- A covariant position of a type (round m15; no side condition). -/
+abbrev Ty.GAtCkr (D : DeclCtx) : Bool → Ty → Ty → Prop := Ty.GAtQCkr D fun _ => True
+
+/-- Proof-only (round m26): a covariant position whose mutable-borrow steps have regions not dead
+    in `Γ₀`. -/
+abbrev Ty.GAtLiveCkr (D : DeclCtx) (Γ₀ : LftCtx) : Bool → Ty → Ty → Prop :=
+  Ty.GAtQCkr D fun β => ¬ LftDead Γ₀ (LftVar.toFree? β)
+
+/-- Forgetting the side condition. -/
+theorem Ty.GAtQCkr.forget {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool} {t n : Ty}
+    (h : Ty.GAtQCkr D Pm f t n) : Ty.GAtCkr D f t n := by
+  induction h with
+  | nil => exact .nil
+  | box _ ih => exact .box ih
+  | tuple hget _ ih => exact .tuple hget ih
+  | cons hget _ ih => exact .cons hget ih
+  | mutBorrow _ _ ih => exact .mutBorrow trivial ih
+  | mutLoan _ ih => exact .mutLoan ih
+  | shrLoan _ ih => exact .shrLoan ih
+  | resLoan _ ih => exact .resLoan ih
+  | resBorrow _ ih => exact .resBorrow ih
+  | adt hT hk _ ih => exact .adt hT hk ih
 
 /-- A structural covariant position is a structural path. -/
-theorem Ty.GAtCkr.structAt {D : DeclCtx} {f : Bool} {t n : Ty} (h : Ty.GAtCkr D f t n)
+theorem Ty.GAtQCkr.structAt {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool} {t n : Ty}
+    (h : Ty.GAtQCkr D Pm f t n)
     (hf : f = true) : ∃ P, Ty.StructAt t P n := by
   induction h with
   | nil => exact ⟨[], .nil⟩
@@ -106,33 +142,66 @@ theorem Ty.GAtCkr.structAt {D : DeclCtx} {f : Bool} {t n : Ty} (h : Ty.GAtCkr D 
   | cons hget _ ih =>
       obtain ⟨P, hP⟩ := ih hf
       exact ⟨.field _ :: P, .cons hget hP⟩
-  | mutBorrow _ ih =>
+  | mutBorrow _ _ ih =>
       obtain ⟨P, hP⟩ := ih hf
       exact ⟨.deref :: P, .mutBorrow hP⟩
   | mutLoan | shrLoan | resLoan | resBorrow | adt => cases hf
 
 /-- Proof-only (round m15): **a leaf failure `Lb` at a covariant position of the target `t`**, in
     a kill descendant of `Γ₀`. -/
-def TgtFailOf (D : DeclCtx) (Γ₀ : LftCtx) (Lb : LftCtx → LftSet → Ty → Prop) (t : Ty) : Prop :=
+def TgtFailQOf (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ₀ : LftCtx)
+    (Lb : LftCtx → LftSet → Ty → Prop) (t : Ty) : Prop :=
   ∃ (f : Bool) (Γ : LftCtx) (Α : LftSet) (n : Ty), LftCtx.KillDescCkr Γ₀ Γ ∧
-    Ty.GAtCkr D f t n ∧ Lb Γ Α n
+    Ty.GAtQCkr D Pm f t n ∧ Lb Γ Α n
+
+/-- `TgtFailQOf` without a side condition (round m15). -/
+abbrev TgtFailOf (D : DeclCtx) (Γ₀ : LftCtx) (Lb : LftCtx → LftSet → Ty → Prop) (t : Ty) :
+    Prop :=
+  TgtFailQOf D (fun _ => True) Γ₀ Lb t
 
 /-- Proof-only (round m15): **a leaf failure inside the promise of a mutable borrow of the source
     `s` crossed by the path `P`**. -/
-def SrcFailOf (D : DeclCtx) (Γ₀ : LftCtx) (Lb : LftCtx → LftSet → Ty → Prop) (s : Ty)
-    (P : PathElems) : Prop :=
+def SrcFailQOf (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ₀ : LftCtx)
+    (Lb : LftCtx → LftSet → Ty → Prop) (s : Ty) (P : PathElems) : Prop :=
   ∃ (Q₁ Q₂ : PathElems) (a₁ : Option LftVar) (p₁ c₁ : Ty), P = Q₁ ++ .deref :: Q₂ ∧
-    Ty.StructAt s Q₁ (.mutBorrow a₁ p₁ c₁) ∧ TgtFailOf D Γ₀ Lb p₁
+    Ty.StructAt s Q₁ (.mutBorrow a₁ p₁ c₁) ∧ TgtFailQOf D Pm Γ₀ Lb p₁
 
-theorem TgtFailOf.mono {D : DeclCtx} {Γ₀ : LftCtx} {Lb Lb' : LftCtx → LftSet → Ty → Prop}
-    {t : Ty} (h : TgtFailOf D Γ₀ Lb t)
-    (hL : ∀ Γ Α n, LftCtx.KillDescCkr Γ₀ Γ → Lb Γ Α n → Lb' Γ Α n) : TgtFailOf D Γ₀ Lb' t := by
+/-- `SrcFailQOf` without a side condition (round m15). -/
+abbrev SrcFailOf (D : DeclCtx) (Γ₀ : LftCtx) (Lb : LftCtx → LftSet → Ty → Prop) (s : Ty)
+    (P : PathElems) : Prop :=
+  SrcFailQOf D (fun _ => True) Γ₀ Lb s P
+
+/-- Proof-only (round m26): **a mutable borrow of the source `s` crossed by `P` that is not
+    forgettable in a kill descendant of `Γ₀`** — where the keep's Dead-Right switch at a dead
+    target borrow is unavailable (crate O3S, `reports/bc3-w4-m26.md` §C1); round m29: with the
+    leaf failure `Lb` below the dead target node that the switch was to pass
+    (`reports/bc3-inv-liveD.md` §1). -/
+def SrcNFOf (D : DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx) (Lb : LftCtx → LftSet → Ty → Prop)
+    (s : Ty) (P : PathElems) : Prop :=
+  ∃ (Q₁ Q₂ : PathElems) (a₁ : Option LftVar) (p₁ c₁ : Ty) (Γ : LftCtx) (Α : LftSet),
+    P = Q₁ ++ .deref :: Q₂ ∧ Ty.StructAt s Q₁ (.mutBorrow a₁ p₁ c₁) ∧
+    LftCtx.KillDescCkr Γ₀ Γ ∧ ¬ Forgettable D Δ Γ Α false (.mutBorrow a₁ p₁ c₁) ∧
+    ∃ (Γ' : LftCtx) (Α' : LftSet) (n : Ty), LftCtx.KillDescCkr Γ₀ Γ' ∧ Lb Γ' Α' n
+
+theorem SrcNFOf.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
+    {Lb Lb' : LftCtx → LftSet → Ty → Prop} {s : Ty} {P : PathElems} (h : SrcNFOf D Δ Γ₀ Lb s P)
+    (hL : ∀ Γ Α n, LftCtx.KillDescCkr Γ₀ Γ → Lb Γ Α n → Lb' Γ Α n) : SrcNFOf D Δ Γ₀ Lb' s P := by
+  obtain ⟨Q₁, Q₂, a₁, p₁, c₁, Γ, Α, hP, hst, hk, hnf, Γ', Α', n, hk', hl⟩ := h
+  exact ⟨Q₁, Q₂, a₁, p₁, c₁, Γ, Α, hP, hst, hk, hnf, Γ', Α', n, hk', hL Γ' Α' n hk' hl⟩
+
+theorem TgtFailQOf.mono {D : DeclCtx} {Pm : Option LftVar → Prop} {Γ₀ : LftCtx}
+    {Lb Lb' : LftCtx → LftSet → Ty → Prop}
+    {t : Ty} (h : TgtFailQOf D Pm Γ₀ Lb t)
+    (hL : ∀ Γ Α n, LftCtx.KillDescCkr Γ₀ Γ → Lb Γ Α n → Lb' Γ Α n) :
+    TgtFailQOf D Pm Γ₀ Lb' t := by
   obtain ⟨f, Γ, Α, n, hk, hg, hl⟩ := h
   exact ⟨f, Γ, Α, n, hk, hg, hL Γ Α n hk hl⟩
 
-theorem SrcFailOf.mono {D : DeclCtx} {Γ₀ : LftCtx} {Lb Lb' : LftCtx → LftSet → Ty → Prop}
-    {s : Ty} {P : PathElems} (h : SrcFailOf D Γ₀ Lb s P)
-    (hL : ∀ Γ Α n, LftCtx.KillDescCkr Γ₀ Γ → Lb Γ Α n → Lb' Γ Α n) : SrcFailOf D Γ₀ Lb' s P := by
+theorem SrcFailQOf.mono {D : DeclCtx} {Pm : Option LftVar → Prop} {Γ₀ : LftCtx}
+    {Lb Lb' : LftCtx → LftSet → Ty → Prop}
+    {s : Ty} {P : PathElems} (h : SrcFailQOf D Pm Γ₀ Lb s P)
+    (hL : ∀ Γ Α n, LftCtx.KillDescCkr Γ₀ Γ → Lb Γ Α n → Lb' Γ Α n) :
+    SrcFailQOf D Pm Γ₀ Lb' s P := by
   obtain ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf⟩ := h
   exact ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf.mono hL⟩
 
@@ -163,11 +232,18 @@ variable {D : DeclCtx} {Δ : TyVarCtx} (K : KeepCkr D Δ)
 /-- The replaced node. -/
 def Mn : Ty := .mutBorrow K.a K.pM K.cM
 
-/-- The leaf's failure at a covariant position of the target, in a kill descendant. -/
-abbrev TgtFail (t : Ty) : Prop := TgtFailOf D K.Γ₀ K.Lb t
+/-- The leaf's failure at a covariant position of the target, in a kill descendant; round m26: the
+    target mutable borrows on the way are not dead in `Γ₀` (a dead one is passed by the
+    Dead-Right switch, `KeepCkr.ks_step`). -/
+abbrev TgtFail (t : Ty) : Prop :=
+  TgtFailQOf D (fun β => ¬ LftDead K.Γ₀ (LftVar.toFree? β)) K.Γ₀ K.Lb t
 
-/-- The leaf's failure inside the promise of a mutable borrow of the source crossed on `P`. -/
-abbrev SrcFail (s : Ty) (P : PathElems) : Prop := SrcFailOf D K.Γ₀ K.Lb s P
+/-- The leaf's failure inside the promise of a mutable borrow of the source crossed on `P`; round
+    m26: or a crossed mutable borrow of the source not forgettable where the switch needs it
+    (`SrcNFOf`). -/
+abbrev SrcFail (s : Ty) (P : PathElems) : Prop :=
+  SrcFailQOf D (fun β => ¬ LftDead K.Γ₀ (LftVar.toFree? β)) K.Γ₀ K.Lb s P ∨
+    SrcNFOf D Δ K.Γ₀ K.Lb s P
 
 /-- The subtyping keep at paths of length at most `n`. -/
 def KS (n : Nat) : Prop :=
@@ -186,7 +262,7 @@ def KF (n : Nat) : Prop :=
 variable {K}
 
 theorem TgtFail.lift {τ t : Ty} (h : K.TgtFail τ)
-    (hg : ∀ {f : Bool} {n : Ty}, Ty.GAtCkr D f τ n → ∃ f', Ty.GAtCkr D f' t n) :
+    (hg : ∀ {f : Bool} {n : Ty}, Ty.GAtLiveCkr D K.Γ₀ f τ n → ∃ f', Ty.GAtLiveCkr D K.Γ₀ f' t n) :
     K.TgtFail t := by
   obtain ⟨f, Γ, Α, n, hk, hga, hl⟩ := h
   obtain ⟨f', hg'⟩ := hg hga
@@ -195,13 +271,23 @@ theorem TgtFail.lift {τ t : Ty} (h : K.TgtFail τ)
 theorem SrcFail.lift {τ s : Ty} {e : PathElem} {P : PathElems} (h : K.SrcFail τ P)
     (hs : ∀ {Q : PathElems} {u : Ty}, Ty.StructAt τ Q u → Ty.StructAt s (e :: Q) u) :
     K.SrcFail s (e :: P) := by
-  obtain ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf⟩ := h
-  exact ⟨e :: Q₁, Q₂, a₁, p₁, c₁, by rw [hP]; rfl, hs hst, hf⟩
+  rcases h with ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf⟩ |
+      ⟨Q₁, Q₂, a₁, p₁, c₁, Γ, Α, hP, hst, hk, hnf, hlf⟩
+  · exact .inl ⟨e :: Q₁, Q₂, a₁, p₁, c₁, by rw [hP]; rfl, hs hst, hf⟩
+  · exact .inr ⟨e :: Q₁, Q₂, a₁, p₁, c₁, Γ, Α, by rw [hP]; rfl, hs hst, hk, hnf, hlf⟩
 
 /-- The promise of the crossed source node itself. -/
 theorem SrcFail.here {a₁ : Option LftVar} {p₁ c₁ : Ty} {P : PathElems} (h : K.TgtFail p₁) :
     K.SrcFail (.mutBorrow a₁ p₁ c₁) (.deref :: P) :=
-  ⟨[], P, a₁, p₁, c₁, rfl, .nil, h⟩
+  .inl ⟨[], P, a₁, p₁, c₁, rfl, .nil, h⟩
+
+/-- A region not dead in a kill descendant is not dead in the base. -/
+theorem notDead_base {Γ : LftCtx} (hk : LftCtx.KillDescCkr K.Γ₀ Γ) {x : Option Lifetime}
+    (hx : ¬ LftDead Γ x) : ¬ LftDead K.Γ₀ x := by
+  intro hd
+  induction hk with
+  | refl => exact hx hd
+  | kill c _ ih => exact ih fun h => hx (h.kill_mono c)
 
 theorem mn_ne {s : Ty} (hs : ¬ s.StructHead) : s ≠ K.Mn := by
   intro h
@@ -280,7 +366,7 @@ theorem kf_step {n : Nat} (hS : ∀ m < n, K.KS m) (hF : ∀ m < n, K.KF m) : K.
 
 /-- **Subtype-Refl unfolded**: the replaced source below the original, through the structural
     congruence at the head and `KS` at the shorter path (the leaf at the empty path). -/
-theorem ks_refl {n : Nat} (hS : ∀ m < n, K.KS m) :
+theorem ks_refl {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) :
     ∀ (Γ : LftCtx) (Α : LftSet) (s : Ty) (P : PathElems) (u s' : Ty),
       LftCtx.KillDescCkr K.Γ₀ Γ → P.length ≤ n → s.WellFormed D Δ →
       Ty.ReplaceAt s P u K.X s' → u = K.Mn →
@@ -342,7 +428,22 @@ theorem ks_refl {n : Nat} (hS : ∀ m < n, K.KS m) :
           (.refl rfl) h hwp)
         · rw [LftVar.monadLift_eq_ofOpt, hα]
         · rw [LftVar.monadLift_eq_ofOpt, hα]
-      · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow hg⟩))
+      · by_cases hd : LftDead Γ (LftVar.toFree? α)
+        · -- the Dead-Right switch (round m26): the old node passes the dead target node
+          by_cases hfs : Forgettable D Δ Γ Α false (.mutBorrow α τ_p τ_c)
+          · rcases hFn Γ Α false _ _ u _ hk hn hw hfs (.mutBorrow hr) hu with hf' | h'
+            · have hcs : Compat D (.mutBorrow α τ_p τ_c) (.mutBorrow α τ_p τ'_c) :=
+                Ty.ReplaceAt.compat (.mutBorrow hr) hw (by rw [hu]; exact K.hcX)
+              refine .inl (.mutBorrowDeadRight (α := LftVar.toFree? α) ?_ hd hf'
+                (Ty.WellFormed.mutBorrow_iff.mp hw).1 ?_)
+              · rw [LftVar.monadLift_eq_ofOpt, hα]
+              · rw [LftVar.monadLift_eq_ofOpt, hα]
+                exact hcs.symm
+            · exact .inr (.inr h')
+          · obtain ⟨-, Γ', Α', n', hk', -, hl⟩ := h
+            exact .inr (.inr (.inr ⟨[], P', α, τ_p, τ_c, Γ, Α, rfl, .nil, hk, hfs, Γ', Α', n', hk',
+              hl⟩))
+        · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow (K.notDead_base hk hd) hg⟩))
       · exact .inr (.inr (h.lift fun hs => .mutBorrow hs))
 
 /-- The source of a replacement of the replaced node has a structural head. -/
@@ -370,7 +471,7 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
   | refl he =>
       intro P u s' hk hn hw hrep hu
       subst he
-      exact ks_refl hS _ _ _ P u s' hk hn hw hrep hu
+      exact ks_refl hS hFn _ _ _ P u s' hk hn hw hrep hu
   | literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | shrBorrow
     | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed
     | mutLoanDeadLeft | shrLoanDeadLeft | adt | adtStruct | adtStructAdt | fnPtr =>
@@ -394,7 +495,26 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
           rcases ihc P' u τ''_c hk (by simp only [List.length_cons] at hn; omega) hwc hr hu with
               h | h | h
           · exact .inl (.mutBorrow rfl rfl hl hp h hwf)
-          · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow hg⟩))
+          · by_cases hd : LftDead Γ β
+            · -- the Dead-Right switch (round m26): the old node passes the dead target node
+              by_cases hfs : Forgettable D Δ Γ Α false (.mutBorrow α τ_p τ_c)
+              · rcases hFn Γ Α false _ _ u _ hk hn hw hfs (.mutBorrow hr) hu with hf' | h'
+                · have hcs : Compat D (.mutBorrow α τ_p τ_c) (.mutBorrow α τ_p τ''_c) :=
+                    Ty.ReplaceAt.compat (.mutBorrow hr) hw (by rw [hu]; exact K.hcX)
+                  obtain ⟨hcpc, -, hwc', -⟩ := Ty.WellFormed.mutBorrow_iff.mp hw
+                  have hst : Compat D (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
+                    Subtype.toCompat K.hD (SubtypeTF.mutBorrow rfl rfl hl hp hc hwf).toSubtype hw
+                  have hpc : Compat D τ'_p τ'_c :=
+                    (Subtype.toCompat K.hD hp.toSubtype hwf).trans
+                      (hcpc.trans (Subtype.toCompat K.hD hc.toSubtype hwc'))
+                  exact .inl (.mutBorrowDeadRight rfl hd hf' hpc (hcs.symm.trans hst))
+                · exact .inr (.inr h')
+              · obtain ⟨-, Γ', Α', n', hk', -, hl⟩ := h
+                exact .inr (.inr (.inr ⟨[], P', _, τ_p, τ_c, Γ, Α, rfl, .nil, hk, hfs, Γ', Α', n',
+                  hk', hl⟩))
+            · exact .inr (.inl (h.lift fun hg => ⟨_, .mutBorrow (by
+                simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+                exact K.notDead_base hk hd) hg⟩))
           · exact .inr (.inr (h.lift fun hs => .mutBorrow hs))
   | @box Γ Α v₀ v₁ τ τ' hs ho _ ih =>
       intro P u s' hk hn hw hrep hu
@@ -631,15 +751,16 @@ def Ty.GHeadCkr : Ty → Prop
   | .resBorrow .. | .adt .. => True
   | _ => False
 
-theorem Ty.GAtCkr.gHead {D : DeclCtx} {f : Bool} {t n : Ty} (h : Ty.GAtCkr D f t n)
+theorem Ty.GAtQCkr.gHead {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool} {t n : Ty}
+    (h : Ty.GAtQCkr D Pm f t n)
     (hn : n.GHeadCkr) : t.GHeadCkr := by
   cases h with
   | nil => exact hn
   | box | tuple | cons | mutBorrow | mutLoan | shrLoan | resLoan | resBorrow | adt => trivial
 
 /-- The lifetimes at a covariant position are the type's. -/
-theorem Ty.GAtCkr.lifetimes_subset {D : DeclCtx} {f : Bool} {t n : Ty}
-    (h : Ty.GAtCkr D f t n) : n.lifetimes ⊆ t.lifetimes := by
+theorem Ty.GAtQCkr.lifetimes_subset {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool}
+    {t n : Ty} (h : Ty.GAtQCkr D Pm f t n) : n.lifetimes ⊆ t.lifetimes := by
   have hfold : ∀ {l : List Ty} {x : Ty}, x ∈ l →
       x.lifetimes ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := fun hx _ ha =>
     (Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨_, hx, ha⟩)
@@ -654,7 +775,7 @@ theorem Ty.GAtCkr.lifetimes_subset {D : DeclCtx} {f : Bool} {t n : Ty}
       exact fun a ha => by
         simp only [Ty.lifetimes]
         exact hfold (List.mem_of_getElem? hget) (ih ha)
-  | mutBorrow _ ih =>
+  | mutBorrow _ _ ih =>
       exact fun a ha => by
         simp only [Ty.lifetimes, Finset.mem_union]
         exact .inr (ih ha)
@@ -698,36 +819,38 @@ theorem Ty.GAtCkr.lifetimes_subset {D : DeclCtx} {f : Bool} {t n : Ty}
     empty region or a lifetime of the source; or `b` is dead in a kill descendant; or a mutable
     borrow of the target above `n` is dead in a kill descendant (Dead-Right there); or the
     position passes a folded ADT's field (the source relates to it otherwise than structurally). -/
-def SubtypeTF.MbGOut (D : DeclCtx) (Γ : LftCtx) (s t n : Ty) (b : Lifetime) : Prop :=
+def SubtypeTF.MbGOut (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ : LftCtx) (s t n : Ty)
+    (b : Lifetime) : Prop :=
   (∃ (Γ' : LftCtx) (α : Option Lifetime), LftCtx.KillDescCkr Γ Γ' ∧
       (α = none ∨ ∃ a, α = some a ∧ a ∈ s.lifetimes) ∧ LftLe Γ' (some b) α) ∨
     (∃ Γ' : LftCtx, LftCtx.KillDescCkr Γ Γ' ∧ LftDead Γ' (some b)) ∨
     (∃ (Γ' : LftCtx) (f₁ f₂ : Bool) (β : Option Lifetime) (p c : Ty),
-      LftCtx.KillDescCkr Γ Γ' ∧ Ty.GAtCkr D f₁ t (.mutBorrow β p c) ∧ Ty.GAtCkr D f₂ c n ∧
-      LftDead Γ' β) ∨
+      LftCtx.KillDescCkr Γ Γ' ∧ Ty.GAtQCkr D Pm f₁ t (.mutBorrow β p c) ∧ Pm β ∧
+      Ty.GAtQCkr D Pm f₂ c n ∧ LftDead Γ' β) ∨
     (∃ (f₁ f₂ : Bool) (T : String) (T_d : TypeDecl) (m : Nat) (αs : List (Option LftVar))
       (τs : List Ty) (k : Nat) (φ : Ty),
-      Ty.GAtCkr D f₁ t (.adt T αs τs) ∧ D.HasTypeDecl T T_d ∧
-      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtCkr D f₂ φ n)
+      Ty.GAtQCkr D Pm f₁ t (.adt T αs τs) ∧ D.HasTypeDecl T T_d ∧
+      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n)
 
 /-- Proof-only (round m16): `SubtypeTF.MbGOut` without its first case (the bound by the
     source). -/
-def SubtypeTF.MbGRest (D : DeclCtx) (Γ : LftCtx) (t n : Ty) (b : Lifetime) : Prop :=
+def SubtypeTF.MbGRest (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ : LftCtx) (t n : Ty)
+    (b : Lifetime) : Prop :=
   (∃ Γ' : LftCtx, LftCtx.KillDescCkr Γ Γ' ∧ LftDead Γ' (some b)) ∨
     (∃ (Γ' : LftCtx) (f₁ f₂ : Bool) (β : Option Lifetime) (p c : Ty),
-      LftCtx.KillDescCkr Γ Γ' ∧ Ty.GAtCkr D f₁ t (.mutBorrow β p c) ∧ Ty.GAtCkr D f₂ c n ∧
-      LftDead Γ' β) ∨
+      LftCtx.KillDescCkr Γ Γ' ∧ Ty.GAtQCkr D Pm f₁ t (.mutBorrow β p c) ∧ Pm β ∧
+      Ty.GAtQCkr D Pm f₂ c n ∧ LftDead Γ' β) ∨
     (∃ (f₁ f₂ : Bool) (T : String) (T_d : TypeDecl) (m : Nat) (αs : List (Option LftVar))
       (τs : List Ty) (k : Nat) (φ : Ty),
-      Ty.GAtCkr D f₁ t (.adt T αs τs) ∧ D.HasTypeDecl T T_d ∧
-      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtCkr D f₂ φ n)
+      Ty.GAtQCkr D Pm f₁ t (.adt T αs τs) ∧ D.HasTypeDecl T T_d ∧
+      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n)
 
 namespace SubtypeTF.MbGOut
 
-variable {D : DeclCtx} {b : Lifetime}
+variable {D : DeclCtx} {Pm : Option LftVar → Prop} {b : Lifetime}
 
-theorem mono {Γ : LftCtx} {s s' t n : Ty} (h : SubtypeTF.MbGOut D Γ s' t n b)
-    (hs : s'.lifetimes ⊆ s.lifetimes) : SubtypeTF.MbGOut D Γ s t n b := by
+theorem mono {Γ : LftCtx} {s s' t n : Ty} (h : SubtypeTF.MbGOut D Pm Γ s' t n b)
+    (hs : s'.lifetimes ⊆ s.lifetimes) : SubtypeTF.MbGOut D Pm Γ s t n b := by
   rcases h with ⟨Γ', α, hk, hα, hle⟩ | hd | hdr | hadt
   · refine .inl ⟨Γ', α, hk, ?_, hle⟩
     rcases hα with rfl | ⟨a, rfl, ha⟩
@@ -738,28 +861,28 @@ theorem mono {Γ : LftCtx} {s s' t n : Ty} (h : SubtypeTF.MbGOut D Γ s' t n b)
   · exact .inr (.inr (.inr hadt))
 
 /-- Through a covariant step of the target (the source's lifetimes included). -/
-theorem lift {Γ : LftCtx} {s s' t t' n : Ty} (h : SubtypeTF.MbGOut D Γ s t n b)
+theorem lift {Γ : LftCtx} {s s' t t' n : Ty} (h : SubtypeTF.MbGOut D Pm Γ s t n b)
     (hs : s.lifetimes ⊆ s'.lifetimes)
-    (hg : ∀ {f : Bool} {x : Ty}, Ty.GAtCkr D f t x → ∃ f', Ty.GAtCkr D f' t' x) :
-    SubtypeTF.MbGOut D Γ s' t' n b := by
-  rcases h.mono hs with hl | hd | ⟨Γ', f₁, f₂, β, p, c, hk, hg₁, hg₂, hd⟩ |
+    (hg : ∀ {f : Bool} {x : Ty}, Ty.GAtQCkr D Pm f t x → ∃ f', Ty.GAtQCkr D Pm f' t' x) :
+    SubtypeTF.MbGOut D Pm Γ s' t' n b := by
+  rcases h.mono hs with hl | hd | ⟨Γ', f₁, f₂, β, p, c, hk, hg₁, hpm, hg₂, hd⟩ |
       ⟨f₁, f₂, T, T_d, m, αs, τs, k, φ, hg₁, hT, hφ, hg₂⟩
   · exact .inl hl
   · exact .inr (.inl hd)
   · obtain ⟨f', hg'⟩ := hg hg₁
-    exact .inr (.inr (.inl ⟨Γ', f', f₂, β, p, c, hk, hg', hg₂, hd⟩))
+    exact .inr (.inr (.inl ⟨Γ', f', f₂, β, p, c, hk, hg', hpm, hg₂, hd⟩))
   · obtain ⟨f', hg'⟩ := hg hg₁
     exact .inr (.inr (.inr ⟨f', f₂, T, T_d, m, αs, τs, k, φ, hg', hT, hφ, hg₂⟩))
 
 /-- From a killed context. -/
 theorem of_kill {Γ : LftCtx} {c : Option Lifetime} {s t n : Ty}
-    (h : SubtypeTF.MbGOut D (Γ.killOpt c) s t n b) : SubtypeTF.MbGOut D Γ s t n b := by
+    (h : SubtypeTF.MbGOut D Pm (Γ.killOpt c) s t n b) : SubtypeTF.MbGOut D Pm Γ s t n b := by
   have hk₀ : LftCtx.KillDescCkr Γ (Γ.killOpt c) := .kill c .refl
-  rcases h with ⟨Γ', α, hk, hα, hle⟩ | ⟨Γ', hk, hd⟩ | ⟨Γ', f₁, f₂, β, p, c', hk, hg₁, hg₂, hd⟩ |
-      hadt
+  rcases h with ⟨Γ', α, hk, hα, hle⟩ | ⟨Γ', hk, hd⟩ |
+      ⟨Γ', f₁, f₂, β, p, c', hk, hg₁, hpm, hg₂, hd⟩ | hadt
   · exact .inl ⟨Γ', α, hk₀.trans hk, hα, hle⟩
   · exact .inr (.inl ⟨Γ', hk₀.trans hk, hd⟩)
-  · exact .inr (.inr (.inl ⟨Γ', f₁, f₂, β, p, c', hk₀.trans hk, hg₁, hg₂, hd⟩))
+  · exact .inr (.inr (.inl ⟨Γ', f₁, f₂, β, p, c', hk₀.trans hk, hg₁, hpm, hg₂, hd⟩))
   · exact .inr (.inr (.inr hadt))
 
 end SubtypeTF.MbGOut
@@ -770,10 +893,11 @@ end SubtypeTF.MbGOut
     descend like the structural ones, the right rules keep the source (Subtype-MutableLoan-
     RightForget in a killed context), the left rules continue with a part of the source;
     Dead-Right at a target mutable borrow and an ADT field step are outcomes. -/
-theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ : LftCtx}
+theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVar → Prop}
+    {b : Lifetime} {Γ : LftCtx}
     {Α : LftSet} {s t : Ty} (h : SubtypeTF D Δ Γ Α s t) :
-    ∀ {f : Bool} {n p c : Ty}, Ty.GAtCkr D f t n →
-      n = .mutBorrow (some (LftVar.free b)) p c → SubtypeTF.MbGOut D Γ s t n b := by
+    ∀ {f : Bool} {n p c : Ty}, Ty.GAtQCkr D Pm f t n →
+      n = .mutBorrow (some (LftVar.free b)) p c → SubtypeTF.MbGOut D Pm Γ s t n b := by
   have hfold : ∀ {l : List Ty} {x : Ty}, x ∈ l →
       x.lifetimes ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := fun hx _ ha =>
     (Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨_, hx, ha⟩)
@@ -836,8 +960,8 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ
           · exact .inl rfl
           · refine .inr ⟨a, rfl, ?_⟩
             simp [Ty.lifetimes, LftVar.freeLifetimes, LftVar.toFree?]
-      | mutBorrow hg' =>
-          refine (ihc hg' hn).lift (fun a ha => ?_) fun hx => ⟨_, .mutBorrow hx⟩
+      | mutBorrow hpm hg' =>
+          refine (ihc hg' hn).lift (fun a ha => ?_) fun hx => ⟨_, .mutBorrow hpm hx⟩
           simp only [Ty.lifetimes, Finset.mem_union]
           exact .inr ha
   | @mutLoan Γ Α v₀ v₁ α β τ τ' hs ho _ _ ih =>
@@ -889,9 +1013,9 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ
               · exact .inl rfl
               · refine .inr ⟨a, rfl, ?_⟩
                 simp [Ty.lifetimes, LftVar.freeLifetimes, LftVar.toFree?]
-          | mutBorrow hg'' =>
+          | mutBorrow hpm hg'' =>
               refine (ihp hg'' hn).lift (fun a ha => ?_) fun hx =>
-                ⟨_, .resBorrow (.mutBorrow hx)⟩
+                ⟨_, .resBorrow (.mutBorrow hpm hx)⟩
               simp only [Ty.lifetimes, Finset.mem_union]
               exact .inl (.inl (.inr ha))
   | @box Γ Α v₀ v₁ τ τ' hs ho _ ih =>
@@ -967,7 +1091,8 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ
             simpa [LftVar.toFree?] using e1
           subst eb
           exact .inr (.inl ⟨Γ, .refl, hd⟩)
-      | mutBorrow hg' => exact .inr (.inr (.inl ⟨Γ, true, _, α, τ_p, τ_c, .refl, .nil, hg', hd⟩))
+      | mutBorrow hpm hg' =>
+          exact .inr (.inr (.inl ⟨Γ, true, _, α, τ_p, τ_c, .refl, .nil, hpm, hg', hd⟩))
   | @mutLoanRightForget Γ Α v₀ v₁ α τ τ' hv₀ hv₁ _ _ ih =>
       intro f n p c hg hn
       subst hv₀ hv₁
@@ -1047,14 +1172,21 @@ def Env.CrossLbN (Γ : BC.LftCtx) (Ω : Env) (α : Lifetime) :
     BC.LftCtx → BC.LftSet → BC.Ty → Prop :=
   fun Γ' Α' n => Env.CrossLbW Γ Ω α Γ' Α' n ∨ Env.CrossLbNIdx Γ Ω α Γ' Α' n
 
+/-- Proof-only (round m26): the side condition of the keep's covariant positions in `Γ^Ω`: the
+    target mutable borrows passed are not dead (a dead one is passed by the Dead-Right switch). -/
+def Env.LivePm (Γ : BC.LftCtx) (Ω : Env) : Option BC.LftVar → Prop :=
+  fun β => ¬ BC.LftDead (Env.hctx Γ Ω) (BC.LftVar.toFree? β)
+
 /-- Proof-only (G-out′, round m15): **where the replacement of the violator `M` at the
     structural path `P` of a crossed borrow's content `σ₀` may break that borrow's typing
     against its promise `σ`** (`BC.KeepCkr.keep`): the leaf failure `Lb` at a covariant position
     of `σ`, or inside the promise of a mutable borrow of `σ₀` crossed by `P`. -/
-def Env.CrossRecGap (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env)
+def Env.CrossRecGap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (Lb : BC.LftCtx → BC.LftSet → BC.Ty → Prop) (σ₀ : BC.Ty) (P : BC.PathElems) (σ : BC.Ty) :
     Prop :=
-  BC.TgtFailOf D (Env.hctx Γ Ω) Lb σ ∨ BC.SrcFailOf D (Env.hctx Γ Ω) Lb σ₀ P
+  BC.TgtFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ ∨
+    BC.SrcFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ₀ P ∨
+    BC.SrcNFOf D Δ (Env.hctx Γ Ω) Lb σ₀ P
 
 theorem _root_.BorrowCheck.BC.Ty.ReplaceAt.structAt_ckr {σ u w σ' : BC.Ty} {P : BC.PathElems}
     (h : BC.Ty.ReplaceAt σ P u w σ') : BC.Ty.StructAt σ P u := by
@@ -1078,8 +1210,8 @@ theorem Env.wrapCross_retype_or_rec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : T
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) :
     (∀ c : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ u₀ σ →
       HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ u σ) ∨
-      Env.CrossRecGap D Γ Ω (Env.CrossLbW Γ Ω α) u₀.toBC P σ := by
-  by_cases hgap : Env.CrossRecGap D Γ Ω (Env.CrossLbW Γ Ω α) u₀.toBC P σ
+      Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbW Γ Ω α) u₀.toBC P σ := by
+  by_cases hgap : Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbW Γ Ω α) u₀.toBC P σ
   · exact .inr hgap
   refine .inl fun c ht => ?_
   have htf := BC.Subtype.toTransFree hD hwu₀ ht
@@ -1096,7 +1228,9 @@ theorem Env.wrapCross_retype_or_rec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : T
       hrep with h | h | h
   · exact h.toSubtype
   · exact absurd (.inl (h.mono hL)) hgap
-  · exact absurd (.inr (h.mono hL)) hgap
+  · rcases h with h | h
+    · exact absurd (.inr (.inl (h.mono hL))) hgap
+    · exact absurd (.inr (.inr (h.mono hL))) hgap
 
 /-- Proof-only (round m21): **the WRAP leaf failure of `BC.KeepCkr.wrap` at a wrapped borrow of
     region `a`** (any region; `Env.CrossLbW` refines it for the walk's hidden, unprotected
@@ -1114,8 +1248,8 @@ theorem Env.wrapCross_retype_or_recE {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     (hrep : BC.Ty.ReplaceAt u₀.toBC P (.mutBorrow a pM cM) (.bot (.mutBorrow a pM cM)) u.toBC) :
     (∀ c : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ u₀ σ →
       HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ u σ) ∨
-      Env.CrossRecGap D Γ Ω (Env.CrossLbWE a) u₀.toBC P σ := by
-  by_cases hgap : Env.CrossRecGap D Γ Ω (Env.CrossLbWE a) u₀.toBC P σ
+      Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbWE a) u₀.toBC P σ := by
+  by_cases hgap : Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbWE a) u₀.toBC P σ
   · exact .inr hgap
   refine .inl fun c ht => ?_
   have htf := BC.Subtype.toTransFree hD hwu₀ ht
@@ -1125,7 +1259,9 @@ theorem Env.wrapCross_retype_or_recE {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
       hrep with h | h | h
   · exact h.toSubtype
   · exact absurd (.inl h) hgap
-  · exact absurd (.inr h) hgap
+  · rcases h with h | h
+    · exact absurd (.inr (.inl h)) hgap
+    · exact absurd (.inr (.inr h)) hgap
 
 /-- **Normalizing the walk's violator below a crossed borrow keeps the crossed borrow's typings
     in every killed context of `Γ^Ω`, or meets `Env.CrossRecGap` with `Env.CrossLbN`** (round m15,
@@ -1140,8 +1276,8 @@ theorem Env.normCross_retype_or_rec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : T
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) :
     (∀ c : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ u₀ σ →
       HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ u σ) ∨
-      Env.CrossRecGap D Γ Ω (Env.CrossLbN Γ Ω α) u₀.toBC P σ := by
-  by_cases hgap : Env.CrossRecGap D Γ Ω (Env.CrossLbN Γ Ω α) u₀.toBC P σ
+      Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbN Γ Ω α) u₀.toBC P σ := by
+  by_cases hgap : Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbN Γ Ω α) u₀.toBC P σ
   · exact .inr hgap
   refine .inl fun c ht => ?_
   have htf := BC.Subtype.toTransFree hD hwu₀ ht
@@ -1161,7 +1297,9 @@ theorem Env.normCross_retype_or_rec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : T
       htf hrep with h | h | h
   · exact h.toSubtype
   · exact absurd (.inl (h.mono hL)) hgap
-  · exact absurd (.inr (h.mono hL)) hgap
+  · rcases h with h | h
+    · exact absurd (.inr (.inl (h.mono hL))) hgap
+    · exact absurd (.inr (.inr (h.mono hL))) hgap
 
 /-- Proof-only (G-out′, round m16): **the target failure left after the promise tie** `A_f ≤ σ`
     (`A_f` hidden-free): a WRAP leaf failure `&b₀ mut` (`b₀` hidden, unprotected, below the
@@ -1172,9 +1310,9 @@ theorem Env.normCross_retype_or_rec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : T
 def Env.CrossTgtRest (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (α : Lifetime)
     (σ : BC.Ty) : Prop :=
   ∃ (f : Bool) (Γ' : BC.LftCtx) (Α' : BC.LftSet) (n : BC.Ty) (b₀ : Lifetime) (p c : BC.Ty),
-    BC.LftCtx.KillDescCkr (Env.hctx Γ Ω) Γ' ∧ BC.Ty.GAtCkr D f σ n ∧
+    BC.LftCtx.KillDescCkr (Env.hctx Γ Ω) Γ' ∧ BC.Ty.GAtQCkr D (Env.LivePm Γ Ω) f σ n ∧
     Env.CrossLbW Γ Ω α Γ' Α' n ∧ n = .mutBorrow (some (BC.LftVar.free b₀)) p c ∧
-    BC.SubtypeTF.MbGRest D (Env.hctx Γ Ω) σ n b₀
+    BC.SubtypeTF.MbGRest D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) σ n b₀
 
 /-- **The promise tie against a target failure** (round m16, `BC.SubtypeTF.mbTarget_gsrc`): a
     WRAP leaf failure at a covariant position of `σ` with `A_f ≤ σ` (`A_f` hidden-free) is
@@ -1187,8 +1325,8 @@ theorem Env.tgtFail_tie_rest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hAf : ∀ a ∈ A_f.lifetimes, a ∉ Ω.hidden)
     {Lb Q : BC.LftCtx → BC.LftSet → BC.Ty → Prop}
     (hsplit : ∀ Γ' Α' n, Lb Γ' Α' n → Env.CrossLbW Γ Ω α Γ' Α' n ∨ Q Γ' Α' n)
-    (h : BC.TgtFailOf D (Env.hctx Γ Ω) Lb σ) :
-    Env.CrossTgtRest D Γ Ω α σ ∨ BC.TgtFailOf D (Env.hctx Γ Ω) Q σ := by
+    (h : BC.TgtFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ) :
+    Env.CrossTgtRest D Γ Ω α σ ∨ BC.TgtFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Q σ := by
   obtain ⟨f, Γ', Α', n, hk, hg, hl⟩ := h
   rcases hsplit Γ' Α' n hl with hw | hq
   · have hw' := hw
@@ -1227,7 +1365,7 @@ def Env.CrossSrcRest (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (α : Lifetime
     (Q : BC.LftCtx → BC.LftSet → BC.Ty → Prop) (σ₀ : BC.Ty) (P : BC.PathElems) : Prop :=
   ∃ (Q₁ Q₂ : BC.PathElems) (a₁ : Option BC.LftVar) (p₁ c₁ : BC.Ty), P = Q₁ ++ .deref :: Q₂ ∧
     BC.Ty.StructAt σ₀ Q₁ (.mutBorrow a₁ p₁ c₁) ∧
-    (Env.CrossTgtRest D Γ Ω α p₁ ∨ BC.TgtFailOf D (Env.hctx Γ Ω) Q p₁)
+    (Env.CrossTgtRest D Γ Ω α p₁ ∨ BC.TgtFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Q p₁)
 
 /-- **The promise tie of each crossed borrow against a source failure** (round m16): given the
     tie `A ≤ p₁` (`A` hidden-free) at every mutable borrow of `σ₀` crossed by `P`
@@ -1241,7 +1379,8 @@ theorem Env.srcFail_tie_rest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       P = Q₁ ++ .deref :: Q₂ → BC.Ty.StructAt σ₀ Q₁ (.mutBorrow a₁ p₁ c₁) →
       ∃ A : BC.Ty, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ A p₁ ∧
         ∀ a ∈ A.lifetimes, a ∉ Ω.hidden)
-    (h : BC.SrcFailOf D (Env.hctx Γ Ω) Lb σ₀ P) : Env.CrossSrcRest D Γ Ω α Q σ₀ P := by
+    (h : BC.SrcFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ₀ P) :
+    Env.CrossSrcRest D Γ Ω α Q σ₀ P := by
   obtain ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf⟩ := h
   obtain ⟨A, hA, hAf⟩ := htie Q₁ Q₂ a₁ p₁ c₁ hP hst
   exact ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, Env.tgtFail_tie_rest hhw hA hAf hsplit hf⟩

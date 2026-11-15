@@ -281,10 +281,11 @@ theorem Env.exitCascade_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     `Env.exitStep_outerKillCarry_TODO`. -/
 theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (E : String → Prop) : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True) := by
-  intro Ω hinv hpre hend hdead hod hstar Fz hfz
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ :=
+    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -337,8 +338,8 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     exact ⟨ρ', hvar hρ'⟩
   · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts`
     obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
-      hwd.facts hinv₁ hpre₁
-    obtain ⟨hom₂, hrl₂⟩ := hwd.measure
+      hwd.1.facts hinv₁ hpre₁ hwd.2
+    obtain ⟨hom₂, hrl₂⟩ := hwd.1.measure
     refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
       fun hk => hk₂ (hk.exitCascade hD hch),

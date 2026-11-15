@@ -369,6 +369,7 @@ def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.ExitEndable D Δ Γ E Ω →
     Env.ExitDeadPinned Γ Ω → Env.ExitOuterDeadPinned Γ Ω → ¬ Env.ExitLiveHiddenViewAll Γ Ω →
     ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
+    Env.OuterProtForms D Δ Γ Ω →
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧
       Env.EndPinPremises D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
@@ -392,10 +393,11 @@ def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     `Env.exitStep_outerKillCarry_TODO` (its cascade arm). -/
 theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String → Prop) :
     Env.ExitLiveStepCarryD D Δ Γ E := by
-  intro Ω hinv hpre hend hdead hod hstar Fz hfz
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ :=
+    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -414,14 +416,14 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
   rotate_right
   · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts`, the measure, P3D
     obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
-      hwd.facts hinv₁ hpre₁
-    obtain ⟨hom₂, hrl₂⟩ := hwd.measure
+      hwd.1.facts hinv₁ hpre₁ hwd.2
+    obtain ⟨hom₂, hrl₂⟩ := hwd.1.measure
     refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun L hL => (hkc₁ L (fun _ => ∅) hL).outer.trans (hkc₂ L (fun _ => ∅) hL).outer,
       fun L Φ hL _ _ _ _ => (hkc₁ L Φ hL).trans (hkc₂ L Φ hL),
-      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwd.p3D L Φ (hp₁ L Φ h)⟩
+      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwd.1.p3D L Φ (hp₁ L Φ h)⟩
     obtain ⟨ρ', hρ'⟩ := hvar₂ hx
     exact ⟨ρ', hvar hρ'⟩
   · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
@@ -532,6 +534,8 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
       exact hfz a ha (by rwa [hhid₂, hhid₁] at hh)
     obtain ⟨Ω₃, hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hom₃, hK₃, hof₃, hkc₃, htu₃,
       hp₃⟩ := hlc Ω₂ hinv₂ hpre₂ (hend.of_toBC (hto₂.trans hto₁)) hdead₂ hod hstar Fz hfz₂
+        (by simpa only [Env.consAnonList_nil] using
+          (hkh Ω₂ (fun L _ => (hkc₂ L fun _ => ∅).outer) hinv₂ hk₂).outerProtForms)
     have hfz₃ : ∀ a ∈ Fz, a ∈ Ω₃.hidden → a ∈ Env.prot Γ Ω₃ := fun a ha hh => by
       rw [Env.prot_congr_perm rfl fun p => hanc₃.mem_iff]
       exact hfz₂ a ha (by rwa [hhid₃] at hh)

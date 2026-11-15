@@ -3272,7 +3272,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   Env.SimInvariant.PreFlip.toSimB (hvf := h.varFrozen.mono fun _ hx => hx) (hk := hkit)
     (hkh := hkh) (hhl := h.heldLoansLanded)
     (hp3 := ⟨h.loansLanded, h.heldLoansLanded⟩)
-    (hpl := ⟨hpl.promiseLanded, h.heldPromiseLanded⟩) (hks := hks)
+    (hpl := ⟨hpl.promiseLanded, h.heldPromiseLanded⟩) (hks := hks) (hfva := hfva)
     ⟨⟨Env.WellFormedAndLive.addLive hfresh hαX h.core.wellFormedAndLive,
     Env.AnonDroppable.addLive hfresh hαX h.core.wellFormedAndLive
       h.core.anonDroppable,
@@ -3345,6 +3345,27 @@ where
       show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some a)) ∅ w τ_p
       rw [hcomm, BC.LftCtx.addLive_kill hfreshH ha']
       exact tr hb ht
+  /- FKS-VA (round m22b, w1): the kill-step at the view moves along the fresh live lifetime. -/
+  hfva : Env.FksViewAll D Δ (Γ.addLive α) Ω := by
+    have hw := h.core.wellFormedAndLive
+    have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
+    have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
+    have hcomm : Env.hctx (Γ.addLive α) Ω = (Env.hctx Γ Ω).addLive α := Env.hctx_addLive hanch
+    have hnot : ∀ {τ : BC.Ty}, BC.Ty.ValidLifetimes (Env.hctx Γ Ω) τ →
+        α ∉ τ.lifetimes :=
+      fun hτ => BC.Ty.ValidLifetimes.not_mem_lifetimes hfreshH hτ
+    intro π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh ha hex
+    have ht := h.fksViewAll π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh ha hex
+    have ha' : (some a : Option Lifetime) ≠ some α :=
+      BC.LftValid.ne_fresh hfreshH (hw.allLive_read_hctx hb).2.1
+    show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some a)) ∅ w τ_p
+    rw [hcomm, BC.LftCtx.addLive_kill hfreshH ha']
+    have hlb := hw.allLive_read_hctx hb
+    obtain ⟨_, hwb⟩ := hw.toWellFormed.wellFormed_read_hctx hb
+    exact BC.Subtype.addLive hw.declsWf BC.LftSet.empty_ne (Value.WellFormed.toBC hwb.2.2.2.1)
+      (hnot (toBC_allLive (hwb.2.2.2.1.weak hw.declsWf) hlb.2.2.2.2 rfl))
+      (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
+      (hwb.2.2.2.2.closed _) ht
   /- The stored E2 conjuncts: the subjects are those of `Ω`; a form moves along the fresh live
      lifetime (`BC.Subtype.addLive`, `α` occurs in no form of `Ω`), the frozen lifetimes and `frz` are
      unchanged, and `prot` only grows. -/

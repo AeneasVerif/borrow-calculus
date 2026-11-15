@@ -324,6 +324,24 @@ theorem Env.FksViewKillProt.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
     (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf)
 
+/-- **`fks_view_all` (FKS-VA) across a one-binding update** keeping the hidden lifetimes and the
+    anchor pairs, whose new value reads back (`Value.OuterBackLS`; round m22, w1): a subject of the
+    target has its kill-step form directly, or is a source subject, its exemption pulled back. -/
+theorem Env.FksViewAll.update_of_backL_m22 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {v v' : Value} (h : Env.FksViewAll D Δ Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, v)) (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
+    (hb : Value.OuterBackLS D Δ (Env.hctx Γ Ω) b v v') :
+    Env.FksViewAll D Δ Γ (Ω.update i v') := by
+  have hK : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hr hvis hh ha hf
+  rw [hK]
+  obtain ⟨hform, -⟩ | ⟨π₀, w, -, hr₀, hnv₀, hch, htr⟩ :=
+    Env.update_backL_subject_kst hget hb hH hA hr hvis
+  · exact hform
+  exact htr _ (h π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ hnv₀
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) ha fun hi => hf (hch hi))
+
 /-- The kill-step kit across a one-binding update reading back at shifted paths
     (`Value.OuterBackLS`), from the source's `sim_inv`. -/
 theorem Env.SimKitKS.update_of_backLS {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -349,6 +367,18 @@ theorem Env.SimKitKS.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hb : Value.OuterBackL D Δ (Env.hctx Γ Ω) b v v') :
     Env.SimKitKS D Δ Γ [] (Ω.update i v') :=
   Env.SimKitKS.update_of_backLS hinv hget hH hA hb.toLS
+
+/-- The kill-step kit and `fks_view_all` across a one-binding update reading back
+    (`Value.OuterBackL`), from the source's `sim_inv` (round m22). -/
+theorem Env.SimKitKS.update_of_backL_fva_m22 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {v v' : Value} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hget : Ω.bindings[i]? = some (b, v)) (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
+    (hb : Value.OuterBackL D Δ (Env.hctx Γ Ω) b v v') :
+    Env.SimKitKS D Δ Γ [] (Ω.update i v') ∧ Env.FksViewAll D Δ Γ (Ω.update i v') :=
+  ⟨Env.SimKitKS.update_of_backL hinv hget hH hA hb,
+    (show Env.FksViewAll D Δ Γ Ω by simpa only [Env.consAnonList_nil] using
+      hinv.fksViewAll).update_of_backL_m22 hget hH hA hb.toLS⟩
 
 /-- **A hidden wrap reads back for the live kill-step fields** (`Value.OuterBackLS`; live twin of
     `Value.OuterBack.hiddenWrap`): a borrow outside the wrapped value is the source's, with a
@@ -772,6 +802,60 @@ theorem Env.SimKitP3.of_noMutBorrowLoan {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env
     | resLoan => exact absurd (.base hlk hr) (hrl ⟨i, P⟩ _ _ _ _ _ _ _ _ _ _ _)
     | cyclicResLoan => exact absurd (.base hlk hr) (hcrl ⟨i, P⟩ _ _ _ _ _ _ _ _)
     | _ => exact hn.elim
+
+/-! ### `fks_view_all` across a pushed binding (round m23, w1) -/
+
+/-- **FKS-VA after pushing an anonymous value hiding no lifetime** (round m23): a subject of the
+    old bindings is the source's, one position further (the anonymous binding is visible nowhere,
+    and the hidden lifetimes, anchors and chains are kept); a subject of the pushed value takes its
+    own kill-step form (`hown`). -/
+theorem Env.FksViewAll.consAnon_m23 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {u : Value} (h : Env.FksViewAll D Δ Γ Ω) (hu : u.hidden = [])
+    (hown : ∀ (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      Read u P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → α₀ ∈ Ω.hidden → a ≠ α₀ →
+      ¬ (Env.consAnon u Ω).InsideFoldedHidingChain ⟨0, P⟩ α₀ →
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p) :
+    Env.FksViewAll D Δ Γ (Env.consAnon u Ω) := by
+  have hHe : (Env.consAnon u Ω).hidden = Ω.hidden := by
+    rw [Env.hidden_consAnon, hu, List.nil_append]
+  have hAe : (Env.consAnon u Ω).anchors = Ω.anchors := by
+    rw [Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append]
+  have hK : Env.hctx Γ (Env.consAnon u Ω) = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hHe]) (fun p => by rw [hAe])
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hf
+  rw [hK]
+  rw [hHe] at hh
+  obtain ⟨p, P⟩ := π_b
+  cases p with
+  | zero =>
+      exact hown P ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_zero.mp hr) (List.mem_toFinset.mp hh) ha
+        hf
+  | succ i =>
+      refine h ⟨i, P⟩ ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_succ.mp hr)
+        (fun ⟨x, v, hb, hv⟩ => hnv ⟨x, v, by simpa using hb, hv⟩) hh ha fun hi => hf ?_
+      obtain ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hη⟩ := hi
+      refine ⟨⟨π_f.pos + 1, π_f.projs⟩, e, S, T, n, αs, τs, υs, ηs, ζ, φ, ?_, hprojs,
+        consAnon_envRead_succ.mpr hrf, ?_⟩
+      · change π_f.pos + 1 = i + 1
+        rw [hpos]
+      · rwa [Env.chain_congr hHe hAe]
+
+/-- **FKS-VA after pushing a held value hiding no lifetime and holding no mutable borrow**
+    (round m23; copies and literals). -/
+theorem Env.FksViewAll.pushNoMB_m23 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} {u : Value} (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hu : u.hidden = [])
+    (hnm : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read u P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → False) :
+    Env.FksViewAll D Δ Γ (Env.consAnonList (u :: held) Ω) :=
+  hinv.fksViewAll.consAnon_m23 hu fun P ℓ α₀ _ τ_p_0 τ_p w hr _ _ _ =>
+    (hnm P ℓ α₀ _ τ_p_0 τ_p w hr).elim
+
+/-- FKS-VA of an environment with no mutable borrow (round m23). -/
+theorem Env.FksViewAll.of_noMutBorrow_m23 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (h : ∀ π ℓ α₀ α τ_p_0 τ_p w, ¬ EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    Env.FksViewAll D Δ Γ Ω :=
+  fun _ _ _ _ _ _ _ hr => absurd hr (h _ _ _ _ _ _ _)
 
 end BorrowCheck.LLBCA
 

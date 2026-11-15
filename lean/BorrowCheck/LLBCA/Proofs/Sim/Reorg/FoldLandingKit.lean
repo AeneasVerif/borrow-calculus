@@ -146,28 +146,6 @@ theorem Value.ExposedMB.trichotomy_m20 {root w : Value} {S : PathElems} {ℓ : L
   · exact .inr hf
 
 
-/-! ### The typing residue -/
-
-/-- Proof-only (round m20): **the typing residue of Reorg-Fold**: no landing subject and no
-    mutable borrow strictly inside a folded value of a named binding, on its folded spine and out
-    of activated content, carries a lifetime of `γ⃗` as its initial lifetime or view. TRUE-argued (verdict in `reports/bc3-w1-m20.md`): a folded value's
-    content is typed (`Value.WellFormed`) at its declared field types, whose lifetimes are those of
-    its header (seen by BC, which avoids `γ⃗`) and its own hidden ones; `γ ∈ γ⃗` is live, unhidden
-    and only reflexively constrained, so a loan (current `≥ γ`) or a borrow (`γ ≥` view `≥` the
-    field's lifetime) of `γ` cannot be typed there. Not mechanized: the BC subtyping inversion
-    along the content path. -/
-def Env.FoldedSubjectsAvoid_m20 (γs : List Lifetime) (Ω : Env) : Prop :=
-  ∀ (i : Nat) (x : String) (root : Value) (Q : PathElems) (e : PathElem) (R : PathElems)
-    (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
-    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
-    Ω.bindings[i]? = some (.named x, root) →
-    Read root Q (.adt T n false hd τs υs ηs ζ φ) →
-    (∀ a, root.LandSubjectAt (Q ++ e :: R) a → root.FoldedSpineAlong (Q ++ e :: R) →
-      ¬ root.InArlArbContent (Q ++ e :: R) → a ∉ γs) ∧
-    (∀ ℓ α₀ α τ_p_0 τ_p w, Read root (Q ++ e :: R) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      root.FoldedSpineAlong (Q ++ e :: R) → ¬ root.InArlArbContent (Q ++ e :: R) →
-      α₀ ∉ γs ∧ ∀ b, α = some b → b ∉ γs)
-
 /-! ### Swapping the header of a constructed value for a folded one -/
 
 section Swap

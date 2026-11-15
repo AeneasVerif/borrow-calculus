@@ -3429,6 +3429,27 @@ theorem Env.FksViewKillProt.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   rw [Env.hctx_expandFn (Γ := Γ) s c Ω]
   exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
 
+/-- **`fks_view_all` across the simplification** (round m22): a borrow of the target is the source's
+    with simplified annotations, its exemption (a hiding fold) transported forward, its kill-step
+    typing simplified (`HasType.expandFn`). -/
+theorem Env.FksViewAll.expandFn_m22 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolicId} {c : Bool}
+    (hg : Ω.GuardsAgree s c) (h : Env.FksViewAll D Δ Γ Ω) :
+    Env.FksViewAll D Δ Γ (Ω.expandFn s c) := by
+  have hD := hwal.declsWf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hnifhc
+  obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+  obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+  rw [Env.hidden_expandFn] at hh
+  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) hh
+    ha (fun hi => hnifhc hi.expandFn)
+  obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
+  obtain ⟨p', P'⟩ := π'
+  have hgv : v₀.GuardsAgree s c :=
+    hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  rw [Env.hctx_expandFn (Γ := Γ) s c Ω]
+  exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
+
 /-- A read path whose translation extends the translation of a read path ending on a value that is
     not a conditional guarded by `s` extends that path. -/
 
@@ -3657,7 +3678,11 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       by simpa only [Env.consAnonList_nil] using
         (show Env.FksViewKillProt D Δ Γ Ω by
           simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt).expandFn_m18 hwal hg⟩
-  refine Env.SimInvariant.PreFlip.toSimO (hhl := .nil D _) (hvf := by
+  have hfvaE : Env.FksViewAll D Δ Γ (Env.consAnonList [] (Ω.expandFn s c)) := by
+    simpa only [Env.consAnonList_nil] using
+      (show Env.FksViewAll D Δ Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv.fksViewAll).expandFn_m22 hwal hg
+  refine Env.SimInvariant.PreFlip.toSimO (hhl := .nil D _) (hfva := hfvaE) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
     (hk := hk) (hp3 := hp3E) (hpl := hplE) (hks := hksE)

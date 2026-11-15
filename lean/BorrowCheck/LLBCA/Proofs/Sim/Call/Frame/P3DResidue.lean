@@ -247,29 +247,30 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hinv : Env.SimInvariant D Δ Ξ [] Ω) (he : EvalStmt D Δ Ξ Ω n s (.state r Ξ' Ω'))
       (hP3 : Env.TrackedUncrossable D L Φ Ω) :
       Env.P3DTransportOpen D (Env.TrackedUncrossable D L Φ Ω')
-  /-- **P3 at the entry of a call body, for the lifetimes the caller's P3 does not track**
-      (round m2, w3; the P3 threading of `call_frozen_induction_step_prot`, which replaces the
-      FALSE part (i) of `Env.TrackedUncrossable.endPhase_TODO`). The body's family is the caller's
-      live set at every depth, with the frozen sets `Φ_b` of the call (`hΦ0`: at depth `0` every
-      caller-frozen lifetime and every lifetime some hard head of the caller's environment
-      carries). The tracked lifetimes the caller's P3 covers (the caller-frozen ones below the
-      caller's frame, `Env.TrackedUncrossable.callEntry`) are proved at the use; this constructor
-      owes the rest: depth `0` (the caller's frame and below, `Ω_e`'s frames below the callee's)
-      for the caller's live lifetimes, and the deeper depths for the caller's live non-frozen
-      lifetimes. Verdict: **TRUE-argued for the initial lifetimes** (depth `0`: a tracked `α₀` is
-      outside `Φ_b 0`, so no hard head of `Ω` carries it, `Env.AvoidsHard`, while a mutable borrow
-      is a hard head — the C361 row of `reports/bc3-359-sol-S1.md`; deeper: the initial lifetimes
-      of the frames below the caller are caller-frozen or reached from hidden ones,
-      `outer_frozen`), **UNKNOWN for the views** (`α = some a` with `a` avoiding every hard head:
-      the planned `AvoidsView` of `reports/bc3-w1-r20.md` §5). -/
+  /-- **P3 at the entry of a call body, deeper depths, for the caller's live non-frozen
+      lifetimes** (round m2, w3; the P3 threading of `call_frozen_induction_step_prot`, which
+      replaces the FALSE part (i) of `Env.TrackedUncrossable.endPhase_TODO`). The body's family is
+      the caller's live set at every depth, with the frozen sets `Φ_b` of the call. Proved at the
+      use: the caller-frozen lifetimes below the caller's frame (`Env.TrackedUncrossable.callEntry`)
+      and, round m39 (w3, AvoidsView of `reports/bc3-w3-m36.md`), all of depth `0`
+      (`Env.TrackedUncrossable.depth0_avoids_m39w3`: `Φ_b 0` contains every lifetime some hard
+      head or some mutable borrow view of the caller's environment carries, and the evaluation of
+      the arguments keeps both avoidances, `EvalOp.chain_avoidsHard`/`chain_avoidsView`). This
+      constructor owes the rest: at the depths `k + 1` (the frames below the caller's), for the
+      caller's live lifetimes that are not caller-frozen, which `Φ_b (k + 1) ⊆ Γ.frozen` tracks.
+      Verdict: **TRUE-argued for the initial lifetimes** (the initial lifetimes of the frames below
+      the caller are caller-frozen or reached from hidden ones, `outer_frozen`), **UNKNOWN for the
+      views** (a borrow of an outer frame viewing a caller-live non-frozen lifetime: the same
+      buried-arrival shape as crate TA of `reports/bc3-w3-m27.md`, one frame up). Candidate:
+      m28's restriction of P3 to exposed borrows (`Env.TrackedUncrossableX`, `P3Exposed.lean`),
+      under which only unburied such borrows are owed. -/
   | p3CallEntry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω_args Ω_e : Env} {held : List Value}
       {Φ_b : Nat → Finset Lifetime}
       (hi : Env.SimInvariant D Δ Γ [] Ω) (hargs : Env.SimInvariant D Δ Γ held Ω_args)
       (hargs_out : Ω_args.outFrames = Ω.outFrames)
-      (he_out : Ω_e.outFrames = Ω_args)
-      (hΦ0 : ∀ a ∈ Γ.live, (a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a) → a ∈ Φ_b 0) :
+      (he_out : Ω_e.outFrames = Ω_args) :
       Env.P3DTransportOpen D (Env.TrackedUncrossable D
-        (fun k => if k = 0 then Γ.live else Γ.live \ Γ.frozen) Φ_b Ω_e)
+        (fun k => if k = 0 then ∅ else Γ.live \ Γ.frozen) Φ_b Ω_e)
   /-- **P3 for the frozen set of a body context from P3 for the caller's live set** (round m2,
       w3; the P3 threading of a nested call in `Call/Source/SourceExecution.lean`): the nested
       call's interface asks P3 for the frozen set of the body's lifted context
@@ -384,8 +385,8 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
     `crlFrozenSlot` UNKNOWN (`giveBackOther` deleted); round 50's `softTransport` FALSE as a bare
     proposition, TRUE-argued at each use (K-KIT owes the soft twins); round m2's `p3ReorgRun`
     TRUE-argued modulo the End's give-backs and the collapse's `hnoα` (UNKNOWN), `p3EvalStmt`
-    UNKNOWN in general, `p3CallEntry` TRUE-argued for the initial lifetimes and UNKNOWN for the
-    views, `p3LiftFrozen` TRUE-argued; round m11's `coverThruRes` UNKNOWN; round m21's
+    UNKNOWN in general, `p3CallEntry` (round m39: deeper depths only, depth 0 proved) TRUE-argued
+    for the initial lifetimes and UNKNOWN for the views, `p3LiftFrozen` TRUE-argued; round m11's `coverThruRes` UNKNOWN; round m21's
     `callBodyLanded` TRUE-argued off the body's frozen set, UNKNOWN (TRUE-leaning) on it. -/
 theorem Env.P3DTransportOpen.residue_TODO {p : Prop} (h : Env.P3DTransportOpen D p) : p := by
   -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.

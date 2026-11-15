@@ -1031,6 +1031,10 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     Env.SimKitPL.pushPlain hinv rfl (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h))
+  have hfvaT := Env.FksViewAll.pushNoMB_m23 (u := .lit none ⟨false, lv⟩) hinv rfl
+    (Read.no_mutBorrow_of_leaf
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => by cases h))
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨false, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.lit rfl rfl rfl
@@ -1048,7 +1052,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       BC.Literal.Val.toType, BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hhh := hhhT) (hhl := hhlT) (hp3 := ⟨hllT, hhlT⟩) (hpl := hplT)
-    (hks := hksT) ⟨⟨?_, fun hm hb => by
+    (hks := hksT) (hfva := hfvaT) ⟨⟨?_, fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
@@ -1101,6 +1105,10 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     Env.SimKitPL.pushPlain hinv rfl (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h))
+  have hfvaT := Env.FksViewAll.pushNoMB_m23 (u := .lit none ⟨true, lv⟩) hinv rfl
+    (Read.no_mutBorrow_of_leaf
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => by cases h))
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨true, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.literalValue rfl rfl rfl
@@ -1118,7 +1126,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hhh := hhhT) (hhl := hhlT) (hp3 := ⟨hllT, hhlT⟩) (hpl := hplT)
-    (hks := hksT) ?_
+    (hks := hksT) (hfva := hfvaT) ?_
   exact ⟨⟨by simpa [Env.consAnonList] using
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
@@ -4613,6 +4621,8 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     ?_, rfl, htoTarget⟩
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvfS.consAnon (hfrT (hvfS.read hread))) (hkh := hkT)
     (hks := Env.SimKitKS.pushPlain_kst hinv₀ hcopy.hidden_nil)
+    (hfva := Env.FksViewAll.pushNoMB_m23 hinv₀ hcopy.hidden_nil
+      fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl)
     (hpl := Env.SimKitPL.pushPlain hinv₀ hcopy.hidden_nil
       fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl)
     (hhl := Env.HeldLoansLanded.push_noHidden hinv₀.heldLoansLanded (Copy.not_hardLoanAt hcopy)

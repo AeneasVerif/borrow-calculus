@@ -7029,6 +7029,8 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         ha fun hf => hfa (hfrozen hf))
   refine Env.SimInvariant.PreFlip.toSimB (hvf := h.varFrozen.mono hfrozen)
     (hhl := .nil _ _) (hp3 := ⟨hll, .nil _ _⟩) (hpl := hpl) (hks := hks)
+    (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh ha hex =>
+      HasType.mono (hleW.kill _) (h.fksViewAll π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh ha hex))
     (hk := h.kitB.of_ctx h.core.wellFormedAndLive.allLive)
     (hkh := h.kitH.of_ctx h.core.wellFormedAndLive.allLive hleW hfrozen fun x hx => by
       by_contra hn
@@ -8175,7 +8177,8 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
      source; protection pulls back (`Env.reach_substLifetimes_back`: an anchor source live in the
      target is not hidden, so it is live in `Γ`, and it stays unkilled), the frozen alternative maps
      forward, and the kill-step forms rename (`HasType.substLifetimes`). -/
-  have hks : Env.SimKitKS D Δ (BC.LftCtx.substLifetimesTight σ Γ) [] (Ω.substLifetimes σ) := by
+  obtain ⟨hks, hfva⟩ : Env.SimKitKS D Δ (BC.LftCtx.substLifetimesTight σ Γ) [] (Ω.substLifetimes σ) ∧
+      Env.FksViewAll D Δ (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ) := by
     obtain ⟨hcW, hleW, -, -⟩ := hW
     have hfz : ∀ α ∈ Γ.frozen, σ α ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen :=
       fun α hα => hlive α hα
@@ -8210,8 +8213,9 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
       exact hfold ⟨ρ, e, S, T, n, _, _, _, ηs.map σ, _, φ, hpos, hP, hrQ',
         hη.imp List.mem_map_of_mem fun ⟨η, hm, hc⟩ =>
           ⟨σ η, List.mem_map_of_mem hm, Env.chain_substLifetimes_of hc⟩⟩
-    refine ⟨fun π_b ℓ α₀ a τ_p_0 τ_p w hr hex ho hnv hh hp hnf => ?_,
-      fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv ho hh hp ha hfa => ?_⟩
+    refine ⟨⟨fun π_b ℓ α₀ a τ_p_0 τ_p w hr hex ho hnv hh hp hnf => ?_,
+      fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv ho hh hp ha hfa => ?_⟩,
+      fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex => ?_⟩
     · obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
       obtain ⟨α₀', α', p0, p, w', rfl, rfl, hαe, rfl, rfl, rfl⟩ :=
         Value.substLifetimes_eq_mutBorrow hv
@@ -8256,6 +8260,21 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
       have h' := hty (Γ₀ := (Env.hctx Γ Ω).killOpt (some a')) ht
       rw [BC.LftCtx.substLifetimesTight_kill σ] at h'
       simpa using h'.mono (hleW.kill _)
+    · -- FKS-VA (round m22b): the source's, renamed
+      obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
+      obtain ⟨α₀', α', p0, p, w', rfl, rfl, hαe, rfl, rfl, rfl⟩ :=
+        Value.substLifetimes_eq_mutBorrow hv
+      obtain ⟨a', rfl, rfl⟩ : ∃ a', α' = some a' ∧ σ a' = a := by
+        cases α' with
+        | none => simp at hαe
+        | some a' => exact ⟨a', rfl, by simpa using hαe⟩
+      have hh₀ : α₀' ∈ Ω.hidden := hpre (List.mem_toFinset.mp hh)
+      have ht := hinv.fksViewAll π_b ℓ α₀' a' p0 p w' hr₀
+        (fun hvis => hnv ((Env.visiblePath_substLifetimes σ Ω π_b).mpr hvis))
+        (List.mem_toFinset.mpr hh₀) (fun he => ha (by rw [he])) (hfold₀ hex)
+      have h' := hty (Γ₀ := (Env.hctx Γ Ω).killOpt (some a')) ht
+      rw [BC.LftCtx.substLifetimesTight_kill σ] at h'
+      simpa using h'.mono (hleW.kill _)
   rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive] at hp3f hplf
   have hcore : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimesTight σ Γ) []
       (Ω.substLifetimes σ) :=
@@ -8265,7 +8284,8 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
     simpa [Env.consAnonList] using
       (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).substLifetimes
         (Γ₁ := BC.LftCtx.substLifetimesTight σ Γ) fun α hα => hlive α hα) (hk := hkit)
-    (hkh := hkh) (hhl := .nil D _) (hp3 := hp3f hcore) (hpl := hplf hcore) (hks := hks) ?_
+    (hkh := hkh) (hhl := .nil D _) (hp3 := hp3f hcore) (hpl := hplf hcore) (hks := hks)
+    (hfva := by simpa only [Env.consAnonList_nil] using hfva) ?_
   refine ⟨hcore,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
     hbound.acyclic_of_origin hinv.borrowDepAcyclic,

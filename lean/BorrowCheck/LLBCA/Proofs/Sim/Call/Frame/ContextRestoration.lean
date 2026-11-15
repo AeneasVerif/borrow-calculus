@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.KillCarry
 import BorrowCheck.Tactics.Termination
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerLandedCarry
 
 @[expose] public section
 
@@ -401,7 +402,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ' (Env.consAnonList held Ω)) Γ'.frozen 1
       (Env.consAnonList held Ω))
-    (h : Env.SimInvariant D Δ Γ held Ω) :
+    (h : Env.SimInvariant D Δ Γ held Ω)
+    (hgap : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ' held Ω := by
   have hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live := by
     intro α ha
@@ -441,8 +443,12 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       h.phiFoldExists⟩
   have hkh : Env.SimKitH D Δ Γ' held Ω :=
     restore_e2_family hΓ hlive' houter hkill hdo h hkT
+  -- the caller's landing and promise kits (w3's landing carry, round m22)
+  obtain ⟨hp3, hpl⟩ := h.restoreLandedKits_m21w3 hlive' hgap
   refine Env.SimInvariant.Base.toSimB (hk := hkT) (hkh := hkh) (hhh := h.hiddenWfHeld)
-    (hhl := h.heldLoansLanded) ⟨hcore,
+    (hhl := h.heldLoansLanded) (hp3 := hp3) (hpl := hpl)
+    (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex =>
+      HasType.mono (hle.kill _) (h.fksViewAll π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex)) ⟨hcore,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,
     h.hiddenPinned.mono_live hlive, ?_, ?_,
     ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hleX fun _ _ h _ => .inl h), hvars,
@@ -595,10 +601,11 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
       (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList held Ω)) Γ.frozen 1
       (Env.consAnonList held Ω))
-    (h : Env.SimInvariant D Δ Γ_b held Ω) :
+    (h : Env.SimInvariant D Δ Γ_b held Ω)
+    (hgap : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter hkill hrev hkillV hdo h
+  exact simInvariant_restore_held hc hc' hty hvars houter hkill hrev hkillV hdo h hgap
 
 end BorrowCheck.LLBCA.Call
 

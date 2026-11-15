@@ -161,6 +161,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hp3S := hinv.kitP3_tuD
   have hksS := hinv.kitKS_tuD
   have hplS := hinv.kitPL
+  have hfvaS := hinv.fksViewAll
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
@@ -215,6 +216,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
       Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
         fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hhl := hp3.heldLoansLanded) (hp3 := hp3) (hks := hks) (hpl := hpl)
+    (hfva := hfvaS.consAnon_m23 hcopied.hidden_nil
+      fun _ _ _ _ _ _ _ hr _ _ _ => (hcopied.noMutOrCyclicBorrow hr rfl).elim)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
       (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a
         (BC.Copy.lifetimes_subset hcopy (hto ▸ ha))))

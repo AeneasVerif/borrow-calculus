@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldRewrite
 public import BorrowCheck.BC.Proofs.DeadRightAlongF
 public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveArlShapes
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCrossKeep
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DrCrossGoodHeader
 
 /-!
 # WRAP-DR: the exit walk's Dead-Right outcome (W-DR, `reports/bc3-atk-fnorm.md` (e))
@@ -26,8 +28,10 @@ of w1's fold-pass DEAD-RIGHT-F (`Env.FoldDeadRightStep`, `Env.FoldFieldRewrite` 
 * `Env.ExitWrapDRStepAct.of_node`, `Env.ExitWrapDRStepField.of_node`: the step from the BC
   Dead-Right data of the node and the container's re-check;
 * `Env.ExitWrapDRStep.reorg`, `Env.exitWrapDR_writeAt`, `Env.ExitWrapDRStep.facts`: its
-  preservation facts (the twin of `Env.ExitWrapVStep.facts`); the invariant part is the named
-  residue `Env.ExitWrapDRStep.facts_rest_residue`.
+  preservation facts (the twin of `Env.ExitWrapVStep.facts`), given the step's good-header gate
+  (`Env.ExitWrapDRGate`; the walk takes gated steps, `Env.ExitWrapDRStepG`, round m25); the
+  outer carry and the progress at an ungated step are the labelled residues
+  `Env.ExitWrapDROpen` (`killCarry`, `ungated`).
 
 Proof-side; no rule, invariant or definition of the simulation is changed.
 -/
@@ -545,35 +549,93 @@ theorem Env.FksAt.insertDW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [hlen] at hout
     exact hout
 
-/-- **Residue (W-DR, round m3; narrowed rounds m4–m6): the kill-steps of the mutable borrows
-    crossed above a WRAP-DR, and its outer-frame carry.** Owed: (1) the `frozen_kill_steps`
-    clauses (`Env.FksAt`) at a mutable borrow `M_c` of the target crossed by the wrapped position
-    `π` (`π = q ++ deref :: P₂`), whose content now holds the dead borrow `d` in place of the wrapped
-    node `n` (so its content's BC view changed: `toBC d` is the target node, not `toBC n`); (2) the
-    carry of a WRAP-DR in an outer frame. Everything else of `Env.ExitWrapDRStep.facts` is proved
-    (round m6: the fresh kill-steps of the borrows moved below the dead borrow by
-    `Env.FksAt.insertDW`, transported from FKS v2 of the source).
-    Verdict: (1) UNKNOWN — the source's forms of `M_c` are about its old content; the new one is
-    larger only in BC Dead-Right's direction (`toBC n ≤ toBC d`), so the forms do not transport by
-    replacement; the ⊥-WRAP avoids it by its crossing fact (`Env.WrapCrossHAtIn`) or by forbidding
-    crossings (F-N). Only `Env.ExitWrapDRStepAct.of_arlCrossing` (the first Dead-Right crossing below
-    congruent crossings) produces crossed borrows. (2) TRUE-argued under P3D only, as the ⊥-WRAP's
-    activated arm (`Env.WalkOpen.exitWrapArm`, `Env.exitStep_outerKillCarry`; without P3D the
-    ⊥-WRAP's own statement `Env.exitStep_outerKillCarry_TODO` is FALSE as stated, crate CBK), the
-    field arm as `Env.ExitWrapStepField.killCarry` (F-N; WRAP-DR's field arm is at `P = []`). -/
-theorem Env.ExitWrapDRStep.facts_rest_residue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hcore : Env.SimInvariantCore D Δ Γ Ω')
-    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) {π : Path} {n d : Value}
-    (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω') (hdw : d.DeadWrapOf n) :
-    (∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w w₀ : Value) (P₂ : PathElems), EnvRead Ω' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-        EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) → π = q ++ (PathElem.deref :: P₂) →
-        Write w₀ P₂ d w →
-        (¬ ∃ w₁, EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₁) ∧ w.toBC = w₁.toBC) →
-        Env.FksAt D Δ Γ Ω' q α₀ α τ_p w) ∧
-      (Ω'.outFrames ≠ Ω.outFrames → ∀ L Φ : Nat → Finset Lifetime,
-        (∀ k a, a ∈ L k → a ∈ Γ.frozen) → Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω') := by
+/-- Proof-only (round m23): **a crossed borrow's new content in the good case of the crossing
+    fact** (w3's `Value.DrCrossGood_m19w3`) in the context `G`: the content `w` is the content of a
+    mutable borrow read at a path `P₁` of some value `f'` re-checked against `τf` in a context
+    `Θ ≤ G`, in the good case there (good header, structural path, no Dead-Right crossing at or
+    above, dead index). For WRAP-DR's field arm `f'` is the new field against its declared type;
+    for the activated arm, the new given-back value against `τ_f` under the congruence re-check. -/
+def Env.DrCrossGoodAt_wdr (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (α : Option Lifetime)
+    (τ_p : BC.Ty) (w : Value) : Prop :=
+  ∃ (Θ : BC.LftCtx) (Α : BC.LftSet) (f' : Value) (τf : BC.Ty) (P₁ : PathElems) (ℓ : LoanId)
+    (α₀ : Lifetime) (τ_p_0 : BC.Ty),
+    BC.Ctx.Le Θ G ∧ f'.toBC.WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Θ Α f'.toBC τf ∧
+    Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ Value.DrCrossGood_m19w3 D Δ Θ G Α f' τf P₁ α
+
+/-- **The good case types the new content** (`Value.DrCrossGood_m19w3.hasType`). -/
+theorem Env.DrCrossGoodAt_wdr.hasType {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {G : BC.LftCtx} {α : Option Lifetime} {τ_p : BC.Ty} {w : Value}
+    (h : Env.DrCrossGoodAt_wdr D Δ G α τ_p w) : HasType D Δ G ∅ w τ_p := by
+  obtain ⟨Θ, Α, f', τf, P₁, ℓ, α₀, τ_p_0, hle, hwf, hre, hr, hg⟩ := h
+  exact hg.hasType hD hle hwf hre hr
+
+/-- Proof-only (round m23): **the WRAP-DR gate at a crossed borrow** (the analogue of w3's
+    `Env.DrStepGated_m20w3`): in every killed context of `Γ^Ω` where the old content `w₀` is typed
+    at the promise, the new content `w` is in the good case. -/
+def Env.DrCrossGated_wdr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (α : Option Lifetime) (τ_p : BC.Ty) (w₀ w : Value) : Prop :=
+  ∀ c : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt c) ∅ w₀ τ_p →
+    Env.DrCrossGoodAt_wdr D Δ ((Env.hctx Γ Ω).killOpt c) α τ_p w
+
+/-- Proof-only (round m25): **the good-header gate of a WRAP-DR step**: every mutable borrow
+    crossed above the wrapped node (`π = q ++ deref :: P₂`) whose content changed is inside the
+    gate (`Env.DrCrossGated_wdr`, w3's `Value.DrCrossGood_m19w3`). The analogue of w3's
+    `Env.DrStepGated_m20w3`. -/
+def Env.ExitWrapDRGate (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (π : Path) (n d : Value), EnvRead Ω π n → EnvWrite Ω π d Ω' → d.DeadWrapOf n →
+    ∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+      (w w₀ : Value) (P₂ : PathElems), EnvRead Ω' q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) → π = q ++ (PathElem.deref :: P₂) →
+      Write w₀ P₂ d w →
+      (¬ ∃ w₁, EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₁) ∧ w.toBC = w₁.toBC) →
+      Env.DrCrossGated_wdr D Δ Γ Ω α τ_p w₀ w
+
+/-- Proof-only (round m25): **a gated WRAP-DR step** (the exit walk's W-DR outcome). -/
+def Env.ExitWrapDRStepG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  Env.ExitWrapDRStep D Δ Γ Ω Ω' ∧ Env.ExitWrapDRGate D Δ Γ Ω Ω'
+
+/-- Proof-only (round m25): **progress of the exit walk without a violator's own outcome**: the
+    cascade, then a ⊥-WRAP, a lowered reservation count, a WRAP-V or a gated WRAP-DR (the tail of
+    `Env.WalkOutcome`). -/
+def Env.ExitDRProgress (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∃ Ω₁, Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
+    (∀ S, Env.ArlDeadRegionProtOn S Γ Ω → Env.ArlDeadRegionProtOn S Γ Ω₁) ∧
+    ((Env.FksFresh D Δ Γ Ω Ω₁ ∧
+        ∃ Ω₂, Env.ExitWrapStep D Δ Γ Ω₁ Ω₂ ∧ Env.FksFresh D Δ Γ Ω₁ Ω₂) ∨
+      (Env.FksFresh D Δ Γ Ω Ω₁ ∧ Ω₁.rlTrueCount < Ω.rlTrueCount) ∨
+      (Env.FksFresh D Δ Γ Ω Ω₁ ∧ ∃ Ω₂, Env.ExitWrapVStep D Δ Γ Ω₁ Ω₂) ∨
+      (Env.FksFresh D Δ Γ Ω Ω₁ ∧ ∃ Ω₂, Env.ExitWrapDRStepG D Δ Γ Ω₁ Ω₂))
+
+/-- The labelled residues of WRAP-DR (rounds m3–m25), discharged by the single
+    `Env.ExitWrapDROpen.residue_TODO`. -/
+inductive Env.ExitWrapDROpen (D : BC.DeclCtx) : Prop → Prop
+  /-- **W-DR-CARRY: the outer-frame carry of a WRAP-DR** (round m3). Verdict: TRUE-argued under
+      P3D only, as the ⊥-WRAP's activated arm (`Env.WalkOpen.exitWrapArm`,
+      `Env.exitStep_outerKillCarry`; without P3D the ⊥-WRAP's own statement
+      `Env.exitStep_outerKillCarry_TODO` is FALSE as stated, crate CBK), the field arm as
+      `Env.ExitWrapStepField.killCarry` (F-N; WRAP-DR's field arm is at `P = []`). -/
+  | killCarry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+      (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
+      (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hcore : Env.SimInvariantCore D Δ Γ Ω')
+      (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+      Env.ExitWrapDROpen D (Ω'.outFrames ≠ Ω.outFrames → ∀ L Φ : Nat → Finset Lifetime,
+        (∀ k a, a ∈ L k → a ∈ Γ.frozen) → Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω')
+  /-- **W-DR-UNGATED: progress at a WRAP-DR step outside the good-header gate** (round m25, the
+      approved move of the former (1) of `facts_rest_residue`; mirrors w3's
+      `Env.ProgressOpen.deadRightUngated`). The exit walk found a WRAP-DR step (`h`) whose gate fails
+      (`hng`: a mutable borrow crossed above the dead node is not in the good case — typically a
+      bad BC header, where the rewrite breaks its stored content typing, kernel-checked in
+      `reports/bc3-inv-drcross-m18.md` §1). Owed: some other progress of the exit walk.
+      Verdict: **UNKNOWN** (`reports/bc3-w4-m24b.md` §4: the failure is real at a reachable state if
+      the step were taken; no other walk step is known to realize the node). -/
+  | ungated {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+      (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
+      (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hng : ¬ Env.ExitWrapDRGate D Δ Γ Ω Ω') :
+      Env.ExitWrapDROpen D (Env.ExitDRProgress D Δ Γ Ω)
+
+/-- The single residue of WRAP-DR's labelled obligations (`Env.ExitWrapDROpen`). -/
+theorem Env.ExitWrapDROpen.residue_TODO {D : BC.DeclCtx} {p : Prop}
+    (h : Env.ExitWrapDROpen D p) : p := by
   sorry
 
 /-- **The preservation facts of WRAP-DR** (the twin of `Env.ExitWrapVStep.facts`):
@@ -583,11 +645,12 @@ theorem Env.ExitWrapDRStep.facts_rest_residue {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (`Env.FrozenKillStepsHeld2.deadWrapWrite`), the End-exit kit
     (`Env.ExitKitRest.deadWrapWrite`), the dead-region protection
     (`Env.ArlDeadRegionProtOn.of_write`), P3 (`Env.TrackedUncrossable.envWrite_leaf`), the carry
-    in the current frame (`Call.Env.KillCarry.of_outFrames_eq`), and the residue
-    `Env.ExitWrapDRStep.facts_rest_residue`. -/
+    in the current frame (`Call.Env.KillCarry.of_outFrames_eq`), the outer carry
+    (`Env.ExitWrapDROpen.killCarry`); round m25: the crossed borrows' kill-steps from the gate
+    (`hg`, `Env.ExitWrapDRGate`). -/
 theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') :
+    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hg : Env.ExitWrapDRGate D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧ Env.EndPinPremises D Δ Γ Ω' ∧
       Ω'.toBC = Ω.toBC ∧ Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧
@@ -714,7 +777,7 @@ theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       change root.VisibleAlong (Q ++ .field k :: P) at hvis
       have hu := ((Read.visibleAlong_append hrK _).mp hvis).2
       simp [Value.VisibleAlong] at hu
-  obtain ⟨hcross, hkc⟩ := h.facts_rest_residue hinv hpre hcore hh ha hrπ hwπ hdw₀
+  have hkc := Env.ExitWrapDROpen.residue_TODO (.killCarry hinv hpre h hcore hh ha)
   have hfr : Env.FksFresh D Δ Γ Ω Ω' := by
     intro q ℓ α₀ α τ_p_0 τ_p w hx hnk
     rcases EnvWrite.insertDW_back hdw₀ hrπ hwπ hx with ⟨T', rfl, -, -, -⟩ |
@@ -722,7 +785,20 @@ theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     · exact Env.FksAt.insertDW hdw₀ hrπ hwπ hW hh ha hnvπ
         (fun _ _ _ _ _ _ _ hx' => Env.FksAt.of_fks2_arlShapes hinv.frozenKillSteps2 hx') hx
     · exact (hnk ⟨w, hold, rfl⟩).elim
-    · exact hcross q ℓ α₀ α τ_p_0 τ_p w w₀ P₂ hx hold hπq hwd hnk
+    · -- the good-header gate: the new content keeps the old typings
+      have hgq := hg π n₀ d₀ hrπ hwπ hdw₀ q ℓ α₀ α τ_p_0 τ_p w w₀ P₂ hx hold hπq hwd hnk
+      obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hwπ hh ha
+      refine Env.FksAt.of_retyped (Env.FksAt.of_fks2_arlShapes hinv.frozenKillSteps2 hold)
+        (Env.posKept_of_write hwπ q fun e' T heq => ?_) hh hW hP' (fun hout => ?_)
+        (fun η hη => (hch α₀) ▸ hη)
+        (fun c ht => (hgq c ht).hasType hwf.declsWf)
+      · have h₁ := congrArg (fun p : Path => p.projs.length) heq
+        rw [hπq] at h₁
+        simp only [Path.append_projs, List.length_append, List.length_cons] at h₁
+        omega
+      · unfold Env.OutsideCurFrame at hout ⊢
+        rw [hlen] at hout
+        exact hout
   have h2 : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' :=
     Env.FrozenKillStepsHeld2.deadWrapWrite hdw₀ hinv.frozenKillSteps2.real hrπ hwπ hcb hh ha hfr
   have hprot : ∀ K : BC.LftCtx, Env.prot K Ω' = Env.prot K Ω := fun K =>

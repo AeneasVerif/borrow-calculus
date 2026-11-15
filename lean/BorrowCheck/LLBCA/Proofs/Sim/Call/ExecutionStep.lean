@@ -23,6 +23,28 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- **P3 at depth `0` of a call body's entry** (round m39, w3): a lifetime that no hard head and
+    no mutable borrow view of the frames below the current one carries is tracked by no borrow
+    there, so P3 holds vacuously for it. -/
+theorem Env.TrackedUncrossable.depth0_avoids_m39w3 {D : BC.DeclCtx} {L₀ : Finset Lifetime}
+    {Φ : Nat → Finset Lifetime} {Ω : Env}
+    (h : ∀ a ∈ L₀, a ∉ Φ 0 → Ω.outFrames.AvoidsHard a ∧ Ω.outFrames.AvoidsViewB a) :
+    Env.TrackedUncrossable D (fun k => if k = 0 then L₀ else ∅) Φ Ω := by
+  intro k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr htr
+  cases k with
+  | succ k =>
+      simp only [Nat.add_one_ne_zero, if_false, Finset.notMem_empty, false_and, and_false,
+        exists_false, or_false] at htr
+  | zero =>
+      simp only [if_true, Function.iterate_zero, id] at htr hout hb
+      rw [Env.bindings_eq_curFrame_append, List.getElem?_append_right hout] at hb
+      have hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings := by
+        rw [Env.outFrames_bindings]
+        exact List.mem_of_getElem? hb
+      rcases htr with ⟨hl, hn⟩ | ⟨a, rfl, hl, hn⟩
+      · exact absurd rfl (((h α₀ hl hn).1 _ hmem π.projs _ hr).2 ℓ α τ_p_0 τ_p w)
+      · exact absurd rfl ((h a hl hn).2 _ hmem π.projs _ hr ℓ α₀ τ_p_0 τ_p w)
+
 private theorem instantiateValue_id (σ : BC.RenSubst) (τ : BC.Ty) :
     instantiateValueWithSymbolicIds id σ τ = τ.subst σ := by
   revert σ
@@ -536,14 +558,15 @@ theorem call_frozen_induction_step_prot
             exact hbodyBC
           /- The per-depth frozen sets of the body (design v17 R21.1): at depth `0` (the caller's
              frames) the caller's live lifetimes but those it was born with and no hard head of
-             the caller's environment carries (`Env.AvoidsHard`; their borrows in these frames are
+             the caller's environment carries (`Env.AvoidsHard`) nor any of its mutable borrows has
+             as view (`Env.AvoidsViewB`, round m39); their borrows in these frames are
              arrivals); deeper, the caller's own sets, one frame down. The base frozen set is in
              every one. -/
           classical
           obtain ⟨Φ_b, hΦ_b0, hΦ_bs⟩ : ∃ Φ_b : Nat → Finset Lifetime,
-              Φ_b 0 = Γ.live.filter (fun a => a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a) ∧
+              Φ_b 0 = Γ.live.filter (fun a => a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a ∨ ¬ Ω.AvoidsViewB a) ∧
                 ∀ k, Φ_b (k + 1) = Φ k ∩ Γ.frozen ∪ Γ₀.frozen :=
-            ⟨fun k => Nat.casesOn k (Γ.live.filter fun a => a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a)
+            ⟨fun k => Nat.casesOn k (Γ.live.filter fun a => a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a ∨ ¬ Ω.AvoidsViewB a)
               fun k => Φ k ∩ Γ.frozen ∪ Γ₀.frozen, rfl, fun _ => rfl⟩
           have hΦ_b1 : Φ_b 1 ⊆ Γ.frozen := by
             rw [hΦ_bs]
@@ -562,18 +585,31 @@ theorem call_frozen_induction_step_prot
                   rcases htr with ⟨h, -⟩ | ⟨_, -, h, -⟩
                   · simp at h
                   · simp at h
+            /- depth `0`: a tracked lifetime avoids the caller's hard heads and mutable borrow
+               views (`Φ_b 0`), which the evaluation of the arguments keeps (round m39) -/
+            have h₀ : Env.TrackedUncrossable D (fun k => if k = 0 then Γ.live else ∅) Φ_b Ω_e :=
+              Env.TrackedUncrossable.depth0_avoids_m39w3 fun a ha hn => by
+                rw [hΦ_b0, Finset.mem_filter] at hn
+                have hav : Ω.AvoidsHard a := Classical.byContradiction fun h' =>
+                  hn ⟨ha, .inr (.inl h')⟩
+                have havV : Ω.AvoidsViewB a := Classical.byContradiction fun h' =>
+                  hn ⟨ha, .inr (.inr h')⟩
+                rw [hf_e]
+                exact ⟨(Env.AvoidsHard.consAnonList.mp (EvalOp.chain_avoidsHard hlstart hchain
+                    hav ops.length le_rfl)).2,
+                  (Env.AvoidsViewB.consAnonList.mp (EvalOp.chain_avoidsView hlstart hchain
+                    havV ops.length le_rfl)).2⟩
             have h₂ := Env.P3DTransportOpen.residue_TODO
               (.p3CallEntry (Ω_args := Ωls ops.length) hi hentrySource hargFrame hf_e
-                (Φ_b := Φ_b) fun a ha h => by
-                  rw [hΦ_b0, Finset.mem_filter]
-                  exact ⟨ha, h⟩)
-            refine (h₁.union_m2w3 h₂).mono (fun k a ha => ?_) fun _ => subset_rfl
+                (Φ_b := Φ_b))
+            refine ((h₁.union_m2w3 h₀).union_m2w3 h₂).mono (fun k a ha => ?_)
+              fun _ => subset_rfl
             by_cases hk : k = 0
             · simp only [hk, if_true]
-              exact Finset.mem_union_right _ ha
+              exact Finset.mem_union_left _ (Finset.mem_union_right _ ha)
             · simp only [hk, if_false]
               by_cases hfa : a ∈ Γ.frozen
-              · exact Finset.mem_union_left _ hfa
+              · exact Finset.mem_union_left _ (Finset.mem_union_left _ hfa)
               · exact Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hfa⟩)
           /- The caller's landing at depth 1 of the entry (round m21, w3; the carry of
              `Call.simInvariant_restore_held`): the caller's `loans_landed` and
@@ -990,7 +1026,7 @@ theorem call_frozen_induction_step_prot
                  `Call.simInvariant_restore_held`, `reports/bc3-w3-m21.md`): the entry's carry
                  across the body (`Env.P3DTransportOpen.callBodyLanded`), read back at depth 1 of
                  the body's final environment into the popped one. -/
-              have _hgap_r : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
+              have hgap_r : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
                   (Env.consAnonList [v_out] Ω_r.popFrame) := by
                 have h_b : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_b₀ :=
                   Env.P3DTransportOpen.residue_TODO
@@ -1018,7 +1054,7 @@ theorem call_frozen_induction_step_prot
                   (Env.hctx_le_of_anchors
                     (return_hidden_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out hΩ_r)
                     (return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out hΩ_r))
-                  (by rw [hframes_r]; exact hkV_b) hdo_b hi_r hd_r
+                  (by rw [hframes_r]; exact hkV_b) hdo_b hi_r hd_r hgap_r
               have hcaller_image : Ω_r.popFrame.toBCWithSymbolicIds ν = Ωs m := by
                 rw [Env.toBCWithSymbolicIds, hreturn_image]
                 simpa only [Env.toBCWithSymbolicIds, hmops] using hresidual
@@ -1139,7 +1175,7 @@ theorem call_frozen_induction_step_prot
                 have hPbF : ∀ {x : String} {u : Value},
                     (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
                       CallerFreshFacts D Δ Γ Ω (Ω_dest.pushAnon v_dest) u := by
-                  intro x u hmem F hF hFfr hav
+                  intro x u hmem F hF hFfr hav havV
                   have hav_e : ∀ a ∈ F, Ω_e.outFrames.AvoidsHard a := by
                     rw [hf_e]
                     intro a ha
@@ -1150,7 +1186,9 @@ theorem call_frozen_induction_step_prot
                     refine Finset.disjoint_left.mpr fun a ha hm => ?_
                     rcases (Finset.mem_filter.mp hm).2 with h | h
                     · exact Finset.disjoint_left.mp hFfr ha h
-                    · exact h (hav a ha)
+                    · rcases h with h | h
+                      · exact h (hav a ha)
+                      · exact h (havV a ha)
                   have hk0 := hkc_b.1 0 F (Finset.subset_sdiff.mpr ⟨hF, hFΦ⟩)
                     (Env.CallerKillSteps.of_avoidsHard (Ω := Ω_e) hav_e)
                   have hr0 := hkc_b.2 0 F (Finset.subset_sdiff.mpr ⟨hF, hFΦ⟩)

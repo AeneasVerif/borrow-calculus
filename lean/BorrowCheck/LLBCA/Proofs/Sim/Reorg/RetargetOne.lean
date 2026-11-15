@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDSame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndLandShape
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DrCrossGoodHeader
 
 /-!
 # `sim_inv` across a Reorg-Subtype at one binding
@@ -681,6 +682,23 @@ def Value.LeafLandM14 (n x : Value) : Prop :=
           root'.LandedAt D E P a)) ∧
   ∀ a, x.LandSubjectAt [] a → n.LandSubjectAt [] a
 
+/-- Proof-only (round m22): **the good-header gate of an outer DEAD-RIGHT-F step at a crossed
+    borrow** (the pass twin of w3's `Env.DrStepGated_m20w3`): the mutable borrow read at `P₁` of the
+    field `k` of the folded value read at `Q`, whose content the step rewrites (`f'` the new field),
+    is in the good case (`Value.DrCrossGood_m19w3`) in every context `G ≥ Γ^Ω` where its old
+    content is typed at its promise. -/
+def Env.DrCrossGoodAt_m22 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (root : Value)
+    (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (τs : List BC.Ty)
+    (vs : List Value) (ηs : List Lifetime) (k : Nat) (f' : Value) (P₁ : PathElems) : Prop :=
+  ∀ (c : Value) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w w' : Value), vs[k]? = some c → Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+    ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ w τ_p →
+    ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        Value.DrCrossGood_m19w3 D Δ (Env.hctx Γ Ω) G (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ α
+
 /-- Proof-only (round m14): **the open obligations of the fold-pass steps**, each constructor a
     residue whose verdict is in its docstring; all are discharged by the single
     `Env.FoldPassOpen.residue_TODO`. -/
@@ -710,6 +728,28 @@ inductive Env.FoldPassOpen : Prop → Prop where
       Env.PassRows1 D Δ Γ Ω (Ω.update i out) i (· = Q ++ .field k :: P) ∧
       ((∀ a, α = some a → ¬ BC.LftDead (Env.hctx Γ Ω) (some a)) →
         Env.PassRows2 D Δ Γ Ω (Ω.update i out) i (· = Q ++ .field k :: P)))
+  /-- **The bad-header crossings of an outer DEAD-RIGHT-F step** (round m22; the DR slice of
+      `passCrossed`, narrowed): the residual outer-class rows (`Env.PassRowsAt`) at the borrows
+      crossed strictly above the dead borrow written inside the field `k` of the folded value read
+      at `Q` (producer `fold_pass_deadRightF_outer`), at the crossings where the good-header gate
+      `Env.DrCrossGoodAt_m22` fails. The good crossings are proved (`Env.passRowsCrossGood_m22`,
+      `Value.DrCrossGood_m19w3.hasType`). Verdict: UNKNOWN — at a bad header the new content of
+      the crossed borrow need not be typed at its promise (w3's kernel-checked outer-class
+      witness, `reports/bc3-w3-m20.md` §2: `old_typed`, `new_untyped`); whether the pass reaches
+      such a crossing is the reachability question of w3's `Env.ProgressOpen.deadRightUngated`. -/
+  | drCrossBad {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    (h : Env.RetargetFacts D Δ Γ Ω (Ω.update i out)) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i)
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {u' f' : Value}
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
+    (hwP : Write vs[k] P u' f') :
+      Env.FoldPassOpen (Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (fun q =>
+        ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+          ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁))
   /-- **The scope of WRAP-V-F's new virtual loan** (round m14): the `VML(ρ, ρ, N, τ_N, [])`
       written at `Q ++ .field k :: P` inside the field `k` of the folded value `K` read at `Q` (of
       hidden lifetimes `ηs`, `ρ ∉ ηs`) is a hard landing subject of `ρ`; when `ρ` is hidden it is
@@ -748,8 +788,8 @@ inductive Env.FoldPassOpen : Prop → Prop where
         (.adt T n false (some (αs', θ)) τs' vs ηs none φ))
 
 /-- **The fold-pass residues** (`Env.FoldPassOpen`; the constructors' verdicts in their
-    docstrings: `passCrossed` UNKNOWN, `vmlScope` TRUE-argued / UNKNOWN as mechanizable,
-    `relaxLanding` UNKNOWN). -/
+    docstrings: `passCrossed` UNKNOWN, `drCrossBad` UNKNOWN, `vmlScope` TRUE-argued / UNKNOWN as
+    mechanizable, `relaxLanding` UNKNOWN). -/
 theorem Env.FoldPassOpen.residue_TODO {p : Prop} (h : Env.FoldPassOpen p) : p := by
   -- TODO(selfref): the constructors of `Env.FoldPassOpen`, verdicts in the docstrings.
   sorry

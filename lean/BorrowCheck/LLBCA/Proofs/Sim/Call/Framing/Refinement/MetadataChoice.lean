@@ -5,7 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealExitCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDrop
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.RunArrival
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKitPhase
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndPhaseChains
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SoftSlots
@@ -223,6 +223,161 @@ theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
   simp only [Value.noLifetimeFor] at hn
   have hv := Env.wellFormed_read_at hwf hr'
   exact ⟨hn.2.2, (hv.2.2.2.1.weak hD).toBCWF, hv.2.2.2.2⟩
+
+/-! ### The pending kill-steps across the metadata End and the closing drop (round m40, w3) -/
+
+/-- **The pending caller kill-steps across the metadata End** (twin of
+    `Env.KillStepsOutside.endRel`, round m40): positions are kept, a pending subject stays
+    pending. -/
+theorem Env.CallerKillStepsQ.endRel_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ Θ : BC.LftCtx}
+    {F : Finset Lifetime} {Pd : Path → Prop} {Ω Ω' : Env} (hD : D.WellFormed)
+    (h : Env.CallerKillStepsQ D Δ Γ F Θ Pd Ω) (hend : Env.EndRel D Ξ Ω Ω')
+    (hdead : ∀ a, BC.LftDead Ξ (some a) → BC.LftDead Θ (some a))
+    (hsrc : ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      w.noLifetimeFor Ξ ∧ w.toBC.WellFormed D Δ.toBC ∧ τ_p.WellFormed D Δ.toBC) :
+    Env.CallerKillStepsQ D Δ Γ F Θ Pd Ω' := by
+  intro π_b ℓ α₀ α τ_p_0 τ_p w' hr hnv hout hF hfr hfold
+  obtain ⟨src, hsrc', hendv⟩ := hend.read_right hr
+  obtain ⟨σ_p_0, σ_p, w, rfl, -, hendp, hendc⟩ := hendv.mutBorrow_right_inv
+  have hout₀ : Ω.OutsideCurFrame π_b := by
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [Env.curFrame_bindings_length_of_frames hend.1]
+  obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α σ_p_0 σ_p w hsrc'
+    (fun hv => hnv ((hend.visiblePath_iff π_b).mpr hv)) hout₀ hF hfr
+    (hfold.imp_right fun hn hi => hn (hend.insideFoldedHiding hi))
+  obtain ⟨hnone, hwc, hwp⟩ := hsrc π_b ℓ α₀ α σ_p_0 σ_p w hsrc'
+  have hctx := BC.EndCtx.of_dead (K := Θ) hdead
+  have hendw := hendc.toBC_of_noLifetimeFor hnone
+  refine ⟨fun ha => (h₁ (ha.imp_right hend.insideFoldedNotHiding)).imp_left fun ht => ?_,
+    fun ha => ?_⟩
+  · unfold HasType
+    exact BC.Subtype.endLifetimesCtx hD hctx ht hwc hendw hendp hwp.closed
+  · have hk : BC.Ctx.Le (Θ.killOpt (Ξ.endLft (some α₀))) (Θ.killOpt (some α₀)) := by
+      by_cases hd : BC.LftDead Ξ (some α₀)
+      · rw [show Ξ.endLft (some α₀) = none from if_pos hd]
+        exact BC.Ctx.Le.kill_self Θ (some α₀)
+      · rw [show Ξ.endLft (some α₀) = some α₀ from if_neg hd]
+        exact BC.Ctx.Le.refl _
+    unfold HasType
+    exact (BC.Subtype.endLifetimesCtx hD (hctx.kill (some α₀)) (h₂ ha) hwc hendw hendp
+      hwp.closed).mono hk
+
+/-- **The pending caller kill-steps across the closing drop** (twin of
+    `Env.KillStepsOutside.dropDeadHidden`, round m40). -/
+theorem Env.CallerKillStepsQ.dropDeadHidden_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Θ : BC.LftCtx} {F : Finset Lifetime} {Pd : Path → Prop} {Ω : Env}
+    (h : Env.CallerKillStepsQ D Δ Γ F Θ Pd Ω) :
+    Env.CallerKillStepsQ D Δ Γ F Θ (Env.DropPd_m40w3 Ω Pd) Ω.dropDeadHidden := by
+  intro ⟨p, Q⟩ ℓ α₀ α τ_p_0 τ_p c hr hnv hout hF hfr hfold
+  obtain ⟨root', hl, hrd⟩ : ∃ r, Ω.dropDeadHidden.lookup p = some r ∧
+      Read r Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) := by
+    cases hr with
+    | base hl hrd => exact ⟨_, hl, hrd⟩
+  have hget : ∃ b r, Ω.bindings[p]? = some (b, r) ∧ root' = r.dropDeadHidden := by
+    simp only [Env.lookup, Env.bindings_dropDeadHidden, List.getElem?_map] at hl
+    obtain ⟨⟨b, r⟩, hbr, hroot⟩ := Option.map_eq_some_iff.mp
+      (Option.map_map _ _ _ ▸ hl)
+    exact ⟨b, r, hbr, by simpa using hroot.symm⟩
+  obtain ⟨b, r, hbr, rfl⟩ := hget
+  have hgetD : Ω.dropDeadHidden.bindings[p]? = some (b, r.dropDeadHidden) := by
+    simp [Env.bindings_dropDeadHidden, hbr]
+  have hlr : Ω.lookup p = some r := by simp [Env.lookup, hbr]
+  obtain ⟨Q', u', hr', hcorr, hu⟩ := Read.dropDeadHidden_corr Q hrd
+  obtain ⟨c', rfl, hcc⟩ : ∃ c', u' = .mutBorrow ℓ α₀ α τ_p_0 τ_p c' ∧ c.toBC = c'.toBC := by
+    rcases hu with hu | ⟨hu, hx⟩
+    · exact ⟨c, hu.symm, rfl⟩
+    · cases u' with
+      | mutBorrow =>
+          simp only [Value.dropDeadHidden, Value.mutBorrow.injEq] at hu
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hu
+          exact ⟨_, rfl, Value.toBC_dropDeadHidden _⟩
+      | shrLoan vis ℓ' a w =>
+          cases vis with
+          | false =>
+            cases a with
+            | none => exact absurd rfl (hx ℓ' w)
+            | some => simp [Value.dropDeadHidden] at hu
+          | true => cases a with | none | some => simp [Value.dropDeadHidden] at hu
+      | bot v =>
+          cases v with | none | some => simp [Value.dropDeadHidden] at hu
+      | _ => simp [Value.dropDeadHidden] at hu
+  have hout₀ : Ω.OutsideCurFrame ⟨p, Q'⟩ := by
+    unfold Env.OutsideCurFrame at hout ⊢
+    simpa using hout
+  have hnv₀ : ¬ Ω.VisiblePath ⟨p, Q'⟩ := by
+    rintro ⟨x, v, hv, hvis⟩
+    rw [hbr] at hv
+    cases hv
+    exact hnv ⟨x, r.dropDeadHidden, hgetD, hcorr.visibleAlong_iff.mp hvis⟩
+  have hfold₀ : α = none ∨ ¬ Ω.InsideFoldedHiding ⟨p, Q'⟩ α₀ := by
+    refine hfold.imp_right fun hn hi => hn ?_
+    obtain ⟨v, hv, hiv⟩ := Env.insideFoldedHiding_iff_along_lookup.mp hi
+    rw [hlr] at hv
+    cases hv
+    exact Env.insideFoldedHiding_iff_along_lookup.mpr ⟨_, hl, hcorr.insideFoldedHidingAlong hiv⟩
+  obtain ⟨h₁, h₂⟩ := h ⟨p, Q'⟩ ℓ α₀ α τ_p_0 τ_p c' (.base hlr hr') hnv₀ hout₀ hF hfr hfold₀
+  have hty : ∀ {K : BC.LftCtx}, HasType D Δ K ∅ c' τ_p → HasType D Δ K ∅ c τ_p := by
+    intro K hk
+    unfold HasType at hk ⊢
+    rwa [hcc]
+  refine ⟨fun ha => (h₁ (ha.imp_right fun hi => ?_)).imp hty
+    fun ⟨hne, hp⟩ => ⟨hne, Q', r, hlr, hcorr, hp⟩, fun ha => hty (h₂ ha)⟩
+  obtain ⟨x, v, hv, hiv⟩ := Env.insideFoldedNotHiding_iff_along.mp hi
+  rw [hgetD] at hv
+  cases hv
+  exact Env.insideFoldedNotHiding_iff_along.mpr ⟨x, r, hbr, hcorr.insideFoldedNotHidingAlong hiv⟩
+
+/-- **The release of the pending caller kill-steps** (round m40, w3; the `Env.CallerKillStepsQ`
+    twin of `Env.KillStepsOutsideP.plain_of_released`): a pending subject has a view, so its live
+    form is asked only inside a folded value not hiding its initial lifetime; when no pending
+    position is, the kill-steps are the plain ones. -/
+theorem Env.CallerKillStepsQ.plain_of_released_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Θ : BC.LftCtx} {F : Finset Lifetime} {Pd : Path → Prop} {Ω : Env}
+    (h : Env.CallerKillStepsQ D Δ Γ F Θ Pd Ω)
+    (hrel : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      Pd q → EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      ¬ Ω.InsideFoldedNotHiding q α₀) :
+    Env.CallerKillSteps D Δ Γ F Θ Ω := by
+  intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
+  obtain ⟨h₁, h₂⟩ := h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout hF hfr hfold
+  refine ⟨fun hc => (h₁ hc).resolve_right fun ⟨hne, hp⟩ => ?_, h₂⟩
+  cases α with
+  | none => exact hne rfl
+  | some a =>
+      rcases hc with hc | hc
+      · cases hc
+      · exact hrel π_b ℓ α₀ a τ_p_0 τ_p w hp hr hc
+
+/-- **The pending carry across the metadata End** (round m40, w3): the pending positions kept. -/
+theorem Env.KillStepsCarryQ.endLifetimes_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Pd : Nat → Path → Prop} (hD : D.WellFormed)
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Ξ Ω) ∅ allowDead)
+    (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') :
+    Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd Pd := by
+  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
+  intro k F _ hk
+  simp only [Env.EndLifetimes.hctx_eq_of_live (Γ' := Ξ.thaw) hend rfl]
+  refine hk.endRel_m40w3 hD (Env.EndRel.iterate_outFrames hrel k)
+    (fun _ hd => (Env.hctx_le_thaw Ξ Ω).lftDead hd) ?_
+  intro π_b ℓ α₀ α τ_p_0 τ_p w hr
+  obtain ⟨π', hr'⟩ := EnvRead.of_iterate_outFrames k hr
+  have hn := Env.noLifetimeFor_read hnone hr'
+  simp only [Value.noLifetimeFor] at hn
+  have hv := Env.wellFormed_read_at hwf hr'
+  exact ⟨hn.2.2, (hv.2.2.2.1.weak hD).toBCWF, hv.2.2.2.2⟩
+
+/-- **The pending carry across the closing drop** (round m40, w3): the pending positions follow
+    the erased hidden shared loans (`Env.DropPd_m40w3`). -/
+theorem Env.KillStepsCarryQ.dropDeadHidden_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Pd : Nat → Path → Prop} (Ω : Env) :
+    Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω.dropDeadHidden Pd
+      (fun k => Env.DropPd_m40w3 (Env.outFrames^[k] Ω) (Pd k)) := by
+  intro k F _ hk
+  simp only [Env.hctx_dropDeadHidden]
+  rw [iterate_outFrames_dropDeadHidden]
+  exact hk.dropDeadHidden_m40w3
 
 /-- **Explicit hypothesis: the End-exit pins carry the caller kill steps** (design v17,
     Revision 18: TRUE). Policy P's pins at
@@ -509,7 +664,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     intro Ω₁ hreach
     obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.postWalk_carry hreach hstart.1 hstart.2
     exact Env.hctx_congr (fun a => by rw [hh]) fun p => by rw [ha]
-  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, -, hwa, -, -, -, hkit⟩ :=
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, -, hwa, -, hnl, -, hkit⟩ :=
     Env.postPhaseWalk_kit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd'
       hc' hacyc' hhw' hf' hp' hpl' horc' hac' hvf' hgroup
       (by simpa only [Env.consAnonList_nil] using hinv.loansLanded) hP3W hΓW
@@ -553,10 +708,53 @@ theorem reorganization_endLifetimes_caller_framed_of
           cases (BC.Ctx.Le.killSet_self Γ Alpha).2 x (hX x hx) with
           | emptyDead hα_eq => cases hα_eq
           | dead hα_eq hn => cases hα_eq; exact hn hl
-    exact ((hctx.trans (hkf Φ hΦ L)).trans
+    /- round m33 (F-a1): the End run carries the landed live-viewed IFNH subjects pending
+       (`Env.KillCarryQ`); the walk's landing wrap releases them (`Env.ProgressOpen.walkStepQ_m41w3`,
+       round m40) -/
+    obtain ⟨Pd', hQ, hPd⟩ := hkf Φ hΦ L
+    have hQ' := (Env.KillCarryQ.ofCarry (Pd := fun _ _ => False) hctx).trans hQ
+    have hP : Env.KillCarry D Δ L Φ (Γ.kill Alpha) Ω_f (Γ.endLifetimes Alpha) Ω_w :=
       (Env.KillCarry.endLifetimes hD hwff hnone hmetadata fun k _ ha =>
-        hgroup.frozen_live (hL k ha))).trans
-      ((Env.KillCarry.dropDeadHidden Ω').trans (hwkc L Φ hL hP3).1)
+        hgroup.frozen_live (hL k ha)).trans
+        ((Env.KillCarry.dropDeadHidden Ω').trans (hwkc L Φ hL hP3).1)
+    /- round m40–m41 (w3): the pending carry through the metadata End and the closing drop
+       (proved), the landing invariant at the walk's start (`pendingRunLanded_m41w3`), the walk's
+       pending carry step by step with the invariant (`walkStepQ_m41w3`, along the walk as
+       `hwkc`), and the release at the walk's end from `¬ Env.LandingTrigger` -/
+    have hLI₀ := Env.ProgressOpen.residue_TODO (.pendingRunLanded_m41w3 hinv
+      (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hmetadata hPd)
+    obtain ⟨-, -, -, Pd_w, hW, hrelW⟩ := hkit
+      (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
+        Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧
+        Env.TrackedUncrossable D L Φ X ∧
+        ∃ Pd_X : Nat → Path → Prop, Env.KillStepsCarryQ D Δ L Φ (Γ.endLifetimes Alpha)
+          Ω'.dropDeadHidden (Γ.endLifetimes Alpha) X
+          (fun k => Env.DropPd_m40w3 (Env.outFrames^[k] Ω') (Pd' k)) Pd_X ∧
+          Env.PendingLandedInv_m41w3 Ω X Pd_X)
+      (fun Tr X X' hs hX => by
+        obtain ⟨hc₀, hf₀, hp₀, Pd_X, hq₀, hl₀⟩ := hX
+        obtain ⟨-, hc₁, hf₁, -⟩ := hs.carry hc₀ hf₀
+        obtain ⟨-, hp₁⟩ :=
+          Env.WalkOpen.residue_TODO (.walkKillCarry hc₀ hf₀ hs hp₀ (Γ.endLifetimes Alpha))
+        obtain ⟨Pd_Y, hq, hl⟩ := Env.ProgressOpen.residue_TODO
+          (.walkStepQ_m41w3 hc₀ hf₀ hs hp₀ (Γ.endLifetimes Alpha) hl₀)
+        exact ⟨hc₁, hf₁, hp₁, Pd_Y, hq₀.trans hq, hl⟩)
+      ⟨hstart.1, hstart.2, hP3, _, fun _ _ _ hk => hk, hLI₀⟩
+    have hQall := ((hQ'.steps.trans (Env.KillStepsCarryQ.endLifetimes_m40w3 hD hwff hnone
+      hmetadata)).trans (Env.KillStepsCarryQ.dropDeadHidden_m40w3 Ω')).trans hW
+    have hsteps : Env.KillStepsCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω_w :=
+      fun k F hF hk => (hQall k F hF (Env.CallerKillStepsQ.of_plain hk)).plain_of_released_m40w3
+        fun q ℓ α₀ a τ_p_0 τ_p w hp hr => by
+          rcases hrelW k q ℓ α₀ a τ_p_0 τ_p w hp hr with hn | ⟨P, S, α₁, hq, hslot⟩
+          · exact hn
+          · obtain ⟨p, Q⟩ := q
+            simp only at hq
+            subst hq
+            exact Env.not_ifnh_of_noLandingTrigger_m40w3 hnl
+              (BorrowCheck.LLBCA.Env.iterate_outFrames_getElem? k Ω_w p) hslot hr α₀
+    exact ⟨hsteps,
+      hQ'.reveal.trans hP.reveal, hQ'.frz.trans hP.frz,
+      Env.KillStepsCarryV.trans hQ'.stepsV hP.stepsV, hQ'.outer.trans hP.outer⟩
   /- The depth-`1` outer forms at the exit pass's entry (w3's R-PDF-OUT): the entry's, carried by
      the `outer` field of the phase's carry for the family `Γ.frozen`, which tracks nothing
      against itself (P3 is vacuous there, `Env.TrackedUncrossable.of_untracked`). -/

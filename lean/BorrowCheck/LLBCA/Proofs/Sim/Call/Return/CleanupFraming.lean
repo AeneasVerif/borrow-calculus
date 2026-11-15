@@ -30,7 +30,10 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ Φ : Nat → Finset Lifetime, (∀ k, Γ₀.frozen ⊆ Φ k) →
-        ∀ L, Env.KillCarry D Δ L Φ (Γ.kill Alpha) Ω (Γ.kill Alpha) Ω') := by
+        ∀ L, ∃ Pd' : Nat → Path → Prop,
+          Env.KillCarryQ D Δ L Φ (Γ.kill Alpha) Ω (Γ.kill Alpha) Ω' (fun _ _ => False) Pd' ∧
+          ∀ k q, Pd' k q → Env.RunLandedM33 D Δ (Env.hctx (Γ.kill Alpha) Ω)
+            (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω' k q) := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
   /- `outer_frozen` in `Γ^Ω`, as the stored form against the fixed frozen set of `Γ^Ω`
      (`Env.frozenCtx`): `Γ`'s frozen lifetimes survive the kill, the others are hidden. -/
@@ -119,7 +122,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨horcB, -, -, -⟩ := ShrEnvEnd.outerRevealedCoveredAt hinv.group
     (Env.endHardShrBorrows_shr (fun _ h => .dead rfl h) Ω) houter.stored hclosed.outerCycleFree
     (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed) hsb (hfl := hfl)
-  exact hkb.trans (Env.KillCarry.reorgEndChecked
+  obtain ⟨Pd', hq, hch⟩ := Env.KillCarry.reorgEndChecked (L := L)
     (by simpa only [hctxB] using hcheckedAt) hif hinv.group hFbatch
     (fun a ha => (hfl a ha).imp id (hhb a).mpr) hCbatch
     (by simpa only [hctxB] using horcB.congrX hhb)
@@ -138,7 +141,10 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (checked_cleanup_var_frozen hcBatch hvbatch (hK _) (by simpa only [hctxB] using hs) b hb
         hr))
     (fun s _ hs hri => hsim.phaseOuterFacts_batch hinv.group hinv s
-      (by simpa only [hctxB] using hs) hri))
+      (by simpa only [hctxB] using hs) hri)
+  refine ⟨Pd', (Env.KillCarryQ.ofCarry hkb).trans hq, fun k q hq' => ?_⟩
+  have h := hch k q hq'
+  rwa [hctxB] at h
 
 end BorrowCheck.LLBCA.Call
 

@@ -120,7 +120,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     rw [symbolicIds_lifetimes_commute, substSymbolicIds_perm_symm]
   -- policy P
   obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, hhid₀, hanc₀,
-    hvars₀, hk₀, hdo₀, hdoK₀, hdoV₀⟩ :=
+    hvars₀, hk₀, hdo₀, hdoK₀, hdoV₀, hfit₀⟩ :=
     reveal_fit_prepare_kitO hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
@@ -141,7 +141,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
   have hcc₀ : Ω₀.ClosedCycles := hinv₀.core.closedCycles
   have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hfit₀ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
     ?_, ?_, ?_, ?_⟩
   rotate_right
   · /- P3 (round 19): the normalization is an injective renaming fixing `Γ ⊇ L k`

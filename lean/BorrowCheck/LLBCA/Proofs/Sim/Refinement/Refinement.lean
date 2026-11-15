@@ -23,6 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.KitCyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinePinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuterWrap
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SpineFixedLanding
 
 @[expose] public section
 
@@ -306,10 +307,12 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvf' : Env.VarPayloadsFrozen Γ (Ω.update i v'))
     (hP : Env.OuterProtForms D Δ Γ Ω → Env.OuterProtForms D Δ Γ (Ω.update i v'))
     (hkits : Env.SimKitP3 D Γ [] (Ω.update i v') ∧ Env.SimKitPL D Γ [] (Ω.update i v'))
-    (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v')) :
+    (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v'))
+    (hfva : Env.FksViewAll D Δ Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimO hvf' h.2 (hdo := hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms))
     (hhl := .nil D _) (hp3 := hkits.1) (hpl := hkits.2) (hks := hks)
+    (hfva := by simpa only [Env.consAnonList_nil] using hfva)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
@@ -664,8 +667,7 @@ theorem DirectRefine.initial_preserves
     (fun h => h.write hwrite (.of_leaf hlf fun _ _ _ _ _ _ _ _ h => by cases h))
     (fun h => h.write hwrite hread (.of_leafNode hlf fun _ _ _ _ _ _ _ h => by cases h)
       fun _ _ => by simp [Value.AnchorsDead])
-  exact CheckBinding.simInvariant hinv hpre
-    (hks := Env.SimKitKS.update_of_backL hinv hget (fun a => by rw [hhid])
+  obtain ⟨hks, hfva⟩ := Env.SimKitKS.update_of_backL_fva_m22 hinv hget (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr _ => by
         obtain ⟨r, hr₀, hrr⟩ := hrelI.read_back hr
         obtain ⟨c, rfl, hcc⟩ := hrr.mutBorrow_back
@@ -676,7 +678,8 @@ theorem DirectRefine.initial_preserves
           exact ⟨Q_f, e, S, T, n, αs, τs, ds, ηs, ζ, φ, hQ, hs, hη⟩
         · unfold HasType at ht ⊢
           rw [hcc.toBC_eq]
-          exact ht)
+          exact ht
+  exact CheckBinding.simInvariant hinv hpre (hks := hks) (hfva := hfva)
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP
     (Env.SimInvariant.kitsCut_m16 (π := ⟨i, Pi⟩) hinv (.base hlook hread) (.base hlook hwrite rfl)
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
@@ -795,10 +798,11 @@ theorem DirectRefine.current_preserves
           | anon =>
               exact .inl (Forgettable.spine_mutBorrow (hforget rfl)
                 (fun hQ => ⟨_, _, hwfNew.read_at hQ hwf.declsWf⟩) hspine' hr)
-  have hks : Env.SimKitKS D Δ Γ [] (Ω.update i v') := by
+  obtain ⟨hks, hfva⟩ : Env.SimKitKS D Δ Γ [] (Ω.update i v') ∧
+      Env.FksViewAll D Δ Γ (Ω.update i v') := by
     have hsb := hspine.read_target
     have hspine' := CurrentViewSpine.of_write hspine hwrite
-    refine Env.SimKitKS.update_of_backL hinv hget (fun a => by rw [hhid])
+    refine Env.SimKitKS.update_of_backL_fva_m22 hinv hget (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr hnvis => ?_
     rcases Write.read_cases hwrite hr with ⟨-, hr₀⟩ | ⟨S, -, hS⟩ |
         ⟨S, hPi, hne, old, hold, hw⟩
@@ -853,7 +857,7 @@ theorem DirectRefine.current_preserves
       (.base hlook hwrite rfl)
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
       (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
-      (Env.anchors_update_iff hlook hancV)) hks
+      (Env.anchors_update_iff hlook hancV)) hks hfva
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -878,7 +882,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (hpairs : CyclicPairs D Δ (Env.hctx Γ Ω) v')
     (hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v v')
     (hinit : v'.initLfts ⊆ v.initLfts)
-    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') (hsf : Value.SpineFixed v v') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -969,11 +973,12 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   have hD : D.WellFormed := hwf.declsWf
   have hwv : v.WeakWellFormed D Δ :=
     (hwf.bindingsWf _ (List.mem_of_getElem? hget)).weak hD
-  have hks : Env.SimKitKS D Δ Γ [] (Ω.update i v') := by
+  obtain ⟨hks, hfva⟩ : Env.SimKitKS D Δ Γ [] (Ω.update i v') ∧
+      Env.FksViewAll D Δ Γ (Ω.update i v') := by
     obtain ⟨b', old, hget', hwf'v, -⟩ := id hcheck
     rw [hget] at hget'
     cases hget'
-    refine Env.SimKitKS.update_of_backL hinv hget (fun a => by rw [hhid])
+    refine Env.SimKitKS.update_of_backL_fva_m22 hinv hget (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr _ => ?_
     obtain ⟨w, hrw, -, hsubw⟩ := hrel.mb_back hD hob hwv hr
     refine .inr ⟨w, hrw, fun _ _ hv => hrel.visibleAlong hv, fun _ hin => ?_, fun _ ht => ?_⟩
@@ -992,16 +997,20 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
           simp at hη
     · unfold HasType at ht ⊢
       exact BC.Subtype.trans (BC.Subtype.mono (BC.Ctx.Le.kill_self _ _) (hsubw ∅)) ht
+  -- the landing and promise kits along the spine-fixed rewrite (round m21, `SpineFixedLanding`)
   have hkits : Env.SimKitP3 D Γ [] (Ω.update i v') ∧ Env.SimKitPL D Γ [] (Ω.update i v') := by
-    have h := Env.SimKitOpen.residue_TODO (.cyclicRepr hget hrel (fun a => by rw [hhid])
-      (Env.anchors_update_iff hlook hancV)
-      (by simpa only [Env.consAnonList_nil] using hinv.loansLanded)
-      (by simpa only [Env.consAnonList_nil] using hinv.promiseLanded))
-    exact ⟨⟨by simpa only [Env.consAnonList_nil] using h.1, .nil _ _⟩,
-      ⟨by simpa only [Env.consAnonList_nil] using h.2, .nil _ _⟩⟩
+    have hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    have hA := Env.anchors_update_iff hlook hancV
+    have hll : Env.LoansLanded D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.loansLanded
+    have hpl : Env.PromiseLandedInv D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.promiseLanded
+    exact ⟨⟨by simpa only [Env.consAnonList_nil] using hll.spineFixed_m21 hget hsf hH hA,
+        .nil _ _⟩,
+      ⟨by simpa only [Env.consAnonList_nil] using hpl.spineFixed_m21 hget hsf hH hA, .nil _ _⟩⟩
   exact CheckBinding.simInvariant hinv hpre
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP hkits
-    hks
+    hks hfva
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/
@@ -1014,10 +1023,10 @@ theorem DirectRefine.cyclic_preserves
     (hpairs : CyclicPairs D Δ (Env.hctx Γ Ω) v')
     (hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v v')
     (hinit : v'.initLfts ⊆ v.initLfts)
-    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') (hsf : Value.SpineFixed v v') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hob hinit
-    hroot
+    hroot hsf
 
 /-- Universal preservation for all four checked generators. -/
 theorem DirectRefine.preserves
@@ -1032,8 +1041,8 @@ theorem DirectRefine.preserves
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
       exact DirectRefine.current_preserves hinv hlook hspine hs hw hc hroot
-  | cyclic hlook hr hc hp hob hinit hw =>
-      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hob hinit hw
+  | cyclic hlook hr hc hp hob hinit hw hsf =>
+      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hob hinit hw hsf
 
 /-- Every finite checked refinement chain preserves the unchanged simulation
     invariant and the counted borrow-dependency acyclicity condition. -/

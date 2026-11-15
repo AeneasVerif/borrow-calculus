@@ -500,7 +500,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   refine ⟨.cyclic hlook hr hcheck hpairs' hob hinit hwrite
     (Value.cyclicSnapshot_spineFixed bases ∅ v), ?_⟩
   exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hob hinit
-    hwrite
+    hwrite (Value.cyclicSnapshot_spineFixed bases ∅ v)
 
 /-- Local source bounds and same-binding partners suffice for a checked pass.
     This form permits a fixed source table while other bindings are prepared. -/

@@ -107,6 +107,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndLandShape
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndLanding
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillFormsWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldP3
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldOwnView
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldPromise
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterLoanCover
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.MovingKitM9
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.SlotClassM11
@@ -123,6 +125,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FoldSealStart
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.GvM19
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.ForgetBlockM20
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.ForgetRouteM21
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.ForgetRouteM40
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.VarPayloadClassM42
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HideViewM27
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FoldEndableM29
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FoldSealLoanM30
@@ -181,6 +185,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDSame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDOpen
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXCore
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXPrep
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEnd
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXExpand
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXDrop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.StructAtDKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.StructAtDMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SlShiftDrop

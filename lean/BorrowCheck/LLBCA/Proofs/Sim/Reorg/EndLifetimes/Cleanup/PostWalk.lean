@@ -355,6 +355,52 @@ def Env.WalkSpineOk (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (K : Value) (P : PathE
   Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → Read K P' y → K.ForgetFreeAlong P' →
     ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden
 
+/-- Proof-only (round m30, w3): **`Env.WalkSpineOk` at the strict prefixes of the path** (the
+    crossed spine nodes; the endpoint node excluded). -/
+def Env.WalkSpineOkS_m30w3 (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (K : Value) (P : PathElems) :
+    Prop :=
+  Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → S ≠ [] → Read K P' y →
+    K.ForgetFreeAlong P' → ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden
+
+/-- Proof-only (round m30, w3): **`Env.WalkSpineOk` at the endpoint of the path** (the node the
+    leaf rewrites; owed by the VML, de-reservation and ARL leaves, not by a ⊥ leaf, whose node
+    ends below an LLBCα `⊥`). -/
+def Env.WalkSpineEnd_m30w3 (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (K : Value) (P : PathElems) :
+    Prop :=
+  Ω.curFrame.bindings.length ≤ i → ∀ y, Read K P y → K.ForgetFreeAlong P →
+    ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden
+
+/-- Proof-only (round m30, w3): **the spine condition of a walk step with leaf `lf`**: the strict
+    part always, the endpoint part unless the leaf is a `⊥`. -/
+def Env.WalkSpineOkL_m30w3 (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (K : Value) (P : PathElems)
+    (lf : Value.WrapLeaf) : Prop :=
+  Env.WalkSpineOkS_m30w3 Γ Ω i K P ∧
+    ((∀ τ, lf ≠ .bot τ) → Env.WalkSpineEnd_m30w3 Γ Ω i K P)
+
+/-- The full spine condition gives the leaf-dependent one. -/
+theorem Env.WalkSpineOk.toL_m30w3 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {K : Value}
+    {P : PathElems} (h : Env.WalkSpineOk Γ Ω i K P) (lf : Value.WrapLeaf) :
+    Env.WalkSpineOkL_m30w3 Γ Ω i K P lf :=
+  ⟨fun hge P' S y hP _ => h hge P' S y hP, fun _ hge y hy hff => h hge P [] y (by simp) hy hff⟩
+
+/-- `Env.WalkSpineOk` is its strict part and its endpoint part. -/
+theorem Env.WalkSpineOk.split_m30w3 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {K : Value}
+    {P : PathElems} (h : Env.WalkSpineOk Γ Ω i K P) :
+    Env.WalkSpineOkS_m30w3 Γ Ω i K P ∧ Env.WalkSpineEnd_m30w3 Γ Ω i K P :=
+  ⟨fun hge P' S y hP _ => h hge P' S y hP, fun hge y hy hff => h hge P [] y (by simp) hy hff⟩
+
+/-- `Env.WalkSpineOk` from its two parts. -/
+theorem Env.WalkSpineOk.of_split_m30w3 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {K : Value}
+    {P : PathElems} (hS : Env.WalkSpineOkS_m30w3 Γ Ω i K P)
+    (hE : Env.WalkSpineEnd_m30w3 Γ Ω i K P) : Env.WalkSpineOk Γ Ω i K P := by
+  intro hge P' S y hP hy hff
+  by_cases hS0 : S = []
+  · subst hS0
+    have hP' : P' = P := by simpa using hP.symm
+    rw [hP'] at hy hff
+    exact hE hge y hy hff
+  · exact hS hge P' S y hP hS0 hy hff
+
 /-- Proof-only (R-NF, `reports/bc3-atk-cnmk.md`): **the anchor at `Q` is topmost**: no
     `Value.TypeAnchor` strictly above it has a landing walk (`Value.StructAtD D true` to a ⊥)
     passing it. -/
@@ -387,7 +433,7 @@ def Env.PostWalkStepW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ)
       P ∧
     Env.WalkLeafOk Γ Ω i Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P c lf ∧
-    Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P ∧
+    Env.WalkSpineOkL_m30w3 Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P lf ∧
     Env.CrossedUnburied D Ω i root (Q ++ P) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) out ∧ Ω' = Ω.update i out
 
@@ -508,7 +554,7 @@ def Env.PostWalkStepB (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Forgettable D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) false c ∧
     CompatType D c τ_b ∧
-    (Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → Read vs[k] P' y →
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → S ≠ [] → Read vs[k] P' y →
       vs[k].ForgetFreeAlong P' → ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     Ω' = Ω.update i out
 
@@ -635,8 +681,8 @@ def Env.PostWalkStepC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] R)
       K₁ K₁' P₁ c lf ∧
     Write vs[k] R K₁' f' ∧
-    Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
-      (.field k :: (R ++ P₁)) ∧
+    Env.WalkSpineOkL_m30w3 Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.field k :: (R ++ P₁)) lf ∧
     Ω' = Ω.update i out
 
 /-- Proof-only (round m3, w3): **a chain of the walk at binding `i`**, writing the raised node
@@ -666,8 +712,8 @@ def Env.PostWalkStepCAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] R)
       u x P₁ c lf ∧
     Write vs[k] R x f' ∧
-    Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
-      (.field k :: (R ++ P₁))
+    Env.WalkSpineOkL_m30w3 Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.field k :: (R ++ P₁)) lf
 
 /-- **A chain fixes its binding and its written node** (`Env.PostWalkStepCAt`). -/
 theorem Env.PostWalkStepC.at_m3w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

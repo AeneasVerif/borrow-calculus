@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.ProtWP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fold
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHide
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldPromise
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RenameInv
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverHctx
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NotSubject
@@ -996,6 +997,7 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hυlft : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs)
     (hυinit : ∀ υ ∈ υs, ∀ a ∈ υ.initLfts, a ∈ Ω.hidden →
       a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω)
+    (hfit : Value.FieldsFitExact D T n αs τs γs υs)
     (hk : Env.SimKitB D Δ Γ Ω)
     (hdo : Env.OuterProtForms D Δ Γ Ω)
     (hdoK : Env.OuterProtKillForms D Δ Γ Ω :=
@@ -1369,10 +1371,18 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       exact (hw.anchorsContained hr (hr.anchorsContained hac) (fun _ h => h) hac b w hm').ctxLe
         (Env.hctx_le (by rw [hext]; exact BC.Ctx.Le.refl _) fun _ _ h _ =>
           .inl (hw.anchors_sub hr (List.Subperm.refl _) _ h))
-  -- the landing kits (round m17): the unchanged bindings by `of_unfold`, the unfolded one by the
-  -- residue `Env.SimKitOpen.unfoldBinding`
-  obtain ⟨hresL, hresP⟩ := Env.SimKitOpen.residue_TODO
-    (.unfoldBinding (D := D) (Γ := Γ) hr hw hinv.landed.1 hinv.landed.2)
+  -- the landing kits (round m17, m25): the unchanged bindings by `of_unfold`, the unfolded one by
+  -- the own-view lemma (`Env.unfoldBindingLanded_m25`, `Env.unfoldBindingPromiseLanded_m25`)
+  have hnn := Value.fieldsNoNoneHdr_m25 hwf.toWellFormed hr
+  have hU3 : ∀ a, a ∈ (Ω.update π.pos root').hidden → ∀ η ∈ γs, η ∉ Env.chain Ω a :=
+    fun a ha η hη => Env.SimKitOpen.residue_TODO (.ownViewChain hr hw ha hη)
+  have hresL : Env.UnfoldBindingLanded D (Ω.update π.pos root') π.pos :=
+    Env.unfoldBindingLanded_m25 hinv.landed.1 hget hmr hur hwr hfit hnn hnd hfU hA' hmemH hγnh hU3
+  have hresP : Env.UnfoldBindingPromiseLanded D (Γ.extend γs []) (Ω.update π.pos root') π.pos :=
+    Env.unfoldBindingPromiseLanded_m25 hinv.landed.2 hget
+      (Env.lt_curFrame_length_of_findVarPos hpos) hmr hur hwr hfit hnn hnd hfU hA' hmemH hγnh hU3
+      (fun _ _ _ _ _ _ _ _ _ _ _ _ hst hrd hexp =>
+        (Env.SimKitOpen.residue_TODO (.ownViewExposed hst hrd hexp)).elim)
   have hll' : Env.LoansLanded D (Γ.extend γs []) (Ω.update π.pos root') :=
     hinv.landed.1.of_unfold hget (Env.lt_curFrame_length_of_findVarPos hpos) hnd hfU hA' hmemH
       hresL
@@ -1409,9 +1419,10 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (hw : EnvWrite Ω π (.adt T n true none τs υs [] none false) Ω')
     (hυlft : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs)
     (hυinit : ∀ υ ∈ υs, ∀ a ∈ υ.initLfts, a ∈ Ω.hidden →
-      a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω) :
+      a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω)
+    (hfit : Value.FieldsFitExact D T n αs τs γs υs) :
     Env.SimInvariant D Δ (Γ.extend γs []) [] Ω' :=
-  unfold_plain_sim_fit (hinv.toFit π γs) hp hm hu hn hw hυlft hυinit hinv.kitB
+  unfold_plain_sim_fit (hinv.toFit π γs) hp hm hu hn hw hυlft hυinit hfit hinv.kitB
     (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
     (by simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms)
     (by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt)

@@ -2156,8 +2156,7 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
   /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
      `Env.FoldedSubjectsAvoid_m20` and the avoidance of `H` by the initial lifetimes BC sees in the
      current frame (Reorg-Fold's `Env.initLfts_avoid`, whose dead-visible-pinned premise the BC
-     forget step does not provide here). At the `Invariant.lean` merge,
-     `Env.SimKitOpen.forgetMutBorrow` narrows to these two facts. -/
+     forget step does not provide here): the residues of `Env.SimKitOpen.forgetMutBorrow`. -/
   have hkitsOf : Env.FoldedSubjectsAvoid_m20 γss.flatten Ω →
       (∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
         ∀ a ∈ w.initLfts, a ∉ γss.flatten) →
@@ -2212,15 +2211,16 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [hΩ']
     exact ⟨⟨by simpa only [Env.consAnonList_nil] using hP3, .nil _ _⟩,
       ⟨by simpa only [Env.consAnonList_nil] using hPL, .nil _ _⟩⟩
-  -- the landing and promise kits: the residue `Env.SimKitOpen.forgetMutBorrow` (round m17)
+  -- the landing and promise kits from the residues `Env.SimKitOpen.forgetMutBorrow` (round m22)
   obtain ⟨hp3F, hplF⟩ : Env.SimKitP3 D (Γ.kill γss.flatten.toFinset) [] Ω' ∧
       Env.SimKitPL D (Γ.kill γss.flatten.toFinset) [] Ω' := by
-    rw [← hh.base_kill, hH]
-    exact Env.SimKitOpen.residue_TODO (.forgetMutBorrow hinv hpl hlenPi' hlenγ' hlenv' hlenu'
-      hlenu'' h0' hsteps' hne' (hfl ▸ hnd) (by rw [← hH]; exact h₀.live)
+    have hres := Env.SimKitOpen.residue_TODO (.forgetMutBorrow hinv hpl hlenPi' hlenγ' hlenv'
+      hlenu' hlenu'' h0' hsteps' hne' (hfl ▸ hnd) (by rw [← hH]; exact h₀.live)
       (by rw [← hH]; exact h₀.notFrozen) (by rw [← hH]; exact hβ)
       (by rw [← hH]; exact h₀.unconstrained) hwN
       (fun x w hm a ha h => hviews x w hm a ha (hfl ▸ h)))
+    rw [hfl] at hres
+    exact hkitsOf hres.1 hres.2
   have hinv' : Env.SimInvariant D Δ (Γ.kill γss.flatten.toFinset) [] Ω' :=
     hpre.toSimB hvf' hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter hdfo'⟩
       (hhl := hp3F.heldLoansLanded) (hp3 := hp3F) (hpl := hplF) (hks := ⟨hopk, hpk⟩)

@@ -1156,8 +1156,7 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
         · exact .inl (Env.form_fold_transfer hh hmemH hanch h)
         · exact .inr (hfzK h)
   /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
-     `Env.FoldedSubjectsAvoid_m20` alone. At the `Invariant.lean` merge, `Env.SimKitOpen.foldHide`
-     narrows to that residue and the `obtain` below becomes `hkitsOf (residue_TODO …)`. -/
+     `Env.FoldedSubjectsAvoid_m20` alone (the residue `Env.SimKitOpen.foldHide`, round m22). -/
   have hkitsOf : Env.FoldedSubjectsAvoid_m20 γs Ω →
       Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
         Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := fun hres => by
@@ -1183,12 +1182,11 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
         hll₀.fold_m20 hget hmr hur hwr hmemH hC hfr' hinitAll hres, .nil _ _⟩,
       ⟨by simpa only [Env.consAnonList_nil] using
         hpl₀.fold_m20 hll₀ hget hmr hur hwr hmemH hC hfr' hKΓ₀ hinitAll hviewsAll hres, .nil _ _⟩⟩
-  -- the landing and promise kits: the residue `Env.SimKitOpen.foldHide` (round m17)
+  -- the landing and promise kits from the residue `Env.SimKitOpen.foldHide` (round m22)
   obtain ⟨hp3, hplK⟩ : Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
-      Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := by
-    rw [← hh.base_kill]
-    exact Env.SimKitOpen.residue_TODO (.foldHide hinv hp hfold h₀.live h₀.notFrozen
-      h₀.unconstrained hw hviews)
+      Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') :=
+    hkitsOf (Env.SimKitOpen.residue_TODO (.foldHide hinv hp hfold h₀.live h₀.notFrozen
+      h₀.unconstrained hw hviews))
   /- the kill-step kit (round m17): the fold writes in the current frame, so an outer subject of
      the target is one of the source at the same path; an old hidden initial lifetime keeps its
      gates (the anchors are kept), a newly hidden one (in `γ⃗`) takes FKS's outer clause -/
