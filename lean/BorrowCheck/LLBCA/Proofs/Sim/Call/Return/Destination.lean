@@ -260,7 +260,7 @@ theorem store_held_result
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 hpre.toSimB hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩
                   (hks := hks)
-                  (hp3 := ⟨Env.LoansLanded.store_tuD hinv.loansLanded hinv.heldLoansLanded hlook
+                  (hhl := .nil D _) (hp3 := ⟨Env.LoansLanded.store_tuD hinv.loansLanded hinv.heldLoansLanded hlook
                       hread.toRead hwrite_new (Env.lt_curFrame_length_of_findVarPos hfind)
                       hhidSwap hAswap, .nil D _⟩)
                   (hpl := ⟨Env.PromiseLandedInv.store_pk hinv.promiseLanded

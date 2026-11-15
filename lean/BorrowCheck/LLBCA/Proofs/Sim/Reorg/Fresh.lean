@@ -3270,7 +3270,8 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ (Γ.addLive α) [] Ω :=
   Env.SimInvariant.PreFlip.toSimB (hvf := h.varFrozen.mono fun _ hx => hx) (hk := hkit)
-    (hkh := hkh) (hp3 := ⟨h.loansLanded, h.heldLoansLanded⟩)
+    (hkh := hkh) (hhl := h.heldLoansLanded)
+    (hp3 := ⟨h.loansLanded, h.heldLoansLanded⟩)
     (hpl := ⟨hpl.promiseLanded, h.heldPromiseLanded⟩) (hks := hks)
     ⟨⟨Env.WellFormedAndLive.addLive hfresh hαX h.core.wellFormedAndLive,
     Env.AnonDroppable.addLive hfresh hαX h.core.wellFormedAndLive

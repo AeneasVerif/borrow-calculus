@@ -202,6 +202,11 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         simp only [hb.hidden_eq]) hb.hctx_eq) (BindingsResKept.update hget hresk) {i} hrest hder
     (.of_curFrame (Env.curFrame_bindings_length_update Ω i out)
       fun j hj => (Finset.mem_singleton.mp hj) ▸ hi) hdo
+    (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i out)
+      (fun j hj => hrest j fun hm => by
+        rw [Finset.mem_singleton.mp hm] at hj
+        omega)
+      (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq]))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -419,7 +424,8 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.SimKitKS.of_outer_tuD (held := []) hinv.kitKS_tuD
         (Env.outer_consAnon_update_nil_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm hAm
     refine Env.SimInvariant.PreFlip.toSimB (hvf := hvf) (hk := hkT)
-      (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩) (hp3 := hp3)
+      (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
+      (hhl := hp3.heldLoansLanded) (hp3 := hp3)
       (hks := hks)
       (hpl := Env.SimKitPL.moveOut_pk hinv.promiseLanded
         (by simpa only [Env.consAnonList_nil] using hbr) hHm hAm)

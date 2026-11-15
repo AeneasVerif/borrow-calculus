@@ -41,6 +41,7 @@ public import BorrowCheck.BC.Proofs.ForgetInversion
 public import BorrowCheck.BC.Proofs.EndSource
 public import BorrowCheck.BC.Proofs.BotRegion
 public import BorrowCheck.BC.Proofs.StructPathInv
+public import BorrowCheck.BC.Proofs.StructPathInvL
 public import BorrowCheck.BC.Proofs.SubtypeInvNodes
 public import BorrowCheck.BC.Proofs.ForgetDescend
 public import BorrowCheck.BC.Proofs.DeadRightAlongF

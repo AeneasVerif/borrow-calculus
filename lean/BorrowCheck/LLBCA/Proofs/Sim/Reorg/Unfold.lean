@@ -256,7 +256,9 @@ def Env.FrozenKillStepsV2Fit (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
 /-- **`sim_inv` between the fit and the unfold** (`reports/bc3-hcs-design-v17.md` R25.2): the
     FKS-free part of `sim_inv` (`Env.SimInvariantCore`), `hidden_pinned` (both conjuncts), and
     `frozen_kill_steps` (v1, v2) outside the fit-exempt positions of the folded value at `π`
-    hiding `γ⃗` (`Env.FitExempt`). Proof-side. -/
+    hiding `γ⃗` (`Env.FitExempt`). Round m17: with `loans_landed` and `promise_landed` (`landed`),
+    which the unfold transports (`Env.LoansLanded.of_unfold`, `Env.PromiseLandedInv.of_unfold`).
+    Proof-side. -/
 structure Env.SimInvariantFit (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (π : Path) (γs : List Lifetime) : Prop where
   core : Env.SimInvariantCore D Δ Γ Ω
@@ -265,6 +267,7 @@ structure Env.SimInvariantFit (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
   fks1 : Env.FrozenKillStepsV1Fit D Δ Γ Ω π γs
   fks2 : Env.FrozenKillStepsV2Fit D Δ Γ Ω π γs
   fksOuter : Env.FksOuter D Δ Γ Ω
+  landed : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω
 
 /-- `sim_inv` gives its fit form at any position. -/
 theorem Env.SimInvariant.toFit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -275,7 +278,8 @@ theorem Env.SimInvariant.toFit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨hinv.toCore, hcons ▸ hinv.hiddenPinned, hcons ▸ hinv.hiddenPinned2,
     fun π_b ℓ α₀ α τ_p_0 τ_p w _ hp => (hcons ▸ hinv.frozenKillSteps.1 :
       Env.FrozenKillStepsV1 D Δ Γ Ω) π_b ℓ α₀ α τ_p_0 τ_p w hp,
-    fun π_b ℓ α₀ α τ_p_0 τ_p w _ hp => h2.1.1 π_b ℓ α₀ α τ_p_0 τ_p w hp, h2.outer⟩
+    fun π_b ℓ α₀ α τ_p_0 τ_p w _ hp => h2.1.1 π_b ℓ α₀ α τ_p_0 τ_p w hp, h2.outer,
+    hcons ▸ hinv.loansLanded, hcons ▸ hinv.promiseLanded⟩
 
 /-- **`frozen_kill_steps` after the plain unfold**, in `Γ ∪ {γ⃗, ∅}`: the reveal only makes
     positions visible and lifetimes unhidden, so every borrow subject after it was subject
@@ -870,6 +874,107 @@ private theorem unfold_header_persist {D : BC.DeclCtx} {Ω Ω' : Env} {π : Path
           | var | deref | loan | cycle | bot | ifThenElse =>
               simp [Value.upToFoldedChildAt] at hce
 
+/-- **`loans_landed` across the plain unfold** of a current-frame binding `i` into `Γ ∪ {γ⃗, ∅}`:
+    every other binding is unchanged and keeps its landing (a hiding-chain witness survives: the
+    lifetimes it uses are hidden by folds of that binding, which `γ⃗`, hidden only by `K`, are not);
+    the unfolded binding is the residue `Env.UnfoldBindingLanded`. -/
+theorem Env.LoansLanded.of_unfold {D : BC.DeclCtx} {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
+    {i : Nat} {b : BC.Binder} {root root' : Value} (h : Env.LoansLanded D Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root)) (hi : i < Ω.curFrame.bindings.length)
+    (hnd : Ω.hidden.Nodup) (hfU : (γs, none) ∈ Ω.folds)
+    (hA : ∀ p, p ∈ (Ω.update i root').anchors ↔ p ∈ Ω.anchors)
+    (hmemH : ∀ a, a ∈ Ω.hidden ↔ a ∈ (Ω.update i root').hidden ∨ a ∈ γs)
+    (hres : Env.UnfoldBindingLanded D (Ω.update i root') i) :
+    Env.LoansLanded D (Γ.extend γs []) (Ω.update i root') := by
+  have hbind := Env.bindings_update Ω i root' hget
+  have hcur := Env.curFrame_bindings_length_update Ω i root'
+  have hfz : (Γ.extend γs []).frozen = Γ.frozen := BC.LftCtx.extend_nil_frozen _ _
+  intro j x r P α₀ hb hl hc
+  by_cases hji : j = i
+  · subst hji
+    refine hres x r P α₀ hb hl ?_
+    rcases hc with hc | ⟨hj, -⟩
+    · exact hc
+    · omega
+  · have hb₀ : Ω.bindings[j]? = some (.named x, r) := by
+      rwa [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    have hc₀ : α₀ ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ α₀ ∉ Γ.frozen) := by
+      rcases hc with hc | ⟨hj, hf⟩
+      · exact .inl ((hmemH α₀).mpr (.inl hc))
+      · exact .inr ⟨hcur ▸ hj, hfz ▸ hf⟩
+    have hl' : (Ω.update i root').lookup j = some r := by simp [Env.lookup, hb]
+    rcases h j x r P α₀ hb₀ hl hc₀ with
+      hL | hL | hL | ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩
+    · exact .inl hL
+    · exact .inr (.inl hL)
+    · exact .inr (.inr (.inl hL))
+    · refine .inr (.inr (.inr ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ?_⟩))
+      rcases hη with hη | ⟨η, hm, hch⟩
+      · exact .inl hη
+      · refine .inr ⟨η, hm, ?_⟩
+        have hηH : η ∈ (Ω.update i root').hidden :=
+          EnvRead.hidden_subset (π := ⟨j, Q⟩) (.base hl' hrQ) η (by simp [Value.hidden, hm])
+        exact Env.chain_of_hidden (fun p hp => (hA p).mpr hp)
+          (fun y z hyz hz => ((hmemH z).mp hz).resolve_right fun hγ =>
+            Env.not_anchor_target_of_fold_none hnd hfU hγ y hyz) hch hηH
+
+
+/-- **`promise_landed` across the plain unfold** of a current-frame binding `i` into
+    `Γ ∪ {γ⃗, ∅}`: every other binding is unchanged and keeps its promises (a revealed lifetime was
+    hidden by `K`; a hiding-chain witness survives as in `Env.LoansLanded.of_unfold`); the unfolded
+    binding is the residue `Env.UnfoldBindingPromiseLanded`. -/
+theorem Env.PromiseLandedInv.of_unfold {D : BC.DeclCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root root' : Value} (h : Env.PromiseLandedInv D Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root))
+    (hnd : Ω.hidden.Nodup) (hfU : (γs, none) ∈ Ω.folds)
+    (hA : ∀ p, p ∈ (Ω.update i root').anchors ↔ p ∈ Ω.anchors)
+    (hmemH : ∀ a, a ∈ Ω.hidden ↔ a ∈ (Ω.update i root').hidden ∨ a ∈ γs)
+    (hres : Env.UnfoldBindingPromiseLanded D (Γ.extend γs []) (Ω.update i root') i) :
+    Env.PromiseLandedInv D (Γ.extend γs []) (Ω.update i root') := by
+  have hbind := Env.bindings_update Ω i root' hget
+  have hcur := Env.curFrame_bindings_length_update Ω i root'
+  have hfz : (Γ.extend γs []).frozen = Γ.frozen := BC.LftCtx.extend_nil_frozen _ _
+  have hH : ∀ a, a ∈ (Ω.update i root').hidden → a ∈ Ω.hidden :=
+    fun a ha => (hmemH a).mpr (.inl ha)
+  have hlive : ∀ a, a ∈ (Γ.extend γs []).live → a ∈ Γ.live ∨ a ∈ Ω.hidden := fun a ha =>
+    ((BC.LftCtx.extend_nil_live Γ γs a).mp ha).imp id fun hγ => (hmemH a).mpr (.inr hγ)
+  intro j x r S ℓ α₀ α τ_p_0 τ_p w X a hb hr hsub hexp hl hc
+  by_cases hji : j = i
+  · subst hji
+    exact hres x r S ℓ α₀ α τ_p_0 τ_p w X a hb hr hsub hexp hl hc
+  have hb₀ : Ω.bindings[j]? = some (.named x, r) := by
+    rwa [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+  have hsub₀ : Env.PromiseSubject Γ Ω j α₀ α := by
+    rcases hsub with (hh | ⟨c, hc, hch⟩) | ⟨hj, (⟨hl0, hf⟩ | ⟨c, hc, hlc, hf⟩)⟩
+    · exact .inl (.inl (hH _ hh))
+    · exact .inl (.inr ⟨c, hc, hH _ hch⟩)
+    · rcases hlive _ hl0 with hl0 | hh
+      · exact .inr ⟨hcur ▸ hj, .inl ⟨hl0, hfz ▸ hf⟩⟩
+      · exact .inl (.inl hh)
+    · rcases hlive _ hlc with hlc | hh
+      · exact .inr ⟨hcur ▸ hj, .inr ⟨c, hc, hlc, hfz ▸ hf⟩⟩
+      · exact .inl (.inr ⟨c, hc, hh⟩)
+  have hc₀ : a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ.frozen) := by
+    rcases hc with hc | ⟨hj, hf⟩
+    · exact .inl (hH _ hc)
+    · exact .inr ⟨hcur ▸ hj, hfz ▸ hf⟩
+  have hl' : (Ω.update i root').lookup j = some r := by simp [Env.lookup, hb]
+  rcases h j x r S ℓ α₀ α τ_p_0 τ_p w X a hb₀ hr hsub₀ hexp hl hc₀ with
+    hL | hL | hL | hL | ⟨Q, e, S', T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩
+  · exact .inl hL
+  · exact .inr (.inl hL)
+  · exact .inr (.inr (.inl hL))
+  · exact .inr (.inr (.inr (.inl hL)))
+  · refine .inr (.inr (.inr (.inr ⟨Q, e, S', T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ?_⟩)))
+    rcases hη with hη | ⟨η, hm, hch⟩
+    · exact .inl hη
+    · refine .inr ⟨η, hm, ?_⟩
+      have hηH : η ∈ (Ω.update i root').hidden :=
+        EnvRead.hidden_subset (π := ⟨j, Q⟩) (.base hl' hrQ) η (by simp [Value.hidden, hm])
+      exact Env.chain_of_hidden (fun p hp => (hA p).mpr hp)
+        (fun y z hyz hz => ((hmemH z).mp hz).resolve_right fun hγ =>
+          Env.not_anchor_target_of_fold_none hnd hfU hγ y hyz) hch hηH
+
 /-- **LLBCα Reorg-Unfold with identity renaming keeps `sim_inv`** in `Γ ∪ {γ⃗, ∅}`, at a
     mutable unfolded path of a folded value hiding `γ⃗` (the normalized form of the reveal,
     `reveal_normalize`, `unfold_step`), given the facts that the reveal needs about the fields:
@@ -1264,7 +1369,18 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       exact (hw.anchorsContained hr (hr.anchorsContained hac) (fun _ h => h) hac b w hm').ctxLe
         (Env.hctx_le (by rw [hext]; exact BC.Ctx.Le.refl _) fun _ _ h _ =>
           .inl (hw.anchors_sub hr (List.Subperm.refl _) _ h))
-  exact Env.SimInvariant.PreFlip.toSimB (hhl := .nil D _) (hvf := by
+  -- the landing kits (round m17): the unchanged bindings by `of_unfold`, the unfolded one by the
+  -- residue `Env.SimKitOpen.unfoldBinding`
+  obtain ⟨hresL, hresP⟩ := Env.SimKitOpen.residue_TODO
+    (.unfoldBinding (D := D) (Γ := Γ) hr hw hinv.landed.1 hinv.landed.2)
+  have hll' : Env.LoansLanded D (Γ.extend γs []) (Ω.update π.pos root') :=
+    hinv.landed.1.of_unfold hget (Env.lt_curFrame_length_of_findVarPos hpos) hnd hfU hA' hmemH
+      hresL
+  have hpl' : Env.PromiseLandedInv D (Γ.extend γs []) (Ω.update π.pos root') :=
+    hinv.landed.2.of_unfold hget hnd hfU hA' hmemH hresP
+  exact Env.SimInvariant.PreFlip.toSimB (hhl := .nil D _)
+    (hp3 := ⟨by rw [hcons']; exact hll', .nil D _⟩)
+    (hpl := ⟨by rw [hcons']; exact hpl', .nil D _⟩) (hvf := by
     rw [hcons']
     refine (hvf.write hw hmr.var_not_mem fun w hw' => hvf.read hr w ?_).mono hfrγ
     simpa [Call.varPayloads] using hw') (hk := hk')

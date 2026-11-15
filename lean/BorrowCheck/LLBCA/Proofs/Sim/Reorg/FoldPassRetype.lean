@@ -439,6 +439,7 @@ theorem fold_pass_raise_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
       (fun _ _ _ _ _ he => by cases he), (fun _ _ he => by cases he),
       (by simp [Value.openMbCount]), ⟨id, id⟩,
       (fun y hy => by simpa [Value.resFalseLoans] using hy), Value.walkTree_raiseShr ℓ α β xc,
+      Value.shrLoanLeafLand_m14,
       fun h => absurd h (Nat.not_le.mpr hcur), hre, rfl⟩
     simp only [if_true]
     exact hwfx.retarget (BC.AlphaRetarget.same.insert_le hle) hHLx

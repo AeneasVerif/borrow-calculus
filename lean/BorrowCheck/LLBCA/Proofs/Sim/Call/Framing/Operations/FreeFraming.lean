@@ -336,7 +336,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         exact (Env.hctx_live_mem_iff Γ Ω η).mp hη)
       hcompat_v
       (hinv₀.overwritable_box_payload_hctx hpl hforget_v) hwl rfl rfl,
-    Env.SimInvariant.PreFlip.toSimB (hvf := hvf) (hk := hkT) (hkh := hkhT) (hp3 := hp3) (hks := hks)
+    Env.SimInvariant.PreFlip.toSimB (hvf := hvf) (hk := hkT) (hkh := hkhT) (hhl := hp3.heldLoansLanded) (hp3 := hp3)
+      (hks := hks)
       (hpl := hplK) ⟨⟨hwfT,
       (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),

@@ -37,6 +37,79 @@ field is a premise of the step. Every mutable borrow of `N` stops counting in th
 
 namespace BorrowCheck.LLBCA
 
+/-- **The scope of WRAP-V-F's new virtual loan** (round m14): a `ρ` among the hidden lifetimes
+    `ηs` of the folded value `K` read at `Q` hides the new `VML(ρ, …)` written inside `K`'s field;
+    otherwise the residue `Env.FoldPassOpen.vmlScope` (TRUE-argued; UNKNOWN as mechanizable). -/
+theorem Env.foldWrapV_scope_m14 {Ω : Env} {root : Value} {Q P : PathElems} {T : String}
+    {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {ρ : Lifetime}
+    (hrK : Read root Q (.adt T n false αs τs vs ηs ζ φ)) :
+    ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ := by
+  by_cases hη : ρ ∈ ηs
+  · exact fun _ => ⟨Q, .field k, P, T, n, αs, τs, vs, ηs, ζ, φ, rfl, hrK, .inl hη⟩
+  · exact Env.FoldPassOpen.residue_TODO (.vmlScope (Ω := Ω) (P := P) (k := k) hrK hη)
+
+/-- **The scope of WRAP-V-F's new virtual loan, at a fold reached structurally** (round m14): when
+    `K` lies at a structural path `Q` of a named binding and `ρ` is the region of a `mut_loan` of
+    `K`'s field type, a hidden `ρ` is one of `K`'s own hidden lifetimes `ηs`. The field type's
+    lifetimes are `K`'s header lifetimes or `ηs` (`BC.TypeDecl.fieldTypesExists_allLive`, in a
+    context without the other hidden lifetimes), and `K`'s header is part of the binding's BC view,
+    which has no hidden lifetime (`hidden_wf`). -/
+theorem Env.foldWrapV_scope_struct_m14 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+    {x : String} {root : Value} {Q P : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {ρ : Lifetime}
+    {τ_N : BC.Ty} {T_d : BC.TypeDecl}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQs : root.StructAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hτk : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+      (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N)) :
+    ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ := by
+  intro hρH
+  by_cases hη : ρ ∈ ηs
+  · exact ⟨Q, .field k, P, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK, .inl hη⟩
+  exfalso
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  set Γh := Env.hctx Γ Ω
+  let Γ' : BC.LftCtx := ⟨Γh.live \ (Ω.hidden.toFinset \ ηs.toFinset), ∅, ∅, by simp, by simp⟩
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQs.foldedSpine
+  have halK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).AllValidLifetimes Γh :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrK
+  have hKv := toBC_allLive (hwfK.weak hD) halK rfl
+  have hsub : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).toBC.lifetimes ⊆
+      root.toBC.lifetimes := BC.Ty.StructAt.lifetimes_subset (Read.structAt_toBC hrK hQs)
+  have hdis := hhw.2.2.1 x root hmem
+  have hKv' : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).toBC.ValidLifetimes Γ' :=
+    hKv.mono_on fun a ha hal => by
+      simp only [Γ', Finset.mem_sdiff, List.mem_toFinset, not_and, not_not]
+      refine ⟨hal, fun hh => absurd (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, hsub ha⟩)
+        (by rw [hdis]; simp)⟩
+  simp only [Value.toBC] at hKv'
+  obtain ⟨hαs', hτs'⟩ := BC.Ty.ValidLifetimes_adt.mp hKv'
+  have hηs : ∀ γ ∈ ηs.map some, BC.LftValid Γ' γ := by
+    intro γ hγ
+    obtain ⟨η, hη', rfl⟩ := List.mem_map.mp hγ
+    refine .inr ?_
+    simp only [Γ', BC.LftLiveOpt, Finset.mem_sdiff, List.mem_toFinset, not_and, not_not]
+    exact ⟨(Env.hctx_live_mem_iff _ Ω η).mpr
+      (.inr ((EnvRead.base (π := ⟨i, Q⟩) hl hrK).hidden_subset η (by simp [Value.hidden, hη']))),
+      fun _ => hη'⟩
+  have hτf := BC.TypeDecl.fieldTypesExists_allLive (Γ := Γ')
+    (fun α hα => BC.LftValidV_ofOpt.mp (hαs' _ (by
+      exact List.mem_flatMap.mpr ⟨α, hα, List.mem_singleton_self _⟩))) hτs' n hηs
+    (List.getElem_mem hk')
+  have hρv := (BC.Ty.ValidLifetimes_mutLoan.mp (hτk.allValid_wvs hτf)).1
+  have hρv' := BC.LftValidV_ofOpt.mp hρv
+  rcases hρv' with h | h
+  · cases h
+  · simp only [Γ', BC.LftLiveOpt, BC.LftLive, Finset.mem_sdiff, List.mem_toFinset, not_and,
+      not_not] at h
+    exact hη (h.2 hρH)
+
 /-- Proof-only: **WRAP-V-F** (`reports/bc3-inv-form.md` §2.3). In the named binding `i`, inside
     the field `k` of the folded value `K` read at `Q`, the node `N` at the loan spine `P` of the
     field (round 32: a structural path, or one through fake mutable / shared loans, as
@@ -45,7 +118,12 @@ namespace BorrowCheck.LLBCA
     `kill(Γ^Ω, ρ) ⊢ toBC N ≤ τ_N`, `N`'s forgettability, `τ_N` well formed and valid) and the new
     field's re-check against `K`'s field type in `kill(Γ^Ω, ζ)`; `N` holds a mutable borrow
     satisfies the side condition `Mb` (round 43). Round 29: in the current frame only (the
-    outer-frame twin needs a `FoldPassCrossOn` field, `reports/bc3-inv-form.md` §2.3). -/
+    outer-frame twin needs a `FoldPassCrossOn` field, `reports/bc3-inv-form.md` §2.3). Round m14:
+    the step records the scope of the new `VML(ρ, …)`, a hard landing subject of `ρ`: a hidden `ρ`
+    is hidden by a fold enclosing it (`Value.InsideFoldedHidingChainAlong`), which lands it
+    (`loans_landed`, `fold_pass_wrapV`); the producers supply it by
+    `Env.foldWrapV_scope_struct_m14` (`K` reached structurally, `ρ` a region of its field type)
+    or `Env.foldWrapV_scope_m14` (`ρ ∈ ηs`, else the residue `Env.FoldPassOpen.vmlScope`). -/
 def Env.FoldWrapVStepM (Mb : Value → Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -71,6 +149,7 @@ def Env.FoldWrapVStepM (Mb : Value → Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (�
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    (ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ) ∧
     Mb N ∧ Ω' = Ω.update i out
 
 /-- Proof-only: `N` holds a mutable borrow counted by the fold pass's measure (not below a `⊥` or
@@ -93,9 +172,9 @@ def Env.FoldWrapVStep₀ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
 theorem Env.FoldWrapVStep.to₀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.FoldWrapVStep D Δ Γ Ω Ω') : Env.FoldWrapVStep₀ D Δ Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, h₁, h₂,
-    h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, -, h₁₇⟩ := h
+    h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, hsc, -, h₁₇⟩ := h
   exact ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, h₁, h₂, h₃,
-    h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, trivial, h₁₇⟩
+    h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, hsc, trivial, h₁₇⟩
 
 /-- **WRAP-V-F is a `Reorg-Subtype`** keeping the structural invariants and the BC view (as
     `Env.WrapStepAtDepthF.reorg`, with the leaf Subtype-VirtualMutableLoan-Right instead of
@@ -109,7 +188,7 @@ theorem Env.FoldWrapVStepM.reorg {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : Ty
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, -, hget,
-    hQ, hrK, hwK, hwfK, hP, hrN, hwP, hnwf, hρ, hkill, hforg, hτN, hτNal, hre, -, rfl⟩ := h
+    hQ, hrK, hwK, hwfK, hP, hrN, hwP, hnwf, hρ, hkill, hforg, hτN, hτNal, hre, -, -, rfl⟩ := h
   set Γh := Env.hctx Γ Ω
   have halN : N.AllValidLifetimes Γh :=
     (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) (by simp [Env.lookup, hget])
@@ -159,7 +238,7 @@ theorem Env.FoldWrapVStepM.p3D {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : TyVa
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
     {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
   obtain ⟨i, -, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := h
+    -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := h
   exact hP3.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
     (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc])
 
@@ -289,9 +368,14 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
         (Value.virtualMutLoan ρ ρ N τ_N []).toBC (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N) :=
       .refl (by simp [Value.toBC, latestFuture])
     exact (hrepc _ _ hrep hleaf').toSubtype
+  -- the new virtual loan's scope (`Env.foldWrapV_scope_struct_m14`; else the residue)
+  have hsc : ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ := by
+    by_cases hQs : root.StructAlong Q
+    · exact Env.foldWrapV_scope_struct_m14 hwf hhw hget hQs hrK hT hk' hτk
+    · exact Env.foldWrapV_scope_m14 hrK
   exact .inl ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N,
     hcur, hget, hQ, hrK, hwK, hwfK, Value.StructAlong.loanSpine P hP, hrN, hwP, hnwf, hρ, hkill,
-    hforg, hτNwf, hτNal, hre, hmb, rfl⟩
+    hforg, hτNwf, hτNal, hre, hsc, hmb, rfl⟩
 
 /-- The node judgement of a forgettable structural head typed at `mut_loan ρ τ_N` inverts to
     the killed typing (RightForget, or MutableLoan-Right and kill-monotonicity). -/
@@ -406,7 +490,8 @@ theorem _root_.BorrowCheck.BC.SubtypeTF.selfRecheck_fwv {D : BC.DeclCtx} {Δ : B
     any index (`hfN`, inert at `inside = true`). The field typing's information
     (`kill(Γ^Ω, ρ) ⊢ toBC N ≤ τ'` at the node judgement ending the descent of the field typing)
     lives in the new field's re-check, given by the caller (`hreb`). Round 43: for any side
-    condition `Mb` met by `N`. -/
+    condition `Mb` met by `N`. Round m14: the new loan's scope `hsc`, by default
+    `Env.foldWrapV_scope_m14` (`ρ` relates to the field type only through `hreb` here). -/
 theorem Env.FoldWrapVStepM.of_selfTyped {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
@@ -424,7 +509,9 @@ theorem Env.FoldWrapVStepM.of_selfTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
         Write vs[k] P (.virtualMutLoan ρ ρ N N.toBC []) f' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
-    (hmb : Mb N) :
+    (hmb : Mb N)
+    (hsc : ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ :=
+      Env.foldWrapV_scope_m14 hrK) :
     ∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -458,7 +545,7 @@ theorem Env.FoldWrapVStepM.of_selfTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
     (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
   exact ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, N.toBC,
     hcur, hget, hQ, hrK, hwK, hwfK, hP, hrN, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal,
-    fun T_d hT hk' => hreb T_d hT hk' f' hwP, hmb, rfl⟩
+    fun T_d hT hk' => hreb T_d hT hk' f' hwP, hsc, hmb, rfl⟩
 
 /-- **WRAP-V-F, self-typed** (the fold-pass step): `Env.FoldWrapVStepM.of_selfTyped`. -/
 theorem Env.FoldWrapVStep.of_selfTyped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -520,8 +607,8 @@ theorem fold_pass_wrapV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A 
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hanc⟩ :=
     h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hcur, hget,
-    hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR, hvR⟩,
-    rfl⟩ := h
+    hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, hsc, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR,
+    hvR⟩, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hout : (Ω.update i out).outFrames = Ω.outFrames := Env.outFrames_update_of_lt Ω i out hcur
   have hrAll : Read root (Q ++ .field k :: P) N :=
@@ -544,6 +631,26 @@ theorem fold_pass_wrapV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A 
         rw [Env.curFrame_bindings_length_update, hpi]
         omega))
       (fun hi => absurd hi (by omega))
+      (hllf := fun _ => by
+        simpa [Env.consAnonList] using Env.LoansLanded.update_top_m14
+          (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (fun a hx hc => by
+            have ha : a = ρ := by
+              rcases Value.LandSubjectAt.nil_cases hx with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+                  ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+              · cases h
+              · cases h
+                rfl
+              · cases h
+              · simp [Value.SoftNode] at h
+            subst ha
+            have hhid : a ∈ Ω.hidden := hc.resolve_right fun hj => by have := hj.1; omega
+            exact .inr (.inr (.inr ((hsc hhid).write_at_m14 hwAll))))
+          (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.virtualMutLoan ρ ρ N τ_N []) (Ω.update i out) :=
     .base hl hwAll rfl
   have hdvp' := hdvp.write_noVisibleBelow hew

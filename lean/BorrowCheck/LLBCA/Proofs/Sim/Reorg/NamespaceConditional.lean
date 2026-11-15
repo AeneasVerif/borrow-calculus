@@ -266,7 +266,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases h
     · cases h)
     (hkh := conditionalFixture_kit b wrapped)
-    (hp3 := Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl)
+    (hhl := .nil _ _) (hp3 := Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl)
     (hpl := Env.SimKitPL.of_noMutBorrow hnmb)
     (hks := Env.SimKitKS.of_noMutBorrow hnmb) ?_
   refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,

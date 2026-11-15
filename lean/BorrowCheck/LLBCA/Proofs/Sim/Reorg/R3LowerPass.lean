@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCascadeFks
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LeafLanding
 
 /-!
 # LOWER at depth keeps `sim_inv` along its write path
@@ -44,6 +45,10 @@ theorem Env.LowerStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.lowerStepAtDepthF hinv.toCore h
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwfΩ.declsWf
+  obtain ⟨-, hwf', -⟩ := h.reorg hwfΩ hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hre,
     rfl⟩ := h
@@ -51,6 +56,9 @@ theorem Env.LowerStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx
   have hwAll : Write root (Q ++ .field k :: P)
       (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) out :=
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+  have hr₀' : Read root (Q ++ .field k :: P)
+      (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) :=
+    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)
   have hr₀ : EnvRead Ω ⟨i, Q ++ .field k :: P⟩
       (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) :=
     .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
@@ -65,8 +73,23 @@ theorem Env.LowerStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx
       fun e S _ _ _ _ _ _ _ hrd => ?_)
     (fun hi => Env.PassRowsAt.union Env.passCrossed_split
       (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false).1
-      (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ h => by cases h)), hto, hf.hidden,
-    ha⟩
+      (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ h => by cases h))
+    (hllf := fun _ => by
+      obtain ⟨hH, hH', hA, hnl⟩ := Value.lowerHeads_m14 (T := T₁) (n := n₁) (αs := αs₁)
+        (αs' := αs'₁) (θ := θ₁) (τs := τs₁) (vs := vs₁) (ηs := ηs₁) (ζ := none) (φ := φ₁)
+      have hget' : (Ω.update i out).bindings[i]? = some (.named x, out) := by
+        rw [Env.bindings_update Ω i out hget,
+          List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
+      have hl' : (Ω.update i out).lookup i = some out := by simp [Env.lookup, hget']
+      have hwo := hwf'.bindingsWf _ (List.mem_of_getElem? hget')
+      have hao := hwf'.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl' (.base rfl rfl))
+      simpa [Env.consAnonList] using Env.LoansLanded.update_shape_m14
+        (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll hr₀' hH hH' hA
+        (fun a hx => absurd hx (hnl a))
+        (fun _ y hy => ⟨_, Value.EndLifetimes.refl_of_valid hD ((hwo.weak hD).read hy)
+          (hao.read hy)⟩)
+        (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])), hto,
+    hf.hidden, ha⟩
   refine EnvWrite.keptFrom_belowSameFold hr₀ hew
     (Value.SameFold.adtHeader T₁ n₁ false _ _ τs₁ vs₁ ηs₁ none φ₁)
     (Env.update_sameBinder hget out) hrd ?_

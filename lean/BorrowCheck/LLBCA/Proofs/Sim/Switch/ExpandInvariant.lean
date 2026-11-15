@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
+public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandLandingKit
 
 @[expose] public section
 
@@ -3219,7 +3220,7 @@ theorem Value.PinBlocks.expandFn {H : Lifetime → Prop} {s : SymbolicId} {c : B
   | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
       cases o with
       | none | some =>
-          simp_all [Value.expandFn, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+          simp_all [Value.expandFn, Value.PinBlocks]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
     | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
@@ -3361,6 +3362,73 @@ theorem Env.DeadFormsOuter.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     exact .inl (HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf)
   · exact .inr (by rwa [hF])
 
+/-- The protected lifetimes are unchanged by the simplification (round m18; the anchor pairs are
+    kept). -/
+theorem Env.prot_expandFn_m18 (Γ : LftCtx) (s : SymbolicId) (c : Bool) (Ω : Env) :
+    Env.prot Γ (Ω.expandFn s c) = Env.prot Γ Ω := by
+  have hA : ∀ p, p ∈ (Ω.expandFn s c).anchors ↔ p ∈ Ω.anchors := fun p => by
+    simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
+  exact Finset.Subset.antisymm
+    (Env.prot_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+    (Env.prot_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+
+/-- The frozen-reached lifetimes are unchanged by the simplification (round m18). -/
+theorem Env.frz_expandFn_m18 (Γ : LftCtx) (s : SymbolicId) (c : Bool) (Ω : Env) :
+    Env.frz Γ (Ω.expandFn s c) = Env.frz Γ Ω := by
+  have hA : ∀ p, p ∈ (Ω.expandFn s c).anchors ↔ p ∈ Ω.anchors := fun p => by
+    simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
+  unfold Env.frz
+  exact Finset.Subset.antisymm
+    (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+    (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+
+/-- **Simplification keeps `outer_prot_kill_forms`** (round m18; F-OUT2): a subject of the
+    simplified environment is one of the original at the untranslated path (its gates read the
+    hidden lifetimes, the anchor pairs, the frame shape and the visibility, all kept), and its
+    kill-step transfers (`HasType.expandFn`). -/
+theorem Env.OuterProtKillForms.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolicId} {c : Bool}
+    (hg : Ω.GuardsAgree s c) (h : Env.OuterProtKillForms D Δ Γ Ω) :
+    Env.OuterProtKillForms D Δ Γ (Ω.expandFn s c) := by
+  have hD := hwal.declsWf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hnv hh hp hnf
+  obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+  obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+  rw [Env.outsideCurFrame_expandFn] at ho
+  rw [Env.hidden_expandFn] at hh
+  rw [Env.prot_expandFn_m18] at hp
+  rw [Env.frz_expandFn_m18] at hnf
+  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hi => hfold hi.expandFn) ho
+    (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) hh hp hnf
+  obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
+  obtain ⟨p', P'⟩ := π'
+  have hgv : v₀.GuardsAgree s c :=
+    hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  rw [Env.hctx_expandFn (Γ := Γ) s c Ω]
+  exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
+
+/-- **Simplification keeps the gate G₂ of `frozen_kill_steps`** (round m18; P2-K), as
+    `Env.OuterProtKillForms.expandFn_m18`. -/
+theorem Env.FksViewKillProt.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolicId} {c : Bool}
+    (hg : Ω.GuardsAgree s c) (h : Env.FksViewKillProt D Δ Γ Ω) :
+    Env.FksViewKillProt D Δ Γ (Ω.expandFn s c) := by
+  have hD := hwal.declsWf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv ho hh hp ha hfa
+  obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+  obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+  rw [Env.outsideCurFrame_expandFn] at ho
+  rw [Env.hidden_expandFn] at hh ha
+  rw [Env.prot_expandFn_m18] at hp
+  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) ho
+    hh hp ha hfa
+  obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
+  obtain ⟨p', P'⟩ := π'
+  have hgv : v₀.GuardsAgree s c :=
+    hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  rw [Env.hctx_expandFn (Γ := Γ) s c Ω]
+  exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
+
 /-- A read path whose translation extends the translation of a read path ending on a value that is
     not a conditional guarded by `s` extends that path. -/
 
@@ -3467,6 +3535,81 @@ theorem Env.PinnedDeadForms.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   rw [(Env.hctx_expandFn (Γ := Γ) s c Ω)]
   exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
 
+/-- A landing subject of a simplified value is one of the value, at a path translating to it
+    (round m19). -/
+theorem Value.LandSubjectAt.of_expand_m19 {s : SymbolicId} {c : Bool} {root : Value}
+    {P : PathElems} {a : Lifetime} (h : (root.expandFn s c).LandSubjectAt P a) :
+    ∃ P₀ y, Read root P₀ y ∧ Value.trProjs s root P₀ = P ∧ root.LandSubjectAt P₀ a := by
+  rcases h with ((⟨vis, ℓ, α, τ_f, τs, hr⟩ | ⟨α, v, τ_f, τs, hr⟩) |
+      ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hr, ha⟩) |
+      (⟨ℓ, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hr⟩ | ⟨vis, ℓ, Α_c, β, τ_f, τs, v_c, hr⟩)
+  · obtain ⟨P₀, y, hry, hx, hy, htr⟩ := Read.of_expand_tr hr
+    obtain ⟨f, ts, rfl, -, -⟩ := Value.expand_eq_mutLoan hx.symm hy
+    exact ⟨P₀, _, hry, htr, .inl (.inl (.inl ⟨vis, ℓ, α, f, ts, hry⟩))⟩
+  · obtain ⟨P₀, y, hry, hx, hy, htr⟩ := Read.of_expand_tr hr
+    obtain ⟨v₀, f, ts, rfl, -⟩ := Value.expand_eq_virtualMutLoan hx.symm hy
+    exact ⟨P₀, _, hry, htr, .inl (.inl (.inr ⟨α, v₀, f, ts, hry⟩))⟩
+  · obtain ⟨P₀, y, hry, hx, hy, htr⟩ := Read.of_expand_tr hr
+    obtain ⟨p, v₀, f, ts, rfl, -, -, -, -⟩ := Value.expand_eq_resLoan hx.symm hy
+    exact ⟨P₀, _, hry, htr, .inl (.inr ⟨ℓ, α₀, α, p, v₀, vis, β₀, β, f, ts, hry, ha⟩)⟩
+  · obtain ⟨P₀, y, hry, hx, hy, htr⟩ := Read.of_expand_tr hr
+    obtain ⟨p, v₀, f, ts, rfl, -, -, -, -⟩ := Value.expand_eq_resLoan hx.symm hy
+    exact ⟨P₀, _, hry, htr, .inr (.inl ⟨ℓ, α, p, v₀, vis, β₀, β, f, ts, hry⟩)⟩
+  · obtain ⟨P₀, y, hry, hx, hy, htr⟩ := Read.of_expand_tr hr
+    obtain ⟨f, ts, v₀, rfl, -, -, -⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
+    exact ⟨P₀, _, hry, htr, .inr (.inr ⟨vis, ℓ, Α_c, β, f, ts, v₀, hry⟩)⟩
+
+/-- The simplification keeps the chain of every lifetime (round m19). -/
+theorem Env.chain_expandFn_m19 (s : SymbolicId) (c : Bool) (Ω : Env) (a : Lifetime) :
+    Env.chain Ω a ⊆ Env.chain (Ω.expandFn s c) a := by
+  have hA : ∀ p, p ∈ Ω.anchors ↔ p ∈ (Ω.expandFn s c).anchors := fun p => by
+    simp only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn]
+  exact (Env.chain_congr_perm (fun x => by rw [Env.hidden_expandFn]) hA a).subset
+
+theorem Env.curFrame_length_expandFn_m19 (s : SymbolicId) (c : Bool) (Ω : Env) :
+    (Ω.expandFn s c).curFrame.bindings.length = Ω.curFrame.bindings.length := by
+  rw [Env.expand_curFrame, Env.expand_bindings, List.length_map]
+
+/-- **`loans_landed` across a simplification** (round m19). -/
+theorem Env.LoansLanded.expandFn_m19 {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {s : SymbolicId}
+    {c : Bool} (hD : D.WellFormed) (h : Env.LoansLanded D Γ Ω) (hg : Ω.GuardsAgree s c) :
+    Env.LoansLanded D Γ (Ω.expandFn s c) := by
+  intro i x r P a hb hsub ha
+  rw [Env.expand_bindings, List.getElem?_map] at hb
+  obtain ⟨⟨b₀, root⟩, hget, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  obtain ⟨P₀, y, hry, rfl, hsub₀⟩ := Value.LandSubjectAt.of_expand_m19 hsub
+  have hgr : root.GuardsAgree s c :=
+    hg.read (π := ⟨i, []⟩) (.base (by simp [Env.lookup, hget]) (.base rfl rfl))
+  rw [Env.hidden_expandFn, Env.curFrame_length_expandFn_m19] at ha
+  exact (h i x root P₀ a hget hsub₀ ha).expandFn_m19 hD hry hgr
+    (Env.chain_expandFn_m19 s c Ω a)
+
+/-- **`promise_landed` across a simplification** (round m19). -/
+theorem Env.PromiseLandedInv.expandFn_m19 {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env}
+    {s : SymbolicId} {c : Bool} (hD : D.WellFormed) (h : Env.PromiseLandedInv D Γ Ω)
+    (hg : Ω.GuardsAgree s c) : Env.PromiseLandedInv D Γ (Ω.expandFn s c) := by
+  intro i x r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hsub hexp hlX ha
+  rw [Env.expand_bindings, List.getElem?_map] at hb
+  obtain ⟨⟨b₀, root⟩, hget, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hgr : root.GuardsAgree s c :=
+    hg.read (π := ⟨i, []⟩) (.base (by simp [Env.lookup, hget]) (.base rfl rfl))
+  obtain ⟨S₀, y, hry, hx, hy, rfl⟩ := Read.of_expand_tr hrS
+  obtain ⟨p0, p, w₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+  obtain ⟨X₀, z, hrz, rfl, hlX₀⟩ := Value.LandSubjectAt.of_expand_m19 hlX
+  have hsub₀ : Env.PromiseSubject Γ Ω i α₀ α := by
+    simpa only [Env.PromiseSubject, Env.hidden_expandFn, Env.curFrame_length_expandFn_m19]
+      using hsub
+  have hexp₀ : root.ExposedMB D S₀ :=
+    ⟨(Value.foldedSpineAlong_expandFn_m19 hry).mp hexp.1,
+      fun hbb => hexp.2.1 (hbb.expandFn_m19 hD hgr), fun harl => hexp.2.2 harl.expandFn_m19⟩
+  rw [Env.hidden_expandFn, Env.curFrame_length_expandFn_m19] at ha
+  exact (h i x root S₀ ℓ α₀ α p0 p w₀ X₀ a hget hry hsub₀ hexp₀ hlX₀ ha).expandFn_m19 hD hry hrz
+    hgr (Env.chain_expandFn_m19 s c Ω a)
+
 /-- **Simplification preserves the full simulation invariant** when every
     conditional guarded by `s` selects `c`. -/
 
@@ -3497,10 +3640,27 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · obtain ⟨π', y, hry, hx, hy, -⟩ := EnvRead.of_expand hr
       obtain ⟨αs₀, τs₀, vs₀, rfl, -⟩ := Value.expand_eq_adt hx.symm hy
       exact hk₀.phiFoldExists hry
+  -- the landing and promise kits (round m19, `ExpandLandingKit`): proved
+  have hp3E : Env.SimKitP3 D Γ [] (Ω.expandFn s c) :=
+    ⟨by simpa only [Env.consAnonList_nil] using
+        (show Env.LoansLanded D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.loansLanded).expandFn_m19 hD hg, .nil _ _⟩
+  have hplE : Env.SimKitPL D Γ [] (Ω.expandFn s c) :=
+    ⟨by simpa only [Env.consAnonList_nil] using
+        (show Env.PromiseLandedInv D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.promiseLanded).expandFn_m19 hD hg, .nil _ _⟩
+  -- the kill-step kit (round m18): proved
+  have hksE : Env.SimKitKS D Δ Γ [] (Ω.expandFn s c) :=
+    ⟨by simpa only [Env.consAnonList_nil] using
+        (show Env.OuterProtKillForms D Δ Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms).expandFn_m18 hwal hg,
+      by simpa only [Env.consAnonList_nil] using
+        (show Env.FksViewKillProt D Δ Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt).expandFn_m18 hwal hg⟩
   refine Env.SimInvariant.PreFlip.toSimO (hhl := .nil D _) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
-    (hk := hk)
+    (hk := hk) (hp3 := hp3E) (hpl := hplE) (hks := hksE)
     (hdo := .of_deadFormsOuter (Env.DeadFormsOuter.expandFn hwal hg (Ω := Ω) hinv.deadFormsOuter))
     ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     Env.HiddenPinned2W.ofReal (by

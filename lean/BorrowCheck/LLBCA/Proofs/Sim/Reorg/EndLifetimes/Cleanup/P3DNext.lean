@@ -14,11 +14,12 @@ realization site the walk owes next (R-RAISE: "landed or realized next", w3 r49 
 RightForget site, an activation site or a Dead-Right site of F6″ D4 (`Value.LandedOrSite`'s
 2nd–4th disjuncts, `Value.SiteAt`) read from a type anchor above it (`Value.PendingSite`). The walk
 carries `Env.P3DNext` (the K11 form `Env.P3DK` with each conclusion so relaxed); full `Env.P3DK` is
-recovered at the walk's end by `Env.P3DNext.done` from `Env.NoPendingSubject` — no subject still
-below a pending site. Per C9 the latter is quantified over the subjects only (a global "no pending
-site" is FALSE: a RightForget site over a loan-free node persists), so `done` is immediate and the
-content moves to the walk's progress obligation (`Env.postWalk_progress_TODO`). These definitions
-are the K-DEF items `PendingSite`/`P3DNext` (§K″5 row 1), placed here as w3's walk-side copies.
+recovered at the walk's end by `Env.P3DNext.done_m8w3` from `Env.NoPendingSubject` — no subject
+still below a pending RightForget or activation site — and `Env.DeadSitesLanded` (round m8).
+Per C9 the former is quantified over the subjects only (a global "no pending site" is FALSE: a
+RightForget site over a loan-free node persists), so `done` is immediate and the content moves
+to the walk's progress obligation (`Env.ProgressOpen`). These definitions are the K-DEF items
+`PendingSite`/`P3DNext` (§K″5 row 1), placed here as w3's walk-side copies.
 Proof-only.
 -/
 
@@ -138,10 +139,23 @@ def Value.PendingSiteRA (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (root
   ∃ (Q₀ Q₁ : PathElems) (v : Value) (τ : BC.Ty), Q = Q₀ ++ Q₁ ∧
     root.TypeAnchor D Q₀ v τ ∧ (Value.SiteRF D Δ Γh v τ Q₁ ∨ Value.SiteAct D Δ Γh v τ Q₁)
 
-/-- Proof-only (K″ D8): **the path `P` of `root` lies strictly below a pending site.** -/
+/-- Proof-only (K″ D8): **the path `P` of `root` lies at or below a pending site** (round m6:
+    widened from "strictly below" — ABS′'s site may be at the subject's own node). -/
 def Value.BelowPendingSite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (root : Value)
     (P : PathElems) : Prop :=
-  ∃ Q R, P = Q ++ R ∧ R ≠ [] ∧ Value.PendingSite D Δ Γh root Q
+  ∃ Q R, P = Q ++ R ∧ Value.PendingSite D Δ Γh root Q
+
+/-- Proof-only (round m8, w3): **the path `P` of `root` lies at or below a pending RightForget or
+    activation site** (the sites the walk realizes; `Env.NoPendingSubject` is restricted to
+    them). -/
+def Value.BelowPendingSiteRA (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (root : Value)
+    (P : PathElems) : Prop :=
+  ∃ Q R, P = Q ++ R ∧ Value.PendingSiteRA D Δ Γh root Q
+
+theorem Value.BelowPendingSiteRA.toBPS_m8w3 {Γh : BC.LftCtx} {root : Value} {P : PathElems}
+    (h : Value.BelowPendingSiteRA D Δ Γh root P) : Value.BelowPendingSite D Δ Γh root P := by
+  obtain ⟨Q, R, rfl, Q₀, Q₁, v, τ, rfl, hanc, hs⟩ := h
+  exact ⟨Q₀ ++ Q₁, R, rfl, Q₀, Q₁, v, τ, rfl, hanc, hs.elim .inl fun h => .inr (.inl h)⟩
 
 /-- Proof-only (K″ D8): `Env.TrackedCrossPromise` with its conclusion relaxed to "promise-landed,
     or below a pending site" (the subject's position in `root`, `π.projs ++ .deref :: X`). -/
@@ -173,8 +187,11 @@ def Env.P3DNext (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (L Φ : Nat �
   Env.TrackedCrossPromiseNext D Δ Γh L Φ Ω ∧ Env.OuterLoansLandedDNext D Δ Γh Φ Ω
 
 /-- Proof-only (K″ D8, repair C9 of `reports/bc3-atk-k11c.md`): **no subject of `Env.P3DNext`
-    is still owed by a pending site**: every subject strictly below a pending site has the full
-    conclusion. Quantified over subjects, not sites (a global "no pending site" is FALSE). -/
+    is still owed by a pending RightForget or activation site**: every subject at or below such a
+    site has the full conclusion. Quantified over subjects, not sites (a global "no pending site"
+    is FALSE). Round m8 (w3, approved): restricted to the sites the walk realizes
+    (`Value.BelowPendingSiteRA`); the subjects owed only by Dead-Right or dead-borrow-type sites
+    are `Env.DeadSitesLanded`, owed at the walk's end by `Env.ProgressOpen.deadSiteLanded`. -/
 def Env.NoPendingSubject (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx)
     (L Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
   (∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
@@ -184,13 +201,35 @@ def Env.NoPendingSubject (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx)
     Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ b, α = some b ∧ b ∈ L k ∧ b ∉ Φ k) →
     root.ExposedMB D π.projs → w.LandSubjectAt X a → a ∉ Φ k →
-    Value.BelowPendingSite D Δ Γh root (π.projs ++ .deref :: X) →
+    Value.BelowPendingSiteRA D Δ Γh root (π.projs ++ .deref :: X) →
     Value.PromiseLanded D Ω root π.projs w τ_p X a) ∧
   ∀ (k : Nat) (π : Path) (x : String) (root : Value) (α₀ : Lifetime),
     (Env.outFrames^[k] Ω).OutsideCurFrame π →
     (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
     root.LandSubjectAt π.projs α₀ → α₀ ∉ Φ k →
-    Value.BelowPendingSite D Δ Γh root π.projs → root.LandedAt D Ω π.projs α₀
+    Value.BelowPendingSiteRA D Δ Γh root π.projs → root.LandedAt D Ω π.projs α₀
+
+/-- Proof-only (round m8, w3): **the subjects owed only by Dead-Right or dead-borrow-type sites
+    are landed**: a subject at or below a pending site but at or below no pending RightForget or
+    activation site has the full conclusion (no walk step realizes those sites). -/
+def Env.DeadSitesLanded (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx)
+    (L Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
+  (∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
+    (Env.outFrames^[k] Ω).OutsideCurFrame π →
+    (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
+    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ b, α = some b ∧ b ∈ L k ∧ b ∉ Φ k) →
+    root.ExposedMB D π.projs → w.LandSubjectAt X a → a ∉ Φ k →
+    Value.BelowPendingSite D Δ Γh root (π.projs ++ .deref :: X) →
+    ¬ Value.BelowPendingSiteRA D Δ Γh root (π.projs ++ .deref :: X) →
+    Value.PromiseLanded D Ω root π.projs w τ_p X a) ∧
+  ∀ (k : Nat) (π : Path) (x : String) (root : Value) (α₀ : Lifetime),
+    (Env.outFrames^[k] Ω).OutsideCurFrame π →
+    (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
+    root.LandSubjectAt π.projs α₀ → α₀ ∉ Φ k →
+    Value.BelowPendingSite D Δ Γh root π.projs →
+    ¬ Value.BelowPendingSiteRA D Δ Γh root π.projs → root.LandedAt D Ω π.projs α₀
 
 /-- **P3D in the K11 form is P3D along the walk** (the walk's start). -/
 theorem Env.P3DK.toNext {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
@@ -199,16 +238,23 @@ theorem Env.P3DK.toNext {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {Ω :
       .inl (h.1 k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha),
     fun k π x root α₀ ho hb hl ha => .inl (h.2 k π x root α₀ ho hb hl ha)⟩
 
-/-- **Full P3D at the walk's end** (K″-10 with C9's repair): with no subject still owed by a
-    pending site, every relaxed conclusion is the full one. -/
-theorem Env.P3DNext.done {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    (h : Env.P3DNext D Δ Γh L Φ Ω) (hno : Env.NoPendingSubject D Δ Γh L Φ Ω) :
-    Env.P3DK D L Φ Ω :=
-  ⟨fun k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha =>
-      (h.1 k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha).elim id
-        (hno.1 k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha),
-    fun k π x root α₀ ho hb hl ha =>
-      (h.2 k π x root α₀ ho hb hl ha).elim id (hno.2 k π x root α₀ ho hb hl ha)⟩
+/-- **Full P3D at the walk's end** (K″-10 with C9's repair; round m8): with no subject still owed
+    by a pending RightForget or activation site (`hno`) and the subjects owed only by Dead-Right
+    or dead-borrow-type sites landed (`hdr`), every relaxed conclusion is the full one. -/
+theorem Env.P3DNext.done_m8w3 {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
+    (h : Env.P3DNext D Δ Γh L Φ Ω) (hno : Env.NoPendingSubject D Δ Γh L Φ Ω)
+    (hdr : Env.DeadSitesLanded D Δ Γh L Φ Ω) : Env.P3DK D L Φ Ω := by
+  classical
+  refine ⟨fun k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha => ?_,
+    fun k π x root α₀ ho hb hl ha => ?_⟩
+  · refine (h.1 k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha).elim id fun hs => ?_
+    by_cases hra : Value.BelowPendingSiteRA D Δ Γh root (π.projs ++ .deref :: X)
+    · exact hno.1 k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha hra
+    · exact hdr.1 k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr ht he hl ha hs hra
+  · refine (h.2 k π x root α₀ ho hb hl ha).elim id fun hs => ?_
+    by_cases hra : Value.BelowPendingSiteRA D Δ Γh root π.projs
+    · exact hno.2 k π x root α₀ ho hb hl ha hra
+    · exact hdr.2 k π x root α₀ ho hb hl ha hs hra
 
 /-- The landing half of `Env.P3DNext` from the full landing half. -/
 theorem Env.OuterLoansLandedD.toNext {Γh : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env}
@@ -244,7 +290,7 @@ is kept (`Value.TypeAnchor.write_tuD`), and so is a site whose node the write do
     site). -/
 def Value.WriteInPendingSite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (root : Value)
     (P W : PathElems) : Prop :=
-  ∃ Q R Z, P = Q ++ R ∧ R ≠ [] ∧ W = Q ++ Z ∧ Z ≠ [] ∧ Value.PendingSite D Δ Γh root Q
+  ∃ Q R Z, P = Q ++ R ∧ W = Q ++ Z ∧ Z ≠ [] ∧ Value.PendingSite D Δ Γh root Q
 
 /-- **A realization site is kept by a write off its path**: the walk to the site and the site's
     node are read along `Q`, which the write at `Z` neither passes nor reaches. -/
@@ -278,10 +324,10 @@ theorem Value.BelowPendingSite.write_m1w3 {Γh : BC.LftCtx} {root root' x : Valu
     {W P : PathElems} (h : Value.BelowPendingSite D Δ Γh root P) (hw : Write root W x root')
     (hWP : ¬ W <+: P) (hxH : x.HoldsLiveRes → ∀ n, Read root W n → n.HoldsLiveRes) :
     Value.BelowPendingSite D Δ Γh root' P ∨ Value.WriteInPendingSite D Δ Γh root P W := by
-  obtain ⟨Q, R, rfl, hR, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩ := h
+  obtain ⟨Q, R, rfl, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩ := h
   by_cases hQW : Q₀ ++ Q₁ <+: W
   · obtain ⟨Z, rfl⟩ := hQW
-    refine .inr ⟨Q₀ ++ Q₁, R, Z, rfl, hR, rfl, ?_, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩
+    refine .inr ⟨Q₀ ++ Q₁, R, Z, rfl, rfl, ?_, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩
     rintro rfl
     exact hWP (by simp)
   · have hWQ : ¬ W <+: Q₀ ++ Q₁ := fun h' => hWP (h'.trans (List.prefix_append _ _))
@@ -290,7 +336,7 @@ theorem Value.BelowPendingSite.write_m1w3 {Γh : BC.LftCtx} {root root' x : Valu
       obtain ⟨_, -, hr, -⟩ := hanc
       exact hr
     obtain ⟨v', hanc', hv'⟩ := hanc.write_tuD hw hWQ₀ hxH
-    refine .inl ⟨Q₀ ++ Q₁, R, rfl, hR, Q₀, Q₁, v', τ, rfl, hanc', ?_⟩
+    refine .inl ⟨Q₀ ++ Q₁, R, rfl, Q₀, Q₁, v', τ, rfl, hanc', ?_⟩
     rcases hv' with rfl | ⟨Z, rfl, -, hwZ⟩
     · exact hsite
     · exact hsite.write_off_m1w3 hwZ (fun h' => hWQ ((List.prefix_append_right_inj Q₀).mpr h'))
@@ -480,33 +526,39 @@ theorem Value.PromiseLanded.write_at_m1w3 {E : Env} {root root' x n : Value} {S 
   · exact .inr (.inr (.inr (.inl (harl.write_at_m1w3 hwX))))
   · exact .inr (.inr (.inr (.inr (hfc.write_at_m1w3 hw))))
 
-/-- **A path below a pending site is inside the site's node for a write at the path.** -/
+/-- **A path at or below a pending site is inside the site's node for a write at the path**, or
+    (round m6) the site is at the path itself. -/
 theorem Value.BelowPendingSite.writeIn_self_m1w3 {Γh : BC.LftCtx} {root : Value}
     {P : PathElems} (h : Value.BelowPendingSite D Δ Γh root P) :
-    Value.WriteInPendingSite D Δ Γh root P P := by
-  obtain ⟨Q, R, hP, hR, hs⟩ := h
-  exact ⟨Q, R, R, hP, hR, hP, hR, hs⟩
+    Value.WriteInPendingSite D Δ Γh root P P ∨ Value.PendingSite D Δ Γh root P := by
+  obtain ⟨Q, R, rfl, hs⟩ := h
+  cases R with
+  | nil => exact .inr (by simpa using hs)
+  | cons e R => exact .inl ⟨Q, e :: R, e :: R, rfl, rfl, by simp, hs⟩
 
 /-- **A subject after a write at `W`, read back** (the Next form of
     `Value.LandSubjectAt.write_back_deadEnd_tuD`): landed (at or below `W`, `hbelow`), or the
     source's subject at the same path (not below `W`; or at `W` itself, `hbelow`'s second case),
     whose landing carries over and whose pending site is kept or contains the write. -/
 theorem Value.LandSubjectAt.next_back_m1w3 {Γh : BC.LftCtx} {E : Env} {root root' x u : Value}
-    {W P : PathElems} {α₀ : Lifetime} (hw : Write root W x root') (hr : Read root W u)
+    {W P : PathElems} {α₀ : Lifetime} {R : Prop} (hw : Write root W x root') (hr : Read root W u)
     (hxH : x.HoldsLiveRes → ∀ n, Read root W n → n.HoldsLiveRes)
     (hbelow : W <+: P → root'.LandedAt D E P α₀ ∨
-      (P = W ∧ root.LandSubjectAt P α₀ ∧ (root.LandedAt D E P α₀ → root'.LandedAt D E P α₀)))
+      (P = W ∧ root.LandSubjectAt P α₀ ∧ (root.LandedAt D E P α₀ → root'.LandedAt D E P α₀) ∧
+        R))
     (h : root'.LandSubjectAt P α₀) :
     root'.LandedAt D E P α₀ ∨
       (root.LandSubjectAt P α₀ ∧ (root.LandedAt D E P α₀ → root'.LandedAt D E P α₀) ∧
         (Value.BelowPendingSite D Δ Γh root P →
-          Value.BelowPendingSite D Δ Γh root' P ∨ Value.WriteInPendingSite D Δ Γh root P W)) := by
+          Value.BelowPendingSite D Δ Γh root' P ∨ Value.WriteInPendingSite D Δ Γh root P W ∨
+            (P = W ∧ Value.PendingSite D Δ Γh root P ∧ R))) := by
   by_cases hWP : W <+: P
-  · rcases hbelow hWP with hL | ⟨rfl, hl₀, hlift⟩
+  · rcases hbelow hWP with hL | ⟨rfl, hl₀, hlift, hR⟩
     · exact .inl hL
-    · exact .inr ⟨hl₀, hlift, fun hp => .inr hp.writeIn_self_m1w3⟩
+    · exact .inr ⟨hl₀, hlift,
+        fun hp => .inr (hp.writeIn_self_m1w3.imp_right fun h => ⟨rfl, h, hR⟩)⟩
   · exact .inr ⟨Value.LandSubjectAt.write_tuD h (Write.reverse_tuD hw hr) hWP,
-      fun hl => hl.write_tuD hw hr hWP, fun hp => hp.write_m1w3 hw hWP hxH⟩
+      fun hl => hl.write_tuD hw hr hWP, fun hp => (hp.write_m1w3 hw hWP hxH).imp_right .inl⟩
 
 /-- **The landing half of `Env.P3DNext` across an update of a binding** (the Next form of
     `Env.P3D.update_tuD`'s landing half): each subject of the new value is landed, or is the old
@@ -618,7 +670,8 @@ theorem Value.PromiseLanded.write_m1w3 {E : Env} {root root' x : Value} {W S : P
     contains the write (a subject at the written node itself may be read back, `hat`'s second
     case). No exposed borrow lies at or below the written node (`habove`). -/
 theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime → Prop}
-    {root out x u : Value} {W : PathElems} (hw : Write root W x out) (hr : Read root W u)
+    {root out x u : Value} {W : PathElems} {R : Prop} (hw : Write root W x out)
+    (hr : Read root W u)
     (hxH : ¬ x.HoldsLiveRes)
     (habove : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w' : Value), W <+: S →
@@ -629,7 +682,8 @@ theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime �
       w'.LandSubjectAt (Y ++ T) a → G a →
       Value.PromiseLanded D E out S w' τ_p (Y ++ T) a ∨
         (T = [] ∧ w.LandSubjectAt Y a ∧
-          (Value.PromiseLanded D E root S w τ_p Y a → Value.PromiseLanded D E out S w' τ_p Y a)))
+          (Value.PromiseLanded D E root S w τ_p Y a → Value.PromiseLanded D E out S w' τ_p Y a) ∧
+          R))
     {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} {X : PathElems} {a : Lifetime}
     (hm : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) (he : out.ExposedMB D S)
@@ -640,7 +694,9 @@ theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime �
         (Value.PromiseLanded D E root S w τ_p X a → Value.PromiseLanded D E out S w' τ_p X a) ∧
         (Value.BelowPendingSite D Δ Γh root (S ++ .deref :: X) →
           Value.BelowPendingSite D Δ Γh out (S ++ .deref :: X) ∨
-            Value.WriteInPendingSite D Δ Γh root (S ++ .deref :: X) W) := by
+            Value.WriteInPendingSite D Δ Γh root (S ++ .deref :: X) W ∨
+              (S ++ .deref :: X = W ∧ Value.PendingSite D Δ Γh root (S ++ .deref :: X) ∧
+                R)) := by
   by_cases hWS : W <+: S
   · exact absurd he (habove S ℓ α₀ α τ_p_0 τ_p w' hWS hm)
   have hrev : Write out W u root := Write.reverse_tuD hw hr
@@ -669,17 +725,17 @@ theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime �
         by_cases hYX : Y <+: X
         · obtain ⟨T, rfl⟩ := hYX
           rcases hat S Y T ℓ α₀ α τ_p_0 τ_p w w' a rfl hm (Write.reverse_tuD hww' hrY)
-              hww'.readback hl hG with hp | ⟨rfl, hl₀, hlift⟩
+              hww'.readback hl hG with hp | ⟨rfl, hl₀, hlift, hR⟩
           · exact .inl hp
           · rw [List.append_nil]
             exact .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS, hl₀, hlift,
-              fun hp => .inr hp.writeIn_self_m1w3⟩
+              fun hp => .inr (hp.writeIn_self_m1w3.imp_right fun h => ⟨rfl, h, hR⟩)⟩
         · have hWF : ¬ S ++ .deref :: Y <+: S ++ .deref :: X := fun h' =>
             hYX ((List.prefix_append_right_inj S).mp h' |> fun h'' => by simpa using h'')
           refine .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS,
             Value.LandSubjectAt.write_tuD hl hww' hYX, fun hp => hp.write_m1w3 hw hWF hxH
               (.inr ⟨Y, u, Write.reverse_tuD hww' hrY, hww'.readback, hYX⟩),
-            fun hp => hp.write_m1w3 hw hWF hxH'⟩
+            fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
   · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hm hWS
     have hmr : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := by
       rcases hn' with rfl | ⟨Z, hZ, -, -⟩
@@ -688,7 +744,8 @@ theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime �
     have hWF : ¬ W <+: S ++ .deref :: X := fun h' =>
       (List.prefix_or_prefix_of_prefix h' (List.prefix_append S (.deref :: X))).elim hWS hSW
     exact .inr ⟨w', hmr, he.write_back_m1w3 hw hr hWS, hl,
-      fun hp => hp.write_m1w3 hw hWF hxH (.inl rfl), fun hp => hp.write_m1w3 hw hWF hxH'⟩
+      fun hp => hp.write_m1w3 hw hWF hxH (.inl rfl),
+      fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
 
 /-- **The promise half of `Env.P3DNext` across an update of a binding** (the promise twin of
     `Env.OuterLoansLandedDNext.update_m1w3`): each exposed borrow's subject of the new value is
@@ -792,7 +849,8 @@ theorem Env.OuterLoansLandedDNext.update_m3w3 {Γh : BC.LftCtx} {Φ : Nat → Fi
     `Value.promiseNext_back_m1w3`, round m3), the subjects at or below the written node inside the
     borrow's content possibly below a pending site of the new value (`hat`). -/
 theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime → Prop}
-    {root out x u : Value} {W : PathElems} (hw : Write root W x out) (hr : Read root W u)
+    {root out x u : Value} {W : PathElems} {R : Prop} (hw : Write root W x out)
+    (hr : Read root W u)
     (hxH : ¬ x.HoldsLiveRes)
     (hat : ∀ (S Y T : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value) (a : Lifetime), W = S ++ .deref :: Y →
@@ -802,7 +860,8 @@ theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetim
       (Value.PromiseLanded D E out S w' τ_p (Y ++ T) a ∨
           Value.BelowPendingSite D Δ Γh out (S ++ .deref :: (Y ++ T))) ∨
         (T = [] ∧ w.LandSubjectAt Y a ∧
-          (Value.PromiseLanded D E root S w τ_p Y a → Value.PromiseLanded D E out S w' τ_p Y a)))
+          (Value.PromiseLanded D E root S w τ_p Y a → Value.PromiseLanded D E out S w' τ_p Y a) ∧
+          R))
     {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} {X : PathElems} {a : Lifetime} (hWS : ¬ W <+: S)
     (hm : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) (he : out.ExposedMB D S)
@@ -814,7 +873,9 @@ theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetim
         (Value.PromiseLanded D E root S w τ_p X a → Value.PromiseLanded D E out S w' τ_p X a) ∧
         (Value.BelowPendingSite D Δ Γh root (S ++ .deref :: X) →
           Value.BelowPendingSite D Δ Γh out (S ++ .deref :: X) ∨
-            Value.WriteInPendingSite D Δ Γh root (S ++ .deref :: X) W) := by
+            Value.WriteInPendingSite D Δ Γh root (S ++ .deref :: X) W ∨
+              (S ++ .deref :: X = W ∧ Value.PendingSite D Δ Γh root (S ++ .deref :: X) ∧
+                R)) := by
   have hrev : Write out W u root := Write.reverse_tuD hw hr
   have hxH' : x.HoldsLiveRes → ∀ n, Read root W n → n.HoldsLiveRes := fun hx => absurd hx hxH
   by_cases hSW : S <+: W
@@ -841,17 +902,17 @@ theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetim
         by_cases hYX : Y <+: X
         · obtain ⟨T, rfl⟩ := hYX
           rcases hat S Y T ℓ α₀ α τ_p_0 τ_p w w' a rfl hm he (Write.reverse_tuD hww' hrY)
-              hww'.readback hl hG with hp | ⟨rfl, hl₀, hlift⟩
+              hww'.readback hl hG with hp | ⟨rfl, hl₀, hlift, hR⟩
           · exact .inl hp
           · rw [List.append_nil]
             exact .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS, hl₀, hlift,
-              fun hp => .inr hp.writeIn_self_m1w3⟩
+              fun hp => .inr (hp.writeIn_self_m1w3.imp_right fun h => ⟨rfl, h, hR⟩)⟩
         · have hWF : ¬ S ++ .deref :: Y <+: S ++ .deref :: X := fun h' =>
             hYX ((List.prefix_append_right_inj S).mp h' |> fun h'' => by simpa using h'')
           refine .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS,
             Value.LandSubjectAt.write_tuD hl hww' hYX, fun hp => hp.write_m1w3 hw hWF hxH
               (.inr ⟨Y, u, Write.reverse_tuD hww' hrY, hww'.readback, hYX⟩),
-            fun hp => hp.write_m1w3 hw hWF hxH'⟩
+            fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
   · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hm hWS
     have hmr : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := by
       rcases hn' with rfl | ⟨Z, hZ, -, -⟩
@@ -860,7 +921,8 @@ theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetim
     have hWF : ¬ W <+: S ++ .deref :: X := fun h' =>
       (List.prefix_or_prefix_of_prefix h' (List.prefix_append S (.deref :: X))).elim hWS hSW
     exact .inr ⟨w', hmr, he.write_back_m1w3 hw hr hWS, hl,
-      fun hp => hp.write_m1w3 hw hWF hxH (.inl rfl), fun hp => hp.write_m1w3 hw hWF hxH'⟩
+      fun hp => hp.write_m1w3 hw hWF hxH (.inl rfl),
+      fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
 
 /-! ### A write through a fold inside a site's node keeps the site (round m3)
 
@@ -939,7 +1001,7 @@ theorem Value.BelowPendingSite.writeIn_fold_m3w3 {Γh : BC.LftCtx} {root out x v
     {τ : BC.Ty} {Q₀ Q₁ R Zf Y : PathElems} {k : Nat} {T : String} {n : Nat}
     {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool}
-    (hw : Write root (Q₀ ++ Q₁ ++ (Zf ++ .field k :: Y)) x out) (hR : R ≠ [])
+    (hw : Write root (Q₀ ++ Q₁ ++ (Zf ++ .field k :: Y)) x out)
     (hanc : root.TypeAnchor D Q₀ v τ) (hs : Value.SiteAt D Δ Γh v τ Q₁)
     (hkeep : ∀ v', Write v (Q₁ ++ (Zf ++ .field k :: Y)) x v' →
       Read v (Q₁ ++ Zf) (.adt T n false hd τs vs ηs ζ φ) →
@@ -957,7 +1019,7 @@ theorem Value.BelowPendingSite.writeIn_fold_m3w3 {Γh : BC.LftCtx} {root out x v
     obtain ⟨_, -, hr, -⟩ := hanc
     exact hr
   obtain ⟨v', hanc', hv'⟩ := hanc.write_tuD hw hWQ₀ hxH
-  refine ⟨Q₀ ++ Q₁, R, rfl, hR, Q₀, Q₁, v', τ, rfl, hanc', ?_⟩
+  refine ⟨Q₀ ++ Q₁, R, rfl, Q₀, Q₁, v', τ, rfl, hanc', ?_⟩
   rcases hv' with rfl | ⟨Z', hZ', -, hwZ⟩
   · exact hs
   · have hZ'' : Z' = Q₁ ++ (Zf ++ .field k :: Y) := by
@@ -989,7 +1051,7 @@ theorem Value.SiteDB.writeBelow_m3w3 {Γh : BC.LftCtx} {v v' x : Value} {τ : BC
     transport (`hkeep`). -/
 theorem Value.BelowPendingSite.writeIn_m3w3 {Γh : BC.LftCtx} {root out x v : Value}
     {τ : BC.Ty} {Q₀ Q₁ R Z : PathElems}
-    (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hR : R ≠ []) (hZ : Z ≠ [])
+    (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hZ : Z ≠ [])
     (hanc : root.TypeAnchor D Q₀ v τ) (hs : Value.SiteAt D Δ Γh v τ Q₁)
     (hkeep : ∀ v', Write v (Q₁ ++ Z) x v' →
       (x.HoldsLiveRes → ∀ m, Read v (Q₁ ++ Z) m → m.HoldsLiveRes) →
@@ -1004,7 +1066,7 @@ theorem Value.BelowPendingSite.writeIn_m3w3 {Γh : BC.LftCtx} {root out x v : Va
     obtain ⟨_, -, hr, -⟩ := hanc
     exact hr
   obtain ⟨v', hanc', hv'⟩ := hanc.write_tuD hw hWQ₀ hxH
-  refine ⟨Q₀ ++ Q₁, R, rfl, hR, Q₀, Q₁, v', τ, rfl, hanc', ?_⟩
+  refine ⟨Q₀ ++ Q₁, R, rfl, Q₀, Q₁, v', τ, rfl, hanc', ?_⟩
   rcases hv' with rfl | ⟨Z', hZ', -, hwZ⟩
   · exact hs
   · have hZ'' : Z' = Q₁ ++ Z := by simpa [List.append_assoc] using hZ'.symm
@@ -1095,19 +1157,16 @@ def Value.AbsAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (root : Value
   BC.LftLive Γh a ∧ ∃ (Q₀ P' : PathElems) (v : Value) (τ : BC.Ty) (ΑK : BC.LftSet),
     P = Q₀ ++ P' ∧ root.TypeAnchor D Q₀ v τ ∧ ABS.Hyp D Δ Γh a ΑK v τ P'
 
-/-- **ABS′ at a typing anchor**: deep below a ⊥, strictly below a pending site, or a pending site
-    at the subject's own node. -/
+/-- **ABS′ at a typing anchor**: deep below a ⊥, or at or below a pending site (round m6: the
+    site at the subject's own node included, `Value.BelowPendingSite` widened). -/
 theorem Value.AbsAt.cases_m5w3 (hD : D.WellFormed) {Γh : BC.LftCtx} {root : Value}
     {P : PathElems} {a : Lifetime} (h : Value.AbsAt D Δ Γh root P a) :
-    root.BelowBotD D P ∨ Value.BelowPendingSite D Δ Γh root P ∨
-      Value.PendingSite D Δ Γh root P := by
+    root.BelowBotD D P ∨ Value.BelowPendingSite D Δ Γh root P := by
   obtain ⟨hl, Q₀, P', v, τ, ΑK, rfl, hanc, hH⟩ := h
   rcases (ABS.goal_all hD hl _ P' rfl τ v ΑK hH).cases with ⟨S₁, S₂, A, rfl, hb⟩ |
     ⟨Q, R, rfl, hs⟩
   · exact .inl ⟨Q₀, v, τ, S₁, S₂, A, by simp, hanc, hb⟩
-  · cases R with
-    | nil => exact .inr (.inr ⟨Q₀, Q, v, τ, by simp, hanc, hs⟩)
-    | cons e R => exact .inr (.inl ⟨Q₀ ++ Q, e :: R, by simp, by simp, Q₀, Q, v, τ, rfl, hanc, hs⟩)
+  · exact .inr ⟨Q₀ ++ Q, R, by simp, Q₀, Q, v, τ, rfl, hanc, hs⟩
 
 /-- A read through the content of a mutable borrow. -/
 theorem Read.mutBorrow_content_m5w3 {out w x : Value} {S Q : PathElems} {ℓ : LoanId}
@@ -1142,14 +1201,14 @@ theorem Value.PendingSite.lift_mutBorrow_m5w3 {Γh : BC.LftCtx} {out w : Value} 
   obtain ⟨Q₀, Q₁, v, τ, rfl, hanc, hs⟩ := h
   exact ⟨S ++ .deref :: Q₀, Q₁, v, τ, by simp, hanc.lift_mutBorrow_m5w3 hm hsp, hs⟩
 
-/-- A subject strictly below a pending site of a borrow's content is one of the value. -/
+/-- A subject at or below a pending site of a borrow's content is one of the value. -/
 theorem Value.BelowPendingSite.lift_mutBorrow_m5w3 {Γh : BC.LftCtx} {out w : Value}
     {S X : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     (hm : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hsp : out.FoldedSpineAlong S)
     (h : Value.BelowPendingSite D Δ Γh w X) :
     Value.BelowPendingSite D Δ Γh out (S ++ .deref :: X) := by
-  obtain ⟨Q, R, rfl, hR, hs⟩ := h
-  exact ⟨S ++ .deref :: Q, R, by simp, hR, hs.lift_mutBorrow_m5w3 hm hsp⟩
+  obtain ⟨Q, R, rfl, hs⟩ := h
+  exact ⟨S ++ .deref :: Q, R, by simp, hs.lift_mutBorrow_m5w3 hm hsp⟩
 
 end BorrowCheck.LLBCA
 

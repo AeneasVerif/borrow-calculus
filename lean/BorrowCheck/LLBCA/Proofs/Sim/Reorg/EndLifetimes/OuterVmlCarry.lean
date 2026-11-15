@@ -27,7 +27,8 @@ strictly above `u` its content keeps its BC view (`Write.toBC_through_deep`), be
 the caller kill-steps (`Call.Env.KillStepsCarry.outerVml`), the outer-view kill-steps
 (`Call.Env.KillStepsCarryV.outerVml`) and the outer forms (`Call.Env.OuterFormsCarry.outerVml`);
 the frozen hidden lifetimes are kept as the binding's initial lifetimes are. The covers
-(`Call.Env.RevealCarry`) are not carried here (`Env.OuterVmlWrite.covers_TODO`). The VML
+(`Call.Env.RevealCarry`) are `Call.Env.RevealCarry.outerVml` (the new VML covers itself, round
+m18). The VML
 insertion kit (`EnvWrite.insertVml_back` and its companions) moved here from `WrapV.lean`.
 Proof-only.
 -/
@@ -501,8 +502,9 @@ theorem Write.childAt_other {K K' c' d : Value} {e e₁ : PathElem} (hw : Write 
 /-- **The covers of the tracked nodes across a rewrite of a child of a content container** (the
     generalisation of `Env.RevealPayload.fieldRewrite` to any content container `K` and child
     `ek`): `K`'s child `cK` becomes `cK'`, whose tracked nodes (`hfield`) are nodes of `cK` at the
-    same path, each ancestor-or-self cover of which has a forgettable counterpart in `cK'`. The
-    other children and the nodes at or above `K` keep their covers (`K`'s BC view is kept). -/
+    same path, each ancestor-or-self cover of which has a forgettable counterpart in `cK'`, or
+    (round m18) have an ancestor-or-self cover in `cK'` itself. The other children and the nodes at
+    or above `K` keep their covers (`K`'s BC view is kept). -/
 theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E : Env} {i : Nat}
     {root root' K K' cK cK' : Value} {Q : PathElems} {ek : PathElem}
     (hp : Env.RevealPayload D Δ G F E) (hl : E.lookup i = some root)
@@ -510,11 +512,13 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
     (hwK : Write K [ek] cK' K') (hw : Write root Q K' root')
     (hfield : ∀ {T' : PathElems} {u : Value}, Read cK' T' u → cK'.ForgetFreeAlong T' →
       (∃ a ∈ u.hardInitLfts, a ∈ F) → (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      Read cK T' u ∧ cK.ForgetFreeAlong T' ∧
+      (Read cK T' u ∧ cK.ForgetFreeAlong T' ∧
         ∀ (R₁ : PathElems) (w : Value) (Α : BC.LftSet) (inside : Bool), R₁ <+: T' →
           Read cK R₁ w → BC.Forgettable D Δ.toBC G Α inside w.toBC →
           ∃ R₁' w', R₁ <+: R₁' ∧ R₁' <+: T' ∧ Read cK' R₁' w' ∧
-            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC) :
+            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC) ∨
+        ∃ R₁ R₂ w, T' = R₁ ++ R₂ ∧ Read cK' R₁ w ∧
+          ∃ (Α : BC.LftSet) (inside : Bool), BC.Forgettable D Δ.toBC G Α inside w.toBC) :
     Env.RevealPayload D Δ G F (E.update i root') := by
   have hQ' := hw.readback
   have hctK' : K'.IsContentContainer := (hwK.isContentContainer_cons).mpr hct
@@ -529,12 +533,15 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
   have hnode : ∀ {T₀ : PathElems} {u : Value}, Read root' (Q ++ T₀) u →
       root'.ForgetFreeAlong (Q ++ T₀) → (∃ a ∈ u.hardInitLfts, a ∈ F) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      ∃ ej T' v v', T₀ = ej :: T' ∧ K.childAt ej = some v ∧ K'.childAt ej = some v' ∧
+      (∃ ej T' v v', T₀ = ej :: T' ∧ K.childAt ej = some v ∧ K'.childAt ej = some v' ∧
         Read v T' u ∧ v.ForgetFreeAlong T' ∧
         ∀ (R₁ : PathElems) (w : Value) (Α : BC.LftSet) (inside : Bool), R₁ <+: T' →
           Read v R₁ w → BC.Forgettable D Δ.toBC G Α inside w.toBC →
           ∃ R₁' w', R₁ <+: R₁' ∧ R₁' <+: T' ∧ Read v' R₁' w' ∧
-            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC := by
+            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC) ∨
+        ∃ ej T' v', T₀ = ej :: T' ∧ K'.childAt ej = some v' ∧
+          ∃ R₁ R₂ w, T' = R₁ ++ R₂ ∧ Read v' R₁ w ∧
+            ∃ (Α : BC.LftSet) (inside : Bool), BC.Forgettable D Δ.toBC G Α inside w.toBC := by
     intro T₀ u hu hff hob hmb
     obtain ⟨m, hm, hmT⟩ := Read.split hu
     have hmK : K' = m := (Read.det hm hQ').symm
@@ -550,9 +557,10 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
         obtain ⟨c, hc, hcT⟩ := Read.cons_iff.mp hmT
         have hcf : c.ForgetFreeAlong T' := hK'.2 c hc
         rcases Write.childAt_one hwK hc with ⟨rfl, rfl⟩ | ⟨hne, hc₀⟩
-        · obtain ⟨hrd, hff', hcov⟩ := hfield hcT hcf hob hmb
-          exact ⟨ej, T', cK, c, rfl, hKc, hc, hrd, hff', hcov⟩
-        · exact ⟨ej, T', c, c, rfl, hc₀, hc, hcT, hcf, fun R₁ w Α inside hR hw₁ hf =>
+        · rcases hfield hcT hcf hob hmb with ⟨hrd, hff', hcov⟩ | hdir
+          · exact .inl ⟨ej, T', cK, c, rfl, hKc, hc, hrd, hff', hcov⟩
+          · exact .inr ⟨ej, T', c, rfl, hc, hdir⟩
+        · exact .inl ⟨ej, T', c, c, rfl, hc₀, hc, hcT, hcf, fun R₁ w Α inside hR hw₁ hf =>
             ⟨R₁, w, List.prefix_refl _, hR, hw₁, Α, inside, hf⟩⟩
   have hffback : ∀ {ej : PathElem} {T' : PathElems} {v : Value}, K.childAt ej = some v →
       v.ForgetFreeAlong T' → root'.ForgetFreeAlong (Q ++ ej :: T') →
@@ -573,8 +581,51 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
   have hZu : Read root' (Q ++ T₀) u' := by
     rw [hZ]
     exact hy'.append (Read.cons_iff.mpr ⟨c', hyc, hu⟩)
-  obtain ⟨ej, T', v, v', rfl, hvj, hvj', hvu, hvf, hcov⟩ :=
-    hnode hZu (by rw [hZ]; exact hfree) hob hmb
+  rcases hnode hZu (by rw [hZ]; exact hfree) hob hmb with hnd |
+    ⟨ej, T', v', rfl, hvj', R₁, R₂, w, rfl, hw₁, Α, inside, hf⟩
+  swap
+  · -- the node is covered in the new child itself
+    rcases List.append_eq_append_iff.mp hZ with ⟨a', hQ₀, hS⟩ | ⟨c₀, hQ, hS⟩
+    · cases a' with
+      | nil =>
+          simp only [List.append_nil] at hQ₀
+          subst hQ₀
+          simp only [List.nil_append, List.cons.injEq] at hS
+          obtain ⟨rfl, rfl⟩ := hS
+          obtain rfl := Read.det hy' hQ'
+          rw [hvj'] at hyc
+          cases hyc
+          exact ⟨R₁, R₂, w, rfl, hw₁, Α, inside, hf⟩
+      | cons e₁ a'' =>
+          exfalso
+          subst hQ₀
+          have h' := ((Read.visibleAlong_append hQ' _).mp hvis).2
+          obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp h'
+          rw [hctK'.visibleChildAt_none] at hd
+          cases hd
+    · cases c₀ with
+      | nil =>
+          simp only [List.append_nil] at hQ
+          subst hQ
+          simp only [List.nil_append, List.cons.injEq] at hS
+          obtain ⟨rfl, rfl⟩ := hS
+          obtain rfl := Read.det hy' hQ'
+          rw [hvj'] at hyc
+          cases hyc
+          exact ⟨R₁, R₂, w, rfl, hw₁, Α, inside, hf⟩
+      | cons e₁ W =>
+          simp only [List.cons_append, List.cons.injEq] at hS
+          obtain ⟨rfl, rfl⟩ := hS
+          subst hQ
+          obtain ⟨y, y₁', -, hwy, hwQ₀⟩ := Write.split hw
+          obtain rfl := Read.det hy' hwQ₀.readback
+          obtain ⟨c, c₁, -, hwc, hwe⟩ := Write.split (π₀ := [e]) hwy
+          obtain ⟨c₂, hc₂, hc₂r⟩ := Read.cons_iff.mp hwe.readback
+          obtain rfl := Read.det hc₂r (.base rfl rfl)
+          obtain rfl := Option.some.inj (hc₂.symm.trans hyc)
+          exact ⟨W ++ ej :: R₁, R₂, w, by simp,
+            hwc.readback.append (Read.cons_iff.mpr ⟨v', hvj', hw₁⟩), Α, inside, hf⟩
+  obtain ⟨ej, T', v, v', rfl, hvj, hvj', hvu, hvf, hcov⟩ := hnd
   have hffQ := hffback hvj hvf (by rw [hZ]; exact hfree)
   have hatK : Q₀ = Q → ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c' R₁ w ∧
       ∃ Α inside, BC.Forgettable D Δ.toBC G Α inside w.toBC := by
@@ -648,22 +699,27 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
           exact ⟨R₁, R₂, w', hR, hw', Α, inside, hf'⟩
 
 /-- **The tracked nodes of a content child rewritten by a VML along a loan spine**
-    (`Value.wrapAt_trackedNodes_lsp` with a VML leaf): the new VML node has the hard initial
-    lifetime `ρ`, untracked (`hρ`); below it no path is free of forgettability sources; the other
-    nodes are the source's, their covers re-chosen at the branch point. -/
+    (`Value.wrapAt_trackedNodes_lsp` with a VML leaf): the new VML node covers itself (its BC view
+    is forgettable, `hvf`; round m18: its `ρ` may be tracked); below it no path is free of
+    forgettability sources; the other nodes are the source's, their covers re-chosen at the branch
+    point. -/
 theorem Value.vmlAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f n f' : Value}
     {P : PathElems} {ρ : Lifetime} {τ_N : BC.Ty} (hD : D.WellFormed)
     (hwfv : f.WeakWellFormed D Δ) (hP : f.LoanSpineAlong false P) (hrc : Read f P n)
-    (hwP : Write f P (.virtualMutLoan ρ ρ n τ_N []) f') (hρ : ρ ∉ F)
+    (hwP : Write f P (.virtualMutLoan ρ ρ n τ_N []) f')
+    (hvf : ∃ (Α : BC.LftSet) (inside : Bool),
+      BC.Forgettable D Δ.toBC G Α inside (Value.virtualMutLoan ρ ρ n τ_N []).toBC)
     (hcrossF : ∀ P' S y, P = P' ++ S → S ≠ [] → Read f P' y → f.ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∉ F) :
     ∀ {T' : PathElems} {u : Value}, Read f' T' u → f'.ForgetFreeAlong T' →
       (∃ a ∈ u.hardInitLfts, a ∈ F) → (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      Read f T' u ∧ f.ForgetFreeAlong T' ∧
+      (Read f T' u ∧ f.ForgetFreeAlong T' ∧
         ∀ (R₁ : PathElems) (w : Value) (Α : BC.LftSet) (inside : Bool), R₁ <+: T' →
           Read f R₁ w → BC.Forgettable D Δ.toBC G Α inside w.toBC →
           ∃ R₁' w', R₁ <+: R₁' ∧ R₁' <+: T' ∧ Read f' R₁' w' ∧
-            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC := by
+            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC) ∨
+        ∃ R₁ R₂ w, T' = R₁ ++ R₂ ∧ Read f' R₁ w ∧
+          ∃ (Α : BC.LftSet) (inside : Bool), BC.Forgettable D Δ.toBC G Α inside w.toBC := by
   intro T' u hu hff hob _
   have hkk : ∀ e c', (Value.virtualMutLoan ρ ρ n τ_N []).childAt e = some c' →
       e = .loan ∧ c' = n := by
@@ -675,10 +731,7 @@ theorem Value.vmlAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f n 
     | _ => simp [Value.childAt] at he
   rcases Write.read_back_insert hwP hkk hrc hu with ⟨rfl, rfl⟩ | ⟨T, rfl, -⟩ |
     ⟨hPT, x, hx, hxu⟩
-  · obtain ⟨a, ha, haF⟩ := hob
-    simp only [Value.hardInitLfts, Finset.mem_singleton] at ha
-    subst ha
-    exact absurd haF hρ
+  · exact .inr ⟨_, [], _, (List.append_nil _).symm, hwP.readback, hvf⟩
   · exfalso
     have hb := Value.forgetFreeAlong_append_read hff hwP.readback
     simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hb
@@ -692,7 +745,7 @@ theorem Value.vmlAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f n 
         | cons e S =>
             obtain ⟨a, ha, haF⟩ := hob
             exact hcrossF T' (e :: S) u hS.symm (List.cons_ne_nil _ _) hx hffs a ha haF
-      refine ⟨hx, hffs, ?_⟩
+      refine .inl ⟨hx, hffs, ?_⟩
       intro R₁ w Α inside hR hw₁ hf
       by_cases hRP : R₁ <+: P
       · obtain ⟨Pr, rfl⟩ := hRP
@@ -721,8 +774,9 @@ theorem Value.vmlAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f n 
 
 /-- **`Env.RevealCarry` across an outer VML write along a loan spine** (round 58; the twin of
     `Env.RevealCarry.outerWrapAt_lsp` for any content container): the covers of the tracked nodes
-    are kept, given that the new VML's `ρ` (`hρ`) and the crossed nodes above it (`hcrossF`) have
-    no hard initial lifetime tracked at a depth whose frames contain the binding. -/
+    are kept, given that the new VML's BC view is forgettable (`hvf`, the VML covers itself; round
+    m18) and the crossed nodes above it (`hcrossF`) have no hard initial lifetime tracked at a
+    depth whose frames contain the binding. -/
 theorem Env.RevealCarry.outerVml {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {Q P : PathElems} {ek : PathElem} {u u' c c' n : Value}
     {ρ : Lifetime} {τ_N : BC.Ty} (hD : D.WellFormed)
@@ -731,7 +785,8 @@ theorem Env.RevealCarry.outerVml {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     (hwfc : c.WeakWellFormed D Δ) (hP : c.LoanSpineAlong false P) (hrc : Read c P n)
     (hwc : Write c P (.virtualMutLoan ρ ρ n τ_N []) c')
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
-    (hρ : ∀ d : Nat, Env.outOffset d Ω ≤ i → ρ ∉ L d)
+    (hvf : ∃ (Α : BC.LftSet) (inside : Bool), BC.Forgettable D Δ.toBC (Env.hctx Ξ.thaw Ω) Α inside
+      (Value.virtualMutLoan ρ ρ n τ_N []).toBC)
     (hcrossF : ∀ (d : Nat), Env.outOffset d Ω ≤ i → ∀ (P' S : PathElems) (y : Value),
       P = P' ++ S → S ≠ [] → Read c P' y → c.ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∉ L d) :
@@ -739,8 +794,7 @@ theorem Env.RevealCarry.outerVml {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
   Env.RevealCarry.of_write hrK hwK (by rw [hW]; exact BC.Ctx.Le.refl _)
     fun d _ _ hF hp' _ _ _ hp => Env.RevealPayload.envWrite ‹_› ‹_›
       fun _ _ hl hrd hwr => hp.childRewrite hl hrd hct hc hwu hwr
-        (Value.vmlAt_trackedNodes_lsp hD hwfc hP hrc hwc
-          (fun hm => hρ d (by have := hp'; simp only at this; omega) (hF hm))
+        (Value.vmlAt_trackedNodes_lsp hD hwfc hP hrc hwc hvf
           fun P' S y hS hSn hy hff a ha haF =>
             hcrossF d (by have := hp'; simp only at this; omega) P' S y hS hSn hy hff a ha
               (hF haF))

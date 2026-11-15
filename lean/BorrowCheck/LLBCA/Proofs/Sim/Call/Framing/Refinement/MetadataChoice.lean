@@ -239,6 +239,7 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
     Env.ExitKit D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
     (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
+    ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
     ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
       FrameTransport Ω.outFrames Ω₁.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -265,6 +266,16 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
        UNKNOWN. P3 says nothing about the borrows of a mutable borrow's content in the current
        frame, nor about loan positions; giving such a content back into an outer loan can put
        its borrows (or its folded values, through a fake loan's `loan` edge) on a crossable path.
+       Round m23 (w3): owed only for the give-backs that change the frames below the current one
+       (`b.outFrames ≠ a.outFrames`); the others keep P3 (`Env.TrackedUncrossable.of_outFrames_eq`,
+       in `Env.TrackedUncrossable.endPhase`). What remains is a give-back writing into a frame
+       below the current one: its content arriving in an outer loan slot (an arrival, through a
+       revealed hidden lifetime of a caller fold, crate DA of `reports/bc3-w3-m20.md`), or its
+       dead-borrow write at an outer borrow. Verdict: UNKNOWN. Round m24: the BC fact
+       `BC.SubtypeTF.loanLeftTarget_m24w3` (a live loan type is a subtype only of a loan,
+       reservation, `⊥` or Dead-Right borrow head) replaces m23's claim "only below a `⊥`",
+       which is FALSE as stated: Subtype-MutableLoan types a live callee loan `mut_loan 'r` at a
+       caller node `mut_loan 'y` when `'r ≤ 'y` (`reports/bc3-w3-m24.md` §2).
     Round 26 (M3a): the former part (iii), P3 across the dead-hidden cleanup, is proved
     (`Env.TrackedUncrossable.dropDeadHidden`: box/borrow paths now pass the loan nodes folded
     spines pass, so the removed hidden shared loans were transparent already).
@@ -308,7 +319,8 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
       `srcPhase` closed by `ReorgEnd.CheckedAt`, `outerWrapAtLegacy` deleted;
     * `Env.CallerContainerBelow.residual_open_live_TODO` (`belowWrite`, `mbKeepContainer`;
       UNKNOWN);
-    * `Env.postWalk_progress_TODO` and `Env.WalkOpen.residue_TODO` (w3, `Env.postPhaseWalk_kit`;
+    * `Env.ProgressOpen.residue_TODO` (round m7; the former `Env.postWalk_progress_TODO`) and
+      `Env.WalkOpen.residue_TODO` (w3, `Env.postPhaseWalk_kit`;
       round 40) and
       `ReorgEnd.tckResidual_open_TODO` (`Core/FksExit.lean`, through `ReorgEnd.tckResidual_rest`).
     Its `hX` (the exit pins' carry) is discharged by its callers
@@ -326,6 +338,7 @@ theorem Env.TrackedUncrossable.endPhase_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
           (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
         DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
+        b.outFrames ≠ a.outFrames →
         Env.TrackedUncrossable D L Φ a → Env.TrackedUncrossable D L Φ b) ∧
       (∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
           (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
@@ -349,8 +362,18 @@ theorem Env.TrackedUncrossable.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hL : ∀ k, L k ⊆ Γ.frozen) (hP3 : Env.TrackedUncrossable D L Φ Ω) :
     Env.TrackedUncrossable D L Φ Ω'.dropDeadHidden := by
-  obtain ⟨hgb, -⟩ :=
+  obtain ⟨hgb₀, -⟩ :=
     Env.TrackedUncrossable.endPhase_TODO hinv hgroup hchecked hmetadata hL
+  /- A give-back keeping the frames below the current one keeps P3 (round m23); the others are
+     the residue's part (ii). -/
+  have hgb : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
+      DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
+      Env.TrackedUncrossable D L Φ a → Env.TrackedUncrossable D L Φ b := by
+    intro a b ha hg hP
+    by_cases hout : b.outFrames = a.outFrames
+    · exact hP.of_outFrames_eq hout
+    · exact hgb₀ a b ha hg hout hP
   have hs : Env.TrackedUncrossable D L Φ
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
@@ -420,7 +443,8 @@ theorem reorganization_endLifetimes_caller_framed_of
       BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some α) :=
     fun _ hα => BC.LftDead.dead rfl hα
   /- The post-phase walk (`Env.postPhaseWalk_kit`, round 40; its termination rests on w3's
-     `Env.postWalk_progress_TODO`, with P3D along the walk, `Env.P3DNext` (round 59, K11″ D8): at
+     `Env.postWalk_progress_m7w3` (open cases `Env.ProgressOpen`), with P3D along the walk,
+     `Env.P3DNext` (round 59, K11″ D8): at
      its start `Env.P3DK` (part (iii-k) of `Env.TrackedUncrossable.endPhase_TODO` and the landing
      half of `Env.P3D.endPhase_dl`), and `Env.PostWalkStep.p3DNext` along it), and its kill carry for every `L ⊆ Γ.frozen` and every `Φ`
      under P3 at the walk's start (`Env.TrackedUncrossable`): `Env.WalkOpen.walkKillCarry`.
@@ -461,6 +485,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     have hfks : Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
       Env.FrozenKillStepsPreWrap.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked
         hif hmetadata hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he)
+        (fun _ h => h)
     obtain ⟨-, hst, -⟩ := Env.dropDeadHidden_simPreWrap hw'.declsWf hw' hd' hc' hacyc' hhw' hf'
       hp' hpl' hfks horc' hac' hvf' haa
     exact ⟨hst.toCore, hst.frozenKillStepsPre.preWrap⟩
@@ -478,11 +503,17 @@ theorem reorganization_endLifetimes_caller_framed_of
           (fun _ a ha => by rwa [BC.LftCtx.endLifetimes, hgroup.killSet_frozen] at ha)
           (Env.ChainSubTuD.of_perm (fun a => by rw [hh₁, hh₂]) fun p => by rw [ha₁, ha₂])
           (Env.hctx_congr (fun a => by rw [hh₁]) fun p => by rw [ha₁])
-  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, -, -, -, -, -, hkit⟩ :=
+  have hΓW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω'.dropDeadHidden Ω₁ →
+      Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden = Env.hctx (Γ.endLifetimes Alpha) Ω₁ := by
+    intro Ω₁ hreach
+    obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.postWalk_carry hreach hstart.1 hstart.2
+    exact Env.hctx_congr (fun a => by rw [hh]) fun p => by rw [ha]
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, -, hwa, -, -, -, hkit⟩ :=
     Env.postPhaseWalk_kit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd'
       hc' hacyc' hhw' hf' hp' hpl' horc' hac' hvf' hgroup
-      (by simpa only [Env.consAnonList_nil] using hinv.loansLanded) hP3W
-      hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he)
+      (by simpa only [Env.consAnonList_nil] using hinv.loansLanded) hP3W hΓW
+      hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h)
   have hkw : Env.ExitKit D Δ (Γ.endLifetimes Alpha) Ω_w :=
     (hkit _ (Env.ExitKitRest.walkStable Δ _)
       (Env.ExitKitRest.endPhase hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked
@@ -539,6 +570,8 @@ theorem reorganization_endLifetimes_caller_framed_of
       (hpreW (Env.EndableOrNoHard.endPinPremises hinv hend hchecked hmetadata hw' hhw' hto'
         hR1' hdying))
       hkw (Env.ExitEndable.of_endableEntryRoots hinv hend (hbc.trans hto')) hvout hof
+      (Env.frz Γ Ω) fun _ ha _ =>
+        Env.outerProt_exit (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hmetadata hgroup hwa ha
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
       hsteps hnone hclosedf hmetadata)

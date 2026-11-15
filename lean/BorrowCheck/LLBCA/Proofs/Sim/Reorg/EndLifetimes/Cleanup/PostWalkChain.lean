@@ -181,12 +181,12 @@ end ResFlip
 
 /-- The validity of an ARL wrapping a valid node. -/
 theorem Value.arl_allValid {Γ : BC.LftCtx} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty}
-    {N : Value} (hvl : BC.LftLiveOpt Γ α' ∧ BC.LftLiveOpt Γ β' ∧ τ_p'.ValidLifetimes Γ ∧
+    {N : Value} (hvl : BC.LftValid Γ α' ∧ BC.LftValid Γ β' ∧ τ_p'.ValidLifetimes Γ ∧
       τ_c'.ValidLifetimes Γ ∧ X.ValidLifetimes Γ) (hN : N.AllValidLifetimes Γ) :
     (Value.activatedResLoan α' τ_p' τ_c' β' X N).AllValidLifetimes Γ := by
   obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hvl
   simp only [Value.AllValidLifetimes]
-  exact ⟨h₁.valid, h₂.valid, hN, h₃, h₄, h₅⟩
+  exact ⟨h₁, h₂, hN, h₃, h₄, h₅⟩
 
 /-- **The walk of an ARL wrap**: `wrapARL` over the unchanged node; it crosses only the ARL. -/
 theorem Value.arl_walkTreeF {F : Value → Prop} (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty)
@@ -214,14 +214,13 @@ theorem Value.RaiseWrap.subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFor
           (hwfK.foldedField hk).1 hrc hwP
           ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
           fun Λ'' _ => Subtype.bot_wrap hforg hcomp Λ''
-  | leafVml hk hhdr hcmp _ hwfK hP hrN hwP _ hρ hforg hwfK' =>
+  | leafVml hk hhdr hcmp _ hwfK hP hrN hwP _ hρ hforg hkt _ hwfK' =>
       intro Λ hΛ
       exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
         Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
           (hwfK.foldedField hk).1 hrN hwP
           ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
-          fun Λ'' _ =>
-            .virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg (BC.Subtype.refl' _) trivial
+          fun Λ'' _ => .virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg hkt trivial
   | leafRes hk hhdr hcmp _ hwfK hP hrc hwP hsub hwfK' =>
       intro Λ hΛ
       have hΛk := (Value.loanSet_field_subset hk).trans hΛ
@@ -256,14 +255,12 @@ theorem Value.RaiseWrap.allValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
       have hf := vav_getElem_pwc ha₅ _ hk
       exact ⟨ha₁, hval, ha₃, ha₄, vav_set_pwc (hf.write hwP (by
         simp only [Value.AllValidLifetimes]; exact hf.read hrc)) ha₅ _⟩
-  | leafVml hk _ _ hval hwfK _ hrN hwP _ hρ =>
+  | leafVml hk _ _ hval hwfK _ hrN hwP _ hρ _ _ hvτ =>
       rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
       have hf := vav_getElem_pwc ha₅ _ hk
       exact ⟨ha₁, hval, ha₃, ha₄, vav_set_pwc (hf.write hwP (by
         simp only [Value.AllValidLifetimes]
-        exact ⟨hρ, hρ, hf.read hrN,
-          toBC_allLive (((hwfK.foldedField hk).1.weak hD).read hrN) (hf.read hrN) rfl,
-          fun _ h => by cases h⟩)) ha₅ _⟩
+        exact ⟨hρ, hρ, hf.read hrN, hvτ, fun _ h => by cases h⟩)) ha₅ _⟩
   | leafRes hk _ _ hval _ _ hrc hwP =>
       rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
       have hf := vav_getElem_pwc ha₅ _ hk
@@ -630,7 +627,7 @@ theorem Value.walkTree_raise {T : String} {n : Nat} {h : Option AdtHeader}
 theorem Value.RaiseWrap.walkTreeF {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf} {F : Value → Prop}
     (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
-    (∀ ρ, lf = .vml ρ → F (lf.node c)) →
+    (∀ ρ τ_N, lf = .vml ρ τ_N → F (lf.node c)) →
       Nonempty {t : Value.WalkTreeF F K K' // t.SpineGoodF P} := by
   induction h with
   | @leafBot _ _ _ _ _ _ _ _ _ _ _ _ hk _ c _ τ_b _ _ _ _ _ hP hrc hwP =>
@@ -643,11 +640,11 @@ theorem Value.RaiseWrap.walkTreeF {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftS
       obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrc hwP
       rw [List.append_nil] at t
       exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
-  | @leafVml _ _ _ _ _ _ _ _ _ _ _ _ hk _ N _ ρ _ _ _ _ hP hrN hwP =>
+  | @leafVml _ _ _ _ _ _ _ _ _ _ _ _ hk _ N _ ρ τ_N _ _ _ _ hP hrN hwP =>
       intro hF
-      have hleaf : Nonempty {t : Value.WalkTreeF F N (.virtualMutLoan ρ ρ N N.toBC []) //
+      have hleaf : Nonempty {t : Value.WalkTreeF F N (.virtualMutLoan ρ ρ N τ_N []) //
           t.SpineGoodF []} :=
-        ⟨⟨.stopFresh (.inr ⟨.loan, N, by simp [Value.forgetSourceAt]⟩) (hF ρ rfl),
+        ⟨⟨.stopFresh (.inr ⟨.loan, N, by simp [Value.forgetSourceAt]⟩) (hF ρ τ_N rfl),
           fun _ _ hcr _ => nomatch hcr⟩⟩
       obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrN hwP
       rw [List.append_nil] at t
@@ -674,7 +671,7 @@ theorem Value.RaiseWrap.walkTree {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
     {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
     (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) (hb : ∃ τ_b, lf = .bot τ_b) :
     Nonempty {t : Value.WalkTree K K' // t.SpineGoodF P} :=
-  h.walkTreeF fun ρ hρ => by
+  h.walkTreeF fun ρ τ_N hρ => by
     obtain ⟨τ_b, rfl⟩ := hb
     cases hρ
 
@@ -1217,11 +1214,11 @@ theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
         · exact hQ.bot_not_mem' hm
         · exact Value.LoanSpineAlong.botFree_field hR k hb hm)
   obtain ⟨t₁⟩ := hrw.walkTreeF
-    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) fun ρ hρ a ha => by
+    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) fun ρ τ_N hρ a ha => by
       subst hρ
       simp only [Value.WrapLeaf.node, Value.hardInitLfts, Finset.mem_singleton] at ha
       subst ha
-      exact (hlf a rfl).imp_right fun h => h.1
+      exact (hlf a τ_N rfl).imp_right fun h => h.1
   exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
     (fun hv => hv.write hwR (hrw.allValid hD (hv.read hrK₁)))
     (fun hmbf => hwR.mutBorrowLinked hmbf (hrw.mutBorrowLinked (hmbf.below hrK₁)))
@@ -1299,15 +1296,143 @@ theorem Env.PostWalkStepA.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
           | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at h)
         (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm) hspine
 
-/-- **The kinds of a walk step**: a ⊥ leaf at the anchor (B), a VML leaf at the anchor (V), a
-    chain (C), a de-reservation at the anchor (R, F6″) or an ARL wrap there (A, round 46). -/
-theorem Env.PostWalkStep.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
+/-- **The carry of a DEAD-RIGHT-F step** (round m17, w3; the former residue
+    `Env.WalkOpen.deadRightCarry`): `Env.fieldWalk_carry` with the step's leaf (LLBCα
+    Subtype-MutableBorrow-Dead-Right), the new anchor's well-formedness (`Value.WellFormed.
+    replaceFoldedField` with the step's re-check), the dead borrow's validity, linkage and anchors
+    through its only child `C`, the walk tree ending at the dead borrow (a forgettability source
+    with no hard initial lifetime), the spine's hard lifetimes (none: the step's P37 conjunct), up
+    to the crossing fact, proved at a good header (`Value.DrCrossGood_m19w3.hasType`, round m19),
+    which the step's gate gives (`Env.DrStepGated_m20w3`, round m20, option (A)). -/
+theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.FoldDeadRightAt D Δ Γ i Ω Ω')
+    (hG : Env.DrStepGated_m20w3 D Δ Γ Tr Ω i Ω') :
+    Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
+    β, τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, rfl⟩ := h
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
+    EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
+      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+  have hHLf : vs[k].HiddenLive (Env.hctx Γ Ω) := fun η hη =>
+    (Env.hctx_live_mem_iff Γ Ω η).mpr (.inr (hrf.hidden_subset η hη))
+  obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
+  have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
+    Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) hwff hrN hwP hΛ'
+      fun Λ'' _ => hleaf Λ''
+  have hwff' : f'.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
+    hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hxwf
+  have hfty : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Compat D f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt none) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] :=
+    fun T_d hT hk' => ⟨.trans (BC.Compat.symm
+      (Subtype.weak_compat (hsubf _ subset_rfl) hD (hwff.weak hD)).2) (hfield T_d hT hk').1,
+      hre T_d hT hk'⟩
+  have hwfK' := (Value.WellFormed.replaceFoldedField (Λ := Ω.loanSet) hwfK hk hfty hwff'
+    fun Λ' hΛ' => hsubf Λ' (hrf.loanSet_subset.trans hΛ')).1
+  have hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (.field k :: P) := by
+    intro P₁f P₂ ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁ hr₂ hsel G hle hold
+    cases P₁f with
+    | nil => simp at hPf
+    | cons e P₁ =>
+        simp only [List.cons_append, List.cons.injEq] at hPf
+        obtain ⟨rfl, hPf⟩ := hPf
+        obtain ⟨c₁, hc₁, hr₁'⟩ := Read.cons_iff.mp hr₁
+        obtain ⟨c₂, hc₂, hr₂'⟩ := Read.cons_iff.mp hr₂
+        have hk₂ : k < (vs.set k f').length := by simpa using hk
+        simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc₁
+        simp only [Value.childAt, List.getElem?_eq_getElem hk₂, List.getElem_set_self,
+          Option.some.injEq] at hc₂
+        subst hc₁ hc₂
+        obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := hwfK
+        simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
+        have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
+        exact (hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
+          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' hsel G hle hold T_d hT hk').hasType hD hle
+          (hwff'.weak hD).toBCWF (hre T_d hT hk') hr₂'
+  have hch : ∀ e d, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e = some d →
+      e = .bot ∧ d = .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
+    intro e d hd
+    cases e with
+    | bot =>
+        simp only [Value.childAt, Option.some.injEq] at hd
+        exact ⟨rfl, hd.symm⟩
+    | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hd
+  have hrd : ∀ {R : PathElems} {y : Value}, Read (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) R y →
+      (R = [] ∧ y = .deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) ∨
+        ∃ R', Read (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) R' y := by
+    intro R y hr
+    cases R with
+    | nil => exact .inl ⟨rfl, (Read.det hr (.base rfl rfl))⟩
+    | cons e R' =>
+        obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+        obtain ⟨-, rfl⟩ := hch e c hc
+        exact .inr ⟨R', hcr⟩
+  obtain ⟨t⟩ := Value.walkTree_writeAt_spineS
+    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+    (⟨⟨.stopFresh (.inr ⟨.bot, _, rfl⟩) (fun a ha => by simp [Value.hardInitLfts] at ha),
+      fun _ _ hcr _ => nomatch hcr⟩⟩ : Nonempty {t : Value.WalkTreeF
+        (fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+        (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+          (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) // t.SpineGoodF []})
+    P hP hrN hwP
+  rw [List.append_nil] at t
+  have hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
+      (.field k :: P) := by
+    intro _ P' S y hPS hy _ a ha
+    cases P' with
+    | nil =>
+        cases Read.det hy (.base rfl rfl)
+        simp [Value.hardInitLfts] at ha
+    | cons e P'' =>
+        obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hy
+        simp only [List.cons_append, List.cons.injEq] at hPS
+        obtain ⟨rfl, hPS⟩ := hPS
+        simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc
+        subst hc
+        rw [hhard P'' S y hPS hcr] at ha
+        exact absurd ha (Finset.notMem_empty a)
+  exact Env.fieldWalk_carry hinv hfks hk
+    hcr
+    hget hQ hrK hwK hwfK hwfK' hsubf
+    (fun hv => hv.write hwP hxal)
+    (fun hmbf => hwP.mutBorrowLinked hmbf fun hr => by
+      rcases hrd hr with ⟨-, he⟩ | ⟨R', hR⟩
+      · cases he
+      · exact hmbf (hrN.append hR))
+    (fun hsbf => hwP.sharedBorrowLinked hsbf fun hr => by
+      rcases hrd hr with ⟨-, he⟩ | ⟨R', hR⟩
+      · cases he
+      · exact hsbf (hrN.append hR))
+    (hwP.anchors_of_anchors hrN ⟨fun _ => trivial, fun hc => hc⟩)
+    (Write.resKept_of_kept hwP hrN fun r hr' => by simpa [Value.resFalseLoans] using hr') ⟨t⟩
+    (Value.MbCorr.write hwP hrN
+      (Value.MbCorr.leaf (e₀ := .bot) rfl (fun e' x h => (hch e' x h).1)
+        (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm) hspine
+
+/-- **The kinds of a walk's leaf step** (`Env.PostWalkStepW`): a ⊥ leaf at the anchor (B), a VML
+    leaf at the anchor (V), a chain (C), a de-reservation at the anchor (R, F6″) or an ARL wrap
+    there (A, round 46). -/
+theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStepW D Δ Γ Tr Ω Ω') :
     Env.PostWalkStepB D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepV D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepC D Δ Γ Tr Ω Ω' (fun _ _ _ => True) ∨ Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepA D Δ Γ Tr Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK,
-    hrw, hcr, hleaf, hspine, -, hwK, rfl⟩ := h.1
+    hrw, hcr, hleaf, hspine, -, hwK, rfl⟩ := h
   cases hrw with
   | leafBot hk _ _ _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
       refine .inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,
@@ -1318,9 +1443,9 @@ theorem Env.PostWalkStep.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
             simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc'
             subst hc'
             exact hff⟩, rfl⟩
-  | leafVml hk _ _ _ hwfK hP hrN hwP _ hρ hforg hwfK' =>
+  | leafVml hk _ _ _ hwfK hP hrN hwP _ hρ hforg hkt hvτ hwfK' =>
       refine .inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,
-        hcr.field hk, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hρ, hforg, ?_,
+        _, hcr.field hk, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hρ, hforg, hkt, hvτ, ?_,
         fun hge P'' S y hPS hy hff => hspine hge (.field _ :: P'') S y (by rw [hPS]; rfl)
           (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hy⟩)
           ⟨by simp [Value.forgetSourceAt], fun c' hc' => by
@@ -1338,20 +1463,25 @@ theorem Env.PostWalkStep.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hspine, hN, rfl⟩)))
   | step hk _ _ _ hwfK hR hrK₁ hin hwR hwfK' =>
       refine .inr (.inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, _, _,
-        _, _, c, lf, trivial, fun ρ hρ => ?_, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁, hin,
+        _, _, c, lf, trivial, fun ρ τ_N hρ => ?_, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁,
+        hin,
         hwR, hspine, rfl⟩))
       subst hρ
       exact hleaf
 
 /-- **A walk step carries the FKS-free part of `sim_inv` and the pre-wrap `frozen_kill_steps`**
-    (`Env.PostWalkCarry`), by its kind (`Env.PostWalkStep.kinds`): a ⊥ leaf at the anchor's field
+    (`Env.PostWalkCarry`), by its kind (`Env.PostWalkStepW.kinds`): a ⊥ leaf at the anchor's field
     (`Env.PostWalkStepB.carry`), a VML leaf there (`Env.PostWalkStepV.carry`), a chain
     (`Env.PostWalkStepC.carry`), a de-reservation there (`Env.PostWalkStepR.carry`) or an ARL
-    wrap there (`Env.PostWalkStepA.carry`). -/
+    wrap there (`Env.PostWalkStepA.carry`); a DEAD-RIGHT-F step (round m15) by
+    `Env.FoldDeadRightAt.carry_m17w3`. -/
 theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  rcases h with ⟨h, -, -⟩ | ⟨⟨i, hfd, hG⟩, -⟩
+  swap
+  · exact hfd.carry_m17w3 hinv hfks hG
   rcases h.kinds with hB | hV | hC | hR | hA
   · exact hB.carry hinv hfks
   · exact hV.carry hinv hfks

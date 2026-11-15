@@ -66,6 +66,8 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       Env.FksOuter D Δ Γ (Ω.update i out)) (hac : old.ACKept out)
     (fin : Ω.curFrame.bindings.length ≤ i → Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i out) →
       Env.VarPayloadsFrozen Γ (Ω.update i out) → Env.SimKitB D Δ Γ (Ω.update i out) →
+      Env.SimKitP3 D Γ [] (Ω.update i out) ∧ Env.SimKitPL D Γ [] (Ω.update i out) ∧
+        Env.SimKitKS D Δ Γ [] (Ω.update i out) →
       Env.SimInvariant D Δ Γ [] (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
@@ -152,8 +154,13 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
         rw [hbindings.anchors_eq]
       exact hpf.toSimO hvf hk
         (hdo := Env.OuterProtForms.of_outerSame (Ω' := Ω.update i out) hdo₀ hcur hout hH hA)
+        (hhl := .nil D _) (hp3 := (hbindings.simKits_m16 hinv hcur).1)
+        (hpl := (hbindings.simKits_m16 hinv hcur).2)
         (hks := Env.SimKitKS.of_outerSame hinv hcur hout hH hA)
     · exact fin (Nat.le_of_not_lt hi) hpf hvf hk
+        ⟨(hbindings.simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)).1,
+          (hbindings.simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)).2,
+          hbindings.simKitKS_m16 hinv (Env.curFrame_bindings_length_update Ω i out)⟩
   refine ⟨Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval), hsim,
     Env.toBC_update_of_toBC hl hto⟩
@@ -179,6 +186,8 @@ theorem Env.SimInvariant.subtypeNamed_resOnG {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω (Ω.update i out) {i})
     (fin : Ω.curFrame.bindings.length ≤ i → Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i out) →
       Env.VarPayloadsFrozen Γ (Ω.update i out) → Env.SimKitB D Δ Γ (Ω.update i out) →
+      Env.SimKitP3 D Γ [] (Ω.update i out) ∧ Env.SimKitPL D Γ [] (Ω.update i out) ∧
+        Env.SimKitKS D Δ Γ [] (Ω.update i out) →
       Env.SimInvariant D Δ Γ [] (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
@@ -219,7 +228,9 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hdo : Env.OuterProtForms D Δ Γ (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
-  hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hfks horc hres hac houtcls fun _ hpf hvf hk => hpf.toSimO hvf hk (hdo := hdo)
+  hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hfks horc hres hac houtcls
+    fun _ hpf hvf hk hkit => hpf.toSimO hvf hk (hdo := hdo) (hhl := .nil D _) (hp3 := hkit.1)
+      (hpl := hkit.2.1) (hks := hkit.2.2)
 
 /-- The clauses of `frozen_kill_steps` at the mutable borrows read at `π ++ S` (`S` possibly
     empty) of `Ω`. -/

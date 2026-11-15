@@ -125,14 +125,17 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hp3 : Env.SimKitP3 D Γ [] Ω :=
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, .nil _ _⟩)
     (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
     Env.HeldHiddenWf.nil _, hpl.promiseLanded, hp3.loansLanded, hks.outerProtKillForms,
-    hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
+    hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hfva⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/

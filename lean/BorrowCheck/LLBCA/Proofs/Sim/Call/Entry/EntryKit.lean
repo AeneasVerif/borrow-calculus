@@ -261,7 +261,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     callee_entry_parts hinv htypes hargsBC hheld hheld2 hinv.deadFormsAnon
       fun hb hr hh hnifhc => hinv.hiddenUnprot_deadSource hb hr hh hnifhc
   exact hpre.toSimB hvf hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter ho⟩
-    (hp3 := ⟨Env.LoansLanded.callEntry_tuD hpre.core.wellFormedAndLive hinv.loansLanded
+    (hhl := .nil D _) (hp3 := ⟨Env.LoansLanded.callEntry_tuD hpre.core.wellFormedAndLive hinv.loansLanded
       hinv.heldLoansLanded, .nil D _⟩)
     (hpl := ⟨Env.PromiseLandedInv.callEntry_pk hpre.core.wellFormedAndLive hinv.promiseLanded
       hinv.heldPromiseLanded, Env.HeldPromiseLanded.nil D _⟩)

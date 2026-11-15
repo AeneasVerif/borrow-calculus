@@ -275,8 +275,11 @@ theorem Env.FoldArlWrapStep.p3D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- **ARL-WRAP exists** at a node `N` of a folded field typed by Dead-Right at the type's
     parameters (`reports/bc3-inv-g1p.md` (e), `Env.FoldArlWrapStep.of_resLoanRight` there): `α'`
     dead, the parameters compatible and well formed, and `toBC N ≤ mut_loan β' X` at `N`'s index
-    (`hN'`); the ARL's lifetimes and types are valid (`hval`); for any re-check of the new field
-    (`hreb`). The leaf is Subtype-ActivatedReservedLoan-Right, whose premises are exactly those. -/
+    (`hN'`); the ARL's lifetimes and types are valid (`hval`; round m15: `α'` only valid, as the
+    leaf's `LftDead α'` requires — the former `LftLiveOpt α'` premise contradicted it, making the
+    step vacuous, w3's `Subtype.not_arl_live_m13w3`; round m16: `β'` likewise only valid, its
+    only use); for any re-check of the new field (`hreb`). The leaf is
+    Subtype-ActivatedReservedLoan-Right, whose premises are exactly those. -/
 theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
@@ -292,7 +295,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
     (hN' : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) N.toBC
       (.mutLoan β' X))
-    (hval : BC.LftLiveOpt (Env.hctx Γ Ω) α' ∧ BC.LftLiveOpt (Env.hctx Γ Ω) β' ∧
+    (hval : BC.LftValid (Env.hctx Γ Ω) α' ∧ BC.LftValid (Env.hctx Γ Ω) β' ∧
       τ_p'.ValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.ValidLifetimes (Env.hctx Γ Ω) ∧
       X.ValidLifetimes (Env.hctx Γ Ω))
     (hreb : ∀ T_d, D.HasTypeDecl T T_d →
@@ -325,7 +328,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
   exact ⟨out, N, α', τ_p', τ_c', β', X, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P,
     f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP,
     fun _ => .activatedResLoanRight rfl hdead hpc hcf hN', hxwf,
-    ⟨hv₁.valid, hv₂.valid, halN, hv₃, hv₄, hv₅⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
+    ⟨hv₁, hv₂, halN, hv₃, hv₄, hv₅⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
 
 /-- **ARL-WRAP exists** at a node `N` at a structural path `P` of a folded field whose type there
     is `τQ` (`hτ`), with Dead-Right's premises at the type's parameters and the re-check leaf
@@ -352,7 +355,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRight {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hN' : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) N.toBC
       (.mutLoan β' X))
-    (hval : BC.LftLiveOpt (Env.hctx Γ Ω) α' ∧ BC.LftLiveOpt (Env.hctx Γ Ω) β' ∧
+    (hval : BC.LftValid (Env.hctx Γ Ω) α' ∧ BC.LftValid (Env.hctx Γ Ω) β' ∧
       τ_p'.ValidLifetimes (Env.hctx Γ Ω) ∧ τ_c'.ValidLifetimes (Env.hctx Γ Ω) ∧
       X.ValidLifetimes (Env.hctx Γ Ω))
     (hre : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)

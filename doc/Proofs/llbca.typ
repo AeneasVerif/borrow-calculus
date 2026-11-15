@@ -5297,8 +5297,25 @@ $
     and alpha in.not {#phidden($Omega$)} union Gamma.#kw("frozen")) \
   & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$))
 $
+
+*View kill-steps:* a live mutable borrow at a path that is not visible, whose initial lifetime is
+hidden and whose current lifetime $alpha$ is another lifetime keeps its kill-step at
+$alpha$, unless it lies inside a folded value hiding $alpha_0$ or a lifetime of
+$#pchain($Omega$, $alpha_0$)$; BC never sees such a borrow, so nothing else checks its content
+against its promise once $alpha$ dies:
+$
+  & #pfksviewall($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
+    forall pi_b thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. \
+  & quad #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$)
+    and pi_b "is not visible in" Omega and alpha_0 in {#phidden($Omega$)} \
+  & quad and alpha != alpha_0
+    and pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0
+    "or a lifetime of" #pchain($Omega$, $alpha_0$) \
+  & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$)
+$
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
-$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
+$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
+$#pfksviewall($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
 $#pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$)$ are
 conjuncts of the simulation invariant;
 $#pdeadforms($cal(D)$, $Delta$, $Gamma$, $H$, $Omega$)$,
@@ -6383,6 +6400,7 @@ borrow-dependency cycle that crosses no pointer indirection; and, from
 @sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
+$#pfksviewall($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pouterrevealed($cal(D)$, $Delta$, $Gamma$, $Omega$)$, $#pvarfrozen($Gamma$, $Omega$)$,
 $#panchorsacyclic($Omega$)$, $#ppmbanchorshidden($Gamma$, $Omega$)$, $#pphifoldexists($Omega$)$,

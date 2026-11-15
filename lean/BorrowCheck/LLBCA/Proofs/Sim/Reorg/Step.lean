@@ -42,6 +42,8 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
   · exact hinv.substLifetimes_of_injective σ hinjective hfixes (hp3f := fun _ =>
       Env.SimKitP3.substLifetimes σ (.of_injective hinjective) hinv (.of_injective hinjective _))
+      (hplf := fun _ =>
+        Env.SimKitPL.substLifetimes σ (.of_injective hinjective) hinv (.of_injective hinjective _))
 
 private theorem envSubtype_substSymbolicIds
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -252,6 +254,8 @@ theorem reorganization_renameHiddenAway_sim {Δ : TyVarCtx}
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
   have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ =>
     Env.SimKitP3.substLifetimes ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
+    (hplf := fun _ =>
+      Env.SimKitPL.substLifetimes ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
   rw [hΓ] at hinv₁
   have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := by
     intro p hp a ha
@@ -329,6 +333,8 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
   · have hH := collapse_fixesHidden (Ω := Ω₁) hσ hfix hαH hβH
     exact hinv₁.substLifetimes_of_collapse σ hσ heq hfix hfixes hαH hβH (hp3f := fun _ =>
       Env.SimKitP3.substLifetimes σ (.of_collapse hσ heq hfix) hinv₁
+        fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
+      (hplf := fun _ => Env.SimKitPL.substLifetimes σ (.of_collapse hσ heq hfix) hinv₁
         fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
   · rw [Env.toBC_substLifetimes, hbc₁]
 

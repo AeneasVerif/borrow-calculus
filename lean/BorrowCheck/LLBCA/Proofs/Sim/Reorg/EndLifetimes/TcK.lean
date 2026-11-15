@@ -61,7 +61,7 @@ theorem ReorgEnd.tcK_hiddenView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh, hp⟩
   exact ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf
     (Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
-    (fun hm he => Env.mem_endableRootPos hm he) u Ω.hidden hpre hpost
+    (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h) u Ω.hidden hpre hpost
     (fun _ => Iff.rfl) π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv hbtc (.inr ⟨.inl hcls, .inl hex⟩)
     (fun _ _ _ => .inl ⟨by simp, some α₀, fun hd => by
       cases hd with

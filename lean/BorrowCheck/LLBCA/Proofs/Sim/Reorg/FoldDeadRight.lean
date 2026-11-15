@@ -346,6 +346,16 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
         rw [Env.curFrame_bindings_length_update, hpi]
         omega))
       (fun hi => absurd hi (by omega))
+      (hllf := fun _ => by
+        simpa [Env.consAnonList] using Env.LoansLanded.update_deadEnd_m10
+          (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
+            (fun _ _ _ _ _ he => by cases he))
+          (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) (Ω.update i out) := .base hl hwAll rfl
   have hdvp' := hdvp.write_noVisibleBelow hew
@@ -476,6 +486,16 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       (fun hi => Env.PassRowsAt.union Env.passCrossed_split
         (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre true).1
         (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ he => by cases he))
+      (hllf := fun _ => by
+        simpa [Env.consAnonList] using Env.LoansLanded.update_deadEnd_m10
+          (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
+            (fun _ _ _ _ _ he => by cases he))
+          (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
   -- the visible dead pins, the caller-frame facts
   have hewK : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update i out) :=

@@ -376,11 +376,13 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
     (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
       Env.CoreSimInvariant.p3FieldsTODO)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
-      Env.CoreSimInvariant.killStepFieldsTODO) :
+      Env.CoreSimInvariant.killStepFieldsTODO)
+    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitPL D Γ [] Ω' :=
+      Env.CoreSimInvariant.promiseFieldsTODO) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc hbindings hres hrk
   h.1.toSimO h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)
-    (hp3 := hp3f h.1.core) (hks := hksf h.1.core)
+    (hhl := .nil D _) (hp3 := hp3f h.1.core) (hpl := hplf h.1.core) (hks := hksf h.1.core)
 
 /-- `RetargetedBindings.simInvariant_of_sim_resCoreO` for a retargeting re-deriving the bindings
     of `S` only (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii)), given `outer_prot_forms`
@@ -406,13 +408,15 @@ theorem RetargetedBindings.simInvariant_of_sim_resOnO (hD : D.WellFormed)
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S)
     (hdo : Env.OuterProtForms D Δ Γ Ω')
     (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
-      Env.CoreSimInvariant.p3FieldsTODO)
+      fun _ => (hbindings.simKits_m16 hinv hcur).1)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
-      Env.CoreSimInvariant.killStepFieldsTODO) :
+      fun _ => hbindings.simKitKS_m16 hinv hcur)
+    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitPL D Γ [] Ω' :=
+      fun _ => (hbindings.simKits_m16 hinv hcur).2) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   hbindings.simInvariant_of_sim_resCoreO hD hinv hhid hval hhidden' hout hcur horc hres
     (hbindings.residualKillStepsOn S hinv hcur hrest hder houtcls
-      (RetargetedBindings.forgetContextKillSteps' hD hbindings hinv)) hdo hp3f hksf
+      (RetargetedBindings.forgetContextKillSteps' hD hbindings hinv)) hdo hp3f hksf hplf
 
 /-- `RetargetedBindings.simInvariant_of_sim_resOnO` for a retargeting keeping the hidden
     lifetimes, on a set `S` of re-derived bindings, given `outer_prot_forms` of the target. -/
@@ -435,14 +439,16 @@ theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_resOnO (hD : D.WellForme
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S)
     (hdo : Env.OuterProtForms D Δ Γ Ω')
     (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
-      Env.CoreSimInvariant.p3FieldsTODO)
+      fun _ => (hbindings.simKits_m16 hinv hcur).1)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
-      Env.CoreSimInvariant.killStepFieldsTODO) :
+      fun _ => hbindings.simKitKS_m16 hinv hcur)
+    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitPL D Γ [] Ω' :=
+      fun _ => (hbindings.simKits_m16 hinv hcur).2) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref
     (show Env.HiddenWf Γ Ω from hinv.hiddenWf) hbindings
   exact hbindings.simInvariant_of_sim_resOnO hD hinv (fun a ha => (hhid a).mp ha) hval hhidden'
-    hout hcur horc hres S hrest hder houtcls hdo hp3f hksf
+    hout hcur horc hres S hrest hder houtcls hdo hp3f hksf hplf
 
 end BorrowCheck.LLBCA
 

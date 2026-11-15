@@ -210,13 +210,16 @@ theorem Env.SimInvariant.PreFlip.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hp3 : Env.SimKitP3 D Γ held Ω :=
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, hhl⟩)
     (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, hvf, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
     hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hpl.promiseLanded, hp3.loansLanded,
-    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
+    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hfva⟩
 
 /-- The two stored conjuncts `Env.SimKitB` of a `sim_inv` state (no bridge). -/
 theorem Env.SimInvariant.kitB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
@@ -272,9 +275,12 @@ theorem Env.SimInvariant.PreFlip.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hp3 : Env.SimKitP3 D Γ held Ω :=
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, hhl⟩)
     (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ held Ω :=
   h.toSimH hvf (hk.withE2 hkh) hhh (hhl := hhl) (hp3 := hp3) (hpl := hpl) (hks := hks)
+    (hfva := hfva)
 
 /-- `Env.SimInvariant.PreFlip.toSimB` with the conjuncts `hk` (`Env.SimKitB`) and the kit's field
     `outer_prot_forms` (`hdo`; from `dead_forms_outer` by `Env.OuterProtForms.of_deadFormsOuter`). -/
@@ -289,10 +295,12 @@ theorem Env.SimInvariant.PreFlip.toSimO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hp3 : Env.SimKitP3 D Γ held Ω :=
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, hhl⟩)
     (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ held Ω :=
   h.toSimH hvf ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ hhh (hhl := hhl)
-    (hp3 := hp3) (hpl := hpl) (hks := hks)
+    (hp3 := hp3) (hpl := hpl) (hks := hks) (hfva := hfva)
 
 /-- `Env.SimInvariant.Base.toSimH` with the conjuncts `hk` (`Env.SimKitB`) and the E2 family of `hkh`. -/
 theorem Env.SimInvariant.Base.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -305,9 +313,12 @@ theorem Env.SimInvariant.Base.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hp3 : Env.SimKitP3 D Γ held Ω :=
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, hhl⟩)
     (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ held Ω :=
   h.toSimH (hk.withE2 hkh) hhh (hhl := hhl) (hp3 := hp3) (hpl := hpl) (hks := hks)
+    (hfva := hfva)
 
 end BorrowCheck.LLBCA
 

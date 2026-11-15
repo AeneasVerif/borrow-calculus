@@ -183,10 +183,10 @@ theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
     {F : Finset Lifetime} {E : String → Prop}
     (hlc : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True))
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
-  intro Ω hpend hpre hk hend hvars hof
+  intro Ω hpend hpre hk hend hvars hof Fz hfz
   obtain ⟨Ω₁, hr, hs, hto, hft, hv, hkc, htu⟩ :=
     Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hF (fun _ _ _ => trivial) Ω hpend hpre
-      hk hend hvars hof
+      hk hend hvars hof Fz hfz
   exact ⟨Ω₁, hr, hs, hto, hft, hv, fun L Φ hL => hkc L Φ fun k a ha => ⟨hL k ha, trivial⟩, htu⟩
 
 /-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of

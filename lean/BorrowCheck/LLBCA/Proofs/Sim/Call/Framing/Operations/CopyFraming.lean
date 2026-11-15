@@ -214,7 +214,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _),
       Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
       Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
-        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hp3 := hp3) (hks := hks) (hpl := hpl)
+        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hhl := hp3.heldLoansLanded) (hp3 := hp3) (hks := hks) (hpl := hpl)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
       (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a
         (BC.Copy.lifetimes_subset hcopy (hto ▸ ha))))

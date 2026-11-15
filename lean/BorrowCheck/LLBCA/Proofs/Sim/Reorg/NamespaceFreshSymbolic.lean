@@ -334,8 +334,12 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [Env.consAnonList_nil, Env.consAnonList_nil,
           hw.hidden_eq hr (by simp only [Value.hidden])])
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  have hkits := hinv.kitsCut_m16 hr hw Value.lit_cut_m16.1 Value.lit_cut_m16.2.1
+    Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
+    (fun a => by rw [hw.hidden_eq hr (by simp only [Value.hidden])])
+    (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
   refine Env.SimInvariant.PreFlip.toSimO (hvf := hvf)
-    (hks := hks) (hhl := .nil D _)
+    (hks := hks) (hhl := .nil D _) (hp3 := hkits.1) (hpl := hkits.2)
     (hdo := .of_deadFormsOuter (hinv.deadFormsOuter.of_otherBinding hob hi0))
     (hk := hinv.kitB.leafWrite hw hr ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
@@ -1066,6 +1070,12 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨Ω.update π.pos out, hew,
         Env.SimInvariant.PreFlip.toSimB (hkh := hkh)
           (hhl := .nil D _)
+          (hp3 := (hinv.kitsCut_m16 (.base hl hread) hew Value.lit_cut_m16.1
+            Value.lit_cut_m16.2.1 Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
+            hHw hAw).1)
+          (hpl := (hinv.kitsCut_m16 (.base hl hread) hew Value.lit_cut_m16.1
+            Value.lit_cut_m16.2.1 Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
+            hHw hAw).2)
           (hks := Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF) hHw hAw) (hvf := by
           have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
           simpa [Env.consAnonList] using hvf₀.write hew (hm root hl).var_not_mem
@@ -1761,7 +1771,7 @@ private theorem namespaceRegression_invariant :
       · cases h
       · cases h)
     (hkh := namespaceRegression_kit)
-    (hp3 := Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl)
+    (hhl := .nil _ _) (hp3 := Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl)
     (hpl := Env.SimKitPL.of_noMutBorrow hnmb)
     (hks := Env.SimKitKS.of_noMutBorrow hnmb)
     ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,

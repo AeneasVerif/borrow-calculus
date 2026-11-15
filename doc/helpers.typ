@@ -865,6 +865,8 @@
 #let ppinnedlinks(d, dl, g, o) = $#box[#raw("pinned_links")$(#d, #dl, #g, #o)$]$
 /// Kill-steps of the borrows in contents that BC cannot update: frozen_kill_steps(𝒟, Δ, Γ, Ω)
 #let pfrozenkillsteps(d, dl, g, o) = $#box[#raw("frozen_kill_steps")$(#d, #dl, #g, #o)$]$
+/// Kill-steps at the other views of a hidden initial lifetime: fks_view_all(𝒟, Δ, Γ, Ω)
+#let pfksviewall(d, dl, g, o) = $#box[#raw("fks_view_all")$(#d, #dl, #g, #o)$]$
 #let pvarfrozen(g, o) = $#box[#raw("var_frozen")$(#g, #o)$]$
 /// Hard initial lifetimes of a node: hard_lfts(v)
 #let phardlfts(v) = $#box[#raw("hard_lfts")$(#v)$]$

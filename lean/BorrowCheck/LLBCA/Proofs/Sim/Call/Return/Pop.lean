@@ -194,6 +194,79 @@ private theorem curFrame_length_le_popFrame (Ω : Env) :
           | binding b w =>
               simpa [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] using ih
 
+/-- The bindings outside the current frame of the popped environment are kept at their
+    positions (round m9). -/
+private theorem popFrame_outer_getElem? (Ω : Env) {j : Nat}
+    (hj : Ω.popFrame.curFrame.bindings.length ≤ j) : Ω.popFrame.bindings[j]? = Ω.bindings[j]? := by
+  cases Ω with
+  | mk es =>
+      induction es generalizing j with
+      | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings]
+      | cons e es ih =>
+          cases e with
+          | frame => simp [Env.popFrame, Env.popFrameElems, Env.bindings]
+          | binding b w =>
+              cases j with
+              | zero => simp [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] at hj
+              | succ j =>
+                  have hj' : (Env.mk es).popFrame.curFrame.bindings.length ≤ j := by
+                    simpa [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] using hj
+                  simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using ih hj'
+
+/-- **The kill-step fields across a step whose outer positions are outer positions of the source
+    with the same bindings** (round m9: the frame pop, which merges the current frame into the
+    next; generalizes `Env.OuterProtKillForms.sameOuter_tuD`). -/
+theorem Env.OuterProtKillForms.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E E' : Env} (h : Env.OuterProtKillForms D Δ Γ E)
+    (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
+      E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    Env.OuterProtKillForms D Δ Γ E' := by
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hP : Env.prot Γ E' = Env.prot Γ E := Env.prot_congr_perm rfl hA
+  have hF : Env.frz Γ E' = Env.frz Γ E := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf
+  obtain ⟨hle, hb⟩ := hs _ ho
+  have hread : ∀ {ρ : Path} {y : Value}, ρ.pos = π_b.pos → (EnvRead E' ρ y ↔ EnvRead E ρ y) :=
+    fun hρ => by rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hρ, hb]
+  rw [hK]
+  rw [hP] at hp
+  rw [hF] at hnf
+  refine h π_b ℓ α₀ a τ_p_0 τ_p w ((hread rfl).mp hr) ?_ hle ?_
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
+  · rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩
+    refine hfold ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs,
+      (hread hpos).mpr hrQ, ?_⟩
+    rwa [Env.chain_congr_perm hH hA α₀]
+  · rintro ⟨x, v, hv, hvv⟩
+    exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
+
+/-- **The gate G₂ across a step whose outer positions are outer positions of the source with the
+    same bindings** (round m9). -/
+theorem Env.FksViewKillProt.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E E' : Env} (h : Env.FksViewKillProt D Δ Γ E)
+    (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
+      E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    Env.FksViewKillProt D Δ Γ E' := by
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
+  obtain ⟨hle, hb⟩ := hs _ ho
+  have hread : EnvRead E' π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ↔
+      EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+    rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hb]
+  rw [hK]
+  rw [Env.prot_congr_perm rfl hA] at hp
+  refine h _ ℓ α₀ a τ_p_0 τ_p w (hread.mp hr) ?_ hle
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
+    (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf
+  rintro ⟨x, v, hv, hvv⟩
+  exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
+
 private theorem consAnonList_popFrame (held : List Value) (Ω : Env) :
     Env.consAnonList held Ω.popFrame = (Env.consAnonList held Ω).popFrame := by
   induction held with
@@ -686,9 +759,21 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         (fun _ => by rw [anchors_of_values_eq hv])))
   exact hpre.toSimB hvf hkT (popFrame_e2_family h hkT)
     (h.hiddenWfHeld.of_hidden (fun a ha => hhid ▸ ha) fun v hv _ ha => ⟨v, hv, ha⟩)
+    (hhl := heldLoansLanded_popFrame h.heldLoansLanded)
     (hp3 := ⟨loansLanded_popFrame h.loansLanded, heldLoansLanded_popFrame h.heldLoansLanded⟩)
     (hpl := ⟨promiseLanded_popFrame h.promiseLanded,
       heldPromiseLanded_popFrame h.heldPromiseLanded⟩)
+    (hks := by
+      have hs : ∀ j, (Env.consAnonList held Ω.popFrame).curFrame.bindings.length ≤ j →
+          (Env.consAnonList held Ω).curFrame.bindings.length ≤ j ∧
+            (Env.consAnonList held Ω.popFrame).bindings[j]? =
+              (Env.consAnonList held Ω).bindings[j]? := fun j hj => by
+        rw [consAnonList_popFrame] at hj ⊢
+        exact ⟨(curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩
+      exact ⟨Env.OuterProtKillForms.outerSub_pop h.outerProtKillForms hs (fun a => by rw [hhid])
+          (fun p => by rw [anchors_of_values_eq hv]),
+        Env.FksViewKillProt.outerSub_pop h.fksViewKillProt hs (fun a => by rw [hhid])
+          (fun p => by rw [anchors_of_values_eq hv])⟩)
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/

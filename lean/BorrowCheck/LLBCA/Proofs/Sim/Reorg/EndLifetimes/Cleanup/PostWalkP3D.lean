@@ -78,8 +78,8 @@ theorem Value.virtualMutLoan_not_cross_ws {α₀ α : Lifetime} {v : Value} {τ_
     hiding-chain disjunct of `Value.LandedAt`): the VML is a dead end for the spines and the
     crossing walk, and the only loan it adds is its own. -/
 theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {ρ : Lifetime} {N : Value} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π N)
-    (hw : EnvWrite Ω π (.virtualMutLoan ρ ρ N N.toBC []) Ω')
+    {ρ : Lifetime} {N : Value} {τ_N : BC.Ty} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π N)
+    (hw : EnvWrite Ω π (.virtualMutLoan ρ ρ N τ_N []) Ω')
     (hρ : (∀ k, ρ ∈ Φ k) ∨ ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (Tau : String)
       (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
@@ -274,6 +274,15 @@ theorem Value.not_landSubjectAt_m1w3 {root' x : Value} {W : PathElems} {α₀ : 
     obtain rfl := Read.det hm (.base rfl rfl)
     exact hxs hsm
 
+/-- A de-reservation keeps the children of the reserved loan. -/
+theorem Value.resLoan_flip_childAt_m8w3 {ℓ : LoanId} {α₀ β₀ : Lifetime} {α α' β : Option Lifetime}
+    {τ_p τ_f : BC.Ty} {v_c : Value} {vis : Bool} {τs_l : List BC.Ty} (e : PathElem) :
+    (Value.resLoan false ℓ α₀ α' τ_p v_c vis β₀ β τ_f τs_l).childAt e =
+      (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).childAt e := by
+  cases e with
+  | loan => rfl
+  | _ => rfl
+
 /-- **The landing half of `Env.P3DNext` across a leaf of the walk** (round m1; the Next form of
     `Env.P3D.envWrite_bot`, `Env.P3D.envWrite_vml`, `Env.PostWalkStepR.p3D` and
     `Env.OuterLoansLandedD.update_arlIns`): `Env.OuterLoansLandedDNext.update_m1w3` at the
@@ -291,7 +300,8 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     (hll : Env.OuterLoansLandedDNext D Δ Γh Φ Ω) (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k)
     (hC : Env.ChainSubTuD Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
-    (hΓh : Γh = Env.hctx Γ Ω) : Env.OuterLoansLandedDNext D Δ Γh Φ Ω' := by
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) :
+    Env.OuterLoansLandedDNext D Δ Γh Φ Ω' := by
   have hgen : ∀ {i : Nat} {b : Binder} {root out x u : Value} {W : PathElems},
       (Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
         Env.PostWalkStepV D Δ Γ Tr Ω (Ω.update i out) ∨
@@ -299,23 +309,26 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         Env.PostWalkStepA D Δ Γ Tr Ω (Ω.update i out)) →
       (Ω.update i out).outFrames ≠ Ω.outFrames → Env.ChainSubTuD Ω (Ω.update i out) →
       Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out) →
+      Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out) →
       Ω.bindings[i]? = some (b, root) → Write root W x out → Read root W u → ¬ x.HoldsLiveRes →
       (∃ (Q_K P' : PathElems) (k' : Nat) (T' : String) (n' : Nat) (hd' : Option AdtHeader)
         (τs' : List BC.Ty) (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime)
         (φ' : Bool), W = Q_K ++ .field k' :: P' ∧
           Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ')) →
       (∀ k P α₀, out.LandSubjectAt P α₀ → α₀ ∉ Φ k → W <+: P → out.LandedAt D Ω P α₀ ∨
-        (P = W ∧ root.LandSubjectAt P α₀ ∧ (root.LandedAt D Ω P α₀ → out.LandedAt D Ω P α₀))) →
+        (P = W ∧ root.LandSubjectAt P α₀ ∧ (root.LandedAt D Ω P α₀ → out.LandedAt D Ω P α₀) ∧
+          ∀ e, x.childAt e = u.childAt e)) →
       Env.OuterLoansLandedDNext D Δ Γh Φ (Ω.update i out) := by
-    intro i b root out x u W hs ho hC' hNS' hget hw hr hxH hK hbelow
+    intro i b root out x u W hs ho hC' hNS' hRO' hget hw hr hxH hK hbelow
     refine hll.update_m1w3 hget (fun k P α₀ hl hn => ?_) hC'
     rcases Value.LandSubjectAt.next_back_m1w3 (Γh := Γh) hw hr (fun hx => absurd hx hxH)
         (hbelow k P α₀ hl hn) hl with hL | ⟨hl₀, hlift, hpend⟩
     · exact .inl hL
     · refine .inr ⟨hl₀, hlift, fun hP => ?_⟩
-      rcases hpend hP with hP' | hin
+      rcases hpend hP with hP' | hin | ⟨rfl, hsite, hsame⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 hs hNS' ho hΓh hget hw hr hxH hK hin)
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (.inl hs) hNS' ho hΓh hget hw hr hxH hK hin)
+      · exact hRO'.landed_m8w3 hΓh hget hw hr hsame hsite hl₀ hlift fun hf => hn (hΦ k α₀ hf)
   rcases h with hB | hV | hR | hA
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, c, τ_b, f', -, hget,
       -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := id hB
@@ -323,7 +336,7 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
     have hxS : ∀ e Y, ¬ (Value.bot (some c) τ_b).FoldedSpineAlong (e :: Y) := fun _ _ =>
       Value.not_foldedSpineAlong_of_childAt_tuD Value.bot_deadEnd_tuD
-    exact hgen (.inl hB) hout hC hNS hget hw
+    exact hgen (.inl hB) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrc))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       fun _ _ α₀ hl _ hWP =>
@@ -332,11 +345,11 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (Value.not_hardLoanAt_tuD Value.bot_not_loanAt_tuD
               (Value.not_isLiveRes_of_noSpine_tuD hxS) α₀)
             fun hs => by simp [Value.SoftNode] at hs)) hl hWP)
-  · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, N, ρ, f', -, hget,
-      -, hrK, hwK, -, -, -, hrN, hwP, -, -, hρ, -, rfl⟩ := id hV
-    have hw : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N N.toBC []) out :=
+  · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, N, ρ, τ_N, f', -,
+      hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, hρ, -, rfl⟩ := id hV
+    have hw : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out :=
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
-    refine hgen (.inr (.inl hV)) hout hC hNS hget hw
+    refine hgen (.inr (.inl hV)) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrN))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       fun k' _ α₀ hl hn hWP =>
@@ -380,7 +393,7 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (e :: Y) := fun e Y hs => by simp [Value.FoldedSpineAlong] at hs
     have hrW : Read root (Q ++ .field k :: P) (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) :=
       hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrc)
-    refine hgen (.inr (.inr (.inl hR))) hout hC hNS hget hw hrW
+    refine hgen (.inr (.inr (.inl hR))) hout hC hNS hRO hget hw hrW
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       fun _ _ a hl _ hWP => ?_
     obtain ⟨T', rfl⟩ := hWP
@@ -389,7 +402,7 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [List.append_nil] at hl ⊢
         refine .inr ⟨rfl, ?_, fun hL => hL.write_at_m1w3 hw hrW
           ⟨fun _ _ => by simp [Value.childAt], fun _ hn => absurd trivial hn⟩
-          fun hx => by simp [Value.HoldsLiveRes] at hx⟩
+          (fun hx => by simp [Value.HoldsLiveRes] at hx), Value.resLoan_flip_childAt_m8w3⟩
         rcases hl with hh | hs
         · obtain ⟨m, hrm, hm⟩ := hh.split_tuD
           obtain rfl := Read.det hrm hw.readback
@@ -408,7 +421,7 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
       τ_c', X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, rfl⟩ := id hA
     have hw : Write root (Q ++ .field k :: P) (.activatedResLoan α' τ_p' τ_c' β' X N) out :=
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
-    refine hgen (.inr (.inr (.inr hA))) hout hC hNS hget hw
+    refine hgen (.inr (.inr (.inr hA))) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrN))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       fun _ P' a hl _ hWP => .inl ?_
@@ -491,7 +504,8 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
     (htcp : Env.TrackedCrossPromiseNext D Δ Γh L Φ Ω) (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k)
     (hC : Env.ChainSubTuD Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
-    (hΓh : Γh = Env.hctx Γ Ω) : Env.TrackedCrossPromiseNext D Δ Γh L Φ Ω' := by
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) :
+    Env.TrackedCrossPromiseNext D Δ Γh L Φ Ω' := by
   have hgen : ∀ {i : Nat} {b : Binder} {root out x u : Value} {W : PathElems},
       (Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
         Env.PostWalkStepV D Δ Γ Tr Ω (Ω.update i out) ∨
@@ -499,6 +513,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         Env.PostWalkStepA D Δ Γ Tr Ω (Ω.update i out)) →
       (Ω.update i out).outFrames ≠ Ω.outFrames → Env.ChainSubTuD Ω (Ω.update i out) →
       Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out) →
+      Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out) →
       Ω.bindings[i]? = some (b, root) → Write root W x out → Read root W u → ¬ x.HoldsLiveRes →
       (∃ (Q_K P' : PathElems) (k' : Nat) (T' : String) (n' : Nat) (hd' : Option AdtHeader)
         (τs' : List BC.Ty) (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime)
@@ -514,17 +529,20 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         Value.PromiseLanded D Ω out S w' τ_p (Y ++ T) a ∨
           (T = [] ∧ w.LandSubjectAt Y a ∧
             (Value.PromiseLanded D Ω root S w τ_p Y a →
-              Value.PromiseLanded D Ω out S w' τ_p Y a))) →
+              Value.PromiseLanded D Ω out S w' τ_p Y a) ∧
+            ∀ e, x.childAt e = u.childAt e)) →
       Env.TrackedCrossPromiseNext D Δ Γh L Φ (Ω.update i out) := by
-    intro i b root out x u W hs ho hC' hNS' hget hw hr hxH hK habove hat
+    intro i b root out x u W hs ho hC' hNS' hRO' hget hw hr hxH hK habove hat
     refine htcp.update_m1w3 hget (fun k S ℓ α₀ α τ_p_0 τ_p w' X a hm he hl ha => ?_) hC'
     rcases Value.promiseNext_back_m1w3 (Γh := Γh) (G := (· ∉ Φ k)) hw hr hxH habove (hat k) hm
         he hl ha with hp | ⟨w, hmr, he₀, hl₀, hlift, hpend⟩
     · exact .inl (.inl hp)
     · refine .inr ⟨w, hmr, he₀, hl₀, hlift, fun hP => ?_⟩
-      rcases hpend hP with hP' | hin
+      rcases hpend hP with hP' | hin | ⟨rfl, hsite, hsame⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 hs hNS' ho hΓh hget hw hr hxH hK hin)
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (.inl hs) hNS' ho hΓh hget hw hr hxH hK hin)
+      · exact hRO'.promise_m8w3 hΓh hget hw hr hsame hsite hmr he₀ hl₀ hlift
+          fun hf => ha (hΦ k a hf)
   rcases h with hB | hV | hR | hA
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, c, τ_b, f', -, hget,
       -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := id hB
@@ -532,7 +550,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
     have hxS : ∀ e Y, ¬ (Value.bot (some c) τ_b).FoldedSpineAlong (e :: Y) := fun _ _ =>
       Value.not_foldedSpineAlong_of_childAt_tuD Value.bot_deadEnd_tuD
-    refine hgen (.inl hB) hout hC hNS hget hw
+    refine hgen (.inl hB) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrc))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       (fun _ _ _ _ _ _ _ hWS hm => Value.not_exposedMB_noSpine_m1w3 hw.readback hxS
@@ -543,13 +561,13 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Value.not_landSubjectAt_m1w3 hrY (Value.not_hardLoanAt_tuD Value.bot_not_loanAt_tuD
         (Value.not_isLiveRes_of_noSpine_tuD hxS) a) fun hs => by simp [Value.SoftNode] at hs))
       hl)
-  · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, N, ρ, f', -, hget,
-      -, hrK, hwK, -, -, -, hrN, hwP, -, -, hρ, -, rfl⟩ := id hV
-    have hw : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N N.toBC []) out :=
+  · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, N, ρ, τ_N, f', -,
+      hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, hρ, -, rfl⟩ := id hV
+    have hw : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out :=
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
-    have hxS : ∀ e Y, ¬ (Value.virtualMutLoan ρ ρ N N.toBC []).FoldedSpineAlong (e :: Y) :=
+    have hxS : ∀ e Y, ¬ (Value.virtualMutLoan ρ ρ N τ_N []).FoldedSpineAlong (e :: Y) :=
       fun _ _ => Value.virtualMutLoan_not_spine_ws
-    refine hgen (.inr (.inl hV)) hout hC hNS hget hw
+    refine hgen (.inr (.inl hV)) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrN))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       (fun _ _ _ _ _ _ _ hWS hm => Value.not_exposedMB_noSpine_m1w3 hw.readback hxS
@@ -595,7 +613,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (e :: Y) := fun e Y hs => by simp [Value.FoldedSpineAlong] at hs
     have hrW : Read root (Q ++ .field k :: P) (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) :=
       hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrc)
-    refine hgen (.inr (.inr (.inl hR))) hout hC hNS hget hw hrW
+    refine hgen (.inr (.inr (.inl hR))) hout hC hNS hRO hget hw hrW
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       (fun _ _ _ _ _ _ _ hWS hm => Value.not_exposedMB_noSpine_m1w3 hw.readback hxS
         (fun _ _ _ _ _ _ he => by cases he) hm hWS)
@@ -606,7 +624,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [List.append_nil] at hl ⊢
         refine .inr ⟨rfl, ?_, fun hp => hp.write_at_m1w3 (hW ▸ hw) hwY hrY
           ⟨fun _ _ => by simp [Value.childAt], fun _ hn => absurd trivial hn⟩
-          fun hx => by simp [Value.HoldsLiveRes] at hx⟩
+          (fun hx => by simp [Value.HoldsLiveRes] at hx), Value.resLoan_flip_childAt_m8w3⟩
         rcases hl with hh | hs
         · obtain ⟨m, hrm, hm'⟩ := hh.split_tuD
           obtain rfl := Read.det hrm hrY'
@@ -641,7 +659,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h))
           (show ¬ (Value.activatedResLoan α' τ_p' τ_c' β' X N).IsLiveRes from fun h => h) _)
         fun hs => by simp [Value.SoftNode] at hs
-    refine hgen (.inr (.inr (.inr hA))) hout hC hNS hget hw
+    refine hgen (.inr (.inr (.inr hA))) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrN))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
       (fun S _ _ _ _ _ _ hWS hm he => ?_) fun _ S Y T' _ _ _ _ _ _ _ a hW hm _ _ hl _ => ?_
@@ -668,70 +686,162 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     node lies strictly inside the site's node (`Env.WalkOpen.chainInPendingSite_m3w3`). The
     subjects and exposed borrows at or below the raised node: round m5 (Route B), ABS′
     (`Value.AbsAt.cases_m5w3`) from its hypotheses, owed by `Env.WalkOpen.raiseSubjectAbs`,
-    `raiseBorrowAbs`, `raiseSubjectPromiseAbs`; a site at the subject's own node is
-    `raiseSiteAtSubject(Promise)`. -/
+    `raiseBorrowAbs`, `raiseSubjectPromiseAbs` (round m6: a site at the subject's own node counts
+    as pending, `Value.BelowPendingSite` being "at or below"); the raised node written at a pending
+    site's node holding a promise subject is the step's premise `Env.WalkRealizeOk` (round m8,
+    `Env.WalkRealizeOk.promise_m8w3`). -/
 theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hCh : Env.PostWalkStepC D Δ Γ Tr Ω Ω' fun _ _ _ => True)
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
     (hP3 : Env.P3DNext D Δ Γh L Φ Ω) (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k)
     (hC : Env.ChainSubTuD Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
-    (hΓh : Γh = Env.hctx Γ Ω) : Env.P3DNext D Δ Γh L Φ Ω' := by
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) : Env.P3DNext D Δ Γh L Φ Ω' := by
   obtain ⟨i, root, out, W, u, x, rfl, hc⟩ := hCh.at_m3w3
   obtain ⟨⟨xn, hget⟩, hw, hr, hxH⟩ := hc.facts_m3w3
   have hxH' : x.HoldsLiveRes → ∀ n, Read root W n → n.HoldsLiveRes := fun hx => absurd hx hxH
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  have hnx : ∀ {v : Value} {Y : PathElems} {a : Lifetime}, Read v Y x → ¬ v.LandSubjectAt Y a := by
+    obtain ⟨xn, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, f', c, lf, -, -, -, -, -, -, -,
+      -, -, -, -, hRW, -⟩ := id hc
+    obtain ⟨T', n', hd', τs', vs', ηs', ζ', φ', rfl⟩ := hRW.isAdt_m8w3
+    exact fun hrx => Value.not_landSubjectAt_m1w3 hrx
+      (Value.not_hardLoanAt_tuD
+        (Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h))
+        (show ¬ (Value.adt T' n' false hd' τs' vs' ηs' ζ' φ').IsLiveRes from fun h => h) _)
+      fun hs => by simp [Value.SoftNode] at hs
   refine ⟨hP3.1.update_m1w3 hget (fun k S ℓ α₀ α τ_p_0 τ_p w' X a hm he hl ha => ?_) hC,
     hP3.2.update_m3w3 hget (fun k P α₀ hl hn => ?_) hC⟩
   · by_cases hWS : W <+: S
     · rcases Env.WalkOpen.residue_TODO (.raiseBorrowAbs hc hinv hout hP3 hΦ hWS hm he hl ha) with
         hp | hA
       · exact .inl (.inl hp)
-      rcases hA.cases_m5w3 hD with hb | hb | hs
+      rcases hA.cases_m5w3 hD with hb | hb
       · exact .inl (.inl (.inr (.inr (.inl hb))))
       · exact .inl (.inr (hb.lift_mutBorrow_m5w3 hm he.1))
-      · exact .inl (Env.WalkOpen.residue_TODO (.raiseSiteAtSubjectPromise hc hinv hout hP3 hΦ hm he
-          hl ha (hs.lift_mutBorrow_m5w3 hm he.1)))
-    rcases Value.promiseNext_back_off_m3w3 (Γh := Γh) (G := (· ∉ Φ k)) hw hr hxH
+    rcases Value.promiseNext_back_off_m3w3 (Γh := Γh) (G := (· ∉ Φ k)) (R := False) hw hr hxH
         (fun S' Y T ℓ' α₀' α' τ₀' τ' w₀ w₁ a' hWS' hm' he' hww hrY hl' ha' => by
           rcases Env.WalkOpen.residue_TODO
               (.raiseSubjectPromiseAbs hc hinv hout hP3 hΦ hWS' hm' he' hww hrY hl' ha') with
             hq | hA
-          · exact hq
-          rcases hA.cases_m5w3 hD with hb | hb | hs
+          · refine hq.imp_right fun ⟨hT, h₂, h₃⟩ => ⟨hT, h₂, h₃, ?_⟩
+            subst hT
+            rw [List.append_nil] at hl'
+            exact hnx hww.readback hl'
+          rcases hA.cases_m5w3 hD with hb | hb
           · exact .inl (.inl (.inr (.inr (.inl hb))))
-          · exact .inl (.inr (hb.lift_mutBorrow_m5w3 hm' he'.1))
-          · exact .inl (Env.WalkOpen.residue_TODO (.raiseSiteAtSubjectPromise hc hinv hout hP3 hΦ
-              hm' he' hl' ha' (hs.lift_mutBorrow_m5w3 hm' he'.1))))
+          · exact .inl (.inr (hb.lift_mutBorrow_m5w3 hm' he'.1)))
         hWS hm he hl ha with hp | ⟨w, hmr, he₀, hl₀, hlift, hpend⟩
     · exact .inl hp
     · refine .inr ⟨w, hmr, he₀, hl₀, hlift, fun hP => ?_⟩
-      rcases hpend hP with hP' | hin
+      rcases hpend hP with hP' | hin | ⟨rfl, -, hF⟩
       · exact .inr hP'
       · exact .inr (Env.WalkOpen.chainInPendingSite_m3w3 hc hNS hout hΓh hin)
+      · exact hF.elim
   · by_cases hWP : W <+: P
     · rcases Env.WalkOpen.residue_TODO (.raiseSubjectAbs hc hinv hout hP3 hΦ hWP hl hn) with
         hL | hA
       · exact .inl (.inl hL)
-      rcases hA.cases_m5w3 hD with hb | hb | hs
+      rcases hA.cases_m5w3 hD with hb | hb
       · exact .inl (.inl (.inr (.inl hb)))
       · exact .inl (.inr hb)
-      · exact .inl (Env.WalkOpen.residue_TODO
-          (.raiseSiteAtSubject hc hinv hout hP3 hΦ hWP hl hn hs))
-    rcases Value.LandSubjectAt.next_back_m1w3 (Γh := Γh) (E := Ω) hw hr hxH'
+    rcases Value.LandSubjectAt.next_back_m1w3 (Γh := Γh) (E := Ω) (R := False) hw hr hxH'
         (fun h' => absurd h' hWP) hl with hL | ⟨hl₀, hlift, hpend⟩
     · exact .inl (.inl hL)
     · refine .inr ⟨hl₀, hlift, fun hP => ?_⟩
-      rcases hpend hP with hP' | hin
+      rcases hpend hP with hP' | hin | ⟨rfl, -⟩
       · exact .inr hP'
       · exact .inr (Env.WalkOpen.chainInPendingSite_m3w3 hc hNS hout hΓh hin)
+      · exact absurd List.prefix_rfl hWP
+
+/-- **P3D along the walk across a DEAD-RIGHT-F step in an outer frame** (round m17, w3; the
+    former residue `Env.WalkOpen.deadRightP3D`). The dead borrow `DMB(β, …, some C)` written at
+    `W` is no landing subject (no hard loan, no soft node) and no folded spine enters it (its only
+    child is entered by `.bot`), so every subject and promise subject at or below `W` is landed,
+    as below a ⊥ leaf; no borrow at or below `W` is exposed. A subject off `W` is the source's,
+    its pending site kept (`Value.LandSubjectAt.next_back_m1w3`, `Value.promiseNext_back_m1w3`)
+    unless the write is strictly inside the site's node: R-SITEKEEP
+    (`Env.WalkOpen.leafInPendingSite_m2w3`, with the step's walk order). The site at `W` itself
+    keeps no children (the dead borrow's `.bot` child is not `C`'s). -/
+theorem Env.P3DNext.deadRight_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.PostWalkStepDR D Δ Γ Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
+    (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
+    (hP3 : Env.P3DNext D Δ Γh L Φ Ω) (hC : Env.ChainSubTuD Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) :
+    Env.P3DNext D Δ Γh L Φ Ω' := by
+  have hDR := h
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p,
+    w, β, τ'_p, τ'_c, hget, -, hrK, hwK, -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+  have hw : Write root (Q ++ .field k :: P) (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) out :=
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+  have hr : Read root (Q ++ .field k :: P) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
+  have hxc : ∀ e c, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e = some c → e = .bot := by
+    intro e c hc
+    cases e with
+    | bot => rfl
+    | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  have hxS : ∀ e Y, ¬ (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).FoldedSpineAlong (e :: Y) := fun _ _ =>
+    Value.not_foldedSpineAlong_of_childAt_tuD hxc
+  have hxH : ¬ (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).HoldsLiveRes := by
+    simp [Value.HoldsLiveRes]
+  have hnsub : ∀ {v : Value} {Y : PathElems} {a : Lifetime}, Read v Y (.deadMutBorrow β τ'_p
+      τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) → ¬ v.LandSubjectAt Y a :=
+    fun hrx => Value.not_landSubjectAt_m1w3 hrx
+      (Value.not_hardLoanAt_tuD
+        (Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h))
+        (Value.not_isLiveRes_of_noSpine_tuD hxS) _)
+      fun hs => by simp [Value.SoftNode] at hs
+  have hns : ¬ ∀ e, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e =
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).childAt e := fun hsame => by
+    have := hsame .bot
+    simp [Value.childAt] at this
+  have hK : ∃ (Q_K P' : PathElems) (k' : Nat) (T' : String) (n' : Nat) (hd' : Option AdtHeader)
+      (τs' : List BC.Ty) (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime)
+      (φ' : Bool), Q ++ .field k :: P = Q_K ++ .field k' :: P' ∧
+        Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ') :=
+    ⟨Q, P, k, T, n, _, τs, vs, ηs, none, φ, rfl, hrK⟩
+  refine ⟨hP3.1.update_m1w3 hget (fun d S ℓ' α₀' α' τ₀' τ' w' X a hm he hl ha => ?_) hC,
+    hP3.2.update_m1w3 hget (fun d P' a hl hn => ?_) hC⟩
+  · rcases Value.promiseNext_back_m1w3 (Γh := Γh) (G := (· ∉ Φ d)) hw hr hxH
+        (fun _ _ _ _ _ _ _ hWS hm' => Value.not_exposedMB_noSpine_m1w3 hw.readback hxS
+          (fun _ _ _ _ _ _ he => by cases he) hm' hWS)
+        (fun S' Y _ _ _ _ _ _ _ _ _ hW hm' _ _ hl' _ => .inl
+          (Value.PromiseLanded.atOrBelow_noSpine_m1w3 (Read.content_m1w3 hm' (hW ▸ hw.readback))
+            hxS (fun hl'' => absurd hl'' (hnsub (Read.content_m1w3 hm' (hW ▸ hw.readback))))
+            hl'))
+        hm he hl ha with hp | ⟨w₀, hmr, he₀, hl₀, hlift, hpend⟩
+    · exact .inl (.inl hp)
+    · refine .inr ⟨w₀, hmr, he₀, hl₀, hlift, fun hP => ?_⟩
+      rcases hpend hP with hP' | hin | ⟨-, -, hsame⟩
+      · exact .inr hP'
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (Tr := fun _ _ => True) (.inr hDR) hNS
+          hout hΓh hget hw hr hxH hK hin)
+      · exact absurd hsame hns
+  · rcases Value.LandSubjectAt.next_back_m1w3 (Γh := Γh) (E := Ω) (R := False) hw hr
+        (fun hx => absurd hx hxH)
+        (fun hWP => .inl (Value.LandedAt.atOrBelow_noSpine_m1w3 hw.readback hxS
+          (fun hl' => absurd hl' (hnsub hw.readback)) hl hWP)) hl with hL | ⟨hl₀, hlift, hpend⟩
+    · exact .inl hL
+    · refine .inr ⟨hl₀, hlift, fun hP => ?_⟩
+      rcases hpend hP with hP' | hin | ⟨-, -, hF⟩
+      · exact .inr hP'
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (Tr := fun _ _ => True) (.inr hDR) hNS
+          hout hΓh hget hw hr hxH hK hin)
+      · exact hF.elim
 
 /-- **A walk step keeps P3D along the walk** (round 59, K11″ D8, K-WALK): `Env.P3DNext`, each
     subject landed or below a pending realization site. A step keeping the frames below the
     current one keeps it by `Env.P3DNext.of_outFrames_eq` (round m1; the step keeps the anchor
     chains, `hC`). In an outer frame: chains are `Env.P3DNext.chain_m3w3`; the leaves (⊥, VML,
     de-reservation, ARL) are proved (round m1, `Env.TrackedCrossPromiseNext.leaf_m1w3`,
-    `Env.OuterLoansLandedDNext.leaf_m1w3`) up to `Env.WalkOpen.leafInPendingSite_m2w3`. The TU-D proofs
+    `Env.OuterLoansLandedDNext.leaf_m1w3`) up to `Env.WalkOpen.leafInPendingSite_m2w3`; a
+    DEAD-RIGHT-F step there (round m15; round m17, the former residue `deadRightP3D`) by
+    `Env.P3DNext.deadRight_m17w3`, up to the same. The TU-D proofs
     above serve the TU-D-threaded exit pass. -/
 theorem Env.PostWalkStep.p3DNext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
@@ -740,17 +850,19 @@ theorem Env.PostWalkStep.p3DNext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → 
     (hΓh : Γh = Env.hctx Γ Ω) : Env.P3DNext D Δ Γh L Φ Ω' := by
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact hP3.of_outFrames_eq hout hC
-  have hNS := h.2
+  rcases h with ⟨h, hNS, hRO⟩ | ⟨hDR, hNS⟩
+  swap
+  · exact hP3.deadRight_m17w3 hDR.toDR hNS hout hC hΓh
   rcases h.kinds with hB | hV | hCh | hR | hA
-  · exact ⟨hP3.1.leaf_m1w3 (.inl hB) hout hΦ hC hNS hΓh,
-      hP3.2.leaf_m1w3 (.inl hB) hout hΦ hC hNS hΓh⟩
-  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inl hV)) hout hΦ hC hNS hΓh,
-      hP3.2.leaf_m1w3 (.inr (.inl hV)) hout hΦ hC hNS hΓh⟩
-  · exact hP3.chain_m3w3 hinv hCh hout hΦ hC hNS hΓh
-  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inr (.inl hR))) hout hΦ hC hNS hΓh,
-      hP3.2.leaf_m1w3 (.inr (.inr (.inl hR))) hout hΦ hC hNS hΓh⟩
-  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inr (.inr hA))) hout hΦ hC hNS hΓh,
-      hP3.2.leaf_m1w3 (.inr (.inr (.inr hA))) hout hΦ hC hNS hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 (.inl hB) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 (.inl hB) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh⟩
+  · exact hP3.chain_m3w3 hinv hCh hout hΦ hC hNS hRO hΓh
+  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh⟩
 
 /-! ### A raise is the leaf's write followed by header writes (round 44) -/
 
@@ -765,7 +877,7 @@ theorem Value.RaiseWrap.hdrChain {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
       refine ⟨.adt T n false (some (αs, θ)) τs (vs.set k f') ηs ζ φ,
         Write.of_cons_tuD (by simp [Value.childAt, hk]) hwP, ?_⟩
       exact .step (.base rfl rfl) ⟨_, _, _, _, _, _, _, _, _, rfl, rfl⟩ (.base rfl rfl) (.refl _)
-  | @leafVml _ T n αs θ τs τs' vs ηs ζ φ k hk P N f' ρ _ _ _ _ _ _ hwP =>
+  | @leafVml _ T n αs θ τs τs' vs ηs ζ φ k hk P N f' ρ τ_N _ _ _ _ _ _ hwP =>
       refine ⟨.adt T n false (some (αs, θ)) τs (vs.set k f') ηs ζ φ,
         Write.of_cons_tuD (by simp [Value.childAt, hk]) hwP, ?_⟩
       exact .step (.base rfl rfl) ⟨_, _, _, _, _, _, _, _, _, rfl, rfl⟩ (.base rfl rfl) (.refl _)

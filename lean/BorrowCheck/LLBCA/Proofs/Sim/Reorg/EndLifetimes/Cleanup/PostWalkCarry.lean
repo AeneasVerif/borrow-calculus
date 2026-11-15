@@ -807,11 +807,11 @@ theorem Env.PostWalkStepV.horcV {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {x : String} {root out : Value} {Q : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
-    {P : PathElems} {N : Value} {ρ : Lifetime} {f' : Value}
+    {P : PathElems} {N : Value} {ρ : Lifetime} {τ_N : BC.Ty} {f' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hP : vs[k].LoanSpineAlong false P) (hrN : Read vs[k] P N)
-    (hwP : Write vs[k] P (.virtualMutLoan ρ ρ N N.toBC []) f')
+    (hwP : Write vs[k] P (.virtualMutLoan ρ ρ N τ_N []) f')
     (hρL : ρ ∈ Γ.frozen ∨ (ρ ∈ Ω.hidden ∧ Ω.InsideFoldedHiding ⟨i, Q ++ .field k :: P⟩ ρ))
     (hspine : Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → Read vs[k] P' y →
       vs[k].ForgetFreeAlong P' → ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
@@ -829,7 +829,7 @@ theorem Env.PostWalkStepV.horcV {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl)) hwK
   have hleaf : Nonempty {t : Value.WalkTreeF
       (fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) N
-      (.virtualMutLoan ρ ρ N N.toBC []) // t.SpineGoodF []} :=
+      (.virtualMutLoan ρ ρ N τ_N []) // t.SpineGoodF []} :=
     ⟨⟨.stopFresh (.inr ⟨.loan, N, by simp [Value.forgetSourceAt]⟩) (fun a ha => by
         simp only [Value.hardInitLfts, Finset.mem_singleton] at ha
         subst ha
@@ -847,7 +847,8 @@ theorem Env.PostWalkStepV.horcV {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-- **The carry of a VML leaf in a field of the anchor** (kind (V) of R-WALKCARRY, OWRAP-L):
     subtyping by `Subtype.write_spine` over Subtype-VirtualMutableLoan-Right (`ρ` live, `N`
-    forgettable inside, `kill(ρ) ⊢ toBC N ≤ toBC N`), the re-check of the anchor a premise (W2),
+    forgettable inside, `kill(ρ) ⊢ toBC N ≤ τ_N`, round m16), the re-check of the anchor a premise
+    (W2),
     validity from `ρ` live and `toBC N` valid (`toBC_allLive`), linkage and anchors through the
     VML's content, the `frozen_kill_steps` and pin premises by `EnvWrite.insertVml_back`.
     `outer_revealed_covered` by `Env.PostWalkStepV.horcV` at an outer-frame anchor
@@ -859,19 +860,19 @@ theorem Env.PostWalkStepV.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, ρ, f', hcr, hget,
-    hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hρ, hforg, hρL, hspine, rfl⟩ := h
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, ρ, τ_N, f', hcr, hget,
+    hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hρ, hforg, hkt, hvτ, hρL, hspine, rfl⟩ := h
   have hwff := (hwfK.foldedField hk).1
   have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
     Subtype.write_spine hD P hP (fun h => absurd h Bool.false_ne_true) hwff hrN hwP hΛ'
-      fun Λ'' _ => .virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg (BC.Subtype.refl' _) trivial
+      fun Λ'' _ => .virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg hkt trivial
   have hmbv (hmbf : vs[k].MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω) :
-      (Value.virtualMutLoan ρ ρ N N.toBC []).MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω := fun hr => by
+      (Value.virtualMutLoan ρ ρ N τ_N []).MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω := fun hr => by
     obtain ⟨R, hR⟩ := Read.of_virtualMutLoan_wvs hr (fun _ _ _ _ _ he => by cases he)
     exact hmbf (hrN.append hR)
   have hsbv (hsbf : vs[k].SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω) :
-      (Value.virtualMutLoan ρ ρ N N.toBC []).SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
+      (Value.virtualMutLoan ρ ρ N τ_N []).SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
     fun hr => by
       obtain ⟨R, hR⟩ := Read.of_virtualMutLoan_wvs hr (fun _ _ _ _ _ he => by cases he)
       exact hsbf (hrN.append hR)
@@ -882,15 +883,13 @@ theorem Env.PostWalkStepV.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
     exact ⟨hQ.bot_not_mem', (Value.LoanSpineAlong.foldedSpine P hP).bot_not_mem'⟩
   have hAD : ∀ Γa : BC.LftCtx, N.AnchorsDead Γa := fun _ =>
     Read.anchorsDead_of_binding hinv.hiddenWf (List.mem_of_getElem? hget) hrAll hbot
-  have hresN : N.ResKept (.virtualMutLoan ρ ρ N N.toBC []) := fun r hr' => by
+  have hresN : N.ResKept (.virtualMutLoan ρ ρ N τ_N []) := fun r hr' => by
     simpa [Value.resFalseLoans] using hr'
   obtain ⟨hr, hcore, hto, hh, ha, hK, hFT⟩ := Env.fieldRewrite_carryO hinv hk hget hQ hrK hwK
     hwfK hwfK' hsubf
     (fun half => half.write hwP (by
       simp only [Value.AllValidLifetimes]
-      exact ⟨hρ, hρ, half.read hrN,
-        toBC_allLive (((hwfK.foldedField hk).1.weak hD).read hrN) (half.read hrN) rfl,
-        fun _ h => by cases h⟩))
+      exact ⟨hρ, hρ, half.read hrN, hvτ, fun _ h => by cases h⟩))
     (fun hmbf => hwP.mutBorrowLinked hmbf (hmbv hmbf))
     (fun hsbf => hwP.sharedBorrowLinked hsbf (hsbv hsbf))
     (hwP.anchors_of_anchors hrN ⟨fun hd => hd, fun hc' => ⟨hAD _, hc'⟩⟩)

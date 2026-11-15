@@ -422,7 +422,9 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hk : Env.SimKitB D Δ Γ Ω) (hkh : Env.SimKitH D Δ Γ [] Ω)
     (hp3 : Env.SimKitP3 D Γ [] Ω := Env.CoreSimInvariant.p3FieldsTODO hinv.core)
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO hinv.core)
-    (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO hinv.core) :
+    (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO hinv.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO hinv.core) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hL72 := hp2.hiddenPinned2_exit hinv.varFrozen hinv.hiddenWf hdead hlive
   refine ⟨hinv.core, hinv.closedCycles, hinv.borrowDepAcyclic, hinv.hiddenWf,
@@ -432,7 +434,8 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hinv.frozenKillSteps2, hk.pmbAnchorsHidden, hk.phiFoldExists,
     hkh.outerProtForms,
     hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hpl.promiseLanded, hp3.loansLanded,
-    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
+    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hfva⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀
   obtain ⟨x, root, hget, hva⟩ := hvis
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]

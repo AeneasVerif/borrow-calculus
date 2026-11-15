@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldEvidence
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRun
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldBlockerForms
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnonForms
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FoldSealLoanM30
 
 
 @[expose] public section
@@ -789,11 +790,17 @@ theorem Env.le_unprotAfterHide_mem {Γ : BC.LftCtx} {γs : List Lifetime} (hh : 
     forgettability blocker, not pinnable in `Ω'`, not on a forget route, has its kill-step at `α₀`
     in `kill(Γ, γ⃗)^Ω'`, given that it falls into the narrowed residue `hres`:
     The Fold is given by its value transformation `hfv` (read at `π` in `Ω₁`, written by `hw`).
-    * the borrow lies in an outer frame (no endability of outer bindings in `hideBase Γ γ⃗`);
-    * or its path enters a field of a folded value whose constructor has existentials
-      (`DeadFormsImage.FoldExistsOnPath`, round 34: the live composed chain
-      `DeadFormsImage.form_live_chainN` stops there, the `FieldGood` targets instantiating a
-      declaration's existentials with `∅` only).
+    The borrow lies in the current frame, its path enters a field of a folded value whose
+    constructor has existentials (`DeadFormsImage.FoldExistsOnPath`, round 34: the live composed
+    chain `DeadFormsImage.form_live_chainN` stops there, the `FieldGood` targets instantiating a
+    declaration's existentials with `∅` only), its view is its initial lifetime (`a = α₀`) and it is
+    not fold-sealed (`Env.FoldSealAtM30`). Round m31 (`reports/bc3-w2-m31.md` §1) closed the rest
+    in the caller: the outer frame by the live half of `outer_prot_forms`
+    (`Env.OuterProtKillForms`: `α₀` hidden, protected, neither frozen nor frozen-reached), a view
+    `a ≠ α₀` by FKS-VA (`Env.FksViewAll`, monotone from `a` to `α₀ ≥ a`), a fold-sealed position
+    by `Env.foldSealL_killForm_read_m30`. The view `α₀` with `α₀` hidden outside every fold hiding
+    `α₀` is TRUE-argued empty (m23's VI, view-`α₀` half); not derivable from the invariant without
+    VF (rejected, `reports/bc3-atk-viewfact.md`).
     The rows closed in `fold_hide_frozenKillSteps` are not in `hres`: R-IMG-NEST and R-IMG-PATH
     through any other invisible child (round 34, `reports/bc3-inv-nest.md` §2: the ties compose
     outward from the first invisible step, `DeadFormsImage.form_live_fromVisible`), a live region
@@ -830,7 +837,8 @@ theorem Env.foldHide8_residue_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (hdone : ¬ (Ω₁.ForgetRoute ⟨bp, bP⟩ ∨ PathElem.var ∈ bP ∨
       (BC.LftDead ((hideBase Γ γs).extend Ω₁.hidden []) (some a) ∧
         ¬ Ω₁.OutsideCurFrame ⟨bp, bP⟩)))
-    (hres : Ω₁.OutsideCurFrame ⟨bp, bP⟩ ∨ DeadFormsImage.FoldExistsOnPath D root bP) :
+    (hcur : ¬ Ω₁.OutsideCurFrame ⟨bp, bP⟩) (hfe : DeadFormsImage.FoldExistsOnPath D root bP)
+    (haα : a = α₀) (hseal : ¬ Env.FoldSealAtM30 D Ω₁ ⟨bp, bP⟩) :
     HasType D Δ ((Env.hctx (Γ.kill γs.toFinset) Ω').killOpt (some α₀)) ∅ w τ_p := by
   sorry
 
@@ -1267,9 +1275,33 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
                           · exact .inl hcurb
                           · exact absurd hlr (hnoLive Q e S y hbP hy hvQ hnvy hcurb)
                         · exact .inr hfe
-                      exact Env.foldHide8_residue_TODO hh hinv₁ hall₀ hfv hrπ hw hvisπ hviews
-                        hmemH (fun p hp => hw.anchors_sub hrπ (List.Subperm.refl _) _ hp) hh₁ hP
-                        (hnP hh₁') hd hget hrr hle hbad hB hpin' hfold hdone hR8'
+                      /- Round m31: outside the current frame, the live half of
+                         `outer_prot_forms` (`α₀` hidden, protected, neither frozen nor
+                         frozen-reached: `hlost`); a view `a ≠ α₀`, FKS-VA, monotone to `α₀`
+                         (`a ≤ α₀`); a fold-sealed position (through loans), the seal at `a`. -/
+                      have hq : ∀ (e : PathElem) (S : PathElems),
+                          (⟨bp, bP⟩ : Path) ≠ π ++ (e :: S) := fun e S he =>
+                        hd.1 ⟨by rw [he]; rfl, by rw [he]; exact List.prefix_append _ _⟩
+                      have hnv₁ : ¬ Ω₁.VisiblePath ⟨bp, bP⟩ := fun hv =>
+                        hnv ((hw.visiblePath_iff _ hq).mpr hv)
+                      by_cases hob : Ω₁.OutsideCurFrame ⟨bp, bP⟩
+                      · exact ((hcons₁ ▸ hinv₁.outerProtKillForms :
+                            Env.OuterProtKillForms D Δ (hideBase Γ γs) Ω₁) ⟨bp, bP⟩ ℓ α₀ a
+                          τ_p_0 τ_p w hr₀ hnifhc hob hnv₁ (List.mem_toFinset.mpr hh₁) hP
+                          hlost).mono (hWK₀.kill _)
+                      by_cases haα : a = α₀
+                      · by_cases hseal : Env.FoldSealAtM30 D Ω₁ ⟨bp, bP⟩
+                        · have hk := Env.foldSealL_killForm_read_m30 hD
+                            (fun h' => hwf₁.toWellFormed.readValue_hctx h') hseal hr₀
+                          exact (hk.mono (BC.Ctx.Le.kill_le hle)).mono (hWK₀.kill _)
+                        · exact Env.foldHide8_residue_TODO hh hinv₁ hall₀ hfv hrπ hw hvisπ hviews
+                            hmemH (fun p hp => hw.anchors_sub hrπ (List.Subperm.refl _) _ hp) hh₁
+                            hP (hnP hh₁') hd hget hrr hle hbad hB hpin' hfold hdone hob
+                            (hR8'.resolve_left hob) haα hseal
+                      · have hk := (hcons₁ ▸ hinv₁.fksViewAll :
+                            Env.FksViewAll D Δ (hideBase Γ γs) Ω₁) ⟨bp, bP⟩ ℓ α₀ a τ_p_0 τ_p w
+                          hr₀ hnv₁ (List.mem_toFinset.mpr hh₁) haα hnifhc
+                        exact (hk.mono (BC.Ctx.Le.kill_le hle)).mono (hWK₀.kill _)
             have hdeadOut : α = none → Ω₁.OutsideCurFrame ⟨bp, bP⟩ →
                 HasType D Δ (Env.hctx (Γ.kill γs.toFinset) Ω') ∅ w τ_p := by
               rintro rfl hob

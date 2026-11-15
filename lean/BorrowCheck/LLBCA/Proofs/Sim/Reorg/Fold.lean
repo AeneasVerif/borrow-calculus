@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.InitLfts
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLandingKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NotSubject
@@ -476,6 +477,21 @@ def Env.FoldPinnedOutside (Γ : BC.LftCtx) (Ω : Env) (π : Path) : Prop :=
     (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.VisiblePath π_b → Ω.PinnablePath α₀ π_b →
     ∃ S : PathElems, π_b = π ++ S
+
+open Classical in
+/-- **P2-K's protection gate pulls back across Reorg-Fold** (round m17; the fold twin of
+    `Env.prot_killSet_forget_pullback`): the anchor pairs are kept, and a live lifetime of
+    `kill(kill(Γ, γ⃗), {a})` is live in `kill(Γ₀, {a})`. -/
+theorem Env.prot_killSet_fold_pullback_m17 {Γ : BC.LftCtx} {γs : List Lifetime} {Ω Ω' : Env}
+    {α₀ a : Lifetime} (hh : HideCtx Γ γs) (hA : ∀ q ∈ Ω'.anchors, q ∈ Ω.anchors)
+    (hp : α₀ ∈ Env.prot ((Γ.kill γs.toFinset).kill {a}) Ω') :
+    α₀ ∈ Env.prot ((hideBase Γ γs).kill {a}) Ω := by
+  refine Env.prot_mono_of_anchors (fun s hs => ?_) hA hp
+  obtain ⟨hs₁, hs₂⟩ := Finset.mem_filter.mp hs
+  refine Finset.mem_filter.mpr ⟨hh.base_live.mpr (hh.mem_kill_live.mp hs₁).1,
+    fun ⟨b, hb, hle⟩ => hs₂ ⟨b, hb, ?_⟩⟩
+  have := BC.LftLe.killSet_mono γs.toFinset hle
+  rwa [hh.base_kill] at this
 
 /-- **LLBCα Reorg-Fold hiding `γ⃗`, from `Γ₀ = hideBase Γ γ⃗`, keeps `sim_inv`** in BC's
     `kill(Γ, γ⃗)`, given the facts that the hide needs about the rest of the environment: the
@@ -1139,11 +1155,109 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
             τ_p w hr₀ hnifhc₀ ((hout' _).mp hob) with h | h
         · exact .inl (Env.form_fold_transfer hh hmemH hanch h)
         · exact .inr (hfzK h)
+  /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
+     `Env.FoldedSubjectsAvoid_m20` alone. At the `Invariant.lean` merge, `Env.SimKitOpen.foldHide`
+     narrows to that residue and the `obtain` below becomes `hkitsOf (residue_TODO …)`. -/
+  have hkitsOf : Env.FoldedSubjectsAvoid_m20 γs Ω →
+      Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
+        Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := fun hres => by
+    have hll₀ : Env.LoansLanded D (hideBase Γ γs) Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.loansLanded
+    have hpl₀ : Env.PromiseLandedInv D (hideBase Γ γs) Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.promiseLanded
+    have hinitAll : ∀ (j : Nat) (x : String) (w : Value),
+        (Ω.update π.pos root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ γs := by
+      intro j x w hjw a ha haγ
+      rcases hframe (List.mem_of_getElem? hjw) with hm' | hm'
+      · exact hinit x w hm' a ha haγ
+      · exact hγfrz a haγ (hfrz₀ x w hm' (Finset.mem_union_right _ ha))
+    have hviewsAll : ∀ (j : Nat) (x : String) (w : Value),
+        (Ω.update π.pos root').bindings[j]? = some (.named x, w) →
+          ∀ a ∈ w.toBC.lifetimes, a ∉ γs := fun j x w hjw a ha =>
+      (hviewsH x w (List.mem_of_getElem? hjw) a ha).2
+    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update π.pos root') a := fun a η hη =>
+      hchain a η hη
+    have hfr' : ∀ a, a ∉ (Γ.kill γs.toFinset).frozen → a ∉ (hideBase Γ γs).frozen :=
+      fun a h h' => h (hfrK h')
+    exact ⟨⟨by simpa only [Env.consAnonList_nil] using
+        hll₀.fold_m20 hget hmr hur hwr hmemH hC hfr' hinitAll hres, .nil _ _⟩,
+      ⟨by simpa only [Env.consAnonList_nil] using
+        hpl₀.fold_m20 hll₀ hget hmr hur hwr hmemH hC hfr' hKΓ₀ hinitAll hviewsAll hres, .nil _ _⟩⟩
+  -- the landing and promise kits: the residue `Env.SimKitOpen.foldHide` (round m17)
+  obtain ⟨hp3, hplK⟩ : Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
+      Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := by
+    rw [← hh.base_kill]
+    exact Env.SimKitOpen.residue_TODO (.foldHide hinv hp hfold h₀.live h₀.notFrozen
+      h₀.unconstrained hw hviews)
+  /- the kill-step kit (round m17): the fold writes in the current frame, so an outer subject of
+     the target is one of the source at the same path; an old hidden initial lifetime keeps its
+     gates (the anchors are kept), a newly hidden one (in `γ⃗`) takes FKS's outer clause -/
+  have hks : Env.SimKitKS D Δ (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := by
+    have hc0 : ∀ E : Env, Env.consAnonList [] E = E := Env.consAnonList_nil
+    have hk₀ : Env.OuterProtKillForms D Δ (hideBase Γ γs) Ω := by
+      simpa only [hc0] using hinv.outerProtKillForms
+    have hv₀ : Env.FksViewKillProt D Δ (hideBase Γ γs) Ω := by
+      simpa only [hc0] using hinv.fksViewKillProt
+    have hO₀ : Env.FksOuter D Δ (hideBase Γ γs) Ω := hc0 Ω ▸ hinv.fks2.outer
+    have hlt := Env.lt_curFrame_length_of_findVarPos hpos
+    have hne : ∀ {q : Path}, (Ω.update π.pos root').OutsideCurFrame q → q.pos ≠ π.pos := by
+      intro q ho he
+      have ho₀ := (hout' q).mp ho
+      unfold Env.OutsideCurFrame at ho₀
+      omega
+    have hrback : ∀ {q : Path} {u : Value}, q.pos ≠ π.pos →
+        EnvRead (Ω.update π.pos root') q u → EnvRead Ω q u := by
+      intro q u hq hr
+      cases hr with
+      | base hl' hr' =>
+          rw [Env.lookup_update_ne (Ne.symm hq)] at hl'
+          exact .base hl' hr'
+    have hnvback : ∀ {q : Path}, q.pos ≠ π.pos → ¬ (Ω.update π.pos root').VisiblePath q →
+        ¬ Ω.VisiblePath q := fun hq hnv ⟨x, u, hu, hv⟩ =>
+      hnv ⟨x, u, by rw [hbind, List.getElem?_set_ne (Ne.symm hq)]; exact hu, hv⟩
+    refine ⟨?_, ?_⟩
+    · rw [hc0]
+      intro π_b ℓ' α₀ a τ_p_0 τ_p w hr hnifhc ho hnv hhα hp' hnf
+      have hq := hne ho
+      have ho₀ := (hout' π_b).mp ho
+      have hr₀ := hrback hq hr
+      have hnv₀ := hnvback hq hnv
+      have hnf₀ : α₀ ∉ (hideBase Γ γs).frozen ∪ Env.frz (hideBase Γ γs) Ω := fun hm => hnf (hfzK hm)
+      rcases (hmemH α₀).mp (List.mem_toFinset.mp hhα) with hα | hα
+      · rcases hback hr hnifhc with ⟨S, hπS⟩ | ⟨-, hnifhc₀⟩
+        · exact absurd (by rw [hπS]; rfl : π.pos = π_b.pos) (Ne.symm hq)
+        · exact HasType.mono (hWK.kill _) (hk₀ π_b ℓ' α₀ a τ_p_0 τ_p w hr₀ hnifhc₀ ho₀ hnv₀
+            (List.mem_toFinset.mpr hα) (Env.prot_mono_of_anchors hKΓ₀ hanch' hp') hnf₀)
+      · have hfz : α₀ ∉ (hideBase Γ γs).frozen := fun h => hnf₀ (Finset.mem_union_left _ h)
+        have ht := hO₀ π_b ℓ' α₀ a τ_p_0 τ_p w
+          ⟨hr₀, hnv₀, ho₀, fun hm => hγnh α₀ hα (List.mem_toFinset.mp hm), .inr hfz⟩
+        have hle := hwf.toWellFormed.view_le_init hr₀
+        unfold HasType at ht ⊢
+        exact (ht.mono (BC.Ctx.Le.kill_le hle)).mono (hWK.kill _)
+    · rw [hc0]
+      intro π_b ℓ' α₀ a τ_p_0 τ_p w hr hnv ho hhα hp' ha hfa
+      have hq := hne ho
+      have ho₀ := (hout' π_b).mp ho
+      have hr₀ := hrback hq hr
+      have hnv₀ := hnvback hq hnv
+      rcases (hmemH α₀).mp (List.mem_toFinset.mp hhα) with hα | hα
+      · exact HasType.mono (hWK.kill _) (hv₀ π_b ℓ' α₀ a τ_p_0 τ_p w hr₀ hnv₀ ho₀
+          (List.mem_toFinset.mpr hα) (Env.prot_killSet_fold_pullback_m17 hh hanch' hp')
+          (fun h => ha (List.mem_toFinset.mpr (hhid₁ a (List.mem_toFinset.mp h))))
+          (fun h => hfa (hfrK h)))
+      · have hfz : α₀ ∉ (hideBase Γ γs).frozen := fun h => by
+          have : α₀ ∈ γs.toFinset ∩ (hideBase Γ γs).frozen :=
+            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hα, h⟩
+          rw [h₀.notFrozen] at this
+          simp at this
+        exact HasType.mono (hWK.kill _) (hO₀ π_b ℓ' α₀ a τ_p_0 τ_p w
+          ⟨hr₀, hnv₀, ho₀, fun hm => hγnh α₀ hα (List.mem_toFinset.mp hm), .inr hfz⟩)
   exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimH
     ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw',
     hpinK, hlinks', Env.frozenKillStepsHeld_zero.mpr hv1,
     horc, hac', Env.HiddenPinned2W.ofReal hp2',
     Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from
-      hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩ hvf' hkh⟩
+      hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩ hvf' hkh
+    (hhl := hp3.heldLoansLanded) (hp3 := hp3) (hpl := hplK) (hks := hks)⟩
 
 end BorrowCheck.LLBCA

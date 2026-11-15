@@ -1368,8 +1368,7 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     hresB {π.pos} hrest hder
     (.of_curFrame hwrite.curFrame_bindings_length fun j hj => (Finset.mem_singleton.mp hj) ▸ hlt)
     hdo
-    (fun hc => ⟨(Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded, .nil _ _⟩)
-    (fun _ => Env.SimKitKS.of_outerSame hinv hwrite.curFrame_bindings_length hout
+    (hksf := fun _ => Env.SimKitKS.of_outerSame hinv hwrite.curFrame_bindings_length hout
       (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
 
 end BorrowCheck.LLBCA

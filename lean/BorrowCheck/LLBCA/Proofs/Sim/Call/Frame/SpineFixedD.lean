@@ -27,7 +27,7 @@ variable {D : BC.DeclCtx}
 theorem Value.SpineFixed.symm_tuD {v v' : Value} (h : Value.SpineFixed v v') :
     Value.SpineFixed v' v := by
   induction h with
-  | inert hn hx hl => exact .inert hx hn fun α₀ => (hl α₀).symm
+  | inert hn hx hl hs => exact .inert hx hn (fun α₀ => (hl α₀).symm) fun a => (hs a).symm
   | box _ ih => exact .box ih
   | mutBorrow _ ih => exact .mutBorrow ih
   | tuple hlen _ ih => exact .tuple hlen.symm fun i h₁ h₂ => ih i h₂ h₁
@@ -159,6 +159,15 @@ theorem Value.SpineFixed.loanHead_tuD {n n' : Value} {α₀ : Lifetime} (h : Val
       rcases hl with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
       · cases he
       · cases he
+
+/-- A soft-subject head is kept (round m9). -/
+theorem Value.SpineFixed.softHead_tuD {n n' : Value} {a : Lifetime} (h : Value.SpineFixed n n')
+    (hl : n.SoftHeadSF a) : n'.SoftHeadSF a := by
+  cases h with
+  | inert _ _ _ hiff => exact (hiff a).mp hl
+  | @resLoan res => cases res <;> simpa [Value.SoftHeadSF] using hl
+  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | activatedResLoan
+  | activatedResBorrow | ifThenElse => simp [Value.SoftHeadSF] at hl
 
 /-- A prefix of a folded spine is a folded spine. -/
 theorem Value.FoldedSpineAlong.of_append_tuD : ∀ {A B : PathElems} {v : Value},

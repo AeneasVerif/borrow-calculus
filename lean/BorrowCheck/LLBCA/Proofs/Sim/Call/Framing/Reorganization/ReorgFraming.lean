@@ -94,7 +94,10 @@ theorem reorganization_rename_frameTransport
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinj : Function.Injective σ) (hfixed : ∀ α ∈ Γ.frozen, σ α = α) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
-  have hi := hinv.substLifetimes_of_injective σ hinj hfixed
+  have hi := hinv.substLifetimes_of_injective σ hinj hfixed (hp3f := fun _ =>
+    Env.SimKitP3.substLifetimes σ (.of_injective hinj) hinv (.of_injective hinj _))
+    (hplf := fun _ =>
+      Env.SimKitPL.substLifetimes σ (.of_injective hinj) hinv (.of_injective hinj _))
   have hb := Env.toBC_substLifetimes σ Ω
   exact ⟨Ω.substLifetimes σ, Reorg.single (.substLifetimes hinj hfixed rfl rfl), hi,
     ⟨id, Function.injective_id, (Env.toBCWithSymbolicIds_id _).trans hb⟩,
@@ -113,7 +116,12 @@ theorem reorganization_collapse_frameTransport
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
   have hfixed : ∀ γ ∈ Γ.frozen, σ γ = γ :=
     fun γ hγ => hfix γ (fun he => hn (he ▸ hγ))
-  have hi := hinv.substLifetimes_of_collapse σ hσ heq hfix hfixed hαH hβH
+  have hH := collapse_fixesHidden (Ω := Ω) hσ hfix hαH hβH
+  have hi := hinv.substLifetimes_of_collapse σ hσ heq hfix hfixed hαH hβH (hp3f := fun _ =>
+    Env.SimKitP3.substLifetimes σ (.of_collapse hσ heq hfix) hinv
+      fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
+    (hplf := fun _ => Env.SimKitPL.substLifetimes σ (.of_collapse hσ heq hfix) hinv
+      fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
   have hb := Env.toBC_substLifetimes σ Ω
   exact ⟨Ω.substLifetimes σ,
     Reorg.single (.collapseLifetimes hσ heq hn hfix hαH hβH rfl rfl), hi,

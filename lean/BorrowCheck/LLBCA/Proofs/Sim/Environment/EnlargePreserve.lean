@@ -2480,13 +2480,23 @@ private theorem Env.SimKitB.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨vs', hx⟩ := heq.symm.read_adt hr
   exact hk.phiFoldExists hx
 
+/-- Proof-only (round m12, `reports/bc3-w1-m12.md`): **the landing and promise transports along
+    `Env.CyclicSetsEq`** (values equal up to the stored cyclic sets). Proved downstream, where the
+    node-map landing kit lives (`Env.cyclicSetsLandingKit_m12`, `Rvalue/RvalueBorrowSim.lean`), and
+    passed to the enlargement steps (this module is upstream of that kit). -/
+def Env.CyclicSetsLandingKit (D : BC.DeclCtx) : Prop :=
+  ∀ {Γ : BC.LftCtx} {Ω Ω' : Env}, Env.CyclicSetsEq Ω Ω' →
+    (Env.LoansLanded D Γ Ω → Env.LoansLanded D Γ Ω') ∧
+    (Env.PromiseLandedInv D Γ Ω → Env.PromiseLandedInv D Γ Ω')
+
 /-- **`Γ ⊢ Ω ≈_cyclic Ω'` preserves the simulation invariant** and the BC view,
     provided the new members of every anchor's set are covered at that anchor in
     `Ω` (`Env.EnlargeCovered`). -/
 theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : EnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
+    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω')
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hvf₀ := hinv.varFrozen
   have hk₀ : Env.SimKitB D Δ Γ Ω := hinv.kitB
@@ -2498,6 +2508,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
   have hksV : Env.FksViewKillProt D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+  have hll₀ : Env.LoansLanded D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLanded
+  have hpli₀ : Env.PromiseLandedInv D Γ Ω := by simpa [Env.consAnonList] using hinv.promiseLanded
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hkT : Env.SimKitB D Δ Γ Ω' :=
@@ -2509,7 +2521,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
   have hclosed' : Env.ClosedCycles Ω := hclosed
   have hacyc' : Ω.BorrowDepAcyclic := hacyc
   have hhw' : Env.HiddenWf Γ Ω := hhw
-  refine ⟨Env.SimInvariant.PreFlip.toSimB (hhl := .nil D _) (hvf := by
+  refine ⟨Env.SimInvariant.PreFlip.toSimB (hhl := .nil D _)
+    (hp3 := ⟨by simpa [Env.consAnonList] using (hcsk heq).1 hll₀, .nil D _⟩)
+    (hpl := ⟨by simpa [Env.consAnonList] using (hcsk heq).2 hpli₀, .nil D _⟩) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hvf₀).of_cyclicSetsEq heq)
     (hk := hkT)
@@ -2545,7 +2559,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
 theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : EnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
+    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω')
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   h.preserves_simInvariant_hctx hinv hcov.toHctx
 
@@ -2553,7 +2568,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
 theorem DirectEnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : DirectEnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω') :
+    (hcov : Env.EnlargeCovered (Env.hctx Γ Ω) Ω Ω')
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (EnlargeCyclicSets.single h).preserves_simInvariant_hctx hinv hcov
 
@@ -2561,7 +2577,8 @@ theorem DirectEnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ
 theorem DirectEnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : DirectEnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω') :
+    (hcov : Env.EnlargeCovered (Γ.extend Ω.hidden []) Ω Ω')
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (EnlargeCyclicSets.single h).preserves_simInvariant hinv hcov
 
@@ -2596,7 +2613,8 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariant {D : BC.DeclCtx}
     (hwl : EnvWrite Ω₁ π_l (.cyclicMutLoan vis ℓ Α'_c α τ_f τ_s) Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
-      ∃ x ∈ Ω.alphaAt Γ π_l, LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) :
+      ∃ x ∈ Ω.alphaAt Γ π_l, LftLe Γ (some γ) x ∧ ¬ LftDead Γ x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := hinv.hiddenWf.not_live
   exact (DirectEnlargeCyclicSets.mutable hb hl hsub (liveOpt_extend hvalid) hwb
@@ -2622,7 +2640,8 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariant {D : BC.DeclCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
       ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b),
-        LftLe Γ (some γ) x ∧ ¬ LftDead Γ x) :
+        LftLe Γ (some γ) x ∧ ¬ LftDead Γ x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := hinv.hiddenWf.not_live
   exact (DirectEnlargeCyclicSets.reserved hl hb hsub (liveOpt_extend hvalid) hwl
@@ -2646,7 +2665,8 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantH {D : BC.DeclCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
       ∃ x ∈ Ω.alphaAt (Γ.extend Ω.hidden []) π_l, LftLe (Γ.extend Ω.hidden []) (some γ) x ∧
-        ¬ LftDead (Γ.extend Ω.hidden []) x) :
+        ¬ LftDead (Γ.extend Ω.hidden []) x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (DirectEnlargeCyclicSets.mutable hb hl hsub (fun γ hγ => BC.LftValid.hctx_iff.mpr (hvalid γ hγ))
     hwb hwl).preserves_simInvariant hinv
@@ -2667,7 +2687,8 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantH {D : BC.DeclCtx
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
       ∃ x ∈ BC.LftSet.filterLe (Γ.extend Ω.hidden []) (some β₀)
           (Ω.alphaAt (Γ.extend Ω.hidden []) π_b),
-        LftLe (Γ.extend Ω.hidden []) (some γ) x ∧ ¬ LftDead (Γ.extend Ω.hidden []) x) :
+        LftLe (Γ.extend Ω.hidden []) (some γ) x ∧ ¬ LftDead (Γ.extend Ω.hidden []) x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (DirectEnlargeCyclicSets.reserved hl hb hsub (fun γ hγ => BC.LftValid.hctx_iff.mpr (hvalid γ hγ))
     hwl hwb).preserves_simInvariant hinv
@@ -2687,7 +2708,8 @@ theorem DirectEnlargeCyclicSets.mutable_preserves_simInvariantW {D : BC.DeclCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
       ∃ x ∈ Ω.alphaAt (Env.hctx Γ Ω) π_l, LftLe (Env.hctx Γ Ω) (some γ) x ∧
-        ¬ LftDead (Env.hctx Γ Ω) x) :
+        ¬ LftDead (Env.hctx Γ Ω) x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (DirectEnlargeCyclicSets.mutable hb hl hsub hvalid
     hwb hwl).preserves_simInvariant_hctx hinv
@@ -2708,7 +2730,8 @@ theorem DirectEnlargeCyclicSets.reserved_preserves_simInvariantW {D : BC.DeclCtx
     (hcov : ∀ γ, some γ ∈ Α'_c → some γ ∉ Α_c →
       ∃ x ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) (some β₀)
           (Ω.alphaAt (Env.hctx Γ Ω) π_b),
-        LftLe (Env.hctx Γ Ω) (some γ) x ∧ ¬ LftDead (Env.hctx Γ Ω) x) :
+        LftLe (Env.hctx Γ Ω) (some γ) x ∧ ¬ LftDead (Env.hctx Γ Ω) x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC :=
   (DirectEnlargeCyclicSets.reserved hl hb hsub hvalid
     hwl hwb).preserves_simInvariant_hctx hinv

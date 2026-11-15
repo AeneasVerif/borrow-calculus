@@ -172,6 +172,14 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.lowerStepF {D : BC.DeclC
     `end_pins_exit_carry_of`, consumed by `MetadataChoice`) does not thread P3D yet (w1's E1).
     Once it does, this residue narrows to its **cascade arm** (`h : Env.ExitCascadeStep …`,
     renamed `Env.exitCascade_outerKillCarry_TODO`), the genuine residue below.
+    Round m9 (`reports/bc3-w4-m9.md`): that threading is **blocked as designed**. `Env.P3D`'s
+    TU-D half is FALSE at the End's entry (`reports/bc3-design-k11.md` K2) and was dropped from the
+    End run (`Env.TrackedUncrossable.endPhase_TODO` (iii-e)), so B8 has no source for
+    `Env.P3D D L Φ Ω_w` at the carry's families. The TU available there (`Env.TrackedUncrossable`)
+    does not exclude crate KD (an ARL anchor, not a folded-field one). KC-3's replacement premise
+    (`Env.CarryLevels Z L`) is ungrounded: `Z` is free, and `Env.WalkOpen.actCrossedEntry` is
+    FALSE at `Z := fun _ => ∅` on crate KC (`reports/bc3-inv-kc1.md` §2). The act-WRAP arm needs a
+    tracked fact grounded at the call entry (supervisor decision, report §3).
     Cascade arm: TRUE-argued (medium) for reachable states, UNKNOWN as stated (a Lean
     proposition over the step relation from `sim_inv`'s FKS-free part). The cascade writes inside a
     folded field at a folded spine (`exitCascade_write`), so a tracked `E` above the fold keeps its
@@ -273,10 +281,10 @@ theorem Env.exitCascade_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     `Env.exitStep_outerKillCarry_TODO`. -/
 theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (E : String → Prop) : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True) := by
-  intro Ω hinv hpre hend hdead hod hstar
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -364,6 +372,7 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
       Env.ExitKit D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
       (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
       Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
+      ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
       ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
         FrameTransport Ω.outFrames Ω₁.outFrames ∧
         (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -371,9 +380,9 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
           Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
         ∀ L Φ : Nat → Finset Lifetime,
           Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁ := by
-  intro Ω hpend hpre hk hend hvars hof
+  intro Ω hpend hpre hk hend hvars hof Fz hfz
   obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, hkc, htu⟩ :=
-    end_pins_exit_carry_of hlc _ Ω rfl hpend hpre hk hend hF hAr hof
+    end_pins_exit_carry_of hlc _ Ω rfl hpend hpre hk hend hF hAr hof hfz
   exact ⟨Ω₁, hr, hs, hto, hft,
     binding_var_frozen_iff.mpr fun hx =>
       (hvar hx).elim fun _ h => binding_var_frozen_iff.mp hvars h,

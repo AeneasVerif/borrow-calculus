@@ -423,7 +423,17 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
      `Env.foldPass_normProtA`); the live-view rows (one-sided outcomes of the re-check's descent,
      reflexive images) are `Env.NormNewFormLive.of_residue` (round 56), and `norm` owes only the
      residue `Env.NormImageDeadClauseOuter` (`Env.FoldPassCrossOpenR`: a non-reflexive image's
-     dead clause; a path through a reserved loan). -/
+     dead clause; a path through a reserved loan).
+     Round m6 (w3, `reports/bc3-w3-m6.md` §2, after `reports/bc3-inv-deadclause-m8.md` §3.5):
+     the "revealed reserved loan" slice of `rlPath` (an `RL(true)` on the normed path with a hard
+     initial lifetime neither frozen nor hidden, the ORC route) does not reach `norm`: a NORM is
+     taken only when the path is ready (`Env.NormStepAt`'s field "every hard initial lifetime
+     of a forget-free prefix is frozen or hidden", from `NormReadyAlong` in
+     `fold_pass_residual`), and an `RL(true)` is not a forgettability source. So `rlPath` owes
+     only `RL(true)`s whose lifetimes are frozen or hidden, and paths through activated nodes
+     (`act`). Vacuity at frozen positions: not established (UNKNOWN) — nothing writes below an
+     `RL(true)`, so the normed borrow was below it at the call, but `A α₀` reaches caller-era
+     hidden lifetimes through the anchors of revealed `γ`s. -/
   have hX : Env.FoldPassCrossOn D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) Γ₀.frozen
       (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
@@ -1053,12 +1063,17 @@ theorem callee_runtime_direct
         ⟨hm.le heq.1, hm.le heq.2⟩
       obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαH, hβH, hk₂, -⟩ :=
         callee_hiddenAway (β := β) hfull hsig hi hv hf₀ ha
+      have hH := collapse_fixesHidden (Ω := E₂) hmap' hfix' hαH hβH
       have hE : E₂.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
         simp only [Env.toBCWithSymbolicIds, hto₂]
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi₂ hν hf₀ hv₂ (hE ▸ hb)
-          (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH) hfixFrozen
+          (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH
+            (hp3f := fun _ => Env.SimKitP3.substLifetimes ρ' (.of_collapse hmap' heq' hfix') hi₂
+              fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
+            (hplf := fun _ => Env.SimKitPL.substLifetimes ρ' (.of_collapse hmap' heq' hfix') hi₂
+              fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))) hfixFrozen
           (hi₂.hidden_image_not_frozen_of_collapse hfix' hαH)
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
@@ -1082,7 +1097,11 @@ theorem callee_runtime_direct
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
-          (hi.substLifetimes_of_injective ρ' hinj' hfixLift) hfixLift
+          (hi.substLifetimes_of_injective ρ' hinj' hfixLift
+            (hp3f := fun _ => Env.SimKitP3.substLifetimes ρ' (.of_injective hinj') hi
+              (.of_injective hinj' _))
+            (hplf := fun _ => Env.SimKitPL.substLifetimes ρ' (.of_injective hinj') hi
+              (.of_injective hinj' _))) hfixLift
           (hi.hidden_image_not_frozen_of_injective hinj' hfixLift)
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
           (fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun k a ha => hfixLift a (hL k ha))

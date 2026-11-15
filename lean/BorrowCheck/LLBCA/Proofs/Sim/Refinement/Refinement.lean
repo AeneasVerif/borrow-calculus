@@ -297,18 +297,19 @@ private theorem CheckBinding.preFlip {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hacyc'
   · simpa only [Env.consAnonList_nil] using hcheck.hiddenWf hhw
 
-/-- `CheckBinding.preFlip` with `outer_prot_forms` carried from the source (`hP`). -/
+/-- `CheckBinding.preFlip` with `outer_prot_forms` carried from the source (`hP`), and the landing
+    and promise kits of the target (`hkits`, round m17). -/
 private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {i : Nat} {v' : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (h : Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i v') ∧ Env.SimKitB D Δ Γ (Ω.update i v'))
     (hvf' : Env.VarPayloadsFrozen Γ (Ω.update i v'))
     (hP : Env.OuterProtForms D Δ Γ Ω → Env.OuterProtForms D Δ Γ (Ω.update i v'))
-    (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v') :=
-      Env.CoreSimInvariant.killStepFieldsTODO h.1.core) :
+    (hkits : Env.SimKitP3 D Γ [] (Ω.update i v') ∧ Env.SimKitPL D Γ [] (Ω.update i v'))
+    (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimO hvf' h.2 (hdo := hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms))
-    (hks := hks)
+    (hhl := .nil D _) (hp3 := hkits.1) (hpl := hkits.2) (hks := hks)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
@@ -365,8 +366,7 @@ theorem DirectRefine.physical_preserves
     (BindingsResKept.update hget hk) {i} hrest hder
     (.of_curFrame (Env.curFrame_bindings_length_update Ω i v')
       fun j hj => (Finset.mem_singleton.mp hj) ▸ hcur) hdo
-    (fun hc => ⟨(Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded, .nil _ _⟩)
-    (fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i v')
+    (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i v')
       (fun j hj => hrest j fun hm => by
         rw [Finset.mem_singleton.mp hm] at hj
         omega)
@@ -678,6 +678,10 @@ theorem DirectRefine.initial_preserves
           rw [hcc.toBC_eq]
           exact ht)
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP
+    (Env.SimInvariant.kitsCut_m16 (π := ⟨i, Pi⟩) hinv (.base hlook hread) (.base hlook hwrite rfl)
+      Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
+      (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
+      (Env.anchors_update_iff hlook hancV))
 
 /-- Lift current-view transport through the actual root update. -/
 theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
@@ -844,7 +848,12 @@ theorem DirectRefine.current_preserves
       fun _ _ => by simp [Value.AnchorsDead])
   exact CheckBinding.simInvariant hinv hpre
     ((show Env.VarPayloadsFrozen Γ Ω by simpa only [Env.consAnonList_nil] using hinv.varFrozen).currentWrite
-      hlook hspine hwrite) hP hks
+      hlook hspine hwrite) hP
+    (Env.SimInvariant.kitsCut_m16 (π := ⟨i, Pi⟩) hinv (.base hlook hspine.read_target)
+      (.base hlook hwrite rfl)
+      Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
+      (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
+      (Env.anchors_update_iff hlook hancV)) hks
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -983,8 +992,16 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
           simp at hη
     · unfold HasType at ht ⊢
       exact BC.Subtype.trans (BC.Subtype.mono (BC.Ctx.Le.kill_self _ _) (hsubw ∅)) ht
+  have hkits : Env.SimKitP3 D Γ [] (Ω.update i v') ∧ Env.SimKitPL D Γ [] (Ω.update i v') := by
+    have h := Env.SimKitOpen.residue_TODO (.cyclicRepr hget hrel (fun a => by rw [hhid])
+      (Env.anchors_update_iff hlook hancV)
+      (by simpa only [Env.consAnonList_nil] using hinv.loansLanded)
+      (by simpa only [Env.consAnonList_nil] using hinv.promiseLanded))
+    exact ⟨⟨by simpa only [Env.consAnonList_nil] using h.1, .nil _ _⟩,
+      ⟨by simpa only [Env.consAnonList_nil] using h.2, .nil _ _⟩⟩
   exact CheckBinding.simInvariant hinv hpre
-    (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP hks
+    (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP hkits
+    hks
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/

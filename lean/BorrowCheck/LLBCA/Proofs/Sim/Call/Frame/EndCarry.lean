@@ -698,7 +698,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
            phase (`ReorgEnd.tcK_mbKeepProt_oft`), given its landed forms (the shared residue) -/
         by_cases hM2 : α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot (Γs.kill Alpha) Ω
         · subst hΞ
-          exact HasType.mono hle (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hinvf hr hnvΩ
+          exact HasType.mono hle (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr hnvΩ
             (Env.depth_of_outsideCurFrame hr houtΩ) hM2.1 hM2.2 hd
             (Env.OuterFormsCarry.touchOpen_TODO (L := L) (.p2kMoving hinv₀ hbatch)))
         exact Env.CallerContainerBelow.residual_open_live_TODO

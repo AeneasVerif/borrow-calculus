@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableD
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SpineFixed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackDef
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerLandedCarry
 
 /-!
 # The open value-level obligations of the P3D transports (proof layer)
@@ -192,6 +193,23 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (h : Value.StructAtD D true v τ P u) (hw : Write v W x v') (hr : Read v W n)
       (hW : ¬ W <+: P) (hx : x.HoldsLiveRes) (hn : ¬ n.HoldsLiveRes) :
       Env.P3DTransportOpen D (Value.StructAtD D true v' τ P u)
+  /-- **A promise's `⊥` cover through a newly reserved place** (round m11, w1; the reserved
+      borrow step `Rv-ReservedBorrow` at a current-frame place, `rvResBorrow_sim`'s
+      `promise_landed`): the content `w₀` of a borrow on the mutable place path has a landing walk
+      at its promise type `τ` reaching a ⊥ at `R ++ Y`, strictly through the place `R` the step
+      wraps in a live reservation `RL(true)` (giving `w`). The new node stops such a walk: the
+      value-level loan step `vLoan` never passes a live reservation and `resLoanCur` needs a
+      reserved-loan type at `R`. Owed: the subject at `R ++ loan :: (Y ++ Z)` of the new content
+      is still covered by the promise. Not ruled out by BC: `PlaceProj-Deref-MutableBorrow` puts no
+      liveness condition on the borrow it dereferences, so the borrow above the place may be a
+      promise subject (hidden initial lifetime or view) whose promise type has a ⊥ inside the
+      place. UNKNOWN (no counterexample known; the type-level steps `tyMutLoan`, `tyShrLoan`,
+      `botBelow`, `tyIte` and `resLoanCur` at a reserved-loan type still pass the new node). -/
+  | coverThruRes {w₀ w m : Value} {R Y Z : PathElems} {τ B : BC.Ty} {ℓ : LoanId}
+      {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {vis : Bool}
+      {τs : List BC.Ty} (h : Value.StructAtD D true w₀ τ (R ++ Y) (.bot B)) (hr : Read w₀ R m)
+      (hw : Write w₀ R (.resLoan true ℓ α₀ α τ_p m vis β₀ β τ_f τs) w) :
+      Env.P3DTransportOpen D (Value.PromiseCovers D w τ (R ++ .loan :: (Y ++ Z)))
   /-- **P3 along a reorganization run of the callee's source** (round m2, w3; the P3 threading
       that replaces the FALSE part (i) of `Env.TrackedUncrossable.endPhase_TODO`, "P3 at the End's
       entry for a free `Φ`"): P3 (`Env.TrackedUncrossable`) for a family `L` bounded by the frozen
@@ -329,6 +347,27 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hβΦ : β₀ ∉ Φ k) :
       Env.P3DTransportOpen D
         (¬ root.FoldedSpineAlong P ∨ root.BelowBotD D P ∨ root.InArlArbContent P)
+  /-- **The caller's landing across a call body** (round m21, w3; the carry of
+      `Call.simInvariant_restore_held`, `reports/bc3-w1-m18.md` §3): the depth-1 landing and
+      promise facts of the caller's outer frames (`Env.CallerLandedCarry_m21w3`, for the caller's
+      live set `L`, frozen in the body's context, and its frozen set `F`) are kept by the body's
+      evaluation. Proved at the entry (`Env.CallerLandedCarry.entry_m21w3`) and read back at the
+      return (`Env.CallerLandedCarry.return_m21w3`); this constructor owes the body. Mechanizing
+      it means threading the slice through every body step, as `Env.KillCarry`'s components are
+      (a sixth component, or the P3D slot of `Call.OutcomeCarry`); the TU-D/P3D kits give part of
+      the per-step transports, `Env.TrackedCrossPromise` has none at a threaded family yet.
+      Verdict: **TRUE-argued** for the subjects whose lifetime is not frozen in the body's final
+      context (the body's own `loans_landed`/`promise_landed` cover every frame below its
+      current one); **UNKNOWN, TRUE-leaning** for the others (a lifetime of `L \ F`, frozen in
+      the body: no End of the body gives back its loans, and a body step reaches the caller's
+      outer frames only through a write below the current frame, as `p3EvalStmt`, or a
+      whole-environment step, End's metadata and the folds' hiding chains). -/
+  | callBodyLanded {Δ : TyVarCtx} {Γ_c Γ_b : BC.LftCtx} {Ω_e Ω_b : Env} {n : Nat}
+      {b : BC.Block} {r : BC.Result} {L F : Finset Lifetime}
+      (hinv : Env.SimInvariant D Δ Γ_c [] Ω_e)
+      (he : EvalBlock D Δ Γ_c Ω_e n b (.state r Γ_b Ω_b))
+      (hL : L ⊆ Γ_c.frozen) (hF : F ⊆ L) (hc : Env.CallerLandedCarry_m21w3 D L F Ω_e) :
+      Env.P3DTransportOpen D (Env.CallerLandedCarry_m21w3 D L F Ω_b)
 
 /-- TODO(selfref): **the open value-level obligations of the P3D transports**
     (`Env.P3DTransportOpen`), the round-35 temporary open proof of the migration (+1; design R27.36
@@ -346,7 +385,8 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
     proposition, TRUE-argued at each use (K-KIT owes the soft twins); round m2's `p3ReorgRun`
     TRUE-argued modulo the End's give-backs and the collapse's `hnoα` (UNKNOWN), `p3EvalStmt`
     UNKNOWN in general, `p3CallEntry` TRUE-argued for the initial lifetimes and UNKNOWN for the
-    views, `p3LiftFrozen` TRUE-argued. -/
+    views, `p3LiftFrozen` TRUE-argued; round m11's `coverThruRes` UNKNOWN; round m21's
+    `callBodyLanded` TRUE-argued off the body's frozen set, UNKNOWN (TRUE-leaning) on it. -/
 theorem Env.P3DTransportOpen.residue_TODO {p : Prop} (h : Env.P3DTransportOpen D p) : p := by
   -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.
   sorry

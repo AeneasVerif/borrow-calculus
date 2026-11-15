@@ -1076,8 +1076,41 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
           · obtain ⟨e, S, rfl⟩ := hext
             exact absurd ((Read.visibleAlong_append hm (e :: S)).mp hv).1 hvis
           · exact (Write.visibleAlong_iff hwv P fun e S he => hext ⟨e, S, he⟩).mpr hv
+  /- The landing and promise kits (round m16): the pinned node leaves no folded spine, so the
+     subjects below it are landed and the borrows below it unexposed
+     (`Env.LoansLanded.updateCut_m16`, `Env.PromiseLandedInv.updateCut_m16`). -/
+  have hkits : Env.SimKitP3 D Γ [] Ω' ∧ Env.SimKitPL D Γ [] Ω' := by
+    have hH₀ : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr₀ (by simp only [Value.hidden])
+    have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hH₀]
+    have hA := hw.anchors_iff_of_folds hr₀ (by simp [Value.folds])
+    have hxS : ∀ e Y, ¬ (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).FoldedSpineAlong
+        (e :: Y) := fun e Y hs => by
+      cases e <;> simp [Value.FoldedSpineAlong] at hs
+    have hxl : ∀ a, ¬ (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).LandSubjectAt [] a :=
+      fun a hx => by
+        rcases Value.LandSubjectAt.nil_cases hx with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+            ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+        · cases h
+        · cases h
+        · cases h
+        · simp [Value.SoftNode] at h
+    have hxH : ¬ (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c).HoldsLiveRes := id
+    cases hw with
+    | @base root₁ root' hl₁ hwv hΩ =>
+        subst hΩ
+        rw [hl₀] at hl₁
+        cases hl₁
+        refine ⟨⟨?_, .nil _ _⟩, ⟨?_, .nil _ _⟩⟩
+        · simpa only [Env.consAnonList_nil] using
+            (show Env.LoansLanded D Γ Ω by simpa only [Env.consAnonList_nil] using
+              hinv.loansLanded).updateCut_m16 hget hm hwv hxS hxl hxH hH hA
+        · simpa only [Env.consAnonList_nil] using
+            (show Env.PromiseLandedInv D Γ Ω by simpa only [Env.consAnonList_nil] using
+              hinv.promiseLanded).updateCut_m16 hget hm hwv hxS hxl hxH
+              (fun _ _ _ _ _ _ he => by cases he) hH hA
   refine ⟨hreorg, hinv'.toSimInvariantB ?_ ?_ hk
-    ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ (hks := hks), hto⟩
+    ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ (hp3 := hkits.1) (hpl := hkits.2) (hks := hks),
+    hto⟩
   rotate_left
   · have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm

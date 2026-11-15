@@ -548,6 +548,7 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   have hwal' : Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
     simpa only [Env.consAnonList_nil] using hcore.wellFormedAndLive
   have hR := (hp2 hbindings).revealLive (D := D) (Δ := Δ) hwal'.consHidesNothing
+  have hkits := hbindings.simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)
   have hfks2 : Env.FrozenKillStepsV2Fit D Δ Γ (Ω.update i out) π γs := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w hE ⟨hr, hnv, hc, hx⟩
     obtain ⟨h₁, h₂⟩ := hfks π_b ℓ α₀ α τ_p_0 τ_p w hE ⟨hr, hnv, hc, hx⟩
@@ -568,7 +569,9 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
         (hac (hhw.2.2.2 _ _ hmem₀).anchorsDead).2,
       hinv.varFrozen.update hl fun w hw => (Call.subtype_varPayloads hsub) ▸ hw,
       hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq⟩,
-      hhp, Env.HiddenPinned2W.ofReal (hp2 hbindings), hfks, hfks2, hO hbindings⟩,
+      hhp, Env.HiddenPinned2W.ofReal (hp2 hbindings), hfks, hfks2, hO hbindings,
+      by simpa only [Env.consAnonList_nil] using hkits.1.loansLanded,
+      by simpa only [Env.consAnonList_nil] using hkits.2.promiseLanded⟩,
     Env.toBC_update_of_toBC hl hto,
     Env.SimKitB.updateNamed hinv hbindings⟩
 

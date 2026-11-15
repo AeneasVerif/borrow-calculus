@@ -81,6 +81,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   -- route (K): the function pointer is popped
   have hkT : Env.SimKitH D Δ Γ [] Ω := hkS.popPlain rfl
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
+    (hhl := hp3.heldLoansLanded)
     (hpl := hpl) ?_
   have hK : Env.hctx Γ (Env.consAnonList [] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω) := by

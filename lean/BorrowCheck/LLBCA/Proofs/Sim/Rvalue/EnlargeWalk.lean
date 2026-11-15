@@ -102,7 +102,8 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hcov : ∃ x ∈ Ω.alphaAt (Env.hctx Γ Ω) π_l,
-      BC.LftLe (Env.hctx Γ Ω) (some β) x ∧ ¬ BC.LftDead (Env.hctx Γ Ω) x) :
+      BC.LftLe (Env.hctx Γ Ω) (some β) x ∧ ¬ BC.LftDead (Env.hctx Γ Ω) x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       EnvRead Ω' π_b (.cyclicMutBorrow ℓ (insert (some β) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
@@ -137,7 +138,8 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ'_s))
     (hcov : ∃ x ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) (some β₀)
         (Ω.alphaAt (Env.hctx Γ Ω) π_b),
-      BC.LftLe (Env.hctx Γ Ω) (some β) x ∧ ¬ BC.LftDead (Env.hctx Γ Ω) x) :
+      BC.LftLe (Env.hctx Γ Ω) (some β) x ∧ ¬ BC.LftDead (Env.hctx Γ Ω) x)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
@@ -169,7 +171,8 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
 theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : LftCtx} {Ω : Env}
     {β : Lifetime} (hβ : BC.LftLive Γ β) (hΓp : Γp = Env.hctx Γ Ω) {π π' : Path}
     {v w : Value} {P : Projs}
-    {k : Capa} (h : PlaceEval Γp Ω π v P k w π') (hk : k = .deref β) :
+    {k : Capa} (h : PlaceEval Γp Ω π v P k w π') (hk : k = .deref β)
+    (hcsk : Env.CyclicSetsLandingKit D := by assumption) :
     ∀ {Ω_i : Env} {v₁ : Value}, Env.CyclicSetsEq Ω Ω_i →
       Env.SimInvariant D Δ Γ [] Ω_i → v.eraseCyclicSets = v₁.eraseCyclicSets →
       HiddenWrapSite Γp Ω_i β π v₁ →

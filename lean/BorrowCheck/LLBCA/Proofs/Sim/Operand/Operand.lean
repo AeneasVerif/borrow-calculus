@@ -39,6 +39,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LoansLandedAnon
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteLandingKit
 
 @[expose] public section
 
@@ -1024,6 +1026,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     Env.SimKitKS.pushPlain_kst hinv rfl
   have hhlT := Env.HeldLoansLanded.push_noHidden (out := .lit none ⟨false, lv⟩)
     hinv.heldLoansLanded Value.lit_not_hardLoanAt rfl
+  have hllT := Env.SimInvariant.loansLanded_pushPlain_m11 (u := .lit none ⟨false, lv⟩) hinv rfl
   have hplT : Env.SimKitPL D Γ (.lit none ⟨false, lv⟩ :: held) Ω :=
     Env.SimKitPL.pushPlain hinv rfl (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
@@ -1044,7 +1047,8 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     (by simp [Value.toBCWithSymbolicIds, Value.toBC, Literal.toBC,
       BC.Literal.Val.toType, BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
-    (hkh := hkT) (hhh := hhhT) (hhl := hhlT) (hpl := hplT) (hks := hksT) ⟨⟨?_, fun hm hb => by
+    (hkh := hkT) (hhh := hhhT) (hhl := hhlT) (hp3 := ⟨hllT, hhlT⟩) (hpl := hplT)
+    (hks := hksT) ⟨⟨?_, fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
@@ -1092,6 +1096,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     Env.SimKitKS.pushPlain_kst hinv rfl
   have hhlT := Env.HeldLoansLanded.push_noHidden (out := .lit none ⟨true, lv⟩)
     hinv.heldLoansLanded Value.lit_not_hardLoanAt rfl
+  have hllT := Env.SimInvariant.loansLanded_pushPlain_m11 (u := .lit none ⟨true, lv⟩) hinv rfl
   have hplT : Env.SimKitPL D Γ (.lit none ⟨true, lv⟩ :: held) Ω :=
     Env.SimKitPL.pushPlain hinv rfl (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
@@ -1112,7 +1117,8 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     (by simp [Value.toBCWithSymbolicIds, Value.toBC, Literal.toBC,
       BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimH (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
-    (hkh := hkT) (hhh := hhhT) (hhl := hhlT) (hpl := hplT) (hks := hksT) ?_
+    (hkh := hkT) (hhh := hhhT) (hhl := hhlT) (hp3 := ⟨hllT, hhlT⟩) (hpl := hplT)
+    (hks := hksT) ?_
   exact ⟨⟨by simpa [Env.consAnonList] using
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
@@ -1311,10 +1317,70 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
     exact Value.LandedAt.ofMutRead (hmut.consAnonList (held := held) ur hlk)
       (hup.consAnonList (held := held) ur hlk) (BC.PathElems.bot_not_mem_toLLBCA Pi)
       (hinv₀.loansLanded _ _ _ _ _ hgetr (hl.append hrd') (.inl ha))
+  /- The landing and promise kits (round m13): the place is overwritten by a `⊥` leaf
+     (`Env.LoansLanded.writeLeafEnv_tuD`, `Env.PromiseLandedInv.writeLeafEnv_pk`); the moved value's
+     borrows are the source binding's along the mutable place path (`Value.MutDescentPk`). -/
+  have hcurπ := Env.lt_curFrame_length_of_findVarPos (Place.findVarPos_of_closed hpl hclosed)
+  have hbotMB : ∀ S ℓ α₀ α τ_p_0 τ_p w,
+      ¬ Read (Value.bot none τ) S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+    Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => by cases h)
+  have hbotL : ∀ X a, ¬ (Value.bot none τ).LandSubjectAt X a := by
+    intro X a h
+    obtain ⟨n, hn, hl⟩ := Value.LandSubjectAt.split_tuD h
+    cases X with
+    | cons e X =>
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hn
+        cases e <;> simp [Value.childAt] at hc
+    | nil =>
+        obtain rfl := Read.det hn (.base rfl rfl)
+        rcases hl with ((⟨_, _, _, _, _, hr⟩ | ⟨_, _, _, _, hr⟩) |
+            ⟨_, _, _, _, _, _, _, _, _, _, hr, -⟩) |
+          (⟨_, _, _, _, _, _, _, _, _, hr⟩ | ⟨_, _, _, _, _, _, _, hr⟩) <;>
+          cases Read.det hr (.base rfl rfl)
+  have hbotH : ¬ (Value.bot none τ).HoldsLiveRes := by simp [Value.HoldsLiveRes]
+  have hllT : Env.LoansLanded D Γ (Env.consAnonList (v :: held) Ω') :=
+    Env.LoansLanded.writeLeafEnvNH_m13 (u := v) hinv₀.loansLanded (place_envRead hpl) hwl hcurπ
+      hbotL hbotH hhidMoveIff hAm
+  have hplInvT : Env.PromiseLandedInv D Γ (Env.consAnonList (v :: held) Ω') :=
+    Env.PromiseLandedInv.writeLeafEnvNH_m13 (u := v) hinv₀.promiseLanded (place_envRead hpl) hwl
+      hcurπ hbotH hbotMB (fun X a h => absurd h (hbotL X a)) hhidMoveIff hAm
+  have hCm : ∀ a, Env.chain (Env.consAnonList held Ω) a ⊆
+      Env.chain (Env.consAnonList (v :: held) Ω') a := fun a =>
+    (Env.chain_congr_perm hhidMoveIff hAm a).symm.subset
+  have hhplT : Env.HeldPromiseLanded D (v :: held) Ω' := by
+    intro k u S ℓ α₀ α' τ0 τ' w X a hk hr hsub hexp hl ha
+    have hsub' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨
+        ∃ b, α' = some b ∧ b ∈ (Env.consAnonList held Ω).hidden := by
+      rcases hsub with hh | ⟨b, hb, hbh⟩
+      · exact .inl ((hhidMoveIff _).mp hh)
+      · exact .inr ⟨b, hb, (hhidMoveIff _).mp hbh⟩
+    cases k with
+    | succ k =>
+        simp only [List.getElem?_cons_succ] at hk
+        exact (hinv₀.heldPromiseLanded k u S ℓ α₀ α' τ0 τ' w X a hk hr hsub' hexp hl
+          ((hhidMoveIff a).mp ha)).of_chain (hCm a)
+    | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
+        subst hk
+        obtain ⟨xr, ur, hgetr, -⟩ := id hvisπ
+        obtain ⟨b', root', hb', hrd'⟩ := EnvRead.iff_bindings.mp (place_envRead hpl)
+        rw [hgetr] at hb'
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+        have hlk : (Env.consAnonList held Ω).lookup (held.length + i_l) = some ur := by
+          simp only [Env.lookup]
+          rw [hgetr]
+          rfl
+        have hd : Value.MutDescentPk D ur _ v := Value.MutDescentPk.ofMutRead
+          (hmut.consAnonList (held := held) ur hlk) (hup.consAnonList (held := held) ur hlk)
+          (BC.PathElems.bot_not_mem_toLLBCA Pi)
+        have hP := hinv₀.promiseLanded _ xr ur _ ℓ α₀ α' τ0 τ' w X a hgetr (hrd'.append hr)
+          (.inl hsub') (hexp.ofDescent_pk hd) hl (.inl ((hhidMoveIff a).mp ha))
+        exact (hP.ofDescent_pk hd).of_chain (hCm a)
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν, hstep, hstep2⟩
   · refine Env.SimInvariant.PreFlip.toSimB (hvf := (hvfS.write hwl (BC.PathElems.var_not_mem_toLLBCA _) (by simp [Call.varPayloads])).consAnon (fun w hw => hvfS.read (place_envRead hpl) w hw)) (hk := hkT)
-      (hks := hksT) (hhl := hhlT)
+      (hks := hksT) (hhl := hhlT) (hp3 := ⟨hllT, hhlT⟩) (hpl := ⟨hplInvT, hhplT⟩)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hhh := hhhS.push (fun a ha => (hhidMoveIff a).mp ha)
         (Env.heldHiddenFree_of_contract hhw hacc₀ (hto ▸ subset_rfl))) ⟨⟨hwfT,
@@ -4551,6 +4617,9 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
       fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl)
     (hhl := Env.HeldLoansLanded.push_noHidden hinv₀.heldLoansLanded (Copy.not_hardLoanAt hcopy)
       hcopy.hidden_nil)
+    (hp3 := ⟨Env.SimInvariant.loansLanded_pushPlain_m11 hinv₀ hcopy.hidden_nil,
+      Env.HeldLoansLanded.push_noHidden hinv₀.heldLoansLanded (Copy.not_hardLoanAt hcopy)
+        hcopy.hidden_nil⟩)
     (hhh := hhhS.push (fun a ha => by
         rwa [show Env.consAnonList (target :: held) Ω = Env.consAnon target (Env.consAnonList held Ω)
           from rfl, Env.hidden_consAnon, hcopy.hidden_nil, List.nil_append] at ha)
@@ -4862,6 +4931,11 @@ theorem operand_sim_held_realization_of_namespace
           (hhh := hhhF.pack hp fun a ha => Value.toBC_lifetimes_tuple ha)
           (hhl := hinvF₀.heldLoansLanded.pack (fun a => hp.mem_iff) (fun q hq => (hAT q).mpr hq)
             Value.tuple_packStep.1 Value.tuple_packStep.2)
+          (hp3 := ⟨Env.LoansLanded.heldShift_m11 (held := vals.reverse ++ held)
+              (by simpa only [consAnonList_append] using hinvF₀.loansLanded)
+              (fun a => hp.mem_iff) hAT,
+            hinvF₀.heldLoansLanded.pack (fun a => hp.mem_iff) (fun q hq => (hAT q).mpr hq)
+              Value.tuple_packStep.1 Value.tuple_packStep.2⟩)
           (hpl := hinvF₀.kitPL.pack (fun a => hp.mem_iff) hAT Value.tuple_packStep.1
             (fun _ _ _ _ _ _ h => by cases h)) (hvf := (by
           have hvfP : Env.VarPayloadsFrozen Γ (Env.consAnonList vals.reverse (Env.consAnonList held cur)) := by
@@ -5188,6 +5262,11 @@ theorem operand_sim_held_realization_of_namespace
           (hhh := hhhF.pack hp fun a ha => Value.toBC_lifetimes_cons ha)
           (hhl := hinvF₀.heldLoansLanded.pack (fun a => hp.mem_iff) (fun q hq => (hAT q).mpr hq)
             Value.adt_packStep.1 Value.adt_packStep.2)
+          (hp3 := ⟨Env.LoansLanded.heldShift_m11 (held := vals.reverse ++ held)
+              (by simpa only [consAnonList_append] using hinvF₀.loansLanded)
+              (fun a => hp.mem_iff) hAT,
+            hinvF₀.heldLoansLanded.pack (fun a => hp.mem_iff) (fun q hq => (hAT q).mpr hq)
+              Value.adt_packStep.1 Value.adt_packStep.2⟩)
           (hpl := hinvF₀.kitPL.pack (fun a => hp.mem_iff) hAT Value.adt_packStep.1
             (fun _ _ _ _ _ _ h => by cases h)) (hvf := (by
           have hvfP : Env.VarPayloadsFrozen Γ (Env.consAnonList vals.reverse (Env.consAnonList held cur)) := by

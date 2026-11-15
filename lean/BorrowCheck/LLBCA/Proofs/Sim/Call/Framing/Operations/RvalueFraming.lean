@@ -85,7 +85,8 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       (.of_leaf (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h))
       (Value.PmbAnchorsHidden.of_leafNode (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
         (fun _ _ _ _ _ _ _ h => by cases h))
-  refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
+  refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hhl := hp3.heldLoansLanded) (hp3 := hp3)
+    (hks := hks)
     (hpl := hpl) (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
       (by simp [Value.toBC, Literal.toBC, BC.Ty.lifetimes])) ?_
   have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
@@ -450,7 +451,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa [Value.anchorList, Value.folds] using hpu)
         (fun _ h => h.1),
       Env.VarPayloadsFrozen.mono (stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv) hf,
-      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hp3 := hp3) (hks := hks) (hpl := hpl)
+      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hhl := hp3.heldLoansLanded) (hp3 := hp3) (hks := hks) (hpl := hpl)
       (hhh := hhhV.of_hidden
         (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
         (fun u hu a ha => ⟨v, List.mem_singleton_self _, by

@@ -208,7 +208,7 @@ theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact ⟨(ReorgEnd.frozenKillSteps hinv hgroup (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri
       hri₀.sourceAt_endableRoots_batch
       (ReorgEnd.tckResidual_of_trace hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri _
-        (fun hm he => Env.mem_endableRootPos hm he))).outer,
+        (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h))).outer,
     hof, hcf, hinv.outerContentCovered hgroup (.inr ⟨Ω'_r, hs, hri⟩)⟩
 
 /-- `var_frozen` across the metadata ending that closes the End phase: a frozen payload's
@@ -420,7 +420,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     (hinv.outerFrozenPinned_exit hgroup hendingSteps hnoneFin hendLift).2,
     hreorgInvFin.pinnedLinks_endLifetimes hendLift,
     Env.FrozenKillStepsPreWrap.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hcheckedSteps
-      hreorgInvFin hendLift hsrc (fun hm he => ⟨_, _, hm, he⟩),
+      hreorgInvFin hendLift hsrc (fun hm he => ⟨_, _, hm, he⟩) (fun _ h => h),
     fun hmove => Env.OuterCurKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω)
       hcheckedSteps hreorgInvFin hendLift hmove,
     (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hcheckedSteps hreorgInvFin hnoneFin

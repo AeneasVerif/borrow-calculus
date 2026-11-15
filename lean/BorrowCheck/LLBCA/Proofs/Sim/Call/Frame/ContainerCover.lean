@@ -10,6 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetReach
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.KillStepAnchored
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TcK
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterFormsTouch
 
 /-!
 # The moved content below a typed container, from the cover of the receiving loan
@@ -803,7 +805,130 @@ inductive Env.ResidualLiveOpen (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop → Prop 
       (hbtc : Ω'.BelowTypedContainer π ℓ α₀ none τ_p_0 τ_p v_c) :
       Env.ResidualLiveOpen D Δ (HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ v_c τ_p)
 
-/-- TODO(selfref): **the open live forms of the cover route** (`Env.ResidualLiveOpen`; rounds 3,
+/-- Proof-only (round m31): **the open live forms of the cover route left after the MB-Keep
+    dispatch** (`Env.CallerContainerBelow.residual_rest_TODO`): `Env.ResidualLiveOpen`'s
+    `belowWrite` and `belowWriteRBAct` unchanged, and `mbKeepContainer` narrowed to
+    `mbKeepExempt` — the kept borrow's `α₀` is not hidden at the phase start (M1 without the
+    shared `Env.MovingLanded`), or it is hidden, not protected after the kill (not M2), and the
+    TC-K lemma of its class does not apply because the borrow is inside a folded value hiding
+    `α₀` or a lifetime of its chain (M5: unprotected at the phase start, `ReorgEnd.tcK_mbKeep`'s
+    exemption; protection lost, `ReorgEnd.tcK_mbKeepLost_oft`'s). -/
+inductive Env.ResidualLiveRest (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop → Prop where
+  | belowWrite {Ξ Γs : BC.LftCtx} {Alpha : Finset Lifetime} {F : Finset Lifetime}
+      {Ω Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} {Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env}
+      (k : Nat) {π' : Path} (hΞ : Ξ = Γs.kill Alpha)
+      (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
+      (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b)
+      (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b Ω)
+      (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω Ω_f)
+      (hinvf : Env.ReorgInvariant D Δ Γs Alpha Ω'_r Ω_f)
+      (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω')
+      (hA : Env.AnchorFacts ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω')
+      (hX : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+      (hgb : Env.GiveBackLast_oft D Δ (Env.hctx Ξ Ω) Ω Ω' Ω₁ π_w new)
+      (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs) :
+      Env.ResidualLiveRest D Δ
+        (Env.ContainerLive D Δ (Env.hctx Ξ Ω) F Ω.hidden
+          (fun p => Env.GiveBackLast_oft D Δ (Env.hctx Ξ Ω) Ω Ω' Ω₁ π_w new ∧
+            ∃ (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+              EnvRead (Env.outFrames^[k] Ω') p (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
+          (Env.outFrames^[k] Ω') π')
+  | belowWriteRBAct {Ξ Γs : BC.LftCtx} {Alpha : Finset Lifetime} {F : Finset Lifetime}
+      {Ω Ω' : Env} {π_l : Path} {nv : Value} {Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env}
+      (k : Nat) {π' : Path} (hΞ : Ξ = Γs.kill Alpha)
+      (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
+      (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b)
+      (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b Ω)
+      (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω Ω_f)
+      (hinvf : Env.ReorgInvariant D Δ Γs Alpha Ω'_r Ω_f)
+      (hprov : Env.MovingWriteProv D Δ (Env.hctx Ξ Ω) Ω Ω' Ω π_l nv)
+      (hact : ∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime)
+        (τ_f : BC.Ty) (c : Value), nv = .activatedResLoan α τ_p τ_c β τ_f c)
+      (hp : π'.pos + Env.outOffset k Ω = π_l.pos) (hq : π'.projs = π_l.projs) :
+      Env.ResidualLiveRest D Δ
+        (∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+          EnvRead (Env.outFrames^[k] Ω') (π' ++ S) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
+          ¬ (Env.outFrames^[k] Ω').VisiblePath (π' ++ S) →
+          (Env.outFrames^[k] Ω').OutsideCurFrame (π' ++ S) → α₀ ∈ F →
+          HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ w τ_p)
+  | mbKeepExempt {Ξ Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
+      {Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env} (hΞ : Ξ = Γs.kill Alpha)
+      (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
+      (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b)
+      (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b Ω)
+      (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω Ω_f)
+      (hinvf : Env.ReorgInvariant D Δ Γs Alpha Ω'_r Ω_f)
+      {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+      {v_c : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
+      (hd : BC.LftDead (Env.hctx Ξ Ω) α) (hα : α ≠ none) (hl : BC.LftLive (Env.hctx Ξ Ω) α₀)
+      (hM1 : ¬ (α₀ ∉ Ω₀.hidden ∧
+        Env.MovingLanded D Δ (Γs.kill Alpha) (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀.hidden))
+      (hM2 : ¬ (α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot (Γs.kill Alpha) Ω))
+      (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω')
+      (k : Nat) {π' : Path} (hp : π'.pos + Env.outOffset k Ω = π.pos) (hq : π'.projs = π.projs)
+      (hout : (Env.outFrames^[k] Ω).OutsideCurFrame π') (hnv : ¬ Ω'.VisiblePath π)
+      (hbtc : Ω'.BelowTypedContainer π ℓ α₀ none τ_p_0 τ_p v_c)
+      (hrest : α₀ ∉ Ω₀.hidden ∨
+        (α₀ ∈ Ω₀.hidden ∧ α₀ ∉ Env.prot Γs Ω₀ ∧
+          ∃ η ∈ insert α₀ (Env.chain Ω₀ α₀), Ω.InsideFoldedHiding π η) ∨
+        (α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot Γs Ω₀ ∧ Ω.InsideFoldedHidingChain π α₀)) :
+      Env.ResidualLiveRest D Δ (HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ v_c τ_p)
+
+/-- A write strictly below a node keeps its head: typed containers and anchored folds stay so,
+    read back (round m31). -/
+theorem Write.cons_heads_m31 {y₀ n y : Value} {e : PathElem} {R : PathElems}
+    (hw : Write y₀ (e :: R) n y) :
+    (y.IsTypedContainer → y₀.IsTypedContainer) ∧ (y.IsAnchored → y₀.IsAnchored) := by
+  cases hw with
+  | base h => cases h
+  | _ =>
+      subst_vars
+      exact ⟨id, id⟩
+
+/-- **The typed container above a written borrow, read back** (round m31; M3's carry,
+    `reports/bc3-inv-mbkeep.md` §3.2, attacker claim 12): a write at `π` keeps every strict prefix
+    of `π` on the same head, so a typed container above `π` after the write is one before it,
+    above the borrow read there. -/
+theorem Env.BelowTypedContainer.back_m31 {Ω Ω' : Env} {π : Path} {nv : Value} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
+    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) (hw : EnvWrite Ω π nv Ω')
+    {α' : Option Lifetime} {w' : Value}
+    (h : Ω'.BelowTypedContainer π ℓ α₀ α' τ_p_0 τ_p w') :
+    Ω.BelowTypedContainer π ℓ α₀ α τ_p_0 τ_p v_c := by
+  obtain ⟨π_y, y, e, c, R, hy, hty, hanc, -, -, hpos, hproj⟩ := h
+  have hπ : π = π_y ++ (e :: R) := by
+    obtain ⟨p, P⟩ := π
+    obtain ⟨q, Q⟩ := π_y
+    simp only at hpos hproj
+    subst hpos hproj
+    rfl
+  subst hπ
+  obtain ⟨y₀, hy₀, hrest⟩ := EnvRead.split (π₀ := π_y.projs) (π₁ := e :: R) (pos := π_y.pos) hr
+  obtain ⟨c₀, hc₀, hR₀⟩ := Read.cons_iff.mp hrest
+  have hq : ∀ (e' : PathElem) (S : PathElems), π_y ≠ (π_y ++ (e :: R)) ++ (e' :: S) :=
+    fun e' S he => by
+      have h' := congrArg (fun p : Path => p.projs.length) he
+      simp at h'
+  have hheads : (y.IsTypedContainer → y₀.IsTypedContainer) ∧ (y.IsAnchored → y₀.IsAnchored) := by
+    rcases EnvWrite.read_cases hw hy with ⟨-, hy'⟩ | ⟨S, hS, -⟩ | ⟨S, hS, -, old, hold, hwo⟩
+    · obtain rfl := EnvRead.det hy' hy₀
+      exact ⟨id, id⟩
+    · exfalso
+      have h' := congrArg (fun p : Path => p.projs.length) hS
+      simp at h'
+    · obtain rfl := EnvRead.det hold hy₀
+      have hS' : S = e :: R := by
+        have h' := congrArg Path.projs hS
+        simp at h'
+        exact h'.symm
+      subst hS'
+      exact Write.cons_heads_m31 hwo
+  refine ⟨π_y, y₀, e, c₀, R, hy₀, hheads.1 hty, ?_, hc₀, hR₀, rfl, rfl⟩
+  rcases hanc with ha | hvis
+  · exact .inl (hheads.2 ha)
+  · exact .inr ((hw.visiblePathUpToFolded_iff π_y hq).mp hvis)
+
+/-- TODO(selfref): **the open live forms of the cover route** (`Env.ResidualLiveRest`, round m31; `Env.ResidualLiveOpen`, rounds 3,
     12 and 16, `reports/bc3-w1-r16.md`). Verdicts:
     * `belowWrite` (below the last write of a moving End step, with its provenance; round 28,
       `reports/bc3-inv-call.md` §4–§5, `reports/bc3-atk-call.md` claims 12–16). Round 30: the
@@ -835,10 +960,59 @@ inductive Env.ResidualLiveOpen (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop → Prop 
       `Env.OuterTouchOpen`), the hidden `α₀` protected after the kill (M2,
       `ReorgEnd.tcK_mbKeepProt_oft`); left: the hidden `α₀` unprotected or losing protection
       (M3/M4, TC-K, needs the container carried back to the source) and chain-exempt (M5,
-      UNKNOWN). -/
+      UNKNOWN). Round m31: M3 and M4 are dispatched (`residual_open_live_TODO`); the row is
+      `mbKeepExempt`: M5 and M1 without `Env.MovingLanded` (`reports/bc3-w2-m31.md` §2). -/
+theorem Env.CallerContainerBelow.residual_rest_TODO {P : Prop}
+    (h : Env.ResidualLiveRest D Δ P) : P := by
+  sorry
+
+/-- **The open live forms of the cover route** (`Env.ResidualLiveOpen`), dispatched (round m31,
+    `reports/bc3-w2-m31.md` §2): `mbKeepContainer` M3 (`α₀` hidden and unprotected at the phase
+    start, not chain-exempt) by `ReorgEnd.tcK_mbKeep`, M4 (protection lost in this End, not inside
+    a fold hiding its chain) by `ReorgEnd.tcK_mbKeepLost_oft`, both at the step's source `Ω`
+    with the typed container read back across the MB-Keep write
+    (`Env.BelowTypedContainer.back_m31`); the rest is `Env.CallerContainerBelow.residual_rest_TODO`.
+    (Name kept for the call sites.) -/
 theorem Env.CallerContainerBelow.residual_open_live_TODO {P : Prop}
     (h : Env.ResidualLiveOpen D Δ P) : P := by
-  sorry
+  cases h with
+  | @belowWrite Ξ Γs Alpha F Ω Ω₁ Ω' π_w v_w new Ω₀ Ω_b Ω_f Ω'_r k π' hΞ hinv₀ hbatch hpre hpost
+      hinvf hD hf hA hX hr hw hgb hp hq =>
+      exact Env.CallerContainerBelow.residual_rest_TODO
+        (.belowWrite k hΞ hinv₀ hbatch hpre hpost hinvf hD hf hA hX hr hw hgb hp hq)
+  | @belowWriteRBAct Ξ Γs Alpha F Ω Ω' π_l nv Ω₀ Ω_b Ω_f Ω'_r k π' hΞ hinv₀ hbatch hpre hpost
+      hinvf hprov hact hp hq =>
+      exact Env.CallerContainerBelow.residual_rest_TODO
+        (.belowWriteRBAct k hΞ hinv₀ hbatch hpre hpost hinvf hprov hact hp hq)
+  | @mbKeepContainer Ξ Γs Alpha Ω Ω' Ω₀ Ω_b Ω_f Ω'_r hΞ hinv₀ hbatch hpre hpost hinvf π ℓ α₀ α
+      τ_p_0 τ_p v_c hr hd hα hl hM1 hM2 hw k π' hp hq hout hnv hbtc =>
+      have hrest := fun hx => Env.CallerContainerBelow.residual_rest_TODO
+        (.mbKeepExempt hΞ hinv₀ hbatch hpre hpost hinvf hr hd hα hl hM1 hM2 hw k hp hq hout hnv
+          hbtc hx)
+      obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα
+      have hle : BC.Ctx.Le (Env.hctx Ξ Ω) ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) := by
+        have h := BC.Ctx.Le.extend_thaw (Env.hctx Ξ Ω) Ω.hidden
+        rwa [BC.LftCtx.extend_nil_of_live fun x hx =>
+          (Env.hctx_live_mem_iff Ξ Ω x).2 (Or.inr hx)] at h
+      have hρ : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := fun e S h => by
+        have h' : π.projs.length = (π.projs ++ e :: S).length :=
+          congrArg (fun p : Path => p.projs.length) h
+        simp at h'
+      have hnvΩ : ¬ Ω.VisiblePath π := fun hv => hnv ((hw.visiblePath_iff π hρ).mpr hv)
+      have hbtcΩ := Env.BelowTypedContainer.back_m31 hr hw hbtc
+      subst hΞ
+      by_cases hh : α₀ ∈ Ω₀.hidden
+      · have hnp : α₀ ∉ Env.prot (Γs.kill Alpha) Ω := fun hp' => hM2 ⟨hh, hp'⟩
+        by_cases hp₀ : α₀ ∈ Env.prot Γs Ω₀
+        · by_cases hc : Ω.InsideFoldedHidingChain π α₀
+          · exact hrest (.inr (.inr ⟨hh, hp₀, hc⟩))
+          · exact HasType.mono hle (ReorgEnd.tcK_mbKeepLost_oft hinv₀ hbatch hpre hpost hinvf hr
+              hnvΩ hbtcΩ hh hp₀ hnp hc hd)
+        · by_cases hc : ∃ η ∈ insert α₀ (Env.chain Ω₀ α₀), Ω.InsideFoldedHiding π η
+          · exact hrest (.inr (.inl ⟨hh, hp₀, hc⟩))
+          · exact HasType.mono hle (ReorgEnd.tcK_mbKeep hinv₀ hbatch hpre hpost hinvf hr hnvΩ
+              hbtcΩ hh hp₀ hc hd)
+      · exact hrest (.inl hh)
 
 /-- **The killed residual of the cover route, for the tracked borrows**
     (`reports/bc3-hcs-design-v17.md` R5.2 (c); G-7, `reports/bc3-w1-r3.md`). A mutable borrow below

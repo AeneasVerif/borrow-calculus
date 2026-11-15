@@ -18,7 +18,8 @@ and ActLOWER go through the open value-level obligations (`Env.P3DTransportOpen.
 With them, the exit pass threads P3D (`Env.ExitLiveStepCarryD`, `Env.EndPinsExitCarryD`): its
 kill-step carry takes P3D at the pass's entry, so that its outer WRAP arm is
 `Env.exitStep_outerKillCarry` (under P3D) and only the cascade arm of
-`Env.exitStep_outerKillCarry_TODO` remains.
+`Env.exitStep_outerKillCarry_TODO` remains. Not wired into B8: P3D at the pass's entry has no
+source there (round m9, `reports/bc3-w4-m9.md`; `Env.exitStep_outerKillCarry_TODO`'s docstring).
 -/
 
 @[expose] public section
@@ -276,30 +277,44 @@ theorem Env.ExitWrapVStep.p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   exact hP3.vmlWrap_tuD hget hs hwK hr hw
 
 /-- **P3D across WRAP-DR** (W-DR, `Env.ExitWrapDRStep`): the new dead borrow
-    `DMB(β, …, some M)` is entered by no folded spine and is no loan
+    (`DMB(β, …, some n)` or `DSB(β, …, some n)`) is entered by no folded spine and is no loan
     (`Env.P3D.envWrite_kill_tuD`). -/
 theorem Env.ExitWrapDRStep.p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
-  have hS : ∀ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty) (M : Value) (e : PathElem),
-      ¬ (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some M)).FoldedSpineAlong [e] := by
-    intro β τ'_p τ'_c M e hs
-    cases e with
-    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at hs
-  rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c,
-      hget, -, hrK, hwK, hs, hc, -, -, hrM, hwP, -, -, -, -, rfl⟩ |
-    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
-      τ'_p, τ'_c, hget, -, hrK, hwK, -, -, hrM, hwP, -, -, -, -, rfl⟩
+  have hS : ∀ (d M : Value) (e : PathElem), d.DeadWrapOf M → ¬ d.FoldedSpineAlong [e] := by
+    intro d M e hd hs
+    rcases hd with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+    · cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp [Value.FoldedSpineAlong] at hs
+    · cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp [Value.FoldedSpineAlong] at hs
+  rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, M, d, hget, -, hrK, hwK, hs, hc, -, -, hrM,
+      hdw, hwP, -, -, -, -, -, -, rfl⟩ |
+    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', M, d, hget, -, hrK, hwK, -,
+      -, hrM, hdw, hwP, -, -, -, -, -, -, rfl⟩
   · obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-    exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) (hS β τ'_p τ'_c _)
-      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-      (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
+    have hS' : ∀ e, ¬ d.FoldedSpineAlong [e] := fun e => hS _ _ e hdw
+    rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+    · exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) hS'
+        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
+        (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
+    · exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) hS'
+        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
+        (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
   · obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrM hwP
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-    exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) (hS β τ'_p τ'_c _)
-      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-      (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
+    have hS' : ∀ e, ¬ d.FoldedSpineAlong [e] := fun e => hS _ _ e hdw
+    rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+    · exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) hS'
+        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
+        (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
+    · exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) hS'
+        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
+        (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
 
 /-! ### The terminal WRAP's carries -/
 
@@ -353,6 +368,7 @@ def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
     Env.ExitEndable D Δ Γ E Ω →
     Env.ExitDeadPinned Γ Ω → Env.ExitOuterDeadPinned Γ Ω → ¬ Env.ExitLiveHiddenViewAll Γ Ω →
+    ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧
       Env.EndPinPremises D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
@@ -376,10 +392,10 @@ def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     `Env.exitStep_outerKillCarry_TODO` (its cascade arm). -/
 theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String → Prop) :
     Env.ExitLiveStepCarryD D Δ Γ E := by
-  intro Ω hinv hpre hend hdead hod hstar
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -462,6 +478,7 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
     ∀ (n : Nat) (Ω : Env), Ω.openMbCount = n →
       Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω → Env.ExitKit D Δ Γ Ω →
       Env.ExitEndable D Δ Γ E Ω →
+      ∀ {Fz : Finset Lifetime}, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
       (∀ Ω' : Env, (∀ L : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ Γ.frozen) →
           Call.Env.OuterFormsCarry D Δ L Γ Ω Γ Ω') →
         Env.SimInvariantPending D Δ Γ Ω' → Env.ExitKit D Δ Γ Ω' → Env.SimKitH D Δ Γ [] Ω') →
@@ -480,7 +497,7 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
   clear hn n
   induction Ω using Env.walkLt_wf.induction with
   | h Ω ih =>
-  intro hinv hpre hk hend hkh
+  intro hinv hpre hk hend Fz hfz hkh
   obtain ⟨Ω₁, hr₁, hinv₁, hpre₁, hto₁, hhid₁, hanc₁, hod₁, -, -, hom₁, hft₁, hvar₁, hkc₁, hK₁⟩ :=
     end_pins_outer _ Ω rfl hinv hpre
   obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hout₂, hhid₂, hanc₂, hvar₂, hdead₂, -, hom₂, hod₂, hK₂⟩ :=
@@ -510,11 +527,17 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
         hk₂.toSimKit (hkh Ω₂ (fun L _ => (hkc₂ L fun _ => ∅).outer) hinv₂ hk₂),
       hto₂.trans hto₁, hft₂, hhid₂.trans hhid₁, hanc₂.trans hanc₁,
       fun hx => ⟨_, hvar₁ (hvar₂ hx)⟩, fun L Φ _ _ _ _ _ => hkc₂ L Φ, htu₂, hp₂⟩
-  · obtain ⟨Ω₃, hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hom₃, hK₃, hof₃, hkc₃, htu₃,
-      hp₃⟩ := hlc Ω₂ hinv₂ hpre₂ (hend.of_toBC (hto₂.trans hto₁)) hdead₂ hod hstar
+  · have hfz₂ : ∀ a ∈ Fz, a ∈ Ω₂.hidden → a ∈ Env.prot Γ Ω₂ := fun a ha hh => by
+      rw [Env.prot_congr_perm rfl fun p => (hanc₂.trans hanc₁).mem_iff]
+      exact hfz a ha (by rwa [hhid₂, hhid₁] at hh)
+    obtain ⟨Ω₃, hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hom₃, hK₃, hof₃, hkc₃, htu₃,
+      hp₃⟩ := hlc Ω₂ hinv₂ hpre₂ (hend.of_toBC (hto₂.trans hto₁)) hdead₂ hod hstar Fz hfz₂
+    have hfz₃ : ∀ a ∈ Fz, a ∈ Ω₃.hidden → a ∈ Env.prot Γ Ω₃ := fun a ha hh => by
+      rw [Env.prot_congr_perm rfl fun p => hanc₃.mem_iff]
+      exact hfz₂ a ha (by rwa [hhid₃] at hh)
     obtain ⟨Ω₄, hr₄, hinv₄, hto₄, hft₄, hhid₄, hanc₄, hvar₄, hkc₄, htu₄, hp₄⟩ :=
       ih Ω₃ (hom₃.trans_le (by omega) (by omega)) hinv₃ hpre₃ (hK₃ hk₂)
-        (hend.of_toBC (hto₃.trans (hto₂.trans hto₁)))
+        (hend.of_toBC (hto₃.trans (hto₂.trans hto₁))) hfz₃
         (fun Ω' hc => hkh Ω' fun L hL =>
           ((hkc₂ L fun _ => ∅).outer.trans (hof₃ L hL)).trans (hc L hL))
     refine ⟨Ω₄, hr₁.trans (hr₂.trans (hr₃.trans hr₄)), hinv₄,
@@ -541,6 +564,7 @@ def Env.EndPinsExitCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (
     Env.ExitKit D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
     (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
+    ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
     ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
       FrameTransport Ω.outFrames Ω₁.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -557,9 +581,9 @@ def Env.EndPinsExitCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (
 theorem Env.EndPinsExitCarryD.of_stepCarry {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop} (hlc : Env.ExitLiveStepCarryD D Δ Γ E)
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarryD D Δ Γ₀ F Γ E := by
-  intro Ω hpend hpre hk hend hvars hof
+  intro Ω hpend hpre hk hend hvars hof Fz hfz
   obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, hkc, htu, hp⟩ :=
-    end_pins_exit_carry_D hlc _ Ω rfl hpend hpre hk hend fun _ hc hinv' hk' =>
+    end_pins_exit_carry_D hlc _ Ω rfl hpend hpre hk hend hfz fun _ hc hinv' hk' =>
       hk'.toSimKitH_of_outerForms hinv' hF
         (hc (fun _ => F) (fun _ _ ha => hF ha) 0 F subset_rfl hof)
   exact ⟨Ω₁, hr, hs, hto, hft,

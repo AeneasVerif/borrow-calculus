@@ -23,6 +23,8 @@ public import BorrowCheck.LLBCA.Proofs.FrzMono
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadForms
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeepBot
 public import BorrowCheck.LLBCA.Proofs.FlipTwins
+public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
+public import BorrowCheck.LLBCA.Proofs.Expand
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.WellFormed
@@ -1110,6 +1112,18 @@ def Env.FksViewKillProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env
     a ∉ Ω.hidden.toFinset → a ∉ Γ.frozen →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
 
+/-- `fks_view_all(𝒟, Δ, Γ, Ω)` (FKS-VA, `reports/bc3-atk-fksp1.md` §5; truth argument for its
+    lowering rows `reports/bc3-w2-m23.md` §2): a live mutable borrow at a path that is not visible,
+    whose initial lifetime `α₀` is hidden and whose view `a` is another lifetime keeps its
+    kill-step at `a`, unless it lies inside a folded value hiding `α₀` or a lifetime of its anchor
+    chain. In any frame, protected or not, frozen view or not (round m25: the gate `a ∉ Γ.frozen`
+    of atk §5 is dropped, `reports/bc3-w2-m25.md` §1.3). -/
+def Env.FksViewAll (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
+    α₀ ∈ Ω.hidden.toFinset → a ≠ α₀ → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+    HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
+
 /-- A revealable position, not visible, of one of the `h` held anonymous bindings on top of the
     environment (the held form of `Env.RevealablePath`, Lean-only as
     `Env.InsideFoldedNotHidingHeld`). -/
@@ -1391,55 +1405,28 @@ structure Env.SimKitKS (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : Li
   outerProtKillForms : Env.OuterProtKillForms D Δ Γ (Env.consAnonList held Ω)
   fksViewKillProt : Env.FksViewKillProt D Δ Γ (Env.consAnonList held Ω)
 
-/-- TODO(selfref): **the single temporary bridge for the P3D, promise and kill-step fields**
-    (design R27.36 §4 R1(b), the landing order: fields first, producers next; round 50 merges the
-    former `p3FieldsTODO` and `killStepFieldsTODO` bridges into this single bridge and adds the K11″
-    promise fields). Every `sim_inv` producer that does not yet pass `hp3`, `hpl` or `hks` to its
-    builder gets the fields from here, through the projections `Env.CoreSimInvariant.p3FieldsTODO`,
-    `…promiseFieldsTODO` and `…killStepFieldsTODO`. Owed, per producer:
-    * **landing** (`hp3`): the preservation of `Env.LoansLanded` (with the Z0 hiding-chain disjunct
-      of `Value.LandedAt`, R27.37 §2.4, and the soft subjects of F-QF1) and of
-      `Env.HeldLoansLanded` (`reports/bc3-inv-held.md` §A, with `reports/bc3-atk-held.md`; vacuous
-      at `held = []`); TRUE-argued on the reachable states (R27.36 §3.1; crates InvFH8, AtkR37Hrf);
-    * **promise** (`hpl`; K11″, `reports/bc3-design-k11.md` §K″2 and the §K″3 producer table, with
-      `reports/bc3-atk-k11c.md`): `Env.PromiseLandedInv` (TCP-S, CK11-4 (b): TRUE on the crates
-      InvK11, InvK11N, DesK11R; TRUE-argued modulo R-K11-LIVEHDR / -NOFORGET / -PEND, §3.2) and
-      its held twin `Env.HeldPromiseLanded`;
-    * **kill steps** (`hks`): F-OUT2 (R27.37 §5 source table) — Eval-Call vacuous (`prot ⊆ frz`
-      after `freeze`), Reorg-Unfold rename (FKS clause 1's kill half before the rename), Forget-MB
-      (FKS clause 2 at the view, then `LftLe α α₀`), give-back arrivals (`Env.killAtView_of_write`,
-      not E2: atk-r2737 Y12), a give-back landing into the content of a member
-      (`Env.KillFormsAt.write_giveBack`), the call carry `KillCarry.prot` at Return; P2-K
-      (`reports/bc3-inv-p2.md` §2) — Eval-Call vacuous, Fold / Forget-MB vacuous, Unfold vacuous
-      for new members, the End-phase O1 twins with the phase-start gate, landings by
-      `Env.killAtView_of_write`, Return from the call carry (A1); TRUE-argued (atk-r2737
-      "TRUE-expected"; atk-p2 "TRUE-leaning", crates AtkP2, AtkP2F, AtkP2R, AtkP2C).
-    Verdict: as an implication from the core invariant alone FALSE-as-stated (an environment may
-    satisfy `Env.CoreSimInvariant` with an unlanded hidden loan); its uses are TRUE-argued on the
-    reachable states each producer reaches. Removed (−1) when the last producer supplies all three
-    kits (grep `p3FieldsTODO`, `promiseFieldsTODO`, `killStepFieldsTODO`). -/
-theorem Env.CoreSimInvariant.simKitsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-    Env.SimKitP3 D Γ held Ω ∧ Env.SimKitPL D Γ held Ω ∧ Env.SimKitKS D Δ Γ held Ω := by
-  sorry
+/-- Residue hypothesis of `loans_landed` at the plain unfold (`reports/bc3-inv-rvar.md` §3, own-view
+    lemma OV with its residues U2, U3, R-RES, and the write-locality of the landing walk): every
+    hard loan of hidden lifetime of the unfolded binding `i` of the target is landed. -/
+def Env.UnfoldBindingLanded (D : BC.DeclCtx) (Ω' : Env) (i : Nat) : Prop :=
+  ∀ (x : String) (root : Value) (P : PathElems) (α₀ : Lifetime),
+    Ω'.bindings[i]? = some (.named x, root) → root.LandSubjectAt P α₀ → α₀ ∈ Ω'.hidden →
+    root.LandedAt D Ω' P α₀
 
-/-- The landing kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
-theorem Env.CoreSimInvariant.p3FieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-    Env.SimKitP3 D Γ held Ω :=
-  h.simKitsTODO.1
 
-/-- The promise kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
-theorem Env.CoreSimInvariant.promiseFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-    Env.SimKitPL D Γ held Ω :=
-  h.simKitsTODO.2.1
+/-- Residue hypothesis of `promise_landed` at the plain unfold (K11″ K-KIT, the twin of
+    `Env.UnfoldBindingLanded`: the own-view lemma OV of `reports/bc3-inv-rvar.md` §3 with its
+    residues, for the exposed mutable borrows of the unfolded binding `i`): every promise subject of
+    the unfolded binding of the target is promise-landed. TRUE-argued as `Env.UnfoldBindingLanded`
+    (the unfold only reveals the content of `K`, whose borrows were not exposed before). -/
+def Env.UnfoldBindingPromiseLanded (D : BC.DeclCtx) (Γ : LftCtx) (Ω' : Env) (i : Nat) : Prop :=
+  ∀ (x : String) (root : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
+    Ω'.bindings[i]? = some (.named x, root) → Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    Env.PromiseSubject Γ Ω' i α₀ α → root.ExposedMB D S → w.LandSubjectAt X a →
+    (a ∈ Ω'.hidden ∨ (Ω'.curFrame.bindings.length ≤ i ∧ a ∉ Γ.frozen)) →
+    Value.PromiseLanded D Ω' root S w τ_p X a
 
-/-- The kill-step kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
-theorem Env.CoreSimInvariant.killStepFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-    Env.SimKitKS D Δ Γ held Ω :=
-  h.simKitsTODO.2.2
 
 /-- The invariant kit with no held value. -/
 abbrev Env.SimKit (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
@@ -1604,6 +1591,280 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- `held_promise_landed(𝒟, H, Ω_H)` (`doc/Proofs/llbca.typ`, § Simulation of BC; K11″ §K″2
       item 27): the held twin of `promise_landed`. -/
   heldPromiseLanded : Env.HeldPromiseLanded D held Ω
+  /-- `fks_view_all(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values; FKS-VA,
+      `reports/bc3-atk-fksp1.md` §5, round m24). -/
+  fksViewAll : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω)
+
+/-- Proof-only (round m16): **the open obligations of the invariant kits** (`hp3`, `hpl`, `hks`),
+    each constructor a residue with its verdict in its docstring, all discharged by the single
+    `Env.SimKitOpen.residue_TODO`. `bridge` is the former body of `simKitsTODO` (the generic bridge,
+    below); the other constructors are precise transports a group of producers owes. -/
+inductive Env.SimKitOpen : Prop → Prop where
+  /-- The generic bridge `Env.CoreSimInvariant.simKitsTODO` (verdict there). -/
+  | bridge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
+      (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+      Env.SimKitOpen (Env.SimKitP3 D Γ held Ω ∧ Env.SimKitPL D Γ held Ω ∧
+        Env.SimKitKS D Δ Γ held Ω)
+  /-- **Landing and promise landing across a retargeting by LLBCα subtyping** (round m16): every
+      binding of `Ω'` is the binding of `Ω` at the same position or its `Subtype` retarget (at the
+      index `∅`, any threaded loan set), the frame shape, the hidden lifetimes and the anchors are
+      kept. Owed: `loans_landed` and `promise_landed` of `Ω'` from those of `Ω`. Producers: the
+      root and named retargets (`DirectRefine.physical_preserves`, `Call.widen_named_root_resolved`,
+      `EnvWrite.retarget_preservesOn`, `Env.SimInvariant.subtypeNamed_*`,
+      `RetargetedBindings.simInvariant`). Verdict: UNKNOWN (TRUE-argued on reachable states). A
+      leaf rule may create a landing subject: Subtype-VirtualMutableLoan-Right wraps a node in
+      `VML(ρ, …)`, landed when `ρ` is hidden only if a fold enclosing it hides `ρ` (the
+      WRAP-V-F scope, `Env.FoldPassOpen.vmlScope`). It may also move a borrow's content or a
+      typing anchor (the ARL / reserved-loan rules), and the promise of a crossed borrow then
+      changes. The structural rules keep the node positions and heads, so the landing walks carry
+      over. A retarget at a named binding keeps its BC view free of hidden lifetimes (`hidden_wf`),
+      which rules out a hidden `ρ` outside folds. -/
+  | subtypeRetarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+      (hrel : ∀ j : Nat, Ω'.bindings[j]? = Ω.bindings[j]? ∨
+        ∃ (b : Binder) (v v' : Value) (Λ : Finset LoanId), Ω.bindings[j]? = some (b, v) ∧
+          Ω'.bindings[j]? = some (b, v') ∧ Subtype D Δ (Env.hctx Γ Ω) ∅ Λ v v')
+      (hlen : Ω'.bindings.length = Ω.bindings.length)
+      (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+      (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+      (hll : Env.LoansLanded D Γ Ω) (hpl : Env.PromiseLandedInv D Γ Ω) :
+      Env.SimKitOpen (Env.LoansLanded D Γ Ω' ∧ Env.PromiseLandedInv D Γ Ω')
+  /-- **The kill-step kit across a retargeting by LLBCα subtyping** (round m16; the bindings as in
+      `subtypeRetarget`): `outer_prot_kill_forms` (F-OUT2) and `fks_view_kill_prot` (P2-K) of `Ω'`
+      from those of `Ω`. Owed only at the retargeted bindings of the outer frames (a current-frame
+      retarget keeps them, `Env.SimKitKS.of_outerSame`). Producers: the outer-frame retargets
+      (`Env.RetargetFacts.simInvariantKept`'s outer branch, `Env.SimInvariant.subtypeNamed_resOnO`'s
+      outer finisher, `RetargetedBindings.simInvariant`, `RetargetedBindings.simInvariant_of_sim_resOnO`).
+      Verdict: UNKNOWN, the class of G-1 (`Env.FoldPassOpen.passCrossed`): the kill-step of a
+      crossed outer borrow whose content the retarget changes asks `HasType` of the new content in
+      the killed context, which the subtyping relates to the old content only up to the forgotten
+      and retyped nodes. -/
+  | subtypeRetargetKS {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+      (hrel : ∀ j : Nat, Ω'.bindings[j]? = Ω.bindings[j]? ∨
+        ∃ (b : Binder) (v v' : Value) (Λ : Finset LoanId), Ω.bindings[j]? = some (b, v) ∧
+          Ω'.bindings[j]? = some (b, v') ∧ Subtype D Δ (Env.hctx Γ Ω) ∅ Λ v v')
+      (hlen : Ω'.bindings.length = Ω.bindings.length)
+      (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+      (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+      (hks : Env.SimKitKS D Δ Γ [] Ω) :
+      Env.SimKitOpen (Env.SimKitKS D Δ Γ [] Ω')
+  /-- **The landing of the unfolded binding at the plain unfold** (round m17; moved from
+      `Reorg/UnfoldP3.lean`'s residue hypotheses `Env.UnfoldBindingLanded` and
+      `Env.UnfoldBindingPromiseLanded`): after Reorg-Unfold of the folded value at `π` (anchor
+      `∅`, hiding `γ⃗`), the hidden hard loans of the unfolded binding are landed and its exposed
+      borrows' subjects promise-landed. Verdict: TRUE-argued, UNKNOWN as mechanized
+      (`reports/bc3-inv-rvar.md` §3: the own-view lemma OV with its residues U2, U3, R-RES, and the
+      write-locality of the landing walk; the unfold only reveals the content of `K`, whose loans
+      of a lifetime of `γ⃗` stop being owed and whose borrows were not exposed before). -/
+  | unfoldBinding {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {T : String} {n : Nat}
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
+      {γs : List Lifetime} {φ : Bool}
+      (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
+      (hw : EnvWrite Ω π (.adt T n true none τs υs [] none false) Ω')
+      (hll : Env.LoansLanded D Γ Ω) (hpl : Env.PromiseLandedInv D Γ Ω) :
+      Env.SimKitOpen (Env.UnfoldBindingLanded D Ω' π.pos ∧
+        Env.UnfoldBindingPromiseLanded D (Γ.extend γs []) Ω' π.pos)
+  /-- **Landing and promise landing across a checked cyclic representation** (round m17): the
+      binding `i` of `Ω` is replaced by a cyclic representation `v'` of its value `v`
+      (`CyclicRepr`, the view refinement `DirectRefine.cyclic_preserves_of_currentForget`), the
+      hidden lifetimes and the anchors are kept. Owed: `loans_landed` and `promise_landed` of the
+      updated environment from those of `Ω`. Verdict: UNKNOWN (TRUE-argued). `CyclicRepr` keeps
+      every node position and every node head (loan identifiers, lifetimes, reservation flags,
+      hidden lifetimes `η⃗` of ADTs), so the landing subjects and the exposed borrows of `v'` are
+      those of `v` at the same paths, and the `RL`/`ARL` contents and the bottoms keep their
+      places. It changes only type annotations (future views extended by `ViewExt`, shared
+      lowerings), a shared loan's visibility, and exposes ADTs whose declaration has no
+      existential lifetime (`ctorExists = []`, hence hiding nothing): exposure only removes folds
+      from a folded spine, and a borrow's content keeps its `τ_p` and lowers its BC view, so a
+      promise cover is kept (the subtyping of `CyclicRepr.mb_back`). Not mechanized: the
+      backward transport of `FoldedSpineAlong`, `BelowBotD`, `InArlArbContent`,
+      `InsideFoldedHidingChainAlong`, `ExposedMB` and `PromiseCovers` along `CyclicRepr`. -/
+  | cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+      {v v' : Value} (hget : Ω.bindings[i]? = some (b, v))
+      (hrel : CyclicRepr D Δ (Env.hctx Γ Ω) v v')
+      (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+      (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
+      (hll : Env.LoansLanded D Γ Ω) (hpl : Env.PromiseLandedInv D Γ Ω) :
+      Env.SimKitOpen (Env.LoansLanded D Γ (Ω.update i v') ∧
+        Env.PromiseLandedInv D Γ (Ω.update i v'))
+  /-- **The kits across LLBCα Reorg-Fold** from a `sim_inv` state (round m17; producer
+      `fold_hide_sim`): the premises of the rule (`DirectReorg.fold`), with BC's premise that the
+      named bindings of the current frame do not see `γ⃗` after the fold (`hviews`). Owed: the
+      landing and promise kits of the target in `kill(Γ, γ⃗)` (the producer proves the kill-step
+      kit). Verdict: UNKNOWN
+      (TRUE-argued for the new subjects, open for the old ones). The new subjects are the hard
+      loans of a lifetime of `γ⃗`: inside the new fold they are landed by its own hiding
+      (`InsideFoldedHidingChainAlong` through `π`); outside it a loan of `γ ∈ γ⃗` (live, not
+      frozen before the fold) is not in an outer frame (`outer_frozen`), and in the current frame
+      its lifetime is seen by BC in the enclosing visible type (`hviews`, `hidden_wf`) — the typing
+      lemma "a loan's lifetime reaches the BC view of the visible ancestor" is not mechanized. Open:
+      an old hidden subject strictly below `π` landed before only because no fold was above it
+      (`¬ FoldedSpineAlong`) now has the new fold on its spine, and is landed only if its lifetime
+      reaches `γ⃗` by the anchor chain; no invariant excludes a loan of a lifetime hidden elsewhere
+      inside the value being folded. -/
+  | foldHide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path}
+      {v v' : Value} {γs : List Lifetime}
+      (hinv : Env.SimInvariant D Δ Γ [] Ω)
+      (hp : Place Γ Ω p .mut v π) (hfold : FoldValue D Δ Γ none γs v v')
+      (hlive : γs.toFinset ⊆ Γ.live) (hfr : γs.toFinset ∩ Γ.frozen = ∅)
+      (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset)
+      (hw : EnvWrite Ω π v' Ω')
+      (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
+        ∀ a ∈ w.toBC.lifetimes, a ∉ γs) :
+      Env.SimKitOpen (Env.SimKitP3 D (Γ.kill γs.toFinset) [] Ω' ∧
+        Env.SimKitPL D (Γ.kill γs.toFinset) [] Ω')
+  /-- **The kits across LLBCα Reorg-Forget-MutableBorrow** from a `sim_inv` state (round m17;
+      producer `reorganization_forget_hide_core_write`): the premises of the rule
+      (`DirectReorg.forgetMutBorrow`), with BC's premise that the named bindings of the current
+      frame do not see `H` after the step (`hviews`). Owed: the landing and promise kits of the target in
+      `kill(Γ, H)` (the producer proves the kill-step kit). Verdict: UNKNOWN (TRUE-argued). The
+      forgotten borrow becomes the payload of a
+      `⊥` (`.bot (some (MB(…, v_n)))`): every subject inside it is landed by `BelowBotD`, the new
+      hidden lifetimes `H` being hidden only by the folds inside `v_n`. A loan of a lifetime of `H`
+      outside the borrow is ruled out as for Reorg-Fold (BC kills `H`: the typing lemma of
+      `foldHide`, not mechanized). The other subjects keep their landing: the write replaces a
+      mutable borrow by a bottom, cutting no folded spine above it. Promise: a borrow above the
+      place has its content changed by a lowering to `⊥` (`Subtype-Bot`), which keeps
+      `PromiseCovers`. Est. ≈250. -/
+  | forgetMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+      {π : Path} {ℓ : LoanId} {β₀ β : Lifetime} {τ_p_0 τ_p : BC.Ty} {v₀ : Value} {n : Nat}
+      {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
+      (hinv : Env.SimInvariant D Δ Γ [] Ω)
+      (hp : Place Γ Ω p .mut (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p v₀) π)
+      (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n)
+      (hlenv : vs.length = n + 1) (hlenu : us.length = n) (hlenu' : us'.length = n)
+      (h0 : vs[0] = v₀)
+      (hsteps : ∀ k (hk : k < n),
+        vs[k].FoldPath Pis[k] ∧
+        Read vs[k] Pis[k] us[k] ∧
+        FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
+        Write vs[k] Pis[k] us'[k] vs[k + 1])
+      (hne : ∀ k (hk : k < n), γss[k] ≠ []) (hnd : γss.flatten.Nodup)
+      (hlive : γss.flatten.toFinset ⊆ Γ.live) (hfr : γss.flatten.toFinset ∩ Γ.frozen = ∅)
+      (hβ : β ∉ γss.flatten.toFinset)
+      (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+        c.shorter ∉ γss.flatten.toFinset ∧ c.longer ∉ γss.flatten.toFinset)
+      (hw : EnvWrite Ω π
+        (.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n]))
+          (.mutBorrow (some β) τ_p v₀.toBC)) Ω')
+      (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
+        ∀ a ∈ w.toBC.lifetimes, a ∉ γss.flatten) :
+      Env.SimKitOpen (Env.SimKitP3 D (Γ.kill γss.flatten.toFinset) [] Ω' ∧
+        Env.SimKitPL D (Γ.kill γss.flatten.toFinset) [] Ω')
+  /-- **The kits across the simplification of the conditionals guarded by `s`** (round m17;
+      producer `Env.SimInvariant.expandFn`, Switch): every conditional guarded by `s` records `c`
+      and is replaced by its payload (`Env.expandFn`). Owed: the landing, promise and kill-step
+      kits of `Ω.expandFn s c`. Verdict: UNKNOWN (TRUE-argued). A conditional is transparent to
+      the landing walk: not a fold, a bottom, a reservation or a borrow, so removing it maps the
+      paths of the target to those of the source (`EnvRead.of_expand`) keeping every node head,
+      every folded spine, every bottom and every hiding chain; the borrows' contents lose
+      conditionals only (`HasType.expandFn` for the promises and the kill steps). Not mechanized:
+      the path-shift transport of `FoldedSpineAlong`, `BelowBotD`, `InArlArbContent`,
+      `InsideFoldedHidingChainAlong`, `ExposedMB`, the twin (removal) of `SlShiftKit`. Est. ≈400
+      (shared with `addIfThenElse`, the insertion). -/
+  | expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : SymbolicId} {c : Bool}
+      (hinv : Env.SimInvariant D Δ Γ [] Ω) (hg : Ω.GuardsAgree s c) :
+      Env.SimKitOpen (Env.SimKitP3 D Γ [] (Ω.expandFn s c) ∧
+        Env.SimKitPL D Γ [] (Ω.expandFn s c) ∧ Env.SimKitKS D Δ Γ [] (Ω.expandFn s c))
+  /-- **The landing and promise kits across LLBCα Reorg-AddIfThenElse** (round m17; producer
+      `conditional_write_preserves`): the value `v` at a mutable, unfolded place `π` of the
+      current frame is wrapped in a conditional guarded by the symbolic Boolean `s` (premises of
+      `DirectReorg.addIfThenElseTrue/False`). Owed: `loans_landed` and `promise_landed` of the
+      target. Verdict: UNKNOWN (TRUE-argued): the inserted node is transparent to the landing walk
+      (as for `expandFn`), its paths below `π` shift by `.ifThenElse`; the content of a borrow above
+      `π` gains a conditional whose BC view is compatible with `v`'s. Not mechanized: the
+      conditional twin of the shared-loan insertion kit `SlShiftKit` (`Env.LoansLanded.slIns_tuD`,
+      `Env.PromiseLandedInv.slIns_pk`). Est. ≈400. -/
+  | addIfThenElse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+      {π ρ : Path} {v : Value} {s : SymbolicId} {b vis transparent : Bool} {τ : BC.Ty}
+      (hinv : Env.SimInvariant D Δ Γ [] Ω)
+      (hp : Place Γ Ω p .mut v π) (hu : Ω.UnfoldedPath π) (hn : PathElem.bot ∉ π.projs)
+      (hflag : EnvRead Ω ρ (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
+      (hcompat : BC.Compat D v.toBC τ) (hlive : τ.ValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
+      (hw : EnvWrite Ω π (.ifThenElse s b v τ τ) Ω') :
+      Env.SimKitOpen (Env.SimKitP3 D Γ [] Ω' ∧ Env.SimKitPL D Γ [] Ω')
+
+  /-- **`fks_view_all` (FKS-VA) at the producers** (round m24; adopted as a conjunct,
+      `reports/bc3-atk-fksp1.md` §5): every `sim_inv` producer that does not yet supply
+      `Env.FksViewAll` gets it from here. Owed per producer (atk §5.1): Fold / Forget-MB / Unfold /
+      anchor death (the form moves by `Ctx.Le` of the phase contexts: `hle₀.kill`, `hle.kill`,
+      `Ctx.Le.killSet_self`; Unfold of a fold hiding a chain element by the fold seal
+      `Env.foldSeal_killForm_read_m19`), Eval-Call (every member keeps its view; its caller form
+      moves by `Ctx.Le` into the frozen callee context, `reports/bc3-w2-m25.md` §1.3), Return (the call carry, as P2-K), the
+      current-frame writes and moves (FKS clause 1's transports with the conclusion at the view),
+      and the lowerings — vacuous in truth: a forced lowering of a member with a hidden `α₀` sets
+      its view to `α₀`, `∅`, or a lifetime below the consuming lifetime (the ended borrow's view, or
+      the anchor of the revealed fold), which is dead at that step and later reset to `∅` by
+      MutableBorrow-Keep (`reports/bc3-w2-m23.md` §2 as corrected by `reports/bc3-atk-viewfact.md`
+      F2, crates S1/S5: m23 §2 (i)'s "every slot node is `h` or dead at the hide" is false), so it
+      enters no class. Verdict:
+      TRUE-argued on the reachable states (atk "TRUE-leaning"; m23); as an implication from the
+      core invariant alone FALSE-as-stated, like `bridge`. -/
+  | fksVA {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
+      (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+      Env.SimKitOpen (Env.FksViewAll D Δ Γ (Env.consAnonList held Ω))
+
+/-- **The invariant-kit residues** (`Env.SimKitOpen`; verdicts in the constructors' docstrings). -/
+theorem Env.SimKitOpen.residue_TODO {p : Prop} (h : Env.SimKitOpen p) : p := by
+  -- TODO(selfref): the constructors of `Env.SimKitOpen`, verdicts in the docstrings.
+  sorry
+
+/-- TODO(selfref): **the single temporary bridge for the P3D, promise and kill-step fields**
+    (design R27.36 §4 R1(b), the landing order: fields first, producers next; round 50 merges the
+    former `p3FieldsTODO` and `killStepFieldsTODO` bridges into this single bridge and adds the K11″
+    promise fields). Every `sim_inv` producer that does not yet pass `hp3`, `hpl` or `hks` to its
+    builder gets the fields from here, through the projections `Env.CoreSimInvariant.p3FieldsTODO`,
+    `…promiseFieldsTODO` and `…killStepFieldsTODO`. Owed, per producer:
+    * **landing** (`hp3`): the preservation of `Env.LoansLanded` (with the Z0 hiding-chain disjunct
+      of `Value.LandedAt`, R27.37 §2.4, and the soft subjects of F-QF1) and of
+      `Env.HeldLoansLanded` (`reports/bc3-inv-held.md` §A, with `reports/bc3-atk-held.md`; vacuous
+      at `held = []`); TRUE-argued on the reachable states (R27.36 §3.1; crates InvFH8, AtkR37Hrf);
+    * **promise** (`hpl`; K11″, `reports/bc3-design-k11.md` §K″2 and the §K″3 producer table, with
+      `reports/bc3-atk-k11c.md`): `Env.PromiseLandedInv` (TCP-S, CK11-4 (b): TRUE on the crates
+      InvK11, InvK11N, DesK11R; TRUE-argued modulo R-K11-LIVEHDR / -NOFORGET / -PEND, §3.2) and
+      its held twin `Env.HeldPromiseLanded`;
+    * **kill steps** (`hks`): F-OUT2 (R27.37 §5 source table) — Eval-Call vacuous (`prot ⊆ frz`
+      after `freeze`), Reorg-Unfold rename (FKS clause 1's kill half before the rename), Forget-MB
+      (FKS clause 2 at the view, then `LftLe α α₀`), give-back arrivals (`Env.killAtView_of_write`,
+      not E2: atk-r2737 Y12), a give-back landing into the content of a member
+      (`Env.KillFormsAt.write_giveBack`), the call carry `KillCarry.prot` at Return; P2-K
+      (`reports/bc3-inv-p2.md` §2) — Eval-Call vacuous, Fold / Forget-MB vacuous, Unfold vacuous
+      for new members, the End-phase O1 twins with the phase-start gate, landings by
+      `Env.killAtView_of_write`, Return from the call carry (A1); TRUE-argued (atk-r2737
+      "TRUE-expected"; atk-p2 "TRUE-leaning", crates AtkP2, AtkP2F, AtkP2R, AtkP2C).
+    Verdict: as an implication from the core invariant alone FALSE-as-stated (an environment may
+    satisfy `Env.CoreSimInvariant` with an unlanded hidden loan); its uses are TRUE-argued on the
+    reachable states each producer reaches. Removed (−1) when the last producer supplies all three
+    kits (grep `p3FieldsTODO`, `promiseFieldsTODO`, `killStepFieldsTODO`). -/
+theorem Env.CoreSimInvariant.simKitsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitP3 D Γ held Ω ∧ Env.SimKitPL D Γ held Ω ∧ Env.SimKitKS D Δ Γ held Ω :=
+  Env.SimKitOpen.residue_TODO (.bridge h)
+
+/-- The landing kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
+theorem Env.CoreSimInvariant.p3FieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitP3 D Γ held Ω :=
+  h.simKitsTODO.1
+
+/-- The promise kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
+theorem Env.CoreSimInvariant.promiseFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitPL D Γ held Ω :=
+  h.simKitsTODO.2.1
+
+/-- The kill-step kit from the single bridge `Env.CoreSimInvariant.simKitsTODO`. -/
+theorem Env.CoreSimInvariant.killStepFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.SimKitKS D Δ Γ held Ω :=
+  h.simKitsTODO.2.2
+
+/-- `fks_view_all` from the labelled residue `Env.SimKitOpen.fksVA` (the default of the builders'
+    argument `hfva` until each producer supplies it). -/
+theorem Env.CoreSimInvariant.fksViewAllTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
+    Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+  Env.SimKitOpen.residue_TODO (.fksVA h)
 
 /-- Proof-only (F6″ D6, `reports/bc3-design-f6b.md` §9.1, with C6 of `reports/bc3-atk-f6b.md`):
     `Env.SimInvariant` without `promise_landed`, `loans_landed`, the held landing fields and the
@@ -1642,13 +1903,16 @@ theorem Env.SimInvariant.toNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
 theorem Env.SimInvariantNoP3.toSim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (h : Env.SimInvariantNoP3 D Δ Γ held Ω)
     (hp3 : Env.SimKitP3 D Γ held Ω) (hks : Env.SimKitKS D Δ Γ held Ω)
-    (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core) :
+    (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, hpl.promiseLanded, hp3.loansLanded,
-    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
+    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hfva⟩
 
 /-- `Env.SimInvariant` without the invariant kit (`Env.SimKitH`): the 13 fields its producers
     construct positionally. `Env.SimInvariant.Base.toSimH` adds the kit; `Env.SimInvariant.Base.toSimB`
@@ -1680,13 +1944,16 @@ theorem Env.SimInvariant.Base.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hp3 : Env.SimKitP3 D Γ held Ω :=
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, hhl⟩)
     (hpl : Env.SimKitPL D Γ held Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core) :
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
     hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hpl.promiseLanded, hp3.loansLanded,
-    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded⟩
+    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hfva⟩
 
 /-- `var_frozen` only reads the frozen lifetimes of the context. -/
 theorem Env.VarPayloadsFrozen.mono {Γ Γ' : LftCtx} {Ω : Env} (h : Env.VarPayloadsFrozen Γ Ω)

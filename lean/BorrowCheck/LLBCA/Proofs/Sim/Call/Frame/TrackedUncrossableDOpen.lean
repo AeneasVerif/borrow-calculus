@@ -184,6 +184,36 @@ theorem Value.P3DBackTuD.of_spineFixed {v v' : Value} (h : Value.SpineFixed v v'
 
 
 
+/-- The soft-subject heads of the spine-fixed relation are the soft nodes. -/
+theorem Value.softHeadSF_iff_softNode_tuD {n : Value} {a : Lifetime} :
+    n.SoftHeadSF a ↔ n.SoftNode a := by
+  cases n with
+  | resLoan res => cases res <;> simp [Value.SoftHeadSF, Value.SoftNode]
+  | cyclicResLoan => simp [Value.SoftHeadSF, Value.SoftNode]
+  | _ => simp [Value.SoftHeadSF, Value.SoftNode]
+
+/-- **A spine-fixed rewrite pulls back softly** (round m9, with the soft heads of
+    `Value.SpineFixed.inert`): a soft subject of `v'` on a folded spine reads back to a soft node of
+    `v` at the same path, whose landing carries over as for the hard subjects. -/
+theorem Value.P3DSoftBackTuD.of_spineFixed {v v' : Value} (h : Value.SpineFixed v v') :
+    Value.P3DSoftBackTuD D id v v' := by
+  have h' := h.symm_tuD
+  intro _ _ hC P α₀ hsl
+  by_cases hs : v'.FoldedSpineAlong P
+  · obtain ⟨n', hn', hm⟩ := Value.softLoanAt_iff.mp hsl
+    obtain ⟨n, hn, hnn⟩ := h'.read_tuD hs hn'
+    have hsn : n.SoftNode α₀ := Value.softHeadSF_iff_softNode_tuD.mp
+      (hnn.softHead_tuD (Value.softHeadSF_iff_softNode_tuD.mpr hm))
+    have hsv : v.FoldedSpineAlong P := (h.spine_iff P).mpr hs
+    refine .inr ⟨P, α₀, .inr (Value.softLoanAt_iff.mpr ⟨n, hn, hsn⟩), rfl,
+      fun hL => Value.LandedAt.of_chain_kst ?_ (hC α₀)⟩
+    rcases hL with hns | hbb | harl | hfc
+    · exact absurd hsv hns
+    · exact .inr (.inl (hbb.spineFixed_tuD h hsv))
+    · exact .inr (.inr (.inl (harl.spineFixed_tuD h hsv)))
+    · exact .inr (.inr (.inr (hfc.spineFixed_tuD h hsv)))
+  · exact .inl (.inl hs)
+
 /-! ### The transports -/
 
 /-- The soft nodes of a lifetime substitution are the images of soft nodes. -/
@@ -408,6 +438,7 @@ theorem Env.P3D.directRefine {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finse
       change root₀ = _ at hroot
       subst hroot
       exact h.update_back_tuD hget (Value.P3DBackTuD.of_spineFixed hsf) hC
+        (Value.P3DSoftBackTuD.of_spineFixed hsf)
 
 /-- Proof-only: **every checked refinement step keeps the anchor chains at every depth** (the
     premise of the refinement transports of P3D, read by the hiding-chain disjunct of

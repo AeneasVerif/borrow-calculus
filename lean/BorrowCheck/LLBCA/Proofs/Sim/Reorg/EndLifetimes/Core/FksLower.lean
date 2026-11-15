@@ -1877,27 +1877,35 @@ borrow's form at its dead view (`hkeep`, `BC.LftCtx.kill_eq_of_dead`). -/
 
 section KillForms
 
-variable {Δ : TyVarCtx} {Ω Ω' : Env} {π : Path}
+variable {Δ : TyVarCtx} {Ω Ω' : Env} {π : Path} {H : Lifetime → Prop}
 
-/-- Proof-only (round 53): **every non-visible mutable borrow of the class `C` has its kill-form at
-    its view** (O1 generalized; `C` reads the state, the path, the initial lifetime and the
-    view). -/
-def Env.ClassKillForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
+/-- Proof-only (round 53; filter `H` m17): **every mutable borrow of the class `C` that is
+    non-visible, or whose initial lifetime satisfies `H`, has its kill-form at its view** (O1
+    generalized; `C` reads the state, the path, the initial lifetime and the view). The filter `H`
+    lets a carry follow members through a visible interval (gap G1, `reports/bc3-atk-g1g2-m16.md`
+    §2); `H = ⊥` is the non-visible carry `Env.ClassKillForms`. -/
+def Env.ClassKillFormsH (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (H : Lifetime → Prop)
     (C : Env → Path → Lifetime → Option Lifetime → Prop) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
+    (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → (¬ Ω.VisiblePath π_b ∨ H α₀) →
     C Ω π_b α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p
+
+/-- Proof-only (round 53): **every non-visible mutable borrow of the class `C` has its kill-form at
+    its view**: `Env.ClassKillFormsH` with the empty filter. -/
+abbrev Env.ClassKillForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
+    (C : Env → Path → Lifetime → Option Lifetime → Prop) (Ω : Env) : Prop :=
+  Env.ClassKillFormsH D Δ Ξ (fun _ => False) C Ω
 
 /-- **Kill-forms across a lowering write** (`Env.OuterViewKillStepsAt.write_lower` for any class
     whose membership at the target implies membership at the source, `hC`). -/
-theorem Env.ClassKillForms.write_lower {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillForms D Δ Ξ C Ω) {old new : Value}
+theorem Env.ClassKillFormsH.write_lower {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
     (hat : ∀ ℓ α₀ α τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
-      ¬ Ω'.VisiblePath π → C Ω' π α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p) :
-    Env.ClassKillForms D Δ Ξ C Ω' := by
+      (¬ Ω'.VisiblePath π ∨ H α₀) → C Ω' π α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p) :
+    Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   intro π_b ℓ a₀ a p₀ p w hx hnv hc
   have hc₀ := hC _ _ _ hc
   have hty : ∀ {K : BC.LftCtx} {u u₀ : Value}, (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
@@ -1921,12 +1929,13 @@ theorem Env.ClassKillForms.write_lower {C : Env → Path → Lifetime → Option
         obtain rfl := EnvRead.det hv₁ hw.read_written
         have hxo : EnvRead Ω (π ++ (e :: S)) (.mutBorrow ℓ a₀ a p₀ p w) :=
           EnvRead.append hr (hs.read.mp hrx)
-        have hnv₀ : ¬ Ω.VisiblePath (π ++ (e :: S)) :=
-          fun h => hnv ((hw.visiblePath_below hr hs e S).mpr h)
+        have hnv₀ : ¬ Ω.VisiblePath (π ++ (e :: S)) ∨ H a₀ :=
+          hnv.imp (fun hn h => hn ((hw.visiblePath_below hr hs e S).mpr h)) id
         exact hO _ ℓ a₀ a p₀ p w hxo hnv₀ hc₀
   · have hρ : ∀ (e : PathElem) (S : PathElems), π_b ≠ π ++ (e :: S) :=
       fun e S h => hbelow ⟨e :: S, h⟩
-    have hnv₀ : ¬ Ω.VisiblePath π_b := fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h)
+    have hnv₀ : ¬ Ω.VisiblePath π_b ∨ H a₀ :=
+      hnv.imp (fun hn h => hn ((hw.visiblePath_iff _ hρ).mpr h)) id
     rcases EnvWrite.read_cases hw hx with ⟨-, hxo⟩ | ⟨S, hS, -⟩ | ⟨S, hS, hSne, y, hy, hwy⟩
     · exact hO π_b ℓ a₀ a p₀ p w hxo hnv₀ hc₀
     · exact absurd ⟨S, hS⟩ hbelow
@@ -1954,14 +1963,14 @@ theorem Env.ClassKillForms.write_lower {C : Env → Path → Lifetime → Option
 /-- **Class kill-forms across a give-back write** (`Env.OuterViewKillStepsAt.write_giveBack` for a
     class): above the written path the BC views lower (`hsub`); at and below it every member of
     the written value is given (`hin`). -/
-theorem Env.ClassKillForms.write_giveBack {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillForms D Δ Ξ C Ω) {old new : Value}
+theorem Env.ClassKillFormsH.write_giveBack {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
     (hin : ∀ (S : PathElems) ℓ α₀ α τ_p_0 τ_p w, Read new S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      ¬ Ω'.VisiblePath (π ++ S) → C Ω' (π ++ S) α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p) :
-    Env.ClassKillForms D Δ Ξ C Ω' := by
+      (¬ Ω'.VisiblePath (π ++ S) ∨ H α₀) → C Ω' (π ++ S) α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p) :
+    Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   intro π_b ℓ a₀ a p₀ p w hx hnv hc
   have hc₀ := hC _ _ _ hc
   have hty : ∀ {K : BC.LftCtx} {u u₀ : Value}, (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
@@ -1976,7 +1985,8 @@ theorem Env.ClassKillForms.write_giveBack {C : Env → Path → Lifetime → Opt
     exact hin S ℓ a₀ a p₀ p w hrx hnv hc
   · have hρ : ∀ (e : PathElem) (S : PathElems), π_b ≠ π ++ (e :: S) :=
       fun e S h => hbelow ⟨e :: S, h⟩
-    have hnv₀ : ¬ Ω.VisiblePath π_b := fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h)
+    have hnv₀ : ¬ Ω.VisiblePath π_b ∨ H a₀ :=
+      hnv.imp (fun hn h => hn ((hw.visiblePath_iff _ hρ).mpr h)) id
     rcases EnvWrite.read_cases hw hx with ⟨-, hxo⟩ | ⟨S, hS, -⟩ | ⟨S, hS, hSne, y, hy, hwy⟩
     · exact hO π_b ℓ a₀ a p₀ p w hxo hnv₀ hc₀
     · exact absurd ⟨S, hS⟩ hbelow
@@ -2002,26 +2012,26 @@ theorem Env.ClassKillForms.write_giveBack {C : Env → Path → Lifetime → Opt
             (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hc₀)
 
 /-- **Kill-forms across a leaf lowering write** (no mutable borrow written). -/
-theorem Env.ClassKillForms.write_leaf {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillForms D Δ Ξ C Ω) {old new : Value}
+theorem Env.ClassKillFormsH.write_leaf {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
     (hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
-    Env.ClassKillForms D Δ Ξ C Ω' :=
+    Env.ClassKillFormsH D Δ Ξ H C Ω' :=
   hO.write_lower hr hw hs hsub hC fun ℓ α₀ α τ_p_0 τ_p w he => absurd he (hnmb ℓ α₀ α τ_p_0 τ_p w)
 
 /-- **MutableBorrow-Keep for a class**: the written borrow keeps its content at view `∅`; when it
     is in the class at the target, the old borrow (at its dead view `α`) was in it at the source
     (`hkeep`), and its form at `α` is the form at `∅` (`kill(Ξ, α) = Ξ`). -/
-theorem Env.ClassKillForms.mutBorrowKeep {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillForms D Δ Ξ C Ω)
+theorem Env.ClassKillFormsH.mutBorrowKeep {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω)
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω')
     (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
     (hkeep : C Ω' π α₀ none → C Ω π α₀ α) :
-    Env.ClassKillForms D Δ Ξ C Ω' := by
+    Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   refine hO.write_lower hr hw
     (sameShape_leaf (fun e => by cases e with | _ => rfl) (fun e => by cases e with | _ => rfl)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ => nofun)
@@ -2032,23 +2042,24 @@ theorem Env.ClassKillForms.mutBorrowKeep {C : Env → Path → Lifetime → Opti
   intro ℓ' a₀ a p₀ p w he hnv hc
   simp only [Value.mutBorrow.injEq] at he
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-  have hnv₀ : ¬ Ω.VisiblePath π := fun h => hnv ((hw.visiblePath_iff π fun e S h' => by
-    obtain ⟨p, P⟩ := π
-    have := congrArg Path.projs h'
-    simp at this).mpr h)
+  have hnv₀ : ¬ Ω.VisiblePath π ∨ H α₀ := hnv.imp (fun hn h => hn ((hw.visiblePath_iff π
+    fun e S h' => by
+      obtain ⟨p, P⟩ := π
+      have := congrArg Path.projs h'
+      simp at this).mpr h)) id
   have h := hO π ℓ α₀ α τ_p_0 τ_p v_c hr hnv₀ (hkeep hc)
   rw [BC.LftCtx.kill_eq_of_dead hd] at h
   exact h
 
 /-- Kill-forms across an enlargement of the cyclic sets. -/
-theorem Env.ClassKillForms.of_cyclicSetsEq {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (h : Env.ClassKillForms D Δ Ξ C Ω) (heq : Env.CyclicSetsEq Ω Ω')
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o) : Env.ClassKillForms D Δ Ξ C Ω' := by
+theorem Env.ClassKillFormsH.of_cyclicSetsEq {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (h : Env.ClassKillFormsH D Δ Ξ H C Ω) (heq : Env.CyclicSetsEq Ω Ω')
+    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o) : Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hc
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
   obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
-  exact (h π_b ℓ α₀ a τ_p_0 τ_p u hv (fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis))
+  exact (h π_b ℓ α₀ a τ_p_0 τ_p u hv (hnv.imp (fun hn hvis => hn ((heq.visiblePath_iff π_b).mp hvis)) id)
     (hC _ _ _ hc)).of_eraseCyclicSets hu.symm
 
 /-- A leaf write (same children, no folded value) keeps the shape (public `sameShape_leaf`). -/

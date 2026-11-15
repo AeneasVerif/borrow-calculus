@@ -266,6 +266,29 @@ private theorem allLiveLifetimes_of_substSymbolicIds (ρ : SymbolicId → Symbol
       τ.LiveLifetimes Γ :=
   fun τ {Γ} => (allLiveLifetimes_substSymbolicIds ρ Γ τ).mp
 
+/-- The return keeps every hidden lifetime of the callee's final environment (the converse of
+    `return_hidden_mem`; round m21, w3): the widened output keeps its hidden lifetimes and is held
+    after the pop, which keeps every value. -/
+private theorem return_hidden_sup_m21w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω_w Ω_r : Env} {i : Nat} {old out : Value}
+    {τ : BC.Ty} (hread : EnvRead Ω ⟨i, []⟩ old) (hs : Subtype D Δ Γ Α Λ old out)
+    (hw : EnvWrite Ω ⟨i, []⟩ out Ω_w) (hr : Ω_r = Ω_w.update i (.bot none τ)) :
+    ∀ a ∈ Ω.hidden, a ∈ (Env.consAnonList [out] Ω_r.popFrame).hidden := by
+  have hΩw : Ω_w.hidden = Ω.hidden := hw.hidden_eq hread hs.hidden_eq
+  have hlw : Ω_w.lookup i = some out := by
+    cases hw with
+    | base hl hwv hΩ =>
+        subst hΩ
+        have he := Read.det hwv.readback (.base rfl rfl)
+        subst he
+        exact Env.lookup_update_self hl
+  intro a ha
+  rw [← hΩw] at ha
+  rw [Env.hidden_consAnonList, (popFrame_chain Ω_r a).1, hr]
+  rcases Env.mem_hidden_update_rev (w := .bot none τ) hlw a ha with h | h
+  · exact List.mem_append_right _ h
+  · exact List.mem_append_left _ (by simpa using h)
+
 theorem call_frozen_induction_step_prot
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hD : D.WellFormed)
@@ -552,6 +575,13 @@ theorem call_frozen_induction_step_prot
               by_cases hfa : a ∈ Γ.frozen
               · exact Finset.mem_union_left _ hfa
               · exact Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hfa⟩)
+          /- The caller's landing at depth 1 of the entry (round m21, w3; the carry of
+             `Call.simInvariant_restore_held`): the caller's `loans_landed` and
+             `promise_landed`, its held arguments on top, one frame down. -/
+          have hLand_e : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_e :=
+            Env.CallerLandedCarry.entry_m21w3 hentrySource.loansLanded
+              hentrySource.promiseLanded hf_e (Env.ChainSubTuD.callEntry_tuD hentrySubtype)
+              (entry_hidden_mem hentrySubtype)
           have hΦ_b : ∀ k, Γ₀.frozen ⊆ Φ_b k := by
             intro k a ha
             cases k with
@@ -956,6 +986,29 @@ theorem call_frozen_induction_step_prot
                       (return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out
                         hΩ_r))
                 exact hfin
+              /- The caller's landing gap at the return (round m21, w3; to be passed to
+                 `Call.simInvariant_restore_held`, `reports/bc3-w3-m21.md`): the entry's carry
+                 across the body (`Env.P3DTransportOpen.callBodyLanded`), read back at depth 1 of
+                 the body's final environment into the popped one. -/
+              have _hgap_r : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
+                  (Env.consAnonList [v_out] Ω_r.popFrame) := by
+                have h_b : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_b₀ :=
+                  Env.P3DTransportOpen.residue_TODO
+                    (.callBodyLanded hi_lift hbodyLift
+                      (fun _ ha => liftContext_caller_frozen _ _ _ ha)
+                      (fun _ ha => Γ.frozenLive ha) hLand_e)
+                refine Env.CallerLandedCarry.return_m21w3 h_b ?_
+                  (fun a => Env.chain_mono (fun x hx => ?_) (fun p hp => ?_) a) fun a ha => ?_
+                · rw [Env.outFrames_consAnonList, popFrame_outFrames, hframes_r,
+                    Env.outFrames_eq_of_afterCurFrame haf_b]
+                · rw [← hhid_b] at hx
+                  exact return_hidden_sup_m21w3 (Place.read_at_output hplace_out) hwiden_out
+                    hwrite_out hΩ_r x hx
+                · exact return_anchors_mem (Place.read_at_output hplace_out) hwiden_out
+                    hwrite_out hΩ_r p (by rw [hanc_b]; exact hp)
+                · rw [← hhid_b]
+                  exact return_hidden_mem (Place.read_at_output hplace_out) hwiden_out
+                    hwrite_out hΩ_r a ha
               obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
                 restore_call_return_framed hle_b hcon_b hf
                   hi.core.wellFormedAndLive.tyVarsWf
