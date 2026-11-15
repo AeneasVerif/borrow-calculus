@@ -371,7 +371,9 @@ theorem Env.NormNewFormLive.of_residue {Γ : LftCtx} {A : Lifetime → Prop} {i 
   · rcases BC.SubtypeTF.mutBorrow_none_node_nf _ (Nat.lt_succ_self _) hts with
       ⟨Α₁, ins, hf⟩ | ⟨Α₁, β, P', C', him, hm⟩
     · exact hkn (BC.Forgettable.loanAtFP_kill_nf hD .nil rfl hwN hf)
-    obtain ⟨hc, hp⟩ := SubtypeTF.mutBorrow_none_inv hm
+    obtain ⟨hc, hp⟩ | ⟨-, hfd, -⟩ := SubtypeTF.mutBorrow_none_inv' hm
+    swap
+    · exact hkn (BC.Forgettable.loanAtFP_kill_nf hD .nil rfl hwN hfd)
     by_cases hCP : C' = P'
     · subst hCP
       exact BC.Subtype.trans hc hp
@@ -384,8 +386,9 @@ theorem Env.NormNewFormLive.of_residue {Γ : LftCtx} {A : Lifetime → Prop} {i 
     have hst₂ := (hrest hrN₁).read_toBC hR₂
     rw [hnode] at hst₂
     have hwN₁ : N.toBC.WellFormed D Δ.toBC := hst₁.wellFormed hfwf
-    rcases hj with ⟨A₀, rfl, hb⟩ | ⟨ρ, τ', rfl, -, -, hfg⟩
+    rcases hj with ⟨A₀, rfl, hb⟩ | ⟨ρ, τ', rfl, -, -, hfg⟩ | ⟨-, hfg, -⟩
     · exact hkn (BC.SubtypeTF.loanAtFP_bot_kill_nf hD hst₂ rfl hwN₁ hb)
+    · exact hkn (BC.Forgettable.loanAtFP_kill_nf hD hst₂ rfl hwN₁ hfg)
     · exact hkn (BC.Forgettable.loanAtFP_kill_nf hD hst₂ rfl hwN₁ hfg)
 
 /-- `Env.FoldPassCrossOpen` with its `norm` field owing the residue
@@ -405,12 +408,17 @@ structure Env.FoldPassCrossOpenR (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.Lf
     Env.FoldPassOwnStep A Ω Ω' → Env.NormStepAtDepthFA D Δ Γ₀ A i Ω Ω' →
     Env.FoldPassCarryZO D Δ Γ₀ Z Ω Ω' ∧ Env.NormCrossH D Δ Ω Ω' ∧
       Env.NormImageDeadClauseOuter D Δ Γ₀ A i Ω Ω'
+  /-- As `Env.FoldPassCrossOpen.deadRight` (round m5b; UNKNOWN, the G-17 core). -/
+  deadRight : ∀ (i : Nat) (Ω Ω' : Env), R Ω → Env.SimInvariant D Δ Γ₀ [] Ω →
+    Env.FoldPassOwnStep A Ω Ω' → Ω.curFrame.bindings.length ≤ i →
+    Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω' → Env.FoldPassCarryZ D Δ Γ₀ Z Ω Ω'
 
 theorem Env.FoldPassCrossOpenR.toOpen {Γ₀ : BC.LftCtx} {A : Lifetime → Prop}
     {Z : Finset Lifetime} {R : Env → Prop} (h : Env.FoldPassCrossOpenR D Δ Γ₀ A Z R) :
     Env.FoldPassCrossOpen D Δ Γ₀ A Z R where
   wrap := h.wrap
   structWrap := h.structWrap
+  deadRight := h.deadRight
   norm i Ω Ω' hR hinv hown hstep :=
     have hn := h.norm i Ω Ω' hR hinv hown hstep
     ⟨hn.1, hn.2.1, Env.NormNewFormLive.of_residue hinv hn.2.2⟩

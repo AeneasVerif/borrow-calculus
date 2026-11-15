@@ -131,24 +131,6 @@ theorem LoanCongrFP.refl_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       obtain ⟨Α', h⟩ := ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 (Α := Α)
       exact ⟨Α', .ite1 (.refl rfl) h⟩
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: the field descent
-    `SubtypeTF.fieldDesc_fwv` when the subtyping `σ ≤ τ` is Subtype-MutableBorrow/SharedBorrow-
-    Dead-Right (`τ` a borrow type with a dead region, `σ` forgettable and compatible with it) and
-    the source path `e :: P` is not empty. Neither outcome of `SubtypeTF.FieldDescRes_fwv` fits:
-    the target node is a dead borrow type, which `SubtypeTF.ArlPreJ` (Subtype-Bot, RightForget at
-    a region not dead) does not admit. Owed: a proof-side extension of `SubtypeTF.ArlPreJ` by the
-    Dead-Right judgements (cf. residue #25 `SubtypeTF.arlTop_deadRight_residue`), threaded to the
-    consumers of `FieldDescRes_fwv` (`FoldPassNormForm.lean`, `FoldPassRun.lean`); then this case
-    is `.inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, <Dead-Right disjunct>, fun w σ' hr hw => …⟩`.
-    Verdict: UNKNOWN as stated (TRUE after that extension). -/
-theorem SubtypeTF.fieldDesc_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {σ τ u : Ty} {e : PathElem} {P : PathElems}
-    (hσ : Ty.LoanAtFP σ (e :: P) u) (hwf : σ.WellFormed D Δ) (h : SubtypeTF D Δ Γ Α σ τ)
-    (hdr : (∃ (α : Option Lifetime) (τ_p τ_c : Ty), τ = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
-      (∃ (α : Option Lifetime) (τ' : Ty), τ = .shrBorrow α τ' ∧ LftDead Γ α)) :
-    SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ (e :: P) u := by
-  sorry
-
 /-- **The field descent along a loan path of the source** (`reports/bc3-inv-fold15.md` §2.1):
     see the module docstring. By induction on the source's size, then the target's. -/
 theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
@@ -316,7 +298,7 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           omega
         exact (ihm hn hlt hσ hwf hsub).peel (.mutLoanRight rfl rfl)
       · exact .inr ⟨[], e :: P, σ, _, Α, rfl, .nil,
-          .inr ⟨ρ, τ', rfl, hρ, hsub, hf⟩,
+          .inr (.inl ⟨ρ, τ', rfl, hρ, hsub, hf⟩),
           fun w σ' hr hw => by
             cases hr
             simpa only [LftVar.monadLift_eq_ofOpt] using hw⟩
@@ -384,12 +366,16 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
                 exact hc'
               · simp only [List.getElem_set_ne (Ne.symm hjk)]
                 exact hall j hj'
-  | mutBorrowDeadRight h1 hd hf hpc hc =>
-      exact SubtypeTF.fieldDesc_deadRight_residue hσ hwf (.mutBorrowDeadRight h1 hd hf hpc hc)
-        (.inl ⟨_, _, _, h1, hd⟩)
+  | mutBorrowDeadRight h1 hd hf _ hc =>
+      exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inl ⟨_, _, _, h1, hd⟩, hf, h1 ▸ hc⟩),
+        fun w σ' hr hw => by
+          cases hr
+          exact hw⟩
   | shrBorrowDeadRight h1 hd hf hc =>
-      exact SubtypeTF.fieldDesc_deadRight_residue hσ hwf (.shrBorrowDeadRight h1 hd hf hc)
-        (.inr ⟨_, _, h1, hd⟩)
+      exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inr ⟨_, _, h1, hd⟩, hf, h1 ▸ hc⟩),
+        fun w σ' hr hw => by
+          cases hr
+          exact hw⟩
   | _ =>
       subst_vars
       cases hσ

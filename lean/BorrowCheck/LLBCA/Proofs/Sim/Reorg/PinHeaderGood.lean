@@ -20,7 +20,7 @@ the pre-step state, which excludes a *bad* dead header there: this file has
 * their derivation from `endable` (`Env.deadHeaderForm_of_endable`): a visible header is the dead
   clause of Endable-MutableBorrow (`Env.endPinPremise_of_root`); a folded header of a fold at a
   visible position is the folded twin `BC.Ty.Endable.adt_fieldHeader`, at the header lifetime,
-  dead because the borrow is (`Env.headerTypingB`). The residue (`Env.PinHeaderResidue`) is a
+  dead because the borrow is (`Env.headerTypingB'`). The residue (`Env.PinHeaderResidue`) is a
   folded header whose fold lies inside another folded value, or a two-state mutable borrow written
   in a declared field type.
 -/
@@ -205,17 +205,22 @@ theorem Env.NoDeadBadHeaderOuter.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-! ### Deriving the facts from `endable` -/
 
 /-- The header lifetime of a dead mutable borrow is dead in `Γ^Ω`, hence in `Γ`
-    (`Env.headerTypingB`: the borrow's view `∅` outlives it). -/
+    (`Env.headerTypingB'`: the borrow's view `∅` outlives it), unless a mutable borrow at or above
+    it is related to the fold's field type only by Subtype-MutableBorrow-Dead-Right; then the
+    borrow has its full form `Γ^Ω ⊢ w : τ_p` (the kill-step form at the view `∅`). -/
 theorem Env.deadHeader_lftDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     {β : Option Lifetime} {P C : BC.Ty}
     (hD : D.WellFormed) (hbw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ ad)
     (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
-    (hh : Ω.BCHeaderAt D π_b β P C) : BC.LftDead Γ β := by
-  obtain ⟨-, hge, -, -⟩ := Env.headerTypingB hD hbw hr hh
-  cases BC.LftDead.leDead (BC.LftDead.emptyDead rfl) hge with
-  | emptyDead h => exact .emptyDead h
-  | dead hα_eq hx => exact .dead hα_eq fun hl => hx ((Env.hctx_live_mem_iff Γ Ω _).mpr (.inl hl))
+    (hh : Ω.BCHeaderAt D π_b β P C) :
+    BC.LftDead Γ β ∨ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p := by
+  rcases Env.headerTypingB' hD hbw hr hh with ⟨-, hge, -, -⟩ | hk
+  · cases BC.LftDead.leDead (BC.LftDead.emptyDead rfl) hge with
+    | emptyDead h => exact .inl (.emptyDead h)
+    | dead hα_eq hx =>
+        exact .inl (.dead hα_eq fun hl => hx ((Env.hctx_live_mem_iff Γ Ω _).mpr (.inl hl)))
+  · simpa only [BC.LftCtx.killOpt] using Or.inr hk
 
 /-- **The residue of the derivation from `endable`**: `π_b` is the position `R` in the field `k` of
     an unanchored folded value at `π_f` whose position is not visible in its binding (the fold lies
@@ -244,7 +249,8 @@ private theorem coe_list_ofOpt' (αs : List (Option Lifetime)) :
     residue** (`reports/bc3-inv-crate-ph.md` §2): a visible header is the dead clause of
     Endable-MutableBorrow (`Env.endPinPremise_of_root`); a folded header of a fold at a visible
     position is the folded twin `BC.Ty.Endable.adt_fieldHeader`, at the header lifetime, dead
-    (`Env.deadHeader_lftDead`): a single-state header is good; one inside a type argument names no
+    (`Env.deadHeader_lftDead`, whose Dead-Right outcome is the form itself): a single-state header
+    is good; one inside a type argument names no
     hidden lifetime (`hidden_wf`), so its goodness lifts to `Γ^Ω` (`BC.Subtype.hctx_hidden`); and
     `Env.headerForm_of_targetB` gives the form. -/
 theorem Env.deadHeaderForm_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -266,7 +272,9 @@ theorem Env.deadHeaderForm_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     rw [hget] at hb'
     cases hb'
     exact hr'
-  have hβ := Env.deadHeader_lftDead hD hbw hr hh
+  rcases Env.deadHeader_lftDead hD hbw hr hh with hβ | hform
+  swap
+  · exact .inl hform
   have hh' := hh
   cases hh' with
   | visible hvb _ _ =>

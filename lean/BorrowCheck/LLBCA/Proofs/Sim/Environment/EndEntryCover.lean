@@ -19,7 +19,7 @@ Proved here:
   `&β mut (P | C)` (or a reserved-borrow type) and continues in `M`'s content along the current `C`
   (`Value.WalkReach` records the walk down to `M`, branch choices included);
 - `Env.endEntryCover`: from the comparisons `C ≤ P` and `P ≤ τ_p` at the passing type, by
-  `Value.promiseCovers_of_subtypes` (`botPrefix_of_subtype` twice).
+  `botPrefix_of_subtype` twice (m4: up to dead-borrow sites, `Value.BotOrSiteAt`).
 
 The comparisons are the named residue `Env.EndEntryAnchorCle` (A-K11 E2–E4): `C ≤ P` at the dead
 header — decl WF (`Forgettable.mutBorrow`, unconditional in `kill β`), the End's `Endable` through
@@ -335,7 +335,10 @@ def Env.EndEntryAnchorCle (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 /-- **The End-entry cover** (`reports/bc3-design-k11.md` §K′1 fix 1, K″ D2/D4): at an End's
     entry, an exposed current-frame borrow with a hidden unprotected initial lifetime (or a hidden
     one and no view) is covered by its promise at the ⊥ of every anchor walk through it, below a
-    readable path without live reservation; from the comparisons of `Env.EndEntryAnchorCle`. -/
+    readable path without live reservation; from the comparisons of `Env.EndEntryAnchorCle`.
+    m4 (Dead-Right): the promise reaches a ⊥ or a dead-borrow site (`Value.BotOrSiteAt`) there,
+    or the stored promise `P` below it already reaches a dead-borrow site (its transmission
+    through `P ≤ τ_p` is not proved). -/
 theorem Env.endEntryCover {Δ : TyVarCtx} (hD : D.WellFormed)
     (hcle : Env.EndEntryAnchorCle D Δ) {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
@@ -348,7 +351,9 @@ theorem Env.endEntryCover {Δ : TyVarCtx} (hD : D.WellFormed)
     (hsub : α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀ ∨ (α = none ∧ α₀ ∈ Ω₀.hidden))
     (hexp : root.ExposedMB D S) (hS : S = Q ++ R) (hA : root.TypeAnchor D Q v τ)
     (hw : Value.StructAtD D true v τ (R ++ .deref :: P₂) (.bot A)) (hok : w.WalkOk P₂) :
-    Value.PromiseCovers D w τ_p P₂ := by
+    Value.BotOrSiteAt D w τ_p P₂ ∨
+      ∃ (P : BC.Ty) (Γ₂ : BC.LftCtx) (Α₂ : BC.LftSet), BC.SubtypeTF D Δ.toBC Γ₂ Α₂ P τ_p ∧
+        Value.BotOrSiteAt D w P P₂ := by
   obtain ⟨Q₀, -, hrv, -⟩ := id hA
   have hMv : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
     rw [hS] at hM
@@ -358,7 +363,11 @@ theorem Env.endEntryCover {Δ : TyVarCtx} (hD : D.WellFormed)
   rcases hw.split_mutBorrow rfl hMv with ⟨R₁, R₂, B, hR, hw'⟩ | ⟨T, β, P, C, hre, hT, A', hc⟩
   · exact absurd ⟨Q, v, τ, R₁, R₂, B, by rw [hS, hR, List.append_assoc], hA, hw'⟩ hexp.2.1
   · obtain ⟨hbt, ⟨Γ₂, Α₂, h₂⟩, hwP⟩ := hcle hinv hend hget hi hM hsub hexp hS hA hre hT
-    exact (hbt _ _ _ hc hok).subtype hD hok h₂ hwP
+    have hPc := hbt _ _ _ hc hok
+    cases hPc with
+    | bot hb => exact .inl (((Value.BotPrefixAt.of_walk hb).subtype hD hok.prefix h₂ hwP).append _)
+    | site hs hσ => exact .inr ⟨P, Γ₂, Α₂, h₂, .site hs hσ⟩
+    | tyIte hs hr hnc h₀ h₁ => exact .inr ⟨P, Γ₂, Α₂, h₂, .tyIte hs hr hnc h₀ h₁⟩
 
 /-- **Forgettability and well-formedness descend along a walk's types** (the type side of the walk
     through instantiated field types): every type step of `Value.WalkReach` is a `ForgetHead`
@@ -472,7 +481,10 @@ theorem Value.WalkReach.cle_of_forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed
     field's `Forgettable(false)`, decl WF, A-K11 E2/E3; not `C ≤ P` itself, which fails for a
     declared `&'a mut (⊥(T) | T)` at a non-forgettable argument) — or enters a forget-selected
     argument `τs[j]` first (E2: the other arguments occur only below ⊥, a shared borrow or a function pointer) and reaches the borrow type
-    from there. Reusable for `retargetValue_promise`. TRUE-argued; not proved. -/
+    from there. Reusable for `retargetValue_promise`. Derived (m1, `Value.fieldWalkSplit_of_fws`,
+    FieldWalkSplit.lean), unconditionally since m4: a declared `C ≤ P` by
+    Subtype-MutableBorrow-Dead-Right (a ⊥ content under `C`, a borrow type `P`) is a dead-borrow
+    site of `Value.BotTransfer` (`Value.BotOrSiteAt`). -/
 def Value.FieldWalkSplit (D : BC.DeclCtx) (Δ : BC.TyVarCtx) : Prop :=
   D.WellFormed →
   ∀ {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}

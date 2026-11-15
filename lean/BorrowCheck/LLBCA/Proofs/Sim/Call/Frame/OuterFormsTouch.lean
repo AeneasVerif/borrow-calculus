@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterFormsCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterE2Steps
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.MovingKitM9
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.PreparationFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TcK
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandingSource
@@ -1782,14 +1783,19 @@ theorem Env.LandingForms_oft.of_source {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} 
 inductive Env.OuterTouchOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finset Lifetime) :
     Prop → Prop where
   /-- The landed forms of the moving steps for P2-K's class G₂ along an End phase (the shared
-      landed-forms residue `hmove` of `ReorgEnd.p2kForms_run`, `reports/bc3-inv-mbkeep.md` §1.3;
+      landed-forms residue `hmove` of `ReorgEnd.p2kForms_run_m6`, `reports/bc3-inv-mbkeep.md` §1.3;
+      round m6: narrowed to the rest off the K4 slice at the run's reached step sources (m9: off
+      the ORC slots of K4 and K-C, `Env.OrcSlotM9`),
+      `Env.ClassKillFormsMovingRest`, the obligation Route K of `ReorgEnd.tckResidual_open_TODO`
+      shares;
       round 55): it replaces the row `mbKeepProt` (MB-Keep below a typed container at a hidden
       `α₀` that stays protected, (P2)), now `ReorgEnd.tcK_mbKeepProt_oft` given this fact. -/
   | p2kMoving {Γs : LftCtx} {Alpha : Finset Lifetime} {Ω₀ Ω_b : Env}
       (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
       (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b) :
-      Env.OuterTouchOpen D Δ L (Env.ClassKillFormsMoving D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
-        (Env.OuterGateClass (Env.G2Gate Γs Ω₀)) (fun _ => True))
+      Env.OuterTouchOpen D Δ L (Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
+        (Env.OuterGateClass (Env.G2Gate Γs Ω₀)) (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
+          Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s))
   /-- An outer ⊥-wrap at depth with no crossing fact for the tracked lifetimes (the walk of
       `Env.PostWrapStep` under P3, `Env.TrackedUncrossable`, `reports/bc3-w1-r17.md` part 2;
       the fold pass's own WRAP): P3 makes the crossed borrows untracked by the kill-steps; the
@@ -1836,7 +1842,9 @@ theorem Env.OuterFormsCarry.of_swapStep_oft {Ξ : LftCtx} {Ω Ω' : Env}
     frame** (`Env.OuterTouchOpen`; rounds 14 and 16, `reports/bc3-w1-r14.md`,
     `reports/bc3-w1-r16.md`). Verdicts:
     * `p2kMoving` (round 55): the landed forms of the moving steps for P2-K's class G₂, the
-      shared residue `hmove` of `ReorgEnd.p2kForms_run` (with O1's `MovingLandedRest ∧ E1`). It
+      shared residue `hmove` of `ReorgEnd.p2kForms_run_m6`, asked off the ORC slots
+      (`Env.ClassKillFormsMovingRest` at `KSReach ∧ PhaseSrcM6`, rounds m6/m9; the slots' forms
+      are `Env.orcSlotForms_m9`). It
       replaces the row `mbKeepProt`, now proved from it (`ReorgEnd.tcK_mbKeepProt_oft`); the
       former verdict, for the record: `mbKeepProt` (ReorgEnd-MutableBorrow-Keep at a caller
       borrow whose hidden initial lifetime is **protected** at the phase start; narrowed round
@@ -1872,7 +1880,8 @@ theorem Env.OuterFormsCarry.touchOpen_TODO {P : Prop} (h : Env.OuterTouchOpen D 
     `reports/bc3-inv-mbkeep.md` §1.2): the kept borrow is in P2-K's class G₂ at the phase start —
     its view `a` dies in this End, so it is neither hidden nor frozen, and the protection after the
     kill is one in `kill(Γ, {a})` (every lifetime below `a` dies with it) — so P2-K's kill-step at
-    `a` along the phase (`ReorgEnd.p2kForms_run`, given the landed forms `hmove`) is the form. -/
+    `a` along the phase (`ReorgEnd.p2kForms_run_m6`, given the landed forms off the ORC slots
+    `hrest`, the ORC slots of K4 and K-C by `Env.orcSlotForms_m9`) is the form. -/
 theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
@@ -1884,9 +1893,12 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdep : 1 ≤ Ω.frameDepth π.pos) (hh : α₀ ∈ Ω₀.hidden)
     (hpk : α₀ ∈ Env.prot (Γs.kill Alpha) Ω)
     (hd : BC.LftDead (Env.hctx (Γs.kill Alpha) Ω) (some a))
-    (hmove : Env.ClassKillFormsMoving D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
-      (Env.OuterGateClass (Env.G2Gate Γs Ω₀)) (fun _ => True)) :
+    (hrest : Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
+      (Env.OuterGateClass (Env.G2Gate Γs Ω₀)) (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
+        Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s)) :
     HasType D Δ (Env.hctx (Γs.kill Alpha) Ω) ∅ v_c τ_p := by
+  have hmove := Env.ClassKillFormsMoving.of_rest_m6 (K := Γs.kill Alpha) Env.orcSlotForms_m9
+    (fun _ h => ⟨h.1.1, h.1.2, h.2⟩) (fun hw => Env.OuterGateClass.of_envWrite hw) hrest
   have htr : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω :=
     (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hpre.toReorgEnd
   have hK : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
@@ -1919,7 +1931,8 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     rwa [Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at h
   have hgate : Env.G2Gate Γs Ω₀ α₀ a :=
     ⟨List.mem_toFinset.mpr hh, hprot, fun h => hah (List.mem_toFinset.mp h), haf⟩
-  have h := ReorgEnd.p2kForms_run hinv₀ hbatch hpre hmove π ℓ α₀ (some a) τ_p_0 τ_p v_c hr hnv
+  have h := ReorgEnd.p2kForms_run_m6 hinv₀ hinvf.group hbatch hpre hmove π ℓ α₀ (some a) τ_p_0 τ_p
+    v_c hr hnv
     ⟨Env.outsideCurFrame_of_depth hdep, a, rfl, hgate⟩
   rw [← hK, BC.LftCtx.kill_eq_of_dead hd] at h
   exact h

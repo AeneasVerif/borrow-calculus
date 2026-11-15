@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Proofs.EndableFolded
 public import BorrowCheck.BC.Proofs.WeakenExceptLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
 public import BorrowCheck.BC.Proofs.SubtypeInvNodes
+public import BorrowCheck.BC.Proofs.DeadRightAlongF
 
 @[expose] public section
 
@@ -641,22 +642,19 @@ theorem mirror_node {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Α : BC.L
         | (exfalso; simp_all; done)
         | exact .inr ⟨Q, [], _, by simp, hst, by simp_all [BC.Ty.StructHead], by simp_all⟩
 
-/-- TODO(merge-v?): the third outcome of `BC.SubtypeTF.structPath_inv` after the merge
-    (`BC.SubtypeTF.DeadRightAlong`: a mutable borrow `&α mut (τ_p | τ_c)` crossed by the path is
-    related to the target's only by Subtype-MutableBorrow-Dead-Right) does not record the
-    `Forgettable` premise of that Dead-Right step. Verdict: TRUE. Argument: descend `hTF` along
-    the structural prefix as `structPath_inv` does (the congruences keep a trans-free derivation
-    between the nodes at the tracked index); at the borrow, Subtype-Refl and
-    Subtype-MutableBorrow are excluded by `OnlyDeadRight` (their premises would hold), the other
-    rules by the heads, so the step is Dead-Right, whose premise is the forgettability below.
-    Owed: a variant of `BC.SubtypeTF.structPath_inv` returning that premise. -/
+/-- The third outcome of `BC.SubtypeTF.structPath_inv` (`BC.SubtypeTF.DeadRightAlong`: a mutable
+    borrow `&α mut (τ_p | τ_c)` crossed by the path is related to the target's only by
+    Subtype-MutableBorrow-Dead-Right) carries the `Forgettable` premise of that Dead-Right step
+    (`BC.SubtypeTF.DeadRightAlong.toF`). -/
 theorem DeadRightAlong.forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {σ τ : BC.Ty} {Q : BC.PathElems}
+    {Α : BC.LftSet} {σ τ : BC.Ty} {Q : BC.PathElems} (hwf : σ.WellFormed D Δ)
     (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q) (hTF : BC.SubtypeTF D Δ Γ Α σ τ) :
     ∃ (Q₁ Q₂ : BC.PathElems) (α : Option BC.LftVar) (τ_p τ_c : BC.Ty) (Α' : BC.LftSet),
       Q = Q₁ ++ .deref :: Q₂ ∧ BC.Ty.StructAt σ Q₁ (.mutBorrow α τ_p τ_c) ∧
       BC.Forgettable D Δ Γ Α' false (.mutBorrow α τ_p τ_c) := by
-  sorry
+  obtain ⟨Q₁, Q₂, α, -, τ_p, τ_c, -, -, hQ, hσ₁, -, -, hf, -⟩ :=
+    BC.SubtypeTF.DeadRightAlong.toF hwf hTF hdr
+  exact ⟨Q₁, Q₂, _, τ_p, τ_c, _, hQ, hσ₁, hf⟩
 
 /-- The mirror (`form_of_mirror_gen`) at the third outcome of `BC.SubtypeTF.structPath_inv`: the
     crossed borrow is forgettable (`DeadRightAlong.forgettable`), and its forgettability read
@@ -667,7 +665,7 @@ theorem form_of_mirror_deadRightAlong {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q₀)
     (hpre : ∃ Q₂, Q = Q₀ ++ Q₂) (hst : BC.Ty.StructAt σ Q (.mutBorrow none P₀ C₀)) :
     BC.Subtype D Δ Γ ∅ C₀ P₀ := by
-  obtain ⟨Q₁, Q₂, α, τ_p, τ_c, Α', rfl, hσ₁, hf⟩ := DeadRightAlong.forgettable hdr hTF
+  obtain ⟨Q₁, Q₂, α, τ_p, τ_c, Α', rfl, hσ₁, hf⟩ := DeadRightAlong.forgettable hwσ hdr hTF
   obtain ⟨Q₃, rfl⟩ := hpre
   rw [List.append_assoc] at hst
   obtain ⟨N, hN, hNu⟩ := BC.Ty.StructAt.split_arlShapes hst
@@ -1240,7 +1238,7 @@ theorem adt_twoState_ex {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
   · exact .inl hp
   have hcons := (hD.typeDecl hd).1
   have hτf' := hτf
-  simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hτf'
+  simp only [BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hτf'
   obtain ⟨f, hf, hfτ⟩ := Option.map_eq_some_iff.mp hτf'
   have hn : n < T_d.constructors.length := by
     by_contra hn
@@ -1853,37 +1851,30 @@ theorem endable_mutBorrow_cur {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
       exact hc
   | _ => cases ‹_ = _›
 
-/-- TODO(merge-v?): `subtypeTF_mutBorrow_cur` at Subtype-MutableBorrow-Dead-Right, which does not
-    compare the currents. Verdict: FALSE as stated (e.g. `C₀ = &x i32`, `C₁ = &y i32` with `x`, `y`
-    unrelated: no index relates them). Owed: the consumers must exclude a Dead-Right step (the
-    target view `β` dead) or carry the Forgettable premise instead. -/
-theorem subtypeTF_mutBorrow_cur_deadRight {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {α : Option BC.LftVar} {β : Option BC.Lifetime} {P₀ C₀ P₁ C₁ : BC.Ty}
-    (hdead : BC.LftDead Γ β) (hf : BC.Forgettable D Δ Γ Α false (.mutBorrow α P₀ C₀))
-    (hPC : BC.Compat D P₁ C₁) :
-    ∃ Α', BC.Subtype D Δ Γ Α' C₀ C₁ := by
-  sorry
-
 /-- The current of a mutable-borrow type below a trans-free subtyping between mutable-borrow
-    types. -/
+    types, unless the step is Subtype-MutableBorrow-Dead-Right (which does not compare the
+    currents): then the target view is dead and the source borrow is forgettable. -/
 theorem subtypeTF_mutBorrow_cur {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {α β : Option BC.LftVar} {P₀ C₀ P₁ C₁ : BC.Ty}
     (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow α P₀ C₀) (.mutBorrow β P₁ C₁)) :
-    ∃ Α', BC.Subtype D Δ Γ Α' C₀ C₁ := by
+    (∃ Α', BC.Subtype D Δ Γ Α' C₀ C₁) ∨
+      (BC.LftDead Γ (BC.LftVar.toFree? β) ∧ BC.Forgettable D Δ Γ Α false (.mutBorrow α P₀ C₀)) := by
   cases h with
   | refl he =>
       simp only [BC.Ty.mutBorrow.injEq] at he
       obtain ⟨-, -, rfl⟩ := he
-      exact ⟨Α, .reflOld rfl⟩
+      exact .inl ⟨Α, .reflOld rfl⟩
   | mutBorrow h0 h1 _ _ hc _ =>
       simp only [BC.Ty.mutBorrow.injEq] at h0 h1
       obtain ⟨-, -, rfl⟩ := h0
       obtain ⟨-, -, rfl⟩ := h1
-      exact ⟨_, hc.toSubtype⟩
-  | mutBorrowDeadRight h1 hdead hf hPC _ =>
+      exact .inl ⟨_, hc.toSubtype⟩
+  | mutBorrowDeadRight h1 hdead hf _ _ =>
       simp only [BC.Ty.mutBorrow.injEq] at h1
-      obtain ⟨-, rfl, rfl⟩ := h1
-      exact subtypeTF_mutBorrow_cur_deadRight hdead hf hPC
+      obtain ⟨hβ, rfl, rfl⟩ := h1
+      subst hβ
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt]
+      exact .inr ⟨hdead, hf⟩
   | _ => exfalso; simp_all
 
 /-- The BC view of a PMB/CMB is a mutable-borrow type whose current is the stored type. -/
@@ -2368,7 +2359,7 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
         ⟨τu, hstτ, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst₁, hn₁⟩ | hdr
       · exact .inl ⟨_, τu, hsub, hG.structAt hstτ hg⟩
       rotate_left
-      · obtain ⟨Q₁, Q₂, α, τ_p, τ_c, Α', hQ, hσ₁, hf⟩ := DeadFormsImage.DeadRightAlong.forgettable hdr hTF
+      · obtain ⟨Q₁, Q₂, α, τ_p, τ_c, Α', hQ, hσ₁, hf⟩ := DeadFormsImage.DeadRightAlong.forgettable hwσ hdr hTF
         exact .inr (.inl ⟨Q₁, .deref :: Q₂, _, hQ, hσ₁, ⟨Α', false, hf⟩⟩)
       · have hst' := hst
         rw [hQ] at hst'
@@ -2385,7 +2376,7 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
               simp only [List.cons_append, List.length_cons, List.length_append]
               omega
         by_cases hdr₁ : BC.SubtypeTF.DeadRightAlong D Δ Γ₁ Α σ U Q₁
-        · obtain ⟨Q₁', Q₂', α, τ_p, τ_c, Α', hQ₁', hσ₁', hf⟩ := DeadFormsImage.DeadRightAlong.forgettable hdr₁ hTF
+        · obtain ⟨Q₁', Q₂', α, τ_p, τ_c, Α', hQ₁', hσ₁', hf⟩ := DeadFormsImage.DeadRightAlong.forgettable hwσ hdr₁ hTF
           exact .inr (.inl ⟨Q₁', .deref :: Q₂' ++ e :: Q₂, _,
             by rw [hQ, hQ₁']; simp, hσ₁', ⟨Α', false, hf⟩⟩)
         have hTF₁ : ∃ Α₁, BC.SubtypeTF D Δ Γ₁ Α₁ σ₁ τ₁ := by
@@ -2515,33 +2506,23 @@ structure FieldDecl (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ' : LftCtx) (Ω : Env) (
   hnp : ¬ BC.AdtLftPending Γ' αs
   hhf : ∀ z ∈ Ω.hidden, z ∉ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes
 
-/-- TODO(merge-api): the free lifetimes of a declared field type, layout annotations included,
-    are bound by the declaration or existential. Base `TypeDecl.Consistent` gave it (for the BC
-    finset `allLifetimes`, now `Ty.fullLifetimes`); upstream's `Consistent` states it only for
-    `Ty.lifetimes` (annotations ignored). Verdict: UNKNOWN (TRUE if the layout annotations of a
-    declared field type name only bound lifetimes; not stated upstream). Owed: either that
-    property of well-formed declarations, or `FieldGood.decl` restated with `Ty.lifetimes`. -/
-theorem ctor_field_fullLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {T : String}
-    {T_d : BC.TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} {f : BC.Ty}
-    (hctor : T_d.ctor n ∈ T_d.constructors) (hf : f ∈ (T_d.ctor n).types) :
-    f.fullLifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset := by
-  sorry
-
 /-- **The target types of the peel inside field types** (round 29): endable in `Γ'` (well formed,
     hidden-free), or the instantiation `g.substDecl` of a node `g` of a declared field of an
     existential-free constructor of a non-pending endable ADT type (`FieldDecl`), `g` carrying
     the head of the declaration's `Forgettable` (WfForgettable, `BC.ForgetHead`), well formed,
-    with no empty lifetime and only bound lifetimes. A declared node's regions are lifetime
-    arguments, none dead; a type variable it reaches is forget-selected, so its argument is
-    endable (Endable-Adt). -/
+    with no empty lifetime outside its layout annotations (`Ty.eraseLayout`) and only bound
+    lifetimes outside them (`Ty.lifetimes`; merge with `main`: `TypeDecl.Consistent` bounds only
+    these, a layout annotation may name an unbound lifetime, instantiated by `∅`). A declared
+    node's regions are lifetime arguments, none dead; a type variable it reaches is
+    forget-selected, so its argument is endable (Endable-Adt). -/
 inductive FieldGood (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ' : LftCtx) (Ω : Env) : BC.Ty → Prop
   | endable {τ : BC.Ty} : τ.Endable D Δ.toBC Γ' → τ.WellFormed D Δ.toBC →
       (∀ z ∈ Ω.hidden, z ∉ τ.lifetimes) → FieldGood D Δ Γ' Ω τ
   | decl {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
       {τs : List BC.Ty} {g : BC.Ty} {K : LftCtx} {i : Bool} {Α : BC.LftSet} :
       FieldDecl D Δ Γ' Ω T T_d n αs τs → BC.ForgetHead D T_d.tyVarCtx K i Α g →
-      g.WellFormed D T_d.tyVarCtx → g.noEmptyLifetime →
-      g.fullLifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset →
+      g.WellFormed D T_d.tyVarCtx → g.eraseLayout.noEmptyLifetime →
+      g.lifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset →
       FieldGood D Δ Γ' Ω (g.substDecl (T_d.ctorBinders n) (fieldL T_d αs) τs)
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx} {Ω : Env}
@@ -2586,8 +2567,8 @@ theorem FieldGood.view (hD : D.WellFormed) {τ : BC.Ty} (h : FieldGood D Δ Γ' 
       ∃ (T : String) (T_d : BC.TypeDecl) (n : Nat) (αs : List (Option Lifetime))
         (τs : List BC.Ty) (g : BC.Ty) (K : LftCtx) (i : Bool) (Α : BC.LftSet),
         FieldDecl D Δ Γ' Ω T T_d n αs τs ∧ BC.ForgetHead D T_d.tyVarCtx K i Α g ∧
-        g.WellFormed D T_d.tyVarCtx ∧ g.noEmptyLifetime ∧
-        g.fullLifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset ∧
+        g.WellFormed D T_d.tyVarCtx ∧ g.eraseLayout.noEmptyLifetime ∧
+        g.lifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset ∧
         (∀ a, g ≠ .var a) ∧ τ = g.substDecl (T_d.ctorBinders n) (fieldL T_d αs) τs := by
   cases h with
   | endable he hw hf => exact .inl ⟨he, hw, hf⟩
@@ -2611,8 +2592,9 @@ theorem FieldGood.box (hD : D.WellFormed) {τ : BC.Ty} (h : FieldGood D Δ Γ' �
         subst heq
         simp only [BC.ForgetHead] at hfh
         have hgw' := BC.Ty.WellFormed.box_iff.mp hgw
-        exact .decl hF (hfh.forgetHead hD hgw') hgw' (by simpa [BC.Ty.noEmptyLifetime] using hne)
-          (fun x hx => hsub (by simpa [BC.Ty.fullLifetimes] using hx))
+        exact .decl hF (hfh.forgetHead hD hgw') hgw'
+          (by simpa only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] using hne)
+          (fun x hx => hsub (by simpa only [BC.Ty.lifetimes] using hx))
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
 
@@ -2630,9 +2612,10 @@ theorem FieldGood.tuple (hD : D.WellFormed) {τs' : List BC.Ty} {τ : BC.Ty}
         obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hmem
         simp only [BC.ForgetHead] at hfh
         have hgw' := BC.Ty.WellFormed.tuple_iff.mp hgw _ hg'
-        simp only [BC.Ty.noEmptyLifetime] at hne
-        refine .decl hF ((hfh _ hg').forgetHead hD hgw') hgw' (hne _ hg') (fun x hx => hsub ?_)
-        simp only [BC.Ty.fullLifetimes]
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
+        refine .decl hF ((hfh _ hg').forgetHead hD hgw') hgw' (hne _ (List.mem_map_of_mem hg'))
+          (fun x hx => hsub ?_)
+        simp only [BC.Ty.lifetimes]
         exact (BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨g', hg', hx⟩)
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
@@ -2652,10 +2635,11 @@ theorem FieldGood.cons (hD : D.WellFormed) {T' : String} {m : Nat} {ts υs : Lis
         obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hmem
         simp only [BC.ForgetHead] at hfh
         have hgw' := (BC.Ty.WellFormed.cons_iff.mp hgw).2.2 _ hg'
-        simp only [BC.Ty.noEmptyLifetime] at hne
-        refine .decl hF ((hfh _ hg').forgetHead hD hgw') hgw' (hne.2 _ hg') (fun x hx => hsub ?_)
-        simp only [BC.Ty.fullLifetimes, Finset.mem_union]
-        exact .inr ((BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨g', hg', hx⟩))
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
+        refine .decl hF ((hfh _ hg').forgetHead hD hgw') hgw' (hne.2 _ (List.mem_map_of_mem hg'))
+          (fun x hx => hsub ?_)
+        simp only [BC.Ty.lifetimes]
+        exact (BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨g', hg', hx⟩)
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
 
@@ -2677,9 +2661,9 @@ theorem FieldGood.mutBorrow (hD : D.WellFormed) {β : Option BC.LftVar} {P C : B
         obtain ⟨-, -, rfl⟩ := heq
         simp only [BC.ForgetHead] at hfh
         have hgw' := (BC.Ty.WellFormed.mutBorrow_iff.mp hgw).2.2.1
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         refine .decl hF (hfh.2.forgetHead hD hgw') hgw' hne.2.2 (fun x hx => hsub ?_)
-        simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+        simp only [BC.Ty.lifetimes, Finset.mem_union]
         exact .inr hx
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
@@ -2695,10 +2679,10 @@ theorem FieldGood.mutLoan (hD : D.WellFormed) {β : Option BC.LftVar} {t : BC.Ty
         simp only [BC.Ty.substDecl, BC.Ty.mutLoan.injEq] at heq
         obtain ⟨-, rfl⟩ := heq
         simp only [BC.ForgetHead] at hfh
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         refine .decl hF hfh.2.2 (BC.Ty.WellFormed.mutLoan_iff.mp hgw).1 hne.2
           (fun x hx => hsub ?_)
-        simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+        simp only [BC.Ty.lifetimes, Finset.mem_union]
         exact .inr hx
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
@@ -2714,10 +2698,10 @@ theorem FieldGood.shrLoan (hD : D.WellFormed) {β : Option BC.LftVar} {t : BC.Ty
         simp only [BC.Ty.substDecl, BC.Ty.shrLoan.injEq] at heq
         obtain ⟨-, rfl⟩ := heq
         simp only [BC.ForgetHead] at hfh
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         refine .decl hF hfh.2.2 (BC.Ty.WellFormed.shrLoan_iff.mp hgw).1 hne.2
           (fun x hx => hsub ?_)
-        simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+        simp only [BC.Ty.lifetimes, Finset.mem_union]
         exact .inr hx
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
@@ -2733,15 +2717,15 @@ theorem FieldGood.resLoan (hD : D.WellFormed) {a b : Option BC.LftVar} {p c f : 
         simp only [BC.Ty.substDecl, BC.Ty.resLoan.injEq] at heq
         obtain ⟨-, -, -, rfl, rfl⟩ := heq
         simp only [BC.ForgetHead] at hfh
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         have hfh' : BC.ForgetHead D T_d.tyVarCtx K i Α (.mutLoan β_d f_d) := by
           simp only [BC.ForgetHead]
           exact hfh.2
         have h' := FieldGood.decl (g := .mutLoan β_d f_d) hF hfh'
           (BC.SubtypeInvNodes.wf_resLoan_future hgw)
-          (by simp only [BC.Ty.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2.2⟩)
+          (by simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2.2⟩)
           (fun x hx => hsub (by
-            simp only [BC.Ty.fullLifetimes, Finset.mem_union] at hx ⊢
+            simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢
             rcases hx with hx | hx
             · exact .inl (.inr hx)
             · exact .inr hx))
@@ -2761,15 +2745,15 @@ theorem FieldGood.resBorrow (hD : D.WellFormed) {a b : Option BC.LftVar} {p f : 
         simp only [BC.Ty.substDecl, BC.Ty.resBorrow.injEq] at heq
         obtain ⟨-, rfl, rfl, rfl⟩ := heq
         simp only [BC.ForgetHead] at hfh
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         have hfh' : BC.ForgetHead D T_d.tyVarCtx K i Α (.mutBorrow β_d f_d p_d) := by
           simp only [BC.ForgetHead]
           exact hfh
         have h' := FieldGood.decl (g := .mutBorrow β_d f_d p_d) hF hfh'
           (BC.SubtypeInvNodes.wf_resBorrow_mutBorrow hgw)
-          (by simp only [BC.Ty.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩)
+          (by simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩)
           (fun x hx => hsub (by
-            simp only [BC.Ty.fullLifetimes, Finset.mem_union] at hx ⊢
+            simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢
             rcases hx with (hx | hx) | hx
             · exact .inl (.inr hx)
             · exact .inr hx
@@ -2795,13 +2779,13 @@ theorem FieldGood.ifThenElse (hD : D.WellFormed) {s : SymbolicId} {t₀ t₁ : B
         simp only [BC.Ty.substDecl, BC.Ty.ifThenElse.injEq] at heq
         obtain ⟨-, rfl, rfl⟩ := heq
         simp only [BC.ForgetHead] at hfh
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         obtain ⟨-, hgw₀, hgw₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hgw
         refine ⟨.decl hF (hfh.1.forgetHead hD hgw₀) hgw₀ hne.1 (fun x hx => hsub ?_),
           .decl hF (hfh.2.forgetHead hD hgw₁) hgw₁ hne.2 (fun x hx => hsub ?_)⟩
-        · simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+        · simp only [BC.Ty.lifetimes, Finset.mem_union]
           exact .inl hx
-        · simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+        · simp only [BC.Ty.lifetimes, Finset.mem_union]
           exact .inr hx
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
@@ -2819,10 +2803,10 @@ theorem FieldGood.resLoanContent (hD : D.WellFormed) {a b : Option BC.LftVar}
         simp only [BC.Ty.substDecl, BC.Ty.resLoan.injEq] at heq
         obtain ⟨-, -, rfl, -, -⟩ := heq
         simp only [BC.ForgetHead] at hfh
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         obtain ⟨-, -, -, hgwc, -, -, -⟩ := BC.Ty.WellFormed.resLoan_iff.mp hgw
         refine .decl hF (hfh.1.2.forgetHead hD hgwc) hgwc hne.2.2.2.1 (fun x hx => hsub ?_)
-        simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+        simp only [BC.Ty.lifetimes, Finset.mem_union]
         exact .inl (.inl (.inr hx))
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
@@ -2860,11 +2844,11 @@ theorem FieldGood.dead (hD : D.WellFormed) (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.
         obtain ⟨⟨T_d'', hd'', hlenα, -⟩, -, -⟩ := BC.Ty.WellFormed.adt_iff.mp hF.hw
         obtain rfl := hF.hd.unique hd''
         simp only [List.length_map] at hlenα
-        simp only [BC.Ty.noEmptyLifetime] at hne
+        simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
         rcases β_d with _ | ⟨a | b⟩
         · exact hne.1 rfl
         · have hall : a ∈ T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset := hsub (by
-            simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+            simp only [BC.Ty.lifetimes, Finset.mem_union]
             exact .inl (.inl (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))
           have hmemB : a ∈ (T_d.ctorBinders n).lifetimes.map BC.LftBinder.name := by
             simp only [BC.TypeDecl.ctorBinders, List.map_append, List.map_map, List.mem_append]
@@ -2894,6 +2878,28 @@ theorem FieldGood.dead (hD : D.WellFormed) (hX : ∀ z ∈ Ω.hidden, z ∉ Γ'.
     | var a => exact hv a rfl
     | _ => simp [BC.Ty.substDecl] at heq
 
+/-- Erasing the layout annotations is idempotent. -/
+theorem eraseLayout_eraseLayout_m1w4 (τ : BC.Ty) : τ.eraseLayout.eraseLayout = τ.eraseLayout := by
+  have hl : ∀ vs : List BC.Ty, (∀ v ∈ vs, v.eraseLayout.eraseLayout = v.eraseLayout) →
+      (vs.map BC.Ty.eraseLayout).map BC.Ty.eraseLayout = vs.map BC.Ty.eraseLayout :=
+    fun vs ih => by
+      rw [List.map_map]
+      exact List.map_congr_left fun v hv => ih v hv
+  induction τ using BC.Ty.induct with
+  | lit | var | symbolic | bot => simp only [BC.Ty.eraseLayout]
+  | tuple vs ih => simp only [BC.Ty.eraseLayout, hl vs ih]
+  | mutBorrow α p c ihp ihc => simp only [BC.Ty.eraseLayout, ihp, ihc]
+  | shrBorrow α τ ih => simp only [BC.Ty.eraseLayout, ih]
+  | mutLoan α τ ih => simp only [BC.Ty.eraseLayout, ih]
+  | shrLoan α τ ih => simp only [BC.Ty.eraseLayout, ih]
+  | resLoan α p c β f ihp ihc ihf => simp only [BC.Ty.eraseLayout, ihp, ihc, ihf]
+  | resBorrow α p β f ihp ihf => simp only [BC.Ty.eraseLayout, ihp, ihf]
+  | box τ ih => simp only [BC.Ty.eraseLayout, ih]
+  | adt T αs vs ih => simp only [BC.Ty.eraseLayout, hl vs ih]
+  | cons T n vs ws _ ihw => simp only [BC.Ty.eraseLayout, hl ws ihw]
+  | fnPtr n C vs τ ihv ih => simp only [BC.Ty.eraseLayout, hl vs ihv, ih]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [BC.Ty.eraseLayout, ih₀, ih₁]
+
 /-- **A declared ADT node of a field type** (round 30): an instantiated field type of an
     existential-free constructor of the instantiation of a declared ADT node `U<L₂, τs₂>` of a
     `FieldGood.decl` type is `FieldGood`. It is the instantiation of the field type of `U` at
@@ -2905,8 +2911,8 @@ theorem FieldGood.declAdt_field (hD : D.WellFormed) {T : String} {T_d : BC.TypeD
     (hF : FieldDecl D Δ Γ' Ω T T_d n αs τs)
     (hfh : BC.ForgetHead D T_d.tyVarCtx K i Α (.adt U L₂ τs₂))
     (hgw : (BC.Ty.adt U L₂ τs₂).WellFormed D T_d.tyVarCtx)
-    (hne : (BC.Ty.adt U L₂ τs₂).noEmptyLifetime)
-    (hsub : (BC.Ty.adt U L₂ τs₂).fullLifetimes ⊆
+    (hne : (BC.Ty.adt U L₂ τs₂).eraseLayout.noEmptyLifetime)
+    (hsub : (BC.Ty.adt U L₂ τs₂).lifetimes ⊆
       T_d.boundLifetimes ∪ (T_d.ctor n).exists.toFinset)
     {U_d : BC.TypeDecl} {n' k : Nat} {τf : BC.Ty} {αs' : List (Option Lifetime)}
     (hαs : L₂.map (BC.TypeDecl.substLftVar (T_d.ctorBinders n) (fieldL T_d αs)) =
@@ -2915,12 +2921,76 @@ theorem FieldGood.declAdt_field (hD : D.WellFormed) {T : String} {T_d : BC.TypeD
     (hτf : (U_d.fieldTypes n' αs'
       (τs₂.map (BC.Ty.substDecl (T_d.ctorBinders n) (fieldL T_d αs) τs)))[k]? = some τf) :
     FieldGood D Δ Γ' Ω τf := by
-  /- TODO(merge-api): port debt, not `v?`. The proof read the instantiated field types in the
-     base `fieldTypes … []` form (`substDecl` at `T_d.ctorBinders n`); upstream's four-argument
-     `TypeDecl.fieldTypes` instantiates at the declaration's binders (`substParams`). Verdict:
-     TRUE (proved before the merge); owed: re-derive `hαs'`/`hcomm` through
-     `TypeDecl.fieldTypes_eq_substDecl`. -/
-  sorry
+  obtain ⟨⟨U_d', hd', hlenα, hlenτ⟩, hτsw, hcl⟩ := BC.Ty.WellFormed.adt_iff.mp hgw
+  obtain rfl := hd.unique hd'
+  simp only [BC.Ty.eraseLayout, BC.Ty.noEmptyLifetime] at hne
+  obtain ⟨βs, rfl⟩ : ∃ βs : List (Option Lifetime), L₂ = βs.map BC.LftVar.ofOpt :=
+    ⟨_, (BC.LftVar.map_ofOpt_toFree?_of_closed hcl).symm⟩
+  have hαs' : αs' = βs.map (fun b => b.bind ((T_d.ctorBinders n).lftArg
+      (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ []))) := by
+    apply List.map_injective_iff.mpr (fun x y h => BC.LftVar.ofOpt_inj.mp h)
+    rw [← hαs, List.map_map, List.map_map, fieldL, BC.TypeDecl.substLftVar_ofOpt_fun]
+    refine List.map_congr_left fun b _ => ?_
+    rcases b with _ | b
+    · rfl
+    · rfl
+  subst hαs'
+  have hlenk : k < (U_d.fieldTypes n' βs τs₂).length := by
+    have := (List.getElem?_eq_some_iff.mp hτf).1
+    simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, List.length_map] using this
+  have hcomm := BC.TypeDecl.fieldTypes_substDecl_getElem (T_d := T_d.ctorBinders n)
+    (αs := T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ []) (τs := τs) hD hd
+    (le_of_eq hlenτ) hlenk
+  obtain ⟨hk₁, hτf'⟩ := List.getElem?_eq_some_iff.mp hτf
+  have hfx : U_d.fieldTypesExists n' ((βs.map BC.LftVar.ofOpt).map BC.LftVar.toFree?) τs₂ [] =
+      U_d.fieldTypes n' βs τs₂ := by
+    simp only [List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt, List.map_id']
+    exact BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ _
+  have hfmem : (U_d.fieldTypes n' βs τs₂)[k] ∈
+      U_d.fieldTypesExists n' ((βs.map BC.LftVar.ofOpt).map BC.LftVar.toFree?) τs₂ [] :=
+    by rw [hfx]; exact List.getElem_mem hlenk
+  have hgw' : ((U_d.fieldTypes n' βs τs₂)[k]).WellFormed D T_d.tyVarCtx := by
+    have h := BC.TypeDecl.fieldTypesExists_wellFormed_of_args (Δ := T_d.tyVarCtx) (n := n')
+      (αs := βs) (γs := []) hD hd hlenτ hτsw k
+      (by rwa [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex])
+    simpa only [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] using h
+  /- no empty lifetime outside the layout annotations: upstream's
+     `fieldTypes_noEmptyLifetime_eraseLayout` at the erased type arguments, which give the same
+     erasure (`Ty.eraseLayout_substDecl_congr`) -/
+  have hne' : ((U_d.fieldTypes n' βs τs₂)[k]).eraseLayout.noEmptyLifetime := by
+    have hk₂ : k < (U_d.fieldTypes n' βs (τs₂.map BC.Ty.eraseLayout)).length := by
+      simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hlenk
+    have h := BC.TypeDecl.fieldTypes_noEmptyLifetime_eraseLayout hD hd (by simpa using hlenα)
+      (fun β hβ hβn => hne.1 _ (List.mem_map_of_mem hβ) (by rw [hβn]; rfl)) hne.2 hex
+      (List.getElem_mem hk₂)
+    have heq : ((U_d.fieldTypes n' βs τs₂)[k]).eraseLayout =
+        ((U_d.fieldTypes n' βs (τs₂.map BC.Ty.eraseLayout))[k]).eraseLayout := by
+      simp only [BC.TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
+      exact BC.Ty.eraseLayout_substDecl_congr _ _ _ _ _
+        (by rw [List.map_map]; exact List.map_congr_left fun v _ =>
+          (eraseLayout_eraseLayout_m1w4 v).symm)
+    rw [heq]
+    exact h
+  have h := FieldGood.decl hF ((hfh U_d hd n' [] _ hfmem).forgetHead hD hgw') hgw' hne'
+    (fun x hx => ?_)
+  · subst hτf'
+    unfold fieldL at h ⊢
+    exact cast (congrArg (FieldGood D Δ Γ' Ω) hcomm) h
+  · by_contra hxn
+    have hmemA : x ∉ (BC.Ty.adt U (βs.map BC.LftVar.ofOpt) τs₂).lifetimes :=
+      fun hy => hxn (hsub hy)
+    simp only [BC.TypeDecl.fieldTypes_eq_substDecl, List.getElem_map] at hx
+    refine BC.Ty.not_mem_lifetimes_substDecl _ (fun α hα hxα => ?_) (fun v hv hxv => ?_) hx
+    · obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hα
+      have hox : o = some x := by
+        simpa [BC.LftVar.freeLifetimes, BC.LftVar.toFree?_ofOpt] using hxα
+      subst hox
+      apply hmemA
+      simp only [BC.Ty.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
+      exact .inl ⟨_, List.mem_map_of_mem ho, by simp [BC.LftVar.toFree?, BC.LftVar.ofOpt]⟩
+    · apply hmemA
+      simp only [BC.Ty.lifetimes, Finset.mem_union]
+      exact .inr ((BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨v, hv, hxv⟩))
 
 /-- An ADT type of `FieldGood`: forgettable in `Γ'^Ω` (pending in `Γ'`: Endable-Adt-Pending, moved
     by `BC.Forgettable.hctx_hidden`), or its existential-free field types are `FieldGood`: those of
@@ -2945,7 +3015,7 @@ theorem FieldGood.adt (hD : D.WellFormed) {T₀ : String} {αs₀ : List (Option
         subst hαs'
         have hcons := (hD.typeDecl hd).1
         have hτf' := hτf
-        simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hτf'
+        simp only [BC.TypeDecl.fieldTypes_eq_substDecl, List.getElem?_map] at hτf'
         obtain ⟨f, hf', hfτ⟩ := Option.map_eq_some_iff.mp hτf'
         have hn : n < T_d.constructors.length := by
           by_contra hn
@@ -2961,8 +3031,9 @@ theorem FieldGood.adt (hD : D.WellFormed) {T₀ : String} {αs₀ : List (Option
         have hFD : FieldDecl D Δ Γ' Ω T₀ T_d n αs' τs₀ :=
           ⟨hd, hn, hex, hw, .adt rfl hd hnp hargs, hnp, hf⟩
         rw [← hfτ, ← substDecl_ctorBinders_fieldL hex hfmem]
-        exact .decl hFD (hdecl.forgetHead hD hfw) hfw (hcons.2.2.1 _ hctor f hfmem)
-          (ctor_field_fullLifetimes hD hd hctor hfmem)
+        exact .decl hFD (hdecl.forgetHead hD hfw) hfw
+          (BC.Ty.noEmptyLifetime_eraseLayout _ (hcons.2.2.1 _ hctor f hfmem))
+          (hcons.1 _ hctor f hfmem).1
     | lit h0 | var h0 | tuple h0 _ | mutBorrow h0 _ _ | shrBorrow h0 | mutLoan h0 _
     | shrLoan h0 _ | resBorrow h0 _ _ | resLoan h0 _ _ _ | box h0 _ | bot h0 | fnPtr h0
     | cons h0 _ | symbolic h0 | ifThenElse h0 _ _ =>
@@ -3039,6 +3110,12 @@ def DeclNode (V : BC.Ty) : Prop :=
         `FieldGood.peelGoodIn`, rounds 30, 33) ties `n` to a `FieldGood` type, or finds a node
         above it forgettable in `Γ'^Ω`, whose BC forgettability reaches the subject
         (`bcForgettable_descend_e2`, round 34);
+      - `deadRight` (merge with `main`, only when `ko`): a mutable borrow at or above `n` is
+        related to `T` only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`
+        above `n`; at a PMB/CMB `n` itself, the Dead-Right outcome of `subtypeTF_mutBorrow_cur`),
+        so `n`'s BC view is forgettable (`BC.SubtypeTF.DeadRightAlong.toF`, descended to `n`),
+        in the tie context and hence in `K`. With valid lifetimes that forgettability reaches the
+        subject (`Env.form_of_bcForgettable`), as below a `⊥` header;
       - `kill` (only when `ko`): the tie reaches `n`'s BC view through Subtype-Bot or
         Subtype-MutableLoan-RightForget (`τu` is a `⊥` or loan-headed, `n`'s BC view forgettable),
         and `n` is not a fake mutable loan or visible shared loan with `Pb` structural (those read
@@ -3080,6 +3157,10 @@ inductive ChainResidue (D : BC.DeclCtx) (Δb : BC.TyVarCtx) (K : LftCtx) (ko : B
         ∃ a t, τu = BC.Ty.shrBorrow a t) →
       ((¬ ∃ γ, n = .fakeMutLoan γ c') ∧ (¬ ∃ ℓ α, n = .shrLoan true ℓ α c') ∨
         ¬ c'.StructAlong Pb) → ko = true →
+      ChainResidue D Δb K ko c T P
+  | deadRight {c n : Value} {T : BC.Ty} {P Pa Pb : PathElems} {e : PathElem} :
+      P = Pa ++ e :: Pb → c.StructAlong Pa → Read c Pa n →
+      (∃ (Α₀ : BC.LftSet) (i₀ : Bool), BC.Forgettable D Δb K Α₀ i₀ n.toBC) → ko = true →
       ChainResidue D Δb K ko c T P
   | rlLeft {c c' : Value} {T : BC.Ty} {P Pa Pb : PathElems} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {vis : Bool}
@@ -3402,7 +3483,7 @@ theorem fold_adtStruct_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : 
       have hm0 : m = 0 := by
         by_contra hm0
         have hkτ' := hkτ
-        simp [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
+        simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ m by omega)] at hkτ'
       subst hm0
       have hη : ηs = [] := by
@@ -3501,7 +3582,7 @@ theorem fold_adt_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       have hm0 : m = 0 := by
         by_contra hm0
         have hk₁' := hk₁
-        simp [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
+        simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ m by omega)] at hk₁'
       subst hm0
       have hη : ηs = [] := by
@@ -3837,12 +3918,14 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
       ⟨τu, hstτ, hsub, -⟩ | ⟨Q₁, e₁, Q₂, τ₁, hQ, hst₁, hn₁⟩ | hdr
     · exact .inr ⟨τu, _, hsub, hGP.structAt hstτ hFG, fun _ => hstτ⟩
     rotate_left
-    · /- TODO(merge-v?): a mutable borrow crossed above `n` is related to `T` only by
-         Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`). Verdict: TRUE for
-         `ko = false` (the crossed borrow is forgettable, `DeadFormsImage.DeadRightAlong.forgettable`;
-         descend to `n` and close by `hbcf`, as the `⊥` branch below does); for `ko = true` a
-         `ChainResidue` row for this case is owed (UNKNOWN otherwise). -/
-      sorry
+    · /- a mutable borrow crossed above `n` is related to `T` only by
+         Subtype-MutableBorrow-Dead-Right: with valid lifetimes its forgettability descends to `n`
+         (as below a `⊥` header); otherwise the `deadRight` row -/
+      obtain ⟨Α₀, i₀, hf⟩ := (BC.SubtypeTF.DeadRightAlong.toF hwσ hTF hdr).forgettable hD hwσ
+        (R := []) (by simpa only [List.append_nil] using hstn)
+      cases ko with
+      | false => exact .inl (.inl (hbcf rfl ⟨Α₀, i₀, hf⟩))
+      | true => exact .inl (.inr (.inl (.deadRight rfl hs hn ⟨Α₀, i₀, hf.mono hleK⟩ rfl)))
     · by_cases hbot : ∃ τ_b, τ₁ = .bot τ_b
       · /- `T` reads a `⊥` above `n`: Subtype-Bot's `Forgettable` at that node, read down to `n`
            (`BC.Forgettable.descend`) and to the subject (`Env.form_of_bcForgettable`); without
@@ -3887,8 +3970,12 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
           | _ => exfalso; simp_all [BC.Ty.StructHead]
         · subst hQ'
           exact absurd (BC.Ty.StructAt.prefix_structHead hst₁ hst₁') hn₁'
-        · /- TODO(merge-v?): as the `DeadRightAlong` case of `hpre` above (same verdict). -/
-          sorry
+        · /- as the `DeadRightAlong` case of `hpre` above, at the prefix `Q₁` -/
+          obtain ⟨Α₀, i₀, hf⟩ :=
+            (BC.SubtypeTF.DeadRightAlong.toF hwσ hTF hdr).forgettable hD hwσ hstn
+          cases ko with
+          | false => exact .inl (.inl (hbcf rfl ⟨Α₀, i₀, hf⟩))
+          | true => exact .inl (.inr (.inl (.deadRight rfl hs hn ⟨Α₀, i₀, hf.mono hleK⟩ rfl)))
       · /- R-IMG-HDR above `n` (rounds 27, 30): without valid lifetimes, the residue; with them,
            the generic peel through field types (`structPath_peelG`, `FieldGood.peelGoodIn`): `n`
            is tied to a `FieldGood` type (`nodeInvG` below; round 33), or a node above it is
@@ -4168,18 +4255,34 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
           have hstn := Read.structAt_toBC hn hs
           obtain ⟨β, τ'_p, hnb⟩ := pinnedStored_toBC hps
           rw [hnb] at hstn
-          have hC : ∃ Α', BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' τ_c C := by
+          /- the stored current below the current `T` reads, or (a Subtype-MutableBorrow-Dead-Right
+             step at or above `n`) `n`'s BC view forgettable in the tie context -/
+          have hC : (∃ Α', BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' τ_c C) ∨
+              ∃ Α₀ i₀, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₀ i₀ n.toBC := by
             rcases BC.SubtypeTF.structPath_inv hstn hwσ hTF with ⟨τu, hstτ, hsub, -⟩ |
                 ⟨Q₁, e₁, Q₂, τ₁, hQ, hst₁, hn₁⟩ | hdr
             · cases hstτ.det hstT
-              exact subtypeTF_mutBorrow_cur hsub
+              rcases subtypeTF_mutBorrow_cur hsub with hC | ⟨-, hf⟩
+              · exact .inl hC
+              · exact .inr ⟨_, _, by rw [hnb]; exact hf⟩
             · rw [hQ] at hstT
               exact absurd (BC.Ty.StructAt.prefix_structHead hstT hst₁) hn₁
-            · /- TODO(merge-v?): the stored current below a borrow related only by
-                 Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`). Verdict: FALSE
-                 as stated (as `subtypeTF_mutBorrow_cur_deadRight`: the contents are not
-                 compared). Owed: exclude a Dead-Right step above a pinned borrow. -/
-              sorry
+            · obtain ⟨Α₀, i₀, hf⟩ := (BC.SubtypeTF.DeadRightAlong.toF hwσ hTF hdr).forgettable
+                hD hwσ (R := []) (by simpa only [List.append_nil] using hstn)
+              exact .inr ⟨Α₀, i₀, by rw [hnb]; exact hf⟩
+          rcases hC with hC | ⟨Α₀, i₀, hf⟩
+          rotate_left
+          · cases ko with
+            | false =>
+                have hancn : n.AnchorsHidden := hanc.read_visible (structAlong_visible_e2 hs) hn
+                exact .inl (HasType.hctx_of_le hhw hle (Env.form_of_bcForgettable hwf (hall rfl) hm
+                  hrn hancn hf (Q := e :: Pb) (fun e' he' => hnv e' (by
+                    rw [hπ, hP]
+                    exact List.mem_append_right _ (List.mem_append_right _ he')))
+                  (Read.cons_iff.mpr ⟨c', hc', hr'⟩)))
+            | true =>
+                exact .inr (.deadRight hP hs hn
+                  ⟨Α₀, i₀, hf.mono (Env.hctx_le_of_le (Ω := Ω) hhw hle)⟩ rfl)
           obtain ⟨Α₂, hC⟩ := hC
           obtain ⟨Α₁, htie'⟩ := pinnedStored_tie hps ((hwf.bindingsWf _ hm).read_at hrn)
           have htie'' : HasType D Δ (Env.hctx Γ Ω) (Α₁ ∪ Α₂) c' C :=

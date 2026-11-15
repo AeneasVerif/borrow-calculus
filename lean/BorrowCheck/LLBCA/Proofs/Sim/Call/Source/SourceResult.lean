@@ -9,6 +9,66 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenGrowth
 
 namespace BorrowCheck.LLBCA.Call
 
+/-- Proof-only (round m2, w3; the P3 threading replacing the FALSE part (i) of
+    `Env.TrackedUncrossable.endPhase_TODO`): **the caller carry of a step for the family `L`,
+    under P3**: P3 (`Env.TrackedUncrossable`) at the source for the constant family `L` gives the
+    caller kill-steps (`Env.KillCarry`) across the step and P3 at the target, for that family.
+    P3 is asked at the whole family `L` (not at each sub-family): the call's body carry
+    (`call_frozen_induction_step`) needs the kill-steps of the caller's whole frozen set, which
+    P3 at a sub-family does not give. At the top level `Φ = fun _ => Γ.frozen` and `L = Γ.frozen`
+    track nothing, so P3 holds there (`Env.TrackedUncrossable.of_untracked`). -/
+def OutcomeCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ : BC.LftCtx)
+    (Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
+  (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossable D (fun _ => L) Φ Ω →
+    Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUncrossable D (fun _ => L) Φ Ω'
+
+theorem OutcomeCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    (h₁ : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ₁ Ω₁) (h₂ : OutcomeCarry D Δ L Γ₀ Φ Ξ₁ Ω₁ Ξ₂ Ω₂) :
+    OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ₂ Ω₂ := fun hΦ hP3 =>
+  have a := h₁ hΦ hP3
+  have b := h₂ hΦ a.2
+  ⟨a.1.trans b.1, b.2⟩
+
+theorem OutcomeCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} (Ξ : BC.LftCtx) (Ω : Env) :
+    OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ Ω := fun _ hP3 => ⟨Env.KillCarry.refl Ξ Ω, hP3⟩
+
+/-- **A carry for a smaller family**, given that P3 for the smaller family at the source gives
+    P3 for the larger one there (`hP3`). -/
+theorem OutcomeCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifetime}
+    {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
+    (h : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω') (hL : L' ⊆ L)
+    (hP3 : Env.TrackedUncrossable D (fun _ => L') Φ Ω →
+      Env.TrackedUncrossable D (fun _ => L) Φ Ω) :
+    OutcomeCarry D Δ L' Γ₀ Φ Ξ Ω Ξ' Ω' := fun hΦ hp =>
+  have a := h hΦ (hP3 hp)
+  ⟨a.1.mono fun _ => hL, a.2.mono (fun _ => hL) fun _ => subset_rfl⟩
+
+/-- A carry of the family `L` and a P3 transport for it give the carry under P3. -/
+theorem OutcomeCarry.of_carry {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
+    (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω')
+    (hp : Env.TrackedUncrossable D (fun _ => L) Φ Ω → Env.TrackedUncrossable D (fun _ => L) Φ Ω') :
+    OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' := fun hΦ hP3 => ⟨hk hΦ, hp hP3⟩
+
+/-- The carry of a prepared reorganization (`PreparedReorgFrameResult`'s last component) for a
+    family `L` below its bound `F`. -/
+theorem OutcomeCarry.of_prepared {D : BC.DeclCtx} {Δ : TyVarCtx} {L F : Finset Lifetime}
+    {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
+    (hk : ∀ L' : Nat → Finset Lifetime, (∀ k, L' k ⊆ F) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+      Env.TrackedUncrossable D L' Φ Ω →
+      Env.KillCarry D Δ L' Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUncrossable D L' Φ Ω')
+    (hL : L ⊆ F) : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' := fun hΦ hP3 =>
+  hk _ (fun _ => hL) hΦ hP3
+
+/-- A carry for the family `L`, with frames below the current one kept, under P3. -/
+theorem OutcomeCarry.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
+    (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω')
+    (hout : Ω'.outFrames = Ω.outFrames) : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' :=
+  OutcomeCarry.of_carry hk fun hP3 => hP3.of_outFrames_eq hout
+
 /-- Additional evidence about a selected execution, not a changed outcome
 simulation contract. Stops carry no residual heap obligation. The last component carries the
 kill-steps of the frames below the current one for the reference contexts living in `L`
@@ -24,7 +84,7 @@ def OutcomeFrame (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ :
   | .state _ Ξ' Ω' =>
       FrameTransportOn L Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      ((∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω')
+      OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω'
 
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
@@ -101,33 +161,36 @@ theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.Lf
 theorem OutcomeFrame.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame D Δ L Γ₀ Φ Ξ₁ Ω' out) (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξs Ω Ξ₁ Ω') :
+    (hk : OutcomeCarry D Δ L Γ₀ Φ Ξs Ω Ξ₁ Ω') :
     OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
   | abort => trivial
-  | state r Ξ E => exact ⟨(hf.toOn L).trans h.1, h.2.1, fun hΦ => (hk hΦ).trans (h.2.2 hΦ)⟩
+  | state r Ξ E => exact ⟨(hf.toOn L).trans h.1, h.2.1, hk.trans h.2.2⟩
 
 /-- `OutcomeFrame.prepend` after a transport renaming the initial lifetimes outside `L`. -/
 theorem OutcomeFrame.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame D Δ L Γ₀ Φ Ξ₁ Ω' out) (hf : FrameTransportOn L Ω.outFrames Ω'.outFrames)
-    (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξs Ω Ξ₁ Ω') :
+    (hk : OutcomeCarry D Δ L Γ₀ Φ Ξs Ω Ξ₁ Ω') :
     OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
   | abort => trivial
-  | state r Ξ E => exact ⟨hf.trans h.1, h.2.1, fun hΦ => (hk hΦ).trans (h.2.2 hΦ)⟩
+  | state r Ξ E => exact ⟨hf.trans h.1, h.2.1, hk.trans h.2.2⟩
 
-/-- A carry for a larger set of kept lifetimes is one for a smaller set. -/
+/-- A carry for a larger set of kept lifetimes is one for a smaller set, given P3 for the larger
+    set from P3 for the smaller one at the source (`hP3`). -/
 theorem OutcomeFrame.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifetime}
     {Γ₀ Ξs : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Ω : Env} {out : Outcome} (h : OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out)
-    (hΓ : L' ⊆ L) : OutcomeFrame D Δ L' Γ₀ Φ Ξs Ω out := by
+    (hΓ : L' ⊆ L)
+    (hP3 : Env.TrackedUncrossable D (fun _ => L') Φ Ω →
+      Env.TrackedUncrossable D (fun _ => L) Φ Ω) : OutcomeFrame D Δ L' Γ₀ Φ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
   | abort => trivial
-  | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, fun hΦ => (h.2.2 hΦ).mono fun _ => hΓ⟩
+  | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, h.2.2.mono hΓ hP3⟩
 
 /-- A transport whose renaming moves only lifetimes outside the frozen lifetimes of a callee
     context moves only lifetimes outside the caller's live ones. -/
@@ -142,7 +205,7 @@ theorem SourceResult.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : 
     {Ξ₁ : BC.LftCtx}
     (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransportOn Γ.live Ω.outFrames Ω'.outFrames)
-    (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => Γ.live) Φ Ξs Ω Ξ₁ Ω') :
+    (hk : OutcomeCarry D Δ Γ.live Γ₀ Φ Ξs Ω Ξ₁ Ω') :
     SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
   obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
   exact ⟨ρ, hρ, ho, hn, hframe.prependOn hf hk⟩
@@ -154,7 +217,7 @@ theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC
     {Ξ₁ : BC.LftCtx}
     (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => Γ.live) Φ Ξs Ω Ξ₁ Ω') :
+    (hk : OutcomeCarry D Δ Γ.live Γ₀ Φ Ξs Ω Ξ₁ Ω') :
     SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
   obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
   exact ⟨ρ, hρ, ho, hn, hframe.prepend hf hk⟩
@@ -163,8 +226,7 @@ theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC
 theorem OutcomeFrame.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame D Δ L Γ₀ Φ Ξ₁ Ω' out) (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.KillCarry D Δ (fun _ => L) Φ Ξs Ω Ξ Ω'') :
+    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → OutcomeCarry D Δ L Γ₀ Φ Ξs Ω Ξ Ω'') :
     OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
@@ -177,8 +239,7 @@ theorem SourceResult.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs Ξ�
     {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.KillCarry D Δ (fun _ => Γ.live) Φ Ξs Ω Ξ Ω'') :
+    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → OutcomeCarry D Δ Γ.live Γ₀ Φ Ξs Ω Ξ Ω'') :
     SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
   obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
   exact ⟨ρ, hρ, ho, hn, hframe.prepend' hf hk⟩
@@ -325,7 +386,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
       cases hstate
       exact ⟨hs, hw, hp⟩
   exact ⟨ρ, hρ, ⟨hi, ν, hν, ho⟩, ⟨ν, hν, ha, ho⟩, (FrameTransport.refl _).toOn _, hv,
-    fun _ => Env.KillCarry.refl _ Ω⟩
+    OutcomeCarry.refl _ Ω⟩
 
 theorem prepareCheckingMap_prepared {F K : Finset SymbolicId} (h : Disjoint K F) :
     PreparedCheckingMap F K (prepareCheckingMap F K) := by

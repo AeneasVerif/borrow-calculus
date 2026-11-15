@@ -1307,7 +1307,7 @@ theorem Env.PostWalkStep.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.PostWalkStepC D Δ Γ Tr Ω Ω' (fun _ _ _ => True) ∨ Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepA D Δ Γ Tr Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK,
-    hrw, hcr, hleaf, hspine, -, hwK, rfl⟩ := h
+    hrw, hcr, hleaf, hspine, -, hwK, rfl⟩ := h.1
   cases hrw with
   | leafBot hk _ _ _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
       refine .inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,

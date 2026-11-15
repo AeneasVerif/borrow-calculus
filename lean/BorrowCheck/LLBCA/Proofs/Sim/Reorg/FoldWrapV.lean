@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLeafStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldRewrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.WalkMeasure
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.WrapVShared
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
 
 /-!
 # WRAP-V-F: the virtual-mutable-loan wrap inside a fold's field (#15)
@@ -162,44 +163,6 @@ theorem Env.FoldWrapVStepM.p3D {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : TyVa
   exact hP3.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
     (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc])
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `Env.FoldWrapVStepM.of_killTyped` when a
-    mutable borrow crossed by the structural path `P` of the field is related to the declared
-    field type only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`): the node
-    judgement at `P` is then not available, and the new field's re-check must keep the Dead-Right
-    step (forgettability of the source borrow with `N` wrapped as a virtual loan). Verdict:
-    UNKNOWN. -/
-theorem Env.FoldWrapVStepM.of_killTyped_deadRight_residue {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
-    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
-    {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
-    {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {N : Value} {ρ : Lifetime}
-    {τ_N : BC.Ty}
-    (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
-    (hQ : root.FoldedSpineAlong Q)
-    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
-    (hP : vs[k].StructAlong P) (hrN : Read vs[k] P N)
-    (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
-    (hτ : ∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
-          (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N))
-    (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω)
-      (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
-        (PathElems.toBCS P)) true N.toBC)
-    (hkf : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (BC.Ty.alphaS (Env.hctx Γ Ω)
-        (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS P))
-      N.toBC (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N) →
-      BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) (BC.Ty.alphaS (Env.hctx Γ Ω)
-        (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS P)) N.toBC τ_N)
-    (hmb : Mb N)
-    (hdr : ∃ T_d, D.HasTypeDecl T T_d ∧
-      ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) :
-    ∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out) := by
-  sorry
-
 /-- **WRAP-V-F exists** at a node `N` of a folded field, reached along a structural path `P`,
     whose field type is `mut_loan ρ τ_N` at `P` with `ρ` live and whose BC view is a forgettable
     structural head (`reports/bc3-inv-form.md` §2.3; crate F1). The field typing inverts along
@@ -209,7 +172,13 @@ theorem Env.FoldWrapVStepM.of_killTyped_deadRight_residue {Mb : Value → Prop} 
     to `N`'s LLBCα index (`Value.alphaS_retarget`; at `inside = true` the index is inert); the new
     field re-checks by the structural replacement with the reflexive leaf
     `toBC VML(ρ, ρ, N, τ_N, []) = mut_loan ρ τ_N`. Round 43: for any side condition `Mb` met by
-    `N`, the killed typing obtained from the inverted node judgement by `hkf`. -/
+    `N`, the killed typing obtained from the inverted node judgement by `hkf`. Round m3 (#23 of
+    `reports/bc3-inv-deadright.md`): when a mutable borrow crossed by `P` is related to the field
+    type only by Subtype-MutableBorrow-Dead-Right, WRAP-V-F's re-check cannot keep the crossing
+    forgettable (the wrapped node's image `mut_loan ρ τ_N` is unrelated to the crossing's promise:
+    FALSE in general, as #16 of `reports/bc3-inv-deadright.md`); that case is routed to
+    DEAD-RIGHT-F instead (`Env.FoldDeadRightStep.of_deadRightAlong`: the crossing becomes a dead
+    borrow). -/
 theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
@@ -235,7 +204,8 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
       BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) (BC.Ty.alphaS (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS P)) N.toBC τ_N)
     (hmb : Mb N) :
-    ∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out) := by
+    (∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out)) ∨
+      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -261,8 +231,7 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
   rotate_left
   · rw [hQe] at hτk
     exact absurd (hτk.prefix_structHead hst₁) hn
-  · exact Env.FoldWrapVStepM.of_killTyped_deadRight_residue hwf hhw hcur hget hQ hrK hk hP hrN hρ
-      hτ hfN hkf hmb ⟨T_d, hT, hk', hdr⟩
+  · exact .inr (Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ hrK hk hP hT hk' hdr)
   cases hstu.det hτk
   -- the killed typing, at `N`'s LLBCα index
   have hkillBC : BC.Subtype D Δ.toBC (Γh.killOpt (some ρ))
@@ -320,9 +289,9 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
         (Value.virtualMutLoan ρ ρ N τ_N []).toBC (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N) :=
       .refl (by simp [Value.toBC, latestFuture])
     exact (hrepc _ _ hrep hleaf').toSubtype
-  exact ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N, hcur,
-    hget, hQ, hrK, hwK, hwfK, Value.StructAlong.loanSpine P hP, hrN, hwP, hnwf, hρ, hkill, hforg,
-    hτNwf, hτNal, hre, hmb, rfl⟩
+  exact .inl ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N,
+    hcur, hget, hQ, hrK, hwK, hwfK, Value.StructAlong.loanSpine P hP, hrN, hwP, hnwf, hρ, hkill,
+    hforg, hτNwf, hτNal, hre, hmb, rfl⟩
 
 /-- The node judgement of a forgettable structural head typed at `mut_loan ρ τ_N` inverts to
     the killed typing (RightForget, or MutableLoan-Right and kill-monotonicity). -/
@@ -358,7 +327,8 @@ theorem Env.FoldWrapVStep.of_rightForget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hmb : ∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w : Value), Read N R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         PathElem.bot ∉ R ∧ N.NoVmlAlong R) :
-    ∃ out, Env.FoldWrapVStep D Δ Γ Ω (Ω.update i out) :=
+    (∃ out, Env.FoldWrapVStep D Δ Γ Ω (Ω.update i out)) ∨
+      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN
     (BC.SubtypeTF.killed_of_structHead_fwv hNs) hmb
 
@@ -382,7 +352,8 @@ theorem Env.FoldWrapVStep₀.of_rightForget₀ {D : BC.DeclCtx} {Δ : TyVarCtx} 
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P)) true N.toBC) :
-    ∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out) :=
+    (∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out)) ∨
+      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN
     (BC.SubtypeTF.killed_of_structHead_fwv hNs) trivial
 
@@ -411,7 +382,8 @@ theorem Env.FoldWrapVStep₀.of_resLoanRightForget {D : BC.DeclCtx} {Δ : TyVarC
         (PathElems.toBCS P)) true N.toBC)
     (hkill : BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) (BC.Ty.alphaS (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS P)) N.toBC τ_N) :
-    ∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out) :=
+    (∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out)) ∨
+      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN (fun _ => hkill)
     trivial
 

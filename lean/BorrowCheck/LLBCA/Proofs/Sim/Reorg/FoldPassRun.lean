@@ -132,9 +132,10 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
         ∃ x₁ root₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁) ∧
           Read root₁ π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧ root₁.PinAlong π_b.projs ∧
           ¬ Ω₁.VisiblePath π_b ∧ Ω₁.PinnablePath α₀ π_b ∧
-          root₁.NormReadyAlong D Δ (Env.hctx (hideBase Γ γs) Ω₁)
+          (root₁.NormReadyAlong D Δ (Env.hctx (hideBase Γ γs) Ω₁)
             (fun a => Ω₁.curFrame.bindings.length ≤ π_b.pos → a ∈ (hideBase Γ γs).frozen ∨
-              a ∈ Ω₁.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
+              a ∈ Ω₁.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∨
+            ∃ Ω₂, Env.FoldDeadRightStep D Δ (hideBase Γ γs) Ω₁ Ω₂) := by
   intro Α f τ rest hch
   induction hch with
   | @leaf Α f τ Q β τ'_p τ'_c hQ hst =>
@@ -153,9 +154,19 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
         simp only at hP
         subst hP
         exact h
-      · refine Value.normReadyAlong_of_normOK hwf.declsWf
+      · refine (Value.normReadyAlong_of_normOK hwf.declsWf
           (hwf.bindingsWf _ (List.mem_of_getElem? hget)) hpa hrr hP hK hf hQ hΑ
-          fun T_d' hT' hk' => ?_
+          fun T_d' hT' hk' => ?_).imp id fun ⟨hQd, T_d', hT', hk', hdr⟩ => ?_
+        rotate_left
+        · obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+          have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+          have hpa₀ := hpa
+          rw [hP] at hpa₀
+          rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)] at hdr
+          obtain ⟨o, hdrs⟩ := Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget
+            (Value.PinAlong.foldedSpine P (Value.PinAlong.prefix_of_append P hpa₀)) hK hkv hQd hT'
+            hk' hdr
+          exact ⟨_, hdrs⟩
         cases hT'.unique hT
         refine ⟨β, τ'_p, τ'_c, hst, fun y hy => ?_⟩
         subst hy
@@ -198,8 +209,20 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
         exact h
       · have hwr := hwf₂.bindingsWf _ (List.mem_of_getElem? hget₂)
         rw [hΘ₂] at hwr ⊢
-        refine Value.normReadyAlong_of_normOK hwf₂.declsWf hwr hpa₂ hrr₂ hP₁ hrK₂ hf₁ hQ hΑ₂
-          fun T_d' hT' hk' => ?_
+        refine (Value.normReadyAlong_of_normOK hwf₂.declsWf hwr hpa₂ hrr₂ hP₁ hrK₂ hf₁ hQ hΑ₂
+          fun T_d' hT' hk' => ?_).imp id fun ⟨hQd, T_d', hT', hk', hdr⟩ => ?_
+        rotate_left
+        · obtain ⟨hkv₁, rfl⟩ := List.getElem?_eq_some_iff.mp hf₁
+          have hhw₂ : Env.HiddenWf (hideBase Γ γs) Ω₂ := by
+            have hc : Env.consAnonList [] Ω₂ = Ω₂ := by simp [Env.consAnonList]
+            exact hc ▸ hstep.2.1.hiddenWf
+          have hpa₂' := hpa₂
+          rw [hP₁] at hpa₂'
+          rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl), ← hΘ₂] at hdr
+          obtain ⟨o, hdrs⟩ := Env.FoldDeadRightStep.of_deadRightAlong hwf₂ hhw₂ hcur₂ hget₂
+            (Value.PinAlong.foldedSpine _ (Value.PinAlong.prefix_of_append _ hpa₂')) hrK₂ hkv₁ hQd
+            hT' hk' hdr
+          exact ⟨_, hdrs⟩
         obtain ⟨β, τ'_p, τ'_c, hsa⟩ := hst T_d' hT' hk'
         refine ⟨β, τ'_p, τ'_c, hsa, fun y hy => ?_⟩
         subst hy
@@ -271,6 +294,61 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
       refine ⟨Ω₂, hstep₁.trans hstep₂, ?_, ?_, hrest⟩
       · rw [hrl₂, hrelax.rlTrueCount_eq]
       · rw [hmb₂, hrelax.openMbCount_eq]
+  | @stepRTMid Α f τ R Q R' T₁ n₁ αs₁ αs₁' θ₁ τs₁ τs₁' vs₁ ηs₁ φ₁ k₁ f₁ hR hK₁ hf₁ hst' hnos _
+      ih =>
+      intro Ω x root P T n αs θ τs vs ηs φ k T_d hinv hdvp hAh hAr hnp hΘ hcur hget hrr hpa hpin
+        hP hK hf hT hk hτ hαA hΑ hτok
+      subst hΘ hτ hαA
+      obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+      have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+      have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
+      have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+      have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
+      obtain ⟨Ω₂, out, hstep, hrl, hmb, hΘ₂, hcur₂, hget₂, hrr₂, hpa₂, hpin₂, hrK₂, hΑ₂⟩ :=
+        fold_pass_retype_level (A := A) hinv hdvp hcur hget hrr hpa hpin hP hK hkv hR hK₁ hT hk
+          hst' hnos hτok hΑ
+      have hhid₂ := hstep.2.2.2.2.1
+      have hanc₂ := hstep.2.2.2.2.2.1
+      have hAh₂ : ∀ a, A a → a ∈ γs ∨ a ∈ Ω₂.hidden := by
+        rw [hhid₂]
+        exact hAh
+      have hAr₂ : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+          (fun x y => (x, y) ∈ Ω₂.anchors ∧ (x ∈ Ω₂.hidden ∨ x ∈ γs)) γ a := by
+        simp only [hhid₂, hanc₂]
+        exact hAr
+      have hnp₂ : ¬ Ω₂.ProtAfterHide Γ γs α₀ := by
+        rw [Env.protAfterHide_congr hhid₂ (fun q => by rw [hanc₂])]
+        exact hnp
+      have hP₁ : π_b.projs = (P ++ .field k :: R) ++ .field k₁ :: Q := by simp [hP]
+      have hwf₂ : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω₂ := by
+        have hc : Env.consAnonList [] Ω₂ = Ω₂ := by simp [Env.consAnonList]
+        exact hc ▸ hstep.2.1.core.wellFormedAndLive
+      have hpa₂' := hpa₂
+      rw [hP₁] at hpa₂'
+      have hwfK₂ := Value.WellFormed.read_at_spine hrK₂
+        (hwf₂.bindingsWf _ (List.mem_of_getElem? hget₂))
+        (Value.PinAlong.foldedSpine _ (Value.PinAlong.prefix_of_append _ hpa₂'))
+      obtain ⟨T_d₁, hT₁, -, -, -, -, -, -, hlen₁, -, -, -, -⟩ := id hwfK₂
+      simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some] at hlen₁
+      have hk₁ : k₁ < (T_d₁.fieldTypesExists n₁ αs₁' τs₁' (ηs₁.map some)).length :=
+        hlen₁ ▸ (List.getElem?_eq_some_iff.mp hf₁).1
+      have hrK : Read root (P ++ .field k :: R)
+          (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) :=
+        hK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkv) rfl hK₁)
+      have hfoldsK : (ηs₁, none) ∈ Ω.folds :=
+        EnvRead.mem_folds (π := ⟨π_b.pos, P ++ .field k :: R⟩) (.base hl hrK)
+      have haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀) :=
+        hwf.toWellFormed.view_le_init (.base hl hrr)
+      have hupper : ∀ y ∈ (Value.adt T₁ n₁ false (some (αs₁', θ₁)) τs₁' vs₁ ηs₁ none φ₁).toBC.lifetimes,
+          ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) :=
+        fun y hy => hτok y (hst'.lifetimes_subset hy)
+      have hτok₁ := Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfoldsK hupper
+        hk₁
+      obtain ⟨Ω₃, hstep₃, hrl₃, hmb₃, hrest⟩ := ih T_d₁ hT₁ hk₁
+        (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ out (P ++ .field k :: R)) hstep.2.1
+        hstep.2.2.2.1 hAh₂ hAr₂ hnp₂ hΘ₂ hcur₂ hget₂ hrr₂ hpa₂ hpin₂ hP₁ hrK₂ hf₁ hT₁ hk₁ rfl
+        rfl hΑ₂ hτok₁
+      exact ⟨Ω₃, hstep.trans hstep₃, by rw [hrl₃, hrl], by rw [hmb₃, hmb], hrest⟩
 
 /-- **The residual steps of the pass** (`reports/bc3-hcs-design-v17.md` §3.0–§3.2, R6.2–R6.3), at
     a live borrow: WRAP at a `⊥` region; LOWER/NORM elsewhere, leaving the same borrow dead. The
@@ -420,16 +498,39 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
         (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ root Q₀) := by
       rw [← hαr]
       exact Value.alphaAt_normIdxOK_visible hlive Q₀ hvQ₀' hroot BC.NormIdxOK.empty
-    refine absurd (Value.normReadyAlong_of_normOK hwf.declsWf (hwf.bindingsWf _ hmemΩ) hpa hrr hP
-      hK hf hsQ hΑ fun T_d hT hk' => ?_) hready
-    obtain ⟨β, τ'_p, τ'_c, hst⟩ := hτQ T_d hT hk'
-    refine ⟨β, τ'_p, τ'_c, hst, fun y hy => ?_⟩
-    subst hy
-    refine Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfolds
-      (fun y hy => hlive y (hKlf y hy)) hk' y ?_
-    refine BC.Ty.StructAt.lifetimes_subset hst ?_
-    simp only [BC.Ty.lifetimes]
-    exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)
+    have hregF : ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+            BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q)
+              (.mutBorrow β τ'_p τ'_c) ∧
+            ∀ x, β = some x → ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some x) := by
+      intro T_d hT hk'
+      obtain ⟨β, τ'_p, τ'_c, hst⟩ := hτQ T_d hT hk'
+      refine ⟨β, τ'_p, τ'_c, hst, fun y hy => ?_⟩
+      subst hy
+      refine Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfolds
+        (fun y hy => hlive y (hKlf y hy)) hk' y ?_
+      refine BC.Ty.StructAt.lifetimes_subset hst ?_
+      simp only [BC.Ty.lifetimes]
+      exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)
+    rcases Value.normReadyAlong_of_normOK (H := fun a => Ω.curFrame.bindings.length ≤ π_b.pos →
+        a ∈ (hideBase Γ γs).frozen ∨ a ∈ Ω.hidden) hwf.declsWf (hwf.bindingsWf _ hmemΩ) hpa hrr hP
+        hK hf hsQ hΑ hregF with hnr | ⟨hQd, T_d, hT, hk', hdr⟩
+    · exact absurd hnr hready
+    · obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+      rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)] at hdr
+      obtain ⟨o, hdrs, nv, hwr⟩ := Env.FoldDeadRightAt.of_deadRightAlong hwf hhw hget
+        (Value.PinAlong.foldedSpine Q₀ (Value.PinAlong.prefix_of_append Q₀ hpa₀)) hK hkv hQd hT
+        hk' hdr
+      by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
+      · obtain ⟨hstep, hlt, hrl⟩ := fold_pass_deadRightF hinv hdvp (hdrs.toStep hcur)
+        exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
+      · have hown : Env.FoldPassOwnStep A Ω (Ω.update π_b.pos o) :=
+          ⟨π_b.pos, x, root, ℓ, α₀, some a, τ_p_0, τ_p, w, Q₀, .field k :: Q, nv, o,
+            Nat.le_of_not_lt hcur, hA, hget, hP ▸ hrr, hwr, rfl⟩
+        obtain ⟨hstep, hlt, hrl⟩ :=
+          fold_pass_deadRightF_outer hinv hdvp (Nat.le_of_not_lt hcur) hown hdrs
+        exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
   /- #15 (d1)/(c), congruent case (round 16): as cases (a)/(b), the path from the field crossing
      fake mutable loans, shared loans and if-then-else nodes (`Value.SLPathFP`), the field type
      followed through loan types, the field typing decomposing by congruences
@@ -440,14 +541,14 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
         π_b.projs = Q₀ ++ .field k :: Q ∧
         Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧ vs[k]? = some f ∧
         f.SLPathFP Q Q' ∧ root.VisibleAlong Q₀ ∧
-        ∀ T_d, D.HasTypeDecl T T_d →
+        (∀ T_d, D.HasTypeDecl T T_d →
           ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
             (∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
               BC.Ty.LoanAtFP (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
                 (.mutBorrow β τ'_p τ'_c)) ∧
             ¬ BC.LoanOneSidedFP D Δ.toBC ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ)
               (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ root Q₀) f.toBC
-              (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q')
   · obtain ⟨Q₀, Q, k, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, f, Q', hP, hK, hf, hsQ, hvQ₀, hτQ⟩ := hstrL
     obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα
     have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
@@ -500,22 +601,60 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
           ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) := fun T_d hT hk' y hy =>
       Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfolds
         (fun y hy => hlive y (hKlf y hy)) hk' y hy
-    refine absurd (Value.normReadyAlong_of_normOK_loan hwf.declsWf (hwf.bindingsWf _ hmemΩ) hpa hrr
-      hP hK hf hsQ hΑ fun T_d hT hk' => ?_) hready
-    obtain ⟨⟨β, τ'_p, τ'_c, hst⟩, hcg⟩ := hτQ T_d hT hk'
-    refine ⟨⟨β, τ'_p, τ'_c, hst, fun y hy => ?_⟩, fun P₁ P₂ β' t₂ _ hr₁ => ?_, hcg⟩
-    · subst hy
-      refine hnb T_d hT hk' y (BC.Ty.LoanAtFP.lifetimes_subset hst ?_)
-      simp only [BC.Ty.lifetimes]
-      exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)
-    · cases β' with
-      | none =>
-          rintro ⟨γ, hγ, -, hγn⟩
-          exact (BC.LftDead.leDead (.emptyDead rfl) hγn).not_live hγ
-      | some y =>
-          refine hnb T_d hT hk' y (BC.Ty.LoanAtFP.lifetimes_subset hr₁ ?_)
-          simp only [BC.Ty.lifetimes]
-          exact Finset.mem_union_left _ BC.mem_freeLifetimes_some
+    have hregL : ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          (∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+            BC.Ty.LoanAtFP (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
+              (.mutBorrow β τ'_p τ'_c) ∧
+            ∀ x, β = some x → ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some x)) ∧
+          (∀ (P₁ P₂ : BC.PathElems) (β : Option Lifetime) (t₂ : BC.Ty),
+            Q' = P₁ ++ .loan :: P₂ →
+            BC.Ty.LoanAtFP (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ (.shrLoan β t₂) →
+            ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a β) ∧
+          ¬ BC.LoanOneSidedFP D Δ.toBC ((Env.hctx (hideBase Γ γs) Ω).killOpt none)
+            (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ root Q₀) f.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' := by
+      intro T_d hT hk'
+      obtain ⟨⟨β, τ'_p, τ'_c, hst⟩, hcg⟩ := hτQ T_d hT hk'
+      refine ⟨⟨β, τ'_p, τ'_c, hst, fun y hy => ?_⟩, fun P₁ P₂ β' t₂ _ hr₁ => ?_, hcg⟩
+      · subst hy
+        refine hnb T_d hT hk' y (BC.Ty.LoanAtFP.lifetimes_subset hst ?_)
+        simp only [BC.Ty.lifetimes]
+        exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)
+      · cases β' with
+        | none =>
+            rintro ⟨γ, hγ, -, hγn⟩
+            exact (BC.LftDead.leDead (.emptyDead rfl) hγn).not_live hγ
+        | some y =>
+            refine hnb T_d hT hk' y (BC.Ty.LoanAtFP.lifetimes_subset hr₁ ?_)
+            simp only [BC.Ty.lifetimes]
+            exact Finset.mem_union_left _ BC.mem_freeLifetimes_some
+    rcases Value.normReadyAlong_of_normOK_loan (H := fun a => Ω.curFrame.bindings.length ≤ π_b.pos →
+        a ∈ (hideBase Γ γs).frozen ∨ a ∈ Ω.hidden) hwf.declsWf (hwf.bindingsWf _ hmemΩ) hpa hrr
+        hP hK hf hsQ hΑ hregL with hnr | ⟨T_d, hT, hk', hdr⟩
+    · exact absurd hnr hready
+    · obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+      rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)] at hdr
+      have hrM : Read vs[k] Q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+        rw [hP] at hrr
+        obtain ⟨m, hm, hmr⟩ := hrr.split
+        cases Read.det hm hK
+        obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hmr
+        simp only [Value.childAt, List.getElem?_eq_getElem hkv, Option.some.injEq] at hc
+        subst hc
+        exact hcr
+      obtain ⟨o, hdrs, nv, hwr⟩ := Env.FoldDeadRightAt.of_loanLeaf hwf hhw hget
+        (Value.PinAlong.foldedSpine Q₀ (Value.PinAlong.prefix_of_append Q₀ hpa₀)) hK hkv hsQ hrM
+        hT hk' hdr
+      by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
+      · obtain ⟨hstep, hlt, hrl⟩ := fold_pass_deadRightF hinv hdvp (hdrs.toStep hcur)
+        exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
+      · have hown : Env.FoldPassOwnStep A Ω (Ω.update π_b.pos o) :=
+          ⟨π_b.pos, x, root, ℓ, α₀, some a, τ_p_0, τ_p, w, Q₀, .field k :: Q, nv, o,
+            Nat.le_of_not_lt hcur, hA, hget, hP ▸ hrr, hwr, rfl⟩
+        obtain ⟨hstep, hlt, hrl⟩ :=
+          fold_pass_deadRightF_outer hinv hdvp (Nat.le_of_not_lt hcur) hown hdrs
+        exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
   /- #15 one-sided / misaligned loan nodes with `M`'s full form (round 17, Part 3): as `hstrL`,
      without asking the field typing to decompose along the path. The re-check is the full NORM
      crossing (`Value.normReadyAlong_of_fullForm`, `BC.SubtypeTF.normPath`), which needs `M`'s
@@ -653,8 +792,18 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
   /- #15 (b′), current frame, structural: P-RELAX then NORM (the `hrn` branch),
      `fold_pass_invisibleFold_relax`. -/
   by_cases hinvis : Env.FoldPassInvisibleFold D Ω π x root π_b
-  · exact absurd (fold_pass_invisibleFold_relax hh hinv hAh hAr hval hget hrr hpa hA hnp hnv hpin hα
-      hinvis) hrn
+  · rcases fold_pass_invisibleFold_relax hh hinv hAh hAr hval hget hrr hpa hA hnp hnv hpin hα
+        hinvis with
+      ⟨i, Ω₁, hcur, hrx, x₁, root₁, hget₁, hrr₁, hpa₁, hnv₁, hpin₁, hready₁ | ⟨Ω₂, hdrs⟩⟩ |
+        ⟨Ω₁, hdrs⟩
+    · exact absurd ⟨i, Ω₁, hcur, hrx, x₁, root₁, hget₁, hrr₁, hpa₁, hnv₁, hpin₁, hready₁⟩ hrn
+    · obtain ⟨hstep₁, -⟩ := fold_pass_leaf (A := A) hinv hdvp (hrx.toLeaf hD) hcur
+      obtain ⟨hstep₂, hlt, hrl₂⟩ := fold_pass_deadRightF hstep₁.2.1 hstep₁.2.2.2.1 hdrs
+      have h1 := hrx.rlTrueCount_eq
+      have h3 := hrx.openMbCount_eq
+      exact ⟨Ω₂, hstep₁.trans hstep₂, .inr ⟨by omega, .inl (by omega)⟩⟩
+    · obtain ⟨hstep, hlt, hrl⟩ := fold_pass_deadRightF hinv hdvp hdrs
+      exact ⟨Ω₁, hstep, .inr ⟨hrl, .inl hlt⟩⟩
   /- #15 (b′-deep), current frame: a chain of invisible folds below a BC-visible `K₀`, each
      reached through structural heads / fake mutable / shared loans with a congruent field typing:
      P-RELAX outermost first, then NORM (`fold_pass_chain`). -/
@@ -704,16 +853,22 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
     obtain ⟨Ω₁, hstep₁, hrl, hmb, x₁, root₁, hget₁, hrr₁, hpa₁, hnv₁, hpin₁, hready₁⟩ :=
       fold_pass_chain hh hA (hch T_d₀ hT₀ hk₀') hinv hdvp hAh hAr hnp rfl hcur hget hrr hpa hpin hP
         hK₀ hf₀ hT₀ hk₀' rfl rfl hΑ₀ hfield₀
-    obtain ⟨Ω_n, hstep₂, heq₂, hrn', hnv', hpin', hrk⟩ :=
-      fold_pass_norm hstep₁.2.1 hstep₁.2.2.2.1 hget₁ hrr₁ hpa₁ hA hnv₁ hpin₁ hready₁
-    have h2 := hrk.rl_eq
-    exact ⟨Ω_n, hstep₁.trans hstep₂, .inr ⟨by omega, .inr ⟨by omega, τ_p, w, hrn', hnv', hpin'⟩⟩⟩
+    rcases hready₁ with hready₁ | ⟨Ω₂, hdrs⟩
+    · obtain ⟨Ω_n, hstep₂, heq₂, hrn', hnv', hpin', hrk⟩ :=
+        fold_pass_norm hstep₁.2.1 hstep₁.2.2.2.1 hget₁ hrr₁ hpa₁ hA hnv₁ hpin₁ hready₁
+      have h2 := hrk.rl_eq
+      exact ⟨Ω_n, hstep₁.trans hstep₂, .inr ⟨by omega, .inr ⟨by omega, τ_p, w, hrn', hnv', hpin'⟩⟩⟩
+    · obtain ⟨hstep₂, hlt, hrl₂⟩ := fold_pass_deadRightF hstep₁.2.1 hstep₁.2.2.2.1 hdrs
+      exact ⟨Ω₂, hstep₁.trans hstep₂, .inr ⟨by omega, .inl (by omega)⟩⟩
   /- WRAP-V-F (round 29, `reports/bc3-inv-form.md` §2.3, `reports/bc3-atk-form.md` §3): the
      pass's borrow lies, in the current frame, below a node `N` of a folded field reached along a
      structural path, whose field type is `mut_loan ρ τ_N` there with `ρ` live and whose BC view is
      a forgettable structural head (a RightForget at `ρ` gives the forgettability:
      `BC.SubtypeTF.structHead_mutLoan_inv_wvs`): `N` is wrapped below a virtual mutable loan
-     (`Env.FoldWrapVStep.of_rightForget`, `fold_pass_wrapV`), lowering `openMbCount`. -/
+     (`Env.FoldWrapVStep.of_rightForget`, `fold_pass_wrapV`), lowering `openMbCount`. Round m3: if
+     a mutable borrow crossed by the path to `N` is related to the field type only by
+     Subtype-MutableBorrow-Dead-Right, that borrow becomes a dead borrow instead (DEAD-RIGHT-F,
+     `fold_pass_deadRightF`), also lowering `openMbCount`. -/
   by_cases hwv : ∃ (Q₀ P R : PathElems) (k : Nat) (T : String) (n : Nat)
         (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
         (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (f N : Value) (ρ : Lifetime)
@@ -753,10 +908,12 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
     have hpa' : root.PinAlong ((Q₀ ++ .field k :: P) ++ R) := by simpa [hP] using hpa
     have hbR : PathElem.bot ∉ R := fun hb => hpa'.bot_not_mem (List.mem_append_right _ hb)
     have hvR : N.NoVmlAlong R := hpa'.noVml.drop hrNr
-    obtain ⟨out, hst⟩ := Env.FoldWrapVStep.of_rightForget hwf hhw hcur hget hQ hK hk hsP hrN hNs
-      hρ hτ hfN ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR, hvR⟩
-    obtain ⟨hstep, hlt, hrl⟩ := fold_pass_wrapV hinv hdvp hst
-    exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
+    rcases Env.FoldWrapVStep.of_rightForget hwf hhw hcur hget hQ hK hk hsP hrN hNs
+      hρ hτ hfN ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR, hvR⟩ with ⟨out, hst⟩ | ⟨out, hst⟩
+    · obtain ⟨hstep, hlt, hrl⟩ := fold_pass_wrapV hinv hdvp hst
+      exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
+    · obtain ⟨hstep, hlt, hrl⟩ := fold_pass_deadRightF hinv hdvp hst
+      exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
   /- WRAP-V-F through loan layers of the field type, self-typed (round 32; the fold-pass twin of
      the End walk's `Env.exitLiveWalk_arlNonStruct_loanVIn`): the pass's borrow lies, in the
      current frame, at a structural path `R` of a folded field, and the descent of the field typing
@@ -1096,7 +1253,11 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
      existentials, in the current frame, reaches `M`'s image, a mutable-borrow type (or the
      reserved-borrow type above it) of dead region; the hiding Fold's `hend` gives `M`'s full form
      (`Env.foldFull_of_tie_endable_fwv`; claim 8: `Env.lftDead_hideBase_of_hctx_fwv`), so the
-     `hfullB` NORM applies (its index and spine conditions given). -/
+     `hfullB` NORM applies (its index and spine conditions given). Round m4 (w4): unless `M` may be
+     related to its image only by Subtype-MutableBorrow-Dead-Right (`M`'s image forgettable and
+     compatible with it, the second outcome of `Env.foldFull_of_tie_endable_fwv`, where the full
+     form is FALSE in reachable states, CEX-N): that case falls through to the residual (DR-tie,
+     UNKNOWN: DEAD-RIGHT-F of `M` along the `Value.SLPathFP` tie, not mechanized). -/
   by_cases hdimg : ∃ (Q₀ Q : PathElems) (k : Nat) (T : String) (n : Nat)
         (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
         (φ : Bool) (f : Value) (Q' : BC.PathElems) (T_d : BC.TypeDecl) (F img : BC.Ty)
@@ -1113,14 +1274,17 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
           (.mutBorrow (some a) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c) ∧
         (∀ γ ∈ BC.LftSet.filterLe (Env.hctx (hideBase Γ γs) Ω) (some a) Α',
           BC.LftDead (Env.hctx (hideBase Γ γs) Ω) γ) ∧
-        BC.LftDead (Env.hctx (hideBase Γ γs) Ω) b
+        BC.LftDead (Env.hctx (hideBase Γ γs) Ω) b ∧
+        ¬ (BC.Forgettable D Δ.toBC (Env.hctx (hideBase Γ γs) Ω) Α' false
+            (.mutBorrow (some a) τ_p w.toBC) ∧
+          BC.Compat D (.mutBorrow (some a) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c))
   · obtain ⟨Q₀, Q, k, T, n, αs, θ₀, τs, vs, φ, f, Q', T_d, F, img, Pτ, b, τ'_p, τ'_c, a, Α', hP,
-      hcur, hK, hf, hsQ, hvQ₀, ha, hok, hT, hF, hp, himg, hsub, hfilt, hb⟩ := hdimg
+      hcur, hK, hf, hsQ, hvQ₀, ha, hok, hT, hF, hp, himg, hsub, hfilt, hb, hndr⟩ := hdimg
     have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
     have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
     have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
-    have hfull := Env.foldFull_of_tie_endable_fwv hh hwf hhw hend hget hcur hvQ₀ hK hT hF hp himg
-      hsub hfilt hb
+    have hfull := (Env.foldFull_of_tie_endable_fwv hh hwf hhw hend hget hcur hvQ₀ hK hT hF hp
+      himg hsub hfilt hb).resolve_right hndr
     refine absurd ⟨Q₀, Q, k, T, n, αs, θ₀, τs, vs, [], none, φ, f, Q', hP, hK, hf, hsQ, hvQ₀,
       hfull, fun a' ha' => ?_⟩ hfullB
     obtain rfl : a' = a := Option.some.inj (ha'.symm.trans ha)
@@ -1207,9 +1371,10 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
      crate I2): closed at the **last** fold of the chain by P-RETYPE (round 17, Part 4:
      `Env.FoldChainFP.stepRT`, `fold_pass_retype_level`: the visible shared loans on `R` raised to
      their targets' lifetimes, so `K`'s index covers BC's, then the round-trip P-RELAX, then
-     NORM). Left: a round-trip fold at an **intermediate** level, UNKNOWN (TRUE-argued: the same
-     steps apply, but `Env.FoldChainFP.step` records the next level's index as the unraised
-     `Value.alphaAt`, so the chain's induction needs restating over the raised index); (b′-loan-rl) reserved loans with a
+     NORM), and at an **intermediate** level by P-RETYPE then the rest of the chain (round m6,
+     `Env.FoldChainFP.stepRTMid`, the rest asked at every index since the raised one is known only
+     after the raise). Left: an intermediate round-trip fold whose rest of the chain holds only at
+     some indices (not at the raised one), UNKNOWN; (b′-loan-rl) reserved loans with a
      current, if-then-else or activated nodes on `R`: as (d2)/(d3). The field type of `K₀`
      leaving the structural/loan heads above `K` falls under (c);
      (3 i) the binding the Fold writes (W-ACC) is closed above since round 14
@@ -1234,7 +1399,18 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
      ARL contents, or ARB / ARL innermost: UNKNOWN (shared with #12's ARB branch). Round 32
      (`reports/bc3-inv-fold15.md` §2.8): the one-sided loan-node slices (c), (b′-loan-1s) and
      (d1 one-sided) reduce, at the innermost fold, to the field descent's outcomes: its
-     RightForget outcome is closed (`hwvD`), (F) and (B) are left as above. -/
+     RightForget outcome is closed (`hwvD`), (F) and (B) are left as above. Round m4 (Dead-Right,
+     `reports/bc3-inv-deadright.md` #30/#31, W-DR of `reports/bc3-atk-fnorm.md`): where NORM's re-check
+     meets a mutable borrow related to the field type only by Subtype-MutableBorrow-Dead-Right, the pass
+     rewrites it into a dead borrow (DEAD-RIGHT-F): in the current frame (`hstr`, `hstrL` — below a
+     loan spine since round m5, `Env.FoldDeadRightStep.of_loanLeaf` — `hinvis`, `hdeep`, `hwv`), and
+     in an outer frame (`hstr`, `hstrL`, round m5b: `fold_pass_deadRightF_outer`, an
+     `Env.FoldPassMove.deadRight` move whose caller-frame carry is the hypothesis field
+     `Env.FoldPassCrossOn.deadRight`). Round m4 (w4), left here: (DR-tie) the `hdimg`
+     tie of a BC-visible `K` when `M` may be related to its image only by
+     Subtype-MutableBorrow-Dead-Right (`Env.foldFull_of_tie_endable_fwv`'s second outcome; the
+     full form is FALSE there in reachable states): UNKNOWN, DEAD-RIGHT-F of `M` along the
+     `Value.SLPathFP` tie (not mechanized). -/
   sorry
 
 /-- **G-18** (`reports/bc3-hcs-design-v17.md` R6.1, R27.13 §3 #14, `reports/bc3-assess-g18.md`):

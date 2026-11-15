@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCascadeFks
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitHeaderTransport
+public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
 
 /-!
 # The terminal WRAP of the live cascade (KI-d)
@@ -272,23 +273,6 @@ theorem Env.FrozenKillStepsHeld2.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       cases hx₀
   | _ => simp [Value.childAt] at hx₁
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: a structural path of a value crossing no
-    mutable borrow of the value crosses none of its BC view, so no Dead-Right-only borrow
-    (`BC.SubtypeTF.DeadRightAlong`) lies along it. Verdict: TRUE — `DeadRightAlong` gives
-    `Ty.StructAt v.toBC Q₁ (&α mut …)` with `toBCS P = Q₁ ++ deref :: Q₂`; along the structural
-    path (boxes, tuples, mutable borrows) the node of `v` at the matching prefix `P₁` has that BC
-    image (`Read.structAt_toBC`, `StructAt.det`), and a box/tuple has no mutable-borrow image, so
-    it is a mutable borrow read at `P₁` with `P = P₁ ++ deref :: P₂`, against `hncr`. Owed: the
-    prefix transport of `PathElems.toBCS` along `StructAlong`. -/
-theorem Value.StructAlong.noDeadRightAlong_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {P : PathElems} {τ : BC.Ty}
-    (hP : v.StructAlong P)
-    (hncr : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
-      ¬ Read v P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    ¬ BC.SubtypeTF.DeadRightAlong D Δ Γ Α v.toBC τ (PathElems.toBCS P) := by
-  sorry
-
 /-- **The terminal WRAP keeps everything but `frozen_kill_steps`, and removes a mutable borrow**:
     the FKS-free part of `sim_inv` in any frame (the activated arm by the wrap's walk through the
     activated content, `Env.OuterRevealedCovered.walk`; the folded arm by
@@ -383,7 +367,7 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct P hP hrc hwP) hst hcA with
         h | hdr
       · exact h
-      · exact absurd hdr (Value.StructAlong.noDeadRightAlong_residue hP hncr)
+      · exact absurd hdr (Value.StructAlong.noDeadRightAlong_drr hP hncr)
     obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_outerRt hinv hk hget hQ hrK hwK
       hwfK hP hrc hwP hrt hcwf hforg hcomp hτb hP37
     have hh : (Ω.update i out).hidden = Ω.hidden := hf.hidden

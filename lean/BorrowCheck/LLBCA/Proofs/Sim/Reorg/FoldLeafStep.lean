@@ -241,16 +241,20 @@ theorem Env.LeafStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
      kept; the residue is at the crossed positions and strictly below the rewritten node, whose
      fold data the step does not record -/
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, -, hrK, hwK,
-    -, -, -, hwP, -, -, -, -, -, -, -, -, -, -, -, -, hre, rfl⟩ := h
+    -, -, -, hwP, -, -, -, -, hnmb, -, -, -, -, -, -, -, hre, rfl⟩ := h
   have hwAll : Write root (Q ++ .field k :: P) u' out :=
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ u' (Ω.update i out) := .base hl hwAll rfl
   exact ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
     (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
       (true = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S))
     (Env.update_keptFrom_pass hget hwAll
       (fun q => true = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
       fun e S _ _ _ _ _ _ hC _ => absurd ⟨rfl, e, S, rfl⟩ hC)
-    (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre true), hto, hf.hidden, ha⟩
+    (fun hi => Env.PassRowsAt.union Env.passCrossed_split
+      (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre true).1
+      (Env.PassRowsAt.of_node hew.read_written hnmb)), hto, hf.hidden, ha⟩
 
 
 /-- **A leaf rewrite at depth of the current frame is a step of the fold's pass** keeping the

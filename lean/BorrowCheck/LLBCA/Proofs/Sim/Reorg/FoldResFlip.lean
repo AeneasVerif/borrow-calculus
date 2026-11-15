@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldRewrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.EvidenceBase
 
 /-!
@@ -190,7 +191,9 @@ theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx
     the re-check leaf `toBC RL(false, …) ≤ τQ` at the node's BC index (`hre`; for a visible
     reservation, `toBC RL(false, …) = mut_loan β (latestFuture τ_f τs_l)`,
     `Value.resLoan_flip_toBC_frf`): `Env.FoldResFlipStep.of_activationRebuild` with the structural
-    re-check `Env.foldField_rebuild_struct`. -/
+    re-check `Env.foldField_rebuild_struct`; or, when a mutable borrow crossed by `P` is related to
+    the field type only by Subtype-MutableBorrow-Dead-Right (round m3), DEAD-RIGHT-F at that
+    crossing (`Env.FoldDeadRightStep.of_deadRightAlong`). -/
 theorem Env.FoldResFlipStep.of_activation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
@@ -213,10 +216,20 @@ theorem Env.FoldResFlipStep.of_activation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hre : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P)) (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).toBC τQ) :
-    ∃ out, Env.FoldResFlipStep D Δ Γ Ω (Ω.update i out) :=
-  Env.FoldResFlipStep.of_activationRebuild hwf hhw hcur hget hQ hrK hk
+    (∃ out, Env.FoldResFlipStep D Δ Γ Ω (Ω.update i out)) ∨
+      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) := by
+  by_cases hdr : ∃ T_d, D.HasTypeDecl T T_d ∧
+      ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+          (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+  · obtain ⟨T_d, hT, hk', hdr⟩ := hdr
+    exact .inr (Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ hrK hk hP hT hk' hdr)
+  refine .inl ?_
+  exact Env.FoldResFlipStep.of_activationRebuild hwf hhw hcur hget hQ hrK hk
     (Value.StructAlong.loanSpine P hP) hrN hs hwm hcl hf
-    (Env.foldField_rebuild_struct hwf hget hQ hrK hk hP hrN hτ hre)
+    (Env.foldField_rebuild_struct hwf hget hQ hrK hk hP hrN hτ hre
+      fun T_d hT hk' h => hdr ⟨T_d, hT, hk', h⟩)
 
 /-! ### ARL-WRAP -/
 
@@ -318,9 +331,11 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
     is `τQ` (`hτ`), with Dead-Right's premises at the type's parameters and the re-check leaf
     `toBC ARL(α', τ_p', τ_c', β', X, N) = res_loan(α', τ_p', τ_c', β', X) ≤ τQ` at the node's BC
     index (`hre`): `Env.FoldArlWrapStep.of_resLoanRightRebuild` with the structural re-check
-    `Env.foldField_rebuild_struct`. -/
+    `Env.foldField_rebuild_struct`; or, at a Dead-Right crossing of `P` (round m3), DEAD-RIGHT-F
+    (`Env.FoldDeadRightStep.of_deadRightAlong`). -/
 theorem Env.FoldArlWrapStep.of_resLoanRight {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String}
+    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
     {k : Nat} {P : PathElems} {N : Value} {α' β' : Option Lifetime} {τ_p' τ_c' X τQ : BC.Ty}
@@ -343,10 +358,20 @@ theorem Env.FoldArlWrapStep.of_resLoanRight {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hre : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P)) (Value.activatedResLoan α' τ_p' τ_c' β' X N).toBC τQ) :
-    ∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out) :=
-  Env.FoldArlWrapStep.of_resLoanRightRebuild hwf hcur hget hQ hrK hk
+    (∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out)) ∨
+      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) := by
+  by_cases hdr : ∃ T_d, D.HasTypeDecl T T_d ∧
+      ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+          (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+  · obtain ⟨T_d, hT, hk', hdr⟩ := hdr
+    exact .inr (Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ hrK hk hP hT hk' hdr)
+  refine .inl ?_
+  exact Env.FoldArlWrapStep.of_resLoanRightRebuild hwf hcur hget hQ hrK hk
     (Value.StructAlong.loanSpine P hP) hrN hdead hpc hcf hwp hwc hwX hN' hval
-    (Env.foldField_rebuild_struct hwf hget hQ hrK hk hP hrN hτ hre)
+    (Env.foldField_rebuild_struct hwf hget hQ hrK hk hP hrN hτ hre
+      fun T_d hT hk' h => hdr ⟨T_d, hT, hk', h⟩)
 
 end BorrowCheck.LLBCA
 

@@ -582,43 +582,6 @@ theorem BC.SubtypeTF.mutLoan_botAt_inv_live_arlCases {D : BC.DeclCtx} {Δ : BC.T
       exact .inl ⟨.deadLe hd, hs⟩
   | _ => simp_all
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `Env.arlImage_cases` when a mutable borrow
-    of `v` crossed by `M`'s structural path is related to the future type `τ_f` only by
-    Subtype-MutableBorrow-Dead-Right (`hdr`: `τ_f` has a mutable borrow `&b mut` with `b` dead in
-    the re-check context at a strict prefix of `M`'s image path). Owed: one of the two outcomes
-    (a non-structural node above `M`'s image, or `M`'s image a dead-region borrow) — the
-    Dead-Right step relates no contents, so `M`'s image is only known to be compatible.
-    Verdict: UNKNOWN (likely needs a third outcome — a dead borrow of `τ_f` above `M`'s image —
-    threaded to the two consumers in `ExitLive.lean`). -/
-theorem Env.arlImage_cases_deadRight_residue {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
-    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
-    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
-    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
-    (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω)
-    (hdr : ∃ (Γ' : BC.LftCtx) (P₁ P₂ : BC.PathElems) (b : Option Lifetime) (τ'_p τ'_c : BC.Ty),
-      (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
-      PathElems.toBCS R = P₁ ++ .deref :: P₂ ∧ BC.Ty.StructAt τ_f P₁ (.mutBorrow b τ'_p τ'_c) ∧
-      BC.LftDead Γ' b) :
-    (∃ P₁ P₂ τ₁, PathElems.toBCS R = P₁ ++ P₂ ∧ BC.Ty.StructAt τ_f P₁ τ₁ ∧
-      ¬ τ₁.StructHead) ∨
-    ∃ (b : Option Lifetime) (τ'_p τ'_c img : BC.Ty) (Γ' : BC.LftCtx) (Α' : BC.LftSet),
-      BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧ Env.ArlMBImg img b τ'_p τ'_c ∧
-      Env.ArlTopOK τ_f ∧
-      (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
-      BC.SubtypeTF D Δ.toBC Γ' Α' (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c) ∧
-      (Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset) ∧
-      BC.LftDead Γ' b ∧
-      BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
-      ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
-        (Γ' = (Env.hctx Γ Ω).killOpt β ∧ BC.LftDead Γ' γ ∧
-          BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
-            v.toBC)) := by
-  sorry
-
 open Classical in
 /-- **The region cases below a visible activated reserved loan** (walk branch (b), any frame):
     `M = MB(ℓ, α₀, some α, τ_p_0, τ_p, w)` at a structural path `R` of the given-back value `v` of
@@ -644,13 +607,21 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) :
     (∃ P₁ P₂ τ₁, PathElems.toBCS R = P₁ ++ P₂ ∧ BC.Ty.StructAt τ_f P₁ τ₁ ∧
       ¬ τ₁.StructHead) ∨
-    ∃ (b : Option Lifetime) (τ'_p τ'_c img : BC.Ty) (Γ' : BC.LftCtx) (Α' : BC.LftSet),
+    (∃ (b : Option Lifetime) (τ'_p τ'_c img : BC.Ty) (Γ' : BC.LftCtx) (Α' : BC.LftSet),
       BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧ Env.ArlMBImg img b τ'_p τ'_c ∧
       Env.ArlTopOK τ_f ∧
       (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
       BC.SubtypeTF D Δ.toBC Γ' Α' (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c) ∧
       (Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset) ∧
       BC.LftDead Γ' b ∧
+      BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
+      ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
+        (Γ' = (Env.hctx Γ Ω).killOpt β ∧ BC.LftDead Γ' γ ∧
+          BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
+            v.toBC))) ∨
+    ∃ Γ' : BC.LftCtx, (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
+      BC.SubtypeTF.DeadRightAlong D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f
+        (PathElems.toBCS R) ∧
       BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
       ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
         (Γ' = (Env.hctx Γ Ω).killOpt β ∧ BC.LftDead Γ' γ ∧
@@ -682,12 +653,15 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
       ⟨hle, hs⟩ | ⟨hd, hs, hf⟩
     · exact ⟨_, .inl rfl, hs, .inl ⟨rfl, hle⟩⟩
     · exact ⟨_, .inr rfl, hs, .inr ⟨rfl, hd, hf⟩⟩
-  rcases BC.SubtypeTF.structAt_descend_arlCases hσR hsub with ⟨t, Α', ht, hst, hΑ'⟩ |
-      ⟨P₁, P₂, τ₁, hP, -, hτ₁, hn⟩ | ⟨P₁, P₂, b, τ'_p, τ'_c, hP, hτ₁, hd⟩
+  have hwfv : v.toBC.WellFormed D Δ.toBC := (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1
+  rcases BC.SubtypeTF.structPath_inv hσR hwfv hsub with ⟨t, ht, hst, -⟩ |
+      ⟨P₁, e, P₂, τ₁, hP, hτ₁, hn⟩ | hdr
   rotate_left
-  · exact .inl ⟨P₁, P₂, τ₁, hP, hτ₁, hn⟩
-  · exact Env.arlImage_cases_deadRight_residue hwf hhw hget hvis hrK hR hrM hα hαp
-      ⟨Γ', P₁, P₂, b, τ'_p, τ'_c, hΓ', hP, hτ₁, hd⟩
+  · exact .inl ⟨P₁, e :: P₂, τ₁, hP, hτ₁, hn⟩
+  · exact .inr (.inr ⟨Γ', hΓ', hdr, hsub, hrchk⟩)
+  have hΑ' := BC.Ty.alphaS_le_arlCases (Γ := Γ') (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC
+    (PathElems.toBCS R)
+  set Α' := BC.Ty.alphaS Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC (PathElems.toBCS R)
   by_cases hcase : t.StructHead ∨
       ∃ (a' b : Option Lifetime) (p' c' : BC.Ty), t = .resBorrow a' c' b p'
   swap
@@ -725,8 +699,8 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
       exact Env.alphaAt_visible_notHidden hhw hget hvis η hδ hηh
     · subst hz
       exact Env.alphaAt_visible_notHidden hhw hget hvis z hδ (List.mem_toFinset.mpr hzh)
-  refine .inr ⟨b, τ'_p, τ'_c, t, Γ', Α', ht, himg, hτ, hΓ',
-    by simp only [BC.LftVar.monadLift_eq_ofOpt] at hst ⊢; exact hst, hfree, ?_, hsub, hrchk⟩
+  refine .inr (.inl ⟨b, τ'_p, τ'_c, t, Γ', Α', ht, himg, hτ, hΓ',
+    by simp only [BC.LftVar.monadLift_eq_ofOpt] at hst ⊢; exact hst, hfree, ?_, hsub, hrchk⟩)
   cases b with
   | none => exact (.emptyDead rfl)
   | some b₀ =>
@@ -759,7 +733,9 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     root's BC view endable in `Γ`: `Γ^Ω ⊢ toBC w ≤ τ_p`. `endable` reaches `τ_f`
     (`Value.endable_arl_future_root`) and descends to `&b mut (τ'_p | τ'_c)` (`endable_structAt`),
     moves to `Γ^Ω` (hidden-free: `Env.activated_region_visible`), and gives `τ'_c ≤ τ'_p` at the
-    dead `b`; `HasType.full_of_endable_deadRegion` chains it with `M`'s typing at its image. -/
+    dead `b`; `HasType.full_of_endable_deadRegion` chains it with `M`'s typing at its image. Round
+    m3: or `M` is related to its image only by Subtype-MutableBorrow-Dead-Right (the WRAP-DR data,
+    `HasType.full_of_endable_deadRegion`'s second outcome). -/
 theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
@@ -773,7 +749,9 @@ theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       (.mutBorrow b τ'_p τ'_c))
     (hfree : ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset)
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) (hb : BC.LftDead (Env.hctx Γ Ω) b) :
-    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p := by
+    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨
+      (BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false (.mutBorrow (some α) τ_p w.toBC) ∧
+        BC.Compat D (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hQs : root.FoldedSpineAlong Q :=
     Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong hvis)
@@ -820,7 +798,10 @@ theorem Env.ArlMBImg.endable_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
 
 /-- **`toBC w ≤ τ'_c ≤ τ'_p ≤ τ_p` from a dead clause** (`HasType.full_of_endable_deadRegion`
     with the dead clause `τ'_c ≤ τ'_p` given directly): `M = MB(…, some α, …, τ_p, w)` typed
-    against `&b mut (τ'_p | τ'_c)` at an index whose filter below `α` is dead. -/
+    against `&b mut (τ'_p | τ'_c)` at an index whose filter below `α` is dead; or (round m4, W-DR;
+    the former use of #2 `SubtypeTF.mutBorrow_inv_deadRight`) `M` is related to `&b mut (τ'_p | τ'_c)`
+    only by Subtype-MutableBorrow-Dead-Right, and the WRAP-DR data is returned instead (the full
+    form is FALSE there in reachable states, CEX-N of `reports/bc3-atk-fnorm.md`). -/
 theorem HasType.full_of_deadClause {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {Α : BC.LftSet} {α : Lifetime} {τ_p : BC.Ty} {w : Value} {b : Option Lifetime}
     {τ'_p τ'_c : BC.Ty}
@@ -828,10 +809,26 @@ theorem HasType.full_of_deadClause {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.Lft
       (.mutBorrow b τ'_p τ'_c))
     (hfilt : ∀ γ ∈ BC.LftSet.filterLe Θ (some α) Α, BC.LftDead Θ γ)
     (hcp : BC.Subtype D Δ.toBC Θ ∅ τ'_c τ'_p) :
-    HasType D Δ Θ ∅ w τ_p := by
+    HasType D Δ Θ ∅ w τ_p ∨
+      (BC.Forgettable D Δ.toBC Θ Α false (.mutBorrow (some α) τ_p w.toBC) ∧
+        BC.Compat D (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c)) := by
   unfold HasType
-  obtain ⟨-, hc, hp⟩ := SubtypeTF.mutBorrow_inv (α := some α) (β := b) hM
-  have hc' := hc.retarget_alpha (Α' := ∅) fun γ hγ => .inl (hfilt γ hγ)
-  exact BC.Subtype.trans (BC.Subtype.trans hc' hcp) hp
+  cases hM with
+  | refl he =>
+      simp only [BC.Ty.mutBorrow.injEq] at he
+      obtain ⟨-, rfl, rfl⟩ := he
+      exact .inl hcp
+  | mutBorrow h0 h1 _ hp hc _ =>
+      simp only [BC.Ty.mutBorrow.injEq] at h0 h1
+      obtain ⟨e0, rfl, rfl⟩ := h0
+      obtain ⟨-, rfl, rfl⟩ := h1
+      have e0' := congrArg BC.LftVar.toFree? e0
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e0'
+      subst e0'
+      have hc' := (hc.retarget_alpha (Α' := ∅) fun γ hγ => .inl (hfilt γ hγ)).toSubtype
+      exact .inl (BC.Subtype.trans (BC.Subtype.trans hc' hcp) hp.toSubtype)
+  | mutBorrowDeadRight h1 _ hf _ hc =>
+      exact .inr ⟨hf, by rw [h1]; exact hc⟩
+  | _ => simp_all
 
 end BorrowCheck.LLBCA

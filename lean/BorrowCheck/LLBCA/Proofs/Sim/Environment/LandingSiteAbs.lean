@@ -210,21 +210,14 @@ theorem Step.of_tf {Γ : BC.LftCtx} {Α : BC.LftSet} {v τ : BC.Ty}
       subst h0 h1; exact .adtStructAdt rfl rfl hd hone hex hf
   | fnPtr h0 => subst h0; exact .fnPtr
 
-/-- TODO(merge-v?): a node read at a dead borrow type through a Dead-Right step
-    (`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right`, introduced upstream
-    after this proof). `Value.LandedOrSite` has a site for the ⊥ that Subtype-Bot introduces, but
-    none for a dead borrow type; the analogous site (the walk reaches a dead borrow type, which
-    absorbs the subject's loan lifetime as a ⊥ does) is owed as a new disjunct of
-    `Value.LandedOrSite`, with its consumers. Verdict: UNKNOWN as stated (the existing disjuncts
-    name a ⊥ or a loan site; at `P = []` none of them need hold). -/
+/-- A node read at a dead borrow type through a Dead-Right step
+    (`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right`) is a dead-borrow site
+    at itself (`Value.LandedOrSite`'s fifth disjunct, `Value.LandedOrSite.of_deadBorrow`). -/
 theorem _root_.BorrowCheck.LLBCA.Value.LandedOrSite.of_deadRight {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γh : BC.LftCtx} {f : Value} {τ : BC.Ty} {P : PathElems}
-    (hτ : (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty), BC.LftDead Γh α ∧
-        τ = .mutBorrow (BC.LftVar.ofOpt α) τ_p τ_c) ∨
-      (∃ (α : Option Lifetime) (τ' : BC.Ty), BC.LftDead Γh α ∧
-        τ = .shrBorrow (BC.LftVar.ofOpt α) τ')) :
-    Value.LandedOrSite D Δ Γh f τ P := by
-  sorry
+    (hτ : Value.DeadBorrowTy Γh τ) :
+    Value.LandedOrSite D Δ Γh f τ P :=
+  .of_deadBorrow hτ
 
 /-! ### Lifetimes -/
 
@@ -296,7 +289,7 @@ theorem mem_fieldTypes_lifetimes {x : Lifetime} {T : String} {T_d : BC.TypeDecl}
     {τ : BC.Ty} (hk : (T_d.fieldTypesExists n αs τs γs)[k]? = some τ) (hx : x ∈ τ.lifetimes) :
     x ∈ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes ∨ some x ∈ γs := by
   obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
-  simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem_map] at hx
+  simp only [BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem_map] at hx
   rcases BC.Ty.mem_substDecl_lifetimes _ hx with hlft | ⟨v, hv, hvmem⟩
   · obtain ⟨o, ho, hoeq⟩ := List.mem_map.mp hlft
     have hox : o = some x := by
@@ -458,9 +451,9 @@ theorem resLoanRight_right {Α : BC.LftSet} {f : Value} {α β : Option Lifetime
       P := by
   subst hsrc
   by_cases hhl : f.HoldsLiveRes
-  · exact .inr (.inr (.inr ⟨[], P, f, _, α, τ_p, τ_c, β, X, Α, rfl, .nil, read_nil, hhl, hdead,
-      hc₁, hc₂, hwp, hwc, (BC.SubtypeTF.mutLoanRight (α := β) rfl (by simp) hs).toSubtype,
-      .refl rfl⟩))
+  · exact .inr (.inr (.inr (.inl ⟨[], P, f, _, α, τ_p, τ_c, β, X, Α, rfl, .nil, read_nil, hhl,
+      hdead, hc₁, hc₂, hwp, hwc, (BC.SubtypeTF.mutLoanRight (α := β) rfl (by simp) hs).toSubtype,
+      .refl rfl⟩)))
   · exact (ih f Α (h.retype hs fun x hx => by simp [BC.Ty.lifetimes, hx])).tyResLoan hhl
 
 /-- Subtype-ReservedLoan-Right when the inner derivation ends with

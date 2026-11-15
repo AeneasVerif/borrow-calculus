@@ -532,18 +532,24 @@ theorem Env.OuterLoansLandedIn.update {Φ : Nat → Finset Lifetime} {Ω : Env} 
 theorem Env.OuterLoansLandedIn.envWrite_deadEnd {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {E : Nat → Env} {π : Path} {x : Value} (h : Env.OuterLoansLandedIn D Φ Ω E)
     (hw : EnvWrite Ω π x Ω') (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
-    (hxL : ∀ α, ¬ x.LoanAt [] α) : Env.OuterLoansLandedIn D Φ Ω' E := by
+    (hxL : ∀ α, ¬ x.LoanAt [] α)
+    (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
+    Env.OuterLoansLandedIn D Φ Ω' E := by
   cases hw with
   | @base root out hl hwr hΩ =>
       obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
       change root₀ = root at hroot
       subst hroot hΩ
       obtain ⟨u, hr⟩ := Write.read_source_tuD hwr
-      refine h.update hget fun k _ _ _ P α₀ hl' hn => ?_
-      rcases Value.HardLoanAt.write_back_deadEnd_tuD (E := E k) hwr hr hxS hxL hl' with
-        hL | ⟨hl₀, hlift⟩
-      · exact .inl hL
-      · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩
+      refine h.update hget (fun k _ _ _ P α₀ hl' hn => ?_) (fun k _ _ _ P α₀ hs hn => ?_)
+      · rcases Value.HardLoanAt.write_back_deadEnd_tuD (E := E k) hwr hr hxS hxL hl' with
+          hL | ⟨hl₀, hlift⟩
+        · exact .inl hL
+        · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩
+      · rcases Value.LandSubjectAt.write_back_deadEnd_tuD (E := E k) hwr hr hxS hxL hxs
+            (.inr hs) with hL | ⟨hl₀, hlift⟩
+        · exact .inl hL
+        · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩
 
 /-- The offset of the frames below the current one is the current frame's length, below the
     offsets at greater depths. -/
@@ -574,7 +580,14 @@ theorem Env.OuterLoansLandedIn.slotWrite {Φ : Nat → Finset Lifetime} {Ω Ω' 
       change root₀ = root at hroot
       subst hroot hΩ
       obtain ⟨n, hrn⟩ := Write.read_source_tuD hwr
-      refine h.update hget fun k hk x hbx P α₀ hl' hn => ?_
+      refine h.update hget (fun k hk x hbx P α₀ hl' hn => ?_) (fun k _ x _ P α₀ hs hn => ?_)
+      rotate_left
+      · /- The soft twin (round m7): off the slot the old root's soft subject; below it, a soft
+           subject arriving with the given-back value. -/
+        by_cases hWP : W <+: P
+        · exact .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))
+        · exact .inr ⟨P, α₀, Value.LandSubjectAt.write_tuD (.inr hs) (Write.reverse_tuD hwr hrn)
+            hWP, hn, fun hL => hL.write_tuD hwr hrn hWP⟩
       subst hbx
       by_cases hWP : W <+: P
       · obtain ⟨X, rfl⟩ := hWP
@@ -772,7 +785,14 @@ theorem Env.OuterLoansLandedIn.selfWrite {Φ : Nat → Finset Lifetime} {Ω Ω' 
       change root₀ = root at hroot
       subst hroot hΩ
       obtain ⟨n, hrn⟩ := Write.read_source_tuD hwr
-      refine h.update hget fun k _ x _ P α₀ hl' hn => ?_
+      refine h.update hget (fun k _ x _ P α₀ hl' hn => ?_) (fun k _ x _ P α₀ hs hn => ?_)
+      rotate_left
+      · /- The soft twin (round m7): off the written slot the old root's soft subject; below it,
+           a soft subject arriving with the value (`Value.SelfLandedD` reads the hard ones only). -/
+        by_cases hWP : W <+: P
+        · exact .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))
+        · exact .inr ⟨P, α₀, Value.LandSubjectAt.write_tuD (.inr hs) (Write.reverse_tuD hwr hrn)
+            hWP, hn, fun hL => hL.write_tuD hwr hrn hWP⟩
       by_cases hWP : W <+: P
       · obtain ⟨X, rfl⟩ := hWP
         left

@@ -276,7 +276,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   intro Ω hinv hpre hend hdead hod hstar
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalk Ω hinv hpre hend hdead hod hstar hadr
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -289,7 +289,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (Env.exitCascade_killCarry hch hinv.toCore hpre (fun _ => ∅) (fun _ => ∅)
       (fun _ _ ha => absurd ha (Finset.notMem_empty _))).2.2.2
   rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ |
-    ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩
+    ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩ | ⟨Ω₂, hwd⟩
   · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
       Env.exitLivePin hinv₁ hpre₁ hget hrr hpa hnv hpin
     have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount :=
@@ -320,6 +320,17 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       hwv.facts hinv₁ hpre₁
     have hom₂ := hwv.openMbCount_lt
     have hrl₂ := hwv.rlTrueCount_eq
+    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
+      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ fun k a ha => (hL k a ha).1),
+      fun L Φ h => htu₂ L Φ (htu₁ L Φ h)⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
+    exact ⟨ρ', hvar hρ'⟩
+  · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts`
+    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
+      hwd.facts hinv₁ hpre₁
+    obtain ⟨hom₂, hrl₂⟩ := hwd.measure
     refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
       fun hk => hk₂ (hk.exitCascade hD hch),

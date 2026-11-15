@@ -110,32 +110,6 @@ theorem BC.Ty.ReplaceAt.structAt_arlShapes {σ σ' u w : BC.Ty} {P : BC.PathElem
   | cons hget _ ih => exact .cons hget ih
   | mutBorrow _ ih => exact .mutBorrow ih
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `BC.SubtypeTF.adtField_replaceBot_arlShapes`
-    when a mutable borrow crossed by the path `P₁` above the constructor is related to `τ` only by
-    Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`). Owed: the Dead-Right step
-    survives the replacement below it (forgettability of the replaced source borrow, cf.
-    `BC.SubtypeTF.replaceBot_pre'_deadRight`), and `m` is forgettable (descending the forgettable
-    source borrow). Verdict: UNKNOWN. -/
-theorem BC.SubtypeTF.adtField_replaceBot_deadRight_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    (hD : D.WellFormed) {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ σ' : BC.Ty}
-    {P₁ P₂ : BC.PathElems} {k : Nat} {β : Option Lifetime} {p c : BC.Ty}
-    {T' : String} {αs : List (Option BC.LftVar)} {τs' : List BC.Ty}
-    (hwfσ : σ.WellFormed D Δ) (hwfτ : τ.WellFormed D Δ)
-    (hσm : BC.Ty.StructAt σ (P₁ ++ .field k :: P₂) (.mutBorrow β p c))
-    (hrep : BC.Ty.ReplaceAt σ (P₁ ++ .field k :: P₂) (.mutBorrow β p c)
-      (.bot (.mutBorrow β p c)) σ')
-    (hnm : ∀ Q₁ Q₂ (β' : Option BC.LftVar) p' c', P₂ = Q₁ ++ .deref :: Q₂ →
-      BC.Ty.StructAt σ (P₁ ++ .field k :: Q₁) (.mutBorrow β' p' c') → False)
-    (hτ : BC.Ty.StructAt τ P₁ (.adt T' αs τs'))
-    (hF : ∀ (T_d : BC.TypeDecl) (αs' : List (Option Lifetime)) (n : Nat) (F : BC.Ty),
-      D.HasTypeDecl T' T_d → αs = αs'.map BC.LftVar.ofOpt →
-      (T_d.fieldTypes n αs' τs')[k]? = some F →
-      ∃ P₃ P₄ A, P₂ = P₃ ++ P₄ ∧ BC.Ty.StructAt F P₃ (.bot A))
-    (h : BC.SubtypeTF D Δ Γ Α σ τ) (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ P₁) :
-    BC.SubtypeTF D Δ Γ Α σ' τ ∧
-      ∃ Α' ins, BC.Forgettable D Δ Γ Α' ins (.mutBorrow β p c) := by
-  sorry
-
 /-- **The re-check after wrapping a mutable borrow below a constructor recorded as an ADT type**
     (BC, any context and index): `σ ≤ τ` (trans-free), `τ` records an ADT type `adt T' αs τs'` at
     the structural path `P₁` where `σ` holds a constructor (Subtype-Cons-Adt), and the mutable
@@ -144,7 +118,10 @@ theorem BC.SubtypeTF.adtField_replaceBot_deadRight_residue {D : BC.DeclCtx} {Δ 
     (`BC.SubtypeTF.replaceBot_pre` in the field, Subtype-Cons-Adt rebuilt, the congruences above
     by `BC.SubtypeTF.structPath_inv`, through any crossed borrow above the constructor: `hnm` only
     excludes crossings inside the field), and `m` is forgettable (Subtype-Bot at the field's
-    `⊥`). -/
+    `⊥`). Round m3: no crossed borrow above the constructor is related to `τ` only by
+    Subtype-MutableBorrow-Dead-Right (`hndr`; the former residue
+    `BC.SubtypeTF.adtField_replaceBot_deadRight_residue`, #24: such a crossing is WRAP-DR'd by the
+    caller instead, `Env.ExitWrapDRStepAct.of_arlCrossing`). -/
 theorem BC.SubtypeTF.adtField_replaceBot_arlShapes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ σ' : BC.Ty}
     {P₁ P₂ : BC.PathElems} {k : Nat} {β : Option Lifetime} {p c : BC.Ty}
@@ -160,7 +137,7 @@ theorem BC.SubtypeTF.adtField_replaceBot_arlShapes {D : BC.DeclCtx} {Δ : BC.TyV
       D.HasTypeDecl T' T_d → αs = αs'.map BC.LftVar.ofOpt →
       (T_d.fieldTypes n αs' τs')[k]? = some F →
       ∃ P₃ P₄ A, P₂ = P₃ ++ P₄ ∧ BC.Ty.StructAt F P₃ (.bot A))
-    (h : BC.SubtypeTF D Δ Γ Α σ τ) :
+    (h : BC.SubtypeTF D Δ Γ Α σ τ) (hndr : ¬ BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ P₁) :
     BC.SubtypeTF D Δ Γ Α σ' τ ∧
       ∃ Α' ins, BC.Forgettable D Δ Γ Α' ins (.mutBorrow β p c) := by
   obtain ⟨N, hσN, hNm⟩ := BC.Ty.StructAt.split_arlShapes hσm
@@ -170,7 +147,7 @@ theorem BC.SubtypeTF.adtField_replaceBot_arlShapes {D : BC.DeclCtx} {Δ : BC.TyV
   rotate_left
   · rw [hQ] at hτ
     exact absurd (hτ.prefix_structHead hst₁) hn
-  · exact BC.SubtypeTF.adtField_replaceBot_deadRight_residue hD hwfσ hwfτ hσm hrep hnm hτ hF h hdr
+  · exact (hndr hdr).elim
   cases hstu.det hτ
   have hwfN : N.WellFormed D Δ := hσN.wellFormed hwfσ
   have hwfadt : (BC.Ty.adt T' αs τs').WellFormed D Δ := hτ.wellFormed hwfτ
@@ -204,7 +181,9 @@ theorem BC.SubtypeTF.adtField_replaceBot_arlShapes {D : BC.DeclCtx} {Δ : BC.TyV
           rw [hP₂] at hυm
           obtain ⟨X, hυX, hXm⟩ := BC.Ty.StructAt.split_arlShapes hυm
           rw [← hP₂] at hυm
-          obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hυX hwfυ hυF hFA
+          have hb := BC.SubtypeTF.at_bot_alpha_noCross hυX hwfυ hυF hFA
+            fun Q₁ Q₂ β' p' c' hQ hs => hnmυ Q₁ (Q₂ ++ P₄) β' p' c'
+              (by rw [hP₂, hQ, List.append_assoc, List.cons_append]) hs
           have hpre : τf[k].BotPrefix D P₂ (.mutBorrow β p c) := by
             refine ⟨P₃, P₄, A, hP₂, hFA, fun h4 => ?_⟩
             subst h4
@@ -288,6 +267,10 @@ theorem Env.ExitWrapStep.of_arlBotAdt_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hnm' : ∀ Q₁ Q₂ (β' : Option BC.LftVar) p' c', P₂ = Q₁ ++ .deref :: Q₂ →
       BC.Ty.StructAt v.toBC (P₁ ++ .field k :: Q₁) (.mutBorrow β' p' c') → False :=
     fun Q₁ Q₂ β' p' c' hQ hs => hnm (P₁ ++ .field k :: Q₁) Q₂ β' p' c' (by rw [hP, hQ]; simp) hs
+  have hndr : ∀ {Γ' : BC.LftCtx} {Α' : BC.LftSet},
+      ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC Γ' Α' v.toBC τ_f P₁ := by
+    rintro Γ' Α' ⟨Q₁, Q₂, α', β', p', c', -, -, hQ, hs, -, -⟩
+    exact hnm Q₁ (Q₂ ++ .field k :: P₂) α' p' c' (by rw [hP, hQ]; simp) hs
   /- `M`'s BC forgettability (some index) and the new re-check, per outcome -/
   obtain ⟨Α₁, ins₁, hfM, hre⟩ : ∃ Α₁ ins₁, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₁ ins₁
         (.mutBorrow α τ_p w.toBC) ∧
@@ -296,13 +279,13 @@ theorem Env.ExitWrapStep.of_arlBotAdt_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     rcases BC.SubtypeTF.mutLoan_botAt_inv_live hD htf hwfσc hσ hτ with
       ⟨hle, hsub⟩ | ⟨hd, hsub, hfσ⟩
     · obtain ⟨hnew, Α₁, ins₁, hf₁⟩ := BC.SubtypeTF.adtField_replaceBot_arlShapes hD hwfv hτfwf
-        hσR' hrep' hnm' hτ₁ hF hsub
+        hσR' hrep' hnm' hτ₁ hF hsub hndr
       refine ⟨Α₁, ins₁, hf₁, ?_⟩
       simp only [Value.toBC]
       exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
     · obtain ⟨Α₁, ins₁, hf₁⟩ := BC.Forgettable.descend hD hσR.forgetAt hwfv hfσ
       obtain ⟨hnew, -⟩ := BC.SubtypeTF.adtField_replaceBot_arlShapes hD hwfv hτfwf
-        hσR' hrep' hnm' hτ₁ hF hsub
+        hσR' hrep' hnm' hτ₁ hF hsub hndr
       have hfv' := BC.Forgettable.replaceAt_bot_pre hD hc hrep hwfv hbp hfσ
       refine ⟨Α₁, ins₁, hf₁, ?_⟩
       simp only [Value.toBC]

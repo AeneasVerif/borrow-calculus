@@ -947,9 +947,47 @@ def Env.FoldPassStep0 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A : 
     Env.DeadVisiblePinnedP A Ω' ∧ Ω'.hidden = Ω.hidden ∧ (∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) ∧
     Call.Env.FoldPassFramed Ω Ω'
 
+/-- Proof-only (round m5b): **DEAD-RIGHT-F at depth** in the named binding `i` (any frame). Inside
+    the field `k` of a folded value `K` read at `Q` along a folded spine, the mutable borrow
+    `C = MB(ℓ, α₀, α, τ_p_0, τ_p, w)` at the loan spine `P` of the field is rewritten into the dead
+    borrow `DMB(β, τ'_p, τ'_p, τ'_c, τ'_c, some C)` by an LLBCα subtyping at its index (in practice
+    Subtype-MutableBorrow-Dead-Right), the new node well formed and valid, the new field re-checked
+    against `K`'s field type; the nodes the path crosses have no hard initial lifetime (P37 (b) of the
+    write). `Env.FoldDeadRightStep` (`Reorg/FoldDeadRight.lean`) is its current-frame instance. -/
+def Env.FoldDeadRightAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat) (Ω Ω' : Env) :
+    Prop :=
+  ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems) (f' : Value)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
+    (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+    Ω.bindings[i]? = some (.named x, root) ∧ root.FoldedSpineAlong Q ∧
+    Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
+    vs[k].LoanSpineAlong false P ∧ Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+    Write vs[k] P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))
+      f' ∧
+    (∀ P' S y, P = P' ++ S → Read vs[k] P' y → y.hardInitLfts = ∅) ∧
+    (∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) Λ
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+      (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))) ∧
+    (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).WellFormed
+      D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
+    (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).AllValidLifetimes (Env.hctx Γ Ω) ∧
+    (∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    Ω' = Ω.update i out
+
 /-- Proof-only: **the moves of the fold's pass** (round 27, M4-A (b)): what one step of the pass
     rewrites. In an outer frame the pass only pins a dead mutable borrow (PIN), `⊥`-wraps at depth
-    (WRAP, `Env.WrapStepAtDepthF`) or NORMs at depth (`Env.NormStepAtDepthF`); every other step
+    (WRAP, `Env.WrapStepAtDepthF`), NORMs at depth (`Env.NormStepAtDepthF`) or (round m5b) rewrites
+    a Dead-Right-only mutable borrow into a dead borrow (DEAD-RIGHT-F, `Env.FoldDeadRightAt`);
+    every other step
     (the pins of `fold_hide_pinsA`, P-RELAX, P-DEMOTE, P-RETYPE's raise, and the current-frame
     PIN/WRAP/NORM) keeps the outer frames (`cur`). -/
 inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) :
@@ -961,6 +999,8 @@ inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) 
       Env.FoldPassMove D Δ Γ₀ Ω Ω'
   | wrap {Ω Ω' : Env} : Env.WrapStepAtDepthF D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
   | norm {Ω Ω' : Env} {i : Nat} : Env.NormStepAtDepthF D Δ Γ₀ i Ω Ω' →
+      Env.FoldPassMove D Δ Γ₀ Ω Ω'
+  | deadRight {Ω Ω' : Env} {i : Nat} : Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω' →
       Env.FoldPassMove D Δ Γ₀ Ω Ω'
 
 /-- Proof-only: **the states the pass reaches from `E`** (R16; restricted round 27, M4-A (b)):
@@ -990,6 +1030,16 @@ def Env.FoldPassReach (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A : 
       forms).
     - `structWrap`: an own ⊥-wrap at depth along a structural path not of that form carries.
     - `norm`: an own NORM at depth carries.
+    - `deadRight` (round m5b, approved proposal P-a of `reports/bc3-w1-m5.md`): an own outer
+      DEAD-RIGHT-F (`Env.FoldDeadRightAt` in an outer binding, at a prefix of the path of a borrow
+      of the pass) carries the whole `Env.FoldPassCarryZ` at `Φ ⊇ Z`: the kill-steps, the
+      outer-view kill-steps, the covers of the tracked sets and the outer forms. The rewritten
+      borrow `C` stops being a live borrow (its rows vanish) and the borrows of its content move
+      below the dead borrow's `.bot` child, as WRAP's `⊥` moves them; the crossed caller borrows
+      are those of WRAP/NORM. Verdict: **UNKNOWN**, the same open core as `wrap`/`norm` (a crossed
+      caller borrow whose initial lifetime is tracked, G-17, `reports/bc3-assess-g17.md` §1.1);
+      TRUE-argued for the content moved below `.bot` (as `Env.OuterWrapStepAtDepthF.killCarry`
+      for WRAP's `⊥`).
 
     Round 27 (M4-A): none of the fields owes the frozen hidden lifetimes (`Env.FoldPassCarryZ`),
     and `R` is meant to be the restricted `Env.FoldPassReach` (the pass's own moves). -/
@@ -1007,6 +1057,9 @@ structure Env.FoldPassCrossOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.Lft
     Env.FoldPassOwnStep A Ω Ω' → Env.NormStepAtDepthFA D Δ Γ₀ A i Ω Ω' →
     Env.FoldPassCarryZO D Δ Γ₀ Z Ω Ω' ∧ Env.NormCrossH D Δ Ω Ω' ∧
       Env.NormNewFormLive D Δ Γ₀ A i Ω Ω'
+  deadRight : ∀ (i : Nat) (Ω Ω' : Env), R Ω → Env.SimInvariant D Δ Γ₀ [] Ω →
+    Env.FoldPassOwnStep A Ω Ω' → Ω.curFrame.bindings.length ≤ i →
+    Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω' → Env.FoldPassCarryZ D Δ Γ₀ Z Ω Ω'
 
 /-- `Env.FoldPassCrossOpen` with claim 4 of `reports/bc3-inv-normform.md` (`protA`: a hidden
     lifetime of the pass set is protected at every reached state), proved at the producer

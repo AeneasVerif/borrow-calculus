@@ -263,6 +263,10 @@ theorem store_held_result
                   (hp3 := ⟨Env.LoansLanded.store_tuD hinv.loansLanded hinv.heldLoansLanded hlook
                       hread.toRead hwrite_new (Env.lt_curFrame_length_of_findVarPos hfind)
                       hhidSwap hAswap, .nil D _⟩)
+                  (hpl := ⟨Env.PromiseLandedInv.store_pk hinv.promiseLanded
+                      hinv.heldPromiseLanded hinv.heldLoansLanded hlook hread.toRead hwrite_new
+                      (Env.lt_curFrame_length_of_findVarPos hfind) hhidSwap hAswap,
+                    .nil D _⟩)
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),

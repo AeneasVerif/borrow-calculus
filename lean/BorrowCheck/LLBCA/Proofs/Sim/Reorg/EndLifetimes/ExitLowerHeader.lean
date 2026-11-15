@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadFormsHeader
 public import BorrowCheck.BC.Proofs.StructPathInv
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.EndDeadSubtype
+public import BorrowCheck.BC.Proofs.SubstDeclStructDR
 
 /-!
 # The headers of a lowered folded value (R27.11.2 item 2, KI-d)
@@ -42,49 +43,6 @@ theorem BC.fieldTypes_subtype_of_lftEq {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
     (fun i hi => (heq i hi).lftComp _) rfl
     (fun j _ => BC.SubtypeMV.of_both (.reflOld rfl) (.reflOld rfl) _) hargs hargs
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: no mutable borrow crossed by a structural
-    path of the declared field types at two headers of equal lifetimes is related only by
-    Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`). Verdict: TRUE — at every
-    structural position both instantiations carry `&α mut (τ_p | τ_c)` / `&α' mut (τ'_p | τ'_c)`
-    with `α`, `α'` equal in `Γ` and the components subtypes of each other in both directions
-    (`fieldTypesExists_subtype` at every depth), so Subtype-MutableBorrow's premises hold and
-    `OnlyDeadRight` fails. Owed: the transport of structural positions across the instantiation
-    (`BC.Ty.structAt_substDecl_mutBorrow`) with the component subtypings. -/
-theorem BC.fieldTypesExists_lftEq_noDeadRight_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} (hD : D.WellFormed) {T : String} {T_d : BC.TypeDecl} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {τs : List BC.Ty} {γs : List (Option Lifetime)}
-    (hT : D.HasTypeDecl T T_d) (hlenτ : T_d.typeVars.length = τs.length)
-    (hargs : ∀ v ∈ τs, v.WellFormed D Δ) (hlenα : αs.length = αs'.length)
-    (heq : ∀ i (hi : i < αs.length), BC.LftEq Γ αs[i] (αs'[i]'(hlenα ▸ hi)))
-    (k : Nat) (hk : k < (T_d.fieldTypesExists n αs τs γs).length)
-    (hk' : k < (T_d.fieldTypesExists n αs' τs γs).length) (R : BC.PathElems) :
-    ¬ BC.SubtypeTF.DeadRightAlong D Δ Γ ∅ (T_d.fieldTypesExists n αs τs γs)[k]
-      (T_d.fieldTypesExists n αs' τs γs)[k] R := by
-  sorry
-
-/-- The two mutable-borrow headers read along the same structural path of two field types that
-    are subtypes of each other: the current of the first is below that of the second, the promise
-    of the second below that of the first (trans-free inversion along the path,
-    `BC.SubtypeTF.structPath_inv`, at the empty index). -/
-theorem BC.header_le_of_fieldTypes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    (hD : D.WellFormed) {F F' : BC.Ty} {R : BC.PathElems} {β β' : Option Lifetime}
-    {P C P' C' : BC.Ty} (hwfF : F.WellFormed D Δ) (hs : BC.Subtype D Δ Γ ∅ F F')
-    (hst : BC.Ty.StructAt F R (.mutBorrow β P C))
-    (hst' : BC.Ty.StructAt F' R (.mutBorrow β' P' C'))
-    (hndr : ¬ BC.SubtypeTF.DeadRightAlong D Δ Γ ∅ F F' R) :
-    BC.Subtype D Δ Γ ∅ C C' ∧ BC.Subtype D Δ Γ ∅ P' P := by
-  have htf := BC.Subtype.toTransFree hD hwfF hs
-  rcases BC.SubtypeTF.structPath_inv hst hwfF htf with ⟨τu, hstu, hsub, -⟩ |
-      ⟨Q₁, e, Q₂, τ₁, hQ, hst₁, hn⟩ | hdr
-  · obtain rfl := BC.Ty.StructAt.det hstu hst'
-    rw [BC.Ty.alphaS_empty] at hsub
-    obtain ⟨-, hc, hp⟩ := SubtypeTF.mutBorrow_inv hsub
-    simp only [BC.LftSet.filterLe_empty] at hc
-    exact ⟨hc, hp⟩
-  · subst hQ
-    exact absurd (BC.Ty.StructAt.prefix_structHead hst' hst₁) hn
-  · exact absurd hdr hndr
-
 /-- **A good header stays good across equal header lifetimes** (R27.11.2 item 2): the BC headers
     read along the same structural path of the declared field types of a folded value at two
     headers of equal lifetimes (a dead one and `∅`) are good together. -/
@@ -105,16 +63,8 @@ theorem BC.header_good_of_lftEq {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
   have hlenα' : αs'.length = αs.length := hlenα.symm
   have heq' : ∀ i (hi : i < αs'.length), BC.LftEq Γ αs'[i] (αs[i]'(hlenα' ▸ hi)) :=
     fun i hi => ⟨(heq i (hlenα ▸ hi)).2, (heq i (hlenα ▸ hi)).1⟩
-  have hwf := BC.TypeDecl.fieldTypesExists_wellFormed_of_args (n := n) (αs := αs) (γs := γs) hD hT
-    hlenτ hargs
-  have hwf' := BC.TypeDecl.fieldTypesExists_wellFormed_of_args (n := n) (αs := αs') (γs := γs) hD hT
-    hlenτ hargs
-  obtain ⟨hCC', hP'P⟩ := BC.header_le_of_fieldTypes hD (hwf k hk)
-    (BC.fieldTypes_subtype_of_lftEq hD hT hlenτ hargs hlenα heq k hk) hst hst'
-    (BC.fieldTypesExists_lftEq_noDeadRight_residue hD hT hlenτ hargs hlenα heq k hk hk' R)
-  obtain ⟨hC'C, hPP'⟩ := BC.header_le_of_fieldTypes hD (hwf' k hk')
-    (BC.fieldTypes_subtype_of_lftEq hD hT hlenτ hargs hlenα' heq' k hk') hst' hst
-    (BC.fieldTypesExists_lftEq_noDeadRight_residue hD hT hlenτ hargs hlenα' heq' k hk' hk R)
+  obtain ⟨hPP', hC'C⟩ := BC.TypeDecl.fieldTypesExists_lftEq_mutBorrow_drr hD hT hlenτ hargs
+    hlenα' heq' k hk' hk hst' hst
   exact (hC'C.trans hgood).trans hPP'
 
 /-- A structural path reaching a mutable borrow in a declared type instantiated at some lifetime
@@ -180,7 +130,7 @@ theorem BC.fieldTypes_structAt_mutBorrow {T_d : BC.TypeDecl} {n : Nat}
     {β : Option BC.LftVar} {P C : BC.Ty} (hst : BC.Ty.StructAt F R (.mutBorrow β P C)) :
     ∃ F' β' P' C', (T_d.fieldTypesExists n αs' τs γs)[k]? = some F' ∧
       BC.Ty.StructAt F' R (.mutBorrow β' P' C') := by
-  simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hF ⊢
+  simp only [BC.TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hF ⊢
   obtain ⟨X, hX, rfl⟩ := Option.map_eq_some_iff.mp hF
   obtain ⟨β', P', C', h'⟩ := BC.Ty.structAt_substDecl_mutBorrow R X hst
   exact ⟨_, β', P', C', by rw [hX]; rfl, h'⟩

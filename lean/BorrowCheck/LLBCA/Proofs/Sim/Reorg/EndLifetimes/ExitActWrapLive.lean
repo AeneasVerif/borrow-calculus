@@ -159,14 +159,20 @@ theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   simp only [Value.toBC] at hrep
   have hcomp_of : BC.Compat D A (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC →
       CompatType D (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) A := fun h => .symm h
+  -- no mutable borrow is crossed by `R`: no Dead-Right crossing
+  have hndr : ∀ {Γ' : BC.LftCtx} {Α₀ : BC.LftSet},
+      ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC Γ' Α₀ v.toBC τ_f (PathElems.toBCS R) := by
+    rintro Γ' Α₀ ⟨Q₁, Q₂, α', β', τ_p', τ_c', -, -, hQ, hσ₁, -, -⟩
+    exact hnm Q₁ Q₂ α' τ_p' τ_c' hQ hσ₁
   rcases BC.SubtypeTF.mutLoan_botAt_inv_live hD htf hwfσc hσ hτ with
     ⟨hle, hsub⟩ | ⟨hd, hsub, hfσ⟩
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
+  · have hb := (BC.SubtypeTF.at_bot_alpha_or_deadRight hσR hwfv hsub hτR).resolve_right hndr
     obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
     have hforg := Forgettable.mutBorrow_of_bc' (Α := Value.alphaAt (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) (.fakeMutLoan γ v) (.loan :: R)) hD hwM
       (by simpa only [Value.toBC] using hfBC) hnwf.2.2.2.1 hal hHL hanc
-    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wrp hD (.symm (.bot rfl (.reflOld rfl))) hcA.symm hrep
+      hwfv hsub hτfwf hτR fun hdr => (hndr hdr).elim
     have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
         (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f) := by
       simp only [Value.toBC]
@@ -174,13 +180,14 @@ theorem Env.ActWrapStep.of_arlBot_liveR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     exact ⟨out, hwAll, x, root, out, Q, _, _, _, _, .loan :: R, _, A, hget, hQ, hrK, hwK, rfl,
       rfl, hwfK, hcP, hrc, hwP, hnwf, hforg, hcomp_of (by simpa only [Value.toBC] using hcA),
       hwA, hre, rfl⟩
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
+  · have hb := (BC.SubtypeTF.at_bot_alpha_or_deadRight hσR hwfv hsub hτR).resolve_right hndr
     obtain ⟨-, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
     obtain ⟨Α'', inside', hfM⟩ := BC.Forgettable.descend hD hσR.forgetAt hwfv hfσ
     have hforg := Forgettable.mutBorrow_of_bc' (Α := Value.alphaAt (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) (.fakeMutLoan γ v) (.loan :: R)) hD hwM
       (by simpa only [Value.toBC] using hfM) hnwf.2.2.2.1 hal hHL hanc
-    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wrp hD (.symm (.bot rfl (.reflOld rfl))) hcA.symm hrep
+      hwfv hsub hτfwf hτR fun hdr => (hndr hdr).elim
     have hfv' := BC.Forgettable.replaceAt_bot_boxTuple hD hrep rfl hnm hnc hwfv hfσ
     have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
         (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f) := by
@@ -359,7 +366,10 @@ theorem Env.arlBot_liveP_recheck {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
     (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R))
-    (hwv : Write v R (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) v') :
+    (hwv : Write v R (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) v')
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (σ_0 σ : BC.Ty) (u : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read v P₁ (.mutBorrow ℓ' α₀' α' σ_0 σ u)) :
     (∃ Α₁ ins₁, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₁ ins₁ (.mutBorrow α τ_p w.toBC)) ∧
       BC.Compat D A (.mutBorrow α τ_p w.toBC) ∧ A.WellFormed D Δ.toBC ∧
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
@@ -375,15 +385,19 @@ theorem Env.arlBot_liveP_recheck {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     · exact .inr h
   rcases BC.SubtypeTF.mutLoan_botAt_inv_live hD htf hwfσc hσ hτ with
     ⟨hle, hsub⟩ | ⟨hd, hsub, hfσ⟩
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
+  · have hb := BC.SubtypeTF.at_bot_alpha_noCross hσR hwfv hsub hτR
+      (Value.StructAlong.noCross_toBC hR (List.append_nil _).symm hnc)
     obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
-    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wrp hD (.symm (.bot rfl (.reflOld rfl))) hcA.symm hrep
+      hwfv hsub hτfwf hτR fun _ => hbp
     refine ⟨⟨_, _, hfBC⟩, hcA, hwA, ?_⟩
     simp only [Value.toBC]
     exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
-  · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfv hsub hτR
+  · have hb := BC.SubtypeTF.at_bot_alpha_noCross hσR hwfv hsub hτR
+      (Value.StructAlong.noCross_toBC hR (List.append_nil _).symm hnc)
     obtain ⟨-, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
-    have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep hwfv hsub hτfwf hτR
+    have hnew := BC.SubtypeTF.replaceBot_wrp hD (.symm (.bot rfl (.reflOld rfl))) hcA.symm hrep
+      hwfv hsub hτfwf hτR fun _ => hbp
     have hfv' := BC.Forgettable.replaceAt_bot_pre hD (.symm hcA) hrep hwfv hbp hfσ
     refine ⟨BC.Forgettable.descend hD hσR.forgetAt hwfv hfσ, hcA, hwA, ?_⟩
     simp only [Value.toBC]
@@ -404,13 +418,16 @@ theorem Env.ActWrapStep.of_arlBot_liveP {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
-    (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R)) :
+    (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R))
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (σ_0 σ : BC.Ty) (u : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read v P₁ (.mutBorrow ℓ' α₀' α' σ_0 σ u)) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) out ∧
       Env.ActWrapStep D Δ Γ i Ω (Ω.update i out) := by
   obtain ⟨v', hwv⟩ := read_write_exists hrM (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A)
   obtain ⟨⟨Α₁, ins₁, hfM⟩, hcA, hwA, hre⟩ :=
-    Env.arlBot_liveP_recheck hwf hget hQ hrK hR hrM hτR hbp hwv
+    Env.arlBot_liveP_recheck hwf hget hQ hrK hR hrM hτR hbp hwv hnc
   exact Env.ActWrapStep.of_arlWrapM hwf hhw hget hQ hrK hR hrM hwv hfM hcA hwA hre
 
 end BorrowCheck.LLBCA

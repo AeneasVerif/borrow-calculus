@@ -227,13 +227,16 @@ theorem Env.WrapStepAtDepthF.of_foldBot_anchor {D : BC.DeclCtx} {Δ : TyVarCtx} 
     (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (σ_0 σ : BC.Ty) (u : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' σ_0 σ u)) :
     ζ = none ∧ ∃ out, Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) := by
   have hζ : ζ = none := Read.adt_anchor_none hhw (p := (.named x, root))
     (List.mem_of_getElem? hget) hrK hQ.bot_not_mem
   subst hζ
   obtain ⟨out, -, -, -, h⟩ :=
-    Env.WrapStepAtDepthF.of_foldBot hwf hhw hk hget hQ hrK hR hrM hT hk' hτR hτwf
+    Env.WrapStepAtDepthF.of_foldBot hwf hhw hk hget hQ hrK hR hrM hT hk' hτR hτwf hnc
   exact ⟨rfl, out, h⟩
 
 /-! ### Item 3: the endable future type of one root -/

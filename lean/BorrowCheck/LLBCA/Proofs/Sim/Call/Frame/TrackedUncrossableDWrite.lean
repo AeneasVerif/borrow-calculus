@@ -1057,6 +1057,27 @@ theorem Value.LandSubjectAt.of_read_tuD {root n : Value} {P : PathElems} {a : Li
     obtain rfl := Read.det hm (.base rfl rfl)
     exact .inr (Value.softLoanAt_iff.mpr ⟨m, hr, hn⟩)
 
+/-- A `⊥` node with no content holds no landing subject. -/
+theorem Value.bot_none_not_landSubjectAt_tuD {τ : BC.Ty} {P : PathElems} {a : Lifetime} :
+    ¬ (Value.bot none τ).LandSubjectAt P a := by
+  intro h
+  obtain ⟨n, hr, hn⟩ := Value.LandSubjectAt.split_tuD h
+  cases P with
+  | nil =>
+      obtain rfl := Read.det hr (.base rfl rfl)
+      rcases hn with ((⟨_, _, _, _, _, hr'⟩ | ⟨_, _, _, _, hr'⟩) |
+          ⟨_, _, _, _, _, _, _, _, _, _, hr', -⟩) | hs
+      · cases Read.det hr' (.base rfl rfl)
+      · cases Read.det hr' (.base rfl rfl)
+      · cases Read.det hr' (.base rfl rfl)
+      · obtain ⟨m, hm, hsn⟩ := Value.softLoanAt_iff.mp hs
+        obtain rfl := Read.det hm (.base rfl rfl)
+        exact hsn.elim
+  | cons e P =>
+      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+
 /-- A write strictly below a landing subject keeps it one of the same lifetime. -/
 theorem Value.LandSubjectAt.fwd_tuD {n n' x : Value} {Z : PathElems} {a : Lifetime}
     (h : n.LandSubjectAt [] a) (hw : Write n Z x n') (hZ : Z ≠ []) : n'.LandSubjectAt [] a := by

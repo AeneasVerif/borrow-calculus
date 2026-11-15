@@ -1029,27 +1029,6 @@ theorem Env.OuterRevealedCoveredAt.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx
   · exact hA.write_relabel hl₁ hw₁.readback (Write.overwrite hw₁ hw) (fun h' => hv (hvis₁.mp h'))
       hsub hn₁0 hnv (fun _ => hfs) hhard hkind hidn
 
-/-- TODO(merge-v?): `Env.OuterRevealedCoveredAt.swap_hard` at a visible path, for a node that is
-    no typed container on either side and keeps its children: the reset of the lifetime of a
-    dead borrow holding a value (`ReorgEnd-DeadMutableBorrow`/`-DeadSharedBorrow` at
-    `v? = some w`, upstream's new form). Verdict: TRUE. Argument: the typed containers and the
-    nodes below them are unchanged (the children are kept); a cover `w` that is the swapped node
-    itself is forgettable after the swap by `BC.Forgettable.subtype` along `hsub`; the
-    forgettability sources only shrink (`hfs`). Owed: the visible-path case of `swap_hard` without
-    the leaf premise. -/
-theorem Env.OuterRevealedCoveredAt.swap_keepChildren_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat}
-    {root root' n nv : Value} {P : PathElems}
-    (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
-    (hr : Read root P n) (hw : Write root P nv root')
-    (hn : ¬ n.IsContentContainer) (hnv : ¬ nv.IsContentContainer)
-    (hchild : ∀ e, nv.childAt e = n.childAt e)
-    (hfs : ∀ e, nv.forgetSourceAt e = none → n.forgetSourceAt e = none)
-    (hhard : ∀ a ∈ nv.hardInitLfts, a ∈ n.hardInitLfts)
-    (hsub : ∀ Α, BC.SubtypeM D Δ.toBC Θ Α .regular nv.toBC n.toBC) :
-    Env.OuterRevealedCoveredAt D Δ Γ X Θ (Ω.update i root') := by
-  sorry
-
 set_option maxHeartbeats 800000 in
 /-- **One runtime step of `Reorg-EndLifetimes` keeps `outer_revealed_covered`** (with the
     exemption set of the phase entry). -/
@@ -1090,17 +1069,13 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hdead := hΘ <| BC.LftDead.of_hctx <| hwfr.2.1
       exact horc.envWrite hF hC hr hw fun root root' hl hrd hwr _ _ => by
         by_cases hvis : root.VisibleAlong π.projs
-        · exact horc.swap_keepChildren_visible hl hrd hwr (by simp [Value.IsContentContainer])
-            (by simp [Value.IsContentContainer])
+        · /- the lifetime reset of a dead borrow holding a value keeps its children, shows none
+             of them and keeps its forgettability sources -/
+          exact horc.swap_visible hl hrd hwr hvis (by simp [Value.IsContentContainer])
             (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
-            (fun e h => by
-              cases e with
-              | bot => exact h
-              | deref | loan | var | cycle | field | ifThenElse => rfl)
-            (by simp [Value.hardInitLfts])
-            (fun Α => by
-              simp only [Value.toBC]
-              exact .mutBorrow rfl rfl (.deadLe hdead) (.reflOld rfl) (.reflOld rfl))
+            (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            rfl
         · exact horc.swap_hard hl hrd hwr rfl (by simp [Value.escKind]) (.inl hvis)
             (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
             (fun e h => by
@@ -1127,17 +1102,13 @@ theorem DirectReorgEnd.outerRevealedCoveredAt {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hdead := hΘ <| BC.LftDead.of_hctx <| hwfr.1
       exact horc.envWrite hF hC hr hw fun root root' hl hrd hwr _ _ => by
         by_cases hvis : root.VisibleAlong π.projs
-        · exact horc.swap_keepChildren_visible hl hrd hwr (by simp [Value.IsContentContainer])
-            (by simp [Value.IsContentContainer])
+        · /- the lifetime reset of a dead borrow holding a value keeps its children, shows none
+             of them and keeps its forgettability sources -/
+          exact horc.swap_visible hl hrd hwr hvis (by simp [Value.IsContentContainer])
             (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
-            (fun e h => by
-              cases e with
-              | bot => exact h
-              | deref | loan | var | cycle | field | ifThenElse => rfl)
-            (by simp [Value.hardInitLfts])
-            (fun Α => by
-              simp only [Value.toBC]
-              exact .shrBorrow rfl rfl (.deadLe hdead) (.reflOld rfl))
+            (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            rfl
         · exact horc.swap_hard hl hrd hwr rfl (by simp [Value.escKind]) (.inl hvis)
             (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
             (fun e h => by

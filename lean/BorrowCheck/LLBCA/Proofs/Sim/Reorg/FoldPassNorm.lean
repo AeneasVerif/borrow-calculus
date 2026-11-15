@@ -40,44 +40,21 @@ theorem NormIdxOK.alphaS {Θ₀ Θ : LftCtx} {a : Lifetime} (hΘ : CtxBelow Θ�
   | mutBorrow _ ih => intro Α h; simpa only [Ty.alphaS] using ih (h.filterLe hΘ _)
 
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: NORM's leaf when the borrow is related to
-    the target only by Subtype-MutableBorrow-Dead-Right: `&∅ mut (τ_p | τ_c)` stays forgettable
-    (Forgettable-MutableBorrow at `∅` needs `Θ ⊢ τ_c ≤ τ_p`, while the forgettability of
-    `&a mut (τ_p | τ_c)` only gives it in `kill(Θ, a)`) and compatible. Verdict: UNKNOWN
-    (cf. upstream's `BC.SubtypeTF.mutBorrow_none_of_deadRegion_alpha`, whose Dead-Right outcome
-    is kept as a disjunct). -/
-theorem SubtypeTF.mutBorrow_none_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx}
-    {Α : LftSet} {a : Lifetime} {β α' : Option Lifetime} {τ_p τ_c τ'_p τ'_c τ''_p τ''_c : Ty}
-    (h1 : Ty.mutBorrow β τ'_p τ'_c = .mutBorrow α' τ''_p τ''_c) (hd : LftDead Θ α')
-    (hf : Forgettable D Δ Θ Α false (.mutBorrow (some a : Option Lifetime) τ_p τ_c))
-    (hpc : Compat D τ''_p τ''_c)
-    (hc : Compat D (.mutBorrow (some a : Option Lifetime) τ_p τ_c) (.mutBorrow α' τ''_p τ''_c)) :
-    SubtypeTF D Δ Θ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
-  sorry
-
-/-- **Residue (merge with `main`, TODO(merge-v?))**: NORM below a structural path crossing a
-    borrow related to the target only by Subtype-MutableBorrow-Dead-Right
-    (`SubtypeTF.DeadRightAlong`) keeps the subtyping (the replaced source borrow stays
-    forgettable; NORM keeps the shape). Verdict: UNKNOWN (as
-    `LLBCA.BC.SubtypeTF.normBelow_deadRight_residue`). -/
-theorem SubtypeTF.replace_norm_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx}
-    {Α : LftSet} {σ σ' τ τ_p τ_c : Ty} {Q : PathElems} {α : Option LftVar}
-    (hdr : SubtypeTF.DeadRightAlong D Δ Θ Α σ τ Q)
-    (hrep : Ty.ReplaceAt σ Q (.mutBorrow α τ_p τ_c)
-      (.mutBorrow (none : Option Lifetime) τ_p τ_c) σ')
-    (h : SubtypeTF D Δ Θ Α σ τ) : SubtypeTF D Δ Θ Α σ' τ := by
-  sorry
-
 /-- **NORM's leaf with a safe target region and a safe index**: `&a mut (τ_p | τ_c) ≤ &β mut …`
     gives `&∅ mut (τ_p | τ_c) ≤ &β mut …` when `β` is not bad (so dead, as `β ≤ a`) and the index
-    has no bad member (so the filter below `a` is dead). -/
+    has no bad member (so the filter below `a` is dead) — unless the two borrows are related only by
+    Subtype-MutableBorrow-Dead-Right (`OnlyDeadRight`, second outcome; round m4). That outcome is
+    not a NORM: `&∅ mut (τ_p | τ_c)` need not be forgettable (F-NORM, CEX-N of
+    `reports/bc3-atk-fnorm.md`), and the pass rewrites the borrow into a dead borrow instead
+    (DEAD-RIGHT-F, `Reorg/FoldDeadRight.lean`). -/
 theorem SubtypeTF.mutBorrow_none_of_normOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
     {Α : LftSet} {a : Lifetime} {β : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Ty}
     (h : SubtypeTF D Δ Θ Α (.mutBorrow (some a : Option Lifetime) τ_p τ_c)
       (.mutBorrow β τ'_p τ'_c))
     (hΘ : CtxBelow Θ₀ Θ) (hβ : ∀ x, β = some x → ¬ NormBad Θ₀ a (some x))
     (hΑ : NormIdxOK Θ₀ a Α) (hwf : τ_p.WellFormed D Δ) :
-    SubtypeTF D Δ Θ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
+    SubtypeTF D Δ Θ Α (.mutBorrow (none : Option Lifetime) τ_p τ_c) (.mutBorrow β τ'_p τ'_c) ∨
+      SubtypeTF.OnlyDeadRight D Δ Θ Α (some a) β τ_p τ_c τ'_p τ'_c := by
   cases h with
   | refl he =>
       simp only [Ty.mutBorrow.injEq] at he
@@ -85,8 +62,8 @@ theorem SubtypeTF.mutBorrow_none_of_normOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ 
       have e' := congrArg LftVar.toFree? e
       simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e'
       subst e'
-      exact .mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt (.reflOld rfl) hβ)) (.refl rfl) (.refl rfl)
-        hwf
+      exact .inl (.mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt (.reflOld rfl) hβ)) (.refl rfl)
+        (.refl rfl) hwf)
   | mutBorrow h0 h1 hge hp hc hwfp =>
       simp only [Ty.mutBorrow.injEq] at h0 h1
       obtain ⟨e0, rfl, rfl⟩ := h0
@@ -97,15 +74,29 @@ theorem SubtypeTF.mutBorrow_none_of_normOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ 
       have e1' := congrArg LftVar.toFree? e1
       simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e1'
       subst e1'
-      exact .mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt hge hβ)) hp
-        (hc.retarget_alpha fun γ hγ => .inl (hΑ.filterLe_a hΘ γ hγ)) hwfp
-  | mutBorrowDeadRight h1 hd hf hpc hc =>
-      exact SubtypeTF.mutBorrow_none_deadRight_residue h1 hd hf hpc hc
+      exact .inl (.mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt hge hβ)) hp
+        (hc.retarget_alpha fun γ hγ => .inl (hΑ.filterLe_a hΘ γ hγ)) hwfp)
+  | mutBorrowDeadRight h1 hd _ _ _ =>
+      simp only [Ty.mutBorrow.injEq] at h1
+      obtain ⟨e1, rfl, rfl⟩ := h1
+      have e1' := congrArg LftVar.toFree? e1
+      simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e1'
+      subst e1'
+      by_cases hcg : LftGe Θ (some a) β ∧ SubtypeTF D Δ Θ ∅ τ'_p τ_p ∧
+          SubtypeTF D Δ Θ (LftSet.filterLe Θ (some a) Α) τ_c τ'_c ∧ τ'_p.WellFormed D Δ
+      · obtain ⟨hge, hp, hc, hwfp⟩ := hcg
+        exact .inl (.mutBorrow rfl rfl (.deadLe (hΘ.dead_of_tgt hge hβ)) hp
+          (hc.retarget_alpha fun γ hγ => .inl (hΑ.filterLe_a hΘ γ hγ)) hwfp)
+      · exact .inr ⟨hd, hcg⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- **NORM below a structural path with a safe target region and a safe index** (index
     collapse, `reports/bc3-inv-fp1326-residues.md` §1.3): the re-check holds at the original index
-    `Α`, in every context `Θ` below `Θ₀`. -/
+    `Α`, in every context `Θ` below `Θ₀` — or (round m4) the field typing crosses, at the borrow
+    itself or above it, a mutable borrow related to the target only by
+    Subtype-MutableBorrow-Dead-Right (`DeadRightAlong` at `Q ++ [deref]`), where NORM is not a
+    re-check (#30/#31 of `reports/bc3-inv-deadright.md`, FALSE by CEX-N) and the pass uses
+    DEAD-RIGHT-F instead. -/
 theorem SubtypeTF.replace_norm_struct_ok {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
     {Α : LftSet} {a : Lifetime} {σ σ' τ τ_p τ_c τ'_p τ'_c : Ty} {Q : PathElems}
     {β : Option Lifetime}
@@ -115,26 +106,42 @@ theorem SubtypeTF.replace_norm_struct_ok {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ
     (hβ : ∀ x, β = some x → ¬ NormBad Θ₀ a (some x)) (hΑ : NormIdxOK Θ₀ a Α)
     (hrep : Ty.ReplaceAt σ Q (.mutBorrow (some a : Option Lifetime) τ_p τ_c)
       (.mutBorrow (none : Option Lifetime) τ_p τ_c) σ') :
-    SubtypeTF D Δ Θ Α σ' τ := by
+    SubtypeTF D Δ Θ Α σ' τ ∨ SubtypeTF.DeadRightAlong D Δ Θ Α σ τ (Q ++ [.deref]) := by
   have hwfu := hσQ.wellFormed hwfσ
   rcases SubtypeTF.structPath_inv hσQ hwfσ h with ⟨τu, hst, hsub, hc⟩ |
       ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩ | hdr
   · cases hst.det hτQ
-    exact hc _ _ hrep (mutBorrow_none_of_normOK hsub hΘ hβ (NormIdxOK.alphaS hΘ hσQ hΑ)
-      (Ty.WellFormed.mutBorrow_iff.mp hwfu).2.1)
+    rcases mutBorrow_none_of_normOK hsub hΘ hβ (NormIdxOK.alphaS hΘ hσQ hΑ)
+        (Ty.WellFormed.mutBorrow_iff.mp hwfu).2.1 with hleaf | hodr
+    · exact .inl (hc _ _ hrep hleaf)
+    · exact .inr ⟨Q, [], some a, β, τ_p, τ_c, τ'_p, τ'_c, rfl, hσQ, hτQ, hodr⟩
   · subst hQ
     exact absurd (hτQ.prefix_structHead hst) hn
-  · exact SubtypeTF.replace_norm_deadRight_residue hdr hrep h
+  · obtain ⟨Q₁, Q₂, α', β', p, c, p', c', rfl, h₁, h₂, h₃⟩ := hdr
+    exact .inr ⟨Q₁, Q₂ ++ [.deref], α', β', p, c, p', c', by simp, h₁, h₂, h₃⟩
 
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- The BC image of a path is taken element-wise. -/
+theorem PathElems.toBCS_append_fpn :
+    ∀ (P R : PathElems), PathElems.toBCS (P ++ R) = PathElems.toBCS P ++ PathElems.toBCS R
+  | [], _ => rfl
+  | e :: P, R => by
+      cases e with
+      | field i => simp only [List.cons_append, PathElems.toBCS, PathElems.toBCS_append_fpn P R]
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp only [List.cons_append, PathElems.toBCS, PathElems.toBCS_append_fpn P R]
+
 /-- **NORM applies directly at a safe target region, at the folded value's own index**
     (`reports/bc3-inv-fp1326-residues.md` §1.3, cases (a)/(b) of #15): the field with the borrow at
     `∅` re-checks against the field type at the index of the field typing (`Value.alphaAt Γh ∅ root
     Q₀`), given that this index has no member bad for the view `a` and that the field type's region
-    at the borrow is not bad (`BC.SubtypeTF.replace_norm_struct_ok`). -/
+    at the borrow is not bad (`BC.SubtypeTF.replace_norm_struct_ok`) — or (round m4) the field
+    typing crosses, at the borrow or above it, a mutable borrow related to the field type only by
+    Subtype-MutableBorrow-Dead-Right (the borrow's path extended by `deref`; the pass then uses
+    DEAD-RIGHT-F, `Env.FoldDeadRightStep.of_deadRightAlong`). -/
 theorem Value.normReadyAlong_of_normOK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     (hD : D.WellFormed) {root : Value} {P Q₀ Q : PathElems} {k : Nat} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
@@ -150,7 +157,12 @@ theorem Value.normReadyAlong_of_normOK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : B
         ∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
           BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q)
             (.mutBorrow β τ'_p τ'_c) ∧ ∀ x, β = some x → ¬ BC.NormBad Γh a (some x)) :
-    root.NormReadyAlong D Δ Γh H P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
+    root.NormReadyAlong D Δ Γh H P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∨
+      f.StructAlong (Q ++ [.deref]) ∧ ∃ T_d, D.HasTypeDecl T T_d ∧
+        ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.SubtypeTF.DeadRightAlong D Δ.toBC (Γh.killOpt ζ) (Value.alphaAt Γh ∅ root Q₀)
+            f.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+            (PathElems.toBCS (Q ++ [.deref])) := by
   obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
   subst hP
   have hspine : root.FoldedSpineAlong Q₀ :=
@@ -161,6 +173,13 @@ theorem Value.normReadyAlong_of_normOK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : B
   obtain ⟨f₀, hf₀, hrc'⟩ := Read.cons_iff.mp hrc
   simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hf₀
   subst hf₀
+  by_cases hdr : ∃ T_d, D.HasTypeDecl T T_d ∧
+      ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.SubtypeTF.DeadRightAlong D Δ.toBC (Γh.killOpt ζ) (Value.alphaAt Γh ∅ root Q₀)
+          vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+          (PathElems.toBCS (Q ++ [.deref]))
+  · exact .inr ⟨Value.StructAlong.append hrc' hsQ trivial, hdr⟩
+  refine .inl ?_
   obtain ⟨f', hwP⟩ := read_write_exists hrc' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
   have hH : ∀ P' S x, Q = P' ++ S → S ≠ [] → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
       ∀ a ∈ x.hardInitLfts, H a := fun P' S x hPS hS hx _ a ha => by
@@ -176,8 +195,12 @@ theorem Value.normReadyAlong_of_normOK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : B
   have hrep := Write.toBC_replaceAt_struct Q hsQ hrc' hwP
   have hσQ := Read.structAt_toBC hrc' hsQ
   simp only [Value.toBC] at hrep hσQ
-  exact (BC.SubtypeTF.replace_norm_struct_ok hσQ hwfσ (hold.toTransFree hD hwfσ) hτQ
-    ((BC.CtxBelow.refl Γh).kill ζ) hb hΑ hrep).toSubtype
+  rcases BC.SubtypeTF.replace_norm_struct_ok hσQ hwfσ (hold.toTransFree hD hwfσ) hτQ
+      ((BC.CtxBelow.refl Γh).kill ζ) hb hΑ hrep with hok | hdr'
+  · exact hok.toSubtype
+  · refine absurd ⟨T_d, hT, hk', ?_⟩ hdr
+    rw [PathElems.toBCS_append_fpn]
+    exact hdr'
 
 
 /-! ### The index of a visible folded value has no bad member -/

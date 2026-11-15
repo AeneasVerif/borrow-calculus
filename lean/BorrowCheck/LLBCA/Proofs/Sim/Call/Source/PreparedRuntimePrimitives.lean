@@ -31,7 +31,8 @@ def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
     FrameTransportOn Γ.frozen Ω.outFrames Ω'.outFrames ∧
     ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.KillCarry D Δ L Φ Γ Ω Γ' Ω'
+      Env.TrackedUncrossable D L Φ Ω →
+      Env.KillCarry D Δ L Φ Γ Ω Γ' Ω' ∧ Env.TrackedUncrossable D L Φ Ω'
 
 theorem runtime_namespace_permutation (E : Env) {ν : SymbolicId → SymbolicId}
     (hν : Function.Injective ν) (S : Finset SymbolicId) :
@@ -101,8 +102,9 @@ theorem runtime_fresh_framed
   refine ⟨E', ν', .single (.freshSymbolic hphysical hp htag hwrite rfl), hi', hν',
     fun a ha => hfix a (Finset.mem_union_right _ ha),
     envWrite_toBCWithSymbolicIds (hp.findVarPos_of_closed hi.closedCycles) ha' hwrite hw' hm hu,
-    hv', ?_, fun _ _ _ => Env.KillCarry.of_outFrames_folds hout fun f =>
-      (EnvWrite.folds_perm_of_eq hwrite hr (by simp only [Value.folds])).mem_iff⟩
+    hv', ?_, fun _ _ _ hP3 => ⟨Env.KillCarry.of_outFrames_folds hout fun f =>
+      (EnvWrite.folds_perm_of_eq hwrite hr (by simp only [Value.folds])).mem_iff,
+      hP3.of_outFrames_eq hout⟩⟩
   rw [hout]
   exact .refl _
 
@@ -126,8 +128,9 @@ theorem runtime_subtype_framed_pullback
     .single (.subtype rfl hs' hi'.core.wellFormedAndLive.allLive), hi', η.injective,
     hagree, (congrArg (BC.Env.substSymbolicIds η) hb).trans (env_substSymbolicIds_perm_symm ..),
     envSubtype_preserves_var_frozen hs' hv, ?_,
-    fun _ _ _ => Env.KillCarry.of_outFrames_eq hout (fun a ha => by
-      rwa [EnvSubtype.hidden_eq hs'] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hr]⟩
+    fun _ _ _ hP3 => ⟨Env.KillCarry.of_outFrames_eq hout (fun a ha => by
+      rwa [EnvSubtype.hidden_eq hs'] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hr],
+      hP3.of_outFrames_eq hout⟩⟩
   rw [hout]
   exact .refl _
 
@@ -213,8 +216,9 @@ theorem runtime_conditional_framed
     (mutable_place_current hi.core.wellFormedAndLive.toWellFormed hi.closedCycles hp) hwrite
   refine ⟨E', η, ?_, hi', η.injective, hagree,
     (congrArg (BC.Env.substSymbolicIds η) hb).trans (env_substSymbolicIds_perm_symm ..), hv', ?_,
-    fun _ _ _ => Env.KillCarry.of_outFrames_folds hout fun f =>
-      (EnvWrite.folds_perm_of_eq hwrite hr (by simp only [Value.folds])).mem_iff⟩
+    fun _ _ _ hP3 => ⟨Env.KillCarry.of_outFrames_folds hout fun f =>
+      (EnvWrite.folds_perm_of_eq hwrite hr (by simp only [Value.folds])).mem_iff,
+      hP3.of_outFrames_eq hout⟩⟩
   · cases b with
     | false => exact .single (.addIfThenElseFalse hpflag hp hc₀ hl₀ ht₀ hwrite rfl)
     | true => exact .single (.addIfThenElseTrue hpflag hp hc₀ hl₀ ht₀ hwrite rfl)
@@ -231,7 +235,9 @@ theorem runtime_lifetime_framed
     (hfixed : ∀ α ∈ Γ.frozen, ρ α = α) (hρH : ∀ a ∈ E.hidden, ρ a ∉ Γ.frozen)
     (hstep : DirectReorg D Δ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ))
     (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
-        → Env.KillCarry D Δ L Φ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ)) :
+        → Env.KillCarry D Δ L Φ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ))
+    (hP3 : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
+      Env.TrackedUncrossable D L Φ E → Env.TrackedUncrossable D L Φ (E.substLifetimes ρ)) :
     PreparedReorgFrameResult D Δ Γ₀ Φ Γ E (Γ.substLifetimes ρ)
       ((E.toBCWithSymbolicIds ν).substLifetimes ρ) ν S := by
   have hb : (E.substLifetimes ρ).toBCWithSymbolicIds ν = (E.toBCWithSymbolicIds ν).substLifetimes ρ := by
@@ -239,7 +245,7 @@ theorem runtime_lifetime_framed
     exact env_substSymbolicIds_substLifetimes ν ρ E.toBC
   exact ⟨E.substLifetimes ρ, ν, .single hstep, hsim,
     hν, fun _ _ => rfl, hb, rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hv,
-    rename_outFrames_frameTransportOn hi hfixed hρH, fun L hL _ => hk L hL⟩
+    rename_outFrames_frameTransportOn hi hfixed hρH, fun L hL _ hp => ⟨hk L hL, hP3 L hL hp⟩⟩
 
 theorem runtime_end_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}

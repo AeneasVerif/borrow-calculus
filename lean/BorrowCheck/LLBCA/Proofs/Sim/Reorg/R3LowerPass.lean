@@ -63,7 +63,10 @@ theorem Env.LowerStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx
     (Env.update_keptFrom_pass hget hwAll
       (fun q => false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
       fun e S _ _ _ _ _ _ _ hrd => ?_)
-    (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false), hto, hf.hidden, ha⟩
+    (fun hi => Env.PassRowsAt.union Env.passCrossed_split
+      (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false).1
+      (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ h => by cases h)), hto, hf.hidden,
+    ha⟩
   refine EnvWrite.keptFrom_belowSameFold hr₀ hew
     (Value.SameFold.adtHeader T₁ n₁ false _ _ τs₁ vs₁ ηs₁ none φ₁)
     (Env.update_sameBinder hget out) hrd ?_

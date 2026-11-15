@@ -300,7 +300,11 @@ def Env.ArlInRFLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     `VML(ρ, ρ, N, τ', [])`. The killed typing and the forgettability move from the BC index of `N`
     to its LLBCα index (`Value.alphaS_retarget`; at `inside = true` the index is inert); the new
     re-check is the structural replacement closure (`BC.SubtypeTF.structPath_inv`) with the
-    reflexive leaf `toBC VML(ρ, ρ, N, τ', []) = ⌊ρ mut τ'⌋`. -/
+    reflexive leaf `toBC VML(ρ, ρ, N, τ', []) = ⌊ρ mut τ'⌋`. Round m3: when no mutable borrow
+    crossed by the path to `N` is related to `τ_f` only by Subtype-MutableBorrow-Dead-Right
+    (`hndr`): otherwise the re-check is FALSE in general (the crossing need not stay forgettable
+    with `N` wrapped; #16 of `reports/bc3-inv-deadright.md`), and the walk handles that case
+    separately (`Env.exitLiveWalk_arlInDeadRight_residue`). -/
 theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
@@ -312,6 +316,9 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hle : BC.LftLe (Env.hctx Γ Ω) γ β)
     (hsv : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f)
     (hin : Env.ArlInRFLive D Δ Γ Ω root Q τ_f v R)
+    (hndr : ∀ R₁ R₂, R = R₁ ++ R₂ → v.StructAlong R₁ →
+      ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+        (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f (PathElems.toBCS R₁))
     (hcr : ∀ R₁ S, R = R₁ ++ S → S ≠ [] →
       ∀ ℓ' β₀ β' σ_0 σ u, Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u) →
         ¬ Ω.OutsideCurFrame ⟨i, Q ++ .loan :: .loan :: R₁⟩ ∧
@@ -381,13 +388,7 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rcases BC.SubtypeTF.structPath_inv hσR₁ hwfσ hsv with ⟨τu, hstu, -, hrepc⟩ |
         ⟨Q₁, e, Q₂, τ₂, hQ, hst₁, hn⟩ | hdr
     rotate_right
-    · have hleaf : BC.SubtypeTF D Δ.toBC Γh
-          (BC.Ty.alphaS Γh ΑK v.toBC (PathElems.toBCS R₁))
-          (Value.virtualMutLoan ρ ρ N τ' []).toBC (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') :=
-        .refl (by simp [Value.toBC, latestFuture])
-      have hnew := BC.SubtypeTF.replaceStruct_deadRight_residue hdr hrep hτ₁ hleaf
-      simp only [Value.toBC]
-      exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
+    · exact absurd hdr (hndr R₁ R₂ rfl hR₁)
     · cases hstu.det hτ₁
       have hleaf : BC.SubtypeTF D Δ.toBC Γh
           (BC.Ty.alphaS Γh ΑK v.toBC (PathElems.toBCS R₁))

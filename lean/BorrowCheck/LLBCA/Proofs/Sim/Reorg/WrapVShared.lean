@@ -4,6 +4,7 @@ public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.BotRegion
 public import BorrowCheck.BC.Proofs.ReplaceBot
 public import BorrowCheck.BC.Proofs.StructPathInv
+public import BorrowCheck.BC.Proofs.DeadRightReplace
 public import BorrowCheck.BC.Proofs.AllValid
 public import BorrowCheck.BC.Proofs.LftVar
 public import BorrowCheck.LLBCA.Proofs.Path
@@ -139,22 +140,6 @@ theorem BC.SubtypeTF.resLoan_mutLoan_inv_ws {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | resLoanLeft h0 hc₁ hc₂ hs hc₃ hf hrest hwf =>
       exact .inr (.inr ⟨_, _, _, _, _, _, h0, hc₁, hc₂, hs, hc₃, hf, hrest, hwf⟩)
   | _ => simp_all
-
-/-- **Residue (merge with `main`, TODO(merge-v?))**: the structural re-check of a replacement
-    along a structural path (`Env.foldField_rebuild_struct`, WRAP-V-IN's `hre`) when a mutable borrow crossed by the structural path `Q` is
-    related to the target only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`).
-    Owed: replacing the node at `Q` by `u` (with `u ≤ τ_Q` at the node's index) keeps the
-    Dead-Right step, i.e. the replaced source borrow stays forgettable (`Forgettable … false`) and
-    compatible with the target. Compatibility follows from `u ≤ τ_Q`; forgettability of the
-    replaced borrow is not implied by the premises (`u` need not be forgettable). Verdict: UNKNOWN
-    (needs a forgettability premise on `u`, e.g. from the rewrite's kill-step, not checked). -/
-theorem BC.SubtypeTF.replaceStruct_deadRight_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ σ' τ old u τQ : BC.Ty} {Q : BC.PathElems}
-    (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q)
-    (hrep : BC.Ty.ReplaceAt σ Q old u σ') (hτ : BC.Ty.StructAt τ Q τQ)
-    (hu : BC.SubtypeTF D Δ Γ (BC.Ty.alphaS Γ Α σ Q) u τQ) :
-    BC.SubtypeTF D Δ Γ Α σ' τ := by
-  sorry
 
 end BorrowCheck.LLBCA
 

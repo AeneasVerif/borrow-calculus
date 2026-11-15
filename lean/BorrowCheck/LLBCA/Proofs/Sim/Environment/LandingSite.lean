@@ -22,7 +22,11 @@ value `f` typed (from an anchor) by `τ`:
    reservation (`Value.HoldsLiveRes`, fix T) typed by Subtype-ReservedLoan-Right at a dead
    reservation `α'` (its Right sub-case): realized by
    `activatedResLoanRight` with the type's parameters `(α', τ_p', τ_c', β', X)`, the ARL's view
-   `res_loan(α', τ_p', τ_c', β', X)` re-checked against `τQ`.
+   `res_loan(α', τ_p', τ_c', β', X)` re-checked against `τQ`;
+5. (dead-borrow site, m4) a prefix `Q` of `P` reached at a type `τQ` above a dead borrow type
+   `σ` (`Value.DeadBorrowTy`, the target of Subtype-MutableBorrow-Dead-Right or
+   Subtype-SharedBorrow-Dead-Right): the dead borrow type absorbs the subject's loan lifetime as a
+   ⊥ does; `σ` is re-checked against `τQ` (Subtype-ReservedBorrow-Right may wrap it).
 
 The design's nested-fold disjunct is not needed: ABS′ reads a folded field at the header its
 derivation assigns (`reports/bc3-w2-r46.md` §3, `reports/bc3-inv-hhid.md`).
@@ -50,6 +54,13 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
+/-- Proof-only: a dead borrow type, the target of Subtype-MutableBorrow-Dead-Right and
+    Subtype-SharedBorrow-Dead-Right: `&α mut (τ_p | τ_c)` or `&α τ` with `α` dead in `Γ`. -/
+def Value.DeadBorrowTy (Γ : BC.LftCtx) (σ : BC.Ty) : Prop :=
+  (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty), BC.LftDead Γ α ∧
+    σ = .mutBorrow (BC.LftVar.ofOpt α) τ_p τ_c) ∨
+  ∃ (α : Option Lifetime) (τ' : BC.Ty), BC.LftDead Γ α ∧ σ = .shrBorrow (BC.LftVar.ofOpt α) τ'
+
 /-- Proof-only: the conclusion of ABS′ (`reports/bc3-design-f6b.md` §9.1 D4, corrected as in the
     module doc). -/
 def Value.LandedOrSite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (f : Value)
@@ -75,7 +86,10 @@ def Value.LandedOrSite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (f : V
     BC.Ty.WellFormed D Δ.toBC τ_p' ∧ BC.Ty.WellFormed D Δ.toBC τ_c' ∧
     BC.Subtype D Δ.toBC Γh ΑQ N.toBC (.mutLoan (BC.LftVar.ofOpt β') X) ∧
     BC.SubtypeTF D Δ.toBC Γh ΑQ
-      (.resLoan (BC.LftVar.ofOpt α') τ_p' τ_c' (BC.LftVar.ofOpt β') X) τQ)
+      (.resLoan (BC.LftVar.ofOpt α') τ_p' τ_c' (BC.LftVar.ofOpt β') X) τQ) ∨
+  (∃ (Q R : PathElems) (N : Value) (τQ σ : BC.Ty) (ΑQ : BC.LftSet),
+    P = Q ++ R ∧ Value.StructAtD D true f τ Q τQ ∧ Read f Q N ∧ Value.DeadBorrowTy Γh σ ∧
+    BC.SubtypeTF D Δ.toBC Γh ΑQ σ τQ)
 
 /-! ### `hshort`: the closure form from the constraint form (`bc3-atk-f6b.md` E1, C2) -/
 
@@ -160,6 +174,12 @@ theorem of_bot {f : Value} {A : BC.Ty} {P : PathElems} :
     Value.LandedOrSite D Δ Γh f (.bot A) P :=
   .inl ⟨[], P, A, rfl, .nil⟩
 
+/-- A dead borrow type (the target of a Dead-Right step) is a dead-borrow site at the anchor
+    itself. -/
+theorem of_deadBorrow {f : Value} {σ : BC.Ty} {P : PathElems} (hσ : Value.DeadBorrowTy Γh σ) :
+    Value.LandedOrSite D Δ Γh f σ P :=
+  .inr (.inr (.inr (.inr ⟨[], P, f, σ, σ, ∅, rfl, .nil, .base rfl rfl, hσ, .refl rfl⟩)))
+
 /-- **The conclusion is kept by any rewrite of the walk's start** that maps every landing walk of
     `f` at `τ` to one of `f'` at `τ'` along the same path (`hw`), keeping the reads (`f' = f`). -/
 theorem retype {f : Value} {τ τ' : BC.Ty} {P : PathElems}
@@ -167,13 +187,15 @@ theorem retype {f : Value} {τ τ' : BC.Ty} {P : PathElems}
     (h : Value.LandedOrSite D Δ Γh f τ P) : Value.LandedOrSite D Δ Γh f τ' P := by
   rcases h with ⟨S₁, S₂, A, hP, hs⟩ | ⟨Q, R, N, ρ, σ, τQ, ΑQ, hP, hs, hr, hρ, hk, hfg, hc⟩ |
       ⟨Q, R, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, τQ, e, ΑQ, hP, hs, hr, h₁, h₂, h₃⟩ |
-      ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hs, hr, hN, hc⟩
+      ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hs, hr, hN, hc⟩ |
+      ⟨Q, R, N, τQ, σ, ΑQ, hP, hs, hr, hσ, hc⟩
   · exact .inl ⟨S₁, S₂, A, hP, hw _ _ hs⟩
   · exact .inr (.inl ⟨Q, R, N, ρ, σ, τQ, ΑQ, hP, hw _ _ hs, hr, hρ, hk, hfg, hc⟩)
   · exact .inr (.inr (.inl ⟨Q, R, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, τQ, e, ΑQ, hP,
       hw _ _ hs, hr, h₁, h₂, h₃⟩))
-  · exact .inr (.inr (.inr ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hw _ _ hs, hr,
-      hN, hc⟩))
+  · exact .inr (.inr (.inr (.inl ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hw _ _ hs, hr,
+      hN, hc⟩)))
+  · exact .inr (.inr (.inr (.inr ⟨Q, R, N, τQ, σ, ΑQ, hP, hw _ _ hs, hr, hσ, hc⟩)))
 
 /-- Through a type-level mutable loan layer (landing). -/
 theorem tyMutLoan {f : Value} {α : Option BC.LftVar} {τ : BC.Ty} {P : PathElems}
@@ -205,13 +227,16 @@ theorem descend {f w : Value} {e : PathElem} {τ τ' : BC.Ty} {P : PathElems}
     Read.cons_iff.mpr ⟨w, hc, hr⟩
   rcases h with ⟨S₁, S₂, A, rfl, hs⟩ | ⟨Q, R, N, ρ, σ, τQ, ΑQ, rfl, hs, hr, hρ, hk, hfg, hc⟩ |
       ⟨Q, R, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, τQ, e', ΑQ, rfl, hs, hr, h₁, h₂, h₃⟩ |
-      ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, rfl, hs, hr, hN, hc⟩
+      ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, rfl, hs, hr, hN, hc⟩ |
+      ⟨Q, R, N, τQ, σ, ΑQ, rfl, hs, hr, hσ, hc⟩
   · exact .inl ⟨e :: S₁, S₂, A, rfl, hstep _ _ hs⟩
   · exact .inr (.inl ⟨e :: Q, R, N, ρ, σ, τQ, ΑQ, rfl, hstep _ _ hs, hrd hr, hρ, hk, hfg, hc⟩)
   · exact .inr (.inr (.inl ⟨e :: Q, R, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, τQ, e', ΑQ,
       rfl, hstep _ _ hs, hrd hr, h₁, h₂, h₃⟩))
-  · exact .inr (.inr (.inr ⟨e :: Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, rfl, hstep _ _ hs,
-      hrd hr, hN, hc⟩))
+  · exact .inr (.inr (.inr (.inl ⟨e :: Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, rfl,
+      hstep _ _ hs, hrd hr, hN, hc⟩)))
+  · exact .inr (.inr (.inr (.inr ⟨e :: Q, R, N, τQ, σ, ΑQ, rfl, hstep _ _ hs, hrd hr, hσ,
+      hc⟩)))
 
 /-- Into the content of a loan node that is no live reservation, keeping the type (`vLoan`). -/
 theorem vLoan {f w : Value} {τ : BC.Ty} {P : PathElems} (hc : f.childAt .loan = some w)
@@ -296,7 +321,8 @@ theorem resBorrowRight {f : Value} {α β : Option Lifetime} {τ_f τ_p : BC.Ty}
     Value.LandedOrSite D Δ Γh f (.resBorrow α τ_p β τ_f) P := by
   rcases h with ⟨S₁, S₂, A, hP, hs⟩ | ⟨Q, R, N, ρ, σ, τQ, ΑQ, hP, hs, hr, hρ, hk, hfg, hc⟩ |
       ⟨Q, R, ℓ, α₀, α', τ_p', v_c, vis, β₀, β', τ_f', τs_l, τQ, e, ΑQ, hP, hs, hr, h₁, h₂, h₃⟩ |
-      ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hs, hr, hN, hc⟩
+      ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hs, hr, hN, hc⟩ |
+      ⟨Q, R, N, τQ, σ, ΑQ, hP, hs, hr, hσ, hc⟩
   · rcases hs.resBorrow_of_mutBorrow (α := α) rfl with hs' | ⟨hu, -⟩
     · exact .inl ⟨S₁, S₂, A, hP, hs'⟩
     · cases hu
@@ -310,11 +336,15 @@ theorem resBorrowRight {f : Value} {α β : Option Lifetime} {τ_f τ_p : BC.Ty}
     · exact .inr (.inr (.inl ⟨Q, R, ℓ, α₀, α', τ_p', v_c, vis, β₀, β', τ_f', τs_l, _, e, ΑQ,
         hP, hs', hr, h₁, h₂, .resBorrowRight rfl h₃ hwf⟩))
   · rcases hs.resBorrow_of_mutBorrow (α := α) rfl with hs' | ⟨rfl, hs'⟩
-    · exact .inr (.inr (.inr ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hs', hr, hN,
-        hc⟩))
+    · exact .inr (.inr (.inr (.inl ⟨Q, R, N, τQ, α', τ_p', τ_c', β', X, ΑQ, hP, hs', hr, hN,
+        hc⟩)))
     · obtain ⟨hd, h₁, h₂, h₃, h₄, h₅, h₆⟩ := hc
-      exact .inr (.inr (.inr ⟨Q, R, N, _, α', τ_p', τ_c', β', X, ΑQ, hP, hs', hr, hN,
-        hd, h₁, h₂, h₃, h₄, h₅, .resBorrowRight rfl h₆ hwf⟩))
+      exact .inr (.inr (.inr (.inl ⟨Q, R, N, _, α', τ_p', τ_c', β', X, ΑQ, hP, hs', hr, hN,
+        hd, h₁, h₂, h₃, h₄, h₅, .resBorrowRight rfl h₆ hwf⟩)))
+  · rcases hs.resBorrow_of_mutBorrow (α := α) rfl with hs' | ⟨rfl, hs'⟩
+    · exact .inr (.inr (.inr (.inr ⟨Q, R, N, τQ, σ, ΑQ, hP, hs', hr, hσ, hc⟩)))
+    · exact .inr (.inr (.inr (.inr ⟨Q, R, N, _, σ, ΑQ, hP, hs', hr, hσ,
+        .resBorrowRight rfl hc hwf⟩)))
 
 /-- **The Dead-Right case at a live reservation** (`reports/bc3-inv-g1p.md` option (e), the former
     G1′ branch): a live `RL(true)` typed at `res_loan(α', τ_p', τ_c', β', X)` by
@@ -340,8 +370,8 @@ theorem liveRes_resLoanRight {ℓ : LoanId} {α₀ : Lifetime} {α : Option Life
     .resLoanRight (α := α') (β := β') (by simp) hdead hc₁ hc₂ (by simpa using h') hwp hwc
   have site2c : Value.LandedOrSite D Δ Γh (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
       (.resLoan (BC.LftVar.ofOpt α') τ_p' τ_c' (BC.LftVar.ofOpt β') X) P :=
-    .inr (.inr (.inr ⟨[], P, _, _, α', τ_p', τ_c', β', X, Α, rfl, .nil, .base rfl rfl, hrl,
-      hdead, hc₁, hc₂, hwp, hwc, hinner.toSubtype, .refl rfl⟩))
+    .inr (.inr (.inr (.inl ⟨[], P, _, _, α', τ_p', τ_c', β', X, Α, rfl, .nil, .base rfl rfl,
+      hrl, hdead, hc₁, hc₂, hwp, hwc, hinner.toSubtype, .refl rfl⟩)))
   have hinv := BC.SubtypeTF.resLoan_mutLoan_inv_ws (ρ := β') (by simpa using hinner)
     ⟨α, β, τ_p, v_c.toBC, latestFuture τ_f τs, by simp [Value.toBC]⟩
   rcases hinv with - | ⟨hk, hfg⟩ |

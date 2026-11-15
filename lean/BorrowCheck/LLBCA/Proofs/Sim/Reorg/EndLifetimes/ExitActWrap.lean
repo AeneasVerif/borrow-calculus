@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNorm
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadForms
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPass
+public import BorrowCheck.BC.Proofs.DeadRightWrap
 
 /-!
 # The exit-cascade WRAP arm through an activated reserved node (design v17 R27.13 §1 item 1)
@@ -31,64 +32,129 @@ Proof-side; no rule, invariant or definition of the simulation is changed.
 
 namespace BorrowCheck.LLBCA
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `BC.SubtypeTF.at_bot` without its
-    `Ty.PathLive` premise, at the outcome where a mutable borrow crossed by the structural path is
-    related to the target only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`).
-    Owed: the node `u` at the target's `⊥ A` is forgettable (at some index) and compatible with
-    `A`. The forgettable borrow above (`Forgettable … false`) should give the forgettability of its
-    structural descendants, and the Dead-Right compatibility the shape. Verdict: UNKNOWN (likely
-    TRUE; needs `Forgettable` to descend structurally through boxes/tuples/borrow contents). -/
-theorem BC.SubtypeTF.at_bot_deadRight_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ u A : BC.Ty} {Q : BC.PathElems}
-    (hσ : BC.Ty.StructAt σ Q u) (hwf : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ)
-    (hτ : BC.Ty.StructAt τ Q (.bot A)) (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q) :
-    BC.SubtypeTF D Δ Γ (BC.Ty.alphaS Γ Α σ Q) u (.bot A) := by
-  sorry
+/-- **A mutable-borrow type crossed by the BC image of a structural path is the image of a crossed
+    mutable borrow read at the matching prefix** (`Value.StructAlong.mutBorrow_of_toBC_drr` with the
+    prefix's image; local copy of w1's strengthened form, round m3). -/
+theorem Value.StructAlong.mutBorrow_of_toBC_wdr :
+    ∀ {P : PathElems} {v : Value} {Q₁ Q₂ : BC.PathElems} {β : Option BC.LftVar} {p c : BC.Ty},
+      v.StructAlong P → PathElems.toBCS P = Q₁ ++ .deref :: Q₂ →
+      BC.Ty.StructAt v.toBC Q₁ (.mutBorrow β p c) →
+      ∃ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+        (τ_p_0 τ_p : BC.Ty) (w : Value),
+        P = P₁ ++ .deref :: P₂ ∧ PathElems.toBCS P₁ = Q₁ ∧
+          Read v P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+  intro P
+  induction P with
+  | nil =>
+      intro v Q₁ Q₂ β p c _ hP _
+      simp [PathElems.toBCS] at hP
+  | cons r P ih =>
+      intro v Q₁ Q₂ β p c hs hP hX
+      cases Q₁ with
+      | nil =>
+          generalize hvt : v.toBC = t at hX
+          cases hX
+          cases v with
+          | mutBorrow ℓ α₀ α τ_p_0 τ_p d =>
+              cases r with
+              | deref => exact ⟨[], P, ℓ, α₀, α, τ_p_0, τ_p, d, rfl, rfl, .base rfl rfl⟩
+              | _ => exact (show False from hs).elim
+          | adt T n cons αs τs vs ηs ζ φ =>
+              cases cons with
+              | true => simp [Value.toBC] at hvt
+              | false => simp [Value.StructAlong] at hs
+          | tuple vs => simp [Value.toBC] at hvt
+          | box d => simp [Value.toBC] at hvt
+          | _ => simp [Value.StructAlong] at hs
+      | cons q Q₁ =>
+          cases v with
+          | tuple vs =>
+              cases r with
+              | field i =>
+                  obtain ⟨c', hc, hs'⟩ := hs
+                  simp only [PathElems.toBCS, List.cons_append, List.cons.injEq] at hP
+                  obtain ⟨rfl, hP⟩ := hP
+                  simp only [Value.toBC] at hX
+                  cases hX with
+                  | tuple hget hX =>
+                      rw [List.getElem?_map, hc] at hget
+                      cases hget
+                      obtain ⟨P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl, hr⟩ := ih hs' hP hX
+                      exact ⟨.field i :: P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl,
+                        Read.cons_iff.mpr ⟨c', by simp [Value.childAt, hc], hr⟩⟩
+              | _ => exact (show False from hs).elim
+          | box d =>
+              cases r with
+              | deref =>
+                  simp only [PathElems.toBCS, List.cons_append, List.cons.injEq] at hP
+                  obtain ⟨rfl, hP⟩ := hP
+                  simp only [Value.toBC] at hX
+                  cases hX with
+                  | box hX =>
+                      obtain ⟨P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl, hr⟩ := ih hs hP hX
+                      exact ⟨.deref :: P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl,
+                        Read.cons_iff.mpr ⟨d, rfl, hr⟩⟩
+              | _ => exact (show False from hs).elim
+          | mutBorrow ℓ' α₀' α' τ_p_0' τ_p' d =>
+              cases r with
+              | deref =>
+                  simp only [PathElems.toBCS, List.cons_append, List.cons.injEq] at hP
+                  obtain ⟨rfl, hP⟩ := hP
+                  simp only [Value.toBC] at hX
+                  cases hX with
+                  | mutBorrow hX =>
+                      obtain ⟨P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl, hr⟩ := ih hs hP hX
+                      exact ⟨.deref :: P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl,
+                        Read.cons_iff.mpr ⟨d, rfl, hr⟩⟩
+              | _ => exact (show False from hs).elim
+          | adt T n cons αs τs vs ηs ζ φ =>
+              cases cons with
+              | true =>
+                  cases r with
+                  | field i =>
+                      obtain ⟨c', hc, hs'⟩ := hs
+                      simp only [PathElems.toBCS, List.cons_append, List.cons.injEq] at hP
+                      obtain ⟨rfl, hP⟩ := hP
+                      simp only [Value.toBC] at hX
+                      cases hX with
+                      | cons hget hX =>
+                          rw [List.getElem?_map, hc] at hget
+                          cases hget
+                          obtain ⟨P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl, hr⟩ := ih hs' hP hX
+                          exact ⟨.field i :: P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, rfl,
+                            Read.cons_iff.mpr ⟨c', by simp [Value.childAt, hc], hr⟩⟩
+                  | _ => exact (show False from hs).elim
+              | false => simp [Value.StructAlong] at hs
+          | _ => simp [Value.StructAlong] at hs
 
-/-- `BC.SubtypeTF.at_bot_alpha` for a well-formed source, without `Ty.PathLive` (through
-    `BC.SubtypeTF.at_bot_alpha_or_deadRight` and the residue above). -/
-theorem BC.SubtypeTF.at_bot_alpha_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+/-- **No Dead-Right crossing when no mutable borrow is crossed**: Subtype-Bot at any node
+    when the source crosses no mutable-borrow type strictly above the `⊥`'s position (round m4: the
+    callers of #17 that exclude crossed borrows). -/
+theorem BC.SubtypeTF.at_bot_alpha_noCross {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ u A : BC.Ty} {Q : BC.PathElems}
     (hσ : BC.Ty.StructAt σ Q u) (hwf : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ)
-    (hτ : BC.Ty.StructAt τ Q (.bot A)) :
+    (hτ : BC.Ty.StructAt τ Q (.bot A))
+    (hnc : ∀ (Q₁ Q₂ : BC.PathElems) (β : Option BC.LftVar) (p c : BC.Ty),
+      Q = Q₁ ++ .deref :: Q₂ → ¬ BC.Ty.StructAt σ Q₁ (.mutBorrow β p c)) :
     BC.SubtypeTF D Δ Γ (BC.Ty.alphaS Γ Α σ Q) u (.bot A) := by
   rcases BC.SubtypeTF.at_bot_alpha_or_deadRight hσ hwf h hτ with hb | hdr
   · exact hb
-  · exact BC.SubtypeTF.at_bot_deadRight_residue hσ hwf h hτ hdr
+  · obtain ⟨Q₁, Q₂, α, -, τ_p, τ_c, -, -, hQ, hσ₁, -, -⟩ := hdr
+    exact (hnc Q₁ Q₂ α τ_p τ_c hQ hσ₁).elim
 
-/-- `BC.SubtypeTF.at_bot` for a well-formed source, without `Ty.PathLive`. -/
-theorem BC.SubtypeTF.at_bot_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ τ u A : BC.Ty} {Q : BC.PathElems}
-    (hσ : BC.Ty.StructAt σ Q u) (hwf : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ)
-    (hτ : BC.Ty.StructAt τ Q (.bot A)) :
-    ∃ Α', BC.SubtypeTF D Δ Γ Α' u (.bot A) :=
-  ⟨_, BC.SubtypeTF.at_bot_alpha_wf hσ hwf h hτ⟩
-
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `BC.SubtypeTF.replaceBot` without its
-    `Ty.PathLive` premise, at the outcome where a mutable borrow crossed by the structural path is
-    related to the target only by Subtype-MutableBorrow-Dead-Right (`BC.SubtypeTF.DeadRightAlong`).
-    Owed: the Dead-Right step survives the replacement of a node below the source borrow by
-    `⊥ τ_b` (the forgettability of the replaced source borrow; compatibility is kept by the `⊥`),
-    as `BC.SubtypeTF.replaceBot_pre'_deadRight`. Verdict: UNKNOWN. -/
-theorem BC.SubtypeTF.replaceBot_deadRightAlong_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ σ' τ u A τ_b : BC.Ty} {P : BC.PathElems}
-    (hc : BC.Compat D A (.bot τ_b)) (hrep : BC.Ty.ReplaceAt σ P u (.bot τ_b) σ')
-    (hwfσ : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ) (hwf : τ.WellFormed D Δ)
-    (hτ : BC.Ty.StructAt τ P (.bot A)) (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ P) :
-    BC.SubtypeTF D Δ Γ Α σ' τ := by
-  sorry
-
-/-- `BC.SubtypeTF.replaceBot` for a well-formed source, without `Ty.PathLive` (through
-    `BC.SubtypeTF.replaceBot_or_deadRight` and the residue above). -/
-theorem BC.SubtypeTF.replaceBot_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {σ σ' τ u A τ_b : BC.Ty} {P : BC.PathElems}
-    (hc : BC.Compat D A (.bot τ_b)) (hrep : BC.Ty.ReplaceAt σ P u (.bot τ_b) σ')
-    (hwfσ : σ.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α σ τ) (hwf : τ.WellFormed D Δ)
-    (hτ : BC.Ty.StructAt τ P (.bot A)) : BC.SubtypeTF D Δ Γ Α σ' τ := by
-  rcases h.replaceBot_or_deadRight hc hrep rfl hwfσ hwf hτ with h' | hdr
-  · exact h'
-  · exact BC.SubtypeTF.replaceBot_deadRightAlong_residue hc hrep hwfσ h hwf hτ hdr
-
+/-- The value form of `BC.SubtypeTF.at_bot_alpha_noCross`'s premise: the image of a structural
+    path of a value crossing no mutable borrow (above a `deref`) crosses no mutable-borrow type. -/
+theorem Value.StructAlong.noCross_toBC {v : Value} {R : PathElems} {Q Q' : BC.PathElems}
+    (hR : v.StructAlong R) (hRQ : PathElems.toBCS R = Q ++ Q')
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read v P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    ∀ (Q₁ Q₂ : BC.PathElems) (β : Option BC.LftVar) (p c : BC.Ty),
+      Q = Q₁ ++ .deref :: Q₂ → ¬ BC.Ty.StructAt v.toBC Q₁ (.mutBorrow β p c) := by
+  intro Q₁ Q₂ β p c hQ hX
+  rw [hQ, List.append_assoc, List.cons_append] at hRQ
+  obtain ⟨P₁, P₂, ℓ, α₀, α, τ_p_0, τ_p, w, hP, -, hr⟩ := hR.mutBorrow_of_toBC_wdr hRQ hX
+  exact hnc P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP hr
 
 /-! ### Paths through a `⊥` -/
 

@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassNorm
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldRelax
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PathInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Preserve
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
 
 /-!
 # #15 (b′): the invisible fold, P-RELAX then NORM (proof layer)
@@ -341,30 +342,6 @@ def Env.FoldPassInvisibleFold (D : BC.DeclCtx) (Ω : Env) (π : BC.Path) (x : St
                 BC.Ty.StructAt (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k]
                   (PathElems.toBCS Q) (.mutBorrow β τ'_p τ'_c)
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: on an invisible fold, the folded field
-    `vs₀[k₀]` of `K₀` reaching the relaxed header `K` along the structural path `R` crosses no
-    mutable borrow whose type in `K₀`'s declared field type is related only by
-    Subtype-MutableBorrow-Dead-Right (third outcome of `Env.pathInversion`). Verdict: UNKNOWN —
-    the Dead-Right rule lets a folded field hold a mutable borrow typed at a dead target
-    lifetime; ruling it out along a fold path needs a new argument (e.g. that the fold pass only
-    relaxes headers reachable through live borrows), or else the relax data must be obtained
-    from the Dead-Right content view instead. -/
-theorem Env.foldPassInvisible_deadRight_residue {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String} {root : Value} {Q₀ R : PathElems}
-    {k₀ : Nat} {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)} {θ₀ : BC.Ty}
-    {τs₀ : List BC.Ty} {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool}
-    {T_d₀ : BC.TypeDecl} (hk₀ : k₀ < vs₀.length)
-    (hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hget : Ω.bindings[i]? = some (.named x, root))
-    (hK₀ : Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
-    (hT₀ : D.HasTypeDecl T₀ T_d₀) (hR : vs₀[k₀].StructAlong R)
-    (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs₀[k₀].toBC
-      (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] (PathElems.toBCS R)) :
-    False := by
-  sorry
-
 /-- **#15 (b′), the invisible fold, current frame**: in the shape
     `Env.FoldPassInvisibleFold`, P-RELAX of `K`'s header to the instance `K'` of `K₀`'s field type
     is a step after which NORM of the pass's borrow applies directly — the premise of the `hrn`
@@ -383,7 +360,13 @@ theorem Env.foldPassInvisible_deadRight_residue {D : BC.DeclCtx} {Δ : TyVarCtx}
        relax uses the header subtyping and the field-wise subtyping directly
        (`Env.RelaxHeaderData`, second disjunct; `Subtype.relaxFoldedHeaderStruct`), lifted from the
        BC index to `K`'s own (`Value.alphaS_le_alphaAt_foldPass`: views are below initial
-       lifetimes). -/
+       lifetimes).
+    Round m4 (#29 of `reports/bc3-inv-deadright.md`, FALSE as stated): when `K₀`'s field typing
+    crosses, along `R`, a mutable borrow related only by Subtype-MutableBorrow-Dead-Right, there is
+    no relax data (the field below the crossing is unconstrained); that borrow is rewritten into a
+    dead borrow instead (DEAD-RIGHT-F, second outcome). Likewise, after the relax, NORM is replaced
+    by DEAD-RIGHT-F when `K'`'s field typing crosses or reaches the pass's borrow only by
+    Dead-Right (`Value.normReadyAlong_of_normOK`'s second outcome). -/
 theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
@@ -398,14 +381,16 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hA : A α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀) (hnv : ¬ Ω.VisiblePath π_b)
     (hpin : Ω.PinnablePath α₀ π_b) (hα : α ≠ none)
     (hshape : Env.FoldPassInvisibleFold D Ω π x root π_b) :
-    ∃ i Ω₁, i < Ω.curFrame.bindings.length ∧
+    (∃ i Ω₁, i < Ω.curFrame.bindings.length ∧
       Env.RelaxStepAtDepthF D Δ (hideBase Γ γs) i Ω Ω₁ ∧
       ∃ x₁ root₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁) ∧
         Read root₁ π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ root₁.PinAlong π_b.projs ∧
         ¬ Ω₁.VisiblePath π_b ∧ Ω₁.PinnablePath α₀ π_b ∧
-        root₁.NormReadyAlong D Δ (Env.hctx (hideBase Γ γs) Ω₁)
+        (root₁.NormReadyAlong D Δ (Env.hctx (hideBase Γ γs) Ω₁)
           (fun a => Ω₁.curFrame.bindings.length ≤ π_b.pos → a ∈ (hideBase Γ γs).frozen ∨
-            a ∈ Ω₁.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
+            a ∈ Ω₁.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∨
+          ∃ Ω₂, Env.FoldDeadRightStep D Δ (hideBase Γ γs) Ω₁ Ω₂)) ∨
+      ∃ Ω₁, Env.FoldDeadRightStep D Δ (hideBase Γ γs) Ω Ω₁ := by
   obtain ⟨hcur, hnw, Q₀, R, Q, k₀, k, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, φ₀, f₀, T, n, αs, θ, τs,
     vs, ηs, φ, f, hP, hK₀, hvQ₀, hf₀, hR, hK, hf, hQ, hτ⟩ := hshape
   obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα
@@ -442,7 +427,9 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   rotate_left
   · rw [hQe] at hst'
     exact absurd (hst'.prefix_structHead hst) hn
-  · exact (Env.foldPassInvisible_deadRight_residue hk₀ hk₀' hinv hget hK₀ hT₀ hR hdr).elim
+  · obtain ⟨o, hdrs⟩ := Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hspK₀ hK₀ hk₀ hR
+      hT₀ hk₀' hdr
+    exact .inr ⟨_, hdrs⟩
   cases hst.det hst'
   simp only [Value.toBC, List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] at hsub
   set Γh := Env.hctx (hideBase Γ γs) Ω with hΓh
@@ -552,7 +539,7 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     simp only at hP
     subst hP
     exact h
-  refine ⟨π_b.pos, _, hcur, hrelax, x, out, hget₁, hrr₁, hpa₁, hnv₁, hpin₁, ?_⟩
+  refine .inl ⟨π_b.pos, _, hcur, hrelax, x, out, hget₁, hrr₁, hpa₁, hnv₁, hpin₁, ?_⟩
   rw [hKeq]
   -- NORM at `K'`'s own index
   have hα₀ : Env.FoldHidden γs Ω α₀ := hAh α₀ hA
@@ -595,7 +582,22 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     have h := hwf₁.bindingsWf _ (List.mem_of_getElem? hget₁)
     rw [hKeq] at h
     exact h
-  refine Value.normReadyAlong_of_normOK hD hwfR₁ hpa₁ hrr₁ hP' hwAll.readback hf hQ hΑ ?_
+  refine (Value.normReadyAlong_of_normOK hD hwfR₁ hpa₁ hrr₁ hP' hwAll.readback hf hQ hΑ ?_).imp
+    id fun ⟨hQd, T_d', hT', hk', hdr'⟩ => ?_
+  rotate_left
+  · obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+    have hhw₁ : Env.HiddenWf (hideBase Γ γs) (Ω.update π_b.pos out) := hcons₁ ▸ hinv₁.hiddenWf
+    have hcur₁ : π_b.pos < (Ω.update π_b.pos out).curFrame.bindings.length := by
+      rw [Env.curFrame_bindings_length_update]
+      exact hcur
+    have hpa₁' := hpa₁
+    rw [hP'] at hpa₁'
+    have hkill : Γh.killOpt none = Γh := BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
+    rw [hkill, hΓh, ← hKeq] at hdr'
+    obtain ⟨o, hdrs⟩ := Env.FoldDeadRightStep.of_deadRightAlong hwf₁ hhw₁ hcur₁ hget₁
+      (Value.PinAlong.foldedSpine _ (Value.PinAlong.prefix_of_append _ hpa₁')) hwAll.readback hk
+      hQd hT' hk' hdr'
+    exact ⟨_, hdrs⟩
   intro T_d' hT' hk'
   obtain ⟨β, τ'_p, τ'_c, hstβ⟩ := hτQ' T_d' hT' hk'
   refine ⟨β, τ'_p, τ'_c, hstβ, fun y hy => ?_⟩

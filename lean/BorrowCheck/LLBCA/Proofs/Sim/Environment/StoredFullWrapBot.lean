@@ -22,39 +22,54 @@ Subtype-Bot are the only rules with a `⊥` source and a `⊥` or structural tar
 def Ty.StructOrBotAlong (τ : Ty) (R : PathElems) : Prop :=
   ∀ Q τ₁, Q <+: R → Ty.StructAt τ Q τ₁ → τ₁.StructHead ∨ ∃ B, τ₁ = .bot B
 
-/-- TODO(merge-v?): `SubtypeTF.bot_left_of_structOrBot` at Subtype-MutableBorrow-Dead-Right and
-    Subtype-SharedBorrow-Dead-Right (new upstream rules): a `⊥ A` source below a dead borrow type.
-    Verdict: FALSE as stated (`⊥ A ≤ &α mut (P | C)` at a dead `α` by Dead-Right, with
-    `Forgettable-Bot`; the target is a structural head and no `⊥`). Owed: the consumers
-    (`SubtypeTF.botPrefix_transmit`) must exclude, or take as a site, a dead borrow type on the
-    path (as `BotPrefix.lean`'s `botPrefix_deadRight_residue`). -/
-theorem SubtypeTF.bot_left_deadRight_residue {D : DeclCtx} {Γ : LftCtx} {A τu : Ty}
-    (hτu : (∃ (α : Option Lifetime) (P C : Ty), τu = .mutBorrow α P C ∧ LftDead Γ α) ∨
-      ∃ (α : Option Lifetime) (τ : Ty), τu = .shrBorrow α τ ∧ LftDead Γ α) :
-    ∃ B, τu = .bot B ∧ (B = A ∨ Compat D B (.bot A)) := by
-  sorry
+/-- Proof-only (m3, the dead-borrow site): `τ` reads, at a prefix of `R` through structural heads,
+    a mutable borrow type whose lifetime is dead in `Γ` — the target of a
+    Subtype-MutableBorrow-Dead-Right step, the analogue of a `⊥` (its source is forgettable). -/
+def Ty.DeadSiteAlong (Γ : LftCtx) (τ : Ty) (R : PathElems) : Prop :=
+  ∃ (Q R₂ : PathElems) (α : Option Lifetime) (P C : Ty), R = Q ++ R₂ ∧
+    Ty.StructAt τ Q (.mutBorrow α P C) ∧ LftDead Γ α
 
-/-- TODO(merge-v?): `SubtypeTF.botPrefix_transmit` at the third outcome of
-    `SubtypeTF.structPath_inv` (`SubtypeTF.DeadRightAlong`: a borrow of the source crossed by the
-    path is related to the target's only by a Dead-Right step). Verdict: FALSE as stated, for the
-    reason of `SubtypeTF.bot_left_deadRight_residue` (the target's dead borrow type is a
-    structural head, and no `⊥` need lie on the path). -/
-theorem SubtypeTF.botPrefix_deadRightAlong_residue {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {σ τ τ_b : Ty} {Q R' : PathElems}
-    (hdr : SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q) (hs : τ.StructOrBotAlong (Q ++ R')) :
-    τ.BotPrefix D (Q ++ R') τ_b := by
-  sorry
+/-- Proof-only (m3): `τ` reads a `⊥` at a prefix of `R` (without the compatibility of
+    `Ty.BotPrefix` at `R` itself). -/
+def Ty.BotAlong (τ : Ty) (R : PathElems) : Prop :=
+  ∃ (Q R₂ : PathElems) (B : Ty), R = Q ++ R₂ ∧ Ty.StructAt τ Q (.bot B)
 
-/-- A `⊥` source is below a structural-or-`⊥` target only by Subtype-Refl or Subtype-Bot. -/
+/-- Below a dead lifetime only dead lifetimes (or itself): Lft-Assum never ends at a dead one. -/
+theorem LftLe.dead_of_dead_right_m3w2 {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe Γ a b)
+    (hb : LftDead Γ b) : LftDead Γ a := by
+  have key : LftDead Γ a ∨ a = b := by
+    induction h using LftLe.rec with
+    | refl => exact .inr rfl
+    | @assum x y hc =>
+        exfalso
+        cases hb with
+        | dead he hn =>
+            cases he
+            exact hn (Γ.liveValid _ hc).2
+        | emptyDead he => cases he
+    | trans _ _ ih₁ ih₂ =>
+        rcases ih₂ hb with hc | rfl
+        · rcases ih₁ hc with ha | rfl
+          · exact .inl ha
+          · exact .inl hc
+        · exact ih₁ hb
+    | deadLe ha => exact .inl ha
+  rcases key with ha | rfl
+  · exact ha
+  · exact hb
+
+/-- A `⊥` source is below a structural-or-`⊥` target only by Subtype-Refl, Subtype-Bot, or (a
+    dead-borrow site) Subtype-MutableBorrow-Dead-Right. -/
 theorem SubtypeTF.bot_left_of_structOrBot {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {A τu : Ty} (h : SubtypeTF D Δ Γ Α (.bot A) τu)
     (hs : τu.StructHead ∨ ∃ B, τu = .bot B) :
-    ∃ B, τu = .bot B ∧ (B = A ∨ Compat D B (.bot A)) := by
+    (∃ B, τu = .bot B ∧ (B = A ∨ Compat D B (.bot A))) ∨
+      ∃ (α : Option Lifetime) (P C : Ty), τu = .mutBorrow α P C ∧ LftDead Γ α := by
   cases h with
-  | refl he => exact ⟨A, he.symm, .inl rfl⟩
+  | refl he => exact .inl ⟨A, he.symm, .inl rfl⟩
   | bot h0 h1 _ hc _ =>
       subst h1
-      exact ⟨_, rfl, .inr (h0 ▸ hc)⟩
+      exact .inl ⟨_, rfl, .inr (h0 ▸ hc)⟩
   | mutLoanRightForget _ h1 =>
       subst h1
       rcases hs with hs | ⟨B, hB⟩
@@ -80,65 +95,135 @@ theorem SubtypeTF.bot_left_of_structOrBot {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       rcases hs with hs | ⟨B, hB⟩
       · exact hs.elim
       · cases hB
-  | mutBorrowDeadRight h1 hd _ _ _ =>
-      exact SubtypeTF.bot_left_deadRight_residue (.inl ⟨_, _, _, h1, hd⟩)
-  | shrBorrowDeadRight h1 hd _ _ =>
-      exact SubtypeTF.bot_left_deadRight_residue (.inr ⟨_, _, h1, hd⟩)
+  | mutBorrowDeadRight h1 hd _ _ _ => exact .inr ⟨_, _, _, h1, hd⟩
+  | shrBorrowDeadRight h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
   | _ => simp_all
 
-/-- **Transmission of a `⊥` prefix through a trans-free subtyping.** -/
+/-- A dead mutable borrow source is below a structural-or-`⊥` target at a dead mutable borrow
+    (Subtype-Refl, Subtype-MutableBorrow with `LftGe` at a dead source, Dead-Right) or at a `⊥`
+    (Subtype-Bot). -/
+theorem SubtypeTF.deadBorrow_left_of_structOrBot {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {α : Option Lifetime} {P C τu : Ty}
+    (h : SubtypeTF D Δ Γ Α (.mutBorrow α P C) τu) (hα : LftDead Γ α)
+    (hs : τu.StructHead ∨ ∃ B, τu = .bot B) :
+    (∃ B, τu = .bot B) ∨
+      ∃ (β : Option Lifetime) (P' C' : Ty), τu = .mutBorrow β P' C' ∧ LftDead Γ β := by
+  cases h with
+  | refl he => exact .inr ⟨α, P, C, he.symm, hα⟩
+  | mutBorrow h0 h1 hge =>
+      simp only [Ty.mutBorrow.injEq] at h0
+      obtain ⟨e0, rfl, rfl⟩ := h0
+      have e0' := congrArg LftVar.toFree? e0
+      simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e0'
+      subst e0' h1
+      exact .inr ⟨_, _, _, rfl, hge.dead_of_dead_right_m3w2 hα⟩
+  | bot _ h1 => exact .inl ⟨_, h1⟩
+  | mutBorrowDeadRight h1 hd => exact .inr ⟨_, _, _, h1, hd⟩
+  | mutLoanRightForget _ h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
+  | mutLoanRight _ h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
+  | shrLoanRight _ h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
+  | resLoanRight h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
+  | resBorrowRight h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
+  | shrBorrowDeadRight h1 =>
+      subst h1
+      rcases hs with hs | ⟨B, hB⟩
+      · exact hs.elim
+      · cases hB
+  | _ => simp_all
+
+/-- **Transmission of a `⊥` prefix through a trans-free subtyping** (m3: positively at a
+    Dead-Right step, which gives the target a dead-borrow site). -/
 theorem SubtypeTF.botPrefix_transmit {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {σ τ τ_b : Ty} {R : PathElems} (hσ : σ.WellFormed D Δ) (h : SubtypeTF D Δ Γ Α σ τ)
-    (hb : σ.BotPrefix D R τ_b) (hs : τ.StructOrBotAlong R) : τ.BotPrefix D R τ_b := by
+    (hb : σ.BotPrefix D R τ_b) (hs : τ.StructOrBotAlong R) :
+    τ.BotPrefix D R τ_b ∨ τ.DeadSiteAlong Γ R := by
   obtain ⟨Q, R', A, rfl, hQ, hc⟩ := hb
   rcases SubtypeTF.structPath_inv hQ hσ h with
-    ⟨τu, hτu, htf, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ₁, hτ₁, hn⟩ | hdr
-  · obtain ⟨B, rfl, hB⟩ := SubtypeTF.bot_left_of_structOrBot htf
-      (hs Q τu (List.prefix_append Q R') hτu)
-    refine ⟨Q, R', B, rfl, hτu, fun hR => ?_⟩
-    rcases hB with rfl | hB
-    · exact hc hR
-    · exact .trans hB (.bot rfl (hc hR))
+    ⟨τu, hτu, htf, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ₁, hτ₁, hn⟩ |
+      ⟨Q₁, Q₂, α, β, τ_p, τ_c, τ'_p, τ'_c, hQ, -, hτ₁, hdr, -⟩
+  · rcases SubtypeTF.bot_left_of_structOrBot htf (hs Q τu (List.prefix_append Q R') hτu) with
+      ⟨B, rfl, hB⟩ | ⟨α, P, C, rfl, hd⟩
+    · refine .inl ⟨Q, R', B, rfl, hτu, fun hR => ?_⟩
+      rcases hB with rfl | hB
+      · exact hc hR
+      · exact .trans hB (.bot rfl (hc hR))
+    · exact .inr ⟨Q, R', α, P, C, rfl, hτu, hd⟩
   · rcases hs Q₁ τ₁ (by rw [hQ₁, List.append_assoc]; exact List.prefix_append _ _) hτ₁ with
       hh | ⟨B, rfl⟩
     · exact (hn hh).elim
-    · exact ⟨Q₁, e :: Q₂ ++ R', B, by rw [hQ₁, List.append_assoc], hτ₁,
+    · exact .inl ⟨Q₁, e :: Q₂ ++ R', B, by rw [hQ₁, List.append_assoc], hτ₁,
         fun he => by simp at he⟩
-  · exact SubtypeTF.botPrefix_deadRightAlong_residue hdr hs
+  · exact .inr ⟨Q₁, .deref :: Q₂ ++ R', β, τ'_p, τ'_c, by rw [hQ, List.append_assoc], hτ₁,
+      hdr⟩
 
 /-- `SubtypeTF.botPrefix_transmit` from a `Subtype`. -/
 theorem Subtype.botPrefix_transmit {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {σ τ τ_b : Ty} {R : PathElems} (hσ : σ.WellFormed D Δ)
     (h : Subtype D Δ Γ Α σ τ) (hb : σ.BotPrefix D R τ_b) (hs : τ.StructOrBotAlong R) :
-    τ.BotPrefix D R τ_b :=
+    τ.BotPrefix D R τ_b ∨ τ.DeadSiteAlong Γ R :=
   (h.toTransFree hD hσ).botPrefix_transmit hσ hb hs
+
+/-- **Transmission of a dead-borrow site through a trans-free subtyping** (m3): it reaches a dead
+    mutable borrow or a `⊥` of the target at a prefix. -/
+theorem SubtypeTF.deadSite_transmit {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {σ τ : Ty} {R : PathElems} (hσ : σ.WellFormed D Δ) (h : SubtypeTF D Δ Γ Α σ τ)
+    (hb : σ.DeadSiteAlong Γ R) (hs : τ.StructOrBotAlong R) :
+    τ.DeadSiteAlong Γ R ∨ τ.BotAlong R := by
+  obtain ⟨Q, R', α, P, C, rfl, hQ, hd⟩ := hb
+  rcases SubtypeTF.structPath_inv hQ hσ h with
+    ⟨τu, hτu, htf, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ₁, hτ₁, hn⟩ |
+      ⟨Q₁, Q₂, α', β, τ_p, τ_c, τ'_p, τ'_c, hQ, -, hτ₁, hdr, -⟩
+  · rcases SubtypeTF.deadBorrow_left_of_structOrBot htf hd
+        (hs Q τu (List.prefix_append Q R') hτu) with ⟨B, rfl⟩ | ⟨β, P', C', rfl, hβ⟩
+    · exact .inr ⟨Q, R', B, rfl, hτu⟩
+    · exact .inl ⟨Q, R', β, P', C', rfl, hτu, hβ⟩
+  · rcases hs Q₁ τ₁ (by rw [hQ₁, List.append_assoc]; exact List.prefix_append _ _) hτ₁ with
+      hh | ⟨B, rfl⟩
+    · exact (hn hh).elim
+    · exact .inr ⟨Q₁, e :: Q₂ ++ R', B, by rw [hQ₁, List.append_assoc], hτ₁⟩
+  · exact .inl ⟨Q₁, .deref :: Q₂ ++ R', β, τ'_p, τ'_c, by rw [hQ, List.append_assoc], hτ₁,
+      hdr⟩
+
+/-- A `⊥` reached at a prefix is transmitted to a `⊥` or a dead-borrow site at a prefix. -/
+theorem SubtypeTF.botAlong_transmit {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {σ τ : Ty} {R : PathElems} (hσ : σ.WellFormed D Δ) (h : SubtypeTF D Δ Γ Α σ τ)
+    (hb : σ.BotAlong R) (hs : τ.StructOrBotAlong R) :
+    τ.BotAlong R ∨ τ.DeadSiteAlong Γ R := by
+  obtain ⟨Q, R', A, rfl, hQ⟩ := hb
+  rcases h.botPrefix_transmit (τ_b := A) hσ ⟨Q, R', A, rfl, hQ, fun _ => .symm (.bot rfl (.reflOld rfl))⟩ hs with
+    ⟨Q₁, R₁, B, hR, hτ, -⟩ | hsite
+  · exact .inl ⟨Q₁, R₁, B, hR, hτ⟩
+  · exact .inr hsite
 
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
-
-/-- **`hbot` from header typing** (R27.7.1 item 2). The WRAP lands at a `⊥ A` of the header current
-    `C` along `R`, with `Compat A (⊥ τ_b)` (`Env.WrapStepAtDepthF`). If the header is good, Subtype
-    transmits the `⊥` to the promise `P` and then, by header typing (`P ≤ τ_p`, `Env.headerTyping`),
-    to the borrow's own promise `τ_p`, provided `P` and `τ_p` read structural heads or `⊥` along
-    `R`. -/
-theorem Env.hbot_of_headerTyping {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ad : Bool} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p_0 τ_p : BC.Ty} {w : Value} {β : Option Lifetime} {P C A τ_b : BC.Ty}
-    {R : BC.PathElems} (hwf : Env.WellFormed D Δ Γ Ω ad)
-    (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hh : Ω.BCHeaderAt D π_b β P C)
-    (hC : BC.Ty.StructAt C R (.bot A)) (hcA : BC.Compat D A (.bot τ_b))
-    (hwfC : C.WellFormed D Δ.toBC) (hwfP : P.WellFormed D Δ.toBC)
-    (hsP : P.StructOrBotAlong R) (hsτ : τ_p.StructOrBotAlong R) :
-    BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ C P → τ_p.BotPrefix D R τ_b := by
-  intro hgood
-  have hD := hwf.declsWf
-  obtain ⟨-, -, -, hPτ⟩ := Env.headerTyping hwf hr hh
-  have hbC : C.BotPrefix D R τ_b := ⟨R, [], A, by simp, hC, fun _ => hcA⟩
-  exact BC.Subtype.botPrefix_transmit hD hwfP hPτ
-    (BC.Subtype.botPrefix_transmit hD hwfC hgood hbC hsP) hsτ
 
 end BorrowCheck.LLBCA
 

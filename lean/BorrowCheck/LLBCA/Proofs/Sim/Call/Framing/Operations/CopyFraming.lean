@@ -160,6 +160,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhhS := hinv.hiddenWfHeld
   have hp3S := hinv.kitP3_tuD
   have hksS := hinv.kitKS_tuD
+  have hplS := hinv.kitPL
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
@@ -181,6 +182,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hp3S.heldLoansLanded.push_hardFree (Copy.not_hardLoanAt hcopied) hhid7
         fun p hp => (hanc7 p).mpr hp)
   have hks : Env.SimKitKS D Δ Γ (out :: held) Ω := hksS.shift_tuD hhid7 hanc7
+  have hpl : Env.SimKitPL D Γ (out :: held) Ω :=
+    hplS.push_noMB (fun _ _ _ _ _ _ _ hr => hcopied.noMutOrCyclicBorrow hr rfl) hhid7 hanc7
   -- route (K): the copy reads no mutable borrow and hides nothing
   have hkT : Env.SimKitH D Δ Γ (out :: held) Ω :=
     hkS.pushPlain hcopied.hidden_nil (fun hr => hcopied.noMutOrCyclicBorrow hr rfl)
@@ -211,7 +214,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _),
       Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
       Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
-        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hp3 := hp3) (hks := hks)
+        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hp3 := hp3) (hks := hks) (hpl := hpl)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
       (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a
         (BC.Copy.lifetimes_subset hcopy (hto ▸ ha))))

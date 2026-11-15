@@ -11,7 +11,10 @@ public import BorrowCheck.BC.Proofs.MergeCompat
 value `w` reaches a ⊥ at `S`, `S` is readable in `w` and no live reservation lies on it
 (`Value.NoLiveResAlong`, the side condition D4 of `reports/bc3-design-k11.md` §K″0, endpoint
 included), then for every trans-free supertype `σ` of `τ` the landing walk of `σ` along `w` reaches
-a ⊥ at a prefix of `S`.
+a ⊥ at a prefix of `S`, or (m4) a dead-borrow site (`Value.BotOrSiteAt`): Subtype-MutableBorrow-
+Dead-Right and Subtype-SharedBorrow-Dead-Right relate a forgettable source to a borrow type, whose
+walk need not reach the source's ⊥ (the site plays the role of the ⊥; below it the source is only
+forgettable).
 
 The proof is by induction on the trans-free derivation. The walk is first *peeled*
 (`Value.StructAtD.peel`): its value-level steps (loans, conditional values) keep the type, and
@@ -424,6 +427,176 @@ theorem resBorrow {α β : Option BC.LftVar} {τ_p τ_f : BC.Ty}
 
 end Value.BotPrefixAt
 
+/-- Proof-only (m4): a dead-borrow site type, the target of Subtype-MutableBorrow-Dead-Right
+    (`&β mut (P | C)`) or Subtype-SharedBorrow-Dead-Right (`&β P`), or its reserved view
+    (`res_borrow(α, C, β, P)`, Subtype-ReservedBorrow-Right above a mutable-borrow site). The
+    lifetime's deadness is not recorded: it is relative to the context of the comparison, which
+    changes at Subtype-MutableLoan-RightForget and is existential in the consumers. -/
+def Value.BorrowSiteTy (σ : BC.Ty) : Prop :=
+  (∃ (β : Option BC.LftVar) (P C : BC.Ty), σ = .mutBorrow β P C) ∨
+    (∃ (β : Option BC.LftVar) (P : BC.Ty), σ = .shrBorrow β P) ∨
+    ∃ (α : Option BC.LftVar) (C : BC.Ty) (β : Option BC.LftVar) (P : BC.Ty),
+      σ = .resBorrow α C β P
+
+/-- Proof-only (m4): the ends of the walks of `Value.BotOrSiteAt`: a ⊥, a dead-borrow site type,
+    or a conditional type (read at a non-conditional value). -/
+def Value.SiteEndTy (u : BC.Ty) : Prop :=
+  (∃ B, u = .bot B) ∨ Value.BorrowSiteTy u ∨ ∃ (s : SymbolicId) (τ₀ τ₁ : BC.Ty),
+    u = .ifThenElse s τ₀ τ₁
+
+/-- Proof-only (m4): **the ⊥-prefix with dead-borrow sites**: the landing walk of `σ` along `w`
+    reaches, at a prefix of `S`, a ⊥ (`bot`, = `Value.BotPrefixAt`) or a dead-borrow site type
+    (`site`: the target of a Dead-Right step; below it the source is only forgettable), or a
+    conditional type at a non-conditional value both of whose branches do (`tyIte`). -/
+inductive Value.BotOrSiteAt (D : BC.DeclCtx) : Value → BC.Ty → PathElems → Prop
+  | bot {w : Value} {σ : BC.Ty} {S₁ S₂ : PathElems} {B : BC.Ty} :
+      Value.StructAtD D true w σ S₁ (.bot B) → Value.BotOrSiteAt D w σ (S₁ ++ S₂)
+  | site {w : Value} {σ : BC.Ty} {S₁ S₂ : PathElems} {σ₁ : BC.Ty} :
+      Value.StructAtD D true w σ S₁ σ₁ → Value.BorrowSiteTy σ₁ →
+      Value.BotOrSiteAt D w σ (S₁ ++ S₂)
+  | tyIte {w : Value} {σ : BC.Ty} {S₁ S₂ : PathElems} {s : SymbolicId} {τ₀ τ₁ : BC.Ty}
+      {w₁ : Value} :
+      Value.StructAtD D true w σ S₁ (.ifThenElse s τ₀ τ₁) → Read w S₁ w₁ →
+      w₁.childAt .ifThenElse = none → Value.BotOrSiteAt D w₁ τ₀ S₂ →
+      Value.BotOrSiteAt D w₁ τ₁ S₂ → Value.BotOrSiteAt D w σ (S₁ ++ S₂)
+
+/-- A landing walk at `&β mut (τ_f | τ_p)` is one at `res_borrow(α, τ_p, β, τ_f)`
+    (Subtype-ReservedBorrow-Right), or stops at the type itself (value-level steps only). -/
+theorem Value.StructAtD.resBorrow_of_mutBorrow_m4w2 {α β : Option BC.LftVar} {τ_f τ_p : BC.Ty}
+    {g : Value} {τ : BC.Ty} {Y : PathElems} {u : BC.Ty}
+    (h : Value.StructAtD D true g τ Y u) : τ = .mutBorrow β τ_f τ_p →
+    Value.StructAtD D true g (.resBorrow α τ_p β τ_f) Y u ∨
+      (u = .mutBorrow β τ_f τ_p ∧
+        Value.StructAtD D true g (.resBorrow α τ_p β τ_f) Y (.resBorrow α τ_p β τ_f)) := by
+  induction h with
+  | nil => intro hτ; subst hτ; exact .inr ⟨rfl, .nil⟩
+  | tyIte | botBelow | tyMutLoan | tyShrLoan | tyMutLoanE | tyShrLoanE | tyResLoan | resLoanCur
+  | ite | box | resBorrow | tuple | cons | adt => intro hτ; cases hτ
+  | vLoan hc hsp hres _ ih =>
+      intro hτ
+      rcases ih hτ with h' | ⟨hu, h'⟩
+      · exact .inl (.vLoan hc hsp hres h')
+      · exact .inr ⟨hu, .vLoan hc hsp hres h'⟩
+  | vIte _ ih =>
+      intro hτ
+      rcases ih hτ with h' | ⟨hu, h'⟩
+      · exact .inl (.vIte h')
+      · exact .inr ⟨hu, .vIte h'⟩
+  | mutBorrow hw _ =>
+      intro hτ
+      simp only [BC.Ty.mutBorrow.injEq] at hτ
+      obtain ⟨-, -, rfl⟩ := hτ
+      exact .inl (.resBorrow rfl hw)
+
+namespace Value.BotOrSiteAt
+
+variable {w : Value} {S : PathElems}
+
+theorem of_walk {σ A : BC.Ty} (h : Value.StructAtD D true w σ S (.bot A)) :
+    Value.BotOrSiteAt D w σ S := by
+  simpa using Value.BotOrSiteAt.bot (S₂ := []) h
+
+theorem of_botPrefix {σ : BC.Ty} (h : w.BotPrefixAt D σ S) : Value.BotOrSiteAt D w σ S := by
+  obtain ⟨S₁, S₂, B, rfl, hw⟩ := h
+  exact .bot hw
+
+theorem of_bot (B : BC.Ty) : Value.BotOrSiteAt D w (.bot B) S :=
+  .bot (S₁ := []) .nil
+
+/-- A dead-borrow site type is a site at the walk's start. -/
+theorem of_site {σ : BC.Ty} (h : Value.BorrowSiteTy σ) : Value.BotOrSiteAt D w σ S :=
+  .site (S₁ := []) .nil h
+
+/-- The conclusion extends to any longer path. -/
+theorem append {σ : BC.Ty} (h : Value.BotOrSiteAt D w σ S) (R : PathElems) :
+    Value.BotOrSiteAt D w σ (S ++ R) := by
+  induction h with
+  | bot hw => simpa only [List.append_assoc] using Value.BotOrSiteAt.bot hw
+  | site hw hs => simpa only [List.append_assoc] using Value.BotOrSiteAt.site hw hs
+  | tyIte hw hr hnc _ _ ih₀ ih₁ =>
+      simpa only [List.append_assoc] using Value.BotOrSiteAt.tyIte hw hr hnc ih₀ ih₁
+
+/-- **Retyping the walk's start**: every walk of `w` at `τ` to an end type along a prefix of `S`
+    is one at `τ'`. -/
+theorem retype {τ τ' : BC.Ty}
+    (hw : ∀ X Y u, S = X ++ Y → Value.SiteEndTy u → Value.StructAtD D true w τ X u →
+      Value.StructAtD D true w τ' X u)
+    (h : Value.BotOrSiteAt D w τ S) : Value.BotOrSiteAt D w τ' S := by
+  cases h with
+  | bot hs => exact .bot (hw _ _ _ rfl (.inl ⟨_, rfl⟩) hs)
+  | site hs hσ => exact .site (hw _ _ _ rfl (.inr (.inl hσ)) hs) hσ
+  | tyIte hs hr hnc h₀ h₁ =>
+      exact .tyIte (hw _ _ _ rfl (.inr (.inr ⟨_, _, _, rfl⟩)) hs) hr hnc h₀ h₁
+
+/-- **One step down the walk**: the conclusion for a child `c` of `f` at `e` lifts to `f`. -/
+theorem descend {f c : Value} {e : PathElem} {τ τ' : BC.Ty}
+    (hc : f.childAt e = some c)
+    (hstep : ∀ X u, Value.StructAtD D true c τ' X u → Value.StructAtD D true f τ (e :: X) u)
+    (h : Value.BotOrSiteAt D c τ' S) : Value.BotOrSiteAt D f τ (e :: S) := by
+  cases h with
+  | bot hs => exact .bot (S₁ := e :: _) (hstep _ _ hs)
+  | site hs hσ => exact .site (S₁ := e :: _) (hstep _ _ hs) hσ
+  | tyIte hs hr hnc h₀ h₁ =>
+      exact .tyIte (S₁ := e :: _) (hstep _ _ hs) (Read.cons_iff.mpr ⟨c, hc, hr⟩) hnc h₀ h₁
+
+/-- Through the value-level steps of a walk. -/
+theorem chain {S₀ : PathElems} {v' : Value} {σ : BC.Ty}
+    (hc : Value.WalkChainD true w S₀ v') (h : Value.BotOrSiteAt D v' σ S) :
+    Value.BotOrSiteAt D w σ (S₀ ++ S) := by
+  cases h with
+  | bot hs => simpa only [List.append_assoc] using Value.BotOrSiteAt.bot (hc.wrap hs)
+  | site hs hσ => simpa only [List.append_assoc] using Value.BotOrSiteAt.site (hc.wrap hs) hσ
+  | tyIte hs hr hnc h₀ h₁ =>
+      simpa only [List.append_assoc] using
+        Value.BotOrSiteAt.tyIte (hc.wrap hs) (Read.append hc.read hr) hnc h₀ h₁
+
+theorem mutLoan {σ : BC.Ty} (α : Option BC.LftVar) (h : Value.BotOrSiteAt D w σ S) :
+    Value.BotOrSiteAt D w (.mutLoan α σ) S :=
+  h.retype fun _ _ _ _ _ hs => .tyMutLoan rfl hs
+
+theorem shrLoan {σ : BC.Ty} (α : Option BC.LftVar) (h : Value.BotOrSiteAt D w σ S) :
+    Value.BotOrSiteAt D w (.shrLoan α σ) S :=
+  h.retype fun _ _ _ _ _ hs => .tyShrLoan rfl hs
+
+/-- Through a reserved-loan type at a value holding no live reservation (its future type). -/
+theorem tyResLoan {α β : Option BC.LftVar} {τ_p τ_c τ_f : BC.Ty} (hnh : ¬ w.HoldsLiveRes)
+    (h : Value.BotOrSiteAt D w τ_f S) :
+    Value.BotOrSiteAt D w (.resLoan α τ_p τ_c β τ_f) S :=
+  h.retype fun _ _ _ _ _ hs => .tyResLoan rfl hnh hs
+
+/-- Subtype-ReservedLoan-Right: the future type's walk at the reservation type. -/
+theorem resLoan {α β : Option BC.LftVar} {τ_p τ_c τ_f : BC.Ty} (hok : w.WalkOk S)
+    (h : Value.BotOrSiteAt D w (.mutLoan β τ_f) S) :
+    Value.BotOrSiteAt D w (.resLoan α τ_p τ_c β τ_f) S := by
+  refine h.retype fun X Y u hS hu hs => ?_
+  obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hs.peel
+  have hnh := hok.noHolds (S₀ := S₀) (S' := S' ++ Y) (by simp [hS]) hc.read
+  cases hh with
+  | nil => simp [Value.SiteEndTy, Value.BorrowSiteTy] at hu
+  | tyMutLoan _ h' => exact hc.wrap (.tyResLoan rfl hnh h')
+  | tyMutLoanE h' => exact hc.wrap (.tyResLoan rfl hnh h')
+
+/-- Subtype-ReservedBorrow-Right: the current's walk at the reserved-borrow type; a site at the
+    mutable view becomes a site at the reserved-borrow type. -/
+theorem resBorrow {α β : Option BC.LftVar} {τ_p τ_f : BC.Ty}
+    (h : Value.BotOrSiteAt D w (.mutBorrow β τ_f τ_p) S) :
+    Value.BotOrSiteAt D w (.resBorrow α τ_p β τ_f) S := by
+  cases h with
+  | bot hs =>
+      rcases hs.resBorrow_of_mutBorrow_m4w2 (α := α) rfl with hs' | ⟨hu, -⟩
+      · exact .bot hs'
+      · cases hu
+  | site hs hσ =>
+      rcases hs.resBorrow_of_mutBorrow_m4w2 (α := α) rfl with hs' | ⟨-, hs'⟩
+      · exact .site hs' hσ
+      · exact .site hs' (.inr (.inr ⟨_, _, _, _, rfl⟩))
+  | tyIte hs hr hnc h₀ h₁ =>
+      rcases hs.resBorrow_of_mutBorrow_m4w2 (α := α) rfl with hs' | ⟨hu, -⟩
+      · exact .tyIte hs' hr hnc h₀ h₁
+      · cases hu
+
+end Value.BotOrSiteAt
+
 /-- The field types of a constructor without existentials ignore the existential instances. -/
 private theorem fieldTypes_exist_irrel {T_d : BC.TypeDecl} {n : Nat} (hex : T_d.ctorExists n = [])
     (αs : List (Option Lifetime)) (τs : List BC.Ty) (γs γs' : List (Option Lifetime)) :
@@ -439,22 +612,7 @@ private theorem lt_of_fieldTypes_getElem {T_d : BC.TypeDecl} {n k : Nat}
   have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
     simp only [BC.TypeDecl.ctor,
       List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega), Option.getD_none]
-  simp [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, hempty] at h
-
-/-- TODO(merge-v?): residue of `botPrefix_step` at Subtype-MutableBorrow-Dead-Right and
-    Subtype-SharedBorrow-Dead-Right (new upstream rules): a forgettable `τ` below a dead borrow
-    type `σ`. Verdict: FALSE as stated. Counterexample: `τ = ⊥ A` (Forgettable-Bot), `w` a bottom
-    value, `S = []` (`StructAtD.nil`), `σ = &α mut (P | C)` with `α` dead: `w.BotPrefixAt D σ []`
-    needs `StructAtD D true w σ [] (⊥ B)`, i.e. `σ = ⊥ B`. What is owed: the consumers of
-    `Value.StructAtD.botPrefix_of_subtype` must exclude (or handle) a dead borrow target, e.g. by
-    a `BotPrefixAt` disjunct for a dead borrow type on the path. -/
-private theorem botPrefix_deadRight_residue {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {τ σ : BC.Ty} {β : Option Lifetime} {w : Value} {S : PathElems} {A : BC.Ty}
-    (hσ : (∃ P C, σ = .mutBorrow β P C) ∨ ∃ P, σ = .shrBorrow β P)
-    (hdead : BC.LftDead Γ β) (hf : BC.Forgettable D Δ Γ Α false τ) (hwf : τ.WellFormed D Δ)
-    (hw : Value.StructAtD D true w τ S (.bot A)) (hok : w.WalkOk S) :
-    w.BotPrefixAt D σ S := by
-  sorry
+  simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, hempty] at h
 
 /-- The induction step of `Value.StructAtD.botPrefix_of_subtype`, by induction on the trans-free
     derivation, for paths of length at most `N`, given the statement for shorter paths (`hout`,
@@ -462,10 +620,10 @@ private theorem botPrefix_deadRight_residue {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} 
 private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
     (hout : ∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {τ σ : BC.Ty}, BC.SubtypeTF D Δ Γ Α τ σ →
       ∀ {w : Value} {S : PathElems} {A : BC.Ty}, S.length < N → τ.WellFormed D Δ →
-      Value.StructAtD D true w τ S (.bot A) → w.WalkOk S → w.BotPrefixAt D σ S)
+      Value.StructAtD D true w τ S (.bot A) → w.WalkOk S → Value.BotOrSiteAt D w σ S)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {τ σ : BC.Ty} (h : BC.SubtypeTF D Δ Γ Α τ σ) :
     ∀ {w : Value} {S : PathElems} {A : BC.Ty}, S.length ≤ N → τ.WellFormed D Δ →
-      Value.StructAtD D true w τ S (.bot A) → w.WalkOk S → w.BotPrefixAt D σ S := by
+      Value.StructAtD D true w τ S (.bot A) → w.WalkOk S → Value.BotOrSiteAt D w σ S := by
   induction h using BC.SubtypeTF.rec (motive_2 := fun _ _ _ _ _ => True) with
   | refl he =>
       intro w S A _ _ hw _
@@ -484,47 +642,41 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [List.length_append] at hS
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       rcases hh.inv_ite with ⟨hnc, A₀, A₁, h₀, h₁⟩ | ⟨b, c, τi, τ', P, rfl, rfl, hP⟩
-      · obtain ⟨P₀, R₀, B₀, hP₀, hw₀⟩ := ih₀ (by omega) hwf₀ h₀ hok'
-        obtain ⟨P₁, R₁, B₁, hP₁, hw₁⟩ := ih₁ (by omega) hwf₁ h₁ hok'
-        rcases List.append_eq_append_iff.mp (hP₀.symm.trans hP₁) with
-          ⟨a', rfl, -⟩ | ⟨c', rfl, -⟩
-        · exact ⟨P₀ ++ a', R₁, B₀, hP₁, .tyIte rfl hnc (hw₀.append_bot a') hw₁⟩
-        · exact ⟨P₁ ++ c', R₀, B₀, hP₀, .tyIte rfl hnc hw₀ (hw₁.append_bot c')⟩
+      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) hnc (ih₀ (by omega) hwf₀ h₀ hok')
+          (ih₁ (by omega) hwf₁ h₁ hok')
       · have hokc := hok'.drop (S₀ := [.ifThenElse]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩)
         simp only [List.length_cons] at hS
-        have key : c.BotPrefixAt D (if b then τ'₀ else τ'₁) P := by
+        have key : Value.BotOrSiteAt D c (if b then τ'₀ else τ'₁) P := by
           cases b with
           | true => exact ih₀ (by omega) hwf₀ hP hokc
           | false => exact ih₁ (by omega) hwf₁ hP hokc
-        obtain ⟨P₁, R, B, rfl, hw'⟩ := key
-        exact ⟨.ifThenElse :: P₁, R, B, rfl, .ite hw'⟩
+        exact key.descend rfl fun _ _ hs => .ite hs
   | @mutBorrow Γ Α v₀ v₁ α β τ_p τ'_p τ_c τ'_c hs ho _ _ _ _ _ ihc =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨_, _, _, _, _, c, P, rfl, rfl, hP⟩ := hh.inv_mutBorrow
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ :=
-        ihc (by omega) (BC.Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1 hP
-          (hok'.drop (S₀ := [.deref]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩))
-      exact ⟨.deref :: P₁, R, B, rfl, .mutBorrow hw'⟩
+      exact (ihc (by omega) (BC.Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1 hP
+        (hok'.drop (S₀ := [.deref]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩))).descend rfl
+        fun _ _ hs => .mutBorrow hs
   | @mutLoan Γ Α v₀ v₁ α β τ₀ τ₁ hs ho _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [List.length_append] at hS
-      exact Value.BotPrefixAt.chain hc ((ih (by omega) (BC.Ty.WellFormed.mutLoan_iff.mp hwf).1
+      exact Value.BotOrSiteAt.chain hc ((ih (by omega) (BC.Ty.WellFormed.mutLoan_iff.mp hwf).1
         hh.inv_mutLoan (hok.drop hc.read)).mutLoan _)
   | @shrLoan Γ Α v₀ v₁ α β τ₀ τ₁ hs ho _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [List.length_append] at hS
-      exact Value.BotPrefixAt.chain hc ((ih (by omega) (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1
+      exact Value.BotOrSiteAt.chain hc ((ih (by omega) (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1
         hh.inv_shrLoan (hok.drop hc.read)).shrLoan _)
   | @resLoan Γ Α v₀ v₁ α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f hs ho _ _ _ _ _ _ _ _ ihf =>
       intro w S A hS hwf hw hok
@@ -532,24 +684,22 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [List.length_append] at hS
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       rcases hh.inv_resLoan with ⟨hnh, hP⟩ | hl
-      · obtain ⟨P₁, R, B, rfl, hw'⟩ :=
-          ihf (by omega) (BC.Ty.WellFormed.resLoan_iff.mp hwf).2.2.2.2.1 hP hok'
-        exact ⟨P₁, R, B, rfl, .tyResLoan rfl hnh hw'⟩
+      · exact (ihf (by omega) (BC.Ty.WellFormed.resLoan_iff.mp hwf).2.2.2.2.1 hP hok').tyResLoan
+          hnh
       · exact absurd hl (hok'.notLive (S₀ := []) rfl (.base rfl rfl))
   | @resBorrow Γ Α v₀ v₁ α α' β β' τ_p τ'_p τ_f τ'_f hs ho _ _ _ _ _ ihp _ =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨_, _, _, _, _, c, P, rfl, rfl, hP⟩ := hh.inv_resBorrow
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ :=
-        ihp (by omega) (BC.Ty.WellFormed.resBorrow_iff.mp hwf).2.1 hP
-          (hok'.drop (S₀ := [.deref]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩))
-      exact ⟨.deref :: P₁, R, B, rfl, .resBorrow rfl hw'⟩
+      exact (ihp (by omega) (BC.Ty.WellFormed.resBorrow_iff.mp hwf).2.1 hP
+        (hok'.drop (S₀ := [.deref]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩))).descend rfl
+        fun _ _ hs => .resBorrow rfl hs
   | @resLoanLeft Γ Α v₀ v₁ α β τ_p τ_c τ_f e hs _ _ _ _ _ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs
@@ -587,40 +737,39 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨c, P, rfl, rfl, hP⟩ := hh.inv_box
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ :=
-        ih (by omega) (BC.Ty.WellFormed.box_iff.mp hwf) hP
-          (hok'.drop (S₀ := [.deref]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩))
-      exact ⟨.deref :: P₁, R, B, rfl, .box hw'⟩
+      exact (ih (by omega) (BC.Ty.WellFormed.box_iff.mp hwf) hP
+        (hok'.drop (S₀ := [.deref]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩))).descend rfl
+        fun _ _ hs => .box hs
   | @tuple Γ Α v₀ v₁ τs τs' hs ho hlen _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨ws, i, c, τ, P, rfl, rfl, hwi, hτi, hP⟩ := hh.inv_tuple
       obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hτi
       have hi' : i < τs'.length := hlen ▸ hi
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ := ih i hi (by omega)
-        (BC.Ty.WellFormed.tuple_iff.mp hwf _ (List.getElem_mem hi)) hP
-        (hok'.drop (S₀ := [.field i]) (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hwi,
-          .base rfl rfl⟩))
-      exact ⟨.field i :: P₁, R, B, rfl, .tuple hwi (List.getElem?_eq_getElem hi') hw'⟩
+      have hci : (Value.tuple ws).childAt (.field i) = some c := by
+        simpa [Value.childAt] using hwi
+      exact (ih i hi (by omega) (BC.Ty.WellFormed.tuple_iff.mp hwf _ (List.getElem_mem hi)) hP
+        (hok'.drop (S₀ := [.field i]) (Read.cons_iff.mpr ⟨c, hci, .base rfl rfl⟩))).descend hci
+        fun _ _ hs => .tuple hwi (List.getElem?_eq_getElem hi') hs
   | bot _ ho _ _ _ =>
       intro w S A _ _ _ _
       subst ho
-      exact .bot _
-  | mutBorrowDeadRight ho hdead hf _ _ =>
-      intro w S A _ hwf hw hok
+      exact .of_bot _
+  | mutBorrowDeadRight ho _ _ _ _ =>
+      intro w S A _ _ _ _
       subst ho
-      exact botPrefix_deadRight_residue (.inl ⟨_, _, rfl⟩) hdead hf hwf hw hok
-  | shrBorrowDeadRight ho hdead hf _ =>
-      intro w S A _ hwf hw hok
+      exact .of_site (.inl ⟨_, _, _, rfl⟩)
+  | shrBorrowDeadRight ho _ _ _ =>
+      intro w S A _ _ _ _
       subst ho
-      exact botPrefix_deadRight_residue (.inr ⟨_, rfl⟩) hdead hf hwf hw hok
+      exact .of_site (.inr (.inl ⟨_, _, rfl⟩))
   | @mutLoanDeadLeft Γ Α v₀ v₁ α τ₀ τ₁ hs ho _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
@@ -648,7 +797,7 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk, hτk,
         hP⟩ := hh.inv_adt
       cases hd.unique hd''
@@ -678,48 +827,51 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
               (hτ j hj).toSubtypeV)
         hargs hargs' k hk
       have hwk := BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hd hlenw hargs k hk
-      obtain ⟨P₁, R, B, rfl, hw'⟩ := hout (BC.Subtype.toTransFree hD hwk hsub) (by omega) hwk hP
-        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hvk,
-          .base rfl rfl⟩))
-      exact ⟨.field k :: P₁, R, B, rfl, .adt hd hvk (List.getElem?_eq_getElem _) hw'⟩
+      have hck : (Value.adt T n cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
+        simpa [Value.childAt] using hvk
+      exact (hout (BC.Subtype.toTransFree hD hwk hsub) (by omega) hwk hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => .adt hd hvk (List.getElem?_eq_getElem _) hs
   | @cons Γ Α v₀ v₁ T n τs τs' υs υs' hs ho _ _ hlenυ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨cb, hd, τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
       have hk' : k < υs'.length := hlenυ ▸ hk
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ := ih k hk (by omega)
-        ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk)) hP
-        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hvk,
-          .base rfl rfl⟩))
-      exact ⟨.field k :: P₁, R, B, rfl, .cons hvk (List.getElem?_eq_getElem hk') hw'⟩
+      have hck : (Value.adt T n cb hd τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
+        simpa [Value.childAt] using hvk
+      exact (ih k hk (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
+        hP (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => .cons hvk (List.getElem?_eq_getElem hk') hs
   | @consAdt Γ Α v₀ v₁ T T_d n αs' τs τs' υs τf _ hs ho hd _ _ _ _ _ hex hτf hlenυ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨cb, hd', τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
       have hk' : k < τf.length := hlenυ ▸ hk
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ := ih k hk (by omega)
-        ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk)) hP
-        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hvk,
-          .base rfl rfl⟩))
-      refine ⟨.field k :: P₁, R, B, rfl, .adt hd hvk ?_ hw'⟩
-      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex, hτf]
-      exact List.getElem?_eq_getElem hk'
+      have hck : (Value.adt T n cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
+        simpa [Value.childAt] using hvk
+      have hτk : (T_d.fieldTypesExists n αs' τs' (if cb then [] else ηs.map some))[k]? =
+          some τf[k] := by
+        rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex, hτf]
+        exact List.getElem?_eq_getElem hk'
+      exact (ih k hk (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
+        hP (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => .adt hd hvk hτk hs
   | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf _ hs ho hd _ hone hex _ _ hτf hlen _ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk, hτk,
         hP⟩ := hh.inv_adt
       cases hd.unique hd''
@@ -733,16 +885,17 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hτk
       have hk' : k < υs.length := hlen ▸ hk
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ := ih k hk (by omega) (hwk k hk) hP
-        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hvk,
-          .base rfl rfl⟩))
-      exact ⟨.field k :: P₁, R, B, rfl, .cons hvk (List.getElem?_eq_getElem hk') hw'⟩
+      have hck : (Value.adt T 0 cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
+        simpa [Value.childAt] using hvk
+      exact (ih k hk (by omega) (hwk k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => .cons hvk (List.getElem?_eq_getElem hk') hs
   | @adtStructAdt Γ Α v₀ v₁ T T_d αs αs' τs τs' _ hs ho hd hone hex _ _ _ _ _ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
-      refine Value.BotPrefixAt.chain hc ?_
+      refine Value.BotOrSiteAt.chain hc ?_
       obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk, hτk,
         hP⟩ := hh.inv_adt
       cases hd.unique hd''
@@ -754,26 +907,31 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       have hwk := BC.TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hτk
       simp only [List.length_append, List.length_cons] at hS
-      obtain ⟨P₁, R, B, rfl, hw'⟩ := ih k hk (by omega) (hwk k hk) hP
-        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hvk,
-          .base rfl rfl⟩))
-      refine ⟨.field k :: P₁, R, B, rfl, .adt hd hvk ?_ hw'⟩
-      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
-      exact List.getElem?_eq_getElem _
+      have hck : (Value.adt T 0 cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
+        simpa [Value.childAt] using hvk
+      have hτk' : (T_d.fieldTypesExists 0 αs' τs' (if cb then [] else ηs.map some))[k]? =
+          some (T_d.fieldTypes 0 αs' τs')[k] := by
+        rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
+        exact List.getElem?_eq_getElem _
+      exact (ih k hk (by omega) (hwk k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => .adt hd hvk hτk' hs
   | covariant _ _ | contravariant _ _ | invariant _ _ _ _ => trivial
 
 /-- **The upward shape of the landing walk** (K-EC, DK11-7 with D4): along a trans-free subtyping
     `τ ≤ σ` of a well-formed `τ`, a landing walk of `τ` along `w` reaching a ⊥ at a readable path
-    `S` without live reservation reaches a ⊥ under `σ` at a prefix of `S`. -/
+    `S` without live reservation reaches, under `σ` at a prefix of `S`, a ⊥ or a dead-borrow site
+    (`Value.BotOrSiteAt`, m4: Subtype-MutableBorrow-Dead-Right and Subtype-SharedBorrow-Dead-Right
+    relate a forgettable source to a borrow type whose walk need not reach the source's ⊥). -/
 theorem Value.StructAtD.botPrefix_of_subtype {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {Γ : BC.LftCtx} {Α : BC.LftSet} {τ σ : BC.Ty} (h : BC.SubtypeTF D Δ Γ Α τ σ)
     (hwf : τ.WellFormed D Δ) {w : Value} {S : PathElems} {A : BC.Ty}
     (hw : Value.StructAtD D true w τ S (.bot A)) (hok : w.WalkOk S) :
-    w.BotPrefixAt D σ S := by
+    Value.BotOrSiteAt D w σ S := by
   have key : ∀ N, ∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {τ σ : BC.Ty},
       BC.SubtypeTF D Δ Γ Α τ σ → ∀ {w : Value} {S : PathElems} {A : BC.Ty}, S.length ≤ N →
       τ.WellFormed D Δ → Value.StructAtD D true w τ S (.bot A) → w.WalkOk S →
-      w.BotPrefixAt D σ S := by
+      Value.BotOrSiteAt D w σ S := by
     intro N
     induction N with
     | zero =>
@@ -796,33 +954,40 @@ theorem Value.WalkOk.prefix {w : Value} {S₁ S₂ : PathElems} (h : w.WalkOk (S
 theorem Value.BotPrefixAt.subtype {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {w : Value} {S : PathElems} {Γ : BC.LftCtx} {Α : BC.LftSet} {τ σ : BC.Ty}
     (h : w.BotPrefixAt D τ S) (hok : w.WalkOk S) (hsub : BC.SubtypeTF D Δ Γ Α τ σ)
-    (hwf : τ.WellFormed D Δ) : w.BotPrefixAt D σ S := by
+    (hwf : τ.WellFormed D Δ) : Value.BotOrSiteAt D w σ S := by
   obtain ⟨S₁, S₂, B, rfl, hw⟩ := h
-  obtain ⟨T₁, T₂, B', rfl, hw'⟩ := Value.StructAtD.botPrefix_of_subtype hD hsub hwf hw hok.prefix
-  exact ⟨T₁, T₂ ++ S₂, B', by simp, hw'⟩
+  exact (Value.StructAtD.botPrefix_of_subtype hD hsub hwf hw hok.prefix).append S₂
 
 /-- **EC, the shape part** (`reports/bc3-design-k11.md` §3.2 `promiseCovers_of_endable`, K′1
     `endEntryCover`'s conclusion): an anchor walk of the stored current `C` along the content `w`
     reaching ⊥ at `S₁`, with `C ≤ P` (the `Endable` comparison at the dead header) and `P ≤ τ_p`
-    (the anchor's typing of the borrow, trans-free inversion), covers every subject below `S₁`
-    by the borrow's promise `τ_p`, when `S₁` is readable and crosses no live reservation (D4). -/
+    (the anchor's typing of the borrow, trans-free inversion), reaches under the borrow's promise
+    `τ_p` a ⊥ or a dead-borrow site above every subject below `S₁`, when `S₁` is readable and
+    crosses no live reservation (D4); or (m4) `P` already reaches a dead-borrow site there (the
+    transmission of a site through `P ≤ τ_p` is not proved). -/
 theorem Value.promiseCovers_of_subtypes {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {w : Value} {S₁ S₂ X : PathElems} {C P τ_p A : BC.Ty} {Γ Γ' : BC.LftCtx}
     {Α Α' : BC.LftSet} (hC : Value.StructAtD D true w C S₁ (.bot A)) (hX : X = S₁ ++ S₂)
     (hok : w.WalkOk S₁) (h₁ : BC.SubtypeTF D Δ Γ Α C P) (h₂ : BC.SubtypeTF D Δ Γ' Α' P τ_p)
     (hwC : C.WellFormed D Δ) (hwP : P.WellFormed D Δ) :
-    Value.PromiseCovers D w τ_p X := by
-  obtain ⟨T₁, T₂, B, hS, hw⟩ := ((Value.BotPrefixAt.of_walk hC).subtype hD hok h₁ hwC).subtype
-    hD hok h₂ hwP
-  exact ⟨T₁, T₂ ++ S₂, B, by rw [hX, hS, List.append_assoc], hw⟩
+    Value.BotOrSiteAt D w τ_p X ∨ Value.BotOrSiteAt D w P X := by
+  subst hX
+  have hP := (Value.BotPrefixAt.of_walk hC).subtype hD hok h₁ hwC
+  cases hP with
+  | bot hw =>
+      exact .inl ((((Value.BotPrefixAt.of_walk hw).subtype hD hok.prefix h₂ hwP).append _).append
+        S₂)
+  | site hs hσ => exact .inr ((Value.BotOrSiteAt.site hs hσ).append S₂)
+  | tyIte hs hr hnc h₀ h₁ => exact .inr ((Value.BotOrSiteAt.tyIte hs hr hnc h₀ h₁).append S₂)
 
-/-- Proof-only (r56): **`C` transfers its landing ⊥ to `P`**: every landing walk of `C` reaching ⊥
-    at a readable, live-reservation-free path reaches ⊥ under `P` at a prefix. Implied by
-    `C ≤ P` (`Value.BotTransfer.of_subtype`), and strictly weaker: a declared field
-    `&'a mut (⊥(T) | T)` with a non-forgettable argument for `T` has no `C ≤ P` but transfers. -/
+/-- Proof-only (r56; m4 with dead-borrow sites): **`C` transfers its landing ⊥ to `P`**: every
+    landing walk of `C` reaching ⊥ at a readable, live-reservation-free path reaches under `P`, at
+    a prefix, a ⊥ or a dead-borrow site (`Value.BotOrSiteAt`). Implied by `C ≤ P`
+    (`Value.BotTransfer.of_subtype`), and strictly weaker: a declared field `&'a mut (⊥(T) | T)`
+    with a non-forgettable argument for `T` has no `C ≤ P` but transfers. -/
 def Value.BotTransfer (D : BC.DeclCtx) (C P : BC.Ty) : Prop :=
   ∀ (w : Value) (S : PathElems) (A : BC.Ty), Value.StructAtD D true w C S (.bot A) →
-    w.WalkOk S → w.BotPrefixAt D P S
+    w.WalkOk S → Value.BotOrSiteAt D w P S
 
 /-- A trans-free subtyping of a well-formed source transfers the landing ⊥. -/
 theorem Value.BotTransfer.of_subtype {Δ : BC.TyVarCtx} (hD : D.WellFormed) {Γ : BC.LftCtx}

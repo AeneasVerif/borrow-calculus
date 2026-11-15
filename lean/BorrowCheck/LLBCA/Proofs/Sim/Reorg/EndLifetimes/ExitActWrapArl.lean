@@ -81,21 +81,6 @@ theorem BC.SubtypeTF.structHead_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} 
   | literalValue h0 => subst h0; exact hσ.elim
   | _ => simp_all [BC.Ty.StructHead]
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: the content of a forgettable mutable borrow
-    related to a dead target borrow only by Subtype-MutableBorrow-Dead-Right. Owed:
-    `Θ ⊢ w ≤ τ_p` at `∅`, from Forgettable-MutableBorrow (which gives it only in
-    `kill(Θ, α)`), the dead filter of the index, and the endable target (`τ'_c ≤ τ'_p`).
-    Verdict: UNKNOWN (the kill of `α` is not undone in general). -/
-theorem BC.Forgettable.mutBorrow_deadRight_content_residue {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Θ : BC.LftCtx} {Α : BC.LftSet} {α : Lifetime} {τ_p w τ'_p τ'_c : BC.Ty}
-    {b : Option Lifetime}
-    (hf : BC.Forgettable D Δ Θ Α false (.mutBorrow (some (.free α)) τ_p w))
-    (hfilt : ∀ γ ∈ BC.LftSet.filterLe Θ (some α) Α, BC.LftDead Θ γ)
-    (hc : BC.Compat D (.mutBorrow (some (.free α)) τ_p w) (.mutBorrow b τ'_p τ'_c))
-    (hb : BC.LftDead Θ b) (hcp : BC.Subtype D Δ Θ ∅ τ'_c τ'_p) :
-    BC.Subtype D Δ Θ ∅ w τ_p := by
-  sorry
-
 /-- A mutable loan type below a structural head or a `⊥`: `mut_loan γ σ ≤ τ` gives `γ` dead
     and `σ ≤ τ` (Subtype-MutableLoan-Dead-Left; at a `⊥`, Subtype-Bot, whose forgettability of
     the loan is that of its content with `γ` dead). -/
@@ -249,8 +234,11 @@ theorem BC.SubtypeTF.bot_inv_mutBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
     * BC Forgettable-MutableBorrow gives `M`'s killed form and the BC forgettability of `toBC w`
       (inside an indirection), which transports to LLBCα (`Forgettable.of_toBC`), so LLBCα
       Forgettable-MutableBorrow holds at any index;
-    * the new re-check is Subtype-Bot-Bot at the `⊥` (`BC.SubtypeTF.replaceBot`) under the
-      Subtype-MutableLoan congruence.
+    * the new re-check is Subtype-Bot-Bot at the `⊥` (`BC.SubtypeTF.replaceBot_wrp`) under the
+      Subtype-MutableLoan congruence; at a mutable borrow crossed by `R` and related to `τ_f` only
+      by Subtype-MutableBorrow-Dead-Right this needs the crossing fact `hbp` (every borrow crossed
+      by `R` in `toBC v` has a `⊥` in its promise at the image of the rest of `R`, as in
+      `Env.ActWrapStep.of_arlBot_liveP`; `reports/bc3-inv-deadright.md` #18).
 
     The hypothesis `hβ` is the given-back situation: the content of an activated reserved loan is
     a fake mutable loan only after `ReorgEnd-MutableBorrow-Kill` of the activated borrow, which
@@ -266,7 +254,11 @@ theorem Env.ActWrapStep.of_arlBot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
-    (hβ : BC.LftDead (Env.hctx Γ Ω) β) :
+    (hβ : BC.LftDead (Env.hctx Γ Ω) β)
+    (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R))
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (σ_0 σ : BC.Ty) (u : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read v P₁ (.mutBorrow ℓ' α₀' α' σ_0 σ u)) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) out ∧
       Env.ActWrapStep D Δ Γ i Ω (Ω.update i out) ∧
@@ -308,7 +300,9 @@ theorem Env.ActWrapStep.of_arlBot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     · exact .inl ⟨A, h⟩
     · exact .inr h
   obtain ⟨hle, hsub⟩ := BC.SubtypeTF.mutLoan_botAt_inv hD htf hwfσc hβ hσ hτ
-  obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1 hsub hτR
+  have hτfwf : τ_f.WellFormed D Δ.toBC := (BC.Ty.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1
+  have hb := BC.SubtypeTF.at_bot_alpha_noCross hσR (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1
+    hsub hτR (Value.StructAlong.noCross_toBC hR (List.append_nil _).symm hnc)
   obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
   -- `M`'s LLBCα forgettability: Forgettable-MutableBorrow from BC's
   have hwM : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC.WellFormed D Δ.toBC :=
@@ -343,11 +337,10 @@ theorem Env.ActWrapStep.of_arlBot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     unfold CompatType
     simp only [Value.toBC]
     exact .symm hcA
-  have hτfwf : τ_f.WellFormed D Δ.toBC := (BC.Ty.WellFormed.resLoan_iff.mp hbcwf).2.2.2.2.1
   have hrep := Write.toBC_replaceAt_struct R hR hrM hwv
   simp only [Value.toBC] at hrep
-  have hnew := BC.SubtypeTF.replaceBot_wf (.symm (.bot rfl (.reflOld rfl))) hrep
-    (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1 hsub hτfwf hτR
+  have hnew := BC.SubtypeTF.replaceBot_wrp hD (.symm (.bot rfl (.reflOld rfl))) hcA.symm hrep
+    (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1 hsub hτfwf hτR fun _ => hbp
   have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f) := by
     simp only [Value.toBC]
@@ -597,7 +590,12 @@ theorem endable_mutBorrow_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftC
     endable (from the threaded BC `endable`: `Env.endable_arl_future`, `endable_structAt`,
     moved to `Γ^Ω` by `BC.Ty.Endable.hctx_of_not_mem`), then `Θ ⊢ w : τ_p` at index `∅`:
     `toBC w ≤ τ'_c` (Subtype-MutableBorrow, current, moved to `∅`), `τ'_c ≤ τ'_p` (Endable at the
-    dead `b`), `τ'_p ≤ τ_p` (Subtype-MutableBorrow, promise, contravariant). -/
+    dead `b`), `τ'_p ≤ τ_p` (Subtype-MutableBorrow, promise, contravariant). Round m3 (W-DR,
+    `reports/bc3-atk-fnorm.md`): when `M` is related to the image only by
+    Subtype-MutableBorrow-Dead-Right the full form is FALSE in reachable states (CEX-N; the former
+    residue `BC.Forgettable.mutBorrow_deadRight_content_residue`, #19, deleted); that outcome
+    returns the data of the WRAP-DR step instead (`M`'s image forgettable, compatible with the
+    image). -/
 theorem HasType.full_of_endable_deadRegion {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {Α : BC.LftSet} {α : Lifetime} {τ_p : BC.Ty} {w : Value} {b : Option Lifetime}
     {τ'_p τ'_c : BC.Ty}
@@ -605,14 +603,16 @@ theorem HasType.full_of_endable_deadRegion {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ 
       (.mutBorrow b τ'_p τ'_c))
     (hfilt : ∀ γ ∈ BC.LftSet.filterLe Θ (some α) Α, BC.LftDead Θ γ)
     (hend : (BC.Ty.mutBorrow b τ'_p τ'_c).Endable D Δ.toBC Θ) (hb : BC.LftDead Θ b) :
-    HasType D Δ Θ ∅ w τ_p := by
+    HasType D Δ Θ ∅ w τ_p ∨
+      (BC.Forgettable D Δ.toBC Θ Α false (.mutBorrow (some α) τ_p w.toBC) ∧
+        BC.Compat D (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c)) := by
   have hcp := endable_mutBorrow_dead hend hb
   unfold HasType
   cases hM with
   | refl he =>
       simp only [BC.Ty.mutBorrow.injEq] at he
       obtain ⟨-, rfl, rfl⟩ := he
-      exact hcp
+      exact .inl hcp
   | mutBorrow h0 h1 _ hp hc _ =>
       simp only [BC.Ty.mutBorrow.injEq] at h0 h1
       obtain ⟨e0, rfl, rfl⟩ := h0
@@ -621,14 +621,9 @@ theorem HasType.full_of_endable_deadRegion {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ 
       simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e0'
       subst e0'
       have hc' := (hc.retarget_alpha (Α' := ∅) fun γ hγ => .inl (hfilt γ hγ)).toSubtype
-      exact BC.Subtype.trans (BC.Subtype.trans hc' hcp) hp.toSubtype
+      exact .inl (BC.Subtype.trans (BC.Subtype.trans hc' hcp) hp.toSubtype)
   | mutBorrowDeadRight h1 _ hf _ hc =>
-      simp only [BC.Ty.mutBorrow.injEq] at h1
-      obtain ⟨e, rfl, rfl⟩ := h1
-      have e' := congrArg BC.LftVar.toFree? e
-      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at e'
-      subst e'
-      exact BC.Forgettable.mutBorrow_deadRight_content_residue hf hfilt hc hb hcp
+      exact .inr ⟨hf, by rw [h1]; exact hc⟩
   | _ => simp_all
 
 /-- **The WRAP arm's outcome** (R27.13 §1 item 1, the "wrapped" disjunct of the walk, cascade
@@ -651,7 +646,11 @@ theorem Env.ActWrapStep.of_arlBot_outcome {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hτR : BC.Ty.StructAt τ_f (PathElems.toBCS R) (.bot A))
-    (hβ : BC.LftDead (Env.hctx Γ Ω) β) :
+    (hβ : BC.LftDead (Env.hctx Γ Ω) β)
+    (hbp : BC.Ty.BotPromisesAlong D A v.toBC (PathElems.toBCS R))
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (σ_0 σ : BC.Ty) (u : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read v P₁ (.mutBorrow ℓ' α₀' α' σ_0 σ u)) :
     ∃ Ω', Env.ActWrapStep D Δ Γ i Ω Ω' ∧ Reorg D Δ Γ Ω Γ Ω' ∧
       Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧ Ω'.ClosedCycles ∧
       Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧
@@ -664,7 +663,7 @@ theorem Env.ActWrapStep.of_arlBot_outcome {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       HasType D Δ ((Env.hctx Γ Ω').killOpt α) ∅ w τ_p ∧
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w τ_p := by
   obtain ⟨out, hwAll, hstep, hkill, hle⟩ :=
-    Env.ActWrapStep.of_arlBot hwf hhw hget hQ hrK hR hrM hτR hβ
+    Env.ActWrapStep.of_arlBot hwf hhw hget hQ hrK hR hrM hτR hβ hbp hnc
   obtain ⟨hr, hwf', hacyc', hcc', hto, hb, hh, ha⟩ := hstep.reorg hwf hacyc hcc
   have hΓ := hb.hctx_eq
   have hget' : (Ω.update i out).bindings[i]? = some (.named x, out) := by
@@ -748,7 +747,10 @@ theorem Env.WrapStepAtDepthF.of_foldBot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (σ_0 σ : BC.Ty) (u : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' σ_0 σ u)) :
     ∃ out f', Write vs[k] R (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A) f' ∧
       Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
       Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) := by
@@ -770,8 +772,9 @@ theorem Env.WrapStepAtDepthF.of_foldBot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   have hwfσ : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have htf := BC.Subtype.toTransFree hD hwfσ hty
   have hσR := Read.structAt_toBC hrM hR
-  obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσR hwfσ htf hτR
-  simp only [Value.toBC] at hb
+  simp only [Value.toBC] at hσR
+  have hb := BC.SubtypeTF.at_bot_alpha_noCross hσR hwfσ htf hτR
+    (Value.StructAlong.noCross_toBC hR (List.append_nil _).symm hnc)
   obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_inv_mutBorrow hb
   -- the content's facts
   have hrk : Read root (Q ++ [.field k]) vs[k] :=

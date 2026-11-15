@@ -72,27 +72,6 @@ theorem Value.LandSubjectAt.live_tuD {Γ : BC.LftCtx} {n : Value} {a : Lifetime}
         exact hv.1
     | _ => exact hn.elim
 
-/-- A `⊥` node with no content holds no landing subject. -/
-theorem Value.bot_none_not_landSubjectAt_tuD {τ : BC.Ty} {P : PathElems} {a : Lifetime} :
-    ¬ (Value.bot none τ).LandSubjectAt P a := by
-  intro h
-  obtain ⟨n, hr, hn⟩ := Value.LandSubjectAt.split_tuD h
-  cases P with
-  | nil =>
-      obtain rfl := Read.det hr (.base rfl rfl)
-      rcases hn with ((⟨_, _, _, _, _, hr'⟩ | ⟨_, _, _, _, hr'⟩) |
-          ⟨_, _, _, _, _, _, _, _, _, _, hr', -⟩) | hs
-      · cases Read.det hr' (.base rfl rfl)
-      · cases Read.det hr' (.base rfl rfl)
-      · cases Read.det hr' (.base rfl rfl)
-      · obtain ⟨m, hm, hsn⟩ := Value.softLoanAt_iff.mp hs
-        obtain rfl := Read.det hm (.base rfl rfl)
-        exact hsn.elim
-  | cons e P =>
-      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
-      cases e with
-      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
-
 /-- **`loans_landed` at the entry of a call body** (`reports/bc3-w2-r47.md` §3.4): at `Γ.freeze`
     every loan subject is hidden (its initial lifetime is live in `Γ^Ω`, hence hidden or frozen);
     the parameters are the caller's held arguments (`held_loans_landed`), the locals and the output

@@ -81,6 +81,54 @@ theorem Value.P3DBackTuD.of_eraseCyclicSets_tuD {v v' : Value}
   rw [h] at h₁
   exact h₁.trans_tuD h₂
 
+/-- **A node-wise map's image pulls back softly** when the soft nodes of an image are images of
+    soft nodes (`hS`). -/
+theorem Value.P3DSoftBackTuD.of_nodeMap_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
+    {g : Lifetime → Lifetime} (hM : Value.NodeMapTuD D F f) (hH : Value.NodeHeadsTuD F f g)
+    (hS : ∀ n a, (F n).SoftNode a → ∃ a', n.SoftNode a' ∧ a = g a') (v : Value) :
+    Value.P3DSoftBackTuD D g v (F v) := by
+  intro E E' hC P α₀ hs
+  obtain ⟨m, hrm, hm⟩ := Value.softLoanAt_iff.mp hs
+  obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+  obtain ⟨a', hn, rfl⟩ := hS n α₀ hm
+  exact .inr ⟨P, a', .inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), rfl,
+    fun hL => hL.map_tuD hM hH hC⟩
+
+/-- **A node-wise map's source pulls back softly to its image** when the type map reflects types,
+    the heads are kept and soft nodes map to soft nodes (`hS`). -/
+theorem Value.P3DSoftBackTuD.of_nodeMap_rev_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
+    (hM : Value.NodeMapTuD D F f) (hH : Value.NodeHeadsTuD F f id) (hr : BC.Ty.TyReflectTuD f)
+    (hS : ∀ n a, n.SoftNode a → (F n).SoftNode a) (v : Value) :
+    Value.P3DSoftBackTuD D id (F v) v := by
+  intro E E' hC P α₀ hs
+  obtain ⟨m, hrm, hm⟩ := Value.softLoanAt_iff.mp hs
+  exact .inr ⟨P, α₀, .inr (Value.softLoanAt_iff.mpr ⟨F m, hM.read hrm, hS m α₀ hm⟩), rfl,
+    fun hL => hL.map_back_tuD hM hH hr fun η hη => hη.imp id (hC α₀ η)⟩
+
+/-- The soft nodes are kept by the erasure of the cyclic sets, both ways. -/
+theorem Value.softNode_eraseCyclicSets_iff_tuD {n : Value} {a : Lifetime} :
+    n.eraseCyclicSets.SoftNode a ↔ n.SoftNode a := by
+  cases n with
+  | resLoan res => cases res <;> simp [Value.eraseCyclicSets, Value.SoftNode]
+  | bot o => cases o <;> simp [Value.eraseCyclicSets, Value.SoftNode]
+  | deadMutBorrow _ _ _ _ _ o => cases o <;> simp [Value.eraseCyclicSets, Value.SoftNode]
+  | deadShrBorrow _ _ _ o => cases o <;> simp [Value.eraseCyclicSets, Value.SoftNode]
+  | _ => simp [Value.eraseCyclicSets, Value.SoftNode]
+
+/-- **Values equal up to the sets of the cyclic values pull back softly to each other.** -/
+theorem Value.P3DSoftBackTuD.of_eraseCyclicSets_tuD {v v' : Value}
+    (h : v.eraseCyclicSets = v'.eraseCyclicSets) : Value.P3DSoftBackTuD D id v v' := by
+  have h₁ := Value.P3DBackTuD.of_nodeMap_tuD (D := D) Value.nodeMap_eraseCyclicSets_tuD
+    Value.nodeHeads_eraseCyclicSets_tuD v
+  have h₁s := Value.P3DSoftBackTuD.of_nodeMap_tuD (D := D) Value.nodeMap_eraseCyclicSets_tuD
+    Value.nodeHeads_eraseCyclicSets_tuD
+    (fun n a hn => ⟨a, Value.softNode_eraseCyclicSets_iff_tuD.mp hn, rfl⟩) v
+  have h₂s := Value.P3DSoftBackTuD.of_nodeMap_rev_tuD (D := D) Value.nodeMap_eraseCyclicSets_tuD
+    Value.nodeHeads_eraseCyclicSets_tuD BC.Ty.tyReflect_id_tuD
+    (fun n a hn => Value.softNode_eraseCyclicSets_iff_tuD.mpr hn) v'
+  rw [h] at h₁ h₁s
+  exact Value.P3DSoftBackTuD.trans_tuD h₁ h₁s h₂s
+
 /-! ### Shared-loan insertions and removals (the path-shifting kit, round 38) -/
 
 /-! ### Spine-fixed rewrites (fix F-A′, round 39) -/
@@ -138,14 +186,20 @@ theorem Value.P3DBackTuD.of_spineFixed {v v' : Value} (h : Value.SpineFixed v v'
 
 /-! ### The transports -/
 
-/-- **P3D across a symbolic expansion** (twin of `Env.TrackedUncrossable.expandFn`). -/
-theorem Env.P3D.expandFn {L Φ : Nat → Finset Lifetime} {Ω : Env} (s : SymbolicId) (c : Bool)
-    (h : Env.P3D D L Φ Ω)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.expandFn s c))) :
-    Env.P3D D L Φ (Ω.expandFn s c) :=
-  h.mapValues_tuD (f := Value.expandFn s c) (g := id)
-    (fun v => Env.P3DTransportOpen.residue_TODO (.expandFn s c v))
-    (fun _ _ ha hn => ⟨ha, hn⟩) (fun _ _ hn => hn) hC
+/-- The soft nodes of a lifetime substitution are the images of soft nodes. -/
+theorem Value.softNode_substLifetimes_tuD (σ : Lifetime → Lifetime) {n : Value} {a : Lifetime}
+    (h : (n.substLifetimes σ).SoftNode a) : ∃ a', n.SoftNode a' ∧ a = σ a' := by
+  cases n with
+  | resLoan res =>
+      cases res <;> simp [Value.substLifetimes, Value.SoftNode] at h ⊢
+      exact h.symm
+  | cyclicResLoan =>
+      simp [Value.substLifetimes, Value.SoftNode] at h ⊢
+      exact h.symm
+  | bot o => cases o <;> simp [Value.substLifetimes, Value.SoftNode] at h
+  | deadMutBorrow _ _ _ _ _ o => cases o <;> simp [Value.substLifetimes, Value.SoftNode] at h
+  | deadShrBorrow _ _ _ o => cases o <;> simp [Value.substLifetimes, Value.SoftNode] at h
+  | _ => simp [Value.substLifetimes, Value.SoftNode] at h
 
 /-- **P3D across a lifetime substitution** (twin of `Env.TrackedUncrossable.substLifetimes`): a
     lifetime tracked after it comes from a tracked one (`htr`), a non-frozen one from a non-frozen
@@ -156,10 +210,12 @@ theorem Env.P3D.substLifetimes {L L' Φ Φ' : Nat → Finset Lifetime} {Ω : Env
     (hΦ : ∀ k a, σ a ∉ Φ' k → a ∉ Φ k) : Env.P3D D L' Φ' (Ω.substLifetimes σ) :=
   h.mapValues_tuD (f := Value.substLifetimes σ) (g := σ)
     (fun v => Value.P3DBackTuD.of_nodeMap_tuD (Value.nodeMap_substLifetimes_tuD σ)
-      (Value.nodeHeads_substLifetimes_tuD σ) v) htr hΦ fun k a η hη => by
+      (Value.nodeHeads_substLifetimes_tuD σ) v) htr hΦ (fun k a η hη => by
       have h' := Env.chain_substLifetimes_of (σ := σ) hη
       rw [← Call.Env.iterate_outFrames_substLifetimes] at h'
-      exact h'
+      exact h')
+    (Value.P3DSoftBackTuD.of_nodeMap_tuD (Value.nodeMap_substLifetimes_tuD σ)
+      (Value.nodeHeads_substLifetimes_tuD σ) fun _ _ h => Value.softNode_substLifetimes_tuD σ h)
 
 
 /-- **P3D across an injective renaming fixing the tracked lifetimes and the frozen sets** (twin of
@@ -206,6 +262,7 @@ theorem Env.P3D.of_cyclicSetsEq {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
   exact h.of_bindingsRel_tuD (f := id) hfr hrel
     (fun _ _ hR => Value.P3DBackTuD.of_eraseCyclicSets_tuD hR)
     (fun _ _ ha hn => ⟨ha, hn⟩) (fun _ _ hn => hn) hC
+    (fun _ _ hR => Value.P3DSoftBackTuD.of_eraseCyclicSets_tuD hR)
 
 /-- **P3D across an injective renaming fixing the frozen lifetimes**, for the live lifetimes,
     under P2 (`Φ k ⊆ Γ.frozen`); twin of `Env.TrackedUncrossable.substLifetimes_live`. -/
@@ -267,10 +324,18 @@ theorem Env.P3D.insert_fresh {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω
 theorem Env.P3D.update_back_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out : Value} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hb : Value.P3DBackTuD D id root out)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out))) :
+    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hbs : Value.P3DSoftBackTuD D id root out :=
+      fun _ _ _ _ _ hs => .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))) :
     Env.P3D D L Φ (Ω.update i out) := by
   refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
-    (fun k P α₀ hl hn => ?_) hC
+    (fun k P α₀ hl hn => ?_) hC (fun k P α₀ hs hn => ?_)
+  rotate_left 2
+  · rcases hbs Ω Ω (fun _ _ h => h) P α₀ hs with hL | ⟨P₀, α₀', hl₀, hα₀, hlift⟩
+    · exact .inl hL
+    · have he : α₀ = α₀' := hα₀
+      subst he
+      exact .inr ⟨P₀, α₀, hl₀, hn, hlift⟩
   · obtain ⟨S₀, ℓ', α₀', α', τ₁, τ₂, w₀, hr₀, hα₀, hα, hcr₀⟩ :=
       hb.1 S ℓ α₀ α τ_p_0 τ_p w hm hcr
     have he : α₀ = α₀' := hα₀
@@ -291,33 +356,6 @@ theorem Env.P3D.update_back_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i :
     · have he : α₀ = α₀' := hα₀
       subst he
       exact .inr ⟨P₀, α₀, hl₀, hn, hlift⟩
-
-/-- **P3D across the hidden wrap of a shared reborrow** (`EvalRv`'s borrow cases; twin of
-    `Env.TrackedUncrossable.hiddenWrap`). -/
-theorem Env.P3D.hiddenWrap {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path} {v_a : Value}
-    {ℓ : LoanId} {β : Option Lifetime} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π v_a)
-    (hw : EnvWrite Ω π (.shrLoan false ℓ β v_a) Ω') : Env.P3D D L Φ Ω' := by
-  have hC := Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl
-  obtain ⟨p, W⟩ := π
-  cases hw with
-  | @base root out hl hwr hΩ =>
-  cases hr with
-  | base hl' hrd =>
-  rw [hl] at hl'
-  cases hl'
-  obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
-  change root₀ = root at hroot
-  subst hroot hΩ
-  refine h.update_back_tuD hget ?_ hC
-  by_cases hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
-      (β' : Option Lifetime) (τ_f : BC.Ty) (c : Value),
-      Read root₀ Z (.activatedResLoan α₁ τ_p τ_c β' τ_f c)) →
-    v_a.FoldedSpineAlong [.loan] ∨ ∀ e, v_a.childAt e = none
-  · exact Value.P3DBackTuD.of_slIns_tuD hrd hwr hE2
-  · push Not at hE2
-    obtain ⟨Z, hWZ, hA, hn, e, hc⟩ := hE2
-    obtain ⟨c, hc'⟩ := Option.ne_none_iff_exists'.mp hc
-    exact Env.P3DTransportOpen.residue_TODO (.hiddenWrapArlChild hrd hwr hWZ hA hn ⟨e, c, hc'⟩)
 
 /-- A write at a binding's root is its update. -/
 theorem EnvWrite.eq_update_tuD {Ω Ω' : Env} {i : Nat} {v v' : Value}

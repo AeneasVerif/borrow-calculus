@@ -156,7 +156,11 @@ theorem Env.foldFieldRewrite_reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     field typing of the folded value `K` inverts along the structural path `P` of its field `k`
     (`BC.SubtypeTF.structPath_inv`; no escape above `P`, the field type being structural there,
     `hτ`), so replacing the node at `P` by a node typed at the field type's node `τQ` at `N`'s BC
-    index re-checks the field. -/
+    index re-checks the field. Round m3: when no mutable borrow crossed by `P` is related to the
+    field type only by Subtype-MutableBorrow-Dead-Right (`hndr`); in that case the re-check is
+    FALSE in general (#16 of `reports/bc3-inv-deadright.md`: the crossing need not stay
+    forgettable), and the callers rewrite the crossing into a dead borrow instead (DEAD-RIGHT-F,
+    `Env.FoldDeadRightStep.of_deadRightAlong`). -/
 theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -170,7 +174,12 @@ theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) τQ)
     (hu : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
-        (PathElems.toBCS P)) u.toBC τQ) :
+        (PathElems.toBCS P)) u.toBC τQ)
+    (hndr : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+          (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) :
     ∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
         Write vs[k] P u f' →
@@ -194,8 +203,7 @@ theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     exact (hrepc _ _ (Write.toBC_replaceAt_struct P hP hrN hwP) hu).toSubtype
   · rw [hQe] at hτk
     exact absurd (hτk.prefix_structHead hst₁) hn
-  · exact (BC.SubtypeTF.replaceStruct_deadRight_residue hdr
-      (Write.toBC_replaceAt_struct P hP hrN hwP) hτk hu).toSubtype
+  · exact absurd hdr (hndr T_d' hT' hk'')
 
 /-- Proof-only: **a rewrite of a node of a folded field** (round 43): in the named binding `i` of
     the current frame, inside the field `k` of the folded value `K` read at the folded spine `Q`,

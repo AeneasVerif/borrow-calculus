@@ -108,7 +108,7 @@ theorem live_of_deadRightAlong {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
     (hdr : BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ Q₀) (hpre : ∃ Q₃, Q = Q₀ ++ Q₃)
     (hst : BC.Ty.StructAt σ Q (.mutBorrow (BC.LftVar.ofOpt (some a)) P₀ C₀)) :
     BC.Subtype D Δ (Γ.killOpt (some a)) ∅ C₀ P₀ := by
-  obtain ⟨Q₁, Q₂, α, τ_p, τ_c, Α', rfl, hσ₁, hf⟩ := DeadFormsImage.DeadRightAlong.forgettable hdr hTF
+  obtain ⟨Q₁, Q₂, α, τ_p, τ_c, Α', rfl, hσ₁, hf⟩ := DeadFormsImage.DeadRightAlong.forgettable hwσ hdr hTF
   obtain ⟨Q₃, rfl⟩ := hpre
   rw [List.append_assoc] at hst
   obtain ⟨N, hN, hNu⟩ := BC.Ty.StructAt.split_arlShapes hst

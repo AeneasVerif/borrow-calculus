@@ -229,6 +229,50 @@ theorem EnvWrite.keptFrom_insertBot {Ω Ω' : Env} {π : Path} {c : Value} {τ_b
     (fun _ h => Call.EnvWrite.insideFoldedHiding_insertBot hr₀ hw h)
     (fun h => absurd h (Call.EnvWrite.not_insideFoldedNotHiding_insertBot hw T' α₀))
 
+/-- The first residue row of a one-binding update of the binding `i` at the positions `C`
+    (`Env.RetargetFacts.simInvariantKept`'s `hres`, first conjunct): the outer-class kill-steps of
+    the residual invisible borrows with a non-hidden initial lifetime (round 57). -/
+def Env.PassRows1 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (i : Nat)
+    (C : PathElems → Prop) : Prop :=
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
+    EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+    α₀ ∉ Ω'.hidden.toFinset →
+    Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
+    (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
+      (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
+          HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
+        (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
+    (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)
+
+/-- The second residue row (`hres`, second conjunct): the form of `outer_prot_forms` of the
+    residual dead borrows with a hidden, protected, not frozen-reached initial lifetime. -/
+def Env.PassRows2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (i : Nat)
+    (C : PathElems → Prop) : Prop :=
+  ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+    π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
+    EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+    ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
+    α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+    Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
+    HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p
+
+/-- Both residue rows at the positions `C`. -/
+def Env.PassRowsAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (i : Nat)
+    (C : PathElems → Prop) : Prop :=
+  Env.PassRows1 D Δ Γ Ω Ω' i C ∧ Env.PassRows2 D Δ Γ Ω Ω' i C
+
+/-- The residue rows at the union of two sets of positions. -/
+theorem Env.PassRowsAt.union {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {i : Nat} {C C₁ C₂ : PathElems → Prop} (hC : ∀ q, C q → C₁ q ∨ C₂ q)
+    (h₁ : Env.PassRowsAt D Δ Γ Ω Ω' i C₁) (h₂ : Env.PassRowsAt D Δ Γ Ω Ω' i C₂) :
+    Env.PassRowsAt D Δ Γ Ω Ω' i C :=
+  ⟨fun π' ℓ α₀ α τ_p_0 τ_p w' hp hc => (hC _ hc).elim (h₁.1 π' ℓ α₀ α τ_p_0 τ_p w' hp)
+      (h₂.1 π' ℓ α₀ α τ_p_0 τ_p w' hp),
+    fun π' ℓ α₀ τ_p_0 τ_p w' hp hc => (hC _ hc).elim (h₁.2 π' ℓ α₀ τ_p_0 τ_p w' hp)
+      (h₂.2 π' ℓ α₀ τ_p_0 τ_p w' hp)⟩
+
 /-- **`sim_inv` across a retarget re-deriving one binding `i`, the borrows of `i` off the
     positions `C` being kept** (`hkept`): the outer-class kill-steps of a kept borrow transport
     (`RetargetedBindings.outerClass_of_keptFrom1`), those at `C` are `hres` (for the pass steps, the
@@ -242,25 +286,7 @@ theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos = i → ¬ C π'.projs →
       Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
-    (hres : Ω.curFrame.bindings.length ≤ i →
-      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
-        EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
-        α₀ ∉ Ω'.hidden.toFinset →
-        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
-        (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
-          (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
-              HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
-        (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-          HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)) ∧
-      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
-        π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
-        EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
-        ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
-        α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
-        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
-        HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) :
+    (hres : Ω.curFrame.bindings.length ≤ i → Env.PassRowsAt D Δ Γ Ω Ω' i C) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
     fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
@@ -319,25 +345,7 @@ theorem Env.RetargetFacts.simInvariantKeptNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} 
       (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos = i → ¬ C π'.projs →
       Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
-    (hres : Ω.curFrame.bindings.length ≤ i →
-      (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w' : Value), π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
-        EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
-        α₀ ∉ Ω'.hidden.toFinset →
-        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
-        (α₀ ∉ Γ.frozen → (¬ Ω'.InsideFoldedHidingChain π' α₀) →
-          (α = none ∨ Ω'.InsideFoldedNotHiding π' α₀ →
-              HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) ∧
-            (α ≠ none → HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p)) ∧
-        (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-          HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)) ∧
-      ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
-        π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
-        EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
-        ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Ω'.hidden.toFinset → α₀ ∈ Env.prot Γ Ω' →
-        α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
-        Env.RetargetResidual D Δ Γ Ω Ω' π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
-        HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p) :
+    (hres : Ω.curFrame.bindings.length ≤ i → Env.PassRowsAt D Δ Γ Ω Ω' i C) :
     Env.SimInvariantNoP3 D Δ Γ [] Ω' := by
   have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
     fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
@@ -385,6 +393,33 @@ theorem Env.RetargetFacts.simInvariantKeptNoP3 {D : BC.DeclCtx} {Δ : TyVarCtx} 
 /-- The positions crossed by a write at `Pw`, the written position included: `q` is a prefix of
     `Pw`. The residue of the pass steps (`Env.RetargetFacts.passCrossed_TODO`). -/
 def Env.PassCrossedAt (Pw q : PathElems) : Prop := ∃ S, Pw = q ++ S
+
+/-- A position crossed by a write (or below it) is strictly crossed, below, or the written node. -/
+theorem Env.passCrossed_split {Pw : PathElems} {below : Bool} (q : PathElems)
+    (h : Env.PassCrossedAt Pw q ∨ (below = true ∧ ∃ e S, q = Pw ++ e :: S)) :
+    ((Env.PassCrossedAt Pw q ∧ q ≠ Pw) ∨ (below = true ∧ ∃ e S, q = Pw ++ e :: S)) ∨
+      q = Pw := by
+  by_cases hq : q = Pw
+  · exact .inr hq
+  · rcases h with h | h
+    · exact .inl (.inl ⟨h, hq⟩)
+    · exact .inl (.inr h)
+
+/-- **The written node's rows are vacuous when it is not a mutable borrow** (WRAP's `⊥`, LOWER's
+    folded value, the generic leaf's non-borrow node; round 57). -/
+theorem Env.PassRowsAt.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {i : Nat} {Pw : PathElems} {u : Value} (hr : EnvRead Ω' ⟨i, Pw⟩ u)
+    (hu : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
+    Env.PassRowsAt D Δ Γ Ω Ω' i (· = Pw) := by
+  constructor
+  · rintro ⟨p, q⟩ ℓ α₀ α τ_p_0 τ_p w' hp hc - hr'
+    simp only at hp hc
+    subst hp hc
+    exact absurd (EnvRead.det hr' hr).symm (hu _ _ _ _ _ _)
+  · rintro ⟨p, q⟩ ℓ α₀ τ_p_0 τ_p w' hp hc - hr'
+    simp only at hp hc
+    subst hp hc
+    exact absurd (EnvRead.det hr' hr).symm (hu _ _ _ _ _ _)
 
 /-- A path strictly below the field `e₀` of a folded value read at `Q` is invisible. -/
 theorem Env.not_visiblePath_below_folded {Ω : Env} {i : Nat} {x : String} {root : Value}
@@ -486,7 +521,15 @@ theorem Value.SameShape.mutBorrowView (ℓ : LoanId) (α₀ : Lifetime) (α β :
     Second conjunct (round 21, `reports/bc3-w2-r21.md` Part 3): the same residual borrows when dead
     with a hidden and protected initial lifetime, not frozen-reached, owe the form of
     `outer_prot_forms`, `Γ^Ω ⊢ w' : τ_p`. Verdict: UNKNOWN, for the same reason (the new content of
-    a crossed `M_a` is typed only through `hre`). -/
+    a crossed `M_a` is typed only through `hre`).
+    Round 57 (`reports/bc3-w1-r57.md`): the written node is split off. The first part covers the
+    positions strictly crossed (and below, when `below`); at the written node, WRAP's `⊥`, LOWER's
+    folded value and the leaf's node are not borrows (`Env.PassRowsAt.of_node`). The second part
+    is NORM's normed borrow `MB(ℓ, α₀, ∅, …)` (source view `α`): the first row (a non-hidden
+    `α₀`), and the second row when the source view is not dead (a dead view is P2-K, proved in
+    `Env.NormStepAtDepthF.simInvariant_outer`). The latter is `Env.NormNewForm`'s obligation, whose
+    one-sided and reflexive rows are proved downstream (`Env.NormNewFormLive.of_residue`) from the
+    pass's data, not in scope here. -/
 theorem Env.RetargetFacts.passCrossed_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {x : String} {root out : Value}
     (h : Env.RetargetFacts D Δ Γ Ω (Ω.update i out)) (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -502,30 +545,14 @@ theorem Env.RetargetFacts.passCrossed_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (below : Bool) :
-    (∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-      (w' : Value), π'.pos = i →
-      (Env.PassCrossedAt (Q ++ .field k :: P) π'.projs ∨
-        (below = true ∧ ∃ e S, π'.projs = (Q ++ .field k :: P) ++ e :: S)) →
-      (Ω.update i out).OutsideCurFrame π' →
-      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      ¬ (Ω.update i out).VisiblePath π' → α₀ ∉ (Ω.update i out).hidden.toFinset →
-      Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩ →
-      (α₀ ∉ Γ.frozen → (¬ (Ω.update i out).InsideFoldedHidingChain π' α₀) →
-        (α = none ∨ (Ω.update i out).InsideFoldedNotHiding π' α₀ →
-            HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) ∧
-          (α ≠ none → HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some α₀)) ∅ w' τ_p)) ∧
-      (∀ a, α = some a → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-        HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)) ∧
-    ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos = i →
-      (Env.PassCrossedAt (Q ++ .field k :: P) π'.projs ∨
-        (below = true ∧ ∃ e S, π'.projs = (Q ++ .field k :: P) ++ e :: S)) →
-      (Ω.update i out).OutsideCurFrame π' →
-      EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') →
-      ¬ (Ω.update i out).VisiblePath π' → ¬ (Ω.update i out).InsideFoldedHidingChain π' α₀ →
-      α₀ ∈ (Ω.update i out).hidden.toFinset → α₀ ∈ Env.prot Γ (Ω.update i out) →
-      α₀ ∉ Γ.frozen ∪ Env.frz Γ (Ω.update i out) →
-      Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
-      HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p := by
+    Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (fun q =>
+      (Env.PassCrossedAt (Q ++ .field k :: P) q ∧ q ≠ Q ++ .field k :: P) ∨
+        (below = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)) ∧
+    ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → u' = .mutBorrow ℓ α₀ none τ_p_0 τ_p w →
+      Env.PassRows1 D Δ Γ Ω (Ω.update i out) i (· = Q ++ .field k :: P) ∧
+      ((∀ a, α = some a → ¬ BC.LftDead (Env.hctx Γ Ω) (some a)) →
+        Env.PassRows2 D Δ Γ Ω (Ω.update i out) i (· = Q ++ .field k :: P)) := by
   sorry
 
 /-- `Env.RetargetFacts` of a one-binding update keeping the BC view of the binding, from its
@@ -1540,8 +1567,10 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRt {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (Env.update_keptFrom_pass hget hwAll
       (fun q => false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
       fun e S _ _ _ _ _ _ _ hrd => ?_)
-    (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP
-      (fun T_d hT hk' => hrt T_d hT hk' ((hwfK.foldedField hk).2 T_d hT hk').2) false),
+    (fun hi => Env.PassRowsAt.union Env.passCrossed_split
+      (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP
+        (fun T_d hT hk' => hrt T_d hT hk' ((hwfK.foldedField hk).2 T_d hT hk').2) false).1
+      (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ h => by cases h)),
     hto, hf.hidden, ha⟩
   obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hu hew.read_written
@@ -1736,13 +1765,57 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
       (Ω.update i out) := .base hl hwAll rfl
+  /- the normed borrow itself (round 57): its rows at a dead source view are P2-K's kill-step
+     (`fksViewKillProt`; killing a dead view changes nothing); the rest is the residue's third
+     part -/
+  have hnode : Ω.curFrame.bindings.length ≤ i →
+      Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (· = Q ++ .field k :: P) := fun hi => by
+    have hT := (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false).2 ℓ α₀ α τ_p_0 τ_p w
+      hrc rfl
+    refine ⟨hT.1, ?_⟩
+    by_cases hd : ∃ a, α = some a ∧ BC.LftDead (Env.hctx Γ Ω) (some a)
+    swap
+    · exact hT.2 fun a ha hda => hd ⟨a, ha, hda⟩
+    obtain ⟨a, rfl, hda⟩ := hd
+    rintro ⟨p, q⟩ ℓ' α₀' τ_p_0' τ_p' w' hp hc - hr' - - hhid hprot - -
+    simp only at hp hc
+    subst p q
+    have he := EnvRead.det hew.read_written hr'
+    simp only [Value.mutBorrow.injEq] at he
+    obtain ⟨rfl, rfl, -, rfl, rfl, rfl⟩ := he
+    have hfk : Env.FksViewKillProt D Δ Γ Ω := by
+      simpa [Env.consAnonList] using hinv.fksViewKillProt
+    have hnv : ¬ Ω.VisiblePath ⟨i, Q ++ .field k :: P⟩ :=
+      Env.not_visiblePath_below_folded hget hrK (.field k) P
+    have hlive : a ∉ (Env.hctx Γ Ω).live := BC.LftDead.not_live hda
+    have hah : a ∉ Ω.hidden := fun h => hlive ((Env.hctx_live_mem_iff Γ Ω a).2 (.inr h))
+    have haΓ : a ∉ Γ.live := fun h => hlive ((Env.hctx_live_mem_iff Γ Ω a).2 (.inl h))
+    have haf : a ∉ Γ.frozen := fun h => haΓ (Γ.frozenLive h)
+    have hsub : Γ.live ⊆ (Γ.kill {a}).live := by
+      intro y hy
+      simp only [BC.LftCtx.kill, Finset.mem_filter]
+      refine ⟨hy, ?_⟩
+      rintro ⟨b, hb, hle⟩
+      rw [Finset.mem_singleton] at hb
+      subst hb
+      exact BC.LftDead.not_live (BC.LftDead.leDead (.dead rfl haΓ) hle) hy
+    have hprot' : α₀ ∈ Env.prot Γ Ω := by
+      rwa [Env.prot_congr_perm (Γ' := Γ) (Ω' := Ω) rfl (fun p => by rw [ha])] at hprot
+    have hhid' : α₀ ∈ Ω.hidden.toFinset := by rwa [hf.hidden] at hhid
+    have hks := hfk _ _ _ a _ _ _ hr₀ hnv hi hhid' (Env.prot_mono Ω hsub hprot')
+      (fun h => hah (List.mem_toFinset.mp h)) haf
+    rw [BC.LftCtx.kill_eq_of_dead hda] at hks
+    rwa [Env.hctx_congr (Γ := Γ) (Ω₁ := Ω.update i out) (Ω₂ := Ω) (fun x => by rw [hf.hidden])
+      (fun p => by rw [ha])]
   refine ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
     (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
       (false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S))
     (Env.update_keptFrom_pass hget hwAll
       (fun q => false = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
       fun e S _ _ _ _ _ _ _ hrd => ?_)
-    (fun hi => hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false), hto, hf.hidden, ha⟩
+    (fun hi => Env.PassRowsAt.union Env.passCrossed_split
+      (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre false).1 (hnode hi)), hto, hf.hidden,
+    ha⟩
   refine EnvWrite.keptFrom_belowSameShape hr₀ hew
     (Value.SameShape.mutBorrowView ℓ α₀ α none τ_p_0 τ_p w) (Env.update_sameBinder hget out) hrd ?_
   have hn := Env.not_visiblePath_below_folded hget hrK (.field k) (P ++ e :: S)

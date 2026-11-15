@@ -275,6 +275,32 @@ theorem Env.ExitWrapVStep.p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
   obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   exact hP3.vmlWrap_tuD hget hs hwK hr hw
 
+/-- **P3D across WRAP-DR** (W-DR, `Env.ExitWrapDRStep`): the new dead borrow
+    `DMB(β, …, some M)` is entered by no folded spine and is no loan
+    (`Env.P3D.envWrite_kill_tuD`). -/
+theorem Env.ExitWrapDRStep.p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
+  have hS : ∀ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty) (M : Value) (e : PathElem),
+      ¬ (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some M)).FoldedSpineAlong [e] := by
+    intro β τ'_p τ'_c M e hs
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at hs
+  rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c,
+      hget, -, hrK, hwK, hs, hc, -, -, hrM, hwP, -, -, -, -, rfl⟩ |
+    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+      τ'_p, τ'_c, hget, -, hrK, hwK, -, -, hrM, hwP, -, -, -, -, rfl⟩
+  · obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) (hS β τ'_p τ'_c _)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
+      (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
+  · obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrM hwP
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hP3.envWrite_kill_tuD (π := ⟨i, _⟩) (.base hl hw rfl) (hS β τ'_p τ'_c _)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
+      (Env.ChainSubTuD.iterate_of_update_tuD hget hr hw rfl rfl)
+
 /-! ### The terminal WRAP's carries -/
 
 /-- **The terminal WRAP carries the outer forms** of every family, without P3D: when it keeps the
@@ -346,14 +372,14 @@ def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 /-- **Every End-exit live step threads P3D**: `Env.exitLiveStepCarryE_all`'s live step, with the
     terminal WRAP's kill-step carry under P3D (`Env.ExitWrapStep.killCarryD`) and P3D transported
     by `Env.exitCascade_p3D`, `Env.P3D.pinStable`, `Env.ExitWrapStep.p3D`,
-    `Env.ExitWrapVStep.p3D`. The cascade's outer-frame steps stay the residue
+    `Env.ExitWrapVStep.p3D`, `Env.ExitWrapDRStep.p3D` (W-DR, round m4). The cascade's outer-frame steps stay the residue
     `Env.exitStep_outerKillCarry_TODO` (its cascade arm). -/
 theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String → Prop) :
     Env.ExitLiveStepCarryD D Δ Γ E := by
   intro Ω hinv hpre hend hdead hod hstar
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalk Ω hinv hpre hend hdead hod hstar hadr
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -368,7 +394,20 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
     (Call.Env.exitCascade_killCarry hch hinv.toCore hpre (fun _ => ∅) (fun _ => ∅)
       (fun _ _ ha => absurd ha (Finset.notMem_empty _))).2.2.2
   rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ |
-    ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩
+    ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩ | ⟨Ω₂, hwd⟩
+  rotate_right
+  · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts`, the measure, P3D
+    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
+      hwd.facts hinv₁ hpre₁
+    obtain ⟨hom₂, hrl₂⟩ := hwd.measure
+    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
+      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun L hL => (hkc₁ L (fun _ => ∅) hL).outer.trans (hkc₂ L (fun _ => ∅) hL).outer,
+      fun L Φ hL _ _ _ _ => (hkc₁ L Φ hL).trans (hkc₂ L Φ hL),
+      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwd.p3D L Φ (hp₁ L Φ h)⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
+    exact ⟨ρ', hvar hρ'⟩
   · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
       Env.exitLivePin hinv₁ hpre₁ hget hrr hpa hnv hpin
     have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount :=

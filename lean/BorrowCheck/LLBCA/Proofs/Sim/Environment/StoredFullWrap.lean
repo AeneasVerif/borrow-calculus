@@ -20,19 +20,50 @@ target `τ` has its `⊥` at `Q`. Above `Q` the derivation is a congruence (Subt
 a crossed borrow), whose promise premise the replacement does not touch, so no fact is read there:
 the variant below asks the crossing facts only along `R`, from the source's node at `Q`. -/
 
-/-- TODO(merge-v?): `SubtypeTF.replaceBot_pre'` at a target mutable borrow reached from the source
-    by Subtype-MutableBorrow-Dead-Right (upstream's new rule): replacing a node below the source's
-    borrow by `⊥ τ_b` keeps a Dead-Right step to the same target. Owed: the replaced source stays
-    forgettable (`Forgettable … false σ'`, the premise of the Dead-Right step; the compatibility
-    is kept by the `⊥`). Verdict: UNKNOWN (Forgettable-MutableBorrow of the replaced borrow needs
-    its kill-step with the replaced current, which `BotPromisesAlong` may give; not checked). -/
-theorem SubtypeTF.replaceBot_pre'_deadRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {σ σ' u τ τ_b τ_p τ_c : Ty} {P : PathElems} {α : Option Lifetime}
-    (hrep : Ty.ReplaceAt σ P u (.bot τ_b) σ')
-    (h1 : τ = .mutBorrow α τ_p τ_c) (hd : LftDead Γ α) (hf : Forgettable D Δ Γ Α false σ)
-    (hc : Compat D σ (.mutBorrow α τ_p τ_c)) :
-    SubtypeTF D Δ Γ Α σ' τ := by
-  sorry
+/-- Proof-only (m3): the crossing facts (`Ty.BotPromisesAlong`, from the crossing node) of the
+    source's mutable borrows crossed above `Q` whose counterpart in the target is a dead mutable
+    borrow — exactly where Subtype-MutableBorrow-Dead-Right can relate them, and the replaced
+    source must stay forgettable (upstream `SubtypeTF.replaceBot_pre`'s `hF` route). -/
+def Ty.DeadCrossingFacts (D : DeclCtx) (Γ : LftCtx) (τ_b σ τ : Ty) (Q R : PathElems) : Prop :=
+  ∀ (Q₁ Q₂ : PathElems) (α : Option LftVar) (p c : Ty), Q = Q₁ ++ .deref :: Q₂ →
+    Ty.StructAt σ Q₁ (.mutBorrow α p c) →
+    (∃ (β : Option Lifetime) (p' c' : Ty), Ty.StructAt τ Q₁ (.mutBorrow β p' c') ∧ LftDead Γ β) →
+    Ty.BotPromisesAlong D τ_b (.mutBorrow α p c) (.deref :: Q₂ ++ R)
+
+namespace Ty.DeadCrossingFacts
+
+variable {D : DeclCtx} {Γ : LftCtx} {τ_b : Ty} {Q R : PathElems}
+
+theorem box {σ τ : Ty} (h : Ty.DeadCrossingFacts D Γ τ_b (.box σ) (.box τ) (.deref :: Q) R) :
+    Ty.DeadCrossingFacts D Γ τ_b σ τ Q R := by
+  intro Q₁ Q₂ α p c hQ hs ht
+  obtain ⟨β, p', c', ht', hd⟩ := ht
+  exact h (.deref :: Q₁) Q₂ α p c (by rw [hQ]; rfl) (.box hs) ⟨β, p', c', .box ht', hd⟩
+
+theorem mutBorrow {α₀ β₀ : Option LftVar} {σ_p σ τ_p τ : Ty}
+    (h : Ty.DeadCrossingFacts D Γ τ_b (.mutBorrow α₀ σ_p σ) (.mutBorrow β₀ τ_p τ) (.deref :: Q) R) :
+    Ty.DeadCrossingFacts D Γ τ_b σ τ Q R := by
+  intro Q₁ Q₂ α p c hQ hs ht
+  obtain ⟨β, p', c', ht', hd⟩ := ht
+  exact h (.deref :: Q₁) Q₂ α p c (by rw [hQ]; rfl) (.mutBorrow hs) ⟨β, p', c', .mutBorrow ht', hd⟩
+
+theorem tuple {σs τs : List Ty} {i : Nat} {σ τ : Ty} (hσ : σs[i]? = some σ)
+    (hτ : τs[i]? = some τ)
+    (h : Ty.DeadCrossingFacts D Γ τ_b (.tuple σs) (.tuple τs) (.field i :: Q) R) :
+    Ty.DeadCrossingFacts D Γ τ_b σ τ Q R := by
+  intro Q₁ Q₂ α p c hQ hs ht
+  obtain ⟨β, p', c', ht', hd⟩ := ht
+  exact h (.field i :: Q₁) Q₂ α p c (by rw [hQ]; rfl) (.tuple hσ hs) ⟨β, p', c', .tuple hτ ht', hd⟩
+
+theorem cons {T T' : String} {n n' : Nat} {σs υs τs υs' : List Ty} {k : Nat} {σ τ : Ty}
+    (hσ : υs[k]? = some σ) (hτ : υs'[k]? = some τ)
+    (h : Ty.DeadCrossingFacts D Γ τ_b (.cons T n σs υs) (.cons T' n' τs υs') (.field k :: Q) R) :
+    Ty.DeadCrossingFacts D Γ τ_b σ τ Q R := by
+  intro Q₁ Q₂ α p c hQ hs ht
+  obtain ⟨β, p', c', ht', hd⟩ := ht
+  exact h (.field k :: Q₁) Q₂ α p c (by rw [hQ]; rfl) (.cons hσ hs) ⟨β, p', c', .cons hτ ht', hd⟩
+
+end Ty.DeadCrossingFacts
 
 /-- **`SubtypeTF.replaceBot_pre'`**: `SubtypeTF.replaceBot_pre` with the crossing facts asked only
     below the target's `⊥` (`hbp`, on the source's node at `Q`). -/
@@ -43,7 +74,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       (∀ σ_Q, Ty.StructAt σ Q σ_Q → Ty.BotPromisesAlong D τ_b σ_Q R) →
       ∀ {Γ : LftCtx} {Α : LftSet} {τ A : Ty}, SubtypeTF D Δ Γ Α σ τ → τ.WellFormed D Δ →
         Ty.StructAt τ Q (.bot A) → (R = [] → Compat D A (.bot τ_b)) →
-        SubtypeTF D Δ Γ Α σ' τ := by
+        Ty.DeadCrossingFacts D Γ τ_b σ τ Q R → SubtypeTF D Δ Γ Α σ' τ := by
   -- at `Q = []`, `SubtypeTF.replaceBot_pre` with the target's `⊥` at the root
   have base : ∀ {σ P σ'}, Ty.ReplaceAt σ P u (.bot τ_b) σ' → σ.WellFormed D Δ →
       Ty.BotPromisesAlong D τ_b σ P → ∀ {Γ : LftCtx} {Α : LftSet} {τ A : Ty},
@@ -54,12 +85,12 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
   intro σ P u' w σ' hrep
   induction hrep with
   | nil =>
-      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA
+      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA hdr
       subst hu hwb
       obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hQR.symm
       exact base .nil hwfσ (hbp _ .nil) h hwf hst hcA
   | @box τ₀ τ₀' u₀ w₀ P hrep ih =>
-      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA
+      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA hdr
       cases Q with
       | nil =>
           subst hu hwb
@@ -74,15 +105,16 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun σ_Q hq => hbp σ_Q (.box hq)
           cases hst with
           | @box τ₁ _ _ hτ₁ =>
+              have hdr₁ := hdr.box
               have hwf₁ := Ty.WellFormed.box_iff.mp hwf
               cases h with
               | refl he =>
                   cases he
-                  exact .box rfl rfl (ih hu hwb hwfσ₁ hQR hbp₁ (.refl rfl) hwf₁ hτ₁ hcA)
+                  exact .box rfl rfl (ih hu hwb hwfσ₁ hQR hbp₁ (.refl rfl) hwf₁ hτ₁ hcA hdr₁)
               | box h0 h1 hc' =>
                   cases h0
                   cases h1
-                  exact .box rfl rfl (ih hu hwb hwfσ₁ hQR hbp₁ hc' hwf₁ hτ₁ hcA)
+                  exact .box rfl rfl (ih hu hwb hwfσ₁ hQR hbp₁ hc' hwf₁ hτ₁ hcA hdr₁)
               | _ => simp only [reduceCtorEq] at *
           | mutBorrow _ =>
               cases h with
@@ -91,7 +123,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   exact absurd hc₂.toShape (by simp [Ty.shape])
               | _ => simp only [reduceCtorEq] at *
   | @mutBorrow α τ_p τ_c τ'_c u₀ w₀ P hrep ih =>
-      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA
+      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA hdr
       cases Q with
       | nil =>
           subst hu hwb
@@ -106,6 +138,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun σ_Q hq => hbp σ_Q (.mutBorrow hq)
           cases hst with
           | @mutBorrow β τ'_p τ₁ _ _ hτ₁ =>
+              have hdr₁ := hdr.mutBorrow
               obtain ⟨-, hwfp, hwf₁, hcl⟩ := Ty.WellFormed.mutBorrow_iff.mp hwf
               cases h with
               | refl he =>
@@ -113,25 +146,27 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   subst e1 e2 e3
                   rcases α with _ | (a | b)
                   · exact .mutBorrow (α := none) rfl rfl (BC.LftLe.reflOld rfl) (.refl rfl)
-                      (ih hu hwb hwfσ₁ hQR hbp₁ (.refl rfl) hwf₁ hτ₁ hcA) hwfp
+                      (ih hu hwb hwfσ₁ hQR hbp₁ (.refl rfl) hwf₁ hτ₁ hcA hdr₁) hwfp
                   · exact .mutBorrow (α := some a) rfl rfl (BC.LftLe.reflOld rfl) (.refl rfl)
-                      (ih hu hwb hwfσ₁ hQR hbp₁ (.refl rfl) hwf₁ hτ₁ hcA) hwfp
+                      (ih hu hwb hwfσ₁ hQR hbp₁ (.refl rfl) hwf₁ hτ₁ hcA hdr₁) hwfp
                   · simp [LftVar.ClosedIn] at hcl
               | mutBorrow h0 h1 hge hp hcur hw =>
                   simp only [Ty.mutBorrow.injEq] at h0 h1
                   obtain ⟨e1, rfl, rfl⟩ := h0
                   obtain ⟨e2, rfl, rfl⟩ := h1
                   subst e1 e2
-                  exact .mutBorrow rfl rfl hge hp (ih hu hwb hwfσ₁ hQR hbp₁ hcur hwf₁ hτ₁ hcA) hw
-              | mutBorrowDeadRight h1 hd hf _ hc₂ =>
-                  subst hu hwb
-                  exact SubtypeTF.replaceBot_pre'_deadRight (.mutBorrow hrep) h1 hd hf hc₂
+                  exact .mutBorrow rfl rfl hge hp (ih hu hwb hwfσ₁ hQR hbp₁ hcur hwf₁ hτ₁ hcA hdr₁) hw
+              | mutBorrowDeadRight h1 hd hf hpc hc₂ =>
+                  subst hu hwb hQR
+                  have hbpc := hdr [] Q _ _ _ rfl .nil ⟨_, _, _, by rw [h1]; exact .nil, hd⟩
+                  exact SubtypeTF.replaceBot_pre hD hc (.mutBorrow hrep) hwfσ hbpc
+                    (.mutBorrowDeadRight h1 hd hf hpc hc₂) hwf ⟨.deref :: Q, R, A, rfl, .mutBorrow hτ₁, hcA⟩
               | _ => simp only [reduceCtorEq] at *
           | box _ =>
               cases h with
               | _ => simp only [reduceCtorEq] at *
   | @tuple τs i τ₀ τ₀' u₀ w₀ P hget hrep ih =>
-      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA
+      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA hdr
       cases Q with
       | nil =>
           subst hu hwb
@@ -146,6 +181,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun σ_Q hq => hbp σ_Q (.tuple hget hq)
           cases hst with
           | @tuple τs' _ τ₁ _ _ hget' hτ₁ =>
+              have hdr₁ := hdr.tuple hget hget'
               have hwf₁ : τ₁.WellFormed D Δ :=
                 Ty.WellFormed.tuple_iff.mp hwf τ₁ (List.mem_of_getElem? hget')
               have key : ∀ (hlen : τs.length = τs'.length), SubtypeTF D Δ Γ Α τ₀ τ₁ →
@@ -158,7 +194,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                 · subst hji
                   have e₁ : τs'[j]'(hlenτ ▸ hj') = τ₁ := (List.getElem?_eq_some_iff.mp hget').2
                   simp only [List.getElem_set_self, e₁]
-                  exact ih hu hwb hwfσ₁ hQR hbp₁ h₁ hwf₁ hτ₁ hcA
+                  exact ih hu hwb hwfσ₁ hQR hbp₁ h₁ hwf₁ hτ₁ hcA hdr₁
                 · simp only [List.getElem_set_ne (Ne.symm hji)]
                   exact hall j hj'
               cases h with
@@ -181,7 +217,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               cases h with
               | _ => simp only [reduceCtorEq] at *
   | @cons T n' τs υs k υ υ' u₀ w₀ P hget hrep ih =>
-      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA
+      intro hu hwb hwfσ Q R hQR hbp Γ Α τ A h hwf hst hcA hdr
       cases Q with
       | nil =>
           subst hu hwb
@@ -196,6 +232,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
             fun σ_Q hq => hbp σ_Q (.cons hget hq)
           cases hst with
           | @cons _ _ τs' υs' _ υ₁ _ _ hget' hτ₁ =>
+              have hdr₁ := hdr.cons hget hget'
               obtain ⟨hwfτs, -, hwfυs⟩ := Ty.WellFormed.cons_iff.mp hwf
               have hwf₁ : υ₁.WellFormed D Δ := hwfυs υ₁ (List.mem_of_getElem? hget')
               have key : ∀ (hlenτ : τs.length = τs'.length)
@@ -211,7 +248,7 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                 · subst hjk
                   have e₁ : υs'[j]'(hlenυ ▸ hj') = υ₁ := (List.getElem?_eq_some_iff.mp hget').2
                   simp only [List.getElem_set_self, e₁]
-                  exact ih hu hwb hwfσ₁ hQR hbp₁ h₁ hwf₁ hτ₁ hcA
+                  exact ih hu hwb hwfσ₁ hQR hbp₁ h₁ hwf₁ hτ₁ hcA hdr₁
                 · simp only [List.getElem_set_ne (Ne.symm hjk)]
                   exact hall j hj'
               cases h with
@@ -236,16 +273,17 @@ theorem SubtypeTF.replaceBot_pre' {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
 
 /-- **`BC.Subtype.replace_botAt_pre′`**: the `Subtype` form of `SubtypeTF.replaceBot_pre'`. The
     target has its `⊥` at `Q`, a prefix of the replaced path `P = Q ++ R`, and the crossing facts
-    are asked only along `R`, of the source's node at `Q`. -/
+    are asked only along `R`, of the source's node at `Q`, and (m3) at the borrows crossed above
+    `Q` whose target counterpart is dead (`Ty.DeadCrossingFacts`). -/
 theorem Subtype.replace_botAt_pre' {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {σ τ σ' u τ_b A : Ty} {Q R : PathElems}
     (h : Subtype D Δ Γ Α σ τ) (hwfσ : σ.WellFormed D Δ) (hwfτ : τ.WellFormed D Δ)
     (hrep : Ty.ReplaceAt σ (Q ++ R) u (.bot τ_b) σ')
     (hbp : ∀ σ_Q, Ty.StructAt σ Q σ_Q → Ty.BotPromisesAlong D τ_b σ_Q R)
     (hst : Ty.StructAt τ Q (.bot A)) (hcA : R = [] → Compat D A (.bot τ_b))
-    (hc : Compat D u τ_b) : Subtype D Δ Γ Α σ' τ :=
+    (hc : Compat D u τ_b) (hdr : Ty.DeadCrossingFacts D Γ τ_b σ τ Q R) : Subtype D Δ Γ Α σ' τ :=
   (SubtypeTF.replaceBot_pre' hD hc hrep rfl rfl hwfσ rfl hbp (h.toTransFree hD hwfσ) hwfτ hst
-    hcA).toSubtype
+    hcA hdr).toSubtype
 
 end BorrowCheck.BC
 

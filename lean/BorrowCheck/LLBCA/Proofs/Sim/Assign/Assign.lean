@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvalueBorrowSim
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.BC.EvalStatement
@@ -21,6 +22,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitHTransports
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
 
 @[expose] public section
 
@@ -1023,8 +1025,23 @@ theorem assign_sim_realization_core_of_namespace
                         have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                         simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
                         exact (h.flatMap_right _).mem_iff)
+                  have hplT : Env.SimKitPL D Γ [] ((Ω₁.update i_l out_new).pushAnon v_dest) :=
+                    ⟨Env.PromiseLandedInv.store_pk hinv₁.promiseLanded hinv₁.heldPromiseLanded
+                      hinv₁.heldLoansLanded hlook_dest hread_dest.toRead hwrite_new
+                      (Env.lt_curFrame_length_of_findVarPos hfind) hhidSwap
+                      (fun q => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon]
+                        exact (h.flatMap_right _).mem_iff), .nil D _⟩
                   refine Env.SimInvariant.PreFlip.toSimO (hk := hkT) (hdo := hdoT)
-                    (hks := hksT) (hhl := .nil D _)
+                    (hks := hksT) (hhl := .nil D _) (hpl := hplT)
+                    (hp3 := ⟨Env.LoansLanded.store_tuD hinv₁.loansLanded hinv₁.heldLoansLanded
+                      hlook_dest hread_dest.toRead hwrite_new
+                      (Env.lt_curFrame_length_of_findVarPos hfind) hhidSwap
+                      (fun q => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon]
+                        exact (h.flatMap_right _).mem_iff), .nil D _⟩)
                     (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)

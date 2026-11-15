@@ -211,8 +211,10 @@ theorem reorganization_endLifetimes_frameTransport_of
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
-          → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+          Env.TrackedUncrossable D L Φ Ω →
+          Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+            Env.TrackedUncrossable D L Φ Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
     (fun E => Env.EndPinsExitCarry.of_stepCarry (Env.exitLiveStepCarryE_all E)
       (by rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen])) hR1' hdying
@@ -248,8 +250,10 @@ theorem reorganization_endLifetimes_frameTransport
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k)
-          → Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
+      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+          Env.TrackedUncrossable D L Φ Ω →
+          Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+            Env.TrackedUncrossable D L Φ Ω' :=
   have hE : Endable D Δ (Γ.kill Alpha) Ω := Env.SimInvariant.endable_of_toBC
     (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup

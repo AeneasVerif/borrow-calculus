@@ -187,7 +187,8 @@ theorem Env.walkWrite_lex_lt {Ω : Env} {i : Nat} {x : String} {root out : Value
       **named** type-level `mut_loan ρ σ` on the outermost witness, at node `N`: RightForget →
       `leafVml`; Right over `N` with `Forgettable(true, N.toBC)` → `leafVml` (F-WKC4, by
       `Subtype.mono` and `Ctx.Le.kill_self`); Right over a non-forgettable `N` → descend (residue
-      R-NF, `Env.WalkOpen.rightLayerChain`); activation at a live `RL(true)`
+      R-NF; its residue `rightLayerChain` deleted round 59 with TU-D); activation at a live
+      `RL(true)`
       (`BC.SubtypeTF.resLoan_mutLoan_inv_ws`'s third case) → `leafRes` (`leafArl` when
       `filterLe ≠ ∅`; round 47: both lower `Env.rlFreeCount`, `Value.RaiseWrap.lex_lt`).
       `∅` layers are passed (D1). A chain raise goes to exactly the parent crossing walk's
@@ -218,9 +219,25 @@ theorem Env.walkWrite_lex_lt {Ω : Env} {i : Nat} {x : String} {root out : Value
     `Value.StructAtD D true`, so both crates have a step (atk §2, §3). Residues (UNKNOWN): R-live
     (G-17); R-ARL (landing slots landed only through activated content); R-HRF, narrowed to
     RightForget at a live, non-hidden, non-frozen `ρ` on the outermost witness (TRUE-argued
-    vacuous, inv-walkcarry §3.2). **Verdict: UNKNOWN**, TRUE-argued modulo R-live and R-ARL. -/
+    vacuous, inv-walkcarry §3.2). **Verdict: UNKNOWN**, TRUE-argued modulo R-live and R-ARL.
+    Round 59 (K11″ D8, K-WALK; `reports/bc3-atk-k11c.md` C9): P3D at the current walk state is
+    `Env.P3DNext` (`hP3₁`, at the hidden-closed context `Γh`), and a subject still below a pending
+    realization site (`¬ Env.NoPendingSubject`) is a trigger: the walk realizes that site next
+    (F6″ dispatch); the measure is the existing lex pair (C9: `leafArl` lowers neither component,
+    unchanged by K11″). Round m5 (w3, Route A′ of `reports/bc3-inv-siteinside-m4.md`): a walk step
+    now carries the walk order `Env.WalkNoSiteAbove` (no pending RightForget or activation site,
+    `Value.PendingSiteRA`, strictly above a position the step writes), so this statement owes the
+    **outermost-site-first** dispatch: a candidate leaf or chain below such a site is replaced by
+    the step realizing the outermost one (a VML leaf at a RightForget site — the site's
+    `SubtypeTF (mutLoan ρ σ) τQ` inverted to the type-level `mut_loan` the leaf's field-type walk
+    stops at, `Forgettable(true, N)` and `LftLive ρ` from the site, `WalkLeafOk`'s
+    frozen-or-hidden `ρ` as for every VML dispatch; a de-reservation or an ARL wrap at an
+    activation site, the existing F6″ dispatch). Dead-Right and dead-borrow-type sites are not in
+    the order (no step realizes them). Verdict unchanged: **UNKNOWN**, TRUE-argued modulo R-live,
+    R-ARL and the realizability of the outermost RightForget site (the inversion above, not
+    mechanized). -/
 theorem Env.postWalk_progress_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
-    {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env}
+    {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env} {Γh : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
@@ -239,9 +256,10 @@ theorem Env.postWalk_progress_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     (hreach : Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁)
     (hnd : ¬ Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω₁ ∨
-      Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁ ∨ Env.LandingTrigger Ω₀ Ω₁)
+      Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁ ∨ Env.LandingTrigger Ω₀ Ω₁ ∨
+      ¬ Env.NoPendingSubject D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLanded D Γ Ω₀)
-    (hP3₁ : Env.P3D D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁) :
+    (hP3₁ : Env.P3DNext D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁) :
     ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧
       Prod.Lex (· < ·) (· < ·) (Ω₂.openMbCount, Ω₂.rlFreeCount)
@@ -250,10 +268,11 @@ theorem Env.postWalk_progress_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
 
 /-- **The post-phase walk exists** (`Env.walk_of_progressLex` on `(Env.openMbCount,
     Env.rlFreeCount)`, F6″ §9.3.5: a `leafRes` and an ARL wrap lower the second; each state not
-    done making progress by `Env.postWalk_progress_TODO`): at its end `Env.WrapDone` holds and no
-    arrival or landing trigger remains. -/
+    done making progress by `Env.postWalk_progress_TODO`): at its end `Env.WrapDone` holds, no
+    arrival or landing trigger remains, and (round 59, K11″ D8) no subject of `Env.P3DNext` is
+    still below a pending site (`Env.NoPendingSubject`). -/
 theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
-    {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env}
+    {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env} {Γh : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
@@ -271,37 +290,47 @@ theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fi
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLanded D Γ Ω₀)
     (hP3 : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
-      Env.P3D D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁) :
+      Env.P3DNext D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁) :
     ∃ Ω_w, Relation.ReflTransGen
         (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
           (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k))
         Ω.dropDeadHidden Ω_w ∧
       Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω_w ∧
-      Env.WrapDoneArrivals D Γ (Γ.endLifetimes Alpha) Ω₀ Ω_w ∧ ¬ Env.LandingTrigger Ω₀ Ω_w := by
-  obtain ⟨Ω_w, hw, hd, hna, hnl⟩ := Env.walk_of_progressLex
+      Env.WrapDoneArrivals D Γ (Γ.endLifetimes Alpha) Ω₀ Ω_w ∧ ¬ Env.LandingTrigger Ω₀ Ω_w ∧
+      Env.NoPendingSubject D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen)
+        Ω_w := by
+  obtain ⟨Ω_w, hw, hd, hna, hnl, hnp⟩ := Env.walk_of_progressLex
     (I := fun Ω₁ => Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁)
     (Done := fun Ω₁ => Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
-      ¬ Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁ ∧ ¬ Env.LandingTrigger Ω₀ Ω₁)
+      ¬ Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁ ∧ ¬ Env.LandingTrigger Ω₀ Ω₁ ∧
+      Env.NoPendingSubject D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen)
+        Ω₁)
     (fun Ω₁ => (Ω₁.openMbCount, Ω₁.rlFreeCount)) (fun Ω₁ hreach => by
       by_cases hdone : Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
           ¬ Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁ ∧
-          ¬ Env.LandingTrigger Ω₀ Ω₁
+          ¬ Env.LandingTrigger Ω₀ Ω₁ ∧
+          Env.NoPendingSubject D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live)
+            (fun _ => Γ.frozen) Ω₁
       · exact .inl hdone
       · refine .inr ?_
         have hnd : ¬ Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω₁ ∨
             Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁ ∨
-            Env.LandingTrigger Ω₀ Ω₁ := by
+            Env.LandingTrigger Ω₀ Ω₁ ∨
+            ¬ Env.NoPendingSubject D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live)
+              (fun _ => Γ.frozen) Ω₁ := by
           by_cases h₁ : Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω₁
           · by_cases h₂ : Env.WrapArrivalTrigger D Γ (Γ.endLifetimes Alpha) Ω₀ Ω₁
             · exact .inr (.inl h₂)
-            · exact .inr (.inr (Classical.not_not.mp fun h₃ => hdone ⟨h₁, h₂, h₃⟩))
+            · by_cases h₃ : Env.LandingTrigger Ω₀ Ω₁
+              · exact .inr (.inr (.inl h₃))
+              · exact .inr (.inr (.inr fun h₄ => hdone ⟨h₁, h₂, h₃, h₄⟩))
           · exact .inl h₁
         obtain ⟨Ω₂, hs, hlt⟩ := Env.postWalk_progress_TODO hinv hbatch hsteps hinvf hend hw
           hd hc hacyc hhw hf hp hpl horc hac hvf hreach hnd hgroup hll₀ (hP3 Ω₁ hreach)
         exact ⟨Ω₂, hs, hreach.tail hs, hlt⟩)
     Ω.dropDeadHidden .refl
-  exact ⟨Ω_w, hw, hd, Env.WrapDoneArrivals.of_not_trigger hna, hnl⟩
+  exact ⟨Ω_w, hw, hd, Env.WrapDoneArrivals.of_not_trigger hna, hnl, hnp⟩
 
 /-- A property of environments kept by every step of the post-phase walk (`Env.PostWalkStep`,
     any tracked family): `Env.postPhaseWalk_kit` carries it from the closing drop to the end of the
@@ -538,7 +567,7 @@ theorem Env.ExitKitRest.walkStable (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     Env.WalkStable D Δ Γ (Env.ExitKitRest D Δ Γ) := by
   intro Tr Ω Ω' hs hk
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK,
-    hrw, -, -, -, -, hwK, rfl⟩ := hs
+    hrw, -, -, -, -, hwK, rfl⟩ := hs.1
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hw : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) (Ω.update i out) :=
@@ -577,9 +606,11 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
     (hac : Env.AnchorsContained (Γ.endLifetimes Alpha) Ω)
     (hvf : Env.VarPayloadsFrozen (Γ.endLifetimes Alpha) Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLanded D Γ Ω₀)
+    {Γh : BC.LftCtx}
     (hP3 : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
-      Env.P3D D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁) {S : Set Nat}
+      Env.P3DNext D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁)
+    {S : Set Nat}
     (hsrc : Env.SourceAt D Δ (Env.hctx Γ Ω₀) (Env.hctx Γ Ω₀) (Alpha.filter (· ∉ Ω₀.hidden)) S
       Ω_b)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω₀.curFrame.bindings[pos]? = some (.named x, v) →
@@ -595,6 +626,7 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
       Ω_w.hidden = Ω.dropDeadHidden.hidden ∧
       Ω_w.anchors.Perm Ω.dropDeadHidden.anchors ∧
       Env.WrapDoneArrivals D Γ (Γ.endLifetimes Alpha) Ω₀ Ω_w ∧ ¬ Env.LandingTrigger Ω₀ Ω_w ∧
+      Env.P3DK D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω_w ∧
       ∀ K : Env → Prop, Env.WalkStable D Δ (Γ.endLifetimes Alpha) K → K Ω.dropDeadHidden →
         K Ω_w := by
   have haa : Env.AnchorsAcyclic Ω :=
@@ -603,15 +635,15 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
     Env.FrozenKillStepsPreWrap.reorgEnd_exit hinv hbatch hsteps hinvf hend hsrc hS
   obtain ⟨hdropStep, hstart, htoStart⟩ :=
     Env.dropDeadHidden_simPreWrap hw.declsWf hw hd hc hacyc hhw hf hp hpl hfks horc hac hvf haa
-  obtain ⟨Ω_w, hwalk, hdone, harr, hnl⟩ := Env.postPhaseWalk_walk hinv hbatch hsteps hinvf hend
-    hw hd hc hacyc hhw hf hp hpl horc hac hvf hgroup hll₀ hP3
+  obtain ⟨Ω_w, hwalk, hdone, harr, hnl, hnp⟩ := Env.postPhaseWalk_walk hinv hbatch hsteps hinvf
+    hend hw hd hc hacyc hhw hf hp hpl horc hac hvf hgroup hll₀ hP3
   obtain ⟨hr, hcore, hfks', hto, hh, ha, hv, hpin, hF⟩ :=
     Env.postWalk_carry hwalk hstart.toCore hstart.frozenKillStepsPre.preWrap
   refine ⟨Ω_w, hdropStep.trans hr, hcore.toPending_wrapDone hfks' hdone, hto.trans htoStart,
     fun Γ₀ hv₀ => hv Γ₀ (Env.VarPayloadsFrozen.dropDeadHidden hv₀), hpin, hF,
-    hh, ?_, harr, hnl, fun K hKs hk => ?_⟩
+    hh, ?_, harr, hnl, (hP3 Ω_w hwalk).done hnp, fun K hKs hk => ?_⟩
   · rw [ha]
-  · clear hr hcore hfks' hto hh ha hv hpin hF hdone harr hnl
+  · clear hr hcore hfks' hto hh ha hv hpin hF hdone harr hnl hnp
     induction hwalk with
     | refl => exact hk
     | tail _ hlast ih => exact hKs _ _ _ hlast ih

@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveArlCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveArlAdt
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 public import BorrowCheck.BC.Proofs.FieldPath
+public import BorrowCheck.BC.Proofs.FillEmptyField
+public import BorrowCheck.BC.Proofs.DeadRightAlongF
 
 /-!
 # `M`'s image through the loan types and ADT types of `u`'s future type (rounds 25–26, 30)
@@ -196,14 +198,19 @@ def Ty.ArlHasShr (D : DeclCtx) (τ : Ty) (P : PathElems) : Prop :=
   ∃ P₁ P₂ ρ τ', P = P₁ ++ P₂ ∧ Ty.ArlPathAt D τ P₁ (.shrLoan ρ τ')
 
 /-- Proof-only: **the node judgements that end the descent at a prefix** (the source's node `u`
-    against the target's node `t`): Subtype-Bot at a `⊥`, or Subtype-MutableLoan-RightForget at a
+    against the target's node `t`): Subtype-Bot at a `⊥`, Subtype-MutableLoan-RightForget at a
     mutable loan type whose region is not dead (the content in `kill(Γ, ρ)`, `u` forgettable
-    inside). -/
+    inside), or (round m4, #25 of `reports/bc3-inv-deadright.md`, unifying w1's
+    `ArlPreJDR_fwv`) Subtype-MutableBorrow/SharedBorrow-Dead-Right: `t` a borrow type with a dead
+    region, `u` forgettable and compatible with it. -/
 def SubtypeTF.ArlPreJ (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (u t : Ty) :
     Prop :=
   (∃ A, t = .bot A ∧ SubtypeTF D Δ Γ Α u t) ∨
-    ∃ (ρ : Option Lifetime) (τ' : Ty), t = .mutLoan (LftVar.ofOpt ρ) τ' ∧ ¬ LftDead Γ ρ ∧
-      SubtypeTF D Δ (Γ.killOpt ρ) Α u τ' ∧ Forgettable D Δ Γ Α true u
+    (∃ (ρ : Option Lifetime) (τ' : Ty), t = .mutLoan (LftVar.ofOpt ρ) τ' ∧ ¬ LftDead Γ ρ ∧
+      SubtypeTF D Δ (Γ.killOpt ρ) Α u τ' ∧ Forgettable D Δ Γ Α true u) ∨
+    (((∃ (α : Option Lifetime) (τ_p τ_c : Ty), t = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
+      (∃ (α : Option Lifetime) (τ' : Ty), t = .shrBorrow α τ' ∧ LftDead Γ α)) ∧
+      Forgettable D Δ Γ Α false u ∧ Compat D u t)
 
 namespace Ty.ArlHasShr
 
@@ -477,7 +484,7 @@ theorem SubtypeTF.arlPeel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
             exact (ih hlt hσ hsub).lift .mutLoan hmono
               (fun hi => hi.imp id fun hs => hs.lift .mutLoan) (.mutLoanRight rfl rfl)
           · exact .inr ⟨_, Α, .nil,
-              .inr ⟨ρ, τ', by simp only [LftVar.monadLift_eq_ofOpt], hρ, hsub, hf⟩,
+              .inr (.inl ⟨ρ, τ', by simp only [LftVar.monadLift_eq_ofOpt], hρ, hsub, hf⟩),
               .inl AlphaRetarget.same, fun _ h' => h'⟩
       | @mutLoanRight _ _ _ _ ρ _ τ' h0 h1 hsub =>
           subst h0 h1
@@ -614,41 +621,38 @@ theorem SubtypeTF.structHead_adt_inv_arlLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ :
           hall' k _ _ (List.getElem?_eq_getElem hk) (List.getElem?_eq_getElem (by omega))
   | _ => simp_all [Ty.StructHead]
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `SubtypeTF.arlChild_step` at a head of the
-    target when the step is a mutable borrow related only by Subtype-MutableBorrow-Dead-Right
-    (`SubtypeTF.DeadRightAlong` at `[e]`): the content is then not compared, so no subtyping of the
-    child is available. Owed: the step's outcome (or a new descent outcome for a dead borrow of
-    the target, threaded to the consumers). Verdict: FALSE as stated in general (the Dead-Right
-    contents are only compatible). -/
-theorem SubtypeTF.arlChild_step_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ σ₀ τ₀ : Ty} {e : PathElem} {Α₀ : LftSet} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
-    (h₁ : Ty.StructAt σ [e] σ₀) (hh : τ₀.ArlHead) (hs : SubtypeTF D Δ Γ Α₀ σ τ₀)
-    (hdr : SubtypeTF.DeadRightAlong D Δ Γ Α₀ σ τ₀ [e]) :
-    ∃ τu, (∀ {Q t}, Ty.ArlPathAt D τu Q t → Ty.ArlPathAt D τ₀ (e :: Q) t) ∧
-      τu.lifetimes ⊆ τ₀.lifetimes ∧
-      SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ σ [e]) σ₀ τu ∧
-      ∀ σ₀' σ', Ty.ReplaceAt σ [e] σ₀ σ₀' σ' →
-        SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ σ [e]) σ₀' τu → SubtypeTF D Δ Γ Α₀ σ' τ₀ := by
-  sorry
-
 /-- The child of a structural source's step below a head or an ADT type of the target: its
     target node one step down (a structural child, or an instantiated field type), the subtyping
-    at the structural index, and the rebuild of the step. -/
+    at the structural index, and the rebuild of the step; or (round m4, #27 of
+    `reports/bc3-inv-deadright.md`: the step is a mutable borrow related to the target only by
+    Subtype-MutableBorrow-Dead-Right, whose contents are not compared) the node judgement
+    `SubtypeTF.ArlPreJ` (Dead-Right) of the source node itself. -/
 theorem SubtypeTF.arlChild_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ σ₀ τ₀ : Ty}
     {e : PathElem} {Α₀ : LftSet} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
     (h₁ : Ty.StructAt σ [e] σ₀) (hh : τ₀.ArlHead ∨ τ₀.ArlStopNode)
     (hs : SubtypeTF D Δ Γ Α₀ σ τ₀) :
-    ∃ τu, (∀ {Q t}, Ty.ArlPathAt D τu Q t → Ty.ArlPathAt D τ₀ (e :: Q) t) ∧
+    (∃ τu, (∀ {Q t}, Ty.ArlPathAt D τu Q t → Ty.ArlPathAt D τ₀ (e :: Q) t) ∧
       τu.lifetimes ⊆ τ₀.lifetimes ∧
       SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ σ [e]) σ₀ τu ∧
       ∀ σ₀' σ', Ty.ReplaceAt σ [e] σ₀ σ₀' σ' →
-        SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ σ [e]) σ₀' τu → SubtypeTF D Δ Γ Α₀ σ' τ₀ := by
+        SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ σ [e]) σ₀' τu → SubtypeTF D Δ Γ Α₀ σ' τ₀) ∨
+      SubtypeTF.ArlPreJ D Δ Γ Α₀ σ τ₀ := by
   rcases hh with hh | ⟨T', αs, τs', rfl⟩
   · rcases SubtypeTF.structPath_inv h₁ hwf hs with ⟨τu, hstu, hsu, hru⟩ |
         ⟨Q₁, e', Q₂, τ₁, hQ, hst₁, hn⟩ | hdr
     rotate_right
-    · exact SubtypeTF.arlChild_step_deadRight_residue hσ hwf h₁ hh hs hdr
-    · refine ⟨τu, fun h => ?_, (Ty.ArlPathAt.of_structAt (D := D) hstu).lifetimes_subset,
+    · obtain ⟨Q₁, Q₂, α, β, τ_p, τ_c, τ'_p, τ'_c, hQ, hσ₁, hτ₁, hodr⟩ := hdr
+      cases Q₁ with
+      | cons x Q₁' =>
+          simp only [List.cons_append, List.cons.injEq, List.nil_eq, List.append_eq_nil_iff,
+            reduceCtorEq, and_false] at hQ
+      | nil =>
+          cases hσ₁
+          cases hτ₁
+          simp only [Ty.alphaS] at hodr
+          obtain ⟨hf, hc⟩ := SubtypeTF.DeadRightAlongF.node hwf hs hodr
+          exact .inr (.inr (.inr ⟨.inl ⟨β, τ'_p, τ'_c, rfl, hodr.1⟩, hf, hc⟩))
+    · refine .inl ⟨τu, fun h => ?_, (Ty.ArlPathAt.of_structAt (D := D) hstu).lifetimes_subset,
         hsu, hru⟩
       simpa only [List.singleton_append] using (Ty.ArlPathAt.of_structAt (D := D) hstu).append h
     · exfalso
@@ -673,7 +677,7 @@ theorem SubtypeTF.arlChild_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ 
         have hsu : SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ (.cons T' n τs υs) [.field k]) σ₀ F := by
           rw [hα]
           exact hall k σ₀ F hget hF
-        refine ⟨F, fun h => .consAdt hd hex hF h,
+        refine .inl ⟨F, fun h => .consAdt hd hex hF h,
           Ty.ArlPathAt.fieldType_lifetimes_subset hF, hsu, fun σ₀' σ' hr hw => ?_⟩
         rw [hα] at hw
         cases hr with
@@ -708,7 +712,9 @@ theorem SubtypeTF.arlPath_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ �
     ⟨τ₀, Α₀, hp, hh, hs, hb, hi, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
   swap
   · exact .inr (SubtypeTF.ArlPre.of_peel hp hj hi hr)
-  obtain ⟨τu, hstep, hlu, hsu, hru⟩ := SubtypeTF.arlChild_step hσ hwf h₁ hh hs
+  rcases SubtypeTF.arlChild_step hσ hwf h₁ hh hs with ⟨τu, hstep, hlu, hsu, hru⟩ | hjDR
+  swap
+  · exact .inr (SubtypeTF.ArlPre.of_peel hp hjDR hi hr)
   rcases ih hsu with ⟨t, Α', hpt, hht, hut, hbt, hrt⟩ |
       ⟨P₁, P₂, u₁, t, Α', hP, hst, hpt, hjt, hit, hrt⟩
   · refine .inl ⟨t, Α', hp.stepWith hstep hpt, hht, hut, ?_, fun w σ' hr' hw => ?_⟩
@@ -881,21 +887,6 @@ theorem SubtypeTF.mutLoan_mutBorrow_inv_arlLoan {D : DeclCtx} {Δ : TyVarCtx} {�
         (Compat.mutLoan_left (α := γ) (by simpa only [LftVar.monadLift_eq_ofOpt] using hc))⟩
   | _ => simp_all
 
-/-- **Residue (merge with `main`, TODO(merge-v?))**: `SubtypeTF.arlTop_inv` when the re-check
-    `mut_loan γ σ ≤ X` is Subtype-MutableBorrow/SharedBorrow-Dead-Right (`X` a borrow type with a
-    dead region; the loan forgettable and compatible). Owed: one of the three descent outcomes —
-    most naturally a loan-level node judgement, which needs `SubtypeTF.ArlPreJ` to admit the
-    Dead-Right judgements (a proof-side extension threaded to its consumers in `ExitLive.lean`,
-    `FoldWrapVLoan.lean`, `FoldPassRun.lean`). Verdict: UNKNOWN (TRUE after that extension). -/
-theorem SubtypeTF.arlTop_deadRight_residue {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {γ : Option Lifetime} {σ X : Ty} {P : PathElems} {u : Ty}
-    (hσ : Ty.StructAt σ P u) (hu : u.StructHead) (hnc : ∀ T n τs υs, u ≠ .cons T n τs υs)
-    (hwf : σ.WellFormed D Δ)
-    (hdr : (∃ (α : Option Lifetime) (τ_p τ_c : Ty), X = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
-      (∃ (α : Option Lifetime) (τ : Ty), X = .shrBorrow α τ ∧ LftDead Γ α)) :
-    SubtypeTF.ArlTopRes D Δ Γ Α γ σ X P u := by
-  sorry
-
 /-- **The transparent descent of the re-check `mut_loan γ σ ≤ X`** along a structural path of
     `σ` (trans-free): the loan layers of `X` that the source loan passes
     (Subtype-MutableLoan-Right, -RightForget at a dead region, Subtype-SharedLoan-Right,
@@ -959,7 +950,7 @@ theorem SubtypeTF.arlTop_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D
               (fun hi => hi.imp id fun hs => hs.lift .mutLoan)
               (fun hi => hi.imp id fun hs => hs.lift .mutLoan) (.mutLoanRight rfl rfl)
           · exact .inr (.inr ⟨_, Α, .nil,
-              .inr ⟨ρ, τ', by simp only [LftVar.monadLift_eq_ofOpt], hρ, hsub, hf⟩,
+              .inr (.inl ⟨ρ, τ', by simp only [LftVar.monadLift_eq_ofOpt], hρ, hsub, hf⟩),
               .inl AlphaRetarget.same, fun _ hs => hs⟩)
       | @shrLoanRight _ _ _ _ ρ τ₁ τ' h0 h1 hsub =>
           subst h0 h1
@@ -1025,10 +1016,12 @@ theorem SubtypeTF.arlTop_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D
       | adtStruct _ h0 => cases h0
       | adtStructAdt _ h0 => cases h0
       | fnPtr h0 => cases h0
-      | mutBorrowDeadRight h1 hd =>
-          exact SubtypeTF.arlTop_deadRight_residue hσ hu hnc hwf (.inl ⟨_, _, _, h1, hd⟩)
-      | shrBorrowDeadRight h1 hd =>
-          exact SubtypeTF.arlTop_deadRight_residue hσ hu hnc hwf (.inr ⟨_, _, h1, hd⟩)
+      | mutBorrowDeadRight h1 hd hf _ hc =>
+          exact .inr (.inr ⟨_, Α, .nil, .inr (.inr ⟨.inl ⟨_, _, _, h1, hd⟩, hf, h1 ▸ hc⟩),
+            .inl AlphaRetarget.same, fun _ hs => hs⟩)
+      | shrBorrowDeadRight h1 hd hf hc =>
+          exact .inr (.inr ⟨_, Α, .nil, .inr (.inr ⟨.inr ⟨_, _, h1, hd⟩, hf, h1 ▸ hc⟩),
+            .inl AlphaRetarget.same, fun _ hs => hs⟩)
 
 end BorrowCheck.BC
 
@@ -1228,23 +1221,6 @@ theorem Env.substLftVar_ofOpt_notDead {Γ : BC.LftCtx} {B : BC.TypeDecl}
     cases b with
     | none => simp [BC.LftVar.ofOpt] at hβ
     | some x => simp [BC.LftVar.ofOpt] at hβ
-
-/-- **Residue (merge with `main`, TODO(merge-v?))**: the instantiated field types of a
-    constructor without existential lifetimes, at non-empty lifetime arguments and type arguments
-    without empty lifetime, have no empty lifetime. Upstream only keeps the layout-erased form
-    (`BC.TypeDecl.fieldTypes_noEmptyLifetime_eraseLayout`): a declared field may carry a layout
-    annotation (a `⊥`'s annotation, an unfolded constructor's type arguments) that the
-    instantiation fills with an empty lifetime. Verdict: UNKNOWN (TRUE if declared layout
-    annotations only mention bound lifetimes and type variables, which
-    `TypeDecl.Consistent` no longer states). -/
-theorem BC.TypeDecl.fieldTypes_noEmptyLifetime_residue {D : BC.DeclCtx} (hD : D.WellFormed)
-    {U : String} {U_d : BC.TypeDecl} (hd : D.HasTypeDecl U U_d)
-    {βs : List (Option Lifetime)} {υs : List BC.Ty}
-    (hlen : U_d.lifetimes.length = βs.length)
-    (hβ : ∀ β ∈ βs, β ≠ none) (hυ : ∀ υ ∈ υs, υ.noEmptyLifetime)
-    {n : Nat} (hex : U_d.ctorExists n = []) {f : BC.Ty} (hf : f ∈ U_d.fieldTypes n βs υs) :
-    f.noEmptyLifetime := by
-  sorry
 
 /-- Proof-only: **a declared node of an instantiated field type** (round 50, ARL-ADT-DEAD's
     non-pending case): well formed in the declaration's type-variable context, without empty
@@ -1510,18 +1486,22 @@ theorem Env.arlPath_deadClause_decl {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
             obtain ⟨-, rfl⟩ := List.getElem?_eq_some_iff.mp hFg
             exact BC.TypeDecl.fieldTypes_wellFormed hD hd hw _ hk
           simp only [BC.Ty.noEmptyLifetime] at hne
-          have hneF : F_g.noEmptyLifetime := by
-            refine BC.TypeDecl.fieldTypes_noEmptyLifetime_residue hD hd (by simpa using hlα)
-              (fun β hβ hβn => ?_) hne.2 hex hmem
-            refine hne.1 (BC.LftVar.ofOpt β) (List.mem_map_of_mem hβ) ?_
-            simp [hβn, BC.LftVar.ofOpt]
           have hhF : BC.Forgettable D Δ_d Γ_d Α ins F_g := by
             refine hh _ hd n [] _ ?_
             rw [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
               BC.TypeDecl.fieldTypesExists_replicate_none]
             simpa [List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt] using hmem
-          exact ih himg hP' rfl (.of_forgettable hD hwF hneF
-            (fun a ha => hl a (Env.fieldTypes_lifetimes_subset_arl hmem ha)) hhF)
+          /- `∅` may remain in the layout annotations of the field type: fill them by a lifetime
+             not bound by `B`, which changes neither the instantiation by `B` nor the lifetimes
+             (`BC.TypeDecl.fieldTypes_fillEmpty_kit`). -/
+          obtain ⟨η, hη⟩ := Infinite.exists_notMem_finset B.boundLifetimes
+          obtain ⟨hneF, hwF', hlF, hfF⟩ := BC.TypeDecl.fieldTypes_fillEmpty_kit hD hd
+            (by simpa using hlα) (fun β hβ hβn => hne.1 (BC.LftVar.ofOpt β)
+              (List.mem_map_of_mem hβ) (by simp [hβn, BC.LftVar.ofOpt])) hne.2 hex hmem hwF η
+          exact ih himg hP' (BC.Ty.substDecl_fillEmpty hη F_g _ _).symm
+            (.of_forgettable hD hwF' hneF
+              (fun a ha => hl a (Env.fieldTypes_lifetimes_subset_arl hmem (hlF ▸ ha)))
+              (hfF Γ_d Α ins hhF))
       | _ => simp [BC.Ty.substDecl] at hu
 
 /-- **The dead clause of a mutable-borrow image inside an instantiated field type of an endable
@@ -1740,7 +1720,9 @@ theorem Env.arlFull_of_tie_endable_arlPath {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       (.mutBorrow b τ'_p τ'_c))
     (hfree : ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset)
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) (hb : BC.LftDead (Env.hctx Γ Ω) b) :
-    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p := by
+    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨
+      (BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false (.mutBorrow (some α) τ_p w.toBC) ∧
+        BC.Compat D (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hQs : root.FoldedSpineAlong Q :=
     Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong hvis)

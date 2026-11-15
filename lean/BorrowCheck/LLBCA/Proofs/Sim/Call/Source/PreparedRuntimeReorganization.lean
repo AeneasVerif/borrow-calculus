@@ -20,13 +20,16 @@ open private bindings_toBCWithSymbolicIds_wellFormed bindings_toBC_allValid
 private theorem PreparedReorgFrameResult.prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {E E₂ : Env} {E_r : BC.Env} {ν : SymbolicId → SymbolicId} {S : Finset SymbolicId}
+    (hi₀ : Env.SimInvariant D Δ Γ [] E)
     (hr : Reorg D Δ Γ E Γ E₂) (hf : FrameTransportOn Γ.frozen E.outFrames E₂.outFrames)
     (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ E Γ E₂)
     (h : PreparedReorgFrameResult D Δ Γ₀ Φ Γ E₂ Γ' E_r ν S) :
     PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ' E_r ν S := by
   obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf', hk'⟩ := h
-  exact ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf',
-    fun L hL hΦ => (hk L hL).trans (hk' L hL hΦ)⟩
+  refine ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf', fun L hL hΦ hP3 => ?_⟩
+  obtain ⟨hk₂, hP3'⟩ :=
+    hk' L hL hΦ (Env.P3DTransportOpen.residue_TODO (.p3ReorgRun hi₀ hr hL hP3))
+  exact ⟨(hk L hL).trans hk₂, hP3'⟩
 
 private theorem map_source_relation {σ : BC.Subst} {P : BC.Ty → Prop}
     {R R' : (String × BC.Ty) → (String × BC.Ty) → Prop}
@@ -114,7 +117,9 @@ theorem runtimeSource_lifetime_step
     (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen)
         → Env.KillCarry D Δ L Φ
       (liftContext Γ Ξ σ.applyLft) E ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
-      (E.substLifetimes ρ')) :
+      (E.substLifetimes ρ'))
+    (hP3 : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
+      Env.TrackedUncrossable D L Φ E → Env.TrackedUncrossable D L Φ (E.substLifetimes ρ')) :
     ∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ∧
@@ -122,7 +127,7 @@ theorem runtimeSource_lifetime_step
       PreparedReorgFrameResult D Δ Γ₀ Φ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hρH hrt hk
+  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hρH hrt hk hP3
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbolicIds_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -211,8 +216,11 @@ theorem runtime_unfold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
   obtain ⟨E', ν', hr', hi', hn', ha', hb', hv', hf', hk'⟩ :=
     runtime_subtype_framed S hinv₁ η.injective (hvars Γ₀ hΓ₀ hv) hsub hall
   rw [BC.LftCtx.extend_nil_frozen] at hf' hk'
-  exact ⟨E', ν', (hr₀.tail hun).trans hr', hi', hn', fun s hs => (ha' s hs).trans (hagree s hs),
-    hb', hv', hframes.trans hf', fun L hL hΦ => (hk₁ L _ hL).trans (hk' L hL hΦ)⟩
+  refine ⟨E', ν', (hr₀.tail hun).trans hr', hi', hn', fun s hs => (ha' s hs).trans (hagree s hs),
+    hb', hv', hframes.trans hf', fun L hL hΦ hP3 => ?_⟩
+  obtain ⟨hk₂, hP3'⟩ := hk' L hL hΦ
+    (Env.P3DTransportOpen.residue_TODO (.p3ReorgRun hi (hr₀.tail hun) hL hP3))
+  exact ⟨(hk₁ L _ hL).trans hk₂, hP3'⟩
 
 /-- **Reorg-Fold along a layout equivalence** (design v17.8 R8.3, through
     `BC.Fold.layoutEquivalent`): a Reorg-Fold step of `Ω` is taken from any `Ω_a`
@@ -466,7 +474,9 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
     simpa only [Env.consAnonList_nil] using hinvB.hiddenWf.not_live
   have heq : DirectReorg D Δ Γ E (hideBase Γ γs) E := .equiv hh.le_base hh.base_le rfl
   refine ⟨Ω', σ', Reorg.head heq (hr₁.trans hr₂),
-    hinv₂, hσ', hagree, hres, hv', ?_, fun L hL hΦ => ?_⟩
+    hinv₂, hσ', hagree, hres, hv', ?_, fun L hL hΦ hP3 => ⟨?_,
+      Env.P3DTransportOpen.residue_TODO
+        (.p3ReorgRun hi (Reorg.head heq (hr₁.trans hr₂)) hL hP3)⟩⟩
   · rw [hout]
     exact hft₁
   · /- a caller subject whose initial lifetime the fold hides was an FKS v1 outer subject at the
@@ -572,18 +582,20 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
     simpa only [Env.consAnonList_nil] using hinvB.hiddenWf.not_live
   have heq : DirectReorg D Δ Γ E (hideBase Γ γss.flatten) E := .equiv hh.le_base hh.base_le rfl
   refine ⟨Ω₃, ν₃, Reorg.head heq
-    (hr₁.trans (hr₂.trans hr₃)), hinv₃, hν₃, hagree₃, hres₃, hv₃, ?_, fun L hL hΦ => ?_⟩
+    (hr₁.trans (hr₂.trans hr₃)), hinv₃, hν₃, hagree₃, hres₃, hv₃, ?_, fun L hL hΦ hP3 => ?_⟩
   · rw [hh.kill_frozen] at hft₃
     rw [← hout₁, ← hout₂]
     exact hft₃
   · have hL' : ∀ k, L k ⊆ (Γ.kill γss.flatten.toFinset).frozen := by
       rw [hh.kill_frozen]
       exact hL
-    refine (((Env.KillCarry.of_lftCtxLe hi hh.le_base hX).trans
+    obtain ⟨hk₃', hP3'⟩ := hk₃ L hL' hΦ (Env.P3DTransportOpen.residue_TODO
+      (.p3ReorgRun hi (Reorg.head heq (hr₁.trans hr₂)) hL hP3))
+    refine ⟨(((Env.KillCarry.of_lftCtxLe hi hh.le_base hX).trans
       (Env.KillCarry.of_outFrames_eq hout₁ (fun a ha => by rwa [hhid₁] at ha)
         fun q hq => (hanc₁ q).mpr hq)).trans
       (Env.KillCarry.of_outFrames_ctx hout₂ hle hanc₂
-        fun π ℓ α₀ τ_p_0 τ_p w hd hr hex hh' hn => ?_)).trans (hk₃ L hL' hΦ)
+        fun π ℓ α₀ τ_p_0 τ_p w hd hr hex hh' hn => ?_)).trans hk₃', hP3'⟩
     /- a caller subject whose initial lifetime the forget hides: as in `runtime_fold_framed` -/
     have hnf : α₀ ∉ (hideBase Γ γss.flatten).frozen := fun hf => by
       rw [hh.base_frozen, ← hh.kill_frozen] at hf
@@ -936,8 +948,8 @@ theorem callee_runtime_direct
         (fun α ha => Ξ.frozenLive (hsig α ha)) hge
       exact ⟨_, .single (.equiv hle' hge' rfl), hb,
         E, ν, .single (.equiv hle' hge' rfl), hi.equiv hle' hge',
-        hν, hagree, rfl, hv, .refl _, fun _ _ _ => Env.KillCarry.of_ctxLe
-          (BC.Ctx.Le.of_lftCtxLe hle' hge') hX fun x hx hl => hX x hx (hge'.1 x hl)⟩
+        hν, hagree, rfl, hv, .refl _, fun _ _ _ hP3 => ⟨Env.KillCarry.of_ctxLe
+          (BC.Ctx.Le.of_lftCtxLe hle' hge') hX fun x hx hl => hX x hx (hge'.1 x hl), hP3⟩⟩
   | freshLifetime hnew hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α
@@ -958,7 +970,9 @@ theorem callee_runtime_direct
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
         E₂, ν, hr₂.trans (.single (.freshLifetime hnew' rfl rfl)), hi₂.addLive hnew' hαX,
         hν, hagree, hE, hv₂, hfr₂,
-        fun _ hL _ => (hk₂ _ _ hL).trans (Env.KillCarry.addLive hi₂ hnew' hαX)⟩
+        fun _ hL _ hP3 => ⟨(hk₂ _ _ hL).trans (Env.KillCarry.addLive hi₂ hnew' hαX),
+          Env.P3DTransportOpen.residue_TODO (.p3ReorgRun hi
+            (hr₂.trans (.single (.freshLifetime hnew' rfl rfl))) hL hP3)⟩⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α β
@@ -1001,8 +1015,8 @@ theorem callee_runtime_direct
       rw [hcontext]
       exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
         E, ν, .single (.addConstraint ha' hb'' rfl rfl), hi_same,
-        hν, hagree, rfl, hv, .refl _, fun _ _ _ => Env.KillCarry.of_ctxLe
-          (BC.Ctx.Le.addConstraint ⟨_, _⟩) hX hX⟩
+        hν, hagree, rfl, hv, .refl _, fun _ _ _ hP3 => ⟨Env.KillCarry.of_ctxLe
+          (BC.Ctx.Le.addConstraint ⟨_, _⟩) hX hX, hP3⟩⟩
   | @collapseLifetimes ρ α β hmap heq hnot hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       have ha : α ∉ f_d.lifetimes := fun h => hnot (hsig α h)
@@ -1048,10 +1062,12 @@ theorem callee_runtime_direct
           (hi₂.hidden_image_not_frozen_of_collapse hfix' hαH)
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
-          fun _ hL => Env.KillCarry.collapse hmap' heq' hnot' hfix' hαH hβH hi₂ hL
+          (fun _ hL => Env.KillCarry.collapse hmap' heq' hnot' hfix' hαH hβH hi₂ hL)
+          fun _ hL hp => Env.P3DTransportOpen.residue_TODO (.p3ReorgRun hi₂
+            (.single (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)) hL hp)
       rw [hE] at hbc
       exact ⟨E_a, hbc, hrel,
-        (hrt.prefix hr₂ hfr₂ fun L hL => hk₂ L _ hL).rebase hagree⟩
+        (hrt.prefix hi hr₂ hfr₂ fun L hL => hk₂ L _ hL).rebase hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       obtain ⟨ρ', hinj', hcomm, hcaller, hargs, -⟩ :=
@@ -1069,7 +1085,8 @@ theorem callee_runtime_direct
           (hi.substLifetimes_of_injective ρ' hinj' hfixLift) hfixLift
           (hi.hidden_image_not_frozen_of_injective hinj' hfixLift)
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
-          fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun k a ha => hfixLift a (hL k ha)
+          (fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun k a ha => hfixLift a (hL k ha))
+          fun _ hL hp => hp.substLifetimes_fix hinj' fun k a ha => hfixLift a (hL k ha)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
       subst Ξ'

@@ -10,7 +10,8 @@ public import BorrowCheck.BC.Proofs.BotPremises
 folded value has a `⊥` at the image of an activated reserved loan `u` (a header type argument
 instantiated by a `⊥`), the fold-field WRAP (`Env.WrapStepAtDepthF`) wraps `u` itself. Its LLBCα
 `Forgettable` premise comes from the BC forgettability that Subtype-Bot asks in the field typing
-(`BC.SubtypeTF.at_bot_alpha`; for any rule reaching the `⊥`, `BC.SubtypeTF.bot_premises`), moved to the LLBCα index of the position
+(`BC.SubtypeTF.at_bot_alpha_noCross`: no mutable borrow is crossed above `c`, `hnc`, round m4;
+for any rule reaching the `⊥`, `BC.SubtypeTF.bot_premises`), moved to the LLBCα index of the position
 (`Value.alphaS_retarget`, `BC.Forgettable.change_alpha`) and transported back
 (`Forgettable.of_toBC`). Stated for any node that is not a `⊥`. Proof-side.
 -/
@@ -40,7 +41,10 @@ theorem Env.WrapStepAtDepthF.of_foldBot_node {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ out f', Write vs[k] R (.bot (some c) A) f' ∧
       Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
       Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) := by
@@ -62,7 +66,8 @@ theorem Env.WrapStepAtDepthF.of_foldBot_node {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   have hwfσ : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have htf := BC.Subtype.toTransFree hD hwfσ hty
   have hσR := Read.structAt_toBC hrc hR
-  have hb := BC.SubtypeTF.at_bot_alpha_wf hσR hwfσ htf hτR
+  have hb := BC.SubtypeTF.at_bot_alpha_noCross hσR hwfσ htf hτR
+    (Value.StructAlong.noCross_toBC hR (List.append_nil _).symm hnc)
   obtain ⟨hfBC, hcA, hwA⟩ := BC.SubtypeTF.bot_premises hD (hnwf.weak hD).toBCWF hb
   -- the BC index of the image retargets to the LLBCα index of the position
   have hret := Value.alphaS_retarget (Γ := Env.hctx Γ Ω)
@@ -112,11 +117,14 @@ theorem Env.WrapStepAtDepthF.of_foldBot_arl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hτR : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
       (.bot A))
-    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC) :
+    (hτwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC)
+    (hnc : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), R = P₁ ++ .deref :: P₂ →
+      ¬ Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     ∃ out f', Write vs[k] R (.bot (some (.activatedResLoan a τ_p τ_c β τ_f v_l)) A) f' ∧
       Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
       Env.WrapStepAtDepthF D Δ Γ Ω (Ω.update i out) :=
-  Env.WrapStepAtDepthF.of_foldBot_node hwf hhw hk hget hQ hrK hR hrc hT hk' hτR hτwf
+  Env.WrapStepAtDepthF.of_foldBot_node hwf hhw hk hget hQ hrK hR hrc hT hk' hτR hτwf hnc
 
 end BorrowCheck.LLBCA
 

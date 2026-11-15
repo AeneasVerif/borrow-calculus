@@ -1356,6 +1356,22 @@ inductive Env.FoldChainFP (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) :
             BC.Ty.StructAt (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] (PathElems.toBCS Q)
               (.mutBorrow β τ'_p τ'_c)) →
       Env.FoldChainFP D Δ Θ Α f τ (R ++ .field k :: Q)
+  /-- A round-trip fold at an **intermediate** level of the chain (census C1 (b′-loan-rt), round
+      m6): P-RETYPE (`fold_pass_retype_level`, any ADT) then the rest of the chain, at the index
+      the raise produces; the raise is not known when the chain is stated, so the rest of the chain
+      is asked at every index. -/
+  | stepRTMid {Α : BC.LftSet} {f : Value} {τ : BC.Ty} {R Q : PathElems} {R' : BC.PathElems}
+      {T : String} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Ty}
+      {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
+      {f' : Value} :
+      f.SLPathFP R R' → Read f R (.adt T n false (some (αs, θ)) τs vs ηs none φ) →
+      vs[k]? = some f' →
+      BC.Ty.LoanAtFP τ R' (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC →
+      ¬ BC.LoanOneSidedFP D Δ.toBC Θ Α f.toBC τ R' →
+      (∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length) (Α'' : BC.LftSet),
+          Env.FoldChainFP D Δ Θ Α'' f' (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] Q) →
+      Env.FoldChainFP D Δ Θ Α f τ (R ++ .field k :: Q)
 
 /-- Proof-only: **the shape of #15 (b′-deep)** (current frame, binding not written by the Fold):
     the pass's borrow lies in the field `k₀` of a BC-visible folded value `K₀`, along a chain of

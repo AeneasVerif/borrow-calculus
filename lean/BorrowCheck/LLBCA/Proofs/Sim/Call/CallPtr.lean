@@ -45,6 +45,8 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     Env.SimInvariant D Δ Γ [] Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (.callPtr p op αs ops) Out →
+    (∀ k, Γ₀.frozen ⊆ Φ k) →
+    Env.TrackedUncrossable D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out
@@ -72,12 +74,14 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hp3 : Env.SimKitP3 D Γ [] Ω :=
     h.kitP3_tuD.shift_tuD (fun a => by rw [hhid]) (fun p hp => (hanc7 p).mpr hp) (.nil _ _)
   have hks : Env.SimKitKS D Δ Γ [] Ω := h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
+  have hpl : Env.SimKitPL D Γ [] Ω := Env.SimKitPL.popPlain h rfl
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   obtain ⟨hpin', hlinks', hfks'⟩ :=
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
   -- route (K): the function pointer is popped
   have hkT : Env.SimKitH D Δ Γ [] Ω := hkS.popPlain rfl
-  refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks) ?_
+  refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
+    (hpl := hpl) ?_
   have hK : Env.hctx Γ (Env.consAnonList [] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω) := by
     rw [Env.consAnonList_nil, show Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω =
@@ -975,7 +979,9 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
       (∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (Γ.freshBelow γ).frozen) →
-          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ L Φ (Γ.freshBelow γ) Ω'' Γ Ω_fin := by
+          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossable D L Φ Ω'' →
+          Env.KillCarry D Δ L Φ (Γ.freshBelow γ) Ω'' Γ Ω_fin ∧
+            Env.TrackedUncrossable D L Φ Ω_fin := by
   have hD := hi.core.wellFormedAndLive.declsWf
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj' (Ω''.symbolicIds ∪ S)
   have hinput : Ω''.toBCWithSymbolicIds η = Ω''.toBCWithSymbolicIds ν' :=
@@ -1028,12 +1034,14 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
     Reorg.single (.subtype rfl hs hiw.core.wellFormedAndLive.allLive)
   refine ⟨Ω_e.withCurFrame bs, hre.trans hrw, hiw,
     ⟨η, fun s hs => hη s (Finset.mem_union_right _ hs), ?_⟩, ?_,
-    envSubtype_preserves_var_frozen hs hve, fun L hL hΦ => ?_⟩
+    envSubtype_preserves_var_frozen hs hve, fun L hL hΦ hP3 => ?_⟩
   · simp only [Env.toBCWithSymbolicIds, hb, env_substSymbolicIds_perm_symm]
   · rw [hout]
     exact hfe
-  · exact (hke L hL hΦ).trans (Env.KillCarry.of_outFrames_eq hout (fun a ha => by
-      rwa [EnvSubtype.hidden_eq hs] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hrb])
+  · obtain ⟨hke₁, hP3e⟩ := hke L hL hΦ hP3
+    exact ⟨hke₁.trans (Env.KillCarry.of_outFrames_eq hout (fun a ha => by
+      rwa [EnvSubtype.hidden_eq hs] at ha) fun q hq => by rwa [RetargetedBindings.anchors_eq hrb]),
+      hP3e.of_outFrames_eq hout⟩
 
 
 /-- `Value.NoHardPendingIn` in the intersection of two contexts. -/
@@ -1222,7 +1230,7 @@ private theorem Value.Frozen.hardHeadLive_of {Γ₀ Γh : BC.LftCtx} {u : Value}
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStepProt D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Φ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc
+  intro n hLower Γ Φ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc hΦ hP3
   cases hbc with
   | callPtr he hΩs0 hop0 hαlen hαlive0 hτs'0 hτout hC hsat hlivek0 hliveout hmops hmτs0
       hlenτs' hυs0 hops0 hargs0 hacc0 hforget hcompat hwrite0 hOut =>
@@ -1369,7 +1377,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             fun j τ h => by rw [List.getElem?_map, h]; rfl
           obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
             hcall hLower (Γ := Γ.freshBelow γ) (Φ := Φ) (protectedSymbols := protectedSymbols) hinj
-              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall
+              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall hΦ
+              (hP3.of_outFrames_eq hframes₁)
           have hγlive : BC.LftLive (Γ.freshBelow γ) γ := Finset.mem_insert_self _ _
           cases he_c with
           | callOutOfFuel hs hn ho => exact absurd hn (by omega)
@@ -1859,8 +1868,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                     (Env.anchors_mem_of_folds fun f hf => by
                       simpa only [Env.folds_consAnon, Value.folds, List.nil_append] using
                         EvalOp.folds_mem heop f hf))
-                exact fun hΦ => (hpre_k.trans (hkc_c hΦ)).trans
-                  (hkfin _ (fun _ => Finset.Subset.refl _) hΦ)
+                exact ((OutcomeCarry.of_outFrames (fun _ => hpre_k) hframes₁).trans hkc_c).trans
+                  fun hΦ hP3 => hkfin _ (fun _ => Finset.Subset.refl _) hΦ hP3
               rw [← hframes₁]
               exact hframeR.trans (hframefin.toOn _)
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs

@@ -314,7 +314,9 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
             ⟨Α₁, i₁, hf⟩ | ⟨Α'', V', hV', hgV', hh⟩
           · exact hkn ⟨Α₁, i₁, by rw [hnb]; exact hf⟩
           · obtain ⟨β', P', C, rfl⟩ := subtypeTF_mutBorrow_target hV' hh
-            obtain ⟨Α₂, hC⟩ := subtypeTF_mutBorrow_cur hV'
+            rcases subtypeTF_mutBorrow_cur hV' with ⟨Α₂, hC⟩ | ⟨-, hf⟩
+            rotate_left
+            · exact hkn ⟨_, _, by rw [hnb]; exact hf⟩
             obtain ⟨Α₁, htie₁⟩ := pinnedStored_tie hps hwn
             exact hrec (BC.Subtype.trans (BC.Subtype.mono_alpha htie₁ Finset.subset_union_left)
               (BC.Subtype.mono_alpha hC Finset.subset_union_right)) (hG.mutBorrow _ _ _ hgV')

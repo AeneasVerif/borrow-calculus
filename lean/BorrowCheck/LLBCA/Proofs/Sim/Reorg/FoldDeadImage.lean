@@ -75,7 +75,10 @@ theorem Env.foldFull_of_tie_endable_fwv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hfilt : ∀ γ ∈ BC.LftSet.filterLe (Env.hctx (hideBase Γ γs) Ω) (some a) Α',
       BC.LftDead (Env.hctx (hideBase Γ γs) Ω) γ)
     (hb : BC.LftDead (Env.hctx (hideBase Γ γs) Ω) b) :
-    HasType D Δ (Env.hctx (hideBase Γ γs) Ω) ∅ w τ_p := by
+    HasType D Δ (Env.hctx (hideBase Γ γs) Ω) ∅ w τ_p ∨
+      (BC.Forgettable D Δ.toBC (Env.hctx (hideBase Γ γs) Ω) Α' false
+          (.mutBorrow (some a) τ_p w.toBC) ∧
+        BC.Compat D (.mutBorrow (some a) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hmemCur : (BC.Binder.named x, root) ∈ Ω.curFrame.bindings :=

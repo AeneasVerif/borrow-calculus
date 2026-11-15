@@ -48,7 +48,9 @@ theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     ⟨τ₀, Α₀, hp, hh, hs, -, hi, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
   swap
   · exact .inr (SubtypeTF.ArlPre.of_peel hp hj hi hr)
-  obtain ⟨τu, hstep, hlu, hsu, hru⟩ := SubtypeTF.arlChild_step hσ hwf h₁ hh hs
+  rcases SubtypeTF.arlChild_step hσ hwf h₁ hh hs with ⟨τu, hstep, hlu, hsu, hru⟩ | hjDR
+  swap
+  · exact .inr (SubtypeTF.ArlPre.of_peel hp hjDR hi hr)
   rcases ih hsu with ⟨t, Α', hpt, hut, hrt⟩ |
       ⟨P₁, P₂, u₁, t, Α', hP, hst, hpt, hjt, hit, hrt⟩
   · refine .inl ⟨t, Α', hp.stepWith hstep hpt, hut, fun w σ' hr' hw => ?_⟩

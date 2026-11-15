@@ -54,6 +54,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HeldLanded
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BotPrefix
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EndEntryCover
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FieldWalkSplit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
@@ -101,11 +102,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.HeaderRais
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PendingLanded
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkUnburied
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkMeasureArl
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.P3DNext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndLandShape
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndLanding
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillFormsWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.UnfoldP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterLoanCover
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.MovingKitM9
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.ArrivalOriginM7
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapArl
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrap

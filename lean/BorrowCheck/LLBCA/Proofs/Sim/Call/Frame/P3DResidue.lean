@@ -73,13 +73,28 @@ def Value.SoftSlotD (F : Finset Lifetime) (n : Value) : Prop :=
 
 /-! ### The open value-level obligations -/
 
+/-- **P3 for the union of two families** (round m2, w3). -/
+theorem Env.TrackedUncrossable.union_m2w3 {L₁ L₂ Φ : Nat → Finset Lifetime} {Ω : Env}
+    (h₁ : Env.TrackedUncrossable D L₁ Φ Ω) (h₂ : Env.TrackedUncrossable D L₂ Φ Ω) :
+    Env.TrackedUncrossable D (fun k => L₁ k ∪ L₂ k) Φ Ω := by
+  intro k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr htr
+  rcases htr with ⟨hl₀, hn⟩ | ⟨a, ha, hla, hn⟩
+  · rcases Finset.mem_union.mp hl₀ with h | h
+    · exact h₁ k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr (.inl ⟨h, hn⟩)
+    · exact h₂ k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr (.inl ⟨h, hn⟩)
+  · rcases Finset.mem_union.mp hla with h | h
+    · exact h₁ k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr (.inr ⟨a, ha, h, hn⟩)
+    · exact h₂ k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr (.inr ⟨a, ha, h, hn⟩)
+
 /-- Proof-only: **the open value-level obligations of the P3D transports** (round 35), indexed
     by the proposition each owes; `Env.P3DTransportOpen.residue_TODO` is their single open proof.
     Each constructor is deleted when proved. Round 36 closed `substLifetimes` and
     `eraseCyclicSets` (the node-wise kit, `StructAtDKit.lean`); round 38 narrowed `hiddenWrap` and
     `dropDeadHidden` to their edges (`hiddenWrapArlChild`, `slRemoveEdge`; the path-shifting kit,
     `SlShiftKit.lean`); round 39 closed `cyclicRepr` (fix F-A′, `Value.P3DBackTuD.of_spineFixed`).
-    `endLifetimes` is UNKNOWN; `expandFn` is FALSE as stated (round 38). -/
+    `endLifetimes` is UNKNOWN. Round m3 (w3): the unused `expandFn` (FALSE as stated, round 38)
+    and `hiddenWrapArlChild` deleted with their only users (`Env.P3D.expandFn`,
+    `Env.P3D.hiddenWrap`, no callers; `reports/bc3-inv-census-m5.md` A2). -/
 inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
   /-- **The metadata End** (EndValue), **crossing half** (round 51). The landing half is
       proved (w3's END-KIT, `Value.EndLifetimes.p3DBack_landing`, `EndLandShape.lean`, under F6(b)'s
@@ -90,19 +105,6 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       `¬ BelowBotD` pulls back by the same landing-shape kit). -/
   | endLifetimes {Γ : LftCtx} {v v' : Value} (h : Value.EndLifetimes D Γ v v') :
       Env.P3DTransportOpen D (Value.P3DCrossBackTuD D id v v')
-  /-- **A symbolic expansion** (`Value.expandFn`). FALSE as stated (argued, round 38,
-      `reports/bc3-w1-r38.md` §3): the expansion also resolves the conditional *types* on `s`, and
-      the crossing walk has no type-level conditional step (F1). At a non-conditional value whose
-      anchor type has a conditional `ite s τ₀ τ₁` on the walk (the shape `tyIte` exists for), the
-      crossing walk of `v` stops there, while the one of `v.expandFn s c` continues in `τ_c` and
-      may reach a ⊥ through a mutable borrow: a borrow not crossable before is crossable after.
-      Second shape: a conditional value `if s : b' (w, …)` with `b' ≠ c` is expanded to `w` while
-      its type becomes `τ_c`, the branch `w` is not typed by. Not a rule question of LLBCα: a
-      definition question of `Value.CrossableD` (proposal F7 in the report: a crossing
-      conditional step through either branch), or a reachability premise (no conditional type on
-      `s` along a crossing walk at a non-conditional value, guards agreeing with `c`). -/
-  | expandFn (s : SymbolicId) (c : Bool) (v : Value) :
-      Env.P3DTransportOpen D (Value.P3DBackTuD D id v (v.expandFn s c))
   /-- **The removal of one shared loan node at an edge** (the dead-hidden cleanup removes them one
       at a time, `Value.dropDeadHidden_chain_tuD`; the other removals are
       `Value.P3DBackTuD.of_slRemove_tuD`). Three edges. E1: the content `m` is a conditional
@@ -121,19 +123,6 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
         ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
       Env.P3DTransportOpen D (Value.P3DBackTuD D id x' x)
-  /-- **The hidden wrap of a shared reborrow at the edge below an activated reserved loan**:
-      `SL(false, ℓ, β, n)` inserted above the node `n` the reserved loan at `Z` holds
-      (`W = Z ++ [loan]`), `n` neither a loan node folded spines pass nor without a child (the
-      other wraps are `Value.P3DBackTuD.of_slIns_tuD`). F2's anchor then appears at `n`, which had
-      none: a crossing walk from `n` may cross a borrow below it. TRUE-argued, unreachable (an
-      activated reserved loan holds a fake loan node, which folded spines pass, or a mutable
-      loan node, which has no child). -/
-  | hiddenWrapArlChild {v v' n : Value} {W Z : PathElems} {ℓ : LoanId} {β : Option Lifetime}
-      (hr : Read v W n) (hw : Write v W (.shrLoan false ℓ β n) v') (hWZ : W = Z ++ [.loan])
-      (hA : ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β' : Option Lifetime)
-        (τ_f : BC.Ty) (c : Value), Read v Z (.activatedResLoan α₁ τ_p τ_c β' τ_f c))
-      (hn : ¬ n.FoldedSpineAlong [.loan]) (hc : ∃ e c, n.childAt e = some c) :
-      Env.P3DTransportOpen D (Value.P3DBackTuD D id v v')
   /-- **A LOWER of an unanchored fold's header, crossing half** (the End exit's live cascade,
       `Env.LowerStepAtDepthF`; round 41): the lifetime arguments of the fold's header change
       (each kept or, dead, replaced by `∅`), nothing else. Round 51: the landing half is proved
@@ -193,6 +182,89 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hW : ¬ W <+: Q) (hx : x.HoldsLiveRes) (hn : ¬ n.HoldsLiveRes) :
       Env.P3DTransportOpen D (∃ v', root'.TypeAnchor D Q v' τ ∧
         (v' = v ∨ ∃ Z, W = Q ++ Z ∧ Z ≠ [] ∧ Write v Z x v'))
+  /-- **A promise's `⊥` cover across a write creating a holder of a live reservation** (round 57,
+      the `writeHolder` family for `Value.StructAtD`, used by `Env.PromiseLandedInv.store_pk`): a
+      write of `x` holding a live reservation over a node `n` holding none, not above the end of
+      the walk, can remove an activated anchor the walk crosses (F2′). Owed: the walk survives.
+      UNKNOWN, exotic (as `writeHolder`); writes whose value holds no live reservation are proved
+      (`Value.StructAtD.write_tuD`). -/
+  | coversHolder {v v' x n : Value} {W P : PathElems} {τ u : BC.Ty}
+      (h : Value.StructAtD D true v τ P u) (hw : Write v W x v') (hr : Read v W n)
+      (hW : ¬ W <+: P) (hx : x.HoldsLiveRes) (hn : ¬ n.HoldsLiveRes) :
+      Env.P3DTransportOpen D (Value.StructAtD D true v' τ P u)
+  /-- **P3 along a reorganization run of the callee's source** (round m2, w3; the P3 threading
+      that replaces the FALSE part (i) of `Env.TrackedUncrossable.endPhase_TODO`, "P3 at the End's
+      entry for a free `Φ`"): P3 (`Env.TrackedUncrossable`) for a family `L` bounded by the frozen
+      lifetimes of the run's start context, at a simulated state, is kept by the run. Used by the
+      producers of `Call.PreparedReorgFrameResult` whose step has no mechanized P3 transport yet
+      (`Call/Source/PreparedRuntimeReorganization.lean`: the reveal of an unfold, the fold pass of
+      a hide, the dead-lifetime End of a match, the fresh `addLive`, the collapse, the hidden
+      rename). Mechanized rows elsewhere: the End (`reorganization_endLifetimes_caller_framed_of`,
+      through `endPhase_TODO` (ii)/(iii-c) and `Env.WalkOpen.walkKillCarry`), the current-frame
+      writes (`Env.TrackedUncrossable.of_outFrames_eq`), `substLifetimes_fix`, `expandFn`,
+      `of_cyclicSetsEq`, `collapse` (given `hnoα`). Verdict: TRUE-argued (the design claim "P3 is
+      kept by every step", `reports/bc3-w1-r19.md` part 2), modulo the End's give-backs (UNKNOWN,
+      `endPhase_TODO` (ii)) and the collapse's `hnoα` (not derivable from `sim_inv` for the borrows
+      inside folded values, `reports/bc3-w1-r21.md` part 3; UNKNOWN). -/
+  | p3ReorgRun {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
+      (hinv : Env.SimInvariant D Δ Γ [] Ω) (hr : Reorg D Δ Γ Ω Γ' Ω')
+      (hL : ∀ k, L k ⊆ Γ.frozen) (hP3 : Env.TrackedUncrossable D L Φ Ω) :
+      Env.P3DTransportOpen D (Env.TrackedUncrossable D L Φ Ω')
+  /-- **P3 across a statement of the callee's body** (round m2, w3; the P3 threading of
+      `Call.OutcomeFrame`, which replaces the FALSE part (i) of `endPhase_TODO`): P3
+      (`Env.TrackedUncrossable`) at a simulated state is kept by a statement evaluation reaching a
+      state. Used only by the assignment producer of `Call/Source/SourceExecution.lean`
+      (`assign_sim_framed_extending_namespace` relates the frames below the current one by a
+      `FrameTransport` only: an assignment may write through a borrow into an outer frame). The
+      other producers there are mechanized: `free` and the loop entry keep the frames below
+      (`Env.TrackedUncrossable.of_outFrames_eq`), the symbolic switch expands
+      (`Env.TrackedUncrossable.expandFn`), the match refines (`Env.TrackedUncrossable.refine`) or
+      reveals (`reveal_sim_framed`), the calls thread P3 through their interface. Verdict:
+      TRUE-argued for writes keeping the frames below; **UNKNOWN** for a write through a borrow
+      into an outer frame (it may put a `⊥` below a tracked outer borrow; P3 is claimed only at
+      the simulation's families, `reports/bc3-w1-r19.md` part 2, and this statement is for any
+      family). -/
+  | p3EvalStmt {Δ : TyVarCtx} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} {n : Nat} {s : BC.Statement}
+      {r : BC.Result} {L Φ : Nat → Finset Lifetime}
+      (hinv : Env.SimInvariant D Δ Ξ [] Ω) (he : EvalStmt D Δ Ξ Ω n s (.state r Ξ' Ω'))
+      (hP3 : Env.TrackedUncrossable D L Φ Ω) :
+      Env.P3DTransportOpen D (Env.TrackedUncrossable D L Φ Ω')
+  /-- **P3 at the entry of a call body, for the lifetimes the caller's P3 does not track**
+      (round m2, w3; the P3 threading of `call_frozen_induction_step_prot`, which replaces the
+      FALSE part (i) of `Env.TrackedUncrossable.endPhase_TODO`). The body's family is the caller's
+      live set at every depth, with the frozen sets `Φ_b` of the call (`hΦ0`: at depth `0` every
+      caller-frozen lifetime and every lifetime some hard head of the caller's environment
+      carries). The tracked lifetimes the caller's P3 covers (the caller-frozen ones below the
+      caller's frame, `Env.TrackedUncrossable.callEntry`) are proved at the use; this constructor
+      owes the rest: depth `0` (the caller's frame and below, `Ω_e`'s frames below the callee's)
+      for the caller's live lifetimes, and the deeper depths for the caller's live non-frozen
+      lifetimes. Verdict: **TRUE-argued for the initial lifetimes** (depth `0`: a tracked `α₀` is
+      outside `Φ_b 0`, so no hard head of `Ω` carries it, `Env.AvoidsHard`, while a mutable borrow
+      is a hard head — the C361 row of `reports/bc3-359-sol-S1.md`; deeper: the initial lifetimes
+      of the frames below the caller are caller-frozen or reached from hidden ones,
+      `outer_frozen`), **UNKNOWN for the views** (`α = some a` with `a` avoiding every hard head:
+      the planned `AvoidsView` of `reports/bc3-w1-r20.md` §5). -/
+  | p3CallEntry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω_args Ω_e : Env} {held : List Value}
+      {Φ_b : Nat → Finset Lifetime}
+      (hi : Env.SimInvariant D Δ Γ [] Ω) (hargs : Env.SimInvariant D Δ Γ held Ω_args)
+      (hargs_out : Ω_args.outFrames = Ω.outFrames)
+      (he_out : Ω_e.outFrames = Ω_args)
+      (hΦ0 : ∀ a ∈ Γ.live, (a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a) → a ∈ Φ_b 0) :
+      Env.P3DTransportOpen D (Env.TrackedUncrossable D
+        (fun k => if k = 0 then Γ.live else Γ.live \ Γ.frozen) Φ_b Ω_e)
+  /-- **P3 for the frozen set of a body context from P3 for the caller's live set** (round m2,
+      w3; the P3 threading of a nested call in `Call/Source/SourceExecution.lean`): the nested
+      call's interface asks P3 for the frozen set of the body's lifted context
+      `liftContext Γ Ξ σ` (`Γ.live ∪ σ(Ξ.frozen)`), the body's result carries P3 for `Γ.live`.
+      Verdict: TRUE-argued (no BC rule freezes a lifetime inside a body, so `Ξ.frozen` is the
+      signature's frozen lifetimes, whose `σ`-images are the call's lifetime arguments, live in
+      the caller's context: the two families coincide). -/
+  | p3LiftFrozen {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {E : Env}
+      {Φ : Nat → Finset Lifetime}
+      (hinv : Env.SimInvariant D Δ (Call.liftContext Γ Ξ σ) [] E)
+      (hP3 : Env.TrackedUncrossable D (fun _ => Γ.live) Φ E) :
+      Env.P3DTransportOpen D
+        (Env.TrackedUncrossable D (fun _ => (Call.liftContext Γ Ξ σ).frozen) Φ E)
   /-- **The soft arm of a P3D landing transport** (round 50, K11″ D5 / F-QF1: `loans_landed`,
       `outer_loans_landed` and `held_loans_landed` read the soft subjects `Value.SoftLoanAt` too).
       Used only by the TU-D kit's transports that do not yet carry a soft twin
@@ -261,8 +333,9 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
 /-- TODO(selfref): **the open value-level obligations of the P3D transports**
     (`Env.P3DTransportOpen`), the round-35 temporary open proof of the migration (+1; design R27.36
     §4: the structural-walk kit across the whole-value maps). Verdicts per constructor are in its
-    docstrings: `hiddenWrapArlChild` TRUE-argued, unreachable; `slRemoveEdge` (E1) TRUE-leaning,
-    (E2) TRUE-argued, unreachable, (E3) TRUE-argued; `expandFn` FALSE as stated (proposal F7);
+    docstrings: `slRemoveEdge` (E1) TRUE-leaning,
+    (E2) TRUE-argued, unreachable, (E3) TRUE-argued (round m3: `hiddenWrapArlChild` and the FALSE
+    `expandFn` deleted, unused);
     `endLifetimes` UNKNOWN (F6(b)); round 41's End-exit steps: `exitLower` FALSE as stated modulo a
     declaration shape, TRUE with F6(b)'s `tyIte`; `exitActLower` TRUE-argued with the adopted
     erasure premise; round 44's
@@ -270,7 +343,10 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
     `reports/bc3-atk-c5.md`; widened to `Value.HoldsLiveRes` round 48); round 48's `writeHolder`
     and round 50's `anchorHolder` UNKNOWN, exotic (fix T), `softSlotFold` (Q-FOLD) and
     `crlFrozenSlot` UNKNOWN (`giveBackOther` deleted); round 50's `softTransport` FALSE as a bare
-    proposition, TRUE-argued at each use (K-KIT owes the soft twins). -/
+    proposition, TRUE-argued at each use (K-KIT owes the soft twins); round m2's `p3ReorgRun`
+    TRUE-argued modulo the End's give-backs and the collapse's `hnoα` (UNKNOWN), `p3EvalStmt`
+    UNKNOWN in general, `p3CallEntry` TRUE-argued for the initial lifetimes and UNKNOWN for the
+    views, `p3LiftFrozen` TRUE-argued. -/
 theorem Env.P3DTransportOpen.residue_TODO {p : Prop} (h : Env.P3DTransportOpen D p) : p := by
   -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.
   sorry

@@ -271,7 +271,7 @@ theorem call_frozen_induction_step_prot
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     CallFrozenInductionStepProt D Δ Γ₀ := by
-  intro n hLower Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
+  intro n hLower Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc hΦ hP3
   cases n with
   | zero =>
       exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
@@ -522,6 +522,36 @@ theorem call_frozen_induction_step_prot
                 ∀ k, Φ_b (k + 1) = Φ k ∩ Γ.frozen ∪ Γ₀.frozen :=
             ⟨fun k => Nat.casesOn k (Γ.live.filter fun a => a ∈ Γ.frozen ∨ ¬ Ω.AvoidsHard a)
               fun k => Φ k ∩ Γ.frozen ∪ Γ₀.frozen, rfl, fun _ => rfl⟩
+          have hΦ_b1 : Φ_b 1 ⊆ Γ.frozen := by
+            rw [hΦ_bs]
+            exact Finset.union_subset Finset.inter_subset_right hf
+          /- P3 at the body's entry for the body's family (the caller's live set): below the
+             caller's frame, for the caller-frozen lifetimes, from the caller's P3
+             (`Env.TrackedUncrossable.callEntry`); the rest is `Env.P3DTransportOpen.p3CallEntry`. -/
+          have hP3e : Env.TrackedUncrossable D (fun _ => Γ.live) Φ_b Ω_e := by
+            have h₁ : Env.TrackedUncrossable D (fun k => if k = 0 then ∅ else Γ.frozen) Φ_b Ω_e :=
+              Env.TrackedUncrossable.callEntry hP3 hargFrame hf_e
+                (fun k a ha hn => by
+                  refine ⟨ha, fun hΦk => hn ?_⟩
+                  rw [hΦ_bs]
+                  exact Finset.mem_union_left _ (Finset.mem_inter.mpr ⟨hΦk, ha⟩))
+                fun _ _ _ _ _ _ _ _ _ _ _ _ htr => by
+                  rcases htr with ⟨h, -⟩ | ⟨_, -, h, -⟩
+                  · simp at h
+                  · simp at h
+            have h₂ := Env.P3DTransportOpen.residue_TODO
+              (.p3CallEntry (Ω_args := Ωls ops.length) hi hentrySource hargFrame hf_e
+                (Φ_b := Φ_b) fun a ha h => by
+                  rw [hΦ_b0, Finset.mem_filter]
+                  exact ⟨ha, h⟩)
+            refine (h₁.union_m2w3 h₂).mono (fun k a ha => ?_) fun _ => subset_rfl
+            by_cases hk : k = 0
+            · simp only [hk, if_true]
+              exact Finset.mem_union_right _ ha
+            · simp only [hk, if_false]
+              by_cases hfa : a ∈ Γ.frozen
+              · exact Finset.mem_union_left _ hfa
+              · exact Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hfa⟩)
           have hΦ_b : ∀ k, Γ₀.frozen ⊆ Φ_b k := by
             intro k a ha
             cases k with
@@ -531,15 +561,13 @@ theorem call_frozen_induction_step_prot
             | succ k =>
                 rw [hΦ_bs]
                 exact Finset.mem_union_right _ ha
-          have hΦ_b1 : Φ_b 1 ⊆ Γ.frozen := by
-            rw [hΦ_bs]
-            exact Finset.union_subset Finset.inter_subset_right hf
           obtain ⟨o_b, hbodyLift, hbodyResult⟩ :=
             hLower n (Nat.lt_succ_self _) (Φ := Φ_b) hinj hinj
               (fun _ _ => rfl) himported Finset.subset_union_left
               (callee_source_symbolicIds_empty hwf) hprepared
               htransport hty hΓ₀ hc hsig
-              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hentryPrepared hv_e hsaved hbodyPrepared
+              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hentryPrepared hv_e hsaved
+              hbodyPrepared hΦ_b hP3e
           have hprefix : Reorg D Δ Γ.freeze Ω_e
               (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
             Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
@@ -564,7 +592,7 @@ theorem call_frozen_induction_step_prot
           | state r Γ_b Ω_b₀ =>
               classical
               obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b₀, hkc_b⟩ := hbodyResult
-              replace hkc_b := hkc_b hΦ_b
+              obtain ⟨hkc_b, hP3_b⟩ := hkc_b hΦ_b hP3e
               /- A reveal in the body may have renamed the layout annotations of the caller
                  frames: restore the saved views before the `return` (`EvalBlock.reorg_exit`). -/
               obtain ⟨Ω_b, hreorg_b, hcur_b, hi_b, hframe_b, hexact_b, hhid_b, hanc_b, hlen_b, haf_b,
@@ -1014,14 +1042,19 @@ theorem call_frozen_induction_step_prot
                     hwrite_dest a ha)
                 /- the body's sets one frame down agree with the caller's on its frozen
                    lifetimes, the base ones included -/
-                refine fun hΦ => Env.KillCarry.callBodyReturn hargFrame
+                have hshiftΦ : ∀ k, ∀ a ∈ Γ.frozen, a ∈ Φ_b (k + 1) ↔ a ∈ Φ k := fun k a ha => by
+                  rw [hΦ_bs, Finset.mem_union, Finset.mem_inter]
+                  exact ⟨fun h => h.elim And.left fun h₀ => hΦ k h₀, fun h => .inl ⟨h, ha⟩⟩
+                have hfin : (Ω_dest.pushAnon v_dest).outFrames = Ω_b₀.outFrames.outFrames := by
+                  rw [hframes_final, popFrame_outFrames, hframes_r,
+                    Env.outFrames_eq_of_afterCurFrame haf_b]
+                refine fun _ _ => ⟨?_, hP3_b.callBodyReturn hfin (fun _ _ ha => Γ.frozenLive ha)
+                  hshiftΦ⟩
+                exact Env.KillCarry.callBodyReturn hargFrame
                   (fun a ha => EvalOp.chain_hidden_mem hlstart hchain ops.length le_rfl a
                     (by simpa only [hleninputs] using ha))
                   hf_e (entry_hidden_mem hentrySubtype) hentryLe he_live he_live' hkc_b
-                  (fun _ _ ha => Γ.frozenLive ha)
-                  (fun k a ha => by
-                    rw [hΦ_bs, Finset.mem_union, Finset.mem_inter]
-                    exact ⟨fun h => h.elim And.left fun h₀ => hΦ k h₀, fun h => .inl ⟨h, ha⟩⟩)
+                  (fun _ _ ha => Γ.frozenLive ha) hshiftΦ
                   hreturnLe
                   haf_b hhid_b hframes_r hframes_final hfin_hid
                   (fun x hx => hb_live x (hfin_hid x hx))

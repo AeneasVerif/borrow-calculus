@@ -316,6 +316,8 @@ theorem Env.ExitWrapStep.of_arlBot_live_arlShapes {D : BC.DeclCtx} {Δ : TyVarCt
   obtain ⟨v', hwv⟩ := read_write_exists hrM (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) A)
   obtain ⟨⟨Α₁, ins₁, hfM⟩, hcA, hwA, hre⟩ :=
     Env.arlBot_liveP_recheck hwf hget hQ hrK hR hrM hτR hbp hwv
+      fun P₁ P₂ ℓ' α₀' α' σ_0 σ u hP hr =>
+        hnc P₁ (.deref :: P₂) hP (List.cons_ne_nil _ _) ℓ' α₀' α' σ_0 σ u hr
   exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwf hhw hget hQ hrK hR hrM hwv hfM hcA hwA hre
     fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc
 
@@ -441,7 +443,9 @@ theorem Env.ExitWrapStep.of_arlBotPre_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [← hP] at hσR
     rcases BC.SubtypeTF.mutLoan_botAt_inv_live hD htf hwfσc hσ hτ with
       ⟨hle, hsub⟩ | ⟨hd, hsub, hfσ⟩
-    · obtain ⟨Α', hb⟩ := BC.SubtypeTF.at_bot_wf hσN hwfv hsub hτP
+    · have hb := BC.SubtypeTF.at_bot_alpha_noCross hσN hwfv hsub hτP
+        (Value.StructAlong.noCross_toBC hR hP fun P₁' P₂' ℓ' α₀' α' t₀ t w' hP' hr =>
+          hnc P₁' (.deref :: P₂') hP' (List.cons_ne_nil _ _) ℓ' α₀' α' t₀ t w' hr)
       obtain ⟨u, Α'', hNu, huM, hfu⟩ := BC.SubtypeTF.forgettable_at_bot_deep hNM.forgetAt
         ⟨_, _, _, rfl⟩ hb
       have hwfu : u.WellFormed D Δ.toBC := hNu.wellFormed (hσN.wellFormed hwfv)

@@ -43,6 +43,11 @@ public import BorrowCheck.BC.Proofs.BotRegion
 public import BorrowCheck.BC.Proofs.StructPathInv
 public import BorrowCheck.BC.Proofs.SubtypeInvNodes
 public import BorrowCheck.BC.Proofs.ForgetDescend
+public import BorrowCheck.BC.Proofs.DeadRightAlongF
+public import BorrowCheck.BC.Proofs.SubstDeclStructDR
+public import BorrowCheck.BC.Proofs.FillEmptyField
+public import BorrowCheck.BC.Proofs.DeadRightReplace
+public import BorrowCheck.BC.Proofs.DeadRightWrap
 public import BorrowCheck.BC.Proofs.ReplaceBotPre
 public import BorrowCheck.BC.Proofs.LoanSnapshot
 public import BorrowCheck.BC.Proofs.FreshBelowKill
