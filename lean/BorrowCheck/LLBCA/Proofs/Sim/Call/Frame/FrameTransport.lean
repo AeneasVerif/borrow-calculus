@@ -36,36 +36,36 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
 theorem reorganization_endLifetimes_frameTransport_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hdisj : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hdisj hendable hend hvars
 
 theorem reorganization_endLifetimes_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hdisj : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames :=
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup hdisj
     (hinv.toReorgInvariant hgroup hdisj hall hend).endable hend hvars

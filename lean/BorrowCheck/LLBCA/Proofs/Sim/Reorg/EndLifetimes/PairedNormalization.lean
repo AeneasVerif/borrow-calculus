@@ -10,39 +10,6 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 
 namespace BorrowCheck.LLBCA
 
-/-- The loan side of an activation has no hidden list. -/
-theorem Value.activationLoan_hiddenLists (res vis : Bool) (ℓ : LoanId) (β₀ : Lifetime)
-    (α_l β_l : Option Lifetime) (p_l c f_l : BC.Value) (f : BC.Value)
-    (ts_l : List BC.Value) :
-    (if res then Value.activatedResLoan α_l p_l c β_l f
-        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
-      else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).hiddenLists = ∅ := by
-  have hml : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).hiddenLists = ∅ := by
-    unfold Value.activationMutLoan Value.reservedFutureView
-    split
-    · rw [Value.hiddenLists_fakeMutLoan]
-      exact Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, _, rfl⟩)))
-    · exact Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, _, rfl⟩)))
-  cases res with
-  | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hml
-  | true => simpa only [↓reduceIte, Value.hiddenLists_activatedResLoan] using hml
-
-/-- The loan side of a cyclic activation keeps the lists of the cut current. -/
-theorem Value.ListsKept.activationCyclic_right {v cut : Value} (res vis : Bool) (ℓ : LoanId)
-    (Α_c : BC.LftSet) (β₀ : Lifetime) (α_l β_l : Option Lifetime) (p_l c f_l f : BC.Value)
-    (ts_l : List BC.Value) (hk : Value.ListsKept v cut) :
-    Value.ListsKept v (if res then Value.activatedResLoan α_l p_l c β_l f
-        (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
-      else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
-  have hcr : Value.ListsKept v (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
-    unfold Value.activationCyclicResLoan Value.reservedFutureView
-    split
-    · exact (hk.cyclicResLoan_right _ _ _ _ _ _ _).fakeMutLoan_right none
-    · exact hk.cyclicResLoan_right _ _ _ _ _ _ _
-  cases res with
-  | false => simpa only [Bool.false_eq_true, ↓reduceIte] using hcr
-  | true => simpa only [↓reduceIte] using hcr.activatedResLoan_right _ _ _ _ _
-
 /-- Execute the existing paired activation with a supplied, physically proved
     sequence. This separates preservation from materialization. -/
 theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
@@ -102,6 +69,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
   have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
+    (hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+      (hloan.append (.resLoan rfl rfl (.base rfl rfl))) (hs.listsKept rfl))
     hwLoan hwBorrow
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
@@ -308,6 +277,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     (Γ := (Γ.killSet Alpha).seal) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     ((Value.WellFormed.seal_iff hD).mpr hcurWfA) hnh rfl hlLoan.2.2.2.2.1
+    (hinv.hiddenListsWf.listsFree_killSet Alpha hrCurrent)
+    (hinv.hiddenListsWf.constraints_killSet Alpha)
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ

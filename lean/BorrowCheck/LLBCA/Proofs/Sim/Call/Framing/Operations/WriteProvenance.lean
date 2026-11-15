@@ -10,8 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 namespace BorrowCheck.LLBCA.Call
 
 theorem binding_var_frozen_iff {Γ : LftCtx} {Ω : Env} :
-    (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ) ↔
-      (∀ {π name w}, EnvRead Ω π (.var name w) → w.Frozen Γ) := by
+    (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ) ↔
+      (∀ {π name w}, EnvRead Ω π (.var name w) → w.FrozenValue Γ) := by
   constructor
   · intro h π name w hr
     cases hr with
@@ -52,13 +52,13 @@ Strict ancestors, descendants and disjoint reads are handled separately. -/
 theorem write_var_frozen_at {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ)
+      Read b.2 P (.var name w) → w.FrozenValue Γ)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hnew : ∀ {P name w}, Read new P (.var name w) → w.Frozen Γ)
-    (hf : PathElem.var ∈ π.projs → old.Frozen Γ → new.Frozen Γ) :
-    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ := by
+    (hnew : ∀ {P name w}, Read new P (.var name w) → w.FrozenValue Γ)
+    (hf : PathElem.var ∈ π.projs → Value.FrozenStep Γ old new) :
+    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ := by
   apply binding_var_frozen_iff.mpr
-  have hsource : ∀ {π name w}, EnvRead Ω π (.var name w) → w.Frozen Γ :=
+  have hsource : ∀ {π name w}, EnvRead Ω π (.var name w) → w.FrozenValue Γ :=
     binding_var_frozen_iff.mp hvars
   intro ρ name w hv
   rcases hw.read_cases hv with ⟨hd, hs⟩ | ⟨S, he, hs⟩ |
@@ -72,10 +72,7 @@ theorem write_var_frozen_at {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨root, hroot, hinner⟩ := hread.split
     have heq := hroot.det hs
     subst root
-    have hrootFrozen : (Value.var name payload).Frozen Γ := by
-      change payload.Frozen Γ
-      exact hsource hs
-    change (Value.var name w).Frozen Γ
+    have hpayload : payload.FrozenValue Γ := hsource hs
     have hvar : PathElem.var ∈ π.projs := by
       rw [he]
       cases hinner with
@@ -88,25 +85,37 @@ theorem write_var_frozen_at {Γ : LftCtx} {Ω Ω' : Env}
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
       | bot hs | fieldTuple hs | fieldAdt hs => cases hs
-    exact Value.Frozen.write hrootFrozen hinner hwrite (hf hvar)
+    cases hinner with
+    | var hs' hp hi =>
+        cases hs'
+        subst hp
+        cases hwrite with
+        | var hs'' hp' hout hwi =>
+            cases hs''
+            cases hp'
+            cases hout
+            obtain ⟨hloc, hlists⟩ := hf hvar (hpayload.frozen.read hi)
+            exact hpayload.write_of_frozenIn hi hwi hloc hlists
+        | _ => simp_all
+    | _ => simp_all
 
 /-- Whole-value Frozen transport implies the path-conditional write premise. -/
 theorem write_var_frozen {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ)
+      Read b.2 P (.var name w) → w.FrozenValue Γ)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hnew : ∀ {P name w}, Read new P (.var name w) → w.Frozen Γ)
-    (hf : old.Frozen Γ → new.Frozen Γ) :
-    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ :=
+    (hnew : ∀ {P name w}, Read new P (.var name w) → w.FrozenValue Γ)
+    (hf : Value.FrozenStep Γ old new) :
+    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ :=
   write_var_frozen_at hvars hr hw hnew (fun _ => hf)
 
 theorem consAnon_var_frozen {Γ : LftCtx} {Ω : Env} {v : Value}
-    (hv : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ)
+    (hv : ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ)
     (hΩ : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ) :
     ∀ b ∈ (Env.consAnon v Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ := by
+      Read b.2 P (.var name w) → w.FrozenValue Γ := by
   intro b hb P name w hr
   rcases List.mem_cons.mp hb with he | hb
   · subst b
@@ -118,20 +127,21 @@ environment and the selected value, which remains held at the endpoint. -/
 theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     ∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀ := by
   cases h with
   | move hop hp hm hcompat hw =>
       rename_i p' π τ_bot
       have hr := place_envRead hp
       have hnew : ∀ {P name w}, Read (Value.bot none τ_bot) P (.var name w) →
-          w.Frozen Γ₀ := by
+          w.FrozenValue Γ₀ := by
         intro P name w hr
         have hm := read_var_mem_payloads hr
         simp only [varPayloads, List.not_mem_nil] at hm
-      have hΩ := write_var_frozen hvars hr hw hnew (fun _ => True.intro)
+      have hΩ := write_var_frozen hvars hr hw hnew (fun _ =>
+        ⟨fun _ => trivial, Value.hiddenLists_botNone_subset _ _⟩)
       apply consAnon_var_frozen
       · intro P name w hv
         exact binding_var_frozen_iff.mp hvars (hr.append hv)

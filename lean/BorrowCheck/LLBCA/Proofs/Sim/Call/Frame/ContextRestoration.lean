@@ -32,7 +32,7 @@ payload retains its own frozen evidence at the target context. -/
 theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ) (hH : ForgetMonoHyp Γ Γ' v)
-    (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ')
+    (hvars : ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ')
     (h : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
   have hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α := fun _ hd => hΓ'.lftDead hd
@@ -185,7 +185,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Ω : Env}
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hty : TyVarCtx.WellFormed D Δ Γ')
-    (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
+    (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ')
     (hH : ∀ {b : Binder} {v : Value}, (b, v) ∈ Ω.bindings → ForgetMonoHyp Γ Γ' v)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
@@ -250,7 +250,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
-      ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
+      ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ')
     (hview : Env.OuterFramesViewFrozen Γ' (Env.consAnonList held Ω))
     (hkept : Env.OuterFramesInitsKept Γ' (Env.consAnonList held Ω))
     (hhid : Env.HiddenWf Γ' (Env.consAnonList held Ω))
@@ -270,7 +270,7 @@ theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {P : PathElems} {name : String}
     (hw : v.WellFormed D Δ Γ Α allowDead) (hr : Read v P (.var name w))
     (hD : D.WellFormed := by assumption) :
-    w.Frozen Γ := by
+    w.FrozenValue Γ := by
   obtain ⟨Α', hv⟩ := hw.read hr
   obtain ⟨τ, ht, hv, htype, hf, hwt, hforget⟩ := hv
   exact hf
@@ -304,7 +304,7 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
-      ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
+      ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ)
     (hview : Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω))
     (hkept : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω))
     (hhid : Env.HiddenWf Γ (Env.consAnonList held Ω))

@@ -212,7 +212,7 @@ theorem store_held_result_namespace
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hvH : v.toBC.lifetimes ∩ Γ.hidden = ∅)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
@@ -225,7 +225,7 @@ theorem store_held_result_namespace
       (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧
       (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ

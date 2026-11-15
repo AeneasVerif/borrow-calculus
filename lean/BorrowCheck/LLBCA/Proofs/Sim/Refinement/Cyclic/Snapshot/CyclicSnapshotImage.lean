@@ -27,7 +27,8 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   obtain ⟨hstep, hsafe, hinv'⟩ := hinv.cyclicSnapshot_checked_of_bounds
-    (hΩ.snapshot_bounds htable hlook) (hclosed.snapshot_partners htable hlook) hlook
+    (hΩ.snapshot_bounds htable hlook hinv.hiddenListsWf_nil)
+    (hclosed.snapshot_partners htable hlook) hlook
   have hh : v.CyclesHidden := by
     intro P vis ℓ Α_c α τ_f τs hr
     have hr' : EnvRead (Env.consAnonList [] Ω) ⟨i, P⟩

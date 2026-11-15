@@ -155,6 +155,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       Finset.Subset.rfl hroot.loanSet_subset
       ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hvalueWf) rfl
       hvalueValid
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
       (by
         intro t ht
         rcases List.mem_cons.mp ht with rfl | ht
@@ -232,6 +233,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset
     ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hwCurrent) rfl hlLoan.2.2.2.1
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
     (by
       intro t ht
       rcases List.mem_cons.mp ht with rfl | ht
@@ -287,6 +289,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     Finset.Subset.rfl hroot.loanSet_subset
     ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hwCurrent) hnh rfl
     (hinv.allValid.read hborrow).2.2.2.2.2.2
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ
@@ -340,6 +343,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset
     ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hwCurrent) hnh rfl hlLoan.2.2.2.1
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ

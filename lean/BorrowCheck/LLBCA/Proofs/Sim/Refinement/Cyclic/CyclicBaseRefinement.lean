@@ -172,10 +172,15 @@ theorem EnvWrite.refine_cyclicBase
       (h : (Value.cyclicResBorrow ℓ A b₀ β future₀ future old suffix).AllValidLifetimes Ξ) :
       (Value.cyclicResBorrow ℓ A b₀ β future₀ future new suffix).AllValidLifetimes Ξ :=
     ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, hlive Ξ h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
-  have hf (Ξ : LftCtx)
-      (h : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).Frozen Ξ) :
-      (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).Frozen Ξ :=
-    ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hfrozen Ξ.hiddenFrozen h.2.2.2.2.1, h.2.2.2.2.2⟩
+  have hf (Ξ : LftCtx) : Value.FrozenStep Ξ
+      (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix)
+      (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) := by
+    intro _
+    refine ⟨fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hfrozen Ξ.toLftCtx h.2.2.2.2.1,
+      h.2.2.2.2.2⟩, ?_⟩
+    rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))))))]
+    exact Finset.empty_subset _
   have hmb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).MutBorrowLinked D Δ Γ Ω := by
     intro Q k a₀ α p₀ p current hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq
@@ -263,10 +268,20 @@ theorem EnvWrite.refine_cyclicBase
             obtain ⟨mid, hm, htail⟩ := hread.split
             cases hold.det hm
             exact htail
-          have hpayloadFrozen : payload.Frozen Ξ := hvars hold
-          have hwholeFrozen : (Value.var name payload).Frozen Ξ := hpayloadFrozen
-          have hfrozen' := hwholeFrozen.write hleaf hw (hf Ξ)
-          exact hfrozen'
+          have hpayloadFrozen : payload.FrozenValue Ξ := hvars hold
+          cases hleaf with
+          | var hs' hp' hi =>
+              cases hs'
+              subst hp'
+              cases hw with
+              | var hs'' hp'' hout hwi =>
+                  cases hs''
+                  cases hp''
+                  cases hout
+                  obtain ⟨hloc, hlists⟩ := hf Ξ (hpayloadFrozen.frozen.read hi)
+                  exact hpayloadFrozen.write_of_frozenIn hi hwi hloc hlists
+              | _ => simp_all
+          | _ => simp_all
 
 /-- Rebase a cyclic reserved borrow to its matching owner's pre-write current
 image. The write can change that current, but only decreases its image. -/
@@ -308,27 +323,31 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
   have hnewFrozen (Ξ : LftCtx)
       (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
-        Read b.2 P (.var name payload) → payload.Frozen Ξ)
+        Read b.2 P (.var name payload) → payload.FrozenValue Ξ)
       (hvar : PathElem.var ∈ π.projs) :
-      BCValueAllFrozenDeep Ξ.hiddenFrozen current.toBC :=
-    (hparity.current_frozen_of_borrow_underVar hvars hl hr hvar).toBCDeep
+      BCValueAllFrozenDeep Ξ.toLftCtx current.toBC :=
+    (hparity.current_frozen_of_borrow_underVar hvars hl hr hvar).1
   have hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
-      Read b.2 P (.var name payload) → payload.Frozen Γ := by
+      Read b.2 P (.var name payload) → payload.FrozenValue Γ := by
     intro b hb P name payload hread
     obtain ⟨τ, hτ, hc, ht, hf, hτwf, hforget⟩ := (hwf.bindingsWf b hb).read_at hread hwf.declsWf
     exact hf
   have hpayloads : ∀ Ξ,
       (∀ b ∈ Ω.bindings, ∀ {P name payload},
-        Read b.2 P (.var name payload) → payload.Frozen Ξ) →
+        Read b.2 P (.var name payload) → payload.FrozenValue Ξ) →
       ∀ b ∈ Ω'.bindings, ∀ {P name payload},
-        Read b.2 P (.var name payload) → payload.Frozen Ξ := by
+        Read b.2 P (.var name payload) → payload.FrozenValue Ξ := by
     intro Ξ hvars
     apply Call.write_var_frozen_at hvars hr hw
     · intro P name payload hread
       obtain ⟨hP, he⟩ := hread.cyclicResBorrow_eq
       cases he
-    · intro hvar hf
-      exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hnewFrozen Ξ hvars hvar, hf.2.2.2.2.2⟩
+    · intro hvar _
+      refine ⟨fun hf => ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hnewFrozen Ξ hvars hvar,
+        hf.2.2.2.2.2⟩, ?_⟩
+      rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+        (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))))))]
+      exact Finset.empty_subset _
   have hmb : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future current.toBC suffix).MutBorrowLinked D Δ Γ Ω := by
     intro Q k a₀ α p₀ p child hread
     obtain ⟨hQ, he⟩ := hread.cyclicResBorrow_eq

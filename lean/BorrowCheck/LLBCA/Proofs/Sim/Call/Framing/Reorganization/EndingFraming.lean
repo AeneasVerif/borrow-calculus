@@ -10,10 +10,10 @@ namespace BorrowCheck.LLBCA.Call
 private theorem payloads_frozen_flatMap {Γ : LftCtx} {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (h : ∀ i (hi : i < vs.length),
-      (∀ w ∈ varPayloads vs[i], w.Frozen Γ) →
-      ∀ w ∈ varPayloads vs'[i], w.Frozen Γ)
-    (hf : ∀ w ∈ vs.flatMap varPayloads, w.Frozen Γ) :
-    ∀ w ∈ vs'.flatMap varPayloads, w.Frozen Γ := by
+      (∀ w ∈ varPayloads vs[i], w.FrozenValue Γ) →
+      ∀ w ∈ varPayloads vs'[i], w.FrozenValue Γ)
+    (hf : ∀ w ∈ vs.flatMap varPayloads, w.FrozenValue Γ) :
+    ∀ w ∈ vs'.flatMap varPayloads, w.FrozenValue Γ := by
   intro w hw
   obtain ⟨v, hv, hm⟩ := List.mem_flatMap.mp hw
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
@@ -25,10 +25,10 @@ private theorem payloads_frozen_flatMap {Γ : LftCtx} {vs vs' : List Value}
 /-- Metadata ending may change layouts inside an opaque payload, but retains
 its original frozen provenance when the caller's frozen names remain live. -/
 theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx} {v v' : Value}
-    (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
+    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
     (h : Value.EndLifetimes D Ξ v v')
-    (hf : ∀ w ∈ varPayloads v, w.Frozen Γ) :
-    ∀ w ∈ varPayloads v', w.Frozen Γ := by
+    (hf : ∀ w ∈ varPayloads v, w.FrozenValue Γ) :
+    ∀ w ∈ varPayloads v', w.FrozenValue Γ := by
   induction h with
   | lit hs ht =>
       subst_vars
@@ -43,7 +43,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx} {v v' : Value}
   | var hs ht hc ih =>
       subst_vars
       simp only [varPayloads, List.mem_cons, or_imp, forall_and, forall_eq] at hf ⊢
-      exact ⟨ending_preserves_frozen havoid hc hf.1, ih hf.2⟩
+      exact ⟨ending_preserves_frozenValue havoid hc hf.1, ih hf.2⟩
   | tuple hs ht hl hc ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
@@ -116,10 +116,10 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx} {v v' : Value}
 
 theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
     {v v' : Value}
-    (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
+    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
     (h : Value.EndLifetimes D Ξ v v')
-    (hf : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ) :
-    ∀ {P name w}, Read v' P (.var name w) → w.Frozen Γ := by
+    (hf : ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ) :
+    ∀ {P name w}, Read v' P (.var name w) → w.FrozenValue Γ := by
   intro P name w hr
   apply ending_payloads_frozen havoid h ?_ w (read_var_mem_payloads hr)
   intro v hv
@@ -128,10 +128,10 @@ theorem ending_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
 
 theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : LftCtx}
     {Ω Ω' : Env}
-    (havoid : ∀ α ∈ Γ.hiddenFrozen.frozen, BC.LftLive Ξ α)
+    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
     (he : Env.EndLifetimes D Ξ Ω Ω')
-    (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
-    ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
+    (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ) :
+    ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ := by
   have hp := he.2
   generalize Ω.bindings = bs at hp hf
   generalize Ω'.bindings = bs' at hp ⊢

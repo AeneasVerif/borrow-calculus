@@ -681,18 +681,18 @@ keeps them. -/
 theorem reorganization_endLifetimes_caller_framed_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hdisj : Alpha ∩ Γ.hidden = ∅)
     (hendable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by
   have hi := hinv.toReorgInvariantOf hgroup hdisj hendable hend
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
@@ -712,7 +712,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     simpa only [Env.toBC, hcur] using htom
   obtain ⟨hw', hd', hc'⟩ := hif.finish_chosen hnone hclosedf hmetadata
   have hv' := envEnding_preserves_var_frozen
-    (fun _ ha => LftCtx.hiddenFrozen_killSet_live hgroup hi.hiddenKillLive (hf ha)) hmetadata hvf
+    (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   have hhid0 : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
   have hhidFin : Env.HiddenWf (Γ.killSet Alpha) Ω_f :=

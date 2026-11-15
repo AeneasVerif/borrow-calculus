@@ -98,13 +98,13 @@ operational derivation and full counted environment return to ambient Γ.
 No caller-frame frozen condition is required in the auxiliary context. -/
 theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ τ' : BC.Value}
-    (hf : Γ₀.frozen ⊆ Γ.frozen) (hfh : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hw : Env.WellFormedAndLive D Δ Γ Ω)
     (hc : Ω.ClosedCycles) (ha : Ω.BorrowDepAcyclic)
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w},
-      Read p.2 P (.var name w) → w.Frozen Γ₀)
+      Read p.2 P (.var name w) → w.FrozenValue Γ₀)
     (hU : ∀ {b : Binder} {v : Value}, (b, v) ∈ Ω.bindings → v.ListsUnconstrained Γ.toLftCtx)
     (hr : EnvRead Ω ρ v)
     (hrel : SharedSubtypeVT D Δ Γ v τ)
@@ -114,14 +114,14 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Copy D Δ Γ v out ∧ out.toBC = τ' ∧
       Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) ∧
       (∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
-        Read p.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read p.2 P (.var name w) → w.FrozenValue Γ₀) := by
   let Ξ : LftCtx := { toLftCtx := copyContext Γ₀ Γ hf, hidden := Γ₀.hidden }
   have hforward : BC.Ctx.Le Γ Ξ := ambient_to_copyContext hf
   have hback : BC.Ctx.Le Ξ Γ := copyContext_to_ambient hf
   have hvarsΞ : ∀ p ∈ Ω.bindings, ∀ {P name w},
-      Read p.2 P (.var name w) → w.Frozen Ξ := by
+      Read p.2 P (.var name w) → w.FrozenValue Ξ := by
     intro p hp P name w hr
-    exact Value.Frozen.mono (Γ := Γ₀) (fun _ h => h) (fun _ h => h) (hvars p hp hr)
+    exact Value.FrozenValue.mono (Γ := Γ₀) (fun _ h => h) (hvars p hp hr)
   have hwΞ : Env.WellFormedAndLive D Δ Ξ Ω :=
     wellFormedAndLive_restore hforward hback
       (tyVars_copyContext hf hcs hty) hvarsΞ (fun hm => Or.inr (hU hm)) hw
@@ -130,14 +130,14 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hwΞ.allLive_of_envRead hr) (hrel.mono hforward)
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
-      Read p.2 P (.var name w) → w.Frozen Γ₀ := by
+      Read p.2 P (.var name w) → w.FrozenValue Γ₀ := by
     intro p hp P name w hr
-    exact Value.Frozen.mono (Γ := Ξ) (fun _ h => h) (fun _ h => h)
+    exact Value.FrozenValue.mono (Γ := Ξ) (fun _ h => h)
       (var_payload_frozen_of_wf (hout.bindingsWf p hp) hr (hD := hw.declsWf))
   have houtVarsΓ : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
-      Read p.2 P (.var name w) → w.Frozen Γ := by
+      Read p.2 P (.var name w) → w.FrozenValue Γ := by
     intro p hp P name w hr
-    exact Value.FrozenIn.mono hfh (houtVars p hp hr)
+    exact Value.FrozenValue.mono hf (houtVars p hp hr)
   have houtU : out.ListsUnconstrained Γ.toLftCtx := by
     intro x hx
     obtain ⟨S, T, n, c, a, t, u, ηs, p, hS, hm⟩ := Value.mem_hiddenLists.mp hx
@@ -157,12 +157,12 @@ the environment literally unchanged, including every caller frame. -/
 theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
-    (hf : Γ₀.frozen ⊆ Γ.frozen) (hfh : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
@@ -170,14 +170,14 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ Γ (out :: held) Ω ∧
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   obtain ⟨⟨hw, hanon, hview, hkept, hhid⟩, hc, ha⟩ := hinv
   have haccHeld : BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared hw ha haccHeld
   have halτ := access_toBC_allLive hw haccHeld
   obtain ⟨out, hcopied, hto, hout, houtVars⟩ :=
-    shared_copy_framed hf hfh hcs hty hw hc ha hvars
+    shared_copy_framed hf hcs hty hw hc ha hvars
       (fun hm => hhid.listsUnconstrained_of_mem hm) hr hrel halτ hcopy
   have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω :=
     ⟨⟨by simpa [Env.consAnonList] using hout, hanon,
@@ -197,7 +197,7 @@ theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ (Γ₀.lift Ξ σ) held Ω)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hacc : BC.EnvAccess (Γ₀.lift Ξ σ) Ω.toBC p .immut τ π)
     (hcopy : BC.Copy D Δ.toBC τ τ') :
     ∃ out,
@@ -206,11 +206,9 @@ theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ (Γ₀.lift Ξ σ) (out :: held) Ω ∧
       out.toBC = τ' ∧
       (∀ b ∈ (Env.consAnonList (out :: held) Ω).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) :=
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) :=
   opCopy_sim_held_framed
     (fun _ hf => Finset.mem_union_left _ (Finset.mem_union_right _ hf))
-    (Finset.union_subset_union
-      (fun _ hf => Finset.mem_union_left _ (Finset.mem_union_right _ hf)) subset_rfl)
     (fun _ hc => .assum (LftCtx.lift_caller_constraint hc)) hty hinv hvars hacc hcopy
 
 end BorrowCheck.LLBCA.Call

@@ -14,13 +14,43 @@ def OutcomeFrame (Γ₀ : LftCtx) (Ω : Env) (out : Outcome) : Prop :=
   | .outOfFuel | .abort => True
   | .state _ _ Ω' =>
       FrameTransport Ω.outFrames Ω'.outFrames ∧
-      ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀
+      ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀
+
+/-- The frame certificate of a callee statement's outcome, relative to the saved caller
+    frames `saved` (proof-only): the outer frames of the reached environment are a frame
+    transport of `saved` up to an admissible twist (`SavedFrame`; `B` the caller's visible live
+    lifetimes, `Kt` the lifetimes a twist may move). -/
+def SourceFrame (Γ₀ : LftCtx) (B : Finset Lifetime) (Kt : Set Lifetime) (saved : Env)
+    (out : Outcome) : Prop :=
+  match out with
+  | .outOfFuel | .abort => True
+  | .state _ _ Ω' =>
+      SavedFrame B Kt saved Ω'.outFrames ∧
+      ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀
+
+/-- An outcome frame relative to an environment whose outer frames are a twisted frame
+    transport of `saved` is relative to `saved`. -/
+theorem OutcomeFrame.toSource {Γ₀ : LftCtx} {B : Finset Lifetime} {Kt : Set Lifetime}
+    {saved Ω : Env} {out : Outcome}
+    (h : OutcomeFrame Γ₀ Ω out) (hs : SavedFrame B Kt saved Ω.outFrames) :
+    SourceFrame Γ₀ B Kt saved out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Ξ E => exact ⟨hs.trans h.1, h.2⟩
+
+/-- The hidden lifetimes of an outcome of a callee statement run over the caller `Γ` are
+    hidden lifetimes of `Γ` or in the pool `hidePool`. -/
+def OutcomeHidden (Γ : LftCtx) (out : Outcome) : Prop :=
+  match out with
+  | .outOfFuel | .abort => True
+  | .state _ Ξo _ => ∀ x ∈ Ξo.hidden, x ∈ Γ.hidden ∨ x ∈ hidePool
 
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
 def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
     (f_d : BC.FunDecl) (σ : BC.Subst) (ν₀ : SymbolId → SymbolId)
-    (imported protectedSymbols sourceSymbols : Finset SymbolId) (Ω : Env)
+    (imported protectedSymbols sourceSymbols : Finset SymbolId) (Kt : Set Lifetime) (Ω : Env)
     (Out : Set BC.Outcome) (out : Outcome) : Prop :=
   ∃ ρ : SymbolId → SymbolId,
     PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ ∧
@@ -30,7 +60,7 @@ def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
     Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols)
       {o | SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
-    OutcomeFrame Γ₀ Ω out
+    SourceFrame Γ₀ Γ.toBC.live Kt Ω out ∧ OutcomeHidden Γ out
 
 theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Out Out' : Set BC.Outcome} {out : Outcome}
@@ -66,45 +96,49 @@ private theorem source_outcome_mono {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : B
 theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
     {ν₀ ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {Kt : Set Lifetime}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
     (h : Outcome.Sim D Δ Out' out)
     (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out o)
     (hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) Out' out)
-    (hf : OutcomeFrame Γ₀ Ω out) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out := by
-  exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf⟩
+    (hf : SourceFrame Γ₀ Γ.toBC.live Kt Ω out) (hh : OutcomeHidden Γ out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω Out out := by
+  exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf, hh⟩
 
 theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out)
+    {Kt : Set Lifetime}
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω Out out)
     (hs : Out ⊆ Out') :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out' out := by
-  obtain ⟨ρ, hρ, ho, hn, hf⟩ := h
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω Out' out := by
+  obtain ⟨ρ, hρ, ho, hn, hf, hh⟩ := h
   exact ⟨ρ, hρ, outcome_sim_mono ho (fun _ hm => source_outcome_mono hm hs),
-    namespace_result_mono hn (fun _ hm => source_outcome_mono hm hs), hf⟩
+    namespace_result_mono hn (fun _ hm => source_outcome_mono hm hs), hf, hh⟩
 
-theorem OutcomeFrame.prepend {Γ₀ : LftCtx} {Ω Ω' : Env} {out : Outcome}
-    (h : OutcomeFrame Γ₀ Ω' out) (hf : FrameTransport Ω.outFrames Ω'.outFrames) :
-    OutcomeFrame Γ₀ Ω out := by
+theorem SourceFrame.lift {Γ₀ : LftCtx} {B : Finset Lifetime} {Kt : Set Lifetime} {Ω : Env}
+    {out out' : Outcome} (h : SourceFrame Γ₀ B Kt Ω out) (hl : out.lift = some out') :
+    SourceFrame Γ₀ B Kt Ω out' := by
   cases out with
-  | outOfFuel => trivial
-  | abort => trivial
-  | state r Ξ E => exact ⟨hf.trans h.1, h.2⟩
+  | outOfFuel => cases hl; trivial
+  | abort => cases hl; trivial
+  | state r Ξ E =>
+      cases r with
+      | unit => cases hl
+      | «return» => cases hl; exact h
+      | «break» n =>
+          cases n with
+          | zero => cases hl; exact h
+          | succ n => cases hl; exact h
+      | «continue» n =>
+          cases n with
+          | zero => cases hl
+          | succ n => cases hl; exact h
 
-theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
-    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω' Out out)
-    (hf : FrameTransport Ω.outFrames Ω'.outFrames) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out := by
-  obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
-  exact ⟨ρ, hρ, ho, hn, hframe.prepend hf⟩
-
-theorem OutcomeFrame.lift {Γ₀ : LftCtx} {Ω : Env} {out out' : Outcome}
-    (h : OutcomeFrame Γ₀ Ω out) (hl : out.lift = some out') :
-    OutcomeFrame Γ₀ Ω out' := by
+theorem OutcomeHidden.lift {Γ : LftCtx} {out out' : Outcome}
+    (h : OutcomeHidden Γ out) (hl : out.lift = some out') :
+    OutcomeHidden Γ out' := by
   cases out with
   | outOfFuel => cases hl; trivial
   | abort => cases hl; trivial
@@ -200,47 +234,20 @@ private theorem namespace_result_lift
 theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out : Set BC.Outcome} {out out' : Outcome}
     {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out)
+    {Kt : Set Lifetime}
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω Out out)
     (hl : out.lift = some out') :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω
       {q | ∃ p ∈ Out, p.lift = some q} out' := by
-  obtain ⟨ρ, hρ, ho, hn, hf⟩ := h
+  obtain ⟨ρ, hρ, ho, hn, hf, hh⟩ := h
   refine ⟨ρ, hρ, outcome_sim_mono (ho.lift hl) ?_,
-    namespace_result_mono (namespace_result_lift hn hl) ?_, hf.lift hl⟩
+    namespace_result_mono (namespace_result_lift hn hl) ?_, SourceFrame.lift hf hl, hh.lift hl⟩
   · intro o ho
     obtain ⟨p, hp, hlift⟩ := ho
     exact source_outcome_lift hp hlift
   · intro o ho
     obtain ⟨p, hp, hlift⟩ := ho
     exact source_outcome_lift hp hlift
-
-/-- An LLBC^α context satisfying the first point of `hidden_wf` is determined by its BC
-    view, its hidden lifetimes and its seal flag. -/
-theorem LftCtx.eq_of_toBC_eq {Γ₁ Γ₂ : LftCtx} (h₁ : Γ₁.HiddenCtxWf) (h₂ : Γ₂.HiddenCtxWf)
-    (hH : Γ₁.hidden = Γ₂.hidden) (hs : Γ₁.sealed = Γ₂.sealed) (hto : Γ₁.toBC = Γ₂.toBC) :
-    Γ₁ = Γ₂ := by
-  have hlive : ∀ {Γ : LftCtx}, Γ.HiddenCtxWf → Γ.live = Γ.toBC.live ∪ Γ.hidden := by
-    intro Γ h
-    rw [h.toBC_live, Finset.sdiff_union_of_subset h.1]
-  have hb : Γ₁.toLftCtx = Γ₂.toLftCtx := by
-    apply bcLftCtx_ext
-    · rw [hlive h₁, hlive h₂, hto, hH]
-    · rw [← h₁.toBC_frozen, ← h₂.toBC_frozen, hto]
-    · rw [← h₁.toBC_constraints, ← h₂.toBC_constraints, hto]
-  obtain ⟨Γb₁, H₁, s₁⟩ := Γ₁
-  obtain ⟨Γb₂, H₂, s₂⟩ := Γ₂
-  simp only at hH hs hb
-  subst hH hs hb
-  rfl
-
-/-- An unsealed context with the caller's hidden lifetimes whose BC view is the BC
-    callee context over `toBC(Γ)` is the lifted callee context. -/
-theorem LftCtx.eq_lift_of_toBC {Γ Ξo : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
-    (hΓ : Γ.HiddenCtxWf) (hσ : ∀ α, σ α ∉ Γ.hidden) (hwo : Ξo.HiddenCtxWf)
-    (hseal : Ξo.sealed = false) (hH : Ξo.hidden = Γ.hidden)
-    (h : Ξo.toBC = liftContext Γ.toBC Ξ σ) : Ξo = Γ.lift Ξ σ :=
-  LftCtx.eq_of_toBC_eq hwo (LftCtx.lift_hiddenCtxWf hΓ hσ Ξ) hH hseal
-    (h.trans (LftCtx.lift_toBC hΓ hσ Ξ).symm)
 
 /-- The LLBCα callee context with its own hidden lifetimes `H`: its BC view is the BC
     callee context `liftContext (toBC Γ) Ξ σ`, and `H` is live, hidden, unfrozen and
@@ -308,9 +315,88 @@ theorem LftCtx.liftH_leExcept (Γ : LftCtx) (Ξ : BC.LftCtx) (σ : Lifetime → 
   · exact hl
   · exact absurd hl hxH
 
+/-! ### Callee contexts with their own hidden lifetimes as callee contexts of a caller variant
+
+`Γ.liftH Ξ σ H` is the callee context `Γ'.lift Ξ σ` of the caller variant
+`Γ' = ofBCHidden (toBC Γ) H` (`CallerVariant`), so the callee machinery stated over
+`Γ.lift Ξ σ` for every caller `Γ` applies to callee contexts with their own hidden
+lifetimes. -/
+
+theorem LftCtx.liftH_eq_lift {Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    {H : Finset Lifetime} (hH : ∀ x ∈ H, x ∉ (liftContext Γ.toBC Ξ σ).live)
+    (hσ : ∀ α, σ α ∉ H) :
+    Γ.liftH Ξ σ H = (LftCtx.ofBCHidden Γ.toBC H).lift Ξ σ := by
+  have hHΓ : ∀ x ∈ H, x ∉ Γ.toBC.live := fun x hx hl => hH x hx (Finset.mem_union_left _ hl)
+  have hw' := LftCtx.ofBCHidden_hiddenCtxWf hHΓ
+  have hto' := LftCtx.ofBCHidden_toBC hHΓ
+  refine LftCtx.eq_of_toBC_eq (LftCtx.liftH_hiddenCtxWf hH)
+    (LftCtx.lift_hiddenCtxWf hw' hσ Ξ) rfl rfl ?_
+  rw [LftCtx.liftH_toBC hH, LftCtx.lift_toBC hw' hσ Ξ, hto']
+
+/-- An outcome of a callee statement whose hidden lifetimes are hidden in the caller or in
+    the pool is admissible for `CallerVariant.of_outcome`: the instantiation avoids them
+    (off the signature by the choice of the instantiation, on the signature since signature
+    lifetimes are frozen). -/
+theorem OutcomeHidden.admissible {Γ Ξo : LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+    {σ : BC.Subst} {r : BC.Result} {Eo : Env}
+    (hwo : Ξo.HiddenCtxWf) (hΞ : Ξo.toBC = liftContext Γ.toBC Ξ σ.applyLft)
+    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
+    (hpool : ∀ β, β ∉ f_d.lifetimes → σ.applyLft β ∉ hidePool)
+    (h : OutcomeHidden Γ (.state r Ξo Eo)) :
+    ∀ α, σ.applyLft α ∉ Ξo.hidden := by
+  intro α hα
+  rcases h _ hα with hx | hx
+  · exact hσhid α hx
+  · by_cases hs : α ∈ f_d.lifetimes
+    · have hfr : σ.applyLft α ∈ Ξo.frozen := by
+        rw [← hwo.toBC_frozen, hΞ]
+        exact Finset.mem_union_right _ (Finset.mem_image_of_mem _ (hsig α hs))
+      have hm : σ.applyLft α ∈ Ξo.hidden ∩ Ξo.frozen := Finset.mem_inter.mpr ⟨hα, hfr⟩
+      rw [hwo.2.1] at hm
+      exact Finset.notMem_empty _ hm
+    · exact hpool α hs hx
+
+/-- The hidden lifetimes of an outcome over the lifted callee context, seen from the
+    caller. -/
+theorem OutcomeHidden.of_lift {Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    {out : Outcome} (h : OutcomeHidden (Γ.lift Ξ σ) out) :
+    OutcomeHidden Γ out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Ξo Eo => exact h
+
+/-- A source result only reads the BC view of the caller, and the hidden lifetimes of the
+    caller up to the pool. -/
+theorem SourceResult.of_variant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out : Set BC.Outcome} {out : Outcome}
+    {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {Kt : Set Lifetime}
+    (h : SourceResult D Δ Γ₀ Γ' f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω Out out)
+    (hto : Γ'.toBC = Γ.toBC) (hH : ∀ x ∈ Γ'.hidden, x ∈ Γ.hidden ∨ x ∈ hidePool) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt Ω Out out := by
+  obtain ⟨ρ, hρ, ho, hn, hf, hh⟩ := h
+  rw [hto] at ho hn hf
+  refine ⟨ρ, hρ, ho, hn, hf, ?_⟩
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Ξo E =>
+      intro x hx
+      rcases hh x hx with hx | hx
+      · exact hH x hx
+      · exact .inr hx
+
+/-- The lifted callee context keeps the hidden lifetimes of the caller. -/
+theorem OutcomeHidden.lift_self {Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    {r : BC.Result} {Ω : Env} :
+    OutcomeHidden Γ (.state r (Γ.lift Ξ σ) Ω) :=
+  fun _ hx => .inl hx
+
 theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Ω_s : BC.Env}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {saved Ω : Env} {Ω_s : BC.Env}
     {ν₀ ν ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
+    {Kt : Set Lifetime}
     {r : BC.Result} {Out : Set BC.Outcome}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
     (hν : Function.Injective ν)
@@ -320,12 +406,13 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     (hi : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] Ω)
     (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbols ν)
       (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ)))
-    (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hΓh : Γ.hidden ⊆ Γ.live) (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out
+    (hΓh : Γ.hidden ⊆ Γ.live) (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
+    (hsaved : SavedFrame Γ.toBC.live Kt saved Ω.outFrames) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Kt saved Out
       (.state r (Γ.lift Ξ σ.applyLft) Ω) := by
   have ho : SourceOutcomeWithSymbols D Δ.toBC f_d Γ.toBC σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
@@ -336,7 +423,8 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
       cases hstate
       exact ⟨hs, hw, hp⟩
   have hto := LftCtx.lift_toBC (hi.hiddenCtxWf.of_lift hΓh) hσhid Ξ
-  refine ⟨ρ, hρ, ⟨rfl, hi, ν, hν, ?_⟩, ⟨ν, hν, ha, ?_⟩, FrameTransport.refl _, hv⟩
+  refine ⟨ρ, hρ, ⟨rfl, hi, ν, hν, ?_⟩, ⟨ν, hν, ha, ?_⟩, ⟨hsaved, hv⟩,
+    OutcomeHidden.lift_self⟩
   · rw [hto]
     exact ho
   · rw [hto]

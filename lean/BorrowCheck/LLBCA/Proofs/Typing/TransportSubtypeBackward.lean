@@ -30,6 +30,8 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ')
+    (hfree : v.ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ Γ Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
@@ -39,7 +41,7 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) := by
-  exact (transportSubtypeBackwardCore hD hΛ hwf hvalid hto
+  exact (transportSubtypeBackwardCore hD hΛ hwf hvalid hfree hcon hto
     (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ)).2 hΛ₀ hallτs hseq
 
 /-- `transportSubtypeSequenceBackward`, additionally keeping frozen lifetimes
@@ -55,6 +57,8 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γk Α allowDead)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ)
+    (hfree : v.ListsFree Γk.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γk.constraints → α ∉ Γk.hidden ∧ β ∉ Γk.hidden)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
       ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.hiddenFrozen.frozenOnly σ)
@@ -77,10 +81,10 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
       · exact hhidLive h
     have hH := Value.AllValidLifetimesH.of_frozen hvalid hfv
     obtain ⟨v', hs, he, hw, hv, hc⟩ := (transportSubtypeBackwardCoreH hD hΛ hwf hH hl
-      hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ)).2 hΛ₀ hfτs hseq
+      hfree hcon hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ)).2 hΛ₀ hfτs hseq
     exact ⟨v', hs, he, hw, hv.toValid hl, hc, fun _ => hv.frozenLifetimes⟩
   · obtain ⟨v', hs, he, hw, hv, hc⟩ :=
-      transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq
+      transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hfree hcon hallτs hseq
     exact ⟨v', hs, he, hw, hv, hc, fun h => absurd h hP⟩
 
 /-- The no-hard specialization of `transportSubtypeSequenceBackwardFrozen`:
@@ -96,6 +100,8 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     (hnh : v.NoHardPendingIn Γk)
     (hto : (v.toBC = τ))
     (hvalid : v.AllValidLifetimes Γ)
+    (hfree : v.ListsFree Γk.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γk.constraints → α ∉ Γk.hidden ∧ β ∉ Γk.hidden)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ σ)
     (hfrozen : P → Value.FrozenLifetimes Γ v ∧
       ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ.hiddenFrozen.frozenOnly σ)
@@ -110,7 +116,8 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
         v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
       (P → Value.FrozenLifetimes Γ v') := by
   obtain ⟨v', hs, he, hw, hv, hc, hf⟩ :=
-    transportSubtypeSequenceBackwardFrozen hD hΛ₀ hΛ hwf hto hvalid hallτs hfrozen hhidLive hseq
+    transportSubtypeSequenceBackwardFrozen hD hΛ₀ hΛ hwf hto hvalid hfree hcon hallτs hfrozen
+      hhidLive hseq
   have hlive := Value.hardCountIn_eq_zero.mp (Value.hardCountIn_eq_zero_iff_noHard.mpr hnh)
   refine ⟨v', hs, he, hw, hv, ?_, hf⟩
   intro Alpha hdead
@@ -133,6 +140,8 @@ theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hto : v.toBC = τ)
     (hvalid : v.AllValidLifetimes Γ')
+    (hfree : v.ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden)
     (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
     (hseq : subtypeSequence D Δ Γ Α τ τs) :
     ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
@@ -141,7 +150,7 @@ theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
       v'.AllValidLifetimes Γ' ∧
       v'.hardCountIn Γ ≤ v.hardCountIn Γ := by
   obtain ⟨v', hsub, hto', hwf', hvalid', hcount⟩ :=
-    transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq
+    transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hfree hcon hallτs hseq
   exact ⟨v', hsub, hto', hwf', hvalid', Value.hardCountIn_le_of_forall hcount⟩
 
 end BorrowCheck.LLBCA

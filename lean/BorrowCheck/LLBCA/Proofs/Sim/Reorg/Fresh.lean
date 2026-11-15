@@ -16,7 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
 public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
-public import BorrowCheck.BC.Proofs.ExtSubtypingAddLive
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.AddLive
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstExtSubtype
 public import BorrowCheck.LLBCA.Proofs.GhostViewRename
 
@@ -942,12 +942,12 @@ private theorem BC.LftCtx.addLive_extend_leSet {Ξ : BC.LftCtx} {α : Lifetime}
     `α`** (`Reorg-AddLifetime`), after a re-choice of the fresh set `V` away from `α`. The A1
     context commutes with `Γ ∪ {α}`; the ghost view is renamed at its ghost positions away from
     `α` (`GhostView.renameGhosts`), and the two steps are moved to `Ξ ∪ {α}` by
-    `BC.ExtSubtype.addLive_killStep_layout`. -/
+    `ExtSubtype.addLive_killStep_layout`. -/
 theorem KillStep.addLive {Δ : TyVarCtx} {Γ Γw : LftCtx} {α : Lifetime} {Α_w : BC.LftSet}
     {allowDead : Bool} {β : Option Lifetime} {v : Value} {τ_p : BC.Value}
     {H V : Finset Lifetime}
     (hD : D.WellFormed) (hfresh : Γ.fresh α) (hfw : Γw.fresh α)
-    (hU : v.ListsUnconstrained Γ.toLftCtx) (hnl : Value.NotInHiddenLists β v)
+    (hU : v.ListsUnconstrained Γ.toLftCtx) (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v)
     (hβ : β ≠ some α)
     (hwc : Value.WellFormed D Δ Γw Α_w v allowDead) (halc : Value.AllValidLifetimes Γw v)
     (hwp : τ_p.WellFormedV D Δ.toBC) (hαp : α ∉ τ_p.lifetimes)
@@ -956,6 +956,7 @@ theorem KillStep.addLive {Δ : TyVarCtx} {Γ Γw : LftCtx} {α : Lifetime} {Α_w
   have hlive : ∀ η ∈ v.hiddenLists, η ∈ Γ.toLftCtx.live := fun η hη => (hU η hη).1
   obtain ⟨V₁, H₁, hVα, hHV, hk₁⟩ := KillStep.rechoose hlive hnl hk {α}
   refine ⟨V₁, H₁, hHV, ?_⟩
+  have hβH := KillStep.ne_of_mem_H (fun h => hnl (hHV ▸ h)) hk₁
   obtain ⟨hV, hHl, hloc, κ, τ_c, hgv, hpre, hsub⟩ := hk₁
   have hαV : α ∉ V₁ := fun h => by
     have hm : α ∈ V₁ ∩ {α} := Finset.mem_inter.mpr ⟨h, Finset.mem_singleton_self α⟩
@@ -994,7 +995,8 @@ theorem KillStep.addLive {Δ : TyVarCtx} {Γ Γw : LftCtx} {α : Lifetime} {Α_w
     exact BC.LftCtx.fresh_kill hfresh₀
   have hHunc : ∀ x ∈ H₁, (Γ₀.kill β).toLftCtx.Unconstrained x := fun x hx => by
     rw [LftCtx.toLftCtx_kill]
-    exact LftCtx.killStepCtx_unconstrained hlive hnl hVfresh x (hHl hx)
+    exact LftCtx.killStepCtx_unconstrained_of_ne hlive hVfresh x (hHl hx) (hβH x hx)
+  clear hβH
   rw [LftCtx.toLftCtx_kill] at hpre hsub
   rw [← LftCtx.toLftCtx_kill] at hpre hsub
   have hwτc : τ_c.WellFormedV D Δ.toBC := hsub.wellFormedV_bwd hD hwp
@@ -1011,7 +1013,7 @@ theorem KillStep.addLive {Δ : TyVarCtx} {Γ Γw : LftCtx} {α : Lifetime} {Α_w
     refine ⟨(hlay.closed_iff hD).mpr ?_, hwκ'⟩
     rw [BC.Value.substLifetimes_eq_mapOpt]
     exact BC.Value.LC_mapOptLifetimes _ κ hwκ.1
-  obtain ⟨τ', hpre', hsub'⟩ := BC.ExtSubtype.addLive_killStep_layout hD hΞfresh hHunc hdΞ hdH
+  obtain ⟨τ', hpre', hsub'⟩ := ExtSubtype.addLive_killStep_layout hD hΞfresh hHunc hdΞ hdH
     hdα hwκ hwκ'V hlay hwp hαp hpre hsub
   refine ⟨Finset.subset_empty.mp fun x hx => ?_, hHl, hloc, κ', τ', hgv', ?_, ?_⟩
   · obtain ⟨hxV, hx⟩ := Finset.mem_inter.mp hx
@@ -1042,7 +1044,7 @@ private theorem Forgettable.addLive_killStep {Δ : TyVarCtx} {Γ Γw : LftCtx}
     {α : Lifetime} {Α Α_w : BC.LftSet} {allowDead : Bool} {β : Option Lifetime}
     {v_c : Value} {H V : Finset Lifetime} {τ_p : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.fresh α) (hfw : Γw.fresh α)
-    (hU : v_c.ListsUnconstrained Γ.toLftCtx) (hnl : Value.NotInHiddenLists β v_c)
+    (hU : v_c.ListsUnconstrained Γ.toLftCtx) (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c)
     (hβ : β ≠ some α)
     (hwc : Value.WellFormed D Δ Γw Α_w v_c allowDead) (halc : Value.AllValidLifetimes Γw v_c)
     (hwp : τ_p.WellFormedV D Δ.toBC) (hαp : α ∉ τ_p.lifetimes)
@@ -1066,7 +1068,7 @@ private theorem Forgettable.addLive_killStep {Δ : TyVarCtx} {Γ Γw : LftCtx}
     · exact (hU η hl).1
     · exact absurd hv hη'.2
   have hf := ih (BC.LftCtx.fresh_extend_leSet hfresh hL hβ)
-    (BC.LftSet.filterLe_ne_fresh hfresh) (hU.extendLeSet hnl _)
+    (BC.LftSet.filterLe_ne_fresh hfresh) (hU.extendLeSet hnl)
   exact (Forgettable.of_toLftCtx_eq (BC.LftCtx.addLive_extend_leSet hL hβ) hf).change_alpha_inside
 
 private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1140,7 +1142,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (fun h₁ h₂ h₃ => ih h₁ h₂ h₃ Γw hfw hlc ⟨_, hc⟩)
     have hlatest : BC.Value.AllValidLifetimes Γw (latestFuture τ_f τs) :=
       BC.Value.AllValidLifetimes.latestFuture hlf hls
-    refine Forgettable.resLoan_of_killStep hnl hk' (by rw [hHV]; exact hforget')
+    refine Forgettable.resLoan_of_killStep (hHV ▸ hnl) hk' (by rw [hHV]; exact hforget')
       (BC.Forgettable.addLive hD hΑ
         (BC.Value.WellFormedL.mutLoan_iff.mpr (wfL_latestFuture hf hs))
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfw (avl_mutLoan hlβ hlatest))
@@ -1284,7 +1286,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : LftCtx}
       (KillStep.intro hV hHl hloc hgv hsub hext)
       (fun h₁ h₂ h₃ => ih h₁ h₂ h₃ Γw hfw hlc ⟨_, hc⟩)
     rw [← hHV] at hforget'
-    exact Forgettable.mutBorrow_of_killStep hnl hk' hforget'
+    exact Forgettable.mutBorrow_of_killStep (hHV ▸ hnl) hk' hforget'
   case deadMutBorrow =>
     intro Γ _ inside v β τ_p_0 τ_p τ_c_0 τ_c hv _ _ _ _ _ _ _
     subst hv
@@ -1777,7 +1779,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LftCtx}
               ih v Α _ (by simp_all; omega)
                 (hU.of_subset Value.hiddenLists_var.ge) hΑ hal hwfInner,
               ?_,
-              Value.Frozen.mono (Γ := Γ) (fun _ hβ => hβ) (fun _ hβ => hβ) hfrozenInner,
+              Value.FrozenValue.mono (Γ := Γ) (fun _ hβ => hβ) hfrozenInner,
               hwfτ.1,
               fun hconstraint =>
                 Forgettable.addLive hD hfresh BC.LftSet.empty_ne

@@ -21,48 +21,49 @@ private theorem read_avoiding_leaf {Ω Ω' : Env} {π ρ : Path} {old new u : Va
     cases hv.det hb
     exact ⟨before, hb, .inr ⟨Q, hQ, hread, hi⟩⟩
 
-theorem EnvWrite.clear_reservedBorrow_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+/-- Replacing a pointer-free leaf by a pointer-free leaf of a compatible type keeps weak
+    well-formedness. -/
+theorem EnvWrite.replace_leaf_weak
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
-    (hw : EnvWrite Ω π (.deadMutBorrow none f₀ f p (latestFuture p ts)) Ω') :
+    (hr : EnvRead Ω π old)
+    (hw : EnvWrite Ω π new Ω')
+    (hwnew : new.WeakWellFormed D Δ)
+    (hcomp : BC.Compat D old.toBC new.toBC)
+    (holdLeaf : ∀ e, old.childAt e = none) (hnewLeaf : ∀ e, new.childAt e = none)
+    (hnewSA : new.StrongAdt D)
+    (holdOrd : (match old with
+      | .mutLoan .. | .cyclicMutLoan .. | .mutBorrow .. | .cyclicMutBorrow .. => False
+      | _ => True))
+    (hnewIds : new.loanId = none ∧ new.mutBorrowId = none) :
     Ω'.WeakWellFormed D Δ Γ := by
-  have hwold := hs.read hr
-  have hlatest := weak_latestFuture hwold.2.2.2.2.1.toL (fun _x _hx => ⟨(hwold.2.2.2.2.2 _x _hx).1.toL, (hwold.2.2.2.2.2 _x _hx).2⟩)
-  have hwnew : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WeakWellFormed D Δ :=
-    ⟨hwold.1.trans hlatest.2, hwold.2.1,
-      (weak_latestFutureWF hwold.2.2.2.2.1 hwold.2.2.2.2.2).1, hwold.2.2.1, hwold.2.2.2.1, hlatest.2,
-      hwold.2.2.2.2.1⟩
-  have hcomp : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC
-      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC := by
-    simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwnew hr hcomp
   have hback : ∀ {ρ u}, EnvRead Ω' ρ u → (u.loanId ≠ none ∨ u.mutBorrowId ≠ none) →
       ∃ before, EnvRead Ω ρ before ∧ WeakHeads.loan before = WeakHeads.loan u ∧
         WeakHeads.borrow before = WeakHeads.borrow u := by
     intro ρ u hu hi
-    have hn : u ≠ .deadMutBorrow none f₀ f p (latestFuture p ts) := by
-      intro he; subst u; simp [Value.loanId, Value.mutBorrowId] at hi
+    have hn : u ≠ new := by
+      intro he
+      subst he
+      rcases hi with hi | hi
+      · exact hi hnewIds.1
+      · exact hi hnewIds.2
     obtain ⟨before, hs', he | ⟨Q, hQ, hread, hwrite⟩⟩ :=
-      read_avoiding_leaf hr hw hu hn (by intro e; simp [Value.childAt])
+      read_avoiding_leaf hr hw hu hn hnewLeaf
     · subst before; exact ⟨u, hs', rfl, rfl⟩
     · exact ⟨before, hs', hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf hread hQ
         (hs.read hs') hcomp⟩
-  have hforward : ∀ {ρ u}, EnvRead Ω ρ u → u ≠ .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
+  have hforward : ∀ {ρ u}, EnvRead Ω ρ u → u ≠ old →
       ∃ after, EnvRead Ω' ρ after ∧ WeakHeads.loan after = WeakHeads.loan u ∧
         WeakHeads.borrow after = WeakHeads.borrow u := by
     intro ρ u hu hn
     obtain ⟨after, ht, he | ⟨Q, hQ, hread, hwrite⟩⟩ :=
-      read_avoiding_leaf hw.readback (hw.reverse hr) hu hn (by intro e; simp [Value.childAt])
+      read_avoiding_leaf hw.readback (hw.reverse hr) hu hn holdLeaf
     · subst after; exact ⟨u, ht, rfl, rfl⟩
     · exact ⟨after, ht, hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf hread hQ
         (ht.weak_value hb) hcomp.symm⟩
   refine ⟨hs.declsWf, hs.tyVarsWf, hb,
-    hw.strongAdt_of_new hs.strongAdt (Value.leaf_strongAdt
-      (fun _ _ _ _ _ _ _ _ he => by cases he)
-      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)),
+    hw.strongAdt_of_new hs.strongAdt hnewSA,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' k v v' hv hv' hi hi'
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by rw [hi]; simp))
@@ -80,7 +81,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.mutLoan hl
     obtain ⟨π_b, b₀, b, tp₀, tp, vc, hborrow, hc⟩ := hs.mlToMb hs₀
-    obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
+    obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (fun he => by subst he; exact holdOrd)
     obtain ⟨d₀, d, tp₀', tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
     exact ⟨π_b, d₀, d, tp₀', tp', vc', hborrow', BC.Compat.ofShapeRec (hv.weak_value hb).1.toL
       (hborrow'.weak_value hb).2.2.1.toL
@@ -89,7 +90,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, htp⟩ := WeakHeads.mutBorrow hb₀
     obtain ⟨π_l, vis, a₀, a, tf, ss, hloan, hc⟩ := hs.mbToMl hs₀
-    obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (by intro he; cases he)
+    obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (fun he => by subst he; exact holdOrd)
     obtain ⟨vis', d₀, d, tf', ss', rfl, htf⟩ := WeakHeads.mutLoan hl'
     exact ⟨π_l, vis', d₀, d, tf', ss', hloan', BC.Compat.ofShapeRec (hloan'.weak_value hb).1.toL
       (hv.weak_value hb).2.2.1.toL
@@ -98,7 +99,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.cyclicLoan hl
     obtain ⟨π_b, b, tp₀, tp, tc₀, tc, vc, hborrow, hc⟩ := hs.cmlToCmb hs₀
-    obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
+    obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (fun he => by subst he; exact holdOrd)
     obtain ⟨d, tp'₀, tp', tc'₀, tc', vc', rfl, htc⟩ := WeakHeads.cyclicBorrow hb'
     exact ⟨π_b, d, tp'₀, tp', tc'₀, tc', vc', hborrow', BC.Compat.ofShapeRec (hborrow'.weak_value hb).2.2.1.toBC
       (hv.weak_value hb).1.toL
@@ -107,7 +108,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨c, sp₀, sp, sc₀, sc, vc₀, rfl, htc⟩ := WeakHeads.cyclicBorrow hb₀
     obtain ⟨π_l, vis, a, tf, ss, hloan, hc⟩ := hs.cmbToCml hs₀
-    obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (by intro he; cases he)
+    obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (fun he => by subst he; exact holdOrd)
     obtain ⟨vis', d, tf', ss', rfl, htf⟩ := WeakHeads.cyclicLoan hl'
     exact ⟨π_l, vis', d, tf', ss', hloan', BC.Compat.ofShapeRec (hv.weak_value hb).2.2.1.toBC
       (hloan'.weak_value hb).1.toL
@@ -125,6 +126,56 @@ theorem EnvWrite.clear_reservedBorrow_weak
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
     exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
+
+theorem EnvWrite.clear_reservedBorrow_weak
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
+    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
+    (hw : EnvWrite Ω π (.deadMutBorrow none f₀ f p (latestFuture p ts)) Ω') :
+    Ω'.WeakWellFormed D Δ Γ := by
+  have hwold := hs.read hr
+  have hlatest := weak_latestFuture hwold.2.2.2.2.1.toL (fun _x _hx => ⟨(hwold.2.2.2.2.2 _x _hx).1.toL, (hwold.2.2.2.2.2 _x _hx).2⟩)
+  have hwnew : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WeakWellFormed D Δ :=
+    ⟨hwold.1.trans hlatest.2, hwold.2.1,
+      (weak_latestFutureWF hwold.2.2.2.2.1 hwold.2.2.2.2.2).1, hwold.2.2.1, hwold.2.2.2.1, hlatest.2,
+      hwold.2.2.2.2.1⟩
+  have hcomp : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC := by
+    simp only [Value.toBC]
+    exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  exact hw.replace_leaf_weak hs hr hwnew hcomp (by intro e; simp [Value.childAt])
+    (by intro e; simp [Value.childAt])
+    (Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl))
+    trivial ⟨rfl, rfl⟩
+
+/-- The non-cyclic counterpart of `EnvWrite.clear_reservedBorrow_weak`, for an un-reserved
+    reserved borrow. -/
+theorem EnvWrite.clear_resBorrow_weak
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
+    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
+    {ts : List BC.Value}
+    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hr : EnvRead Ω π (.resBorrow false ℓ α₀ α p ts β₀ β f₀ f))
+    (hw : EnvWrite Ω π (.deadMutBorrow none f₀ f p (latestFuture p ts)) Ω') :
+    Ω'.WeakWellFormed D Δ Γ := by
+  have hwold := hs.read hr
+  have hlatest := weak_latestFuture hwold.2.1.toL
+    (fun _x _hx => ⟨(hwold.2.2.2.2.2 _x _hx).1.toL, (hwold.2.2.2.2.2 _x _hx).2⟩)
+  have hwnew : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WeakWellFormed D Δ :=
+    ⟨hwold.1.symm.trans hlatest.2, hwold.2.2.1,
+      (weak_latestFutureWF hwold.2.1 hwold.2.2.2.2.2).1, hwold.2.2.2.1, hwold.2.2.2.2.1, hlatest.2,
+      hwold.2.1⟩
+  have hcomp : BC.Compat D (Value.resBorrow false ℓ α₀ α p ts β₀ β f₀ f).toBC
+      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC := by
+    simp only [Value.toBC]
+    exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  exact hw.replace_leaf_weak hs hr hwnew hcomp (by intro e; simp [Value.childAt])
+    (by intro e; simp [Value.childAt])
+    (Value.leaf_strongAdt (fun _ _ _ _ _ _ _ _ he => by cases he)
+      (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl))
+    trivial ⟨rfl, rfl⟩
 
 theorem EnvWrite.unwrap_loan_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π_l : Path}
@@ -278,6 +329,71 @@ theorem Env.reservedReturn_weak
           (.fakeMutLoanRight rfl rfl (.refl rfl)) (Finset.Subset.refl _)
   have hwFinal := hbare.replace (hrootCut.replace hw)
   have hcFinal : BC.Compat D (if vis then Value.fakeMutLoan β' vf else vf).toBC cut.toBC := by
+    cases vis with
+    | false => exact (hcp.trans hcf).symm
+    | true =>
+        simp only [↓reduceIte, Value.toBC]
+        exact .mutLoan rfl (hcp.trans hcf).symm
+  exact herase.weak_restore_held hwFinal hsFinal hcFinal
+
+/-- Weak well-formedness across Reorg-EndDeadReservedLoan: the borrow becomes a dead borrow, and
+    the loan's own value is given back in place through both future sequences. -/
+theorem Env.deadReservedReturn_weak
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_l f b₀ b p : BC.Value} {ts ps : List BC.Value}
+    {current vp vf : Value} {Α_p Α : BC.LftSet}
+    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hl : EnvRead Ω π_l (.resLoan false ℓ α₀ α τ_p_l current vis β₀ none f ts))
+    (hb : EnvRead Ω π_b (.resBorrow false ℓ α₀ α_b p ps β₀ none b₀ b))
+    (hd : Path.Disjoint π_l π_b)
+    (hwb : EnvWrite Ω π_b (.deadMutBorrow none b₀ b p (latestFuture p ps)) Ω₁)
+    (hsp : subtypedValSequence D Δ Γ Α_p Ω.loanSet current (p :: ps) vp)
+    (hsf : subtypedValSequence D Δ Γ Α Ω.loanSet vp (f :: ts) vf)
+    (hw : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan none vf else vf) Ω') :
+    Ω'.WeakWellFormed D Δ Γ := by
+  have hs₁ := hwb.clear_resBorrow_weak hs hb
+  have hl₁ := (hwb.read_disjoint ⟨hd.2, hd.1⟩).mpr hl
+  have hwCur := (hs.read hl).1
+  have hwp := hsp.weak_value hs.declsWf hwCur
+  have hwf := hsf.weak_value hs.declsWf hwp
+  have hcp := BC.Compat.ofShapeRec hwCur.toBC hwp.toBC
+    hwCur.toBC_closed hwp.toBC_closed (hsp.toBC_shape hs.declsWf hwCur)
+  have hcf := BC.Compat.ofShapeRec hwp.toBC hwf.toBC
+    hwp.toBC_closed hwf.toBC_closed (hsf.toBC_shape hs.declsWf hwp)
+  have hcfuture : BC.Compat D current.toBC (latestFuture f ts) := by
+    simpa only [hsf.latest_toBC] using hcp.trans hcf
+  obtain ⟨Ωbare, hbare⟩ := hl₁.write_exists (new := current)
+  have hrootCompat : BC.Compat D
+      (Value.resLoan false ℓ α₀ α τ_p_l current vis β₀ none f ts).toBC current.toBC := by
+    cases vis with
+    | false => simpa only [Value.toBC] using hcfuture.symm
+    | true => simp only [Value.toBC]; exact .mutLoan (α := none) rfl hcfuture.symm
+  have hsBare := hbare.unwrap_loan_weak hs₁ hl₁ hrootCompat hwCur
+    (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
+    trivial
+  have hcover₁ : Ω₁.loanSet ⊆ Ω.loanSet := by
+    apply hwb.loanSet_cover (Finset.Subset.refl _)
+    simp [Value.loanSet, Value.loans]
+  have hcurrentCover : current.loanSet ⊆ Ω.loanSet :=
+    (hl.append (.resLoan rfl rfl (.base rfl rfl))).loanSet_subset
+  have hbareCover := hbare.loanSet_cover hcover₁ hcurrentCover
+  obtain ⟨Ωhole, herase⟩ := hbare.readback.write_exists (new := .bot none current.toBC)
+  have hsHeld := herase.weak_extract hsBare hbare.readback (.refl rfl)
+    (hsBare.read hbare.readback).toBCWF
+  have hholeCover := (herase.loanSet_subset_of_nil (by simp [Value.loans])).trans hbareCover
+  have hsP := hsp.held_weak hholeCover hsHeld
+  have hsF := hsf.held_weak hholeCover hsP
+  have hsFinal :
+      (Env.consAnon (if vis then .fakeMutLoan none vf else vf) Ωhole).WeakWellFormed D Δ Γ := by
+    cases vis with
+    | false => exact hsF
+    | true =>
+        exact hsF.subtype_root (i := 0) (Α := ∅) rfl
+          (.fakeMutLoanRight rfl rfl (.refl rfl)) (Finset.Subset.refl _)
+  have hwFinal := hbare.replace hw
+  have hcFinal : BC.Compat D (if vis then Value.fakeMutLoan none vf else vf).toBC
+      current.toBC := by
     cases vis with
     | false => exact (hcp.trans hcf).symm
     | true =>

@@ -2268,11 +2268,11 @@ private theorem Env.ReorgInvariant.unkeptChild_endableEvidence {Δ : TyVarCtx}
       subst hv
       obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
       exact .endable rfl
-        (Value.Endable.of_wellFormed_frozen
+        (Value.Endable.of_wellFormed_frozenValue hinv.wellFormed.declsWf
           (fun γ hmem => by
             change γ ∈ (Γ.killSet Alpha).frozen at hmem
             exact (Finset.mem_filter.mp hmem).1)
-          hwfInner hfrozen hinv.group Finset.inter_subset_left hinv.hiddenKillLive)
+          hinv.group hwfInner hfrozen)
   | bot hv _ =>
       subst hv
       exact .forgettable rfl hwf.1
@@ -2914,9 +2914,11 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
       obtain ⟨ht, hf⟩ := (hs'.deadBorrow hinv.wellFormed.declsWf
         (by simpa only [Value.toBC] using (hw.weak hDw).toBCWF)
         (by simpa only [Value.toBC] using (hw.weak hDw).toBC_closed)).1 (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead hd hw.1)
-      exact ⟨ht, Forgettable.of_toBC hinv.wellFormed.declsWf
+      exact ⟨ht, transportForgettableBackward_of_listsFree hinv.wellFormed.declsWf
         (hw.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hd h))
-        (hinv.allValid.read hr).2.2.2.2.1 rfl hf⟩
+        (hinv.allValid.read hr).2.2.2.2.1
+        ((hinv.hiddenListsWf.listsFree_killSet Alpha hr).of_subset Value.hiddenLists_resLoan.ge)
+        rfl hf⟩
 
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -3245,6 +3247,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
             Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
           have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
+            (hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+              (hloan.append (.resLoan rfl rfl (.base rfl rfl))) (hseq.listsKept rfl))
             hwLoan hwBorrow
           refine ⟨Ω₂, ReorgEnd.Checked.single hinv hstep,
             ?_, hnosb₂, hstrict, htarget⟩
@@ -3325,8 +3329,18 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have hlBorrow := hinv.allValid.read hborrow
         have hlCut : cut.AllValidLifetimes Γ :=
           hlLoan.2.2.2.2.1.write hwrite (Value.resBorrow_cyclic_lifetimes hlBorrow)
+        have hkeptCut : Value.ListsKept current cut := hwrite.listsKept_of_empty (by
+          cases res_b with
+          | false =>
+              simpa only [Bool.false_eq_true, ↓reduceIte] using
+                Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+                  (Or.inr (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))))))
+          | true =>
+              simpa only [↓reduceIte, Value.hiddenLists_activatedResBorrow] using
+                Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+                  (Or.inr (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩)))))))))
         have hlocal' := hinv.resBorrow_cyclic_local hloan hdead hlocal.wellFormed hto
-          hforgetCut hlCut houterWrite
+          hforgetCut hlCut hkeptCut houterWrite
         refine ⟨Ω', ReorgEnd.Checked.single hinv hstep,
           ?_, hnosb', hstrict, htarget⟩
         have hlCutBC : cut.toBC.AllValidLifetimes Γ :=
@@ -3338,17 +3352,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             hinv.hiddenListsWf hloan (fun _ hY => hY.resLoan_inv.1) hdead.not_live
         obtain ⟨hlw', hnewLists⟩ := hinv.hiddenListsWf.2.write_kept_lists hloan houterWrite
           (Value.ListsKept.resLoan_left
-                  ((hwrite.listsKept_of_empty (by
-                    cases res_b with
-                    | false =>
-                        simpa only [Bool.false_eq_true, ↓reduceIte] using
-                          Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-                            (Or.inr (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))))))
-                    | true =>
-                        simpa only [↓reduceIte, Value.hiddenLists_activatedResBorrow] using
-                          Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-                            (Or.inr (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))))))
-                    )).activationCyclic_right _ _ _ _ _ _ _ _ _ _ _ _))
+                  (hkeptCut.activationCyclic_right _ _ _ _ _ _ _ _ _ _ _ _))
         suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true by
           exact
             { hiddenLive := hinv.hiddenLive
@@ -3380,6 +3384,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                 (Env.activateCyclic_cmlGhostsFrom hloan hinner hwrite hto houterWrite) }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hlCut
+          (hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+            (hloan.append (.resLoan rfl rfl (.base rfl rfl))) hkeptCut)
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, hcurrent, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow
@@ -3409,7 +3415,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         refine ⟨Ω', ReorgEnd.Checked.single hinv hstep,
           ?_, hnosb', hstrict, htarget⟩
         have hlocal := hinv.preserve_cyclicResBorrow_return_local hloan hdead hβ htoF hwF hlF
-          houterWrite
+          hkeptF houterWrite
         have hlLoan := hinv.allValid.read hloan
         have hβValid : BC.LftLiveOpt Γ β'_l := by
           rw [hβ]

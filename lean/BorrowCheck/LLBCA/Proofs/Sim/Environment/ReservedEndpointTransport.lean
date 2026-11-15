@@ -71,7 +71,8 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
         ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
-    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
+    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current))
+    (hfree : current.ListsFree Γ.toLftCtx) :
     Forgettable D Δ Γ ∅ true current := by
   have hvc : current.AllValidLifetimes Γv := (hval.read hr).2.2.2.1
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := horigin hr rfl
@@ -83,7 +84,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
   | base hlook hread =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
       obtain ⟨Α, hloan⟩ := (hbindings (b, _) hb).read hread hwf.declsWf
-      exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1 hvc
+      exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1 hvc hfree
         (htype (.refl rfl))
 
 theorem Env.ReservedEndpointTransport.crlCurrentForgettable
@@ -94,9 +95,10 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
-    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
+    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current))
+    (hfree : current.ListsFree Γ.toLftCtx) :
     Forgettable D Δ Γ ∅ true current :=
-  hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
+  hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr hfree
 
 theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)

@@ -266,6 +266,13 @@
 #let jxsubtype(dctx, delta, g, alpha, m, a, b) = $#dctx, #delta, #g, #alpha, #m scripts(tack.r)^exists #a <= #b$
 /// Extended forgettable judgement: 𝒟, Δ, Γ, α?, Α ⊢^∃_inside τ ≤ ⊥
 #let jxforget(dctx, delta, g, a, alpha, inside, ty) = $#dctx, #delta, #g, #a, #alpha scripts(tack.r)^exists_#inside #ty <= bot$
+/// LLBCα moded extended subtyping: 𝒟, Δ, Γ, Α, m ⊢^∃_μ τ ≤ τ'
+#let jxsubtypem(mu, dctx, delta, g, alpha, m, a, b) = $#dctx, #delta, #g, #alpha, #m scripts(tack.r)^exists_#mu #a <= #b$
+/// LLBCα moded extended forgettable judgement: 𝒟, Δ, Γ, α?, Α ⊢^(∃,μ)_inside τ ≤ ⊥
+#let jxforgetm(mu, dctx, delta, g, a, alpha, inside, ty) = $#dctx, #delta, #g, #a, #alpha scripts(tack.r)^(exists, #mu)_#inside #ty <= bot$
+/// LLBCα modes of extended subtyping
+#let mstrict = kw("strict")
+#let mpermissive = kw("permissive")
 /// Extended environment subtyping: 𝒟, Δ, Γ ⊢^∃ Ω ≤ Ω'
 #let jxsubenv(dctx, delta, g, omega, omega2) = $#dctx, #delta, #g scripts(tack.r)^exists #omega <= #omega2$
 /// Variance-indexed extended subtyping
@@ -274,7 +281,9 @@
 #let lxctx(g) = $#g.#kw("ctx")$
 #let lxquad(g, h, r, y) = $chevron.l #g, #h, #r, #y chevron.r$
 #let lxext(g) = $#kw("ext") (#g)$
-#let lxseal(g) = $#g^circle.stroked.small$
+#let lxseal(g) = $#box[#raw("seal")$(#g)$]$
+#let lxsealifdead(g, a, b) = $#box[#raw("seal_if_dead")$(#g, #a, #b)$]$
+#let lxsealifdeadm(mu, g, a, b) = $#box[#raw("seal_if_dead")$""_#mu (#g, #a, #b)$]$
 #let lxwith(g, f, v) = $#g [#kw(f) := #v]$
 #let lforbidden(g) = $#g.#kw("forbidden")$
 #let lxsplit(g, gs) = $#g = union.plus.big #gs$
@@ -839,7 +848,7 @@
 /// LLBCα seal flag of a lifetime context: Γ.sealed
 #let lsealed(g) = $#g.#kw("sealed")$
 /// LLBCα sealed lifetime context (below a shared loan)
-#let lseal(g) = $#g^circle.stroked.small$
+#let lseal(g) = $#box[#raw("seal")$(#g)$]$
 /// LLBCα hidden lifetimes of a lifetime context: Γ.hidden
 #let lhidden(g) = $#g.#kw("hidden")$
 /// LLBCα: the caller's context Γ taking over the hidden lifetimes of the callee's Γ'
@@ -938,8 +947,8 @@
 
 /// frozen_lifetimes(Γ, τ): every lifetime of τ outside layout annotations is frozen in Γ (not ∅)
 #let pfrozenlfts(g, x) = $#box[#raw("frozen_lifetimes")$(#g, #x)$]$
-/// frozen_local(Γ, v): v has no cyclic mutable loan, and every lifetime of v (except those of layout annotations, hidden shared loans, cyclic sets and folded hidden lists) is frozen in Γ or in the hidden list of a folded value of v whose fields contain it
-#let pfrozenlocal(g, x) = $#box[#raw("frozen_local")$(#g, #x)$]$
+/// frozen_in(Γ, v): v has no cyclic mutable loan, and every lifetime of v (except those of layout annotations, hidden shared loans, cyclic sets and pinned headers without hidden list) is frozen in Γ
+#let pfrozenin(g, x) = $#box[#raw("frozen_in")$(#g, #x)$]$
 
 #let efresh(o, l) = $#l in.not #o$
 
@@ -1133,7 +1142,7 @@
 #let pendabledyingenv(dctx, delta, gamma, omega) = $#box[#raw("endable_dying")] thin (#dctx, #delta, #gamma, #omega)$
 
 
-/// frozen_value(Γ, v): the BC view of v and the initial lifetimes of its visible loans and borrows are frozen, and v is frozen_local
+/// frozen_value(Γ, v): the BC view of v and the initial lifetimes of its visible loans and borrows are frozen, v has no hidden list, and v is frozen_in
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
 /// inits_frozen(Γ, X, v): the initial lifetimes of the visible loans and borrows of v are frozen
 #let pinitsfrozen(gamma, x, value) = $#box[#raw("inits_frozen")] thin (#gamma, #x, #value)$

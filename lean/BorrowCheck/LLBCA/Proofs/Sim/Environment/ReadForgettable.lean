@@ -8,22 +8,165 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 namespace BorrowCheck.LLBCA
 
+private theorem bcForgettable_inside_true {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
+    (h : BC.Forgettable D Δ Γ Α inside τ) : BC.Forgettable D Δ Γ Α true τ := by
+  cases inside with
+  | false => exact h.inside_true
+  | true => exact h
+
+/-- A value forgettable outside every indirection is forgettable inside one. -/
+theorem Forgettable.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ Α inside v) : Forgettable D Δ Γ Α true v := by
+  apply Forgettable.rec (t := h)
+    (motive_1 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun Γ Α _ v _ => Forgettable D Δ Γ Α true v)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr => intros; exact .fnPtr (by assumption)
+  case ifThenElse =>
+      intros; rename_i he _ ih
+      exact .ifThenElse he ih
+  case refl => intros; trivial
+  case ghost => intros; trivial
+  case transRule => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case virtualMutLoanDeadLeft => intros; trivial
+  case fakeMutLoanDeadLeft => intros; trivial
+  case shrLoan => intros; trivial
+  case shrLoanDeadLeft => intros; trivial
+  case box => intros; trivial
+  case tuple => intros; trivial
+  case bot => intros; trivial
+  case botBotEmpty => intros; trivial
+  case botBotValue => intros; trivial
+  case virtualMutLoanRight => intros; trivial
+  case fakeMutLoanRight => intros; trivial
+  case shrLoanRight => intros; trivial
+  case adt => intros; trivial
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case activatedResLoanLeft => intros; trivial
+  case activatedResBorrowLeft => intros; trivial
+  case activatedResLoanRight => intros; trivial
+  case activatedResBorrowRight => intros; trivial
+  case lit =>
+    intros
+    rename_i hv
+    exact .lit hv
+  case var =>
+    intros
+    rename_i hv hconstraint
+    exact .var hv hconstraint
+  case tuple =>
+    intros
+    rename_i hv _ ih
+    exact .tuple hv ih
+  case mutBorrow =>
+    intros
+    rename_i hv hnl hV hHl hloc hgv hpre hsub hc _
+    exact .mutBorrow hv hnl hV hHl hloc hgv hpre hsub hc
+  case deadMutBorrow =>
+    intros
+    rename_i hv
+    exact .deadMutBorrow hv
+  case mutLoan =>
+    intros
+    rename_i hv hbc
+    exact .mutLoan hv (bcForgettable_inside_true hbc)
+  case cyclicMutLoan =>
+    intros
+    rename_i hv hbc
+    exact .cyclicMutLoan hv (bcForgettable_inside_true hbc)
+  case cyclicMutBorrow =>
+    intros
+    rename_i hv
+    exact .cyclicMutBorrow hv
+  case virtualMutLoan =>
+    intros
+    rename_i hv hbc _ ih
+    exact .virtualMutLoan hv (bcForgettable_inside_true hbc) ih
+  case fakeMutLoan =>
+    intros
+    rename_i hv _ _ ih
+    exact .fakeMutLoan hv (Or.inl rfl) ih
+  case shrLoan =>
+    intros
+    rename_i hv _ _ ih
+    exact .shrLoan hv (fun _ => Or.inl rfl) ih
+  case shrBorrow =>
+    intros
+    rename_i hv
+    exact .shrBorrow hv
+  case deadShrBorrow =>
+    intros
+    rename_i hv
+    exact .deadShrBorrow hv
+  case resLoan =>
+    intros
+    rename_i hv hnl hV hHl hloc hgv hpre ht hc hbc _
+    exact .resLoan hv hnl hV hHl hloc hgv hpre ht hc (bcForgettable_inside_true hbc)
+  case resBorrow =>
+    intros
+    rename_i hv hf
+    exact .resBorrow hv (bcForgettable_inside_true hf)
+  case activatedResLoan =>
+    intros
+    rename_i hv hf _ ih
+    exact .activatedResLoan hv (bcForgettable_inside_true hf) ih
+  case activatedResBorrow =>
+    intros
+    rename_i hv hf _ ih
+    exact .activatedResBorrow hv (bcForgettable_inside_true hf) ih
+  case cyclicResLoan =>
+    intros
+    rename_i hv hf
+    exact .cyclicResLoan hv (bcForgettable_inside_true hf)
+  case cyclicResBorrow =>
+    intros
+    rename_i hv hf
+    exact .cyclicResBorrow hv (bcForgettable_inside_true hf)
+  case box =>
+    intros
+    rename_i hv hi _
+    exact .box hv hi
+  case adt =>
+    intros
+    rename_i hv hd hshape hlenτ hm hlenvs hclause _ ih
+    exact .adt hv hd hshape hlenτ hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, bcForgettable_inside_true hforget⟩)
+      ih
+  case bot =>
+    intros
+    rename_i hv
+    exact .bot hv
+
 theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α_w : BC.LftSet} {inside allowDead : Bool} {v : Value}
-    (hD : D.WellFormed) (h : Forgettable D Δ Γ Α inside v)
-    (hw : v.WellFormed D Δ Γ Α_w allowDead) {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv) :
-    Forgettable D Δ Γ ∅ true v := by
-  have hb : BC.Forgettable D Δ.toBC Γ Α true v.toBC := by
-    cases inside with
-    | false => exact (h.toBC hw).inside_true
-    | true => exact h.toBC hw
-  have hb' : BC.Forgettable D Δ.toBC Γ Α_w true v.toBC := hb.change_alpha_inside
-  exact (Forgettable.of_toBC hD hw hval rfl hb').change_alpha_inside
+    {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ Γ Α inside v) : Forgettable D Δ Γ ∅ true v :=
+  h.inside_true.change_alpha_inside
 
 theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     {π : Path} {source target : Value} {P : PathElems}
     (henv : EnvRead Ω π source)
     (hf : Forgettable D Δ Γ ∅ true source)
@@ -50,7 +193,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | var hv hc =>
           cases hv
           exact ih (henv.append (.var rfl rfl (.base rfl rfl)))
-            ((hforget hc).inside_empty hwf.declsWf hw (hval.read henv :)) fun h => hP (List.mem_cons_of_mem _ h)
+            (hforget hc).inside_empty fun h => hP (List.mem_cons_of_mem _ h)
       | lit hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | box hv | adt hv | bot hv | resLoan hv | resBorrow hv
@@ -103,7 +246,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
       exact ih (henv.append (.bot rfl rfl (.base rfl rfl)))
-        (hlocal.1.inside_empty hwf.declsWf hlocal.2.2.1 (hval.read henv :)) fun h => hP (List.mem_cons_of_mem _ h)
+        hlocal.1.inside_empty fun h => hP (List.mem_cons_of_mem _ h)
   | shrLoan hv hp hi ih =>
       subst_vars
       cases hf with
@@ -176,7 +319,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.WellFormed.crb_base_forgettable_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad)
     (hclosed : Ω.ClosedCycles)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
     {τ_f_0 τ_f τ_p : BC.Value} {τ_s : List BC.Value}
@@ -186,7 +329,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
   have hchild := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
   obtain ⟨P, he, hi⟩ := hchild.read_of_prefix hb hpre
-  have hforget := hwf.read_forgettable hval hchild (hwf.crlCurrentForgettable hl) hi
+  have hforget := hwf.read_forgettable hchild (hwf.crlCurrentForgettable hl) hi
     fun hc => hnc (he ▸ List.mem_append_right _ hc)
   obtain ⟨Α, hw⟩ := hwf.wellFormed_read hb
   cases hforget with

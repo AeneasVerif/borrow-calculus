@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 public import BorrowCheck.BC.Proofs.EndRename
-public import BorrowCheck.BC.Proofs.ExtSubtypingLayoutEx
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.LayoutEx
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
 /-! # Evaluation along a layout equivalence
@@ -233,7 +233,7 @@ theorem DirectReorg.layoutEquivalent
   | subtype hΓ hs hv =>
       exact ⟨Ω', .subtype hΓ (hr.subtype_leftV hD hwa hw hs) hv,
         .refl Ω'⟩
-  | subtypeExists hΑ hΑfrozen hcons hΒ hC hΓ₁ hsub hall hΓ hΓ' =>
+  | subtypeExists hΑ hΑfrozen hend hcons hΒ hC hΓ₁ hsub hall hΓ hΓ' =>
       have key := fun ht => BC.ExtEnvSubtype.layoutLeft (Δ := Δ) hD ht hr hsub hwa hw
       obtain ⟨ds, hds, hle⟩ := key (by
         subst hΓ₁
@@ -245,7 +245,8 @@ theorem DirectReorg.layoutEquivalent
           · exact Finset.mem_union_right _ hx
         · exact Finset.eq_empty_iff_forall_notMem.mp hΒ x
             (Finset.mem_inter.mpr ⟨hB, LftCtx.live_sub_lifetimes _ _ (hΑ hA)⟩))
-      refine ⟨⟨ds⟩, .subtypeExists hΑ hΑfrozen hcons hΒ hC hΓ₁ hds hall ?_ hΓ', hle⟩
+      refine ⟨⟨ds⟩, .subtypeExists hΑ hΑfrozen (fun hne => hr.symm.endable hD hw hwa (hend hne))
+        hcons hΒ hC hΓ₁ hds hall ?_ hΓ', hle⟩
       intro p hp
       obtain ⟨q, hq, hpq⟩ : ∃ q ∈ Ω'.bindings, Value.LayoutEquivalent D p.2 q.2 := by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp

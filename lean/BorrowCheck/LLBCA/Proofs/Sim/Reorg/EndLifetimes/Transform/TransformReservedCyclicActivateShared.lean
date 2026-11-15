@@ -181,7 +181,8 @@ theorem Env.activateCyclic_wellFormed
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
     (hforget : Forgettable D Δ Γ ∅ true current)
     (hnosb : Ω.NoHardShrBorrow Γ)
-    {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by
+    {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv) (hfreeCut : cut.ListsFree Γ.toLftCtx) :
+    Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan hwf.declsWf
   have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
@@ -209,7 +210,8 @@ theorem Env.activateCyclic_wellFormed
           · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
-  have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
+  have hforgetCut :=
+    transportForgettableBackward_of_listsFree hD hwCut hlCut hfreeCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)

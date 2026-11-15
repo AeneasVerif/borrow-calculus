@@ -7,7 +7,7 @@
 module
 
 public import BorrowCheck.LLBCA.Hidden
-public import BorrowCheck.BC.Proofs.ExtSubtypingCut
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Cut
 public import BorrowCheck.BC.Proofs.Subtyping
 
 @[expose] public section

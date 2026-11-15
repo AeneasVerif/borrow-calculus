@@ -412,7 +412,7 @@ theorem EnvRead.prepare_initial_access
     exact ⟨π_l, vis, β, v_l, hloan, hle, hv'⟩
   obtain ⟨Ω₁, hwrite⟩ := hr.write_exists
     (new := .shrBorrow ℓ α₀ expanded α σ)
-  have href := hwrite.initialRefine hinv hr hb hl (hf Γ.hiddenFrozen) hlink
+  have href := hwrite.initialRefine hinv hr hb hl hf hlink
   have hprep : InitialPreparation D Δ Γ Ω Ω₁ :=
     ⟨href, hwrite.initialViews_at hr hb, hwrite.curFrame_bindings_length⟩
   have hr₁ : EnvRead Ω₁ π_b (.shrBorrow ℓ α₀ expanded α σ) := by
@@ -1316,7 +1316,7 @@ private theorem shared_access_preparation_fuel_supported
                           (new := .shrBorrow id initialLife ζ currentLife current₁)
                         have hζbelow := hζ.sharedSubtypeRec (Γ := Γ) hwf₁.declsWf hwiF
                         have href₂ := hw₂.initialRefine hinv₁ hrborrow₁
-                          hζbelow hlζ (hfζ Γ.hiddenFrozen) hlink
+                          hζbelow hlζ hfζ hlink
                         have hprep₂ : Call.SupportedInitialPreparation D Δ Γ Ω₁ Ω₂ :=
                           ⟨⟨href₂, hw₂.initialViews_at hrborrow₁ hζbelow,
                             hw₂.curFrame_bindings_length⟩,

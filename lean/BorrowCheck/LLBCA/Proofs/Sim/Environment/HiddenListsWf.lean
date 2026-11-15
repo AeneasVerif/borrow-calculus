@@ -81,6 +81,67 @@ theorem Env.ListsIn.read {H : Finset Lifetime} {Ω : Env} (h : Env.ListsIn H Ω)
   · obtain ⟨S, T, n, c, a, t, u, ηs, p, hS, hm⟩ := Value.mem_hiddenLists.mp hη
     exact (h _ _ _ _ _ _ _ _ _ (hr.append hS)).1 (List.mem_toFinset.mpr hm)
 
+private theorem Env.mem_hiddenLists' {Ω : Env} {η : Lifetime} :
+    η ∈ Ω.hiddenLists ↔ ∃ p ∈ Ω.bindings, η ∈ p.2.hiddenLists := by
+  unfold Env.hiddenLists
+  induction Ω.bindings with
+  | nil => simp
+  | cons p ps ih => simp [List.foldr_cons, ih]
+
+/-- The hidden lists of the environment are in `H`. -/
+theorem Env.ListsIn.envHiddenLists_subset {H : Finset Lifetime} {Ω : Env} (h : Env.ListsIn H Ω) :
+    Ω.hiddenLists ⊆ H := by
+  intro η hη
+  obtain ⟨p, hp, hηp⟩ := Env.mem_hiddenLists'.mp hη
+  obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hp
+  refine (h.read (π := ⟨i, []⟩) (.base ?_ (.base rfl rfl))).2 hηp
+  simp [Env.lookup, List.getElem?_eq_getElem hi, hget]
+
+/-- (A1) for a value whose hidden lists are hidden. -/
+theorem Env.HiddenListsWf.listsFree_of_subset {Γ : LftCtx} {Ω : Env} (h : Env.HiddenListsWf Γ Ω)
+    {v : Value} (hs : v.hiddenLists ⊆ Γ.hidden) : v.ListsFree Γ.toLftCtx :=
+  Value.ListsFree.of_subset_hidden h.1.2.2 hs
+
+/-- (A1) for a value read in the environment: no constraint of `Γ` has an endpoint in its
+    hidden lists (`hidden_wf` 1 and 2). -/
+theorem Env.HiddenListsWf.listsFree {Γ : LftCtx} {Ω : Env} (h : Env.HiddenListsWf Γ Ω)
+    {π : Path} {v : Value} (hr : EnvRead Ω π v) : v.ListsFree Γ.toLftCtx :=
+  Value.ListsFree.of_subset_hidden h.1.2.2 (h.2.read hr).2
+
+/-- (A1) for the value of a binding. -/
+theorem Env.HiddenListsWf.listsFree_of_mem {Γ : LftCtx} {Ω : Env} (h : Env.HiddenListsWf Γ Ω)
+    {p : Binder × Value} (hp : p ∈ Ω.bindings) : p.2.ListsFree Γ.toLftCtx :=
+  h.listsFree_of_subset fun _ hη => h.2.envHiddenLists_subset (Env.mem_hiddenLists'.mpr ⟨p, hp, hη⟩)
+
+open Classical in
+/-- List freedom survives `kill(Γ, Α)`, whose constraints are among those of `Γ`. -/
+theorem Value.ListsFree.killSet {Γ : LftCtx} {v : Value} (h : v.ListsFree Γ.toLftCtx)
+    (Alpha : Finset Lifetime) : v.ListsFree (Γ.killSet Alpha).toLftCtx :=
+  h.of_constraints_subset fun _ hc => (Finset.mem_filter.mp hc).1
+
+open Classical in
+/-- `hidden_wf` 1 in `kill(Γ, Α)`: its constraints and hidden lifetimes are among those of `Γ`. -/
+theorem Env.HiddenListsWf.constraints_killSet {Γ : LftCtx} {Ω : Env} (h : Env.HiddenListsWf Γ Ω)
+    (Alpha : Finset Lifetime) :
+    ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ (Γ.killSet Alpha).constraints →
+      α ∉ (Γ.killSet Alpha).hidden ∧ β ∉ (Γ.killSet Alpha).hidden := by
+  intro α β hc
+  have h' := h.1.2.2 α β (Finset.mem_filter.mp hc).1
+  exact ⟨fun hm => h'.1 (Finset.mem_inter.mp hm).1, fun hm => h'.2 (Finset.mem_inter.mp hm).1⟩
+
+/-- (A1) for a value read in the environment, in `kill(Γ, Α)`. -/
+theorem Env.HiddenListsWf.listsFree_killSet {Γ : LftCtx} {Ω : Env} (h : Env.HiddenListsWf Γ Ω)
+    (Alpha : Finset Lifetime) {π : Path} {v : Value} (hr : EnvRead Ω π v) :
+    v.ListsFree (Γ.killSet Alpha).toLftCtx :=
+  (h.listsFree hr).killSet Alpha
+
+/-- (A1) in `kill(Γ, Α)` for a value whose lists are kept from a value read in the
+    environment (e.g. along a sealed subtyping sequence, `subtypedValSequence.listsKept`). -/
+theorem Env.HiddenListsWf.listsFree_killSet_of_kept {Γ : LftCtx} {Ω : Env}
+    (h : Env.HiddenListsWf Γ Ω) (Alpha : Finset Lifetime) {π : Path} {v w : Value}
+    (hr : EnvRead Ω π v) (hk : Value.ListsKept v w) : w.ListsFree (Γ.killSet Alpha).toLftCtx :=
+  (h.listsFree_of_subset ((hk (h.2.read hr).1).2.trans (h.2.read hr).2)).killSet Alpha
+
 /-- The lists transfer to an environment whose ADT reads are ADT reads of `Ω` at the same
     path with the same hidden list. -/
 theorem Env.ListsIn.of_reads {H : Finset Lifetime} {Ω Ω' : Env} (h : Env.ListsIn H Ω)
@@ -253,6 +314,30 @@ theorem Env.ListsIn.hide {H Α : Finset Lifetime} {Ω Ω' : Env} (h : Env.ListsI
     · rcases Finset.mem_union.mp (hsub₂ hz') with hzw | hzA'
       · exact hΑH z (hA i hzA) (hsrc j w hl₂ hzw)
       · exact hAdisj i j hij z hzA hzA'
+
+/-- `v'` lists no lifetime of a mutable borrow or reserved loan in its content whenever
+    `v` has well-formed and unconstrained lists and does not. Proof-only. -/
+def Value.SelfKept (Γ : BC.LftCtx) (v v' : Value) : Prop :=
+  v.ListsWf → v.ListsUnconstrained Γ → v.NoSelfList → v'.NoSelfList
+
+theorem Value.SelfKept.refl {Γ : BC.LftCtx} {v : Value} : Value.SelfKept Γ v v :=
+  fun _ _ h => h
+
+/-- `Env.NoSelfList` along a binding-wise transformation keeping it on every binding, from
+    `hidden_wf`. -/
+theorem Env.HiddenWf.noSelfList_of_selfKept {Γ : LftCtx} {Ω Ω' : Env}
+    (hhid : Env.HiddenWf Γ Ω) (hns : Ω.NoSelfList)
+    (hk : List.Forall₂ (fun s t : Binder × Value => Value.SelfKept Γ.toLftCtx s.2 t.2)
+      Ω.bindings Ω'.bindings) :
+    Ω'.NoSelfList := by
+  refine Env.NoSelfList.of_roots fun i v' hl' => ?_
+  obtain ⟨⟨b', w'⟩, hget, hw'⟩ := Option.map_eq_some_iff.mp hl'
+  simp only at hw'
+  subst hw'
+  obtain ⟨⟨b, w⟩, hget₀, hkw⟩ := forall₂_getElem?_right hk i _ hget
+  have hl : Ω.lookup i = some w := by simp only [Env.lookup, hget₀, Option.map_some]
+  have hr : EnvRead Ω ⟨i, []⟩ w := .base hl (.base rfl rfl)
+  exact hkw (Env.ListsIn.read hhid.2.1 hr).1 (hhid.listsUnconstrained hr) (hns.root hl)
 
 /-- `hidden_wf(Γ, Ω')` from `hidden_wf(Γ, Ω)` along a binding-wise transformation in the
     same context that keeps or drops the lists of every binding, when the named BC views

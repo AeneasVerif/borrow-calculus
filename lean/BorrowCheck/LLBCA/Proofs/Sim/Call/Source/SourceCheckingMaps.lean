@@ -328,12 +328,12 @@ theorem layoutOrPending_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
 theorem SourceResult.recheck
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
-    {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId}
+    {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId} {Kt : Set Lifetime}
     {Out : Set BC.Outcome} {out : Outcome}
     (himport : sourceCallerSymbols f_d σ saved ⊆ imported)
     (hρ' : PreparedCheckingMap (imported.image ν₀) S' ρ')
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E Out out) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S' E Out out := by
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S Kt E Out out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S' Kt E Out out := by
   obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
   unfold SourceResult
   simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
@@ -401,14 +401,14 @@ theorem SourceResult.recheck
 theorem SourceResult.of_checkingFamily
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env) {E : Env}
-    {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
+    {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId} {Kt : Set Lifetime}
     {Out C : Set BC.Outcome} {out : Outcome}
     (hD : D.WellFormed) (hσc : ∀ x, (σ.ty x).ClosedIn [])
     (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
     (hC : ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id
       (fun Ω => Ω.substSymbols ρ₀) Out o)
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E C out) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ ∅ E Out out := by
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S Kt E C out) :
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ ∅ Kt E Out out := by
   obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
   have hcomp : PreparedCheckingMap (imported.image ν₀) ∅ (ρ ∘ ρ₀) := by
     refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
@@ -461,12 +461,12 @@ theorem SourceResult.of_checkingFamily
 theorem SourceResult.sequence_exit
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {E : Env}
-    {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId}
+    {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId} {Kt : Set Lifetime}
     {Out : Set BC.Outcome} {cont : BC.Outcome → Set BC.Outcome} {out : Outcome}
-    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E Out out)
+    (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S Kt E Out out)
     (hn : ¬ out.isUnit)
     (hc : ∀ o ∈ Out, (∀ Ξ Ω, o ≠ .state .unit Ξ Ω) → cont o = {o}) :
-    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S E
+    SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported K S Kt E
       {q | ∃ p ∈ Out, q ∈ cont p} out := by
   obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)

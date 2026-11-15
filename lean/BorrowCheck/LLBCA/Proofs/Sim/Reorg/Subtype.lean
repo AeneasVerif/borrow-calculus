@@ -1102,7 +1102,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                 BorrowCheck.LLBCA.BC.Subtype.retargetValueSeal
                   hsub rfl hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
-                  hal_target hD
+                  hal_target hD (hinv.core.hiddenWf.listsFree hread) hinv.core.hiddenWf.1.2.2
               have hsub_out := hsub_seal.unseal
               have hkept_out : Value.ListsKept v out := hsub_seal.listsKept rfl
               have hsub_base : Subtype D Δ Γ ∅ Ω.loanSet v out :=

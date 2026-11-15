@@ -261,7 +261,7 @@ theorem KillStep.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {β γ : Option Lifetime} {v u w : Value} {P : PathElems} {ℓ : LoanId} {τ_p : BC.Value}
     {H V : Finset Lifetime}
     (hread : Read v P u) (hwrite : Write v P (.shrLoan false ℓ γ u) w)
-    (hU : v.ListsUnconstrained Γ.toLftCtx) (hnl : Value.NotInHiddenLists β v)
+    (hU : v.ListsUnconstrained Γ.toLftCtx) (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v)
     (hk : KillStep D Δ Γ β v τ_p H V) :
     ∃ V' H', H' \ V' = H \ V ∧ KillStep D Δ Γ β w τ_p H' V' := by
   obtain ⟨V', H', hdisj, hHV, hk'⟩ :=
@@ -354,10 +354,9 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
               obtain ⟨V', H', hHV, hk'⟩ := KillStep.hiddenWrap hinner.read hw hUc hnl
                 (KillStep.intro hV hHl hloc hgv hpre hsub)
               refine Forgettable.mutBorrow_of_killStep ?_ hk' ?_
-              · rw [Value.NotInHiddenLists, hlists]
-                exact hnl
+              · exact Value.NotInHiddenLists.transport hnl hHV hlists
               · rw [hHV]
-                exact ih hw (hUc.extendLeSet hnl _) hin
+                exact ih hw (hUc.extendLeSet hnl) hin
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   | fakeMutLoan hinner ih =>
@@ -401,10 +400,9 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
               obtain ⟨V', H', hHV, hk'⟩ := KillStep.hiddenWrap hinner.read hw hUc hnl
                 (KillStep.intro hV hHl hloc hgv hpre hsub)
               refine Forgettable.resLoan_of_killStep ?_ hk' ?_ hbc
-              · rw [Value.NotInHiddenLists, hlists]
-                exact hnl
+              · exact Value.NotInHiddenLists.transport hnl hHV hlists
               · rw [hHV]
-                exact ih hw (hUc.extendLeSet hnl _) hin
+                exact ih hw (hUc.extendLeSet hnl) hin
           | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   | virtualMutLoan hinner ih =>
@@ -548,7 +546,10 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · change BC.Subtype _ _ _ _ _ _
             rw [hiddenWrap_toBC hinner hw]
             exact hty
-          · exact hfz.write hinner.read hw (fun h => ⟨Or.inl rfl, h⟩)
+          · exact Value.FrozenValue.write_node hfz hinner.read hw
+              (fun h => by simpa only [Value.toBC] using h)
+              (fun h => ⟨Or.inl rfl, h⟩) (fun h => .shrLoan rfl h)
+              Value.hiddenLists_shrLoan.subset
       | _ => simp only [reduceCtorEq] at *
   | ifThenElse hinner ih =>
       cases hwrite with

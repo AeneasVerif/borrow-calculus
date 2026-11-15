@@ -173,6 +173,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     omega
   have hlocal := hinv.preserve_cyclicResBorrow_local
     hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard hlout
+    (hsequence.listsKept rfl)
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
@@ -454,10 +455,10 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       v_f.Endable D Δ (Γ.killSet Alpha) := by
     intro hold
     simp only [Value.Endable] at hold
-    exact Value.Endable.of_toBC hto_r
+    exact Value.Endable.of_toBC hinv.wellFormed.declsWf hto_r
       (fun γ hmem => by
         change γ ∈ (Γ.killSet Alpha).frozen at hmem
-        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group Finset.inter_subset_left hinv.hiddenKillLive hold
+        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
   /- Lifetime validity. -/
   have hdeadValid :
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=

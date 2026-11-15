@@ -166,6 +166,55 @@ theorem Value.ListsFree.read {Γ : BC.LftCtx} {v w : Value} {P : PathElems}
   fun c hc => ⟨fun hs => (h c hc).1 (hr.hiddenLists_subset hs),
     fun hl => (h c hc).2 (hr.hiddenLists_subset hl)⟩
 
+theorem Value.ListsFree.of_subset {Γ : BC.LftCtx} {v w : Value} (h : v.ListsFree Γ)
+    (hs : w.hiddenLists ⊆ v.hiddenLists) : w.ListsFree Γ :=
+  fun c hc => ⟨fun h' => (h c hc).1 (hs h'), fun h' => (h c hc).2 (hs h')⟩
+
+/-- List freedom only depends on the constraints of the context. -/
+theorem Value.ListsFree.of_constraints_subset {Γ Γ' : BC.LftCtx} {v : Value}
+    (h : v.ListsFree Γ) (hc : Γ'.constraints ⊆ Γ.constraints) : v.ListsFree Γ' :=
+  fun c hc' => h c (hc hc')
+
+/-- A value whose hidden lists hold hidden lifetimes is list-free in a context whose
+    constraints avoid the hidden lifetimes (`hidden_wf` 1). -/
+theorem Value.ListsFree.of_subset_hidden {Γ : LftCtx} {v : Value}
+    (hc : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden)
+    (hs : v.hiddenLists ⊆ Γ.hidden) : v.ListsFree Γ.toLftCtx :=
+  fun c hcm => ⟨fun h => (hc c.shorter c.longer hcm).1 (hs h),
+    fun h => (hc c.shorter c.longer hcm).2 (hs h)⟩
+
+/-- List freedom of a value whose hidden lists come from two list-free values. -/
+theorem Value.ListsFree.of_subset_union {Γ : BC.LftCtx} {u v w : Value} (hu : u.ListsFree Γ)
+    (hv : v.ListsFree Γ) (hs : w.hiddenLists ⊆ u.hiddenLists ∪ v.hiddenLists) :
+    w.ListsFree Γ := by
+  intro c hcm
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · rcases Finset.mem_union.mp (hs h) with h' | h'
+    · exact (hu c hcm).1 h'
+    · exact (hv c hcm).1 h'
+  · rcases Finset.mem_union.mp (hs h) with h' | h'
+    · exact (hu c hcm).2 h'
+    · exact (hv c hcm).2 h'
+
+/-- List freedom of a value whose hidden lists come from a list-free value or from the hidden
+    lifetimes, in a context whose constraints avoid the hidden lifetimes. -/
+theorem Value.ListsFree.of_subset_union_hidden {Γ : LftCtx} {v w : Value}
+    (hv : v.ListsFree Γ.toLftCtx)
+    (hc : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden)
+    (hs : w.hiddenLists ⊆ v.hiddenLists ∪ Γ.hidden) : w.ListsFree Γ.toLftCtx := by
+  intro c hcm
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · rcases Finset.mem_union.mp (hs h) with h' | h'
+    · exact (hv c hcm).1 h'
+    · exact (hc c.shorter c.longer hcm).1 h'
+  · rcases Finset.mem_union.mp (hs h) with h' | h'
+    · exact (hv c hcm).2 h'
+    · exact (hc c.shorter c.longer hcm).2 h'
+
+theorem Value.ListsFree.of_hiddenLists_empty {Γ : BC.LftCtx} {v : Value}
+    (h : v.hiddenLists = ∅) : v.ListsFree Γ :=
+  fun _ _ => ⟨fun hm => by simp [h] at hm, fun hm => by simp [h] at hm⟩
+
 /-- `Γ ∖ L` drops nothing when no constraint has an endpoint in `L`. -/
 theorem LftCtx.toLftCtx_dropConstraints_of_free {Γ : LftCtx} {L : Finset Lifetime}
     (h : ∀ c ∈ Γ.constraints, c.shorter ∉ L ∧ c.longer ∉ L) :
@@ -205,7 +254,7 @@ def KillStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (β : Option Lifetim
     ∃ κ_c τ_c, GhostView D v_c κ_c ∧
       BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) ∅
         κ_c τ_c ∧
-      BC.ExtSubtype D Δ.toBC
+      ExtSubtype .permissive D Δ.toBC
         (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) H ∅ ∅)
         ∅ .regular τ_c τ_p
 
@@ -216,17 +265,51 @@ theorem KillStep.intro {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Opti
     (hHl : H ⊆ v_c.hiddenLists ∪ V) (hloc : Value.LocalVis H v_c) (hgv : GhostView D v_c κ_c)
     (hpre : BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) ∅
       κ_c τ_c)
-    (hsub : BC.ExtSubtype D Δ.toBC
+    (hsub : ExtSubtype .permissive D Δ.toBC
       (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) H ∅ ∅)
       ∅ .regular τ_c τ_p) :
     KillStep D Δ Γ β v_c τ_p H V :=
   ⟨hV, hHl, hloc, κ_c, τ_c, hgv, hpre, hsub⟩
 
+/-- The killed lifetime of a kill-step whose side condition holds is not in the hide set:
+    a member of `H` equal to `β^?` lies outside `V`, so `H ∖ V ≠ ∅`. -/
+theorem KillStep.ne_of_mem_H {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Option Lifetime}
+    {v_c : Value} {τ_p : BC.Value} {H V : Finset Lifetime}
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V) :
+    ∀ x ∈ H, β ≠ some x := by
+  rintro x hx rfl
+  obtain ⟨hV, hHl, -⟩ := hk
+  have hxV : x ∉ V := fun h => by
+    have hm : x ∈ V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
+        optionalLifetimeSet (some x)) :=
+      Finset.mem_inter.mpr ⟨h, Finset.mem_union_right _ (by simp [optionalLifetimeSet])⟩
+    rw [hV] at hm
+    exact Finset.notMem_empty x hm
+  have hne : H \ V ≠ ∅ := Finset.nonempty_iff_ne_empty.mp ⟨x, Finset.mem_sdiff.mpr ⟨hx, hxV⟩⟩
+  rcases Finset.mem_union.mp (hHl hx) with hl | hv
+  · exact hnl hne x rfl hl
+  · exact hxV hv
+
+/-- With `H ∖ V = ∅`, the side condition of the kill-step holds vacuously. -/
+theorem KillStep.notInHiddenLists_of_sdiff_empty {β : Option Lifetime} {v_c : Value}
+    {H V : Finset Lifetime} (h : H \ V = ∅) : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c :=
+  fun hne => absurd h hne
+
+/-- The side condition of a kill-step moved to a content with the same hidden lists and to a
+    kill-step with the same `H ∖ V`. -/
+theorem Value.NotInHiddenLists.transport {β : Option Lifetime} {v w : Value}
+    {H V H' V' : Finset Lifetime} (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v)
+    (hHV : H' \ V' = H \ V) (hl : w.hiddenLists = v.hiddenLists) :
+    H' \ V' ≠ ∅ → Value.NotInHiddenLists β w := by
+  intro hne
+  rw [Value.NotInHiddenLists, hl]
+  exact hnl (hHV ▸ hne)
+
 /-- Forgettable-MutableBorrow from its kill-step. -/
 theorem Forgettable.mutBorrow_of_killStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
     {τ_p_0 τ_p : BC.Value} {v_c : Value} {H V : Finset Lifetime}
-    (hnl : Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V)
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V)
     (hf : Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β (H \ V)))
       (BC.LftSet.filterLe Γ β Α) true v_c) :
     Forgettable D Δ Γ Α inside (.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c) := by
@@ -238,7 +321,7 @@ theorem Forgettable.resLoan_of_killStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     {Α : BC.LftSet} {inside res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
     {H V : Finset Lifetime}
-    (hnl : Value.NotInHiddenLists α v_c) (hk : KillStep D Δ Γ α v_c τ_p H V)
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists α v_c) (hk : KillStep D Δ Γ α v_c τ_p H V)
     (hf : Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α (H \ V)))
       (BC.LftSet.filterLe Γ α Α) true v_c)
     (hbc : BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan β (latestFuture τ_f τs))) :
@@ -284,6 +367,18 @@ theorem KillStep.of_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Op
 theorem Value.LocalVis.empty (v : Value) : Value.LocalVis ∅ v := by
   intro η hη
   simp at hη
+
+/-- Outside sealed positions, the type branch of an if-then-else value may become any
+    compatible, valid and well-formed type (Subtype-IfThenElse then Subtype-Ghost); in
+    particular a type obtained by BC's ExtSubtype-IfThenElse, folds and unfolds included. -/
+theorem Subtype.ifThenElse_ghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {s : SymbolId} {b : Bool} {v v' : Value}
+    {τ_i_0 τ τ' : BC.Value} (hsealed : Γ.sealed = false) (hv : Subtype D Δ Γ Α Λ v v')
+    (hc : BC.Compat D τ τ') (hval : τ'.AllValidLifetimes Γ)
+    (hwf : τ'.WellFormed D Δ.toBC) :
+    Subtype D Δ Γ Α Λ (.ifThenElse s b v τ_i_0 τ) (.ifThenElse s b v' τ' τ') :=
+  .transRule (.ifThenElse rfl rfl hv (.refl rfl))
+    (.ghost hsealed (.ifThenElse rfl rfl hc hval hwf))
 
 end BorrowCheck.LLBCA
 

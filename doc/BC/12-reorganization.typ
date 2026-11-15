@@ -380,6 +380,7 @@ to every type in the environment.
     $ #nrule(
       name: [Reorg-Subtype-Exists],
       $Alpha subset.eq Gamma.#kw("live") quad Alpha inter Gamma.#kw("frozen") = emptyset$,
+      $Alpha != emptyset arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
       $forall (alpha <= beta) in Gamma.#kw("constraints"), thin
         alpha != beta arrow.r.double alpha in.not Alpha and beta in.not Alpha$,
       $Beta inter #plfts($Gamma$) = emptyset
@@ -430,6 +431,9 @@ to every type in the environment.
   ),
   caption: [Reorganization rules],
 )
+
+When Reorg-Subtype-Exists hides lifetimes, it checks that the frame is endable, since another
+frame may reveal and end the hidden lifetimes.
 
 #info[
 We use symbolic values (and the rules Reorg-FreshSymbolic and

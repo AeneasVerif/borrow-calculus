@@ -47,9 +47,15 @@ def ExtLftCtx.ext (Γ₀ : LftCtx) : ExtLftCtx := ⟨Γ₀, ∅, ∅, ∅⟩
 @[typst "lforbidden" [true] false]
 def ExtLftCtx.forbidden (Γ : ExtLftCtx) : Finset Lifetime := Γ.exists ∪ Γ.consumed
 
-/-- The sealed context `Γ° ::= ⟨Γ.ctx, ∅, ∅, Γ.forbidden⟩`. -/
+/-- The sealed context `seal(Γ) ::= ⟨Γ.ctx, ∅, ∅, Γ.forbidden⟩`. -/
 @[typst "lxseal" [true] false]
 def ExtLftCtx.seal (Γ : ExtLftCtx) : ExtLftCtx := ⟨Γ.ctx, ∅, ∅, Γ.forbidden⟩
+
+/-- `seal_if_dead(Γ, α^?, β^?) ::= if α^? = ∅ ∨ β^? = ∅ then seal(Γ) else Γ`: the context
+    of the current type of a mutable borrow. -/
+@[typst "lxsealifdead" [true, true, true] false]
+def ExtLftCtx.sealIfDead (Γ : ExtLftCtx) (α β : Option Lifetime) : ExtLftCtx :=
+  if α = none ∨ β = none then Γ.seal else Γ
 
 /-- `Γ[hide := X] ::= ⟨Γ.ctx, X, Γ.reveal, Γ.consumed⟩`. -/
 @[typst "lxwithhide" [true, true] false]
@@ -183,7 +189,7 @@ inductive ExtSubtype :
       LftGe Γ.ctx α β →
       Γ.NotForbidden α ∧ Γ.NotForbidden β →
       ExtSubtype D Δ Γ.seal ∅ m τ'_p τ_p →
-      ExtSubtype D Δ Γ (LftSet.filterLe Γ.ctx α Α) m τ_c τ'_c →
+      ExtSubtype D Δ (Γ.sealIfDead α β) (LftSet.filterLe Γ.ctx α Α) m τ_c τ'_c →
       ExtSubtype D Δ Γ Α m v₀ v₁
   /-- ExtSubtype-SharedBorrow -/
   | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {Α : LftSet}
@@ -241,7 +247,7 @@ inductive ExtSubtype :
       LftGe Γ.ctx α α' → LftLe Γ.ctx β β' →
       Γ.NotForbidden α ∧ Γ.NotForbidden α' ∧ Γ.NotForbidden β ∧ Γ.NotForbidden β' →
       ExtSubtype D Δ Γ.seal ∅ m τ'_p τ_p →
-      ExtSubtype D Δ Γ (LftSet.filterLe Γ.ctx α Α) m τ_c τ'_c →
+      ExtSubtype D Δ (Γ.sealIfDead α α') (LftSet.filterLe Γ.ctx α Α) m τ_c τ'_c →
       ExtSubtype D Δ Γ.seal Α m τ_f τ'_f →
       ExtSubtype D Δ Γ Α m v₀ v₁
   /-- ExtSubtype-ReservedLoan-Activate -/
@@ -533,7 +539,7 @@ inductive ExtSubtype :
       LftGe Γ.ctx α α' → LftLe Γ.ctx β β' →
       Γ.NotForbidden α ∧ Γ.NotForbidden α' ∧ Γ.NotForbidden β ∧ Γ.NotForbidden β' →
       Compat D τ_p τ'_p →
-      ExtSubtype D Δ Γ (LftSet.filterLe Γ.ctx α Α) .shared τ_c τ'_c →
+      ExtSubtype D Δ (Γ.sealIfDead α α') (LftSet.filterLe Γ.ctx α Α) .shared τ_c τ'_c →
       ExtSubtype D Δ Γ.seal Α .shared τ_f τ'_f →
       ExtSubtype D Δ Γ Α m v₀ v₁
   /-- ExtSubtype-Shared-ReservedLoan-Activate -/
@@ -649,15 +655,16 @@ inductive ExtForgettable :
       ExtForgettable D Δ Γ α Α inside v
   /-- ExtForgettable-MutableBorrow: the kill-step `τ_c ≤ τ_p` is checked in the
       context `⟨kill(Γ, β^?).ctx, kill(Γ, β^?).hide, ∅, Γ.consumed ∪ Γ.reveal⟩`,
-      which cannot reveal. -/
+      which cannot reveal, sealed if `β^? = ∅`. -/
   | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {α : Option Lifetime}
       {Α : LftSet} {inside : Bool} {v : Value} {β : Option Lifetime} {τ_p τ_c : Value},
       v = .mutBorrow β τ_p τ_c →
       Γ.NotForbidden β →
       Γ.NoForbidden τ_p →
-      ExtSubtype D Δ ⟨(Γ.kill β).ctx, (Γ.kill β).hide, ∅, Γ.consumed ∪ Γ.reveal⟩ ∅
-        .regular τ_c τ_p →
-      ExtForgettable D Δ Γ β (LftSet.filterLe Γ.ctx β Α) true τ_c →
+      ExtSubtype D Δ
+        (ExtLftCtx.sealIfDead ⟨(Γ.kill β).ctx, (Γ.kill β).hide, ∅, Γ.consumed ∪ Γ.reveal⟩ β β)
+        ∅ .regular τ_c τ_p →
+      ExtForgettable D Δ (Γ.sealIfDead β β) β (LftSet.filterLe Γ.ctx β Α) true τ_c →
       ExtForgettable D Δ Γ α Α inside v
   /-- ExtForgettable-ReservedBorrow -/
   | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : ExtLftCtx} {α : Option Lifetime}

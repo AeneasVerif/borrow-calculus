@@ -378,8 +378,8 @@ open EntryFacts in
     well formed and valid in `Γ`, whose BC view mentions no hidden lifetime, has
     `inits_frozen(F, X, v)` as soon as `F` freezes every live lifetime which is not hidden
     (e.g. `F = freeze(Γ)`), and every borrow of its `inits_frozen` spine which BC sees as dead
-    (current lifetime `∅`) and has a hidden initial lifetime has it in `X` (`hdet`: the
-    borrows detached by Reorg-DetachDeadBorrow, whose initial lifetime is an orphan). -/
+    (current lifetime `∅`) and has a hidden initial lifetime has it in `X` (`hdet`: an orphan
+    initial lifetime). -/
 theorem Value.initsFrozen_of_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {F : BC.LftCtx}
     {X : Finset Lifetime} (hw : Γ.HiddenCtxWf)
     (hF : ∀ x ∈ Γ.live, x ∉ Γ.hidden → x ∈ F.frozen) :
@@ -611,7 +611,7 @@ theorem Value.initsFrozen_of_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {F : BC.LftC
     outer named bindings are locally well formed and valid, whose BC views mention no hidden
     lifetime (point 3 of `hidden_wf`), and whose borrows seen as dead by BC on an
     `inits_frozen` spine have, if hidden, an initial lifetime listed by no value of `Ω`
-    (`hdet`, established by Reorg-DetachDeadBorrow before the call). Replaces the outer-frame
+    (`hdet`, `Env.det_of_kept`). Replaces the outer-frame
     steps of `callee_entry` and `Env.SimInvariant.of_metadataEnding`. -/
 theorem Env.OuterFramesViewFrozen.of_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : LftCtx}
     {Ω : Env} {Α : BC.LftSet} (hw : Ξ.HiddenCtxWf)

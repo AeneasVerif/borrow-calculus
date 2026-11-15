@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrozenIntersection
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Retake
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceUntwist
 
 @[expose] public section
 
@@ -427,11 +428,11 @@ theorem call_frozen_induction_step
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     CallFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hfh hseal hi hv
+  intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hseal hi hv
     hbc
   cases n with
   | zero =>
-      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
+      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial, trivial⟩
   | succ n =>
       have hΓw : Γ.HiddenCtxWf := hi.hiddenCtxWf
       have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
@@ -453,7 +454,7 @@ theorem call_frozen_induction_step
           obtain ⟨hsteps, hΩsAvoid, hυsAvoid⟩ :=
             evalOps_toLftCtx hΓw (by rw [hstart]; exact hi.toBC_avoids ν) hstepsV
           obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
-            arguments_sim_framed_namespace hinj hf hfh (fun c hc' => .assum (hc hc'))
+            arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
               hty hstart hsteps hi hv
           have hwf := hD.funDecl hdecl
           have hlenτraw : τs.length = f_d.typeVars.length := by
@@ -462,7 +463,7 @@ theorem call_frozen_induction_step
             intro τ hτ
             exact wellFormed_of_namespace hinj
               (hwargs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
-          obtain ⟨σ, hσlft, hσty, hfresh, hfallback⟩ :=
+          obtain ⟨σ, hσlft, hσty, hfresh, hfallback, hσpool⟩ :=
             exists_freshSubst_with_type_fallback f_d Γ αs τs (Ωls ops.length)
               hwf.1 hwf.2.1 hlenα hlenτraw
           obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
@@ -583,7 +584,7 @@ theorem call_frozen_induction_step
             simpa only [hleninputs] using hargInv
           have hentryVars : ∀ b ∈ (Env.consAnonList
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)).bindings,
-              ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+              ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀ := by
             simpa only [hleninputs] using hargVars
           have hargsAvoid : ∀ k < f_d.inputs.length,
               (values k).toBC.lifetimes ∩ Γ.hidden = ∅ := by
@@ -596,26 +597,20 @@ theorem call_frozen_induction_step
             apply Finset.eq_empty_of_forall_notMem
             intro z hz
             exact hav z (Finset.mem_inter.mp hz).2 (Finset.mem_inter.mp hz).1
-          /- TODO(selfref): the residual premise of the call simulation, `Env.CallResidual`:
-             every named binding of the caller's current frame satisfies
-             `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`, `Ω` with the held arguments.
-             In `freeze(Γ)` every live lifetime visible in `toBC(Γ)` is frozen, so the residual
-             is exactly the BC-dead borrows (current lifetime `∅`) whose initial
-             lifetime is neither frozen nor an unlisted hidden lifetime, and which the detach
-             steps of the insertion policy do not handle: either their kill-step fails at the
-             call, or the detach policy excludes them (initial lifetime in an enclosing
-             shared-loan set, or a loan typed by an enclosing value). BC's Eval-Call and
-             Eval-CallPtr do not check `endable` on the caller frame, so the premise is not
-             derivable (`reports/verify-bc-unsound.md`). With the BC premise
-             `endable(𝒟, Δ, Γ, Ω_m)` on Eval-Call and Eval-CallPtr, the kill-step of every
-             BC-dead borrow of the caller holds at the call, so the residual should become
-             provable by ending each such borrow before the call through Reorg-EndDeadBorrow
-             (`reports/detach-blocker-investigation.md` §3.1; a `DMB` passes `inits_kept`
-             unconditionally), or through the detach where it applies. This also needs
-             Reorg-EndDeadBorrow (not yet a LLBCα rule) or the detach steps in the Lean
-             LLBCα reorganization, and the insertion policy applying them before the call. -/
           have hres : Env.CallResidual Γ ((List.range f_d.inputs.length).map values).reverse
               (Ωls ops.length) := by
+            /- TODO(selfref): `Env.CallResidual`, the current-frame requirement of
+               `doc/Proofs/llbca.typ`, § Environments, at the call
+               (`Env.CurFrameInitsKept.callResidual`). It fails in reachable states: a BC-dead
+               mutable borrow below a live shared loan whose initial lifetime a fold hid cannot
+               be ended by Reorg-EndDeadBorrow (`reports/shared-residual.md`). Repair (3) of that
+               report (allow such a borrow in the frames, a callee kills it) is refuted
+               (`reports/report-enddead.md` Checkpoint 7): after the fold BC Reorg-Subtype may
+               weaken the borrow's current type below the shared loan (index
+               `filter(Γ, ∅, Α) = ∅`), and the callee's ReorgEnd-MutableBorrow-Kill then lacks
+               its kill-step. Owner decision: a BC change (repair (2), Rv-SharedBorrow adding
+               the implied bound) or an LLBCα value form decoupling the view of such a borrow
+               from its content. -/
             sorry
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared hargsAvoid
             hres
@@ -644,15 +639,10 @@ theorem call_frozen_induction_step
               hinputDeclared hsignatureLive hsignatureAvoid
           have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
-          have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf hα)
-          have hΓ₀h : Γ₀.hidden ⊆ Γ.live := by
-            intro α hα
-            rcases Finset.mem_union.mp (hfh (Finset.mem_union_right _ hα)) with hm | hm
-            · exact Γ.frozenLive hm
-            · exact hΓw.1 hm
+          have hΓ₀ : Γ₀.frozen ⊆ Γ.frozen := hf
           have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
             hfresh hwargsRaw hτsym hlargsLiveV heargsRawV hmoveRaw hcopyRaw hforgetRawV
-            hΓ₀ hΓ₀h hΓw hσhid
+            hΓ₀ hΓw hσhid hσpool
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -686,7 +676,10 @@ theorem call_frozen_induction_step
               (fun _ _ => rfl) himported Finset.subset_union_left
               (callee_source_symbols_empty hwf) hprepared
               htransport hty hf hc hsig
-              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hentryPrepared hv_e hsaved hbodyPrepared
+              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hentryPrepared hv_e
+              (show ∀ x ∈ Γ.hidden, x ∈ (↑Γ.hidden ∪ hidePool : Set Lifetime) from
+                fun x hx => Or.inl hx)
+              Set.subset_union_right (.of_transport hsaved) hbodyPrepared
           have hprefix : Reorg D Δ Γ.freeze Ω_e
               (Γ.lift (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
             Reorg.single (.equiv hliftLe hliftGe rfl)
@@ -699,7 +692,7 @@ theorem call_frozen_induction_step
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial⟩
+                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial, trivial⟩
           | abort =>
               exact ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
@@ -707,17 +700,41 @@ theorem call_frozen_induction_step
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inl (by simp only [Outcome.isAbort])), trivial, trivial, trivial, trivial⟩
-          | state r Γ_b Ω_b =>
+                  (Or.inl (by simp only [Outcome.isAbort])), trivial, trivial, trivial, trivial, trivial⟩
+          | state r Γ_b₀ Ω_b₀ =>
               classical
-              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
-              have hi_b := hsim_b.2.1
-              obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
-              obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
-                SourceOutcomeWithSymbols.preimage hsource_b fun Ξ Ω hm hu => by
+              -- the undo of the twist of the saved caller frames (`SourceResult.untwist`)
+              have hΓ₀B : ∀ α ∈ Γ₀.frozen, α ∈ Γ.toBC.live := by
+                intro α ha
+                refine hΓw.toBC_live_iff.mpr ⟨Γ.frozenLive (hf ha), fun hh => ?_⟩
+                have hm : α ∈ Γ.hidden ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hh, hf ha⟩
+                rw [hΓw.2.1] at hm
+                exact Finset.notMem_empty α hm
+              have hpre_b := hbodyResult
+              obtain ⟨ρ_b₀, -, -, ⟨ν_b₀, -, -, hsource_b₀⟩, -, -⟩ := hpre_b
+              obtain ⟨Ξ_b₀, Ω_s₀, hmem_b₀, hcontext_b₀, -, -, -, -⟩ :=
+                SourceOutcomeWithSymbols.preimage hsource_b₀ fun Ξ Ω hm hu => by
                   obtain ⟨_, _, he, -⟩ := hbodyOut _ hm
                   subst hu
                   cases he
+              obtain ⟨Ξ₀, Ω'₀, he₀, -, -, hle₀⟩ := hbodyOut _ hmem_b₀
+              cases he₀
+              have hvis : ∀ x, BC.LftLive Γ_b₀.toBC x → x ∈ Γ.toBC.live := by
+                intro x hx
+                rw [hcontext_b₀] at hx
+                have hlift : (liftContext Γ.toBC Ξ_b₀ σ.applyLft).Le
+                    (liftContext Γ.toBC (f_d.lftCtx hwf.validLftCtx) σ.applyLft) :=
+                  liftContext_le (Γ := LftCtx.ofBC Γ.toBC) hσlft hfresh.toBC
+                    (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle₀
+                have hback := (liftContext_initial_equiv (Γ := Γ.toBC) hliveSig hconsSig).2
+                exact hback.1 x (hlift.1 x hx)
+              obtain ⟨Γ_b, Ω_b, hbodyExec, hbodyResult, hf_exact⟩ :=
+                SourceResult.untwist_exec hD hbodyExec hbodyResult (by intro h; cases h) hvis hΓ₀B
+              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, ⟨-, hv_b⟩, hhid_b⟩ := hbodyResult
+              have hi_b := hsim_b.2.1
+              obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
+              obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
+                SourceOutcomeWithSymbols.preimage hsource_b fun _ _ _ hu => by cases hu
               obtain ⟨Ξ, Ω', he, hbottoms, houtput, hle⟩ := hbodyOut _ hmem_b
               cases he
               have hwb : Γ_b.HiddenCtxWf := hi_b.hiddenCtxWf
@@ -887,7 +904,7 @@ theorem call_frozen_induction_step
                 exact h1
               have hframe_r : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
                 rw [hframes_r]
-                exact hsaved.trans hf_b
+                exact hf_exact
               -- a lifetime live after the call is hidden in `Γ_b` or visible in `Γ`
               have hliveB : ∀ x, BC.LftLive Γ_b x → x ∈ Γ_b.hidden ∨ x ∈ Γ.live \ Γ.hidden := by
                 intro x hx
@@ -914,17 +931,16 @@ theorem call_frozen_induction_step
                  after the call, where the hidden lifetimes of `Γ` revealed by the callee are
                  no longer live -/
               have hvΓt : ∀ b ∈ (Env.consAnonList [v_out] Ω_r.popFrame).bindings,
-                  ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen (Γ.retake Γ_b) := by
+                  ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue (Γ.retake Γ_b) := by
                 intro b hb P name w hr
                 have hvw : (Value.var name w).AllValidLifetimes Γ_b :=
                   (hipop.core.wellFormedAndLive.allLive b hb).read hr
-                refine Value.FrozenIn.of_valid ?_ w (popFrame_var_frozen_held hv_r b hb hr) hvw
-                intro x hx hl
-                refine hfrozenMap x ?_ hl
-                change x ∈ Γ₀.frozen ∪ Γ₀.hidden at hx
-                rcases Finset.mem_union.mp hx with h | h
-                · exact Finset.mem_union_left _ (hf h)
-                · exact hfh (Finset.mem_union_right _ h)
+                have hw₀ := popFrame_var_frozen_held hv_r b hb hr
+                refine Value.FrozenValue.of_frozenIn hw₀.2.2.1
+                  (Value.FrozenIn.of_valid ?_ w hw₀.2.2.2 hvw)
+                intro x hx _
+                rw [hΓtL.2.1]
+                exact hf hx
               -- the framing rule at `Γ ◁ Γ_b` for the caller's outer frames
               have hhid_r := hi_r.core.hiddenWf
               have hframeOut : FrameTransport
@@ -1044,7 +1060,7 @@ theorem call_frozen_induction_step
                   hle_toBC hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                   hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                 ⟨rfl, hi_final, ν, hinj, hmember⟩,
-                ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_⟩
+                ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_, hhid_b⟩
               · rw [hframes_final]
                 simpa only [hargFrame] using hreturn_frame
               · have hargsCaller : CallerTransport Ω (Ωls ops.length) := by

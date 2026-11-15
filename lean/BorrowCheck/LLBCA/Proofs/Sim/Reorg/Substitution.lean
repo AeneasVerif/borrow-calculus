@@ -2606,6 +2606,11 @@ private theorem Value.substLifetimes_congr {f g : Lifetime → Lifetime} (v : Va
             hB τ_i_0 (fun x hx => by simp [Value.allLifetimes, hx]),
             hB τ (fun x hx => by simp [Value.allLifetimes, hx])]
 
+/-- Two renamings agreeing on the lifetimes of an LLBCα value rename it alike. -/
+theorem Value.substLifetimes_eq_of_eqOn {f g : Lifetime → Lifetime} (v : Value)
+    (h : ∀ x ∈ v.allLifetimes, f x = g x) : v.substLifetimes f = v.substLifetimes g :=
+  Value.substLifetimes_congr v h
+
 private theorem lftSetLifetimes_image (f : Lifetime → Lifetime) (Α : BC.LftSet) :
     lftSetLifetimes (Α.image (Option.map f)) = (lftSetLifetimes Α).image f := by
   ext x
@@ -2823,7 +2828,7 @@ theorem SubstListsOk.of_subset {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {v 
 theorem KillStep.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) {Γ : LftCtx} [hc : LftSubstCompat σ Γ.toLftCtx]
     {β : Option Lifetime} {v_c : Value} {H V : Finset Lifetime} {τ_p : BC.Value}
-    (hok : SubstListsOk σ Γ.toLftCtx v_c) (hnl : Value.NotInHiddenLists β v_c)
+    (hok : SubstListsOk σ Γ.toLftCtx v_c) (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c)
     (hk : KillStep D Δ Γ β v_c τ_p H V) :
     ∃ V' H', H' \ V' = (H \ V).image σ ∧
       KillStep D Δ (LftCtx.substLifetimesTight σ Γ) (β.map σ) (v_c.substLifetimes σ)
@@ -2848,6 +2853,7 @@ theorem KillStep.substLifetimes {Δ : TyVarCtx}
     rw [hR]
     exact Finset.mem_union_right _ (by simp [hb])
   obtain ⟨V₁, H₁, hVS, hHV, hk₁⟩ := KillStep.rechoose hlive hnl hk (R ∪ R.image σ)
+  have hβH := KillStep.ne_of_mem_H (fun h => hnl (hHV ▸ h)) hk₁
   obtain ⟨hV, hHl, hloc, κ, τ_c, hgv, hpre, hsub⟩ := hk₁
   have hV₁R : ∀ x ∈ V₁, x ∉ R := fun x hx hxR => by
     have hm : x ∈ V₁ ∩ (R ∪ R.image σ) :=
@@ -2931,16 +2937,6 @@ theorem KillStep.substLifetimes {Δ : TyVarCtx}
     rw [hL'] at hη
     obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hη
     exact BC.LftLive.substLifetimesTight hc (hlive a ha)
-  have hnl' : Value.NotInHiddenLists (β.map σ) (v_c.substLifetimes σ) := by
-    intro b hb hbl
-    rw [hL'] at hbl
-    obtain ⟨a, ha, hab⟩ := Finset.mem_image.mp hbl
-    cases β with
-    | none => cases hb
-    | some b₀ =>
-        simp only [Option.map_some, Option.some.injEq] at hb
-        subst hb
-        exact hnl b₀ rfl (hok.1 a ha b₀ hab.symm ▸ ha)
   have hW' : ∀ w ∈ V₁, w ∉ Γ'.toLftCtx.lifetimes ∧ β.map σ ≠ some w := fun w hw =>
     ⟨fun h => hV₁σR w hw (hΓ'R w h), fun h => by
       cases β with
@@ -3012,8 +3008,8 @@ theorem KillStep.substLifetimes {Δ : TyVarCtx}
   rw [LftCtx.toLftCtx_kill] at hpre hsub
   have hpre' := hpre.collapse hmk
   rw [Finset.image_empty] at hpre'
-  have hunc := LftCtx.killStepCtx_unconstrained hlive hnl hVfresh
-  have hunc' := LftCtx.killStepCtx_unconstrained hlive' hnl' hW'
+  have hunc := LftCtx.killStepCtx_unconstrained_of_ne hlive hVfresh
+  have hunc' := LftCtx.killStepCtx_unconstrained_of_ne hlive' hW'
   have hM : BC.ExtMorph σ₂
       ⟨((Γ.dropConstraints v_c.hiddenLists).addLiveSet V₁).toLftCtx.kill β, H₁, ∅, ∅⟩
       ⟨((Γ'.dropConstraints (v_c.substLifetimes σ).hiddenLists).addLiveSet V₁).toLftCtx.kill
@@ -3027,14 +3023,21 @@ theorem KillStep.substLifetimes {Δ : TyVarCtx}
     · simp only [BC.ExtLftCtx.exists, Finset.union_empty] at ha hb
       exact hinjH b hb a hab
     · simp only [BC.ExtLftCtx.exists, Finset.union_empty] at hz
-      refine hunc' (σ₂ z) ?_
       rcases Finset.mem_union.mp (hHl hz) with hzl | hzV
-      · rw [hσ₂R z (hLR z hzl), hL']
-        exact Finset.mem_union_left _ (Finset.mem_image_of_mem σ hzl)
+      · rw [hσ₂R z (hLR z hzl)]
+        refine hunc' (σ z) ?_ ?_
+        · rw [hL']
+          exact Finset.mem_union_left _ (Finset.mem_image_of_mem σ hzl)
+        · intro hb
+          cases β with
+          | none => cases hb
+          | some b₀ =>
+              simp only [Option.map_some, Option.some.injEq] at hb
+              exact hβH z hz (by rw [hok.1 z hzl b₀ hb])
       · rw [hσ₂V z hzV]
-        exact Finset.mem_union_right _ hzV
+        exact hunc' z (Finset.mem_union_right _ hzV) (hW' z hzV).2
     · simp only [BC.ExtLftCtx.exists, Finset.union_empty] at hz
-      have hu := hunc z (hHl hz)
+      have hu := hunc z (hHl hz) (hβH z hz)
       simp only [BC.ExtLftCtx.lifetimes, BC.LftCtx.lifetimes, Finset.mem_union]
       exact Or.inl (Or.inl (Or.inl hu.1))
   have hsub' := hsub.collapses hM (Α' := ∅) (fun b hb => absurd hb (Finset.notMem_empty b))
@@ -3102,14 +3105,14 @@ private theorem Forgettable.substLifetimes_killStep {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) {Γ : LftCtx} [hc : LftSubstCompat σ Γ.toLftCtx]
     {Α : BC.LftSet} {β : Option Lifetime} {v_c : Value} {H V : Finset Lifetime}
     {τ_p : BC.Value}
-    (hok : SubstListsOk σ Γ.toLftCtx v_c) (hnl : Value.NotInHiddenLists β v_c)
+    (hok : SubstListsOk σ Γ.toLftCtx v_c) (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c)
     (hk : KillStep D Δ Γ β v_c τ_p H V)
     (ih : ∀ hc' : LftSubstCompat σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx,
       SubstListsOk σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx v_c →
       Forgettable D Δ
         (@LftCtx.substLifetimesTight σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))) hc')
         ((BC.LftSet.filterLe Γ β Α).image (Option.map σ)) true (v_c.substLifetimes σ)) :
-    Value.NotInHiddenLists (β.map σ) (v_c.substLifetimes σ) ∧
+    ((H \ V).image σ ≠ ∅ → Value.NotInHiddenLists (β.map σ) (v_c.substLifetimes σ)) ∧
     (∃ V' H', H' \ V' = (H \ V).image σ ∧
       KillStep D Δ (LftCtx.substLifetimesTight σ Γ) (β.map σ) (v_c.substLifetimes σ)
         (τ_p.substLifetimes σ) H' V') ∧
@@ -3133,25 +3136,26 @@ private theorem Forgettable.substLifetimes_killStep {Δ : TyVarCtx}
     rw [hlists] at hx
     obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
     exact BC.LftCtx.Unconstrained.substLifetimesTight (hinj y hy) (hU y hy)
-  have hnlσ : Value.NotInHiddenLists (β.map σ) (v_c.substLifetimes σ) := by
-    intro a ha hx
+  have hnlσ : (H \ V).image σ ≠ ∅ →
+      Value.NotInHiddenLists (β.map σ) (v_c.substLifetimes σ) := by
+    intro hne a ha hx
     rw [hlists] at hx
     obtain ⟨y, hy, hya⟩ := Finset.mem_image.mp hx
     rcases β with _ | b
     · cases ha
     · simp only [Option.map_some, Option.some.injEq] at ha
       have hby := hinj y hy b (ha.trans hya.symm)
-      exact hnl b rfl (hby ▸ hy)
+      exact hnl (fun h => hne (by rw [h, Finset.image_empty])) b rfl (hby ▸ hy)
   refine ⟨hnlσ, hks, ?_⟩
   have hE : LftSubstCompat σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx :=
     LftSubstCompat.extend_leSet hL
   have hokE : SubstListsOk σ (Γ.extendC (LftOptConstraint.leSet β (H \ V))).toLftCtx
-      v_c := ⟨hinj, hU.extendLeSet hnl _⟩
+      v_c := ⟨hinj, hU.extendLeSet hnl⟩
   have hf := ih hE hokE
   have hU' : (v_c.substLifetimes σ).ListsUnconstrained
       ((LftCtx.substLifetimesTight σ Γ).extendC
         (LftOptConstraint.leSet (β.map σ) ((H \ V).image σ))).toLftCtx :=
-    hUσ.extendLeSet hnlσ _
+    hUσ.extendLeSet hnlσ
   exact (hf.mono_lists (BC.Ctx.Le.substLifetimesTight_extend_leSet hL) hU').change_alpha_inside
 
 private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
@@ -3197,7 +3201,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
       (KillStep.intro hV hHl hloc hgv hsub hext) ih
     rw [← hHV] at hforget'
     simp only [Value.substLifetimes]
-    exact Forgettable.resLoan_of_killStep hnlσ hk' hforget' (by
+    exact Forgettable.resLoan_of_killStep (hHV ▸ hnlσ) hk' hforget' (by
       simpa [BC.Value.substLifetimes, BC.LftVar.rename,
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hbc)
@@ -3292,7 +3296,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
       (KillStep.intro hV hHl hloc hgv hsub hext) ih
     rw [← hHV] at hforget'
     simp only [Value.substLifetimes]
-    exact Forgettable.mutBorrow_of_killStep hnlσ hk' hforget'
+    exact Forgettable.mutBorrow_of_killStep (hHV ▸ hnlσ) hk' hforget'
   case deadMutBorrow =>
     intro Γ Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hcσ hok
     subst hv
@@ -3799,6 +3803,81 @@ private theorem Value.FrozenIn.substLifetimes
                 exact BCValueAllFrozenDeep.substLifetimes hmap
                   (hfrozen.2.2.2 hc (by simpa using hne) τ₀ hτ₀)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
+
+/-- `inits_frozen` along a lifetime renaming sending the frozen lifetimes of `Γ` to frozen
+    lifetimes of `Γ'`: the exempted set is renamed too. -/
+theorem Value.InitsFrozen.substLifetimes {Γ Γ' : BC.LftCtx} {X : Finset Lifetime}
+    {σ : Lifetime → Lifetime} (hmap : ∀ α ∈ Γ.frozen, σ α ∈ Γ'.frozen) {v : Value}
+    (h : v.InitsFrozen Γ X) : (v.substLifetimes σ).InitsFrozen Γ' (X.image σ) := by
+  induction h with
+  | lit hv => subst hv; simp only [Value.substLifetimes]; exact .lit rfl
+  | var hv => subst hv; simp only [Value.substLifetimes]; exact .var rfl
+  | @bot _ v? _ hv =>
+      subst hv
+      cases v? with
+      | none => simp only [Value.substLifetimes]; exact .bot rfl
+      | some w => simp only [Value.substLifetimes]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [Value.substLifetimes]; exact .fnPtr rfl
+  | deadMutBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .deadMutBorrow rfl
+  | deadShrBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .deadShrBorrow rfl
+  | cyclicMutLoan hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicMutLoan rfl
+  | cyclicMutBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicMutBorrow rfl
+  | cyclicResBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicResBorrow rfl
+  | activatedResBorrow hv =>
+      subst hv; simp only [Value.substLifetimes]; exact .activatedResBorrow rfl
+  | adtFolded hv => subst hv; simp only [Value.substLifetimes]; exact .adtFolded rfl
+  | tuple hv _ ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa using hi)
+  | adt hv _ ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .adt rfl (fun k hk => ?_)
+      simp only [List.getElem_map]
+      exact ih k (by simpa using hk)
+  | box hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .box rfl ih
+  | fakeMutLoan hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .fakeMutLoan rfl ih
+  | shrLoan hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .shrLoan rfl ih
+  | ifThenElse hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .ifThenElse rfl ih
+  | mutBorrow hv hα _ ih =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .mutBorrow rfl ?_ ih
+      rcases hα with hα | ⟨rfl, hα⟩
+      · exact Or.inl (hmap _ hα)
+      · exact Or.inr ⟨rfl, Finset.mem_image_of_mem σ hα⟩
+  | shrBorrow hv hα =>
+      subst hv
+      simp only [Value.substLifetimes]
+      refine .shrBorrow rfl ?_
+      rcases hα with rfl | hα
+      · exact Or.inl rfl
+      · exact Or.inr (hmap _ hα)
+  | mutLoan hv hα => subst hv; simp only [Value.substLifetimes]; exact .mutLoan rfl (hmap _ hα)
+  | virtualMutLoan hv hα =>
+      subst hv; simp only [Value.substLifetimes]; exact .virtualMutLoan rfl (hmap _ hα)
+  | resBorrow hv hα hβ =>
+      subst hv; simp only [Value.substLifetimes]; exact .resBorrow rfl (hmap _ hα) (hmap _ hβ)
+  | activatedResLoan hv =>
+      subst hv; simp only [Value.substLifetimes]; exact .activatedResLoan rfl
+  | resLoan hv hα hβ _ ih =>
+      subst hv; simp only [Value.substLifetimes]; exact .resLoan rfl (hmap _ hα) (hmap _ hβ) ih
+  | cyclicResLoan hv hβ =>
+      subst hv; simp only [Value.substLifetimes]; exact .cyclicResLoan rfl (hmap _ hβ)
+
+/-- `valuefrozen` along a lifetime renaming sending the frozen lifetimes of `Γ` to frozen
+    lifetimes of `Γ'`. -/
+private theorem Value.FrozenValue.substLifetimes {Γ Γ' : LftCtx} {σ : Lifetime → Lifetime}
+    {v : Value} (hmap : ∀ α ∈ Γ.frozen, σ α ∈ Γ'.frozen) (h : v.FrozenValue Γ) :
+    (v.substLifetimes σ).FrozenValue Γ' := by
+  refine ⟨?_, ?_, ?_, Value.FrozenIn.substLifetimes hmap h.2.2.2⟩
+  · rw [Value.toBC_substLifetimes]
+    exact BCValueAllFrozenDeep.substLifetimes hmap h.1
+  · simpa using Value.InitsFrozen.substLifetimes hmap h.2.1
+  · rw [Value.hiddenLists_substLifetimes, h.2.2.1, Finset.image_empty]
 
 private theorem BC.Value.AllFrozen.substCtx_fixed
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {τ : BC.Value}
@@ -4613,8 +4692,11 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             exact Value.WellFormed.fnPtr_substLifetimes hD σ hcompat h hval
         | var name inner =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget, hcopy⟩ := h
-            have hfrozenSub : (inner.substLifetimes σ).Frozen (LftCtx.substLifetimesTight σ Γ) :=
-              Value.FrozenIn.substLifetimes (LftCtx.hiddenFrozen_substLifetimesTight hfixes) hfrozen
+            have hfrozenSub :
+                (inner.substLifetimes σ).FrozenValue (LftCtx.substLifetimesTight σ Γ) :=
+              Value.FrozenValue.substLifetimes (fun α hα => by
+                rw [hfixes α hα]
+                exact hcompat.mem_frozen hfixes Γ.frozenLive hα) hfrozen
             simp only [Value.substLifetimes]
             have hwfInner' :=
               ih inner Α _ (by
@@ -6084,6 +6166,39 @@ private theorem PlaceEval.substLifetimes
       exact .fieldAdt rfl (by
         simp [List.getElem?_map, hlookup]) rfl ih
 
+/-- Renaming the lifetimes keeps the positions of the variables. -/
+theorem Env.findVarPos_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) (x : String) :
+    (Ω.substLifetimes σ).findVarPos x = Ω.findVarPos x := by
+  cases Ω with
+  | mk es =>
+      simp only [Env.findVarPos, Env.curFrame, Env.bindings, Env.substLifetimes]
+      induction es with
+      | nil => rfl
+      | cons e es ih =>
+          cases e with
+          | frame => rfl
+          | binding b v =>
+              simp only [List.map_cons, List.takeWhile_cons, ↓reduceIte, List.filterMap_cons,
+                List.findIdx?_cons, ih]
+
+/-- A place evaluation is renamed with the environment, by an injective renaming of an
+    unsealed context. -/
+theorem Place.substLifetimes {σ : Lifetime → Lifetime} (hinj : Function.Injective σ)
+    {Γ : LftCtx} {Ω : Env} {p : BC.Place} {k : Capa} {v : Value} {π : Path}
+    (hseal : Γ.sealed = false) (h : Place Γ Ω p k v π) :
+    Place (LftCtx.substLifetimes σ Γ) (Ω.substLifetimes σ) p (k.substLifetimes σ)
+      (v.substLifetimes σ) π := by
+  have hc : LftSubstCompat σ Γ.toLftCtx := LftSubstCompat.of_injective hinj
+  have hctx : LftCtx.substLifetimesTight σ Γ = LftCtx.substLifetimes σ Γ := by
+    simp only [LftCtx.substLifetimesTight, LftCtx.substLifetimes, hseal, LftCtx.mk.injEq,
+      and_true]
+    exact BC.LftCtx.substLifetimesTight_eq hc Γ.frozenLive
+  rw [← hctx]
+  cases h with
+  | base hf hl he =>
+      refine .base (by rw [Env.findVarPos_substLifetimes]; exact hf)
+        (by rw [Env.lookup_substLifetimes, hl]; rfl) (PlaceEval.substLifetimes σ he)
+
 private theorem Value.substLifetimes_eq_symbolic {σ : Lifetime → Lifetime}
     {v : Value} {s : SymbolId} {vis : Bool} {lv : Literal}
     (h : v.substLifetimes σ = .lit (some (s, vis)) lv) :
@@ -6788,7 +6903,7 @@ private theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
 
 private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hfrozen : Γ.frozen ⊆ Γ'.frozen) (hhidden : Γ.hidden ⊆ Γ'.hidden)
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
@@ -6837,7 +6952,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω
       | mem hn => exact hDeadBack (some _) (.mem hn)
       | empty => exact .empty
     intro p hp
-    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hfrozen hhidden (fun _ => hDeadBack') (hH hp)
+    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hfrozen (fun _ => hDeadBack') (hH hp)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
@@ -6938,7 +7053,7 @@ theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     obtain ⟨τ, ht, hforget⟩ := h.tyVarsWf.forget hf
     exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono h.declsWf hle
       (h.tyVarsWf.typesWf ht) (h.tyVarsWf.frozen ht) hforget⟩
-  exact h.mono hΓ hfr (fun _ ha => ha) (fun _ hd => hdead _ hd) (fun _ ha => ha)
+  exact h.mono hΓ hfr (fun _ hd => hdead _ hd) (fun _ ha => ha)
     (fun ht => allFrozen_freeze hfr (h.tyVarsWf.frozen ht)) hforget
     (fun hm => Or.inr (hhid.listsUnconstrained_of_mem hm))
 
@@ -6956,7 +7071,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     (hhidWf : Env.HiddenWf Γ' Ω)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
-  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hhidden hDeadBack hlive
+  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive
       htyVarsFrozen htyVarsForget (fun hm => Or.inr (hhidWf.listsUnconstrained_of_mem hm)),
     Env.AnonDroppable.mono hΓΓ' (fun hm => Or.inr (hhidWf.listsUnconstrained_of_mem hm))
       h.core.anonDroppable,
@@ -6977,7 +7092,7 @@ private theorem Env.SimInvariant.congr_ctx {Δ : TyVarCtx} {Γ₁ Γ₂ : LftCtx
   subst hhid
   have hle : BC.Ctx.Le Γb₁ Γb₁ := BC.Ctx.Le.refl _
   exact ⟨⟨Env.WellFormedAndLive.mono (Γ := ⟨Γb₁, H₁, s₁⟩) (Γ' := ⟨Γb₁, H₁, s₂⟩)
-      hle subset_rfl subset_rfl (fun _ hd => hd)
+      hle subset_rfl (fun _ hd => hd)
       (fun _ ha => ha) (fun ht => h.core.wellFormedAndLive.tyVarsWf.frozen ht)
       (fun hf => h.core.wellFormedAndLive.tyVarsWf.forget hf) (fun _ => Or.inl rfl)
       h.core.wellFormedAndLive,
@@ -6987,6 +7102,25 @@ private theorem Env.SimInvariant.congr_ctx {Δ : TyVarCtx} {Γ₁ Γ₂ : LftCtx
     Env.OuterFramesInitsKept.mono (Γ := ⟨Γb₁, H₁, s₁⟩) subset_rfl subset_rfl h.core.outerKept,
     h.core.hiddenWf⟩,
     h.closedCycles, h.borrowDepAcyclic⟩
+
+/-- Environment well-formedness only depends on the BC context of the LLBCα context (not on
+    its hidden set nor on its seal flag). -/
+theorem Env.WellFormedAndLive.of_toLftCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₁ Γ₂ : LftCtx} {Ω : Env} (heq : Γ₁.toLftCtx = Γ₂.toLftCtx)
+    (h : Env.WellFormedAndLive D Δ Γ₁ Ω) : Env.WellFormedAndLive D Δ Γ₂ Ω := by
+  obtain ⟨Γb₁, H₁, s₁⟩ := Γ₁
+  obtain ⟨Γb₂, H₂, s₂⟩ := Γ₂
+  simp only at heq
+  subst heq
+  exact Env.WellFormedAndLive.mono (Γ := ⟨Γb₁, H₁, s₁⟩) (Γ' := ⟨Γb₁, H₂, s₂⟩)
+    (BC.Ctx.Le.refl _) subset_rfl (fun _ hd => hd) (fun _ ha => ha)
+    (fun ht => h.tyVarsWf.frozen ht) (fun hf => h.tyVarsWf.forget hf) (fun _ => Or.inl rfl) h
+
+/-- `Env.AnonDroppable` only depends on the BC context of the LLBCα context. -/
+theorem Env.AnonDroppable.of_toLftCtx_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₁ Γ₂ : LftCtx} {Ω : Env} (heq : Γ₁.toLftCtx = Γ₂.toLftCtx)
+    (h : Env.AnonDroppable D Δ Γ₁ Ω) : Env.AnonDroppable D Δ Γ₂ Ω :=
+  Env.AnonDroppable.mono (by rw [← heq]; exact BC.Ctx.Le.refl _) (fun _ => Or.inl heq) h
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint)
@@ -7098,70 +7232,6 @@ theorem Env.HiddenWf.substLifetimes {Γ : LftCtx} {Ω : Env} (σ : Lifetime → 
     obtain ⟨hy1, hy2⟩ := Finset.mem_inter.mp hy
     obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hy1
     exact (Finset.eq_empty_iff_forall_notMem.mp h3') a (Finset.mem_inter.mpr ⟨ha, hback a hy2⟩)
-
-/-- `inits_frozen` along a lifetime renaming sending the frozen lifetimes of `Γ` to frozen
-    lifetimes of `Γ'`: the exempted set is renamed too. -/
-theorem Value.InitsFrozen.substLifetimes {Γ Γ' : BC.LftCtx} {X : Finset Lifetime}
-    {σ : Lifetime → Lifetime} (hmap : ∀ α ∈ Γ.frozen, σ α ∈ Γ'.frozen) {v : Value}
-    (h : v.InitsFrozen Γ X) : (v.substLifetimes σ).InitsFrozen Γ' (X.image σ) := by
-  induction h with
-  | lit hv => subst hv; simp only [Value.substLifetimes]; exact .lit rfl
-  | var hv => subst hv; simp only [Value.substLifetimes]; exact .var rfl
-  | @bot _ v? _ hv =>
-      subst hv
-      cases v? with
-      | none => simp only [Value.substLifetimes]; exact .bot rfl
-      | some w => simp only [Value.substLifetimes]; exact .bot rfl
-  | fnPtr hv => subst hv; simp only [Value.substLifetimes]; exact .fnPtr rfl
-  | deadMutBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .deadMutBorrow rfl
-  | deadShrBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .deadShrBorrow rfl
-  | cyclicMutLoan hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicMutLoan rfl
-  | cyclicMutBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicMutBorrow rfl
-  | cyclicResBorrow hv => subst hv; simp only [Value.substLifetimes]; exact .cyclicResBorrow rfl
-  | activatedResBorrow hv =>
-      subst hv; simp only [Value.substLifetimes]; exact .activatedResBorrow rfl
-  | adtFolded hv => subst hv; simp only [Value.substLifetimes]; exact .adtFolded rfl
-  | tuple hv _ ih =>
-      subst hv
-      simp only [Value.substLifetimes]
-      refine .tuple rfl (fun i hi => ?_)
-      simp only [List.getElem_map]
-      exact ih i (by simpa using hi)
-  | adt hv _ ih =>
-      subst hv
-      simp only [Value.substLifetimes]
-      refine .adt rfl (fun k hk => ?_)
-      simp only [List.getElem_map]
-      exact ih k (by simpa using hk)
-  | box hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .box rfl ih
-  | fakeMutLoan hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .fakeMutLoan rfl ih
-  | shrLoan hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .shrLoan rfl ih
-  | ifThenElse hv _ ih => subst hv; simp only [Value.substLifetimes]; exact .ifThenElse rfl ih
-  | mutBorrow hv hα _ ih =>
-      subst hv
-      simp only [Value.substLifetimes]
-      refine .mutBorrow rfl ?_ ih
-      rcases hα with hα | ⟨rfl, hα⟩
-      · exact Or.inl (hmap _ hα)
-      · exact Or.inr ⟨rfl, Finset.mem_image_of_mem σ hα⟩
-  | shrBorrow hv hα =>
-      subst hv
-      simp only [Value.substLifetimes]
-      refine .shrBorrow rfl ?_
-      rcases hα with rfl | hα
-      · exact Or.inl rfl
-      · exact Or.inr (hmap _ hα)
-  | mutLoan hv hα => subst hv; simp only [Value.substLifetimes]; exact .mutLoan rfl (hmap _ hα)
-  | virtualMutLoan hv hα =>
-      subst hv; simp only [Value.substLifetimes]; exact .virtualMutLoan rfl (hmap _ hα)
-  | resBorrow hv hα hβ =>
-      subst hv; simp only [Value.substLifetimes]; exact .resBorrow rfl (hmap _ hα) (hmap _ hβ)
-  | activatedResLoan hv =>
-      subst hv; simp only [Value.substLifetimes]; exact .activatedResLoan rfl
-  | resLoan hv hα hβ _ ih =>
-      subst hv; simp only [Value.substLifetimes]; exact .resLoan rfl (hmap _ hα) (hmap _ hβ) ih
-  | cyclicResLoan hv hβ =>
-      subst hv; simp only [Value.substLifetimes]; exact .cyclicResLoan rfl (hmap _ hβ)
 
 /-- `inits_kept` along a lifetime renaming sending the frozen lifetimes of `Γ` to frozen
     lifetimes of `Γ'`: the kept set is renamed too. -/
@@ -7628,13 +7698,20 @@ theorem Value.Frozen.renameFixed
     (v.substLifetimes σ).Frozen Γ :=
   Value.FrozenIn.substLifetimes (fun α hα => (hfixed α hα).symm ▸ hα) hfrozen
 
+/-- A renaming fixing the frozen lifetimes preserves `valuefrozen`. -/
+theorem Value.FrozenValue.renameFixed
+    {Γ : LftCtx} {σ : Lifetime → Lifetime} {v : Value}
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) (hfrozen : v.FrozenValue Γ) :
+    (v.substLifetimes σ).FrozenValue Γ :=
+  Value.FrozenValue.substLifetimes (fun α hα => (hfixed α hα).symm ▸ hα) hfrozen
+
 /-- Original-context provenance follows the actual inverse read and the
 functional image of its payload; it does not rely on ambient WF after rename. -/
 theorem Value.renameLifetimes_var_frozen
     {Γ₀ : LftCtx} {σ : Lifetime → Lifetime} {v : Value}
-    (hfixed : ∀ α ∈ Γ₀.hiddenFrozen.frozen, σ α = α)
-    (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀) :
-    ∀ {P name w}, Read (v.substLifetimes σ) P (.var name w) → w.Frozen Γ₀ := by
+    (hfixed : ∀ α ∈ Γ₀.frozen, σ α = α)
+    (hvars : ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ₀) :
+    ∀ {P name w}, Read (v.substLifetimes σ) P (.var name w) → w.FrozenValue Γ₀ := by
   intro P name w hr
   obtain ⟨root, hroot, he⟩ := Read.substLifetimes_inv σ P hr
   cases root with
@@ -7644,7 +7721,7 @@ theorem Value.renameLifetimes_var_frozen
   | var name' payload =>
       simp only [Value.substLifetimes, Value.var.injEq] at he
       obtain ⟨rfl, rfl⟩ := he
-      exact Value.Frozen.renameFixed hfixed (hvars hroot)
+      exact Value.FrozenValue.renameFixed hfixed (hvars hroot)
   | lit l => simp only [Value.substLifetimes, reduceCtorEq] at he
   | tuple vs => simp only [Value.substLifetimes, reduceCtorEq] at he
   | mutLoan vis ℓ α₀ α τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he

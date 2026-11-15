@@ -216,6 +216,27 @@ private theorem Read.endHardShrBorrows_inv
       obtain ⟨r, hinner, hr⟩ := ih hinner'
       exact ⟨r, Read.cons_iff.mpr ⟨child, hchild, hinner⟩, hr⟩
 
+/-- Ending hard shared borrows adds no hidden list. -/
+theorem Value.hiddenLists_endHardShrBorrows (Γ : BC.LftCtx) (v : Value) :
+    (v.endHardShrBorrows Γ).hiddenLists ⊆ v.hiddenLists := by
+  intro η hη
+  obtain ⟨P, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hm⟩ := Value.mem_hiddenLists.mp hη
+  obtain ⟨r, hr', he⟩ := Read.endHardShrBorrows_inv Γ hr
+  cases r with
+  | adt T' n' c' αs' τs' vs ηs' τ' =>
+      simp only [Value.endHardShrBorrows, Value.adt.injEq] at he
+      obtain ⟨-, -, -, -, -, -, rfl, -⟩ := he
+      exact Value.mem_hiddenLists.mpr ⟨P, _, _, _, _, _, _, _, _, hr', hm⟩
+  | shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
+      by_cases hmem : BC.LftLive Γ α'₀
+      · simp [Value.endHardShrBorrows, hmem] at he
+      · simp [Value.endHardShrBorrows, hmem] at he
+  | bot inner τ' =>
+      cases inner with
+      | none => simp [Value.endHardShrBorrows] at he
+      | some inner => simp [Value.endHardShrBorrows] at he
+  | _ => simp [Value.endHardShrBorrows] at he
+
 theorem EnvRead.endHardShrBorrows
     {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {v : Value}

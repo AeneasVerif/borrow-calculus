@@ -11,7 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsInvari
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePreserve
-public import BorrowCheck.BC.Proofs.ExtSubtypingLayout
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Layout
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.ToBCTransport
 
 @[expose] public section
@@ -658,7 +658,7 @@ theorem SafeRefine.preserves
     supplies the root subtype and all source-environment checks. -/
 theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhid₀ : Env.HiddenWf Γ Ω)
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
@@ -672,7 +672,7 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
     SafeRefine D Δ Γ Ω Ω' := by
   have hbindings :=
-    hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
+    hwrite.retargetNamed hwf hhid₀ hfind hread hsub hback hwfNew halNew hmbNew hsbNew
   have hsafe : DirectRefine.HiddenSafe Γ Ω Ω' := fun hhid =>
     hwrite.retarget_hiddenWf hwf hhid hread hsub hback halNew hlft
   cases hwrite with

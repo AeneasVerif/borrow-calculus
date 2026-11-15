@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyRenaming
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.HR.WellFormedVOps
-public import BorrowCheck.BC.Proofs.ExtSubtypingWellFormed
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.WellFormed
 import all BorrowCheck.BC.Proofs.SubstDecl
 
 @[expose] public section
@@ -20,7 +20,7 @@ theorem directReorg_frozen_eq {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | addIfThenElseFalse hg ha hc hl hv hw hΓ =>
       exact congrArg BC.LftCtx.frozen hΓ
   | subtype hΓ hs hv => exact congrArg BC.LftCtx.frozen hΓ
-  | subtypeExists _ _ _ _ _ _ _ hΓ'' _ hΓ' =>
+  | subtypeExists _ _ _ _ _ _ _ _ hΓ'' _ hΓ' =>
       subst hΓ' hΓ''
       rfl
   | equiv hle hge hΩ =>
@@ -206,7 +206,7 @@ theorem directReorg_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       exact reorg_envWrite_wellFormed hD ha hwrite hw (.ifThenElse rfl hc.symm (.refl rfl))
   | subtype hΓ hs hv =>
       exact envSubtype_wellFormed hD hs hw
-  | subtypeExists _ _ _ _ _ _ hs _ _ _ =>
+  | subtypeExists _ _ _ _ _ _ _ hs _ _ _ =>
       exact BC.ExtEnvSubtype.wellFormedV hD hs hw
   | equiv hle hge hΩ => subst Ω'; exact hw
   | freshLifetime hf hΓ hΩ => subst Ω'; exact hw

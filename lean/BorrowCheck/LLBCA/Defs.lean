@@ -8,6 +8,7 @@ import BorrowCheck.LLBCA.EnvFormat
 import BorrowCheck.LLBCA.ToBC
 import BorrowCheck.LLBCA.Hidden
 import BorrowCheck.LLBCA.Compatibility
+import BorrowCheck.LLBCA.ExtSubtyping
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.LLBCA.EvalRvalue

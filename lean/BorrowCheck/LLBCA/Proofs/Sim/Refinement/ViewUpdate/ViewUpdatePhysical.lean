@@ -58,7 +58,9 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hΓs : Γs = Γ ∨ Γs = Γ.seal) (hstep : Γs.HiddenStep false ηs true [])
     (hT : D.HasTypeDecl T T_d)
     (hr : EnvRead Ω π (.adt T c false αs τs vs ηs τ_h_0?))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs τ_h_0?)) :
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs τ_h_0?))
+    (hfree : (Value.adt T c false αs τs vs ηs τ_h_0?).ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
     ∃ target : Value,
       Subtype D Δ Γs Α Ω.loanSet (.adt T c false αs τs vs ηs τ_h_0?) target ∧
       target.toBC = .cons T c τs (T_d.fieldTypes c αs τs (ηs.map some)) ∧
@@ -66,7 +68,11 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.WellFormed D Δ Γ Α target ∧
       target.MutLoanLinked D Δ Γ ∧
       target.MutBorrowLinked D Δ Γ Ω ∧
-      target.SharedBorrowLinked D Δ Γ Ω := by
+      target.SharedBorrowLinked D Δ Γ Ω ∧
+      ∃ outs : List Value, target = .adt T c true none τs outs [] none ∧
+        outs.length = vs.length ∧
+        ∀ i (hi : i < vs.length) (ho : i < outs.length),
+          ∃ Λ' : Finset LoanId, Subtype D Δ Γ.seal Α Λ' vs[i] outs[i] := by
   have hal := hΩ.allLive_of_envRead hr
   obtain ⟨hwfs, hhead, T_d', hT', hshape, hclt, hτs, hαs, hηs, -, hlenvs, -, htyped, -⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
@@ -84,7 +90,10 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.AllValidLifetimes Γ outs[i] ∧
       Value.WellFormed D Δ Γ Α outs[i] ∧
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
-      outs[i].SharedBorrowLinked D Δ Γ Ω
+      outs[i].SharedBorrowLinked D Δ Γ Ω ∧
+      Subtype D Δ Γ.seal Α
+        ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+          (Value.tuple (outs.take i)).loanSet) vs[i] outs[i]
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -113,26 +122,20 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
               exact hal.2.2.2.1 η hη)
             (List.getElem_mem hiTarget)
-        have hret : ∃ target : Value,
-            Subtype D Δ Γs Α
-              ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
-                (Value.tuple (outs.take i)).loanSet) vs[i] target ∧
-            target.toBC = targetTypes[i] ∧ Value.AllValidLifetimes Γ target ∧
-            Value.WellFormed D Δ Γ Α target ∧ target.MutLoanLinked D Δ Γ ∧
-            target.MutBorrowLinked D Δ Γ Ω ∧ target.SharedBorrowLinked D Δ Γ Ω := by
+        obtain ⟨target, hsealTarget, htoTarget, halTarget,
+            hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
+          BC.Subtype.retargetValueSeal (htyped αs ⟨rfl, rfl⟩ i hiSource hiTarget) rfl
+            (Values.AllValidLifetimes.get hal.2.2.1 i hiSource)
+            (Values.WellFormed.get hwfs i hiSource)
+            (hΩ.mutBorrowLinked_of_envRead hr_i)
+            (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
+            (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hiSource) rfl (.base rfl rfl))) hcon
+        have hsubTarget : Subtype D Δ Γs Α
+            ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+              (Value.tuple (outs.take i)).loanSet) vs[i] target := by
           rcases hΓs with rfl | rfl
-          · exact BC.Subtype.retargetValue (htyped αs ⟨rfl, rfl⟩ i hiSource hiTarget) hΩ rfl
-              (Values.AllValidLifetimes.get hal.2.2.1 i hiSource)
-              (Values.WellFormed.get hwfs i hiSource)
-              (hΩ.mutBorrowLinked_of_envRead hr_i)
-              (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
-          · exact BC.Subtype.retargetValueSeal (htyped αs ⟨rfl, rfl⟩ i hiSource hiTarget) rfl
-              (Values.AllValidLifetimes.get hal.2.2.1 i hiSource)
-              (Values.WellFormed.get hwfs i hiSource)
-              (hΩ.mutBorrowLinked_of_envRead hr_i)
-              (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
-        obtain ⟨target, hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, hmutTarget, hsharedTarget⟩ := hret
+          · exact hsealTarget.unseal
+          · exact hsealTarget
         refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
         intro j hj hjSource hjTarget hjOut
         by_cases hji : j < i
@@ -153,8 +156,12 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
               Value.AllValidLifetimes Γ target ∧
               Value.WellFormed D Δ Γ Α target ∧
               target.MutBorrowLinked D Δ Γ Ω ∧
-              target.SharedBorrowLinked D Δ Γ Ω from
-              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
+              target.SharedBorrowLinked D Δ Γ Ω ∧
+              Subtype D Δ Γ.seal Α
+                ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+                  (Value.tuple (outs.take i)).loanSet) vs[i] target from
+              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget,
+                hsealTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
   have hto_out : (Value.adt T c true none τs outs [] none).toBC =
@@ -194,7 +201,9 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp), hto_out,
     ⟨Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1), by simp⟩,
-    hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
+    hwf_out, hwf_out.mutLoanLinked, ?_, ?_,
+    ⟨outs, rfl, hlenOut, fun i hi ho =>
+      ⟨_, (hgood i (by omega) (by omega) (by omega) ho).2.2.2.2.2.2⟩⟩⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>
@@ -211,7 +220,7 @@ private theorem Value.retargetFoldedAdtIn {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst_vars
         obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
         rw [← hget] at hread
-        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2 hread
+        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2.1 hread
     | _ => simp only [reduceCtorEq] at *
 
 /-- A physically reached folded ADT of a constructor without existential lifetimes unfolds,
@@ -231,7 +240,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
     (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
     (hr : EnvRead Ω π (.adt T c false αs τs vs ηs τ_h_0?))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs τ_h_0?)) :
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs τ_h_0?))
+    (hfree : (Value.adt T c false αs τs vs ηs τ_h_0?).ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
     ∃ target : Value,
       Subtype D Δ Γ.seal Α Ω.loanSet (.adt T c false αs τs vs ηs τ_h_0?) target ∧
       target.toBC = .cons T c τs (T_d.fieldTypes c αs τs []) ∧
@@ -248,8 +259,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     · rw [hex] at h
       exact List.eq_nil_of_length_eq_zero h
   subst hηnil
-  exact Value.retargetFoldedAdtIn hD hΩ (Or.inr rfl)
-    (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, by simp, fun h => (h rfl).elim⟩))) hT hr hwf
+  obtain ⟨target, h₁, h₂, h₃, h₄, h₅, h₆, h₇, -⟩ := Value.retargetFoldedAdtIn hD hΩ (Or.inr rfl)
+    (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, by simp, fun h => (h rfl).elim⟩))) hT hr hwf hfree hcon
+  exact ⟨target, h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
 
 /-- `Value.retargetFoldedAdt` for a constructor with existential lifetimes whose hidden list
     `η⃗` has just been revealed (no lifetime of `η⃗` is hidden): Subtype-Adt unfolds it in the
@@ -265,7 +277,9 @@ theorem Value.retargetFoldedAdtExists {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hT : D.HasTypeDecl T T_d)
     (hhid : ηs.toFinset ∩ Γ.hidden = ∅) (hseal : ηs ≠ [] → Γ.sealed = false)
     (hr : EnvRead Ω π (.adt T c false αs τs vs ηs τ_h_0?))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs τ_h_0?)) :
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs ηs τ_h_0?))
+    (hfree : (Value.adt T c false αs τs vs ηs τ_h_0?).ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
     ∃ target : Value,
       Subtype D Δ Γ Α Ω.loanSet (.adt T c false αs τs vs ηs τ_h_0?) target ∧
       target.toBC = .cons T c τs (T_d.fieldTypes c αs τs (ηs.map some)) ∧
@@ -273,9 +287,13 @@ theorem Value.retargetFoldedAdtExists {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.WellFormed D Δ Γ Α target ∧
       target.MutLoanLinked D Δ Γ ∧
       target.MutBorrowLinked D Δ Γ Ω ∧
-      target.SharedBorrowLinked D Δ Γ Ω :=
+      target.SharedBorrowLinked D Δ Γ Ω ∧
+      ∃ outs : List Value, target = .adt T c true none τs outs [] none ∧
+        outs.length = vs.length ∧
+        ∀ i (hi : i < vs.length) (ho : i < outs.length),
+          ∃ Λ' : Finset LoanId, Subtype D Δ Γ.seal Α Λ' vs[i] outs[i] :=
   Value.retargetFoldedAdtIn hD hΩ (Or.inl rfl)
-    (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, hhid, hseal⟩))) hT hr hwf
+    (Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl, hhid, hseal⟩))) hT hr hwf hfree hcon
 
 end BorrowCheck.LLBCA
 

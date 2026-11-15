@@ -21,9 +21,9 @@ theorem popFrame_outFrames (Ω : Env) :
 
 theorem popFrame_var_frozen_held {Γ₀ : LftCtx} {held : List Value} {Ω : Env}
     (hvars : ∀ b ∈ (Env.consAnonList held Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∀ b ∈ (Env.consAnonList held Ω.popFrame).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀ := by
   have he : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
       (Env.consAnonList held Ω).bindings.map Prod.snd := by
     simpa [Env.bindings_consAnonList, List.map_map] using
@@ -117,9 +117,9 @@ theorem restore_call_return_framed_of
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ)
+      Read b.2 P (.var name w) → w.FrozenValue Γ)
     (hframe : FrameTransport saved Ω_r.outFrames)
     (hview : Env.OuterFramesViewFrozen Γ (Env.consAnonList held Ω_r.popFrame))
     (hkept : Env.OuterFramesInitsKept Γ (Env.consAnonList held Ω_r.popFrame))
@@ -130,7 +130,7 @@ theorem restore_call_return_framed_of
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
       (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   have hi := popFrame_invariant_held hinv hd
   have hv := popFrame_var_frozen_held hvars
   have hi' := return_restore_held hΓ hcon hty hvΓ hview hkept hhid hi

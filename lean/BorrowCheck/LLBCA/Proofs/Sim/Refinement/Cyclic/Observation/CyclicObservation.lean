@@ -187,7 +187,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           subst hu
           have hpost := Env.wellFormed_read_at hwf.bindingsWf hwread hwf.declsWf
           have hbounds := hwf.toWellFormed.snapshot_bounds_read htable hwread
-            (hwf.allLive_of_envRead hwread) hwf.allLive
+            (hwf.allLive_of_envRead hwread) hwf.allLive (hi.hiddenListsWf_nil.listsFree hwread)
           have hidx : (Ω.cyclicSnapshots tables).alphaAt Γ (pre ++ [PathElem.loan]) =
               (Ω.cyclicSnapshots tables).alphaAt Γ pre := by
             rw [Env.alphaAt_append hroot]
@@ -225,7 +225,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table hΩ.allLive
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hr hΩ.declsWf
       have hb := hΩ.toWellFormed.snapshot_bounds_read htable hr (hΩ.allLive_of_envRead hr)
-        hΩ.allLive
+        hΩ.allLive (hinv.hiddenListsWf_nil.listsFree hr)
       have hsnap := Value.cyclicSnapshot_constructor hΩ.declsWf hT hex hw hb hs
       have hsw := Value.cyclicSnapshot_wellFormed _ true hΩ.declsWf (hw.to_allowDead hΩ.declsWf) hb
         (fun _ => rfl)

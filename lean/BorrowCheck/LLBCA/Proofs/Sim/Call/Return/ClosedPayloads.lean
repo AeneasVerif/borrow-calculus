@@ -21,7 +21,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   obtain ⟨τ, hlookup, hpw, htype, hpf, htw, hforget⟩ := hlocal
   constructor
   · intro Q vis ℓ A α f ts hr
-    exact (hpf.read hr).elim
+    exact (hpf.2.2.2.read hr : Value.FrozenIn _ _).elim
   · intro Q ℓ A β₀ β_b f_b₀ f_b p ts_b hb
     have hbr := hvar.append (.var rfl rfl hb)
     obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hbr
@@ -83,7 +83,7 @@ theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
 theorem Env.WellFormed.var_payload_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {ad : Bool} (hw : Env.WellFormed D Δ Γ Ω ad)
     {ρ : Path} {name : String} {payload : Value}
-    (hr : EnvRead Ω ρ (.var name payload)) : payload.Frozen Γ := by
+    (hr : EnvRead Ω ρ (.var name payload)) : payload.FrozenValue Γ := by
   obtain ⟨Α, τ, ht, hp, htype, hf, hτ, hforget⟩ := hw.wellFormed_read hr
   exact hf
 
@@ -112,12 +112,14 @@ theorem Write.var_payload_property {v w new : Value} {Q : PathElems}
   obtain ⟨name, R, hi⟩ := Call.mem_payloads_read w hp
   exact hwenv.var_payload_property henv hn hnew (EnvRead.base (π := ⟨0, R⟩) rfl hi)
 
-/-- Ending the lifetime of a hidden shared loan preserves frozenness. -/
-theorem Value.Frozen.hiddenShrLoanEnd {Γ : LftCtx} {v v' : Value} {Q : PathElems}
+/-- Ending the lifetime of a hidden shared loan preserves `valuefrozen`. -/
+theorem Value.FrozenValue.hiddenShrLoanEnd {Γ : LftCtx} {v v' : Value} {Q : PathElems}
     {ℓ : LoanId} {α : Option Lifetime} {w : Value}
-    (hf : v.Frozen Γ) (hr : Read v Q (.shrLoan false ℓ α w))
-    (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.Frozen Γ :=
-  hf.write hr hw (fun h => ⟨Or.inl rfl, h.2⟩)
+    (hf : v.FrozenValue Γ) (hr : Read v Q (.shrLoan false ℓ α w))
+    (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.FrozenValue Γ :=
+  hf.write_node hr hw (fun h => by simpa only [Value.toBC] using h) (fun h => ⟨Or.inl rfl, h.2⟩)
+    (fun h => .shrLoan rfl h.shrLoan_inv)
+    (Value.hiddenLists_shrLoan.trans Value.hiddenLists_shrLoan.symm).subset
 
 /-- Ending the lifetime of a hidden shared loan preserves closed cycles. -/
 theorem Value.ClosedCycles.hiddenShrLoanEnd {v v' : Value} {Q : PathElems}

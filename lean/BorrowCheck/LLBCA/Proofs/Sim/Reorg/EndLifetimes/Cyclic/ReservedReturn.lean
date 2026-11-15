@@ -56,7 +56,8 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : current.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
     (hr : Read current P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv) :
+    {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv)
+    (hfree : current.ListsFree (Γ.killSet Alpha).toLftCtx) :
     ∃ cut, Write current P (.deadMutBorrow none f₀ f p (latestFuture p ts)) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true := by
   have hb := hw.read_at hr
@@ -75,8 +76,9 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [BC.LftVar.monadLift_eq_ofOpt] at he
     have he' := BC.Value.Endable_mutBorrow.mp he
     exact .mutBorrow (α := none) rfl (fun _ => he'.1 hβ) he'.2
-  have hf : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).Frozen (Γ.killSet Alpha) →
-      (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).Frozen (Γ.killSet Alpha) := by
+  have hf : Value.FrozenStep (Γ.killSet Alpha)
+        (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
+        (Value.deadMutBorrow none f₀ f p (latestFuture p ts)) := by
     intro hf
     exact (hd.not_live (LftCtx.killSet_hiddenFrozen_live hf.1)).elim
   have hs : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
@@ -88,7 +90,9 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
     hr hwrite hn he hf hs hval ⟨trivial, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
-      BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩⟩
+      BC.Value.AllValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩ hfree
+      (Value.ListsFree.of_hiddenLists_empty
+        (Value.hiddenLists_leaf (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩))))⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence
     uses the empty observer, then the owner's future sequence uses its ambient
@@ -139,6 +143,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
         · exact absurd (BC.LftSet.dead_of_mem_filterLe hdead hx) hnd
   obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
     hlLoan.2.2.2.1
+    (hinv.hiddenListsWf.listsFree_killSet Alpha (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
   have hlCut : cut.AllValidLifetimes Γ :=
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
@@ -156,7 +161,11 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (Γ := (Γ.killSet Alpha).seal) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
     Finset.subset_union_left Finset.subset_union_right
-    ((Value.WellFormed.seal_iff hD).mpr hcut.wellFormed) rfl hlCut hlP
+    ((Value.WellFormed.seal_iff hD).mpr hcut.wellFormed) rfl hlCut
+    (hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+      (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+      (hwrite.listsKept_noAdt (Value.noAdt_deadMutBorrow _ _ _ _ _)))
+    (hinv.hiddenListsWf.constraints_killSet Alpha) hlP
     (subtypeSequence.seal_iff.mpr hseqP)
   have hwp := (Value.WellFormed.seal_iff hD).mp hwp
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
@@ -174,7 +183,11 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (Γ := (Γ.killSet Alpha).seal) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
     Finset.subset_union_left Finset.subset_union_right
-    ((Value.WellFormed.seal_iff hD).mpr hwp.of_empty_alpha) rfl hlp hlF
+    ((Value.WellFormed.seal_iff hD).mpr hwp.of_empty_alpha) rfl hlp
+    (hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+      (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+      ((hwrite.listsKept_noAdt (Value.noAdt_deadMutBorrow _ _ _ _ _)).trans (hsp.listsKept rfl)))
+    (hinv.hiddenListsWf.constraints_killSet Alpha) hlF
     (subtypeSequence.seal_iff.mpr hseqF)
   have hsf := hsfS.of_seal
   have hwf := (Value.WellFormed.seal_iff hD).mp hwfS
@@ -365,13 +378,16 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     (hβ : β'_l = (if BC.LftDead (Γ.killSet Alpha) (some β_l) then none else some β_l))
     (hto : v_f.toBC = latestFuture f_l ts_l)
     (hwf : v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true)
-    (hlF : v_f.AllValidLifetimes Γ)
+    (hlF : v_f.AllValidLifetimes Γ) (hkept : Value.ListsKept current v_f)
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω') :
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω' := by
   classical
   have hD := hinv.wellFormed.declsWf
-  have hfrozen : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).Frozen (Γ.killSet Alpha) →
-      (if vis then Value.fakeMutLoan β'_l v_f else v_f).Frozen (Γ.killSet Alpha) := by
+  have hfree := hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+    (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hkept
+  have hfrozen : Value.FrozenStep (Γ.killSet Alpha)
+        (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)
+        (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
     intro hf
     exact (hdead.not_live (LftCtx.killSet_hiddenFrozen_live hf.1)).elim
   have hnewWf :
@@ -394,11 +410,11 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true v_f :=
-          transportForgettableBackward hD hwf hlF hto hinner.change_alpha_inside
+          transportForgettableBackward_of_listsFree hD hwf hlF hfree hto hinner.change_alpha_inside
         exact h₀.change_alpha_inside
       · exact (hdead.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim
-      · exact transportForgettableBackward hD
-          (hwf.change_alpha (fun a ha => hretarget a ha)) hlF hto hinner
+      · exact transportForgettableBackward_of_listsFree hD
+          (hwf.change_alpha (fun a ha => hretarget a ha)) hlF hfree hto hinner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) β'_l := by
       rcases hallow with hi | hd
       · exact .inl hi
@@ -411,8 +427,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       (if vis then Value.fakeMutLoan β'_l v_f else v_f).Endable D Δ (Γ.killSet Alpha) := by
     intro he
     simp only [Value.Endable] at he
-    have hf : v_f.Endable D Δ (Γ.killSet Alpha) := Value.Endable.of_toBC hto
-      (fun a ha => (Finset.mem_filter.mp ha).1) hwf hinv.group Finset.inter_subset_left hinv.hiddenKillLive he
+    have hf : v_f.Endable D Δ (Γ.killSet Alpha) := Value.Endable.of_toBC hinv.wellFormed.declsWf hto
+      (fun a ha => (Finset.mem_filter.mp ha).1) hwf hinv.group he
     cases vis with
     | false => exact hf
     | true => simpa only [↓reduceIte, Value.Endable] using hf
@@ -449,6 +465,11 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
       exact hnewWf)
     hforget hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
     hfrozen hback hinv.allValid hlNew
+    (fun _ hp => (hinv.hiddenListsWf.listsFree_of_mem hp).killSet Alpha)
+    (by
+      cases vis with
+      | true => exact hfree.of_subset Value.hiddenLists_fakeMutLoan.le
+      | false => exact hfree)
   exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
 
 end BorrowCheck.LLBCA

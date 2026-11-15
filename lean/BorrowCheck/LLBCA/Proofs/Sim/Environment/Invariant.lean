@@ -818,6 +818,11 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
   borrowDepAcyclic : (Env.consAnonList held Ω).BorrowDepAcyclic
 
+/-- Points 1–2 of `hidden_wf` from the invariant with no held value. -/
+theorem Env.SimInvariant.hiddenListsWf_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.HiddenListsWf Γ Ω :=
+  hinv.core.hiddenWf.listsWf
+
 /-- Actual cyclic reserved partners agree on whether their physical read paths
     enter a type-variable wrapper, independently of frame membership. -/
 def Env.CyclicResPairsUnderVar (Ω : Env) : Prop :=
@@ -1147,7 +1152,7 @@ theorem Env.ReorgInvariant.listsUnconstrained {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hr : EnvRead Ω π v) : v.ListsUnconstrained (Γ.toLftCtx.killSet Alpha) := by
   intro x hx
   have hxh : x ∈ Γ.hidden := (hinv.hiddenListsWf.2.read hr).2 hx
-  refine ⟨hinv.hiddenKillLive x hxh, fun c hc heq => ?_⟩
+  refine .of_ne (hinv.hiddenKillLive x hxh) fun c hc heq => ?_
   exact (hinv.hiddenListsWf.1.2.2 c.shorter c.longer (Finset.mem_filter.mp hc).1).1 (heq ▸ hxh)
 
 /-- Every value reachable in a well-formed environment is well-formed. -/

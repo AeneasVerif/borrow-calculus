@@ -12,11 +12,11 @@ theorem callee_entry_held_var_frozen {Γ₀ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hvars : ∀ b ∈ (Env.consAnonList
         ((List.range f_d.inputs.length).map values).reverse Ω).bindings,
-      ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
-      ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+      ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀ := by
   have hs : ∀ v ∈ ((List.range f_d.inputs.length).map values).reverse ++
-      Ω.bindings.map Prod.snd, ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀ := by
+      Ω.bindings.map Prod.snd, ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ₀ := by
     have he : (Env.consAnonList
           ((List.range f_d.inputs.length).map values).reverse Ω).bindings.map Prod.snd =
         ((List.range f_d.inputs.length).map values).reverse ++ Ω.bindings.map Prod.snd := by
@@ -48,7 +48,7 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCt
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hvars : ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
-      ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+      ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ)
@@ -59,7 +59,7 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCt
       Env.SimInvariant D Δ Γ [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ ∧ Ω_e.outFrames = Ω ∧
       (∀ b ∈ Ω_e.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   have hw : Env.WellFormedAndLive D Δ Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
     hinv.core.wellFormedAndLive

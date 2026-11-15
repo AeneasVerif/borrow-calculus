@@ -47,7 +47,7 @@ theorem source_match_folded
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
-    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
@@ -60,7 +60,7 @@ theorem source_match_folded
         ∃ E' η, SafeRefine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
-          (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+          (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
           FrameTransport E.outFrames E'.outFrames := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
   rw [← hinput] at ha

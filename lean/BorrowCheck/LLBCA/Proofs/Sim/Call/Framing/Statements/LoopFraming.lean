@@ -15,7 +15,7 @@ theorem loop_entry_realization
     {Ω : Env} {Ω_f : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hle : BC.LftCtx.Le Γ Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f)
@@ -25,7 +25,7 @@ theorem loop_entry_realization
     ∃ Ω₁, EnvSubtype D Δ Γ Ω Ω₁ ∧ Env.SimInvariant D Δ (Γ.loopCtx Γ_f) [] Ω₁ ∧
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
     intro p hp

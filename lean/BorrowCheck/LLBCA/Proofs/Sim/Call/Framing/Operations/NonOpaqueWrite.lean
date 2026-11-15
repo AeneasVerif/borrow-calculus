@@ -26,10 +26,10 @@ theorem writeRead_no_var {v w : Value} {P : PathElems} (h : WriteRead v P w) :
 Only the replacement's actual opaque payloads need to be checked. -/
 theorem write_var_frozen_no_var {Γ₀ : LftCtx} {Ω Ω' : Env} {π : Path} {new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
-      Read b.2 Q (.var name w) → w.Frozen Γ₀)
+      Read b.2 Q (.var name w) → w.FrozenValue Γ₀)
     (hw : EnvWrite Ω π new Ω') (hpath : PathElem.var ∉ π.projs)
-    (hnew : ∀ {Q name w}, Read new Q (.var name w) → w.Frozen Γ₀) :
-    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀ := by
+    (hnew : ∀ {Q name w}, Read new Q (.var name w) → w.FrozenValue Γ₀) :
+    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.FrozenValue Γ₀ := by
   apply binding_var_frozen_iff.mpr
   intro ρ name w hr
   rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨S, he, hs⟩ |
@@ -62,10 +62,10 @@ theorem write_subtype_var_frozen_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
     {Α : BC.LftSet} {Λ : Finset LoanId}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
-      Read b.2 Q (.var name w) → w.Frozen Γ₀)
+      Read b.2 Q (.var name w) → w.FrozenValue Γ₀)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hpath : PathElem.var ∉ π.projs) (hsub : Subtype D Δ Γ Α Λ old new) :
-    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀ := by
+    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.FrozenValue Γ₀ := by
   apply write_var_frozen_no_var hvars hw hpath
   intro Q name w hread
   have hm := read_var_mem_payloads hread

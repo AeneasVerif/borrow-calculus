@@ -34,14 +34,13 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : LftCtx)
     TyVarCtx.WellFormed D Δ Γ₀ →
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
-    Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen →
     Γ.sealed = false →
     Env.SimInvariant D Δ Γ [] Ω →
-    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.FrozenValue Γ₀) →
     BC.EvalStmt D Δ.toBC Γ.toBC (Ω.toBCWithSymbols ν) (.callPtr p op αs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
-      OutcomeFrame Γ₀ Ω out
+      OutcomeFrame Γ₀ Ω out ∧ OutcomeHidden Γ out
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -646,18 +645,18 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem callPtr_return_on {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : LftCtx} {γ : Lifetime} {L : Finset Lifetime}
     {Ω'' : Env} {ν' : SymbolId → SymbolId} {Ω' : BC.Env} (S : Finset SymbolId)
     (hinj' : Function.Injective ν')
-    (hfresh : Γ.fresh γ) (hL : L ⊆ Γ.live) (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hfresh : Γ.fresh γ) (hL : L ⊆ Γ.live) (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hhid : Γ.hidden ⊆ Γ.live) (hseal : Γ.sealed = false)
     (hi : Env.SimInvariant D Δ (Γ.freshBelowOn γ L) [] Ω'')
     (hwiden : BC.EnvSubtype D Δ.toBC (Γ.freshBelowOn γ L) (Ω''.toBCWithSymbols ν') Ω')
     (hvalid : BC.Env.AllValidLifetimes Γ Ω')
     (havoid : ∀ p ∈ Ω'.bindings, ∀ z ∈ Γ.hidden, z ∉ p.2.lifetimes)
-    (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.FrozenValue Γ₀)
     (hL1 : Env.EndableOrNoHard D Δ Γ Ω'') :
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelowOn γ L) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
-      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀ := by
+      ∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.FrozenValue Γ₀ := by
   have hD := hi.core.wellFormedAndLive.declsWf
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj' (Ω''.symbols ∪ S)
   have hinput : Ω''.toBCWithSymbols η = Ω''.toBCWithSymbols ν' :=
@@ -1069,7 +1068,7 @@ private theorem callPtr_lifetime_premises {D : BC.DeclCtx} {Γ : LftCtx} (hD : D
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hfh hseal hi hv hbc
+  intro n hLower Γ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hseal hi hv hbc
   have hw : Γ.HiddenCtxWf := hi.hiddenCtxWf
   have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
   cases hbc with
@@ -1082,7 +1081,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
       subst hops'
       rename_i m τ_fnout τ_out τ_dest π_dest Ω' nfn C τs τs' Ωs υs
       cases n with
-      | zero => exact ⟨.outOfFuel, .callPtrOutOfFuel rfl rfl rfl, trivial, trivial, trivial⟩
+      | zero => exact ⟨.outOfFuel, .callPtrOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
       | succ n' =>
           obtain ⟨γ, hγ⟩ := BC.Lifetime.exists_fresh (Γ.live ∪
             (Finset.range m).biUnion (fun k => (υs k).allLifetimes) ∪
@@ -1110,7 +1109,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes⟩ :=
             arguments_sim_framed_namespace (Γ := Γ.freshBelowOn γ (Γ.live \ Γ.hidden))
               (ops := [op]) (Ωr := Ωs) (υr := fun _ => BC.Value.fnPtr nfn C τs τ_fnout)
-              hinj hf hfh (fun c hc' => .assum (Finset.mem_union_left _ (hc hc'))) hty hstart
+              hinj hf (fun c hc' => .assum (Finset.mem_union_left _ (hc hc'))) hty hstart
               (by
                 intro k hk op' hget
                 have hk0 : k = 0 := by simpa using hk
@@ -1137,7 +1136,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           rw [hvl] at hwfv hvalidv hinv₁ heop
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
-              w.Frozen Γ₀ := by
+              w.FrozenValue Γ₀ := by
             intro q hq P name w hr
             apply hvars₁ q _ hr
             rw [Env.bindings_consAnonList]
@@ -1189,10 +1188,10 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
             rw [BC.Value.replaceDead, BC.Value.symbols_mapOptLifetimes]
             exact hsymv τ₀ h₀
-          obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
+          obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c, hhid_c⟩ :=
             hcall hLower (Γ := Γ.freshBelowOn γ (Γ.live \ Γ.hidden))
               (protectedSymbols := protectedSymbols) hinj
-              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hfh rfl hi₁ hv₁
+              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) rfl hi₁ hv₁
               (by rw [hΓγBC]; exact hbcCall)
           have hγlive : BC.LftLive (Γ.freshBelowOn γ (Γ.live \ Γ.hidden)) γ :=
             Finset.mem_insert_self _ _
@@ -1231,7 +1230,11 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                   (Ω_e := Ω_e) (γ := γ) rfl rfl hpre heopP hγlive hdecl hm hminputs hlenτP
                   hσlftP hσtyP (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
                   hconsP hfreshP hΓ₁ hentry hΩe hbody hstop
-              refine ⟨out, hrule, ?_, ?_, ?_⟩
+              refine ⟨out, hrule, ?_, ?_, ?_, ?_⟩
+              · cases out with
+                | outOfFuel => trivial
+                | abort => trivial
+                | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
               · cases out with
                 | outOfFuel => trivial
                 | abort => trivial
@@ -1383,37 +1386,15 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                  the call, where a revealed hidden lifetime of `Γ` is no longer live -/
               let Γ₀s : LftCtx :=
                 { toLftCtx := Γ₀.toLftCtx, hidden := Γ₀.hidden ∩ (Γ.frozen ∪ Γ'.hidden) }
-              have hft : Γ₀s.hiddenFrozen.frozen ⊆ Γt.hiddenFrozen.frozen := by
+              have hft : Γ₀s.frozen ⊆ Γt.frozen := by
                 intro x hx
-                change x ∈ Γ₀.frozen ∪ Γ₀.hidden ∩ (Γ.frozen ∪ Γ'.hidden) at hx
-                change x ∈ Γt.frozen ∪ Γ'.hidden
                 rw [hΓtL.2.1]
-                rcases Finset.mem_union.mp hx with h | h
-                · exact Finset.mem_union_left _ (hf h)
-                · exact (Finset.mem_inter.mp h).2
+                exact hf hx
               obtain ⟨hframeR, hvarsR⟩ := hframe_c
               have hvarsS : ∀ q ∈ Ωr.bindings, ∀ {P name w}, Read q.2 P (.var name w) →
-                  w.Frozen Γ₀s := by
+                  w.FrozenValue Γ₀s := by
                 intro q hq P name w hr
-                have hvq := hirt.core.wellFormedAndLive.allLive q
-                  (by simpa only [Env.consAnonList_nil] using hq)
-                have hvw : (Value.var name w).AllValidLifetimes
-                    (Γt.freshBelowOn γ (Γ.live \ Γ.hidden)) := hvq.read hr
-                refine Value.FrozenIn.of_valid ?_ w (hvarsR q hq hr) hvw
-                intro x hx hl
-                change x ∈ Γ₀.frozen ∪ Γ₀.hidden at hx
-                change x ∈ Γ₀.frozen ∪ Γ₀.hidden ∩ (Γ.frozen ∪ Γ'.hidden)
-                rcases Finset.mem_union.mp hx with h | h
-                · exact Finset.mem_union_left _ h
-                · refine Finset.mem_union_right _ (Finset.mem_inter.mpr ⟨h, ?_⟩)
-                  have h' := hfh (Finset.mem_union_right _ h)
-                  change x ∈ Γ.frozen ∪ Γ.hidden at h'
-                  rcases Finset.mem_union.mp h' with h' | h'
-                  · exact Finset.mem_union_left _ h'
-                  · rcases hliveT x hl with rfl | hl | hl
-                    · exact absurd (hw.1 h') hγΓ
-                    · exact absurd h' (Finset.mem_sdiff.mp hl).2
-                    · exact Finset.mem_union_right _ hl
+                exact Value.FrozenValue.mono (Γ := Γ₀) subset_rfl (hvarsR q hq hr)
               have hhidt : Γt.hidden ⊆ Γt.live := by
                 change Γ'.hidden ⊆ Γt.live
                 rw [hΓtL.1]
@@ -1515,8 +1496,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 exact Set.mem_singleton _
               refine ⟨.state .unit Γt Ω_fin, hrule, ⟨rfl, hifin, η, η.injective, hmemOut⟩,
                 ⟨η, η.injective, fun s hs => (hηagree s hs).trans (hagree' s hs), hmemOut⟩,
-                ⟨?_, fun q hq P name w hr => Value.Frozen.mono (Γ := Γ₀s) subset_rfl
-                  Finset.inter_subset_left (hvarsfin q hq hr)⟩⟩
+                ⟨?_, fun q hq P name w hr => Value.FrozenValue.mono (Γ := Γ₀s) subset_rfl
+                  (hvarsfin q hq hr)⟩, hhid_c⟩
               rw [← hframes₁]
               exact hframeR.trans hframefin
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs

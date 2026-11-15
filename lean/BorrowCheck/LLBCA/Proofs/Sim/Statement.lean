@@ -31,6 +31,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorgTra
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Simulation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceMatchReveal
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 import BorrowCheck.Tactics.Termination
 
@@ -291,7 +292,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hp
           subst Out
           have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-              Read b.2 P (.var name w) → w.Frozen Γ := by
+              Read b.2 P (.var name w) → w.FrozenValue Γ := by
             intro b hb P name w hr
             exact Call.var_payload_frozen_of_wf
               (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
@@ -426,7 +427,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           rename_i π T ts T_d αs γs Γs Ωs outs
           obtain ⟨hacc, -⟩ := hctx.envAccess hacc havoid (CapaAvoids.of_ne_deref (by simp))
           have hv : ∀ b ∈ Ω.bindings, ∀ {P name w},
-              Read b.2 P (.var name w) → w.Frozen Γ := by
+              Read b.2 P (.var name w) → w.FrozenValue Γ := by
             intro b hb P name w hr
             exact Call.var_payload_frozen_of_wf
               (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
@@ -438,8 +439,27 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             BC.PartialMap.getElem?_map_of_getElem? hget₀
           by_cases hex : T_d.ctorExists c = []
           swap
-          · -- TODO(selfref): O9 BC's Eval-Match-Adt on a constructor with existential lifetimes (fresh `γ⃗_c` for `toBC(Γ)`, branch context `toBC(Γ) ∪ {γ⃗_c}`, fields at `field_types(T_d, c, α⃗, τ⃗, γ⃗_c)`): the hidden lifetimes clashing with `γ⃗_c` can be renamed away (`reorganization_hideAwaySet_sim`), and the hidden list of the matched value renamed onto `γ⃗_c` by Reorg-SubstLifetimes (its layout changes are absorbed by `block_checking_of_layout`); missing is `Env.SimInvariant` after LLBCα's Reorg-Subtype-Exists revealing `γ⃗_c` (`C = ∅`) with the single unfold `Value.retargetFoldedAdtExists`: its `hidden_wf` is `Env.HiddenWf.subtypeExists`, but the well-formedness of the other bindings in the target context (whose hidden set loses `γ⃗_c`) has no transport (`Value.WellFormed.mono_aux` needs the hidden set to grow, for `valuefrozen` of `var` payloads, and `Forgettable.mono_aux` needs `ListsUnconstrained`), then the refinement retyping the fields at `field_types(…, γ⃗_c)` and the branch in an LLBCα context whose BC view is `toBC(Γ) ∪ {γ⃗_c}`.
-            sorry
+          · obtain ⟨E', η, hreorg, hplace₁, hrefine, hi', hη, hagree, hblock⟩ :=
+              Call.source_match_reveal (constructorBranchSymbols branches) hD hinj hinv hacc
+                hdecl hc hex hplace (hnoShared c _ hget hex) (hfreshγ c _ hget)
+                (hwrites c _ hget)
+            have hbody₀ := hbodies c _ hget
+            rw [hΓs c _ hget] at hbody₀
+            have hbody := hblock _ _ hbody₀
+            have hsyntax : blockWithSymbols η b₀ = blockWithSymbols ν b₀ :=
+              blockWithSymbols_congr b₀
+                (fun s hs => hagree s (Call.constructor_branch_symbols hget₀ hs))
+            rw [← hsyntax] at hbody
+            have hbsymbols : blockSymbols b₀ = ∅ := by
+              apply Finset.eq_empty_iff_forall_notMem.mpr
+              intro a ha
+              have hm := Call.constructor_branch_symbols hget₀ ha
+              rw [show constructorBranchSymbols branches = ∅ from hsymbols] at hm
+              exact Finset.notMem_empty a hm
+            obtain ⟨out, hebody, hresult⟩ :=
+              block_sim hD hbchk hbsymbols η hη rfl hi' (outs c) hbody
+            exact ⟨out, .match rfl hreorg hplace₁ hget₀ hrefine hebody,
+              hresult.mono (hout c _ hget)⟩
           have hγc : γs c = [] := by
             have h := (hfreshγ c _ hget).1
             rw [hex] at h
@@ -487,7 +507,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               subst Out
               rename_i Γ_f Ω_f Out_b
               have hv : ∀ p ∈ Ω.bindings, ∀ {P name w},
-                  Read p.2 P (.var name w) → w.Frozen Γ := by
+                  Read p.2 P (.var name w) → w.FrozenValue Γ := by
                 intro p hp P name w hr
                 exact Call.var_payload_frozen_of_wf
                   (hinv.core.wellFormedAndLive.bindingsWf p hp) hr

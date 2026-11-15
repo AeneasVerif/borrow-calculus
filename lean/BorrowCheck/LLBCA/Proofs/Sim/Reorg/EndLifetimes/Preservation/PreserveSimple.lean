@@ -148,9 +148,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
         c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
-    (hnewFrozen :
-      old.Frozen (Γ.killSet Alpha) →
-      new.Frozen (Γ.killSet Alpha))
+    (hnewFrozen : Value.FrozenStep (Γ.killSet Alpha) old new)
     (hsub : ∀ {Α : BC.LftSet},
       old.WellFormed D Δ (Γ.killSet Alpha) Α true →
       Subtype D Δ (Γ.killSet Alpha).seal Α Ω.loanSet old new)
@@ -165,6 +163,12 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       (hsub hwf).toEndTransform hinv.wellFormed.declsWf hwf hback
   have hnewVal : new.AllValidLifetimes Γ :=
     (hstep.allValid hinv.allValid).read hwrite.read_written
+  have hnewFree : new.ListsFree (Γ.killSet Alpha).toLftCtx := by
+    obtain ⟨Α₀, hwOld⟩ := hinv.wellFormed.wellFormed_read hread
+    exact (hinv.hiddenListsWf.listsFree_killSet Alpha hread).of_subset
+      ((hsub hwOld).listsKept rfl (hinv.hiddenListsWf.2.read hread).1).2
+  have hfree : ∀ p ∈ Ω.bindings, p.2.ListsFree (Γ.killSet Alpha).toLftCtx :=
+    fun _ hp => (hinv.hiddenListsWf.listsFree_of_mem hp).killSet Alpha
   have hlocalPres :=
     hwrite.endWrite_preserves_transport hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -174,7 +178,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         have hmt : mode = true := hm rfl
         subst hmt
         exact hnewWf) hnewForget hnewEndable hnewNoHard hnewCovered hnewFrozen hback
-      hinv.allValid hnewVal
+      hinv.allValid hnewVal hfree hnewFree
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -201,7 +205,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         have hmt : mode = true := hm rfl
         subst hmt
         exact hnewWf) hnewForget hnewEndable hnewFrozen hback
-      (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
+      (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
+      (hfree _ (List.mem_of_getElem? hget)) hnewFree).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread
@@ -381,7 +386,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | ifThenElse hv => cases hv
         | resLoan hv _ hV hHl hloc hgv hpre ht hc hl =>
             cases hv
-            exact Forgettable.resLoan_of_killStep (fun _ h => nomatch h)
+            exact Forgettable.resLoan_of_killStep (fun _ _ h => nomatch h)
               (KillStep.of_dead hd (KillStep.intro hV hHl hloc hgv hpre ht))
               (Forgettable.of_toLftCtx_eq
                 (by rw [LftCtx.toLftCtx_extendC, LftOptConstraint.extend_leSet_none])
@@ -396,6 +401,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
         obtain ⟨ht, hf⟩ := he.resLoan_dead hinv.wellFormed.declsWf hw
           (hinv.allValid.read hread) hd
+          ((hinv.hiddenListsWf.listsFree_killSet Alpha hread).of_subset Value.hiddenLists_resLoan.ge)
         simp only [Value.Endable] at he ⊢
         exact ⟨he.1, fun hv => ⟨(he.2 hv).1,
           fun _ => ht.reservedEndableGate hw.2.2.2.1 hf⟩⟩
@@ -529,11 +535,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) :=
         fun hw => .deadMutBorrow rfl rfl (.deadLe .empty)
           (.refl rfl) (.refl rfl)
-      have hnewFrozen :
-          (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).Frozen
-              (Γ.killSet Alpha) →
-            (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c)
+          (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) := by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.1 hdead).elim
@@ -584,11 +588,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.deadShrBorrow none τ₀ τ) :=
         fun _ => .deadShrBorrow rfl rfl (.deadLe .empty)
           (.refl rfl)
-      have hnewFrozen :
-          (Value.deadShrBorrow α τ₀ τ).Frozen
-              (Γ.killSet Alpha) →
-            (Value.deadShrBorrow none τ₀ τ).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.deadShrBorrow α τ₀ τ)
+          (Value.deadShrBorrow none τ₀ τ) := by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.1 hdead).elim
@@ -637,11 +639,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.shrBorrow ℓ α₀ τ₀ α τ).toBC := by
         simpa only [Value.toBC] using
           BC.SubtypeM.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
-      have hnewFrozen :
-          (Value.shrBorrow ℓ α₀ τ₀ α τ).Frozen
-              (Γ.killSet Alpha) →
-            (Value.shrBorrow ℓ α₀ τ₀ none τ).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.shrBorrow ℓ α₀ τ₀ α τ)
+          (Value.shrBorrow ℓ α₀ τ₀ none τ) := by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right
@@ -712,14 +712,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | true =>
             simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
               BC.SubtypeM.shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
-      have hnewFrozen :
-          (Value.shrLoan vis ℓ α inner).Frozen (Γ.killSet Alpha) →
-            (Value.shrLoan vis ℓ none inner).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.shrLoan vis ℓ α inner)
+          (Value.shrLoan vis ℓ none inner) := by
         intro hfrozen
-        simp only [Value.Frozen] at hfrozen ⊢
+        simp only [Value.Frozen] at hfrozen
         rcases hfrozen.1 with hvis | hα
-        · exact ⟨Or.inl hvis, hfrozen.2⟩
+        · subst hvis
+          exact ⟨fun h => ⟨Or.inl rfl, h.2⟩,
+            (Value.hiddenLists_shrLoan.trans Value.hiddenLists_shrLoan.symm).subset⟩
         · exact (frozenOpt_not_dead Finset.inter_subset_right hα hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (hnewCovered := Value.HardCovered.of_head id (fun e _ h => by
@@ -749,7 +750,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (.mutBorrow ℓ α₀ none τ_p_0 τ_p current) := by
         intro Α inside hf
         obtain ⟨H, V, -, hk, hinner_cf⟩ := Forgettable.mutBorrow_inv hf
-        exact Forgettable.mutBorrow_of_killStep (fun _ h => nomatch h) (KillStep.of_dead hdead hk)
+        exact Forgettable.mutBorrow_of_killStep (fun _ _ h => nomatch h) (KillStep.of_dead hdead hk)
           (Forgettable.of_toLftCtx_eq
             (by rw [LftCtx.toLftCtx_extendC, LftOptConstraint.extend_leSet_none])
             (Forgettable.of_extendC hinner_cf))
@@ -777,11 +778,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simpa only [Value.toBC] using
           BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) (.refl rfl)
-      have hnewFrozen :
-          (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Frozen
-              (Γ.killSet Alpha) →
-            (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p current).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current)
+          (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p current) := by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.2.1 hdead).elim
@@ -839,11 +838,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         simpa only [Value.toBC] using
           BC.SubtypeM.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) (.refl rfl)
-      have hnewFrozen :
-          (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).Frozen
-              (Γ.killSet Alpha) →
-            (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current)
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) := by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.1 hdead).elim
@@ -892,10 +889,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.fakeMutLoan α inner).toBC := by
         simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
           BC.SubtypeM.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
-      have hnewFrozen :
-          (Value.fakeMutLoan α inner).Frozen (Γ.killSet Alpha) →
-            (Value.fakeMutLoan none inner).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.fakeMutLoan α inner)
+          (Value.fakeMutLoan none inner) := by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (frozenOpt_not_dead Finset.inter_subset_right hfrozen.1 hdead).elim
@@ -954,11 +950,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | true =>
             simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
               BC.SubtypeM.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
-      have hnewFrozen :
-          (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).Frozen
-              (Γ.killSet Alpha) →
-            (Value.cyclicMutLoan vis ℓ Α_c none τ_f τs).Frozen
-              (Γ.killSet Alpha) := by
+      have hnewFrozen : Value.FrozenStep (Γ.killSet Alpha)
+          (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs)
+          (Value.cyclicMutLoan vis ℓ Α_c none τ_f τs) := by
         intro hfrozen
         -- `Value.Frozen` of a cyclic mutable loan is `False`.
         simp only [Value.Frozen, Value.FrozenIn] at hfrozen

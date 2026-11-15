@@ -44,16 +44,21 @@ theorem symbolic_switch_branch_state {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       (Ω.expandFn s c).toBCWithSymbols ν = (Ω.toBCWithSymbols ν).expandFn (ν s) c ∧
       Ω.GuardsAgree s c ∧
       ∀ Γ₀ : LftCtx,
-        (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+        (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.FrozenValue Γ₀) →
         ∀ q ∈ (Ω.expandFn s c).bindings, ∀ {P name w},
-          Read q.2 P (.var name w) → w.Frozen Γ₀ := by
+          Read q.2 P (.var name w) → w.FrozenValue Γ₀ := by
   have hwf : Env.WellFormed D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.toWellFormed
   obtain ⟨ρ, hρ⟩ := hplace.envRead
   have hguards : Ω.GuardsAgree s c := hwf.guardsAgree_of_tag hρ
   refine ⟨hinv.expandFn hguards, Env.toBCWithSymbols_expand hinj hguards, hguards, ?_⟩
-  intro Γ₀ hv
-  exact Env.varPayloads_expand hv
+  intro Γ₀ hv q hq P name w hr
+  rw [Env.expand_bindings] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  obtain ⟨P', w₀, hr₀, rfl⟩ := Read.var_of_expand hr
+  have h := hv q₀ hq₀ hr₀
+  exact Value.FrozenValue.of_frozenIn ((Value.hiddenLists_expandFn _ _ w₀).trans h.2.2.1)
+    (Value.FrozenIn.expandFn _ _ w₀ h.2.2.2)
 
 end BorrowCheck.LLBCA
 

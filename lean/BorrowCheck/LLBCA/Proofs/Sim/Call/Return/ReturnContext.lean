@@ -107,7 +107,7 @@ theorem Value.WellFormed.retake_of_callee {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
     (hdisj : ∀ z ∈ Γ'.hidden, z ∉ Γ.live \ Γ.hidden) (hkeep : Γ.live \ Γ.hidden ⊆ Γ'.live)
     (hlists : v.hiddenLists ⊆ Γ'.hidden)
     (hP : ∀ (P : PathElems) (name : String) (u : Value), Read v P (.var name u) →
-      u.Frozen Γ' → u.Frozen (Γ.retake Γ'))
+      u.FrozenValue Γ' → u.FrozenValue (Γ.retake Γ'))
     (hwf : v.WellFormed D Δ Γ' Α allowDead) :
     v.WellFormed D Δ (Γ.retake Γ') Α allowDead := by
   have hΓΓ' := LftCtx.retake_ctxLe_of_callee hw hw' hle hdisj hkeep
@@ -115,7 +115,7 @@ theorem Value.WellFormed.retake_of_callee {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ �
   have hU : v.ListsUnconstrained (Γ.retake Γ').toLftCtx := by
     intro x hx
     have hxh : x ∈ (Γ.retake Γ').hidden := hlists hx
-    exact ⟨hwr.1 hxh, fun c hc he => (hwr.2.2 c.shorter c.longer hc).1 (he ▸ hxh)⟩
+    exact .of_ne (hwr.1 hxh) fun c hc he => (hwr.2.2 c.shorter c.longer hc).1 (he ▸ hxh)
   exact Value.WellFormed.mono_aux_payload hD hΓΓ'
     (fun _ α hd => LftCtx.retake_dead_of_callee hw hw' hle hd)
     (fun hs h => Forgettable.mono_aux hΓΓ' (Or.inr (hU.of_subset hs)) h) hP hwf

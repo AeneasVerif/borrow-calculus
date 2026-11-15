@@ -166,6 +166,8 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (bases ℓ).WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
   /-- The value has valid lifetimes. -/
   live : v.AllValidLifetimes Γ
+  /-- No constraint has an endpoint in the hidden lists of the value (`hidden_wf` 1 and 2). -/
+  listsFree : v.ListsFree Γ.toLftCtx
   /-- The base of a cyclic mutable loan has valid lifetimes: it is the image of
       the payload of the loan's partner borrow in the environment. -/
   cmlLive : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -219,6 +221,7 @@ theorem Value.SnapshotBounds.subread
     c.SnapshotBounds D Δ Γ (Value.alphaAt Γ Α v P) bases where
   cml Q vis ℓ Α_c α τ_f τs hc := h _ _ _ _ _ _ _ (hr.append hc)
   live := h.live.read hr
+  listsFree := h.listsFree.read hr
   cmlLive Q vis ℓ Α_c α τ_f τs hc := h.cmlLive _ _ _ _ _ _ _ (hr.append hc)
   cmlView hc := by
     have hv := h.cmlView (hr.append hc)

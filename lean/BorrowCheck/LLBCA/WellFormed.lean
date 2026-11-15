@@ -26,7 +26,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .lit _ _ => True
   | .var name v =>
       ∃ τ, Δ.types name = some τ ∧
-        v.WellFormed D Δ Γ Α true ∧ HasType D Δ Γ Α v τ ∧ v.Frozen Γ ∧
+        v.WellFormed D Δ Γ Α true ∧ HasType D Δ Γ Α v τ ∧ v.FrozenValue Γ ∧
         BC.Value.WellFormed D Δ.toBC τ ∧
         /- BC only ever sees the opaque `a`, so the forget constraints declared for
            the type variable are the sole link to the concrete value it stands for:

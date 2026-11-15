@@ -1243,7 +1243,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} :
           obtain ⟨V', H', hHV, hk'⟩ :=
             KillStep.dropDeadHidden (KillStep.intro hV hHl hloc hgv hpre ht)
           refine Forgettable.resLoan_of_killStep
-            (by rw [Value.NotInHiddenLists, Value.hiddenLists_dropDeadHidden]; exact hnl) hk' ?_ hf
+            (Value.NotInHiddenLists.transport hnl hHV (Value.hiddenLists_dropDeadHidden _)) hk' ?_ hf
           rw [hHV]
           exact Forgettable.dropDeadHidden c hc
       | _ => simp only [reduceCtorEq] at *
@@ -1286,7 +1286,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} :
           obtain ⟨V', H', hHV, hk'⟩ :=
             KillStep.dropDeadHidden (KillStep.intro hV hHl hloc hgv hpre hsub)
           refine Forgettable.mutBorrow_of_killStep
-            (by rw [Value.NotInHiddenLists, Value.hiddenLists_dropDeadHidden]; exact hnl) hk' ?_
+            (Value.NotInHiddenLists.transport hnl hHV (Value.hiddenLists_dropDeadHidden _)) hk' ?_
           rw [hHV]
           exact Forgettable.dropDeadHidden c hinner
       | _ => simp only [reduceCtorEq] at *

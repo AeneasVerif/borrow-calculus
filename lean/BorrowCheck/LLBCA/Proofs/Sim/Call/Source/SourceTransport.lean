@@ -7,7 +7,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
 namespace BorrowCheck.LLBCA.Call
 
 /-- Source-body transport obligations. Checking maps are produced by transport;
-    no runtime body execution is assumed. -/
+    no runtime body execution is assumed. The runtime realization of reorganizations
+    holds over every caller variant, so that the callee context may carry its own
+    hidden lifetimes (`SourceTransport.variant`). -/
 structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
     (f_d : BC.FunDecl) (σ : BC.Subst) (saved : Env) : Prop where
   /-- Produced from the actual declaration's symbol-free initial environment/body. -/
@@ -67,8 +69,9 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
       (instantiateEnvWithSymbols ν σ Ω)
   /-- Runtime realization is needed only for symbol-free declaration syntax;
       fixed physical caller identities remain in the finite imported support. -/
-  reorg : ∀ (ν₀ ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
-      Ξ Ξ' Ω_s Ω_s' E,
+  reorg : ∀ (Γ' : LftCtx) (ν₀ ν : SymbolId → SymbolId)
+      (imported protectedSymbols : Finset SymbolId) Ξ Ξ' Ω_s Ω_s' E,
+    CallerVariant Γ₀ Γ Γ' σ →
     Function.Injective ν₀ →
     Function.Injective ν →
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
@@ -77,10 +80,10 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
     protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] E →
+    Env.SimInvariant D Δ (Γ'.lift Ξ σ.applyLft) [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
-    (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
-    FrameTransport saved E.outFrames →
+    (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀) →
+    (∃ ρ : Equiv.Perm Lifetime, FrameTransport (saved.substLifetimes ρ) E.outFrames) →
     BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s' →
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap (imported.image ν₀) (Ω_s.symbols ∪ protectedSymbols.image ν₀) ρ ∧
@@ -89,13 +92,16 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
         (instantiateEnvWithSymbols ν₀ σ (Ω_s.substSymbols ρ))
         (liftContext Γ.toBC Ξ' σ.applyLft)
         (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
-      (∃ Ω_a',
+      (∃ Γ'' : LftCtx, CallerVariant Γ₀ Γ' Γ'' σ ∧
+        (∀ x ∈ Γ''.hidden, x ∈ Γ'.hidden ∨ x ∈ hidePool) ∧
+      ∃ Ω_a',
         BC.Reorg D Δ.toBC (liftContext Γ.toBC Ξ σ.applyLft) (E.toBCWithSymbols ν)
           (liftContext Γ.toBC Ξ' σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a'
           (instantiateEnvWithSymbols ν₀ σ (Ω_s'.substSymbols ρ)) ∧
-        PreparedReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) E
-          (Γ.lift Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
+        PreparedReorgFrameResult D Δ Γ₀ (Γ'.lift Ξ σ.applyLft) E
+          (Γ''.lift Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)
+          (Γ.toBC.live ∪ saved.lifetimeSet)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω_s'.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
       PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
@@ -108,10 +114,15 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : LftCtx)
   closed : ∀ a, (σ.ty a).ClosedIn []
   /-- The hidden lifetimes of the caller are live (first point of `hidden_wf`). -/
   hiddenLive : Γ.hidden ⊆ Γ.live
-  /-- The hidden lifetimes of the frame base are live in the caller. -/
-  baseHiddenLive : Γ₀.hidden ⊆ Γ.live
   /-- The instantiation avoids the hidden lifetimes of the caller. -/
   substHidden : ∀ α, σ.applyLft α ∉ Γ.hidden
+  /-- Off the signature, the instantiation avoids the lifetimes into which the callee renames
+      the lifetimes it hides. -/
+  substPool : ∀ β, β ∉ f_d.lifetimes → σ.applyLft β ∉ hidePool
+  /-- Off the signature, the instantiation takes no other value, and avoids the visible
+      lifetimes of the caller and the lifetimes of the saved caller frames. -/
+  substFresh : ∀ β, β ∉ f_d.lifetimes → (∀ ξ, σ.applyLft ξ = σ.applyLft β → ξ = β) ∧
+    σ.applyLft β ∉ Γ.toBC.live ∧ σ.applyLft β ∉ saved.lifetimeSet
 
 private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅ := by
   apply BC.Operand.rec
@@ -234,8 +245,9 @@ theorem callee_sourceTransport
     (hcopy : ∀ j τ, τs[j]? = some τ → f_d.copyClause j = true → BC.Copyable D Δ.toBC τ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ.toBC Γ.toBC ∅ false τ)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓw : Γ.HiddenCtxWf)
-    (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden) :
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen) (hΓw : Γ.HiddenCtxWf)
+    (hσhid : ∀ α, σ.applyLft α ∉ Γ.hidden)
+    (hσpool : ∀ β, β ∉ f_d.lifetimes → σ.applyLft β ∉ hidePool) :
     SourceTransport D Δ Γ₀ Γ f_d σ saved := by
   have hΓh : Γ.hidden ⊆ Γ.live := hΓw.1
   have hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ.toBC := fun τ hτ => (hlLive τ hτ).allValid
@@ -424,7 +436,9 @@ theorem callee_sourceTransport
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
     rw [← instantiateValueWithSymbols_conjugate ν σ η hη q, allValidLifetimes_substSymbols]
     exact hlv Ξ _ ((allValidLifetimes_substSymbols _ Ξ q).mpr hq)
-  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl, hΓh, hΓ₀h, hσhid⟩
+  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl, hΓh, hσhid, hσpool,
+    fun β hβ => ⟨fun ξ he => off_signature_subst_unique hσlft hfresh hβ he,
+      fun h => (hfresh.2 β hβ).1 (LftCtx.toBC_live_subset Γ h), (hfresh.2 β hβ).2.2.2⟩⟩
   · intro ν₀ runtimeEntry callerContinuation
     obtain ⟨hinputs, hbody⟩ :
         (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
@@ -560,7 +574,7 @@ theorem callee_sourceTransport
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact hinstValid ν hν Ξ q.2 (hv q hq)
-  · intro ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
+  · intro Γ' ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hvar hν₀ hν hagree himport
       hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
@@ -568,6 +582,28 @@ theorem callee_sourceTransport
       callee_prepared_reorg (Γ := LftCtx.ofBC Γ.toBC) hD hwf.2.1 hlenτ hσlft hσty hfallback
         hfresh.toBC hs
         hw hl heargs hf hν₀ himport hprepared hwΩ he
+    have hΓ'w := hvar.hiddenCtxWf
+    have hl' : ∀ τ ∈ τs, τ.AllValidLifetimes Γ'.toBC := by
+      rw [hvar.toBC]
+      exact hl
+    have heargs' : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ'.toBC := by
+      rw [hvar.toBC]
+      exact heargs
+    have hf' : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+        BC.Forgettable D Δ.toBC Γ'.toBC ∅ false τ := by
+      rw [hvar.toBC]
+      exact hf
+    have hfresh' : SubstFresh σ f_d Γ' αs τs saved := by
+      refine ⟨hfresh.1, fun β hβ => ⟨fun hlive => ?_, (hfresh.2 β hβ).2⟩⟩
+      change σ.applyLft β ∈ Γ'.live at hlive
+      by_cases hh : σ.applyLft β ∈ Γ'.hidden
+      · exact hvar.substHidden β hh
+      · have hm := LftCtx.mem_toBC_live hlive hh
+        rw [hvar.toBC] at hm
+        exact (hfresh.2 β hβ).1 (LftCtx.toBC_live_subset Γ hm)
+    have hΓ₀' : Γ₀.frozen ⊆ Γ'.frozen := by
+      rw [hvar.frozen_eq hΓw]
+      exact hΓ₀
     have himages : ∀ a, (σ.applyTy a).symbols ⊆ imported := by
       intro a s hs
       by_cases ha : a ∈ f_d.typeVars
@@ -593,11 +629,36 @@ theorem callee_sourceTransport
         (runtimeSourceEnv η θ σ Ω_s) := by
       rw [hconj, hfix]
       exact hb
-    obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
-      callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hs hw hlR heargsR hfR
-        hl heargs hf hwv hΓ₀ hΓ₀h hΓh hσhid hθ himages hη havoid hν hagree hwΩ hi hb' hv hframe he
+    obtain ⟨⟨Γ'', hvar'', hH'', E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
+      callee_reorg_realization η θ hD hσlft hσty hfallback hfresh' hs hw
+        hl' heargs' hf' hwv hΓ₀' hΓ'w.1 hvar.substHidden hσpool hθ himages hη
+        havoid hν hagree hwΩ hi hb' hv hframe he
     rw [hconj] at hlayout
-    exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,
+    rw [hvar.toBC] at hactual hrt
+    exact ⟨ρ, hρ, hchecking, hinst, ⟨Γ'', hvar'', hH'', E_a, hactual, hlayout, hrt⟩,
       hs', hwΩ', hprepared'⟩
+
+/-- The source transport over a caller variant: only the BC view of the caller enters
+    the transport obligations, and the runtime realization holds over every variant. -/
+theorem SourceTransport.variant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {saved : Env}
+    (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved) (hvar : CallerVariant Γ₀ Γ Γ' σ) :
+    SourceTransport D Δ Γ₀ Γ' f_d σ saved := by
+  have hto := hvar.toBC
+  refine ⟨ht.entry, ?_, ?_, ?_, ?_, ?_, ?_, ht.argsSymbolFree, ht.closed,
+    hvar.hiddenCtxWf.1, hvar.substHidden, ht.substPool, by rw [hto]; exact ht.substFresh⟩
+  · rw [hto]
+    exact ht.morph
+  · rw [hto]
+    exact ht.statement
+  · rw [hto]
+    exact ht.subtype
+  · rw [hto]
+    exact ht.context
+  · rw [hto]
+    exact ht.valid
+  · intro Γ'' ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hvar'
+    rw [hto]
+    exact ht.reorg Γ'' ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E (hvar.trans hvar')
 
 end BorrowCheck.LLBCA.Call

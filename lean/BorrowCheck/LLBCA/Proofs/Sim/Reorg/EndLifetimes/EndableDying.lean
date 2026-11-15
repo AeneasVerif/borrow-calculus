@@ -69,12 +69,12 @@ private theorem Env.ReorgInvariant.headSource
   (hinv.endableEvidence_of_deadReal hr hd hcases hnh).toSource hinv.wellFormed.declsWf hwf
     (hinv.allValid.read hr)
 
-/-- The kill-step context of `endable_dying` with `V = ∅` is the context itself, by the
-    hidden-list freedom of `Value.noSelfList_obligation`. -/
-private theorem Value.killStepCtx_empty_of_obligation (Γ : LftCtx) (v : Value) :
+/-- The kill-step context of `endable_dying` with `V = ∅` is the context itself, when the
+    hidden lists of the content are free in it. -/
+private theorem Value.killStepCtx_empty_of_free {Γ : LftCtx} {v : Value}
+    (h : v.ListsFree Γ.toLftCtx) :
     ((Γ.dropConstraints v.hiddenLists).addLiveSet ∅).toLftCtx = Γ.toLftCtx := by
-  rw [LftCtx.toLftCtx_addLiveSet_empty,
-    LftCtx.toLftCtx_dropConstraints_of_free (Value.noSelfList_obligation v Γ.toLftCtx).2]
+  rw [LftCtx.toLftCtx_addLiveSet_empty, LftCtx.toLftCtx_dropConstraints_of_free h]
 
 /-- The give-back obligation of a dying mutable borrow. -/
 private theorem Env.ReorgInvariant.mutBorrow_giveBack
@@ -135,7 +135,9 @@ private theorem Value.endableDying_of_read
       refine ⟨fun hd => ?_, Value.endableDying_of_read hinv w
         (EnvRead.child hr (.derefMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.1⟩
       obtain ⟨π, hr⟩ := hr
-      have hctx := Value.killStepCtx_empty_of_obligation (Γ.killSet Alpha) w
+      have hctx := Value.killStepCtx_empty_of_free (Γ := Γ.killSet Alpha) (v := w)
+        ((hinv.hiddenListsWf.listsFree_killSet Alpha hr).of_subset
+          Value.hiddenLists_mutBorrow.ge)
       refine ⟨∅, ∅, w.toBC, τ_p, Finset.empty_inter _, Finset.empty_subset _, .refl rfl, ?_, ?_⟩
       · rw [hctx]
         exact hinv.mutBorrow_giveBack hr hd
@@ -201,7 +203,9 @@ private theorem Value.endableDying_of_read
       · obtain ⟨hres, hd⟩ := h
         subst hres
         have h := hinv.pending_resLoan_current hr hd
-        have hctx := Value.killStepCtx_empty_of_obligation (Γ.killSet Alpha) w
+        have hctx := Value.killStepCtx_empty_of_free (Γ := Γ.killSet Alpha) (v := w)
+          ((hinv.hiddenListsWf.listsFree_killSet Alpha hr).of_subset
+            Value.hiddenLists_resLoan.ge)
         refine ⟨∅, ∅, w.toBC, τ_p, Finset.empty_inter _, Finset.empty_subset _,
           Value.LocalVis.empty _, .refl rfl, ?_, ?_, ?_⟩
         · rw [hctx]

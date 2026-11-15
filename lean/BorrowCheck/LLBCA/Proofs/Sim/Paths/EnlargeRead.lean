@@ -106,19 +106,6 @@ theorem EnvWrite.enlargeMut_loan_read {Ω Ω₁ : Env} {π_b π_l : Path} {vis :
     (hl.ne_of_ne hb (by simp))
     (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
 
-/-- The loan of a `Reorg-DetachDeadBorrow` step is still read after the write of the
-    borrow. -/
-theorem EnvWrite.detach_loan_read {Ω Ω₁ : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {α₀ α' : Lifetime} {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
-    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
-    (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs))
-    (hw : EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁) :
-    EnvRead Ω₁ π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs) :=
-  hw.read_leaf_fwd hb
-    (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) hl
-    (hl.ne_of_ne hb (by simp))
-    (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
-
 /-- The second half of a reserved `Reorg-EnlargeCyclicSet` step is still read
     after the first write. -/
 theorem EnvWrite.enlargeRes_borrow_read {Ω Ω₁ : Env} {π_l π_b : Path} {vis : Bool}

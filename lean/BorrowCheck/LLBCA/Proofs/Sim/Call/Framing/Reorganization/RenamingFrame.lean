@@ -40,11 +40,11 @@ theorem rename_outFrames (σ : Lifetime → Lifetime) (Ω : Env) :
           | binding b v => exact ih
 
 theorem rename_env_var_frozen {Γ₀ : LftCtx} {σ : Lifetime → Lifetime} {Ω : Env}
-    (hfixed : ∀ α ∈ Γ₀.hiddenFrozen.frozen, σ α = α)
+    (hfixed : ∀ α ∈ Γ₀.frozen, σ α = α)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∀ b ∈ (Ω.substLifetimes σ).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀ := by
   intro b hb P name w hr
   rw [rename_bindings] at hb
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hb

@@ -45,7 +45,7 @@ theorem prepare_initial_access_supported
     cases heq
     exact ⟨π_l, vis, β, v_l, hloan, hle, hv'⟩
   obtain ⟨Ω₁, hwrite⟩ := hr.write_exists (new := .shrBorrow ℓ α₀ expanded α σ)
-  have href := hwrite.initialRefine hinv hr hb hl (hf Γ.hiddenFrozen) hlink
+  have href := hwrite.initialRefine hinv hr hb hl hf hlink
   have hprep : SupportedInitialPreparation D Δ Γ Ω Ω₁ :=
     ⟨⟨href, hwrite.initialViews_at hr hb, hwrite.curFrame_bindings_length⟩,
       initial_write_support hf hr hwrite⟩

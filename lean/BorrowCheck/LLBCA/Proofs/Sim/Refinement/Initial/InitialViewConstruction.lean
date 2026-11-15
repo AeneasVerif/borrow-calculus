@@ -37,7 +37,7 @@ theorem Write.initial_wellFormed
     (hread : Read source Pi (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀)
-    (hfrozen : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
+    (hfrozen : ∀ F : BC.LftCtx, BCValueAllFrozenDeep F τ₀ → BCValueAllFrozenDeep F τ'₀)
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ'₀ α τ) target)
     (hsrc : source.WellFormed D Δ Γ Α allowDead) :
     target.WellFormed D Δ Γ Α allowDead := by
@@ -59,8 +59,12 @@ theorem Write.initial_wellFormed
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
       obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget, hcopy⟩ := hsrc
-      have hf' := hf.write hr hw
-        (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
+      have hf' := Value.FrozenValue.write_node hf hr hw (fun h => by simpa only [Value.toBC] using h)
+        (fun h => ⟨h.1, hfrozen _ h.2.1, h.2.2⟩)
+        (fun h => .shrBorrow rfl h.shrBorrow_inv)
+        (by
+          rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩)))))]
+          exact Finset.empty_subset _)
       exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
         fun hi => hrel.forgettable (hforget hi), hcopy⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
@@ -170,7 +174,7 @@ theorem EnvWrite.initialRefine
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.AllValidLifetimes Γ' → τ'₀.AllValidLifetimes Γ')
-    (hfrozen : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
+    (hfrozen : ∀ F : BC.LftCtx, BCValueAllFrozenDeep F τ₀ → BCValueAllFrozenDeep F τ'₀)
     (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
     SafeRefine D Δ Γ Ω Ω' := by

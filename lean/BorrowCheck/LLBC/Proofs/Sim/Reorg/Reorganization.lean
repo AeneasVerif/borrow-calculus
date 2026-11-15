@@ -8,6 +8,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.RuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.WriteComm
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.ReorganizationSimulation
@@ -971,35 +972,6 @@ private theorem compat_latestFuture {D : BC.DeclCtx} {τ_f : BC.Value} {τs : Li
       have ht := h t (by simp)
       exact ht.trans (ih fun u hu => ht.symm.trans (h u (List.mem_cons_of_mem _ hu)))
 
-/-- `Reorg-DetachDeadBorrow` keeps the weak well-formedness: it only changes initial and
-    current lifetimes, which the weak invariant does not read. -/
-private theorem detach_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω₁ Ω' : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α' : Lifetime}
-    {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
-    (hs : Ω.WeakWellFormed D Δ Γ)
-    (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
-    (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs))
-    (hw₁ : EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁)
-    (hw₂ : EnvWrite Ω₁ π_l (.mutLoan vis ℓ α' α' τ_f τs) Ω') :
-    Ω'.WeakWellFormed D Δ Γ := by
-  have hbw := hs.read hb
-  have hs₁ : Ω₁.WeakWellFormed D Δ Γ := by
-    apply hw₁.weak_runtime_metadata hb hs hbw (by simp only [Value.toBC]; exact .refl rfl)
-    · exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
-    · exact ⟨rfl, rfl⟩
-  have hl₁ := hw₁.detach_loan_read hb hl
-  have hlw := hs₁.read hl₁
-  apply hw₂.weak_runtime_metadata hl₁ hs₁ hlw
-  · cases vis with
-    | false =>
-        simp only [Value.toBC]
-        exact .refl rfl
-    | true =>
-        simp only [Value.toBC]
-        exact .mutLoan (α := some α₀) rfl (.symm (.mutLoan (α := some α') rfl (.refl rfl)))
-  · exact PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl
-  · exact ⟨rfl, rfl⟩
-
 /-- `Reorg-FakeVirtualMutLoan` keeps the weak well-formedness. -/
 private theorem fake_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value}
@@ -1085,12 +1057,102 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         Env.EndLifetimes.memory hmetadata hmem hno⟩
   | enlargeCyclicSets he hΓ =>
       exact directEnd_transfer (.enlargeCyclicSets he) hm hEnv hweak
-  | detachDeadBorrow hbr hl hh hv hf hn hw₁ hw₂ hΓ =>
-      have h₁ := write_erase_identity hEnv hbr hw₁
-        fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
-      exact ⟨Ω_l, .refl rfl, write_erase_identity h₁ (hw₁.detach_loan_read hbr hl) hw₂
-        (fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)),
-        ReorgMemory.of_weak (detach_weak_preservation hweak hbr hl hw₁ hw₂)⟩
+  | endDeadBorrow hb hl hd hlife hwb hsrc houter hseq hwl hclosed hΓ =>
+      exact end_mutBorrow hm hEnv hb hl hd rfl hwb hseq hwl (hweak.read hb).2.1 hweak
+        (hweak.mutBorrow_giveBack hb hl hd hwb hseq hwl)
+  | endDeadResLoan hl hb hd hwb hsrc houter hsp hsrc' houter' hsf hv hwl hclosed hΓ =>
+      rename_i π_l π_b π_src π'_src vis ℓ α₀ α_b β₀ α τ_p_l τ_f τ_p τ_b_0 τ_b τs τs' v_c v_p v_f
+        v'_f v_src v'_src Ω₁ P_src P'_src Α_b Α_l
+      subst hv
+      have htargetMemory := ReorgMemory.of_weak
+        (Env.deadReservedReturn_weak hweak hl hb hd hwb hsp.of_seal hsf hwl)
+      obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
+      obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
+      obtain ⟨π_b_l, wb, hπb, hbl, hrb⟩ := hb.toLLBC hEnv
+      obtain ⟨τ_b', rfl, hAnnB⟩ := ToLLBC.cases_iff.mp hrb
+      have hdt := hl.toLLBC_disjoint hb hπl hπb hd
+      have hdt' : π_b_l.Disjoint π_l_l := ⟨hdt.2, hdt.1⟩
+      have hwRb := hweak.read hb
+      have hwc := (hweak.read hl).1
+      have hmc := (hm.read hl).read (.resLoan rfl rfl (.base rfl rfl))
+      have hwp := hsp.weak_value hm.declsWf hwc
+      obtain ⟨wp, hrP, hcP, hmP⟩ := subtyped_sequence_value hm.declsWf hsp hmc hrc hwc
+      obtain ⟨wf, hrF, hcF, -⟩ := subtyped_sequence_value hm.declsWf hsf hmP hrP hwp
+      have hcp := BC.Compat.ofShapeRec hwc.toBC hwp.toBC hwc.toBC_closed hwp.toBC_closed
+        (hsp.toBC_shape hm.declsWf hwc)
+      have hlatest := weak_latestFutureWF hwRb.2.1 hwRb.2.2.2.2.2
+      have hcLatest : BC.Compat D (latestFuture τ_p τs') v_c.toBC := by
+        rw [← hsp.latest_toBC]
+        exact hcp.symm
+      have hcB : BC.Compat D τ_b v_c.toBC := hwRb.1.symm.trans (hlatest.2.trans hcLatest)
+      obtain ⟨τ_w, hLay, hτw⟩ := OperandPreservation.LayoutTree.compatible hm.declsWf hmc.layout hrc
+      have hbotRel : ToLLBC D Δ (.deadMutBorrow none τ_b_0 τ_b τ_p (latestFuture τ_p τs'))
+          (.bot (.mutBorrow none τ_w τ_w)) := by
+        refine .deadMutBorrow rfl ?_ rfl
+        simp only [BC.Value.subst]
+        exact .mutBorrow (α := none) (β := none) rfl rfl
+          ((Call.compat_layout (Δ := Δ) hm.declsWf hwRb.2.2.1.arityOk hcB).trans hτw.symm)
+          ((Call.compat_layout (Δ := Δ) hm.declsWf hlatest.1.arityOk hcLatest).trans hτw.symm)
+      obtain ⟨π_b', Θ₁, hπb', hwb_l, hEnv₁⟩ := hwb.toLLBC hEnv hbotRel
+      have heπb := Option.some.inj (hπb'.symm.trans hπb)
+      subst π_b'
+      have hπl₁ := (hwb.pathToLLBC_frame ⟨hd.2, hd.1⟩).trans hπl
+      have hfinalRel : ToLLBC D Δ (if vis then .fakeMutLoan none v_f else v_f) wf := by
+        cases vis with
+        | false => exact hrF
+        | true => exact .fakeMutLoan rfl hrF
+      obtain ⟨π_l', Θ₂, hπl', hwl_l, hEnv₂⟩ := hwl.toLLBC hEnv₁ hfinalRel
+      have heπl := Option.some.inj (hπl'.symm.trans hπl₁)
+      subst π_l'
+      obtain ⟨L, hL, hpathL⟩ := EnvContext.of_read hll
+      have hw1 : LLBC.EnvWrite Ω_l π_l_l (.mutLoan ℓ τ_l) (L.plug (.mutLoan ℓ τ_l)) := by
+        simpa only [hL, hpathL] using L.write (.resLoan ℓ wc τ_l) (.mutLoan ℓ τ_l)
+      have hbl₁ := target_env_read_frame hw1 hbl hdt
+      obtain ⟨B, hB, hpathB⟩ := EnvContext.of_read hbl₁
+      have hw2 : LLBC.EnvWrite (L.plug (.mutLoan ℓ τ_l)) π_b_l (.mutBorrow ℓ wc)
+          (B.plug (.mutBorrow ℓ wc)) := by
+        simpa only [hB, hpathB] using B.write (.resBorrow ℓ τ_b') (.mutBorrow ℓ wc)
+      have hstep1 : LLBC.Reorg D Ω_l (B.plug (.mutBorrow ℓ wc)) := .resBorrow hll hbl hdt hw1 hw2
+      have hb₂ : LLBC.EnvRead (B.plug (.mutBorrow ℓ wc)) π_b_l (.mutBorrow ℓ wc) := by
+        simpa only [hpathB] using B.read (.mutBorrow ℓ wc)
+      have hl₁ : LLBC.EnvRead (L.plug (.mutLoan ℓ τ_l)) π_l_l (.mutLoan ℓ τ_l) := by
+        simpa only [hpathL] using L.read (.mutLoan ℓ τ_l)
+      have hl₂ := target_env_read_frame hw2 hl₁ hdt'
+      have hw3 : LLBC.EnvWrite (B.plug (.mutBorrow ℓ wc)) π_b_l (.bot (.mutBorrow none τ_w τ_w))
+          (B.plug (.bot (.mutBorrow none τ_w τ_w))) := by
+        simpa only [hpathB] using B.write (.mutBorrow ℓ wc) (.bot (.mutBorrow none τ_w τ_w))
+      have hl₃ := target_env_read_frame hw3 hl₂ hdt'
+      obtain ⟨M, hM, hpathM⟩ := EnvContext.of_read hl₃
+      have hw4 : LLBC.EnvWrite (B.plug (.bot (.mutBorrow none τ_w τ_w))) π_l_l wc (M.plug wc) := by
+        simpa only [hM, hpathM] using M.write (.mutLoan ℓ τ_l) wc
+      have hLayout : (LLBC.Value.mutBorrow ℓ wc).HasLayout D (.mutBorrow none τ_w τ_w) := by
+        have hLay' : wc.layout D = some τ_w := hLay
+        simp [LLBC.Value.HasLayout, LLBC.Value.layout, hLay', LLBC.erasedLifetime]
+      have hstep2 : LLBC.Reorg D (B.plug (.mutBorrow ℓ wc)) (M.plug wc) :=
+        .mutBorrow hb₂ hl₂ hdt' hLayout hw3 hw4
+      have hwB1 : LLBC.EnvWrite (L.plug (.mutLoan ℓ τ_l)) π_b_l (.bot (.mutBorrow none τ_w τ_w))
+          (B.plug (.bot (.mutBorrow none τ_w τ_w))) := by
+        simpa only [hB, hpathB] using B.write (.resBorrow ℓ τ_b') (.bot (.mutBorrow none τ_w τ_w))
+      obtain ⟨Θ', hwbΘ, hwlΘ⟩ := LLBC.EnvWrite.comm_disjoint hdt hw1 hwB1
+      have hΘ' := target_env_write_det hwbΘ hwb_l
+      subst Θ'
+      have hwΘ := LLBC.EnvWrite.write_write hwlΘ hw4
+      have hlΘ := target_env_read_frame hwb_l hll hdt'
+      obtain ⟨C, hC, hpathC⟩ := EnvContext.of_read hlΘ
+      have hwC : LLBC.EnvWrite Θ₁ π_l_l wc (C.plug wc) := by
+        simpa only [hC, hpathC] using C.write (.resLoan ℓ wc τ_l) wc
+      have hMC := target_env_write_det hwΘ hwC
+      have hwCf : LLBC.EnvWrite Θ₁ π_l_l wf (C.plug wf) := by
+        simpa only [hC, hpathC] using C.write (.resLoan ℓ wc τ_l) wf
+      have hΘ₂ := target_env_write_det hwl_l hwCf
+      subst Θ₂
+      have hcover := target_cover_after_bottom hbl hwb_l (covers_related hEnv)
+      have hallowed : C.Allowed Ω.loanSet := by
+        apply EnvContext.allowed_of_cover (w := .resLoan ℓ wc τ_l)
+        simpa only [hC] using hcover
+      rw [hMC] at hstep2
+      exact ⟨_, hstep1.trans (hstep2.trans
+        ((hcP.trans hcF (Finset.Subset.refl _)).contextual C hallowed)), hEnv₂, htargetMemory⟩
   | fakeVirtualMutLoan hr he hp hs hw hΓ =>
       exact ⟨Ω_l, .refl rfl, write_erase_identity hEnv hr hw
         (fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)),
@@ -1286,17 +1348,13 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enlargeCyclicSets he hΓ =>
       subst hΓ
       exact Env.ClosedCycles.enlargeCyclicSets he hs
-  | detachDeadBorrow hbr hl hh hv hf hn hw₁ hw₂ hΓ =>
-      obtain ⟨hlive, hfrozen, hcons, -⟩ := hΓ
-      have hctx : Γ'.toLftCtx = Γ.toLftCtx.addLive _ := BC.LftCtx.ext
-        (by rw [hlive, Finset.union_comm]; rfl) hfrozen hcons
-      have hweak := (detach_weak_preservation hs.1 hbr hl hw₁ hw₂).recontextualize
-        (hs.1.tyVarsWf.addLive hf)
-      rw [← hctx] at hweak
-      have hc₁ := hs.2.write_sameHead hw₁ hbr
-        (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) rfl
-      exact ⟨hweak, hc₁.write_sameHead hw₂ (hw₁.detach_loan_read hbr hl)
-        (PathElem.forall_of_cases rfl rfl rfl rfl rfl (fun _ => rfl) rfl) rfl⟩
+  | endDeadBorrow hb hl hd hlife hwb hsrc houter hseq hwl hclosed hΓ =>
+      subst hΓ
+      exact ⟨hs.1.mutBorrow_giveBack hb hl hd hwb hseq hwl, hclosed⟩
+  | endDeadResLoan hl hb hd hwb hsrc houter hsp hsrc' houter' hsf hv hwl hclosed hΓ =>
+      subst hΓ
+      subst hv
+      exact ⟨Env.deadReservedReturn_weak hs.1 hl hb hd hwb hsp.of_seal hsf hwl, hclosed⟩
   | fakeVirtualMutLoan hr he hp hsh hw hΓ =>
       subst hΓ
       exact ⟨fake_weak_preservation hs.1 hr hw, hs.2.write_sameHead hw hr

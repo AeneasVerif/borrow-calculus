@@ -246,6 +246,176 @@ theorem unfold_cons_compat
     (fun _ _ => .refl rfl) hn (by rw [hempty]) rfl
     (fun _ _ => .refl rfl)
 
+/-- `no_shared` is invariant under symbol renaming. -/
+theorem bcNoShared_substSymbols {τ : BC.Value} {Pi : BC.PathElems}
+    (h : BC.NoShared τ Pi) (ρ : SymbolId → SymbolId) :
+    BC.NoShared (τ.substSymbols ρ) Pi := by
+  induction h with
+  | empty hp => exact .empty hp
+  | box hv hp _ ih =>
+      subst hv
+      simp only [BC.Value.substSymbols]
+      exact .box rfl hp ih
+  | mutBorrow hv hp _ ih =>
+      subst hv
+      simp only [BC.Value.substSymbols]
+      exact .mutBorrow rfl hp ih
+  | mutLoan hv hp _ ih =>
+      subst hv
+      simp only [BC.Value.substSymbols]
+      exact .mutLoan rfl hp ih
+  | resLoan hv hp _ ih =>
+      subst hv
+      simp only [BC.Value.substSymbols]
+      exact .resLoan rfl hp ih
+  | fieldTuple hv hg hp _ ih =>
+      subst hv
+      simp only [BC.Value.substSymbols]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
+  | fieldCons hv hg hp _ ih =>
+      subst hv
+      simp only [BC.Value.substSymbols]
+      exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) hp ih
+
+theorem bcEnvNoShared_substSymbols {Ω : BC.Env} {π : BC.Path}
+    (h : BC.EnvNoShared Ω π) (ρ : SymbolId → SymbolId) :
+    BC.EnvNoShared (Ω.substSymbols ρ) π := by
+  cases h with
+  | base hl hns =>
+      exact .base (by simp only [BC.Env.lookup_substSymbols, hl, Option.map_some])
+        (bcNoShared_substSymbols hns ρ)
+
+/-- `no_shared` is invariant under layout equivalence. -/
+theorem bcNoShared_layoutEquivalent {D : BC.DeclCtx} {v w : BC.Value} {Pi : BC.PathElems}
+    (hl : BC.Value.LayoutEquivalent D v w) (h : BC.NoShared w Pi) : BC.NoShared v Pi := by
+  induction hl generalizing Pi with
+  | refl he =>
+      subst he
+      exact h
+  | tuple hv hw hlen hs ih =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | fieldTuple he hg hp hns =>
+          cases he
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
+          have hns' : BC.NoShared _ _ := hget ▸ hns
+          exact .fieldTuple rfl (List.getElem?_eq_getElem (by omega)) hp (ih _ (by omega) hns')
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldCons he => cases he
+  | mutBorrow hv hw hp hc ihp ihc =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | mutBorrow he hP hns =>
+          cases he
+          exact .mutBorrow rfl hP (ihc hns)
+      | box he | mutLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | shrBorrow hv hw _ _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+  | mutLoan hv hw ha iha =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | mutLoan he hP hns =>
+          cases he
+          exact .mutLoan rfl hP (iha hns)
+      | box he | mutBorrow he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | shrLoan hv hw _ _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+  | resBorrow hv hw _ _ _ _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+  | resLoan hv hw hp hc hf ihp ihc ihf =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | resLoan he hP hns =>
+          cases he
+          exact .resLoan rfl hP (ihc hns)
+      | box he | mutBorrow he | mutLoan he | fieldTuple he | fieldCons he => cases he
+  | box hv hw ha iha =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he hP hns =>
+          cases he
+          exact .box rfl hP (iha hns)
+      | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | adt hv hw _ _ _ _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+  | cons hv hw hlent ht hlen hs ih =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | fieldCons he hg hp hns =>
+          cases he
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
+          have hns' : BC.NoShared _ _ := hget ▸ hns
+          exact .fieldCons rfl (List.getElem?_eq_getElem (by omega)) hp (ih _ (by omega) hns')
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he => cases he
+  | bot hv hw _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+  | fnPtr hv hw _ _ _ _ _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+  | ifThenElse hv hw _ _ _ _ =>
+      subst hv; subst hw
+      cases h with
+      | empty hp => exact .empty hp
+      | box he | mutBorrow he | mutLoan he | resLoan he | fieldTuple he | fieldCons he =>
+          cases he
+
+/-- `no_shared` on environments is invariant under layout equivalence. -/
+theorem bcEnvNoShared_layoutEquivalent {D : BC.DeclCtx} {Ω Ω' : BC.Env} {π : BC.Path}
+    (hl : BC.Env.LayoutEquivalent D Ω Ω') (h : BC.EnvNoShared Ω' π) : BC.EnvNoShared Ω π := by
+  cases h with
+  | base hlk hns =>
+      obtain ⟨v, hv, hr⟩ := hl.symm.lookup hlk
+      exact .base hv (bcNoShared_layoutEquivalent hr.symm hns)
+
+/-- The constructor view of a well-formed ADT type, at any existential lifetimes, is
+    compatible with it. -/
+theorem unfold_cons_compat_at
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
+    {γs : List (Option BC.Lifetime)}
+    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ) :
+    BC.Compat D (.cons T n ts (T_d.fieldTypes n αs ts γs))
+      (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
+  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hw
+  have hU := hd.unique hu
+  subst U_d
+  have hwl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ := hw.2
+  have hcl : ∀ τ ∈ ts, τ.Closed := fun τ hτ' => (hargs τ hτ').closed
+  refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hα.symm) rfl
+    (fun _ _ => .refl rfl) hn rfl (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_
+  intro k hk
+  exact BC.TypeDecl.fieldTypes_compatRec hD hd hwl hwl rfl hcl hcl k hk
+    (by simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)
+
 theorem unfold_cons_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option BC.Lifetime)} {ts us : List BC.Value} {n : Nat}
@@ -255,36 +425,27 @@ theorem unfold_cons_layout
     (hlen : ts.length = us.length)
     (hr : ∀ i (hi : i < ts.length), BC.Value.LayoutEquivalent D ts[i] us[i]) :
     BC.Value.LayoutEquivalent D (.cons T n ts (T_d.fieldTypes n αs ts []))
-      (.cons T n us (T_d.fieldTypes n αs us [])) := by
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwt
-  have hU := hd.unique hu
-  subst U_d
-  have hargs' := (BC.Value.WellFormedL.adt_iff.mp hwu).2
-  refine .cons rfl rfl hlen ?_ ?_ ?_
-  · intro i hi
-    exact ((hr i hi).symm.compatV hD (hargs' _ (List.getElem_mem (by omega)))
-      (hargs _ (List.getElem_mem hi))).symm
-  · simp only [BC.TypeDecl.fieldTypes, List.length_map]
-  · intro k hk
-    exact BC.TypeDecl.fieldTypes_layout_args hD hd hτ hlen hargs hargs' hr k hk
+      (.cons T n us (T_d.fieldTypes n αs us [])) :=
+  unfold_cons_layout_at hD hd hwt hwu hlen hr
 
 theorem folded_layout_front
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {Ω Ω_c Ω_a : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {αs αs_c : List (Option BC.Lifetime)}
     {ts ts_c : List BC.Value} {branches : BC.PartialMap Nat BC.Block}
-    {Ωs : Nat → BC.Env} (Φ : BC.Env → BC.Env) (V : Nat → BC.Value)
+    {Ωs : Nat → BC.Env} {γs : Nat → List BC.Lifetime} (Φ : BC.Env → BC.Env)
+    (V : Nat → BC.Value)
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (ha : BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) ts) π)
     (ha_c : BC.EnvAccess Γ Ω_c p .immut (.adt T (αs_c.map BC.LftVar.ofOpt) ts_c) π)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
-    (hex : ∀ k b, branches[k]? = some b → T_d.ctorExists k = [])
     (hwrites : ∀ k b, branches[k]? = some b →
-      BC.EnvWrite Ω π (.cons T k ts (T_d.fieldTypes k αs ts [])) (Ωs k))
+      BC.EnvWrite Ω π (.cons T k ts (T_d.fieldTypes k αs ts ((γs k).map some))) (Ωs k))
     (hwrites_c : ∀ k b, branches[k]? = some b →
       BC.EnvWrite Ω_c π (V k) (Φ (Ωs k)))
     (hbridge : ∀ n < T_d.constructors.length,
-      BC.Value.LayoutEquivalent D (.cons T n ts_c (T_d.fieldTypes n αs_c ts_c [])) (V n))
+      BC.Value.LayoutEquivalent D
+        (.cons T n ts_c (T_d.fieldTypes n αs_c ts_c ((γs n).map some))) (V n))
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s)
     (hwc : ∀ p ∈ Ω_c.bindings, p.2.WellFormedV D Δ)
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
@@ -292,7 +453,7 @@ theorem folded_layout_front
     ∃ us, ∃ Es : Nat → BC.Env,
       BC.EnvAccess Γ Ω_a p .immut (.adt T (αs_c.map BC.LftVar.ofOpt) us) π ∧
       ∀ k b, branches[k]? = some b →
-        BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us [])) (Es k) ∧
+        BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us ((γs k).map some))) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D Δ_s) := by
@@ -303,7 +464,7 @@ theorem folded_layout_front
   have hwroot_c := envAccess_wellFormed hwc ha_c
   have hwroot_a := envAccess_wellFormed hwa ha_a
   have hsteps : ∀ k : Nat, ∃ E, ∀ b, branches[k]? = some b →
-      BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us [])) E ∧
+      BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us ((γs k).map some))) E ∧
       BC.Env.LayoutEquivalent D E (Φ (Ωs k)) ∧
       (∀ p ∈ E.bindings, p.2.WellFormedV D Δ) ∧
       (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D Δ_s) := by
@@ -315,16 +476,16 @@ theorem folded_layout_front
         cases hb
     | some b =>
         have hn := hbounds k (BC.PartialMap.mem_of_getElem? hget)
-        have hnew := (unfold_cons_layout hD hd hwroot_a hwroot_c.toL hlen hargs).trans
+        have hnew := (unfold_cons_layout_at hD hd hwroot_a hwroot_c.toL hlen hargs).trans
           (hbridge _ hn)
         obtain ⟨E, he, hrE⟩ := hr.write hnew (hwrites_c k b hget)
         refine ⟨E, ?_⟩
         intro b' hb'
         exact ⟨he, hrE,
           envWrite_wellFormed hD he (envAccess_read ha_a) hwa
-            (unfold_cons_compat hd hn (hex k b hget) hwroot_a),
+            (unfold_cons_compat_at hD hd hn hwroot_a),
           envWrite_wellFormed hD (hwrites k b hget)
-            (envAccess_read ha) hw (unfold_cons_compat hd hn (hex k b hget) hwroot)⟩
+            (envAccess_read ha) hw (unfold_cons_compat_at hD hd hn hwroot)⟩
   choose Es hEs using hsteps
   exact ⟨us, Es, ha_a, fun k b hget => hEs k b hget⟩
 
@@ -354,17 +515,19 @@ theorem substSymbols_wf_ok
     BC.SubstWfOk D T_d Δ ts (ts.map (BC.Value.substSymbols ρ)) :=
   substSymbols_wf_okRec ρ hD hlen (fun v hv => (hw v hv).toL) (fun v hv => (hw v hv).closed)
 
-theorem unfold_cons_rename_layout
+/-- `unfold_cons_rename_layout` at any existential lifetimes. -/
+theorem unfold_cons_rename_layout_at
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
+    {γs : List (Option BC.Lifetime)}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ)
     (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).Closed) :
     BC.Value.LayoutEquivalent D
       (.cons T n (ts.map (BC.Value.substSymbols ρ))
-        (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) []))
-      ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts [])).substSymbols ρ) := by
+        (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) γs))
+      ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts γs)).substSymbols ρ) := by
   obtain ⟨⟨U_d, hu, -, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
   have hU := hd.unique hu
   subst U_d
@@ -379,9 +542,22 @@ theorem unfold_cons_rename_layout
         (BC.Value.ClosedIn.toLCv (hcl.2 _ (List.getElem_mem hi))) ρ).symm
   · simp only [BC.TypeDecl.fieldTypes, List.length_map]
   · intro k hk
-    have hk' : k < (T_d.fieldTypes n αs ts []).length := by
+    have hk' : k < (T_d.fieldTypes n αs ts γs).length := by
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
     simpa only [List.getElem_map] using
       (BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk').symm
+
+theorem unfold_cons_rename_layout
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
+    (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ)
+    (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).Closed) :
+    BC.Value.LayoutEquivalent D
+      (.cons T n (ts.map (BC.Value.substSymbols ρ))
+        (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ)) []))
+      ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts [])).substSymbols ρ) :=
+  unfold_cons_rename_layout_at ρ hD hd hn hw hcl
 
 end BorrowCheck.LLBCA.Call

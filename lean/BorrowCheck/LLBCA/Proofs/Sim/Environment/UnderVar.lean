@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarPayloads
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewPath
 
 @[expose] public section
 
@@ -468,7 +469,7 @@ theorem Env.WellFormed.envRead_frozen_of_underVar {D : BC.DeclCtx} {Δ : TyVarCt
   obtain ⟨ρ, name, payload, P, hp, hi⟩ := hr.var_ancestor hm
   obtain ⟨Α, hlocal⟩ := h.wellFormed_read hp
   obtain ⟨τ, ht, hw, htype, hf, hτ, hforget⟩ := hlocal
-  exact hf.read hi
+  exact hf.frozen.read hi
 
 theorem Env.WellFormed.envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
@@ -773,8 +774,8 @@ theorem Env.CyclicResPairsUnderVar.of_origin_status
 theorem EnvRead.frozen_of_var_provenance
     {Γ₀ : LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
-      Read b.2 P (.var name payload) → payload.Frozen Γ₀)
-    (hr : EnvRead Ω π v) (hm : PathElem.var ∈ π.projs) : v.Frozen Γ₀ := by
+      Read b.2 P (.var name payload) → payload.FrozenValue Γ₀)
+    (hr : EnvRead Ω π v) (hm : PathElem.var ∈ π.projs) : v.FrozenValue Γ₀ := by
   obtain ⟨ρ, name, payload, P, hp, hi⟩ := hr.var_ancestor hm
   cases hp with
   | base hl hp =>
@@ -787,13 +788,13 @@ theorem Env.CyclicResPairsUnderVar.current_frozen_of_borrow_underVar
     {f_l f_b₀ f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (h : Ω.CyclicResPairsUnderVar)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name payload},
-      Read b.2 P (.var name payload) → payload.Frozen Γ₀)
+      Read b.2 P (.var name payload) → payload.FrozenValue Γ₀)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hvar : PathElem.var ∈ π_b.projs) :
-    current.Frozen Γ₀ := by
+    current.FrozenValue Γ₀ := by
   have hf := hl.frozen_of_var_provenance hvars ((h hl hb).mpr hvar)
-  exact hf.2.2.1
+  exact hf.read (.cyclicResLoan rfl rfl (.base rfl rfl))
 
 end BorrowCheck.LLBCA
 

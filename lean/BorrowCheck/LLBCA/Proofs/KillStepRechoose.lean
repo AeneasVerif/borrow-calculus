@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.GhostStep
 public import BorrowCheck.BC.Proofs.SubtypingCollapse
-public import BorrowCheck.BC.Proofs.ExtSubtypingCollapse
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Collapse
 public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.SubtypingRename
 
@@ -334,21 +334,20 @@ theorem Value.LocalVis.of_subset_lists {H H' : Finset Lifetime} {v : Value}
   · exact absurd (Value.mem_hiddenLists.mpr ⟨Pi, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hr, hm⟩)
       (hH η hη hηH)
 
-/-- The members of the hidden lists and of the fresh set are unconstrained in the A1
-    kill-step context, when the lists are live in `Γ` and the fresh set avoids `Γ` and the
-    killed lifetime. -/
-theorem LftCtx.killStepCtx_unconstrained {Γ : LftCtx} {v_c : Value} {β : Option Lifetime}
+/-- The members of the hidden lists other than the killed lifetime and the members of the
+    fresh set are unconstrained in the A1 kill-step context, when the lists are live in `Γ`
+    and the fresh set avoids `Γ` and the killed lifetime. -/
+theorem LftCtx.killStepCtx_unconstrained_of_ne {Γ : LftCtx} {v_c : Value} {β : Option Lifetime}
     {W : Finset Lifetime} (hlive : ∀ η ∈ v_c.hiddenLists, η ∈ Γ.toLftCtx.live)
-    (hnl : Value.NotInHiddenLists β v_c)
     (hW : ∀ w ∈ W, w ∉ Γ.toLftCtx.lifetimes ∧ β ≠ some w) :
-    ∀ z ∈ v_c.hiddenLists ∪ W,
+    ∀ z ∈ v_c.hiddenLists ∪ W, β ≠ some z →
       ((((Γ.dropConstraints v_c.hiddenLists).addLiveSet W).toLftCtx).kill β).Unconstrained z := by
-  intro z hz
+  intro z hz hβz
   rcases Finset.mem_union.mp hz with hzl | hzW
-  · refine BC.LftCtx.Unconstrained.kill ⟨Finset.mem_union_left _ (hlive z hzl), fun c hc => ?_⟩
-      (hnl.ne hzl)
+  · refine BC.LftCtx.Unconstrained.kill
+      (.of_ne (Finset.mem_union_left _ (hlive z hzl)) fun c hc => ?_) hβz
     exact fun h => (Finset.mem_filter.mp hc).2.1 (h ▸ hzl)
-  · refine BC.LftCtx.Unconstrained.kill ⟨Finset.mem_union_right _ hzW, fun c hc h => ?_⟩
+  · refine BC.LftCtx.Unconstrained.kill (.of_ne (Finset.mem_union_right _ hzW) fun c hc h => ?_)
       (hW z hzW).2
     refine (hW z hzW).1 ?_
     rw [← h]
@@ -356,16 +355,44 @@ theorem LftCtx.killStepCtx_unconstrained {Γ : LftCtx} {v_c : Value} {β : Optio
       Finset.mem_image]
     exact Or.inr (Or.inl ⟨c, (Finset.mem_filter.mp hc).1, rfl⟩)
 
+/-- The members of the hidden lists and of the fresh set are unconstrained in the A1
+    kill-step context, when the lists are live in `Γ`, do not contain the killed lifetime,
+    and the fresh set avoids `Γ` and the killed lifetime. -/
+theorem LftCtx.killStepCtx_unconstrained {Γ : LftCtx} {v_c : Value} {β : Option Lifetime}
+    {W : Finset Lifetime} (hlive : ∀ η ∈ v_c.hiddenLists, η ∈ Γ.toLftCtx.live)
+    (hnl : Value.NotInHiddenLists β v_c)
+    (hW : ∀ w ∈ W, w ∉ Γ.toLftCtx.lifetimes ∧ β ≠ some w) :
+    ∀ z ∈ v_c.hiddenLists ∪ W,
+      ((((Γ.dropConstraints v_c.hiddenLists).addLiveSet W).toLftCtx).kill β).Unconstrained z := by
+  intro z hz
+  refine LftCtx.killStepCtx_unconstrained_of_ne hlive hW z hz ?_
+  rcases Finset.mem_union.mp hz with hzl | hzW
+  · exact hnl.ne hzl
+  · exact (hW z hzW).2
+
+/-- The members of the hide set of a kill-step are unconstrained in its A1 context, for any
+    fresh set `W` avoiding `Γ` and the killed lifetime that contains the fresh members of `H`. -/
+theorem KillStep.unconstrained_of_mem_H {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {β : Option Lifetime} {v_c : Value} {τ_p : BC.Value} {H V W : Finset Lifetime}
+    (hlive : ∀ η ∈ v_c.hiddenLists, η ∈ Γ.toLftCtx.live)
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V)
+    (hW : ∀ w ∈ W, w ∉ Γ.toLftCtx.lifetimes ∧ β ≠ some w) {z : Lifetime} (hz : z ∈ H)
+    (hzW : z ∈ v_c.hiddenLists ∪ W) :
+    ((((Γ.dropConstraints v_c.hiddenLists).addLiveSet W).toLftCtx).kill β).Unconstrained z :=
+  LftCtx.killStepCtx_unconstrained_of_ne hlive hW z hzW (KillStep.ne_of_mem_H hnl hk z hz)
+
 /-- One swap of the fresh set of a kill-step: a member `x` of `V` is replaced by a lifetime
     `y` fresh for everything. -/
 theorem KillStep.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Option Lifetime}
     {v_c : Value} {τ_p : BC.Value} {H V : Finset Lifetime} {x y : Lifetime}
     (hlive : ∀ η ∈ v_c.hiddenLists, η ∈ Γ.toLftCtx.live)
-    (hnl : Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V) (hx : x ∈ V)
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V)
+    (hx : x ∈ V)
     (hy : y ∉ Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
       optionalLifetimeSet β ∪ V ∪ H) :
     H.image ⇑(Equiv.swap x y) \ V.image ⇑(Equiv.swap x y) = H \ V ∧
       KillStep D Δ Γ β v_c τ_p (H.image ⇑(Equiv.swap x y)) (V.image ⇑(Equiv.swap x y)) := by
+  have hβH := KillStep.ne_of_mem_H hnl hk
   obtain ⟨hV, hHl, hloc, κ_c, τ_c, hgv, hpre, hsub⟩ := hk
   set σ : Lifetime → Lifetime := ⇑(Equiv.swap x y) with hσdef
   have hxV : x ∉ Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
@@ -412,9 +439,9 @@ theorem KillStep.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Optio
     · rw [hσo u hux (fun h => hyV (h ▸ hu))]
       exact hVfresh u hu
   have hunc : ∀ W : Finset Lifetime, (∀ w ∈ W, w ∉ Γ.toLftCtx.lifetimes ∧ β ≠ some w) →
-      ∀ z ∈ v_c.hiddenLists ∪ W,
+      ∀ z ∈ v_c.hiddenLists ∪ W, β ≠ some z →
         ((((Γ.dropConstraints v_c.hiddenLists).addLiveSet W).toLftCtx).kill β).Unconstrained z :=
-    fun W hW => LftCtx.killStepCtx_unconstrained hlive hnl hW
+    fun W hW => LftCtx.killStepCtx_unconstrained_of_ne hlive hW
   have hm : BC.LftMorph (Option.map σ)
       ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).toLftCtx
       ((Γ.dropConstraints v_c.hiddenLists).addLiveSet (V.image σ)).toLftCtx := by
@@ -462,13 +489,16 @@ theorem KillStep.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Optio
       exact Or.inl (hinj hwz ▸ hw)
     · simp only [BC.ExtLftCtx.exists, Finset.union_empty] at hz
       have hz' := hHl hz
-      refine hunc (V.image σ) (fun w hw => ⟨(hV'fresh w hw).1, (hV'fresh w hw).2.2.2⟩) (σ z) ?_
       rcases Finset.mem_union.mp hz' with hzl | hzV
       · rw [hσv z (hlists hzl)]
-        exact Finset.mem_union_left _ hzl
-      · exact Finset.mem_union_right _ (Finset.mem_image_of_mem σ hzV)
+        exact hunc (V.image σ) (fun w hw => ⟨(hV'fresh w hw).1, (hV'fresh w hw).2.2.2⟩) z
+          (Finset.mem_union_left _ hzl) (hβH z hz)
+      · exact hunc (V.image σ) (fun w hw => ⟨(hV'fresh w hw).1, (hV'fresh w hw).2.2.2⟩) (σ z)
+          (Finset.mem_union_right _ (Finset.mem_image_of_mem σ hzV))
+          (hV'fresh _ (Finset.mem_image_of_mem σ hzV)).2.2.2
     · simp only [BC.ExtLftCtx.exists, Finset.union_empty] at hz
       have hu := hunc V (fun w hw => ⟨(hVfresh w hw).1, (hVfresh w hw).2.2.2⟩) z (hHl hz)
+        (hβH z hz)
       simp only [BC.ExtLftCtx.lifetimes, BC.LftCtx.lifetimes, Finset.mem_union]
       exact Or.inl (Or.inl (Or.inl hu.1))
   have hsub' := hsub.collapses hM (Α' := ∅) (fun b hb => absurd hb (Finset.notMem_empty b))
@@ -514,7 +544,7 @@ theorem KillStep.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Optio
 theorem KillStep.rechoose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Option Lifetime}
     {v_c : Value} {τ_p : BC.Value} {H V : Finset Lifetime}
     (hlive : ∀ η ∈ v_c.hiddenLists, η ∈ Γ.toLftCtx.live)
-    (hnl : Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V)
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V)
     (S : Finset Lifetime) :
     ∃ V' H', V' ∩ S = ∅ ∧ H' \ V' = H \ V ∧ KillStep D Δ Γ β v_c τ_p H' V' := by
   induction hn : (V ∩ S).card generalizing H V with
@@ -548,7 +578,7 @@ theorem KillStep.rechoose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : O
       have hcard : (V.image ⇑(Equiv.swap x y) ∩ S).card = n := by
         rw [hset, Finset.card_erase_of_mem hx, hn]
         rfl
-      obtain ⟨V', H', h1, h2, h3⟩ := ih hk' hcard
+      obtain ⟨V', H', h1, h2, h3⟩ := ih (fun h => hnl (hHV ▸ h)) hk' hcard
       exact ⟨V', H', h1, h2.trans hHV, h3⟩
 
 /-- An ordering of `Ξ` ending outside `L`, with the members of `L` unconstrained in `Ξ`,
@@ -562,7 +592,7 @@ theorem LftLe.dropConstraints {Ξ : LftCtx} {L W : Finset Lifetime} {a b : Optio
   | refl heq => exact Or.inr (.refl heq)
   | @assum s l hc =>
       refine Or.inr (.assum (Finset.mem_filter.mpr ⟨hc, fun hs => ?_, fun hl => hb l hl rfl⟩))
-      exact (hU s hs).2 _ hc rfl
+      exact hb s hs (congrArg some ((hU s hs).2 _ hc rfl))
   | @trans a m b h₁ h₂ ih₁ ih₂ =>
       have hm : ∀ η ∈ L, m ≠ some η := by
         rintro η hη rfl
@@ -599,7 +629,7 @@ theorem KillStep.congr_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {�
 theorem KillStep.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {β : Option Lifetime}
     {v_c : Value} {τ_p : BC.Value} {H V : Finset Lifetime}
     (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hU : v_c.ListsUnconstrained Γ'.toLftCtx)
-    (hnl : Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V) :
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) (hk : KillStep D Δ Γ β v_c τ_p H V) :
     ∃ V' H', H' \ V' = H \ V ∧ KillStep D Δ Γ' β v_c τ_p H' V' := by
   have hlive : ∀ η ∈ v_c.hiddenLists, η ∈ Γ.toLftCtx.live := fun η hη => by
     by_contra hn
@@ -607,6 +637,7 @@ theorem KillStep.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {β : O
   have hlive' : ∀ η ∈ v_c.hiddenLists, η ∈ Γ'.toLftCtx.live := fun η hη => (hU η hη).1
   obtain ⟨V', H', hV'S, hHV, hk'⟩ := hk.rechoose hlive hnl Γ'.toLftCtx.lifetimes
   refine ⟨V', H', hHV, ?_⟩
+  have hβH := KillStep.ne_of_mem_H (fun h => hnl (hHV ▸ h)) hk'
   obtain ⟨hV, hHl, hloc, κ_c, τ_c, hgv, hpre, hsub⟩ := hk'
   have hfresh : ∀ w ∈ V', w ∉ Γ.toLftCtx.lifetimes ∧ w ∉ Γ'.toLftCtx.lifetimes ∧
       w ∉ v_c.allLifetimes ∧ w ∉ τ_p.allLifetimes ∧ β ≠ some w := fun w hw => by
@@ -659,13 +690,13 @@ theorem KillStep.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {β : O
   · rw [LftCtx.toLftCtx_kill]
     exact BC.Subtype.mono (hle.kill β) hpre
   · rw [LftCtx.toLftCtx_kill]
-    refine BC.ExtSubtype.mono_of (hle.kill β) (fun z hz => ?_) (fun z hz _ => ?_) hsub
+    refine ExtSubtype.mono_of (hle.kill β) (fun z hz => ?_) (fun z hz _ => ?_) hsub
     · rw [Finset.union_empty] at hz
-      have hu := LftCtx.killStepCtx_unconstrained hlive hnl hW z (hHl hz)
+      have hu := LftCtx.killStepCtx_unconstrained_of_ne hlive hW z (hHl hz) (hβH z hz)
       simp only [BC.LftCtx.lifetimes, Finset.mem_union, Finset.union_empty]
       exact Or.inl (Or.inl hu.1)
     · rw [Finset.union_empty] at hz
-      exact LftCtx.killStepCtx_unconstrained hlive' hnl hW' z (hHl hz)
+      exact LftCtx.killStepCtx_unconstrained_of_ne hlive' hW' z (hHl hz) (hβH z hz)
 
 end BorrowCheck.LLBCA
 

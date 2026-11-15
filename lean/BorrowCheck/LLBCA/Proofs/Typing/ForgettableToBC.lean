@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
-public import BorrowCheck.BC.Proofs.ExtSubtypingErase
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Erase
 
 @[expose] public section
 
@@ -105,10 +105,11 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hfree : v.ListsFree Γ.toLftCtx)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
-  exact transportForgettableBackward hD hwf hval hto hforget
+  exact transportForgettableBackward_of_listsFree hD hwf hval hfree hto hforget
 
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/
@@ -118,10 +119,11 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α' allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hfree : v.ListsFree Γ.toLftCtx)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α true τ) :
     Forgettable D Δ Γ Α true v :=
-  (transportForgettableBackward hD hwf hval hto
+  (transportForgettableBackward_of_listsFree hD hwf hval hfree hto
     hforget.change_alpha_inside).change_alpha_inside
 
 

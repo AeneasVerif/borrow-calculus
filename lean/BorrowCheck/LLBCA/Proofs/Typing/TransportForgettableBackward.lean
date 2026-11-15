@@ -41,54 +41,41 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
   subst hv
   exact .cyclicMutLoan rfl (.mutLoan rfl hforget (Or.inr (hwf.1 rfl)))
 
-/-- The side condition of the kill-step of LLBCα forgettability
-    (Forgettable-MutableBorrow): the killed lifetime `β^?` is not in the hidden lists of the
-    content, read off `NoSelfList` (BC's `β^? ∉ forbidden(Γ)`). -/
-theorem killStep {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p : BC.Value}
-    {v_c : Value} (hns : (Value.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c).NoSelfList) :
-    Value.NotInHiddenLists β v_c :=
-  hns.1 [] ℓ β₀ β τ_p_0 τ_p v_c (.base rfl rfl)
+/-- (A1) for a value read in an environment with well-formed hidden lifetimes: no constraint
+    of the context has an endpoint in its hidden lists (`hidden_wf` 1 and 2). -/
+theorem Env.HiddenWf.listsFree {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω) {π : Path}
+    {v : Value} (hr : EnvRead Ω π v) : v.ListsFree Γ.toLftCtx := by
+  refine Value.ListsFree.of_subset_hidden h.1.2.2 fun η hη => ?_
+  obtain ⟨S, T, n, cons, αs?, τs, υs, ηs, τ_h_0?, hS, hm⟩ := Value.mem_hiddenLists.mp hη
+  obtain ⟨pos, P⟩ := π
+  exact (h.2.1 _ T n cons αs? τs υs ηs τ_h_0? (hr.append hS)).1 (List.mem_toFinset.mpr hm)
 
-/-- The same side condition for Forgettable-ReservedLoan. -/
-theorem killStep_resLoan {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {v_c : Value} {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
-    (hns : (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).NoSelfList) :
-    Value.NotInHiddenLists α v_c :=
-  hns.2 [] res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs (.base rfl rfl)
-
-/-- `NoSelfList` for an arbitrary value: the obligation of the callers of
-    `transportForgettableBackward` that do not track `NoSelfList`. -/
-theorem Value.noSelfList_obligation (v : Value) (Γ : BC.LftCtx) :
-    v.NoSelfList ∧ v.ListsFree Γ := by
-  by_cases hl : ∀ S T n c a t u ηs p, Read v S (.adt T n c a t u ηs p) → ηs = []
-  · refine ⟨Value.NoSelfList.of_nilLists hl, fun c _ => ⟨fun hs => ?_, fun hs => ?_⟩⟩
-    · obtain ⟨S, T, n, c, a, t, u, ηs, p, hr, hη⟩ := Value.mem_hiddenLists.mp hs
-      rw [hl S T n c a t u ηs p hr] at hη
-      simp at hη
-    · obtain ⟨S, T, n, c, a, t, u, ηs, p, hr, hη⟩ := Value.mem_hiddenLists.mp hs
-      rw [hl S T n c a t u ηs p hr] at hη
-      simp at hη
-  · -- TODO(selfref): O6 no mutable borrow or reserved loan of `v` has its killed lifetime in the hidden lists of its content (BC's `β^? ∉ forbidden(Γ)` at forget time), and (A1) no constraint of `Γ` has an endpoint in the hidden lists of `v` (`hidden_wf` 1 for global contexts); false for an arbitrary value. Callers with `v.NoSelfList` and `v.ListsFree Γ` use `transportForgettableBackward_of_noSelfList`; the others must supply them (report-proof-w17.md §2).
-    sorry
+/-- (A1) for the value of a binding. -/
+theorem Env.HiddenWf.listsFree_of_mem {Γ : LftCtx} {Ω : Env} (h : Env.HiddenWf Γ Ω)
+    {b : Binder} {v : Value} (hmem : (b, v) ∈ Ω.bindings) : v.ListsFree Γ.toLftCtx := by
+  obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hmem
+  refine h.listsFree (π := ⟨i, []⟩) (.base ?_ (.base rfl rfl))
+  simp [Env.lookup, List.getElem?_eq_getElem hi, he]
 
 /-- The extended step of the kill-step of LLBCα forgettability
     (Forgettable-MutableBorrow, Forgettable-ReservedLoan), when the plain step already
     reaches the promise `τ`: ExtSubtype-Refl with the empty hide set. -/
 theorem killStep_ext {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} (τ : BC.Value) :
-    BC.ExtSubtype D Δ.toBC ⟨Γ₀, ∅, ∅, ∅⟩ ∅ .regular τ τ :=
+    ExtSubtype .permissive D Δ.toBC ⟨Γ₀, ∅, ∅, ∅⟩ ∅ .regular τ τ :=
   .refl rfl rfl (by simp [BC.ExtLftCtx.NoForbidden, BC.ExtLftCtx.forbidden,
     BC.ExtLftCtx.«exists»])
 
-/-- BC forgettability of the exact functional image of a well-formed value without
-    self-listing borrows implies LLBCα forgettability. -/
-theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- BC forgettability of the exact functional image of a well-formed value implies LLBCα
+    forgettability, when no constraint of the context has an endpoint in the hidden lists of
+    the value (A1). The kill-steps are plain (`H = V = ∅`), so Forgettable-MutableBorrow and
+    -ReservedLoan need no condition on the hidden lists of the content. -/
+theorem transportForgettableBackward_of_listsFree {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
-    (hns : v.NoSelfList) (hfree : v.ListsFree Γ.toLftCtx)
+    (hfree : v.ListsFree Γ.toLftCtx)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
@@ -106,12 +93,12 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.ForgetHead] at hH
               exact .ifThenElse rfl
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1
-                  (hns.read (.ifThenElse rfl rfl (.base rfl rfl))) (hfree.read (.ifThenElse rfl rfl (.base rfl rfl))) rfl hH.2 rfl)
+                  (hfree.read (.ifThenElse rfl rfl (.base rfl rfl))) rfl hH.2 rfl)
           | true =>
               simp only [Value.toBC, ↓reduceIte, BC.ForgetHead] at hH
               exact .ifThenElse rfl
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1
-                  (hns.read (.ifThenElse rfl rfl (.base rfl rfl))) (hfree.read (.ifThenElse rfl rfl (.base rfl rfl))) rfl hH.1 rfl)
+                  (hfree.read (.ifThenElse rfl rfl (.base rfl rfl))) rfl hH.1 rfl)
       | var name inner =>
           simp only [Value.toBC, BC.ForgetHead] at hH
           exact .var rfl hH
@@ -120,7 +107,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
           refine .tuple rfl (fun i hi => ?_)
           apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf i hi)
             (Values.AllValidLifetimes.get hval i hi)
-            (hns.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) (hfree.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) rfl ?_
+            (hfree.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) rfl ?_
             rfl
           · have hlt := Value.getElem_size_lt vs i hi
             omega
@@ -136,7 +123,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
           have hfc := hfree.read (.derefMutBorrow rfl rfl (.base rfl rfl))
-          refine .mutBorrow rfl (killStep hns) (Finset.empty_inter _) (Finset.empty_subset _)
+          refine .mutBorrow rfl (fun h => absurd (Finset.sdiff_self ∅) h) (Finset.empty_inter _) (Finset.empty_subset _)
             (Value.LocalVis.empty _) (.refl rfl)
             (by rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc, LftCtx.toLftCtx_kill]; exact hH.1)
             (by rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc]; exact killStep_ext τ_p) ?_
@@ -144,7 +131,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
           -- inside an indirection the index is inert: run the IH at the content's WF index
           have hc := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
-            omega) hwf.2.2.2.1 hval.2.2.2.2 (hns.read (.derefMutBorrow rfl rfl (.base rfl rfl))) (hfree.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
+            omega) hwf.2.2.2.1 hval.2.2.2.2 (hfree.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
             rfl hH.2.change_alpha_inside rfl
           exact (hc.extendC_leSet_empty α).change_alpha_inside
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
@@ -183,14 +170,14 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
               refine .virtualMutLoan rfl hforget ?_
               exact ih (sizeOf inner) (by
                 simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
-                omega) hwf.1 hval.2.2.1 (hns.read (.virtualMutLoan rfl rfl (.base rfl rfl))) (hfree.read (.virtualMutLoan rfl rfl (.base rfl rfl))) rfl
+                omega) hwf.1 hval.2.2.1 (hfree.read (.virtualMutLoan rfl rfl (.base rfl rfl))) rfl
                 hcurrentForget rfl
       | fakeMutLoan α inner =>
           simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
           refine .fakeMutLoan rfl hH.1 ?_
           exact ih (sizeOf inner) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-            omega) hwf hval.2 (hns.read (.fakeMutLoan rfl rfl (.base rfl rfl))) (hfree.read (.fakeMutLoan rfl rfl (.base rfl rfl))) rfl hH.2.1 rfl
+            omega) hwf hval.2 (hfree.read (.fakeMutLoan rfl rfl (.base rfl rfl))) rfl hH.2.1 rfl
       | shrLoan vis ℓ α inner =>
           cases vis with
           | false =>
@@ -198,14 +185,14 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
               refine .shrLoan rfl (by simp) ?_
               exact ih (sizeOf inner) (by
                 simp only [Value.shrLoan.sizeOf_spec] at hsize
-                omega) hwf.2 hval.2 (hns.read (.shrLoan rfl rfl (.base rfl rfl))) (hfree.read (.shrLoan rfl rfl (.base rfl rfl))) rfl hforget rfl
+                omega) hwf.2 hval.2 (hfree.read (.shrLoan rfl rfl (.base rfl rfl))) rfl hforget rfl
           | true =>
               simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hH
               refine .shrLoan rfl (fun _ => hH.1) ?_
               rw [if_pos rfl]
               exact ih (sizeOf inner) (by
                 simp only [Value.shrLoan.sizeOf_spec] at hsize
-                omega) hwf.2 hval.2 (hns.read (.shrLoan rfl rfl (.base rfl rfl))) (hfree.read (.shrLoan rfl rfl (.base rfl rfl))) rfl hH.2.1 rfl
+                omega) hwf.2 hval.2 (hfree.read (.shrLoan rfl rfl (.base rfl rfl))) rfl hH.2.1 rfl
       | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl
       | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
@@ -220,7 +207,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
                     exact .mutLoan rfl hforget (Or.inr (hwf.2.2.2.2.2.2.2.2.1 rfl))
                 | true => simpa only [Value.toBC] using hforget
               have hfc := hfree.read (.resLoan rfl rfl (.base rfl rfl))
-              refine .resLoan rfl (killStep_resLoan hns) (Finset.empty_inter _)
+              refine .resLoan rfl (fun h => absurd (Finset.sdiff_self ∅) h) (Finset.empty_inter _)
                 (Finset.empty_subset _) (Value.LocalVis.empty _) (.refl rfl)
                 (by
                   rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc, LftCtx.toLftCtx_kill]
@@ -235,10 +222,10 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
               obtain ⟨⟨hsub, hcurrent⟩, hdead, hfi, -⟩ := hH
               have hc := ih (sizeOf inner) (by
                 simp only [Value.resLoan.sizeOf_spec] at hsize
-                omega) hwf.2.2.2.1 hval.2.2.2.2.1 (hns.read (.resLoan rfl rfl (.base rfl rfl))) (hfree.read (.resLoan rfl rfl (.base rfl rfl)))
+                omega) hwf.2.2.2.1 hval.2.2.2.2.1 (hfree.read (.resLoan rfl rfl (.base rfl rfl)))
                 rfl hcurrent.change_alpha_inside rfl
               have hfc := hfree.read (.resLoan rfl rfl (.base rfl rfl))
-              refine .resLoan rfl (killStep_resLoan hns) (Finset.empty_inter _)
+              refine .resLoan rfl (fun h => absurd (Finset.sdiff_self ∅) h) (Finset.empty_inter _)
                 (Finset.empty_subset _) (Value.LocalVis.empty _) (.refl rfl)
                 (by rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc, LftCtx.toLftCtx_kill]; exact hsub)
                 (by rw [LftCtx.toLftCtx_killStepCtx_empty _ hfc]; exact killStep_ext τ_p)
@@ -259,14 +246,14 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
             (BC.Forgettable.mutLoan rfl hfi hdead)
           exact .activatedResLoan rfl (.mutLoan rfl hfi hdead)
             (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1
-              (hns.read (.activatedResLoan rfl rfl (.base rfl rfl))) (hfree.read (.activatedResLoan rfl rfl (.base rfl rfl))) rfl hi rfl)
+              (hfree.read (.activatedResLoan rfl rfl (.base rfl rfl))) rfl hi rfl)
       | activatedResBorrow α τ_p β τ_f inner =>
           simp only [Value.toBC] at hforget
           have hi := hwf.2.2.forgettable_leftRecCS
             (BC.Forgettable.subtype (.resBorrowRight rfl rfl) hforget)
           exact .activatedResBorrow rfl hforget
             (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1
-              (hns.read (.activatedResBorrow rfl rfl (.base rfl rfl))) (hfree.read (.activatedResBorrow rfl rfl (.base rfl rfl))) rfl hi rfl)
+              (hfree.read (.activatedResBorrow rfl rfl (.base rfl rfl))) rfl hi rfl)
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
           cases vis with
           | false =>
@@ -284,7 +271,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
           refine .box rfl ?_
           exact ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
-            omega) hwf hval (hns.read (.derefBox rfl rfl (.base rfl rfl))) (hfree.read (.derefBox rfl rfl (.base rfl rfl))) rfl hH rfl
+            omega) hwf hval (hfree.read (.derefBox rfl rfl (.base rfl rfl))) rfl hH rfl
       | adt T m cons αs τs vs ηs =>
           obtain ⟨hvsWf, -, T_d, hd, hshape, hm, hlenτ, hlenα, hηs, -, hlenvs, -, htype, -⟩ := hwf
           have hvs : Values.AllValidLifetimes Γv vs := by
@@ -298,7 +285,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
                 (by simp) (fun k hk => ?_)
               apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hvsWf k hk)
                 (Values.AllValidLifetimes.get hvs k hk)
-                (hns.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) rfl ?_
+                (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) rfl ?_
                 rfl
               · have hlt := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
@@ -320,7 +307,7 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
               have hsub := htype lfts ⟨rfl, rfl⟩ k hk (hlenf ▸ hk)
               apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hvsWf k hk)
                 (Values.AllValidLifetimes.get hvs k hk)
-                (hns.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) rfl ?_
+                (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))) rfl ?_
                 rfl
               · have hlt := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
@@ -328,20 +315,6 @@ theorem transportForgettableBackward_of_noSelfList {D : BC.DeclCtx} {Δ : TyVarC
               · exact hsub.forgettable_leftRecCS
                   (hH T_d hd m (ηs.map some) _ (List.getElem_mem (hlenf ▸ hk)))
       | bot inner τ => exact .bot rfl
-
-/-- BC forgettability of the exact functional image of a well-formed value
-    implies LLBCα forgettability. -/
-theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
-    {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
-    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
-    (hto : v.toBC = τ)
-    (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
-    Forgettable D Δ Γ Α inside v :=
-  transportForgettableBackward_of_noSelfList hD hwf hval (Value.noSelfList_obligation v Γ).1
-    (Value.noSelfList_obligation v Γ).2 hto hforget
 
 end BorrowCheck.LLBCA
 

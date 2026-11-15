@@ -587,7 +587,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
           GhostView D v_c κ_c ∧
           BC.Subtype D Δ.toBC ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) ∅
             κ_c τ_c ∧
-          BC.ExtSubtype D Δ.toBC
+          ExtSubtype .permissive D Δ.toBC
             (BC.ExtLftCtx.mk ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) H ∅ ∅)
             ∅ .regular τ_c τ_p) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
@@ -624,7 +624,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
           Value.LocalVis H v_c ∧ GhostView D v_c κ_c ∧
           BC.Subtype D Δ.toBC ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) ∅
             κ_c τ_c ∧
-          BC.ExtSubtype D Δ.toBC
+          ExtSubtype .permissive D Δ.toBC
             (BC.ExtLftCtx.mk ((Γ.dropConstraints v_c.hiddenLists).addLiveSet V) H ∅ ∅)
             ∅ .regular τ_c τ_p ∧
           Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α (H \ V))) ∅ true
@@ -1002,23 +1002,46 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Env.AllValidLifetimes Γ₁ Ω' →
       Γ' = Γ₁ →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  /-- Reorg-DetachDeadBorrow: a mutable borrow that BC sees as dead (current lifetime
-      `∅`) and its loan get a fresh hidden initial lifetime `α'`. Lean-only artefact: the
-      record `Γ' = {…}` is stated with `LftCtx.IsRecord`. -/
-  | detachDeadBorrow : ∀ {π_b π_l : Path} {ℓ : LoanId} {α₀ α' : Lifetime}
-      {τ_p_0 τ_p : BC.Value} {v_c : Value} {vis : Bool} {τ_f : BC.Value}
-      {τs : List BC.Value} {Ω₁ : Env},
+  /-- Reorg-EndDeadBorrow: a mutable borrow that BC sees as dead (current lifetime `∅`) is
+      ended as by ReorgEnd-MutableBorrow-Kill, before its initial lifetime dies. -/
+  | endDeadBorrow : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
+      {α₀ α_l : Lifetime} {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value}
+      {v_c v_f v_src : Value} {Ω₁ : Env} {Α_l : BC.LftSet} {P_src : Projs},
       EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
-      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs) →
-      α₀ ∈ Γ.hidden →
-      (∀ π' : Path, Path.IsPrefix (π' ++ [PathElem.loan]) π_l →
-        ¬ ∃ (α₁ α₂ : Lifetime) (v : Value) (τ : BC.Value) (τs' : List BC.Value),
-          EnvRead Ω π' (.virtualMutLoan α₁ α₂ v τ τs')) →
-      Γ.fresh α' →
-      α' ∉ Ω.lifetimeSet →
-      EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁ →
-      EnvWrite Ω₁ π_l (.mutLoan vis ℓ α' α' τ_f τs) Ω' →
-      Γ'.IsRecord (Γ.live ∪ {α'}) Γ.frozen Γ.constraints (Γ.hidden ∪ {α'}) →
+      EnvRead Ω π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) →
+      Path.Disjoint π_b π_l →
+      LftLive Γ α_l →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC) Ω₁ →
+      EnvRead Ω π_src v_src →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
+      EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan (some α_l) v_f else v_f) Ω' →
+      Ω'.ClosedCycles →
+      Γ' = Γ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-EndDeadReservedLoan: an un-reserved reserved loan whose BC lifetime is `∅` is ended
+      with its disjoint borrow, as ReorgEnd-CyclicReservedBorrow-MutableReturn does for a cyclic
+      pair, before `α₀` dies. -/
+  | endDeadResLoan : ∀ {π_l π_b π_src π'_src : Path} {vis : Bool} {ℓ : LoanId}
+      {α₀ α_b β₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_l τ_f τ_p τ_b_0 τ_b : BC.Value} {τs τs' : List BC.Value}
+      {v_c v_p v_f v'_f v_src v'_src : Value} {Ω₁ : Env}
+      {P_src P'_src : Projs} {Α_b Α_l : BC.LftSet},
+      EnvRead Ω π_l (.resLoan false ℓ α₀ α τ_p_l v_c vis β₀ none τ_f τs) →
+      EnvRead Ω π_b (.resBorrow false ℓ α₀ α_b τ_p τs' β₀ none τ_b_0 τ_b) →
+      Path.Disjoint π_l π_b →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_b_0 τ_b τ_p (latestFuture τ_p τs')) Ω₁ →
+      EnvRead Ω π_src v_src →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_b π_b →
+      subtypedValSequence D Δ Γ.seal (BC.LftSet.filterLe Γ (some β₀) Α_b) Ω.loanSet
+        v_c (τ_p :: τs') v_p →
+      EnvRead Ω π'_src v'_src →
+      OuterSharedLoans Γ Ω ∅ π'_src v'_src P'_src Α_l π_l →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet v_p (τ_f :: τs) v_f →
+      v'_f = (if vis then .fakeMutLoan none v_f else v_f) →
+      EnvWrite Ω₁ π_l v'_f Ω' →
+      Ω'.ClosedCycles →
+      Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-FakeVirtualMutLoan: a virtual mutable loan below a bottom content, reached
       through shells only, becomes a fake mutable loan. -/
@@ -1153,7 +1176,8 @@ attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "RelabelLayout"] DirectReorg.relabelLayout
 attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "Subtype-Exists", docKeepEqualities] DirectReorg.subtypeExists
-attribute [docRule "DetachDeadBorrow"] DirectReorg.detachDeadBorrow
+attribute [docRule "EndDeadBorrow"] DirectReorg.endDeadBorrow
+attribute [docRule "EndDeadReservedLoan", docKeepEqualities] DirectReorg.endDeadResLoan
 attribute [docRule "FakeVirtualMutLoan"] DirectReorg.fakeVirtualMutLoan
 attribute [docRule "EnlargeCyclicSets"] DirectReorg.enlargeCyclicSets
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes

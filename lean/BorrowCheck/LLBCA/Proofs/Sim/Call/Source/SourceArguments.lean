@@ -138,14 +138,14 @@ theorem arguments_sim_framed_namespace
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
     {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
-    (hf : Γ₀.frozen ⊆ Γ.frozen) (hfh : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hstart : Ωr 0 = Ω.toBCWithSymbols ν)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) (operandWithSymbols ν op) (υr k) (Ωr (k + 1)))
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
@@ -156,7 +156,7 @@ theorem arguments_sim_framed_namespace
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
-          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+          ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
       (∀ k < ops.length, (υs k).toBCWithSymbols ν = υr k) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
@@ -168,7 +168,7 @@ theorem arguments_sim_framed_namespace
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
-          ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+          ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
       (∀ k < i, (υs k).toBCWithSymbols ν = υr k) := by
     intro i hi
     induction i with
@@ -189,7 +189,7 @@ theorem arguments_sim_framed_namespace
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
         obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
-          operand_sim_held_framed_of_namespace hinj hf hfh hcs hty hbc hinv_i hvars_i
+          operand_sim_held_framed_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=

@@ -704,6 +704,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     (hdisj : Path.Disjoint π_l π_b)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt Γ π_l) allowDead)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
+    (hfree : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.ListsFree Γ.toLftCtx)
     (hsteps : SubtypeSteps D Δ Γ.seal v_c v_f)
     {π π_out ρ : Path} {v v' out : Value} {P : Projs} {δ : Lifetime}
     (hpe : PlaceEval Γ Ω π v P (.deref δ) out π_out)
@@ -780,7 +781,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       obtain ⟨Α_out, hwfOut, hoccOut⟩ := hwfOut
       have hresult :=
         Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut hvf
-          (hval.read hroot)
+          (hval.read hroot) (hfree hroot)
       exact ⟨⟨_, hresult.wellFormed.to_allowDead hwf.declsWf⟩,
         fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
@@ -969,6 +970,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     (hloan : EnvRead Ω π_l (.cyclicMutLoan vis₀ ℓ₀ Α_c α_l τ_f τs))
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f (Ω.alphaAt Γ π_l) allowDead)
     {Γv : LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hvf : v_f.AllValidLifetimes Γv)
+    (hfree : ∀ {π : Path} {v : Value}, EnvRead Ω π v → v.ListsFree Γ.toLftCtx)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
@@ -1000,6 +1002,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       subst heq
       have hresult := Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfl
         (Env.dissolve_occ_of_read hwf hloan hrootLoan) hvf (hval.read hrootLoan)
+        (hfree hrootLoan)
       exact hresult.sharedView (BC.Ctx.Le.refl Γ) hshared
   | inner _ _ hsteps' =>
       exact hsteps'.sharedSubtype hwf.declsWf ⟨_, hwfl⟩ hshared

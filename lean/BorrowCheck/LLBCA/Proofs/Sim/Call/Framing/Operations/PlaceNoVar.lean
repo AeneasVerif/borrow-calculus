@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.SharedFre
 namespace BorrowCheck.LLBCA.Call
 
 theorem read_no_var_of_not_frozen {Γ : LftCtx} {v r : Value} {P : PathElems}
-    (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.Frozen Γ)
+    (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.FrozenValue Γ)
     (hn : ¬ r.Frozen Γ) (hr : Read v P r) : PathElem.var ∉ P := by
   intro hm
   obtain ⟨Q, R, he⟩ := List.mem_iff_append.mp hm
@@ -19,7 +19,7 @@ theorem read_no_var_of_not_frozen {Γ : LftCtx} {v r : Value} {P : PathElems}
   | base hp hv => cases hp
   | var hs hp hi =>
       subst mid
-      exact hn (Value.Frozen.read (hvars hpre) hi)
+      exact hn (Value.Frozen.read (hvars hpre).frozen hi)
   | derefBox hs hp hi => cases hp
   | derefMutBorrow hs hp hi => cases hp
   | cyclicMutBorrow hs hp hi => cases hp

@@ -291,6 +291,7 @@ theorem current_droppable_of_binding_bottoms
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
+    (hfree : ∀ p ∈ Ω.bindings, p.2.ListsFree Γ.toLftCtx)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
@@ -299,17 +300,18 @@ theorem current_droppable_of_binding_bottoms
   | anon => exact hd hm rfl
   | named x =>
       obtain ⟨τ, ht⟩ := hb x v hp
-      exact Forgettable.of_toBC hD (hw _ hm) (hval _ hm) ht (.bot rfl)
+      exact Forgettable.of_toBC hD (hw _ hm) (hval _ hm) (hfree _ hm) ht (.bot rfl)
 
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
 theorem current_droppable_of_named_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
-    (hd : Env.AnonDroppable D Δ Γ Ω)
+    (hd : Env.AnonDroppable D Δ Γ Ω) (hhid : Env.HiddenWf Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
-  exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hval hd hb
+  exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hval hd
+    (fun _ hp => hhid.listsFree_of_mem hp) hb
 
 end BorrowCheck.LLBCA.Call
 

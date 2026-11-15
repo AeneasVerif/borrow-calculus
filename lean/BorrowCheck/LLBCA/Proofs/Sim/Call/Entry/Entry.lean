@@ -136,10 +136,9 @@ theorem callee_entry_hiddenLists_subset (f_d : BC.FunDecl) (σ : BC.Subst)
         exact Env.mem_hiddenLists.mpr ⟨q, hsrc hq, hqe ▸ hzp⟩
 
 /-- The framing rule after a call entry: the outer frames of the callee are the caller's
-    environment, checked in `freeze(Γ)`. `hdet` is the
-    detachment fact of Reorg-DetachDeadBorrow: a borrow which BC sees as dead, on the
-    `inits_frozen` spine of a named binding, has an initial lifetime which is visible or
-    listed by no value of the caller (held arguments included). -/
+    environment, checked in `freeze(Γ)`. `hdet` (`Env.det_of_kept`): a borrow which BC sees as
+    dead, on the `inits_frozen` spine of a named binding, has an initial lifetime which is
+    visible or listed by no value of the caller (held arguments included). -/
 theorem callee_entry_outerFramesView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
@@ -182,12 +181,10 @@ theorem callee_entry_outerFramesView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     exact hdet x v hm P ℓ α₀ τ_p_0 τ_p v_c hp hα (hlists hl)
 
 /-- The third conjunct of the framing rule after a call entry, checked in `freeze(Γ)`: the
-    outer frames of the callee are the caller's environment. `hkept` is the explicit premise
-    of the call simulation (`doc/Proofs/llbca.typ`, after Reorg-DetachDeadBorrow): every
-    named binding of the caller satisfies `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`,
-    `Ω` with
-    the held arguments (for the outer frames this is the invariant; for the current frame,
-    the detach steps plus the residual premise). -/
+    outer frames of the callee are the caller's environment. `hkept`: every named binding of
+    the caller satisfies `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`, `Ω` with the held
+    arguments (for the outer frames this is the framing rule; for the current frame, the
+    current-frame requirement of `doc/Proofs/llbca.typ`, § Environments). -/
 theorem callee_entry_outerFramesInitsKept {Γ : LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hkept : ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.bindings →

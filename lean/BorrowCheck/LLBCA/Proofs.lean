@@ -1,6 +1,23 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Endable
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Mode
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Permissive
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Erase
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Cut
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Collapse
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.WellFormed
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Layout
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.LayoutTransport
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.LayoutEx
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.LayoutLeft
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.AddLive
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.HideGrow
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Symbols
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.OfPlain
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.EraseDead
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Factor
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.ConsFolds
 public import BorrowCheck.LLBCA.Proofs.AnnotationsWf
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.Env
@@ -35,7 +52,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EntryFacts
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.DetachDeadBorrow
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CurFrameKept
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ViewPaths
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndDeadBorrow
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndDeadBorrowSim
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndDeadResLoan
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndDeadResLoanSim
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCover
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelfCoverEnd

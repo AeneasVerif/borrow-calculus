@@ -232,7 +232,8 @@ theorem assign_sim_realization_of_namespace
             exact hrootWf.mutRead hread_dest
           have hforget_dest :
               Forgettable D Δ Γ ∅ false v_dest :=
-            Forgettable.of_toBC hD hwf_dest (hwf₁.allLive_read hreadHeld) hto_dest hdrop
+            Forgettable.of_toBC hD hwf_dest (hwf₁.allLive_read hreadHeld)
+              (hinv₁.core.hiddenWf.listsFree hreadHeld) hto_dest hdrop
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by

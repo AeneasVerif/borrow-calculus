@@ -13,9 +13,10 @@ private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α ad₀)
     (hw₁ : w.WellFormed D Δ Γ Α ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
+    (hfree : w.ListsFree Γ.toLftCtx)
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
-  transportForgettableBackward hD hw₁ hval he (hf.toBC hw₀)
+  transportForgettableBackward_of_listsFree hD hw₁ hval hfree he (hf.toBC hw₀)
 
 /-- `forget_image` at `inside = true`, where the index is inert, so the two
     values may be well formed at arbitrary indices. -/
@@ -23,9 +24,10 @@ private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
     (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
+    (hfree : w.ListsFree Γ.toLftCtx)
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
-  (transportForgettableBackward hD hw₁ hval he
+  (transportForgettableBackward_of_listsFree hD hw₁ hval hfree he
     (((hf.change_alpha_inside (Α' := Α₀)).toBC hw₀).change_alpha_inside)).change_alpha_inside
 
 mutual
@@ -197,14 +199,16 @@ private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {v : Value} (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α true) (hl : v.AllValidLifetimes Γ)
-    (hi : v.StrictIslands D Δ Γ) :
+    (hi : v.StrictIslands D Δ Γ) (hfree : v.ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
     v.strictView.WellFormed D Δ Γ Α false ∧
       ∀ Λ, Subtype D Δ Γ Α Λ v v.strictView := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing Γ v Α with
   | h n ih =>
       cases v with
       | ifThenElse s b v τ_i_0 τ =>
-          obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi rfl
+          obtain ⟨hw', hs⟩ := ih (sizeOf v) (by simp at hsize; omega) hw.1 hl.1 hi
+            (hfree.of_subset Value.hiddenLists_ifThenElse.ge) hcon rfl
           refine ⟨⟨hw', hw.2.1, ?_, hw.2.2.2⟩, fun Λ => .ifThenElse rfl rfl (hs Λ) (.refl rfl)⟩
           simpa only [CompatType, Value.strictView_toBC] using hw.2.2.1
       | lit | var | mutLoan | cyclicMutBorrow
@@ -222,16 +226,18 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
       | mutBorrow ℓ α₀ α p₀ p c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
-            hw.2.2.2.1 hl.2.2.2.2 hi rfl
+            hw.2.2.2.1 hl.2.2.2.2 hi (hfree.of_subset Value.hiddenLists_mutBorrow.ge) hcon rfl
           refine ⟨⟨hw.1, ?_, hw.2.2.1, hc, hw.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.1
           · intro Λ
             exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hs _)
       | virtualMutLoan α₀ α c f ts =>
+          have hfc := hfree.of_subset Value.hiddenLists_virtualMutLoan.ge
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
-            hw.1 hl.2.2.1 hi rfl
+            hw.1 hl.2.2.1 hi hfc hcon rfl
           have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
-            (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
+            (Value.strictView_allLive hl.2.2.1)
+            (hfc.of_subset_union_hidden hcon (hs ∅).hiddenLists_subset) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha_inside
           have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
@@ -239,14 +245,16 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             fun Λ => .virtualMutLoan rfl rfl (.refl rfl) ⟨[], by simp⟩ (hs Λ)
               hw.2.2.2.1 ht hf.of_empty_alpha⟩
       | fakeMutLoan α c =>
-          obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl.2 hi rfl
+          obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl.2 hi
+            (hfree.of_subset Value.hiddenLists_fakeMutLoan.ge) hcon rfl
           exact ⟨hc, fun Λ => .fakeMutLoan rfl rfl (.refl rfl) (hs Λ)⟩
       | shrLoan vis ℓ α c =>
           cases vis with
           | false =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (Γ := Γ.seal) (v := c)
                 ((Value.WellFormed.seal_iff hD).mpr hw.2) hl.2
-                ((Value.StrictIslands.seal_iff hD c).mpr hi) rfl
+                ((Value.StrictIslands.seal_iff hD c).mpr hi)
+                (hfree.of_subset Value.hiddenLists_shrLoan.ge) hcon rfl
               have hc := (Value.WellFormed.seal_iff hD).mp hc
               cases α with
               | none =>
@@ -263,20 +271,23 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           | true =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (Γ := Γ.seal) (v := c)
                 ((Value.WellFormed.seal_iff hD).mpr hw.2) hl.2
-                ((Value.StrictIslands.seal_iff hD c).mpr hi) rfl
+                ((Value.StrictIslands.seal_iff hD c).mpr hi)
+                (hfree.of_subset Value.hiddenLists_shrLoan.ge) hcon rfl
               have hc := (Value.WellFormed.seal_iff hD).mp hc
               exact ⟨⟨by simp, hc⟩,
                 fun Λ => .shrLoan rfl rfl (.refl rfl) (by simp) (hs _)⟩
       | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+          have hfcl := hfree.of_subset Value.hiddenLists_resLoan.ge
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
-            hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
+            hw.2.2.2.1 hl.2.2.2.2.1 hi hfcl hcon rfl
           have hhidden : res = false → BC.LftDead Γ α ∧
               HasType D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, by simpa only [HasType, Value.strictView_toBC] using ht,
               forget_image_inside hD hw.2.2.2.1 hc
-                (Value.strictView_allLive hl.2.2.2.2.1) c.strictView_toBC hfc⟩
+                (Value.strictView_allLive hl.2.2.2.2.1)
+                (hfcl.of_subset_union_hidden hcon (hs ∅).hiddenLists_subset) c.strictView_toBC hfc⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1
@@ -287,27 +298,30 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               hw.2.2.2.2.2.2.2.2.1
       | activatedResLoan α p c β f l =>
           obtain ⟨hc, hs⟩ := ih (sizeOf l) (by simp at hsize; omega) (v := l)
-            hw.2.2.1 hl.2.2.1 hi rfl
+            hw.2.2.1 hl.2.2.1 hi (hfree.of_subset Value.hiddenLists_activatedResLoan.ge) hcon rfl
           have ht : HasType D Δ Γ Α l.strictView (.mutLoan β f) := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.2
           exact ⟨⟨hw.1, hw.2.1, hc, ht⟩,
             fun Λ => .activatedResLoan rfl rfl (.refl rfl) hw.1 (hs Λ) ht⟩
       | activatedResBorrow α p β f b =>
           obtain ⟨hc, hs⟩ := ih (sizeOf b) (by simp at hsize; omega) (v := b)
-            hw.2.1 hl.2.2.1 hi rfl
+            hw.2.1 hl.2.2.1 hi (hfree.of_subset Value.hiddenLists_activatedResBorrow.ge) hcon rfl
           have ht : HasType D Δ Γ Α b.strictView (.mutBorrow β f p) := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2
           exact ⟨⟨hw.1, hc, ht⟩, fun Λ => .activatedResBorrow rfl rfl (.refl rfl) (hs Λ) ht⟩
       | box c =>
-          obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl hi rfl
+          obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl hi
+            (hfree.of_subset Value.hiddenLists_box.ge) hcon rfl
           exact ⟨hc, fun Λ => .box rfl rfl (hs Λ)⟩
       | bot ov τ =>
           cases ov with
           | none => exact ⟨hw, fun Λ => .refl rfl⟩
           | some c =>
-              obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.1 hl hi rfl
+              have hfc := hfree.of_subset Value.hiddenLists_botSome.ge
+              obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.1 hl hi
+                hfc hcon rfl
               have hf := forget_image hD hw.2.2.1 hc (Value.strictView_allLive hl)
-                c.strictView_toBC hw.1
+                (hfc.of_subset_union_hidden hcon (hs ∅).hiddenLists_subset) c.strictView_toBC hw.1
               have hcompat : CompatType D c.strictView τ := by
                 simpa only [CompatType, Value.strictView_toBC] using hw.2.1
               exact ⟨⟨hf, hcompat, hc, hw.2.2.2⟩,
@@ -319,7 +333,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             intro i hi'
             have hs := Value.getElem_size_lt vs i hi'
             exact ih (sizeOf vs[i]) (by omega) (Values.WellFormed.get hw i hi')
-              (Values.AllValidLifetimes.get hl i hi') (Values.StrictIslands.get hi i hi') rfl
+              (Values.AllValidLifetimes.get hl i hi') (Values.StrictIslands.get hi i hi')
+              (hfree.read (.fieldTuple rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl))) hcon rfl
           constructor
           · simp only [Value.strictView, Value.WellFormed, strictView_list_map]
             apply Values.wf_map
@@ -344,7 +359,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             intro i hi'
             have hs := Values.getElem_sizeOf_lt vs i hi'
             exact ih (sizeOf vs[i]) (by simp at hsize; omega) (Values.WellFormed.get hvs i hi')
-              (Values.AllValidLifetimes.get hlf i hi') (Values.StrictIslands.get hi i hi') rfl
+              (Values.AllValidLifetimes.get hlf i hi') (Values.StrictIslands.get hi i hi')
+              (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl))) hcon rfl
           have hnewFields : Values.WellFormed D Δ Γ Α (Values.strictView vs) false := by
             rw [strictView_list_map]
             apply Values.wf_map

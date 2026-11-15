@@ -11,7 +11,7 @@ module
 
 public import BorrowCheck.LLBCA.Hidden
 public import BorrowCheck.LLBCA.Proofs.Path
-public import BorrowCheck.BC.Proofs.ExtSubtypingCollapse
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Collapse
 public import BorrowCheck.BC.Proofs.Symbols
 
 @[expose] public section
@@ -527,16 +527,17 @@ theorem Value.ListsUnconstrained.kill {Γ : BC.LftCtx} {v : Value} {β : Option 
   fun x hx => (h x hx).kill (hnl.ne hx)
 
 /-- The context `Γ ∪ {β^? ≤ η | η ∈ S}` of Forgettable-MutableBorrow /
-    -ReservedLoan keeps the lists of a value not containing `β^?` unconstrained. -/
+    -ReservedLoan keeps the lists of a value unconstrained, when `S` is empty or the lists
+    do not contain `β^?`. -/
 theorem Value.ListsUnconstrained.extendLeSet {Γ : BC.LftCtx} {v : Value}
-    {β : Option Lifetime} (h : v.ListsUnconstrained Γ) (hnl : Value.NotInHiddenLists β v)
-    (S : Finset Lifetime) :
+    {β : Option Lifetime} {S : Finset Lifetime} (h : v.ListsUnconstrained Γ)
+    (hnl : S ≠ ∅ → Value.NotInHiddenLists β v) :
     v.ListsUnconstrained (Γ.extend [] (LftOptConstraint.leSet β S)) := by
   intro x hx
   refine (h x hx).extendNil (fun c hc => ?_)
   simp only [LftOptConstraint.leSet, List.mem_map] at hc
-  obtain ⟨η, -, rfl⟩ := hc
-  exact hnl.ne hx
+  obtain ⟨η, hη, rfl⟩ := hc
+  exact (hnl (Finset.ne_empty_of_mem (Finset.mem_toList.mp hη))).ne hx
 
 /-- Along a weakening `Γ ≤ Γ'`, a list lifetime unconstrained in `Γ'` and distinct from
     `β^?` is live in `kill(Γ, β^?)`. -/

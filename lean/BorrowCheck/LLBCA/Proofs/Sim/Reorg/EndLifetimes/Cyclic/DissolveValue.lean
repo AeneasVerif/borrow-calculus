@@ -152,6 +152,100 @@ theorem Values.dissolveAt_eq_map (ℓ₀ : LoanId) (v_f : Value)
   | cons head tail ih =>
       simp only [Values.dissolveAt, List.map_cons, ih]
 
+/-- The rewriting adds no hidden list besides those of the restored value. -/
+theorem Value.hiddenLists_dissolveAt (ℓ₀ : LoanId) (v_f : Value) (w : Value) :
+    (Value.dissolveAt ℓ₀ v_f w).hiddenLists ⊆ w.hiddenLists ∪ v_f.hiddenLists := by
+  induction hsize : sizeOf w using Nat.strong_induction_on generalizing w with
+  | h n ih =>
+    cases w with
+    | lit | fnPtr | resBorrow | cyclicResBorrow | mutLoan | deadMutBorrow | shrBorrow
+    | deadShrBorrow =>
+        simp only [Value.dissolveAt]
+        exact Finset.subset_union_left
+    | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+        rw [Value.dissolveAt, Value.hiddenLists_resLoan, Value.hiddenLists_resLoan]
+        exact ih (sizeOf c) (by simp at hsize; omega) _ rfl
+    | activatedResLoan α p c β f u =>
+        rw [Value.dissolveAt, Value.hiddenLists_activatedResLoan,
+          Value.hiddenLists_activatedResLoan]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | activatedResBorrow α p β f u =>
+        rw [Value.dissolveAt, Value.hiddenLists_activatedResBorrow,
+          Value.hiddenLists_activatedResBorrow]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
+        rw [Value.dissolveAt, Value.hiddenLists_cyclicResLoan, Value.hiddenLists_cyclicResLoan]
+        exact ih (sizeOf c) (by simp at hsize; omega) _ rfl
+    | var x u =>
+        rw [Value.dissolveAt, Value.hiddenLists_var, Value.hiddenLists_var]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | mutBorrow ℓ α₀ α τ_p_0 τ_p u =>
+        rw [Value.dissolveAt, Value.hiddenLists_mutBorrow, Value.hiddenLists_mutBorrow]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | virtualMutLoan α₀ α u τ_f τs =>
+        rw [Value.dissolveAt, Value.hiddenLists_virtualMutLoan, Value.hiddenLists_virtualMutLoan]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | fakeMutLoan α u =>
+        rw [Value.dissolveAt, Value.hiddenLists_fakeMutLoan, Value.hiddenLists_fakeMutLoan]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | shrLoan vis ℓ α u =>
+        rw [Value.dissolveAt, Value.hiddenLists_shrLoan, Value.hiddenLists_shrLoan]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | box u =>
+        rw [Value.dissolveAt, Value.hiddenLists_box, Value.hiddenLists_box]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | ifThenElse s b u τ_i_0 τ =>
+        rw [Value.dissolveAt, Value.hiddenLists_ifThenElse, Value.hiddenLists_ifThenElse]
+        exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | bot inner τ =>
+        cases inner with
+        | none =>
+            simp only [Value.dissolveAt]
+            exact Finset.subset_union_left
+        | some u =>
+            rw [Value.dissolveAt, Value.hiddenLists_botSome, Value.hiddenLists_botSome]
+            exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+        by_cases hℓ : ℓ = ℓ₀
+        · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+          cases vis with
+          | true =>
+              rw [if_pos rfl, Value.hiddenLists_fakeMutLoan]
+              exact Finset.subset_union_right
+          | false =>
+              rw [if_neg Bool.false_ne_true]
+              exact Finset.subset_union_right
+        · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+          exact Finset.subset_union_left
+    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c u =>
+        by_cases hℓ : ℓ = ℓ₀
+        · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+          rw [Value.hiddenLists_leaf (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩))]
+          exact Finset.empty_subset _
+        · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+          rw [Value.hiddenLists_cyclicMutBorrow, Value.hiddenLists_cyclicMutBorrow]
+          exact ih (sizeOf u) (by simp at hsize; omega) _ rfl
+    | tuple vs =>
+        rw [Value.dissolveAt, Values.dissolveAt_eq_map]
+        refine Value.hiddenLists_tuple_subset fun i hi => ?_
+        have hi' : i < vs.length := by simpa using hi
+        rw [List.getElem_map]
+        exact (ih (sizeOf vs[i]) (by have := Value.getElem_size_lt vs i hi'; omega) _ rfl).trans
+          (Finset.union_subset_union (Value.hiddenLists_tuple_mem (List.getElem_mem hi'))
+            subset_rfl)
+    | adt T n? cons αs τs vs ηs τ_h_0? =>
+        rw [Value.dissolveAt, Values.dissolveAt_eq_map]
+        refine Value.hiddenLists_adt_subset
+          (fun η hη => Finset.mem_union_left _ (Value.mem_hiddenLists_adt hη)) fun i hi => ?_
+        have hi' : i < vs.length := by simpa using hi
+        rw [List.getElem_map]
+        exact (ih (sizeOf vs[i]) (by
+            have := Values.getElem_sizeOf_lt vs i hi'
+            simp at hsize
+            omega) _ rfl).trans
+          (Finset.union_subset_union (Value.hiddenLists_adt_mem (List.getElem_mem hi'))
+            subset_rfl)
+
 /-! ## 2 — the rewriting is the identity outside the dissolved pair -/
 
 /-- Outside the dissolved pair the rewriting is the identity.
@@ -360,6 +454,9 @@ structure Value.DissolveData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (if vis then Value.fakeMutLoan α v_f else v_f).Frozen Γ
   /-- The hidden lifetimes are live (the context is a `killSet` context). -/
   hiddenLive : Γ.hidden ⊆ Γ.live
+  /-- No constraint has an endpoint in the hidden lists of the restored value
+      (`hidden_wf` 1 and 2). -/
+  restoredFree : v_f.ListsFree Γ.toLftCtx
 
 /-- The dissolve data at a *weaker* mode. Only `retainedWf` and `restoredWf`
     mention `allowDead`, and both are `Value.WellFormed`, which is monotone in
@@ -382,7 +479,8 @@ theorem Value.DissolveData.mono_mode {D : BC.DeclCtx} {Δ : TyVarCtx}
               sequence := h.sequence
               restoredToBC := h.restoredToBC
               restoredFrozen := h.restoredFrozen
-              hiddenLive := h.hiddenLive }
+              hiddenLive := h.hiddenLive
+              restoredFree := h.restoredFree }
   | false =>
       cases hAD : allowDead with
       | false =>
@@ -463,6 +561,143 @@ def Value.DissolveAbsent (ℓ₀ : LoanId) (v : Value) : Prop :=
 theorem Value.Frozen.dissolveAbsent {Γ : LftCtx} {ℓ₀ : LoanId} {v : Value}
     (hfrozen : v.Frozen Γ) : Value.DissolveAbsent ℓ₀ v :=
   fun hread => (Value.Frozen.read hfrozen hread : Value.Frozen _ _)
+
+/-- `Value.dissolveAt` is the identity on a value in which neither the dissolved loan nor a
+    cyclic mutable borrow of it occurs. -/
+private theorem Value.dissolveAt_eq_self {ℓ₀ : LoanId} {v_f : Value} :
+    ∀ n, ∀ {v : Value}, sizeOf v < n → Value.DissolveAbsent ℓ₀ v →
+      (∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
+        {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value},
+        ¬ Read v Q (.cyclicMutBorrow ℓ₀ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) →
+      Value.dissolveAt ℓ₀ v_f v = v := by
+  intro n
+  induction n with
+  | zero =>
+      intro v hsize
+      omega
+  | succ n ih =>
+      intro v hsize hl hb
+      have hlist : ∀ (vs : List Value), sizeOf vs < n →
+          (∀ i (hi : i < vs.length), Value.DissolveAbsent ℓ₀ vs[i] ∧
+            ∀ {Q : PathElems} {Α_c : BC.LftSet} {β : Option Lifetime}
+              {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {w : Value},
+              ¬ Read vs[i] Q (.cyclicMutBorrow ℓ₀ Α_c β τ_p_0 τ_p τ_c_0 τ_c w)) →
+          Values.dissolveAt ℓ₀ v_f vs = vs := by
+        intro vs hvs hall
+        rw [Values.dissolveAt_eq_map]
+        refine List.ext_getElem (by simp) (fun i h₁ h₂ => ?_)
+        simp only [List.getElem_map]
+        have hmem : sizeOf vs[i] < sizeOf vs := List.sizeOf_lt_of_mem (List.getElem_mem h₂)
+        exact ih (by omega) (hall i h₂).1 (hall i h₂).2
+      cases v with
+      | lit q l => rfl
+      | fnPtr f τs τ_fn τ_fn_0 => rfl
+      | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f => rfl
+      | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts => rfl
+      | mutLoan vis ℓ α₀ α τ_f τs => rfl
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => rfl
+      | shrBorrow ℓ α₀ τ₀ α τ => rfl
+      | deadShrBorrow α τ₀ τ => rfl
+      | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+          simp only [Value.resLoan.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.resLoan rfl rfl hr)) (fun hr => hb (.resLoan rfl rfl hr))]
+      | activatedResLoan α p c β f w =>
+          simp only [Value.activatedResLoan.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.activatedResLoan rfl rfl hr))
+            (fun hr => hb (.activatedResLoan rfl rfl hr))]
+      | activatedResBorrow α p β f w =>
+          simp only [Value.activatedResBorrow.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.activatedResBorrow rfl rfl hr))
+            (fun hr => hb (.activatedResBorrow rfl rfl hr))]
+      | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
+          simp only [Value.cyclicResLoan.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.cyclicResLoan rfl rfl hr))
+            (fun hr => hb (.cyclicResLoan rfl rfl hr))]
+      | var a w =>
+          simp only [Value.var.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.var rfl rfl hr)) (fun hr => hb (.var rfl rfl hr))]
+      | box w =>
+          simp only [Value.box.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.derefBox rfl rfl hr)) (fun hr => hb (.derefBox rfl rfl hr))]
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
+          simp only [Value.mutBorrow.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.derefMutBorrow rfl rfl hr))
+            (fun hr => hb (.derefMutBorrow rfl rfl hr))]
+      | virtualMutLoan α₀ α w τ_f τs =>
+          simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.virtualMutLoan rfl rfl hr))
+            (fun hr => hb (.virtualMutLoan rfl rfl hr))]
+      | fakeMutLoan α w =>
+          simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.fakeMutLoan rfl rfl hr))
+            (fun hr => hb (.fakeMutLoan rfl rfl hr))]
+      | shrLoan vis ℓ α w =>
+          simp only [Value.shrLoan.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.shrLoan rfl rfl hr)) (fun hr => hb (.shrLoan rfl rfl hr))]
+      | ifThenElse s b w τ_i_0 τ =>
+          simp only [Value.ifThenElse.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [ih (by omega) (fun hr => hl (.ifThenElse rfl rfl hr))
+            (fun hr => hb (.ifThenElse rfl rfl hr))]
+      | bot w? τ =>
+          cases w? with
+          | none => rfl
+          | some w =>
+              simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec] at hsize
+              simp only [Value.dissolveAt]
+              rw [ih (by omega) (fun hr => hl (.bot rfl rfl hr)) (fun hr => hb (.bot rfl rfl hr))]
+      | tuple vs =>
+          simp only [Value.tuple.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [hlist vs (by omega) (fun i hi =>
+            ⟨fun hr => hl (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr),
+              fun hr => hb (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr)⟩)]
+      | adt T m cons αs τs vs ηs τ_h_0? =>
+          simp only [Value.adt.sizeOf_spec] at hsize
+          simp only [Value.dissolveAt]
+          rw [hlist vs (by omega) (fun i hi =>
+            ⟨fun hr => hl (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr),
+              fun hr => hb (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr)⟩)]
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+          by_cases hℓ : ℓ = ℓ₀
+          · subst hℓ
+            exact (hl (.base rfl rfl)).elim
+          · simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+      | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
+          by_cases hℓ : ℓ = ℓ₀
+          · subst hℓ
+            exact (hb (.base rfl rfl)).elim
+          · simp only [Value.cyclicMutBorrow.sizeOf_spec] at hsize
+            simp only [Value.dissolveAt, hℓ, ↓reduceIte]
+            rw [ih (by omega) (fun hr => hl (.cyclicMutBorrow rfl rfl hr))
+              (fun hr => hb (.cyclicMutBorrow rfl rfl hr))]
+
+/-- A well-formed payload satisfying `valuefrozen` is left unchanged by `Value.dissolveAt`:
+    it holds no cyclic mutable loan (`frozen_in` rejects them), and no cyclic mutable borrow
+    (whose retained lifetime is dead, while `frozen_in` makes it frozen, hence live). -/
+private theorem Value.FrozenValue.dissolveAt_eq {Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {ℓ₀ : LoanId} {v_f v : Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α allowDead) (hfrozen : v.FrozenValue Γ) :
+    Value.dissolveAt ℓ₀ v_f v = v := by
+  refine Value.dissolveAt_eq_self (sizeOf v + 1) (Nat.lt_succ_self _)
+    (fun hr => (hfrozen.2.2.2.read hr : Value.FrozenIn _ _))
+    (fun {Q Α_c β τ_p_0 τ_p τ_c_0 τ_c w} hr => ?_)
+  have hf : (Value.cyclicMutBorrow ℓ₀ Α_c β τ_p_0 τ_p τ_c_0 τ_c w).FrozenIn Γ.toLftCtx :=
+    hfrozen.2.2.2.read hr
+  obtain ⟨Α', hwr⟩ := hwf.read hr
+  cases β with
+  | none => exact hf.1
+  | some b => exact hwr.2.1.not_live (Γ.frozenLive hf.1)
 
 /-- The index side condition of the *forgettable* half, the exact analogue of
     `ForgetSide` (`Preserve.lean`): forgettability carries its own index, which
@@ -889,7 +1124,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (ihw : ∀ m, m < n → ∀ {w : Value} {Α₀ : BC.LftSet},
       w.WellFormed D Δ Γ Α₀ allowDead →
       Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α₀ w →
-      sizeOf w = m → w.AllValidLifetimes Γv →
+      sizeOf w = m → w.AllValidLifetimes Γv → w.ListsFree Γ.toLftCtx →
       (Value.dissolveAt ℓ₀ v_f w).WellFormed D Δ Γ Α₀ allowDead ∧
         BC.Subtype D Δ.toBC Γ Α₀
           (Value.dissolveAt ℓ₀ v_f w).toBC w.toBC)
@@ -985,12 +1220,13 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         have hrestored : Forgettable D Δ Γ Α inside v_f := by
           rcases hside with hins | habs | hle
           · subst hins
-            exact (transportForgettableBackward hD hdata.restoredWf hvf
-              hdata.restoredToBC
+            exact (transportForgettableBackward_of_listsFree hD hdata.restoredWf hvf
+              hdata.restoredFree hdata.restoredToBC
               hbcInner.change_alpha_inside).change_alpha_inside
           · exact (habs (Q := []) (.base rfl (by rw [hℓ]))).elim
-          · exact transportForgettableBackward hD
-              (hdata.restoredWf.change_alpha hle) hvf hdata.restoredToBC hbcInner
+          · exact transportForgettableBackward_of_listsFree hD
+              (hdata.restoredWf.change_alpha hle) hvf hdata.restoredFree hdata.restoredToBC
+              hbcInner
         simp only [Value.dissolveAt, hℓ, ↓reduceIte]
         cases vis with
         | false => exact hrestored
@@ -1106,6 +1342,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       (∀ {Α : BC.LftSet} {mode : Bool}, (allowDead = true → mode = true) →
         v.WellFormed D Δ Γ Α mode →
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v → v.AllValidLifetimes Γv →
+        v.ListsFree Γ.toLftCtx →
         (Value.dissolveAt ℓ₀ v_f v).WellFormed D Δ Γ Α mode ∧
           BC.Subtype D Δ.toBC Γ Α
             (Value.dissolveAt ℓ₀ v_f v).toBC v.toBC) ∧
@@ -1124,12 +1361,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
         (allowDead = true → mode = true) →
         w.WellFormed D Δ Γ Α₀ mode →
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α₀ w →
-        sizeOf w = m → w.AllValidLifetimes Γv →
+        sizeOf w = m → w.AllValidLifetimes Γv → w.ListsFree Γ.toLftCtx →
         (Value.dissolveAt ℓ₀ v_f w).WellFormed D Δ Γ Α₀ mode ∧
           BC.Subtype D Δ.toBC Γ Α₀
             (Value.dissolveAt ℓ₀ v_f w).toBC w.toBC := by
-      intro m hm w Α₀ mode hmode hwf' huniq' hsz hval'
-      exact (ih m hm hsz).1 hmode hwf' huniq' hval'
+      intro m hm w Α₀ mode hmode hwf' huniq' hsz hval' hfree'
+      exact (ih m hm hsz).1 hmode hwf' huniq' hval' hfree'
     have ihfGen : ∀ m, m < n →
         ∀ {w : Value} {Α_w Α' : BC.LftSet} {inside : Bool} {mode : Bool},
         (allowDead = true → mode = true) →
@@ -1147,23 +1384,23 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
     have ihwT : ∀ m, m < n → ∀ {w : Value} {Α₀ : BC.LftSet},
         w.WellFormed D Δ Γ Α₀ true →
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α₀ w →
-        sizeOf w = m → w.AllValidLifetimes Γv →
+        sizeOf w = m → w.AllValidLifetimes Γv → w.ListsFree Γ.toLftCtx →
         (Value.dissolveAt ℓ₀ v_f w).WellFormed D Δ Γ Α₀ true ∧
           BC.Subtype D Δ.toBC Γ Α₀
             (Value.dissolveAt ℓ₀ v_f w).toBC w.toBC := by
-      intro m hm w Α₀ hwf' huniq' hsz hval'
-      exact ihwGen m hm (fun _ => rfl) hwf' huniq' hsz hval'
+      intro m hm w Α₀ hwf' huniq' hsz hval' hfree'
+      exact ihwGen m hm (fun _ => rfl) hwf' huniq' hsz hval' hfree'
     refine ⟨?_, ?_⟩
-    · intro Α mode hmode hwf hunique hval
+    · intro Α mode hmode hwf hunique hval hfree
       have ihw : ∀ m, m < n → ∀ {w : Value} {Α₀ : BC.LftSet},
           w.WellFormed D Δ Γ Α₀ mode →
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α₀ w →
-          sizeOf w = m → w.AllValidLifetimes Γv →
+          sizeOf w = m → w.AllValidLifetimes Γv → w.ListsFree Γ.toLftCtx →
           (Value.dissolveAt ℓ₀ v_f w).WellFormed D Δ Γ Α₀ mode ∧
             BC.Subtype D Δ.toBC Γ Α₀
               (Value.dissolveAt ℓ₀ v_f w).toBC w.toBC := by
-        intro m hm w Α₀ hwf' huniq' hsz hval'
-        exact ihwGen m hm hmode hwf' huniq' hsz hval'
+        intro m hm w Α₀ hwf' huniq' hsz hval' hfree'
+        exact ihwGen m hm hmode hwf' huniq' hsz hval' hfree'
       have ihf : ∀ m, m < n →
           ∀ {w : Value} {Α_w Α' : BC.LftSet} {inside : Bool},
           w.WellFormed D Δ Γ Α_w mode →
@@ -1181,7 +1418,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               (BC.LftSet.filterLe Γ (some a₀) Α) c :=
             fun hr => hunique (.resLoan rfl rfl hr)
           have hc := ihw (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl
-            hval.2.2.2.2.1
+            hval.2.2.2.2.1 (hfree.read (.resLoan rfl rfl (.base rfl rfl)))
           have hcompat := (hc.2.toCompatRec hD hc.1.toBC hc.1.toBC_closed).trans hwf.2.2.2.2.1
           refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hc.1, hcompat,
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_⟩
@@ -1205,18 +1442,20 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       | activatedResLoan α p c β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1
             (fun hr => hunique (.activatedResLoan rfl rfl hr)) rfl hval.2.2.1
+            (hfree.read (.activatedResLoan rfl rfl (.base rfl rfl)))
           exact ⟨⟨hwf.1, hwf.2.1, hi.1, .transRule hi.2 hwf.2.2.2⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
       | activatedResBorrow α p β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.1
             (fun hr => hunique (.activatedResBorrow rfl rfl hr)) rfl hval.2.2.1
+            (hfree.read (.activatedResBorrow rfl rfl (.base rfl rfl)))
           exact ⟨⟨hwf.1, hi.1, .transRule hi.2 hwf.2.2⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
       | cyclicResLoan vis ℓ Α_c b₀ β f ss current =>
           have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c current :=
             fun hr => hunique (.cyclicResLoan rfl rfl hr)
           have hi := ihwT (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl
-            hval.2.2.2.1
+            hval.2.2.2.1 (hfree.read (.cyclicResLoan rfl rfl (.base rfl rfl)))
           have hforget := ihfGen (sizeOf current) (by simp at hsize; omega)
             (fun _ => rfl) hwf.2.2.2.1 hocc (Value.DissolveSide.inside rfl) rfl
             hwf.2.2.2.2.1 hval.2.2.2.1
@@ -1228,6 +1467,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       | ifThenElse s b inner τ_i_0 τ =>
           have hinner := ihw (sizeOf inner) (by simp at hsize; omega) hwf.1
             (fun hr => hunique (.ifThenElse rfl rfl hr)) rfl hval.1
+            (hfree.read (.ifThenElse rfl rfl (.base rfl rfl)))
           have hcompat := (hinner.2.toCompatRec hD hinner.1.toBC hinner.1.toBC_closed).trans hwf.2.2.1
           refine ⟨⟨hinner.1, hwf.2.1, hcompat, hwf.2.2.2⟩, ?_⟩
           cases b with
@@ -1243,11 +1483,10 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             fun hread => hunique (.var rfl rfl hread)
           have hinner := ihwT (sizeOf inner)
             (by simp only [Value.var.sizeOf_spec] at hsize; omega)
-            hinnerWf huniqueInner rfl hval
+            hinnerWf huniqueInner rfl hval (hfree.read (.var rfl rfl (.base rfl rfl)))
           refine ⟨⟨τ, hlookup, hinner.1,
               HasType.ofSubtypeBack_alpha hinner.2 htype,
-              Value.Frozen.dissolveAt (hdata.mono_mode (fun _ => rfl))
-                hinnerWf huniqueInner.toUnique hfrozen,
+              by rw [Value.FrozenValue.dissolveAt_eq hD hinnerWf hfrozen]; exact hfrozen,
               hwfτ.1, ?_, hwfτ.2.2⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
           intro hconstraint
@@ -1255,7 +1494,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             (by simp only [Value.var.sizeOf_spec] at hsize; omega)
             (fun _ => rfl) hinnerWf huniqueInner
             (Value.DissolveSide.of_absent
-              (Value.Frozen.dissolveAbsent hfrozen))
+              (Value.Frozen.dissolveAbsent hfrozen.frozen))
             rfl (hwfτ.2.1 hconstraint) hval
       | tuple vs =>
           have hresults : ∀ i (hi : i < vs.length),
@@ -1269,6 +1508,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               (Values.WellFormed.get hwf i hi)
               (hunique.fieldTuple hi)
               rfl (Values.AllValidLifetimes.get hval i hi)
+              (hfree.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
           have htargetWf :
               Values.WellFormed D Δ Γ Α
                 (vs.map (Value.dissolveAt ℓ₀ v_f)) mode :=
@@ -1289,6 +1529,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have hinner := ihw (sizeOf inner) (by simp at hsize ⊢; omega)
             hwf.2.2.2.1
             (fun hread => hunique (.derefMutBorrow rfl rfl hread)) rfl hval.2.2.2.2
+            (hfree.read (.derefMutBorrow rfl rfl (.base rfl rfl)))
           refine ⟨⟨hwf.1,
               CompatType.ofSubtypeBack hD hwf.2.2.2.1 hinner.1 hinner.2
                 hwf.2.1,
@@ -1347,7 +1588,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           · have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c inner :=
               fun hread => hunique (.cyclicMutBorrow rfl rfl hread)
             have hinner := ihwT (sizeOf inner) (by simp at hsize ⊢; omega)
-              hwf.2.2.2.1 hocc rfl hval.2.2.2.2.2.2
+              hwf.2.2.2.1 hocc rfl hval.2.2.2.2.2.2 (hfree.read (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
             have hsub₀ := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl
               hwf.2.2.2.1 hocc.toUnique ∅
             have heq :
@@ -1368,6 +1609,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have hinner := ihw (sizeOf inner) (by simp at hsize ⊢; omega)
             hinnerWf
             (fun hread => hunique (.virtualMutLoan rfl rfl hread)) rfl hval.2.2.1
+            (hfree.read (.virtualMutLoan rfl rfl (.base rfl rfl)))
           have htyped' :
               HasType D Δ (Γ.kill (some α₀)) Α
                 (Value.dissolveAt ℓ₀ v_f inner) τ'_f :=
@@ -1387,6 +1629,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have hinner := ihw (sizeOf inner) (by simp at hsize ⊢; omega)
             (w := inner) hwf
             (fun hread => hunique (.fakeMutLoan rfl rfl hread)) rfl hval.2
+            (hfree.read (.fakeMutLoan rfl rfl (.base rfl rfl)))
           refine ⟨hinner.1, ?_⟩
           simpa only [Value.dissolveAt, Value.toBC] using
             BC.SubtypeM.mutLoan rfl rfl (.refl rfl) hinner.2
@@ -1397,6 +1640,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (by simp at hsize ⊢; omega)
                 (w := inner) (Α₀ := Α) (by simpa using hwf.2)
                 (fun hread => hunique (.shrLoan rfl rfl hread)) rfl hval.2
+                (hfree.read (.shrLoan rfl rfl (.base rfl rfl)))
               refine ⟨⟨hwf.1, by simpa using hinner.1⟩, ?_⟩
               simpa only [Value.dissolveAt, Value.toBC] using hinner.2
           | true =>
@@ -1404,6 +1648,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (by simp at hsize ⊢; omega)
                 (w := inner) (Α₀ := insert α Α) (by simpa using hwf.2)
                 (fun hread => hunique (.shrLoan rfl rfl hread)) rfl hval.2
+                (hfree.read (.shrLoan rfl rfl (.base rfl rfl)))
               refine ⟨⟨hwf.1, by simpa using hinner.1⟩, ?_⟩
               simp only [Value.dissolveAt, Value.toBC]
               exact BC.SubtypeM.shrLoan rfl rfl (.refl rfl) hinner.2
@@ -1414,6 +1659,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             (by simp only [Value.box.sizeOf_spec] at hsize; omega)
             (w := inner) hwf
             (fun hread => hunique (.derefBox rfl rfl hread)) rfl hval
+            (hfree.read (.derefBox rfl rfl (.base rfl rfl)))
           refine ⟨hinner.1, ?_⟩
           simpa only [Value.dissolveAt, Value.toBC] using
             BC.SubtypeM.box rfl rfl hinner.2
@@ -1428,11 +1674,14 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                   omega)
                 hwf.2.2.1
                 (fun hread => hunique (.bot rfl rfl hread)) rfl hval
+                (hfree.read (.bot rfl rfl (.base rfl rfl)))
               have hforget :
                   Forgettable D Δ Γ Α false
                     (Value.dissolveAt ℓ₀ v_f inner) :=
                 have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
-                transportForgettableBackward hD hinner.1 hdv rfl
+                transportForgettableBackward_of_listsFree hD hinner.1 hdv
+                  ((hfree.read (.bot rfl rfl (.base rfl rfl))).of_subset_union hdata.restoredFree
+                    (Value.hiddenLists_dissolveAt ℓ₀ v_f inner)) rfl
                   (hinner.2.forgettable_leftRecCS
                     (hwf.1.toBC hwf.2.2.1))
               exact ⟨⟨hforget,
@@ -1457,6 +1706,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               (Values.WellFormed.get hwf.1 i hi)
               (hunique.fieldAdt hi)
               rfl (Values.AllValidLifetimes.get hvsAdt i hi)
+              (hfree.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
           have hfieldsWf :
               Values.WellFormed D Δ Γ Α
                 (vs.map (Value.dissolveAt ℓ₀ v_f)) mode :=
@@ -1512,12 +1762,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       have ihw : ∀ m, m < n → ∀ {w : Value} {Α₀ : BC.LftSet},
           w.WellFormed D Δ Γ Α₀ mode →
           Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α₀ w →
-          sizeOf w = m → w.AllValidLifetimes Γv →
+          sizeOf w = m → w.AllValidLifetimes Γv → w.ListsFree Γ.toLftCtx →
           (Value.dissolveAt ℓ₀ v_f w).WellFormed D Δ Γ Α₀ mode ∧
             BC.Subtype D Δ.toBC Γ Α₀
               (Value.dissolveAt ℓ₀ v_f w).toBC w.toBC := by
-        intro m hm w Α₀ hwf' huniq' hsz hval'
-        exact ihwGen m hm hmode hwf' huniq' hsz hval'
+        intro m hm w Α₀ hwf' huniq' hsz hval' hfree'
+        exact ihwGen m hm hmode hwf' huniq' hsz hval' hfree'
       have ihf : ∀ m, m < n →
           ∀ {w : Value} {Α_w Α' : BC.LftSet} {inside : Bool},
           w.WellFormed D Δ Γ Α_w mode →
@@ -1540,11 +1790,12 @@ private theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId} {
     (hmode : allowDead = true → mode = true)
     (hwf : v.WellFormed D Δ Γ Α mode)
     (hunique : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v)
-    {Γv : LftCtx} (hvf : v_f.AllValidLifetimes Γv) (hval : v.AllValidLifetimes Γv) :
+    {Γv : LftCtx} (hvf : v_f.AllValidLifetimes Γv) (hval : v.AllValidLifetimes Γv)
+    (hfree : v.ListsFree Γ.toLftCtx) :
     (Value.dissolveAt ℓ₀ v_f v).WellFormed D Δ Γ Α mode ∧
       BC.Subtype D Δ.toBC Γ Α
         (Value.dissolveAt ℓ₀ v_f v).toBC v.toBC :=
-  (Value.dissolveAt_bundle hD hdata hvf).1 hmode hwf hunique hval
+  (Value.dissolveAt_bundle hD hdata hvf).1 hmode hwf hunique hval hfree
 
 /-- The structural forgettability transport of `Value.dissolveAt`. -/
 private theorem Value.forgettable_dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
@@ -1854,9 +2105,10 @@ theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.Lf
     (hmode : allowDead = true → mode = true)
     (hwf : v.WellFormed D Δ Γ Α mode)
     (hunique : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v)
-    {Γv : LftCtx} (hvf : v_f.AllValidLifetimes Γv) (hval : v.AllValidLifetimes Γv) :
+    {Γv : LftCtx} (hvf : v_f.AllValidLifetimes Γv) (hval : v.AllValidLifetimes Γv)
+    (hfree : v.ListsFree Γ.toLftCtx) :
     Value.DissolveResult D Δ Γ Α ℓ₀ v_f v mode :=
-  let hback := Value.dissolveAt_wellFormed hD hdata hmode hwf hunique hvf hval
+  let hback := Value.dissolveAt_wellFormed hD hdata hmode hwf hunique hvf hval hfree
   { wellFormed := hback.1
     subtypeBack := hback.2
     shape := (hback.2.toCompatRec hD hback.1.toBC hback.1.toBC_closed).toShape

@@ -39,6 +39,8 @@ $
   #lxext($Gamma_0$) &::= #lxquad($Gamma_0$, $emptyset$, $emptyset$, $emptyset$) \
   #forb &::= #ex($Gamma$) union #cons($Gamma$) \
   #lxseal($Gamma$) &::= #lxquad($#lxctx($Gamma$)$, $emptyset$, $emptyset$, $#forb$) \
+  #lxsealifdead($Gamma$, $alpha^?$, $beta^?$) &::= #kw("if") thin alpha^? = emptyset or beta^? = emptyset
+    thin #kw("then") thin #lxseal($Gamma$) thin #kw("else") thin Gamma \
   #lxwith($Gamma$, "hide", $X$) &::= #lxquad($#lxctx($Gamma$)$, $X$, $#rv($Gamma$)$, $#cons($Gamma$)$) \
   #lxwith($Gamma$, "reveal", $X$) &::= #lxquad($#lxctx($Gamma$)$, $#hd($Gamma$)$, $X$, $#cons($Gamma$)$) \
   #lkill($Gamma$, $alpha^?$) &::= #lxquad($Gamma'$, $#hd($Gamma$) inter Gamma'.#kw("live")$,
@@ -54,6 +56,8 @@ $
 $
 The *sealed* context $#lxseal($Gamma$)$ can neither bind nor mention the forbidden
 lifetimes of $Gamma$.
+The current type of a mutable borrow is compared in $#lxsealifdead($Gamma$, $alpha^?$, $beta^?$)$,
+so that no existential is folded or unfolded below a dead borrow.
 An extended lifetime context $Gamma$ is *well formed* if $#lxctx($Gamma$)$ is well formed and:
 $
   #ex($Gamma$) subset.eq Gamma.#kw("live") and
@@ -83,7 +87,8 @@ $
 #info[
 *Splitting.* We split $#ex($Gamma$)$ between sibling values (tuple components,
 constructor fields, environment bindings) and between the two steps of ExtForgettable-Subtype.
-We seal it in promised types, future types, mutable-loan contents, type arguments of ADTs,
+We seal it in promised types, future types, the current types of dead borrows,
+mutable-loan contents, type arguments of ADTs,
 function pointers, shared borrows, shared loans and ExtSubtype-Trans.
 ]
 
@@ -150,7 +155,8 @@ subtyping uses forgettability.
       name: [ExtSubtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^? quad alpha^?, beta^? in.not #forb$,
       $#xs($#lxseal($Gamma$)$, $emptyset$, $m$, $tau'_"p"$, $tau_"p"$)$,
-      $#xs($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $m$, $tau_"c"$, $tau'_"c"$)$,
+      $#xs($#lxsealifdead($Gamma$, $alpha^?$, $beta^?$)$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $m$,
+        $tau_"c"$, $tau'_"c"$)$,
       $#xs($Gamma$, $Alpha$, $m$, $#tmutb($alpha^?$, $tau_"p"$, $tau_"c"$)$, $#tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -201,7 +207,7 @@ subtyping uses forgettability.
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?
         quad alpha^?, alpha'^?, beta^?, beta'^? in.not #forb$,
       $#xs($#lxseal($Gamma$)$, $emptyset$, $m$, $tau'_p$, $tau_p$)$,
-      $#xs($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $m$,
+      $#xs($#lxsealifdead($Gamma$, $alpha^?$, $alpha'^?$)$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $m$,
           $tau_c$, $tau'_c$)
         quad #xs($#lxseal($Gamma$)$, $Alpha$, $m$, $tau_f$, $tau'_f$)$,
       $#xs($Gamma$, $Alpha$, $m$,
@@ -450,7 +456,7 @@ subtyping uses forgettability.
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?
         quad alpha^?, alpha'^?, beta^?, beta'^? in.not #forb$,
       $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
-      $#xs($Gamma$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#mshared$,
+      $#xs($#lxsealifdead($Gamma$, $alpha^?$, $alpha'^?$)$, $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, $#mshared$,
           $tau_c$, $tau'_c$)
         quad #xs($#lxseal($Gamma$)$, $Alpha$, $#mshared$, $tau_f$, $tau'_f$)$,
       $#xs($Gamma$, $Alpha$, $#mshared$,
@@ -550,9 +556,10 @@ subtyping uses forgettability.
     $ #nrule(
       name: [ExtForgettable-MutableBorrow],
       $beta^? in.not #forb quad #pnoforbidden($Gamma$, $tau_p$)$,
-      $#xs($#lxquad($#lxctx($(#lkill($Gamma$, $beta^?$))$)$, $#hd($(#lkill($Gamma$, $beta^?$))$)$, $emptyset$,
-          $#cons($Gamma$) union #rv($Gamma$)$)$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
-      $#xf($Gamma$, $beta^?$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$, $#kw("true")$, $tau_c$)$,
+      $#xs($#lxsealifdead($#lxquad($#lxctx($(#lkill($Gamma$, $beta^?$))$)$, $#hd($(#lkill($Gamma$, $beta^?$))$)$, $emptyset$,
+          $#cons($Gamma$) union #rv($Gamma$)$)$, $beta^?$, $beta^?$)$, $emptyset$, $#mregular$, $tau_c$, $tau_p$)$,
+      $#xf($#lxsealifdead($Gamma$, $beta^?$, $beta^?$)$, $beta^?$, $#plftfilter($Gamma$, $beta^?$, $Alpha$)$,
+        $#kw("true")$, $tau_c$)$,
       $#xf($Gamma$, $alpha^?$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
     ) $),

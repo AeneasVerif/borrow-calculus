@@ -294,21 +294,25 @@ theorem initial_write_var_frozen
     {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ₀ τ'₀ τ : BC.Value}
-    (hf : Γ₀.frozen ⊆ Γ.frozen) (hhidden : Γ₀.hidden ⊆ Γ.hidden) (hlc : τ₀.ClosedIn [])
+    (hf : Γ₀.frozen ⊆ Γ.frozen) (hlc : τ₀.ClosedIn [])
     (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
     (hguard : BCValueAllFrozenDeep Γ.hiddenFrozen τ₀ → BCValueAllFrozenDeep Γ.hiddenFrozen τ'₀)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
-      Read b.2 Q (.var name w) → w.Frozen Γ₀)
+      Read b.2 Q (.var name w) → w.FrozenValue Γ₀)
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hw : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
-    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀ := by
+    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.FrozenValue Γ₀ := by
   apply write_var_frozen hvars hr hw
   · intro Q name w hread
     obtain ⟨he, hv⟩ := hread.shrBorrow_eq
     cases hv
-  · intro hold
-    have hambient := Value.Frozen.mono hf hhidden hold
-    have hvalid := hlive Γ₀.hiddenFrozen.frozenOnly (bc_frozen_valid hlc hold.2.1)
+  · intro _
+    refine ⟨fun hold => ?_, (by
+        rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩)))))]
+        exact Finset.empty_subset _)⟩
+    have hambient := Value.FrozenIn.mono (Γ' := Γ.hiddenFrozen)
+      (fun _ hx => Finset.mem_union_left _ (hf hx)) hold
+    have hvalid := hlive Γ₀.toLftCtx.frozenOnly (bc_frozen_valid hlc hold.2.1)
     exact ⟨hold.1, bc_frozen_intersection (hguard hambient.2.1) hvalid, hold.2.2⟩
 
 /-- An initial-view write keeps the initial-lifetime checks of every binding: the rewritten
@@ -362,7 +366,9 @@ theorem initial_write_support
   · intro Q name w hread
     obtain ⟨he, hv⟩ := hread.shrBorrow_eq
     cases hv
-  · intro hold
-    exact ⟨hold.1, hfrozen Γ₀.hiddenFrozen hold.2.1, hold.2.2⟩
+  · intro _
+    exact ⟨fun hold => ⟨hold.1, hfrozen Γ₀.toLftCtx hold.2.1, hold.2.2⟩, (by
+        rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩)))))]
+        exact Finset.empty_subset _)⟩
 
 end BorrowCheck.LLBCA.Call

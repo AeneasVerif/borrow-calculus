@@ -15,6 +15,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeHiddenLists
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NoSelfList
 
 @[expose] public section
 
@@ -711,6 +712,420 @@ theorem subtypedValSequence.listsKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | cons τ τ_seq ih =>
       obtain ⟨v', hsub, -, -, hrest⟩ := h
       exact (hsub.listsKept hs).trans (ih hrest rfl)
+
+/-! ### No self list -/
+
+/-- The data on a child of the source passed to the induction. -/
+private theorem noSelf_child {Γ : BC.LftCtx} {v u : Value} {e : PathElem}
+    (hv : v.childAt e = some u) (hwf : v.ListsWf) (hU : v.ListsUnconstrained Γ)
+    (hns : v.NoSelfList) :
+    u.ListsWf ∧ u.ListsUnconstrained Γ ∧ u.NoSelfList :=
+  ⟨hwf.child hv, hU.of_subset (Value.hiddenLists_childAt hv), hns.child hv⟩
+
+/-- A target with a single child satisfying the point, which is neither a mutable borrow
+    nor a reserved loan. -/
+private theorem noSelf_wrap {v' u' : Value} {e₀ : PathElem}
+    (hch : ∀ e c, v'.childAt e = some c → e = e₀ ∧ c = u') (hu' : u'.NoSelfList)
+    (hmb : ∀ ℓ β₀ β τ_p_0 τ_p v_c, v' ≠ .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c)
+    (hrl : ∀ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s,
+      v' ≠ .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s) :
+    v'.NoSelfList := by
+  refine Value.NoSelfList.of_node (fun e c hc => ?_)
+    (fun ℓ β₀ β τ_p_0 τ_p v_c he => absurd he (hmb ℓ β₀ β τ_p_0 τ_p v_c))
+    (fun res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s he =>
+      absurd he (hrl res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s))
+  obtain ⟨-, rfl⟩ := hch e c hc
+  exact hu'
+
+/-- A target without children, which is neither a mutable borrow nor a reserved loan. -/
+private theorem noSelf_leaf {v' : Value} (hch : ∀ e, v'.childAt e = none)
+    (hmb : ∀ ℓ β₀ β τ_p_0 τ_p v_c, v' ≠ .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c)
+    (hrl : ∀ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s,
+      v' ≠ .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s) :
+    v'.NoSelfList := by
+  refine Value.NoSelfList.of_node (fun e c hc => ?_)
+    (fun ℓ β₀ β τ_p_0 τ_p v_c he => absurd he (hmb ℓ β₀ β τ_p_0 τ_p v_c))
+    (fun res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s he =>
+      absurd he (hrl res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s))
+  rw [hch e] at hc
+  cases hc
+
+/-- The head condition of a borrow (or reserved loan) whose lifetime is shortened along a
+    subtyping of its content keeping its lists: an unconstrained listed lifetime only
+    outlives itself. -/
+private theorem noSelf_head {Γ : BC.LftCtx} {α β : Option Lifetime} {v_c v'_c : Value}
+    (hα : BC.LftLe Γ β α) (hk : v'_c.hiddenLists ⊆ v_c.hiddenLists)
+    (hU : v_c.ListsUnconstrained Γ) (hold : ∀ a, α = some a → a ∉ v_c.hiddenLists) :
+    ∀ b, β = some b → b ∉ v'_c.hiddenLists := by
+  intro b hb hm
+  subst hb
+  have hm' := hk hm
+  exact hold b ((hU b hm').le_eq hα) hm'
+
+/-- **LLBCα subtyping in a sealed context creates no self list**: when the lists of the
+    source are well formed and unconstrained, a mutable borrow or reserved loan of the
+    target lists its own lifetime only if one of the source does (Subtype-MutableBorrow and
+    Subtype-ReservedLoan only shorten the lifetime, and an unconstrained lifetime only
+    outlives itself). -/
+theorem Subtype.noSelfList {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γ Α Λ v v') (hs : Γ.sealed = true) (hwf : v.ListsWf)
+    (hU : v.ListsUnconstrained Γ.toLftCtx) (hns : v.NoSelfList) :
+    v'.NoSelfList := by
+  apply Subtype.rec (t := hsub)
+    (motive_1 := fun Γ _ _ v v' _ => Γ.sealed = true → v.ListsWf →
+      v.ListsUnconstrained Γ.toLftCtx → v.NoSelfList → v'.NoSelfList)
+    (motive_2 := fun _ _ _ _ _ => True)
+  case refl =>
+    intro Γ Α Λ v v' he _ _ _ hns
+    subst he
+    exact hns
+  case transRule =>
+    intro Γ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hs hwf hU hns
+    obtain ⟨hwf₁, hsub₁⟩ := h₀₁.listsKept hs hwf
+    exact ih₁₂ hs hwf₁ (hU.of_subset hsub₁) (ih₀₁ hs hwf hU hns)
+  case literalValue =>
+    intro Γ Α Λ v v' lit hv hv' _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case symbolicElim =>
+    intro Γ Α Λ v v' s v_lit hv hv' _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case symbolicSubtype =>
+    intro Γ Α Λ v v' s vis v_lit v'_lit hv hv' hsubLit ih _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case fnPtr =>
+    intro Γ Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hshape hs' _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case fnPtr => intros; trivial
+  case ifThenElse =>
+    intro Γ Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hinner ht ih hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .ifThenElse) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_ifThenElse' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case mutBorrow =>
+    intro Γ Α Λ v v' ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c hv hv' hα hpromise hsubInner ih hs
+      hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .deref) rfl hwf hU hns
+    have hk := (hsubInner.listsKept hs h₁).2
+    refine Value.NoSelfList.of_node (fun e c hc => ?_) (fun _ _ _ _ _ _ he => ?_)
+      (fun _ _ _ _ _ _ _ _ _ _ _ he => nomatch he)
+    · obtain ⟨-, rfl⟩ := childAt_mutBorrow' hc
+      exact ih hs h₁ h₂ h₃
+    · injection he with _ _ hβ _ _ hc
+      subst hβ hc
+      exact noSelf_head hα hk h₂ hns.head_mutBorrow
+  case deadMutBorrow =>
+    intro Γ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα hpromise hcurrent _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case shrBorrow =>
+    intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hα hshared _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case deadShrBorrow =>
+    intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' hα hshared _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case mutLoan =>
+    intro Γ Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs' hv hv' hα hprefix hseq hdead _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case cyclicMutLoan =>
+    intro Γ Α Λ v v' vis vis' ℓ Α_c α β τ_f τs τs' hv hv' hα hprefix hseq hdead _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case cyclicMutBorrow =>
+    intro Γ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hv hv' hα hpromise hcurrent
+      _ hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨-, -, h₃⟩ := noSelf_child (e := .cycle) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_cyclicMutBorrow' h) h₃
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case virtualMutLoan =>
+    intro Γ Α Λ v v' v_inner v'_inner α₀ α β τ_f τs τs' hv hv' hα hprefix hsubInner hseq
+      hbase hforget ih _ hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_virtualMutLoan' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case fakeMutLoan =>
+    intro Γ Α Λ v v' v_inner v'_inner α β hv hv' hα hsubInner ih hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_fakeMutLoan' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case fakeMutLoanDeadLeft =>
+    intro Γ Α Λ v v' v_inner α hv hdead hsubInner ih hs hwf hU hns
+    subst hv
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact ih hs h₁ h₂ h₃
+  case shrLoan =>
+    intro Γ Α Λ v v' v_inner v'_inner vis vis' ℓ α β hv hv' hα hhidden hsubInner ih _ hwf hU
+      hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_shrLoan' h) (ih rfl h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case shrLoanDeadLeft =>
+    intro Γ Α Λ v v' v_inner vis ℓ α hv hdead hsubInner ih _ hwf hU hns
+    subst hv
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact ih rfl h₁ h₂ h₃
+  case box =>
+    intro Γ Α Λ v v' v_inner v'_inner hv hv' hsubInner ih hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .deref) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_box' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case tuple =>
+    intro Γ Α Λ v v' vs vs' hv hv' hlen hsubs ih hs hwf hU hns
+    subst hv
+    subst hv'
+    refine Value.NoSelfList.of_node (fun e c' h => ?_)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+    cases e with
+    | field k =>
+        have h' : vs'[k]? = some c' := h
+        obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp h'
+        have hk' : k < vs.length := hlen ▸ hk
+        have hvc : (Value.tuple vs).childAt (.field k) = some vs[k] :=
+          List.getElem?_eq_getElem hk'
+        obtain ⟨h₁, h₂, h₃⟩ := noSelf_child hvc hwf hU hns
+        exact ih k hk' hs h₁ h₂ h₃
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  case bot =>
+    intro Γ Α Λ v v' v_inner v'_inner τ_b hv hv' hsubInner hforget hcompat ih _ hs hwf hU hns
+    subst hv
+    subst hv'
+    exact noSelf_wrap (fun _ _ h => childAt_botSome' h) (ih hs hwf hU hns)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case botBotEmpty =>
+    intro Γ Α Λ v v' τ τ_b hv hv' hcompat _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case botBotValue =>
+    intro Γ Α Λ v v' v_inner w_inner τ τ' hv hv' hcompat hsubInner hforget hinnerCompat ih _ hs
+      hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .bot) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_botSome' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case virtualMutLoanRight =>
+    intro Γ Α Λ v v' v_inner v'_inner α τ_f τs hv hv' hlive hsubInner hforget hbase hseq ih _
+      hs hwf hU hns
+    subst hv
+    subst hv'
+    exact noSelf_wrap (fun _ _ h => childAt_virtualMutLoan' h) (ih hs hwf hU hns)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case fakeMutLoanRight =>
+    intro Γ Α Λ v v' v_inner v'_inner α hv hv' hsubInner ih hs hwf hU hns
+    subst hv
+    subst hv'
+    exact noSelf_wrap (fun _ _ h => childAt_fakeMutLoan' h) (ih hs hwf hU hns)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case shrLoanRight =>
+    intro Γ Α Λ v v' v_inner v'_inner vis ℓ α hv hv' hfresh hvalueFresh hhidden hsubInner ih _
+      hwf hU hns
+    subst hv
+    subst hv'
+    exact noSelf_wrap (fun _ _ h => childAt_shrLoan' h) (ih rfl hwf hU hns)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case virtualMutLoanDeadLeft =>
+    intro Γ Α Λ v v' v_inner α₀ α τ_f τ_seq vl hv hdead hlen hfirst hlast hsubs htos ih _
+      hwf hU hns
+    subst hv
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    have hchain : ∀ i (hi : i ≤ (τ_f :: τ_seq).length),
+        (vl[i]'(by omega)).ListsWf ∧
+        (vl[i]'(by omega)).hiddenLists ⊆ (vl[0]'(by omega)).hiddenLists ∧
+        (vl[i]'(by omega)).NoSelfList := by
+      intro i hi
+      induction i with
+      | zero => exact ⟨hfirst ▸ h₁, Finset.Subset.rfl, hfirst ▸ h₃⟩
+      | succ i ihIndex =>
+          obtain ⟨hw, hsb, hn⟩ := ihIndex (Nat.le_of_succ_le hi)
+          have hlt : i < (τ_f :: τ_seq).length := Nat.lt_of_succ_le hi
+          obtain ⟨hw', hsb'⟩ := (hsubs i hlt).listsKept rfl hw
+          refine ⟨hw', hsb'.trans hsb, ?_⟩
+          exact ih i hlt rfl hw (h₂.of_subset (hsb.trans (hfirst ▸ Finset.Subset.rfl))) hn
+    obtain ⟨-, -, hn⟩ := hchain (τ_f :: τ_seq).length (Nat.le_refl _)
+    rw [hlast] at hn
+    exact hn
+  case adt =>
+    intro Γ Α Λ v v' T n cons cons' αs αs' τs τs' vs vs' ηs ηs' τ_h_0? τ'_h_0?
+      hv hv' hshape hshape' hhid hlenη hlenττ' hcompatτ hbcsub hpinCons hpin hlen hfieldsub
+      hfieldTypes ih hs hwf hU hns
+    subst hv
+    subst hv'
+    refine Value.NoSelfList.of_node (fun e c' h => ?_)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+    cases e with
+    | field k =>
+        have h' : vs'[k]? = some c' := h
+        obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp h'
+        have hk' : k < vs.length := hlen ▸ hk
+        have hvc : (Value.adt T n cons αs τs vs ηs τ_h_0?).childAt (.field k) = some vs[k] :=
+          List.getElem?_eq_getElem hk'
+        obtain ⟨h₁, h₂, h₃⟩ := noSelf_child hvc hwf hU hns
+        exact ih k hk' hs h₁ h₂ h₃
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  case resLoan =>
+    intro Γ Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
+      hv hv' ha hb hp hi hpre hs' hd hf ht hvis ih ihf hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    have hk := (hi.listsKept hs h₁).2
+    refine Value.NoSelfList.of_node (fun e c hc => ?_)
+      (fun _ _ _ _ _ _ he => nomatch he) (fun _ _ _ _ _ _ _ _ _ _ _ he => ?_)
+    · obtain ⟨-, rfl⟩ := childAt_resLoan' hc
+      exact ih hs h₁ h₂ h₃
+    · injection he with _ _ _ hα _ hc
+      subst hα hc
+      exact noSelf_head ha hk h₂ hns.head_resLoan
+  case resBorrow =>
+    intro Γ Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' ha hb hpre hs' hf hres
+      _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case cyclicResLoan =>
+    intro Γ Α Λ v v' c vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hb hpre hs' hd _ hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨-, -, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_cyclicResLoan' h) h₃
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case cyclicResBorrow =>
+    intro Γ Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hb hpre hf hs' _ _ _ _
+    subst hv'
+    exact noSelf_leaf (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case activatedResLoan =>
+    intro Γ Α Λ v v' l l' α α' β β' p p' c c' f f' hv hv' hs' hd hi ht ih hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_activatedResLoan' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case activatedResBorrow =>
+    intro Γ Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs' hi ht ih hs hwf hU hns
+    subst hv
+    subst hv'
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact noSelf_wrap (fun _ _ h => childAt_activatedResBorrow' h) (ih hs h₁ h₂ h₃)
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case activatedResLoanLeft =>
+    intro Γ Α Λ v v' l α β p c f hv hd hi ht ih hs hwf hU hns
+    subst hv
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact ih hs h₁ h₂ h₃
+  case ghost =>
+    intro Γ Α Λ v v' hf _ hs _ _ _
+    exact absurd (hf.symm.trans hs) (by decide)
+  case activatedResBorrowLeft =>
+    intro Γ Α Λ v v' b α β p f hv hd hi ht ih hs hwf hU hns
+    subst hv
+    obtain ⟨h₁, h₂, h₃⟩ := noSelf_child (e := .loan) rfl hwf hU hns
+    exact ih hs h₁ h₂ h₃
+  case activatedResLoanRight =>
+    intro Γ Α Λ v v' α β p c f hv hd hpc hcf ht _ _ _ hns
+    subst hv
+    exact noSelf_wrap (fun _ _ h => childAt_activatedResLoan' h) hns
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case activatedResBorrowRight =>
+    intro Γ Α Λ v v' α β p f hv ht _ _ _ hns
+    subst hv
+    exact noSelf_wrap (fun _ _ h => childAt_activatedResBorrow' h) hns
+      (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ _ _ h => nomatch h)
+  case lit => intros; trivial
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case var => intros; trivial
+  case tuple => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case shrLoan => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case box => intros; trivial
+  case bot => intros; trivial
+  case adt => intros; trivial
+  case ifThenElse => intros; trivial
+  exacts [hs, hwf, hU, hns]
+
+/-- A value subtyping sequence in a sealed context creates no self list. -/
+theorem subtypedValSequence.noSelfList {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value} {τ_seq : List BC.Value}
+    (h : subtypedValSequence D Δ Γ Α Λ v τ_seq v_f) (hs : Γ.sealed = true) (hwf : v.ListsWf)
+    (hU : v.ListsUnconstrained Γ.toLftCtx) (hns : v.NoSelfList) :
+    v_f.NoSelfList := by
+  induction τ_seq generalizing Γ Λ v with
+  | nil =>
+      simp only [subtypedValSequence] at h
+      subst h
+      exact hns
+  | cons τ τ_seq ih =>
+      obtain ⟨v', hsub, -, -, hrest⟩ := h
+      obtain ⟨hwf', hsub'⟩ := hsub.listsKept hs hwf
+      exact ih hrest rfl hwf' (hU.of_subset hsub') (hsub.noSelfList hs hwf hU hns)
 
 end BorrowCheck.LLBCA
 

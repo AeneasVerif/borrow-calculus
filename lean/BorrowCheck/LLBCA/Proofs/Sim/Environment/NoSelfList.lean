@@ -100,7 +100,7 @@ theorem Env.HiddenWf.listsUnconstrained {Γ : LftCtx} {Ω : Env} (h : Env.Hidden
     {π : Path} {v : Value} (hr : EnvRead Ω π v) : v.ListsUnconstrained Γ.toLftCtx := by
   intro x hx
   have hxh := h.hiddenLists_subset hr hx
-  refine ⟨h.1.1 hxh, fun c hc heq => ?_⟩
+  refine .of_ne (h.1.1 hxh) fun c hc heq => ?_
   exact (h.1.2.2 c.shorter c.longer hc).1 (heq ▸ hxh)
 
 /-- `hidden_wf` points 1–2 for the value of a binding. -/
@@ -199,6 +199,84 @@ theorem Env.NoSelfList.of_reads {Ω Ω' : Env} (h : Ω.NoSelfList)
     exact h.1 σ ℓ β₀ β τ_p_0 τ_p v_c hσ
   · obtain ⟨σ, hσ⟩ := hrl hr
     exact h.2 σ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s hσ
+
+/-- The point from the roots of the environment. -/
+theorem Env.NoSelfList.of_roots {Ω : Env}
+    (h : ∀ (i : Nat) (v : Value), Ω.lookup i = some v → v.NoSelfList) : Ω.NoSelfList := by
+  refine ⟨fun π ℓ β₀ β τ_p_0 τ_p v_c hr => ?_,
+    fun π res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s hr => ?_⟩
+  · obtain ⟨pos, P⟩ := π
+    cases hr with
+    | base hl hR => exact (h pos _ hl).1 P ℓ β₀ β τ_p_0 τ_p v_c hR
+  · obtain ⟨pos, P⟩ := π
+    cases hr with
+    | base hl hR => exact (h pos _ hl).2 P res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s hR
+
+/-- The point holds of the roots of the environment. -/
+theorem Env.NoSelfList.root {Ω : Env} (h : Ω.NoSelfList) {i : Nat} {v : Value}
+    (hl : Ω.lookup i = some v) : v.NoSelfList :=
+  h.read (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+
+/-- Replacing a root by a value satisfying the point preserves it. -/
+theorem Env.NoSelfList.update {Ω : Env} (h : Ω.NoSelfList) {i : Nat} {new : Value}
+    (hnew : new.NoSelfList) : (Ω.update i new).NoSelfList := by
+  refine Env.NoSelfList.of_roots fun j v hl => ?_
+  by_cases hij : i = j
+  · subst hij
+    cases hb : Ω.lookup i with
+    | none =>
+        unfold Env.lookup at hb hl
+        rw [Option.map_eq_none_iff] at hb
+        rw [Env.bindings_update_of_none _ _ _ hb] at hl
+        rw [hb] at hl
+        cases hl
+    | some old =>
+        rw [Env.lookup_update_self hb] at hl
+        cases hl
+        exact hnew
+  · rw [Env.lookup_update_ne hij] at hl
+    exact h.root hl
+
+/-- The point from the children of `v` and its own head. -/
+theorem Value.NoSelfList.of_node {v : Value}
+    (hch : ∀ e c, v.childAt e = some c → c.NoSelfList)
+    (hmb : ∀ ℓ β₀ β τ_p_0 τ_p v_c, v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
+      ∀ b, β = some b → b ∉ v_c.hiddenLists)
+    (hrl : ∀ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s,
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s →
+      ∀ a, α = some a → a ∉ v_c.hiddenLists) :
+    v.NoSelfList := by
+  refine ⟨fun S ℓ β₀ β τ_p_0 τ_p v_c hS => ?_,
+    fun S res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s hS => ?_⟩
+  · cases S with
+    | nil => exact hmb ℓ β₀ β τ_p_0 τ_p v_c (Read.det (.base rfl rfl) hS)
+    | cons e S =>
+        obtain ⟨c, hc, hS⟩ := Read.cons_iff.mp hS
+        exact (hch e c hc).1 S ℓ β₀ β τ_p_0 τ_p v_c hS
+  · cases S with
+    | nil => exact hrl res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s (Read.det (.base rfl rfl) hS)
+    | cons e S =>
+        obtain ⟨c, hc, hS⟩ := Read.cons_iff.mp hS
+        exact (hch e c hc).2 S res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s hS
+
+/-- The point holds of the children of a value satisfying it. -/
+theorem Value.NoSelfList.child {v c : Value} (h : v.NoSelfList) {e : PathElem}
+    (hc : v.childAt e = some c) : c.NoSelfList :=
+  h.read (P := [e]) (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
+
+/-- The head condition of a mutable borrow satisfying the point. -/
+theorem Value.NoSelfList.head_mutBorrow {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+    {τ_p_0 τ_p : BC.Value} {v_c : Value} (h : (Value.mutBorrow ℓ β₀ β τ_p_0 τ_p v_c).NoSelfList) :
+    ∀ b, β = some b → b ∉ v_c.hiddenLists :=
+  h.1 [] ℓ β₀ β τ_p_0 τ_p v_c (.base rfl rfl)
+
+/-- The head condition of a reserved loan satisfying the point. -/
+theorem Value.NoSelfList.head_resLoan {res : Bool} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {vis : Bool} {β₀ : Lifetime}
+    {β : Option Lifetime} {τ_f : BC.Value} {τ_s : List BC.Value}
+    (h : (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s).NoSelfList) :
+    ∀ a, α = some a → a ∉ v_c.hiddenLists :=
+  h.2 [] res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s (.base rfl rfl)
 
 /-- The content of a mutable borrow read at `q` is read at `q ++ [*]`. -/
 private theorem read_ancestor_mutBorrow {Ω : Env} {q : Path} {S : PathElems} {old : Value}

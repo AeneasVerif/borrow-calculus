@@ -1,7 +1,7 @@
 /-
   BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstExtSubtype — the extended kill-step of
   Forgettable-MutableBorrow / -ReservedLoan along a lifetime substitution `σ` with
-  `LftSubstCompat σ Ξ`: an instance of the extended collapse `BC.ExtSubtype.collapses`.
+  `LftSubstCompat σ Ξ`: an instance of the extended collapse `ExtSubtype.collapses`.
 
   `σ` is arbitrary (not cofinitely the identity), so the morphism used is a finite
   modification `σ'` of `σ`, which agrees with `σ` on the lifetimes of `Ξ`, of the hide set
@@ -10,7 +10,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstCompat
-public import BorrowCheck.BC.Proofs.ExtSubtypingCollapse
+public import BorrowCheck.LLBCA.Proofs.ExtSubtyping.Collapse
 public import BorrowCheck.BC.Proofs.HR.Ctx
 
 @[expose] public section
@@ -83,12 +83,12 @@ theorem LftSubstCompat.exists_lftMorph {σ : Lifetime → Lifetime} {Ξ : BC.Lft
 /-- The extended kill-step along a substitution `σ` compatible with `Ξ`, when `σ` is
     injective on the hide set `H` (no other lifetime is mapped onto `σ(H)`) and the
     lifetimes of `H` are unconstrained in `Ξ`. -/
-theorem BC.ExtSubtype.substLifetimesTight {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+theorem ExtSubtype.substLifetimesTight {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {σ : Lifetime → Lifetime} {Ξ : BC.LftCtx} [hc : LftSubstCompat σ Ξ] {H : Finset Lifetime}
     {m : BC.SubtypeMode} {τ τ' : BC.Value}
     (hinj : ∀ x ∈ H, ∀ y, σ y = σ x → y = x) (hun : ∀ x ∈ H, Ξ.Unconstrained x)
-    (h : BC.ExtSubtype D Δ ⟨Ξ, H, ∅, ∅⟩ ∅ m τ τ') :
-    BC.ExtSubtype D Δ ⟨BC.LftCtx.substLifetimesTight σ Ξ, H.image σ, ∅, ∅⟩ ∅ m
+    (h : ExtSubtype .permissive D Δ ⟨Ξ, H, ∅, ∅⟩ ∅ m τ τ') :
+    ExtSubtype .permissive D Δ ⟨BC.LftCtx.substLifetimesTight σ Ξ, H.image σ, ∅, ∅⟩ ∅ m
       (τ.substLifetimes σ) (τ'.substLifetimes σ) := by
   obtain ⟨σ', hσ', hback, hm⟩ := LftSubstCompat.exists_lftMorph (σ := σ) (Ξ := Ξ)
     (Ξ.lifetimes ∪ H ∪ τ.allLifetimes ∪ τ'.allLifetimes)
@@ -118,7 +118,8 @@ theorem BC.ExtSubtype.substLifetimesTight {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       rw [hH x hx]
       refine ⟨BC.LftLive.substLifetimesTight hc (hun x hx).1, fun c hc' heq => ?_⟩
       obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc'
-      exact (hun x hx).2 c₀ hc₀ (hinj x hx c₀.shorter heq)
+      have he := (hun x hx).2 c₀ hc₀ (hinj x hx c₀.shorter heq)
+      simp only [BC.LftConstraint.substLifetimes, he]
     · simp only [BC.ExtLftCtx.exists, Finset.union_empty] at hx
       exact Finset.mem_union_left _
         (Finset.mem_union_left _ (Finset.mem_union_left _ (hun x hx).1))
@@ -135,7 +136,8 @@ theorem BC.LftCtx.Unconstrained.substLifetimesTight {σ : Lifetime → Lifetime}
     (BC.LftCtx.substLifetimesTight σ Ξ).Unconstrained (σ x) := by
   refine ⟨BC.LftLive.substLifetimesTight hc hu.1, fun c hc' heq => ?_⟩
   obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc'
-  exact hu.2 c₀ hc₀ (hinj c₀.shorter heq)
+  have he := hu.2 c₀ hc₀ (hinj c₀.shorter heq)
+  simp only [BC.LftConstraint.substLifetimes, he]
 
 /-- Adding constraints weakens a BC lifetime context. -/
 theorem BC.Ctx.Le.self_extend_nil (Ξ : BC.LftCtx) (C : List BC.LftOptConstraint) :

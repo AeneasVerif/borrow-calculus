@@ -325,7 +325,7 @@ theorem opMove_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List 
       (BC.Value.ClosedIn.toLCv (hwf_v.weak hwf.declsWf).toBC_closed) ν
   have hmv_v : Moveable D Δ (Env.consAnonList held Ω) v :=
     toBC_moveable hwf hwf.tyVarsWf.move hclosed (place_outsideCycleContent hclosed hpl)
-      (place_envRead hpl) hwf_v hal hto
+      (place_envRead hpl) hwf_v hal (Env.HiddenWf.listsFree hhid (place_envRead hpl)) hto
       ((τ.isMoveable_substSymbols ρ).mpr hmv)
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
@@ -745,7 +745,7 @@ def Value.ExactCopyFrozenResult
   ∃ target : Value,
     Copy D Δ Γ source target ∧
     target.toBC = targetTy ∧
-    (source.Frozen Γ → target.Frozen Γ) ∧
+    (source.FrozenValue Γ → target.FrozenValue Γ) ∧
     Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω)
 
 /-- The result of copying `source` through its shared view `viewTy`: the copy
@@ -756,7 +756,8 @@ def Value.SharedCopyFrozenResult
   ∃ target : Value,
     Copy D Δ Γ source target ∧
     target.toBC = targetTy ∧
-    (source.Frozen Γ → BCValueAllFrozenDeep Γ.hiddenFrozen viewTy → target.Frozen Γ) ∧
+    (source.FrozenIn Γ.toLftCtx → BCValueAllFrozenDeep Γ.toLftCtx viewTy →
+      target.FrozenIn Γ.toLftCtx) ∧
     Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω)
 
 private theorem Values.FrozenIn.of_get
@@ -1140,19 +1141,115 @@ theorem Copy.initsFrozen_of_frozenDeep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
           exact .ifThenElse rfl (ih hf.2)
   | fnPtr _ ht _ _ _ => intro _; exact .fnPtr ht
 
+/-- Every ADT inside `w` has the empty hidden list. -/
+def Value.NilLists (w : Value) : Prop :=
+  ∀ S T n c a t u ηs p, Read w S (.adt T n c a t u ηs p) → ηs = []
+
+private theorem Value.NilLists.of_children {w : Value}
+    (hroot : ∀ T n c a t u ηs p, w = .adt T n c a t u ηs p → ηs = [])
+    (hch : ∀ e c, w.childAt e = some c → c.NilLists) : w.NilLists := by
+  intro S T n c a t u ηs p hr
+  cases S with
+  | nil => exact hroot _ _ _ _ _ _ _ _ (Read.det hr (.base rfl rfl)).symm
+  | cons e S =>
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      exact hch e c' hc' S _ _ _ _ _ _ _ _ hr'
+
+private theorem Value.NilLists.leaf {w : Value}
+    (hroot : ∀ T n c a t u ηs p, w ≠ .adt T n c a t u ηs p)
+    (hleaf : ∀ e, w.childAt e = none) : w.NilLists :=
+  Value.NilLists.of_children (fun T n c a t u ηs p he => absurd he (hroot T n c a t u ηs p))
+    (fun e c h => by rw [hleaf e] at h; cases h)
+
+private theorem Value.NilLists.ofList {vs : List Value} (h : ∀ i (hi : i < vs.length), vs[i].NilLists)
+    {i : Nat} {c : Value} (hc : vs[i]? = some c) : c.NilLists := by
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+  exact h i hi
+
+/-- `Copy` produces only empty hidden lists (Copy-Adt). -/
+theorem Copy.nilLists {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
+    (hcopy : Copy D Δ Γ v out) : out.NilLists := by
+  induction hcopy with
+  | var hv hout _ _ ih =>
+      subst hv hout
+      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
+      intro e c h
+      cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact ih
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
+  | lit hv hout | literalValue hv hout =>
+      subst hout
+      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => match e with
+          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
+  | shrBorrow hv hout =>
+      subst hout
+      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => match e with
+          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
+  | fnPtr hv hout =>
+      subst hout
+      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => match e with
+          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
+  | symbolicElim hv hout =>
+      subst hout
+      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => match e with
+          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
+  | tuple hv hout hlen _ ih =>
+      subst hout
+      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
+      intro e c h
+      cases e with
+      | field i =>
+          exact Value.NilLists.ofList (fun i hi => ih i (by omega)) (i := i) h
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  | adt hv hout hlen _ _ _ _ _ _ _ ih =>
+      subst hout
+      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he; rfl) ?_
+      intro e c h
+      cases e with
+      | field i =>
+          exact Value.NilLists.ofList (fun i hi => ih i (by omega)) (i := i) h
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
+  | ifThenElseSkip _ _ ih => exact ih
+  | ifThenElse hv hout _ _ _ ih =>
+      subst hout
+      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
+      intro e c h
+      cases e with
+      | ifThenElse =>
+          simp only [Value.childAt, Option.some.injEq] at h
+          subst h
+          exact ih
+      | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h
+
+/-- A value whose hidden lists are all empty lists no hidden lifetime. -/
+theorem Value.NilLists.hiddenLists_eq {w : Value} (h : w.NilLists) : w.hiddenLists = ∅ := by
+  refine Finset.eq_empty_of_forall_notMem fun η hη => ?_
+  obtain ⟨S, T, n, c, a, t, u, ηs, p, hr, hm⟩ := Value.mem_hiddenLists.mp hη
+  rw [h S T n c a t u ηs p hr] at hm
+  simp at hm
+
 /-- **A copy through a deep-frozen view is `valuefrozen`** (the replacement of the frozen
     part of `Value.sharedCopyFrozen`; with the view `toBC(source)` it is the replacement of
     `ToBC.frozenDeep`, which `Value.FrozenValue` gives directly). The view determines neither
     the off-view positions of the copy nor the lifetimes `β` and types `τ'` that
-    Copy-SharedBorrow chooses there, so `frozen_local` of the copy is a premise (`hlocal`). -/
+    Copy-SharedBorrow chooses there, so `frozen_in` of the copy is a premise (`hlocal`). -/
 theorem Copy.frozenValue_of_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {τ τ' : BC.Value}
     (hc : Copy D Δ Γ source target) (hto : target.toBC = τ')
     (hcp : BC.Copy D Δ.toBC τ τ') (hτ : BCValueAllFrozenDeep Γ.toLftCtx τ)
-    (hlocal : target.FrozenLocal Γ.toLftCtx) :
+    (hlocal : target.FrozenIn Γ.toLftCtx) :
     target.FrozenValue Γ := by
   have hview : BCValueAllFrozenDeep Γ.toLftCtx target.toBC := hto ▸ bcCopy_frozenDeep hcp hτ
-  exact ⟨hview, hc.initsFrozen_of_frozenDeep hview, hlocal⟩
+  exact ⟨hview, hc.initsFrozen_of_frozenDeep hview, hc.nilLists.hiddenLists_eq, hlocal⟩
 
 private theorem ToBC.frozenDeep
     {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -1508,7 +1605,7 @@ private theorem Value.SharedCopyFrozenResult.ifThenElse
     (hwOther : τ'.WellFormed D Δ.toBC)
     (hlOther : τ'.AllValidLifetimes Γ)
     (hcompat : BC.Compat D τ_c' τ')
-    (hfrOther : BCValueAllFrozenDeep Γ.hiddenFrozen ν' → BCValueAllFrozenDeep Γ.hiddenFrozen τ')
+    (hfrOther : BCValueAllFrozenDeep Γ.toLftCtx ν' → BCValueAllFrozenDeep Γ.toLftCtx τ')
     (hi : Value.SharedCopyFrozenResult D Δ Γ Ω inner ν τ_c') :
     Value.SharedCopyFrozenResult D Δ Γ Ω (.ifThenElse s b inner τ_i_0 τ)
       (if b then .ifThenElse s ν ν' else .ifThenElse s ν' ν)
@@ -1528,7 +1625,7 @@ private theorem Value.SharedCopyFrozenResult.ifThenElse
     | false => simp only [Value.toBC, Bool.false_eq_true, if_false, hto]
     | true => simp only [Value.toBC, if_true, hto]
   · intro hsource hview
-    have hviews : BCValueAllFrozenDeep Γ.hiddenFrozen ν ∧ BCValueAllFrozenDeep Γ.hiddenFrozen ν' := by
+    have hviews : BCValueAllFrozenDeep Γ.toLftCtx ν ∧ BCValueAllFrozenDeep Γ.toLftCtx ν' := by
       cases b with
       | false =>
           simp only [Bool.false_eq_true, if_false, BCValueAllFrozenDeep] at hview
@@ -1537,7 +1634,7 @@ private theorem Value.SharedCopyFrozenResult.ifThenElse
           simp only [if_true, BCValueAllFrozenDeep] at hview
           exact hview
     have hτ' := hfrOther hviews.2
-    simp only [Value.Frozen] at hsource ⊢
+    simp only [Value.FrozenIn] at hsource ⊢
     exact ⟨hfr hsource.1 hviews.1, hτ', hτ'⟩
 
 /-- Inverting the validity of the lifetimes of a folded ADT type. -/
@@ -1675,7 +1772,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
                 (.literalValue (s := s) (vis := false) (vis' := false)
                   rfl rfl (Or.inl ⟨rfl, rfl⟩)),
               by simp only [Value.toBC, Literal.toBC],
-              fun _ _ => by simp only [Value.Frozen, Value.FrozenIn],
+              fun _ _ => by simp only [Value.FrozenIn],
               wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
           · rw [he]
             exact ⟨.lit none ⟨false, lv.lit⟩,
@@ -1683,7 +1780,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
                 (.literalValue (s := s) (vis := false) (vis' := false)
                   rfl rfl (Or.inl ⟨rfl, rfl⟩)),
               by simp only [Value.toBC, Literal.toBC],
-              fun _ _ => by simp only [Value.Frozen, Value.FrozenIn],
+              fun _ _ => by simp only [Value.FrozenIn],
               wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
       | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs
       | adt hs | cons hs => cases hs
@@ -1700,14 +1797,14 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             exact ⟨.lit (some (s, true)) ⟨true, lv.lit⟩,
               .literalValue rfl rfl (Or.inr ⟨rfl, rfl⟩),
               by simp only [Value.toBC, Literal.toBC],
-              fun _ _ => by simp only [Value.Frozen, Value.FrozenIn],
+              fun _ _ => by simp only [Value.FrozenIn],
               wf_consAnon_scalar_metadata hwf hread rfl
                 (by intro t visible he; cases he; exact ⟨vis, rfl⟩)⟩
           · rw [he]
             exact ⟨.lit (some (s, true)) ⟨false, lv.lit⟩,
               .literalValue rfl rfl (Or.inr ⟨rfl, rfl⟩),
               by simp only [Value.toBC, Literal.toBC],
-              fun _ _ => by simp only [Value.Frozen, Value.FrozenIn],
+              fun _ _ => by simp only [Value.FrozenIn],
               wf_consAnon_scalar_metadata hwf hread rfl
                 (by intro t visible he; cases he; exact ⟨vis, rfl⟩)⟩
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | ifThenElse hs | fnPtr hs
@@ -1778,14 +1875,14 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
               .literalValue (s := ⟨0⟩) (vis := false) (vis' := false)
                 rfl rfl (Or.inl ⟨rfl, rfl⟩),
               by simp only [Value.toBC, Literal.toBC],
-              fun _ _ => by simp only [Value.Frozen, Value.FrozenIn],
+              fun _ _ => by simp only [Value.FrozenIn],
               wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
           · rw [he]
             exact ⟨.lit none ⟨false, _⟩,
               .literalValue (s := ⟨0⟩) (vis := false) (vis' := false)
                 rfl rfl (Or.inl ⟨rfl, rfl⟩),
               by simp only [Value.toBC, Literal.toBC],
-              fun _ _ => by simp only [Value.Frozen, Value.FrozenIn],
+              fun _ _ => by simp only [Value.FrozenIn],
               wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)⟩
       | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | ifThenElse hs | fnPtr hs | adt hs | cons hs =>
           cases hs
@@ -1815,7 +1912,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             simp [Value.childAt] at hc
       refine ⟨fun hsource hview => ?_, wf_consAnon_loanFree hwf rfl hw ⟨hτs, hvalid, hval₀⟩
         (fun hr' => by cases leaf hr') (fun hr' => by cases leaf hr')⟩
-      simp only [Value.Frozen] at hsource ⊢
+      simp only [Value.FrozenIn] at hsource ⊢
       exact ⟨hsource.1, bcCopy_frozenDeep hcp hview, hsource.2.2⟩
   | var hv hτ hcontains =>
       /- The payload is copied towards the concretization `τ_c` of the type
@@ -1841,9 +1938,11 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             recurse hwf hclosed hacyc (hread.append (Read.var rfl rfl (Read.base rfl rfl)))
               hal hrelInner (allValid_of_allFrozen hclC hfrozenC) hcopyBC
               (by apply Prod.Lex.left; simp; omega)
-          have houtFrozen : out.Frozen Γ :=
-            hfrOut hfrozenInner (BCValueAllFrozenDeep.mono (fun _ h => Finset.mem_union_left _ h)
-              (BC.Value.AllFrozen.toDeep τ_c hclC hfrozenC))
+          have hτcDeep : BCValueAllFrozenDeep Γ.toLftCtx τ_c :=
+            BC.Value.AllFrozen.toDeep τ_c hclC hfrozenC
+          have houtLocal : out.FrozenIn Γ.toLftCtx := hfrOut hfrozenInner.2.2.2 hτcDeep
+          have houtFrozen : out.FrozenValue Γ :=
+            Copy.frozenValue_of_view hcopyOut htoOut hcopyBC hτcDeep houtLocal
           have houtWf := hwfOut.bindingsWf (.anon, out) (by simp [Env.consAnon])
           have houtLive := hwfOut.allLive (.anon, out) (by simp [Env.consAnon])
           have houtType : HasType D Δ Γ ∅ out τ_c := by
@@ -1854,13 +1953,14 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             intro hforget
             obtain ⟨τ_f, hlookupF, hforgetC⟩ := hwf.tyVarsWf.forget hforget
             obtain rfl : τ_f = τ_c := Option.some.inj (hlookupF.symm.trans hlookup)
-            exact Forgettable.of_toBC hD houtWf houtLive htoOut
+            exact Forgettable.of_toBC hD houtWf houtLive
+              (Value.ListsFree.of_hiddenLists_empty hcopyOut.nilLists.hiddenLists_eq) htoOut
               (BC.Subtype.forgettable_leftRecCS hback
                 (forget_of_frozenOnly hD (hwf.tyVarsWf.typesWf hlookup) hfrozenC hforgetC))
           have htargetWf : (Value.var name out).WellFormed D Δ Γ ∅ :=
             ⟨τ_c, hlookup, houtWf.to_allowDead, houtType, houtFrozen, hwfτc, houtForget, hcopyC⟩
           exact ⟨.var name out, .var rfl rfl hconstraint hcopyOut, by simp only [Value.toBC],
-            fun _ _ => houtFrozen, wf_consAnon_var htargetWf hwfOut⟩
+            fun _ _ => houtLocal, wf_consAnon_var htargetWf hwfOut⟩
       | lit hsource _ => simp at hsource
       | shrBorrow hsource _ => simp at hsource
       | tuple hsource _ _ _ => simp at hsource
@@ -1893,8 +1993,8 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
                   (outs.get ⟨j, hjOut⟩).toBC =
                     τs'.get ⟨j, by omega⟩) ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
-                  vs[j].Frozen Γ → BCValueAllFrozenDeep Γ.hiddenFrozen (τs.get ⟨j, by omega⟩) →
-                    (outs.get ⟨j, hjOut⟩).Frozen Γ) ∧
+                  vs[j].FrozenIn Γ.toLftCtx → BCValueAllFrozenDeep Γ.toLftCtx (τs.get ⟨j, by omega⟩) →
+                    (outs.get ⟨j, hjOut⟩).FrozenIn Γ.toLftCtx) ∧
                 Env.WellFormedAndLive D Δ Γ
                   (Env.consAnonList outs.reverse Ω) := by
             intro i hi
@@ -1979,7 +2079,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
               exact congrArg BC.Value.tuple
                 (Values.toBC_map_eq (by omega) (fun i hi => htoOut i (by omega) hi))),
             fun hfrozen hview => by
-              simp only [Value.Frozen, BCValueAllFrozenDeep] at hfrozen hview ⊢
+              simp only [Value.FrozenIn, BCValueAllFrozenDeep] at hfrozen hview ⊢
               exact Values.FrozenIn.of_get (fun i hi => by
                 have hiSource : i < vs.length := by omega
                 exact hfrOut i hiSource hi (Values.FrozenIn.get hfrozen i hiSource)
@@ -2249,8 +2349,8 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
                   HasType D Δ Γ ∅ (outs.get ⟨j, hjOut⟩) (τf.get ⟨j, by omega⟩) ∧
                   CompatType D (outs.get ⟨j, hjOut⟩) (τf.get ⟨j, by omega⟩)) ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
-                  vs[j].Frozen Γ → BCValueAllFrozenDeep Γ.hiddenFrozen (τf.get ⟨j, by omega⟩) →
-                    (outs.get ⟨j, hjOut⟩).Frozen Γ) ∧
+                  vs[j].FrozenIn Γ.toLftCtx → BCValueAllFrozenDeep Γ.toLftCtx (τf.get ⟨j, by omega⟩) →
+                    (outs.get ⟨j, hjOut⟩).FrozenIn Γ.toLftCtx) ∧
                 Env.WellFormedAndLive D Δ Γ
                   (Env.consAnonList outs.reverse Ω) := by
             intro i hi
@@ -2401,11 +2501,12 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
           have hfields := BCValueAllFrozenDeep.fieldTypes hD hd hn hex (by simpa using hlenα.symm) hview
           rw [hτf] at hfields
           simp only [BCValueAllFrozenDeep] at hview
-          simp only [Value.Frozen] at hfrozen ⊢
+          simp only [Value.FrozenIn] at hfrozen ⊢
+          have hfrozenFields := hfrozen.1
           refine ⟨Values.FrozenIn.of_get (fun i hi => ?_), by simp,
             fun _ => ⟨αs₀.map some, rfl, ?_, hview.2⟩, fun _ h => absurd rfl h⟩
           · have hiSource : i < vs.length := by omega
-            exact hfrOut i hiSource hi (Values.FrozenIn.get hfrozen.1 i hiSource)
+            exact hfrOut i hiSource hi (Values.FrozenIn.get hfrozenFields i hiSource)
               (hfields _ (List.getElem_mem (by omega)))
           · intro α hα
             have hα' := hview.1 _ (List.mem_map_of_mem (f := BC.LftVar.ofOpt) hα)
@@ -2464,8 +2565,8 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
                   (outs.get ⟨j, hjOut⟩).toBC =
                     μs'.get ⟨j, by omega⟩) ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
-                  vs[j].Frozen Γ → BCValueAllFrozenDeep Γ.hiddenFrozen (μs.get ⟨j, by omega⟩) →
-                    (outs.get ⟨j, hjOut⟩).Frozen Γ) ∧
+                  vs[j].FrozenIn Γ.toLftCtx → BCValueAllFrozenDeep Γ.toLftCtx (μs.get ⟨j, by omega⟩) →
+                    (outs.get ⟨j, hjOut⟩).FrozenIn Γ.toLftCtx) ∧
                 Env.WellFormedAndLive D Δ Γ
                   (Env.consAnonList outs.reverse Ω) := by
             intro i hi
@@ -2567,6 +2668,20 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             unfold CompatType
             rw [hto_k]
             exact (hcompatF k hk' hkμ).trans hc |>.symm
+          have hfrOutAdt : (Value.adt T n c αs? τs vs ηs none).FrozenIn Γ.toLftCtx →
+              BCValueAllFrozenDeep Γ.toLftCtx (BC.Value.cons T n τs' μs) →
+              (Value.adt T n true none τs' outs [] none).FrozenIn Γ.toLftCtx := by
+            intro hfrozen hview
+            have hfrozenFields := hfrozen.1
+            simp only [Value.FrozenIn, BCValueAllFrozenDeep] at hview ⊢
+            refine ⟨Values.FrozenIn.of_get (fun i hi => ?_), by simp, ?_, ?_⟩
+            · have hiSource : i < vs.length := by omega
+              exact hfrOut i hiSource hi (Values.FrozenIn.get hfrozenFields i hiSource)
+                (hview _ (List.getElem_mem (by omega)))
+            · intro h
+              cases h
+            · intro h
+              cases h
           exact ⟨.adt T n true none τs' outs [] none,
             .adt rfl rfl hlenOut.symm
               (fun i hi => hcopyOut i hi (by omega)) hnil hd (by simp) hlenτ hcompatτ
@@ -2575,13 +2690,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
               simp only [Value.toBC]
               exact congrArg (BC.Value.cons T n τs')
                 (Values.toBC_map_eq (by omega) (fun i hi => htoOut i (by omega) hi))),
-            fun hfrozen hview => by
-              simp only [Value.Frozen, BCValueAllFrozenDeep] at hfrozen hview ⊢
-              refine ⟨Values.FrozenIn.of_get (fun i hi => ?_), by simp, (fun h => by cases h),
-                (fun h => by cases h)⟩
-              have hiSource : i < vs.length := by omega
-              exact hfrOut i hiSource hi (Values.FrozenIn.get hfrozen.1 i hiSource)
-                (hview _ (List.getElem_mem (by omega))),
+            hfrOutAdt,
             wf_cons_of_stack hwfOut hd hn (by simp) hlenτ' rfl
               (by rw [hlenOut]; omega) hcompatOut hτs'Wf⟩
       | lit hsource _ => simp at hsource
@@ -2632,7 +2741,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨target, hcopy, htoTarget, hfr, hinv⟩ :=
     Value.sharedCopyFrozen hD hwf hclosed hacyc hread hal (hsourceWf.shared_toBC hD)
       (toBC_allLive (hsourceWf.weak hD) hal rfl) hcp
-  exact ⟨target, hcopy, htoTarget, fun hfrozen => hfr hfrozen (ToBC.frozenDeep rfl hfrozen), hinv⟩
+  exact ⟨target, hcopy, htoTarget,
+    fun hfrozen => Copy.frozenValue_of_view hcopy htoTarget hcp hfrozen.1 (hfr hfrozen.2.2.2 hfrozen.1),
+    hinv⟩
 
 /-- Copy introduces no new semantic symbols. Layout annotations are untouched
 by `substSymbols` on both sides. -/
@@ -2714,102 +2825,6 @@ theorem copy_substSymbols_eq_of_source_eq {Δ : BC.TyVarCtx}
           simpa only [List.getElem?_map, List.getElem?_eq_getElem hiSource,
             Option.map_some, Option.some.injEq] using hget
         simpa only [List.getElem_map] using ih i hiSource hfixed
-
-/-- Every ADT inside `w` has the empty hidden list. -/
-def Value.NilLists (w : Value) : Prop :=
-  ∀ S T n c a t u ηs p, Read w S (.adt T n c a t u ηs p) → ηs = []
-
-private theorem Value.NilLists.of_children {w : Value}
-    (hroot : ∀ T n c a t u ηs p, w = .adt T n c a t u ηs p → ηs = [])
-    (hch : ∀ e c, w.childAt e = some c → c.NilLists) : w.NilLists := by
-  intro S T n c a t u ηs p hr
-  cases S with
-  | nil => exact hroot _ _ _ _ _ _ _ _ (Read.det hr (.base rfl rfl)).symm
-  | cons e S =>
-      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
-      exact hch e c' hc' S _ _ _ _ _ _ _ _ hr'
-
-private theorem Value.NilLists.leaf {w : Value}
-    (hroot : ∀ T n c a t u ηs p, w ≠ .adt T n c a t u ηs p)
-    (hleaf : ∀ e, w.childAt e = none) : w.NilLists :=
-  Value.NilLists.of_children (fun T n c a t u ηs p he => absurd he (hroot T n c a t u ηs p))
-    (fun e c h => by rw [hleaf e] at h; cases h)
-
-private theorem Value.NilLists.ofList {vs : List Value} (h : ∀ i (hi : i < vs.length), vs[i].NilLists)
-    {i : Nat} {c : Value} (hc : vs[i]? = some c) : c.NilLists := by
-  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
-  exact h i hi
-
-/-- `Copy` produces only empty hidden lists (Copy-Adt). -/
-theorem Copy.nilLists {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
-    (hcopy : Copy D Δ Γ v out) : out.NilLists := by
-  induction hcopy with
-  | var hv hout _ _ ih =>
-      subst hv hout
-      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
-      intro e c h
-      cases e with
-      | var =>
-          simp only [Value.childAt, Option.some.injEq] at h
-          subst h
-          exact ih
-      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h
-  | lit hv hout | literalValue hv hout =>
-      subst hout
-      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
-        (fun e => match e with
-          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
-  | shrBorrow hv hout =>
-      subst hout
-      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
-        (fun e => match e with
-          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
-  | fnPtr hv hout =>
-      subst hout
-      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
-        (fun e => match e with
-          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
-  | symbolicElim hv hout =>
-      subst hout
-      exact Value.NilLists.leaf (fun _ _ _ _ _ _ _ _ he => by cases he)
-        (fun e => match e with
-          | .var | .deref | .loan | .cycle | .bot | .field _ | .ifThenElse => rfl)
-  | tuple hv hout hlen _ ih =>
-      subst hout
-      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
-      intro e c h
-      cases e with
-      | field i =>
-          exact Value.NilLists.ofList (fun i hi => ih i (by omega)) (i := i) h
-      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
-  | adt hv hout hlen _ _ _ _ _ _ _ ih =>
-      subst hout
-      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he; rfl) ?_
-      intro e c h
-      cases e with
-      | field i =>
-          exact Value.NilLists.ofList (fun i hi => ih i (by omega)) (i := i) h
-      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
-  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
-  | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
-  | ifThenElseSkip _ _ ih => exact ih
-  | ifThenElse hv hout _ _ _ ih =>
-      subst hout
-      refine Value.NilLists.of_children (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
-      intro e c h
-      cases e with
-      | ifThenElse =>
-          simp only [Value.childAt, Option.some.injEq] at h
-          subst h
-          exact ih
-      | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h
-
-/-- A value whose hidden lists are all empty lists no hidden lifetime. -/
-theorem Value.NilLists.hiddenLists_eq {w : Value} (h : w.NilLists) : w.hiddenLists = ∅ := by
-  refine Finset.eq_empty_of_forall_notMem fun η hη => ?_
-  obtain ⟨S, T, n, c, a, t, u, ηs, p, hr, hm⟩ := Value.mem_hiddenLists.mp hη
-  rw [h S T n c a t u ηs p hr] at hm
-  simp at hm
 
 /-- Pushing an anonymous value whose ADTs all have empty hidden lists preserves
     `hidden_wf`. -/

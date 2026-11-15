@@ -89,24 +89,6 @@ theorem Env.BorrowBound.enlargeMut {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId �
   intro i v hlook
   exact henv₁.write hw₂ (hw₁.enlargeMut_loan_read hbr hl) (fun _ h => h) trivial hlook
 
-/-- `Reorg-DetachDeadBorrow` only changes initial lifetimes, which the bound ignores. -/
-theorem Env.BorrowBound.detach {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
-    {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α' : Lifetime}
-    {τ_p_0 τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value}
-    (hb : Ω.BorrowBound R)
-    (hbr : EnvRead Ω π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c))
-    (hl : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α₀ τ_f τs))
-    (hw₁ : EnvWrite Ω π_b (.mutBorrow ℓ α' none τ_p_0 τ_p v_c) Ω₁)
-    (hw₂ : EnvWrite Ω₁ π_l (.mutLoan vis ℓ α' α' τ_f τs) Ω') :
-    Ω'.BorrowBound R := by
-  have henv₁ : Env.BorrowBound R Ω₁ := by
-    apply hb.write hw₁ hbr
-    · intro a hz
-      simpa only [Value.ZeroBound, Value.zeroLoans] using hz
-    · simpa only [Value.BorrowBound] using hb.read hbr
-  intro i v hlook
-  exact henv₁.write hw₂ (hw₁.detach_loan_read hbr hl) (fun _ h => h) trivial hlook
-
 /-- The reserved counterpart of `Env.BorrowBound.enlargeMut`. -/
 theorem Env.BorrowBound.enlargeRes {Ω Ω₁ Ω' : Env} {R : LoanId → LoanId → Prop}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
@@ -727,8 +709,40 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | endLifetimes hgroup _ hendable hΓ hsteps hno hclosed hmetadata =>
       exact hmetadata.borrowBound (hsteps.borrowBound @hb @htrans)
   | enlargeCyclicSets he _ => exact hb.enlargeCyclicSets he
-  | detachDeadBorrow hbr hl hh hv hf hn hw₁ hw₂ hΓ =>
-      exact hb.detach hbr hl hw₁ hw₂
+  | endDeadBorrow hborrow hloan hdisj hlive hw₁ hsrc houter hseq hw₂ hclosed hΓ =>
+      obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
+      have hborrowBound := hb.read hborrow
+      have henv₁ : Env.BorrowBound R _ :=
+        hb.write hw₁ hborrow (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+      apply henv₁.write hw₂ ((hw₁.read_disjoint hdisj).mpr hloan)
+      · intro a htarget b hmem
+        simp only [Value.ZeroBound, Value.zeroLoans, List.mem_singleton,
+          forall_eq] at htarget
+        split at hmem
+        · simp only [Value.zeroLoans, hz] at hmem
+          exact htrans htarget (hborrowBound.1 b hmem)
+        · rw [hz] at hmem
+          exact htrans htarget (hborrowBound.1 b hmem)
+      · split
+        · exact hbound hborrowBound.2
+        · exact hbound hborrowBound.2
+  | endDeadResLoan hloan hborrow hdisj hw₁ _ _ hs_p _ _ hs_f he_f hw₂ _ _ =>
+      subst he_f
+      obtain ⟨hz_p, hb_p⟩ := subtypedValSequence.borrowBound (R := R) hs_p
+      obtain ⟨hz_f, hb_f⟩ := subtypedValSequence.borrowBound (R := R) hs_f
+      have hloanBound := hb.read hloan
+      have henv₁ : Env.BorrowBound R _ :=
+        hb.write hw₁ hborrow (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+      apply henv₁.write hw₂ ((hw₁.read_disjoint hdisj.symm).mpr hloan)
+      · intro a hs b hm
+        split at hm
+        · simp only [Value.zeroLoans, hz_f, hz_p] at hm
+          exact hs b (List.mem_cons_of_mem _ hm)
+        · rw [hz_f, hz_p] at hm
+          exact hs b (List.mem_cons_of_mem _ hm)
+      · split
+        · exact hb_f (hb_p hloanBound.2)
+        · exact hb_f (hb_p hloanBound.2)
   | fakeVirtualMutLoan hr he hp hs hw hΓ =>
       apply hb.write hw hr
       · intro a hz

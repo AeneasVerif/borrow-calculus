@@ -3,7 +3,7 @@ module
 public import Mathlib.Data.Finset.Basic
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Hidden
-public import BorrowCheck.BC.ExtSubtyping
+public import BorrowCheck.LLBCA.ExtSubtyping
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.WellFormed
@@ -1137,13 +1137,13 @@ inductive Forgettable :
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p κ_c τ_c τ_f : BC.Value} {τs : List BC.Value} {H V : Finset Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      Value.NotInHiddenLists α v_c →
+      (H \ V ≠ ∅ → Value.NotInHiddenLists α v_c) →
       V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
         optionalLifetimeSet α) = ∅ →
       H ⊆ v_c.hiddenLists ∪ V → Value.LocalVis H v_c → GhostView D v_c κ_c →
       BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill α) ∅
         κ_c τ_c →
-      BC.ExtSubtype D Δ.toBC
+      ExtSubtype .permissive D Δ.toBC
         (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill α) H ∅ ∅)
         ∅ .regular τ_c τ_p →
       Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet α (H \ V)))
@@ -1199,13 +1199,13 @@ inductive Forgettable :
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ_p κ_c τ_c : BC.Value} {H V : Finset Lifetime},
       v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
-      Value.NotInHiddenLists β v_c →
+      (H \ V ≠ ∅ → Value.NotInHiddenLists β v_c) →
       V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
         optionalLifetimeSet β) = ∅ →
       H ⊆ v_c.hiddenLists ∪ V → Value.LocalVis H v_c → GhostView D v_c κ_c →
       BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) ∅
         κ_c τ_c →
-      BC.ExtSubtype D Δ.toBC
+      ExtSubtype .permissive D Δ.toBC
         (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) H ∅ ∅)
         ∅ .regular τ_c τ_p →
       Forgettable D Δ (Γ.extendC (LftOptConstraint.leSet β (H \ V)))

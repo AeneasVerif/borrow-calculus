@@ -970,6 +970,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {Γ'' : LftCtx},
       Α ⊆ Γ.live →
       (hΑfrozen : Α ∩ Γ.frozen = ∅) →
+      (Α ≠ ∅ → Endable D Δ Γ Ω) →
       (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ Α ∧ c.longer ∉ Α) →
       Β ∩ Γ.lifetimes = ∅ →
       (hC : (↑C : Set LftConstraint) ⊆ {c | ∃ «λ» ∈ Γ.live \ Α, ∃ β ∈ Β, c = ⟨«λ», β⟩}) →

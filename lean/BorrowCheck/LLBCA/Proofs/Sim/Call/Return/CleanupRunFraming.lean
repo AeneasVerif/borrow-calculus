@@ -28,28 +28,28 @@ theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hhidLive : Γ.hidden ⊆ Γ.live)
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
     ∀ b ∈ Ω'.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀ :=
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀ :=
   binding_var_frozen_iff.mpr
     (checked_cleanup_payload_property hhidLive hclosed (binding_var_frozen_iff.mp hvars)
-      Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase h).2
+      Value.FrozenValue.hiddenShrLoanEnd Value.FrozenValue.stableErase h).2
 
 /-- The complete actual runtime-cleanup pipeline, including hard give-back
 and broken-cycle dissolution, with original opaque provenance at its exit. -/
 theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω' ∧
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
   have hcBatch : ∀ {π name payload},
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
@@ -57,12 +57,12 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
   have hardProps := checked_cleanup_payload_property Finset.inter_subset_right hcBatch (binding_var_frozen_iff.mp hvbatch)
-    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase hhard
+    Value.FrozenValue.hiddenShrLoanEnd Value.FrozenValue.stableErase hhard
   have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
     simpleEndRun_framed hihard hshard hnohard hvhard
   have simpleProps := checked_cleanup_payload_property Finset.inter_subset_right hardProps.1 hardProps.2
-    Value.Frozen.hiddenShrLoanEnd Value.Frozen.stableErase (hsimple.checked hihard hshard)
+    Value.FrozenValue.hiddenShrLoanEnd Value.FrozenValue.stableErase (hsimple.checked hihard hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
     Env.dissolveRun_checked hie hse hhe simpleProps.1
   have hvc := checked_cleanup_var_frozen Finset.inter_subset_right simpleProps.1 hve hcyclic
@@ -84,12 +84,12 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hview : Env.OuterFramesViewFrozen Γ Ω) (hkept : Env.OuterFramesInitsKept Γ Ω)
     (hhid : Env.HiddenWf Γ Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
       Env.SimInvariant D Δ Γ [] Ω.dropDeadHidden ∧
       Ω.dropDeadHidden.toBC = Ω.toBC ∧
       (∀ b ∈ Ω.dropDeadHidden.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   have hretarget := Env.dropDeadHidden_retargets hw
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
@@ -102,24 +102,24 @@ All runtime cleanup, metadata ending and closing subtype witnesses are
 constructed here; the existing public reorganization contract is unchanged. -/
 theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.hiddenFrozen.frozen ⊆ Γ.hiddenFrozen.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hdisj : Alpha ∩ Γ.hidden = ∅)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.killSet Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.killSet Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   have hi := hinv.toReorgInvariant hgroup hdisj hall hend
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf⟩ :=
     cleanup_run_framed hf hi (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
   obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hnone hclosed
   have hv' := envEnding_preserves_var_frozen
-    (fun _ ha => LftCtx.hiddenFrozen_killSet_live hgroup hi.hiddenKillLive (hf ha)) hmetadata hvf
+    (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   have hview' := Env.OuterFramesViewFrozen.endLifetimes hif.outerView hif.group hnone hmetadata
     hw'.bindingsWf hw'.allLive
   have hkept' := Env.OuterFramesInitsKept.endLifetimes hif.outerKept hif.group hnone hmetadata

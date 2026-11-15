@@ -15,7 +15,7 @@ theorem widen_move_named_root_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
     (hvalid : τ'.AllValidLifetimes Γ) (hmv : τ'.isMoveable D Δ.toBC)
@@ -29,7 +29,7 @@ theorem widen_move_named_root_framed
       Env.SimInvariant D Δ Γ [out] Ω_r ∧
       Ω_r.toBC = Ω.toBC.update j (.bot τ') ∧ Ω_r.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList [out] Ω_r).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) ∧
       Env.SimInvariant D Δ Γ [] Ω_w ∧ Ω_w.lookup i = some out ∧
       Ω_r = Ω_w.update i (.bot none τ') := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
@@ -59,7 +59,7 @@ theorem widen_move_named_root_framed
     hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   have hout := write_outFrames_current (mutable_place_current hw.toWellFormed hinv.closedCycles hplace)
     hfinal
-  have hvout : ∀ {P name w}, Read out P (.var name w) → w.Frozen Γ₀ :=
+  have hvout : ∀ {P name w}, Read out P (.var name w) → w.FrozenValue Γ₀ :=
     read_payloads_var_frozen hvars (place_envRead hplace) (subtype_varPayloads hs)
   have hvbase := write_var_frozen_no_var hvars hfinal (by simp)
     (empty_payloads_var_frozen (by simp [varPayloads]))

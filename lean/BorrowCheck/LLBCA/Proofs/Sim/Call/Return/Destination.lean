@@ -15,7 +15,7 @@ theorem store_held_result
     {π_dest : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hvH : v.toBC.lifetimes ∩ Γ.hidden = ∅)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hto : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
@@ -27,7 +27,7 @@ theorem store_held_result
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBC = Ω_r' ∧ (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   have hD := hinv.core.wellFormedAndLive.declsWf
   have hclosed : Env.ClosedCycles (Env.consAnonList [v] Ω) := hinv.closedCycles
   have hwf := hinv.core.wellFormedAndLive
@@ -49,7 +49,10 @@ theorem store_held_result
         rw [hvalue] at hroot
         exact hroot.mutRead hread
       have hforget : Forgettable D Δ Γ ∅ false old :=
-        Forgettable.of_toBC hD hw_old hal_old hto_old hdrop
+        Forgettable.of_toBC hD hw_old hal_old
+          (hinv.core.hiddenWf.listsFree (π := ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩)
+            (EnvRead.base ((consAnon_lookup_succ v Ω i_l).trans hlook) hread.toRead))
+          hto_old hdrop
       have hc : Compat D v old := by
         simpa only [Compat, hto, hto_old] using hcompat
       have hp : Place Γ Ω p .mut old ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=

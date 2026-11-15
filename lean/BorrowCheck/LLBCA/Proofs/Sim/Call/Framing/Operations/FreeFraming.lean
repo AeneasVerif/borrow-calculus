@@ -93,7 +93,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut (.box τ) π_r)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ)) (hwb : τ_b.WellFormed D Δ.toBC)
@@ -102,7 +102,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
   have hinv₀ := hinv
   obtain ⟨⟨hwf, hanon, hview, hkept, hhid⟩, hclosed, hacyc⟩ := hinv
@@ -125,7 +125,9 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
         · exact hr.not_plain hwf_box hal_box trivial)
   have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
   have hforget_v : Forgettable D Δ Γ ∅ false v :=
-    Forgettable.of_toBC hD hwf_v hal_box hto_v hdrop
+    Forgettable.of_toBC hD hwf_v hal_box
+      ((Env.HiddenWf.listsFree (Ω := Ω) hhid (place_envRead hpl)).of_subset
+        Value.hiddenLists_box.ge) hto_v hdrop
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
     envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
@@ -143,7 +145,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     (mutable_place_current hwf.toWellFormed hclosed hpl) hwl
   have hnvar := place_no_var hwf.toWellFormed hinv₀.core.hiddenWf.1.1 hclosed hpl (by simp) (by simp)
   have hv : ∀ b ∈ (Ω₁.pushAnon v).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀ :=
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀ :=
     consAnon_var_frozen
       (read_payloads_var_frozen hvars (place_envRead hpl) (by simp [varPayloads]))
       (write_var_frozen_no_var hvars hwl hnvar
@@ -206,7 +208,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hcompat : BC.Compat D τ_b (.box τ))
@@ -215,7 +217,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBCWithSymbols ν = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   obtain ⟨ρ, hρ, hacc₀, hwr₀, hback⟩ :=
     free_access_write_of_namespace hinj hacc hwr
   have hwf := hinv.core.wellFormedAndLive

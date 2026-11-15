@@ -217,7 +217,9 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | addIfThenElseTrue hp hp' hc hl hv hw hg => exact scope_write hw
   | addIfThenElseFalse hp hp' hc hl hv hw hg => exact scope_write hw
   | enlargeCyclicSets he hg => exact scope_enlargeCyclicSets he
-  | detachDeadBorrow hb hl hh hv hf hn hw₁ hw₂ hg =>
+  | endDeadBorrow hb hl hd hα hw₁ hs ho hv hw₂ hc hg =>
+      exact (scope_write hw₂).trans (scope_write hw₁)
+  | endDeadResLoan hl hb hd hw₁ hs ho hv hs' ho' hv' he hw₂ hc hg =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | fakeVirtualMutLoan hr he hp hs hw hg => exact scope_write hw
 

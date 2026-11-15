@@ -304,8 +304,8 @@ freezing the caller context: its payloads are the original literal values. -/
 theorem subtype_preserves_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Ξ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hs : Subtype D Δ Ξ Α Λ v v')
-    (hf : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ) :
-    ∀ {P name w}, Read v' P (.var name w) → w.Frozen Γ := by
+    (hf : ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ) :
+    ∀ {P name w}, Read v' P (.var name w) → w.FrozenValue Γ := by
   intro P name w hr
   have hm := read_var_mem_payloads hr
   rw [subtype_varPayloads hs] at hm
@@ -317,8 +317,8 @@ every frame, independently of its choices for nonvariable bottom metadata. -/
 theorem envSubtype_preserves_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Ξ : LftCtx} {Ω Ω' : Env}
     (hs : EnvSubtype D Δ Ξ Ω Ω')
-    (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
-    ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
+    (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ) :
+    ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.FrozenValue Γ := by
   have hp := hs.forall₂
   generalize Ω.bindings = bs at hp hf
   generalize Ω'.bindings = bs' at hp ⊢

@@ -444,6 +444,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       Finset.Subset.rfl hroot.loanSet_subset
       ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hvalueWf) rfl
       hvalueValid
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
       (by
         intro t ht
         rcases List.mem_cons.mp ht with rfl | ht
@@ -513,6 +514,7 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
       Finset.Subset.rfl hroot.loanSet_subset
       ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hwf.1) rfl
       hvalid.2.2.1
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
       (by
         intro t ht
         rcases List.mem_cons.mp ht with rfl | ht
@@ -616,6 +618,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
     Finset.Subset.rfl hroot.loanSet_subset
     ((Value.WellFormed.seal_iff hinv.wellFormed.declsWf).mpr hwCurrent) hnh rfl
     (hinv.allValid.read hborrow).2.2.2.2
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ
@@ -659,6 +662,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
     (Γ := (Γ.killSet Alpha).seal) hD (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset ((Value.WellFormed.seal_iff hD).mpr hw.1) hnh rfl
     hl.2.2.1
+      (hinv.hiddenListsWf.listsFree_killSet Alpha hroot) (hinv.hiddenListsWf.constraints_killSet Alpha)
     (by
       intro τ hτ
       rcases List.mem_cons.mp hτ with rfl | hτ

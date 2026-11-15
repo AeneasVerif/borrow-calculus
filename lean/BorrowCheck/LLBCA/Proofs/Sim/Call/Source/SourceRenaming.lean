@@ -6,15 +6,15 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFram
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- The base frozen-or-hidden lifetimes are frozen or hidden in the callee context. -/
-theorem lift_hiddenFrozen {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) :
-    Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ).hiddenFrozen.frozen := by
+/-- The base frozen lifetimes are frozen in the callee context. -/
+theorem lift_frozen {Γ₀ Γ : LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime}
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen) (hdisj : Γ.hidden ∩ Γ.frozen = ∅) :
+    Γ₀.frozen ⊆ (Γ.lift Ξ σ).frozen := by
   intro α ha
-  apply LftCtx.lift_caller_hiddenFrozen
-  rcases Finset.mem_union.mp ha with ha | ha
-  · exact hΓ₀ ha
-  · exact hΓ₀h ha
+  have hf := hΓ₀ ha
+  have hnh : α ∉ Γ.hidden := fun hh =>
+    (Finset.eq_empty_iff_forall_notMem.mp hdisj) α (Finset.mem_inter.mpr ⟨hh, hf⟩)
+  exact LftCtx.lift_caller_frozen Ξ σ (Γ.frozenLive hf) hnh
 
 /-- Renaming the callee context by a lift of a source renaming which fixes the caller. -/
 theorem lift_substLifetimes {Γ : LftCtx} {Ξ : BC.LftCtx} {σ ρ ρ' : Lifetime → Lifetime}
@@ -72,10 +72,10 @@ theorem callee_rename_realization
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen) (hΓh : Γ.hidden ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
     ReorgFrameResult D Δ Γ₀ (Γ.lift Ξ σ.applyLft) Ω
@@ -89,8 +89,8 @@ theorem callee_rename_realization
     · exact hcaller α (Γ.freeze.frozenLive ha)
     · obtain ⟨β, hb, rfl⟩ := Finset.mem_image.mp ha
       rw [hcomm β, hfixed β hb]
-  have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
-    lift_hiddenFrozen hΓ₀ hΓ₀h
+  have hf₀ : Γ₀.frozen ⊆ (Γ.lift Ξ σ.applyLft).frozen :=
+    lift_frozen hΓ₀ (hinv.hiddenCtxWf.of_lift hΓh).2.1
   have hresult := reorganization_rename_frameTransport hinv hvars hf₀ hinj' hfixLift
     (fun α ha => hcaller α (hΓh ha)) hsaved hretained
   have hcontext := lift_substLifetimes (Ξ := Ξ) hcomm hcaller hΓh
@@ -110,10 +110,10 @@ theorem callee_collapse_realization
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) (hΓ₀h : Γ₀.hidden ⊆ Γ.live) (hΓh : Γ.hidden ⊆ Γ.live)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ.frozen) (hΓh : Γ.hidden ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.lift Ξ σ.applyLft) [] Ω)
     (himage : Ω.toBC = substEnv σ Ω_s)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
@@ -146,8 +146,8 @@ theorem callee_collapse_realization
       exact hnot ((off_signature_subst_unique hσlft hfresh ha he) ▸ hg)
   have hm := LftCtx.lift_morphism (liftContext_source_morphism hσlft hfresh
     (fun γ hg => Ξ.frozenLive (hsig γ hg)))
-  have hf₀ : Γ₀.hiddenFrozen.frozen ⊆ (Γ.lift Ξ σ.applyLft).hiddenFrozen.frozen :=
-    lift_hiddenFrozen hΓ₀ hΓ₀h
+  have hf₀ : Γ₀.frozen ⊆ (Γ.lift Ξ σ.applyLft).frozen :=
+    lift_frozen hΓ₀ (hinv.hiddenCtxWf.of_lift hΓh).2.1
   have hmap' : ρ' (σ.applyLft α) = σ.applyLft β := by simp only [ρ', if_pos rfl]
   have hfix' : ∀ γ ≠ σ.applyLft α, ρ' γ = γ :=
     fun γ hg => if_neg hg

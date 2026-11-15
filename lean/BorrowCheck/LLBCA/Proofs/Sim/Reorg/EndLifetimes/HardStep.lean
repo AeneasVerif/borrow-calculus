@@ -284,7 +284,7 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : LftCtx}
       subst hP
       simp only [Value.WellFormed] at hwf
       obtain ⟨_, _, _, _, hfrozen, _, _⟩ := hwf
-      exact Or.inr (Or.inr ⟨List.mem_cons_self, hfrozen.read hinner⟩)
+      exact Or.inr (Or.inr ⟨List.mem_cons_self, hfrozen.frozen.read hinner⟩)
   | derefBox hv hP _ ih =>
       intro Α π hbase hwf
       subst hv
@@ -718,15 +718,17 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' inside
         (latestFuture τ_f τs) →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside v_r := by
+    have hfree_r := hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+      (hread.append (.virtualMutLoan rfl rfl (.base rfl rfl))) (hsequence.listsKept rfl)
     intro Α' inside hside hbc
     rcases hside with hins | hfroz | hretarget
     · subst hins
-      exact (transportForgettableBackward hD hwf_r hvalid_r hto_r
+      exact (transportForgettableBackward_of_listsFree hD hwf_r hvalid_r hfree_r hto_r
         hbc.change_alpha_inside).change_alpha_inside
     · simp only [Value.Frozen] at hfroz
       exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfroz.1)).elim
-    · exact transportForgettableBackward hD
-        (hwf_r.change_alpha hretarget) hvalid_r hto_r hbc
+    · exact transportForgettableBackward_of_listsFree hD
+        (hwf_r.change_alpha hretarget) hvalid_r hfree_r hto_r hbc
   /- The transport reports the hard-obligation *bound*; the virtual mutable
      loan's own retained value is hard-free by `hhard`, so the transported value
      is too. -/
@@ -742,10 +744,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         D Δ (Γ.killSet Alpha) := by
     intro hold
     have hv : v_r.Endable D Δ (Γ.killSet Alpha) :=
-      Value.Endable.of_toBC hto_r
+      Value.Endable.of_toBC hinv.wellFormed.declsWf hto_r
         (fun γ hmem => by
           change γ ∈ (Γ.killSet Alpha).frozen at hmem
-          exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group Finset.inter_subset_left hinv.hiddenKillLive (by
+          exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group (by
         simpa only [Value.Endable] using hold)
     simpa only [Value.Endable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
@@ -1157,10 +1159,10 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       v_r.Endable D Δ (Γ.killSet Alpha) := by
     intro hold
     simp only [Value.Endable] at hold
-    exact Value.Endable.of_toBC hto_r
+    exact Value.Endable.of_toBC hinv.wellFormed.declsWf hto_r
       (fun γ hmem => by
         change γ ∈ (Γ.killSet Alpha).frozen at hmem
-        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group Finset.inter_subset_left hinv.hiddenKillLive hold
+        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
   /- The hard-obligation bound the backward transport reports: the value given
      back to the loan carries no more hard obligations than the value the borrow
      retained. This is what makes `Env.hardCountIn` decrease. -/
@@ -1247,9 +1249,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).Endable D Δ (Γ.killSet Alpha) := by
       intro h
       simpa only [Value.Endable] using h
-    have hcmlFrozen :
-        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Frozen (Γ.killSet Alpha) →
-        (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).Frozen (Γ.killSet Alpha) := by
+    have hcmlFrozen : Value.FrozenStep (Γ.killSet Alpha)
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs)
+        (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
       intro hfrozen
       simp only [Value.Frozen] at hfrozen
       exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim
@@ -1269,6 +1271,13 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       rcases hsplit with ⟨_, rfl⟩ | ⟨_, rfl⟩
       · exact hloanValid.2.1
       · trivial
+    have hvFree : v.ListsFree (Γ.killSet Alpha).toLftCtx :=
+      hinv.hiddenListsWf.listsFree_killSet Alpha
+        (hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+    have hcmlFree : (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs).ListsFree
+        (Γ.killSet Alpha).toLftCtx :=
+      Value.ListsFree.of_hiddenLists_empty
+        (Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, _, rfl⟩)))))
     have hpres :=
       Value.endWrite_preserves_transport (hidden := true) (Alpha := Alpha)
         hD hvWf (by simp) hreadInner hwriteInner
@@ -1277,6 +1286,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         subst hmt
         exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub
         hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
+        hvFree hcmlFree
     have hv'Wf : v'_c.WellFormed D Δ (Γ.killSet Alpha) ∅ true :=
       hpres.wellFormed
     have hv'Valid : v'_c.AllValidLifetimes Γ :=
@@ -1354,11 +1364,11 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         subst hmt
         exact hcmlWf) hcmlForget hcmlEnd hcmlFrozen hcmlSub
           hborrowValid.2.2.2.2 ⟨hα'Live, fun _ h => by simp at h, hloanValid.2.2.1, hloanValid.2.2.2⟩
+          hvFree hcmlFree
       exact (hpresEnd.endable rfl).toBC hv'Wf
-    have hcmbFrozen :
-        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).Frozen (Γ.killSet Alpha) →
-        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).Frozen
-          (Γ.killSet Alpha) := by
+    have hcmbFrozen : Value.FrozenStep (Γ.killSet Alpha)
+        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v)
+        (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
       intro hfrozen
       simp only [Value.Frozen] at hfrozen
       exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim
@@ -1375,14 +1385,24 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       ⟨trivial, fun _ h => by simp at h, hborrowValid.2.2.1, hborrowValid.2.2.2.1,
         Value.sharedCore_allLive hborrowValid.2.2.2.2,
         toBC_allLive (hv'Wf.weak hD) hv'Valid rfl, hv'Valid⟩
+    have hcmbFree : (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC
+        v'_c).ListsFree (Γ.killSet Alpha).toLftCtx := by
+      refine (hinv.hiddenListsWf.listsFree_killSet Alpha hborrow).of_subset ?_
+      rw [Value.hiddenLists_cyclicMutBorrow, Value.hiddenLists_mutBorrow]
+      intro η hη
+      rcases Finset.mem_union.mp (Write.hiddenLists_subset hwriteInner hη) with h | h
+      · exact h
+      · rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inl
+          ⟨_, _, _, _, _, _, rfl⟩))))] at h
+        exact absurd h (Finset.notMem_empty η)
     have hcmbForget : ∀ {Α : BC.LftSet} {inside : Bool},
         Forgettable D Δ (Γ.killSet Alpha) Α inside
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
         Forgettable D Δ (Γ.killSet Alpha) Α inside
           (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
       intro Α inside hf
-      exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
-        rfl
+      exact transportForgettableBackward_of_listsFree hD hcmbWf.of_empty_alpha hcmbValid
+        hcmbFree rfl
         (BC.Subtype.forgettable_leftRecCS hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
     have hlocal :=
       hwrite_b.endWrite_preserves hD
@@ -1390,6 +1410,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.anonDroppable hborrow
         hcmbWf (fun hold => hcmbEnd hold) (fun h => absurd h.1 hα₀.not_live)
         (fun h _ => absurd h hα₀.not_live) hcmbFrozen hcmbSub hinv.allValid hcmbValid
+        (fun _ hp => (hinv.hiddenListsWf.listsFree_of_mem hp).killSet Alpha) hcmbFree
     /- Lifetime validity. -/
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.allValid hborrow hcmbValid

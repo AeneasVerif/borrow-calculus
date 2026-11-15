@@ -372,7 +372,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
     · intro hAnon
       exact hr.forgettable_lower hΩ.declsWf
-        (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw hsv
+        (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw hsv hb.listsFree
           (hinv.core.anonDroppable hmem hAnon)
     · intro _ hview hfr hkept
       refine ⟨?_, Value.cyclicSnapshot_initsFrozen hfr _, Value.cyclicSnapshot_initsKept hkept _⟩
@@ -418,7 +418,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   exact hinv.cyclicSnapshot_step_of_bounds
-    (hΩ.snapshot_bounds htable hlook)
+    (hΩ.snapshot_bounds htable hlook hinv.hiddenListsWf_nil)
     (hclosed.snapshot_partners htable hlook) hlook
 
 end BorrowCheck.LLBCA

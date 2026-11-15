@@ -34,15 +34,18 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →
       D.WellFormed →
+      v.ListsFree Γ.toLftCtx →
+      (∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
-  intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
+  intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD hfree hcon
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
-    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
+    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal hfree hcon
+      htargets hseq
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
@@ -53,6 +56,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   | false =>
       have hislands := hsu.strictIslands hD hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
+        (hfree.of_subset_union_hidden hcon hsu.hiddenLists_subset) hcon
       have hcombined : Subtype D Δ Γ Α Λ v w.strictView :=
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
@@ -69,7 +73,8 @@ theorem BC.Subtype.retargetValueSeal {Δ : TyVarCtx}
     (hwt : Value.WellFormed D Δ Γ Α v allowDead)
     (hmutb : v.MutBorrowLinked D Δ Γ Ω) (hshared : v.SharedBorrowLinked D Δ Γ Ω)
     (hvalid : v.loanSet ⊆ Λ) (hal' : BC.Value.AllValidLifetimes Γ τ')
-    (hD : D.WellFormed) :
+    (hD : D.WellFormed) (hfree : v.ListsFree Γ.toLftCtx)
+    (hcon : ∀ α β, (⟨α, β⟩ : BC.LftConstraint) ∈ Γ.constraints → α ∉ Γ.hidden ∧ β ∉ Γ.hidden) :
     ∃ target : Value,
       Subtype D Δ Γ.seal Α Λ v target ∧
       target.toBC = τ' ∧
@@ -85,8 +90,8 @@ theorem BC.Subtype.retargetValueSeal {Δ : TyVarCtx}
     exact hσ ▸ hal'
   have hwtS : Value.WellFormed D Δ Γ.seal Α v allowDead := (Value.WellFormed.seal_iff hD).mpr hwt
   obtain ⟨w, hsteps, he, hw, hl, -⟩ :=
-    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwtS hto hal htargets
-      hseq
+    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwtS hto hal
+      (Γ := Γ.seal) hfree hcon htargets hseq
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
@@ -98,6 +103,8 @@ theorem BC.Subtype.retargetValueSeal {Δ : TyVarCtx}
   | false =>
       have hislands := hsu.strictIslands hD hwtS.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
+        (Value.ListsFree.of_subset_union_hidden (Γ := Γ.seal) hfree hcon hsu.hiddenLists_subset)
+        hcon
       have hcombined : Subtype D Δ Γ.seal Α Λ v w.strictView :=
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       have hstrictΓ := (Value.WellFormed.seal_iff hD).mp hstrict

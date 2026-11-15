@@ -149,17 +149,18 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hread : EnvRead Ω ⟨i, []⟩ old := .base hlook (.base rfl rfl)
   have hwt := hwf.bindingsWf (.named x, old) (List.mem_of_getElem? hget)
+  have hhid : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
   obtain ⟨out, hsSeal, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
     BorrowCheck.LLBCA.BC.Subtype.retargetValueSeal hsub htoEq
       (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
       (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
+      (hhid.listsFree hread) hhid.1.2.2
   have hs := hsSeal.unseal
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
-  have hhid : Env.HiddenWf Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf
   have hlists : (Ω.update i out).hiddenLists ⊆ Ω.hiddenLists := by
     obtain ⟨hlw, -⟩ := hhid.listsWf.2.read hread
     intro η hη
@@ -228,7 +229,9 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hr : EnvRead Ω ⟨i, []⟩ out := .base hlook (.base rfl rfl)
   have hmoveable := toBC_moveable hw hw.tyVarsWf.move hclosed
     (place_outsideCycleContent hclosed hpl) hr
-    (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr) hto hmv
+    (place_wellFormed hw.bindingsWf hclosed hpl hw.declsWf) (hw.allLive_of_envRead hr)
+    ((show Env.HiddenWf Γ Ω by simpa only [Env.consAnonList_nil] using hinv.core.hiddenWf).listsFree
+      hr) hto hmv
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl

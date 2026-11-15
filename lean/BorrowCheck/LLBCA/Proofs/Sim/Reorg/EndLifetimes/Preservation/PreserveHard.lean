@@ -42,9 +42,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       (∀ e c, old.childAt e = some c → ¬ Value.UnkeptChild old e c →
         c.HardCovered D Δ (Γ.killSet Alpha)) →
       new.HardCovered D Δ (Γ.killSet Alpha))
-    (hnewFrozen :
-      old.Frozen (Γ.killSet Alpha) →
-      new.Frozen (Γ.killSet Alpha))
+    (hnewFrozen : Value.FrozenStep (Γ.killSet Alpha) old new)
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hview' : Env.OuterFramesViewFrozen Γ Ω')
     (hkept' : Env.OuterFramesInitsKept Γ Ω')
@@ -63,13 +61,16 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     subst hmt
     exact fun hwf => (htransform hwf).targetWf
   have hnewVal : new.AllValidLifetimes Γ := hvalid'.read hwrite.read_written
+  have hnewFree := hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha hread hkept
+  have hfree : ∀ p ∈ Ω.bindings, p.2.ListsFree (Γ.killSet Alpha).toLftCtx :=
+    fun _ hp => (hinv.hiddenListsWf.listsFree_of_mem hp).killSet Alpha
   have hlocalPres :=
     hwrite.endWrite_preserves_transport_side hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
       hread hnewWf hnewForget hnewEndable hnewNoHard hnewCovered hnewFrozen hback
-      hinv.allValid hnewVal
+      hinv.allValid hnewVal hfree hnewFree
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -95,7 +96,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
             subst root
             exact hreadValue)
       hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
-      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
+      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal
+      (hfree _ (List.mem_of_getElem? hget)) hnewFree).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread

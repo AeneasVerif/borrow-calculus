@@ -11,8 +11,8 @@ namespace BorrowCheck.LLBCA.Call
 It does not assert these properties of arbitrary preparation or refinement. -/
 structure PreparationSupport (Ω Ω' : Env) : Prop where
   payloads : ∀ Γ₀,
-    (∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) →
-    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀
+    (∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.FrozenValue Γ₀) →
+    ∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.FrozenValue Γ₀
   inits : List.Forall₂ (fun p q : Binder × Value => InitsTransport p.2 q.2)
     Ω.bindings Ω'.bindings
 
@@ -40,8 +40,8 @@ theorem PreparationSupport.trans {Ω Ω₁ Ω₂ : Env}
 theorem PreparationSupport.update {Ω : Env} {i : Nat} {v w : Value}
     (hl : Ω.lookup i = some v)
     (hinits : InitsTransport v w)
-    (hvar : ∀ Γ₀, (∀ {Q name c}, Read v Q (.var name c) → c.Frozen Γ₀) →
-      ∀ {Q name c}, Read w Q (.var name c) → c.Frozen Γ₀) :
+    (hvar : ∀ Γ₀, (∀ {Q name c}, Read v Q (.var name c) → c.FrozenValue Γ₀) →
+      ∀ {Q name c}, Read w Q (.var name c) → c.FrozenValue Γ₀) :
     PreparationSupport Ω (Ω.update i w) := by
   constructor
   · intro Γ₀ hvars p hp Q name c hr

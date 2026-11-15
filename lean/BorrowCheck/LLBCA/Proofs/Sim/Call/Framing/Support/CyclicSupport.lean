@@ -132,9 +132,9 @@ theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
     {bases : SnapTable} {hidden : Bool} {v : Value} {Α : BC.LftSet}
     (hD : D.WellFormed) (hb : v.SnapshotBounds D Δ Γ Α bases)
     (hrel : CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden Α))
-    (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.Frozen Γ₀) :
+    (hvars : ∀ {Q name w}, Read v Q (.var name w) → w.FrozenValue Γ₀) :
     ∀ {Q name w}, Read (v.cyclicSnapshot bases hidden Α) Q (.var name w) →
-      w.Frozen Γ₀ := by
+      w.FrozenValue Γ₀ := by
   intro Q name w hr
   obtain ⟨old, hold, hshape⟩ := hrel.read_back hr
   obtain ⟨payload, rfl, hpayload⟩ := hshape.invert_back
@@ -145,7 +145,9 @@ theorem snapshot_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
   simp only [Value.var.injEq, true_and] at heq
   rw [← heq]
   have hpb := (hb.subread hold).subread (Read.var rfl rfl (.base rfl rfl))
-  exact payload.cyclicSnapshot_frozen bases _ _ (hpb.viewsFrozen hD) (hvars hold)
+  exact Value.FrozenValue.of_frozenIn
+    (by rw [Value.cyclicSnapshot_hiddenLists]; exact (hvars hold).2.2.1)
+    (payload.cyclicSnapshot_frozen bases _ _ (hpb.viewsFrozen hD) (hvars hold).2.2.2)
 
 theorem snapshot_bindings_map (bases : SnapTable) (Ω : Env) :
     (Ω.cyclicSnapshot bases).bindings =
@@ -162,21 +164,21 @@ theorem snapshot_binding_provenance
     {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) :
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.FrozenValue Γ₀) :
     List.Forall₂ (fun p q : Binder × Value => InitsTransport p.2 q.2)
       Ω.bindings (Ω.cyclicSnapshot bases).bindings ∧
       (∀ b ∈ (Ω.cyclicSnapshot bases).bindings, ∀ {Q name w},
-        Read b.2 Q (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 Q (.var name w) → w.FrozenValue Γ₀) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
       InitsTransport p.2 (p.2.cyclicSnapshot bases false ∅) ∧
       (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false ∅) Q (.var name w) →
-        w.Frozen Γ₀) := by
+        w.FrozenValue Γ₀) := by
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
     have hl : Ω.lookup i = some p.2 := by simp [Env.lookup, hi]
     have hv := hwf.bindingsWf p hp
-    have hb := hwf.snapshot_bounds htable hl
+    have hb := hwf.snapshot_bounds htable hl hinv.hiddenListsWf_nil
     have hrel := p.2.cyclicSnapshot_repr false hwf.declsWf hv hb
     constructor
     · exact ⟨fun F X => ⟨fun h => Value.cyclicSnapshot_initsFrozen h _,
@@ -204,7 +206,7 @@ theorem cyclic_snapshot_support
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
-      Read b.2 Q (.var name w) → w.Frozen Γ := by
+      Read b.2 Q (.var name w) → w.FrozenValue Γ := by
     intro b hb Q name w hr
     exact var_payload_frozen_of_wf (hwf.bindingsWf b hb) hr hwf.declsWf
   exact (snapshot_binding_provenance hinv htable hvars).1
@@ -220,7 +222,7 @@ theorem cyclic_snapshot_root_support
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
   have hv := hwf.bindingsWf (b, v) hb
-  have hbound := hwf.snapshot_bounds htable hl
+  have hbound := hwf.snapshot_bounds htable hl hinv.hiddenListsWf_nil
   have hrel := v.cyclicSnapshot_repr false hwf.declsWf hv hbound
   refine PreparationSupport.update hl ?_ ?_
   · exact ⟨fun F X => ⟨fun h => Value.cyclicSnapshot_initsFrozen h _,

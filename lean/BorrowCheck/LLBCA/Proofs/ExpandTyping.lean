@@ -113,6 +113,16 @@ theorem Value.hiddenLists_expandFn (s : SymbolId) (b : Bool) (v : Value) :
     simp only [Value.expandFn] at hr'
     exact ⟨_, _, _, _, _, _, _, _, _, hr', hη⟩
 
+/-- Simplification under guard agreement keeps `valuefrozen`. -/
+theorem Value.FrozenValue.expandFn {Γ : LftCtx} (s : SymbolId) (b : Bool) (v : Value)
+    (hg : v.GuardsAgree s b) :
+    v.FrozenValue Γ → (v.expandFn s b).FrozenValue Γ := by
+  intro h
+  refine ⟨?_, h.2.1.expandFn s b, (Value.hiddenLists_expandFn s b v).trans h.2.2.1,
+    Value.FrozenIn.expandFn s b v h.2.2.2⟩
+  rw [Value.toBC_expand s b v hg]
+  exact BCValueAllFrozenDeep.expandFn s b _ h.1
+
 /-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan transported along the
     simplification `expandFn s c` of the content and of the promise. -/
 theorem KillStep.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (s : SymbolId) (c : Bool)
@@ -270,9 +280,11 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | resLoan he hnl hV hHl hloc hgv hpre hsub hin hbc =>
           subst he
           rename_i w res vis ℓ α₀ β₀ α β p κ_c τ_c f ts H V
-          have hnl' : Value.NotInHiddenLists α (w.expandFn s c) := by
+          have hnl' : ∀ {H' V' : Finset Lifetime}, H' \ V' = H \ V → H' \ V' ≠ ∅ →
+              Value.NotInHiddenLists α (w.expandFn s c) := by
+            intro H' V' hHV hne
             rw [Value.NotInHiddenLists, Value.hiddenLists_expandFn s c w]
-            exact hnl
+            exact hnl (hHV ▸ hne)
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
@@ -288,7 +300,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           simp only [Value.expandFn]
           have hin' := ih (by simp at hsz; omega) hin hw.1 hv.2.2.2.2.1 hgw
           rw [← hHV] at hin'
-          exact Forgettable.resLoan_of_killStep hnl' hk hin' hbc'
+          exact Forgettable.resLoan_of_killStep (hnl' hHV) hk hin' hbc'
       | activatedResLoan he hbc hin =>
           subst he
           simp only [Value.WeakWellFormed] at hw
@@ -350,9 +362,11 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutBorrow he hnl hV hHl hloc hgv hpre hsub hin =>
           subst he
           rename_i w ℓ β₀ β p₀ p κ_c τ_c H V
-          have hnl' : Value.NotInHiddenLists β (w.expandFn s c) := by
+          have hnl' : ∀ {H' V' : Finset Lifetime}, H' \ V' = H \ V → H' \ V' ≠ ∅ →
+              Value.NotInHiddenLists β (w.expandFn s c) := by
+            intro H' V' hHV hne
             rw [Value.NotInHiddenLists, Value.hiddenLists_expandFn s c w]
-            exact hnl
+            exact hnl (hHV ▸ hne)
           simp only [Value.WeakWellFormed] at hw
           have hgw : w.GuardsAgree s c := hg.child (e := .deref) rfl
           simp only [Value.AllValidLifetimes] at hv
@@ -360,7 +374,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           have hin' := ih (by simp at hsz; omega) hin hw.2.1 hv.2.2.2.2 hgw
           rw [← hHV] at hin'
           simp only [Value.expandFn]
-          exact Forgettable.mutBorrow_of_killStep hnl' hk hin'
+          exact Forgettable.mutBorrow_of_killStep (hnl' hHV) hk hin'
       | adt he hd hshape hlenτ hn hlenvs hfold hin =>
           subst he
           rename_i T T_d n cons αs ts vs ηs τ_h_0?
@@ -613,7 +627,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.expandFn, Value.WellFormed]
           simp only [Value.AllValidLifetimes] at hv
           refine ⟨τ, hty, ih (by simp at hsz; omega) hww hv hgw, ?_,
-            Value.Frozen.expandFn s c w hfz, hτw, ?_, hcopy⟩
+            Value.FrozenValue.expandFn s c w (hg := hgw) hfz, hτw, ?_, hcopy⟩
           · simpa only [hfix] using HasType.expandFn hD s c hweak hgw hht
           · intro hforg
             exact (hforget hforg).expandFn hD s c hweak hv hgw

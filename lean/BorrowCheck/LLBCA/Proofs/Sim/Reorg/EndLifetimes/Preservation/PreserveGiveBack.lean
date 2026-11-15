@@ -124,7 +124,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
-    (hvalid₂ : Env.AllValidLifetimes Γ Ω₂) :
+    (hvalid₂ : Env.AllValidLifetimes Γ Ω₂) (hkept : Value.ListsKept current restored) :
     (∀ p ∈ Ω₁.bindings,
       p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ ∧
@@ -134,6 +134,8 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
       (if vis then Value.fakeMutLoan α'_l restored else restored).toBC
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
+  have hfreeR := hinv.hiddenListsWf.listsFree_killSet_of_kept Alpha
+    (hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hkept
   have hborrowWf :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow hinv.wellFormed.declsWf
   have hcurrentCompat :
@@ -179,6 +181,12 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
   have hdeadVal : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).AllValidLifetimes Γ :=
     ⟨trivial, hbval.2.2.1, hbval.2.2.2.1, htoCore ▸ Value.sharedCore_allLive hcurVal,
       htoCurrent ▸ toBC_allLive (hborrowWf.2.2.2.1.weak hinv.wellFormed.declsWf) hcurVal rfl⟩
+  have hfree : ∀ p ∈ Ω.bindings, p.2.ListsFree (Γ.killSet Alpha).toLftCtx :=
+    fun _ hp => (hinv.hiddenListsWf.listsFree_of_mem hp).killSet Alpha
+  have hdeadFree : (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).ListsFree
+      (Γ.killSet Alpha).toLftCtx :=
+    Value.ListsFree.of_hiddenLists_empty
+      (Value.hiddenLists_leaf (Or.inr (Or.inl ⟨_, _, _, _, _, rfl⟩)))
   have hlocal₁ :=
     hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
@@ -192,7 +200,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim)
-      hborrowBack hinv.allValid hdeadVal
+      hborrowBack hinv.allValid hdeadVal hfree hdeadFree
   have hloan₁ : EnvRead Ω₁ π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
     (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -242,16 +250,15 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         simp only [Value.toBC]
         rw [htoRestored]
         exact .refl rfl
-  have hloanFrozen :
-      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Frozen (Γ.killSet Alpha) →
-      (if vis then Value.fakeMutLoan α'_l restored else restored).Frozen
-        (Γ.killSet Alpha) := by
+  have hloanFrozen : Value.FrozenStep (Γ.killSet Alpha)
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs)
+        (if vis then Value.fakeMutLoan α'_l restored else restored) := by
     intro hfrozen
     simp only [Value.Frozen] at hfrozen
     exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim
-  have hborrowFrozen :
-      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Frozen (Γ.killSet Alpha) →
-      (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Frozen (Γ.killSet Alpha) := by
+  have hborrowFrozen : Value.FrozenStep (Γ.killSet Alpha)
+        (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current)
+        (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) := by
     intro hfrozen
     simp only [Value.Frozen] at hfrozen
     exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim
@@ -289,15 +296,15 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       · subst hins
         have h₀ :
             Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
-          transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf hrestoredVal
-            htoRestored hbcInner.change_alpha_inside
+          transportForgettableBackward_of_listsFree hinv.wellFormed.declsWf hrestoredWf
+            hrestoredVal hfreeR htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha_inside
       · simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live (LftCtx.killSet_hiddenFrozen_live hfrozen.1)).elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hinv.wellFormed.declsWf
+        exact transportForgettableBackward_of_listsFree hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha
-            (fun β hβ => hretarget β hβ)) hrestoredVal
+            (fun β hβ => hretarget β hβ)) hrestoredVal hfreeR
           htoRestored hbcInner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) α'_l :=
       hallow.imp id (fun h => h.leDead hα_l)
@@ -314,7 +321,11 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         subst hmt
         exact hfakeWf) hloanForget hfakeEnd
       (fun h => absurd h.1 hα₀.not_live) (fun h _ => absurd h.1 hα₀.not_live) hloanFrozen
-      hloanBack hvalid₁ hnewVal
+      hloanBack hvalid₁ hnewVal (hwrite_b.bindings_listsFree hfree hdeadFree)
+      (by
+        cases vis with
+        | true => exact hfreeR.of_subset Value.hiddenLists_fakeMutLoan.le
+        | false => exact hfreeR)
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable,
       hlocal₂.anonDroppable⟩,
@@ -347,7 +358,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
-    (hvalid₂ : Env.AllValidLifetimes Γ Ω₂) :
+    (hvalid₂ : Env.AllValidLifetimes Γ Ω₂) (hkept : Value.ListsKept current restored) :
     (∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true) ∧
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ ∧
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
@@ -362,7 +373,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     · exact BC.LftCtx.dead_killSet hβ
   exact hinv.preserve_giveBack_local_dead hborrow hloan hdisj
     (BC.LftCtx.dead_killSet hα₀) hdead htoCurrent htoCore hwrite_b htoRestored
-    hrestoredWf hrestoredEndable hα_l hwrite_l hvalid₂
+    hrestoredWf hrestoredEndable hα_l hwrite_l hvalid₂ hkept
 
 theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -411,7 +422,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
   obtain ⟨hbindings₁, hlocal₂, hdata_b, hdata_l⟩ :=
     hinv.preserve_giveBack_local_dead hborrow hloan hdisj hα₀ hαPending
       htoCurrent htoCore hwrite_b htoRestored hrestoredWf
-      hrestoredEndable hα_l hwrite_l hvalid₂
+      hrestoredEndable hα_l hwrite_l hvalid₂ hkept
   /- The framing rule across the two writes: by `Env.framingWritePos_of_dying` both dying
      places are framing-rule write positions (the borrow's in `Ω`, the loan's in `Ω₁`), and
      the result lists no new hidden lifetime (`doc/Proofs/llbca.typ`, § Environments). -/

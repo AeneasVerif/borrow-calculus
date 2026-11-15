@@ -16,7 +16,7 @@ namespace BorrowCheck.LLBCA.Call
 
 theorem empty_payloads_var_frozen {Γ₀ : LftCtx} {v : Value}
     (he : varPayloads v = []) :
-    ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀ := by
+    ∀ {P name w}, Read v P (.var name w) → w.FrozenValue Γ₀ := by
   intro P name w hr
   have hm := read_var_mem_payloads hr
   simp only [he, List.not_mem_nil] at hm
@@ -24,9 +24,9 @@ theorem empty_payloads_var_frozen {Γ₀ : LftCtx} {v : Value}
 theorem read_payloads_var_frozen {Γ₀ : LftCtx} {Ω : Env} {π : Path}
     {old new : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hr : EnvRead Ω π old) (he : varPayloads new = varPayloads old) :
-    ∀ {P name w}, Read new P (.var name w) → w.Frozen Γ₀ := by
+    ∀ {P name w}, Read new P (.var name w) → w.FrozenValue Γ₀ := by
   intro P name w hnew
   have hm := read_var_mem_payloads hnew
   rw [he] at hm
@@ -37,11 +37,11 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hhid : Γ.hidden ⊆ Γ.live) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (h : EvalRv D Δ Γ Ω (.mutBorrow p) out Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   cases h with
   | mutBorrow he hp hcompat hav hl hle hf hwrite hv =>
       subst out
@@ -75,11 +75,11 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hhid : Γ.hidden ⊆ Γ.live) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (h : EvalRv D Δ Γ Ω (.resBorrow p) out Ω') :
     Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   cases h with
   | resBorrow he hp hf hα hβ hab hpc hpf halp half hwrite hv =>
       subst out
@@ -107,17 +107,17 @@ they may gain the hidden wrapper. -/
 theorem hiddenWrap_framed {Γ₀ : LftCtx} {Ω Ω' : Env} {π : Path} {v : Value}
     {ℓ : LoanId} {β : Lifetime} {τ : BC.Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan false ℓ (some β) v) Ω') :
     FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon (.shrBorrow ℓ β τ (some β) τ) Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   refine ⟨(hiddenWrap_frameTransport hr hw).outFrames, ?_⟩
   exact consAnon_var_frozen
     (empty_payloads_var_frozen (by simp [varPayloads]))
     (write_var_frozen hvars hr hw
       (read_payloads_var_frozen hvars hr (by simp [varPayloads]))
-      (fun h => ⟨Or.inl rfl, h⟩))
+      (fun _ => ⟨fun h => ⟨Or.inl rfl, h⟩, Value.hiddenLists_shrLoan.subset⟩))
 
 /-- A write that changes neither the BC image nor the initial-lifetime checks of the
 overwritten value transports every binding. -/
@@ -206,25 +206,36 @@ rewritten values have the same payloads and the same frozenness. -/
 theorem enlargeCyclicSets_var_frozen {Γ Γ₀ : LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω')
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) :
+    ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.FrozenValue Γ₀ := by
   refine EnlargeCyclicSets.preserve
     (P := fun Ω => ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) ?_ h hvars
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀) ?_ h hvars
   intro Ω Ω' hd hvars
   cases hd with
   | mutable hb hl _ _ hwb hwl =>
       have h₁ := write_var_frozen hvars hb hwb
-        (read_payloads_var_frozen hvars hb (by simp [varPayloads])) (fun h => h)
+        (read_payloads_var_frozen hvars hb (by simp [varPayloads]))
+        (fun _ => ⟨fun h => h,
+          (Value.hiddenLists_cyclicMutBorrow.trans Value.hiddenLists_cyclicMutBorrow.symm).subset⟩)
       have hl₁ := hwb.enlargeMut_loan_read hb hl
       exact write_var_frozen h₁ hl₁ hwl
-        (read_payloads_var_frozen h₁ hl₁ (by simp [varPayloads])) (fun h => h)
+        (read_payloads_var_frozen h₁ hl₁ (by simp [varPayloads]))
+        (fun _ => ⟨fun h => h, by
+          rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, _, _, _, rfl⟩))))]
+          exact Finset.empty_subset _⟩)
   | reserved hl hb _ _ hwl hwb =>
       have h₁ := write_var_frozen hvars hl hwl
-        (read_payloads_var_frozen hvars hl (by simp [varPayloads])) (fun h => h)
+        (read_payloads_var_frozen hvars hl (by simp [varPayloads]))
+        (fun _ => ⟨fun h => h,
+          (Value.hiddenLists_cyclicResLoan.trans Value.hiddenLists_cyclicResLoan.symm).subset⟩)
       have hb₁ := hwl.enlargeRes_borrow_read hl hb
       exact write_var_frozen h₁ hb₁ hwb
-        (read_payloads_var_frozen h₁ hb₁ (by simp [varPayloads])) (fun h => h)
+        (read_payloads_var_frozen h₁ hb₁ (by simp [varPayloads]))
+        (fun _ => ⟨fun h => h, by
+          rw [Value.hiddenLists_leaf (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+            (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))))))]
+          exact Finset.empty_subset _⟩)
 
 /-- All actual shared-borrow rules retain original opaque provenance. Fresh
 creation writes the accessed payload itself; reuse wraps the reached value in a
@@ -233,11 +244,11 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
     (hw : Env.WellFormed D Δ Γ Ω) (hhid : Γ.hidden ⊆ Γ.live) (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
+      Read b.2 P (.var name w) → w.FrozenValue Γ₀)
     (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Ω') :
     FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ b ∈ (Env.consAnon out Ω').bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+        Read b.2 P (.var name w) → w.FrozenValue Γ₀) := by
   cases h with
   | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
       subst out

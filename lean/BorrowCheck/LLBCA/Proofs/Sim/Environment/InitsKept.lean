@@ -12,6 +12,9 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FramingRule
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LocalCycles
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NoSelfList
+public import BorrowCheck.LLBCA.Proofs.WellFormed
 
 @[expose] public section
 
@@ -2303,17 +2306,34 @@ theorem Env.OuterCycleTargetsUnkept.of_closedCycles {Ω : Env} (h : Env.ClosedCy
   | _ => simp
 /-! ### The residual premise of the call simulation -/
 
-/-- **The residual premise of the call simulation** (`doc/Proofs/llbca.typ`, the prose after
-    Reorg-DetachDeadBorrow: "that no other clause fails is an explicit premise of the call in
-    the simulation"): every named binding of the current frame of the caller satisfies
-    `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`, `Ω` with the held arguments. Proof-only.
+/-- **The residual premise of the call simulation**: every named binding of the current frame
+    of the caller satisfies `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)`, `Ω` with the held
+    arguments. Proof-only: it is the current-frame requirement of `doc/Proofs/llbca.typ`,
+    § Environments (`Env.CurFrameInitsKept`), at the call (`Env.CurFrameInitsKept.callResidual`).
     In `freeze(Γ)` every live lifetime visible in `toBC(Γ)` is frozen, so only a dead or a
-    listed hidden initial lifetime can fail. The detach steps of the insertion policy are not
-    mechanized, so the premise covers every clause, including those the detach steps would
-    establish. -/
+    listed hidden initial lifetime can fail. -/
 def Env.CallResidual (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
   ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.curFrame.bindings →
     v.InitsKept Γ.freeze.toLftCtx (Γ.hidden \ (Env.consAnonList held Ω).hiddenLists)
+
+/-- The named bindings of the current frame are those of the environment below its held
+    prefix. -/
+theorem Env.mem_curFrame_consAnonList_named {held : List Value} {Ω : Env} {x : String}
+    {v : Value} :
+    (.named x, v) ∈ (Env.consAnonList held Ω).curFrame.bindings ↔
+      (.named x, v) ∈ Ω.curFrame.bindings := by
+  induction held with
+  | nil => rfl
+  | cons w ws ih =>
+      simp only [Env.consAnonList, Env.curFrame_consAnon, Env.bindings_consAnon,
+        List.mem_cons, Prod.mk.injEq, reduceCtorEq, false_and, false_or]
+      exact ih
+
+/-- The current-frame requirement of § Environments (`Env.CurFrameInitsKept`), on the
+    environment with the held arguments, is the residual premise of the call simulation. -/
+theorem Env.CurFrameInitsKept.callResidual {Γ : LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.CurFrameInitsKept Γ (Env.consAnonList held Ω)) : Env.CallResidual Γ held Ω :=
+  fun x v hm => h x v (Env.mem_curFrame_consAnonList_named.mpr hm)
 
 /-- With the third conjunct of the framing rule on the outer frames, the residual premise gives
     `inits_kept` in `freeze(Γ)` for every named binding of the caller: the `hkept` premise of
@@ -2631,6 +2651,228 @@ theorem Value.KeptHeadsIn.mono {S T : Set Lifetime} {v : Value} (h : v.KeptHeads
     (hST : S ⊆ T) : v.KeptHeadsIn T :=
   fun P w hk x hx => hST (h P w hk x hx)
 
+
+private theorem Values.FrozenIn.set {Γ : BC.LftCtx} {vs : List Value} {i : Nat} {v : Value}
+    (h : Values.FrozenIn Γ vs) (hi : i < vs.length) (hv : v.FrozenIn Γ) :
+    Values.FrozenIn Γ (vs.set i v) := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact ⟨hv, h.2⟩
+      | succ i => exact ⟨h.1, ih h.2 (by simpa using hi)⟩
+
+private theorem Values.FrozenIn.getElem {Γ : BC.LftCtx} {vs : List Value}
+    (h : Values.FrozenIn Γ vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].FrozenIn Γ := by
+  induction vs generalizing i with
+  | nil => exact absurd hi (by simp)
+  | cons w ws ih =>
+      cases i with
+      | zero => exact h.1
+      | succ n => exact ih h.2 n (by simpa using hi)
+
+/-- A write keeps `frozen_in` when the written node keeps it. -/
+theorem Value.FrozenIn.write_node {F : BC.LftCtx} {source old new target : Value}
+    {P : PathElems} (hread : Read source P old) (hwrite : Write source P new target)
+    (hnew : old.FrozenIn F → new.FrozenIn F) :
+    source.FrozenIn F → target.FrozenIn F := by
+  induction hwrite generalizing old with
+  | ifThenElse hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      intro hsource
+      exact ⟨ih (hread.after_child rfl) hnew hsource.1, hsource.2⟩
+  | resLoan hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      intro hsource
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1,
+        ih (hread.after_child rfl) hnew hsource.2.2.2.2.1, hsource.2.2.2.2.2⟩
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
+  | cyclicResLoan hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      intro hsource
+      exact ⟨hsource.1, hsource.2.1, ih (hread.after_child rfl) hnew hsource.2.2.1,
+        hsource.2.2.2⟩
+  | base hP htarget =>
+      subst htarget
+      have hold := Read.det hread (.base hP rfl)
+      subst old
+      intro hsource
+      exact hnew hsource
+  | var hsourceEq hP htarget hinner ih | derefBox hsourceEq hP htarget hinner ih
+  | bot hsourceEq hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      exact ih (hread.after_child rfl) hnew hsource
+  | derefMutBorrow hsourceEq hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1,
+        ih (hread.after_child rfl) hnew hsource.2.2.2.2⟩
+  | cyclicMutBorrow hsourceEq hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      exact ⟨hsource.1, hsource.2.1, hsource.2.2.1, hsource.2.2.2.1, hsource.2.2.2.2.1,
+        ih (hread.after_child rfl) hnew hsource.2.2.2.2.2⟩
+  | virtualMutLoan hsourceEq hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      exact ⟨hsource.1, hsource.2.1, ih (hread.after_child rfl) hnew hsource.2.2.1,
+        hsource.2.2.2.1, hsource.2.2.2.2⟩
+  | fakeMutLoan hsourceEq hP htarget hinner ih | shrLoan hsourceEq hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      exact ⟨hsource.1, ih (hread.after_child rfl) hnew hsource.2⟩
+  | @fieldTuple _ _ _ _ _ vs index _ _ hsourceEq hlookup hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      have hreadInner := hread.after_child (show Value.childAt _ (.field index) = some _ by
+        simp only [Value.childAt]; exact hlookup)
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.FrozenIn.getElem hsource index hi
+      rw [hget] at hcomponent
+      exact Values.FrozenIn.set hsource hi (ih hreadInner hnew hcomponent)
+  | @fieldAdt _ _ _ _ _ _ _ cons _ _ vs _ _ index _ _ hsourceEq hlookup hP htarget hinner ih =>
+      subst hsourceEq; subst hP; subst htarget
+      intro hsource
+      have hreadInner := hread.after_child (show Value.childAt _ (.field index) = some _ by
+        simp only [Value.childAt]; exact hlookup)
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.FrozenIn.getElem hsource.1 index hi
+      rw [hget] at hcomponent
+      exact ⟨Values.FrozenIn.set hsource.1 hi (ih hreadInner hnew hcomponent), hsource.2⟩
+
+private theorem frozenDeep_set_toBC {F : BC.LftCtx} {vs : List Value} {i : Nat}
+    {old new : Value} (hget : vs[i]? = some old)
+    (hnew : BCValueAllFrozenDeep F old.toBC → BCValueAllFrozenDeep F new.toBC)
+    (h : ∀ τ ∈ vs.map Value.toBC, BCValueAllFrozenDeep F τ) :
+    ∀ τ ∈ (vs.set i new).map Value.toBC, BCValueAllFrozenDeep F τ := by
+  intro τ hτ
+  obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+  rcases List.mem_or_eq_of_mem_set hw with hw | rfl
+  · exact h _ (List.mem_map_of_mem hw)
+  · exact hnew (h _ (List.mem_map_of_mem (List.mem_of_getElem? hget)))
+
+/-- A write keeps the deep frozenness of the BC view when the written node keeps it. -/
+theorem Write.toBC_frozenDeep {F : BC.LftCtx} {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hnew : BCValueAllFrozenDeep F old.toBC → BCValueAllFrozenDeep F new.toBC) :
+    BCValueAllFrozenDeep F source.toBC → BCValueAllFrozenDeep F target.toBC := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hold := hread.det (.base rfl rfl)
+      subst hold
+      exact hnew
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      simpa only [Value.toBC] using h
+  | derefBox hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+      exact ih (hread.after_child rfl) hnew h
+  | derefMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+      exact ⟨h.1, h.2.1, ih (hread.after_child rfl) hnew h.2.2⟩
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+      exact ⟨h.1, ih (hread.after_child rfl) hnew h.2⟩
+  | @ifThenElse source new target v v' s b τ_i_0 τ P Q hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      cases b with
+      | true =>
+          simp only [Value.toBC, ↓reduceIte, BCValueAllFrozenDeep] at h ⊢
+          exact ⟨ih (hread.after_child rfl) hnew h.1, h.2⟩
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BCValueAllFrozenDeep] at h ⊢
+          exact ⟨h.1, ih (hread.after_child rfl) hnew h.2⟩
+  | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at h ⊢
+          exact ih (hread.after_child rfl) hnew h
+      | true =>
+          simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+          exact ⟨h.1, ih (hread.after_child rfl) hnew h.2⟩
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using h
+          | true => simpa only [Value.toBC] using h
+      | true =>
+          simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+          exact ⟨h.1, h.2.1, h.2.2.1, ih (hread.after_child rfl) hnew h.2.2.2.1, h.2.2.2.2⟩
+  | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      intro h
+      cases vis with
+      | false => simpa only [Value.toBC] using h
+      | true => simpa only [Value.toBC] using h
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      intro h
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hnew
+      simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+      exact frozenDeep_set_toBC hget hb h
+  | @fieldAdt source new target inner inner' T n cons αs τs vs ηs _ i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      intro h
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hnew
+      cases cons with
+      | false =>
+          cases αs with
+          | none => simpa only [Value.toBC] using h
+          | some αs => simpa only [Value.toBC] using h
+      | true =>
+          simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+          exact frozenDeep_set_toBC hget hb h
+
+/-- **A write keeps `valuefrozen`** when the written node keeps the deep frozenness of its BC
+    view, `frozen_in` and `inits_frozen`, and has no hidden list that the replaced node lacks. -/
+theorem Value.FrozenValue.write_node {Γ : LftCtx} {root ov nv out : Value} {P : PathElems}
+    (h : root.FrozenValue Γ) (hr : Read root P ov) (hw : Write root P nv out)
+    (hview : BCValueAllFrozenDeep Γ.toLftCtx ov.toBC → BCValueAllFrozenDeep Γ.toLftCtx nv.toBC)
+    (hloc : ov.FrozenIn Γ.toLftCtx → nv.FrozenIn Γ.toLftCtx)
+    (hinits : ∀ {F : BC.LftCtx} {Y : Finset Lifetime}, ov.InitsFrozen F Y → nv.InitsFrozen F Y)
+    (hlists : nv.hiddenLists ⊆ ov.hiddenLists) :
+    out.FrozenValue Γ := by
+  refine ⟨Write.toBC_frozenDeep hw hr hview h.1, Value.InitsFrozen.write_node h.2.1 hr hw hinits,
+    ?_, Value.FrozenIn.write_node hr hw hloc h.2.2.2⟩
+  have hov : ov.hiddenLists ⊆ root.hiddenLists := hr.hiddenLists_subset
+  refine Finset.subset_empty.mp ((hw.hiddenLists_subset).trans ?_)
+  rw [Finset.union_subset_iff]
+  exact ⟨h.2.2.1.subset, (hlists.trans hov).trans h.2.2.1.subset⟩
+
+/-- **A write keeps `valuefrozen`** when the written node keeps `frozen_in` and has no hidden
+    list that the replaced node lacks (the view conjuncts follow from `frozen_in`). -/
+theorem Value.FrozenValue.write_of_frozenIn {Γ : LftCtx} {root ov nv out : Value}
+    {P : PathElems} (h : root.FrozenValue Γ) (hr : Read root P ov) (hw : Write root P nv out)
+    (hloc : ov.FrozenIn Γ.toLftCtx → nv.FrozenIn Γ.toLftCtx)
+    (hlists : nv.hiddenLists ⊆ ov.hiddenLists) :
+    out.FrozenValue Γ := by
+  refine Value.FrozenValue.of_frozenIn ?_ (Value.FrozenIn.write_node hr hw hloc h.2.2.2)
+  have hov : ov.hiddenLists ⊆ root.hiddenLists := hr.hiddenLists_subset
+  refine Finset.subset_empty.mp ((hw.hiddenLists_subset).trans ?_)
+  rw [Finset.union_subset_iff]
+  exact ⟨h.2.2.1.subset, (hlists.trans hov).trans h.2.2.1.subset⟩
 
 end BorrowCheck.LLBCA
 

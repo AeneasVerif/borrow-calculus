@@ -49,7 +49,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   obtain ⟨c, hborrow₁⟩ := hprep.preparation.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
-  have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
+  have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic hi₁.hiddenListsWf_nil
     hwread hl htable₁ himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=

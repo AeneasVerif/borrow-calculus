@@ -116,7 +116,7 @@ theorem MatchPreparation.finish_cyclic_observation
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
   have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
-    (hwf₁.allLive_of_envRead hwread) hwf₁.allLive
+    (hwf₁.allLive_of_envRead hwread) hwf₁.allLive (hi₁.hiddenListsWf_nil.listsFree hwread)
   have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread hwf₁.declsWf)
     (hwf₁.allLive_of_envRead hwread) hl

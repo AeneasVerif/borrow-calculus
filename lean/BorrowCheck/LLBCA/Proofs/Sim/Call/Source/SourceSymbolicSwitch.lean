@@ -7,6 +7,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.SymbolicBranch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTwist
 
 @[expose] public section
 
@@ -119,6 +120,56 @@ theorem FrameTransport.toBC_symbols_not_mem {saved Ω : Env} {s : SymbolId}
           exact fun hm => hps p (List.mem_cons_self ..) (Value.toBC_symbols_subset p.2 hm)
         · exact ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp')) x v hq'
   exact key h.bindings (fun p hp hm => hs (Env.symbols_of_mem hp hm))
+
+/-- Renaming lifetimes keeps the symbols of a BC value. -/
+theorem _root_.BorrowCheck.BC.Value.symbols_substLifetimes (f : Lifetime → Lifetime)
+    (v : BC.Value) : (v.substLifetimes f).symbols = v.symbols := by
+  apply BC.Value.rec
+    (motive_1 := fun v => (v.substLifetimes f).symbols = v.symbols)
+    (motive_2 := fun vs =>
+      (vs.map (BC.Value.substLifetimes f)).foldl (fun acc v => acc ∪ v.symbols) ∅ =
+        vs.foldl (fun acc v => acc ∪ v.symbols) ∅)
+    (t := v)
+  case lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
+      | resBorrow | resLoan | box | adt | bot | symbolic | ifThenElse | fnPtr =>
+      intros
+      simp_all only [BC.Value.substLifetimes, BC.Value.symbols]
+  case cons =>
+      intros
+      simp_all only [BC.Value.substLifetimes, BC.Value.symbols]
+  case nil => rfl
+  case cons =>
+      intros
+      simp_all only [List.map_cons, foldl_union_cons]
+
+/-- A guard absent from the saved frames is absent from the BC image of every named
+    binding of a twisted frame transport of them. -/
+theorem SavedFrame.toBC_symbols_not_mem {B : Finset Lifetime} {Kt : Set Lifetime}
+    {saved Ω : Env} {s : SymbolId}
+    (h : SavedFrame B Kt saved Ω) (hs : s ∉ saved.symbols) :
+    ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.bindings → s ∉ v.toBC.symbols := by
+  obtain ⟨ρ, -, ht⟩ := h
+  have key : ∀ {ps qs : List (Binder × Value)}, List.Forall₂ BindingTransport ps qs →
+      (∀ p ∈ ps, s ∉ p.2.toBC.symbols) →
+      ∀ (x : String) (v : Value), (.named x, v) ∈ qs → s ∉ v.toBC.symbols := by
+    intro ps qs hf
+    induction hf with
+    | nil => intro _ x v hq; cases hq
+    | @cons p q ps qs hpq _ ih =>
+        intro hps x v hq'
+        rcases List.mem_cons.mp hq' with he | hq'
+        · subst he
+          obtain ⟨hb, hn⟩ := hpq
+          have hto := (hn x hb).1
+          simp only at hto
+          rw [hto]
+          exact hps p (List.mem_cons_self ..)
+        · exact ih (fun p' hp' => hps p' (List.mem_cons_of_mem _ hp')) x v hq'
+  refine key ht.bindings fun p hp hm => ?_
+  rw [rename_bindings] at hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  simp only [Value.toBC_renameLifetimes, BC.Value.symbols_substLifetimes] at hm
+  exact hs (Env.symbols_of_mem hq (Value.toBC_symbols_subset q.2 hm))
 
 /-- Expansion along a guard absent from the transported named BC images keeps them,
     as long as every guard on it selects the expanded branch. -/

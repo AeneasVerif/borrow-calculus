@@ -58,12 +58,14 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   decreasing_by value_size_decreasing
 
 mutual
-/-- Every inspected lifetime in an LLBCα value is concrete and frozen in the BC
-    lifetime context `Γ`. Bottom and unfolded constructor layout annotations are
-    ignored: lifetime ending may replace these annotations by compatible types.
-    The lifetimes of hidden shared loans are ignored as well, since BC does not see
-    them. Helper of the former payload check `Value.Frozen` (not `valuefrozen`, which is
-    `Value.FrozenValue`). -/
+/-- `frozen_in(Γ, v)` (`doc/Proofs/llbca.typ`, § Type variables): `v` has no cyclic mutable
+    loan, and every lifetime of `v`, except those of layout annotations, of hidden shared loans,
+    of the sets `Α_c` and of the pinned headers `τ_h_0` of constructor applications and of ADT
+    values with an empty hidden list, is frozen in `Γ` (not `∅`). Bottom and unfolded
+    constructor layout annotations are ignored: lifetime ending may replace these annotations
+    by compatible types. The lifetimes of hidden shared loans are ignored as well, since BC
+    does not see them. -/
+@[typst "pfrozenin" [true, true] false]
 def Value.FrozenIn (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.FrozenIn Γ
@@ -147,94 +149,6 @@ def Value.FrozenIn (Γ : BC.LftCtx) : Value → Prop
 def Values.FrozenIn (Γ : BC.LftCtx) : List Value → Prop
   | [] => True
   | v :: vs => v.FrozenIn Γ ∧ Values.FrozenIn Γ vs
-end
-
-mutual
-/-- `frozen_local(Γ, v)` (`doc/Proofs/llbca.typ`, § Type variables): `v` has no cyclic mutable
-    loan, and every lifetime of `v`, except those of layout annotations, of hidden shared loans,
-    of the sets `Α_c` and of the hidden lists of folded ADT values, is frozen in `Γ` (not `∅`)
-    or is in the hidden list `η⃗` of a folded ADT value of `v` whose fields contain it.
-
-    The clauses are those of `Value.FrozenIn`, except at ADT values: the fields of a folded
-    ADT value are checked with its hidden list counted as frozen (`Γ.addFrozen η⃗`), and its
-    hidden list is not checked; the hidden list of a constructor application is. -/
-@[typst "pfrozenlocal" [true, true] false]
-def Value.FrozenLocal (Γ : BC.LftCtx) : Value → Prop
-  | .lit _ _ => True
-  | .var _ v => v.FrozenLocal Γ
-  | .tuple vs => Values.FrozenLocal Γ vs
-  | .mutLoan _ _ α₀ α τ_f τs =>
-      α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧
-      BCValueAllFrozenDeep Γ τ_f ∧
-      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .mutBorrow _ α₀ α τ_p_0 τ_p v =>
-      α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ_p_0 ∧
-      BCValueAllFrozenDeep Γ τ_p ∧ v.FrozenLocal Γ
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      BC.LftFrozenOpt Γ α ∧
-      BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
-      BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c
-  | .cyclicMutLoan _ _ _ _ _ _ => False
-  | .cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c v =>
-      BC.LftFrozenOpt Γ β ∧
-      BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
-      BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.FrozenLocal Γ
-  | .virtualMutLoan α₀ α v τ_f τs =>
-      α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ v.FrozenLocal Γ ∧
-      BCValueAllFrozenDeep Γ τ_f ∧
-      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .fakeMutLoan α v =>
-      BC.LftFrozenOpt Γ α ∧ v.FrozenLocal Γ
-  | .shrLoan vis _ α v =>
-      (vis = false ∨ BC.LftFrozenOpt Γ α) ∧ v.FrozenLocal Γ
-  | .shrBorrow _ α₀ τ₀ α τ =>
-      α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧
-      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
-  | .deadShrBorrow α τ₀ τ =>
-      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ
-  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
-      α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen ∧
-      BC.LftFrozenOpt Γ β ∧ BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f_0 ∧
-      BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .activatedResBorrow α τ_p β τ_f v_b =>
-      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_b.FrozenLocal Γ ∧
-      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f
-  | .cyclicResBorrow _ _ β₀ β τ_f_0 τ_f τ_p τs =>
-      β₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ β ∧ BCValueAllFrozenDeep Γ τ_f_0 ∧
-      BCValueAllFrozenDeep Γ τ_f ∧ BCValueAllFrozenDeep Γ τ_p ∧
-      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
-      α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧
-      β₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ β ∧ v_c.FrozenLocal Γ ∧
-      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f ∧
-      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
-      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_l.FrozenLocal Γ ∧
-      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
-      BCValueAllFrozenDeep Γ τ_f
-  | .cyclicResLoan _ _ _ β₀ β τ_f τs v_c =>
-      β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.FrozenLocal Γ ∧
-      BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
-  | .box v => v.FrozenLocal Γ
-  | .adt _ _ true _ _ vs ηs _ =>
-      Values.FrozenLocal Γ vs ∧ ∀ η ∈ ηs, η ∈ Γ.frozen
-  | .adt _ _ false αs? τs vs ηs τ_h_0? =>
-      Values.FrozenLocal (Γ.addFrozen ηs) vs ∧
-      (∃ αs, αs? = some αs ∧
-        (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
-        ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
-      (ηs ≠ [] → ∀ τ_h_0 ∈ τ_h_0?, BCValueAllFrozenDeep Γ τ_h_0)
-  | .bot none _ => True
-  | .bot (some v) _ => v.FrozenLocal Γ
-  | .fnPtr _ τs τ_fn τ_fn_0 =>
-      (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧ BCValueAllFrozenDeep Γ τ_fn ∧
-        BCValueAllFrozenDeep Γ τ_fn_0
-  | .ifThenElse _ _ v τ_i_0 τ =>
-      v.FrozenLocal Γ ∧ BCValueAllFrozenDeep Γ τ_i_0 ∧ BCValueAllFrozenDeep Γ τ
-
-def Values.FrozenLocal (Γ : BC.LftCtx) : List Value → Prop
-  | [] => True
-  | v :: vs => v.FrozenLocal Γ ∧ Values.FrozenLocal Γ vs
 end
 
 /-- `inits_frozen(Γ, X, v)` (`doc/Proofs/llbca.typ`, § Type variables): the initial
@@ -480,19 +394,17 @@ inductive Value.InitsKept (Γ : BC.LftCtx) : Finset Lifetime → Value → Prop 
       β₀ ∈ Γ.frozen ∪ X →
       InitsKept Γ X v
 
-/-- `valuefrozen(Γ, v)`: the BC view of `v` has frozen lifetimes, and so have the initial
-    lifetimes of the loans and borrows of `v` that BC sees; every other lifetime of `v` is
-    frozen or hidden by a folded value of `v` (`frozen_local`, `doc/Proofs/llbca.typ`,
-    § Type variables). Staged: `Value.WellFormed` still uses the former check
-    `Value.Frozen` until the frame-check proofs are migrated. -/
+/-- `valuefrozen(Γ, v)` (`doc/Proofs/llbca.typ`, § Type variables): the BC view of `v` has
+    frozen lifetimes, and so have the initial lifetimes of the loans and borrows of `v` that BC
+    sees; `v` has no hidden list and its other lifetimes are frozen (`frozen_in`). The payload
+    check of `Value.WellFormed`. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.FrozenValue (Γ : LftCtx) (v : Value) : Prop :=
   BCValueAllFrozenDeep Γ.toLftCtx v.toBC ∧ v.InitsFrozen Γ.toLftCtx ∅ ∧
-    v.FrozenLocal Γ.toLftCtx
+    v.hiddenLists = ∅ ∧ v.FrozenIn Γ.toLftCtx
 
 /-- The former payload check (every inspected lifetime frozen, the hidden lifetimes of `Γ`
-    counting as frozen), still used by `Value.WellFormed` and the proofs until they are
-    migrated to `Value.FrozenValue`. -/
+    counting as frozen), implied by `Value.FrozenValue` (`Value.FrozenValue.frozen`). -/
 def Value.Frozen (Γ : LftCtx) (v : Value) : Prop :=
   v.FrozenIn Γ.hiddenFrozen
 
@@ -513,6 +425,13 @@ def Env.OuterFramesViewFrozen (Γ : LftCtx) (Ω : Env) : Prop :=
 def Env.OuterFramesInitsKept (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.outFrames.bindings →
     v.InitsKept Γ.toLftCtx (Γ.hidden \ Ω.hiddenLists)
+
+/-- The requirement on the current frame (`doc/Proofs/llbca.typ`, § Environments):
+    `inits_kept(freeze(Γ), hidden(Γ) ∖ lists(Ω), v)` for every named binding `x ↦ v` of the
+    current frame. -/
+def Env.CurFrameInitsKept (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (x : String) (v : Value), (.named x, v) ∈ Ω.curFrame.bindings →
+    v.InitsKept Γ.freeze.toLftCtx (Γ.hidden \ Ω.hiddenLists)
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Value.InitsFrozen.lit

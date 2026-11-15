@@ -275,6 +275,20 @@ theorem Write.hide_frozen {Γ : LftCtx}
     target.Frozen Γ :=
   hsource.write hread hwrite Value.Frozen.hide
 
+/-- Hiding a shared loan keeps `valuefrozen`: the view loses the loan node only. -/
+theorem Write.hide_frozenValue {Γ : LftCtx}
+    {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
+    (hread : Read source P (.shrLoan true ℓ α u))
+    (hwrite : Write source P (.shrLoan false ℓ α u) target)
+    (hsource : source.FrozenValue Γ) :
+    target.FrozenValue Γ :=
+  Value.FrozenValue.write_node hsource hread hwrite
+    (fun h => by
+      simp only [Value.toBC, BCValueAllFrozenDeep] at h ⊢
+      exact h.2)
+    (fun h => ⟨Or.inl rfl, h.2⟩) (fun h => .shrLoan rfl h.shrLoan_inv)
+    (Value.hiddenLists_shrLoan.trans Value.hiddenLists_shrLoan.symm).subset
+
 /-- The kill-step of Forgettable-MutableBorrow / -ReservedLoan survives hiding a shared
     loan of the content, after a re-choice of the fresh set `V`. -/
 theorem KillStep.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {β : Option Lifetime}
@@ -345,7 +359,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨V', H', hHV, hk'⟩ :=
             KillStep.hide hr hw hsw.2.1 (KillStep.intro hV hHl hloc hgv hpre ht)
           refine Forgettable.mutBorrow_of_killStep
-            (by rw [Value.NotInHiddenLists, hl]; exact hnl) hk' ?_
+            (Value.NotInHiddenLists.transport hnl hHV hl) hk' ?_
           rw [hHV]
           exact ih hr hi hsw.2.1 rfl
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
@@ -363,7 +377,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨V', H', hHV, hk'⟩ :=
             KillStep.hide hr hw hsw.1 (KillStep.intro hV hHl hloc hgv hpre ht)
           refine Forgettable.resLoan_of_killStep
-            (by rw [Value.NotInHiddenLists, hl]; exact hnl) hk' ?_ hf
+            (Value.NotInHiddenLists.transport hnl hHV hl) hk' ?_ hf
           rw [hHV]
           exact ih hr hi hsw.1 rfl
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
@@ -528,7 +542,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget, hcopy⟩ := hsource
       have hc' := ih hr hchild (by simpa only [Value.alphaAt] using hcov) rfl
       refine ⟨τ, hτ, hc', .trans (hw.hide_image hr (hchild.weak hD) Γ Α) htyped,
-        hw.hide_frozen hr hfrozen, hτwf, ?_, hcopy⟩
+        hw.hide_frozenValue hr hfrozen, hτwf, ?_, hcopy⟩
       intro hforgettable
       exact hw.hide_forgettable hr (hforget hforgettable) (hchild.weak hD)
   | derefMutBorrow hv hp hout hw ih =>

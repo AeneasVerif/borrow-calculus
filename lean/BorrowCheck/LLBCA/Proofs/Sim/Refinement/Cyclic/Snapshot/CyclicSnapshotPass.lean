@@ -101,7 +101,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
           obtain ⟨hstep, hsafe, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds
-            (hΩ.snapshot_bounds htable hsource)
+            (hΩ.snapshot_bounds htable hsource hinv.hiddenListsWf_nil)
             (hclosed.snapshot_partners htable hsource) hlook
           have htail : SafeRefine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
               ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false ∅)) :=
@@ -127,7 +127,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
       simp only [Env.lookup, hget, Option.map_some]
     have hv := hΩ.bindingsWf _ (List.mem_of_getElem? hget)
     exact ⟨v.cyclicSnapshot_repr false hΩ.declsWf hv
-      (hΩ.snapshot_bounds htable hlook),
+      (hΩ.snapshot_bounds htable hlook hinv.hiddenListsWf_nil),
       v.cyclicSnapshot_toBC bases ∅ (hclosed.cyclesHidden hlook)⟩
   constructor
   · intro i

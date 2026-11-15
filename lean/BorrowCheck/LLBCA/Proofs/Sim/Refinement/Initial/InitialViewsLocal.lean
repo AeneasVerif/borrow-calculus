@@ -54,8 +54,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.initialViews hr rfl rfl rfl rfl)
         (KillStep.intro hV hHl hloc hgv hpre ht)
       refine Forgettable.resLoan_of_killStep ?_ hk' ?_ hf
-      · rw [Value.NotInHiddenLists, ← hr.hiddenLists_eq]
-        exact hnl
+      · exact Value.NotInHiddenLists.transport hnl hHV hr.hiddenLists_eq.symm
       · rw [hHV]
         exact hr.forgettable hc
   | resBorrow hv hf =>
@@ -104,8 +103,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨V', H', hHV, hk'⟩ := KillStep.move (.initialViews hr rfl rfl rfl rfl)
         (KillStep.intro hV hHl hloc hgv hpre hs)
       refine Forgettable.mutBorrow_of_killStep ?_ hk' ?_
-      · rw [Value.NotInHiddenLists, ← hr.hiddenLists_eq]
-        exact hnl
+      · exact Value.NotInHiddenLists.transport hnl hHV hr.hiddenLists_eq.symm
       · rw [hHV]
         exact hr.forgettable hf
   | deadMutBorrow hv =>

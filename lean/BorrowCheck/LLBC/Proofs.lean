@@ -14,6 +14,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Subtyping
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.EndLifetimes
+public import BorrowCheck.LLBC.Proofs.Sim.Reorg.WriteComm
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Reorganization
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.RefinementPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Reorg.Refinement

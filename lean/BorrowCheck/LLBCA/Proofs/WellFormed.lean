@@ -2032,7 +2032,7 @@ theorem ForgetMonoHyp.read {Γ Γ' : LftCtx} {v w : Value} {P : PathElems}
 /-- `ForgetMonoHyp` for the contents of a kill-step: the contexts extended by
     `{β^? ≤ η | η ∈ S}`. -/
 theorem ForgetMonoHyp.extendC {Γ Γ' : LftCtx} {v : Value} {β : Option Lifetime}
-    (h : ForgetMonoHyp Γ Γ' v) (hnl : Value.NotInHiddenLists β v) (S : Finset Lifetime) :
+    {S : Finset Lifetime} (h : ForgetMonoHyp Γ Γ' v) (hnl : S ≠ ∅ → Value.NotInHiddenLists β v) :
     ForgetMonoHyp (Γ.extendC (LftOptConstraint.leSet β S))
       (Γ'.extendC (LftOptConstraint.leSet β S)) v := by
   rcases h with heq | hU
@@ -2040,14 +2040,14 @@ theorem ForgetMonoHyp.extendC {Γ Γ' : LftCtx} {v : Value} {β : Option Lifetim
     rw [LftCtx.toLftCtx_extendC, LftCtx.toLftCtx_extendC, heq]
   · right
     rw [LftCtx.toLftCtx_extendC]
-    exact hU.extendLeSet hnl _
+    exact hU.extendLeSet hnl
 
 /-- `ForgetMonoHyp` transports the extended step of a kill-step. -/
 theorem ForgetMonoHyp.killStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
     {β : Option Lifetime} {H : Finset Lifetime} {τ τ' : BC.Value} (hΓΓ' : BC.Ctx.Le Γ Γ')
     (h : ForgetMonoHyp Γ Γ' v) (hnl : Value.NotInHiddenLists β v) (hHl : H ⊆ v.hiddenLists)
-    (hs : BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill β) H ∅ ∅) ∅ .regular τ τ') :
-    BC.ExtSubtype D Δ.toBC (BC.ExtLftCtx.mk (Γ'.kill β) H ∅ ∅) ∅ .regular τ τ' := by
+    (hs : ExtSubtype .permissive D Δ.toBC (BC.ExtLftCtx.mk (Γ.kill β) H ∅ ∅) ∅ .regular τ τ') :
+    ExtSubtype .permissive D Δ.toBC (BC.ExtLftCtx.mk (Γ'.kill β) H ∅ ∅) ∅ .regular τ τ' := by
   rw [LftCtx.toLftCtx_kill] at hs ⊢
   rcases h with heq | hU
   · rw [← heq]
@@ -2059,14 +2059,15 @@ theorem ForgetMonoHyp.killStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
     keeping the content binders `H ∖ V`. -/
 theorem Forgettable.killStep_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {v_c : Value} {β : Option Lifetime} {τ_p κ_c τ_c : BC.Value} {H V : Finset Lifetime}
-    (hΓΓ' : BC.Ctx.Le Γ Γ') (hM : ForgetMonoHyp Γ Γ' v_c) (hnl : Value.NotInHiddenLists β v_c)
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hM : ForgetMonoHyp Γ Γ' v_c)
+    (hnl : H \ V ≠ ∅ → Value.NotInHiddenLists β v_c)
     (hV : V ∩ (Γ.toLftCtx.lifetimes ∪ v_c.allLifetimes ∪ τ_p.allLifetimes ∪
       optionalLifetimeSet β) = ∅)
     (hHl : H ⊆ v_c.hiddenLists ∪ V) (hloc : Value.LocalVis H v_c)
     (hgv : GhostView D v_c κ_c)
     (hpre : BC.Subtype D Δ.toBC (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) ∅
       κ_c τ_c)
-    (hsub : BC.ExtSubtype D Δ.toBC
+    (hsub : ExtSubtype .permissive D Δ.toBC
       (BC.ExtLftCtx.mk (((Γ.dropConstraints v_c.hiddenLists).addLiveSet V).kill β) H ∅ ∅)
       ∅ .regular τ_c τ_p) :
     ∃ V' H' κ'_c τ'_c,
@@ -2076,7 +2077,7 @@ theorem Forgettable.killStep_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
       GhostView D v_c κ'_c ∧
       BC.Subtype D Δ.toBC (((Γ'.dropConstraints v_c.hiddenLists).addLiveSet V').kill β) ∅
         κ'_c τ'_c ∧
-      BC.ExtSubtype D Δ.toBC
+      ExtSubtype .permissive D Δ.toBC
         (BC.ExtLftCtx.mk (((Γ'.dropConstraints v_c.hiddenLists).addLiveSet V').kill β) H' ∅ ∅)
         ∅ .regular τ'_c τ_p := by
   have hk : KillStep D Δ Γ β v_c τ_p H V := ⟨hV, hHl, hloc, κ_c, τ_c, hgv, hpre, hsub⟩
@@ -2168,9 +2169,9 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     have hHc := hH.read (.derefMutBorrow rfl rfl (.base rfl rfl))
     obtain ⟨V', H', κ'_c, τ'_c, hV', hHl', hHV, hloc', hgv', hpre', hsub'⟩ :=
       Forgettable.killStep_mono hΓΓ' hHc hnl hV hHl hloc hgv hpre hsub
-    refine .mutBorrow rfl hnl hV' hHl' hloc' hgv' hpre' hsub' ?_
+    refine .mutBorrow rfl (hHV ▸ hnl) hV' hHl' hloc' hgv' hpre' hsub' ?_
     rw [hHV]
-    exact (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl _)).change_alpha_inside
+    exact (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl)).change_alpha_inside
   case deadMutBorrow =>
     intros
     rename_i hv _ _ _
@@ -2242,9 +2243,9 @@ theorem Forgettable.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     have hHc := hH.read (.resLoan rfl rfl (.base rfl rfl))
     obtain ⟨V', H', κ'_c, τ'_c, hV', hHl', hHV, hloc', hgv', hpre', ht'⟩ :=
       Forgettable.killStep_mono hΓΓ' hHc hnl hV hHl hloc hgv hpre ht
-    refine .resLoan rfl hnl hV' hHl' hloc' hgv' hpre' ht' ?_ (hf.mono hΓΓ')
+    refine .resLoan rfl (hHV ▸ hnl) hV' hHl' hloc' hgv' hpre' ht' ?_ (hf.mono hΓΓ')
     rw [hHV]
-    exact (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl _)).change_alpha_inside
+    exact (ih _ (LftCtx.ctxLe_extendC hΓΓ' _) (hHc.extendC hnl)).change_alpha_inside
   case resBorrow =>
     intros
     rename_i hv hf Γ' hΓΓ' _
@@ -3310,6 +3311,12 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
     v.Frozen Γ' :=
   Value.FrozenIn.mono (Finset.union_subset_union hΓΓ' hhidden) h
 
+/-- `valuefrozen` is monotone in the frozen set (it does not read the hidden set). -/
+theorem Value.FrozenValue.mono {Γ Γ' : LftCtx} {v : Value}
+    (hΓΓ' : Γ.frozen ⊆ Γ'.frozen) (h : v.FrozenValue Γ) : v.FrozenValue Γ' :=
+  ⟨BCValueAllFrozenDeep.mono hΓΓ' h.1, h.2.1.mono hΓΓ' (subset_refl _), h.2.2.1,
+    Value.FrozenIn.mono hΓΓ' h.2.2.2⟩
+
 /-- Value well-formedness is preserved by lifetime-context weakening.
 
     The shared-loan clause requires a hidden loan's justifier to be *live*, and
@@ -3322,7 +3329,7 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
 theorem Value.WellFormed.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen) (hHiddenSubset : Γ.hidden ⊆ Γ'.hidden)
+    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hF : ∀ {w : Value} {Α' : BC.LftSet} {inside : Bool}, w.hiddenLists ⊆ v.hiddenLists →
@@ -3356,7 +3363,7 @@ theorem Value.WellFormed.mono_aux {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lft
             exact ⟨τ, hlookup,
               ih (Value.hiddenLists_var ▸ hS) (fun h => absurd h (by simp)) hwfInner
                 (by simp_all; omega),
-              htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset hHiddenSubset, hwfτ,
+              htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ,
               fun hconstraint => hF (Value.hiddenLists_var ▸ hS) (hforget hconstraint), hcopy⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value, (∀ u ∈ vs, u.hiddenLists ⊆ v.hiddenLists) →
@@ -3531,7 +3538,7 @@ theorem Value.WellFormed.mono_aux_payload {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α 
     (hF : ∀ {w : Value} {Α' : BC.LftSet} {inside : Bool}, w.hiddenLists ⊆ v.hiddenLists →
       Forgettable D Δ Γ Α' inside w → Forgettable D Δ Γ' Α' inside w)
     (hP : ∀ (P : PathElems) (name : String) (u : Value), Read v P (.var name u) →
-      u.Frozen Γ → u.Frozen Γ')
+      u.FrozenValue Γ → u.FrozenValue Γ')
     (hwf : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
   have hchild : ∀ {w c : Value} (e : PathElem), (∃ P, Read v P w) → w.childAt e = some c →
@@ -3737,13 +3744,13 @@ theorem Value.WellFormed.mono_aux_payload {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α 
 theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen) (hHiddenSubset : Γ.hidden ⊆ Γ'.hidden)
+    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hH : ForgetMonoHyp Γ Γ' v)
     (hwf : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead :=
-  Value.WellFormed.mono_aux hD hΓΓ' hFrozenSubset hHiddenSubset hDeadBack
+  Value.WellFormed.mono_aux hD hΓΓ' hFrozenSubset hDeadBack
     (fun hs h => Forgettable.mono_aux hΓΓ' (hH.of_subset hs) h) hwf
 
 /-- Well-formedness does not depend on the seal flag. -/
@@ -3751,9 +3758,9 @@ theorem Value.WellFormed.seal_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed) :
     v.WellFormed D Δ Γ.seal Α allowDead ↔ v.WellFormed D Δ Γ Α allowDead :=
   ⟨fun h => Value.WellFormed.mono_aux (Γ := Γ.seal) (Γ' := Γ) hD (BC.Ctx.Le.refl _) subset_rfl
-      subset_rfl (fun _ _ hα => hα) (fun _ => Forgettable.of_toLftCtx_eq rfl) h,
+      (fun _ _ hα => hα) (fun _ => Forgettable.of_toLftCtx_eq rfl) h,
     fun h => Value.WellFormed.mono_aux (Γ := Γ) (Γ' := Γ.seal) hD (BC.Ctx.Le.refl _) subset_rfl
-      subset_rfl (fun _ _ hα => hα) (fun _ => Forgettable.of_toLftCtx_eq rfl) h⟩
+      (fun _ _ hα => hα) (fun _ => Forgettable.of_toLftCtx_eq rfl) h⟩
 
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -5587,6 +5594,90 @@ theorem copyable_replaceDead_transfer {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (h : BC.Copyable D Δ (BC.Value.replaceDead K₁ γ₁ τ)) :
     BC.Copyable D Δ (BC.Value.replaceDead K₂ γ₂ τ) :=
   copyable_mapOpt_of_nonEmpty (substDead_ne_none K₂ γ₂) τ h
+
+/-- `valuefrozen` gives the former payload check `Value.Frozen` (every inspected lifetime
+    frozen or hidden). -/
+theorem Value.FrozenValue.frozen {Γ : LftCtx} {v : Value} (h : v.FrozenValue Γ) :
+    v.Frozen Γ :=
+  Value.FrozenIn.mono (Finset.subset_union_left) h.2.2.2
+
+/-- `frozen_in` gives `inits_frozen`: every initial lifetime `inits_frozen` checks is checked
+    frozen by `frozen_in`. -/
+theorem Value.FrozenIn.initsFrozen {Γ : BC.LftCtx} {X : Finset Lifetime} :
+    ∀ n, ∀ {v : Value}, sizeOf v < n → v.FrozenIn Γ → v.InitsFrozen Γ X := by
+  intro n
+  induction n with
+  | zero =>
+      intro v hsize _
+      omega
+  | succ n ih =>
+      intro v hsize h
+      cases v with
+      | lit q l => exact .lit rfl
+      | var a v₀ => exact .var rfl
+      | bot v? τ => exact .bot rfl
+      | fnPtr f τs τ_fn τ_fn_0 => exact .fnPtr rfl
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact .deadMutBorrow rfl
+      | deadShrBorrow α τ₀ τ => exact .deadShrBorrow rfl
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs => exact .cyclicMutLoan rfl
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => exact .cyclicMutBorrow rfl
+      | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs => exact .cyclicResBorrow rfl
+      | activatedResBorrow α τ_p β τ_f v_b => exact .activatedResBorrow rfl
+      | activatedResLoan α τ_p τ_c β τ_f v_l => exact .activatedResLoan rfl
+      | tuple vs =>
+          refine .tuple rfl (fun i hi => ih ?_ (Values.FrozenIn.get h i hi))
+          have hmem : sizeOf vs[i] < sizeOf vs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+          simp only [Value.tuple.sizeOf_spec] at hsize
+          omega
+      | adt T m cons αs? τs υs ηs τ_h_0? =>
+          cases cons with
+          | false => exact .adtFolded rfl
+          | true =>
+              refine .adt rfl (fun k hk => ih ?_ (Values.FrozenIn.get h.1 k hk))
+              have hmem : sizeOf υs[k] < sizeOf υs := List.sizeOf_lt_of_mem (List.getElem_mem hk)
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+      | box v₀ =>
+          refine .box rfl (ih ?_ h)
+          simp only [Value.box.sizeOf_spec] at hsize
+          omega
+      | fakeMutLoan α v₀ =>
+          refine .fakeMutLoan rfl (ih ?_ h.2)
+          simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+          omega
+      | shrLoan vis ℓ α v₀ =>
+          refine .shrLoan rfl (ih ?_ h.2)
+          simp only [Value.shrLoan.sizeOf_spec] at hsize
+          omega
+      | ifThenElse s b v₀ τ_i_0 τ =>
+          refine .ifThenElse rfl (ih ?_ h.1)
+          simp only [Value.ifThenElse.sizeOf_spec] at hsize
+          omega
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
+          refine .mutBorrow rfl (Or.inl h.1) (ih ?_ h.2.2.2.2)
+          simp only [Value.mutBorrow.sizeOf_spec] at hsize
+          omega
+      | shrBorrow ℓ α₀ τ₀ α τ => exact .shrBorrow rfl (Or.inr h.1)
+      | mutLoan vis ℓ α₀ α τ_f τs => exact .mutLoan rfl h.1
+      | virtualMutLoan α₀ α v₀ τ_f τs => exact .virtualMutLoan rfl h.1
+      | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f => exact .resBorrow rfl h.1 h.2.2.1
+      | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+          refine .resLoan rfl h.1 h.2.2.1 (fun _ => ih ?_ h.2.2.2.2.1)
+          simp only [Value.resLoan.sizeOf_spec] at hsize
+          omega
+      | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c => exact .cyclicResLoan rfl h.1
+
+/-- `valuefrozen` is `frozen_in` without hidden lists: its first two conjuncts follow from
+    `frozen_in`. -/
+theorem Value.FrozenValue.of_frozenIn {Γ : LftCtx} {v : Value} (hl : v.hiddenLists = ∅)
+    (h : v.FrozenIn Γ.toLftCtx) : v.FrozenValue Γ :=
+  ⟨h.toBCDeep, Value.FrozenIn.initsFrozen (sizeOf v + 1) (Nat.lt_succ_self _) h, hl, h⟩
+
+/-- `valuefrozen(Γ, ·)` descends along every read. -/
+theorem Value.FrozenValue.read {Γ : LftCtx} {v w : Value} {P : PathElems}
+    (h : v.FrozenValue Γ) (hr : Read v P w) : w.FrozenValue Γ :=
+  Value.FrozenValue.of_frozenIn (Finset.subset_empty.mp (h.2.2.1 ▸ hr.hiddenLists_subset))
+    (h.2.2.2.read hr)
 
 end BorrowCheck.LLBCA
 
