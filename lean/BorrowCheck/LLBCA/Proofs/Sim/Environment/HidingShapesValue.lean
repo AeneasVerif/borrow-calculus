@@ -41,8 +41,9 @@ How the five difficulties of round m61 are settled (the decisions are argued in 
   arguments by the fold's own field typing (`Value.WellFormed`, in `Γ.killOpt ζ`, `ζ = none` by
   `AnchorsHidden`); (V) for the field, then `reflects_subtype_m61D` / `hidAt_subtype_m61D` through
   that typing, then the walk's `adt` step;
-* `AdtFieldsMono_m61D` stays an explicit hypothesis (see its docstring in `HidingShapes.lean` and
-  the report: it is used inside the m61 inductions, on arbitrary Subtype-Trans middle types). -/
+* the m62 hypothesis `AdtFieldsMono_m61D` is discharged (round m67D): the m61 inductions carry
+  the well-formedness of the source type, here the view `w.toBC` of a well-formed field
+  (`Value.WellFormed.toBC`), and take `D.WellFormed` (`Env.WellFormed.declsWf`). -/
 
 /-! ## Landing subjects -/
 
@@ -196,10 +197,10 @@ theorem adt_args_coe_m62D (αs : List (Option Lifetime)) :
 
 /-- **(V), own view.** Along a spine path to a landing node of lifetime `a`, the BC view of a
     well-formed value with hidden fold anchors reflects `a` or passes a hiding shape, in every
-    weakening `Γw` of the well-formedness context. Only hypothesis: `AdtFieldsMono_m61D`, used at
-    nested folds. -/
+    weakening `Γw` of the well-formedness context. Premise `D.WellFormed`, used at nested folds
+    (round m67D; it replaces the m62 hypothesis `AdtFieldsMono_m61D`). -/
 theorem SpineTo_m62D.seesOrHid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (hF : AdtFieldsMono_m61D D Δ.toBC) {v u : Value} {R : PathElems} {π : List HStep_m61D}
+    (hD : D.WellFormed) {v u : Value} {R : PathElems} {π : List HStep_m61D}
     (h : SpineTo_m62D v R π u) {a : Lifetime} (hn : u.LandNode_m62D a) :
     ∀ {Α : BC.LftSet} {ad : Bool} {Γw : BC.LftCtx}, v.WellFormed D Δ Γ Α ad → v.AnchorsHidden →
       BC.Ctx.Le Γ Γw → Sees_m61D D Γw v.toBC π (some a) ∨ HidAt_m61D D Γw v.toBC π := by
@@ -266,11 +267,13 @@ theorem SpineTo_m62D.seesOrHid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hbc : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).toBC =
                   .adt T (αs.map BC.LftVar.ofOpt) τs := by
                 simp only [Value.toBC, adt_args_coe_m62D]
+              have hwbc : w.toBC.WellFormed D Δ.toBC := hwfw.toBC.toWF hwfw.toBC_closed
               rw [hbc]
               rcases ih' with hs | hh
               · exact seesOr_map_m61D (fun hw => .adt rfl hT hfk hw) (.adt rfl hT hfk)
-                  (reflects_subtype_m61D hF π Γ Α _ _ hsub Γw (some a) hΓ hs)
-              · exact .inr (.adt rfl hT hfk (hidAt_subtype_m61D hF π Γ Α _ _ hsub Γw hΓ hh))
+                  (reflects_subtype_m61D hD π Γ Α _ _ hsub hwbc Γw (some a) hΓ hs)
+              · exact .inr (.adt rfl hT hfk
+                  (hidAt_subtype_m61D hD π Γ Α _ _ hsub hwbc Γw hΓ hh))
   | @fakeMutLoan α w u R π _ ih =>
       intro Α ad Γw hwf hah hΓ
       simp only [Value.toBC]
@@ -407,9 +410,9 @@ theorem SpineTo_m62D.of_spine {R : PathElems} {v u : Value} (hr : Read v R u)
 /-- **(V).** A landing subject of lifetime `a` at `P` of a well-formed value with hidden fold
     anchors, on the folded spine and outside activated content, is reached by a spine path whose
     type path `π` either reflects `a` in the value's BC view or passes a hiding shape there, in
-    every weakening `Γw` of the well-formedness context. Only hypothesis: `AdtFieldsMono_m61D`. -/
+    every weakening `Γw` of the well-formedness context. Premise `D.WellFormed` (round m67D). -/
 theorem Value.landSubject_seesOrHid_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {ad : Bool} (hF : AdtFieldsMono_m61D D Δ.toBC) {root : Value}
+    {Α : BC.LftSet} {ad : Bool} (hD : D.WellFormed) {root : Value}
     {P : PathElems} {a : Lifetime} (hwf : root.WellFormed D Δ Γ Α ad) (hah : root.AnchorsHidden)
     (hsub : root.LandSubjectAt P a) (hsp : root.FoldedSpineAlong P)
     (harl : ¬ root.InArlArbContent P) {Γw : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γw) :
@@ -417,13 +420,13 @@ theorem Value.landSubject_seesOrHid_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       (Sees_m61D D Γw root.toBC π (some a) ∨ HidAt_m61D D Γw root.toBC π) := by
   obtain ⟨u, hr, hn⟩ := hsub.node_m62D
   obtain ⟨π, hπ⟩ := SpineTo_m62D.of_spine hr hsp harl hah
-  exact ⟨π, u, hπ, hn, hπ.seesOrHid hF hn hwf hah hΓ⟩
+  exact ⟨π, u, hπ, hn, hπ.seesOrHid hD hn hwf hah hΓ⟩
 
 /-- **(V), at a supertype of the view.** If moreover `root.toBC ≤ τ` in a context `Γt` that `Γw`
     weakens, the same holds of `τ` (by `reflects_subtype_m61D` / `hidAt_subtype_m61D`). This is the
     form a fold, a retype or a field typing consumes. -/
 theorem Value.landSubject_seesOrHid_typed_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {ad : Bool} (hF : AdtFieldsMono_m61D D Δ.toBC) {root : Value}
+    {Α : BC.LftSet} {ad : Bool} (hD : D.WellFormed) {root : Value}
     {P : PathElems} {a : Lifetime} (hwf : root.WellFormed D Δ Γ Α ad) (hah : root.AnchorsHidden)
     (hsub : root.LandSubjectAt P a) (hsp : root.FoldedSpineAlong P)
     (harl : ¬ root.InArlArbContent P) {Γt Γw : BC.LftCtx} {Αt : BC.LftSet} {τ : BC.Ty}
@@ -431,18 +434,19 @@ theorem Value.landSubject_seesOrHid_typed_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} 
     (hΓt : BC.Ctx.Le Γt Γw) :
     ∃ π u, SpineTo_m62D root P π u ∧ u.LandNode_m62D a ∧
       (Sees_m61D D Γw τ π (some a) ∨ HidAt_m61D D Γw τ π) := by
-  obtain ⟨π, u, hπ, hn, h⟩ := Value.landSubject_seesOrHid_m62D hF hwf hah hsub hsp harl hΓ
+  obtain ⟨π, u, hπ, hn, h⟩ := Value.landSubject_seesOrHid_m62D hD hwf hah hsub hsp harl hΓ
+  have hwbc : root.toBC.WellFormed D Δ.toBC := hwf.toBC.toWF hwf.toBC_closed
   refine ⟨π, u, hπ, hn, ?_⟩
   rcases h with hs | hh
-  · exact reflects_subtype_m61D hF π Γt Αt _ _ hty Γw (some a) hΓt hs
-  · exact .inr (hidAt_subtype_m61D hF π Γt Αt _ _ hty Γw hΓt hh)
+  · exact reflects_subtype_m61D hD π Γt Αt _ _ hty hwbc Γw (some a) hΓt hs
+  · exact .inr (hidAt_subtype_m61D hD π Γt Αt _ _ hty hwbc Γw hΓt hh)
 
 /-- **(V), at the invariant.** In a well-formed environment with `hidden_wf`, every landing subject
     of a binding that `Value.LandedAt` does not land is reached by a spine path whose type path
     reflects its lifetime in the binding's BC view, or passes a hiding shape there, in `Γ^Ω`
     (`Env.hctx`, the context of `bindingsWf`, in which the hidden lifetimes are live). -/
 theorem Env.landSubject_seesOrHid_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {ad : Bool} (hF : AdtFieldsMono_m61D D Δ.toBC) (hwf : Env.WellFormed D Δ Γ Ω ad)
+    {Ω : Env} {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad)
     (hhw : Env.HiddenWf Γ Ω) {i : Nat} {b : BC.Binder} {root : Value} {P : PathElems}
     {a : Lifetime} (hb : Ω.bindings[i]? = some (b, root)) (hsub : root.LandSubjectAt P a)
     (hnl : ¬ root.LandedAt D Ω P a) :
@@ -454,7 +458,8 @@ theorem Env.landSubject_seesOrHid_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     by_contra hns
     exact hnl (.inl hns)
   have harl : ¬ root.InArlArbContent P := fun h => hnl (.inr (.inr (.inl h)))
-  exact Value.landSubject_seesOrHid_m62D hF (hwf.bindingsWf _ hmem) (hhw.2.2.2 b root hmem)
+  exact Value.landSubject_seesOrHid_m62D hwf.declsWf (hwf.bindingsWf _ hmem)
+    (hhw.2.2.2 b root hmem)
     hsub hsp harl (BC.Ctx.Le.refl _)
 
 /-! ## The landing disjunct (V) supports (stated, not adopted)
@@ -462,10 +467,11 @@ theorem Env.landSubject_seesOrHid_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 `Value.HidBelow_m62D`: the type path of the subject's spine path passes a hiding shape of the
 root's BC view, deadness read in the walk context started at `Γh` (for the invariant,
 `Γh = Env.hctx Γ Ω`). `Value.LandedAtHS_m62D` adds it to `Value.LandedAt`. `StructAtD`,
-`BelowBotD`, `ExposedMB`, `CrossedUnburied` are untouched. With the named hypothesis
-`Env.SeesHiddenLanded_m62D` (a reflected hidden lifetime is hidden by a fold on the path), the
-hidden clause of `loans_landed` with this disjunct is a **consequence** of `Env.WellFormed` and
-`Env.HiddenWf` (`Env.loansLandedHidden_m62D`). -/
+`BelowBotD`, `ExposedMB`, `CrossedUnburied` are untouched. With `Env.SeesHiddenLanded_m62D` (a
+reflected hidden lifetime is hidden by a fold on the path; proved from `Env.HiddenWf` in round
+m67D, `Env.seesHiddenLanded_m67D` in `HidingShapesSees.lean`), the hidden clause of `loans_landed`
+with this disjunct is a **consequence** of `Env.WellFormed` and `Env.HiddenWf`
+(`Env.loansLandedHidden_m62D`, in `HidingShapesSees.lean` since round m67D). -/
 
 /-- The subject at `P` lies at or below a hiding shape of the root's BC view (walk context
     started at `Γh`). -/
@@ -478,38 +484,25 @@ def Value.LandedAtHS_m62D (D : BC.DeclCtx) (Γh : BC.LftCtx) (Ω : Env) (root : 
     (P : PathElems) (α₀ : Lifetime) : Prop :=
   root.LandedAt D Ω P α₀ ∨ root.HidBelow_m62D D Γh P
 
-/-- **Hypothesis (a reflected hidden lifetime is hidden on the path).** If the type path of a
+/-- **A reflected hidden lifetime is hidden on the path** (an m62 hypothesis; **proved** in
+    round m67D from `Env.HiddenWf` alone: `Env.seesHiddenLanded_m67D`). If the type path of a
     spine path to a landing node of a hidden lifetime `a` of a named binding reflects `a` in the
     binding's BC view, in `Γ^Ω`, then a folded value on the path hides `a`.
 
-    Verdict: TRUE-argued (`reports/bc3-wD-m62.md`, checkpoint 4). The walk kills `a` only at a
+    Argument (`reports/bc3-wD-m62.md`, checkpoint 4; mechanized in m67D). The walk kills `a` only at a
     type-level loan layer of a lifetime `ℓ` with `a ≤ ℓ` in `Γ^Ω`; the walked types' lifetimes are
     those of the view (no hidden lifetime, `Env.HiddenWf`) and the existential instantiations
     `ηs` of the folds on the path; `a` is hidden, so it is in no constraint of `Γ` and `a ≤ ℓ`
     goes through anchor pairs `ζ ≤ η` only, all of hidden `η`; if `ℓ ≠ a`, the fold hiding `ℓ`
     would have an anchor, but the fold on the path hiding `ℓ` has none (`AnchorsHidden`) and
-    `hidden(Ω)` is duplicate-free, so `ℓ = a ∈ ηs`. Not mechanized: it needs the lifetimes of
-    `fieldTypesExists` (`D.WellFormed`) and the alignment of `Value.folds` with `Value.hidden`. -/
+    `hidden(Ω)` is duplicate-free, so `ℓ = a ∈ ηs`. (`D.WellFormed` is not needed:
+    `Ty.mem_substDecl_lifetimes`.) -/
 def Env.SeesHiddenLanded_m62D (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root u : Value) (P : PathElems) (π : List HStep_m61D)
     (a : Lifetime),
     Ω.bindings[i]? = some (.named x, root) → SpineTo_m62D root P π u → u.LandNode_m62D a →
     a ∈ Ω.hidden → Sees_m61D D (Env.hctx Γ Ω) root.toBC π (some a) →
     root.InsideFoldedHidingChainAlong Ω P a
-
-/-- **The hidden clause of `loans_landed`, with the hiding-shape disjunct, follows from
-    well-formedness.** Hypotheses: `AdtFieldsMono_m61D` and `Env.SeesHiddenLanded_m62D`. -/
-theorem Env.loansLandedHidden_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {ad : Bool} (hF : AdtFieldsMono_m61D D Δ.toBC) (hwf : Env.WellFormed D Δ Γ Ω ad)
-    (hhw : Env.HiddenWf Γ Ω) (hSH : Env.SeesHiddenLanded_m62D D Γ Ω) {i : Nat} {x : String}
-    {root : Value} {P : PathElems} {a : Lifetime} (hb : Ω.bindings[i]? = some (.named x, root))
-    (hsub : root.LandSubjectAt P a) (ha : a ∈ Ω.hidden) :
-    root.LandedAtHS_m62D D (Env.hctx Γ Ω) Ω P a := by
-  by_cases hl : root.LandedAt D Ω P a
-  · exact .inl hl
-  · obtain ⟨π, u, hπ, hn, hs | hh⟩ := Env.landSubject_seesOrHid_m62D hF hwf hhw hb hsub hl
-    · exact .inl (.inr (.inr (.inr (hSH i x root u P π a hb hπ hn ha hs))))
-    · exact .inr ⟨π, u, hπ, hh⟩
 
 end BorrowCheck.LLBCA
 

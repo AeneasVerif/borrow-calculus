@@ -6,6 +6,8 @@ public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.Declarations
 public import BorrowCheck.BC.Proofs.LftVar
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.BC.Proofs.MergeCompat
 
 @[expose] public section
 
@@ -40,8 +42,8 @@ The shapes (the base constructors):
   context), `resAct` (a mutable-loan type of a lifetime `≥ β`), `resDead` (a reserved-loan type of
   dead reservation lifetime and future lifetime `≥ β`).
 
-Results (all fully proved; the only hypothesis is `AdtFieldsMono_m61D`, the field monotonicity
-of Subtype-Adt, i.e. `TypeDecl.fieldTypesExists_subtype` without its well-formedness premises):
+Results (all fully proved; premises: well-formed declarations and a well-formed source type; the
+m61 hypothesis `AdtFieldsMono_m61D` is discharged in round m67D, see `adtFieldsMono_of_wf_m67D`):
 * (C2) `hidAt_subtype_m61D`: a regular-mode (hence `fnptr`-mode) subtype step keeps a hiding shape
   at a prefix of every path, in every walk context weakening the derivation's context.
 * (C1, subtyping part) `reflects_subtype_m61D`: a loan lifetime reflected along a path stays
@@ -179,26 +181,79 @@ theorem HidAt_m61D.of_replaceDead {D : DeclCtx} {Γ Γw : LftCtx} {γ : Lifetime
   | shrLoanL => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | resLoanF => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
 
-/-- **Hypothesis (Subtype-Adt on fields).** Related ADT arguments relate the instantiated field
-    types, at the same variant and existential instantiation. This is
-    `TypeDecl.fieldTypesExists_subtype` (`BC/Proofs/FieldTypesExists.lean`) without its
-    well-formedness premises (consistent, variance-correct declaration, well-formed and
-    shape-matching arguments). Verdict: TRUE-argued for the instances BC produces (well-formed
-    declarations and arguments: the lemma above); not provable as stated, for an ill-formed
-    declaration whose declared variance disagrees with the use of its parameter. -/
-def AdtFieldsMono_m61D (D : DeclCtx) (Δ : BC.TyVarCtx) : Prop :=
-  ∀ {Γ : LftCtx} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)}
-    {τs τs' : List Ty} {n : Nat} {γs : List (Option Lifetime)} {k : Nat} {τ : Ty},
-    D.HasTypeDecl T T_d → (hlenα : αs.length = αs'.length) → (hlenτ : τs.length = τs'.length) →
-    (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
-    (∀ j (hj : j < τs.length),
-      SubtypeMV D Δ Γ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j]) →
-    (T_d.fieldTypesExists n αs τs γs)[k]? = some τ →
-    ∃ τ', (T_d.fieldTypesExists n αs' τs' γs)[k]? = some τ' ∧ BC.Subtype D Δ Γ ∅ τ τ'
+/-! ## Subtype-Adt on fields, at well-formed instances (round m67D)
+
+The m61 hypothesis `AdtFieldsMono_m61D` (field monotonicity of Subtype-Adt for all arguments) is
+discharged: the inductions below carry the well-formedness of the source type (at a
+Subtype-Trans middle by `SubtypeM.wf_fwd`), and at a Subtype-Adt step the target instance is well
+formed by `SubtypeM.wf_fwd` on the step itself; then `TypeDecl.fieldTypesExists_subtype` applies
+(`adtFieldsMono_wf_m65D`, `adtFieldsMono_of_wf_m67D`). -/
+
+/-- **Subtype-Adt on fields at well-formed instances** (round m65D): the conclusion of the former
+    hypothesis `AdtFieldsMono_m61D` from `D.WellFormed`, a well-formed source instance and
+    well-formed target arguments. This is `TypeDecl.fieldTypesExists_subtype` with its premises
+    taken from `D.WellFormed` and the well-formedness of the two instances. -/
+theorem adtFieldsMono_wf_m65D {D : DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {Γ : LftCtx} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Ty} {n : Nat} {γs : List (Option Lifetime)} {k : Nat} {τ : Ty}
+    (hd : D.HasTypeDecl T T_d)
+    (hwf : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
+    (hwf' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ)
+    (hlenα : αs.length = αs'.length) (hlenτ : τs.length = τs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeMV D Δ Γ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hk : (T_d.fieldTypesExists n αs τs γs)[k]? = some τ) :
+    ∃ τ', (T_d.fieldTypesExists n αs' τs' γs)[k]? = some τ' ∧ BC.Subtype D Δ Γ ∅ τ τ' := by
+  obtain ⟨⟨T_dw, hdw, -, hlenw⟩, hargs, -⟩ := Ty.WellFormed.adt_iff.mp hwf
+  cases hd.unique hdw
+  have hargs' : ∀ v ∈ τs', v.WellFormed D Δ := fun v hv => by
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
+    exact hwf' j hj
+  have hok₀ : SubstWfOk D T_d Δ τs τs' :=
+    ⟨hD, hlenw, hlenw.trans hlenτ, fun v hv => (hargs v hv).toL,
+      fun v hv => (hargs' v hv).toL,
+      List.ext_getElem (by simpa using hlenτ) fun j hj _ => by
+        simp only [List.getElem_map]
+        exact (hτ j (by simpa using hj)).toShape,
+      fun v hv => (hargs v hv).closed, fun v hv => (hargs' v hv).closed⟩
+  obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+  have hsub := TypeDecl.fieldTypesExists_subtype (Α := ∅) (n := n) (γs := γs)
+    (hD.consistent hd) (hD.wfVarianceCond hd) (hD.wellFormedCtors hd) (hD.wfCall hd) hok₀
+    hlenα hα hlenτ hτ hargs hargs' k hk'
+  exact ⟨_, List.getElem?_eq_getElem _, hsub⟩
+
+/-- **Subtype-Adt on fields from a well-formed source instance** (round m67D): the target
+    arguments are well formed by `SubtypeM.wf_fwd` on the Subtype-Adt step itself. -/
+theorem adtFieldsMono_of_wf_m67D {D : DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {Γ : LftCtx} {T : String} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Ty} {n : Nat} {γs : List (Option Lifetime)} {k : Nat} {τ : Ty}
+    (hd : D.HasTypeDecl T T_d)
+    (hwf : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
+    (hlenα : αs.length = αs'.length) (hlenτ : τs.length = τs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeMV D Δ Γ (T_d.adtMode j .regular) (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hk : (T_d.fieldTypesExists n αs τs γs)[k]? = some τ) :
+    ∃ τ', (T_d.fieldTypesExists n αs' τs' γs)[k]? = some τ' ∧ BC.Subtype D Δ Γ ∅ τ τ' := by
+  have hw' : (Ty.adt T (αs'.map LftVar.ofOpt) τs').WellFormed D Δ :=
+    SubtypeM.wf_fwd (SubtypeM.adt (Α := ∅) (m := .regular) rfl rfl hd hlenα hlenτ hα hτ) hD hwf
+  obtain ⟨-, hargs', -⟩ := Ty.WellFormed.adt_iff.mp hw'
+  exact adtFieldsMono_wf_m65D hD hd hwf (fun j hj => hargs' _ (List.getElem_mem hj)) hlenα
+    hlenτ hα hτ hk
+
+/-- The instantiated field types of a well-formed ADT instance are well formed. -/
+theorem fieldTypesExists_wf_m67D {D : DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+    {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat}
+    {γs : List (Option Lifetime)} {k : Nat} {τ : Ty} (hd : D.HasTypeDecl T T_d)
+    (hwf : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
+    (hk : (T_d.fieldTypesExists n αs τs γs)[k]? = some τ) : τ.WellFormed D Δ := by
+  obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+  exact TypeDecl.fieldTypesExists_wellFormed hD hd hwf k hk'
 
 /-- The statement of (C2) at a fixed type path. -/
 def Stable_m61D (D : DeclCtx) (Δ : BC.TyVarCtx) (π : List HStep_m61D) : Prop :=
-  ∀ (Γ : LftCtx) (Α : LftSet) (τ τ' : Ty), BC.Subtype D Δ Γ Α τ τ' →
+  ∀ (Γ : LftCtx) (Α : LftSet) (τ τ' : Ty), BC.Subtype D Δ Γ Α τ τ' → τ.WellFormed D Δ →
     ∀ (Γw : LftCtx), Ctx.Le Γ Γw → HidAt_m61D D Γw τ π → HidAt_m61D D Γw τ' π
 
 /-- A one-constructor declaration has no field at another variant. -/
@@ -216,15 +271,15 @@ theorem fieldTypesExists_getElem?_of_one_m61D {T_d : TypeDecl} (h1 : T_d.constru
 
 /-- (C2) at the paths no longer than `L`, given it at the strictly shorter paths: induction on the
     regular-mode derivation. -/
-theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m61D D Δ) (L : Nat)
+theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed) (L : Nat)
     (hOH : ∀ π : List HStep_m61D, π.length < L → Stable_m61D D Δ π)
     {Γ : LftCtx} {Α : LftSet} {τ τ' : Ty} (h : BC.Subtype D Δ Γ Α τ τ') :
     ∀ {Γw : LftCtx}, Ctx.Le Γ Γw → ∀ {π : List HStep_m61D}, π.length ≤ L →
-      HidAt_m61D D Γw τ π → HidAt_m61D D Γw τ' π := by
+      HidAt_m61D D Γw τ π → τ.WellFormed D Δ → HidAt_m61D D Γw τ' π := by
   refine BC.Subtype.recSub
     (motive_1 := fun Γ _ τ τ' _ =>
       ∀ {Γw : LftCtx}, Ctx.Le Γ Γw → ∀ {π : List HStep_m61D}, π.length ≤ L →
-        HidAt_m61D D Γw τ π → HidAt_m61D D Γw τ' π)
+        HidAt_m61D D Γw τ π → τ.WellFormed D Δ → HidAt_m61D D Γw τ' π)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -241,22 +296,22 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
     ?fSymbolic ?fIfThenElse h
   case refl =>
       intros
-      rename_i he _ _ _ _ hh
+      rename_i he _ _ _ _ hh _
       subst he
       exact hh
   case transRule =>
       intros
-      rename_i ih₀ ih₁ _ hw _ hlen hh
-      exact ih₁ hw hlen (ih₀ hw hlen hh)
+      rename_i h₀ _ ih₀ ih₁ _ hw _ hlen hh hwT
+      exact ih₁ hw hlen (ih₀ hw hlen hh hwT) (SubtypeM.wf_fwd h₀ hD hwT)
   case literalValue =>
       intros
-      rename_i he₀ _ _ _ _ _ hh
+      rename_i he₀ _ _ _ _ _ hh _
       subst he₀
       cases hh with
       | resGone hd => exact .resGone hd
   case mutBorrow =>
       intros
-      rename_i he₀ he₁ hge _ _ _ ihc _ hw _ hlen hh
+      rename_i he₀ he₁ hge _ _ _ ihc _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -264,10 +319,12 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           cases ofOpt_eq_m61D he
           exact .deadMut (LftVar.monadLift_eq_ofOpt _) (LftDead.leDead hd (hw.lftLe hge))
       | resGone hd => exact .resGone hd
-      | mutBorrow hk => exact .mutBorrow (ihc hw (Nat.le_of_succ_le hlen) hk)
+      | mutBorrow hk =>
+          exact .mutBorrow (ihc hw (Nat.le_of_succ_le hlen) hk
+            (Ty.WellFormed.mutBorrow_iff.mp hwT).2.2.1)
   case shrBorrow =>
       intros
-      rename_i he₀ he₁ hge _ _ hw _ _ hh
+      rename_i he₀ he₁ hge _ _ hw _ _ hh _
       subst he₀
       subst he₁
       cases hh with
@@ -277,29 +334,30 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
       | resGone hd => exact .resGone hd
   case mutLoan =>
       intros
-      rename_i he₀ he₁ hle _ ih Γw hw _ hlen hh
+      rename_i he₀ he₁ hle _ ih Γw hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
       | mutLoanL he hk =>
           cases ofOpt_eq_m61D he
           exact .mutLoanL (LftVar.monadLift_eq_ofOpt _)
-            (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen (hk.mono (Ctx.Le.kill_le (hw.lftLe hle))))
+            (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen (hk.mono (Ctx.Le.kill_le (hw.lftLe hle)))
+              (Ty.WellFormed.mutLoan_iff.mp hwT).1)
       | resAct he hle' =>
           cases ofOpt_eq_m61D he
           exact .resAct (LftVar.monadLift_eq_ofOpt _) (LftLe.trans hle' (hw.lftLe hle))
       | resGone hd => exact .resGone hd
   case shrLoan =>
       intros
-      rename_i he₀ he₁ _ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ _ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
-      | shrLoanL hk => exact .shrLoanL (ih hw hlen hk)
+      | shrLoanL hk => exact .shrLoanL (ih hw hlen hk (Ty.WellFormed.shrLoan_iff.mp hwT).1)
       | resGone hd => exact .resGone hd
   case resBorrow =>
       intros
-      rename_i he₀ he₁ _ hββ' _ _ ihp _ _ hw _ hlen hh
+      rename_i he₀ he₁ _ hββ' _ _ ihp _ _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -307,11 +365,13 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           cases ofOpt_eq_m61D he
           exact .deadRes (LftVar.monadLift_eq_ofOpt _)
             (LftDead.leDead hd (hw.lftLe hββ'))
-      | resBorrow hk => exact .resBorrow (ihp hw (Nat.le_of_succ_le hlen) hk)
+      | resBorrow hk =>
+          exact .resBorrow (ihp hw (Nat.le_of_succ_le hlen) hk
+            (Ty.WellFormed.resBorrow_iff.mp hwT).2.1)
       | resGone hd => exact .resGone hd
   case resBorrowActivate =>
       intros
-      rename_i he₀ he₁ _ _ _ _ _ hh
+      rename_i he₀ he₁ _ _ _ _ _ hh _
       subst he₀
       subst he₁
       cases hh with
@@ -322,7 +382,7 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
       | resGone hd => exact .resGone hd
   case resBorrowRight =>
       intros
-      rename_i he₀ he₁ _ _ _ _ hh
+      rename_i he₀ he₁ _ _ _ _ hh _
       subst he₀
       subst he₁
       cases hh with
@@ -333,7 +393,7 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
       | resGone hd => exact .resGone hd
   case resLoan =>
       intros
-      rename_i he₀ he₁ hαα' hββ' _ _ _ _ ihc ihf Γw hw _ hlen hh
+      rename_i he₀ he₁ hαα' hββ' _ _ _ _ ihc ihf Γw hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -341,7 +401,8 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           cases ofOpt_eq_m61D he
           exact .resLoanF (LftVar.monadLift_eq_ofOpt _)
             (ihf (hw.trans (Ctx.Le.kill_self Γw _)) hlen
-              (hk.mono (Ctx.Le.kill_le (hw.lftLe hββ'))))
+              (hk.mono (Ctx.Le.kill_le (hw.lftLe hββ')))
+              (Ty.WellFormed.resLoan_iff.mp hwT).2.2.2.2.1)
       | resDead he hd he' hle =>
           cases ofOpt_eq_m61D he
           cases ofOpt_eq_m61D he'
@@ -351,11 +412,11 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
       | resCur he hle hk =>
           cases ofOpt_eq_m61D he
           exact .resCur (LftVar.monadLift_eq_ofOpt _) (LftLe.trans hle (hw.lftLe hββ'))
-            (ihc hw (Nat.le_of_succ_le hlen) hk)
+            (ihc hw (Nat.le_of_succ_le hlen) hk (Ty.WellFormed.resLoan_iff.mp hwT).2.2.2.1)
       | resGone hd => exact .resGone hd
   case resLoanActivate =>
       intros
-      rename_i he₀ he₁ _ _ _ _ _ _ _ _ hh
+      rename_i he₀ he₁ _ _ _ _ _ _ _ _ hh _
       subst he₀
       subst he₁
       cases hh with
@@ -371,7 +432,7 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
       | resGone hd => exact .resGone hd
   case resLoanDeadRight =>
       intros
-      rename_i he₀ he₁ hd _ _ _ hw _ _ hh
+      rename_i he₀ he₁ hd _ _ _ hw _ _ hh _
       subst he₀
       subst he₁
       cases hh with
@@ -385,23 +446,23 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
       | resGone hd' => exact .resGone hd'
   case shrLoanSubsumed =>
       intros
-      rename_i he₀ he₁ _ _ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ _ _ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
-      | shrLoanL hk => exact ih hw hlen hk
+      | shrLoanL hk => exact ih hw hlen hk (Ty.WellFormed.shrLoan_iff.mp hwT).1
       | resGone hd => exact .resGone hd
   case box =>
       intros
-      rename_i he₀ he₁ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
-      | box hk => exact .box (ih hw (Nat.le_of_succ_le hlen) hk)
+      | box hk => exact .box (ih hw (Nat.le_of_succ_le hlen) hk (Ty.WellFormed.box_iff.mp hwT))
       | resGone hd => exact .resGone hd
   case tuple =>
       intros
-      rename_i he₀ he₁ hlenτ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ hlenτ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -409,68 +470,69 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           obtain ⟨hi, hτ⟩ := List.getElem?_eq_some_iff.mp hk
           subst hτ
           exact .tuple (List.getElem?_eq_getElem (hlenτ ▸ hi))
-            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest
+              (Ty.WellFormed.tuple_iff.mp hwT _ (List.getElem_mem hi)))
       | resGone hd => exact .resGone hd
   case bot =>
       intros
-      rename_i he₁ _ _ _ _ _ _ _ _
+      rename_i he₁ _ _ _ _ _ _ _ _ _
       subst he₁
       exact .bot
   case mutLoanDeadLeft =>
       intros
-      rename_i he₀ he₁ hd _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ hd _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
       | mutLoanL he hk =>
           cases ofOpt_eq_m61D he
           rw [LftCtx.kill_eq_of_dead (hw.lftDead hd)] at hk
-          exact ih hw hlen hk
+          exact ih hw hlen hk (Ty.WellFormed.mutLoan_iff.mp hwT).1
       | resAct he hle =>
           cases ofOpt_eq_m61D he
           exact .resGone (LftDead.leDead (hw.lftDead hd) hle)
       | resGone hd' => exact .resGone hd'
   case shrLoanDeadLeft =>
       intros
-      rename_i he₀ he₁ _ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ _ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
-      | shrLoanL hk => exact ih hw hlen hk
+      | shrLoanL hk => exact ih hw hlen hk (Ty.WellFormed.shrLoan_iff.mp hwT).1
       | resGone hd => exact .resGone hd
   case mutLoanRightForget =>
       intros
-      rename_i he₀ he₁ _ _ ih _ Γw hw _ hlen hh
+      rename_i he₀ he₁ _ _ ih _ Γw hw _ hlen hh hwT
       subst he₀
       subst he₁
       exact .mutLoanL (LftVar.monadLift_eq_ofOpt _)
-        (ih (hw.kill _) hlen (hh.mono (Ctx.Le.kill_self Γw _)))
+        (ih (hw.kill _) hlen (hh.mono (Ctx.Le.kill_self Γw _)) hwT)
   case mutLoanRight =>
       intros
-      rename_i he₀ he₁ _ ih Γw hw _ hlen hh
+      rename_i he₀ he₁ _ ih Γw hw _ hlen hh hwT
       subst he₀
       subst he₁
       exact .mutLoanL (LftVar.monadLift_eq_ofOpt _)
-        (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen (hh.mono (Ctx.Le.kill_self Γw _)))
+        (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen (hh.mono (Ctx.Le.kill_self Γw _)) hwT)
   case shrLoanRight =>
       intros
-      rename_i he₀ he₁ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
-      exact .shrLoanL (ih hw hlen hh)
+      exact .shrLoanL (ih hw hlen hh hwT)
   case mutBorrowDeadRight =>
       intros
-      rename_i he₁ hd _ _ _ _ _ hw _ _ _
+      rename_i he₁ hd _ _ _ _ _ hw _ _ _ _
       subst he₁
       exact .deadMut (LftVar.monadLift_eq_ofOpt _) (hw.lftDead hd)
   case shrBorrowDeadRight =>
       intros
-      rename_i he₁ hd _ _ _ _ hw _ _ _
+      rename_i he₁ hd _ _ _ _ hw _ _ _ _
       subst he₁
       exact .deadShr (LftVar.monadLift_eq_ofOpt _) (hw.lftDead hd)
   case adt =>
       intros
-      rename_i he₀ he₁ hT hlenα hα hlenτ hτ _ _ hw _ hlen hh
+      rename_i he₀ he₁ hT hlenα hα hlenτ hτ _ _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -478,12 +540,13 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           rw [LftVar.map_ofOpt_inj] at he
           subst he
           cases hT.unique hT'
-          obtain ⟨τk', hk', hsub⟩ := hF hT hlenα hlenτ hα hτ hk
-          exact .adt rfl hT hk' (hOH _ (Nat.lt_of_succ_le hlen) _ _ _ _ hsub _ hw hrest)
+          obtain ⟨τk', hk', hsub⟩ := adtFieldsMono_of_wf_m67D hD hT hwT hlenα hlenτ hα hτ hk
+          exact .adt rfl hT hk' (hOH _ (Nat.lt_of_succ_le hlen) _ _ _ _ hsub
+            (fieldTypesExists_wf_m67D hD hT hwT hk) _ hw hrest)
       | resGone hd => exact .resGone hd
   case cons =>
       intros
-      rename_i he₀ he₁ _ _ hlenυ _ ih _ hw _ hlen hh
+      rename_i he₀ he₁ _ _ hlenυ _ ih _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -491,24 +554,26 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
           subst hυ
           exact .cons (List.getElem?_eq_getElem (hlenυ ▸ hi))
-            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest
+              ((Ty.WellFormed.cons_iff.mp hwT).2.2 _ (List.getElem_mem hi)))
       | resGone hd => exact .resGone hd
   case consAdt =>
       intros
-      rename_i he₀ he₁ hT _ _ _ _ hf hlenυ _ ih _ hex _ hw _ hlen hh
+      rename_i he₀ he₁ hT _ _ _ _ hf hlenυ _ ih _ hex _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
       | cons hk hrest =>
           obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
           subst hυ
-          refine .adt rfl hT ?_ (ih _ hi hw (Nat.le_of_succ_le hlen) hrest)
+          refine .adt rfl hT ?_ (ih _ hi hw (Nat.le_of_succ_le hlen) hrest
+            ((Ty.WellFormed.cons_iff.mp hwT).2.2 _ (List.getElem_mem hi)))
           rw [TypeDecl.fieldTypes_of_ctorExists_nil hex, hf]
           exact List.getElem?_eq_getElem (hlenυ ▸ hi)
       | resGone hd => exact .resGone hd
   case adtStruct =>
       intros
-      rename_i he₀ he₁ hT _ h1 _ _ hf hlenυ _ ih _ hex _ hw _ hlen hh
+      rename_i he₀ he₁ hT _ h1 _ _ hf hlenυ _ ih _ hex _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
@@ -517,38 +582,43 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
           subst he
           cases hT.unique hT'
           cases fieldTypesExists_getElem?_of_one_m61D h1 hk
+          have hwk := fieldTypesExists_wf_m67D hD hT hwT hk
           rw [TypeDecl.fieldTypes_of_ctorExists_nil hex, hf] at hk
           obtain ⟨hi, hτ⟩ := List.getElem?_eq_some_iff.mp hk
           subst hτ
           exact .cons (List.getElem?_eq_getElem (hlenυ ▸ hi))
-            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest hwk)
       | resGone hd => exact .resGone hd
   case fnPtr =>
       intros
-      rename_i hh
+      rename_i hh _
       exact HidAt_m61D.of_replaceDead (by assumption) hh
   case symbolicElim =>
       intros
-      rename_i he₀ _ _ _ _ _ hh
+      rename_i he₀ _ _ _ _ _ hh _
       subst he₀
       cases hh with
       | resGone hd => exact .resGone hd
   case symbolicSubtype =>
       intros
-      rename_i he₀ _ _ _ _ _ _ _ hh
+      rename_i he₀ _ _ _ _ _ _ _ hh _
       subst he₀
       cases hh with
       | resGone hd => exact .resGone hd
   case ifThenElse =>
       intros
-      rename_i he₀ he₁ _ _ ih₀ ih₁ _ hw _ hlen hh
+      rename_i he₀ he₁ _ _ ih₀ ih₁ _ hw _ hlen hh hwT
       subst he₀
       subst he₁
       cases hh with
       | @ite _ _ b _ _ _ hk =>
           cases b with
-          | true => exact .ite (ih₀ hw (Nat.le_of_succ_le hlen) hk)
-          | false => exact .ite (ih₁ hw (Nat.le_of_succ_le hlen) hk)
+          | true =>
+              exact .ite (ih₀ hw (Nat.le_of_succ_le hlen) hk
+                (Ty.WellFormed.ifThenElse_iff.mp hwT).2.1)
+          | false =>
+              exact .ite (ih₁ hw (Nat.le_of_succ_le hlen) hk
+                (Ty.WellFormed.ifThenElse_iff.mp hwT).2.2)
       | resGone hd => exact .resGone hd
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -575,19 +645,21 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m6
 /-- **(C2), proved.** A regular-mode (hence also `fnptr`-mode, `SubtypeM.fnptr_toRegular`) BC
     subtype step keeps every hiding shape: if the walk of `τ` along `π` reaches a hiding shape at a
     prefix of `π`, so does the walk of `τ'`, in any walk context that weakens the derivation's
-    context. Only hypothesis: `AdtFieldsMono_m61D` (Subtype-Adt on fields). -/
-theorem hidAt_subtype_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m61D D Δ)
+    context. Premises: well-formed declarations and a well-formed source type (round m67D; the
+    m61 hypothesis `AdtFieldsMono_m61D` is discharged by them). -/
+theorem hidAt_subtype_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     (π : List HStep_m61D) : Stable_m61D D Δ π := by
   suffices hall : ∀ L : Nat, ∀ π : List HStep_m61D, π.length ≤ L → Stable_m61D D Δ π from
     hall π.length π (Nat.le_refl _)
   intro L
   induction L with
   | zero =>
-      intro π hπ Γ Α τ τ' h Γw hw hh
-      exact stable_step_m61D hF 0 (fun π' hlt => absurd hlt (Nat.not_lt_zero _)) h hw hπ hh
+      intro π hπ Γ Α τ τ' h hwT Γw hw hh
+      exact stable_step_m61D hD 0 (fun π' hlt => absurd hlt (Nat.not_lt_zero _)) h hw hπ hh hwT
   | succ L ih =>
-      intro π hπ Γ Α τ τ' h Γw hw hh
-      exact stable_step_m61D hF (L + 1) (fun π' hlt => ih π' (Nat.lt_succ_iff.mp hlt)) h hw hπ hh
+      intro π hπ Γ Α τ τ' h hwT Γw hw hh
+      exact stable_step_m61D hD (L + 1) (fun π' hlt => ih π' (Nat.lt_succ_iff.mp hlt)) h hw hπ
+        hh hwT
 
 /-! ## (C1), subtyping part: a reflected loan stays reflected or becomes hidden
 
@@ -713,7 +785,7 @@ theorem WalkTo_m61D.of_replaceDead {D : DeclCtx} {Γ Γw Γe : LftCtx} {γ : Lif
 
 /-- The statement of (C1, subtyping part) at a fixed type path. -/
 def Reflects_m61D (D : DeclCtx) (Δ : BC.TyVarCtx) (π : List HStep_m61D) : Prop :=
-  ∀ (Γ : LftCtx) (Α : LftSet) (τ τ' : Ty), BC.Subtype D Δ Γ Α τ τ' →
+  ∀ (Γ : LftCtx) (Α : LftSet) (τ τ' : Ty), BC.Subtype D Δ Γ Α τ τ' → τ.WellFormed D Δ →
     ∀ (Γw : LftCtx) (γ : Option Lifetime), Ctx.Le Γ Γw → Sees_m61D D Γw τ π γ →
       Sees_m61D D Γw τ' π γ ∨ HidAt_m61D D Γw τ' π
 
@@ -741,15 +813,17 @@ theorem seesOr_layer_m61D {D : DeclCtx} {Γw Γk : LftCtx} {τ τ'' : Ty} {π : 
 
 /-- (C1, subtyping part) at the paths no longer than `L`, given it at the strictly shorter
     paths. -/
-theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m61D D Δ)
+theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     (L : Nat) (hOH : ∀ π : List HStep_m61D, π.length < L → Reflects_m61D D Δ π)
     {Γ : LftCtx} {Α : LftSet} {τ τ' : Ty} (h : BC.Subtype D Δ Γ Α τ τ') :
     ∀ {Γw : LftCtx} {γ : Option Lifetime}, Ctx.Le Γ Γw → ∀ {π : List HStep_m61D}, π.length ≤ L →
-      Sees_m61D D Γw τ π γ → Sees_m61D D Γw τ' π γ ∨ HidAt_m61D D Γw τ' π := by
+      Sees_m61D D Γw τ π γ → τ.WellFormed D Δ →
+        Sees_m61D D Γw τ' π γ ∨ HidAt_m61D D Γw τ' π := by
   refine BC.Subtype.recSub
     (motive_1 := fun Γ _ τ τ' _ =>
       ∀ {Γw : LftCtx} {γ : Option Lifetime}, Ctx.Le Γ Γw → ∀ {π : List HStep_m61D},
-        π.length ≤ L → Sees_m61D D Γw τ π γ → Sees_m61D D Γw τ' π γ ∨ HidAt_m61D D Γw τ' π)
+        π.length ≤ L → Sees_m61D D Γw τ π γ → τ.WellFormed D Δ →
+          Sees_m61D D Γw τ' π γ ∨ HidAt_m61D D Γw τ' π)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -766,25 +840,26 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
     ?fSymbolic ?fIfThenElse h
   case refl =>
       intros
-      rename_i he _ _ _ _ _ hs
+      rename_i he _ _ _ _ _ hs _
       subst he
       exact .inl hs
   case transRule =>
       intros
-      rename_i h₀ h₁ ih₀ ih₁ _ _ hw _ hlen hs
-      rcases ih₀ hw hlen hs with hs' | hh
-      · exact ih₁ hw hlen hs'
-      · exact .inr (hidAt_subtype_m61D hF _ _ _ _ _ h₁ _ hw hh)
+      rename_i h₀ h₁ ih₀ ih₁ _ _ hw _ hlen hs hwT
+      have hw₁ := SubtypeM.wf_fwd h₀ hD hwT
+      rcases ih₀ hw hlen hs hwT with hs' | hh
+      · exact ih₁ hw hlen hs' hw₁
+      · exact .inr (hidAt_subtype_m61D hD _ _ _ _ _ h₁ hw₁ _ hw hh)
   case literalValue =>
       intros
-      rename_i he₀ _ Γw _ _ _ _ hs
+      rename_i he₀ _ Γw _ _ _ _ hs _
       subst he₀
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
       cases hwk with
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
   case mutBorrow =>
       intros
-      rename_i he₀ he₁ _ _ _ _ ihc Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ _ _ ihc Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -792,10 +867,11 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
       | mutBorrow hk =>
           exact seesOr_map_m61D (fun hx => .mutBorrow hx) (fun hx => .mutBorrow hx)
-            (ihc hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩)
+            (ihc hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩
+              (Ty.WellFormed.mutBorrow_iff.mp hwT).2.2.1)
   case shrBorrow =>
       intros
-      rename_i he₀ he₁ _ _ Γw _ _ _ _ hs
+      rename_i he₀ he₁ _ _ Γw _ _ _ _ hs _
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -803,7 +879,7 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
   case mutLoan =>
       intros
-      rename_i he₀ he₁ hle _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ hle _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -814,10 +890,11 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           exact seesOr_layer_m61D (fun hx => .mutLoanL (LftVar.monadLift_eq_ofOpt _) hx)
             (fun hx => .mutLoanL (LftVar.monadLift_eq_ofOpt _) hx)
             (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen
-              (Sees_m61D.mono ⟨Γe, τe, hk, hd⟩ (Ctx.Le.kill_le (hw.lftLe hle))))
+              (Sees_m61D.mono ⟨Γe, τe, hk, hd⟩ (Ctx.Le.kill_le (hw.lftLe hle)))
+              (Ty.WellFormed.mutLoan_iff.mp hwT).1)
   case shrLoan =>
       intros
-      rename_i he₀ he₁ _ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -825,10 +902,10 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
       | shrLoanL hk =>
           exact seesOr_map_m61D (fun hx => .shrLoanL hx) (fun hx => .shrLoanL hx)
-            (ih hw hlen ⟨Γe, τe, hk, hd⟩)
+            (ih hw hlen ⟨Γe, τe, hk, hd⟩ (Ty.WellFormed.shrLoan_iff.mp hwT).1)
   case resBorrow =>
       intros
-      rename_i he₀ he₁ _ _ _ _ ihp _ Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ _ _ ihp _ Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -836,10 +913,11 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
       | resBorrow hk =>
           exact seesOr_map_m61D (fun hx => .resBorrow hx) (fun hx => .resBorrow hx)
-            (ihp hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩)
+            (ihp hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩
+              (Ty.WellFormed.resBorrow_iff.mp hwT).2.1)
   case resBorrowActivate =>
       intros
-      rename_i he₀ he₁ _ Γw _ _ _ _ hs
+      rename_i he₀ he₁ _ Γw _ _ _ _ hs _
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -848,7 +926,7 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | resBorrow hk => exact .inl ⟨Γe, τe, .mutBorrow hk, hd⟩
   case resBorrowRight =>
       intros
-      rename_i he₀ he₁ Γw _ _ _ _ hs
+      rename_i he₀ he₁ Γw _ _ _ _ hs _
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -857,7 +935,7 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | mutBorrow hk => exact .inl ⟨Γe, τe, .resBorrow hk, hd⟩
   case resLoan =>
       intros
-      rename_i he₀ he₁ _ hββ' _ _ _ _ ihc ihf Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ hββ' _ _ _ _ ihc ihf Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -868,16 +946,18 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           exact seesOr_layer_m61D (fun hx => .resLoanF (LftVar.monadLift_eq_ofOpt _) hx)
             (fun hx => .resLoanF (LftVar.monadLift_eq_ofOpt _) hx)
             (ihf (hw.trans (Ctx.Le.kill_self Γw _)) hlen
-              (Sees_m61D.mono ⟨Γe, τe, hk, hd⟩ (Ctx.Le.kill_le (hw.lftLe hββ'))))
+              (Sees_m61D.mono ⟨Γe, τe, hk, hd⟩ (Ctx.Le.kill_le (hw.lftLe hββ')))
+              (Ty.WellFormed.resLoan_iff.mp hwT).2.2.2.2.1)
       | resCur he hle hk =>
           cases ofOpt_eq_m61D he
           exact seesOr_map_m61D
             (fun hx => .resCur (LftVar.monadLift_eq_ofOpt _) (LftLe.trans hle (hw.lftLe hββ')) hx)
             (fun hx => .resCur (LftVar.monadLift_eq_ofOpt _) (LftLe.trans hle (hw.lftLe hββ')) hx)
-            (ihc hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩)
+            (ihc hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩
+              (Ty.WellFormed.resLoan_iff.mp hwT).2.2.2.1)
   case resLoanActivate =>
       intros
-      rename_i he₀ he₁ _ _ _ _ Γw _ _ _ _ hs
+      rename_i he₀ he₁ _ _ _ _ Γw _ _ _ _ hs _
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -891,7 +971,7 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           exact .inr (.resAct (LftVar.monadLift_eq_ofOpt _) hle)
   case resLoanDeadRight =>
       intros
-      rename_i he₀ he₁ _ _ _ Γw _ _ _ _ hs
+      rename_i he₀ he₁ _ _ _ Γw _ _ _ _ hs _
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -902,16 +982,16 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           exact .inl ⟨Γe, τe, .resLoanF (LftVar.monadLift_eq_ofOpt _) hk, hd⟩
   case shrLoanSubsumed =>
       intros
-      rename_i he₀ he₁ _ _ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
       cases hwk with
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
-      | shrLoanL hk => exact ih hw hlen ⟨Γe, τe, hk, hd⟩
+      | shrLoanL hk => exact ih hw hlen ⟨Γe, τe, hk, hd⟩ (Ty.WellFormed.shrLoan_iff.mp hwT).1
   case box =>
       intros
-      rename_i he₀ he₁ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -919,10 +999,10 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
       | box hk =>
           exact seesOr_map_m61D (fun hx => .box hx) (fun hx => .box hx)
-            (ih hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩)
+            (ih hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩ (Ty.WellFormed.box_iff.mp hwT))
   case tuple =>
       intros
-      rename_i he₀ he₁ hlenτ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ hlenτ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -933,15 +1013,16 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           subst hτ
           exact seesOr_map_m61D (fun hx => .tuple (List.getElem?_eq_getElem (hlenτ ▸ hi)) hx)
             (fun hx => .tuple (List.getElem?_eq_getElem (hlenτ ▸ hi)) hx)
-            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩
+              (Ty.WellFormed.tuple_iff.mp hwT _ (List.getElem_mem hi)))
   case bot =>
       intros
-      rename_i he₁ _ _ _ _ _ _ _ _ _
+      rename_i he₁ _ _ _ _ _ _ _ _ _ _
       subst he₁
       exact .inr .bot
   case mutLoanDeadLeft =>
       intros
-      rename_i he₀ he₁ hd₀ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ hd₀ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -950,51 +1031,52 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
       | mutLoanL he hk =>
           cases ofOpt_eq_m61D he
           rw [LftCtx.kill_eq_of_dead (hw.lftDead hd₀)] at hk
-          exact ih hw hlen ⟨Γe, τe, hk, hd⟩
+          exact ih hw hlen ⟨Γe, τe, hk, hd⟩ (Ty.WellFormed.mutLoan_iff.mp hwT).1
   case shrLoanDeadLeft =>
       intros
-      rename_i he₀ he₁ _ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
       cases hwk with
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
-      | shrLoanL hk => exact ih hw hlen ⟨Γe, τe, hk, hd⟩
+      | shrLoanL hk => exact ih hw hlen ⟨Γe, τe, hk, hd⟩ (Ty.WellFormed.shrLoan_iff.mp hwT).1
   case mutLoanRightForget =>
       intros
-      rename_i he₀ he₁ _ _ ih _ Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ ih _ Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       exact seesOr_layer_m61D (fun hx => .mutLoanL (LftVar.monadLift_eq_ofOpt _) hx)
         (fun hx => .mutLoanL (LftVar.monadLift_eq_ofOpt _) hx)
-        (ih (hw.kill _) hlen (hs.mono (Ctx.Le.kill_self Γw _)))
+        (ih (hw.kill _) hlen (hs.mono (Ctx.Le.kill_self Γw _)) hwT)
   case mutLoanRight =>
       intros
-      rename_i he₀ he₁ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       exact seesOr_layer_m61D (fun hx => .mutLoanL (LftVar.monadLift_eq_ofOpt _) hx)
         (fun hx => .mutLoanL (LftVar.monadLift_eq_ofOpt _) hx)
-        (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen (hs.mono (Ctx.Le.kill_self Γw _)))
+        (ih (hw.trans (Ctx.Le.kill_self Γw _)) hlen (hs.mono (Ctx.Le.kill_self Γw _)) hwT)
   case shrLoanRight =>
       intros
-      rename_i he₀ he₁ _ ih _ _ hw _ hlen hs
+      rename_i he₀ he₁ _ ih _ _ hw _ hlen hs hwT
       subst he₀
       subst he₁
-      exact seesOr_map_m61D (fun hx => .shrLoanL hx) (fun hx => .shrLoanL hx) (ih hw hlen hs)
+      exact seesOr_map_m61D (fun hx => .shrLoanL hx) (fun hx => .shrLoanL hx)
+        (ih hw hlen hs hwT)
   case mutBorrowDeadRight =>
       intros
-      rename_i he₁ hd _ _ _ _ _ _ hw _ _ _
+      rename_i he₁ hd _ _ _ _ _ _ hw _ _ _ _
       subst he₁
       exact .inr (.deadMut (LftVar.monadLift_eq_ofOpt _) (hw.lftDead hd))
   case shrBorrowDeadRight =>
       intros
-      rename_i he₁ hd _ _ _ _ _ hw _ _ _
+      rename_i he₁ hd _ _ _ _ _ hw _ _ _ _
       subst he₁
       exact .inr (.deadShr (LftVar.monadLift_eq_ofOpt _) (hw.lftDead hd))
   case adt =>
       intros
-      rename_i he₀ he₁ hT hlenα hα hlenτ hτ _ Γw γ hw _ hlen hs
+      rename_i he₀ he₁ hT hlenα hα hlenτ hτ _ Γw γ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -1004,12 +1086,13 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           rw [LftVar.map_ofOpt_inj] at he
           subst he
           cases hT.unique hT'
-          obtain ⟨τk', hk', hsub⟩ := hF hT hlenα hlenτ hα hτ hk
+          obtain ⟨τk', hk', hsub⟩ := adtFieldsMono_of_wf_m67D hD hT hwT hlenα hlenτ hα hτ hk
           exact seesOr_map_m61D (fun hx => .adt rfl hT hk' hx) (fun hx => .adt rfl hT hk' hx)
-            (hOH _ (Nat.lt_of_succ_le hlen) _ _ _ _ hsub Γw γ hw ⟨Γe, τe, hrest, hd⟩)
+            (hOH _ (Nat.lt_of_succ_le hlen) _ _ _ _ hsub (fieldTypesExists_wf_m67D hD hT hwT hk)
+              Γw γ hw ⟨Γe, τe, hrest, hd⟩)
   case cons =>
       intros
-      rename_i he₀ he₁ _ _ hlenυ _ ih Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ hlenυ _ ih Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -1020,10 +1103,11 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           subst hυ
           exact seesOr_map_m61D (fun hx => .cons (List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
             (fun hx => .cons (List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
-            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩
+              ((Ty.WellFormed.cons_iff.mp hwT).2.2 _ (List.getElem_mem hi)))
   case consAdt =>
       intros
-      rename_i he₀ he₁ hT _ _ _ _ hf hlenυ _ ih _ hex Γw _ hw _ hlen hs
+      rename_i he₀ he₁ hT _ _ _ _ hf hlenυ _ ih _ hex Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -1037,10 +1121,11 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           exact seesOr_map_m61D
             (fun hx => .adt rfl hT (by rw [hkey]; exact List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
             (fun hx => .adt rfl hT (by rw [hkey]; exact List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
-            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩
+              ((Ty.WellFormed.cons_iff.mp hwT).2.2 _ (List.getElem_mem hi)))
   case adtStruct =>
       intros
-      rename_i he₀ he₁ hT _ h1 _ _ hf hlenυ _ ih _ hex Γw _ hw _ hlen hs
+      rename_i he₀ he₁ hT _ h1 _ _ hf hlenυ _ ih _ hex Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -1051,34 +1136,35 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           subst he
           cases hT.unique hT'
           cases fieldTypesExists_getElem?_of_one_m61D h1 hk
+          have hwk := fieldTypesExists_wf_m67D hD hT hwT hk
           rw [TypeDecl.fieldTypes_of_ctorExists_nil hex, hf] at hk
           obtain ⟨hi, hτ⟩ := List.getElem?_eq_some_iff.mp hk
           subst hτ
           exact seesOr_map_m61D (fun hx => .cons (List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
             (fun hx => .cons (List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
-            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩ hwk)
   case fnPtr =>
       intros
-      rename_i hs
+      rename_i hs _
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
       exact .inl (WalkTo_m61D.of_replaceDead (by assumption) hwk hd)
   case symbolicElim =>
       intros
-      rename_i he₀ _ Γw _ _ _ _ hs
+      rename_i he₀ _ Γw _ _ _ _ hs _
       subst he₀
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
       cases hwk with
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
   case symbolicSubtype =>
       intros
-      rename_i he₀ _ _ _ Γw _ _ _ _ hs
+      rename_i he₀ _ _ _ Γw _ _ _ _ hs _
       subst he₀
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
       cases hwk with
       | nil => exact .inl ⟨Γw, _, .nil, hd⟩
   case ifThenElse =>
       intros
-      rename_i he₀ he₁ _ _ ih₀ ih₁ Γw _ hw _ hlen hs
+      rename_i he₀ he₁ _ _ ih₀ ih₁ Γw _ hw _ hlen hs hwT
       subst he₀
       subst he₁
       obtain ⟨Γe, τe, hwk, hd⟩ := hs
@@ -1088,10 +1174,12 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
           cases b with
           | true =>
               exact seesOr_map_m61D (fun hx => .ite hx) (fun hx => .ite hx)
-                (ih₀ hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩)
+                (ih₀ hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩
+                  (Ty.WellFormed.ifThenElse_iff.mp hwT).2.1)
           | false =>
               exact seesOr_map_m61D (fun hx => .ite hx) (fun hx => .ite hx)
-                (ih₁ hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩)
+                (ih₁ hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hk, hd⟩
+                  (Ty.WellFormed.ifThenElse_iff.mp hwT).2.2)
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -1116,20 +1204,22 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_
 
 /-- **(C1), subtyping part, proved.** If `τ ≤ τ'` (regular mode) and the loan lifetime `γ` is
     reflected along `π` in `τ` (`Sees_m61D`), then it is reflected along `π` in `τ'` or the walk of
-    `τ'` passes a hiding shape at a prefix of `π`. Only hypothesis: `AdtFieldsMono_m61D`. -/
-theorem reflects_subtype_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hF : AdtFieldsMono_m61D D Δ)
+    `τ'` passes a hiding shape at a prefix of `π`. Premises: well-formed declarations and a
+    well-formed source type (round m67D; `AdtFieldsMono_m61D` discharged). -/
+theorem reflects_subtype_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     (π : List HStep_m61D) : Reflects_m61D D Δ π := by
   suffices hall : ∀ L : Nat, ∀ π : List HStep_m61D, π.length ≤ L → Reflects_m61D D Δ π from
     hall π.length π (Nat.le_refl _)
   intro L
   induction L with
   | zero =>
-      intro π hπ Γ Α τ τ' h Γw γ hw hs
-      exact reflects_step_m61D hF 0 (fun π' hlt => absurd hlt (Nat.not_lt_zero _)) h hw hπ hs
+      intro π hπ Γ Α τ τ' h hwT Γw γ hw hs
+      exact reflects_step_m61D hD 0 (fun π' hlt => absurd hlt (Nat.not_lt_zero _)) h hw hπ hs
+        hwT
   | succ L ih =>
-      intro π hπ Γ Α τ τ' h Γw γ hw hs
-      exact reflects_step_m61D hF (L + 1) (fun π' hlt => ih π' (Nat.lt_succ_iff.mp hlt)) h hw hπ
-        hs
+      intro π hπ Γ Α τ τ' h hwT Γw γ hw hs
+      exact reflects_step_m61D hD (L + 1) (fun π' hlt => ih π' (Nat.lt_succ_iff.mp hlt)) h hw hπ
+        hs hwT
 
 /-! ## Towards the value-level (C1)
 
