@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableEval
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
 
 /-!
 # The kill-step carry across an rvalue
@@ -309,6 +310,43 @@ theorem EvalRv.trackedUncrossable_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       have hra := hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))
       exact EvalRv.trackedUncrossable_of_outFrames rfl L Φ
         ((hP3.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq hen)).hiddenWrap hra hwrite)
+  | op he | resBorrow he | mutBorrow he | boolNot he | binOpArith he | binOpCmp he
+  | binOpBoolCmp he | intNot he | intNeg he | binOpBit he | binOpBoolBit he | binOpShift he
+  | intCast he | boolCast he | new he | fnPtr he => cases he
+
+/-- **P3-X across an rvalue evaluation keeping the outer frames** (round m58A; the X twin of
+    `EvalRv.trackedUncrossable_of_outFrames`). -/
+theorem EvalRv.trackedUncrossableX_of_outFrames_m58A {D : BC.DeclCtx} {Ω Ω' : Env} {v : Value}
+    (hout : Ω'.outFrames = Ω.outFrames) (L Φ : Nat → Finset Lifetime)
+    (h : Env.TrackedUncrossableX D L Φ Ω) :
+    Env.TrackedUncrossableX D L Φ (Env.consAnon v Ω') :=
+  h.of_outFrames_eq ((Env.outFrames_consAnonList [v] Ω').trans hout)
+
+/-- **P3-X across a shared borrow** (round m58A; the X twin of
+    `EvalRv.trackedUncrossable_shrBorrow`): a fresh shared loan is written in the current frame;
+    a reborrow through a borrow or a loan enlarges the cyclic sets
+    (`Env.TrackedUncrossableX.of_cyclicSetsEq_m23`) and inserts the hidden wrap
+    (`Env.TrackedUncrossableX.hiddenWrap_m23`). -/
+theorem EvalRv.trackedUncrossableX_shrBorrow_m58A {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value} (hw : Env.WellFormed D Δ Γ Ω)
+    (hc : Ω.ClosedCycles) (h : EvalRv D Δ Γ Ω (.shrBorrow p) v Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
+    Env.TrackedUncrossableX D L Φ (Env.consAnon v Ω') := by
+  cases h with
+  | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
+      exact EvalRv.trackedUncrossableX_of_outFrames_m58A
+        (write_outFrames_current (noShrDeref_place_current hw hc hp) hwrite) L Φ hP3
+  | shrBorrowBorrow he hen hp hl hβ hge hpe hss hal hf hwrite hv =>
+      subst hv
+      have hra := hpe.read_at_output (envRead_enterSharedLoan hl)
+      exact EvalRv.trackedUncrossableX_of_outFrames_m58A rfl L Φ
+        ((hP3.of_cyclicSetsEq_m23 (EnlargeCyclicSets.cyclicSetsEq hen)).hiddenWrap_m23 hra hwrite)
+  | shrBorrowLoan he hen hp hβ hge hpe hss hal hf hwrite hv =>
+      subst hv
+      have hc₁ := (Env.ClosedCycles.enlargeCyclicSets hen ⟨hw.weak, hc⟩).2
+      have hra := hpe.read_at_output (envRead_enterSharedLoan (place_noShrDeref_envRead hc₁ hp))
+      exact EvalRv.trackedUncrossableX_of_outFrames_m58A rfl L Φ
+        ((hP3.of_cyclicSetsEq_m23 (EnlargeCyclicSets.cyclicSetsEq hen)).hiddenWrap_m23 hra hwrite)
   | op he | resBorrow he | mutBorrow he | boolNot he | binOpArith he | binOpCmp he
   | binOpBoolCmp he | intNot he | intNeg he | binOpBit he | binOpBoolBit he | binOpShift he
   | intCast he | boolCast he | new he | fnPtr he => cases he

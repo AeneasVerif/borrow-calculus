@@ -16,8 +16,9 @@ lifetimes `γ⃗`; `v'` has the children of `v`. The old landing witnesses below
 A subject of a newly hidden lifetime is landed below `Q` by the new fold's own hiding; elsewhere it
 leaves the folded spine, enters activated content, is visible to BC (excluded: BC's views and the
 initial lifetimes BC sees avoid `γ⃗`), or lies strictly inside an older folded value: the last
-case is the typing residue `Env.FoldedSubjectsAvoid_m20` (a folded value's content is typed at
-its declared field types, which only reach the lifetimes of its header and its own hidden ones). -/
+case is the typing residue `Env.FoldedSubjectsAvoid_m59D` (round m59, after P-WRAP-C: a loan
+subject of `γ⃗` strictly inside an older fold outside the written node is deep below `⊥`, and the
+promise landing of a content subject below a `⊥` typed above its borrow, strictly inside a fold). -/
 
 namespace BorrowCheck.LLBCA
 
@@ -258,7 +259,7 @@ theorem Write.folded_back_m20 {root root' x : Value} {W Q₁ : PathElems} {T : S
 /-! ### `loans_landed` across Reorg-Fold -/
 
 /-- **`loans_landed` across Reorg-Fold** (round m20), modulo the typing residue
-    `Env.FoldedSubjectsAvoid_m20`: the constructed value read at the mutable unfolded path `Q` of
+    `Env.FoldedSubjectsAvoid_m59D` (its loan clause): the constructed value read at the mutable unfolded path `Q` of
     the named binding `i` is replaced by its folded form hiding `γ⃗`. -/
 theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x₀ : String}
     {root root' : Value} {Q : PathElems} {T : String} {n : Nat} {τs τs' : List BC.Ty}
@@ -272,7 +273,7 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
     (hfr : ∀ a, a ∉ Γ'.frozen → a ∉ Γ₀.frozen)
     (hinit : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ γs)
-    (hres : Env.FoldedSubjectsAvoid_m20 γs Ω) :
+    (hγfr : ∀ a ∈ γs, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ γs Ω i Q) :
     Env.LoansLanded D Γ' (Ω.update i root') := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -280,11 +281,14 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
   have hr := hm.toRead
   have hrev := Write.reverse_tuD hw hr
   intro j x r P a hb hlP hc
-  have hcase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨ a ∈ γs := by
+  have hcase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨
+      (a ∈ γs ∧ j < Ω.curFrame.bindings.length) := by
     rcases hc with hc | ⟨hj, hf⟩
     · rcases (hH a).mp hc with h' | h'
       · exact .inl (.inl h')
-      · exact .inr h'
+      · by_cases hjo : Ω.curFrame.bindings.length ≤ j
+        · exact .inl (.inr ⟨hjo, hγfr a h'⟩)
+        · exact .inr ⟨h', Nat.lt_of_not_le hjo⟩
     · exact .inl (.inr ⟨hcur ▸ hj, hfr a hf⟩)
   by_cases hji : j = i
   · subst hji
@@ -322,12 +326,13 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
               exact (Value.FoldedSpineAlong.writeAt_iff_m18 hr hw).mp
                 (Value.FoldedSpineAlong.of_append_m18 hs)
           · exact .inr (.inr (.inr ⟨Q, e, Y, T, n, hd, τs', υs, γs, ζ, φ, rfl, hw.readback,
-              .inl hγ⟩))
+              .inl hγ.1⟩))
     · rcases hcase with hc₀ | hγ
       · have hl₀ : root.LandSubjectAt P a := Value.LandSubjectAt.write_tuD hlP hrev hQP
         exact ((h j x₀ root P a hget hl₀ hc₀).writeNH_m13 hw hr hQP
           (by simp [Value.HoldsLiveRes])).of_chain_m18 (hC a)
-      · by_cases hF : root'.FoldedSpineAlong P
+      · obtain ⟨hγ, hjc⟩ := hγ
+        by_cases hF : root'.FoldedSpineAlong P
         swap
         · exact .inl hF
         by_cases hA : root'.InArlArbContent P
@@ -338,18 +343,24 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
           · exact .inl hns
           · exact .inr (.inr (.inl harl))
         · exact absurd hγ (hinit j x root' hb a hI)
-        · have hQQ₁ : ¬ Q <+: Q₁ := fun h' => hQP (h'.trans (List.prefix_append _ _))
+        · /- round m59: below a `⊥` (`Env.FoldedLoansBot_m59D`, after P-WRAP-C), which the write
+             off the folded node keeps -/
+          have hQQ₁ : ¬ Q <+: Q₁ := fun h' => hQP (h'.trans (List.prefix_append _ _))
           obtain ⟨υs', hrQ₀⟩ := Write.folded_back_m20 hrev hQQ₁ hrQ₁
           have hl₀ : root.LandSubjectAt (Q₁ ++ e :: R) a :=
             Value.LandSubjectAt.write_tuD hlP hrev hQP
-          exact absurd hγ ((hres j x₀ root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hget hrQ₀).1 a hl₀
+          have hB := hres.1 j x₀ root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hjc hget hrQ₀
+            (.inr hQQ₁) a hl₀
             (Value.FoldedSpineAlong.write_tuD hF hrev fun e' Y he => hQP ⟨e' :: Y, he.symm⟩)
-            (fun h' => hA (h'.write_tuD hw hQP)))
+            (fun h' => hA (h'.write_tuD hw hQP)) hγ
+          exact ((show root.LandedAt D Ω (Q₁ ++ e :: R) a from .inr (.inl hB)).writeNH_m13 hw hr
+            hQP (by simp [Value.HoldsLiveRes])).of_chain_m18 (hC a)
   · have hb₀ := hb
     rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb₀
     rcases hcase with hc₀ | hγ
     · exact (h j x r P a hb₀ hlP hc₀).of_chain_m18 (hC a)
-    · by_cases hF : r.FoldedSpineAlong P
+    · obtain ⟨hγ, hjc⟩ := hγ
+      by_cases hF : r.FoldedSpineAlong P
       swap
       · exact .inl hF
       by_cases hA : r.InArlArbContent P
@@ -360,7 +371,8 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
         · exact .inl hns
         · exact .inr (.inr (.inl harl))
       · exact absurd hγ (hinit j x r hb a hI)
-      · exact absurd hγ ((hres j x r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hb₀ hrQ₁).1 a hlP hF hA)
+      · exact .inr (.inl (hres.1 j x r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hjc hb₀ hrQ₁ (.inl hji)
+          a hlP hF hA hγ))
 
 
 /-! ### The walk forgets free lifetimes (landing reading) -/
@@ -1184,13 +1196,89 @@ theorem Value.InsideFoldedHidingChainAlong.adtSwap_m20 {E : Env} {Y : PathElems}
 
 end AdtSwap
 
+/-- **A landed content subject of an exposed borrow is promise-landed, unless it lies below a
+    `⊥` typed above the borrow** (round m56, worker D): off the spine, in activated content, inside
+    a hiding fold, or below a `⊥` reached from inside the content, the landing is one of the
+    promise landing's own disjuncts; the remaining case is `habove`. -/
+theorem Value.PromiseLanded.of_landed_m56D {E : Env} {r w : Value} {S X : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {a : Lifetime}
+    (hrS : Read r S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hexp : r.ExposedMB D S)
+    (hL : r.LandedAt D E (S ++ .deref :: X) a)
+    (habove : r.BelowBotD D (S ++ .deref :: X) → ¬ w.BelowBotD D X →
+      Value.PromiseLanded D E r S w τ_p X a) :
+    Value.PromiseLanded D E r S w τ_p X a := by
+  rcases hL with hns | hbb | harl | hifhc
+  · exact Value.PromiseLanded.of_lite_m20 hrS hexp (.inl hns)
+  · by_cases hwb : w.BelowBotD D X
+    · exact .inr (.inr (.inl hwb))
+    · exact habove hbb hwb
+  · exact Value.PromiseLanded.of_lite_m20 hrS hexp (.inr harl)
+  · exact .inr (.inr (.inr (.inr hifhc)))
+
+/-- **The residue's promise clause at a landed subject** (round m56, worker D): the source's
+    landing of a content subject of an exposed borrow, strictly inside the folded value at `Q₁`,
+    newly made a subject by `γ⃗`, gives its promise landing, by `Env.FoldedPromiseAbove_m59D` in
+    the one case `Value.PromiseLanded.of_landed_m56D` leaves. -/
+theorem Env.FoldedPromiseAbove_m59D.promiseLanded {Γ₀ : BC.LftCtx} {γs : List Lifetime}
+    {Ω : Env} (hres : Env.FoldedPromiseAbove_m59D D Γ₀ γs Ω) (hll : Env.LoansLanded D Γ₀ Ω)
+    {j : Nat} {x : String} {root w : Value} {Q₁ : PathElems} {e₁ : PathElem} {R : PathElems}
+    {T₁ : String} {n₁ : Nat} {hd₁ : Option AdtHeader} {τs₁ : List BC.Ty} {υs₁ : List Value}
+    {ηs₁ : List Lifetime} {ζ₁ : Option Lifetime} {φ₁ : Bool} {S X : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {a : Lifetime}
+    (hget : Ω.bindings[j]? = some (.named x, root))
+    (hrQ₁ : Read root Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁)) (hP : S = Q₁ ++ e₁ :: R)
+    (hrS : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hexp : root.ExposedMB D S)
+    (hnb : α₀ ∈ γs ∨ ∃ b, α = some b ∧ b ∈ γs) (hlX : w.LandSubjectAt X a)
+    (ha : a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) :
+    Value.PromiseLanded D Ω root S w τ_p X a := by
+  have hlr : root.LandSubjectAt (S ++ .deref :: X) a := by
+    obtain ⟨y, hy, hyn⟩ := Value.LandSubjectAt.split_tuD hlX
+    exact Value.LandSubjectAt.of_read_tuD (by simpa using (Read.mb_content_m20 hrS).append hy) hyn
+  refine Value.PromiseLanded.of_landed_m56D hrS hexp (hll j x root _ a hget hlr ha)
+    fun hbb hwb => ?_
+  subst hP
+  exact hres j x root Q₁ e₁ R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ ℓ α₀ α τ_p_0 τ_p w X a hget hrQ₁ hrS
+    hexp (.inl hnb) hlX (.inl ha) hbb hwb
+
+/-- **The promise landing of a content subject of `γ⃗` strictly inside an older fold** (round m59,
+    worker D): after P-WRAP-C the loan clause puts the subject deep below `⊥`
+    (`Env.FoldedLoansBot_m59D`); below a `⊥` reached from inside the content it is promise-landed
+    as it is, from an anchor above the borrow by the promise clause
+    (`Env.FoldedPromiseAbove_m59D`, whose round-m59 borrow condition `a ∈ γ⃗` covers it). -/
+theorem Env.FoldedSubjectsAvoid_m59D.promiseLandedNew_m59D {Γ₀ : BC.LftCtx} {γs : List Lifetime}
+    {Ω : Env} {i₀ : Nat} {Q₀ : PathElems} (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ γs Ω i₀ Q₀)
+    {j : Nat} {x : String} {root w : Value} {Q₁ : PathElems} {e₁ : PathElem} {R : PathElems}
+    {T₁ : String} {n₁ : Nat} {hd₁ : Option AdtHeader} {τs₁ : List BC.Ty} {υs₁ : List Value}
+    {ηs₁ : List Lifetime} {ζ₁ : Option Lifetime} {φ₁ : Bool} {S X : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {a : Lifetime}
+    (hj : j < Ω.curFrame.bindings.length) (hget : Ω.bindings[j]? = some (.named x, root))
+    (hrQ₁ : Read root Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁))
+    (hoff : j ≠ i₀ ∨ ¬ Q₀ <+: Q₁) (hP : S ++ .deref :: X = Q₁ ++ e₁ :: R)
+    (hrS : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hexp : root.ExposedMB D S)
+    (hlX : w.LandSubjectAt X a) (hl : root.LandSubjectAt (Q₁ ++ e₁ :: R) a)
+    (hF : root.FoldedSpineAlong (Q₁ ++ e₁ :: R)) (hA : ¬ root.InArlArbContent (Q₁ ++ e₁ :: R))
+    (hγ : a ∈ γs) :
+    Value.PromiseLanded D Ω root S w τ_p X a := by
+  have hbb : root.BelowBotD D (S ++ .deref :: X) := by
+    rw [hP]
+    exact hres.1 j x root Q₁ e₁ R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hj hget hrQ₁ hoff a hl hF hA hγ
+  by_cases hwb : w.BelowBotD D X
+  · exact .inr (.inr (.inl hwb))
+  rcases hbb.split_mb_m20 hrS with hbw | harlS | ⟨Q₂, e₂, R₂, T₂, n₂, hd₂, τs₂, υs₂, ηs₂, ζ₂,
+      φ₂, hS, hrQ₂⟩
+  · exact absurd hbw hwb
+  · exact absurd harlS hexp.2.2
+  · subst hS
+    exact hres.2 j x root Q₂ e₂ R₂ T₂ n₂ hd₂ τs₂ υs₂ ηs₂ ζ₂ φ₂ ℓ α₀ α τ_p_0 τ_p w X a hget hrQ₂
+      hrS hexp (.inr hγ) hlX (.inr hγ) hbb hwb
+
 /-! ### `promise_landed` across Reorg-Fold -/
 
 /-- **`promise_landed` across Reorg-Fold** (round m20), modulo the typing residue
-    `Env.FoldedSubjectsAvoid_m20`. A borrow inside the new fold keeps its landings (they are
+    `Env.FoldedSubjectsAvoid_m59D`. A borrow inside the new fold keeps its landings (they are
     witnesses of the constructed value's children); a borrow newly made a subject by `γ⃗` has its
     old subjects' landings (`loans_landed`) as promise landings, an anchor above it being excluded
-    (activated content, or the residue); a subject of `γ⃗` inside the new fold is landed by the
+    (activated content) or covered by the residue's promise clause (round m56); a subject of `γ⃗` inside the new fold is landed by the
     fold's hiding, elsewhere it is off the spine, in activated content, or excluded. -/
 theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x₀ : String}
     {root root' : Value} {Q : PathElems} {T : String} {n : Nat} {τs τs' : List BC.Ty}
@@ -1207,7 +1295,7 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ γs)
     (hviews : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.toBC.lifetimes, a ∉ γs)
-    (hres : Env.FoldedSubjectsAvoid_m20 γs Ω) :
+    (hγfr : ∀ a ∈ γs, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ γs Ω i Q) :
     Env.PromiseLandedInv D Γ' (Ω.update i root') := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -1228,11 +1316,14 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
       rcases h₂ with ⟨hl, hf⟩ | ⟨b, hb', hl, hf⟩
       · exact .inl ⟨hlive _ hl, hfr _ hf⟩
       · exact .inr ⟨b, hb', hlive _ hl, hfr _ hf⟩
-  have hacase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨ a ∈ γs := by
+  have hacase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨
+      (a ∈ γs ∧ j < Ω.curFrame.bindings.length) := by
     rcases ha with hc | ⟨hj, hf⟩
     · rcases (hH a).mp hc with h' | h'
       · exact .inl (.inl h')
-      · exact .inr h'
+      · by_cases hjo : Ω.curFrame.bindings.length ≤ j
+        · exact .inl (.inr ⟨hjo, hγfr a h'⟩)
+        · exact .inr ⟨h', Nat.lt_of_not_le hjo⟩
     · exact .inl (.inr ⟨hcur ▸ hj, hfr a hf⟩)
   have hlr : r.LandSubjectAt (S ++ .deref :: X) a := by
     obtain ⟨y, hy, hyn⟩ := Value.LandSubjectAt.split_tuD hlX
@@ -1242,7 +1333,8 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
       (n₁ : Nat) (hd₁ : Option AdtHeader) (τs₁ : List BC.Ty) (υs₁ : List Value)
       (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
       S ++ .deref :: X = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) →
-        r.FoldedSpineAlong (S ++ .deref :: X) → ¬ r.InArlArbContent (S ++ .deref :: X) → False) →
+        r.FoldedSpineAlong (S ++ .deref :: X) → ¬ r.InArlArbContent (S ++ .deref :: X) →
+          Value.PromiseLanded D (Ω.update i root') r S w τ_p X a) →
       Value.PromiseLanded D (Ω.update i root') r S w τ_p X a := by
     intro hγ hfold
     by_cases hF : r.FoldedSpineAlong (S ++ .deref :: X)
@@ -1254,18 +1346,18 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
         hrQ₁⟩
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp hl
     · exact absurd hγ (hinit j x r hb a hI)
-    · exact (hfold Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA).elim
+    · exact hfold Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA
   -- a newly subject borrow, excluded inside older folds by `hfold`
-  have hnewb : (α₀ ∈ γs ∨ ∃ b, α = some b ∧ b ∈ γs) → (∀ (Q₁ : PathElems) (e : PathElem)
-      (R : PathElems) (T₁ : String) (n₁ : Nat) (hd₁ : Option AdtHeader) (τs₁ : List BC.Ty)
-      (υs₁ : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
-      S = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) → False) → False := by
-    intro hnb hfold
+  have hnewb : ∀ {G : Prop}, (α₀ ∈ γs ∨ ∃ b, α = some b ∧ b ∈ γs) → (∀ (Q₁ : PathElems)
+      (e : PathElem) (R : PathElems) (T₁ : String) (n₁ : Nat) (hd₁ : Option AdtHeader)
+      (τs₁ : List BC.Ty) (υs₁ : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
+      S = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) → G) → G := by
+    intro G hnb hfold
     rcases Value.ExposedMB.trichotomy_m20 hrS hexp with ⟨hI, hV⟩ | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁,
         υs₁, ηs₁, ζ₁, φ₁, hP, hrQ₁⟩
     · rcases hnb with hα | ⟨b, rfl, hbγ⟩
-      · exact hinit j x r hb α₀ hI hα
-      · exact hviews j x r hb b (hV b rfl) hbγ
+      · exact (hinit j x r hb α₀ hI hα).elim
+      · exact (hviews j x r hb b (hV b rfl) hbγ).elim
     · exact hfold Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁
   by_cases hji : j = i
   · subst hji
@@ -1312,31 +1404,18 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
           obtain ⟨y, hy, hyn⟩ := Value.LandSubjectAt.split_tuD hlX
           exact Value.LandSubjectAt.of_read_tuD
             (by simpa using (Read.mb_content_m20 hrS₀).append hy) hyn
-        rcases hsubc with hsub₀ | hnb
-        · have hp := h j x root (Q ++ e :: Z) ℓ α₀ α τ_p_0 τ_p w X a hget hrS₀ hsub₀ hexp₀ hlX ha₀
-          refine (hp.root_m20 (root' := root') fun hi => ?_).of_chain (hC a)
-          simpa [List.append_assoc] using hlift (Y := e :: Z ++ .deref :: X)
-            (by simpa [List.append_assoc] using hi)
-        · have hL := hll j x root _ a hget hlX₀ ha₀
-          refine Value.PromiseLanded.of_chain ?_ (hC a)
-          rcases hL with hns | hbb | harl | hifhc
-          · exact (Value.PromiseLanded.of_lite_m20 hrS₀ hexp₀ (.inl hns)).root_m20 hroot
-          · rcases hbb.split_mb_m20 hrS₀ with hbw | harlS | ⟨Q₁, e₁, R, T₁, n₁, hd₁, τs₁, υs₁,
+        have hp : Value.PromiseLanded D Ω root (Q ++ e :: Z) w τ_p X a := by
+          rcases hsubc with hsub₀ | hnb
+          · exact h j x root (Q ++ e :: Z) ℓ α₀ α τ_p_0 τ_p w X a hget hrS₀ hsub₀ hexp₀ hlX ha₀
+          · refine Value.PromiseLanded.of_landed_m56D hrS₀ hexp₀ (hll j x root _ a hget hlX₀ ha₀)
+              fun hbb hwb => ?_
+            rcases hbb.split_mb_m20 hrS₀ with hbw | harlS | ⟨Q₁, e₁, R, T₁, n₁, hd₁, τs₁, υs₁,
                 ηs₁, ζ₁, φ₁, hP, hrQ₁⟩
-            · exact .inr (.inr (.inl hbw))
+            · exact absurd hbw hwb
             · exact absurd harlS hexp₀.2.2
-            · exfalso
-              obtain ⟨-, hmb⟩ := hres j x root Q₁ e₁ R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hget hrQ₁
-              obtain ⟨hα₀, hb₀⟩ := hmb ℓ α₀ α τ_p_0 τ_p w (hP ▸ hrS₀) (hP ▸ hexp₀.1)
-                (hP ▸ hexp₀.2.2)
-              rcases hnb with hα | ⟨b, rfl, hbγ⟩
-              · exact hα₀ hα
-              · exact hb₀ b rfl hbγ
-          · exact (Value.PromiseLanded.of_lite_m20 hrS₀ hexp₀ (.inr harl)).root_m20 hroot
-          · exact .inr (.inr (.inr (.inr (by
-              simpa [List.append_assoc] using hlift (Y := e :: Z ++ .deref :: X)
-                (by simpa [List.append_assoc] using hifhc)))))
-      · exact .inr (.inr (.inr (.inr (hifhcNew hγ))))
+            · exact hres.2.promiseLanded hll hget hrQ₁ hP hrS₀ hexp₀ hnb hlX ha₀
+        exact (hp.root_m20 hroot).of_chain (hC a)
+      · exact .inr (.inr (.inr (.inr (hifhcNew hγ.1))))
     · -- the borrow lies off the folded place, or above it
       have hfoldR : ∀ {P₁ : PathElems} (Q₁ : PathElems) (e : PathElem) (R : PathElems)
           (T₁ : String) (n₁ : Nat) (hd₁ : Option AdtHeader) (τs₁ : List BC.Ty) (υs₁ : List Value)
@@ -1350,27 +1429,33 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
         ⟨Value.FoldedSpineAlong.write_tuD hexp.1 hrev fun e Y he => hQS ⟨e :: Y, he.symm⟩,
           fun hbb => hexp.2.1 (hbb.write_tuD hw hQS (by simp [Value.HoldsLiveRes])),
           fun harl => hexp.2.2 (harl.write_tuD hw hQS)⟩
-      have hnewc' : a ∈ γs → ¬ Q <+: S ++ .deref :: X →
+      /- round m59: a content subject of `γ⃗` strictly inside an older fold is promise-landed
+         in the source (`Env.FoldedSubjectsAvoid_m59D.promiseLandedNew_m59D`), which `hconv`
+         carries to the target -/
+      have hnewc' : a ∈ γs → j < Ω.curFrame.bindings.length → ¬ Q <+: S ++ .deref :: X →
+          ∀ {w₀ : Value}, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) →
+          w₀.LandSubjectAt X a →
+          (Value.PromiseLanded D Ω root S w₀ τ_p X a →
+            Value.PromiseLanded D (Ω.update j root') root' S w τ_p X a) →
           Value.PromiseLanded D (Ω.update j root') root' S w τ_p X a := by
-        intro hγ hQX
+        intro hγ hjc hQX w₀ hrS₀ hl₀w hconv
         refine hnewc hγ fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA => ?_
         obtain ⟨υs', hrQ₀⟩ := hfoldR Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hQX hP hrQ₁
         have hl₀ : root.LandSubjectAt (Q₁ ++ e :: R) a :=
           hP ▸ Value.LandSubjectAt.write_tuD hlr hrev hQX
-        exact (hres j x root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hget hrQ₀).1 a hl₀
+        exact hconv (hres.promiseLandedNew_m59D hjc hget hrQ₀
+          (.inr fun h' => hQX (h'.trans ⟨e :: R, hP.symm⟩)) hP hrS₀ hexp₀ hl₀w hl₀
           (hP ▸ Value.FoldedSpineAlong.write_tuD hF hrev fun e' Y he => hQX ⟨e' :: Y, he.symm⟩)
-          (hP ▸ fun h' => hA (h'.write_tuD hw hQX)) hγ
-      have hnewb' : ∀ {w₀ : Value}, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) →
-          (α₀ ∈ γs ∨ ∃ b, α = some b ∧ b ∈ γs) → False := by
-        intro w₀ hrS₀ hnb
+          (hP ▸ fun h' => hA (h'.write_tuD hw hQX)) hγ)
+      have hnewP : ∀ {w₀ : Value} {X' : PathElems} {a' : Lifetime},
+          Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) →
+          (α₀ ∈ γs ∨ ∃ b, α = some b ∧ b ∈ γs) → w₀.LandSubjectAt X' a' →
+          (a' ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a' ∉ Γ₀.frozen)) →
+          Value.PromiseLanded D Ω root S w₀ τ_p X' a' := by
+        intro w₀ X' a' hrS₀ hnb hl ha'
         refine hnewb hnb fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ => ?_
         obtain ⟨υs', hrQ₀⟩ := hfoldR Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hQS hP hrQ₁
-        obtain ⟨-, hmb⟩ := hres j x root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hget hrQ₀
-        obtain ⟨hα₀, hb₀⟩ := hmb ℓ α₀ α τ_p_0 τ_p w₀ (hP ▸ hrS₀) (hP ▸ hexp₀.1)
-          (hP ▸ hexp₀.2.2)
-        rcases hnb with hα | ⟨b, rfl, hbγ⟩
-        · exact hα₀ hα
-        · exact hb₀ b rfl hbγ
+        exact hres.2.promiseLanded hll hget hrQ₀ hP hrS₀ hexp₀ hnb hl ha'
       by_cases hSQ : S ++ [.deref] <+: Q
       · -- the new fold sits in the content, at `Z`
         obtain ⟨Z, rfl⟩ := hSQ
@@ -1378,9 +1463,12 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
           Write root (S ++ .deref :: Z) (.adt T n false hd τs' υs γs ζ φ) root')
         obtain rfl := Read.det hw₂.readback hrS
         obtain ⟨w₀, rfl, hwZ, -⟩ := Write.cons_inv_mutBorrow_m18 hw₁
-        rcases hsubc with hsub₀ | hnb
-        swap
-        · exact (hnewb' hr₁ hnb).elim
+        have hpS : ∀ {X' : PathElems} {a' : Lifetime}, w₀.LandSubjectAt X' a' →
+            (a' ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a' ∉ Γ₀.frozen)) →
+            Value.PromiseLanded D Ω root S w₀ τ_p X' a' := fun hl ha' => by
+          rcases hsubc with hsub₀ | hnb
+          · exact h j x root S ℓ α₀ α τ_p_0 τ_p w₀ _ _ hget hr₁ hsub₀ hexp₀ hl ha'
+          · exact hnewP hr₁ hnb hl ha'
         have hrZ' : Read w Z (.adt T n false hd τs' υs γs ζ φ) := hwZ.readback
         have hmZ : MutRead w₀ Z (.adt T n true none τs υs [] none false) := by
           obtain ⟨n₃, hm₁, hm₂⟩ := MutRead.split_m18 (P₀ := S) (P₁ := .deref :: Z)
@@ -1405,8 +1493,7 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
               obtain ⟨y, hy, hyn⟩ := Value.LandSubjectAt.split_tuD hlX
               exact Value.LandSubjectAt.of_read_tuD
                 (hmZ.toRead.append (Read.foldSwap_m20 (Read.down_m18 hrZ' hy))) hyn
-            have hp := h j x root S ℓ α₀ α τ_p_0 τ_p w₀ (Z ++ e :: Y) a hget hr₁ hsub₀ hexp₀
-              hlX₀ ha₀
+            have hp := hpS hlX₀ ha₀
             refine Value.PromiseLanded.of_chain ?_ (hC a)
             rcases hp with ⟨S₁, S₂, B, hX, hst⟩ | hns | hbb | harl | hifhc
             · by_cases hpass : ∃ e₁ Y₁, S₁ = Z ++ e₁ :: Y₁
@@ -1436,17 +1523,20 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
               simpa [List.append_assoc] using hlift (Y := e :: Y)
                 (by simpa [List.append_assoc] using hifhc)
           · exact .inr (.inr (.inr (.inr ⟨S ++ [.deref] ++ Z, e, Y, T, n, hd, τs', υs, γs, ζ, φ,
-              by simp, hw.readback, .inl hγ⟩)))
+              by simp, hw.readback, .inl hγ.1⟩)))
         · have hQX : ¬ (S ++ [.deref] ++ Z) <+: S ++ .deref :: X := fun h' => hZX (by
             simpa using h')
           rcases hacase with ha₀ | hγ
           · have hlX₀ : w₀.LandSubjectAt X a :=
               Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hmZ.toRead) hZX
-            have hp := h j x root S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hr₁ hsub₀ hexp₀ hlX₀ ha₀
+            have hp := hpS hlX₀ ha₀
             exact (hp.writeContentNH_m13 (E' := Ω.update j root') hwZ hmZ.toRead hZX
               (by simp [Value.HoldsLiveRes])
               (fun hi => (hi.write_tuD hw hQX).mono_m19 (hC a)))
-          · exact hnewc' hγ hQX
+          · exact hnewc' hγ.1 hγ.2 hQX hr₁
+              (Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hmZ.toRead) hZX)
+              fun hp => hp.writeContentNH_m13 (E' := Ω.update j root') hwZ hmZ.toRead hZX
+                (by simp [Value.HoldsLiveRes]) (fun hi => (hi.write_tuD hw hQX).mono_m19 (hC a))
       · -- the content is the old one
         obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hrS hQS
         have hrS₀ : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
@@ -1460,9 +1550,6 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
                 cases e with
                 | deref => exact hSQ ⟨Z₁, by rw [hQ]; simp⟩
                 | var | loan | field | cycle | bot | ifThenElse => simp [Value.childAt] at hc
-        rcases hsubc with hsub₀ | hnb
-        swap
-        · exact (hnewb' hrS₀ hnb).elim
         have hQX : ¬ Q <+: S ++ .deref :: X := by
           intro h'
           rcases List.prefix_or_prefix_of_prefix h'
@@ -1474,23 +1561,25 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
               exact hSQ (List.IsPrefix.eq_of_length h₁ (by simp; omega) ▸ List.prefix_refl _)
           · exact hSQ h₁
         rcases hacase with ha₀ | hγ
-        · have hp := h j x root S ℓ α₀ α τ_p_0 τ_p w X a hget hrS₀ hsub₀ hexp₀ hlX ha₀
+        · have hp : Value.PromiseLanded D Ω root S w τ_p X a := by
+            rcases hsubc with hsub₀ | hnb
+            · exact h j x root S ℓ α₀ α τ_p_0 τ_p w X a hget hrS₀ hsub₀ hexp₀ hlX ha₀
+            · exact hnewP hrS₀ hnb hlX ha₀
           exact (hp.root_m20 fun hi => hi.write_tuD hw hQX).of_chain (hC a)
-        · exact hnewc' hγ hQX
+        · exact hnewc' hγ.1 hγ.2 hQX hrS₀ hlX fun hp =>
+            (hp.root_m20 fun hi => hi.write_tuD hw hQX).of_chain (hC a)
   · have hb₀ := hb
     rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb₀
-    rcases hsubc with hsub₀ | hnb
-    · rcases hacase with ha₀ | hγ
-      · exact (h j x r S ℓ α₀ α τ_p_0 τ_p w X a hb₀ hrS hsub₀ hexp hlX ha₀).of_chain (hC a)
-      · exact hnewc hγ fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA =>
-          (hres j x r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hb₀ hrQ₁).1 a (hP ▸ hlr) (hP ▸ hF)
-            (hP ▸ hA) hγ
-    · exact (hnewb hnb fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ => by
-        obtain ⟨-, hmb⟩ := hres j x r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hb₀ hrQ₁
-        obtain ⟨hα₀, hb₀'⟩ := hmb ℓ α₀ α τ_p_0 τ_p w (hP ▸ hrS) (hP ▸ hexp.1) (hP ▸ hexp.2.2)
-        rcases hnb with hα | ⟨b, rfl, hbγ⟩
-        · exact hα₀ hα
-        · exact hb₀' b rfl hbγ).elim
+    rcases hacase with ha₀ | hγ
+    · have hp : Value.PromiseLanded D Ω r S w τ_p X a := by
+        rcases hsubc with hsub₀ | hnb
+        · exact h j x r S ℓ α₀ α τ_p_0 τ_p w X a hb₀ hrS hsub₀ hexp hlX ha₀
+        · exact hnewb hnb fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ =>
+            hres.2.promiseLanded hll hb₀ hrQ₁ hP hrS hexp hnb hlX ha₀
+      exact hp.of_chain (hC a)
+    · exact hnewc hγ.1 fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA =>
+        (hres.promiseLandedNew_m59D hγ.2 hb₀ hrQ₁ (.inl hji) hP hrS hexp hlX (hP ▸ hlr)
+          (hP ▸ hF) (hP ▸ hA) hγ.1).of_chain (hC a)
 
 
 /-! ### The kits across a cut that hides: Reorg-Forget-MutableBorrow -/
@@ -1500,7 +1589,7 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
     typing residue: the subjects strictly below the node are off every spine, the old ones
     elsewhere keep their landings, and a subject of `H` elsewhere is off the spine, in activated
     content, seen by BC (excluded by `hinit`) or strictly inside an older fold
-    (`Env.FoldedSubjectsAvoid_m20`). -/
+    (`Env.FoldedSubjectsAvoid_m59D`, its loan clause). -/
 theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
     {root root' x old : Value} {Q : PathElems} {H : List Lifetime}
     (h : Env.LoansLanded D Γ₀ Ω) (hget : Ω.bindings[i]? = some (b, root))
@@ -1512,18 +1601,21 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
     (hfr : ∀ a, a ∉ Γ'.frozen → a ∉ Γ₀.frozen)
     (hinit : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ H)
-    (hres : Env.FoldedSubjectsAvoid_m20 H Ω) :
+    (hγfr : ∀ a ∈ H, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ H Ω i Q) :
     Env.LoansLanded D Γ' (Ω.update i root') := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   have hcur := Env.curFrame_bindings_length_update Ω i root'
   have hrev := Write.reverse_tuD hwr hrd
   intro j x' r P a hb hlP hc
-  have hcase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨ a ∈ H := by
+  have hcase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨
+      (a ∈ H ∧ j < Ω.curFrame.bindings.length) := by
     rcases hc with hc | ⟨hj, hf⟩
     · rcases (hH a).mp hc with h' | h'
       · exact .inl (.inl h')
-      · exact .inr h'
+      · by_cases hjo : Ω.curFrame.bindings.length ≤ j
+        · exact .inl (.inr ⟨hjo, hγfr a h'⟩)
+        · exact .inr ⟨h', Nat.lt_of_not_le hjo⟩
     · exact .inl (.inr ⟨hcur ▸ hj, hfr a hf⟩)
   by_cases hji : j = i
   · subst hji
@@ -1545,7 +1637,8 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
     · rcases hcase with hc₀ | hγ
       · have hl₀ : root.LandSubjectAt P a := Value.LandSubjectAt.write_tuD hlP hrev hQP
         exact ((h j x' root P a hget hl₀ hc₀).writeNH_m13 hwr hrd hQP hxH).of_chain_m18 (hC a)
-      · by_cases hF : root'.FoldedSpineAlong P
+      · obtain ⟨hγ, hjc⟩ := hγ
+        by_cases hF : root'.FoldedSpineAlong P
         swap
         · exact .inl hF
         by_cases hA : root'.InArlArbContent P
@@ -1556,18 +1649,23 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
           · exact .inl hns
           · exact .inr (.inr (.inl harl))
         · exact absurd hγ (hinit j x' root' hb a hI)
-        · have hQQ₁ : ¬ Q <+: Q₁ := fun h' => hQP (h'.trans (List.prefix_append _ _))
+        · /- round m59: below a `⊥` (`Env.FoldedLoansBot_m59D`), kept by the write off it -/
+          have hQQ₁ : ¬ Q <+: Q₁ := fun h' => hQP (h'.trans (List.prefix_append _ _))
           obtain ⟨υs', hrQ₀⟩ := Write.folded_back_m20 hrev hQQ₁ hrQ₁
           have hl₀ : root.LandSubjectAt (Q₁ ++ e :: R) a :=
             Value.LandSubjectAt.write_tuD hlP hrev hQP
-          exact absurd hγ ((hres j x' root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hget hrQ₀).1 a hl₀
+          have hB := hres.1 j x' root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hjc hget hrQ₀
+            (.inr hQQ₁) a hl₀
             (Value.FoldedSpineAlong.write_tuD hF hrev fun e' Y he => hQP ⟨e' :: Y, he.symm⟩)
-            (fun h' => hA (h'.write_tuD hwr hQP)))
+            (fun h' => hA (h'.write_tuD hwr hQP)) hγ
+          exact ((show root.LandedAt D Ω (Q₁ ++ e :: R) a from .inr (.inl hB)).writeNH_m13 hwr
+            hrd hQP hxH).of_chain_m18 (hC a)
   · have hb₀ := hb
     rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb₀
     rcases hcase with hc₀ | hγ
     · exact (h j x' r P a hb₀ hlP hc₀).of_chain_m18 (hC a)
-    · by_cases hF : r.FoldedSpineAlong P
+    · obtain ⟨hγ, hjc⟩ := hγ
+      by_cases hF : r.FoldedSpineAlong P
       swap
       · exact .inl hF
       by_cases hA : r.InArlArbContent P
@@ -1578,7 +1676,8 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
         · exact .inl hns
         · exact .inr (.inr (.inl harl))
       · exact absurd hγ (hinit j x' r hb a hI)
-      · exact absurd hγ ((hres j x' r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hb₀ hrQ₁).1 a hlP hF hA)
+      · exact .inr (.inl (hres.1 j x' r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hjc hb₀ hrQ₁
+          (.inl hji) a hlP hF hA hγ))
 
 /-- **`promise_landed` across the write of a node no folded spine leaves, hiding new lifetimes
     below it** (round m20; `Env.PromiseLandedInv.updateCut_m16` with hidden growth `H`), modulo
@@ -1587,6 +1686,7 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
     content is off the spine, in activated content, seen by BC or inside an older fold. -/
 theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
     {root root' x old : Value} {Q : PathElems} {H : List Lifetime}
+    (hll : Env.LoansLanded D Γ₀ Ω)
     (h : Env.PromiseLandedInv D Γ₀ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hrd : Read root Q old) (hwr : Write root Q x root')
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxl : ∀ a, ¬ x.LandSubjectAt [] a)
@@ -1599,7 +1699,7 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ H)
     (hviews : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.toBC.lifetimes, a ∉ H)
-    (hres : Env.FoldedSubjectsAvoid_m20 H Ω) :
+    (hγfr : ∀ a ∈ H, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ H Ω i Q) :
     Env.PromiseLandedInv D Γ' (Ω.update i root') := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -1618,11 +1718,14 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       rcases h₂ with ⟨hl, hf⟩ | ⟨c, hc', hl, hf⟩
       · exact .inl ⟨hlive _ hl, hfr _ hf⟩
       · exact .inr ⟨c, hc', hlive _ hl, hfr _ hf⟩
-  have hacase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨ a ∈ H := by
+  have hacase : (a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a ∉ Γ₀.frozen)) ∨
+      (a ∈ H ∧ j < Ω.curFrame.bindings.length) := by
     rcases ha with hc | ⟨hj, hf⟩
     · rcases (hH a).mp hc with h' | h'
       · exact .inl (.inl h')
-      · exact .inr h'
+      · by_cases hjo : Ω.curFrame.bindings.length ≤ j
+        · exact .inl (.inr ⟨hjo, hγfr a h'⟩)
+        · exact .inr ⟨h', Nat.lt_of_not_le hjo⟩
     · exact .inl (.inr ⟨hcur ▸ hj, hfr a hf⟩)
   have hlr : r.LandSubjectAt (S ++ .deref :: X) a := by
     obtain ⟨y, hy, hyn⟩ := Value.LandSubjectAt.split_tuD hlX
@@ -1631,7 +1734,8 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       (n₁ : Nat) (hd₁ : Option AdtHeader) (τs₁ : List BC.Ty) (υs₁ : List Value)
       (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
       S ++ .deref :: X = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) →
-        r.FoldedSpineAlong (S ++ .deref :: X) → ¬ r.InArlArbContent (S ++ .deref :: X) → False) →
+        r.FoldedSpineAlong (S ++ .deref :: X) → ¬ r.InArlArbContent (S ++ .deref :: X) →
+          Value.PromiseLanded D (Ω.update i root') r S w τ_p X a) →
       Value.PromiseLanded D (Ω.update i root') r S w τ_p X a := by
     intro hγ hfold
     by_cases hF : r.FoldedSpineAlong (S ++ .deref :: X)
@@ -1643,17 +1747,17 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
         hrQ₁⟩
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp hl
     · exact absurd hγ (hinit j x' r hb a hI)
-    · exact (hfold Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA).elim
-  have hnewb : (α₀ ∈ H ∨ ∃ c, α = some c ∧ c ∈ H) → (∀ (Q₁ : PathElems) (e : PathElem)
-      (R : PathElems) (T₁ : String) (n₁ : Nat) (hd₁ : Option AdtHeader) (τs₁ : List BC.Ty)
-      (υs₁ : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
-      S = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) → False) → False := by
-    intro hnb hfold
+    · exact hfold Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA
+  have hnewb : ∀ {G : Prop}, (α₀ ∈ H ∨ ∃ c, α = some c ∧ c ∈ H) → (∀ (Q₁ : PathElems)
+      (e : PathElem) (R : PathElems) (T₁ : String) (n₁ : Nat) (hd₁ : Option AdtHeader)
+      (τs₁ : List BC.Ty) (υs₁ : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
+      S = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) → G) → G := by
+    intro G hnb hfold
     rcases Value.ExposedMB.trichotomy_m20 hrS hexp with ⟨hI, hV⟩ | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁,
         υs₁, ηs₁, ζ₁, φ₁, hP, hrQ₁⟩
     · rcases hnb with hα | ⟨c, rfl, hcγ⟩
-      · exact hinit j x' r hb α₀ hI hα
-      · exact hviews j x' r hb c (hV c rfl) hcγ
+      · exact (hinit j x' r hb α₀ hI hα).elim
+      · exact (hviews j x' r hb c (hV c rfl) hcγ).elim
     · exact hfold Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁
   by_cases hji : j = i
   · subst hji
@@ -1681,27 +1785,31 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       ⟨Value.FoldedSpineAlong.write_tuD hexp.1 hrev fun e Y he => hQS ⟨e :: Y, he.symm⟩,
         fun hbb => hexp.2.1 (hbb.write_tuD hwr hQS fun hx => absurd hx hxH),
         fun harl => hexp.2.2 (harl.write_tuD hwr hQS)⟩
-    have hnewc' : a ∈ H → ¬ Q <+: S ++ .deref :: X →
+    /- round m59: as in `Env.PromiseLandedInv.fold_m20` -/
+    have hnewc' : a ∈ H → j < Ω.curFrame.bindings.length → ¬ Q <+: S ++ .deref :: X →
+        ∀ {w₀ : Value}, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) →
+        w₀.LandSubjectAt X a →
+        (Value.PromiseLanded D Ω root S w₀ τ_p X a →
+          Value.PromiseLanded D (Ω.update j root') root' S w τ_p X a) →
         Value.PromiseLanded D (Ω.update j root') root' S w τ_p X a := by
-      intro hγ hQX
+      intro hγ hjc hQX w₀ hrS₀ hl₀w hconv
       refine hnewc hγ fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA => ?_
       obtain ⟨υs', hrQ₀⟩ := hfoldR Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hQX hP hrQ₁
       have hl₀ : root.LandSubjectAt (Q₁ ++ e :: R) a :=
         hP ▸ Value.LandSubjectAt.write_tuD hlr hrev hQX
-      exact (hres j x' root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hget hrQ₀).1 a hl₀
+      exact hconv (hres.promiseLandedNew_m59D hjc hget hrQ₀
+        (.inr fun h' => hQX (h'.trans ⟨e :: R, hP.symm⟩)) hP hrS₀ hexp₀ hl₀w hl₀
         (hP ▸ Value.FoldedSpineAlong.write_tuD hF hrev fun e' Y he => hQX ⟨e' :: Y, he.symm⟩)
-        (hP ▸ fun h' => hA (h'.write_tuD hwr hQX)) hγ
-    have hnewb' : ∀ {w₀ : Value}, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) →
-        (α₀ ∈ H ∨ ∃ c, α = some c ∧ c ∈ H) → False := by
-      intro w₀ hrS₀ hnb
+        (hP ▸ fun h' => hA (h'.write_tuD hwr hQX)) hγ)
+    have hnewP : ∀ {w₀ : Value} {X' : PathElems} {a' : Lifetime},
+        Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) →
+        (α₀ ∈ H ∨ ∃ c, α = some c ∧ c ∈ H) → w₀.LandSubjectAt X' a' →
+        (a' ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ j ∧ a' ∉ Γ₀.frozen)) →
+        Value.PromiseLanded D Ω root S w₀ τ_p X' a' := by
+      intro w₀ X' a' hrS₀ hnb hl ha'
       refine hnewb hnb fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ => ?_
       obtain ⟨υs', hrQ₀⟩ := hfoldR Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hQS hP hrQ₁
-      obtain ⟨-, hmb⟩ := hres j x' root Q₁ e R T₁ n₁ hd₁ τs₁ υs' ηs₁ ζ₁ φ₁ hget hrQ₀
-      obtain ⟨hα₀, hb₀⟩ := hmb ℓ α₀ α τ_p_0 τ_p w₀ (hP ▸ hrS₀) (hP ▸ hexp₀.1)
-        (hP ▸ hexp₀.2.2)
-      rcases hnb with hα | ⟨c, rfl, hcγ⟩
-      · exact hα₀ hα
-      · exact hb₀ c rfl hcγ
+      exact hres.2.promiseLanded hll hget hrQ₀ hP hrS₀ hexp₀ hnb hl ha'
     by_cases hSQ : S <+: Q
     · obtain ⟨Z, rfl⟩ := hSQ
       obtain ⟨n₁, out, hr₁, hw₁, hw₂⟩ := Write.split hwr
@@ -1715,9 +1823,6 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       obtain ⟨c, hc, hrold'⟩ := Read.cons_iff.mp hrold
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
-      rcases hsubc with hsub₀ | hnb
-      swap
-      · exact (hnewb' hr₁ hnb).elim
       by_cases hZX : Z' <+: X
       · obtain ⟨X', rfl⟩ := hZX
         cases X' with
@@ -1734,10 +1839,16 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
         rcases hacase with ha₀ | hγ
         · have hl₀ : w₀.LandSubjectAt X a :=
             Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hrold') hZX
-          have hp := h j x' root S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hr₁ hsub₀ hexp₀ hl₀ ha₀
+          have hp : Value.PromiseLanded D Ω root S w₀ τ_p X a := by
+            rcases hsubc with hsub₀ | hnb
+            · exact h j x' root S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hr₁ hsub₀ hexp₀ hl₀ ha₀
+            · exact hnewP hr₁ hnb hl₀ ha₀
           exact (hp.writeContentNH_m13 hwZ hrold' hZX hxH fun hfc =>
             hfc.write_tuD hwr hQX).of_chain (hC a)
-        · exact hnewc' hγ hQX
+        · exact hnewc' hγ.1 hγ.2 hQX hr₁
+            (Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hrold') hZX) fun hp =>
+              (hp.writeContentNH_m13 hwZ hrold' hZX hxH fun hfc =>
+                hfc.write_tuD hwr hQX).of_chain (hC a)
     · have hoff : ∀ Y, ¬ Q <+: S ++ Y := fun Y hp => by
         rcases List.prefix_or_prefix_of_prefix hp (List.prefix_append S Y) with h' | h'
         · exact hQS h'
@@ -1746,26 +1857,25 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       rcases hn' with rfl | ⟨Z, he, -, -⟩
       swap
       · exact absurd ⟨Z, he.symm⟩ hSQ
-      rcases hsubc with hsub₀ | hnb
-      swap
-      · exact (hnewb' hrn' hnb).elim
       rcases hacase with ha₀ | hγ
-      · have hp := h j x' root S ℓ α₀ α τ_p_0 τ_p w X a hget hrn' hsub₀ hexp₀ hlX ha₀
+      · have hp : Value.PromiseLanded D Ω root S w τ_p X a := by
+          rcases hsubc with hsub₀ | hnb
+          · exact h j x' root S ℓ α₀ α τ_p_0 τ_p w X a hget hrn' hsub₀ hexp₀ hlX ha₀
+          · exact hnewP hrn' hnb hlX ha₀
         exact (hp.root_m20 fun hi => hi.write_tuD hwr (hoff _)).of_chain (hC a)
-      · exact hnewc' hγ (hoff _)
+      · exact hnewc' hγ.1 hγ.2 (hoff _) hrn' hlX fun hp =>
+          (hp.root_m20 fun hi => hi.write_tuD hwr (hoff _)).of_chain (hC a)
   · have hb₀ := hb
     rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb₀
-    rcases hsubc with hsub₀ | hnb
-    · rcases hacase with ha₀ | hγ
-      · exact (h j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb₀ hrS hsub₀ hexp hlX ha₀).of_chain (hC a)
-      · exact hnewc hγ fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA =>
-          (hres j x' r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hb₀ hrQ₁).1 a (hP ▸ hlr) (hP ▸ hF)
-            (hP ▸ hA) hγ
-    · exact (hnewb hnb fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ => by
-        obtain ⟨-, hmb⟩ := hres j x' r Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hb₀ hrQ₁
-        obtain ⟨hα₀, hb₀'⟩ := hmb ℓ α₀ α τ_p_0 τ_p w (hP ▸ hrS) (hP ▸ hexp.1) (hP ▸ hexp.2.2)
-        rcases hnb with hα | ⟨c, rfl, hcγ⟩
-        · exact hα₀ hα
-        · exact hb₀' c rfl hcγ).elim
+    rcases hacase with ha₀ | hγ
+    · have hp : Value.PromiseLanded D Ω r S w τ_p X a := by
+        rcases hsubc with hsub₀ | hnb
+        · exact h j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb₀ hrS hsub₀ hexp hlX ha₀
+        · exact hnewb hnb fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ =>
+            hres.2.promiseLanded hll hb₀ hrQ₁ hP hrS hexp hnb hlX ha₀
+      exact hp.of_chain (hC a)
+    · exact hnewc hγ.1 fun Q₁ e R T₁ n₁ hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁ hP hrQ₁ hF hA =>
+        (hres.promiseLandedNew_m59D hγ.2 hb₀ hrQ₁ (.inl hji) hP hrS hexp hlX (hP ▸ hlr)
+          (hP ▸ hF) (hP ▸ hA) hγ.1).of_chain (hC a)
 
 end BorrowCheck.LLBCA

@@ -260,7 +260,8 @@ theorem Env.sourceSlotForms_m10 {D : BC.DeclCtx} {Δ : TyVarCtx} : Env.SourceSlo
       | _ => simp_all
 
 /-- **The forms on the covered slots** (m10): `Env.SlotFormsM10` holds. -/
-theorem Env.slotForms_m10 {D : BC.DeclCtx} {Δ : TyVarCtx} : Env.SlotFormsM10 D Δ :=
+theorem Env.orcSourceSlotForms_m10 {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    Env.OrcSlotFormsM9 D Δ ∧ Env.SourceSlotFormsM10 D Δ :=
   ⟨Env.orcSlotForms_m9, Env.sourceSlotForms_m10⟩
 
 end BorrowCheck.LLBCA

@@ -170,7 +170,7 @@ theorem Env.caller_of_moving_ec {Ω₁ Ω' : Env} {π_w : Path} {new : Value}
     (`Env.KillCarryQ`): the source's pending positions `Pd` stay pending, and the step adds the
     positions of its landed live-viewed subjects inside a folded value not hiding their initial
     lifetime (`Env.LandedAtM33`), whose live form fails during the run (crate `AtkF15GB`) and is
-    released by the post-phase walk (`Env.ProgressOpen.pendingRunLanded_m41w3` and `Env.ProgressOpen.walkStepQ_m41w3`). -/
+    released by the post-phase walk (`Call.Env.pendingRunLanded_m49w3` and `Env.ProgressOpen.walkStepQ_m41w3`). -/
 theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormed D Δ (Env.hctx Ξ Ω) Ω true)
@@ -1555,6 +1555,7 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
   | @head s t hlast hrest ih =>
       intro hpre hKs hh hFs hCs horcs hpmbs Pd
       obtain ⟨hwf, hcyc, hstep, heq₀, Ω_rs, hsri⟩ := hlast
+      have hwfK := hwf
       have hlastC : ReorgEnd.CheckedAtStep D Δ (Env.hctx (Γs.kill Alpha) Ω) Γs Alpha s t :=
         ⟨hwf, hcyc, hstep, heq₀, Ω_rs, hsri⟩
       have hpret : ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω t :=
@@ -1617,9 +1618,9 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
       rcases hch k q hq with (h | h) | h
       · exact .inl h
       · rw [hKs] at h
-        exact .inr ⟨s, t, .refl, hstepK, hrestK, h⟩
-      · obtain ⟨u, u', h₁, h₂, h₃, h₄⟩ := h
-        exact .inr ⟨u, u', Relation.ReflTransGen.head hstepK h₁, h₂, h₃, h₄⟩
+        exact .inr ⟨s, t, .refl, hwfK, hstepK, hrestK, h⟩
+      · obtain ⟨u, u', h₁, h₀, h₂, h₃, h₄⟩ := h
+        exact .inr ⟨u, u', Relation.ReflTransGen.head ⟨hwfK, hstepK⟩ h₁, h₀, h₂, h₃, h₄⟩
 
 /-- **The carry across the batch of hard shared borrows**: each step is
     ReorgEnd-SharedBorrow-Kill on a shared borrow of the source, whose current lifetime is below

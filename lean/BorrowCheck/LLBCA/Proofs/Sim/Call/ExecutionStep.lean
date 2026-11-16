@@ -574,21 +574,21 @@ theorem call_frozen_induction_step_prot
           /- P3 at the body's entry for the body's family (the caller's live set): below the
              caller's frame, for the caller-frozen lifetimes, from the caller's P3
              (`Env.TrackedUncrossable.callEntry`); the rest is `Env.P3DTransportOpen.p3CallEntry`. -/
-          have hP3e : Env.TrackedUncrossable D (fun _ => Γ.live) Φ_b Ω_e := by
-            have h₁ : Env.TrackedUncrossable D (fun k => if k = 0 then ∅ else Γ.frozen) Φ_b Ω_e :=
-              Env.TrackedUncrossable.callEntry hP3 hargFrame hf_e
+          have hP3e : Env.TrackedUncrossableX D (fun _ => Γ.live) Φ_b Ω_e := by
+            have h₁ : Env.TrackedUncrossableX D (fun k => if k = 0 then ∅ else Γ.frozen) Φ_b Ω_e :=
+              Env.TrackedUncrossableX.callEntry_m23 hP3 hargFrame hf_e
                 (fun k a ha hn => by
                   refine ⟨ha, fun hΦk => hn ?_⟩
                   rw [hΦ_bs]
                   exact Finset.mem_union_left _ (Finset.mem_inter.mpr ⟨hΦk, ha⟩))
-                fun _ _ _ _ _ _ _ _ _ _ _ _ htr => by
+                fun _ _ _ _ _ _ _ _ _ _ _ _ htr _ => by
                   rcases htr with ⟨h, -⟩ | ⟨_, -, h, -⟩
                   · simp at h
                   · simp at h
             /- depth `0`: a tracked lifetime avoids the caller's hard heads and mutable borrow
                views (`Φ_b 0`), which the evaluation of the arguments keeps (round m39) -/
-            have h₀ : Env.TrackedUncrossable D (fun k => if k = 0 then Γ.live else ∅) Φ_b Ω_e :=
-              Env.TrackedUncrossable.depth0_avoids_m39w3 fun a ha hn => by
+            have h₀ : Env.TrackedUncrossableX D (fun k => if k = 0 then Γ.live else ∅) Φ_b Ω_e :=
+              Env.TrackedUncrossable.toX_m28w3 <| Env.TrackedUncrossable.depth0_avoids_m39w3 fun a ha hn => by
                 rw [hΦ_b0, Finset.mem_filter] at hn
                 have hav : Ω.AvoidsHard a := Classical.byContradiction fun h' =>
                   hn ⟨ha, .inr (.inl h')⟩
@@ -602,7 +602,7 @@ theorem call_frozen_induction_step_prot
             have h₂ := Env.P3DTransportOpen.residue_TODO
               (.p3CallEntry (Ω_args := Ωls ops.length) hi hentrySource hargFrame hf_e
                 (Φ_b := Φ_b))
-            refine ((h₁.union_m2w3 h₀).union_m2w3 h₂).mono (fun k a ha => ?_)
+            refine ((h₁.union_m50B h₀).union_m50B h₂).mono (fun k a ha => ?_)
               fun _ => subset_rfl
             by_cases hk : k = 0
             · simp only [hk, if_true]
@@ -1137,7 +1137,7 @@ theorem call_frozen_induction_step_prot
                 have hfin : (Ω_dest.pushAnon v_dest).outFrames = Ω_b₀.outFrames.outFrames := by
                   rw [hframes_final, popFrame_outFrames, hframes_r,
                     Env.outFrames_eq_of_afterCurFrame haf_b]
-                refine fun _ _ => ⟨?_, hP3_b.callBodyReturn hfin (fun _ _ ha => Γ.frozenLive ha)
+                refine fun _ _ => ⟨?_, hP3_b.callBodyReturn_m23 hfin (fun _ _ ha => Γ.frozenLive ha)
                   hshiftΦ⟩
                 exact Env.KillCarry.callBodyReturn hargFrame
                   (fun a ha => EvalOp.chain_hidden_mem hlstart hchain ops.length le_rfl a

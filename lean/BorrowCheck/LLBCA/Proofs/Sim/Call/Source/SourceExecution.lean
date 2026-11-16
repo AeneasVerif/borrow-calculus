@@ -50,7 +50,7 @@ private theorem source_loop_entry
       Function.Injective ν' ∧ NamespaceAgrees S ν ν' ∧ E'.toBCWithSymbolicIds ν' = Ωf ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport E.outFrames E'.outFrames ∧ ∀ L Φ, Env.KillCarry D Δ L Φ Γ E Γf E' ∧
-        (Env.TrackedUncrossable D L Φ E → Env.TrackedUncrossable D L Φ E') := by
+        (Env.TrackedUncrossableX D L Φ E → Env.TrackedUncrossableX D L Φ E') := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hsub
   have hs₀ := envSubtype_renameSymbolicIds η.symm hi.core.wellFormedAndLive.declsWf
@@ -174,7 +174,7 @@ private theorem source_statement_step
       rcases assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
           hf hcs hty hrvsym hinv hv
           (by simpa only [statementWithSymbolicIds, rvalueWithSymbolicIds_eq_self] using htarget) with
-        ⟨η, E', hη, he, hi, hm, hout, hk, hv'⟩ | habort
+        ⟨η, E', hη, he, hi, hm, hout, hk, hX, hv'⟩ | habort
       swap
       · exact sourceNoPrefix ⟨.abort, habort, _, hρ, trivial, trivial, trivial⟩
       have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
@@ -184,8 +184,7 @@ private theorem source_statement_step
         exact (hη s hs).trans (hagree s hs)
       have hframe : OutcomeFrame D Δ Γ.live Γ₀ Φ (liftContext Γ Ξ σ.applyLft) E
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') :=
-        ⟨hout.toOn _, hv', .of_carry (fun _ => hk _ _ _) fun hP =>
-          Env.P3DTransportOpen.residue_TODO (.p3EvalStmt hinv he hP)⟩
+        ⟨hout.toOn _, hv', .of_carry (fun _ => hk _ _ _) fun hP => hX _ _ hP⟩
       exact sourceNoPrefix ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
@@ -391,7 +390,7 @@ private theorem source_statement_step
           obtain ⟨out, hebody, hresult⟩ :=
             hBlocks _ hsmall (Φ := Φ) hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
-              hsig hw' hi' (.inl hb') (hvars Γ₀ hv) hsaved' hbody hΦ (Env.TrackedUncrossable.expandFn s_r c hP3)
+              hsig hw' hi' (.inl hb') (hvars Γ₀ hv) hsaved' hbody hΦ (Env.TrackedUncrossableX.expandFn_m23 s_r c hD hagreeE hP3)
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           have hfinal := SourceResult.recheck himported hroot (hresult.mono hsub)
@@ -424,7 +423,8 @@ private theorem source_statement_step
               obtain ⟨_, hwv⟩ := hwalE.toWellFormed.wellFormed_read_hctx hr
               exact hwv.weak hD
           exact sourceNoPrefix ⟨out, hst, hfinal.prependOn hf'
-            (.of_carry (fun _ => hkexp) fun hP => Env.TrackedUncrossable.expandFn s_r c hP)⟩
+            (.of_carry (fun _ => hkexp) fun hP =>
+              Env.TrackedUncrossableX.expandFn_m23 s_r c hD hagreeE hP)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
   | «match» p branches =>
@@ -669,7 +669,7 @@ private theorem source_statement_step
             hBlocks b hsmall (Φ := Φ) hinj₀ hn' hagree' himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
               hsig hw' hi' (.inl (hb'.trans hlayout_a)) hv' (hsaved.trans (hf'.toOn _)) hbody
-              hΦ (Env.TrackedUncrossable.refine href hP3)
+              hΦ (Env.TrackedUncrossableX.refine_m23 href hP3)
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           have hfinal := SourceResult.recheck himported hroot
@@ -682,7 +682,7 @@ private theorem source_statement_step
             · exact BC.PartialMap.getElem?_map_of_getElem? hget
           exact sourceNoPrefix ⟨out, hst,
             hfinal.prepend hf' (.of_carry (fun _ => hk' _ _ fun _ => hL) fun hP =>
-              Env.TrackedUncrossable.refine href hP)⟩
+              Env.TrackedUncrossableX.refine_m23 href hP)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
@@ -894,7 +894,7 @@ private theorem source_pending_realization
       BC.Env.LayoutEquivalent D (E'.toBCWithSymbolicIds ν') Ω_t ∧
       (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport E.outFrames E'.outFrames ∧ ∀ L Φ, Env.KillCarry D Δ L Φ Γ E Γ E' ∧
-        (Env.TrackedUncrossable D L Φ E → Env.TrackedUncrossable D L Φ E') := by
+        (Env.TrackedUncrossableX D L Φ E → Env.TrackedUncrossableX D L Φ E') := by
   rcases h with h | ⟨Ω_m, hsub, hvalid, -, hl⟩
   · exact ⟨E, ν, .refl, hi, hν, fun _ _ => rfl, h, hv, .refl _, fun _ _ => ⟨.refl _ _, id⟩⟩
   · obtain ⟨E', ν', hs, hi', hν', ha, hb, hv', hf, hk⟩ :=
@@ -935,7 +935,7 @@ private theorem source_block_step
   have hagreeE : NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν' :=
     fun s hs => (hagree' s hs).trans (hagree s hs)
   have hsaved : FrameTransportOn Γ.live saved E.outFrames := hsaved₀.trans (hfpre.toOn _)
-  have hP3 : Env.TrackedUncrossable D (fun _ => Γ.live) Φ E := (hkpre _ _).2 hP3₀
+  have hP3 : Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E := (hkpre _ _).2 hP3₀
   suffices hcore : ∃ out,
       EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds

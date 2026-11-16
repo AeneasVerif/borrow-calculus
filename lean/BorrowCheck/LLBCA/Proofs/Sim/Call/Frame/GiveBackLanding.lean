@@ -1078,7 +1078,7 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
     {F : Finset Lifetime}
     (hsl : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a → Env.SoftSlotsLanded D F a)
-    (hFG : ∀ x ∈ F, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live) :
+    (hFG : ∀ x ∈ F, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live) (hL : ∀ k, L k = ∅) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
   have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
     (fun _ hα => BC.LftDead.dead rfl hα) Ω
@@ -1087,7 +1087,7 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
   have hdl : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
-  exact (((hchecked.p3D_dl hgbTU hCc hsl hFG hs hdl).endLifetimes hmetadata hCm).dropDeadHidden)
+  exact (((hchecked.p3D_dl hgbTU hCc hsl hFG hs hdl).endLifetimes hmetadata hCm hL).dropDeadHidden hL)
 
 end BorrowCheck.LLBCA
 

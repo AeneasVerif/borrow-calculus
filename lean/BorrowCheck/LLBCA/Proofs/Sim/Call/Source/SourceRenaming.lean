@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 
@@ -31,7 +32,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       FrameTransportOn Γ.frozen Ω.outFrames Ω₂.outFrames ∧ (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω₂) ∧
       ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
-        Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₂ := by
+        Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₂ := by
   classical
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -113,7 +114,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   · /- P3 (round 19): an injective renaming fixing the frozen lifetimes, then a retargeting of
        the current frame -/
     intro L Φ hL hP3
-    exact (hP3.substLifetimes_fix (σ := ρ) ρ.injective fun k a ha => hfrozen a (hL k ha)).of_outFrames_eq
+    exact (hP3.substLifetimes_fix_m23 (σ := ρ) ρ.injective fun k a ha => hfrozen a (hL k ha)).of_outFrames_eq
       hout
   rotate_left
   · /- the renaming is injective and fixes the frozen lifetimes; the retargeting is in the
@@ -161,7 +162,7 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
         Env.KillCarry D Δ L Φ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂) ∧
       ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
-        Env.TrackedUncrossable D L Φ E → Env.TrackedUncrossable D L Φ E₂ := by
+        Env.TrackedUncrossableX D L Φ E → Env.TrackedUncrossableX D L Φ E₂ := by
   classical
   let X : Finset Lifetime :=
     if β ∈ f_d.lifetimes then {σ.applyLft α} else {σ.applyLft α, σ.applyLft β}

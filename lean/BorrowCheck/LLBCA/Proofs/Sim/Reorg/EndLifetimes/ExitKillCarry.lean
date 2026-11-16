@@ -13,7 +13,8 @@ their read-back, and the tracked families bounded by a set `F` of frozen lifetim
 each depth `k` to `Ar k` (the arrival-only carry, `reports/bc3-assess-g17.md` §4 (i) 2,
 depth-indexed per `reports/bc3-swap-l7l8-aliases.md` Round 64). Its live steps are the
 explicit hypothesis `Env.ExitLiveStepCarryE` (`reports/bc3-migrate-P3.md` Round 77), discharged by
-`Env.exitLiveStepCarryE_all` up to the outer-frame steps (`Env.exitStep_outerKillCarry_TODO`).
+`Env.exitLiveStepCarryE_all` (`Call/Frame/ExitP3X.lean` since round m50, which threads P3-X) up
+to the outer-frame steps (`Env.exitStep_outerKillCarry_TODO`).
 -/
 
 @[expose] public section
@@ -272,82 +273,6 @@ theorem Env.exitCascade_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       exact ⟨hk.trans (Env.exitStep_killCarry hc hp (.inl hs) L Φ hL), hc', hp',
         fun L' Φ' h => Env.exitCascadeStep_tu hs L' Φ' (htu L' Φ' h)⟩
 
-/-- **Every End-exit live step carries the caller kill-steps**, for every tracked family of frozen
-    lifetimes (`Ar := True`; `reports/bc3-inv-l72-flip.md` §2.2–§2.4, option (A)): the live step
-    of `Env.exitLiveStep` (the walk, its cascade, then a PIN or the terminal WRAP), run with the
-    `endable` evidence `hend` of the roots in `E` (`S` empty), as `end_pins_exit_carry_of`; the carry by
-    `Env.exitCascade_killCarry`, `Env.exitStep_killCarry` (WRAP) and `Env.exitLivePin` (PIN).
-    The kit conjunct is kept as by `Env.exitLiveStep`. The outer-frame steps are the residue
-    `Env.exitStep_outerKillCarry_TODO`. -/
-theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (E : String → Prop) : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True) := by
-  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf
-  have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
-    Env.ArlDeadRegionProtOn.of_false fun _ h => h
-  obtain ⟨Ω₁, hch, hfr, -, hM⟩ :=
-    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf
-  obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
-    Env.exitCascade_simInvariantPending hch hinv hpre hfr
-  have hD := hinv.core.wellFormedAndLive.declsWf
-  have hrl := Env.exitCascade_rlTrueCount_le hD hch
-  have hkc₁ : ∀ L Φ : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ Γ.frozen ∧ True) →
-      Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁ := fun L Φ hL =>
-    (Env.exitCascade_killCarry hch hinv.toCore hpre L Φ fun k a ha => (hL k a ha).1).1
-  have htu₁ : ∀ L Φ : Nat → Finset Lifetime,
-      Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁ :=
-    (Env.exitCascade_killCarry hch hinv.toCore hpre (fun _ => ∅) (fun _ => ∅)
-      (fun _ _ ha => absurd ha (Finset.notMem_empty _))).2.2.2
-  rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ |
-    ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩ | ⟨Ω₂, hwd⟩
-  · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
-      Env.exitLivePin hinv₁ hpre₁ hget hrr hpa hnv hpin
-    have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount :=
-      hK₂ _ (Env.rlTrueCount_pinStable Γ Ω₁.rlTrueCount) rfl
-    exact ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-      hanc₂.trans (hanc ▸ List.Perm.refl _), fun hx => ⟨_, hvar (hvar₂ hx)⟩,
-      Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk.exitCascade hD hch),
-      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ Γ),
-      fun L Φ h => hK₂ _ (Env.TrackedUncrossable.pinStable D Γ L Φ) (htu₁ L Φ h)⟩
-  · obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hk₂⟩ :=
-      Env.exitWrap_simInvariantPending hw hinv₁ hpre₁ hfr₂
-    obtain ⟨-, -, -, -, -, -, -, -, -, π, x, root, c, τ_b, Α, hget, hrw, hww, -, -, -,
-      -⟩ := hw.facts hinv₁.toCore hpre₁
-    have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount := EnvWrite.rlTrueCount_wrap hrw hww
-    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hk₂ (hk.exitCascade hD hch), fun L Φ hL => (hkc₁ L Φ hL).trans
-        (Env.exitStep_killCarry hinv₁.toCore hpre₁ (.inr hw) L Φ fun k a ha => (hL k a ha).1),
-      fun L Φ h => (htu₁ L Φ h).envWrite_bot hww⟩
-    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-    exact ⟨ρ', hvar hρ'⟩
-  · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
-      fun hx => ⟨_, hvar hx⟩, Env.WalkLt.of_rl hlt, fun hk => hk.exitCascade hD hch, hkc₁,
-      htu₁⟩
-  · -- WRAP-V: `Env.ExitWrapVStep.facts`
-    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
-      hwv.facts hinv₁ hpre₁
-    have hom₂ := hwv.openMbCount_lt
-    have hrl₂ := hwv.rlTrueCount_eq
-    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hk₂ (hk.exitCascade hD hch),
-      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ fun k a ha => (hL k a ha).1),
-      fun L Φ h => htu₂ L Φ (htu₁ L Φ h)⟩
-    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-    exact ⟨ρ', hvar hρ'⟩
-  · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts`
-    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
-      hwd.1.facts hinv₁ hpre₁ hwd.2
-    obtain ⟨hom₂, hrl₂⟩ := hwd.1.measure
-    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hk₂ (hk.exitCascade hD hch),
-      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ fun k a ha => (hL k a ha).1),
-      fun L Φ h => htu₂ L Φ (htu₁ L Φ h)⟩
-    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-    exact ⟨ρ', hvar hρ'⟩
-
 /-- **The depth-`1` outer forms at the End's entry**, in the thawed hidden extension with the
     escape `Γ.frozen` (`dead_forms_outer`, `Env.DeadFormsOuter.outerFormsF`): the source of
     `endPinsExitOF`'s `hof`, carried to the exit pass by the `outer` field of the phase's
@@ -361,7 +286,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.outerFormsF_thaw {D : BC.DeclC
   have hth : BC.Ctx.Le Γ Γ.thaw := ⟨fun _ hc => .assum hc, fun _ hx => .dead rfl hx⟩
   exact hdo.outerFormsF.mono (Env.hctx_le_mono hth hhw.not_live hhw.not_live)
 
-/-- **The End-exit pins carrying `KillCarry` and P3** (R-PDF-OUT, `reports/bc3-w3-r20.md` §5): the same pass,
+/-- **The End-exit pins carrying `KillCarry` and P3-X** (R-PDF-OUT, `reports/bc3-w3-r20.md` §5): the same pass,
     given the depth-`1` outer forms at its entry for the tracked escape `F` (`hof`; at the End's
     exit pass, the entry's `dead_forms_outer` carried by the `outer` field of the phase's
     `KillCarry`, the wrap walk by the residue `Env.WalkOpen.walkKillCarry` under P3), the final
@@ -380,7 +305,7 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
         (∀ L Φ : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ F ∧ Ar k a) →
           Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
         ∀ L Φ : Nat → Finset Lifetime,
-          Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁ := by
+          Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ := by
   intro Ω hpend hpre hk hend hvars hof Fz hfz
   obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, hkc, htu⟩ :=
     end_pins_exit_carry_of hlc _ Ω rfl hpend hpre hk hend hF hAr hof hfz

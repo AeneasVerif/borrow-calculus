@@ -3,6 +3,14 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Loop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenGrowth
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXCore
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEnd
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXDrop
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXPrep
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXExpand
 
 
 @[expose] public section
@@ -16,11 +24,13 @@ namespace BorrowCheck.LLBCA.Call
     P3 is asked at the whole family `L` (not at each sub-family): the call's body carry
     (`call_frozen_induction_step`) needs the kill-steps of the caller's whole frozen set, which
     P3 at a sub-family does not give. At the top level `Φ = fun _ => Γ.frozen` and `L = Γ.frozen`
-    track nothing, so P3 holds there (`Env.TrackedUncrossable.of_untracked`). -/
+    track nothing, so P3 holds there (`Env.TrackedUncrossable.of_untracked`). Round m50 (worker B):
+    the carried P3 is P3-X (`Env.TrackedUncrossableX`, P3 at exposed borrows; P3 itself is FALSE
+    after a reachable End, crate TA of `reports/bc3-w3-m27.md`). -/
 def OutcomeCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ : BC.LftCtx)
     (Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
-  (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossable D (fun _ => L) Φ Ω →
-    Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUncrossable D (fun _ => L) Φ Ω'
+  (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossableX D (fun _ => L) Φ Ω →
+    Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUncrossableX D (fun _ => L) Φ Ω'
 
 theorem OutcomeCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
@@ -39,8 +49,8 @@ theorem OutcomeCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
 theorem OutcomeCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (h : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω') (hL : L' ⊆ L)
-    (hP3 : Env.TrackedUncrossable D (fun _ => L') Φ Ω →
-      Env.TrackedUncrossable D (fun _ => L) Φ Ω) :
+    (hP3 : Env.TrackedUncrossableX D (fun _ => L') Φ Ω →
+      Env.TrackedUncrossableX D (fun _ => L) Φ Ω) :
     OutcomeCarry D Δ L' Γ₀ Φ Ξ Ω Ξ' Ω' := fun hΦ hp =>
   have a := h hΦ (hP3 hp)
   ⟨a.1.mono fun _ => hL, a.2.mono (fun _ => hL) fun _ => subset_rfl⟩
@@ -49,7 +59,7 @@ theorem OutcomeCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifeti
 theorem OutcomeCarry.of_carry {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω')
-    (hp : Env.TrackedUncrossable D (fun _ => L) Φ Ω → Env.TrackedUncrossable D (fun _ => L) Φ Ω') :
+    (hp : Env.TrackedUncrossableX D (fun _ => L) Φ Ω → Env.TrackedUncrossableX D (fun _ => L) Φ Ω') :
     OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' := fun hΦ hP3 => ⟨hk hΦ, hp hP3⟩
 
 /-- The carry of a prepared reorganization (`PreparedReorgFrameResult`'s last component) for a
@@ -57,8 +67,8 @@ theorem OutcomeCarry.of_carry {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
 theorem OutcomeCarry.of_prepared {D : BC.DeclCtx} {Δ : TyVarCtx} {L F : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (hk : ∀ L' : Nat → Finset Lifetime, (∀ k, L' k ⊆ F) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.TrackedUncrossable D L' Φ Ω →
-      Env.KillCarry D Δ L' Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUncrossable D L' Φ Ω')
+      Env.TrackedUncrossableX D L' Φ Ω →
+      Env.KillCarry D Δ L' Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUncrossableX D L' Φ Ω')
     (hL : L ⊆ F) : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' := fun hΦ hP3 =>
   hk _ (fun _ => hL) hΦ hP3
 
@@ -185,8 +195,8 @@ theorem OutcomeFrame.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifeti
     {Γ₀ Ξs : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Ω : Env} {out : Outcome} (h : OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out)
     (hΓ : L' ⊆ L)
-    (hP3 : Env.TrackedUncrossable D (fun _ => L') Φ Ω →
-      Env.TrackedUncrossable D (fun _ => L) Φ Ω) : OutcomeFrame D Δ L' Γ₀ Φ Ξs Ω out := by
+    (hP3 : Env.TrackedUncrossableX D (fun _ => L') Φ Ω →
+      Env.TrackedUncrossableX D (fun _ => L) Φ Ω) : OutcomeFrame D Δ L' Γ₀ Φ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
   | abort => trivial

@@ -2461,6 +2461,7 @@ structure Env.ClassKillFormsMoving (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.Lft
     EnvWrite s π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC none) Ω₁ →
     subtypedValSequence D Δ Ξ Α_l s.loanSet v_c (τ_f :: τs) v_f →
     EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) t →
+    (∀ a, a ∈ s.hidden → a ∈ t.hidden) →
     Env.ClassKillFormsH D Δ Ξ H C t
   virtualMutLoan : ∀ {s t : Env} {π_l : Path} {α₀ α : Lifetime} {α' : Option Lifetime}
     {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty} {Α_l : BC.LftSet},
@@ -2469,6 +2470,7 @@ structure Env.ClassKillFormsMoving (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.Lft
     ((BC.LftLive Ξ α ∧ α' = some α) ∨ (BC.LftDead Ξ (some α) ∧ α' = none)) →
     subtypedValSequence D Δ Ξ Α_l s.loanSet v (τ_f :: τs) v_f →
     EnvWrite s π_l (.fakeMutLoan α' v_f) t →
+    (∀ a, a ∈ s.hidden → a ∈ t.hidden) →
     Env.ClassKillFormsH D Δ Ξ H C t
   mutBorrowCyclic : ∀ {s t : Env} {π_b : Path} {π_l : PathElems} {vis_l : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
@@ -2492,6 +2494,7 @@ structure Env.ClassKillFormsMoving (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.Lft
     EnvWrite s π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c none) Ω₁ →
     subtypedValSequence D Δ Ξ Α_l s.loanSet v_c (τ_f :: τs) v_f →
     EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) t →
+    (∀ a, a ∈ s.hidden → a ∈ t.hidden) →
     Env.ClassKillFormsH D Δ Ξ H C t
   pinnedMutBorrowCyclic : ∀ {s t : Env} {π_b : Path} {π_l : PathElems} {vis_l : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_l : Lifetime} {β α'_l : Option Lifetime}
@@ -2559,6 +2562,7 @@ structure Env.ClassKillFormsMoving (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.Lft
     EnvRead s π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c) → BC.LftDead Ξ (some β₀) →
     subtypedValSequence D Δ Ξ Α_l s.loanSet v_p (τ_f :: τs) v_f →
     EnvWrite s π_l (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) t →
+    (∀ a, a ∈ s.hidden → a ∈ t.hidden) →
     Env.ClassKillFormsH D Δ Ξ H C t
 
 /-- **Kill-forms across one lowering step of the phase** (round 53, Route K): the sixteen
@@ -2574,6 +2578,8 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       C Ω' ρ α₀ none → C Ω ρ α₀ α)
     {R : Env → Prop} (hRs : R Ω) (hmove : Env.ClassKillFormsMoving D Δ Ξ H C R) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
+  have hhid : ∀ a, a ∈ Ω.hidden → a ∈ Ω'.hidden :=
+    fun _ ha => (DirectReorgEnd.hidden_perm hst).mem_iff.mpr ha
   cases hst with
   | @deadMutBorrow _ _ _ _ _ _ v? hr hw =>
       cases v? with
@@ -2743,13 +2749,13 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
         (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
   | enlargeCyclicSets he => exact hO.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq he) hC
   | mutBorrowKill hrb hrl hdisj hα₀ hα' hw₁ _ _ hseq hw₂ =>
-      exact hmove.mutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂
+      exact hmove.mutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ hhid
   | virtualMutLoan hr hα₀ hα' _ _ hseq hw =>
-      exact hmove.virtualMutLoan hwf hΞ hRs hO hr hα₀ hα' hseq hw
+      exact hmove.virtualMutLoan hwf hΞ hRs hO hr hα₀ hα' hseq hw hhid
   | mutBorrowCyclic hrb hrl hα₀ hα' hwc hw =>
       exact hmove.mutBorrowCyclic hwf hΞ hRs hO hrb hrl hα₀ hα' hwc hw
   | pinnedMutBorrowKill hrb hrl hdisj hα₀ hα' hw₁ _ _ hseq hw₂ =>
-      exact hmove.pinnedMutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂
+      exact hmove.pinnedMutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ hhid
   | pinnedMutBorrowCyclic hrb hrl hα₀ hα' hwc hw =>
       exact hmove.pinnedMutBorrowCyclic hwf hΞ hRs hO hrb hrl hα₀ hα' hwc hw
   | cyclicMutBorrow hrb hrl hdisj hw₁ _ _ hseq hw₂ =>
@@ -2767,7 +2773,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       exact hmove.cyclicResBorrow hwf hΞ hRs hO hrl hrb hdisj hseq hw₁ hw₂
   | cyclicResBorrowMutReturn hrl _ hβ₀ _ _ _ _ hseq hβ' hv' hw =>
       subst hβ' hv'
-      exact hmove.cyclicResBorrowMutReturn hwf hΞ hRs hO hrl hβ₀ hseq hw
+      exact hmove.cyclicResBorrowMutReturn hwf hΞ hRs hO hrl hβ₀ hseq hw hhid
 
 /-- **Kill-forms of a class along a checked run** (round 53, Route K; O1's
     `Env.OuterViewKillStepsAt.trace` for any class): the lowering steps by
@@ -3316,11 +3322,364 @@ def Value.ResKillViewM9 (u : Value) (a : Lifetime) (β : Option Lifetime) (τ_f 
   (∃ (ℓ : LoanId) (Α_c : BC.LftSet) (τ_f_0 τ_p : BC.Ty) (τs : List BC.Ty),
       u = .cyclicResBorrow ℓ Α_c a β τ_f_0 τ_f τ_p τs ∧ τ_l = latestFuture τ_p τs)
 
+/-- Proof-only (m6): **a source state of a checked phase step in the context `Ξ`**: a phase
+    witness at `s` (`Env.ReorgInvariant`) whose phase context is `Ξ` (`ReorgEnd.Checked`'s step
+    premise). It gives `hidden_wf_end`'s dead fold anchors in `Ξ`. -/
+def Env.PhaseSrcM6 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (s : Env) : Prop :=
+  ∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
+    Ξ = Env.hctx (Γ₀.kill A₀) s ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s
+
+/-- Proof-only (m9): **the forms on the ORC slots** (`reports/bc3-inv-deadclause-m8.md` §3):
+    (K4) a borrow landed at a structural path of a give-back into a loan on an ORC slot has its
+    kill-form; (K-C) a reserved or cyclic reserved borrow on an ORC slot has its kill-step
+    `kill(Ξ, β) ⊢ τ_l ≤ τ_f`. Both come from `outer_revealed_covered`'s forgettable cover. Proved
+    downstream (`Env.orcSlotForms_m9`, `Reorg/EndLifetimes/Core/MovingKitM9.lean`); it replaces m6's
+    `Env.K4SliceFormsM6` (a smaller K4 slice). -/
+def Env.OrcSlotFormsM9 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
+  (∀ {K Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true →
+    Env.OuterRevealedCovered D Δ K s → Env.hctx K s = Ξ → Env.PhaseSrcM6 D Δ Ξ s →
+    ∀ {π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+      {τ_f : BC.Ty} {τs : List BC.Ty},
+    EnvRead s π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) → BC.LftDead Ξ (some α₀) →
+    ∀ {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value},
+    subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f →
+    Env.OrcSlotM9 Ξ s π_l α₀ → ∀ {RE : PathElems}, v_f.StructAlong RE →
+    ∀ {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value},
+    Read (if vis_l then .fakeMutLoan α'_l v_f else v_f)
+      ((if vis_l then [PathElem.loan] else []) ++ RE) (.mutBorrow ℓ' β₀ β σ_0 σ w) →
+    HasType D Δ (Ξ.killOpt β) ∅ w σ) ∧
+  (∀ {K Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true →
+    Env.OuterRevealedCovered D Δ K s → Env.hctx K s = Ξ → Env.PhaseSrcM6 D Δ Ξ s →
+    ∀ {π_b : Path} {u : Value} {a : Lifetime} {β : Option Lifetime} {τ_f τ_l : BC.Ty},
+    EnvRead s π_b u → Env.OrcSlotM9 Ξ s π_b a → Value.ResKillViewM9 u a β τ_f τ_l →
+    BC.Subtype D Δ.toBC (Ξ.killOpt β) ∅ τ_l τ_f)
+
+/-- Proof-only (m10): **the forms on the source slots** (label L3): as `Env.OrcSlotFormsM9`, on a
+    source slot (`Env.SourceSlotM10`), from the forgettable content of the source above. No outer
+    frame, no `outer_revealed_covered` needed (the phase source gives `anon_droppable`). Proved downstream
+    (`Env.sourceSlotForms_m10`, `Reorg/EndLifetimes/Core/MovingKitM9.lean`). -/
+def Env.SourceSlotFormsM10 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
+  (∀ {Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true → Env.hctx Ξ s = Ξ →
+    Env.PhaseSrcM6 D Δ Ξ s → ∀ {π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
+      {τ_f : BC.Ty} {τs : List BC.Ty},
+    EnvRead s π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) → Env.SourceSlotM10 s π_l →
+    ∀ {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value},
+    subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f →
+    ∀ {RE : PathElems}, v_f.StructAlong RE →
+    ∀ {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value},
+    Read (if vis_l then .fakeMutLoan α'_l v_f else v_f)
+      ((if vis_l then [PathElem.loan] else []) ++ RE) (.mutBorrow ℓ' β₀ β σ_0 σ w) →
+    HasType D Δ (Ξ.killOpt β) ∅ w σ) ∧
+  (∀ {Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true → Env.hctx Ξ s = Ξ →
+    Env.PhaseSrcM6 D Δ Ξ s →
+    ∀ {π_b : Path} {u : Value} {a : Lifetime} {β : Option Lifetime} {τ_f τ_l : BC.Ty},
+    EnvRead s π_b u → Env.SourceSlotM10 s π_b → Value.ResKillViewM9 u a β τ_f τ_l →
+    BC.Subtype D Δ.toBC (Ξ.killOpt β) ∅ τ_l τ_f)
+
+/-- Proof-only (m44): **the run-carried facts of a state of the phase's run**: the run's
+    `outer_revealed_covered` in its fixed-exemption form in `Ξ` (`ReorgEnd.Checked.outerRevealedCoveredAt`,
+    exemption set the state's hidden lifetimes, frozen set inside `Ξ`'s), the outer frames frozen in a
+    context whose frozen lifetimes are live in `Ξ`, and no visible outer cycle entry. -/
+def Env.RunFactsM44 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (x : Env) : Prop :=
+  ∃ (Γk Γf : BC.LftCtx) (X : List Lifetime),
+    Env.OuterRevealedCoveredAt D Δ Γk X Ξ x ∧ (∀ a, a ∈ x.hidden ↔ a ∈ X) ∧
+    Γk.frozen ⊆ Ξ.frozen ∧ Env.OuterFramesFrozen Γf x ∧ x.OuterCycleFree ∧ Γf.frozen ⊆ Ξ.live
+
+/-- Proof-only (m21): **the facts of a state of a checked run ending in the reorganization
+    invariant** (`ReorgEnd.Checked.stateFacts`); m44: with the state's phase witness
+    (`Env.PhaseSrcM6`) and the run-carried facts (`Env.RunFactsM44`,
+    `ReorgEnd.Checked.stateFactsM44`). -/
+def Env.StateFactsM21 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (x : Env) : Prop :=
+  Env.WellFormed D Δ Ξ x true ∧ Env.AnonDroppable D Δ Ξ x ∧ Env.hctx Ξ x = Ξ ∧
+    Env.PhaseSrcM6 D Δ Ξ x ∧ Env.RunFactsM44 D Δ Ξ x
+
+/-- Proof-only (m44): **the give-back forms** (G1 of the shared moving rest,
+    `reports/bc3-w2-m42.md` §2): at a write of `new` over a loan `v_w` at an outer position `π_w`
+    of `Ω₁`, below the landed BC view (`hsub`), into a state `t` of the run (`Env.StateFactsM21`),
+    when the run's `outer_revealed_covered` (fixed-exemption form, in `Ξ`) holds at `Ω₁` and the
+    loan is covered by it (invisible at every outer named binding reading it, with a hard initial
+    lifetime neither frozen nor hidden, or escaped), a landed mutable borrow with a view, one of
+    whose initial and current lifetimes is not frozen, has its kill-form at its view. Proved
+    downstream by `Env.killAtView_of_write` (`Env.giveBackForms_m44`, `Call/Frame/ContainerCover.lean`). -/
+def Env.GiveBackFormsM44 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
+  ∀ {Ξ : BC.LftCtx} {Ω₁ t : Env} {π_w : Path} {v_w new : Value},
+    Env.StateFactsM21 D Δ Ξ t → EnvRead Ω₁ π_w v_w → EnvWrite Ω₁ π_w new t →
+    (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC) →
+    (∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    Env.OuterRevealedCoveredAt D Δ Ξ t.hidden Ξ Ω₁ →
+    (∀ x root, (BC.Binder.named x, root) ∈ Ω₁.outFrames.bindings → Read root π_w.projs v_w →
+      ¬ root.VisibleAlong π_w.projs ∧
+        ((∃ a ∈ v_w.hardInitLfts, a ∉ Ξ.frozen ∧ a ∉ t.hidden) ∨ v_w.EscapedAt root π_w.projs)) →
+    t.OutsideCurFrame π_w →
+    ∀ {S : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
+      Read new S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → (α₀ ∉ Ξ.frozen ∨ a ∉ Ξ.frozen) →
+      HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p
+
+/-- Proof-only (m10): **the forms on the covered slots**: `Env.OrcSlotFormsM9` and
+    `Env.SourceSlotFormsM10` (proved: `Env.slotForms_m10`); m44: and the give-back forms
+    `Env.GiveBackFormsM44` (proved: `Env.slotForms_m44`). -/
+def Env.SlotFormsM10 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
+  Env.OrcSlotFormsM9 D Δ ∧ Env.SourceSlotFormsM10 D Δ ∧ Env.GiveBackFormsM44 D Δ
+
+/-- A give-back into a mutable loan lands below the loan's BC view (m44; as `Value.giveBack_mutLoan_le`,
+    available upstream of `Call/Frame`). -/
+theorem Value.giveBackLe_mutLoan_m44 {Δ : TyVarCtx} {K : BC.LftCtx} {vis_l : Bool} {ℓ : LoanId}
+    {α₀ α_l : Lifetime} {α'_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_f : Value}
+    (hto : v_f.toBC = latestFuture τ_f τs) (hsplit : α'_l = some α_l ∨ α'_l = none)
+    (Α : BC.LftSet) :
+    BC.Subtype D Δ.toBC K Α (if vis_l then Value.fakeMutLoan α'_l v_f else v_f).toBC
+      (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).toBC := by
+  cases vis_l with
+  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
+  | true =>
+      simp only [↓reduceIte, Value.toBC, hto]
+      rcases hsplit with rfl | rfl
+      · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
+      · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
+
+/-- A give-back into a virtual mutable loan lands below the loan's BC view (m44). -/
+theorem Value.giveBackLe_virtualMutLoan_m44 {Δ : TyVarCtx} {K : BC.LftCtx} {α₀ α : Lifetime}
+    {α' : Option Lifetime} {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
+    (hto : v_f.toBC = latestFuture τ_f τs) (hsplit : α' = some α ∨ α' = none) (Α : BC.LftSet) :
+    BC.Subtype D Δ.toBC K Α (Value.fakeMutLoan α' v_f).toBC
+      (Value.virtualMutLoan α₀ α v τ_f τs).toBC := by
+  simp only [Value.toBC, hto]
+  rcases hsplit with rfl | rfl
+  · exact .mutLoan (α := some α) (β := some α) rfl rfl (.reflOld rfl) (.reflOld rfl)
+  · exact .mutLoan (α := none) (β := some α) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
+
+/-- The returned content of CyclicReservedBorrow-MutReturn lands below the cyclic loan's BC view
+    (m44). -/
+theorem Value.giveBackLe_mutReturn_m44 {Δ : TyVarCtx} {K : BC.LftCtx} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ β_l : Lifetime} {β' : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
+    {v_c v_f : Value} (hto : v_f.toBC = latestFuture τ_f τs) (hβ : BC.LftLe K β' (some β_l))
+    (Α : BC.LftSet) :
+    BC.Subtype D Δ.toBC K Α (if vis then Value.fakeMutLoan β' v_f else v_f).toBC
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c).toBC := by
+  cases vis with
+  | false => exact .reflOld (by simp [Value.toBC, hto])
+  | true =>
+      simp only [↓reduceIte, Value.toBC, hto]
+      exact .mutLoan rfl rfl hβ (.reflOld rfl)
+
+/-- `outer_revealed_covered` (fixed exemption set) for a larger frozen set and exemption set (m44):
+    fewer nodes ask a cover. -/
+theorem Env.OuterRevealedCoveredAt.mono_m44 {Δ : TyVarCtx} {Γ Γ' Θ : BC.LftCtx}
+    {X X' : List Lifetime} {Ω : Env} (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω)
+    (hΓ : Γ.frozen ⊆ Γ'.frozen) (hX : ∀ a, a ∈ X → a ∈ X') :
+    Env.OuterRevealedCoveredAt D Δ Γ' X' Θ Ω := by
+  intro x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb hob
+  exact h x root Q₀ e R y c u hmem hvis hy hct hyc hu hfree hmb
+    (hob.imp_left fun ⟨a, ha, hfz, hh⟩ => ⟨a, ha, fun h' => hfz (hΓ h'), fun h' => hh (hX a h')⟩)
+
+/-- Proof-only (m44): **the give-back slice** of a give-back writing `new` at `π_w` from `s` to `t`
+    (MB-Kill, PMB-Kill, VML, CRB-MutReturn): both states have the run's facts
+    (`Env.StateFactsM21`), the step keeps the hidden lifetimes of `s`, the loan lies outside the
+    current frame of `t`, and the subject at `S` is a mutable borrow with a view, tracked against
+    `Ξ`'s frozen set. Its members have their kill-forms by `Env.GiveBackFormsM44`
+    (`Env.GBSliceM44.mutBorrowKill_m44` and siblings), so the rest is asked off it. -/
+def Env.GBSliceM44 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (s t : Env) (π_w : Path)
+    (new : Value) (S : PathElems) : Prop :=
+  Env.StateFactsM21 D Δ Ξ s ∧ Env.StateFactsM21 D Δ Ξ t ∧ t.OutsideCurFrame π_w ∧ ∃ (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      Read new S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧ (α₀ ∉ Ξ.frozen ∨ a ∉ Ξ.frozen)
+
+/-- **`Env.GiveBackFormsM44` at a dying loan** (m44): the run's `outer_revealed_covered` at the
+    pre-write state, in any frozen set inside `Ξ`'s and exemption set inside the target's hidden
+    lifetimes, and outer frames frozen in a context live in `Ξ`, cover a loan of a dead initial
+    lifetime: at an outer named binding it is invisible (`outer_frozen`), and its lifetime is
+    neither frozen nor hidden. -/
+theorem Env.GiveBackFormsM44.apply_m44 {Δ : TyVarCtx} (hG : Env.GiveBackFormsM44 D Δ)
+    {Ξ Γk Γf : BC.LftCtx} {X : List Lifetime} {Ω₁ t : Env} {π_w : Path} {v_w new : Value}
+    (ht : Env.StateFactsM21 D Δ Ξ t)
+    (horc : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁) (hΓk : Γk.frozen ⊆ Ξ.frozen)
+    (hX : ∀ a, a ∈ X → a ∈ t.hidden)
+    (hF : Env.OuterFramesFrozen Γf Ω₁) (hΓf : Γf.frozen ⊆ Ξ.live)
+    (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new t)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC)
+    (hn : ∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    {a₀ : Lifetime} (hai : a₀ ∈ v_w.initLfts) (hah : a₀ ∈ v_w.hardInitLfts)
+    (hd : BC.LftDead Ξ (some a₀)) (hout : t.OutsideCurFrame π_w)
+    {S : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hS : Read new S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (htr : α₀ ∉ Ξ.frozen ∨ a ∉ Ξ.frozen) :
+    HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p := by
+  have hnl : a₀ ∉ Ξ.live := by
+    cases hd with
+    | emptyDead h => cases h
+    | dead h hn' => cases h; exact hn'
+  have hid : Env.hctx Ξ t = Ξ := ht.2.2.1
+  refine hG ht hr hw hsub hn (horc.mono_m44 hΓk hX) ?_ hout hS htr
+  intro x root hm hrd
+  refine ⟨fun hvis => hnl (hΓf ((Finset.union_subset_union (hrd.toBC_lifetimes_subset hvis)
+      (hrd.initLfts_subset hvis)).trans (hF x root hm) (Finset.mem_union_right _ hai))),
+    .inl ⟨a₀, hah, fun h => hnl (Ξ.frozenLive h), fun h => hnl ?_⟩⟩
+  have hl := (Env.hctx_live_mem_iff Ξ t a₀).mpr (.inr h)
+  rwa [hid] at hl
+
+/-- A dead mutable borrow without content has no child. -/
+theorem Value.childAt_deadMutBorrow_m44 {τ_p_0 τ_p τ_c_0 : BC.Ty} {τ_c : BC.Ty} (e : PathElem) :
+    (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none).childAt e = none := by
+  cases e with
+  | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+/-- The run-carried facts of a state with its facts (`Env.RunFactsM44`), in the form the give-back
+    slice uses. -/
+theorem Env.GBSliceM44.facts_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx} {s : Env}
+    (hs : Env.StateFactsM21 D Δ Ξ s) :
+    ∃ (Γk Γf : BC.LftCtx) (X : List Lifetime), Env.OuterRevealedCoveredAt D Δ Γk X Ξ s ∧
+      (∀ a, a ∈ X → a ∈ s.hidden) ∧ Γk.frozen ⊆ Ξ.frozen ∧ Env.OuterFramesFrozen Γf s ∧
+      s.OuterCycleFree ∧ Γf.frozen ⊆ Ξ.live := by
+  obtain ⟨-, -, -, -, Γk, Γf, X, horc, hXs, hΓk, hF, hC, hΓf⟩ := hs
+  exact ⟨Γk, Γf, X, horc, fun a ha => (hXs a).mpr ha, hΓk, hF, hC, hΓf⟩
+
+/-- **MB-Kill on the give-back slice** (m44): the run's `outer_revealed_covered` crosses the first
+    write (the killed borrow becomes a leaf; at a visible path its dying `α₀` would be frozen), then
+    `Env.GiveBackFormsM44.apply_m44` at the intermediate state. -/
+theorem Env.GBSliceM44.mutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+    (hG : Env.GiveBackFormsM44 D Δ)
+    {s Ω₁ t : Env} {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId}
+    {α₀ α_l : Lifetime} {α α'_l : Option Lifetime} {τ_p_0 τ_p τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c v_f : Value} {Α_l : BC.LftSet}
+    (hwf : Env.WellFormed D Δ Ξ s true) (hΞ : Env.hctx Ξ s = Ξ)
+    (hrb : EnvRead s π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c))
+    (hrl : EnvRead s π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs)) (hdisj : Path.Disjoint π_b π_l)
+    (hα₀ : BC.LftDead Ξ (some α₀))
+    (hα' : (BC.LftLive Ξ α_l ∧ α'_l = some α_l) ∨ (BC.LftDead Ξ (some α_l) ∧ α'_l = none))
+    (hw₁ : EnvWrite s π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC none) Ω₁)
+    (hseq : subtypedValSequence D Δ Ξ Α_l s.loanSet v_c (τ_f :: τs) v_f)
+    (hw₂ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) t) {S : PathElems}
+    (hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden)
+    (hP : Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S)
+    {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
+    (hrS : Read (if vis_l then .fakeMutLoan α'_l v_f else v_f) S (.mutBorrow ℓ' β₀ β σ_0 σ w)) :
+    HasType D Δ (Ξ.killOpt β) ∅ w σ := by
+  obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
+  cases Read.det hrS hS₁
+  obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, hC, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
+  have hnl : α₀ ∉ Ξ.live := by
+    cases hα₀ with
+    | emptyDead h => cases h
+    | dead h hn' => cases h; exact hn'
+  obtain ⟨Α, hv⟩ := hwf.readValue_hctx hrb
+  rw [hΞ] at hv
+  have h₁ : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁ :=
+    horc.envWrite hF hC hrb hw₁ fun root root' hlk hrd hwr _ hvisF =>
+      horc.write_cover hlk hrd hwr
+        (fun hvis => hnl (hΓf ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts])))))
+        (fun Α => by
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl))
+        (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
+          Value.childAt_deadMutBorrow_m44))
+  obtain ⟨hF₁, -⟩ := hF.envWrite_cycleFree hC hrb hw₁ fun _ _ hold _ =>
+    (hnl (hΓf (hold (by simp [Value.initLfts])))).elim
+  exact hG.apply_m44 ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
+    ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
+    (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
+    hout hS₁ htr
+
+/-- **PMB-Kill on the give-back slice** (m44): as `Env.GBSliceM44.mutBorrowKill_m44`. -/
+theorem Env.GBSliceM44.pinnedMutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+    (hG : Env.GiveBackFormsM44 D Δ)
+    {s Ω₁ t : Env} {π_b π_l : Path} {vis_l : Bool} {ℓ : LoanId}
+    {α₀ α_l : Lifetime} {β α'_l : Option Lifetime} {τ_p_0 τ_p τ_c τ_f : BC.Ty}
+    {τs : List BC.Ty} {v_c v_f : Value} {Α_l : BC.LftSet}
+    (hwf : Env.WellFormed D Δ Ξ s true) (hΞ : Env.hctx Ξ s = Ξ)
+    (hrb : EnvRead s π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
+    (hrl : EnvRead s π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs)) (hdisj : Path.Disjoint π_b π_l)
+    (hα₀ : BC.LftDead Ξ (some α₀))
+    (hα' : (BC.LftLive Ξ α_l ∧ α'_l = some α_l) ∨ (BC.LftDead Ξ (some α_l) ∧ α'_l = none))
+    (hw₁ : EnvWrite s π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c none) Ω₁)
+    (hseq : subtypedValSequence D Δ Ξ Α_l s.loanSet v_c (τ_f :: τs) v_f)
+    (hw₂ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) t) {S : PathElems}
+    (hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden)
+    (hP : Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S)
+    {ℓ' : LoanId} {β₀ : Lifetime} {β' : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
+    (hrS : Read (if vis_l then .fakeMutLoan α'_l v_f else v_f) S (.mutBorrow ℓ' β₀ β' σ_0 σ w)) :
+    HasType D Δ (Ξ.killOpt β') ∅ w σ := by
+  obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
+  cases Read.det hrS hS₁
+  obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, hC, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
+  obtain ⟨Α, hv⟩ := hwf.readValue_hctx hrb
+  rw [hΞ] at hv
+  have h₁ : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁ :=
+    horc.envWrite hF hC hrb hw₁ fun root root' hlk hrd hwr _ _ => by
+      by_cases hvis : root.VisibleAlong π_b.projs
+      · exact horc.write_visibleLeaf hlk hrd hwr hvis
+          ⟨by simp [Value.IsContentContainer], Value.childAt_deadMutBorrow_m44⟩
+      · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+            simp only [Value.toBC]
+            exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
+          (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
+            Value.childAt_deadMutBorrow_m44))
+  obtain ⟨hF₁, -⟩ := hF.envWrite_cycleFree hC hrb hw₁ fun _ _ hold _ =>
+    ⟨fun x hx => hold (by
+      simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes, BC.LftVar.freeLifetimes] at hx ⊢
+      tauto), .of_leaf rfl fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
+  exact hG.apply_m44 ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
+    ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
+    (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
+    hout hS₁ htr
+
+/-- **VML on the give-back slice** (m44): `Env.GiveBackFormsM44.apply_m44` at the step source. -/
+theorem Env.GBSliceM44.virtualMutLoan_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+    (hG : Env.GiveBackFormsM44 D Δ)
+    {s t : Env} {π_l : Path} {α₀ α : Lifetime} {α' : Option Lifetime}
+    {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty} {Α_l : BC.LftSet}
+    (hr : EnvRead s π_l (.virtualMutLoan α₀ α v τ_f τs)) (hα₀ : BC.LftDead Ξ (some α₀))
+    (hα' : (BC.LftLive Ξ α ∧ α' = some α) ∨ (BC.LftDead Ξ (some α) ∧ α' = none))
+    (hseq : subtypedValSequence D Δ Ξ Α_l s.loanSet v (τ_f :: τs) v_f)
+    (hw : EnvWrite s π_l (.fakeMutLoan α' v_f) t) {S : PathElems}
+    (hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden)
+    (hP : Env.GBSliceM44 D Δ Ξ s t π_l (.fakeMutLoan α' v_f) S)
+    {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
+    (hrS : Read (.fakeMutLoan α' v_f) S (.mutBorrow ℓ' β₀ β σ_0 σ w)) :
+    HasType D Δ (Ξ.killOpt β) ∅ w σ := by
+  obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
+  cases Read.det hrS hS₁
+  obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, -, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
+  exact hG.apply_m44 ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hr hw
+    (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
+    (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
+    hout hS₁ htr
+
+/-- **CRB-MutReturn on the give-back slice** (m44): `Env.GiveBackFormsM44.apply_m44` at the step
+    source. -/
+theorem Env.GBSliceM44.cyclicResBorrowMutReturn_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+    (hG : Env.GiveBackFormsM44 D Δ)
+    {s t : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {Α_c : BC.LftSet} {β₀ β_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
+    {v_c v_p v_f : Value} {Α_l : BC.LftSet}
+    (hrl : EnvRead s π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c))
+    (hβ₀ : BC.LftDead Ξ (some β₀))
+    (hseq : subtypedValSequence D Δ Ξ Α_l s.loanSet v_p (τ_f :: τs) v_f)
+    (hw : EnvWrite s π_l (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) t)
+    {S : PathElems}
+    (hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden)
+    (hP : Env.GBSliceM44 D Δ Ξ s t π_l
+      (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S)
+    {ℓ' : LoanId} {β₀' : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
+    (hrS : Read (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S
+      (.mutBorrow ℓ' β₀' β σ_0 σ w)) :
+    HasType D Δ (Ξ.killOpt β) ∅ w σ := by
+  obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
+  cases Read.det hrS hS₁
+  obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, -, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
+  exact hG.apply_m44 ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hrl hw
+    (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest (BC.LftLe.endLft_left _))
+    (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hβ₀
+    hout hS₁ htr
+
 /-- Proof-only (rounds 55–56): **`Env.ClassKillFormsMoving` reduced to the landed members**: at
     each moving step only the members of the written value (`Env.ClassLandedOff`), off the K4
     slice at the two give-backs into a mutable loan and off K-C's slice at the two activations (m9;
     both slices are ORC slots, `Env.OrcSlotM9`); the source's members are kept by the class
-    twins (`Env.ClassKillFormsMoving.of_rest_m6`). -/
+    twins (`Env.ClassKillFormsMoving.of_rest_m6`). m44: at the four give-backs (MB-Kill, PMB-Kill,
+    VML, CRB-MutReturn) also off the give-back slice `Env.GBSliceM44`, whose members have their
+    kill-forms by `Env.GiveBackFormsM44`. -/
 structure Env.ClassKillFormsMovingRest (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
     (H : Lifetime → Prop)
     (C : Env → Path → Lifetime → Option Lifetime → Prop) (R : Env → Prop) : Prop where
@@ -3336,7 +3695,8 @@ structure Env.ClassKillFormsMovingRest (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC
     subtypedValSequence D Δ Ξ Α_l s.loanSet v_c (τ_f :: τs) v_f →
     EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) t →
     Env.ClassLandedNewM7 D Δ Ξ H C s t π_b .deref v_c π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f)
-      (Env.K4SliceM9 Ξ s π_l vis_l α₀ v_f)
+      (fun S => Env.K4SliceM9 Ξ s π_l vis_l α₀ v_f S ∨
+        Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S)
   virtualMutLoan : ∀ {s t : Env} {π_l : Path} {α₀ α : Lifetime} {α' : Option Lifetime}
     {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty} {Α_l : BC.LftSet},
     Env.WellFormed D Δ Ξ s true → Env.hctx Ξ s = Ξ → R s → Env.ClassKillFormsH D Δ Ξ H C s →
@@ -3344,7 +3704,8 @@ structure Env.ClassKillFormsMovingRest (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC
     ((BC.LftLive Ξ α ∧ α' = some α) ∨ (BC.LftDead Ξ (some α) ∧ α' = none)) →
     subtypedValSequence D Δ Ξ Α_l s.loanSet v (τ_f :: τs) v_f →
     EnvWrite s π_l (.fakeMutLoan α' v_f) t →
-    Env.ClassLandedNewM7 D Δ Ξ H C s t π_l .loan v π_l (.fakeMutLoan α' v_f) (fun _ => False)
+    Env.ClassLandedNewM7 D Δ Ξ H C s t π_l .loan v π_l (.fakeMutLoan α' v_f)
+      (Env.GBSliceM44 D Δ Ξ s t π_l (.fakeMutLoan α' v_f))
   mutBorrowCyclic : ∀ {s t : Env} {π_b : Path} {π_l : PathElems} {vis_l : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p_0 τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c v'_c : Value},
@@ -3372,7 +3733,8 @@ structure Env.ClassKillFormsMovingRest (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC
     subtypedValSequence D Δ Ξ Α_l s.loanSet v_c (τ_f :: τs) v_f →
     EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) t →
     Env.ClassLandedNewM7 D Δ Ξ H C s t π_b .deref v_c π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f)
-      (Env.K4SliceM9 Ξ s π_l vis_l α₀ v_f)
+      (fun S => Env.K4SliceM9 Ξ s π_l vis_l α₀ v_f S ∨
+        Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S)
   pinnedMutBorrowCyclic : ∀ {s t : Env} {π_b : Path} {π_l : PathElems} {vis_l : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_l : Lifetime} {β α'_l : Option Lifetime}
     {τ_p_0 τ_p τ_c τ_f : BC.Ty} {τs : List BC.Ty} {v_c v'_c : Value},
@@ -3458,67 +3820,10 @@ structure Env.ClassKillFormsMovingRest (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC
     subtypedValSequence D Δ Ξ Α_l s.loanSet v_p (τ_f :: τs) v_f →
     EnvWrite s π_l (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) t →
     Env.ClassLandedNewM7 D Δ Ξ H C s t π_l .loan v_c π_l
-      (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) (fun _ => False)
+      (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f)
+      (Env.GBSliceM44 D Δ Ξ s t π_l (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f))
 
 
-/-- Proof-only (m6): **a source state of a checked phase step in the context `Ξ`**: a phase
-    witness at `s` (`Env.ReorgInvariant`) whose phase context is `Ξ` (`ReorgEnd.Checked`'s step
-    premise). It gives `hidden_wf_end`'s dead fold anchors in `Ξ`. -/
-def Env.PhaseSrcM6 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (s : Env) : Prop :=
-  ∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
-    Ξ = Env.hctx (Γ₀.kill A₀) s ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s
-
-/-- Proof-only (m9): **the forms on the ORC slots** (`reports/bc3-inv-deadclause-m8.md` §3):
-    (K4) a borrow landed at a structural path of a give-back into a loan on an ORC slot has its
-    kill-form; (K-C) a reserved or cyclic reserved borrow on an ORC slot has its kill-step
-    `kill(Ξ, β) ⊢ τ_l ≤ τ_f`. Both come from `outer_revealed_covered`'s forgettable cover. Proved
-    downstream (`Env.orcSlotForms_m9`, `Reorg/EndLifetimes/Core/MovingKitM9.lean`); it replaces m6's
-    `Env.K4SliceFormsM6` (a smaller K4 slice). -/
-def Env.OrcSlotFormsM9 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
-  (∀ {K Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true →
-    Env.OuterRevealedCovered D Δ K s → Env.hctx K s = Ξ → Env.PhaseSrcM6 D Δ Ξ s →
-    ∀ {π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
-      {τ_f : BC.Ty} {τs : List BC.Ty},
-    EnvRead s π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) → BC.LftDead Ξ (some α₀) →
-    ∀ {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value},
-    subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f →
-    Env.OrcSlotM9 Ξ s π_l α₀ → ∀ {RE : PathElems}, v_f.StructAlong RE →
-    ∀ {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value},
-    Read (if vis_l then .fakeMutLoan α'_l v_f else v_f)
-      ((if vis_l then [PathElem.loan] else []) ++ RE) (.mutBorrow ℓ' β₀ β σ_0 σ w) →
-    HasType D Δ (Ξ.killOpt β) ∅ w σ) ∧
-  (∀ {K Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true →
-    Env.OuterRevealedCovered D Δ K s → Env.hctx K s = Ξ → Env.PhaseSrcM6 D Δ Ξ s →
-    ∀ {π_b : Path} {u : Value} {a : Lifetime} {β : Option Lifetime} {τ_f τ_l : BC.Ty},
-    EnvRead s π_b u → Env.OrcSlotM9 Ξ s π_b a → Value.ResKillViewM9 u a β τ_f τ_l →
-    BC.Subtype D Δ.toBC (Ξ.killOpt β) ∅ τ_l τ_f)
-
-/-- Proof-only (m10): **the forms on the source slots** (label L3): as `Env.OrcSlotFormsM9`, on a
-    source slot (`Env.SourceSlotM10`), from the forgettable content of the source above. No outer
-    frame, no `outer_revealed_covered` needed (the phase source gives `anon_droppable`). Proved downstream
-    (`Env.sourceSlotForms_m10`, `Reorg/EndLifetimes/Core/MovingKitM9.lean`). -/
-def Env.SourceSlotFormsM10 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
-  (∀ {Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true → Env.hctx Ξ s = Ξ →
-    Env.PhaseSrcM6 D Δ Ξ s → ∀ {π_l : Path} {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime} {α'_l : Option Lifetime}
-      {τ_f : BC.Ty} {τs : List BC.Ty},
-    EnvRead s π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) → Env.SourceSlotM10 s π_l →
-    ∀ {Α_l : BC.LftSet} {Λ : Finset LoanId} {v_c v_f : Value},
-    subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f →
-    ∀ {RE : PathElems}, v_f.StructAlong RE →
-    ∀ {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value},
-    Read (if vis_l then .fakeMutLoan α'_l v_f else v_f)
-      ((if vis_l then [PathElem.loan] else []) ++ RE) (.mutBorrow ℓ' β₀ β σ_0 σ w) →
-    HasType D Δ (Ξ.killOpt β) ∅ w σ) ∧
-  (∀ {Ξ : BC.LftCtx} {s : Env}, Env.WellFormed D Δ Ξ s true → Env.hctx Ξ s = Ξ →
-    Env.PhaseSrcM6 D Δ Ξ s →
-    ∀ {π_b : Path} {u : Value} {a : Lifetime} {β : Option Lifetime} {τ_f τ_l : BC.Ty},
-    EnvRead s π_b u → Env.SourceSlotM10 s π_b → Value.ResKillViewM9 u a β τ_f τ_l →
-    BC.Subtype D Δ.toBC (Ξ.killOpt β) ∅ τ_l τ_f)
-
-/-- Proof-only (m10): **the forms on the covered slots**: `Env.OrcSlotFormsM9` and
-    `Env.SourceSlotFormsM10` (proved: `Env.slotForms_m10`). -/
-def Env.SlotFormsM10 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
-  Env.OrcSlotFormsM9 D Δ ∧ Env.SourceSlotFormsM10 D Δ
 
 /-- **The residue at a dead slot lifetime** (m10): at a step source (`Env.PhaseSrcM6`), off a
     covered slot whose lifetime `a` is dead in `Ξ` (the give-backs' and the activation's `α₀`),
@@ -3606,7 +3911,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
     (hrest : Env.ClassKillFormsMovingRest D Δ Ξ H C R) : Env.ClassKillFormsMoving D Δ Ξ H C R where
   mutBorrowKill := by
     intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f Α_l hwf hΞ hRs hO hrb hrl
-      hdisj hα₀ hα' hw₁ hseq hw₂
+      hdisj hα₀ hα' hw₁ hseq hw₂ hhid
     refine hO.mutBorrowKill hwf hΞ hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ (hCw hw₁) (hCw hw₂) ?_
     intro S ℓ' β₀ β σ_0 σ w hrS hvis hc
     by_cases hP : Env.K4SliceM9 Ξ s π_l vis_l α₀ v_f S
@@ -3614,15 +3919,20 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       rcases hslot with hslot | hslot
       · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
         exact hSl.1.1 hwf horc hW hsrc hrl hα₀ hseq hslot hRE hrS
-      · exact hSl.2.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
-    · exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrb rfl
-        (hrest.mutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂) S ℓ' β₀ β σ_0 σ w
-        hP hrS hvis hc
+      · exact hSl.2.1.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S
+    · exact Env.GBSliceM44.mutBorrowKill_m44 hSl.2.2 hwf hΞ hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ hhid
+        hG hrS
+    exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrb rfl
+      (hrest.mutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂) S ℓ' β₀ β σ_0 σ w
+      (not_or_intro hP hG) hrS hvis hc
   virtualMutLoan := by
-    intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hRs hO hr hα₀ hα' hseq hw
-    exact hO.virtualMutLoan hr hα' hseq hw (hCw hw) fun S a b c d e g =>
-      Env.ClassLandedOff.of_new_m7 hwf hΞ hO hr rfl
-        (hrest.virtualMutLoan hwf hΞ hRs hO hr hα₀ hα' hseq hw) S a b c d e g id
+    intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hRs hO hr hα₀ hα' hseq hw hhid
+    refine hO.virtualMutLoan hr hα' hseq hw (hCw hw) fun S a b c d e g hrS hvis hc => ?_
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (.fakeMutLoan α' v_f) S
+    · exact Env.GBSliceM44.virtualMutLoan_m44 hSl.2.2 hr hα₀ hα' hseq hw hhid hG hrS
+    exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hr rfl
+      (hrest.virtualMutLoan hwf hΞ hRs hO hr hα₀ hα' hseq hw) S a b c d e g hG hrS hvis hc
   mutBorrowCyclic := by
     intro s t π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hwf hΞ hRs hO hrb hrl
       hα₀ hα' hwc hw
@@ -3631,7 +3941,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         (hrest.mutBorrowCyclic hwf hΞ hRs hO hrb hrl hα₀ hα' hwc hw) S a b c d e g id
   pinnedMutBorrowKill := by
     intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f Α_l hwf hΞ hRs hO hrb
-      hrl hdisj hα₀ hα' hw₁ hseq hw₂
+      hrl hdisj hα₀ hα' hw₁ hseq hw₂ hhid
     refine hO.pinnedMutBorrowKill hwf hΞ hrb hrl hdisj hα' hw₁ hseq hw₂ (hCw hw₁) (hCw hw₂) ?_
     intro S ℓ' β₀ β' σ_0 σ w hrS hvis hc
     by_cases hP : Env.K4SliceM9 Ξ s π_l vis_l α₀ v_f S
@@ -3639,10 +3949,13 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       rcases hslot with hslot | hslot
       · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
         exact hSl.1.1 hwf horc hW hsrc hrl hα₀ hseq hslot hRE hrS
-      · exact hSl.2.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
-    · exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrb rfl
-        (hrest.pinnedMutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂) S ℓ' β₀ β'
-        σ_0 σ w hP hrS hvis hc
+      · exact hSl.2.1.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S
+    · exact Env.GBSliceM44.pinnedMutBorrowKill_m44 hSl.2.2 hwf hΞ hrb hrl hdisj hα₀ hα' hw₁ hseq
+        hw₂ hhid hG hrS
+    exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrb rfl
+      (hrest.pinnedMutBorrowKill hwf hΞ hRs hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂) S ℓ' β₀ β'
+      σ_0 σ w (not_or_intro hP hG) hrS hvis hc
   pinnedMutBorrowCyclic := by
     intro s t π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c hwf hΞ hRs hO hrb
       hrl hα₀ hα' hwc hw
@@ -3673,7 +3986,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         rcases hslot with hslot | hslot
         · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
           exact hSl.1.2 hwf horc hW hsrc hrb hslot hview
-        · exact hSl.2.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
+        · exact hSl.2.1.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
       unfold HasType
       rw [subtypedValSequence.toBC_latest hseq]
       exact hk
@@ -3700,7 +4013,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         rcases hslot with hslot | hslot
         · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
           exact hSl.1.2 hwf horc hW hsrc hrb hslot hview
-        · exact hSl.2.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
+        · exact hSl.2.1.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
       unfold HasType
       rw [subtypedValSequence.toBC_latest hseq]
       exact hk
@@ -3708,10 +4021,14 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         (hrest.cyclicResBorrow hwf hΞ hRs hO hrl hrb hdisj hseq hw₁ hw₂) S ℓ' β₀' β' σ_0 σ w hP
         hrS hvis hc
   cyclicResBorrowMutReturn := by
-    intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hRs hO hrl hβ₀ hseq hw
-    exact hO.cyclicResBorrowMutReturn hrl hseq hw (hCw hw) fun S a b c d e g =>
-      Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrl rfl
-        (hrest.cyclicResBorrowMutReturn hwf hΞ hRs hO hrl hβ₀ hseq hw) S a b c d e g id
+    intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hRs hO hrl hβ₀ hseq hw hhid
+    refine hO.cyclicResBorrowMutReturn hrl hseq hw (hCw hw) fun S a b c d e g hrS hvis hc => ?_
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l
+        (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S
+    · exact Env.GBSliceM44.cyclicResBorrowMutReturn_m44 hSl.2.2 hrl hβ₀ hseq hw hhid hG
+        hrS
+    exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrl rfl
+      (hrest.cyclicResBorrowMutReturn hwf hΞ hRs hO hrl hβ₀ hseq hw) S a b c d e g hG hrS hvis hc
 
 /-- **`Env.ClassKillFormsH.trace` with a phase source** (m6): the moving steps' landed forms are
     asked only at step sources, which carry their phase witness (`ReorgEnd.Checked`), so the
@@ -3770,11 +4087,6 @@ abbrev Env.TagStateM21 (C : Env → Path → Lifetime → Option Lifetime → Pr
     (t : Env) : Env → Path → Lifetime → Option Lifetime → Prop :=
   fun x ρ a o => C x ρ a o ∧ (x = t → F t)
 
-/-- Proof-only (m21): **the facts of a state of a checked run ending in the reorganization
-    invariant** (`ReorgEnd.Checked.stateFacts`). -/
-def Env.StateFactsM21 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (x : Env) : Prop :=
-  Env.WellFormed D Δ Ξ x true ∧ Env.AnonDroppable D Δ Ξ x ∧ Env.hctx Ξ x = Ξ
-
 /-- A member reached by forgettability at a state with its facts has its kill-form
     (`Env.ForgetRouteM21.mutBorrow_kill`). -/
 theorem Env.ForgetRouteM21.killForm_m21 {Δ : TyVarCtx} {Ξ : BC.LftCtx} {x : Env}
@@ -3830,7 +4142,7 @@ theorem Env.StateFactsM21.formedKill_m21 {Δ : TyVarCtx} {Ξ : BC.LftCtx} {x : E
     {τ_p_0 τ_p : BC.Ty} {w : Value} (hfr : Env.FormedAtM21 D Δ Ξ x ρ)
     (hr : EnvRead x ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     HasType D Δ (Ξ.killOpt α) ∅ w τ_p := by
-  obtain ⟨hwf, hanon, hid⟩ := h
+  obtain ⟨hwf, hanon, hid, -⟩ := h
   rcases hfr with hfr | hseal | harg
   · exact Env.ForgetRouteM40.killForm_m40 hwf hanon hid hfr hr
   · exact Env.foldSealL_killForm_m30 hwf.declsWf hwf hid hseal hr
@@ -3906,7 +4218,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
     Env.ClassKillFormsMoving D Δ Ξ H (Env.AndStateM21 C F) R where
   mutBorrowKill := by
     intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f Α_l hwf hΞ hRs hO hrb hrl
-      hdisj hα₀ hα' hw₁ hseq hw₂
+      hdisj hα₀ hα' hw₁ hseq hw₂ hhid
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
@@ -3919,22 +4231,27 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       rcases hslot with hslot | hslot
       · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
         exact hSl.1.1 hwf horc hW hsrc hrl hα₀ hseq hslot hRE hrS
-      · exact hSl.2.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
-    · exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw₂) hFk
-        (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrb rfl
-          (hrest.mutBorrowKill hwf hΞ hRs hOn hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂)) S ℓ' β₀ β σ_0 σ
-        w hP hrS hvis (Env.TagStateM21.out hc)
+      · exact hSl.2.1.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S
+    · exact Env.GBSliceM44.mutBorrowKill_m44 hSl.2.2 hwf hΞ hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ hhid
+        hG hrS
+    exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw₂) hFk
+      (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrb rfl
+        (hrest.mutBorrowKill hwf hΞ hRs hOn hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂)) S ℓ' β₀ β σ_0 σ
+      w (not_or_intro hP hG) hrS hvis (Env.TagStateM21.out hc)
   virtualMutLoan := by
-    intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hRs hO hr hα₀ hα' hseq hw
+    intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hRs hO hr hα₀ hα' hseq hw hhid
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
-    exact Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).virtualMutLoan hr hα' hseq hw
-      (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc =>
-        Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw) hFk
-          (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hr rfl
-            (hrest.virtualMutLoan hwf hΞ hRs hOn hr hα₀ hα' hseq hw)) S a b c d e g id hrS hvis
-          (Env.TagStateM21.out hc))
+    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).virtualMutLoan hr hα' hseq hw
+      (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc => ?_)
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (.fakeMutLoan α' v_f) S
+    · exact Env.GBSliceM44.virtualMutLoan_m44 hSl.2.2 hr hα₀ hα' hseq hw hhid hG hrS
+    exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw) hFk
+      (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hr rfl
+        (hrest.virtualMutLoan hwf hΞ hRs hOn hr hα₀ hα' hseq hw)) S a b c d e g hG hrS hvis
+      (Env.TagStateM21.out hc)
   mutBorrowCyclic := by
     intro s t π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hwf hΞ hRs hO hrb hrl
       hα₀ hα' hwc hw
@@ -3950,7 +4267,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
           hvis (Env.TagStateM21.out hc))
   pinnedMutBorrowKill := by
     intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f Α_l hwf hΞ hRs hO hrb
-      hrl hdisj hα₀ hα' hw₁ hseq hw₂
+      hrl hdisj hα₀ hα' hw₁ hseq hw₂ hhid
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
@@ -3963,11 +4280,14 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       rcases hslot with hslot | hslot
       · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
         exact hSl.1.1 hwf horc hW hsrc hrl hα₀ hseq hslot hRE hrS
-      · exact hSl.2.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
-    · exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw₂) hFk
-        (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrb rfl
-          (hrest.pinnedMutBorrowKill hwf hΞ hRs hOn hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂)) S ℓ' β₀
-        β' σ_0 σ w hP hrS hvis (Env.TagStateM21.out hc)
+      · exact hSl.2.1.1 hwf hΞ (hR s hRs).2.2 hrl hslot hseq hRE hrS
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) S
+    · exact Env.GBSliceM44.pinnedMutBorrowKill_m44 hSl.2.2 hwf hΞ hrb hrl hdisj hα₀ hα' hw₁ hseq
+        hw₂ hhid hG hrS
+    exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw₂) hFk
+      (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrb rfl
+        (hrest.pinnedMutBorrowKill hwf hΞ hRs hOn hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂)) S ℓ' β₀
+      β' σ_0 σ w (not_or_intro hP hG) hrS hvis (Env.TagStateM21.out hc)
   pinnedMutBorrowCyclic := by
     intro s t π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c hwf hΞ hRs hO hrb
       hrl hα₀ hα' hwc hw
@@ -4015,7 +4335,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         rcases hslot with hslot | hslot
         · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
           exact hSl.1.2 hwf horc hW hsrc hrb hslot hview
-        · exact hSl.2.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
+        · exact hSl.2.1.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
       unfold HasType
       rw [subtypedValSequence.toBC_latest hseq]
       exact hk
@@ -4053,7 +4373,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         rcases hslot with hslot | hslot
         · obtain ⟨horc, hW, hsrc⟩ := hR s hRs
           exact hSl.1.2 hwf horc hW hsrc hrb hslot hview
-        · exact hSl.2.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
+        · exact hSl.2.1.2 hwf hΞ (hR s hRs).2.2 hrb hslot hview
       unfold HasType
       rw [subtypedValSequence.toBC_latest hseq]
       exact hk
@@ -4062,16 +4382,20 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
           (hrest.cyclicResBorrow hwf hΞ hRs hOn hrl hrb hdisj hseq hw₁ hw₂)) S ℓ' β₀' β' σ_0 σ w
         hP hrS hvis (Env.TagStateM21.out hc)
   cyclicResBorrowMutReturn := by
-    intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hRs hO hrl hβ₀ hseq hw
+    intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hRs hO hrl hβ₀ hseq hw hhid
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
-    exact Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).cyclicResBorrowMutReturn hrl hseq hw
-      (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc =>
-        Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw) hFk
-          (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrl rfl
-            (hrest.cyclicResBorrowMutReturn hwf hΞ hRs hOn hrl hβ₀ hseq hw)) S a b c d e g id hrS
-          hvis (Env.TagStateM21.out hc))
+    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).cyclicResBorrowMutReturn hrl hseq
+      hw (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc => ?_)
+    by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l
+        (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S
+    · exact Env.GBSliceM44.cyclicResBorrowMutReturn_m44 hSl.2.2 hrl hβ₀ hseq hw hhid hG
+        hrS
+    exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw) hFk
+      (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrl rfl
+        (hrest.cyclicResBorrowMutReturn hwf hΞ hRs hOn hrl hβ₀ hseq hw)) S a b c d e g hG hrS
+      hvis (Env.TagStateM21.out hc)
 
 /-- **`Env.ClassKillFormsH.trace_m6` over the run's states** (m21): the moving steps' forms are
     asked for the class at the states satisfying `F`, every state of the run to `u` satisfying it
@@ -4089,7 +4413,7 @@ theorem Env.ClassKillFormsH.trace_m21 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
       (fun s => R s ∧ Env.PhaseSrcM6 D Δ Ξ s ∧ F s))
     {s u : Env} (hs : ReorgEnd.Checked D Δ Ξ s u)
     (hR : ∀ {s' : Env}, ReorgEnd.Checked D Δ Ξ s s' → R s')
-    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ Ξ x u → F x)
+    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ Ξ s x → ReorgEnd.Checked D Δ Ξ x u → F x)
     (h0 : Env.ClassKillFormsH D Δ Ξ H C s) : Env.ClassKillFormsH D Δ Ξ H C u := by
   have key : ∀ {x : Env}, ReorgEnd.Checked D Δ Ξ s x → ReorgEnd.Checked D Δ Ξ x u →
       Env.ClassKillFormsH D Δ Ξ H (Env.AndStateM21 C F) x := by
@@ -4104,11 +4428,11 @@ theorem Env.ClassKillFormsH.trace_m21 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
           obtain ⟨Γ₀, A₀, Ω_r, heq, -⟩ := hri
           rw [heq]
           exact Env.hctx_idem _ _
-        have hFb := hF hbu
+        have hFb := hF hpre hbu
         exact (ih hbu).step hwfs hΞs hst (fun ρ a o h => ⟨hC hst ρ a o h.1, hFb⟩)
           (fun ρ ℓ α₀ α τ_p_0 τ_p w hr hd h => ⟨hkeep hst ρ ℓ α₀ α τ_p_0 τ_p w hr hd h.1, hFb⟩)
           ⟨hR hpre, hri, hFb⟩ hmove
-  exact (key hs Relation.ReflTransGen.refl).mono_m21 fun _ _ _ h => ⟨h, hF Relation.ReflTransGen.refl⟩
+  exact (key hs Relation.ReflTransGen.refl).mono_m21 fun _ _ _ h => ⟨h, hF hs Relation.ReflTransGen.refl⟩
 
 /-- **`hmove` from the landed forms** (round 32): the moving constructors keep O1 by their twins
     (`Core/FksMoving.lean`, `Env.OuterViewKillStepsAt.mutBorrowKill`), given the landed forms
@@ -4470,6 +4794,66 @@ theorem ReorgEnd.Checked.stateFacts {Δ : TyVarCtx} {Ξ : BC.LftCtx} {u Ω_f : E
   · exact hof hΞf hinvf
   · exact hof heq hri
 
+/-- **The facts of a state of the phase's run** (m44): `ReorgEnd.Checked.stateFacts` at a state
+    of the run, its phase witness, and the run-carried facts (the run's `outer_revealed_covered`
+    in its fixed-exemption form, `outer_frozen`, no visible outer cycle entry), from the simulation
+    invariant at the phase start through the batch and the checked trace (as `ReorgEnd.orc_run`). -/
+theorem ReorgEnd.Checked.stateFactsM44 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_b x Ω_f : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x)
+    (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) :
+    Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x := by
+  classical
+  have hgroup : BC.NoOutliveFrozen Γ Alpha := hinvf.group
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans (hpre.trans hpost).toReorgEnd
+  have hΞf : Env.hctx (Γ.kill Alpha) Ω = Env.hctx (Γ.kill Alpha) Ω_f :=
+    (ReorgEnd.hctx_eq htr).symm
+  obtain ⟨hwf, hanon, hid⟩ := hpost.stateFacts hinvf hΞf
+  refine ⟨hwf, hanon, hid, ?_, ?_⟩
+  · rcases Relation.ReflTransGen.cases_head hpost with rfl |
+      ⟨c, ⟨-, -, -, Γ₀, A₀, Ω_r, heq, hri⟩, -⟩
+    · exact ⟨Γ, Alpha, Ω'_r, hΞf, hinvf⟩
+    · exact ⟨Γ₀, A₀, Ω_r, heq, hri⟩
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+    Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+  have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
+    intro ρ ℓ α₀ τ₀ α τ hr
+    obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
+    exact hle.lftLe hv.1
+  have h0 : Env.OuterRevealedCovered D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
+  have hF : Env.OuterFramesFrozen (Env.hctx Γ Ω) Ω :=
+    (show Env.OuterFrozen Γ Ω by
+      simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen).stored
+  have hfl : ∀ a ∈ (Env.hctx Γ Ω).frozen, a ∈ Γ.frozen ∨ a ∈ Ω.hidden := fun a ha =>
+    (Finset.mem_union.mp (show a ∈ Γ.frozen ∪ Env.frz Γ Ω from ha)).imp id
+      fun h => List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω h)
+  have hcc : Ω.ClosedCycles := by simpa only [Env.consAnonList_nil] using hinv.closedCycles
+  have h0K : Env.OuterRevealedCovered D Δ (Γ.kill Alpha) Ω := by
+    have heq := Env.hctx_killSet_filter (Ω := Ω) hhw.not_live hgroup
+    have hle' : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+      heq ▸ BC.Ctx.Le.killSet_self _ _
+    exact h0.of_outFrames (fun p hp => hp) (by rw [hgroup.killSet_frozen])
+      (fun a ha => .inl ha) hle'
+  obtain ⟨hob, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup hbatch hF
+    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc) hsb (hfl := hfl)
+  obtain ⟨ho, hFx, hCx, hhx⟩ :=
+    ReorgEnd.Checked.outerRevealedCoveredAt hgroup hpre hFb hCb hhb hob (hfl := hfl)
+  refine ⟨Γ.kill Alpha, Env.hctx Γ Ω, Ω.hidden, ho, hhx, Env.frozen_subset_hctx _ _, hFx, hCx,
+    fun a ha => ?_⟩
+  rcases hfl a ha with h | h
+  · exact (Env.hctx_live_mem_iff _ _ a).2 (.inl (hgroup.frozen_live h))
+  · exact (Env.hctx_live_mem_iff _ _ a).2 (.inr h)
+
 /-- **The `⊥`-image case of the TC-K residual** (round 33b, G19-K at the state `u` itself, on every
     slice): a mutable borrow reached by forgettability — from an anonymous binding, or below a
     forgettability source (a bottom, a virtual or cyclic reserved loan, the non-reserved view of a
@@ -4609,13 +4993,105 @@ def ReorgEnd.KSClass (Γ : BC.LftCtx) (Ω₀ : Env) : Env → Path → Lifetime 
       (Ω₀.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen ∪ Ω₀.hidden.toFinset)) ∧
     ¬ Ω₀.InsideFoldedHidingChain π α₀
 
+/-- Enlarging cyclic sets keeps the length of the current frame (m45). -/
+theorem EnlargeCyclicSets.curFrameLen_m45 {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : EnlargeCyclicSets Γ Ω Ω') : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+  induction h with
+  | refl => rfl
+  | tail _ hlast ih =>
+      cases hlast with
+      | mutable _ _ _ _ hw₀ hw₁ =>
+          rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length, ih]
+      | reserved _ _ _ _ hw₀ hw₁ =>
+          rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length, ih]
+
+/-- **A runtime step of `Reorg-EndLifetimes` keeps the length of the current frame** (m45). -/
+theorem DirectReorgEnd.curFrameLen_m45 {Δ : TyVarCtx} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : DirectReorgEnd D Δ Ξ Ω Ω') :
+    Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+  cases hs with
+  | deadMutBorrow _ hw => exact hw.curFrame_bindings_length
+  | pinnedMutBorrowReset _ _ hw => exact hw.curFrame_bindings_length
+  | deadShrBorrow _ hw => exact hw.curFrame_bindings_length
+  | shrBorrowKeep _ _ _ hw => exact hw.curFrame_bindings_length
+  | shrBorrowKill _ _ hw => exact hw.curFrame_bindings_length
+  | shrLoan _ _ hw => exact hw.curFrame_bindings_length
+  | mutBorrowKeep _ _ _ hw => exact hw.curFrame_bindings_length
+  | mutBorrowKill _ _ _ _ _ hw₀ _ _ _ hw₁ =>
+      rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length]
+  | virtualMutLoan _ _ _ _ _ _ hw => exact hw.curFrame_bindings_length
+  | fakeMutLoan _ _ hw => exact hw.curFrame_bindings_length
+  | cyclicMutBorrowKeep _ hw => exact hw.curFrame_bindings_length
+  | cyclicMutLoan _ _ hw => exact hw.curFrame_bindings_length
+  | mutBorrowCyclic _ _ _ _ _ hw => exact hw.curFrame_bindings_length
+  | pinnedMutBorrowKill _ _ _ _ _ hw₀ _ _ _ hw₁ =>
+      rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length]
+  | pinnedMutBorrowCyclic _ _ _ _ _ hw => exact hw.curFrame_bindings_length
+  | cyclicMutBorrow _ _ _ hw₀ _ _ _ hw₁ =>
+      rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length]
+  | resBorrowKeep _ _ _ hw => exact hw.curFrame_bindings_length
+  | resBorrowActivate _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw₀ hw₁ =>
+      rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length]
+  | resBorrowCyclic _ _ _ _ _ _ _ _ _ _ _ hw => exact hw.curFrame_bindings_length
+  | cyclicResBorrow _ _ _ _ _ _ hw₀ hw₁ =>
+      rw [hw₁.curFrame_bindings_length, hw₀.curFrame_bindings_length]
+  | cyclicResBorrowMutReturn _ _ _ _ _ _ _ _ _ _ hw => exact hw.curFrame_bindings_length
+  | cyclicResBorrowKeep _ _ _ hw => exact hw.curFrame_bindings_length
+  | activatedResBorrow _ _ _ hw => exact hw.curFrame_bindings_length
+  | resLoanKeep _ _ _ hw => exact hw.curFrame_bindings_length
+  | activatedResLoan _ _ _ hw => exact hw.curFrame_bindings_length
+  | enlargeCyclicSets h => exact h.curFrameLen_m45
+
+/-- A checked run keeps the length of the current frame (m45). -/
+theorem ReorgEnd.Checked.curFrameLen_m45 {Δ : TyVarCtx} {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (h : ReorgEnd.Checked D Δ Ξ Ω Ω') :
+    Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+  induction h with
+  | refl => rfl
+  | tail _ hlast ih => rw [hlast.2.2.1.curFrameLen_m45, ih]
+
+/-- The shared-borrow batch keeps the length of the current frame (m45). -/
+theorem ShrEnvEnd.curFrameLen_m45 {Ξ : BC.LftCtx} {Ω Ω' : Env} (h : ShrEnvEnd Ξ Ω Ω') :
+    Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+  induction h with
+  | refl => rfl
+  | tail _ hlast ih =>
+      cases hlast with
+      | kill _ _ hw => rw [hw.curFrame_bindings_length, ih]
+
 /-- Proof-only (round 55): **the reachable-state facts of the phase's run used by the class's
     moving steps** (K4's leaf): `outer_revealed_covered` in `kill(Γ, Α)` and the phase context
-    (`ReorgEnd.orc_run`). -/
+    (`ReorgEnd.orc_run`); m45: and the length of the phase start's current frame
+    (`ReorgEnd.ksReach_run_m45`). -/
 def ReorgEnd.KSReach (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (s : Env) : Prop :=
   Env.OuterRevealedCovered D Δ (Γ.kill Alpha) s ∧
-    Env.hctx (Γ.kill Alpha) s = Env.hctx (Γ.kill Alpha) Ω
+    Env.hctx (Γ.kill Alpha) s = Env.hctx (Γ.kill Alpha) Ω ∧
+    s.curFrame.bindings.length = Ω.curFrame.bindings.length
+
+/-- **Every state of the phase's run is reached** (m45): `ReorgEnd.orc_run` with the length of the
+    current frame, kept by the batch and the trace. -/
+theorem ReorgEnd.ksReach_run_m45 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_b : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b) {s' : Env}
+    (h : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s') :
+    ReorgEnd.KSReach D Δ Γ Alpha Ω s' :=
+  ⟨(ReorgEnd.orc_run hinv hgroup hbatch h).1, (ReorgEnd.orc_run hinv hgroup hbatch h).2,
+    h.curFrameLen_m45.trans hbatch.curFrameLen_m45⟩
+
+/-- **A place in the current frame of a step's target is in the phase start's current frame**
+    (m45): the run (`ReorgEnd.KSReach`) and the step's writes (`hlen`) keep the current frame's
+    length, so every position below such a place is in the current frame of both. -/
+theorem ReorgEnd.KSReach.curFrame_m45 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω s t : Env} (hR : ReorgEnd.KSReach D Δ Γ Alpha Ω s)
+    (hlen : t.curFrame.bindings.length = s.curFrame.bindings.length) {π : Path}
+    (hin : ¬ t.OutsideCurFrame π) (S : PathElems) :
+    ¬ Ω.OutsideCurFrame (π ++ S) ∧ ¬ t.OutsideCurFrame (π ++ S) := by
+  unfold Env.OutsideCurFrame at hin ⊢
+  simp only [Path.append_pos]
+  refine ⟨?_, hin⟩
+  rw [← hR.2.2, ← hlen]
+  exact hin
 
 /-- Proof-only (round 54): **G-V, the entry kill-steps at a view other than the initial
     lifetime** (`reports/bc3-inv-subjcover.md` §2.4, inv-walk2 RB-2): FKS v2 gives a member of the
@@ -4748,7 +5224,7 @@ theorem ReorgEnd.startClassForms_run {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     exact hle.lftLe hv.1
   have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ h => h
   exact Env.ClassKillFormsH.trace (fun _ _ _ _ h => h) (fun _ _ _ _ _ _ _ _ _ _ h => h) hmove
-    hsteps (fun h => ReorgEnd.orc_run hinv hgroup hbatch h) hb
+    hsteps (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hb
 
 /-- **Route K along the phase** (round 54): the FKS-subject class
     (`ReorgEnd.startClassForms_run` from `ReorgEnd.ksClass_entry`, G-V named). -/
@@ -4789,7 +5265,7 @@ theorem ReorgEnd.startClassForms_run_m6 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha 
     exact hle.lftLe hv.1
   have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ h => h
   exact Env.ClassKillFormsH.trace_m6 (fun _ _ _ _ h => h) (fun _ _ _ _ _ _ _ _ _ _ h => h) hmove
-    hsteps (fun h => ReorgEnd.orc_run hinv hgroup hbatch h) hb
+    hsteps (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hb
 
 /-- Proof-only (round 55, Route K, `reports/bc3-inv-subjcover.md` §1.2 OUT-A): **the outer
     protected class of the phase start `Ω₀`** (F-OUT2's class): a borrow outside the current frame
@@ -5006,7 +5482,7 @@ theorem ReorgEnd.hybridStartForms_run_m15 {Δ : TyVarCtx} {Γ : BC.LftCtx}
   ReorgEnd.startClassForms_run_m6 hinv hgroup hbatch hsteps
     (hentry.classKillForms_m15 hD (BC.Ctx.Le.refl _))
     (Env.ClassKillFormsMoving.of_rest_m6 (K := Γ.kill Alpha) hSl
-      (fun _ h => ⟨h.1.1, h.1.2, h.2⟩) (fun _ _ _ _ h => h) hrest)
+      (fun _ h => ⟨h.1.1, h.1.2.1, h.2⟩) (fun _ _ _ _ h => h) hrest)
 
 /-- **Route K's class carry from the rest, with the run's state facts** (m21): as
     `ReorgEnd.startClassForms_run_m6` composed with `Env.ClassKillFormsMoving.of_rest_m6`, for a
@@ -5019,7 +5495,8 @@ theorem ReorgEnd.startClassFormsRest_run_m21 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
-    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
+    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
       Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x)
     {C : Path → Lifetime → Prop}
     (hentry : Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) H (fun _ π α₀ _ => C π α₀) Ω)
@@ -5045,11 +5522,11 @@ theorem ReorgEnd.startClassFormsRest_run_m21 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hle.lftLe hv.1
   have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ h => h
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
-    (fun _ h => ⟨h.1.1, h.1.2, h.2.1⟩) (fun _ h => h.2.2)
+    (fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
     (fun _ _ _ _ h => h) hrest
   exact Env.ClassKillFormsH.trace_m21 (fun _ _ _ _ h => h) (fun _ _ _ _ _ _ _ _ _ _ h => h) hmv
-    hsteps (fun h => ReorgEnd.orc_run hinv hgroup hbatch h) hF hb
+    hsteps (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hF hb
 
 /-- **Route K's class carry for a view-dependent class** (m35): `ReorgEnd.startClassFormsRest_run_m21`
     for a class `C π α₀ α` reading the view, given that membership at the dead view `∅` implies it at
@@ -5060,7 +5537,8 @@ theorem ReorgEnd.startClassFormsRest_run_m35 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
-    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
+    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
       Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x)
     {C : Path → Lifetime → Option Lifetime → Prop}
     (hCn : ∀ π α₀ α, C π α₀ none → C π α₀ α)
@@ -5087,12 +5565,12 @@ theorem ReorgEnd.startClassFormsRest_run_m35 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hle.lftLe hv.1
   have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ h => h
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
-    (fun _ h => ⟨h.1.1, h.1.2, h.2.1⟩) (fun _ h => h.2.2)
+    (fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
     (fun _ _ _ _ h => h) hrest
   exact Env.ClassKillFormsH.trace_m21 (fun _ _ _ _ h => h)
     (fun _ ρ _ α₀ α _ _ _ _ _ h => hCn ρ α₀ α h) hmv
-    hsteps (fun h => ReorgEnd.orc_run hinv hgroup hbatch h) hF hb
+    hsteps (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hF hb
 
 /-- Proof-only (m35): **O1's class at a non-frozen view**: an outer-frame borrow of the phase
     start `Ω₀` whose initial lifetime is not hidden there and whose view is a non-frozen lifetime.
@@ -5467,7 +5945,7 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
     -- fold-sealed case, from the facts of `u` (m27)
     have htrace : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
       (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hsteps.toReorgEnd
-    exact Env.StateFactsM21.formedKill_m21 (hu₁.stateFacts hinvf (ReorgEnd.hctx_eq htrace).symm)
+    exact Env.StateFactsM21.formedKill_m21 (ReorgEnd.Checked.stateFactsM44 hinv hbatch hu₀ hu₁ hinvf)
       hfr hr
   by_cases hk : HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p
   · exact hk
@@ -5486,10 +5964,10 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [hW] at h
     exact hcov h
   -- the facts of the run's states up to `u` (m21)
-  have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x u →
-      Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x := fun hx =>
-    (hx.trans hu₁).stateFacts hinvf (ReorgEnd.hctx_eq
-      ((ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hsteps.toReorgEnd)).symm
+  have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x u →
+      Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x := fun h₀ hx =>
+    ReorgEnd.Checked.stateFactsM44 hinv hbatch h₀ (hx.trans hu₁) hinvf
   -- Route K (round 54): an FKS-subject of the phase start has its kill-form at its view
   have hRK : ¬ (Env.SlotFormsM10 D Δ ∧
       Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSHidM17 Γ Ω)
@@ -6197,6 +6675,31 @@ theorem Env.OuterGateClass.of_envWrite {G : Lifetime → Lifetime → Prop} {s t
       unfold Env.OutsideCurFrame at hout ⊢
       rwa [Env.curFrame_bindings_length_update] at hout
 
+/-- **Route K's class in the current frame is its hidden-unprotected part** (m45): the class's
+    other disjunct is outer at the phase start. -/
+theorem ReorgEnd.KSClass.curFrame_hid_m45 {Γ : BC.LftCtx} {Ω₀ x : Env} {ρ : Path} {α₀ : Lifetime}
+    {α : Option Lifetime} (h : ReorgEnd.KSClass Γ Ω₀ x ρ α₀ α) (hin : ¬ Ω₀.OutsideCurFrame ρ) :
+    ReorgEnd.KSHidM17 Γ Ω₀ α₀ :=
+  h.1.resolve_right fun h' => hin h'.1
+
+/-- **The give-back rows' current-frame slice for the outer classes** (m45): at a give-back from
+    `s` to `t` writing at a place `π_w` in the current frame of `t`, no landed member below `π_w` is
+    in an outer class of the shared moving rest — OUT-A's (`ReorgEnd.KSClassA`), O1's
+    (`ReorgEnd.KSClassO1M35`), M5's (`ReorgEnd.KSClassM41`) or a gate class read at `t`
+    (`Env.OuterGateClass`, G₂) — and a member of Route K's class (`ReorgEnd.KSClass`) is in its
+    hidden-unprotected part (`ReorgEnd.KSHidM17`). -/
+theorem ReorgEnd.KSReach.curFrameClasses_m45 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω s t : Env} (hR : ReorgEnd.KSReach D Δ Γ Alpha Ω s)
+    (hlen : t.curFrame.bindings.length = s.curFrame.bindings.length) {π_w : Path}
+    (hin : ¬ t.OutsideCurFrame π_w) (S : PathElems) (α₀ : Lifetime) (α : Option Lifetime) :
+    ¬ ReorgEnd.KSClassA Γ Ω t (π_w ++ S) α₀ α ∧ ¬ ReorgEnd.KSClassO1M35 Γ Ω (π_w ++ S) α₀ α ∧
+      ¬ ReorgEnd.KSClassM41 Ω (π_w ++ S) α₀ α ∧
+      (∀ G, ¬ Env.OuterGateClass G t (π_w ++ S) α₀ α) ∧
+      (ReorgEnd.KSClass Γ Ω t (π_w ++ S) α₀ α → ReorgEnd.KSHidM17 Γ Ω α₀) := by
+  obtain ⟨hΩ, ht⟩ := hR.curFrame_m45 hlen hin S
+  exact ⟨fun h => hΩ h.1, fun h => hΩ h.1, fun h => hΩ h.1, fun _ h => ht h.1,
+    fun h => h.curFrame_hid_m45 hΩ⟩
+
 /-- The outer-gate class is stable backwards along a step of the phase. -/
 theorem Env.OuterGateClass.of_step {Δ : TyVarCtx} {Ξ : BC.LftCtx} {G : Lifetime → Lifetime → Prop}
     {s t : Env} (h : DirectReorgEnd D Δ Ξ s t) :
@@ -6300,7 +6803,7 @@ theorem ReorgEnd.p2kForms_run_m6 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finse
     fun hw => Env.OuterGateClass.of_envWrite hw
   exact Env.ClassKillFormsH.trace_m6 (fun h => Env.OuterGateClass.of_step h)
     (fun _ _ _ _ _ _ _ _ _ _ hc => Env.OuterGateClass.keep hc) hmove hsteps
-    (fun h => ReorgEnd.orc_run hinv hgroup hbatch h) hb
+    (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hb
 
 /-- **`ReorgEnd.p2kForms_run_m6` from the rest, with the run's state facts** (m21): the rest for
     P2-K's class G₂ asked with the facts at the step source and target, and off the target's
@@ -6310,7 +6813,8 @@ theorem ReorgEnd.p2kFormsRest_run_m21 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : 
     {Ω Ω_b s : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
-    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
+    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
       Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x)
     (hSl : Env.SlotFormsM10 D Δ)
     (hrest : Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ => False)
@@ -6338,12 +6842,12 @@ theorem ReorgEnd.p2kFormsRest_run_m21 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : 
   have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hsb
     fun hw => Env.OuterGateClass.of_envWrite hw
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
-    (fun _ h => ⟨h.1.1, h.1.2, h.2.1⟩) (fun _ h => h.2.2)
+    (fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
     (fun hw => Env.OuterGateClass.of_envWrite hw) hrest
   exact Env.ClassKillFormsH.trace_m21 (fun h => Env.OuterGateClass.of_step h)
     (fun _ _ _ _ _ _ _ _ _ _ hc => Env.OuterGateClass.keep hc) hmv hsteps
-    (fun h => ReorgEnd.orc_run hinv hgroup hbatch h) hF hb
+    (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hF hb
 
 end BorrowCheck.LLBCA
 

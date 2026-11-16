@@ -46,7 +46,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (.callPtr p op αs ops) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossable D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedUncrossableX D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out
@@ -1001,9 +1001,9 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
       (∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (Γ.freshBelow γ).frozen) →
-          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossable D L Φ Ω'' →
+          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossableX D L Φ Ω'' →
           Env.KillCarry D Δ L Φ (Γ.freshBelow γ) Ω'' Γ Ω_fin ∧
-            Env.TrackedUncrossable D L Φ Ω_fin := by
+            Env.TrackedUncrossableX D L Φ Ω_fin := by
   have hD := hi.core.wellFormedAndLive.declsWf
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj' (Ω''.symbolicIds ∪ S)
   have hinput : Ω''.toBCWithSymbolicIds η = Ω''.toBCWithSymbolicIds ν' :=

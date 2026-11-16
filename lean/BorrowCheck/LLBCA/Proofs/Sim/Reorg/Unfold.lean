@@ -1374,15 +1374,17 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   -- the landing kits (round m17, m25): the unchanged bindings by `of_unfold`, the unfolded one by
   -- the own-view lemma (`Env.unfoldBindingLanded_m25`, `Env.unfoldBindingPromiseLanded_m25`)
   have hnn := Value.fieldsNoNoneHdr_m25 hwf.toWellFormed hr
-  have hU3 : ∀ a, a ∈ (Ω.update π.pos root').hidden → ∀ η ∈ γs, η ∉ Env.chain Ω a :=
-    fun a ha η hη => Env.SimKitOpen.residue_TODO (.ownViewChain hr hw ha hη)
   have hresL : Env.UnfoldBindingLanded D (Ω.update π.pos root') π.pos :=
-    Env.unfoldBindingLanded_m25 hinv.landed.1 hget hmr hur hwr hfit hnn hnd hfU hA' hmemH hγnh hU3
+    Env.unfoldBindingLanded_m25 hinv.landed.1 hget hmr hur hwr hfit hnn hnd hfU hA' hmemH hγnh
+      fun _ _ _ hsub hsp ha haγ hη hch => Env.SimKitOpen.residue_TODO
+        (.ownViewChain hget hmr.toRead hwr hsub hsp ha haγ hη hch)
   have hresP : Env.UnfoldBindingPromiseLanded D (Γ.extend γs []) (Ω.update π.pos root') π.pos :=
     Env.unfoldBindingPromiseLanded_m25 hinv.landed.2 hget
-      (Env.lt_curFrame_length_of_findVarPos hpos) hmr hur hwr hfit hnn hnd hfU hA' hmemH hγnh hU3
-      (fun _ _ _ _ _ _ _ _ _ _ _ _ hst hrd hexp =>
-        (Env.SimKitOpen.residue_TODO (.ownViewExposed hst hrd hexp)).elim)
+      (Env.lt_curFrame_length_of_findVarPos hpos) hmr hur hwr hfit hnn hnd hfU hA' hmemH hγnh
+      (fun _ _ _ hsub hsp ha haγ hη hch => Env.SimKitOpen.residue_TODO
+        (.ownViewChain hget hmr.toRead hwr hsub hsp ha haγ hη hch))
+      fun _ _ _ _ _ _ _ _ _ _ _ hrS hexp hsub hQ ha haγ hη hch => Env.SimKitOpen.residue_TODO
+        (.ownViewChainPromise hget hmr.toRead hwr hrS hexp hsub hQ ha haγ hη hch)
   have hll' : Env.LoansLanded D (Γ.extend γs []) (Ω.update π.pos root') :=
     hinv.landed.1.of_unfold hget (Env.lt_curFrame_length_of_findVarPos hpos) hnd hfU hA' hmemH
       hresL

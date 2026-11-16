@@ -525,7 +525,8 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     (hAc : ∀ a γ, γ ∈ γs → Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a → A a)
     (hpass : (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden ∨ a ∈ γs) →
-      Env.FoldPinnedOutside (Γ.kill γs.toFinset) Ω' π) :
+      Env.FoldPinnedOutside (Γ.kill γs.toFinset) Ω' π)
+    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γs) (· ∈ γs) Ω) :
     Reorg D Δ (hideBase Γ γs) Ω (Γ.kill γs.toFinset) Ω' ∧
       Env.SimInvariant D Δ (Γ.kill γs.toFinset) [] Ω' := by
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
@@ -1156,8 +1157,9 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
         · exact .inl (Env.form_fold_transfer hh hmemH hanch h)
         · exact .inr (hfzK h)
   /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
-     `Env.FoldedSubjectsAvoid_m20` alone (the residue `Env.SimKitOpen.foldHide`, round m22). -/
-  have hkitsOf : Env.FoldedSubjectsAvoid_m20 γs Ω →
+     `Env.FoldedSubjectsAvoid_m59D` alone (the residue `Env.SimKitOpen.foldHide`, round m22,
+     restated round m56). -/
+  have hkitsOf : Env.FoldedSubjectsAvoid_m59D D (hideBase Γ γs) γs Ω π.pos π.projs →
       Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
         Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := fun hres => by
     have hll₀ : Env.LoansLanded D (hideBase Γ γs) Ω := by
@@ -1178,15 +1180,20 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
       hchain a η hη
     have hfr' : ∀ a, a ∉ (Γ.kill γs.toFinset).frozen → a ∉ (hideBase Γ γs).frozen :=
       fun a h h' => h (hfrK h')
+    have hγfr : ∀ a ∈ γs, a ∉ (hideBase Γ γs).frozen := fun a ha hf => by
+      rw [hh.base_frozen] at hf
+      exact (Finset.eq_empty_iff_forall_notMem.mp hh.notFrozen a)
+        (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hf⟩)
     exact ⟨⟨by simpa only [Env.consAnonList_nil] using
-        hll₀.fold_m20 hget hmr hur hwr hmemH hC hfr' hinitAll hres, .nil _ _⟩,
+        hll₀.fold_m20 hget hmr hur hwr hmemH hC hfr' hinitAll hγfr hres, .nil _ _⟩,
       ⟨by simpa only [Env.consAnonList_nil] using
-        hpl₀.fold_m20 hll₀ hget hmr hur hwr hmemH hC hfr' hKΓ₀ hinitAll hviewsAll hres, .nil _ _⟩⟩
+        hpl₀.fold_m20 hll₀ hget hmr hur hwr hmemH hC hfr' hKΓ₀ hinitAll hviewsAll hγfr hres,
+        .nil _ _⟩⟩
   -- the landing and promise kits from the residue `Env.SimKitOpen.foldHide` (round m22)
   obtain ⟨hp3, hplK⟩ : Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
       Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') :=
     hkitsOf (Env.SimKitOpen.residue_TODO (.foldHide hinv hp hfold h₀.live h₀.notFrozen
-      h₀.unconstrained hw hviews))
+      h₀.unconstrained hw hviews hdrd))
   /- the kill-step kit (round m17): the fold writes in the current frame, so an outer subject of
      the target is one of the source at the same path; an old hidden initial lifetime keeps its
      gates (the anchors are kept), a newly hidden one (in `γ⃗`) takes FKS's outer clause -/

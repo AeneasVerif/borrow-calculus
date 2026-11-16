@@ -37,17 +37,48 @@ field is a premise of the step. Every mutable borrow of `N` stops counting in th
 
 namespace BorrowCheck.LLBCA
 
-/-- **The scope of WRAP-V-F's new virtual loan** (round m14): a `ρ` among the hidden lifetimes
-    `ηs` of the folded value `K` read at `Q` hides the new `VML(ρ, …)` written inside `K`'s field;
-    otherwise the residue `Env.FoldPassOpen.vmlScope` (TRUE-argued; UNKNOWN as mechanizable). -/
-theorem Env.foldWrapV_scope_m14 {Ω : Env} {root : Value} {Q P : PathElems} {T : String}
-    {n : Nat} {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {ρ : Lifetime}
-    (hrK : Read root Q (.adt T n false αs τs vs ηs ζ φ)) :
+/-- **The scope of WRAP-V-F's new virtual loan, kill-typed** (round m14; round m54C: with the
+    producer's data): a `ρ` among the hidden lifetimes `ηs` of the folded value `K` read at `Q`
+    hides the new `VML(ρ, …)` written inside `K`'s field; otherwise the residue
+    `Env.FoldPassOpen.vmlScope` (TRUE-argued; UNKNOWN as mechanizable), where `ρ` is the region of
+    a `mut_loan` of `K`'s field type (`hτk`) and `K` is not reached structurally (`hQs`). -/
+theorem Env.foldWrapV_scope_m14 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q P : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {ρ : Lifetime} {τ_N : BC.Ty} {T_d : BC.TypeDecl}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hQs : ¬ root.StructAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hτk : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+      (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N)) :
     ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ := by
   by_cases hη : ρ ∈ ηs
-  · exact fun _ => ⟨Q, .field k, P, T, n, αs, τs, vs, ηs, ζ, φ, rfl, hrK, .inl hη⟩
-  · exact Env.FoldPassOpen.residue_TODO (.vmlScope (Ω := Ω) (P := P) (k := k) hrK hη)
+  · exact fun _ => ⟨Q, .field k, P, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK, .inl hη⟩
+  · exact Env.FoldPassOpen.residue_TODO (.vmlScope hwf hhw hget hQ hQs hrK hT hk' hτk hη)
+
+/-- **The scope of WRAP-V-F's new virtual loan, self-typed** (round m54C): as
+    `Env.foldWrapV_scope_m14`, from the data of `Env.FoldWrapVStepM.of_selfTyped` (the re-check
+    `hreb`); otherwise the residue `Env.FoldPassOpen.vmlScopeSelf` (UNKNOWN). -/
+theorem Env.foldWrapV_scopeSelf_m54C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q P : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
+    {N : Value} {ρ : Lifetime}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hrN : Read vs[k] P N) (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
+    (hreb : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
+        Write vs[k] P (.virtualMutLoan ρ ρ N N.toBC []) f' →
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ := by
+  by_cases hη : ρ ∈ ηs
+  · exact fun _ => ⟨Q, .field k, P, T, n, _, τs, vs, ηs, none, φ, rfl, hrK, .inl hη⟩
+  · exact Env.FoldPassOpen.residue_TODO
+      (.vmlScopeSelf hwf hhw hget hQ hrK hk hrN hρ hreb hη)
 
 /-- **The scope of WRAP-V-F's new virtual loan, at a fold reached structurally** (round m14): when
     `K` lies at a structural path `Q` of a named binding and `ρ` is the region of a `mut_loan` of
@@ -123,7 +154,8 @@ theorem Env.foldWrapV_scope_struct_m14 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     is hidden by a fold enclosing it (`Value.InsideFoldedHidingChainAlong`), which lands it
     (`loans_landed`, `fold_pass_wrapV`); the producers supply it by
     `Env.foldWrapV_scope_struct_m14` (`K` reached structurally, `ρ` a region of its field type)
-    or `Env.foldWrapV_scope_m14` (`ρ ∈ ηs`, else the residue `Env.FoldPassOpen.vmlScope`). -/
+    or `Env.foldWrapV_scope_m14` (`ρ ∈ ηs`, else the residue `Env.FoldPassOpen.vmlScope`), and
+    for the self-typed producers `Env.foldWrapV_scopeSelf_m54C` (else `vmlScopeSelf`). -/
 def Env.FoldWrapVStepM (Mb : Value → Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -372,7 +404,7 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
   have hsc : ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ := by
     by_cases hQs : root.StructAlong Q
     · exact Env.foldWrapV_scope_struct_m14 hwf hhw hget hQs hrK hT hk' hτk
-    · exact Env.foldWrapV_scope_m14 hrK
+    · exact Env.foldWrapV_scope_m14 hwf hhw hget hQ hQs hrK hT hk' hτk
   exact .inl ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N,
     hcur, hget, hQ, hrK, hwK, hwfK, Value.StructAlong.loanSpine P hP, hrN, hwP, hnwf, hρ, hkill,
     hforg, hτNwf, hτNal, hre, hsc, hmb, rfl⟩
@@ -491,7 +523,7 @@ theorem _root_.BorrowCheck.BC.SubtypeTF.selfRecheck_fwv {D : BC.DeclCtx} {Δ : B
     (`kill(Γ^Ω, ρ) ⊢ toBC N ≤ τ'` at the node judgement ending the descent of the field typing)
     lives in the new field's re-check, given by the caller (`hreb`). Round 43: for any side
     condition `Mb` met by `N`. Round m14: the new loan's scope `hsc`, by default
-    `Env.foldWrapV_scope_m14` (`ρ` relates to the field type only through `hreb` here). -/
+    `Env.foldWrapV_scopeSelf_m54C` (`ρ` relates to the field type only through `hreb` here). -/
 theorem Env.FoldWrapVStepM.of_selfTyped {Mb : Value → Prop} {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
@@ -511,7 +543,7 @@ theorem Env.FoldWrapVStepM.of_selfTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hmb : Mb N)
     (hsc : ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ :=
-      Env.foldWrapV_scope_m14 hrK) :
+      Env.foldWrapV_scopeSelf_m54C hwf hhw hget hQ hrK hk hrN hρ hreb) :
     ∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget

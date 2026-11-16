@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDOpen
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SkelKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ExitP3X
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKillCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkP3D
@@ -362,7 +363,8 @@ theorem Env.ExitWrapStep.killCarryD {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
     of `Env.ExitLiveStepCarryE`, `reports/bc3-w3-r40.md` item (4)): as `Env.ExitLiveStepCarryE` at
     `Ar := True`, but the caller kill-steps are carried **under P3D at the step's source** (the
     outer WRAP arm needs it, design R27.36 §3.2), the outer forms of every frozen-tracked family
-    are carried unconditionally (the final kit reads them), and P3D is transported. -/
+    are carried unconditionally (the final kit reads them), and P3D is transported. Round m34:
+    P3 at exposed borrows (`Env.TrackedUncrossableX`) is transported as well (`ExitP3X.lean`). -/
 def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (E : String → Prop) : Prop :=
   ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
@@ -384,12 +386,16 @@ def Env.ExitLiveStepCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
         Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω') ∧
       (∀ L Φ : Nat → Finset Lifetime,
         Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω') ∧
+      (∀ L Φ : Nat → Finset Lifetime,
+        Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω') ∧
       ∀ L Φ : Nat → Finset Lifetime, Env.P3D D L Φ Ω → Env.P3D D L Φ Ω'
 
 /-- **Every End-exit live step threads P3D**: `Env.exitLiveStepCarryE_all`'s live step, with the
     terminal WRAP's kill-step carry under P3D (`Env.ExitWrapStep.killCarryD`) and P3D transported
     by `Env.exitCascade_p3D`, `Env.P3D.pinStable`, `Env.ExitWrapStep.p3D`,
-    `Env.ExitWrapVStep.p3D`, `Env.ExitWrapDRStep.p3D` (W-DR, round m4). The cascade's outer-frame steps stay the residue
+    `Env.ExitWrapVStep.p3D`, `Env.ExitWrapDRStep.p3D` (W-DR, round m4); round m34: P3-X by
+    `Env.exitCascade_tuX`, `Env.TrackedUncrossableX.pinStable`, `Env.ExitWrapStep.tuX`,
+    `Env.ExitWrapVStep.tuX`, `Env.ExitWrapDRStep.tuX`. The cascade's outer-frame steps stay the residue
     `Env.exitStep_outerKillCarry_TODO` (its cascade arm). -/
 theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String → Prop) :
     Env.ExitLiveStepCarryD D Δ Γ E := by
@@ -411,6 +417,9 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
       Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁ :=
     (Call.Env.exitCascade_killCarry hch hinv.toCore hpre (fun _ => ∅) (fun _ => ∅)
       (fun _ _ ha => absurd ha (Finset.notMem_empty _))).2.2.2
+  have htx₁ : ∀ L Φ : Nat → Finset Lifetime,
+      Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ :=
+    fun L Φ h => Env.exitCascade_tuX hch L Φ h
   rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ |
     ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩ | ⟨Ω₂, hwd⟩
   rotate_right
@@ -423,7 +432,8 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun L hL => (hkc₁ L (fun _ => ∅) hL).outer.trans (hkc₂ L (fun _ => ∅) hL).outer,
       fun L Φ hL _ _ _ _ => (hkc₁ L Φ hL).trans (hkc₂ L Φ hL),
-      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwd.1.p3D L Φ (hp₁ L Φ h)⟩
+      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwd.1.tuX L Φ (htx₁ L Φ h),
+      fun L Φ h => hwd.1.p3D L Φ (hp₁ L Φ h)⟩
     obtain ⟨ρ', hρ'⟩ := hvar₂ hx
     exact ⟨ρ', hvar hρ'⟩
   · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
@@ -437,6 +447,7 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
       fun L hL => (hkc₁ L (fun _ => ∅) hL).outer.trans (hkc₂ L (fun _ => ∅) Γ).outer,
       fun L Φ hL _ _ _ _ => (hkc₁ L Φ hL).trans (hkc₂ L Φ Γ),
       fun L Φ h => hK₂ _ (Env.TrackedUncrossable.pinStable D Γ L Φ) (htu₁ L Φ h),
+      fun L Φ h => hK₂ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ) (htx₁ L Φ h),
       fun L Φ h => hK₂ _ (Env.P3D.pinStable D Γ L Φ) (hp₁ L Φ h)⟩
   · obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hk₂⟩ :=
       Env.exitWrap_simInvariantPending hw hinv₁ hpre₁ hfr₂
@@ -450,12 +461,14 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
         (hw.outerFormsCarry hinv₁.toCore hpre₁ L),
       fun L Φ hL Z hZ hlev hP => (hkc₁ L Φ hL).trans
         (hw.killCarryD hinv₁.toCore hpre₁ L Φ hL hZ hlev (hp₁ L Φ hP)),
-      fun L Φ h => (htu₁ L Φ h).envWrite_bot hww, fun L Φ h => hw.p3D L Φ (hp₁ L Φ h)⟩
+      fun L Φ h => (htu₁ L Φ h).envWrite_bot hww, fun L Φ h => hw.tuX L Φ (htx₁ L Φ h),
+      fun L Φ h => hw.p3D L Φ (hp₁ L Φ h)⟩
     obtain ⟨ρ', hρ'⟩ := hvar₂ hx
     exact ⟨ρ', hvar hρ'⟩
   · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
       fun hx => ⟨_, hvar hx⟩, Env.WalkLt.of_rl hlt, fun hk => hk.exitCascade hD hch,
-      fun L hL => (hkc₁ L (fun _ => ∅) hL).outer, fun L Φ hL _ _ _ _ => hkc₁ L Φ hL, htu₁, hp₁⟩
+      fun L hL => (hkc₁ L (fun _ => ∅) hL).outer, fun L Φ hL _ _ _ _ => hkc₁ L Φ hL, htu₁, htx₁,
+      hp₁⟩
   · obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, htu₂⟩ :=
       hwv.facts hinv₁ hpre₁
     have hom₂ := hwv.openMbCount_lt
@@ -465,7 +478,8 @@ theorem Env.exitLiveStepCarryD_all {Δ : TyVarCtx} {Γ : BC.LftCtx} (E : String 
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun L hL => (hkc₁ L (fun _ => ∅) hL).outer.trans (hkc₂ L (fun _ => ∅) hL).outer,
       fun L Φ hL _ _ _ _ => (hkc₁ L Φ hL).trans (hkc₂ L Φ hL),
-      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwv.p3D L Φ (hp₁ L Φ h)⟩
+      fun L Φ h => htu₂ L Φ (htu₁ L Φ h), fun L Φ h => hwv.tuX L Φ (htx₁ L Φ h),
+      fun L Φ h => hwv.p3D L Φ (hp₁ L Φ h)⟩
     obtain ⟨ρ', hρ'⟩ := hvar₂ hx
     exact ⟨ρ', hvar hρ'⟩
 
@@ -494,6 +508,8 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
           Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
         (∀ L Φ : Nat → Finset Lifetime,
           Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁) ∧
+        (∀ L Φ : Nat → Finset Lifetime,
+          Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁) ∧
         ∀ L Φ : Nat → Finset Lifetime, Env.P3D D L Φ Ω → Env.P3D D L Φ Ω₁ := by
   intro n Ω hn
   clear hn n
@@ -519,6 +535,10 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
       Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₂ := fun L Φ h =>
     hK₂ _ (Env.TrackedUncrossable.pinStable D Γ L Φ)
       (hK₁ _ (Env.TrackedUncrossable.pinStable D Γ L Φ) h)
+  have htx₂ : ∀ L Φ : Nat → Finset Lifetime,
+      Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₂ := fun L Φ h =>
+    hK₂ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ)
+      (hK₁ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ) h)
   have hp₂ : ∀ L Φ : Nat → Finset Lifetime, Env.P3D D L Φ Ω → Env.P3D D L Φ Ω₂ := fun L Φ h =>
     hK₂ _ (Env.P3D.pinStable D Γ L Φ) (hK₁ _ (Env.P3D.pinStable D Γ L Φ) h)
   by_cases hstar : Env.ExitLiveHiddenViewAll Γ Ω₂
@@ -528,18 +548,18 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
     exact ⟨Ω₂, hr₁.trans hr₂, hinv₂.toSimInvariant_exit hp2 hdead₂ (hinv₂.exitLivePinned hstar.cur)
         hk₂.toSimKit (hkh Ω₂ (fun L _ => (hkc₂ L fun _ => ∅).outer) hinv₂ hk₂),
       hto₂.trans hto₁, hft₂, hhid₂.trans hhid₁, hanc₂.trans hanc₁,
-      fun hx => ⟨_, hvar₁ (hvar₂ hx)⟩, fun L Φ _ _ _ _ _ => hkc₂ L Φ, htu₂, hp₂⟩
+      fun hx => ⟨_, hvar₁ (hvar₂ hx)⟩, fun L Φ _ _ _ _ _ => hkc₂ L Φ, htu₂, htx₂, hp₂⟩
   · have hfz₂ : ∀ a ∈ Fz, a ∈ Ω₂.hidden → a ∈ Env.prot Γ Ω₂ := fun a ha hh => by
       rw [Env.prot_congr_perm rfl fun p => (hanc₂.trans hanc₁).mem_iff]
       exact hfz a ha (by rwa [hhid₂, hhid₁] at hh)
     obtain ⟨Ω₃, hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hom₃, hK₃, hof₃, hkc₃, htu₃,
-      hp₃⟩ := hlc Ω₂ hinv₂ hpre₂ (hend.of_toBC (hto₂.trans hto₁)) hdead₂ hod hstar Fz hfz₂
+      htx₃, hp₃⟩ := hlc Ω₂ hinv₂ hpre₂ (hend.of_toBC (hto₂.trans hto₁)) hdead₂ hod hstar Fz hfz₂
         (by simpa only [Env.consAnonList_nil] using
           (hkh Ω₂ (fun L _ => (hkc₂ L fun _ => ∅).outer) hinv₂ hk₂).outerProtForms)
     have hfz₃ : ∀ a ∈ Fz, a ∈ Ω₃.hidden → a ∈ Env.prot Γ Ω₃ := fun a ha hh => by
       rw [Env.prot_congr_perm rfl fun p => hanc₃.mem_iff]
       exact hfz₂ a ha (by rwa [hhid₃] at hh)
-    obtain ⟨Ω₄, hr₄, hinv₄, hto₄, hft₄, hhid₄, hanc₄, hvar₄, hkc₄, htu₄, hp₄⟩ :=
+    obtain ⟨Ω₄, hr₄, hinv₄, hto₄, hft₄, hhid₄, hanc₄, hvar₄, hkc₄, htu₄, htx₄, hp₄⟩ :=
       ih Ω₃ (hom₃.trans_le (by omega) (by omega)) hinv₃ hpre₃ (hK₃ hk₂)
         (hend.of_toBC (hto₃.trans (hto₂.trans hto₁))) hfz₃
         (fun Ω' hc => hkh Ω' fun L hL =>
@@ -551,6 +571,7 @@ theorem end_pins_exit_carry_D {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → P
       fun L Φ hL Z hZ hlev hP => ((hkc₂ L Φ).trans (hkc₃ L Φ hL Z hZ hlev (hp₂ L Φ hP))).trans
         (hkc₄ L Φ hL Z hZ hlev (hp₃ L Φ (hp₂ L Φ hP))),
       fun L Φ h => htu₄ L Φ (htu₃ L Φ (htu₂ L Φ h)),
+      fun L Φ h => htx₄ L Φ (htx₃ L Φ (htx₂ L Φ h)),
       fun L Φ h => hp₄ L Φ (hp₃ L Φ (hp₂ L Φ h))⟩
     obtain ⟨ρ₃, h₃⟩ := hvar₄ hx
     obtain ⟨ρ₂, h₂⟩ := hvar₃ h₃
@@ -577,6 +598,8 @@ def Env.EndPinsExitCarryD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (
         Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
       (∀ L Φ : Nat → Finset Lifetime,
         Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁) ∧
+      (∀ L Φ : Nat → Finset Lifetime,
+        Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁) ∧
       ∀ L Φ : Nat → Finset Lifetime, Env.P3D D L Φ Ω → Env.P3D D L Φ Ω₁
 
 /-- `Env.EndPinsExitCarryD` from the live steps threading P3D (the twin of
@@ -586,14 +609,14 @@ theorem Env.EndPinsExitCarryD.of_stepCarry {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx
     {F : Finset Lifetime} {E : String → Prop} (hlc : Env.ExitLiveStepCarryD D Δ Γ E)
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarryD D Δ Γ₀ F Γ E := by
   intro Ω hpend hpre hk hend hvars hof Fz hfz
-  obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, hkc, htu, hp⟩ :=
+  obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, hkc, htu, htx, hp⟩ :=
     end_pins_exit_carry_D hlc _ Ω rfl hpend hpre hk hend hfz fun _ hc hinv' hk' =>
       hk'.toSimKitH_of_outerForms hinv' hF
         (hc (fun _ => F) (fun _ _ ha => hF ha) 0 F subset_rfl hof)
   exact ⟨Ω₁, hr, hs, hto, hft,
     binding_var_frozen_iff.mpr fun hx =>
       (hvar hx).elim fun _ h => binding_var_frozen_iff.mp hvars h,
-    fun L Φ hL Z hZ hlev hP => hkc L Φ (fun k _ ha => hF (hL k ha)) Z hZ hlev hP, htu, hp⟩
+    fun L Φ hL Z hZ hlev hP => hkc L Φ (fun k _ ha => hF (hL k ha)) Z hZ hlev hP, htu, htx, hp⟩
 
 /-- **Every End-exit pass threads P3D** (`Env.exitLiveStepCarryD_all`). -/
 theorem Env.endPinsExitCarryD_all {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {F : Finset Lifetime}

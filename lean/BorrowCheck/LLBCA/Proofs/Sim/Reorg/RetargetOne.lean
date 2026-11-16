@@ -699,6 +699,47 @@ def Env.DrCrossGoodAt_m22 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω 
         Value.DrCrossGood_m19w3 D Δ (Env.hctx Γ Ω) G (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ α
 
+/-- Proof-only: **the header data of a P-RELAX** from `T<αs, τs>` to `T<αs', τs'>` (the existentials
+    `ηs`, at index `Α` of `Γ`): BC Subtype-Adt's premises (variances), or a structure round trip
+    (header subtyping and field-wise subtyping of the field types). (Moved here from
+    `Reorg/FoldRelax.lean` in round m54C, for `Env.FoldPassOpen.relaxLanding`.) -/
+def Env.RelaxHeaderData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
+    (T : String) (T_d : BC.TypeDecl) (n : Nat) (αs αs' : List (Option Lifetime))
+    (τs τs' : List BC.Ty) (ηs : List Lifetime) : Prop :=
+  (∃ (hlen : αs.length = αs'.length) (hlenτ : τs.length = τs'.length),
+    (∀ j (hj : j < αs.length), BC.LftComp Γ (T_d.lftVariance j) αs[j] (αs'[j]'(hlen ▸ hj))) ∧
+    (∀ j (hj : j < τs.length), BC.SubtypeMV D Δ.toBC Γ (T_d.adtMode j .regular)
+      (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
+    (∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
+    (∀ v ∈ τs', v.WellFormed D Δ.toBC)) ∨
+  (∃ (hlen : αs.length = αs'.length) (hlenτ : τs.length = τs'.length),
+    (∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
+    (∀ v ∈ τs', v.WellFormed D Δ.toBC) ∧
+    BC.Subtype D Δ.toBC Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
+      (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
+    ∀ k (hk : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+      BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+        ((T_d.fieldTypesExists n αs' τs' (ηs.map some))[k]'(by
+          simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hk)))
+
+/-- Proof-only (round m54C): **the bad-header class at a crossing of an outer DEAD-RIGHT-F step**
+    (START_HERE §4: a crossed borrow with `Cc ≰ P`): the mutable borrow read at `P₁` of the old
+    field `c = vs[k]` (content `w`) and of the new field `f'`, whose old content is typed at its
+    promise in some `G ≥ Γ^Ω`, sits in `K`'s field type at a mutable-borrow node `&β mut(Pt | Cc)`
+    whose header is bad in `G` (`G ⊬ Cc ≤ Pt`). -/
+def Env.DrCrossBadHeader_m54C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (vs : List Value) (ηs : List Lifetime) (T : String) (n : Nat) (αs : List (Option Lifetime))
+    (τs : List BC.Ty) (k : Nat) (f' : Value) (P₁ : PathElems) : Prop :=
+  ∃ (c : Value) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w w' : Value), vs[k]? = some c ∧ Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+    Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
+    ∃ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G ∧ HasType D Δ G ∅ w τ_p ∧
+    ∃ T_d, D.HasTypeDecl T T_d ∧
+    ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+      (β : Option Lifetime) (Pt Cc : BC.Ty),
+      BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P₁)
+        (.mutBorrow β Pt Cc) ∧ ¬ BC.Subtype D Δ.toBC G ∅ Cc Pt
+
 /-- Proof-only (round m14): **the open obligations of the fold-pass steps**, each constructor a
     residue whose verdict is in its docstring; all are discharged by the single
     `Env.FoldPassOpen.residue_TODO`. -/
@@ -733,10 +774,14 @@ inductive Env.FoldPassOpen : Prop → Prop where
       crossed strictly above the dead borrow written inside the field `k` of the folded value read
       at `Q` (producer `fold_pass_deadRightF_outer`), at the crossings where the good-header gate
       `Env.DrCrossGoodAt_m22` fails. The good crossings are proved (`Env.passRowsCrossGood_m22`,
-      `Value.DrCrossGood_m19w3.hasType`). Verdict: UNKNOWN — at a bad header the new content of
-      the crossed borrow need not be typed at its promise (w3's kernel-checked outer-class
-      witness, `reports/bc3-w3-m20.md` §2: `old_typed`, `new_untyped`); whether the pass reaches
-      such a crossing is the reachability question of w3's `Env.ProgressOpen.deadRightUngated`. -/
+      `Value.DrCrossGood_m19w3.hasType`). Round m54C: restricted to the **bad-header class**
+      proper (`Env.DrCrossBadHeader_m54C`: at some admissible `G`, the field type's mutable-borrow
+      node `&β mut(Pt | Cc)` at the crossing has `G ⊬ Cc ≤ Pt`); the other failures of the gate
+      are the row `drCrossOther`. Verdict: UNKNOWN, the accepted bad-header residue (START_HERE
+      §4) — at a bad header the new content of the crossed borrow need not be typed at its
+      promise (w3's kernel-checked outer-class witness, `reports/bc3-w3-m20.md` §2: `old_typed`,
+      `new_untyped`); whether the pass reaches such a crossing is the reachability question of
+      w3's `Env.ProgressOpen.deadRightUngated`. -/
   | drCrossBad {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {x : String} {root out : Value}
     (h : Env.RetargetFacts D Δ Γ Ω (Ω.update i out)) (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -749,26 +794,90 @@ inductive Env.FoldPassOpen : Prop → Prop where
     (hwP : Write vs[k] P u' f') :
       Env.FoldPassOpen (Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (fun q =>
         ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
-          ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁))
-  /-- **The scope of WRAP-V-F's new virtual loan** (round m14): the `VML(ρ, ρ, N, τ_N, [])`
-      written at `Q ++ .field k :: P` inside the field `k` of the folded value `K` read at `Q` (of
-      hidden lifetimes `ηs`, `ρ ∉ ηs`) is a hard landing subject of `ρ`; when `ρ` is hidden it is
-      landed only through `Value.InsideFoldedHidingChainAlong`, i.e. `ρ` must be a hidden
-      lifetime (or reach one by the anchor chain) of a fold enclosing it. Owed: that implication.
-      Verdict: FALSE as a bare proposition (`ρ` is any live lifetime); TRUE-argued at the
-      producers, where `ρ` is the region of a `mut_loan` of `K`'s field type
-      (`T_d.fieldTypesExists n αs τs ηs`, reached by the field typing's descent), whose lifetimes
-      are `K`'s header lifetimes `αs`, `τs` or its `ηs`: a hidden lifetime is introduced only by
-      a fold, in that fold's `ηs`, so a hidden lifetime in `K`'s header belongs to a fold enclosing
-      `K`. UNKNOWN as mechanizable: no invariant scopes the hidden lifetimes of a nested folded
-      header (`HiddenWf` only excludes them from the BC view of a named binding, which does not
-      see below a borrow's content or into a fold), and the self-typed producers
-      (`Env.FoldWrapVStepM.of_selfTyped`) relate `ρ` to the field type only through the
-      re-check. -/
-  | vmlScope {Ω : Env} {root : Value} {Q P : PathElems} {T : String} {n : Nat}
-      {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
-      {ζ : Option Lifetime} {φ : Bool} {k : Nat} {ρ : Lifetime}
-      (hrK : Read root Q (.adt T n false αs τs vs ηs ζ φ)) (hη : ρ ∉ ηs) :
+          ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁ ∧
+          Env.DrCrossBadHeader_m54C D Δ Γ Ω vs ηs T n αs τs k f' P₁))
+  /-- **The non-bad-header failures of DEAD-RIGHT-F's good-header gate** (round m54C, split off
+      `drCrossBad`): the crossings where `Env.DrCrossGoodAt_m22` fails although no admissible `G`
+      makes the field type's mutable-borrow header bad (`¬ Env.DrCrossBadHeader_m54C`). Then, for
+      some admissible `G`, one of the other conjuncts of `Value.DrCrossGood_m19w3` fails: (a) `f'`
+      is not structural down to `P₁`; (b′) the field type has no structural mutable-borrow node at
+      `P₁`; (c) the new field's typing has a Dead-Right crossing at or above `P₁ ++ [deref]`; (d) a
+      member of the index tracked to the crossed borrow's content is not dead in `G`. This is
+      **not** the bad-header class. Verdict: UNKNOWN. (a) is reachable: `Env.FoldDeadRightAt`'s
+      path is a loan spine (`LoanSpineAlong false`), which may pass fake mutable / shared loans
+      above `P₁`; (b′), (c), (d) need the inversion of the field re-check `hre` along `P₁` (not
+      done). -/
+  | drCrossOther {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    (h : Env.RetargetFacts D Δ Γ Ω (Ω.update i out)) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i)
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {u' f' : Value}
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
+    (hwP : Write vs[k] P u' f') :
+      Env.FoldPassOpen (Env.PassRowsAt D Δ Γ Ω (Ω.update i out) i (fun q =>
+        ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+          ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁ ∧
+          ¬ Env.DrCrossBadHeader_m54C D Δ Γ Ω vs ηs T n αs τs k f' P₁))
+  /-- **The scope of WRAP-V-F's new virtual loan, kill-typed producer** (round m14; restated in
+      round m54C): the `VML(ρ, ρ, N, τ_N, [])` written at `Q ++ .field k :: P` inside the field `k`
+      of the folded value `K` read at `Q` (of hidden lifetimes `ηs`, `ρ ∉ ηs`) is a hard landing
+      subject of `ρ`; when `ρ` is hidden it is landed only through
+      `Value.InsideFoldedHidingChainAlong`, i.e. `ρ` must be a hidden lifetime (or reach one by the
+      anchor chain) of a fold enclosing it. Owed: that implication, when `ρ` is the region of a
+      `mut_loan` of `K`'s field type at `P` (`hτk`) and `K` is reached along a folded spine that is
+      not structural (`hQs`; the structural case is `Env.foldWrapV_scope_struct_m14`).
+      Verdict: TRUE-argued: the field type's lifetimes are `K`'s header lifetimes or `ηs`
+      (`BC.TypeDecl.fieldTypesExists_allLive`), so a hidden `ρ ∉ ηs` is in `K`'s header; a header
+      lifetime of a `K` reached through loans only is in the binding's BC view, hidden-free
+      (`hidden_wf`); one of a `K` inside a further fold `K₀` is hidden by `K₀` when `K₀` hides
+      it. Gap in the argument: a lifetime hidden by Forget-MB, or by a fold not enclosing `K`, is
+      not excluded from a nested folded header. UNKNOWN as mechanizable: no invariant scopes the
+      hidden lifetimes of a nested folded header (`HiddenWf` only excludes them from the BC view of
+      a named binding, which does not see below a borrow's content or into a fold).
+      Round m54C: before, the only hypotheses were `hrK` and `hη`, and the row was FALSE as stated
+      (`ρ` any hidden lifetime, `K` the root with `ηs = []`). -/
+  | vmlScope {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String}
+      {root : Value} {Q P : PathElems} {T : String} {n : Nat}
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+      {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {ρ : Lifetime}
+      {τ_N : BC.Ty} {T_d : BC.TypeDecl}
+      (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+      (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+      (hQs : ¬ root.StructAlong Q)
+      (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hT : D.HasTypeDecl T T_d)
+      (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+      (hτk : BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+        (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N)) (hη : ρ ∉ ηs) :
+      Env.FoldPassOpen
+        (ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ)
+  /-- **The scope of WRAP-V-F's new virtual loan, self-typed producers** (round m54C, split off
+      `vmlScope`): as `vmlScope`, for `Env.FoldWrapVStepM.of_selfTyped`, whose data relate `ρ` to
+      `K`'s field type only through the re-check of the new field (`hreb`: the field with the
+      `VML(ρ, ρ, N, toBC N, [])` written at `P` is a subtype of `K`'s field type), `ρ` live (`hρ`).
+      Verdict: UNKNOWN. TRUE-argued at the producers (`fold_pass_residual`'s `hwvL` / `hwvT` /
+      `hwvD` branches, `Env.FoldWrapVStep.of_fieldDesc`, `FoldWrapVLoan`), where `ρ` is the region
+      of the `mut_loan` of the field type met by the field descent (then the argument of
+      `vmlScope`, with its gap), but that origin is not recorded in `hreb`: a re-check through
+      Subtype-MutableLoan-RightForget leaves `ρ` unconstrained by the field type, so this row may
+      be FALSE in unreachable well-formed states. Closing it needs the producers to pass the
+      descent's `mut_loan ρ` node, then `vmlScope`. -/
+  | vmlScopeSelf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+      {x : String} {root : Value} {Q P : PathElems} {T : String} {n : Nat}
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+      {ηs : List Lifetime} {φ : Bool} {k : Nat} {N : Value} {ρ : Lifetime}
+      (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+      (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+      (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+      (hrN : Read vs[k] P N) (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
+      (hreb : ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
+          Write vs[k] P (.virtualMutLoan ρ ρ N N.toBC []) f' →
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+      (hη : ρ ∉ ηs) :
       Env.FoldPassOpen
         (ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ)
 
@@ -780,16 +889,24 @@ inductive Env.FoldPassOpen : Prop → Prop where
       Verdict: UNKNOWN (TRUE-leaning: the walk enters only covariant positions of the field types
       — boxes, tuples, ADT arguments, mutable-borrow contents —, where a relax only adds `⊥`s or
       forgets loan layers, keeping a walk to a `⊥`; the invariant-mode and borrow-content
-      positions are not mechanized). -/
-  | relaxLanding {T : String} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Ty}
+      positions are not mechanized).
+      Round m54C: the relax data (`hT`, `hd`: `Env.RelaxHeaderData`, the P-RELAX premises the
+      argument uses) is now carried. Before, the only hypothesis was `hne`, with `τs'` unrelated
+      to `τs`, and the row was FALSE as stated: a field typed by a type parameter instantiated by
+      `⊥(·)` in `τs` and by a non-`⊥` type in `τs'` loses `Value.BelowBotD` at a folded-spine
+      position outside every hiding fold (`reports/bc3-wC-m54.md` checkpoint 1). -/
+  | relaxLanding {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+      {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs αs' : List (Option Lifetime)} {θ : BC.Ty}
       {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+      (hT : D.HasTypeDecl T T_d) (hd : Env.RelaxHeaderData D Δ Γ Α T T_d n αs αs' τs τs' ηs)
       (hne : τs'.map BC.Ty.landShape ≠ τs.map BC.Ty.landShape) :
       Env.FoldPassOpen (Value.LeafLandM14 (.adt T n false (some (αs, θ)) τs vs ηs none φ)
         (.adt T n false (some (αs', θ)) τs' vs ηs none φ))
 
 /-- **The fold-pass residues** (`Env.FoldPassOpen`; the constructors' verdicts in their
-    docstrings: `passCrossed` UNKNOWN, `drCrossBad` UNKNOWN, `vmlScope` TRUE-argued / UNKNOWN as
-    mechanizable, `relaxLanding` UNKNOWN). -/
+    docstrings: `passCrossed` UNKNOWN, `drCrossBad` UNKNOWN (the accepted bad-header class),
+    `drCrossOther` UNKNOWN, `vmlScope` TRUE-argued / UNKNOWN as mechanizable, `vmlScopeSelf`
+    UNKNOWN, `relaxLanding` UNKNOWN). -/
 theorem Env.FoldPassOpen.residue_TODO {p : Prop} (h : Env.FoldPassOpen p) : p := by
   -- TODO(selfref): the constructors of `Env.FoldPassOpen`, verdicts in the docstrings.
   sorry

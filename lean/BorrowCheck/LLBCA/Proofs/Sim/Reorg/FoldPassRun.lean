@@ -1547,7 +1547,7 @@ theorem fold_pass_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
     current and the mutable borrows not below a `⊥`: while a mutable borrow at an invisible position pinnable for its initial lifetime
     `α₀ ∈ A` lies outside the value to fold, take a step of the pass. -/
 theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
-    (hh : HideCtx Γ γs) (A : Lifetime → Prop) (p : BC.Place) :
+    (hh : HideCtx Γ γs) (A H : Lifetime → Prop) (p : BC.Place) :
     ∀ (r n : Nat) (Ω : Env), Ω.rlTrueCount = r → Ω.openMbCount = n →
       Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Env.Endable D Δ.toBC Γ Ω.toBC →
       Env.DeadVisiblePinnedP A Ω → (∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) →
@@ -1558,7 +1558,8 @@ theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : L
       ∃ Ω₁, Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω₁ ∧
         Ω₁.FoldPassDone (fun a => A a ∧ ¬ Ω₁.ProtAfterHide Γ γs a)
           (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω₁ p .mut v π_U →
-          ∃ S : PathElems, π_b = π_U ++ S) := by
+          ∃ S : PathElems, π_b = π_U ++ S) ∧
+        Env.DeadRightDone_m59D D Δ (hideBase Γ γs) H Ω₁ := by
   intro r
   induction r using Nat.strong_induction_on with
   | _ r ihr =>
@@ -1568,8 +1569,23 @@ theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : L
   intro Ω hr₀ hn hinv hend hdvp hAh hAr π τ' σ hval hacc₀
   by_cases hdone : Ω.FoldPassDone (fun a => A a ∧ ¬ Ω.ProtAfterHide Γ γs a)
       (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω p .mut v π_U → ∃ S : PathElems, π_b = π_U ++ S)
-  · exact ⟨Ω, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
-      fun _ _ _ _ => Env.FoldPassCarryZ.refl Ω, fun _ _ h => h, .refl⟩, hdone⟩
+  · /- P-WRAP-C (round m59): once no borrow of the pass's own selection is left, the borrows
+       selected by DEAD-RIGHT-F (`Env.DeadRightDone_m59D`) are rewritten, one step lowering
+       `openMbCount` and keeping `rlTrueCount` (`deadRight_step_m59D`). -/
+    by_cases hdr : Env.DeadRightDone_m59D D Δ (hideBase Γ γs) H Ω
+    · exact ⟨Ω, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
+        fun _ _ _ _ => Env.FoldPassCarryZ.refl Ω, fun _ _ h => h, .refl⟩, hdone, hdr⟩
+    obtain ⟨Ω', hstep, hlt, hreq, -⟩ := deadRight_step_m59D hinv hdvp hdr
+    have hend' : BC.Env.Endable D Δ.toBC Γ Ω'.toBC := by rw [hstep.2.2.1]; exact hend
+    have hacc' : ∃ τ, BC.Env.PlaceProj Γ Ω'.toBC p .mut τ π := by rw [hstep.2.2.1]; exact hacc₀
+    have hAh' : ∀ a, A a → a ∈ γs ∨ a ∈ Ω'.hidden := by rw [hstep.2.2.2.2.1]; exact hAh
+    have hAr' : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+        (fun x y => (x, y) ∈ Ω'.anchors ∧ (x ∈ Ω'.hidden ∨ x ∈ γs)) γ a := by
+      simp only [hstep.2.2.2.2.1, hstep.2.2.2.2.2.1]
+      exact hAr
+    obtain ⟨Ω₁, hstep₁, hdone₁⟩ := ih _ (hn ▸ hlt) Ω' (hreq.trans hr₀) rfl hstep.2.1 hend'
+      hstep.2.2.2.1 hAh' hAr' (hstep.foldHval hval) hacc'
+    exact ⟨Ω₁, hstep.trans hstep₁, hdone₁⟩
   · simp only [Env.FoldPassDone, not_forall] at hdone
     obtain ⟨π_b, ℓ, α₀, α, τ_p_0, τ_p, w, hr, ⟨hA, hnp⟩, hnv, hpin, hnU⟩ := hdone
     obtain ⟨Ω', hstep, hlt⟩ := fold_pass_step hh hinv hend hdvp hAh hAr hval hacc₀ hr hA hnp hnv hpin

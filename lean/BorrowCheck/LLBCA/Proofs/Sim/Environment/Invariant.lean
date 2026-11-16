@@ -1611,6 +1611,96 @@ def Env.FoldedSubjectsAvoid_m20 (γs : List Lifetime) (Ω : Env) : Prop :=
       root.FoldedSpineAlong (Q ++ e :: R) → ¬ root.InArlArbContent (Q ++ e :: R) →
       α₀ ∉ γs ∧ ∀ b, α = some b → b ∉ γs)
 
+/-- Proof-only (round m59, worker D; replaces `Env.FoldedLoansAvoid_m56D`, which is
+    FALSE-as-stated, crate E of `reports/bc3-wD-m57.md`): **the loan clause of the typing residue
+    of a hide, after P-WRAP-C**. A landing subject of lifetime `a ∈ γ⃗` strictly inside a folded
+    value of a named binding of the **current frame**, outside the written node at `Q₀` of binding
+    `i₀`, on its folded spine and out of activated content, is deep below `⊥` (the only landing a
+    live loan of `γ⃗` can have there: it is on the spine, out of activated content, and no fold
+    hides the live `a`). Before → after (round m59): the conclusion was `a ∉ γ⃗` at every binding
+    (false: a loan of `γ` in the content of a borrow typed by Subtype-MutableBorrow-Dead-Right, or
+    typed at a `⊥` of the declared field type); it is now `BelowBotD` at the current frame, the
+    outer frames being covered by the source's `loans_landed` (a lifetime of `γ⃗` is not frozen).
+    Verdict (round m60, `reports/bc3-wD-m60.md`): **FALSE-as-stated** even under the completion
+    clause `Env.DeadRightDone_m59D`. Crate TA: Dead-Right inside the type-argument comparison of a
+    nested fold, `w : W<&'p mut …>` in `z : Out<∅>`. Crate NS: Dead-Right below a shared loan.
+    Both are kernel-checked on the BC side and for the LLBCα value (`Tests/FoldLoans{TA,NS}M60D*`).
+    In both, `loans_landed` also fails after the hide, so the derivation must change (proposal
+    P-WRAP-C2 in the report). -/
+def Env.FoldedLoansBot_m59D (D : BC.DeclCtx) (γs : List Lifetime) (Ω : Env) (i₀ : Nat)
+    (Q₀ : PathElems) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (Q : PathElems) (e : PathElem) (R : PathElems)
+    (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) →
+    Read root Q (.adt T n false hd τs υs ηs ζ φ) → (i ≠ i₀ ∨ ¬ Q₀ <+: Q) →
+    ∀ a, root.LandSubjectAt (Q ++ e :: R) a → root.FoldedSpineAlong (Q ++ e :: R) →
+      ¬ root.InArlArbContent (Q ++ e :: R) → a ∈ γs → root.BelowBotD D (Q ++ e :: R)
+
+/-- Proof-only (round m59, worker D; generalizes `Env.FoldedPromiseAbove_m56D`): **the promise
+    landing of a content subject below a `⊥` typed above its borrow, strictly inside a folded
+    value**. An exposed mutable borrow of a named binding, strictly inside a folded value, that
+    is newly made a subject by `γ⃗` or holds a content subject of `γ⃗` (round m59: the second
+    case is new, it is what the promise kits need once `Env.FoldedLoansBot_m59D` puts such a
+    subject below a `⊥` instead of excluding it), has the content subject of lifetime `a` at `X`
+    (`a` hidden, unfrozen outside the current frame, or in `γ⃗`), deep below a `⊥` reached from an
+    anchor above the borrow and not from one inside its content, promise-landed. Before → after:
+    the borrow condition `α₀ ∈ γ⃗ ∨ α ∈ γ⃗` became `(α₀ ∈ γ⃗ ∨ α ∈ γ⃗) ∨ a ∈ γ⃗`, the subject
+    condition gained `∨ a ∈ γ⃗`. -/
+def Env.FoldedPromiseAbove_m59D (D : BC.DeclCtx) (Γ : BC.LftCtx) (γs : List Lifetime)
+    (Ω : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (Q : PathElems) (e : PathElem) (R : PathElems)
+    (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (ℓ : LoanId) (α₀ : Lifetime)
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
+    Ω.bindings[i]? = some (.named x, root) →
+    Read root Q (.adt T n false hd τs υs ηs ζ φ) →
+    Read root (Q ++ e :: R) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    root.ExposedMB D (Q ++ e :: R) →
+    ((α₀ ∈ γs ∨ ∃ b, α = some b ∧ b ∈ γs) ∨ a ∈ γs) →
+    w.LandSubjectAt X a →
+    ((a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ i ∧ a ∉ Γ.frozen)) ∨ a ∈ γs) →
+    root.BelowBotD D ((Q ++ e :: R) ++ .deref :: X) → ¬ w.BelowBotD D X →
+    Value.PromiseLanded D Ω root (Q ++ e :: R) w τ_p X a
+
+/-- Proof-only (round m59, worker D; replaces `Env.FoldedSubjectsAvoid_m56D`): **the typing
+    residue of Reorg-Fold and Reorg-Forget-MutableBorrow** at the written node `Q₀` of binding `i₀`
+    (`Env.FoldedLoansBot_m59D` and `Env.FoldedPromiseAbove_m59D`). -/
+def Env.FoldedSubjectsAvoid_m59D (D : BC.DeclCtx) (Γ : BC.LftCtx) (γs : List Lifetime)
+    (Ω : Env) (i₀ : Nat) (Q₀ : PathElems) : Prop :=
+  Env.FoldedLoansBot_m59D D γs Ω i₀ Q₀ ∧ Env.FoldedPromiseAbove_m59D D Γ γs Ω
+
+/-- Proof-only (round m59, worker D; P-WRAP-C via DEAD-RIGHT-F, `reports/bc3-atk-wrapc.md`,
+    `reports/bc3-wD-m59.md`): **the completion clause of policy P's DEAD-RIGHT-F selection before
+    a hide of the lifetimes `H`**. No live mutable borrow `C = MB(ℓ, α₀, α, τ_p_0, τ_p, w)` read at
+    a structural path `P` (`Value.StructAlong`) of the field `k` of a folded value `K` (anchor
+    `none`, on a folded spine of a named binding of the current frame) is *selected*, i.e. has its
+    initial lifetime or view in `H` or a landing subject of `H` in its content `w`, while the BC
+    typing of `K`'s field crosses, at `C` or at a borrow above it on `P`, a mutable borrow related to
+    the declared field type only by Subtype-MutableBorrow-Dead-Right
+    (`BC.SubtypeTF.DeadRightAlong` at `toBCS P ++ [deref]`). Every such instance is what
+    `Env.FoldDeadRightStep.of_deadRightAlong` rewrites into a dead borrow (`deadRight_step_m59D`),
+    so the pass reaches a state where the clause holds (`fold_pass_aux`, `deadRight_pass_m59D`).
+    Paths through conditional values or loans are not covered (no existence lemma there,
+    `reports/bc3-wD-m59.md` checkpoint 1 (a)), nor are Dead-Right comparisons of a nested fold's
+    type arguments. Round m60 (`reports/bc3-wD-m60.md`, crates NS and TA) shows both gaps are
+    reachable and leave a hidden loan unlanded after the hide. -/
+def Env.DeadRightDone_m59D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (H : Lifetime → Prop) (Ω : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
+    (T_d : BC.TypeDecl) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+    i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) →
+    root.FoldedSpineAlong Q → Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) →
+    vs[k].StructAlong P → Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    D.HasTypeDecl T T_d →
+    (H α₀ ∨ (∃ b, α = some b ∧ H b) ∨ ∃ X a, w.LandSubjectAt X a ∧ H a) →
+    ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P ++ [.deref])
+
 /-- Proof-only (round m25): **a type read under conditional types**: the outermost conditional
     types `ws` (symbol, side, other branch) wrapped around `τ` (the own-view walk at the plain
     unfold, `Reorg/UnfoldOwnView.lean`: a conditional value's view is a conditional type whose
@@ -1632,6 +1722,42 @@ def Value.LoanNode_m25 : Value → Prop
   | .resLoan .. => True
   | .cyclicResLoan .. => True
   | _ => False
+
+/-- Proof-only (round m27): a wrapper of the own-view type. -/
+inductive OwnWrap_m27
+  | ite (s : SymbolicId) (b : Bool) (o : BC.Ty)
+  | shrL (α : Option BC.LftVar)
+  | mutL (α : Option BC.LftVar)
+
+/-- The type `τ` under the wrappers `ls` (outermost first). -/
+def OwnWrap_m27.apply : List OwnWrap_m27 → BC.Ty → BC.Ty
+  | [], τ => τ
+  | .ite s b o :: ls, τ =>
+      if b then .ifThenElse s (OwnWrap_m27.apply ls τ) o
+      else .ifThenElse s o (OwnWrap_m27.apply ls τ)
+  | .shrL α :: ls, τ => .shrLoan α (OwnWrap_m27.apply ls τ)
+  | .mutL α :: ls, τ => .mutLoan α (OwnWrap_m27.apply ls τ)
+
+/-- Proof-only (round m27): a hard loan node: a mutable, cyclic mutable, virtual, reserved or
+    cyclic reserved loan (a loan node other than a shared or fake mutable loan). -/
+def Value.HardNode_m27 : Value → Prop
+  | .mutLoan .. => True
+  | .cyclicMutLoan .. => True
+  | .virtualMutLoan .. => True
+  | .resLoan .. => True
+  | .cyclicResLoan .. => True
+  | _ => False
+
+/-- Proof-only (round m27): `n` is reached from `w` through shared loans, fake mutable loans and
+    conditional values. -/
+inductive Value.ChainTo_m27 : Value → Value → Prop
+  | refl (w : Value) : Value.ChainTo_m27 w w
+  | shr {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {m n : Value} :
+      Value.ChainTo_m27 m n → Value.ChainTo_m27 (.shrLoan vis ℓ α m) n
+  | fake {α : Option Lifetime} {m n : Value} :
+      Value.ChainTo_m27 m n → Value.ChainTo_m27 (.fakeMutLoan α m) n
+  | ite {s : SymbolicId} {b : Bool} {c : Value} {t0 t : BC.Ty} {n : Value} :
+      Value.ChainTo_m27 c n → Value.ChainTo_m27 (.ifThenElse s b c t0 t) n
 
 /-- Proof-only (round m16): **the open obligations of the invariant kits** (`hp3`, `hpl`, `hks`),
     each constructor a residue with its verdict in its docstring, all discharged by the single
@@ -1685,33 +1811,69 @@ inductive Env.SimKitOpen : Prop → Prop where
       (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
       (hks : Env.SimKitKS D Δ Γ [] Ω) :
       Env.SimKitOpen (Env.SimKitKS D Δ Γ [] Ω')
-  /-- **The own-view exposure of a borrow inside the unfolded value** (round m25; the residue left
-      of the round-m17 `unfoldBinding` by `Env.unfoldBindingLanded_m25` and
-      `Env.unfoldBindingPromiseLanded_m25`): a borrow inside a field `x` of the unfolded value,
-      exposed in `x`, is not deep below `⊥` by the field's own landing walk at its own view
-      `x.toBC` (the folded value's own typing anchor, which the unfold removes; the declared field
-      type is `x.toBC` by the exact fit). Owed: no such walk. Verdict: TRUE-argued as the own-view
-      lemma `Value.ownView_m25` with the borrow in place of the landing subject (the walk reaches
-      `⊥` at its own view only at a `⊥` node, which no folded spine passes, or at a loan node);
-      UNKNOWN at a loan node on the walk, as `ownViewU2`/`ownViewRRes`. -/
-  | ownViewExposed {D : BC.DeclCtx} {x : Value} {S₁ S₂ : PathElems} {A : BC.Ty} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-      (hwalk : Value.StructAtD D true x x.toBC S₁ (.bot A))
-      (hrd : Read x (S₁ ++ S₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-      (hexp : x.ExposedMB D (S₁ ++ S₂)) :
-      Env.SimKitOpen False
-  /-- **The typing residue of LLBCα Reorg-Fold** (round m17, narrowed round m22; producer
-      `fold_hide_sim`, which proves the landing and promise kits from it,
+  /-- **The own-view exposure of a borrow below a hard loan node** (round m26, narrowed round
+      m27; what remains of the round-m25 residue `ownViewExposed`, now `Value.ownViewExposed_m26`
+      by the own-view walk through chains `Value.ownViewGenC_m27`): the own-view landing walk of a
+      field of the unfolded value, at a node `w`, is read at the view of a hard loan node `n` (a
+      mutable, cyclic mutable, virtual, reserved or cyclic reserved loan) reached from `w` through
+      shared loans, fake mutable loans and conditional values (`Value.ChainTo_m27`, at `C`), under
+      the wrappers `ls` left behind, and reaches `⊥`; a mutable borrow lies strictly below `n`.
+      Owed: the borrow is off the folded spine, deep below `⊥`, or in activated content (so not
+      exposed). Shared and fake loans are walked through (round m27), and a mutable or cyclic
+      mutable loan is a leaf, so only virtual, reserved and cyclic reserved loans remain. Verdict:
+      UNKNOWN (R-RES: such a loan's content is walked at its future type, or not at all, while its
+      own view is the current type; `reports/bc3-w1-m27.md` §3). -/
+  | ownViewExposedLoan {D : BC.DeclCtx} {w n : Value} {τ : BC.Ty} {S S₂ C Y : PathElems}
+      {A : BC.Ty} {ls : List OwnWrap_m27} {e : PathElem} {ℓ : LoanId} {α₀ : Lifetime}
+      {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {c : Value}
+      (hwalk : Value.StructAtD D true w τ S (.bot A)) (hτ : τ = OwnWrap_m27.apply ls n.toBC)
+      (hch : w.ChainTo_m27 n) (hn : n.HardNode_m27) (hC : Read w C n)
+      (hP : S ++ S₂ = C ++ e :: Y) (hrd : Read n (e :: Y) (.mutBorrow ℓ α₀ α τ_p_0 τ_p c)) :
+      Env.SimKitOpen (¬ w.FoldedSpineAlong (S ++ S₂) ∨ w.BelowBotD D (S ++ S₂) ∨
+        w.InArlArbContent (S ++ S₂))
+  /-- **The typing residue of LLBCα Reorg-Fold** (round m17, narrowed rounds m22, m56, m59;
+      producer `fold_hide_sim`, which proves the landing and promise kits from it,
       `Env.LoansLanded.fold_m20` / `Env.PromiseLandedInv.fold_m20` of `Reorg/FoldLandingKit.lean`):
       the premises of the rule (`DirectReorg.fold`), with BC's premise that the named bindings of
-      the current frame do not see `γ⃗` after the fold (`hviews`). Owed:
-      `Env.FoldedSubjectsAvoid_m20 γ⃗ Ω`. Verdict: TRUE-argued, est. ≈1000: the content of the
-      outermost folded value above such a subject is typed (`Value.WellFormed`) at its declared
-      field types, whose lifetimes are its header's (seen by BC, avoiding `γ⃗`), its own hidden
-      ones and its type arguments'; `γ ∈ γ⃗` is live, unhidden and only reflexively constrained
-      (and no fold anchor, by `AnchorsContained` — not checked), so no loan of initial lifetime
-      `γ` (current `≥ γ`, not dead) and no borrow of initial lifetime or view `γ` is typed there.
-      Not mechanized: BC subtyping inversion along a content path, through nested folds. -/
+      the current frame do not see `γ⃗` after the fold (`hviews`) and (round m59, P-WRAP-C) the
+      completion clause of policy P's DEAD-RIGHT-F selection (`hdrd`, from `fold_pass_aux`). Owed
+      (restated round m59, `reports/bc3-wD-m59.md`): `Env.FoldedSubjectsAvoid_m59D D Γ γ⃗ Ω π.pos
+      π.projs`, i.e.
+      (1) `Env.FoldedLoansBot_m59D`: a landing subject of lifetime `a ∈ γ⃗` strictly inside a
+      folded value of the current frame outside the folded node, on the spine and out of
+      activated content, is deep below `⊥`;
+      (2) `Env.FoldedPromiseAbove_m59D`: an exposed borrow strictly inside a folded value, newly
+      made a subject by `γ⃗` or holding a content subject of `γ⃗`, has its content subjects that
+      lie below a `⊥` typed above it promise-landed.
+      History: `Env.FoldedSubjectsAvoid_m20` (FALSE, states (A), (B) of `bc3-wD-m56.md`), then
+      `Env.FoldedSubjectsAvoid_m56D`, whose loan clause "no such subject" was FALSE (crate E of
+      `bc3-wD-m57.md`, `crateE_not_landed` kernel-checked by `bc3-atk-wrapc.md`: a loan of `'g`
+      in the content of a borrow typed by Subtype-MutableBorrow-Dead-Right at a field
+      `&∅ mut Box<u32>` of a fold `In<∅>`; the kit's target `loans_landed` failed too for the
+      derivation of that time).
+      Verdict (round m60, `reports/bc3-wD-m60.md`): **FALSE-as-stated** (clause (1)), by slices:
+      (1-DR) a subject below a Dead-Right-only crossing of a structural path of a current-frame
+      folded field: excluded by `hdrd` (the selection rewrites the borrow into a dead borrow, after
+      which the subject is off every folded spine, `crateE_wrapped_landed` of
+      `bc3-atk-wrapc.md`) — TRUE (by `hdrd`; not mechanized as a consumer lemma);
+      (1-REG) field typing with no Dead-Right crossing on a structural path: **FALSE** — crate TA
+      (`Tests/FoldLoansTAM60D*Scratch.lean`, kernel-checked BC side and LLBCα value): the borrow
+      `p` holding the loan of `'g` is in a folded `w : W<&'p mut …>` (regular own typing), and
+      `w` is in a fold `z : Out<∅>` whose field `W<&∅ mut Box<u32>>` compares `w`'s type argument
+      by Subtype-MutableBorrow-Dead-Right (Subtype-Adt, non-`Call` parameter). `hdrd` holds
+      (`StructAlong` stops at the folded `w`; `w`'s own crossing is at a live `'p`), the loan is
+      on the spine and not below `⊥`. The m59 argument missed Dead-Right inside type-argument
+      comparisons of nested folds;
+      (1-NS) a Dead-Right crossing below a conditional value or a loan: **reachable and FALSE** —
+      crate NS (`Tests/FoldLoansNSM60D*Scratch.lean`, kernel-checked likewise): Dead-Right below a
+      shared loan in `z : In3<∅, 'q>`'s field `Box<shared_loan 'q (&∅ mut Box<u32>)>`;
+      in both crates `loans_landed` fails after the hide too, so no restatement of (1) closes the
+      row: the derivation must change (proposal P-WRAP-C2: DEAD-RIGHT-F through nested folds,
+      retyping them by Subtype-Adt in the same step, and through loan spines);
+      (2) UNKNOWN (the m56 argument "the promise keeps the declared `⊥`" fails only at a borrow
+      typed by Dead-Right; the round-m59 selection also rewrites the Dead-Right-typed borrows with
+      initial lifetime or view in `γ⃗` and those holding a subject of `γ⃗`, so on structural paths
+      that hole is closed by `hdrd`; the argument itself is not re-checked). -/
   | foldHide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path}
       {v v' : Value} {γs : List Lifetime}
       (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -1721,17 +1883,23 @@ inductive Env.SimKitOpen : Prop → Prop where
         c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset)
       (hw : EnvWrite Ω π v' Ω')
       (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
-        ∀ a ∈ w.toBC.lifetimes, a ∉ γs) :
-      Env.SimKitOpen (Env.FoldedSubjectsAvoid_m20 γs Ω)
-  /-- **The residues of LLBCα Reorg-Forget-MutableBorrow** (round m17, narrowed round m22;
-      producer `reorganization_forget_hide_core_write`, which proves the landing and promise kits
-      from them, `Env.LoansLanded.cutHide_m20` / `Env.PromiseLandedInv.cutHide_m20`): the premises
-      of the rule (`DirectReorg.forgetMutBorrow`), with BC's premise that the named bindings of the
-      current frame do not see `H` after the step (`hviews`). Owed: (1) the typing residue
-      `Env.FoldedSubjectsAvoid_m20 H Ω` (as `foldHide`); (2) the initial lifetimes BC sees in the
-      current frame of the target avoid `H` (Reorg-Fold's `Env.initLfts_avoid`, whose premise
-      `Env.DeadVisiblePinned H Ω` the BC forget step does not provide here). Verdict: TRUE-argued;
-      est. ≈1000 for (1) (shared with `foldHide`), ≈100 for (2) given the pinned premise. -/
+        ∀ a ∈ w.toBC.lifetimes, a ∉ γs)
+      (hdrd : Env.DeadRightDone_m59D D Δ Γ (· ∈ γs) Ω) :
+      Env.SimKitOpen (Env.FoldedSubjectsAvoid_m59D D Γ γs Ω π.pos π.projs)
+  /-- **The typing residue of LLBCα Reorg-Forget-MutableBorrow** (round m17, narrowed rounds
+      m22, m56, m57, m59; producer `reorganization_forget_hide_core_write`, which proves the
+      landing and promise kits from it, `Env.LoansLanded.cutHide_m20` /
+      `Env.PromiseLandedInv.cutHide_m20`): the premises of the rule
+      (`DirectReorg.forgetMutBorrow`), with BC's premise that the named bindings of the current
+      frame do not see `H` after the step (`hviews`) and (round m59) the completion clause `hdrd`
+      of the DEAD-RIGHT-F mini-pass run before the hide (`deadRight_pass_m59D`, in
+      `Reorg/Step.lean` and `runtime_forget_framed`; before round m59 Forget-MB had no pass at all,
+      crate Fm of `bc3-atk-wrapc.md`). Owed: `Env.FoldedSubjectsAvoid_m59D D Γ H Ω π.pos π.projs`
+      (as `foldHide`). Its former second residue (the current-frame initial lifetimes of the
+      target avoid `H`) is **proved** since round m57 (`Env.initLfts_avoid_write_m57D`). Verdict
+      (round m60): as `foldHide`, **FALSE-as-stated** (slice 1-DR excluded by `hdrd`; 1-REG and
+      1-NS false by crates TA and NS, placed beside a Forget-MB as crate Fm does for crate E, not
+      built; 2 UNKNOWN). -/
   | forgetMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
       {π : Path} {ℓ : LoanId} {β₀ β : Lifetime} {τ_p_0 τ_p : BC.Ty} {v₀ : Value} {n : Nat}
       {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
@@ -1754,10 +1922,9 @@ inductive Env.SimKitOpen : Prop → Prop where
         (.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n]))
           (.mutBorrow (some β) τ_p v₀.toBC)) Ω')
       (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
-        ∀ a ∈ w.toBC.lifetimes, a ∉ γss.flatten) :
-      Env.SimKitOpen (Env.FoldedSubjectsAvoid_m20 γss.flatten Ω ∧
-        ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
-          ∀ a ∈ w.initLfts, a ∉ γss.flatten)
+        ∀ a ∈ w.toBC.lifetimes, a ∉ γss.flatten)
+      (hdrd : Env.DeadRightDone_m59D D Δ Γ (· ∈ γss.flatten) Ω) :
+      Env.SimKitOpen (Env.FoldedSubjectsAvoid_m59D D Γ γss.flatten Ω π.pos π.projs)
   /-- **`fks_view_all` (FKS-VA) at the producers** (round m24; adopted as a conjunct,
       `reports/bc3-atk-fksp1.md` §5): every `sim_inv` producer that does not yet supply
       `Env.FksViewAll` gets it from here. Owed per producer (atk §5.1): Fold / Forget-MB / Unfold /
@@ -1777,60 +1944,78 @@ inductive Env.SimKitOpen : Prop → Prop where
   | fksVA {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
       (h : Env.CoreSimInvariant D Δ Γ held Ω) :
       Env.SimKitOpen (Env.FksViewAll D Δ Γ (Env.consAnonList held Ω))
-  /-- **The own-view walk at a loan node, the subject the node itself (U2)** (round m25; the
-      own-view lemma OV at the plain unfold, `Value.ownView_m25`, `reports/bc3-inv-rvar.md` §3,
-      `reports/bc3-w1-m24.md` §2): the landing walk at the own view of a field of the unfolded
-      value (`w.toBC`, under conditional types) reaches `⊥` by type-level steps at a loan node
-      that is itself the landing subject. Owed: such a loan is landed. Verdict: UNKNOWN (claim
-      U2: no hard loan is declared at a `⊥` content; `LandedAt` at the node's own position holds
-      only vacuously, so the residue asks that the configuration not arise). -/
-  | ownViewU2 {D : BC.DeclCtx} {E : Env} {w : Value} {τ : BC.Ty} {S S₂ : PathElems} {A : BC.Ty}
-      {ws : List (SymbolicId × Bool × BC.Ty)} {a : Lifetime}
-      (hwalk : Value.StructAtD D true w τ S (.bot A)) (hτ : τ = BC.Ty.iteWrap_m25 ws w.toBC)
-      (hl : w.LoanNode_m25) (hnil : S ++ S₂ = []) (hsub : w.LandSubjectAt (S ++ S₂) a) :
+  /-- **The own-view walk at a hard loan node, the subject the node itself (U2)** (round m25,
+      restated round m27; the own-view lemma OV at the plain unfold, `Value.ownView_m25`,
+      `reports/bc3-inv-rvar.md` §3, `reports/bc3-w1-m24.md` §2): the landing walk at the own view
+      of a field of the unfolded value, at a node `w`, is read at the view of a hard loan node `n`
+      reached from `w` through shared loans, fake mutable loans and conditional values (at `C`),
+      under the wrappers `ls`, and reaches `⊥` by type-level steps; the landing subject is `n`
+      itself. Owed: it is landed. Verdict: UNKNOWN (claim U2: no hard loan is declared at a `⊥`
+      content; `LandedAt` at the node's own position holds only vacuously, so the residue asks
+      that the configuration not arise). -/
+  | ownViewU2 {D : BC.DeclCtx} {E : Env} {w n : Value} {τ : BC.Ty} {S S₂ C : PathElems}
+      {A : BC.Ty} {ls : List OwnWrap_m27} {a : Lifetime}
+      (hwalk : Value.StructAtD D true w τ S (.bot A)) (hτ : τ = OwnWrap_m27.apply ls n.toBC)
+      (hch : w.ChainTo_m27 n) (hn : n.HardNode_m27) (hC : Read w C n) (hP : S ++ S₂ = C)
+      (hsub : n.LandSubjectAt [] a) :
       Env.SimKitOpen (w.LandedAt D E (S ++ S₂) a)
-  /-- **The own-view walk at a loan node, the subject strictly below it (R-RES)** (round m25,
-      `Value.ownView_m25`): the walk at a loan node takes a type-level loan, reservation or
-      conditional step or enters its content, where the content's own view and the walked type
-      may differ (a reserved or virtual loan's content is walked at the future type `τ_f` while
-      its view is its current type, R-RES of `reports/bc3-inv-rvar.md` §3; a shared or fake loan's
-      layer commutes with its content's view). Owed: the subject below is landed. Verdict:
-      TRUE-argued for shared, fake and visible mutable loans (the type-level layer is the node's
-      own); UNKNOWN for reserved, cyclic reserved and virtual loans (R-RES). -/
-  | ownViewRRes {D : BC.DeclCtx} {E : Env} {w : Value} {τ : BC.Ty} {S S₂ : PathElems}
-      {A : BC.Ty} {ws : List (SymbolicId × Bool × BC.Ty)} {a : Lifetime}
-      (hwalk : Value.StructAtD D true w τ S (.bot A)) (hτ : τ = BC.Ty.iteWrap_m25 ws w.toBC)
-      (hl : w.LoanNode_m25) (hne : S ++ S₂ ≠ []) (hsub : w.LandSubjectAt (S ++ S₂) a) :
+  /-- **The own-view walk at a hard loan node, the subject strictly below it (R-RES)** (round
+      m25, narrowed round m27, `Value.ownView_m25`): as `ownViewU2`, with the landing subject
+      strictly below the hard loan node `n` (so `n` is a virtual, reserved or cyclic reserved loan:
+      mutable loans are leaves). Owed: the subject is landed. Shared and fake loans, the TRUE-argued
+      part of the round-m25 residue, are now walked through (`Value.ownViewGenC_m27`). Verdict:
+      UNKNOWN (R-RES of `reports/bc3-inv-rvar.md` §3: the content of a reserved or virtual loan
+      is walked at its future type `τ_f`, or not at all, while its own view is its current type;
+      basis in `reports/bc3-w1-m27.md` §3). -/
+  | ownViewRRes {D : BC.DeclCtx} {E : Env} {w n : Value} {τ : BC.Ty} {S S₂ C Y : PathElems}
+      {A : BC.Ty} {ls : List OwnWrap_m27} {e : PathElem} {a : Lifetime}
+      (hwalk : Value.StructAtD D true w τ S (.bot A)) (hτ : τ = OwnWrap_m27.apply ls n.toBC)
+      (hch : w.ChainTo_m27 n) (hn : n.HardNode_m27) (hC : Read w C n)
+      (hP : S ++ S₂ = C ++ e :: Y) (hsub : n.LandSubjectAt (e :: Y) a) :
       Env.SimKitOpen (w.LandedAt D E (S ++ S₂) a)
-  /-- **The own-view walk at a conditional value under a conditional type of the same symbol
-      with the other side** (round m25, `Value.ownView_m25`): the walk enters the branch the
-      value records, while the wrapping conditional type (an outer conditional value's view on
-      the same symbol) was entered at the other side. Owed: the subject is landed. Verdict:
-      TRUE-argued (the conditionals on one symbol agree on their side, `Env.GuardsAgree`; not part
-      of `sim_inv`). -/
-  | ownViewGuard {D : BC.DeclCtx} {E : Env} {s : SymbolicId} {b b₁ : Bool} {v : Value}
-      {τ_i_0 τ' o τ₀ τ₁ A : BC.Ty} {ws : List (SymbolicId × Bool × BC.Ty)} {P S₂ : PathElems}
-      {a : Lifetime} (hne : b ≠ b₁)
-      (hτ : BC.Ty.ifThenElse s τ₀ τ₁ =
-        BC.Ty.iteWrap_m25 ((s, b₁, o) :: ws) (Value.ifThenElse s b v τ_i_0 τ').toBC)
-      (hwalk : Value.StructAtD D true v (if b then τ₀ else τ₁) P (.bot A))
-      (hsub : (Value.ifThenElse s b v τ_i_0 τ').LandSubjectAt (.ifThenElse :: P ++ S₂) a) :
-      Env.SimKitOpen ((Value.ifThenElse s b v τ_i_0 τ').LandedAt D E (.ifThenElse :: P ++ S₂) a)
-  /-- **The hiding chain of a hidden subject at the plain unfold** (round m25, U3,
-      `Env.unfoldBindingLanded_m25`): after Reorg-Unfold of the folded value at `π` hiding `γ⃗`
-      (anchor `∅`), the anchor chain in the source of a lifetime `a` still hidden in the target
-      meets no lifetime of `γ⃗`. Needed where the source landed a subject of `a` inside the
-      unfolded value by that value's own hiding (`Value.InsideFoldedHidingChainAlong` at the
-      unfolded node, through a chain element `η ∈ γ⃗`), which the unfold removes. Verdict: UNKNOWN
-      (a lifetime of `γ⃗` that anchors another fold, `(η, z) ∈ anchors(Ω)`, is not excluded by
-      `hidden_wf`; `Env.not_anchor_target_of_fold_none` only excludes `γ⃗` as anchor targets). -/
-  | ownViewChain {Ω Ω' : Env} {π : Path} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
-      {γs : List Lifetime} {φ : Bool} {a η : Lifetime}
-      (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
-      (hw : EnvWrite Ω π (.adt T n true none τs υs [] none false) Ω')
-      (ha : a ∈ Ω'.hidden) (hη : η ∈ γs) :
-      Env.SimKitOpen (η ∉ Env.chain Ω a)
+  /-- **The hiding chain of a hidden subject at the plain unfold, per subject** (round m25 U3,
+      restated round m27 as P-U3a, `reports/bc3-w1-m26.md` §2; producer
+      `Env.unfoldBindingLanded_m25` via `Value.LandedAt.unfold_m25`): the folded value
+      `K = adt(T, false, αs, τs, υs, γ⃗, ∅)` at the unfolded path `Q` of binding `i` is unfolded
+      (`root'`); a landing subject of `a` at `X` in `K`, on the folded spine of `root` through
+      `Q ++ X`, with `a` still hidden after the unfold, `a ∉ γ⃗`, and a chain element
+      `η ∈ γ⃗ ∩ chain_Ω(a)` (so the source may have landed it only by `K`'s own hiding chain, which
+      the unfold removes). Owed: it is landed in the unfolded value. Verdict: TRUE-argued (on
+      reachable states): `η ∈ chain_Ω(a)` with `η ∈ γ⃗` arises only when `a` was hidden by a
+      Reorg-Forget-MutableBorrow anchored at `η` before `K` was folded (the m26 self-referential
+      pattern); at that forget step every subject of `a` got a witness not involving `K` (below
+      the forgotten `⊥`, an inner typing anchor, activated content, or the anchored fold's own
+      hiding), and those witnesses survive folding and unfolding `K`. Not derivable from `sim_inv`
+      (`LandedAt` is a disjunction; the provenance conjunct P-U3b was not adopted). The former
+      global statement (`η ∉ chain_Ω(a)` for every hidden `a`) was FALSE-leaning. -/
+  | ownViewChain {D : BC.DeclCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root root' : Value}
+      {Q X : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+      {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool} {a η : Lifetime}
+      (hget : Ω.bindings[i]? = some (b, root))
+      (hr : Read root Q (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
+      (hw : Write root Q (.adt T n true none τs υs [] none false) root')
+      (hsub : (Value.adt T n false (some (αs, θ₀)) τs υs γs none φ).LandSubjectAt X a)
+      (hsp : root.FoldedSpineAlong (Q ++ X)) (ha : a ∈ (Ω.update i root').hidden)
+      (haγ : a ∉ γs) (hη : η ∈ γs) (hch : η ∈ Env.chain Ω a) :
+      Env.SimKitOpen ((Value.adt T n true none τs υs [] none false).LandedAt D Ω X a)
+  /-- **The promise twin of `ownViewChain`** (round m27, P-U3a; producer
+      `Env.unfoldBindingPromiseLanded_m25`): an exposed borrow of the unfolded binding `root'` at
+      `S` (content `w`) whose subject of `a` at `X` lies inside or below `K` (`Q` a prefix of
+      `S ++ deref :: X`), `a` still hidden, `a ∉ γ⃗`, `η ∈ γ⃗ ∩ chain_Ω(a)`, whose source promise
+      landing was `K`'s own hiding chain. Owed: the subject is promise-landed. Verdict:
+      TRUE-argued, as `ownViewChain` (the witness given when `a` was hidden survives). -/
+  | ownViewChainPromise {D : BC.DeclCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root root' : Value}
+      {Q S X Y : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+      {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool} {ℓ : LoanId}
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {a η : Lifetime}
+      (hget : Ω.bindings[i]? = some (b, root))
+      (hr : Read root Q (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
+      (hw : Write root Q (.adt T n true none τs υs [] none false) root')
+      (hrS : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hexp : root'.ExposedMB D S)
+      (hsub : w.LandSubjectAt X a) (hQ : S ++ .deref :: X = Q ++ Y)
+      (ha : a ∈ (Ω.update i root').hidden) (haγ : a ∉ γs) (hη : η ∈ γs)
+      (hch : η ∈ Env.chain Ω a) :
+      Env.SimKitOpen (Value.PromiseLanded D Ω root' S w τ_p X a)
   /-- **P3-X across the removal of a shared loan node, edge E1** (round m24, w1; the
       dead-hidden cleanup's P3 at exposed borrows, `Env.TrackedUncrossableX.dropDeadHidden_m24`):
       `x'` is `x` with the shared loan `SL(vis, ℓ, α, m)` inserted at `W` above the node `m`; a

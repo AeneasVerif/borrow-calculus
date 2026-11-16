@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 
 @[expose] public section
 
@@ -31,8 +32,8 @@ def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
     FrameTransportOn Γ.frozen Ω.outFrames Ω'.outFrames ∧
     ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.TrackedUncrossable D L Φ Ω →
-      Env.KillCarry D Δ L Φ Γ Ω Γ' Ω' ∧ Env.TrackedUncrossable D L Φ Ω'
+      Env.TrackedUncrossableX D L Φ Ω →
+      Env.KillCarry D Δ L Φ Γ Ω Γ' Ω' ∧ Env.TrackedUncrossableX D L Φ Ω'
 
 theorem runtime_namespace_permutation (E : Env) {ν : SymbolicId → SymbolicId}
     (hν : Function.Injective ν) (S : Finset SymbolicId) :
@@ -237,7 +238,7 @@ theorem runtime_lifetime_framed
     (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
         → Env.KillCarry D Δ L Φ Γ E (Γ.substLifetimes ρ) (E.substLifetimes ρ))
     (hP3 : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
-      Env.TrackedUncrossable D L Φ E → Env.TrackedUncrossable D L Φ (E.substLifetimes ρ)) :
+      Env.TrackedUncrossableX D L Φ E → Env.TrackedUncrossableX D L Φ (E.substLifetimes ρ)) :
     PreparedReorgFrameResult D Δ Γ₀ Φ Γ E (Γ.substLifetimes ρ)
       ((E.toBCWithSymbolicIds ν).substLifetimes ρ) ν S := by
   have hb : (E.substLifetimes ρ).toBCWithSymbolicIds ν = (E.toBCWithSymbolicIds ν).substLifetimes ρ := by

@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.RenamingF
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 
@@ -63,7 +64,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
           → Env.KillCarry D Δ L Φ Γ Ω (Γ.extend γs []) Ω₁) ∧
       ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
-        Env.TrackedUncrossable D L Φ Ω → Env.TrackedUncrossable D L Φ Ω₁ := by
+        Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -148,7 +149,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
        (`Env.TrackedUncrossable.substLifetimes_fix`); policy P keeps the outer frames, and the
        plain unfold writes in the current frame -/
     intro L Φ hL hP3
-    have h₁ := hP3.substLifetimes_fix (σ := ρ) hinjρ fun k a ha =>
+    have h₁ := hP3.substLifetimes_fix_m23 (σ := ρ) hinjρ fun k a ha =>
       hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL k ha)))
     exact (h₁.of_outFrames_eq hout₀).of_outFrames_eq (write_outFrames_current hcur hw₁)
   rotate_left

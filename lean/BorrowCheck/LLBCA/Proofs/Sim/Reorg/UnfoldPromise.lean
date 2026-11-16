@@ -348,11 +348,13 @@ theorem Value.PromiseLanded.unfoldChain_m25 {Ω Ω' : Env} {γs : List Lifetime}
 /-- **`Env.UnfoldBindingPromiseLanded`** (round m25): after the plain unfold of the folded value
     `K` read at the mutable unfolded path `Q` of the current-frame binding `i`, the subjects of the
     exposed borrows of the binding are promise-landed. A borrow inside `K` was exposed in the
-    source (its own-anchor exposure being the residue `hOV`) and keeps its promise; a borrow above
+    source (its own-anchor exposure excluded by `Value.ownViewExposed_m26`) and keeps its
+    promise; a borrow above
     `K` has `K` unfolded in its content (the promise's walk across the node,
     `Value.StructAtD.adtIns_m25`; the other witnesses below `K` moved to the unfolded form,
     `Value.LandedAt.unfold_m25`); a borrow off the slot is the old one. `hU3` as in
-    `Env.unfoldBindingLanded_m25`. -/
+    `Env.unfoldBindingLanded_m25`; `hU3P` its promise twin (residue
+    `Env.SimKitOpen.ownViewChainPromise`). -/
 theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder}
     {root root' : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool}
@@ -362,16 +364,21 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hu : root.UnfoldedPath Q)
     (hw : Write root Q (.adt T n true none τs υs [] none false) root')
     (hfit : Value.FieldsFitExact D T n αs τs γs υs)
-    (hnn : ∀ (k : Nat) (c : Value), υs[k]? = some c → c.NoNoneHdr_m25)
+    (hnn : ∀ (k : Nat) (c : Value), υs[k]? = some c →
+      c.NoNoneHdr_m25 ∧ c.IteAgree_m26)
     (hnd : Ω.hidden.Nodup) (hfU : (γs, none) ∈ Ω.folds)
     (hA : ∀ p, p ∈ (Ω.update i root').anchors ↔ p ∈ Ω.anchors)
     (hmemH : ∀ a, a ∈ Ω.hidden ↔ a ∈ (Ω.update i root').hidden ∨ a ∈ γs)
     (hγnh : ∀ a ∈ γs, a ∉ (Ω.update i root').hidden)
-    (hU3 : ∀ a, a ∈ (Ω.update i root').hidden → ∀ η ∈ γs, η ∉ Env.chain Ω a)
-    (hOV : ∀ (k : Nat) (x : Value) (S₁ S₂ : PathElems) (A : BC.Ty) (ℓ : LoanId) (α₀ : Lifetime)
-      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value), υs[k]? = some x →
-      Value.StructAtD D true x x.toBC S₁ (.bot A) →
-      Read x (S₁ ++ S₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → x.ExposedMB D (S₁ ++ S₂) → False) :
+    (hU3 : ∀ (X : PathElems) (a η : Lifetime),
+      (Value.adt T n false (some (αs, θ₀)) τs υs γs none φ).LandSubjectAt X a →
+      root.FoldedSpineAlong (Q ++ X) → a ∈ (Ω.update i root').hidden → a ∉ γs → η ∈ γs →
+      η ∈ Env.chain Ω a → (Value.adt T n true none τs υs [] none false).LandedAt D Ω X a)
+    (hU3P : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value) (X Y : PathElems) (a η : Lifetime),
+      Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root'.ExposedMB D S →
+      w.LandSubjectAt X a → S ++ .deref :: X = Q ++ Y → a ∈ (Ω.update i root').hidden →
+      a ∉ γs → η ∈ γs → η ∈ Env.chain Ω a → Value.PromiseLanded D Ω root' S w τ_p X a) :
     Env.UnfoldBindingPromiseLanded D (Γ.extend γs []) (Ω.update i root') i := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -394,10 +401,7 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     · exact ha
     · exact absurd hj (by rw [hcur]; omega)
   have ha₀ : a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ i ∧ a ∉ Γ.frozen) := .inl (hH _ ha')
-  have hU3a : ¬ (a ∈ γs ∨ ∃ η ∈ γs, η ∈ Env.chain Ω a) := fun h => by
-    rcases h with h | ⟨η, hη, hch⟩
-    · exact hγnh a h ha'
-    · exact hU3 a ha' η hη hch
+  have hγa : a ∉ γs := fun h => hγnh a h ha'
   have hxH : (Value.adt T n true none τs υs [] none false).HoldsLiveRes →
       (Value.adt T n false (some (αs, θ₀)) τs υs γs none φ).HoldsLiveRes := fun h => by
     simp [Value.HoldsLiveRes] at h
@@ -434,7 +438,7 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
         have hsp' : root'.FoldedSpineAlong ((Q ++ [.field k]) ++ (S₁ ++ S₂)) := by
           simpa [List.append_assoc] using hexp.1
         have hspx := (Value.FoldedSpineAlong.append_iff_tuD hrx).mp hsp'
-        refine hOV k x' S₁ S₂ A ℓ α₀ α τ_p_0 τ_p w hx hst
+        refine Value.ownViewExposed_m26 (hnn k x' hx).1 (hnn k x' hx).2 hst
           (Read.down_m18 hrx (by simpa [List.append_assoc] using hrS)) ⟨hspx.2, fun hbx => ?_,
             fun hax => ?_⟩
         · exact hexp.2.1 (by simpa [List.append_assoc] using hbx.under_m18 hrx hspx.1)
@@ -447,12 +451,14 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     · exact .inr (.inl hp)
     · exact .inr (.inr (.inl hp))
     · exact .inr (.inr (.inr (.inl hp)))
-    · refine .inr (.inr (.inr (.inr ?_)))
-      have hd := Value.InsideFoldedHidingChainAlong.down_m18 (Y := e :: S₀ ++ .deref :: X)
+    · have hd := Value.InsideFoldedHidingChainAlong.down_m18 (Y := e :: S₀ ++ .deref :: X)
         (by simpa [List.append_assoc] using hp) hm hu
       rcases hd.unfoldSwap_m25 with hK | hd'
-      · exact absurd hK hU3a
-      · simpa [List.append_assoc] using hd'.under_m18 hrK'
+      · rcases hK with hK | ⟨η, hη, hch⟩
+        · exact absurd hK hγa
+        · exact hU3P _ ℓ α₀ α τ_p_0 τ_p w X (e :: S₀ ++ .deref :: X) a η hrS hexp hlX
+            (by simp) ha' hγa hη hch
+      · exact .inr (.inr (.inr (.inr (by simpa [List.append_assoc] using hd'.under_m18 hrK'))))
   by_cases hSQ : S <+: Q
   · -- strictly above the unfolded value: the unfold in the borrow's content
     obtain ⟨Z, rfl⟩ := hSQ
@@ -531,16 +537,22 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
       · exact .inr (.inl fun hs => hns (hFS2.mp hs))
       · by_cases hZ : w₀.FoldedSpineAlong Z'
         · exact Value.PromiseLanded.of_landedAt_m25 hrw
-            ((Value.LandedAt.unfold_m25 hfit hnn hsubK hU3a
+            ((Value.LandedAt.unfold_m25 hfit hnn hsubK hγa
+              (fun η hη hch hsp => hU3 (e₁ :: Y) a η hsubK
+                ((Value.FoldedSpineAlong.append_iff_tuD hr).mpr
+                  ⟨(Value.FoldedSpineAlong.append_iff_tuD hr₁).mpr ⟨hexp₀.1, hZ⟩, hsp⟩)
+                ha' hγa hη hch)
               (.inr (.inl (hbb.down_m18 hmZ huZ)))).under_m18 hrK'w)
         · exact .inr (.inl fun hs => hZ (hFS.mp (Value.FoldedSpineAlong.of_append_m18 hs)))
       · exact .inr (.inr (.inr (.inl ((harl.down_m18 hmZ huZ).unfoldSwap_m25.under_m18 hrK'w))))
-      · refine .inr (.inr (.inr (.inr ?_)))
-        have hd := Value.InsideFoldedHidingChainAlong.down_m18 (Q := S ++ .deref :: Z')
+      · have hd := Value.InsideFoldedHidingChainAlong.down_m18 (Q := S ++ .deref :: Z')
           (Y := e₁ :: Y) (by simpa [List.append_assoc] using hfc) hm hu
         rcases hd.unfoldSwap_m25 with hK | hd'
-        · exact absurd hK hU3a
-        · simpa [List.append_assoc] using hd'.under_m18 hrK'
+        · rcases hK with hK | ⟨η, hη, hch⟩
+          · exact absurd hK hγa
+          · exact hU3P S ℓ α₀ α τ_p_0 τ_p w (Z' ++ e₁ :: Y) (e₁ :: Y) a η hrS hexp hlX
+              (by simp) ha' hγa hη hch
+        · exact .inr (.inr (.inr (.inr (by simpa [List.append_assoc] using hd'.under_m18 hrK'))))
     · have hl₀ : w₀.LandSubjectAt X a :=
         Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hrold') hZX
       have hp := hpl i x root S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hr₁ hsub₀ hexp₀ hl₀ ha₀

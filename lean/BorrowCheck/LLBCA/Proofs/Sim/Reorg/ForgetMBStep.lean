@@ -1355,18 +1355,220 @@ theorem Env.prot_killSet_forget_pullback {Γ : BC.LftCtx} {H : List Lifetime} {�
   · exact absurd hα (hHnh α₀ h)
   · exact Env.mem_reach.mpr ⟨ζ, hζ, hr'⟩
 
+/-! ### Initial lifetimes after Reorg-Forget-MutableBorrow (round m57, worker D)
+
+The second residue of the former `Env.SimKitOpen.forgetMutBorrow`: after the forget step, no
+initial lifetime BC sees in the current frame is in `H`. As for Reorg-Fold
+(`Env.initLfts_avoid`), a visible node's initial lifetime in `H` is tied by its
+well-formedness to a lifetime its BC view shows, except at a visible dead mutable borrow, which
+policy P pins first (`Env.DeadVisiblePinned`). Unlike the fold, the forget step adds the anchor
+pairs `(β, γ)`, `γ ∈ H`, so the target's hidden extension orders `β` below `γ`: the argument is
+made in the *source*'s context, at the nodes the write leaves (or keeps as ancestors). -/
+
+/-- Round m57 (worker D): the order facts of `Env.initLfts_avoid` in the hidden extension of an
+    environment `Ω` itself: every `γ ∈ γ⃗`, live and only reflexively constrained in `Γ'`, has
+    only itself below it among the live lifetimes of `Env.hctx Γ' Ω`, only itself or a hidden
+    lifetime above it, and a hidden lifetime is only below hidden ones. -/
+theorem Env.hctx_isolated_m57D {Γ' : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
+    (hγl : ∀ γ ∈ γs, γ ∈ Γ'.live)
+    (hc : ∀ γ ∈ γs, ∀ c ∈ Γ'.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ)
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ'.live) :
+    (∀ γ ∈ γs, ∀ y ∈ (Env.hctx Γ' Ω).live,
+      BC.LftLe (Env.hctx Γ' Ω) (some y) (some γ) → y = γ) ∧
+    (∀ γ ∈ γs, ∀ b, BC.LftLe (Env.hctx Γ' Ω) (some γ) b →
+      b = some γ ∨ ∃ η ∈ Ω.hidden, b = some η) ∧
+    (∀ η ∈ Ω.hidden, ∀ b, BC.LftLe (Env.hctx Γ' Ω) (some η) b →
+      ∃ η' ∈ Ω.hidden, b = some η') := by
+  obtain ⟨hleΓ, hgeΓ⟩ := BC.LftCtx.isolated_of_unconstrained hγl hc
+  refine ⟨?_, ?_, ?_⟩
+  · intro γ hγ y hy h
+    rcases (Env.hctx_live_mem_iff Γ' Ω y).mp hy with hy | hy
+    · rcases Env.hctx_lftLe_reflect hX h y rfl hy with ⟨z, hz, hzm⟩ | h'
+      · cases hz
+        exact absurd (hγl γ hγ) (hX γ hzm)
+      · exact hleΓ γ hγ y hy h'
+    · obtain ⟨z, hz, hzm⟩ := Env.hctx_lftLe_hidden hX h y rfl hy
+      cases hz
+      exact absurd (hγl γ hγ) (hX γ hzm)
+  · intro γ hγ b h
+    rcases Env.hctx_lftLe_reflect hX h γ rfl (hγl γ hγ) with ⟨y, hy, hym⟩ | h'
+    · exact .inr ⟨y, hym, hy⟩
+    · exact .inl (hgeΓ γ hγ b h')
+  · intro η hη b h
+    obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden hX h η rfl hη
+    exact ⟨y, hym, hy⟩
+
+/-- Round m57 (worker D): **`Value.ownInitLfts_avoid` at an ancestor of a write.** The node `N`
+    is the node `N₀` with a descendant rewritten (`Write N₀ (e :: S) new N`), so it keeps `N₀`'s
+    own lifetimes: the well-formedness and validity of `N₀` and the view of `N` (which shows
+    those own lifetimes) exclude an own initial lifetime of `N` in `γ⃗`, unless `N` is a dead
+    mutable borrow. -/
+theorem Value.ownInitLfts_avoid_anc_m57D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
+    {γs H : List Lifetime}
+    (hγl : ∀ γ ∈ γs, γ ∈ Γ'.live) (hHl : ∀ η ∈ H, η ∈ Γ'.live)
+    (hle : ∀ γ ∈ γs, ∀ x ∈ Γ'.live, BC.LftLe Γ' (some x) (some γ) → x = γ)
+    (hge : ∀ γ ∈ γs, ∀ b, BC.LftLe Γ' (some γ) b → b = some γ ∨ ∃ η ∈ H, b = some η)
+    (hHup : ∀ η ∈ H, ∀ b, BC.LftLe Γ' (some η) b → ∃ η' ∈ H, b = some η')
+    {N₀ N new : Value} {e : PathElem} {S : PathElems} (hW : Write N₀ (e :: S) new N)
+    {Α : BC.LftSet} {ad : Bool} (hwf : N₀.WellFormed D Δ Γ' Α ad)
+    (hval : N₀.AllValidLifetimes Γ') (hview : ∀ b ∈ N.toBC.lifetimes, b ∉ γs ∧ b ∉ H)
+    (hdead : ∀ ℓ α₀ τ_p_0 τ_p v, N = .mutBorrow ℓ α₀ none τ_p_0 τ_p v → α₀ ∉ γs)
+    {a : Lifetime} (ha : a ∈ N.ownInitLfts) : a ∉ γs := by
+  have hup : ∀ {γ b : Lifetime}, γ ∈ γs → BC.LftLe Γ' (some γ) (some b) →
+      b ∉ γs ∧ b ∉ H → False := by
+    intro γ b hγ h hb
+    rcases hge γ hγ _ h with he | ⟨η, hη, he⟩
+    · cases he
+      exact hb.1 hγ
+    · cases he
+      exact hb.2 hη
+  have hdeadc : ∀ {b : Lifetime}, BC.LftDead Γ' (some b) → b ∉ γs ∧ b ∉ H := fun hd =>
+    ⟨fun h => BC.LftDead.not_live hd (hγl _ h), fun h => BC.LftDead.not_live hd (hHl _ h)⟩
+  intro hγ
+  cases hW with
+  | base hP _ => cases hP
+  | @derefMutBorrow v v_n out ℓ α₀ α τ_p_0 τ_p v_cur v'_cur projs Pi hv hP hout hinner =>
+      subst hv hout
+      simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
+      subst ha
+      cases α with
+      | none => exact hdead _ _ _ _ _ rfl hγ
+      | some b =>
+          obtain ⟨hlb, -⟩ := hwf
+          have hb : b ∈ Γ'.live := BC.LftValid_some.mp hval.2.1
+          have := hle _ hγ _ hb hlb
+          subst this
+          exact (hview b (by simp [Value.toBC, BC.Ty.lifetimes])).1 hγ
+  | @virtualMutLoan v v_n out v_inner out' α₀ α τ_f τ_seq projs Pi hv hP hout hinner =>
+      subst hv hout
+      simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
+      subst ha
+      obtain ⟨-, hla, -⟩ := hwf
+      exact hup hγ hla (hview α (by simp [Value.toBC, BC.Ty.lifetimes]))
+  | @resLoan v v_n out v_c v'_c res vis ℓ α₀ β₀ α β τ_p τ_f τs projs Pi hv hP hout hinner =>
+      subst hv hout
+      obtain ⟨-, hlβ, hlαβ, -, -, -, -, -, hvis, -⟩ := hwf
+      have hβ : ∀ b, β = some b → b ∉ γs ∧ b ∉ H := by
+        intro b hb
+        subst hb
+        cases res with
+        | true => exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
+        | false =>
+            cases vis with
+            | true => exact hview b (by simp [Value.toBC, BC.Ty.lifetimes])
+            | false => exact hdeadc (hvis rfl)
+      have hβ₀H : β₀ ∉ H := fun h => by
+        obtain ⟨η, hη, he⟩ := hHup _ h _ hlβ
+        exact (hβ η he).2 hη
+      have hβ₀γ : β₀ ∉ γs := fun h => by
+        rcases hge _ h _ hlβ with he | ⟨η, hη, he⟩
+        · exact (hβ β₀ he).1 h
+        · exact (hβ η he).2 hη
+      simp only [Value.ownInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
+      rcases ha with rfl | rfl
+      · rcases hge _ hγ _ hlαβ with he | ⟨η, hη, he⟩
+        · cases he
+          exact hβ₀γ hγ
+        · cases he
+          exact hβ₀H hη
+      · exact hβ₀γ hγ
+  | @cyclicResLoan v v_n out v_c v'_c vis ℓ Α_c β₀ β τ_f τs projs Pi hv hP hout hinner =>
+      subst hv hout
+      simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
+      subst ha
+      obtain ⟨hlb, hvis, -⟩ := hwf
+      cases vis with
+      | true => exact hup hγ hlb (hview β (by simp [Value.toBC, BC.Ty.lifetimes]))
+      | false => exact hup hγ hlb (hdeadc (hvis rfl))
+  | var _ _ hout _ | derefBox _ _ hout _ | cyclicMutBorrow _ _ hout _
+  | pinnedMutBorrow _ _ hout _ | fakeMutLoan _ _ hout _ | bot _ _ hout _
+  | deadMutBorrow _ _ hout _ | deadShrBorrow _ _ hout _ | shrLoan _ _ hout _
+  | activatedResBorrow _ _ hout _ | activatedResLoan _ _ hout _ | fieldTuple _ _ _ hout _
+  | fieldAdt _ _ _ hout _ | ifThenElse _ _ hout _ =>
+      subst hout
+      simp [Value.ownInitLfts] at ha
+
+/-- Round m57 (worker D): **no current-frame initial lifetime in `γ⃗` after a write of an opaque
+    node** (the bottom Reorg-Forget-MutableBorrow writes). In the source `Ω`, well formed in `Γ'`
+    where every `γ ∈ γ⃗` is live and only reflexively constrained and the hidden lifetimes are
+    unknown to `Γ'`, a write at `π` of a value `nv` with no visible child and no own initial
+    lifetime gives `Ω'`; if the current-frame BC views of `Ω'` avoid `γ⃗` and the hidden lifetimes
+    of `Ω`, and the visible dead mutable borrows of the current frame of `Ω'` are pinned, no
+    current-frame initial lifetime of `Ω'` is in `γ⃗`. The well-formedness is read in the source
+    (the nodes the write leaves, and the ancestors it rewrites below themselves), so no anchor
+    pair the step adds enters the argument. -/
+theorem Env.initLfts_avoid_write_m57D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
+    {Ω Ω' : Env} {π : Path} {nv : Value} {γs : List Lifetime}
+    (hwf : Env.WellFormedAndLive D Δ Γ' Ω)
+    (hγl : ∀ γ ∈ γs, γ ∈ Γ'.live)
+    (hc : ∀ γ ∈ γs, ∀ c ∈ Γ'.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ)
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ'.live)
+    (hw : EnvWrite Ω π nv Ω') (hnv : ∀ e, nv.visibleChildAt e = none)
+    (hnvI : nv.ownInitLfts = ∅)
+    (hviews : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
+      ∀ a ∈ w.toBC.lifetimes, a ∉ γs ∧ a ∉ Ω.hidden)
+    (hdvp : Env.DeadVisiblePinned γs Ω') :
+    ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings → ∀ a ∈ w.initLfts, a ∉ γs := by
+  intro x w hm a ha
+  obtain ⟨hle', hge, hHup⟩ := Env.hctx_isolated_m57D hγl hc hX
+  have hγl' : ∀ γ ∈ γs, γ ∈ (Env.hctx Γ' Ω).live :=
+    fun γ hγ => (Env.hctx_live_mem_iff Γ' Ω γ).mpr (.inl (hγl γ hγ))
+  have hHl : ∀ η ∈ Ω.hidden, η ∈ (Env.hctx Γ' Ω).live :=
+    fun η hη => (Env.hctx_live_mem_iff Γ' Ω η).mpr (.inr hη)
+  obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
+  have hget' : Ω'.bindings[i]? = some (BC.Binder.named x, w) := by
+    rw [Env.bindings_eq_curFrame_append, List.getElem?_append_left hi, List.getElem?_eq_getElem hi,
+      hget]
+  have hlook : Ω'.lookup i = some w := by simp [Env.lookup, hget']
+  obtain ⟨P, N, hr, hvis, hN⟩ := Value.mem_initLfts_visible w ha
+  have hrd : EnvRead Ω' ⟨i, P⟩ N := .base hlook hr
+  have hvp : Ω'.VisiblePath ⟨i, P⟩ := ⟨x, w, hget', hvis⟩
+  have hview : ∀ b ∈ N.toBC.lifetimes, b ∉ γs ∧ b ∉ Ω.hidden :=
+    fun b hb => hviews x w hm b (Read.toBC_lifetimes_subset hr hvis hb)
+  have hdead : ∀ ℓ α₀ τ_p_0 τ_p v, N = .mutBorrow ℓ α₀ none τ_p_0 τ_p v → α₀ ∉ γs := by
+    intro ℓ α₀ τ_p_0 τ_p v he
+    subst he
+    exact hdvp _ ℓ α₀ τ_p_0 τ_p v hrd hvp (by
+      unfold Env.OutsideCurFrame
+      simpa using hi)
+  rcases EnvWrite.read_cases hw hrd with ⟨-, hr₀⟩ | ⟨S, hq, hS⟩ | ⟨S, hπ, hne, old, hold, hW⟩
+  · obtain ⟨Α', hNwf⟩ := hwf.wellFormed_of_envRead_hctx hr₀
+    exact Value.ownInitLfts_avoid hγl' hHl hle' hge hHup hNwf
+      (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_read hr₀)) hview hdead hN
+  · cases S with
+    | nil =>
+        have he := Read.det hS (.base rfl rfl)
+        subst he
+        rw [hnvI] at hN
+        exact absurd hN (Finset.notMem_empty a)
+    | cons e S' =>
+        have hvp' : Ω'.VisiblePath (π ++ e :: S') := hq ▸ hvp
+        obtain ⟨c, hc', -⟩ := Value.visibleAlong_cons.mp ((hw.visiblePath_append (e :: S')).mp hvp').2
+        rw [hnv e] at hc'
+        cases hc'
+  · cases S with
+    | nil => exact absurd rfl hne
+    | cons e S' =>
+        obtain ⟨Α', hwf₀⟩ := hwf.wellFormed_of_envRead_hctx hold
+        exact Value.ownInitLfts_avoid_anc_m57D hγl' hHl hle' hge hHup hW hwf₀
+          (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_read hold)) hview hdead hN
+
 /-- **BC Reorg-Forget-MutableBorrow hiding `H ≠ ∅`, from `Γ₀ = hideBase(Γ, H)`** (lemma 14), in
     the namespace `η`: LLBCα Reorg-Forget-MutableBorrow reaches `kill(Γ, H)` and keeps `sim_inv`;
     its result is a BC Reorg-Subtype (of the new bottom's annotation, Subtype-Bot) away from BC's
     result pulled back to the LLBCα namespace. It also exports its write: the forgotten borrow is
     replaced by a bottom at a place `π` of the current frame (so the outer frames are kept), with
     no `var` on its path and keeping the frozenness of the variable payloads (for any reference
-    context), the hidden lifetimes grow by `H` and the anchor pairs are kept. -/
+    context), the hidden lifetimes grow by `H` and the anchor pairs are kept. The visible dead
+    mutable borrows of the current frame with an initial lifetime in `H` are pinned first
+    (`hdvp`, policy P's pins, `fold_hide_pins`; round m57), as for Reorg-Fold. -/
 theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env} {p : BC.Place} {π_r : BC.Path} {β : Lifetime} {τ_p τ_c : BC.Ty}
     {n : Nat} {Pis : List BC.PathElems} {γss : List (List Lifetime)} {τs υs υs' : List BC.Ty}
     (η : Equiv.Perm SymbolicId) (hh : HideCtx Γ γss.flatten)
     (hinv : Env.SimInvariant D Δ (hideBase Γ γss.flatten) [] Ω)
+    (hdvp : Env.DeadVisiblePinned γss.flatten Ω)
+    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γss.flatten) (· ∈ γss.flatten) Ω)
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .mut (.mutBorrow (some β) τ_p τ_c) π_r)
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
@@ -2153,11 +2355,27 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
         simp at this
       exact HasType.mono (hle₀.kill _) (hO₀ π_b ℓ' α₀ a τ_p_0 τ_p w
         ⟨hr₀, hnv₀, ho₀, fun hm => hHnh α₀ hα (List.mem_toFinset.mp hm), .inr hfz⟩)
+  /- round m57: the initial lifetimes BC sees in the current frame of `Ω'` avoid `H`
+     (`Env.initLfts_avoid_write_m57D`, in the source's context, from the pins `hdvp`) -/
+  have hinitC : ∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
+      ∀ a ∈ w.initLfts, a ∉ γss.flatten := by
+    have hnvc : ∀ e, (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' vN))
+        (.mutBorrow (some β) τ_p' v₀.toBC)).visibleChildAt e = none := fun e => by
+      cases e with
+      | _ => rfl
+    have hdvp' : Env.DeadVisiblePinned γss.flatten Ω' :=
+      hdvp.write_opaque hw hnvc (fun _ _ _ _ _ _ he => by cases he)
+    exact Env.initLfts_avoid_write_m57D hwf (fun a ha => h₀.live (List.mem_toFinset.mpr ha))
+      (fun γ hγ => h₀.unc hγ) hhidΓ₀ hw hnvc rfl
+      (fun x w hm a ha => ⟨hviews x w hm a ha, fun hah =>
+        hhw''.not_mem_named (Env.mem_bindings_of_mem_curFrame hm) a ha
+          ((hmemH a).mpr (.inl hah))⟩) hdvp'
   /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
-     `Env.FoldedSubjectsAvoid_m20` and the avoidance of `H` by the initial lifetimes BC sees in the
-     current frame (Reorg-Fold's `Env.initLfts_avoid`, whose dead-visible-pinned premise the BC
-     forget step does not provide here): the residues of `Env.SimKitOpen.forgetMutBorrow`. -/
-  have hkitsOf : Env.FoldedSubjectsAvoid_m20 γss.flatten Ω →
+     `Env.FoldedSubjectsAvoid_m59D` (round m56), the residue of `Env.SimKitOpen.forgetMutBorrow`,
+     and the avoidance of `H` by the initial lifetimes BC sees in the current frame
+     (`hinitC`). -/
+  have hkitsOf : Env.FoldedSubjectsAvoid_m59D D (hideBase Γ γss.flatten) γss.flatten Ω π.pos
+      π.projs →
       (∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
         ∀ a ∈ w.initLfts, a ∉ γss.flatten) →
       Env.SimKitP3 D (Γ.kill γss.flatten.toFinset) [] Ω' ∧
@@ -2191,6 +2409,10 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
       fun a => by rw [← hΩ']; exact hmemH a
     have hfr' : ∀ a, a ∉ (Γ.kill γss.flatten.toFinset).frozen → a ∉ (hideBase Γ γss.flatten).frozen :=
       fun a h h' => h (hfrK h')
+    have hγfr : ∀ a ∈ γss.flatten, a ∉ (hideBase Γ γss.flatten).frozen := fun a ha hf => by
+      rw [hh.base_frozen] at hf
+      exact (Finset.eq_empty_iff_forall_notMem.mp hh.notFrozen a)
+        (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hf⟩)
     have hxS : ∀ e Y, ¬ (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' vN))
         (.mutBorrow (some β) τ_p' v₀.toBC)).FoldedSpineAlong (e :: Y) := by
       intro e Y
@@ -2204,10 +2426,10 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     have hxH : ¬ (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' vN))
         (.mutBorrow (some β) τ_p' v₀.toBC)).HoldsLiveRes := by simp [Value.HoldsLiveRes]
     have hP3 := Env.LoansLanded.cutHide_m20 (Γ' := Γ.kill γss.flatten.toFinset) hll₀ hget
-      hmr.toRead hwr hxS hxl hxH hH' hC hfr' hinitAll hres
-    have hPL := Env.PromiseLandedInv.cutHide_m20 (Γ' := Γ.kill γss.flatten.toFinset) hpl₀ hget
+      hmr.toRead hwr hxS hxl hxH hH' hC hfr' hinitAll hγfr hres
+    have hPL := Env.PromiseLandedInv.cutHide_m20 (Γ' := Γ.kill γss.flatten.toFinset) hll₀ hpl₀ hget
       hmr.toRead hwr hxS hxl hxH (fun _ _ _ _ _ _ he => Value.noConfusion he) hH' hC hfr' hKΓ₀
-      hinitAll hviewsAll hres
+      hinitAll hviewsAll hγfr hres
     rw [hΩ']
     exact ⟨⟨by simpa only [Env.consAnonList_nil] using hP3, .nil _ _⟩,
       ⟨by simpa only [Env.consAnonList_nil] using hPL, .nil _ _⟩⟩
@@ -2218,9 +2440,9 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
       hlenu' hlenu'' h0' hsteps' hne' (hfl ▸ hnd) (by rw [← hH]; exact h₀.live)
       (by rw [← hH]; exact h₀.notFrozen) (by rw [← hH]; exact hβ)
       (by rw [← hH]; exact h₀.unconstrained) hwN
-      (fun x w hm a ha h => hviews x w hm a ha (hfl ▸ h)))
+      (fun x w hm a ha h => hviews x w hm a ha (hfl ▸ h)) (hfl ▸ hdrd))
     rw [hfl] at hres
-    exact hkitsOf hres.1 hres.2
+    exact hkitsOf hres hinitC
   have hinv' : Env.SimInvariant D Δ (Γ.kill γss.flatten.toFinset) [] Ω' :=
     hpre.toSimB hvf' hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter hdfo'⟩
       (hhl := hp3F.heldLoansLanded) (hp3 := hp3F) (hpl := hplF) (hks := ⟨hopk, hpk⟩)
@@ -2231,12 +2453,14 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     fun q hq => (hmemA q).mpr (.inl hq), hmemH⟩
 
 /-- **BC Reorg-Forget-MutableBorrow hiding `H ≠ ∅`** (lemma 14): `reorganization_forget_hide_core_write`
-    without its write. -/
+    without its write (after policy P's pins `hdvp`). -/
 theorem reorganization_forget_hide_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env} {p : BC.Place} {π_r : BC.Path} {β : Lifetime} {τ_p τ_c : BC.Ty}
     {n : Nat} {Pis : List BC.PathElems} {γss : List (List Lifetime)} {τs υs υs' : List BC.Ty}
     (η : Equiv.Perm SymbolicId) (hh : HideCtx Γ γss.flatten)
     (hinv : Env.SimInvariant D Δ (hideBase Γ γss.flatten) [] Ω)
+    (hdvp : Env.DeadVisiblePinned γss.flatten Ω)
+    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γss.flatten) (· ∈ γss.flatten) Ω)
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .mut (.mutBorrow (some β) τ_p τ_c) π_r)
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
@@ -2256,8 +2480,8 @@ theorem reorganization_forget_hide_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       Env.SimInvariant D Δ (Γ.kill γss.flatten.toFinset) [] Ω' ∧
       BC.Env.Subtype D Δ.toBC (Γ.kill γss.flatten.toFinset) Ω'.toBC
         (Ω_r'.substSymbolicIds η.symm) := by
-  obtain ⟨Ω', hr, hinv', hsub, -⟩ := reorganization_forget_hide_core_write η hh hinv hacc hlenPi
-    hlenγ hlenτ hlenυ hlenυ' h0 hsteps hfolds hnd hβ hkill hforg hwrite hvalid
+  obtain ⟨Ω', hr, hinv', hsub, -⟩ := reorganization_forget_hide_core_write η hh hinv hdvp hdrd hacc
+    hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hsteps hfolds hnd hβ hkill hforg hwrite hvalid
   exact ⟨Ω', hr, hinv', hsub⟩
 
 end BorrowCheck.LLBCA

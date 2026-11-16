@@ -162,27 +162,8 @@ theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
   refine ⟨rfl, ?_⟩
   simpa only [List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] using hH
 
-/-- Proof-only: **the header data of a P-RELAX** from `T<αs, τs>` to `T<αs', τs'>` (the existentials
-    `ηs`, at index `Α` of `Γ`): BC Subtype-Adt's premises (variances), or a structure round trip
-    (header subtyping and field-wise subtyping of the field types). -/
-def Env.RelaxHeaderData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
-    (T : String) (T_d : BC.TypeDecl) (n : Nat) (αs αs' : List (Option Lifetime))
-    (τs τs' : List BC.Ty) (ηs : List Lifetime) : Prop :=
-  (∃ (hlen : αs.length = αs'.length) (hlenτ : τs.length = τs'.length),
-    (∀ j (hj : j < αs.length), BC.LftComp Γ (T_d.lftVariance j) αs[j] (αs'[j]'(hlen ▸ hj))) ∧
-    (∀ j (hj : j < τs.length), BC.SubtypeMV D Δ.toBC Γ (T_d.adtMode j .regular)
-      (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
-    (∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
-    (∀ v ∈ τs', v.WellFormed D Δ.toBC)) ∨
-  (∃ (hlen : αs.length = αs'.length) (hlenτ : τs.length = τs'.length),
-    (∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj))) ∧
-    (∀ v ∈ τs', v.WellFormed D Δ.toBC) ∧
-    BC.Subtype D Δ.toBC Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs)
-      (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
-    ∀ k (hk : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-      BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
-        ((T_d.fieldTypesExists n αs' τs' (ηs.map some))[k]'(by
-          simpa only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hk)))
+/- `Env.RelaxHeaderData` (the header data of a P-RELAX) moved to `Reorg/RetargetOne.lean` in round
+   m54C, so that the residue `Env.FoldPassOpen.relaxLanding` can carry it. -/
 
 /-- P-RELAX's leaf from its header data. -/
 theorem Subtype.relaxFoldedHeaderData {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -280,7 +261,8 @@ theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (fun _ _ _ _ _ _ he => by cases he), (fun _ _ _ _ _ he => by cases he),
     (fun _ _ he => by cases he), (by simp [Value.openMbCount]), ⟨id, id⟩,
     (fun x hx => by simpa [Value.resFalseLoans] using hx),
-    Value.walkTree_relaxHeader T₁ n₁ false _ _ τs₁ τs'₁ vs₁ ηs₁ none φ₁, Value.relaxLeafLand_m14,
+    Value.walkTree_relaxHeader T₁ n₁ false _ _ τs₁ τs'₁ vs₁ ηs₁ none φ₁,
+    Value.relaxLeafLand_m14 hT₁ hdata,
     hP37, hre, rfl⟩
   obtain ⟨-, -, h3, h4, h5⟩ := hv
   exact ⟨hlive, hvalτ, h3, h4, h5⟩

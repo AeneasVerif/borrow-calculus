@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.SupportedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.PreparationFrame
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataChoice
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ExitP3X
 
 @[expose] public section
 
@@ -177,8 +178,8 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
 
 /-- `Env.EndPinsExitCarry` from the End-exit live steps carrying the caller kill-steps, run with
     BC's `endable` of the roots in `E` (`Env.KillCarry.endPinsExitOF`, w3 rounds 20c–21: the
-    final kit from the outer forms at the pass's entry, no `kitTODO`), with P3 transported across
-    the exit pins. -/
+    final kit from the outer forms at the pass's entry, no `kitTODO`), with P3-X transported
+    across the exit pins. -/
 theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop}
     (hlc : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True))
@@ -212,9 +213,9 @@ theorem reorganization_endLifetimes_frameTransport_of
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-          Env.TrackedUncrossable D L Φ Ω →
+          Env.TrackedUncrossableX D L Φ Ω →
           Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-            Env.TrackedUncrossable D L Φ Ω' :=
+            Env.TrackedUncrossableX D L Φ Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
     (fun E => Env.EndPinsExitCarry.of_stepCarry (Env.exitLiveStepCarryE_all E)
       (by rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen])) hR1' hdying
@@ -251,9 +252,9 @@ theorem reorganization_endLifetimes_frameTransport
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-          Env.TrackedUncrossable D L Φ Ω →
+          Env.TrackedUncrossableX D L Φ Ω →
           Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-            Env.TrackedUncrossable D L Φ Ω' :=
+            Env.TrackedUncrossableX D L Φ Ω' :=
   have hE : Endable D Δ (Γ.kill Alpha) Ω := Env.SimInvariant.endable_of_toBC
     (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup

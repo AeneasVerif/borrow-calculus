@@ -1,0 +1,398 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SkelKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKillCarry
+
+/-!
+# P3 at exposed borrows across the End exit's walk steps (round m34)
+
+The P3-X (`Env.TrackedUncrossableX`, P3 restricted to exposed borrows) transports of the End
+exit pass, the twins of the P3 (`Env.TrackedUncrossable`) transports of `ExitKillCarry.lean`,
+`ExitLive.lean`, `WrapV.lean` and `ExitWrapDR.lean`, on w1's P3-X write kit
+(`TrackedUncrossableXCore.lean`, `TrackedUncrossableXEval.lean`):
+* the pins of policy P, DEMOTE and WRAP-DR write a node no box/borrow path and no folded spine
+  passes (`Env.TrackedUncrossableX.envWrite_leaf_m23`); the terminal WRAP a `⊥`
+  (`envWrite_bot_m23`); WRAP-V a virtual mutable loan (`envWrite_insert_noSpine_m23`);
+* NORM and ActNORM rewrite a mutable borrow's view with the same walk head
+  (`envWrite_same_m23`);
+* LOWER and ActLOWER change an anchor's types up to skeleton only (a folded value's header
+  lifetimes, an activated reserved loan's future type): the exposure pulls back through the
+  skeleton kit (`Value.BelowBotD.write_skel_tuD`, `Value.InArlArbContent.write_skel_tuD`), so
+  the twin `Env.TrackedUncrossableX.envWrite_sameSkel_m34w4` of `envWrite_sameH_m23` takes
+  `Value.AnchorHeadSkelTuD` for `Value.AnchorHeadEqTuD`.
+
+Proof-only; no rule, invariant or definition of the simulation is changed.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+variable {D : BC.DeclCtx}
+
+/-! ### The skeleton twin of the same-head write -/
+
+/-- **An exposed borrow after a same-shape rewrite changing anchor types up to skeleton was
+    exposed before** (the skeleton twin of `Value.ExposedMB.write_back_same_m23`). -/
+theorem Value.ExposedMB.write_back_skel_m34w4 {root root' u x : Value} {W S : PathElems}
+    (h : root'.ExposedMB D S) (hr : Read root W u) (hw : Write root W x root')
+    (hS : ∀ Y, x.FoldedSpineAlong Y → u.FoldedSpineAlong Y)
+    (hH : Value.WalkHeadEqTuD u x) (hA : Value.AnchorHeadSkelTuD u x) : root.ExposedMB D S :=
+  ⟨Value.FoldedSpineAlong.write_back_same hr hw hS h.1,
+    fun hb => h.2.1 (hb.write_skel_tuD hw hr hH hA),
+    fun ha => h.2.2 (ha.write_skel_tuD hw hr hH hA)⟩
+
+/-- **P3-X across a same-children rewrite changing anchor types up to skeleton** (the twin of
+    `Env.TrackedUncrossableX.envWrite_sameH_m23` with `Value.AnchorHeadSkelTuD`): the crossing
+    pulls back as there, the exposure by `Value.ExposedMB.write_back_skel_m34w4`. -/
+theorem Env.TrackedUncrossableX.envWrite_sameSkel_m34w4 {L Φ : Nat → Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {u x : Value} (hP3 : Env.TrackedUncrossableX D L Φ Ω)
+    (hr : EnvRead Ω π u) (hw : EnvWrite Ω π x Ω') (hc : ∀ e, x.childAt e = u.childAt e)
+    (hB : ∀ Y, x.BoxBorrowAlong Y → u.BoxBorrowAlong Y)
+    (hS : ∀ Y, x.FoldedSpineAlong Y → u.FoldedSpineAlong Y)
+    (hK : ∀ T n αs' θ₀' τs vs ηs ζ φ, x = .adt T n false (some (αs', θ₀')) τs vs ηs ζ φ →
+      ∃ αs θ₀, u = .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+    (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hH : Value.WalkHeadEqTuD u x) (hA : Value.AnchorHeadSkelTuD u x) :
+    Env.TrackedUncrossableX D L Φ Ω' := by
+  obtain ⟨p, W⟩ := π
+  cases hw with
+  | @base root out hl hwr hΩ =>
+  cases hr with
+  | base hl' hrd =>
+  rw [hl] at hl'
+  cases hl'
+  obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
+  change root₀ = root at hroot
+  subst hroot hΩ
+  refine hP3.update_m23 hget fun k x' _ S ℓ α₀ α τ_p_0 τ_p w hrr htr hx hcr => ?_
+  have hcr₀ := Value.WrapCrossableAt.write_back_same hrd hwr hc
+    (Value.boxBorrowIteAlong_of_same hc hB hS) hS hK hcr
+  obtain ⟨α₁, w₀, hr₀, hα⟩ := Write.mutBorrow_read_back_same hrd hwr hc
+    (fun ℓ' a₀ a τ₁ τ₂ w' he => absurd he (hM ℓ' a₀ a τ₁ τ₂ w')) hrr
+  refine ⟨S, ℓ, α₀, α₁, τ_p_0, τ_p, w₀, hr₀, ?_,
+    hx.write_back_skel_m34w4 hrd hwr hS hH hA, hcr₀⟩
+  rcases hα with rfl | rfl
+  · exact htr
+  · exact absurd (Read.det hwr.readback hrr) (hM ℓ α₀ α τ_p_0 τ_p w)
+
+/-! ### The node rewrites of the live cascade -/
+
+/-- P3-X across a node write at a full path of a binding, with the side conditions of
+    `Env.TrackedUncrossableX.envWrite_same_m23` (the twin of `Env.TrackedUncrossable.nodeWrite`). -/
+theorem Env.TrackedUncrossableX.nodeWrite_m34w4 {L Φ : Nat → Finset Lifetime}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root out u x : Value} {R : PathElems}
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hr : Read root R u) (hw : Write root R x out)
+    (hc : ∀ e, x.childAt e = u.childAt e)
+    (hB : ∀ Y, x.BoxBorrowAlong Y → u.BoxBorrowAlong Y)
+    (hS : ∀ Y, x.FoldedSpineAlong Y → u.FoldedSpineAlong Y)
+    (hK : ∀ T n h τs vs ηs ζ φ, x = .adt T n false h τs vs ηs ζ φ → u = x)
+    (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
+      ∃ α₁, u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w)
+    (hview : ∀ (k : Nat) (ℓ : LoanId) (α₀ : Lifetime) (α α₁ : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
+      u = .mutBorrow ℓ α₀ α₁ τ_p_0 τ_p w → (∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
+      (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α₁ = some a ∧ a ∈ L k ∧ a ∉ Φ k)
+    (hH : Value.WalkHeadEqTuD u x) (hA : Value.AnchorHeadEqTuD u x) :
+    Env.TrackedUncrossableX D L Φ (Ω.update i out) := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  exact hP3.envWrite_same_m23 (π := ⟨i, R⟩) (.base hl hr) (.base hl hw rfl) hc hB hS hK hM hview
+    hH hA
+
+/-- P3-X across the write at a full path of a binding of a node that no box/borrow path and no
+    folded spine passes, and that is neither a folded value nor a mutable borrow
+    (`Env.TrackedUncrossableX.envWrite_leaf_m23`). -/
+theorem Env.TrackedUncrossableX.leafWrite_m34w4 {L Φ : Nat → Finset Lifetime}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root out x : Value} {R : PathElems}
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hw : Write root R x out) (hxB : ∀ e Y, ¬ x.BoxBorrowIteAlong (e :: Y))
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
+    (hxK : ∀ T n αs θ₀ τs vs ηs ζ φ, x ≠ .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+    (hxM : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
+    Env.TrackedUncrossableX D L Φ (Ω.update i out) := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  exact hP3.envWrite_leaf_m23 (π := ⟨i, R⟩) (.base hl hw rfl) hxB hxS hxK hxM
+
+/-- P3-X across a NORM / ActNORM of a mutable borrow's view to `∅` (the twin of
+    `Env.TrackedUncrossable.mbNone`): same children, spines and walk head, and the new view is
+    not tracked. -/
+theorem Env.TrackedUncrossableX.mbNone_m34w4 {L Φ : Nat → Finset Lifetime}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root out : Value} {R : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hr : Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hw : Write root R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out) :
+    Env.TrackedUncrossableX D L Φ (Ω.update i out) := by
+  refine hP3.nodeWrite_m34w4 hget hr hw (fun e => Value.childAt_mutBorrow_view e)
+    (fun Y hY => ?_) (fun Y hY => ?_) (fun _ _ _ _ _ _ _ _ he => by cases he)
+    (fun _ _ _ _ _ _ he => ?_) (fun _ _ _ _ _ _ _ _ he _ ha => ?_)
+    Value.walkHeadEq_mutBorrow_tuD
+    (Value.AnchorHeadEqTuD.of_not_tuD (fun _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he))
+  · cases Y with
+    | nil => simp [Value.BoxBorrowAlong]
+    | cons e Y =>
+        cases e with
+        | deref => simpa [Value.BoxBorrowAlong] using hY
+        | _ => simp [Value.BoxBorrowAlong] at hY
+  · cases Y with
+    | nil => simp [Value.FoldedSpineAlong]
+    | cons e Y =>
+        cases e with
+        | deref => simpa [Value.FoldedSpineAlong] using hY
+        | _ => simp [Value.FoldedSpineAlong] at hY
+  · simp only [Value.mutBorrow.injEq] at he
+    obtain ⟨rfl, rfl, -, rfl, rfl, rfl⟩ := he
+    exact ⟨α, rfl⟩
+  · simp only [Value.mutBorrow.injEq] at he
+    obtain ⟨-, -, rfl, -⟩ := he
+    obtain ⟨a, ha, -⟩ := ha
+    cases ha
+
+/-- P3-X across a demotion of a reserved loan (P-DEMOTE): `RL(false)` is passed by no
+    box/borrow path and no folded spine. -/
+theorem Env.TrackedUncrossableX.demote_m34w4 {L Φ : Nat → Finset Lifetime}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root out : Value} {R : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {τ_p : BC.Ty} {v_c : Value} {β₀ : Lifetime} {β : Option Lifetime}
+    {τ_f : BC.Ty} {τs_f : List BC.Ty}
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hw : Write root R (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) out) :
+    Env.TrackedUncrossableX D L Φ (Ω.update i out) :=
+  hP3.leafWrite_m34w4 hget hw (fun _ _ h => by simp [Value.BoxBorrowIteAlong] at h)
+    (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
+    (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
+
+/-- **P3-X across a step of the End exit's live cascade**, in any frame: NORM and ActNORM by
+    `Env.TrackedUncrossableX.mbNone_m34w4`, DEMOTE by `demote_m34w4`, LOWER and ActLOWER by the
+    skeleton twin `envWrite_sameSkel_m34w4` (`Value.headSkel_adtHeader_tuD`,
+    `Value.headSkel_arlFuture_tuD`). -/
+theorem Env.exitCascadeStep_tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
+  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := h
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
+      τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
+      rfl⟩ := hL
+    obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+    obtain ⟨hH, -, hA, -⟩ := Value.headSkel_adtHeader_tuD (T := T₁) (k := n₁) (αs := αs₁)
+      (αs' := αs'₁) (θ := θ₁) (τs := τs₁) (vs := vs₁) (ηs := ηs₁) (φ := φ₁)
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine hP3.envWrite_sameSkel_m34w4 (π := ⟨i, Q ++ .field k :: P⟩) (.base hl hr)
+      (.base hl hw rfl)
+      (fun e => by cases e with | var | loan | cycle | deref | field _ | ifThenElse | bot => rfl)
+      (fun Y hY => ?_) (fun Y hY => ?_) (fun _ _ _ _ _ _ _ _ _ he => ?_)
+      (fun _ _ _ _ _ _ he => by cases he) hH hA
+    · cases Y with
+      | nil => simp [Value.BoxBorrowAlong]
+      | cons e Y => simp [Value.BoxBorrowAlong] at hY
+    · cases Y with
+      | nil => simp [Value.FoldedSpineAlong]
+      | cons e Y =>
+          cases e with
+          | field j => simpa [Value.FoldedSpineAlong] using hY
+          | _ => simp [Value.FoldedSpineAlong] at hY
+    · simp only [Value.adt.injEq] at he
+      obtain ⟨rfl, rfl, -, -, rfl, rfl, rfl, rfl, rfl⟩ := he
+      exact ⟨αs₁, θ₁, rfl⟩
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+      f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN
+    obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+    exact hP3.mbNone_m34w4 hget hr hw
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hQ, hrK, hwK, hs,
+      hc, -, hP, hrc, hwP, -, -, -, rfl⟩ := hA
+    obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    exact hP3.mbNone_m34w4 hget hr hw
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
+      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, herase, rfl⟩ := hAL
+    obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+    have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
+      rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
+    obtain ⟨hH, -, hA, -⟩ := Value.headSkel_arlFuture_tuD (a := a) (β := β) (τ_p := τ_p)
+      (τ_c := τ_c) (c := c) hsk
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine hP3.envWrite_sameSkel_m34w4 (π := ⟨i, Q ++ .field k :: P⟩) (.base hl hr)
+      (.base hl hw rfl)
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun Y hY => ?_) (fun Y hY => ?_) (fun _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun _ _ _ _ _ _ he => by cases he) hH hA
+    · cases Y with
+      | nil => simp [Value.BoxBorrowAlong]
+      | cons e Y => simp [Value.BoxBorrowAlong] at hY
+    · cases Y with
+      | nil => simp [Value.FoldedSpineAlong]
+      | cons e Y =>
+          cases e with
+          | loan => simpa [Value.FoldedSpineAlong] using hY
+          | _ => simp [Value.FoldedSpineAlong] at hY
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
+      vis, τ_f, τs_f, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm
+    obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+    exact hP3.demote_m34w4 hget hw
+
+/-- **P3-X along the End exit's live cascade.** -/
+theorem Env.exitCascade_tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    (h : Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁) (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω₁ := by
+  induction h with
+  | refl => exact hP3
+  | tail _ hs ih => exact Env.exitCascadeStep_tuX hs L Φ ih
+
+/-! ### The pins and the terminal steps
+
+The pins' twin `Env.TrackedUncrossableX.pinStable` is in `ExitLive.lean` (round m50). -/
+
+/-- **P3-X across the End exit's terminal WRAP**: the wrapped node becomes a `⊥`
+    (`Env.TrackedUncrossableX.envWrite_bot_m23`). -/
+theorem Env.ExitWrapStep.tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.ExitWrapStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
+  rcases h with hA | hF
+  · obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
+      hwP, -, -, -, -, -, -, -, -, rfl⟩ := hA
+    obtain ⟨-, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hP3.envWrite_bot_m23 (π := ⟨i, _⟩) (.base hl hw rfl)
+  · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
+      hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := hF
+    obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hP3.envWrite_bot_m23 (π := ⟨i, _⟩) (.base hl hw rfl)
+
+/-- **P3-X across WRAP-V**: the inserted `VML(ρ, ρ, n, τ_N, [])` has the single child `n` and is
+    passed by no folded spine (`Env.TrackedUncrossableX.envWrite_insert_noSpine_m23`). -/
+theorem Env.ExitWrapVStep.tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.ExitWrapVStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
+  obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, -, hrK, hwK, hs, hc, -, -, hrc,
+    hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := h
+  obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  exact hP3.envWrite_insert_noSpine_m23 (π := ⟨i, _⟩) (e₀ := .loan) (.base hl hr)
+    (.base hl hw rfl) rfl
+    (fun e d hd => by
+      cases e with
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hd
+          exact ⟨rfl, hd.symm⟩
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd)
+    (fun e _ h => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact (show False from h).elim)
+    (fun e _ h => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact (show False from h).elim)
+    (fun _ _ _ _ _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he)
+
+/-- **P3-X across WRAP-DR** (W-DR): the new dead borrow (`DMB(β, …, some n)` or
+    `DSB(β, …, some n)`) is passed by no box/borrow path and no folded spine
+    (`Env.TrackedUncrossableX.envWrite_leaf_m23`). -/
+theorem Env.ExitWrapDRStep.tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
+  have hleaf : ∀ {i : Nat} {b : BC.Binder} {root out d M : Value} {R : PathElems},
+      Ω.bindings[i]? = some (b, root) → d.DeadWrapOf M → Write root R d out →
+      Env.TrackedUncrossableX D L Φ (Ω.update i out) := by
+    intro i b root out d M R hget hdw hw
+    rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+    · exact hP3.leafWrite_m34w4 hget hw (fun _ _ h => by simp [Value.BoxBorrowIteAlong] at h)
+        (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
+        (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
+    · exact hP3.leafWrite_m34w4 hget hw (fun _ _ h => by simp [Value.BoxBorrowIteAlong] at h)
+        (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
+        (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
+  rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, M, d, hget, -, hrK, hwK, hs, hc, -, -, hrM,
+      hdw, hwP, -, -, -, -, -, -, rfl⟩ |
+    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', M, d, hget, -, hrK, hwK, -,
+      -, hrM, hdw, hwP, -, -, -, -, -, -, rfl⟩
+  · obtain ⟨-, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
+    exact hleaf hget hdw hw
+  · obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrM hwP
+    exact hleaf hget hdw hw
+
+end BorrowCheck.LLBCA
+
+namespace BorrowCheck.LLBCA.Call
+
+/-- **Every End-exit live step carries the caller kill-steps**, for every tracked family of frozen
+    lifetimes (`Ar := True`; `reports/bc3-inv-l72-flip.md` §2.2–§2.4, option (A)): the live step
+    of `Env.exitLiveStep` (the walk, its cascade, then a PIN or the terminal WRAP), run with the
+    `endable` evidence `hend` of the roots in `E` (`S` empty), as `end_pins_exit_carry_of`; the carry by
+    `Env.exitCascade_killCarry`, `Env.exitStep_killCarry` (WRAP) and `Env.exitLivePin` (PIN).
+    The kit conjunct is kept as by `Env.exitLiveStep`. The outer-frame steps are the residue
+    `Env.exitStep_outerKillCarry_TODO`. Round m50 (worker B): moved here from `ExitKillCarry.lean`;
+    P3-X (`Env.TrackedUncrossableX`) is carried, by w4's exit transports above
+    (`Env.exitCascade_tuX`, `Env.TrackedUncrossableX.pinStable`, `Env.ExitWrapStep.tuX`'s
+    `envWrite_bot_m23`, `Env.ExitWrapVStep.tuX`, `Env.ExitWrapDRStep.tuX`). -/
+theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (E : String → Prop) : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True) := by
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf
+  have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
+    Env.ArlDeadRegionProtOn.of_false fun _ h => h
+  obtain ⟨Ω₁, hch, hfr, -, hM⟩ :=
+    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf
+  obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
+    Env.exitCascade_simInvariantPending hch hinv hpre hfr
+  have hD := hinv.core.wellFormedAndLive.declsWf
+  have hrl := Env.exitCascade_rlTrueCount_le hD hch
+  have hkc₁ : ∀ L Φ : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ Γ.frozen ∧ True) →
+      Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁ := fun L Φ hL =>
+    (Env.exitCascade_killCarry hch hinv.toCore hpre L Φ fun k a ha => (hL k a ha).1).1
+  have htu₁ : ∀ L Φ : Nat → Finset Lifetime,
+      Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ :=
+    fun L Φ h => Env.exitCascade_tuX hch L Φ h
+  rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ |
+    ⟨Ω₂, hw, hfr₂⟩ | hlt | ⟨Ω₂, hwv⟩ | ⟨Ω₂, hwd⟩
+  · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
+      Env.exitLivePin hinv₁ hpre₁ hget hrr hpa hnv hpin
+    have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount :=
+      hK₂ _ (Env.rlTrueCount_pinStable Γ Ω₁.rlTrueCount) rfl
+    exact ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
+      hanc₂.trans (hanc ▸ List.Perm.refl _), fun hx => ⟨_, hvar (hvar₂ hx)⟩,
+      Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk.exitCascade hD hch),
+      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ Γ),
+      fun L Φ h => hK₂ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ) (htu₁ L Φ h)⟩
+  · obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hk₂⟩ :=
+      Env.exitWrap_simInvariantPending hw hinv₁ hpre₁ hfr₂
+    obtain ⟨-, -, -, -, -, -, -, -, -, π, x, root, c, τ_b, Α, hget, hrw, hww, -, -, -,
+      -⟩ := hw.facts hinv₁.toCore hpre₁
+    have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount := EnvWrite.rlTrueCount_wrap hrw hww
+    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
+      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hk₂ (hk.exitCascade hD hch), fun L Φ hL => (hkc₁ L Φ hL).trans
+        (Env.exitStep_killCarry hinv₁.toCore hpre₁ (.inr hw) L Φ fun k a ha => (hL k a ha).1),
+      fun L Φ h => (htu₁ L Φ h).envWrite_bot_m23 hww⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
+    exact ⟨ρ', hvar hρ'⟩
+  · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
+      fun hx => ⟨_, hvar hx⟩, Env.WalkLt.of_rl hlt, fun hk => hk.exitCascade hD hch, hkc₁,
+      htu₁⟩
+  · -- WRAP-V: `Env.ExitWrapVStep.facts`
+    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, -⟩ :=
+      hwv.facts hinv₁ hpre₁
+    have hom₂ := hwv.openMbCount_lt
+    have hrl₂ := hwv.rlTrueCount_eq
+    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
+      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ fun k a ha => (hL k a ha).1),
+      fun L Φ h => hwv.tuX L Φ (htu₁ L Φ h)⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
+    exact ⟨ρ', hvar hρ'⟩
+  · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts`
+    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, -⟩ :=
+      hwd.1.facts hinv₁ hpre₁ hwd.2
+    obtain ⟨hom₂, hrl₂⟩ := hwd.1.measure
+    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
+      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun L Φ hL => (hkc₁ L Φ hL).trans (hkc₂ L Φ fun k a ha => (hL k a ha).1),
+      fun L Φ h => hwd.1.tuX L Φ (htu₁ L Φ h)⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
+    exact ⟨ρ', hvar hρ'⟩
+
+end BorrowCheck.LLBCA.Call
+
+end

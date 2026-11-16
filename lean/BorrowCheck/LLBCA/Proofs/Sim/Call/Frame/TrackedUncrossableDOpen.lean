@@ -127,7 +127,7 @@ theorem Value.P3DSoftBackTuD.of_eraseCyclicSets_tuD {v v' : Value}
     Value.nodeHeads_eraseCyclicSets_tuD BC.Ty.tyReflect_id_tuD
     (fun n a hn => Value.softNode_eraseCyclicSets_iff_tuD.mpr hn) v'
   rw [h] at h₁ h₁s
-  exact Value.P3DSoftBackTuD.trans_tuD h₁ h₁s h₂s
+  exact Value.P3DSoftBackTuD.trans_tuD h₁.2 h₁s h₂s
 
 /-! ### Shared-loan insertions and removals (the path-shifting kit, round 38) -/
 

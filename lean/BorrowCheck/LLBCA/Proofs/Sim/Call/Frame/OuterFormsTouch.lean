@@ -1794,7 +1794,8 @@ inductive Env.OuterTouchOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
   | p2kMoving {Γs : LftCtx} {Alpha : Finset Lifetime} {Ω₀ Ω_b : Env}
       (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
       (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b) :
-      Env.OuterTouchOpen D Δ L (Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
+      Env.OuterTouchOpen D Δ L (Env.SlotFormsM10 D Δ ∧
+        Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
         (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
           (Env.OuterGateClass (Env.G2Gate Γs Ω₀))
           (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
@@ -1902,7 +1903,8 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdep : 1 ≤ Ω.frameDepth π.pos) (hh : α₀ ∈ Ω₀.hidden)
     (hpk : α₀ ∈ Env.prot (Γs.kill Alpha) Ω)
     (hd : BC.LftDead (Env.hctx (Γs.kill Alpha) Ω) (some a))
-    (hrest : Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
+    (hrest : Env.SlotFormsM10 D Δ ∧
+      Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
       (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (Env.OuterGateClass (Env.G2Gate Γs Ω₀))
         (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
       (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
@@ -1911,10 +1913,10 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     HasType D Δ (Env.hctx (Γs.kill Alpha) Ω) ∅ v_c τ_p := by
   have htr : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω :=
     (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hpre.toReorgEnd
-  have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x Ω →
-      Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x := fun hx =>
-    (hx.trans hpost).stateFacts hinvf (ReorgEnd.hctx_eq
-      ((ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans (hpre.trans hpost).toReorgEnd)).symm
+  have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x Ω →
+      Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x := fun h₀ hx =>
+    ReorgEnd.Checked.stateFactsM44 hinv₀ hbatch h₀ (hx.trans hpost) hinvf
   have hK : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
     ReorgEnd.hctx_eq (D := D) (Δ := Δ) htr
   have hanot : a ∉ (Γs.kill Alpha).live := fun h =>
@@ -1945,7 +1947,7 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     rwa [Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at h
   have hgate : Env.G2Gate Γs Ω₀ α₀ a :=
     ⟨List.mem_toFinset.mpr hh, hprot, fun h => hah (List.mem_toFinset.mp h), haf⟩
-  have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group hbatch hpre hF Env.slotForms_m10 hrest
+  have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group hbatch hpre hF hrest.1 hrest.2
     π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnv)
     ⟨Env.outsideCurFrame_of_depth hdep, a, rfl, hgate⟩
   rw [← hK, BC.LftCtx.kill_eq_of_dead hd] at h

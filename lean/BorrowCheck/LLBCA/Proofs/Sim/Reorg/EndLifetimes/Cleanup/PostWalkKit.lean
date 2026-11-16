@@ -49,18 +49,26 @@ inductive Value.HiddenShrErase_m45w3 : Value → PathElems → PathElems → Pro
       v.childAt .deref = some c → Value.HiddenShrErase_m45w3 c P₀ P →
       Value.HiddenShrErase_m45w3 v (.deref :: P₀) (.cycle :: P)
 
-/-- Proof-only (round m47, w3; m41 option (b), atk-hrb K4): **a loan place of a landing slot**:
-    a mutable or virtual mutable loan of initial lifetime `α₀`, or a reserved or cyclic reserved
-    loan of borrow lifetime `β₀ = α₀`, which the run's ReservedBorrow-Activate /
-    CyclicReservedBorrow turn into a mutable loan of initial lifetime `β₀` that a later give-back
-    of the run may land on. -/
-def Value.SlotLoanAt_m47w3 (r : Value) (P : PathElems) (α₀ : Lifetime) : Prop :=
-  r.LoanAt P α₀ ∨
-    (∃ (res : Bool) (ℓ : LoanId) (a : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty) (v_c : Value)
-      (vis : Bool) (β : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
-      Read r P (.resLoan res ℓ a α τ_p v_c vis α₀ β τ_f τs)) ∨
-    ∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty)
-      (v_c : Value), Read r P (.cyclicResLoan vis ℓ Α_c α₀ β τ_f τs v_c)
+/-- Proof-only (round m48, w3): **a slot node keyed by `κ`**: a mutable or virtual mutable loan of
+    initial lifetime `κ`; a reserved loan of reservation or borrow lifetime `κ` (ReservedBorrow-
+    Activate turns it into a mutable loan of its borrow lifetime, given back later); a cyclic
+    reserved loan of borrow lifetime `κ` (CyclicReservedBorrow likewise); a reserved borrow of
+    reservation lifetime `κ` (its activation lands the borrowed content at its place). -/
+def Value.SlotHead_m48w3 (n : Value) (κ : Lifetime) : Prop :=
+  n.LoanAt [] κ ∨
+    (∃ (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty)
+      (v_c : Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty), n = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs ∧ (κ = α₀ ∨ κ = β₀)) ∨
+    (∃ (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet) (β : Lifetime) (τ_f : BC.Ty)
+      (τs : List BC.Ty) (v_c : Value), n = .cyclicResLoan vis ℓ Α_c κ β τ_f τs v_c) ∨
+    ∃ (res : Bool) (ℓ : LoanId) (α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty) (β₀ : Lifetime)
+      (β : Option Lifetime) (τ_f_0 τ_f : BC.Ty),
+      n = .resBorrow res ℓ κ α τ_p τs β₀ β τ_f_0 τ_f
+
+/-- Proof-only (round m47–m48, w3; m41 option (b), atk-hrb K4): **a slot node at `P`** of `r`
+    (`Value.SlotHead_m48w3`): the places of a landing slot. -/
+def Value.SlotLoanAt_m47w3 (r : Value) (P : PathElems) (κ : Lifetime) : Prop :=
+  ∃ n, Read r P n ∧ n.SlotHead_m48w3 κ
 
 /-- Proof-only: **an outer landing slot of the phase** (design R27.37 §3): a mutable loan of
     initial lifetime `α₀` at `P₀` of a named binding outside the current frame of the End's entry
@@ -68,11 +76,31 @@ def Value.SlotLoanAt_m47w3 (r : Value) (P : PathElems) (α₀ : Lifetime) : Prop
     `reports/bc3-w3-m44.md` §2): `P` is `P₀` up to the steps into hidden shared loans of `Ω₀`
     (`Value.HiddenShrErase_m45w3`), which the phase's closing drop erases when they are dead (a
     mutable loan may lie inside a shared loan: crate SL). Round m47 (w3): the place may also be a
-    reserved loan's, made a mutable loan during the run (`Value.SlotLoanAt_m47w3`). -/
+    reserved loan's or a reserved borrow's (`Value.SlotLoanAt_m47w3`): their activation lands there,
+    or makes a mutable loan there that a later give-back lands on. -/
 def Env.LandingSlot (Ω₀ Ω : Env) (i : Nat) (P : PathElems) (α₀ : Lifetime) : Prop :=
   Ω₀.curFrame.bindings.length ≤ i ∧ ∃ (x : String) (r₀ r : Value) (P₀ : PathElems),
     Ω₀.bindings[i]? = some (.named x, r₀) ∧ Ω.bindings[i]? = some (.named x, r) ∧
     r₀.SlotLoanAt_m47w3 P₀ α₀ ∧ Value.HiddenShrErase_m45w3 r₀ P₀ P ∧ ¬ r.LoanAt P α₀
+
+/-- Proof-only (round m47, w3): **`p` is at or below an arrival point** of `A` (arrival points
+    are in `Ω₀`'s coordinates). -/
+def Env.BelowArr_m47w3 (Ω₀ : Env) (A : Path → Prop) (p : Path) : Prop :=
+  ∃ (a : Path) (b : BC.Binder) (r₀ : Value) (Q : PathElems), A a ∧ a.pos = p.pos ∧
+    Ω₀.bindings[a.pos]? = some (b, r₀) ∧ Value.HiddenShrErase_m45w3 r₀ a.projs Q ∧
+    Q <+: p.projs
+
+/-- Proof-only (round m47, w3): **the new arrival point of a give-back** landing at `π`: the
+    loan of `Ω₀` at the place corresponding to `π`. -/
+def Env.ArrNew_m47w3 (Ω₀ : Env) (π : Path) (α₀ : Lifetime) (a : Path) : Prop :=
+  a.pos = π.pos ∧ ∃ (b : BC.Binder) (r₀ : Value), Ω₀.bindings[π.pos]? = some (b, r₀) ∧
+    r₀.SlotLoanAt_m47w3 a.projs α₀ ∧ Value.HiddenShrErase_m45w3 r₀ a.projs π.projs
+
+/-- Proof-only (round m48, w3): **the arrival points of an End run in the run context `K`**: the
+    slot nodes of `Ω₀` (`Env.ArrNew_m47w3`) keyed by a lifetime dead in `K`; every landing of the
+    run in an outer frame is at or below one (`Call.Env.RunLandedM33.belowArr_m48w3`). -/
+def Env.ArrK_m48w3 (K : BC.LftCtx) (Ω₀ : Env) (a : Path) : Prop :=
+  ∃ (π : Path) (κ : Lifetime), BC.LftDead K (some κ) ∧ Env.ArrNew_m47w3 Ω₀ π κ a
 
 /-- **A `deref` step turned into a `cycle` step** (the content of a borrow made cyclic). -/
 theorem Value.HiddenShrErase_m45w3.swap_m47w3 {v : Value} {P₀ : PathElems} :
@@ -110,6 +138,71 @@ theorem Value.HiddenShrErase_m45w3.refl : ∀ (v : Value) {P : PathElems} {c : V
       obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
       exact .keep hd (Value.HiddenShrErase_m45w3.refl d hdr)
 
+/-- Proof-only (round m49, w3): **the coordinates of the End run**: `P` is `P₀` with some `deref`
+    steps of borrows made cyclic turned into `cycle` steps (`Value.HiddenShrErase_m45w3` without
+    its `erase` steps, which only the closing drop makes). Unlike `Value.HiddenShrErase_m45w3`,
+    it follows the nodes along `P` (only a cyclic mutable borrow has a `cycle` child, and it has
+    no `deref` child), so the arrival points and the node-level companion use the same places of
+    `Ω₀` (`Call.Value.SwapCoord_m49w3.dropLift_m49w3`). -/
+inductive Value.SwapCoord_m49w3 : Value → PathElems → PathElems → Prop
+  | nil {v : Value} : Value.SwapCoord_m49w3 v [] []
+  | keep {v c : Value} {e : PathElem} {P₀ P : PathElems} :
+      v.childAt e = some c → Value.SwapCoord_m49w3 c P₀ P →
+      Value.SwapCoord_m49w3 v (e :: P₀) (e :: P)
+  | cycleSwap {v c : Value} {P₀ P : PathElems} :
+      v.childAt .deref = some c → Value.SwapCoord_m49w3 c P₀ P →
+      Value.SwapCoord_m49w3 v (.deref :: P₀) (.cycle :: P)
+
+theorem Value.SwapCoord_m49w3.toHSE {v : Value} {P₀ P : PathElems}
+    (h : Value.SwapCoord_m49w3 v P₀ P) : Value.HiddenShrErase_m45w3 v P₀ P := by
+  induction h with
+  | nil => exact .nil
+  | keep hc _ ih => exact .keep hc ih
+  | cycleSwap hc _ ih => exact .cycleSwap hc ih
+
+/-- **A `deref` step turned into a `cycle` step**, in the run's coordinates. -/
+theorem Value.SwapCoord_m49w3.swap_m47w3 {v : Value} {P₀ : PathElems} :
+    ∀ {A X : PathElems}, Value.SwapCoord_m49w3 v P₀ (A ++ .deref :: X) →
+      Value.SwapCoord_m49w3 v P₀ (A ++ .cycle :: X) := by
+  intro A X h
+  generalize hP : A ++ PathElem.deref :: X = P at h
+  induction h generalizing A with
+  | nil => simp at hP
+  | @keep v c e P₀ P hc _ ih =>
+      cases A with
+      | nil =>
+          simp only [List.nil_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          exact .cycleSwap hc (by assumption)
+      | cons e' A =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          exact .keep hc (ih hP)
+  | @cycleSwap v c P₀ P hc _ ih =>
+      cases A with
+      | nil =>
+          simp at hP
+      | cons e' A =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          exact .cycleSwap hc (ih hP)
+
+/-- The run's coordinates at the phase entry. -/
+theorem Value.SwapCoord_m49w3.refl : ∀ (v : Value) {P : PathElems} {c : Value},
+    Read v P c → Value.SwapCoord_m49w3 v P P
+  | v, [], _, _ => .nil
+  | v, e :: P, c, hr => by
+      obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+      exact .keep hd (Value.SwapCoord_m49w3.refl d hdr)
+
+/-- Proof-only (round m49, w3): **`p` is at or below an arrival point** of `A`, in the run's
+    coordinates (`Value.SwapCoord_m49w3`; the drop-robust `Env.BelowArr_m47w3` is its image
+    through the closing drop). -/
+def Env.BelowArrS_m49w3 (Ω₀ : Env) (A : Path → Prop) (p : Path) : Prop :=
+  ∃ (a : Path) (b : BC.Binder) (r₀ : Value) (Q : PathElems), A a ∧ a.pos = p.pos ∧
+    Ω₀.bindings[a.pos]? = some (b, r₀) ∧ Value.SwapCoord_m49w3 r₀ a.projs Q ∧
+    Q <+: p.projs
+
 /-- Proof-only: **the landing trigger** (design R27.37 §3): a live mutable borrow below an outer
     landing slot on a folded spine, outside the content of an activated reserved node (R-ARL), below
     no forgettability source. It subsumes `Env.WrapArrivalTrigger` (argued, R27.37 §2.3). -/
@@ -124,10 +217,13 @@ def Env.LandingTrigger (Ω₀ Ω : Env) : Prop :=
     post-phase walk: at every depth, a live-viewed mutable borrow at a pending position is not
     inside a folded value not hiding its initial lifetime (released), or lies below an outer
     landing slot of the phase entry `Ω₀` (in `Ω`'s positions). At the walk's end it releases the
-    pending kill-steps (`Env.not_ifnh_of_noLandingTrigger_m40w3`). -/
+    pending kill-steps (`Env.not_ifnh_of_noLandingTrigger_m40w3`). Round m49 (w3): only at
+    positions outside the current frame of the depth (the caller kill-steps' positions,
+    `Call.Env.CallerKillStepsQ`). -/
 def Env.PendingLandedInv_m41w3 (Ω₀ Ω : Env) (Pd : Nat → Path → Prop) : Prop :=
   ∀ (k : Nat) (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    Pd k q → EnvRead (Env.outFrames^[k] Ω) q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+    Pd k q → (Env.outFrames^[k] Ω).OutsideCurFrame q →
+    EnvRead (Env.outFrames^[k] Ω) q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
     ¬ (Env.outFrames^[k] Ω).InsideFoldedNotHiding q α₀ ∨
       ∃ (P S : PathElems) (α₁ : Lifetime), q.projs = P ++ S ∧
         Env.LandingSlot Ω₀ Ω (Call.Env.outOffset k Ω + q.pos) P α₁
@@ -1766,49 +1862,6 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
         (fun _ => Γ.frozen) Ω_w) :
       Env.ProgressOpen D (Env.DeadSitesLanded D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live)
         (fun _ => Γ.frozen) Ω_w)
-  /-- **F-a1's release, run half** (round m33, w2, as `pendingReleaseM33`; round m40, w3, as
-      `pendingWalkM40`; round m41, w3: split into this run half and the per-step `walkStepQ_m41w3`).
-      The End run carries the caller kill-steps with the live forms of its give-backs' landed
-      live-viewed subjects inside a folded value not hiding their initial lifetime pending
-      (`Call.Env.KillStepsCarryQ`, positions `Pd ⊆ Call.Env.RunLandedM33`, `reports/bc3-w2-m33.md`;
-      crate `AtkF15GB`); the metadata End keeps the positions, the closing drop moves them
-      through the erased hidden shared loans (`Env.DropPd_m40w3`). Owed: **the landing invariant
-      at the walk's start** (`Env.PendingLandedInv_m41w3`): a live-viewed pending subject is
-      released or lies below an outer landing slot of the phase entry (`Env.LandingSlot`: a
-      mutable or virtual mutable loan of `Ω₀`, gone).
-      Verdict (`reports/bc3-w3-m41.md`–`m47.md`): **TRUE-argued**. A run landing in an outer
-      frame is at an outer loan place of `Ω₀` or below an earlier landing of the run (an
-      arrival), and recursively at a loan place of `Ω₀` (a `LandingSlot`, `Value.SlotLoanAt_m47w3`):
-      the landed place is the loan's, gone after the write (the landed root is the borrow's
-      content, never a loan of the same initial lifetime), and no later step writes a loan of
-      that lifetime back there. (The P2-independent part is mechanized: `RunArrival.lean`,
-      `DirectReorgEnd.runInv_m47w3`, every rule but the reserved-borrow ones.)
-      * Reserved pairs (atk-hres, atk-hrb: a reservation lifetime can be hidden, by an unrelated
-        fold, with either half in the caller's frame, K1–K4; (N1) dropped). A reserved borrow
-        whose reservation lifetime is hidden is still reserved (`res = true`,
-        `Env.resBorrow_res_of_hidden_m47w3`), so its activation writes an activated reserved
-        borrow: its content is never IFNH (`Env.not_insideFoldedNotHiding_of_arl`; K3). A mutable
-        loan created by an activation at a reserved loan of `Ω₀` (K4) is a landing slot by the
-        widened `Value.SlotLoanAt_m47w3` (m41 option (b)); one created at an arrived reserved loan
-        is below an arrival. A reserved pair arrived in an earlier phase sits under a `⊥` (the
-        caller's slot types have no reserved type): never IFNH.
-      * A cyclic pair of `Ω₀` is closed (`Env.ClosedCycles`, `sim_inv`): its loan lies inside its
-        borrow. A cyclic give-back fires only once the cycle is broken, i.e. once a give-back or
-        an activation of the run has moved the loan out: the landing place is an arrived one.
-      * RB-Activate with `res = true` lands in activated content, never IFNH
-        (`Env.not_insideFoldedNotHiding_of_arl`).
-      A slot below a dead hidden shared loan (reachable in principle: a mutable loan may lie in
-      a shared loan, crate SL of `reports/bc3-w3-m44.md`) is at its dropped coordinates by the
-      drop-robust `Env.LandingSlot` (round m45). -/
-  | pendingRunLanded_m41w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-      {Ω₀ Ω_b Ω_f Ω' : Env} {Pd : Nat → Path → Prop}
-      (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
-      (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b)
-      (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
-      (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
-      (hPd : ∀ k q, Pd k q → Call.Env.RunLandedM33 D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f k q) :
-      Env.ProgressOpen D (Env.PendingLandedInv_m41w3 Ω₀ Ω'.dropDeadHidden
-        (fun k => Env.DropPd_m40w3 (Env.outFrames^[k] Ω') (Pd k)))
   /-- **F-a1's release, walk half, per step** (round m41, w3; the pending twin of
       `Env.WalkOpen.walkKillCarry`): a walk step carries the caller kill-steps with pending
       positions `Pd` to some `Pd'`, and keeps the landing invariant. Route: at a landing wrap
@@ -1819,11 +1872,12 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       creates no fold and removes no VML or `⊥`), a subject below a slot stays below it (the walk
       writes no loan back, and nothing strictly above a slot that it does not wrap — a wrap above
       a slot releases every subject below it). Verdict: **TRUE-argued** (the carry as
-      `walkKillCarry`'s, medium; the invariant's preservation per walk kind as above). -/
+      `walkKillCarry`'s, medium; the invariant's preservation per walk kind as above). Round m50:
+      the hypothesis `hP3` is P3-X (`Env.TrackedUncrossableX`). -/
   | walkStepQ_m41w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
       (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
       (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') {L Φ : Nat → Finset Lifetime}
-      (hP3 : Env.TrackedUncrossable D L Φ Ω) (Ξ : BC.LftCtx) {Ω₀ : Env}
+      (hP3 : Env.TrackedUncrossableX D L Φ Ω) (Ξ : BC.LftCtx) {Ω₀ : Env}
       {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
       Env.ProgressOpen D (∃ Pd' : Nat → Path → Prop,
         Call.Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd')
@@ -1833,7 +1887,9 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
     (w2): also F-a1's release of the run's pending landed subjects (`pendingReleaseM33`,
     TRUE-argued; round m40, w3: narrowed to the walk's pending carry and landing,
     `pendingWalkM40`; round m41, w3: split into the run half `pendingRunLanded_m41w3` and the per-step
-    `walkStepQ_m41w3`, both TRUE-argued, m43–m47; (N1) dropped, m47). -/
+    `walkStepQ_m41w3`, both TRUE-argued, m43–m47; (N1) dropped, m47; round m49, w3: the run half
+    is proved, `Call.Env.pendingRunLanded_m49w3` in `MetadataChoice.lean`, and the constructor is
+    gone). -/
 theorem Env.ProgressOpen.residue_TODO {p : Prop} (h : Env.ProgressOpen D p) : p := by
   sorry
 

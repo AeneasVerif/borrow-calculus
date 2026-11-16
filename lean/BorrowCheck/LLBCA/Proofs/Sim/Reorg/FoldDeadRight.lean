@@ -397,6 +397,64 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     .single_move h0 (.cur hout)⟩,
     Env.openMbCount_update_lt hget hlt, hrl⟩
 
+/-! ### P-WRAP-C: the DEAD-RIGHT-F selection before a hide (round m59) -/
+
+/-- The BC image of a path is taken element-wise (round m59). -/
+theorem PathElems.toBCS_append_m59D :
+    ∀ (P R : PathElems), PathElems.toBCS (P ++ R) = PathElems.toBCS P ++ PathElems.toBCS R
+  | [], _ => rfl
+  | e :: P, R => by
+      cases e with
+      | field i => simp only [List.cons_append, PathElems.toBCS, PathElems.toBCS_append_m59D P R]
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp only [List.cons_append, PathElems.toBCS, PathElems.toBCS_append_m59D P R]
+
+/-- **One step of P-WRAP-C** (round m59, `reports/bc3-atk-wrapc.md` §2.1, adopted): when the
+    completion clause `Env.DeadRightDone_m59D` fails, the selected borrow's field typing crosses a
+    Dead-Right-only borrow on a structural path of a current-frame folded field, and
+    DEAD-RIGHT-F rewrites the first such crossing (`Env.FoldDeadRightStep.of_deadRightAlong`):
+    a step of the pass (`fold_pass_deadRightF`) lowering `openMbCount`, keeping `rlTrueCount` and
+    the outer frames. -/
+theorem deadRight_step_m59D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A H : Lifetime → Prop} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hdvp : Env.DeadVisiblePinnedP A Ω) (hnd : ¬ Env.DeadRightDone_m59D D Δ Γ₀ H Ω) :
+    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
+      Ω'.rlTrueCount = Ω.rlTrueCount ∧ Ω'.outFrames = Ω.outFrames := by
+  simp only [Env.DeadRightDone_m59D, not_forall, not_not] at hnd
+  obtain ⟨i, x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w, T_d,
+    hk', hcur, hget, hQ, hrK, hP, hrC, hT, -, hdr⟩ := hnd
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hhw : Env.HiddenWf Γ₀ Ω := hcons ▸ hinv.hiddenWf
+  have hP' : vs[k].StructAlong (P ++ [.deref]) :=
+    Value.StructAlong.append hrC hP (show w.StructAlong [] from trivial)
+  obtain ⟨out, hstep⟩ := Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ hrK hk hP'
+    hT hk' (by rw [PathElems.toBCS_append_m59D]; exact hdr)
+  obtain ⟨h1, h2, h3⟩ := fold_pass_deadRightF hinv hdvp hstep
+  exact ⟨_, h1, h2, h3, Env.outFrames_update_of_lt Ω i out hcur⟩
+
+/-- **The stand-alone P-WRAP-C pass** (round m59), for a hide with no fold pass
+    (Reorg-Forget-MutableBorrow): DEAD-RIGHT-F steps (`deadRight_step_m59D`) until the
+    completion clause `Env.DeadRightDone_m59D` holds, by induction on `openMbCount`. Every step is
+    a step of the pass in the current frame (the outer frames are kept). -/
+theorem deadRight_pass_m59D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    (A H : Lifetime → Prop) :
+    ∀ (n : Nat) (Ω : Env), Ω.openMbCount = n → Env.SimInvariant D Δ Γ₀ [] Ω →
+      Env.DeadVisiblePinnedP A Ω →
+      ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧ Ω₁.outFrames = Ω.outFrames ∧
+        Env.DeadRightDone_m59D D Δ Γ₀ H Ω₁ := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+  intro Ω hn hinv hdvp
+  by_cases hdone : Env.DeadRightDone_m59D D Δ Γ₀ H Ω
+  · exact ⟨Ω, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
+      fun _ _ _ _ => Env.FoldPassCarryZ.refl Ω, fun _ _ h => h, .refl⟩, rfl, hdone⟩
+  · obtain ⟨Ω', hstep, hlt, -, hout⟩ := deadRight_step_m59D hinv hdvp hdone
+    obtain ⟨Ω₁, hstep₁, hout₁, hdone₁⟩ :=
+      ih _ (hn ▸ hlt) Ω' rfl hstep.2.1 hstep.2.2.2.1
+    exact ⟨Ω₁, hstep.trans hstep₁, hout₁.trans hout, hdone₁⟩
+
 /-- **The outer-class rows at the good crossings of an outer DEAD-RIGHT-F step** (round m22): a
     borrow crossed strictly above the written node, above the folded value `K` keeps its content's
     BC view (`K` is a content container), and inside `K`'s field, where the good-header gate holds,
@@ -796,8 +854,15 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           exact ⟨T_d, hT, hlen ▸ hk⟩
         have hgood := Env.passRowsCrossGood_m22 hinv hf hget hk hrK hwK hrN hwP
           (hwff'.weak hD).toBCWF hre hTd
-        have hbad := Env.FoldPassOpen.residue_TODO
-          (.drCrossBad hf hinv hget hi hk hrK hwK hwP)
+        have hbad : Env.PassRowsAt D Δ Γ₀ Ω (Ω.update i out) i (fun q =>
+            ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+              ¬ Env.DrCrossGoodAt_m22 D Δ Γ₀ Ω root Q T n αs τs vs ηs k f' P₁) :=
+          Env.PassRowsAt.union (fun q ⟨P₁, R, hPR, hR, hq, hng⟩ => by
+            by_cases hbh : Env.DrCrossBadHeader_m54C D Δ Γ₀ Ω vs ηs T n αs τs k f' P₁
+            · exact .inl ⟨P₁, R, hPR, hR, hq, hng, hbh⟩
+            · exact .inr ⟨P₁, R, hPR, hR, hq, hng, hbh⟩)
+          (Env.FoldPassOpen.residue_TODO (.drCrossBad hf hinv hget hi hk hrK hwK hwP))
+          (Env.FoldPassOpen.residue_TODO (.drCrossOther hf hinv hget hi hk hrK hwK hwP))
         have hbelow := Env.passRowsBelowDead_m22b (D := D) (Δ := Δ) hinv hf hget hrK
           (EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
             (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hew

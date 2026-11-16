@@ -880,6 +880,10 @@
 #let ppromisecovers(d, w, t, x) = $#box[#raw("promise_covers")$(#d, #w, #t, #x)$]$
 /// Subject borrows have their landing subjects promise-landed: promise_landed(𝒟, Γ, Ω)
 #let ppromiselanded(d, g, o) = $#box[#raw("promise_landed")$(#d, #g, #o)$]$
+/// A mutable borrow wrap-crossable from a folded value above it: wrap_crossable(𝒟, v, S)
+#let pwrapcross(d, v, s) = $#box[#raw("wrap_crossable")$(#d, #v, #s)$]$
+/// P3-X, the exposed tracked borrows of the caller frames are not wrap-crossable: tracked_uncrossable_x(𝒟, L, Φ, Ω)
+#let ptrackedx(d, l, f, o) = $#box[#raw("tracked_uncrossable_x")$(#d, #l, #f, #o)$]$
 /// The held twin of promise_landed: held_promise_landed(𝒟, H, Ω_H)
 #let pheldpromise(d, h, o) = $#box[#raw("held_promise_landed")$(#d, #h, #o)$]$
 /// Hidden and unfrozen outer mutable loans are landed: loans_landed(𝒟, Γ, Ω)

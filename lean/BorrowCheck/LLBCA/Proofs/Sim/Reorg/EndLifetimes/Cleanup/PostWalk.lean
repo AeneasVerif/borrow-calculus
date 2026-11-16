@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeepBot
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableCore
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkUnburied
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkMeasureArl
@@ -822,12 +823,17 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
         type and make a borrow inside the raised fold wrap-crossable from it
         (`Value.WrapCrossableAt` reads the fold's field types); (B) and (V) write no fold
         (`Value.WrapCrossableAt.write_back` for (B), its VML twin for (V)). The design replaces
-        P3 by P3D (`Env.PostWalkStep.p3D`) for this reason. -/
+        P3 by P3D (`Env.PostWalkStep.p3D`) for this reason.
+      Round m50 (worker B): P3 is P3-X here (`Env.TrackedUncrossableX`, hypothesis and
+      conclusion). The carry reads P3 only at the step's crossings, which are unburied
+      (`Env.CrossedUnburied`) and on folded spines, i.e. exposed, so P3-X suffices for it; the
+      P3-X half has the twins `envWrite_bot_m23` (B) and `envWrite_insert_noSpine_m23` (V), and
+      (C) stays UNKNOWN. -/
   | walkKillCarry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
       (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
       (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') {L Φ : Nat → Finset Lifetime}
-      (hP3 : Env.TrackedUncrossable D L Φ Ω) (Ξ : BC.LftCtx) :
-      Env.WalkOpen D (Call.Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' ∧ Env.TrackedUncrossable D L Φ Ω')
+      (hP3 : Env.TrackedUncrossableX D L Φ Ω) (Ξ : BC.LftCtx) :
+      Env.WalkOpen D (Call.Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' ∧ Env.TrackedUncrossableX D L Φ Ω')
   /-- **R-RAISE, landing half of a chain at its written node, reduced to ABS′** (round m3, w3;
       part of the former `walkP3DRest`; round m5, Route B): a chain in an outer frame
       (`Env.PostWalkStepCAt`, raised node `x` at `W`) and a subject of the new value at or below

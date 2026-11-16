@@ -49,6 +49,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterWalkEnvF
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LandingSite
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapes
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesValue
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LandingSiteAbs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HeldLanded
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit

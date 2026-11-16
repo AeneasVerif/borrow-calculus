@@ -330,9 +330,12 @@ theorem Value.LeafLandM14.of_same {n x : Value} (hH : Value.WalkHeadEqTuD n x)
 
 /-- **P-RELAX's leaf-landing condition** (round m15): a header retyping `adt(αs, τs) ↦
     adt(αs', τs')` keeping the type arguments' landing shapes has the header-shape heads;
-    otherwise the residue `Env.FoldPassOpen.relaxLanding` (UNKNOWN). -/
-theorem Value.relaxLeafLand_m14 {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
-    {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} :
+    otherwise the residue `Env.FoldPassOpen.relaxLanding` (UNKNOWN), given the relax data
+    (`hT`, `hd`; round m54C). -/
+theorem Value.relaxLeafLand_m14 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs αs' : List (Option Lifetime)}
+    {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    (hT : D.HasTypeDecl T T_d) (hd : Env.RelaxHeaderData D Δ Γ Α T T_d n αs αs' τs τs' ηs) :
     Value.LeafLandM14 (.adt T n false (some (αs, θ)) τs vs ηs none φ)
       (.adt T n false (some (αs', θ)) τs' vs ηs none φ) := by
   by_cases hτ : τs'.map BC.Ty.landShape = τs.map BC.Ty.landShape
@@ -370,7 +373,7 @@ theorem Value.relaxLeafLand_m14 {T : String} {n : Nat} {αs αs' : List (Option 
       · cases h
       · cases h
       · simp [Value.SoftNode] at h
-  · exact Env.FoldPassOpen.residue_TODO (.relaxLanding hτ)
+  · exact Env.FoldPassOpen.residue_TODO (.relaxLanding hT hd hτ)
 
 /-- **P-DEMOTE's leaf-landing condition** (round m15): `RL(true) ↦ RL(false)` cuts the folded
     spine at the node; the new soft subject (its initial lifetime) was a hard one. -/

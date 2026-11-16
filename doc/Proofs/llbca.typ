@@ -6420,6 +6420,55 @@ the conclusion of $#ploanslanded($cal(D)$, $Gamma$, $Omega_H$)$ in $v$ (vacuous 
 $#pheldpromise($cal(D)$, $H$, $Omega_H$)$: for every $v in H$ and every exposed MB of $v$ whose initial lifetime
 or view is in $#phidden($Omega_H$)$, every landing subject of its content whose lifetime is in
 $#phidden($Omega_H$)$ satisfies the conclusion of $#ppromiselanded($cal(D)$, $Gamma$, $Omega_H$)$ in $v$.
+
+*Caller frames.* Inside a function body, the simulation also carries facts about the frames below the
+current one (those of the callers). For $k >= 0$, let $Omega^((k))$ be $Omega$ with its $k$ innermost frames
+removed; its _outer_ bindings are those outside its current frame. Each depth $k$ has a set $Phi(k)$ of lifetimes
+already present when the frames read at depth $k$ became outer, and the carry is stated for a family $L(k)$ of
+lifetimes; an MB of initial lifetime $alpha_0$ and view $alpha^?$ is _tracked_ at depth $k$ when $alpha_0$ or the
+lifetime of $alpha^?$ is in $L(k) without Phi(k)$. An MB at $S$ of $v$ is _wrap-crossable_,
+$#pwrapcross($cal(D)$, $v$, $S$)$, when $S = Q pconcat [#kw("field") k] pconcat R$ for a folded ADT value at a
+folded spine $Q$ of $v$ whose field $k$ has a path $R pconcat [pderef] pconcat P_2$ entering only boxes, MBs,
+tuples, conditional values and the contents of the loans a folded spine enters, while the declared type of
+field $k$ (instantiated with the value's own header, type arguments and existential lifetimes) reaches a $bot$
+along the BC projection of $R pconcat [pderef] pconcat P_2$ (loans and conditionals erased, either branch of a
+conditional type entered):
+$
+  & #ptrackedx($cal(D)$, $L$, $Phi$, $Omega$) ::= forall k thin (#ebinding($x$, $v$)) thin S.
+    thin (#ebinding($x$, $v$)) "is an outer binding of" Omega^((k)) \
+  & quad and #jread($v$, $S$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $w$)$)
+    and "the MB is tracked at depth" k and "the MB at" S "is exposed"
+    arrow.r.double not #pwrapcross($cal(D)$, $v$, $S$)
+$
+A step from $(Xi, Omega)$ to $(Xi', Omega')$ _carries_ the family $L$ when, if
+$Gamma_0.#kw("frozen") subset.eq Phi(k)$ for every $k$ (with $Gamma_0$ the base context) and $#ptrackedx($cal(D)$, $L$, $Phi$, $Omega$)$, the caller
+kill-step carry holds (the kill-steps, view kill-steps, reveals and outer forms of the outer bindings, at the
+caller contexts, for the borrows tracked by $L$ and $Phi$) and $#ptrackedx($cal(D)$, $L$, $Phi$, $Omega'$)$
+holds. A function body's outcome carries the caller's live lifetimes; at the top level every $Phi(k)$ is the
+frozen set, so nothing is tracked. At a call, $Phi(0)$ is the set of the caller's live lifetimes that are frozen,
+or carried by a hard head or as the view of an MB of the caller's environment. The uncrossability is asked of
+exposed MBs only: an End may give back, below the $bot$ of a caller's folded value, a folded value holding an MB
+whose view is tracked and which is crossable relative to that value's own field type. The slot of a given-back
+value is landed (as in $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$, by a disjunct other than the hiding one), so
+such an arrival is not exposed; and the only readers of the fact are the walk's wraps, whose crossed MBs are
+exposed.
+
+*Hides.* A BC Reorg-Fold or Reorg-Forget-MutableBorrow that hides the lifetimes $#ov($gamma$)$ is
+simulated by reorganizations of the current frame that keep the BC view, followed by the #llbca rule.
+They pin the visible dead MBs whose initial lifetime is in $#ov($gamma$)$ or reached from it along the fold
+anchors (Reorg-PinDeadMutableBorrow), then, for Reorg-Fold, run a pass over the MBs at positions BC does
+not see that are pinnable for such an initial lifetime and lie outside the value to fold: a dead one is
+pinned, a live one is first made dead (its view lowered) and pinned, or, in a $bot$ region, wrapped
+below a $bot$. Before
+both hides, the derivation also rewrites by Reorg-Subtype, with Subtype-MutableBorrow-Dead-Right inside
+Subtype-Adt, every live MB of a field of a folded value of the current frame (on a folded spine, with no
+fold anchor, at a path through tuples, boxes, MBs and constructed ADT values) that BC types against the
+declared field type only by Subtype-MutableBorrow-Dead-Right, at it or at an MB above it, and whose
+initial lifetime or view is in $#ov($gamma$)$ or whose content holds a landing subject of a lifetime of
+$#ov($gamma$)$. The rewritten MB becomes a dead MB that keeps it, so its content leaves every folded spine;
+otherwise a live loan of $#ov($gamma$)$ typed there by Dead-Right would stay on a folded spine, unlanded,
+once $#ov($gamma$)$ is hidden. These steps keep $#kw("sim_inv")$ and the BC view.
+
 We write
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)

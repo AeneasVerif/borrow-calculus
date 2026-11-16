@@ -731,10 +731,14 @@ abbrev Env.PdStepM33 (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (Ω Ω' : 
   fun k q => Pd k q ∨ Env.LandedAtM33 D Δ K Ω Ω' k q
 
 /-- Proof-only (m33): **the landed pending positions of a run** from `s` to `t` in the context
-    `K`: those of one of its steps (`Env.LandedAtM33`). -/
+    `K`: those of one of its steps (`Env.LandedAtM33`). Round m48 (w3): the run up to the landing
+    step is well-formed at each source (the checked run's, `ReorgEnd.Checked`), so that the
+    identifiers are unique there (the run-level arrival invariant, `Cleanup/RunArrival.lean`). -/
 def Env.RunLandedM33 (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (s t : Env) (k : Nat)
     (q : Path) : Prop :=
-  ∃ u u' : Env, ReorgEnd D Δ K s u ∧ DirectReorgEnd D Δ K u u' ∧ ReorgEnd D Δ K u' t ∧
+  ∃ u u' : Env,
+    Relation.ReflTransGen (fun a b => Env.WellFormed D Δ K a true ∧ DirectReorgEnd D Δ K a b) s u ∧
+    Env.WellFormed D Δ K u true ∧ DirectReorgEnd D Δ K u u' ∧ ReorgEnd D Δ K u' t ∧
     Env.LandedAtM33 D Δ K u u' k q
 
 /-- Proof-only (m33): **`Env.KillCarry` with pending live forms** (its `steps` component is the
