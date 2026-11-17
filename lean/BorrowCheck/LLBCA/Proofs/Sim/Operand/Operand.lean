@@ -1027,7 +1027,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     Env.SimKitKS.pushPlain_kst hinv rfl
   /- The stored landing clauses (round m98I): the push keeps the frames below the current one. -/
   obtain ⟨hloT, hploT⟩ := hinv.outerPushPlain_m98I (u := .lit none ⟨false, lv⟩) rfl
-  have hfvaT := Env.FksViewAll.pushNoMB_m23 (u := .lit none ⟨false, lv⟩) hinv rfl
+  have hfvaT := Env.FksViewHidUnprot_m112D.pushNoMB_m114D (u := .lit none ⟨false, lv⟩) hinv rfl
     (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h))
@@ -1096,7 +1096,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     Env.SimKitKS.pushPlain_kst hinv rfl
   /- The stored landing clauses (round m98I): the push keeps the frames below the current one. -/
   obtain ⟨hloT, hploT⟩ := hinv.outerPushPlain_m98I (u := .lit none ⟨true, lv⟩) rfl
-  have hfvaT := Env.FksViewAll.pushNoMB_m23 (u := .lit none ⟨true, lv⟩) hinv rfl
+  have hfvaT := Env.FksViewHidUnprot_m112D.pushNoMB_m114D (u := .lit none ⟨true, lv⟩) hinv rfl
     (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h))
@@ -4627,7 +4627,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     ?_, rfl, htoTarget⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (hfrT (hvfS.read hread))) (hkh := hkT)
     (hks := Env.SimKitKS.pushPlain_kst hinv₀ hcopy.hidden_nil)
-    (hfva := Env.FksViewAll.pushNoMB_m23 hinv₀ hcopy.hidden_nil
+    (hfva := Env.FksViewHidUnprot_m112D.pushNoMB_m114D hinv₀ hcopy.hidden_nil
       fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl)
     (hlo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).1)
     (hplo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).2)
@@ -4691,17 +4691,19 @@ theorem opCopy_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Build composite witnesses from a complete primitive-choice certificate.
 The singleton-literal branch requires its own `literalValue` choice: the
-opaque `lit` choice alone does not preserve an arbitrary output property. -/
-theorem operand_sim_held_realization_of_namespace
+opaque `lit` choice alone does not preserve an arbitrary output property.
+Round m106I: stated for a held-indexed property `Q held Ω` (`OperandRealizationWithNamespaceH`);
+`operand_sim_held_realization_of_namespace` is the instance at `Q held Ω := P (consAnonList held Ω)`. -/
+theorem operand_sim_held_realization_of_namespaceH_m106I
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env} {ν : SymbolicId → SymbolicId}
-    {P : Env → Prop} (hchoices : OperandRealizationWithNamespace D Δ Γ ν P)
+    {Q : List Value → Env → Prop} (hchoices : OperandRealizationWithNamespaceH D Δ Γ ν Q)
     {op : BC.Operand} {τ : BC.Ty} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
       Env.SimInvariant D Δ Γ held Ω →
       Ω.toBCWithSymbolicIds ν = Ω_r →
-      P (Env.consAnonList held Ω) →
-      OpSimHeldWithNamespace D Δ Γ ν P held Ω op τ Ω_r' := by
+      Q held Ω →
+      OpSimHeldWithNamespaceH D Δ Γ ν Q held Ω op τ Ω_r' := by
   induction hbc with
   | literalValue hop hτ =>
       intro held Ω hinv hΩ hP
@@ -4742,7 +4744,7 @@ theorem operand_sim_held_realization_of_namespace
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
             cur.toBCWithSymbolicIds ν = Ωs[i] ∧
             (∀ j (hj : j < i), vals[j].toBCWithSymbolicIds ν = τs[j]) ∧
-            P (Env.consAnonList (vals.reverse ++ held) cur) := by
+            Q (vals.reverse ++ held) cur := by
         intro i hi
         induction i with
         | zero =>
@@ -4998,7 +5000,7 @@ theorem operand_sim_held_realization_of_namespace
               omega
             · intro i hi hi'
               simpa only [List.getElem_map, Value.toBCWithSymbolicIds] using htos i (by omega))
-      · exact hchoices.tuple (by simpa [consAnonList_append] using hPFinal)
+      · exact hchoices.tuple hPFinal
   | cons hop hτ hd hn hlenτ hτargsWfIdx hm hops htypes henvs
       hfirst hlast hsteps hσ hcompatσ ih =>
       intro held Ω hinv hΩ hP
@@ -5035,7 +5037,7 @@ theorem operand_sim_held_realization_of_namespace
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
             cur.toBCWithSymbolicIds ν = Ωs[i] ∧
             (∀ j (hj : j < i), vals[j].toBCWithSymbolicIds ν = υs[j]) ∧
-            P (Env.consAnonList (vals.reverse ++ held) cur) := by
+            Q (vals.reverse ++ held) cur := by
         intro i hi
         induction i with
         | zero =>
@@ -5335,7 +5337,36 @@ theorem operand_sim_held_realization_of_namespace
               omega
             · intro k hk hk'
               simpa only [List.getElem_map, Value.toBCWithSymbolicIds] using htos k (by omega))
-      · exact hchoices.cons (by simpa [consAnonList_append] using hPFinal)
+      · exact hchoices.cons hPFinal
+
+/-- A stack property is a held-indexed one (round m106I). -/
+theorem OperandRealizationWithNamespace.toH_m106I {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {ν : SymbolicId → SymbolicId} {P : Env → Prop}
+    (h : OperandRealizationWithNamespace D Δ Γ ν P) :
+    OperandRealizationWithNamespaceH D Δ Γ ν (fun held Ω => P (Env.consAnonList held Ω)) where
+  move := h.move
+  copy := h.copy
+  lit := h.lit
+  literalValue := h.literalValue
+  tuple := fun {held Ω vals} hP => by
+    rw [consAnonList_append] at hP
+    exact h.tuple (Ω := Env.consAnonList held Ω) hP
+  cons := fun {held Ω vals T n τargs} hP => by
+    rw [consAnonList_append] at hP
+    exact h.cons (Ω := Env.consAnonList held Ω) hP
+
+/-- Build composite witnesses from a complete primitive-choice certificate (stack property). -/
+theorem operand_sim_held_realization_of_namespace
+    {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env} {ν : SymbolicId → SymbolicId}
+    {P : Env → Prop} (hchoices : OperandRealizationWithNamespace D Δ Γ ν P)
+    {op : BC.Operand} {τ : BC.Ty} {Ω_r' : BC.Env}
+    (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
+    ∀ {held : List Value} {Ω : Env},
+      Env.SimInvariant D Δ Γ held Ω →
+      Ω.toBCWithSymbolicIds ν = Ω_r →
+      P (Env.consAnonList held Ω) →
+      OpSimHeldWithNamespace D Δ Γ ν P held Ω op τ Ω_r' :=
+  fun hinv hΩ hP => operand_sim_held_realization_of_namespaceH_m106I hchoices.toH_m106I hbc hinv hΩ hP
 
 theorem OperandRealization.withNamespace_id {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {P : Env → Prop} (h : OperandRealization D Δ Γ P) :

@@ -155,7 +155,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     exact key hk hget hrK hwK hrc hwP (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, rfl, rfl⟩))) hΩ
       fun _ _ _ _ _ _ _ _ h => by cases h
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm
+      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF
     exact key hk hget hrK hwK hrc hwP
       (.inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩))) hΩ
       fun _ _ _ _ _ _ _ _ h => by cases h

@@ -18,8 +18,8 @@ stores only the landing clauses of the frames below the current one (`loansLande
   stored outer clause, by `Env.loansLandedHS_of_outer_m65D` / `Env.promiseLandedInvHS_of_outer_m67D`);
 * the conversions with `Env.SimInvariantEC_m68D` (the statement of REAL), **without the bridge**:
   `Env.SimInvariant.toEC_m90I` (no held value) and `Env.SimInvariantEC_m68D.toSimInv_m90I`
-  (`Env.SimInvariant.toEC_m68D` of `HidingShapesReal.lean` still reads the old clauses through the
-  temporary bridge `Env.SimKitOpen.landedBridge_m90I`; use `toEC_m90I` instead);
+  (`Env.SimInvariant.toEC_m68D` of `HidingShapesReal.lean` is bridge-free since round m102D; the
+  temporary bridge `Env.SimKitOpen.landedBridge_m90I` is deleted, round m106I);
 * REAL at a realized state: `Env.SimInvariantEC_m68D.oldLanding_m90I` (the old full clauses at a
   realized state with no held value, which is what a call entry reads). -/
 
@@ -54,7 +54,7 @@ theorem Env.SimInvariant.toEC_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, h.promiseLandedEC_m90I, h.loansLandedEC_m90I,
     h.outerProtKillForms, h.fksViewKillProt, Env.HeldLoansLandedHS_m65D.nil D Γ Ω,
-    Env.HeldPromiseLandedHS_m65D.nil_m90I D Γ Ω, h.fksViewAll⟩
+    Env.HeldPromiseLandedHS_m65D.nil_m90I D Γ Ω, h.fksViewHidUnprot⟩
 
 /-- **`Env.SimInvariantEC_m68D` gives `sim_inv`** (any held list; the stored outer clauses are the
     second conjuncts of the EC clauses). -/
@@ -64,7 +64,7 @@ theorem Env.SimInvariantEC_m68D.toSimInv_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, h.promiseLandedHS.2, h.loansLandedHS.2,
-    h.outerProtKillForms, h.fksViewKillProt, ⟨⟩, ⟨⟩, h.fksViewAll⟩
+    h.outerProtKillForms, h.fksViewKillProt, ⟨⟩, ⟨⟩, h.fksViewHidUnprot⟩
 
 /-- **At a realized state with no held value, the old landing clauses hold** (what a call entry
     reads; `Env.LoansLandedHS_m65D.toOld`, `Env.PromiseLandedInvHS_m65D.toOld`). -/

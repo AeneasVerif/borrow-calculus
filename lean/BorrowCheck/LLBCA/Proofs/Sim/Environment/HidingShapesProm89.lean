@@ -306,7 +306,7 @@ theorem Env.DropRow_m70D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env �
     (hcur : i < Ω.curFrame.bindings.length) (h : Env.DropRow_m70D D Δ Γ Env.rlTrueCount Ω i) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
   rcases h with ⟨N, hN⟩ | ⟨x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, T_d, hk', hget, hQ,
-      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, hxr, hanc, hkept, N', hN'⟩ |
+      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, hxr, hanc, hkept, hmb, N', hN'⟩ |
       ⟨Ω', hst, hl⟩ | ⟨Ω', hst, hl⟩
   · obtain ⟨Ω', hst, -, -, -, hl, -⟩ := hN.step hs hcur
     exact ⟨Ω', .single (.dr hst), hlt.openMb hl⟩
@@ -322,7 +322,7 @@ theorem Env.DropRow_m70D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env �
       rw [Env.curFrame_bindings_length_update]
       exact hcur
     obtain ⟨Ω₂, hst, -, -, -, hl, -⟩ := hN'.step hs₁ hcur₁
-    exact ⟨Ω₂, .tail (.single (.rewriteK hfr hxr hanc hkept)) (.dr hst),
+    exact ⟨Ω₂, .tail (.single (.rewriteK hfr hxr hanc hkept hmb)) (.dr hst),
       hlt.openMb (by omega)⟩
   · exact ⟨Ω', .single (.dres hst), hlt.ofLt70 hl⟩
   · exact ⟨Ω', .single (.arl hst), hlt.ofLt70 hl⟩
@@ -352,8 +352,8 @@ theorem Env.RowAt_m73D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → 
 theorem Env.RowAtR_m82A.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
     (hlt : Env.RowLt_m89A D Δ Γ lt) {Ω : Env} (h : Env.RowAtR_m82A D Δ Γ Ω) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
-  rcases h with ⟨Ω', N, u, hfr, hxr, hanc, hkept, hl⟩ | ⟨Ω', j, π, hat, hop⟩ | ⟨Ω', hst⟩
-  · exact ⟨Ω', .single (.rewriteK hfr hxr hanc hkept), hlt.openMb hl⟩
+  rcases h with ⟨Ω', N, u, hfr, hxr, hanc, hkept, hmb, hl⟩ | ⟨Ω', j, π, hat, hop⟩ | ⟨Ω', hst⟩
+  · exact ⟨Ω', .single (.rewriteK hfr hxr hanc hkept hmb), hlt.openMb hl⟩
   · exact ⟨Ω', .single (.wrapEC ⟨j, π, hat⟩), hlt.wrapEC hat hop⟩
   · exact ⟨Ω', .single (.dres hst), hlt.ofLt70 hst.realLt_m70D⟩
 
@@ -388,7 +388,7 @@ theorem Env.botRowL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → 
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr)), hl⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D), hl⟩
 
 end BorrowCheck.LLBCA
 

@@ -423,8 +423,8 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hp3 : Env.SimKitP3 D Γ [] Ω := Env.CoreSimInvariant.p3FieldsTODO hinv.core)
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO hinv.core)
     (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO hinv.core)
-    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.fksViewAllTODO hinv.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.fksViewHidUnprotTODO hinv.core) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hL72 := hp2.hiddenPinned2_exit hinv.varFrozen hinv.hiddenWf hdead hlive
   refine ⟨hinv.core, hinv.closedCycles, hinv.borrowDepAcyclic, hinv.hiddenWf,

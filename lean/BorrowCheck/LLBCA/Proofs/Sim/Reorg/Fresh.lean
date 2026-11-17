@@ -3345,8 +3345,9 @@ where
       show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some a)) ∅ w τ_p
       rw [hcomm, BC.LftCtx.addLive_kill hfreshH ha']
       exact tr hb ht
-  /- FKS-VA (round m22b, w1): the kill-step at the view moves along the fresh live lifetime. -/
-  hfva : Env.FksViewAll D Δ (Γ.addLive α) Ω := by
+  /- `fks_view_hid` (round m114D; FKS-VA before, round m22b, w1): the kill-step at the view moves
+     along the fresh live lifetime; `prot` only grows (`Γ.live ⊆ (Γ.addLive α).live`). -/
+  hfva : Env.FksViewHidUnprot_m112D D Δ (Γ.addLive α) Ω := by
     have hw := h.core.wellFormedAndLive
     have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
     have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
@@ -3354,8 +3355,9 @@ where
     have hnot : ∀ {τ : BC.Ty}, BC.Ty.ValidLifetimes (Env.hctx Γ Ω) τ →
         α ∉ τ.lifetimes :=
       fun hτ => BC.Ty.ValidLifetimes.not_mem_lifetimes hfreshH hτ
-    intro π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh ha hex
-    have ht := h.fksViewAll π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh ha hex
+    intro π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh hnp ha hex
+    have ht := h.fksViewHidUnprot π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh
+      (fun hp => hnp (Env.reach_mono (Finset.subset_insert α Γ.live) hp)) ha hex
     have ha' : (some a : Option Lifetime) ≠ some α :=
       BC.LftValid.ne_fresh hfreshH (hw.allLive_read_hctx hb).2.1
     show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some a)) ∅ w τ_p

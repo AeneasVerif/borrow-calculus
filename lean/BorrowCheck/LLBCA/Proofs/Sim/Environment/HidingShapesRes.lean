@@ -1325,14 +1325,14 @@ def Env.NeutralStep_m78A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y) ∧
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
-    N.ResKept u ∧ Ω'.openMbCount = Ω.openMbCount ∧ Ω'.rlTrueCount = Ω.rlTrueCount ∧
-    Env.openNodes_m72D Ω' = Env.openNodes_m72D Ω
+    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ Ω'.openMbCount = Ω.openMbCount ∧
+    Ω'.rlTrueCount = Ω.rlTrueCount ∧ Env.openNodes_m72D Ω' = Env.openNodes_m72D Ω
 
 /-- A measure-neutral step is a restricted REAL step. -/
 theorem Env.NeutralStep_m78A.toClass {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.NeutralStep_m78A D Δ Γ Ω Ω') : Env.RealStepClass_m75D D Δ Γ Ω Ω' := by
-  obtain ⟨N, u, hfr, hxr, hanc, hkept, -⟩ := h
-  exact .rewriteK hfr hxr hanc hkept
+  obtain ⟨N, u, hfr, hxr, hanc, hkept, hmb, -⟩ := h
+  exact .rewriteK hfr hxr hanc hkept hmb
 
 /-- Proof-only (round m78A): **a row after measure-neutral rewrites** (the goal of case (i)). -/
 def Env.RowAtC_m78A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=

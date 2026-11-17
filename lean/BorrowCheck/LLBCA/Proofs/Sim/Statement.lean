@@ -230,7 +230,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
   intro ν hinj hinv Out hbc
   have noPrefix : (∃ out, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out) →
       ∃ (Ω₀ : Env) (out : Outcome), Reorg D Δ Γ Ω Γ Ω₀ ∧
-        ((∀ p bs, s ≠ .match p bs) → Ω₀ = Ω) ∧
+        (StmtNoPrefixAt_m106I D Γ Ω s → Ω₀ = Ω) ∧
         EvalStmt D Δ Γ Ω₀ n s out ∧ Outcome.Sim D Δ Out out :=
     fun ⟨out, he, hs⟩ => ⟨Ω, out, .refl, fun _ => rfl, he, hs⟩
   cases s with
@@ -239,14 +239,34 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       exact assign_sim rfl (RvalueFnArgsSymbolFree.of_symbolicIds (by simpa only [statementSymbolicIds] using hsymbols))
         hD ν hinj hinv Out hbc
   | call p f αs τs ops =>
-      apply noPrefix
       have hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅ := by
         simp only [statementSymbolicIds, Finset.union_eq_empty] at hsymbols
         exact ((BC.Tys.foldl_symbolicIds_eq_empty τs ∅).mp hsymbols.1).2
-      exact Call.call_simulation rfl hτsym hD hbchk ν hinj hinv Out hbc
+      /- The realization pass before a call (round m106I): unless the caller's old landing
+         clauses already hold, a leading reorganization to a state with them and the same BC
+         view. -/
+      by_cases hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω
+      · apply noPrefix
+        exact Call.call_simulation rfl hτsym hD hbchk hold ν hinj hinv Out hbc
+      · obtain ⟨Ω', hr, hinv', hL, hP, hto, -⟩ := hinv.callRealize_m106I
+        have himg : Ω'.toBCWithSymbolicIds ν = Ω.toBCWithSymbolicIds ν := by
+          simp only [Env.toBCWithSymbolicIds, hto]
+        rw [← himg] at hbc
+        obtain ⟨out, he, hs⟩ :=
+          Call.call_simulation rfl hτsym hD hbchk ⟨hL, hP⟩ ν hinj hinv' Out hbc
+        exact ⟨Ω', out, hr, fun h => absurd (h.2 (.inl ⟨_, _, _, _, _, rfl⟩)) hold, he, hs⟩
   | callPtr p op ops =>
-      apply noPrefix
-      exact Call.callPtr_simulation rfl hD hbchk ν hinj hinv Out hbc
+      /- The realization pass before a call (round m106I), as for `call`. -/
+      by_cases hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω
+      · apply noPrefix
+        exact Call.callPtr_simulation rfl hD hbchk hold ν hinj hinv Out hbc
+      · obtain ⟨Ω', hr, hinv', hL, hP, hto, -⟩ := hinv.callRealize_m106I
+        have himg : Ω'.toBCWithSymbolicIds ν = Ω.toBCWithSymbolicIds ν := by
+          simp only [Env.toBCWithSymbolicIds, hto]
+        rw [← himg] at hbc
+        obtain ⟨out, he, hs⟩ :=
+          Call.callPtr_simulation rfl hD hbchk ⟨hL, hP⟩ ν hinj hinv' Out hbc
+        exact ⟨Ω', out, hr, fun h => absurd (h.2 (.inr ⟨_, _, _, _, rfl⟩)) hold, he, hs⟩
   | abort =>
       apply noPrefix
       cases hbc with
@@ -526,7 +546,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   [] none false) Ω₁ := by
               rw [Env.rename_renameMap_self, Values.rename_renameMap_self]
               exact hw₁
-            refine ⟨Ω₀, out, hr₀, fun h => (h p branches rfl).elim, ?_,
+            refine ⟨Ω₀, out, hr₀, fun h => (h.1 p branches rfl).elim, ?_,
               hresult.mono (hout c' hcbm)⟩
             exact .match rfl (Place.immut_of_mut hpl₀) hget₀
               (fun _ => ⟨hm₀.noShared hl₀, .emptyDead rfl⟩) (fresh_self hfc.2.1 hγΓ) rfl rfl
@@ -632,7 +652,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                   obtain ⟨Ω₀, next, -, hΩ₀, hnext, hnextResult⟩ :=
                                     statement_sim (n := m + 1) hD hbchk hsymbols
                                       μ hμ hi' _ hloop
-                                  obtain rfl := hΩ₀ (fun _ _ h => by cases h)
+                                  obtain rfl := hΩ₀ ⟨fun _ _ h => (by cases h), fun h => h.elim
+                                    (fun ⟨_, _, _, _, _, he⟩ => (nomatch he))
+                                    fun ⟨_, _, _, _, he⟩ => (nomatch he)⟩
                                   exact ⟨next, .loopContinue rfl rfl hle hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody hnext, hnextResult⟩
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he

@@ -375,11 +375,10 @@ theorem Env.FoldFieldRewrite.fksViewAll_of_back_m77B {Δ : TyVarCtx} {Γ : BC.Lf
     borrow retains the borrow as its only child (at `.bot`). -/
 theorem Env.FoldDeadRightStep.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.FoldDeadRightStep D Δ Γ Ω Ω')
+    (hfva : Env.FksViewAll D Δ Γ Ω)
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  have hfva : Env.FksViewAll D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hI.fksViewAll
   obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, h⟩ := h
   refine h.fksViewAll_of_back_m77B hfva hhid hanc (fun root out π hW hr hnv => ?_) hres
   refine Value.FksBack_m77B.wrap_m77B hW hr (e₀ := .bot) (fun e c => ?_)
@@ -391,11 +390,10 @@ theorem Env.FoldDeadRightStep.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {
 /-- **`fks_view_all` across ARL-WRAP** (class `arl`), modulo `Env.FksVAChanged_m77B`. -/
 theorem Env.FoldArlWrapStep.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.FoldArlWrapStep D Δ Γ Ω Ω')
+    (hfva : Env.FksViewAll D Δ Γ Ω)
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  have hfva : Env.FksViewAll D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hI.fksViewAll
   obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
   refine h.fksViewAll_of_back_m77B hfva hhid hanc (fun root out π hW hr hnv => ?_) hres
   refine Value.FksBack_m77B.wrap_m77B hW hr (e₀ := .loan) (fun e c => ?_)
@@ -408,11 +406,10 @@ theorem Env.FoldArlWrapStep.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     de-reserved loan has the reservation's content as its only child. -/
 theorem Env.FoldResFlipStep.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.FoldResFlipStep D Δ Γ Ω Ω')
+    (hfva : Env.FksViewAll D Δ Γ Ω)
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  have hfva : Env.FksViewAll D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hI.fksViewAll
   obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, h⟩ := h
   refine h.fksViewAll_of_back_m77B hfva hhid hanc (fun root out π hW hr hnv => ?_) hres
   refine Value.FksBack_m77B.same_m77B hW hr (fun e => ?_)
@@ -437,11 +434,10 @@ theorem Env.FoldFieldRewrite.fksViewAll_same_m77B {Δ : TyVarCtx} {Γ : BC.LftCt
     (hnt : ∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hfold : ∀ T n h τs vs ηs ζ φ, N = .adt T n false h τs vs ηs ζ φ →
       ηs = [] ∨ ∃ T' n' h' τs' vs' ζ' φ', u = .adt T' n' false h' τs' vs' ηs ζ' φ')
+    (hfva : Env.FksViewAll D Δ Γ Ω)
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc
-  have hfva : Env.FksViewAll D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hI.fksViewAll
   exact h.fksViewAll_of_back_m77B hfva hhid hanc'
     (fun _ _ _ hW hr hnv => Value.FksBack_m77B.same_m77B hW hr hch hnt hfold hnv) hres
 
@@ -449,12 +445,11 @@ theorem Env.FoldFieldRewrite.fksViewAll_same_m77B {Δ : TyVarCtx} {Γ : BC.LftCt
     `Env.FksVAChanged_m77B`: the virtual loan has the wrapped node as its only child. -/
 theorem Env.FoldWrapVStepEC_m72D.fksViewAll_m77B {Mb : Value → Prop} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω)
-    (h : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω') (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') :
+    (h : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω') (hfva : Env.FksViewAll D Δ Γ Ω)
+    (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') :
     Env.FksViewAll D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg_m72D hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  have hfva : Env.FksViewAll D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hI.fksViewAll
   obtain ⟨i, π, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, -, -,
     hget, -, hrK, hwK, -, -, hrN, hwP, -, -, -, -, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
@@ -473,9 +468,10 @@ theorem Env.FoldWrapVStepEC_m72D.fksViewAll_m77B {Mb : Value → Prop} {Δ : TyV
 /-- **`fks_view_all` across WRAP-V-F** (class `wrapV`), modulo `Env.FksVAChanged_m77B`. -/
 theorem Env.FoldWrapVStepM.fksViewAll_m77B {Mb : Value → Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω)
-    (h : Env.FoldWrapVStepM Mb D Δ Γ Ω Ω') (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') :
+    (h : Env.FoldWrapVStepM Mb D Δ Γ Ω Ω') (hfva : Env.FksViewAll D Δ Γ Ω)
+    (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') :
     Env.FksViewAll D Δ Γ Ω' :=
-  h.toEC_m72D.fksViewAll_m77B hI hres
+  h.toEC_m72D.fksViewAll_m77B hI hfva hres
 
 end BorrowCheck.LLBCA
 

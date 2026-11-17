@@ -41,7 +41,7 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E →
     ∃ E₀ out, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₀ ∧
-      ((∀ p bs, s ≠ .match p bs) → E₀ = E) ∧
+      (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E₀ n (s.subst σ) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds
         (liftContext Γ Ξ σ.applyLft) E Out out
@@ -108,7 +108,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E →
     ∃ E₀ out, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₀ ∧
-      ((∀ p bs, s ≠ .match p bs) → E₀ = E) ∧
+      (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E₀ n (s.subst σ) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds
         (liftContext Γ Ξ σ.applyLft) E Out out
@@ -179,6 +179,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
+    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
@@ -204,6 +205,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
+    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
@@ -230,6 +232,7 @@ def CallFrozenInductionStepProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.Lft
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
+    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
@@ -260,13 +263,13 @@ theorem OutcomeCallerFrame.mono_pb {F : Finset Lifetime} {Pv : Value → Prop}
     the plain Eval-Call simulation, `call_simulation`). -/
 theorem CallFrozenInductionStepProt.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallFrozenInductionStepProt D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hv hbc hΦ hP3
-  obtain ⟨out, he, hs, hn, hfr, hcf⟩ := h ih hinj hτsym ht hf hc hi hv hbc hΦ hP3
+  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hold hv hbc hΦ hP3
+  obtain ⟨out, he, hs, hn, hfr, hcf⟩ := h ih hinj hτsym ht hf hc hi hold hv hbc hΦ hP3
   exact ⟨out, he, hs, hn, hfr, hcf.mono_pb fun _ _ hP => hP.1⟩
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStepProt D Δ Γ₀ := by
-  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hv hbc hΦ hP3
-  exact h ih hinj hτsym ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc hΦ hP3
+  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hold hv hbc hΦ hP3
+  exact h ih hinj hτsym ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hold hv hbc hΦ hP3
 
 end BorrowCheck.LLBCA.Call

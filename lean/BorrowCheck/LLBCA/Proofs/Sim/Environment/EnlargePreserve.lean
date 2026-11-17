@@ -2409,6 +2409,20 @@ theorem Env.FksViewAll.of_cyclicSetsEq_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   exact (h π_b ℓ α₀ a τ_p_0 τ_p w₀ hr₀ (fun hv => hvis ((heq.visiblePath_iff π_b).mp hv))
     hh ha fun hi => hf (hi.of_cyclicSetsEq heq)).of_eraseCyclicSets hw
 
+/-- `fks_view_hid` (F‴ₕ) along `Env.CyclicSetsEq` (round m114D; as `Env.FksViewKillProt`). -/
+theorem Env.FksViewHidUnprot_m112D.of_cyclicSetsEq_m114D {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (heq : Env.CyclicSetsEq Ω Ω') : Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis hh hnp ha hf
+  obtain ⟨w₀, hr₀, hw⟩ := heq.read_MB hr
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω :=
+    Env.prot_congr rfl heq.hidden (by simp only [Env.anchors, heq.folds])
+  rw [hP] at hnp
+  rw [heq.hidden] at hh
+  rw [(heq.hctx Γ)]
+  exact (h π_b ℓ α₀ a τ_p_0 τ_p w₀ hr₀ (fun hv => hvis ((heq.visiblePath_iff π_b).mp hv))
+    hh hnp ha fun hi => hf (hi.of_cyclicSetsEq heq)).of_eraseCyclicSets hw
+
 /-- **`dead_forms_outer` along `Env.CyclicSetsEq`** (R27.27 §2, kit elimination): the subjects
     agree up to cyclic sets, which neither the forms (`HasType.of_eraseCyclicSets`) nor the classes
     (hidden lifetimes, anchors, frames) read. -/
@@ -2520,8 +2534,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
   have hksV : Env.FksViewKillProt D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
-  have hfva₀ : Env.FksViewAll D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.fksViewAll
+  have hfva₀ : Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot
   have hll₀ : Env.LoansLandedOuter D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLandedOuter
   have hpli₀ : Env.PromiseLandedOuter D Γ Ω := by
     simpa [Env.consAnonList] using hinv.promiseLandedOuter
@@ -2544,7 +2558,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     (hk := hkT)
     (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists,
       .of_deadFormsOuter (hdo₀.of_cyclicSetsEq heq)⟩)
-    (hfva := by simpa only [Env.consAnonList_nil] using hfva₀.of_cyclicSetsEq_m22b heq)
+    (hfva := by simpa only [Env.consAnonList_nil] using hfva₀.of_cyclicSetsEq_m114D heq)
     ⟨⟨?_, by
       change Env.AnonDroppable D Δ (Env.hctx Γ Ω') Ω'
       rw [(heq.hctx Γ)]

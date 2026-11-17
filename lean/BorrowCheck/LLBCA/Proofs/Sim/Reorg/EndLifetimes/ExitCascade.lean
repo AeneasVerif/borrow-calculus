@@ -222,7 +222,9 @@ theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     the terminal WRAP records the same, `Env.ExitWrapStepField`). The clause is not added to
     `Env.NormStepAtDepthF` itself, whose fold-pass producer (`FoldPass.lean`, the outer NORM of the
     fold pass) norms at a general loan spine; the cascade's only producer norms at the field
-    itself (`P = []`). -/
+    itself (`P = []`). Round m105A (`reports/bc3-wA-m105.md`): the outer-frame clause also
+    records that `P` crosses no activated node, `M`'s full form and that no node strictly above
+    `M` on `P` has a hard initial lifetime (read by `Call.Env.KillCarry.of_norm_m105A`). -/
 def Env.NormStepAtDepthFN (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -247,9 +249,11 @@ def Env.NormStepAtDepthFN (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     (Ω.curFrame.bindings.length ≤ i →
-      ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
+      (∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
         (σ_0 σ : BC.Ty) (u : Value), P = P₁ ++ .deref :: P₂ →
         ¬ Read vs[k] P₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) ∧
+      vs[k].LoanSpineAlong false P ∧ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
+      ∀ P' S y, P = P' ++ S → S ≠ [] → Read vs[k] P' y → y.hardInitLfts = ∅) ∧
     Ω' = Ω.update i out
 
 /-- The cascade's NORM at depth is a NORM at depth. -/
@@ -264,12 +268,13 @@ theorem Env.NormStepAtDepthFN.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     `reports/bc3-inv-exitlive-outer.md` §5.1): a LOWER (dead ↦ `∅`) or a NORM at depth below a
     folded value, a NORM through an activated reserved node (`Env.ActNormStep`), a re-choice of
     the future type of an activated reserved loan below a folded value (`Env.ActLowerStep`), or a
-    demotion of a reserved loan below a folded value (P-DEMOTE, `Env.DemoteStepAtDepthF`), in any
-    named binding. Every step keeps the measure; the terminal WRAP is `Env.ExitWrapStep`. -/
+    demotion of a reserved loan below a folded value (P-DEMOTE, `Env.DemoteStepAtDepthFC`: round
+    m110A, with the outer-frame covers clause), in any named binding. Every step keeps the
+    measure; the terminal WRAP is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthFN D Δ Γ i Ω Ω' ∨
     Env.ActNormStep D Δ Γ i Ω Ω' ∨ Env.ActLowerStep D Δ Γ i Ω Ω' ∨
-    Env.DemoteStepAtDepthF D Δ Γ i Ω Ω'
+    Env.DemoteStepAtDepthFC D Δ Γ i Ω Ω'
 
 /-- **A step of the live cascade keeps everything but `frozen_kill_steps`**: the FKS-free part of
     `sim_inv` (`Env.LowerStepAtDepthF.simInvariantCore_outer`,
@@ -320,9 +325,9 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ he => by cases he) rfl
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
-  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hDm.simInvariantCore_outer hinv
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hDm.toF.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-      vis, τ_f, τs_f, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm
+      vis, τ_f, τs_f, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm.toF
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ he => by cases he) rfl
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩

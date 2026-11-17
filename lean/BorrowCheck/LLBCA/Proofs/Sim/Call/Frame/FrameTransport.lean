@@ -179,16 +179,18 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
 /-- `Env.EndPinsExitCarry` from the End-exit live steps carrying the caller kill-steps, run with
     BC's `endable` of the roots in `E` (`Env.KillCarry.endPinsExitOF`, w3 rounds 20c–21: the
     final kit from the outer forms at the pass's entry, no `kitTODO`), with P3-X transported
-    across the exit pins. -/
+    across the exit pins. Round m118A: the carry for the families with ACT-TU⁺ at the pass's entry
+    (the split step contract `Env.ExitLiveStepCarryE_m115I`). -/
 theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop}
-    (hlc : Env.ExitLiveStepCarryE D Δ Γ E (fun _ _ => True))
+    (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True))
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
   intro Ω hpend hpre hk hend hvars hof Fz hfz
   obtain ⟨Ω₁, hr, hs, hto, hft, hv, hkc, htu⟩ :=
     Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hF (fun _ _ _ => trivial) Ω hpend hpre
       hk hend hvars hof Fz hfz
-  exact ⟨Ω₁, hr, hs, hto, hft, hv, fun L Φ hL => hkc L Φ fun k a ha => ⟨hL k ha, trivial⟩, htu⟩
+  exact ⟨Ω₁, hr, hs, hto, hft, hv,
+    fun L Φ hL hT => (hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hT).1, htu⟩
 
 /-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of
     Eval-CallPtr-Body-Return), with the caller-image facts. Under a non-endable root, the pin
@@ -230,8 +232,9 @@ theorem reorganization_endLifetimes_frameTransport_of
     payloads frozen in `Γ₀`, the outer frames transported, and the caller kill steps carried for
     every tracked family `L ⊆ Γ.frozen` outside per-depth frozen sets `Φ ⊇ Γ₀.frozen`. Open
     dependencies (rounds 31–32, `getUsedConstants` walk): those of B8
-    (`Env.TrackedUncrossable.endPhase_TODO`'s docstring) and of the exit pins' carry,
-    `Env.exitStep_outerKillCarry_TODO`, `Env.ExitWrapVStep.carry_TODO`,
+    (`Env.TrackedUncrossable.endPhase_TODO`'s docstring) and of the exit pins' carry
+    (round m120A: `Env.actTUExitStable_m118A`, the former `Env.exitStep_outerKillCarry_TODO`, is
+    proved), `Env.ExitWrapVStep.carry_TODO`,
     `Env.exitLive_arlOther_TODO`, `Env.arlPath_deadClause_adtRest_TODO` and w3's exit-walk
     residues `Env.exitLiveWalk_actOther_res`, `exitLiveWalk_arlNonStruct_crossOther`,
     `exitLiveWalk_arlNonStruct_crossWrapRes`, `exitLiveWalk_arlNormCross`,

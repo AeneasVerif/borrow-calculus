@@ -1,6 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesOpen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx111At
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
 
 @[expose] public section
 
@@ -523,18 +524,24 @@ inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
       (∀ {Γa : BC.LftCtx},
         (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧
           (N.AnchorsContained Γa → u.AnchorsContained Γa)) →
-      N.ResKept u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
-
-/-- The restricted classes are classes of round m72D. -/
-theorem Env.RealStepClass_m75D.toM72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.RealStepClass_m75D D Δ Γ Ω Ω') : Env.RealStepClass_m72D D Δ Γ Ω Ω' := by
-  cases h with
-  | dr h => exact .old (.old (.dr h))
-  | dres h => exact .old (.old (.dres h))
-  | arl h => exact .old (.old (.arl h))
-  | wrapV h => exact .old (.wrapV h)
-  | wrapEC h => exact .wrapEC h
-  | rewriteK h _ _ _ => exact .old (.old (.rewrite h))
+      N.ResKept u →
+      /- round m119D: the rider (F‴ₕ across the step; every producer meets it) -/
+      Value.MbFoldBack_m119D N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+  /-- Round m111C (plan item A2a of `reports/bc3-wC-m109.md`): a rewrite whose LLBCα subtyping
+      `N ≤ u` is asked at the actual loan set only (`Env.FoldFieldRewriteAt_m109C`), with the side
+      conditions of `rewriteK` except the one on the borrows of `u` (dropped in round m121D: the
+      borrow linkage follows from `Subtype.linked`, F‴ₕ from the rider), so a rewrite that RETYPES
+      borrows (ACT-LIFT, `reports/bc3-wC-m117.md`) is in the class when it meets the rider. Its
+      instance in use: the materialization of a shared loan by Subtype-SharedLoan-Right
+      (`Env.realMaterializeShr_step_m111C`). -/
+  | rewriteAt {Ω Ω' : Env} {N u : Value} : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω' →
+      (∀ {Γa : BC.LftCtx},
+        (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧
+          (N.AnchorsContained Γa → u.AnchorsContained Γa)) →
+      N.ResKept u →
+      /- round m119D: the rider (F‴ₕ across the step; every producer meets it); relaxed in round
+         m121D to `Value.MbFoldBackLe_m121D` (content typings transported, not equal) -/
+      Value.MbFoldBackLe_m121D D Δ N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
 
 /-- **Every restricted step class is a `Reorg` keeping `Env.RealState_m68D` and the relation**
     (the proved part of `Env.RealStepKeeps_m72D`, for all classes at once). -/
@@ -549,8 +556,10 @@ theorem Env.RealStepClass_m75D.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
   | arl h => exact h.realStep_m68D hs
   | wrapV h => exact Env.FoldWrapVStepM.realStep_m71D hs h
   | wrapEC h => exact h.realStep_m72D hs
-  | rewriteK h hxr hanc hkept =>
+  | rewriteK h hxr hanc hkept _ =>
       exact h.realStep_m68D hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc) hkept
+  | rewriteAt h hanc hkept _ =>
+      exact h.realStep hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
 
 /-! ## The whole EC `sim_inv` across a restricted rewrite -/
 
@@ -572,7 +581,7 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors)
-    (hkept : N.ResKept u) (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨hr, hs', hrel⟩ := h.realStep_m68D hs hre hkept
@@ -637,7 +646,7 @@ theorem Env.FoldFieldRewrite.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
   have hs := hI.realState_m68D
   h.keepsEC_of_reorg_m75D hI (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc) hkept hfva
@@ -645,7 +654,7 @@ theorem Env.FoldFieldRewrite.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
 /-- **D-RES keeps the EC `sim_inv`, given `fks_view_all` of the target** (class `dres`). -/
 theorem Env.FoldResFlipStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.FoldResFlipStep D Δ Γ Ω Ω')
-    (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
@@ -655,7 +664,7 @@ theorem Env.FoldResFlipStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
 /-- **ARL-WRAP keeps the EC `sim_inv`, given `fks_view_all` of the target** (class `arl`). -/
 theorem Env.FoldArlWrapStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.FoldArlWrapStep D Δ Γ Ω Ω')
-    (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1

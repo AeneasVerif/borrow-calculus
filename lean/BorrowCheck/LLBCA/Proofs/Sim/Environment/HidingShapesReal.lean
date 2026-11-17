@@ -153,7 +153,9 @@ structure Env.SimInvariantEC_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   heldLoansLandedHS : Env.HeldLoansLandedHS_m65D D Γ held Ω
   /-- LL-HS/EC `held_promise_landed`. -/
   heldPromiseLandedHS : Env.HeldPromiseLandedHS_m65D D Γ held Ω
-  fksViewAll : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω)
+  /-- F‴ₕ (round m119D, port G3 of `reports/bc3-wD-m114.md`): the conjunct
+      `Env.SimInvariant.fksViewHidUnprot`; before, `Env.FksViewAll` (FALSE at reachable states). -/
+  fksViewHidUnprot : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω)
 
 /-- **`sim_inv` gives the EC one** (no held value; round m102D: bridge-free). The current-frame
     EC clauses are derived from well-formedness and the stored clauses of the frames below
@@ -189,7 +191,7 @@ theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   fksViewKillProt := h.fksViewKillProt
   heldLoansLandedHS := Env.HeldLoansLandedHS_m65D.nil D Γ Ω
   heldPromiseLandedHS := fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk
-  fksViewAll := h.fksViewAll
+  fksViewHidUnprot := h.fksViewHidUnprot
 
 /-- **The EC `sim_inv` gives `sim_inv`** (no held value). Round m102D: since round m90I (D1)
     `Env.SimInvariant` stores only the clauses of the frames below the current one, which are the
@@ -224,7 +226,7 @@ theorem Env.SimInvariantEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   fksViewKillProt := h.fksViewKillProt
   heldLoansLandedEC := ⟨⟩
   heldPromiseLandedEC := ⟨⟩
-  fksViewAll := h.fksViewAll
+  fksViewHidUnprot := h.fksViewHidUnprot
 
 /-- **REAL, full statement (LL-HS/EC; not proved).** From the EC `sim_inv` (no held value: a
     block-level `Reorg` runs between statements), a `Reorg` in the same context reaches a state

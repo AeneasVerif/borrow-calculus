@@ -101,8 +101,10 @@ theorem Env.botWrapAtB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
     `Env.BotIndex_m89A` at states of kind `(b, false)`; at `b = false` it is that fact,
     `Env.BotIndex_m89A.toB_m102D`). At `b = true` the derivation's index inside reserved content
     is the filtered index of the reservation (`filterLe α Αn`, Subtype-ReservedLoan) and the
-    value's index filters by the reservation's initial lifetime (`α₀`). Verdict: TRUE where every
-    index on the path is `∅` (`BC.LftSet.retarget_empty_m89A`); UNKNOWN in general (the O1 shape of
+    value's index filters by the reservation's initial lifetime (`α₀`). Verdict: FALSE as stated
+    (round m101C, crates O1BOT / R-BOT; replaced in round m111C by the `⊥` mode,
+    `Env.botRowB_m111C`); TRUE where every index on the path is `∅`
+    (`BC.LftSet.retarget_empty_m89A`); formerly UNKNOWN in general (the O1 shape of
     round m76D, and at `b = true` also a shortened reservation `α ≤ α₀`, which is the harmless
     direction: `filterLe α X ⊆ filterLe α₀ X`). -/
 def Env.BotIndexB_m102D (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
@@ -149,7 +151,7 @@ theorem Env.botRowLB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr)), hl⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D), hl⟩
 
 /-- **The `⊥` row from a descent state of kind `(b, false)`** (round m89A's
     `Env.descRowBot_m89A`, same proof): Subtype-Bot at a node of the path gives a decrease of any
@@ -207,6 +209,30 @@ theorem Env.descRowBotB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
         (fun σ' hr T_d' hT' hk'' => by
           cases F.hT.unique hT'
           exact (hreb _ σ' hr (.refl rfl)).toSubtype)
+
+/-- Proof-only (round m111C): **the `⊥` row of kind `b` as a hook**: Subtype-Bot at the node `N`
+    of a descent state of kind `(b, false)` (the premises of `BC.SubtypeTF.bot`) gives a decrease
+    of `lt`. Round m89A / m102D prove it from the index fact (`Env.BotIndexB_m102D.toRow_m111C`,
+    FALSE as stated); round m111C proves it by the `⊥` mode (`Env.botRowB_m111C`,
+    `HidingShapesIdx111Bot.lean`). The structure dispatch (`Env.foldDispatch_m87D`) takes the
+    hook. -/
+def Env.BotRowB_m111C (b : Bool) (lt : Env → Env → Prop) (D : BC.DeclCtx) (Δ : TyVarCtx)
+    (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems)
+    (a : Lifetime) (u : Value) : Prop :=
+  ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (τ_b : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b false D Δ Γ Ω i F P a u R R' N Rrest π (.bot τ_b) Αn Γw →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D τ_b N.toBC → τ_b.WellFormed D Δ.toBC → Env.RealDecL_m89A D Δ Γ lt Ω
+
+/-- The hook from the index fact (round m102D's `Env.descRowBotB_m102D`). -/
+theorem Env.BotIndexB_m102D.toRow_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {lt : Env → Env → Prop} (hlt : Env.RowLt_m89A D Δ Γ lt)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a)
+    (hidx : Env.BotIndexB_m102D b D Δ Γ Ω i F P a u) : Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u :=
+  Env.descRowBotB_m102D hlt hs F hspP harl hun hidx
 
 end BorrowCheck.LLBCA
 

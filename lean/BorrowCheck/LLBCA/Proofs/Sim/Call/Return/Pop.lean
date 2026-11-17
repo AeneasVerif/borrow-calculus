@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HeldLanded
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewFact107Pre
 
 @[expose] public section
 
@@ -815,6 +816,11 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           (fun p => by rw [anchors_of_values_eq hv]),
         Env.FksViewKillProt.outerSub_pop h.fksViewKillProt hs (fun a => by rw [hhid])
           (fun p => by rw [anchors_of_values_eq hv])⟩)
+    /- `fks_view_hid` (round m114D): every value stays at its position; the callee's bindings
+       turning anonymous is harmless (a subject's view is hidden, so it is never visible) -/
+    (hfva := Env.FksViewHidUnprot_m112D.of_values_m114D h.core.wellFormedAndLive h.hiddenWf
+      h.fksViewHidUnprot (fun j => by rw [← List.getElem?_map, ← List.getElem?_map, hv])
+      (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv]))
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/

@@ -170,6 +170,7 @@ theorem Env.descTAJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
         fun h => by simpa [Value.AnchorsContained] using h⟩)
       (fun r hr => by simpa [Value.resFalseLoans] using hr)
+      Value.MbFoldBack_m119D.retarget_m119D
       (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D])
   exact ⟨Ω₁, hne.neutralJ_m97D hfr (by rw [Value.openNodesP_adt_m92C, Value.openNodesP_adt_m92C])
     (by simp only [Value.foldedCnt_m81D]) (by simp only [Value.visShr_m81D]), hs₁, hrel, hcur₁,

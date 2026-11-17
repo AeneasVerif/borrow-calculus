@@ -335,11 +335,19 @@ theorem Env.PromiseLandedOuter.callEntry_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {
 
 /-- Direct callee framing from the full held-argument invariant (`callee_entry_parts`), with the
     whole invariant kit of the target and no bridge (`dead_forms` is derived,
-    `Env.SimInvariant.deadForms`). -/
+    `Env.SimInvariant.deadForms`). Round m106I: the caller's **old** landing clauses at the
+    post-operand state (`hL`, `hP`; current frame included: it becomes an outer frame of the callee)
+    are hypotheses, carried from the realization pass before the statement
+    (`Env.SimInvariant.callRealize_m106I`) through the argument chain
+    (`arguments_sim_framed_namespace`, `Env.OldKits_m106I`); no bridge. -/
 theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
+    (hL : Env.LoansLanded D Γ
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
+    (hP : Env.PromiseLandedInv D Γ
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
     (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.ValidLifetimes Γ)
@@ -347,15 +355,16 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hheld2 : Env.HeldPinned2 Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
-  obtain ⟨hpre, hvf, hk, ho⟩ :=
+  obtain ⟨hpre, hvf, hk, ho, hfvh⟩ :=
     callee_entry_parts hinv htypes hargsBC hheld hheld2 hinv.deadFormsAnon
       fun hb hr hh hnifhc => hinv.hiddenUnprot_deadSource hb hr hh hnifhc
   exact hpre.toSimBO_m90I hvf hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter ho⟩
     (Env.HeldHiddenWf.nil _)
-    (Env.LoansLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hinv.loansLanded)
-    (Env.PromiseLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hinv.promiseLanded)
+    (Env.LoansLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hL)
+    (Env.PromiseLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hP)
     (hks := ⟨Env.OuterProtKillForms.freeze D Δ Γ _,
       Env.FksViewKillProt.freeze hpre.core.wellFormedAndLive⟩)
+    (hfva := hfvh)
 
 end BorrowCheck.LLBCA.Call
 

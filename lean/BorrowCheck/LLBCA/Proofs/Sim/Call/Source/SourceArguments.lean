@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.OldKitOperand106
 
 @[expose] public section
 
@@ -133,7 +134,9 @@ private theorem arguments_prefix_update {A : Type*} (f : Nat → A) (i k : Nat) 
   simp [hji]
 
 /-- A single input namespace is retained throughout the actual held argument
-    chain, including all prior argument values and caller-frame provenance. -/
+    chain, including all prior argument values and caller-frame provenance.
+    Round m106I (plan item C): the last conjunct carries the old landing kits
+    (`Env.OldKits_m106I`) from the start of the chain to every stage, for the call entry. -/
 theorem arguments_sim_framed_namespace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Ty}
@@ -160,7 +163,9 @@ theorem arguments_sim_framed_namespace
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ k < ops.length, (υs k).toBCWithSymbolicIds ν = υr k) ∧
       (∀ k ≤ ops.length, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k) ∧
-        Env.HeldPinned2 Γ ((List.range k).map υs).reverse (Ωs k)) := by
+        Env.HeldPinned2 Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+      (Env.OldKits_m106I D Γ [] Ω → ∀ k ≤ ops.length,
+        Env.OldKits_m106I D Γ ((List.range k).map υs).reverse (Ωs k)) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
@@ -174,11 +179,13 @@ theorem arguments_sim_framed_namespace
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ k < i, (υs k).toBCWithSymbolicIds ν = υr k) ∧
       (∀ k ≤ i, Env.HeldPinned Γ ((List.range k).map υs).reverse (Ωs k) ∧
-        Env.HeldPinned2 Γ ((List.range k).map υs).reverse (Ωs k)) := by
+        Env.HeldPinned2 Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+      (Env.OldKits_m106I D Γ [] Ω → ∀ k ≤ i,
+        Env.OldKits_m106I D Γ ((List.range k).map υs).reverse (Ωs k)) := by
     intro i hi
     induction i with
     | zero =>
-        refine ⟨fun _ => Ω, fun _ => .lit none ⟨false, .bool false⟩, rfl, ?_, ?_, ?_, ?_⟩
+        refine ⟨fun _ => Ω, fun _ => .lit none ⟨false, .bool false⟩, rfl, ?_, ?_, ?_, ?_, ?_⟩
         · intro k hk
           omega
         · intro k hk
@@ -191,15 +198,19 @@ theorem arguments_sim_framed_namespace
           have hk0 : k = 0 := by omega
           subst k
           exact ⟨fun v hv => by simp at hv, fun v hv => by simp at hv⟩
+        · intro hK k hk
+          have hk0 : k = 0 := by omega
+          subst k
+          exact hK
     | succ i ih =>
-        obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes, hheldS⟩ := ih (by omega)
+        obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes, hheldS, hkitS⟩ := ih (by omega)
         obtain ⟨himage, hinv_i, hframe_i, hvars_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
         obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv, hheld_next,
-            hheld2_next⟩ :=
-          operand_sim_held_framed_pinned_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
+            hheld2_next, hkit_next⟩ :=
+          operand_sim_held_framed_kit_m106I hinj hf hcs hty hbc hinv_i hvars_i
             (hheldS i (by omega)).1 (hheldS i (by omega)).2
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
@@ -208,7 +219,7 @@ theorem arguments_sim_framed_namespace
         have hlast : ((List.range (i + 1)).map υs').reverse =
             value :: ((List.range i).map υs).reverse := by
           simp [List.range_succ, hprefix i (by omega), υs']
-        refine ⟨Ωs', υs', ?_, ?_, ?_, ?_, ?_⟩
+        refine ⟨Ωs', υs', ?_, ?_, ?_, ?_, ?_, ?_⟩
         · simpa [Ωs'] using hzero
         · intro k hk op hget
           by_cases hki : k < i
@@ -246,6 +257,14 @@ theorem arguments_sim_framed_namespace
             subst k
             simp only [Ωs', if_pos rfl, hlast]
             exact ⟨hheld_next, hheld2_next⟩
+        · intro hK k hk
+          by_cases hki : k ≤ i
+          · have hne : k ≠ i + 1 := by omega
+            simpa [Ωs', hne, hprefix k hki] using hkitS hK k hki
+          · have hk' : k = i + 1 := by omega
+            subst k
+            simp only [Ωs', if_pos rfl, hlast]
+            exact hkit_next (hkitS hK i (by omega))
   exact build ops.length (by omega)
 
 /-- The BC image of an environment satisfying the invariant has valid lifetimes. -/

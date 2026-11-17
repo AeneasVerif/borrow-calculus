@@ -267,16 +267,27 @@ theorem SubtypeTF.ArlPreC_m94A.of_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   · cases hr'
     exact hr w hw
 
-/-- `SubtypeTF.arlPath_step` with the congruence path in the node-judgement outcome. -/
+/-- Proof-only (round m110A, `reports/bc3-wA-m110.md`, task 3): `SubtypeTF.ArlFound` with the
+    type-level congruence path to the found node's image (the copy of the found outcome that
+    round m94A left out). -/
+def SubtypeTF.ArlFoundC_m110A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (σ τ : Ty)
+    (P : PathElems) (u : Ty) : Prop :=
+  ∃ t Α', Ty.ArlPathAt D τ P t ∧ t.ArlHead ∧ SubtypeTF D Δ Γ Α' u t ∧
+    LftSet.ArlBound Γ Α τ Α' ∧
+    (∀ w σ', Ty.ReplaceAt σ P u w σ' → SubtypeTF D Δ Γ Α' w t → SubtypeTF D Δ Γ Α σ' τ) ∧
+    Ty.ArlCongAt_m94A D σ τ P t
+
+/-- `SubtypeTF.arlPath_step` with the congruence path in both outcomes (node judgement: round
+    m94A; found node: round m110A). -/
 theorem SubtypeTF.arlPath_stepC_m94A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ σ₀ u : Ty}
     {e : PathElem} {P : PathElems} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
     (h₁ : Ty.StructAt σ [e] σ₀)
     (hrep : ∀ P' u' w σ', Ty.ReplaceAt σ (e :: P') u' w σ' →
       ∃ σ₀', Ty.ReplaceAt σ₀ P' u' w σ₀' ∧ Ty.ReplaceAt σ [e] σ₀ σ₀' σ')
     (ih : ∀ {Α : LftSet} {τ : Ty}, SubtypeTF D Δ Γ Α σ₀ τ →
-      SubtypeTF.ArlFound D Δ Γ Α σ₀ τ P u ∨ SubtypeTF.ArlPreC_m94A D Δ Γ Α σ₀ τ P)
+      SubtypeTF.ArlFoundC_m110A D Δ Γ Α σ₀ τ P u ∨ SubtypeTF.ArlPreC_m94A D Δ Γ Α σ₀ τ P)
     {Α : LftSet} {τ : Ty} (h : SubtypeTF D Δ Γ Α σ τ) :
-    SubtypeTF.ArlFound D Δ Γ Α σ τ (e :: P) u ∨
+    SubtypeTF.ArlFoundC_m110A D Δ Γ Α σ τ (e :: P) u ∨
       SubtypeTF.ArlPreC_m94A D Δ Γ Α σ τ (e :: P) := by
   rcases SubtypeTF.arlPeel (τ.size + 1) (Nat.lt_succ_self _) hσ h with
     ⟨τ₀, Α₀, hp, hh, hs, hb, hi, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
@@ -286,9 +297,10 @@ theorem SubtypeTF.arlPath_stepC_m94A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ⟨τu, hstep, hlu, hsu, hru, hcg⟩ | hjDR
   swap
   · exact .inr (SubtypeTF.ArlPreC_m94A.of_peel hσ hp hjDR hi hr)
-  rcases ih hsu with ⟨t, Α', hpt, hht, hut, hbt, hrt⟩ |
+  rcases ih hsu with ⟨t, Α', hpt, hht, hut, hbt, hrt, hct⟩ |
       ⟨P₁, P₂, u₁, t, Α', hP, hst, hpt, hjt, hit, hrt, hct⟩
-  · refine .inl ⟨t, Α', hp.stepWith hstep hpt, hht, hut, ?_, fun w σ' hr' hw => ?_⟩
+  · refine .inl ⟨t, Α', hp.stepWith hstep hpt, hht, hut, ?_, fun w σ' hr' hw => ?_,
+      Ty.ArlCongAt_m94A.of_nilPath hσ hp (hcg hct)⟩
     · exact hb.trans (LftSet.ArlBound.of_alphaS.trans hbt hlu) hp.lifetimes_subset
     · obtain ⟨σ₀', hr₀, hr₁⟩ := hrep P u w σ' hr'
       exact hr σ' (hru σ₀' σ' hr₁ (hrt w σ₀' hr₀ hw))
@@ -306,12 +318,12 @@ theorem SubtypeTF.arlPath_stepC_m94A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     · obtain ⟨σ₀', hr₀, hr₁⟩ := hrep P₁ u₁ w σ' hr'
       exact hr σ' (hru σ₀' σ' hr₁ (hrt w σ₀' hr₀ hw))
 
-/-- `SubtypeTF.arlPath_inv` with the congruence path in the node-judgement outcome. -/
+/-- `SubtypeTF.arlPath_inv` with the congruence path in both outcomes. -/
 theorem SubtypeTF.arlPath_invC_m94A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ {σ P u}, Ty.StructAt σ P u → u.StructHead →
       (∀ T n τs υs, u ≠ .cons T n τs υs) → ∀ {Α : LftSet} {τ : Ty},
       σ.WellFormed D Δ → SubtypeTF D Δ Γ Α σ τ →
-      SubtypeTF.ArlFound D Δ Γ Α σ τ P u ∨ SubtypeTF.ArlPreC_m94A D Δ Γ Α σ τ P := by
+      SubtypeTF.ArlFoundC_m110A D Δ Γ Α σ τ P u ∨ SubtypeTF.ArlPreC_m94A D Δ Γ Α σ τ P := by
   intro σ P u hσ hu hnc
   induction hσ with
   | nil =>
@@ -319,7 +331,8 @@ theorem SubtypeTF.arlPath_invC_m94A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       rcases SubtypeTF.arlPeel (τ.size + 1) (Nat.lt_succ_self _) hu h with
         ⟨τ₀, Α₀, hp, hh, hs, hb, -, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
       · rcases hh with hh | ⟨T', αs, τs', rfl⟩
-        · refine .inl ⟨τ₀, Α₀, hp, hh, hs, hb, fun w σ' hrep hw => ?_⟩
+        · refine .inl ⟨τ₀, Α₀, hp, hh, hs, hb, fun w σ' hrep hw => ?_,
+            Ty.ArlCongAt_m94A.of_nilPath hu hp .nil⟩
           cases hrep
           exact hr w hw
         · obtain ⟨n, τs, υs, -, -, rfl, -⟩ := SubtypeTF.structHead_adt_inv_arlLoan hu hs
@@ -372,34 +385,46 @@ def SubtypeTF.ArlPreTopC_m94A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : 
       SubtypeTF D Δ Γ Α (.mutLoan (LftVar.ofOpt γ) σ') X) ∧
     Ty.ArlCongAt_m94A D σ X P₁ t
 
+/-- Proof-only (round m110A): `SubtypeTF.ArlFoundTop` with the type-level congruence path from
+    the loan's content to the found node's image in the target `X`. -/
+def SubtypeTF.ArlFoundTopC_m110A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
+    (γ : Option Lifetime) (σ X : Ty) (P : PathElems) (u : Ty) : Prop :=
+  ∃ t Α', Ty.ArlPathAt D X P t ∧ t.ArlHead ∧ SubtypeTF D Δ Γ Α' u t ∧
+    LftSet.ArlBound Γ Α X Α' ∧
+    (∀ w σ', Ty.ReplaceAt σ P u w σ' → SubtypeTF D Δ Γ Α' w t →
+      SubtypeTF D Δ Γ Α (.mutLoan (LftVar.ofOpt γ) σ') X) ∧
+    Ty.ArlCongAt_m94A D σ X P t
+
 /-- Proof-only (round m94A): `SubtypeTF.ArlTopRes` with the congruence path in its second
-    outcome. -/
+    outcome; round m110A: also in its first. -/
 def SubtypeTF.ArlTopResC_m94A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
     (γ : Option Lifetime) (σ X : Ty) (P : PathElems) (u : Ty) : Prop :=
-  SubtypeTF.ArlFoundTop D Δ Γ Α γ σ X P u ∨ SubtypeTF.ArlPreTopC_m94A D Δ Γ Α γ σ X P ∨
+  SubtypeTF.ArlFoundTopC_m110A D Δ Γ Α γ σ X P u ∨ SubtypeTF.ArlPreTopC_m94A D Δ Γ Α γ σ X P ∨
     SubtypeTF.ArlLoanLevel D Δ Γ Α γ σ X
 
 /-- Forgetting the congruence path. -/
 theorem SubtypeTF.ArlTopResC_m94A.toTopRes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {γ : Option Lifetime} {σ X u : Ty} {P : PathElems}
     (h : SubtypeTF.ArlTopResC_m94A D Δ Γ Α γ σ X P u) : SubtypeTF.ArlTopRes D Δ Γ Α γ σ X P u := by
-  rcases h with h | ⟨P₁, P₂, u₁, t, Α', hP, hst, hp, hj, hi, hr, -⟩ | h
-  · exact .inl h
+  rcases h with ⟨t, Α', hp, hh, hs, hb, hr, -⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hp, hj, hi, hr, -⟩ |
+      h
+  · exact .inl ⟨t, Α', hp, hh, hs, hb, hr⟩
   · exact .inr (.inl ⟨P₁, P₂, u₁, t, Α', hP, hst, hp, hj, hi, hr⟩)
   · exact .inr (.inr h)
 
 /-- `SubtypeTF.ArlTopRes.of_path` with the congruence path. -/
 theorem SubtypeTF.ArlTopResC_m94A.of_path {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {γ : Option Lifetime} {σ τ X u : Ty} {P : PathElems}
-    (h : SubtypeTF.ArlFound D Δ Γ Α σ τ P u ∨ SubtypeTF.ArlPreC_m94A D Δ Γ Α σ τ P)
+    (h : SubtypeTF.ArlFoundC_m110A D Δ Γ Α σ τ P u ∨ SubtypeTF.ArlPreC_m94A D Δ Γ Α σ τ P)
     (hpath : ∀ {Q t}, Ty.ArlPathAt D τ Q t → Ty.ArlPathAt D X Q t)
     (hcong : ∀ {Q t}, Ty.ArlCongAt_m94A D σ τ Q t → Ty.ArlCongAt_m94A D σ X Q t)
     (hbound : ∀ {B}, LftSet.ArlBound Γ Α τ B → LftSet.ArlBound Γ Α X B)
     (hreb : ∀ {σ'}, SubtypeTF D Δ Γ Α σ' τ →
       SubtypeTF D Δ Γ Α (.mutLoan (LftVar.ofOpt γ) σ') X) :
     SubtypeTF.ArlTopResC_m94A D Δ Γ Α γ σ X P u := by
-  rcases h with ⟨t, Α', hp, hh, hs, hb, hr⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hp, hj, hi, hr, hc⟩
-  · exact .inl ⟨t, Α', hpath hp, hh, hs, hbound hb, fun w σ' hrep hw => hreb (hr w σ' hrep hw)⟩
+  rcases h with ⟨t, Α', hp, hh, hs, hb, hr, hc⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hp, hj, hi, hr, hc⟩
+  · exact .inl ⟨t, Α', hpath hp, hh, hs, hbound hb, fun w σ' hrep hw => hreb (hr w σ' hrep hw),
+      hcong hc⟩
   · exact .inr (.inl ⟨P₁, P₂, u₁, t, Α', hP, hst, hpath hp, hj,
       hi.imp id fun hs => hs.lift hpath, fun w σ' hrep hw => hreb (hr w σ' hrep hw), hcong hc⟩)
 
@@ -416,9 +441,10 @@ theorem SubtypeTF.ArlTopResC_m94A.lift {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       (AlphaRetarget Γ B Α ∨ Ty.ArlHasShr D X []))
     (hreb : ∀ {s}, SubtypeTF D Δ Γ Α' s X' → SubtypeTF D Δ Γ Α s X) :
     SubtypeTF.ArlTopResC_m94A D Δ Γ Α γ σ X P u := by
-  rcases h with ⟨t, Β, hp, hh, hs, hb, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hp, hj, hi, hr, hc⟩ |
+  rcases h with ⟨t, Β, hp, hh, hs, hb, hr, hc⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hp, hj, hi, hr, hc⟩ |
       ⟨t, Β, hp, hj, hi, hr⟩
-  · exact .inl ⟨t, Β, hpath hp, hh, hs, hbound hb, fun w σ' hrep hw => hreb (hr w σ' hrep hw)⟩
+  · exact .inl ⟨t, Β, hpath hp, hh, hs, hbound hb, fun w σ' hrep hw => hreb (hr w σ' hrep hw),
+      hcong hc⟩
   · exact .inr (.inl ⟨P₁, P₂, u₁, t, Β, hP, hst, hpath hp, hj, hidx hi,
       fun w σ' hrep hw => hreb (hr w σ' hrep hw), hcong hc⟩)
   · exact .inr (.inr ⟨t, Β, hpath hp, hj, hidx₀ hi, fun s hs => hreb (hr s hs)⟩)
@@ -761,6 +787,39 @@ theorem Env.ActWrapCrossImg_m80I.fml_of_arlCongBot_m94A {γ : Option Lifetime} {
   refine hnm₂ (PathElems.toBCS c') (PathElems.toBCS R₂) _ _ _ ?_ hst
   rw [← hr, PathElems.toBCS_append_m86I]
   rfl
+
+/-- **The image clause of an ActNORM from the congruence path of the descent's found outcome**
+    (round m110A, `reports/bc3-wA-m110.md`, task 3): the found node's image `t` in
+    `⌊β mut τ_f⌋` (not itself a mutable loan type) is reached through the loan layer, then along
+    the congruence path from `toBC v` in `τ_f`, the value-level congruence image of `R`
+    (`Value.congAt_of_arlCong_m94A`); every borrow crossed on `.loan :: R` then has a congruence
+    image of its current (`Env.ActNormCrossImg_m96C.of_congAt_m96C`). -/
+theorem Env.ActNormCrossImg_m96C.of_arlCongFound_m110A {γ : Option Lifetime} {v : Value}
+    {R : PathElems} {β : Option Lifetime} {τ_f t : BC.Ty} (hR : v.StructAlong R)
+    (hc : BC.Ty.ArlCongAt_m94A D v.toBC (.mutLoan (BC.LftVar.ofOpt β) τ_f) (PathElems.toBCS R) t)
+    (hnt : ∀ ρ τ, t ≠ .mutLoan ρ τ) :
+    Env.ActNormCrossImg_m96C D (.fakeMutLoan γ v) (.mutLoan (BC.LftVar.ofOpt β) τ_f)
+      (.loan :: R) := by
+  generalize hX : BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f = X at hc
+  generalize hP : PathElems.toBCS R = P at hc
+  generalize hσ : v.toBC = σ at hc
+  cases hc with
+  | nil =>
+      subst hX
+      exact absurd rfl (hnt _ _)
+  | mutLoan _ hc' =>
+      simp only [BC.Ty.mutLoan.injEq] at hX
+      obtain ⟨-, rfl⟩ := hX
+      subst hP hσ
+      exact .of_congAt_m96C (.fakeMutLoan (Value.congAt_of_arlCong_m94A hR hc'))
+  | shrLoan => cases hX
+  | resLoan => cases hX
+  | resBorrow => cases hX
+  | box => cases hX
+  | tuple => cases hX
+  | cons => cases hX
+  | consAdt => cases hX
+  | mutBorrow => cases hX
 
 end BorrowCheck.LLBCA
 

@@ -203,7 +203,7 @@ theorem Env.RealStepClass_m77B.viewFact_m84B {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
   | arl h => exact h.viewFact_m84B hI hvf
   | wrapV h => exact Env.FoldWrapVStepM.viewFact_m84B hI h hvf
   | wrapEC h => exact h.viewFact_m84B hI hvf
-  | rewriteS h hxr hanc _ hch hnt hfold =>
+  | rewriteS h hxr hanc _ hch hnt hfold _ =>
       exact h.viewFact_same_m84B hI hxr hanc hch hnt hfold hvf
 
 /-- **The residue of round m77B at a narrowed REAL step, from the view fact of its source.** -/
@@ -219,7 +219,7 @@ theorem Env.RealStepClass_m77B.keepsEC_viewFact_m84B {Δ : TyVarCtx} {Γ : BC.Lf
     (h : Env.RealStepClass_m77B D Δ Γ Ω Ω') (hvf : Env.ViewFactMB_m84B Ω) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       Env.ViewFactMB_m84B Ω' := by
-  obtain ⟨hr, hI', hrel⟩ := h.keepsEC_m77B hI (h.fksVAChanged_m84B hI hvf)
+  obtain ⟨hr, hI', hrel⟩ := h.keepsEC_m77B hI
   exact ⟨hr, hI', hrel, h.viewFact_m84B hI hvf⟩
 
 /-- **A composite narrowed REAL step keeps the EC `sim_inv` and the view fact.** -/
@@ -235,14 +235,8 @@ theorem Env.realStepsKeepEC_viewFact_m84B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
       obtain ⟨hr₂, hI₂, hrel₂, hvf₂⟩ := hs.keepsEC_viewFact_m84B hI₁ hvf₁
       exact ⟨hr₁.trans hr₂, hI₂, hrel₁.trans hrel₂, hvf₂⟩
 
-/-- **`Env.RealStepKeepsS_m77B` restricted to the states with the view fact** (the form the pass
-    can use: it starts from a sim state, where the view fact is TRUE-argued, and every step keeps
-    it). -/
-theorem Env.realStepKeepsS_of_viewFact_m84B {Δ : TyVarCtx} {Γ : BC.LftCtx} (Ω Ω' : Env)
-    (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (hvf : Env.ViewFactMB_m84B Ω)
-    (h : Env.RealStepClass_m77B D Δ Γ Ω Ω') :
-    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
-  h.keepsEC_m77B hI (h.fksVAChanged_m84B hI hvf)
+/- Round m119D: `Env.realStepKeepsS_of_viewFact_m84B` deleted (no user): since the EC field is
+   F‴ₕ, every narrowed step keeps the EC `sim_inv` with no input (`Env.realStepKeepsS_m77B`). -/
 
 end BorrowCheck.LLBCA
 

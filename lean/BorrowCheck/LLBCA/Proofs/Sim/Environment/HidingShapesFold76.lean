@@ -99,10 +99,11 @@ theorem Env.FoldFieldRewrite.neutral_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (h1 : u.openMbCount = N.openMbCount)
+    (hkept : N.ResKept u) (hmb : Value.MbFoldBack_m119D N u)
+    (h1 : u.openMbCount = N.openMbCount)
     (h2 : u.rlTrueCount = N.rlTrueCount) (h3 : u.openNodes_m72D = N.openNodes_m72D) :
     Env.NeutralStep_m76D D Δ Γ Ω Ω' := by
-  refine ⟨N, u, h, hxr, hanc, hkept, h.openMbCount_eq_m70D h1, ?_⟩
+  refine ⟨N, u, h, hxr, hanc, hkept, hmb, h.openMbCount_eq_m70D h1, ?_⟩
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
     -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
@@ -162,6 +163,7 @@ theorem Env.descRetargetFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
+    Value.MbFoldBack_m119D.retarget_m119D
     (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D]),
     root', hget', hread'⟩
 
@@ -255,6 +257,7 @@ theorem Env.descUnfoldFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
+    Value.MbFoldBack_m119D.unfold_m119D
     Value.openMbCount_unfold_m75D (by simp [Value.rlTrueCount])
     (by simp [Value.openNodes_m72D]), root', hget', hread'⟩
 

@@ -99,4 +99,47 @@ structure OperandRealizationWithNamespace (D : BC.DeclCtx) (Δ : TyVarCtx)
   cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.adt T n true αs τargs vals [] none false) Ω)
 
+/-- **Held-indexed twin of `OpSimHeldWithNamespace`** (round m106I): the proof-local property `Q`
+    reads the held values and the environment below them separately (`Q held Ω`), so that it can
+    state the held landing clauses (`Env.HeldLoansLanded D held Ω`), which need the split. -/
+def OpSimHeldWithNamespaceH (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (ν : SymbolicId → SymbolicId) (Q : List Value → Env → Prop) (held : List Value) (Ω : Env)
+    (op : BC.Operand) (τ : BC.Ty) (Ω_r' : BC.Env) : Prop :=
+  ∃ Ω' v,
+    EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+    Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+    Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = τ ∧
+    Q (v :: held) Ω'
+
+/-- **Held-indexed twin of `OperandRealizationWithNamespace`** (round m106I; plan item C of
+    `reports/bc3-wC-m79.md`): the same primitive choices, for a property `Q held Ω` of the held
+    values and the environment below them. Packing replaces the stacked fields by one held value. -/
+structure OperandRealizationWithNamespaceH (D : BC.DeclCtx) (Δ : TyVarCtx)
+    (Γ : BC.LftCtx) (ν : SymbolicId → SymbolicId) (Q : List Value → Env → Prop) : Prop where
+  move : ∀ {held Ω p τ π Ω_r'},
+    Env.SimInvariant D Δ Γ held Ω →
+    Q held Ω →
+    BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut τ π →
+    τ.Moveable D Δ.toBC →
+    BC.Env.Write (Ω.toBCWithSymbolicIds ν) π (.bot τ) Ω_r' →
+    OpSimHeldWithNamespaceH D Δ Γ ν Q held Ω (.move p) τ Ω_r'
+  copy : ∀ {held Ω p τ τ' π},
+    Env.SimInvariant D Δ Γ held Ω →
+    Q held Ω →
+    BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .immut τ π →
+    BC.Copy D Δ.toBC τ τ' →
+    OpSimHeldWithNamespaceH D Δ Γ ν Q held Ω (.copy p) τ' (Ω.toBCWithSymbolicIds ν)
+  lit : ∀ {held Ω lv},
+    Env.SimInvariant D Δ Γ held Ω →
+    Q held Ω →
+    OpSimHeldWithNamespaceH D Δ Γ ν Q held Ω (.lit lv) lv.toType (Ω.toBCWithSymbolicIds ν)
+  literalValue : ∀ {held Ω lv},
+    Env.SimInvariant D Δ Γ held Ω →
+    Q held Ω →
+    OpSimHeldWithNamespaceH D Δ Γ ν Q held Ω (.lit lv) (.lit (.val lv))
+      (Ω.toBCWithSymbolicIds ν)
+  tuple : ∀ {held Ω vals}, Q (vals.reverse ++ held) Ω → Q (.tuple vals :: held) Ω
+  cons : ∀ {held Ω vals T n τargs}, Q (vals.reverse ++ held) Ω →
+    Q (.adt T n true none τargs vals [] none false :: held) Ω
+
 end BorrowCheck.LLBCA

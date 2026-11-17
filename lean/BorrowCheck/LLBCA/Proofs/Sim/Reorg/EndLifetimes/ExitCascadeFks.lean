@@ -395,7 +395,7 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.arlFuture _ _ _ _ _ _ _) hΩ
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm
+      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _) hΩ
 
 /-- The `frozen_kill_steps` clauses (v2, no held binding) at one mutable borrow: the main clause

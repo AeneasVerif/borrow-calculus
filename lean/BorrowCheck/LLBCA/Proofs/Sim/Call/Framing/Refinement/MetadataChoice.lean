@@ -844,7 +844,9 @@ theorem Env.KillStepsCarryQ.dropDeadHidden_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx
     of P3 (`Env.TrackedUncrossable`, every tracked family; round 20). Round 23: BC's `endable`
     of the roots in `E` at the exit (`Env.ExitEndable`, w3's F1 plumbing) and the depth-`1` outer
     forms for the escape `F` at the pass's entry (w3's R-PDF-OUT), so that the final kit needs no
-    `kitTODO`. Discharged by `Env.EndPinsExitCarry.of_stepCarry` (`Env.KillCarry.endPinsExitOF`). -/
+    `kitTODO`. Discharged by `Env.EndPinsExitCarry.of_stepCarry` (`Env.KillCarry.endPinsExitOF`).
+    Round m118A (`reports/bc3-wI-m115.md` Checkpoint 3.1): the carry is given for the families
+    with ACT-TU⁺ (`Env.TrackedActUnimaged_m96C`) at the pass's entry. -/
 def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F : Finset Lifetime)
     (Γ : BC.LftCtx) (E : String → Prop) : Prop :=
   ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
@@ -855,7 +857,8 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
     ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
       FrameTransport Ω.outFrames Ω₁.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ F) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ F) → Env.TrackedActUnimaged_m96C D L Φ Ω →
+        Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
       ∀ L Φ : Nat → Finset Lifetime,
         Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁
 
@@ -944,8 +947,11 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
       round 40) and
       `ReorgEnd.tckResidual_open_TODO` (`Core/FksExit.lean`, through `ReorgEnd.tckResidual_rest`).
     Its `hX` (the exit pins' carry) is discharged by its callers
-    (`reorganization_endLifetimes_frameTransport(_of)`), which add
-    `Env.exitStep_outerKillCarry_TODO`, `Env.ExitWrapVStep.carry_TODO`,
+    (`reorganization_endLifetimes_frameTransport(_of)`; the former residue
+    `Env.exitStep_outerKillCarry_TODO` is deleted, round m118A: its entry half is the row
+    `Env.P3DTransportOpen.actTuAtExit_m115I` used here, its per-step half the theorem
+    `Env.actTUExitStable_m118A`, round m120A), which add
+    `Env.ExitWrapVStep.carry_TODO`,
     `Env.exitLive_arlOther_TODO`, `Env.arlPath_deadClause_adtRest_TODO` and w3's `exitLiveWalk_*`
     residues (`reorganization_endLifetimes_frameTransport`'s docstring). -/
 theorem Env.TrackedUncrossable.endPhase_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1376,6 +1382,15 @@ theorem reorganization_endLifetimes_caller_framed_of
     rw [dropDeadHidden_outFrames Ω']
     exact FrameTransport.dropDeadHidden Ω'.outFrames
   · have hP3w := Env.TrackedUncrossable.endPhase hinv hgroup hchecked hmetadata hP3
-    exact ⟨(hcarryW L Φ hL hΦ hP3w).trans (hkc₁ L _ hL), htu₁ L Φ (hwkc L Φ hL hP3w).2⟩
+    /- ACT-TU⁺ at the exit pass's entry `Ω_w`: the bridging row `actTuAtExit_m115I` (round m118A,
+       `reports/bc3-wI-m115.md` Checkpoint 3; FALSE as a bare proposition, TRUE-argued here) -/
+    have hT : Env.TrackedActUnimaged_m96C D L Φ Ω_w :=
+      Env.P3DTransportOpen.residue_TODO (.actTuAtExit_m115I hpend
+        (fun k a ha => by
+          change a ∈ (Γ.kill Alpha).frozen
+          rw [hgroup.killSet_frozen]
+          exact hL k ha)
+        (hwkc L Φ hL hP3w).2)
+    exact ⟨(hcarryW L Φ hL hΦ hP3w).trans (hkc₁ L _ hL hT), htu₁ L Φ (hwkc L Φ hL hP3w).2⟩
 
 end BorrowCheck.LLBCA.Call

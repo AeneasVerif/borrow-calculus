@@ -316,7 +316,8 @@ theorem call_frozen_induction_step_prot
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks) :
     CallFrozenInductionStepProt D Δ Γ₀ := by
-  intro n hLower Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc hΦ hP3
+  intro n hLower Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hold hv hbc
+    hΦ hP3
   cases n with
   | zero =>
       exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
@@ -407,7 +408,7 @@ theorem call_frozen_induction_step_prot
           have hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
               BC.EvalOp D Δ.toBC Γ (Ωs k) (operandWithSymbolicIds ν op) (υs k) (Ωs (k + 1)) := by
             simpa only [hmops, operandWithSymbolicIds_eq_self] using hops
-          obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes, hheldArgs⟩ :=
+          obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes, hheldArgs, hkitArgs⟩ :=
             arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
               hty hstart hsteps hi hv
           have hwf := hD.funDecl hdecl
@@ -501,7 +502,14 @@ theorem call_frozen_induction_step_prot
               (hsteps k hk' ops[k] (List.getElem?_eq_getElem hk')) (hvalidΩs k (by omega))
             rw [← htypes k hk', Value.toBCWithSymbolicIds] at hv
             exact (allValidLifetimes_substSymbolicIds ν Γ _).mp hv
-          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared hargsBC
+          /- The caller's old landing kits at the post-operand state (round m106I, plan item C):
+             from the realized pre-state (`hold`) through the argument chain. -/
+          have hkitEntry : Env.OldKits_m106I D Γ
+              ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
+            simpa only [hleninputs] using
+              hkitArgs (Env.OldKits_m106I.of_named hold.1 hold.2) ops.length (Nat.le_refl _)
+          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource
+            hkitEntry.1.loansLanded hkitEntry.2.promiseLanded hdeclared hargsBC
             (by simpa only [hleninputs] using (hheldArgs ops.length (Nat.le_refl _)).1)
             (by simpa only [hleninputs] using (hheldArgs ops.length (Nat.le_refl _)).2)
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
@@ -615,8 +623,8 @@ theorem call_frozen_induction_step_prot
              `Call.simInvariant_restore_held`): the caller's `loans_landed` and
              `promise_landed`, its held arguments on top, one frame down. -/
           have hLand_e : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_e :=
-            Env.CallerLandedCarry.entry_m21w3 hentrySource.loansLanded
-              hentrySource.promiseLanded hf_e (Env.ChainSubTuD.callEntry_tuD hentrySubtype)
+            Env.CallerLandedCarry.entry_m21w3 hkitEntry.1.loansLanded
+              hkitEntry.2.promiseLanded hf_e (Env.ChainSubTuD.callEntry_tuD hentrySubtype)
               (entry_hidden_mem hentrySubtype)
           have hΦ_b : ∀ k, Γ₀.frozen ⊆ Φ_b k := by
             intro k a ha

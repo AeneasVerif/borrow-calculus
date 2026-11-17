@@ -309,7 +309,7 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hkits : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')) ∧
       Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')))
     (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v'))
-    (hfva : Env.FksViewAll D Δ Γ (Ω.update i v')) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimBO_m90I hvf' h.2 ⟨h.2.pmbAnchorsHidden, h.2.phiFoldExists,
       hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)⟩
@@ -801,7 +801,7 @@ theorem DirectRefine.current_preserves
               exact .inl (Forgettable.spine_mutBorrow (hforget rfl)
                 (fun hQ => ⟨_, _, hwfNew.read_at hQ hwf.declsWf⟩) hspine' hr)
   obtain ⟨hks, hfva⟩ : Env.SimKitKS D Δ Γ [] (Ω.update i v') ∧
-      Env.FksViewAll D Δ Γ (Ω.update i v') := by
+      Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v') := by
     have hsb := hspine.read_target
     have hspine' := CurrentViewSpine.of_write hspine hwrite
     refine Env.SimKitKS.update_of_backL_fva_m22 hinv hget (fun a => by rw [hhid])
@@ -976,7 +976,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   have hwv : v.WeakWellFormed D Δ :=
     (hwf.bindingsWf _ (List.mem_of_getElem? hget)).weak hD
   obtain ⟨hks, hfva⟩ : Env.SimKitKS D Δ Γ [] (Ω.update i v') ∧
-      Env.FksViewAll D Δ Γ (Ω.update i v') := by
+      Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v') := by
     obtain ⟨b', old, hget', hwf'v, -⟩ := id hcheck
     rw [hget] at hget'
     cases hget'

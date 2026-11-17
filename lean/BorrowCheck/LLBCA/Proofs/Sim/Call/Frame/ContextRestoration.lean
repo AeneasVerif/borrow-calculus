@@ -447,8 +447,11 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hlo, hplo⟩ := h.restoreLandedOuter_m98I hlive' hgap
   refine Env.SimInvariant.Base.toSimBO_m98I (hk := hkT) (hkh := hkh) (hhh := h.hiddenWfHeld)
     (hlo := hlo) (hplo := hplo)
-    (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex =>
-      HasType.mono (hle.kill _) (h.fksViewAll π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex)) ⟨hcore,
+    /- `fks_view_hid` (round m114D): no carry, `restore_m112D`'s argument — the live lifetimes
+       grow (`hlive`), so does `prot`, and the form moves along `hle` -/
+    (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp ha hex =>
+      HasType.mono (hle.kill _) (h.fksViewHidUnprot π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh
+        (fun hp => hnp (Env.reach_mono hlive hp)) ha hex)) ⟨hcore,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,
     h.hiddenPinned.mono_live hlive, ?_, ?_,
     ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hleX fun _ _ h _ => .inl h), hvars,

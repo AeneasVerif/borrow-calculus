@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SpineFixed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackDef
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerLandedCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActTUDef118
 
 /-!
 # The open value-level obligations of the P3D transports (proof layer)
@@ -567,6 +568,30 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
           (c : Value), Read w Z (.activatedResLoan α₁ τ_p τ_c β τ_f c))
       (h : Value.PromiseCovers D w' τ X' ∨ w'.BelowBotD D X') :
       Env.P3DTransportOpen D (Value.PromiseCovers D w τ X ∨ w.BelowBotD D X)
+  /-- **ACT-TU⁺ at the entry of the End exit's pass** (round m118A, the bridging row of
+      `reports/bc3-wI-m115.md` Checkpoint 3 / plan P2; what the deleted residue
+      `Env.exitStep_outerKillCarry_TODO` (#19) owed). The End exit pass carries the full caller
+      kill-steps for a tracked family `(L, Φ)` only under ACT-TU⁺ (`Env.TrackedActUnimaged_m96C`) at
+      its entry (`Env.KillCarry.endPinsExitOF`, `Env.EndPinsExitCarry`); its outer forms for every
+      family need no trackedness. B8 (`reorganization_endLifetimes_caller_framed_of`) takes ACT-TU⁺
+      at the pass's entry `Ω` (the post-phase walk's final state, at `Γ = Γ'.endLifetimes Alpha`)
+      from this row, for the families it reads (`L k ⊆ Γ.frozen`), with `sim_inv` (pins pending)
+      and P3-X there.
+      Verdict: **FALSE as a bare proposition** (argued, not kernel-checked as a whole environment:
+      ACT-TU⁺ is not a conjunct of `Env.SimInvariant`, and the shapes of crates KC/KD,
+      `Tests/M80IActScratch.lean`, `reports/bc3-wI-m80.md` §1, §4 — a tracked outer borrow crossed
+      below a visible activated anchor, hence imaged — are not excluded by `sim_inv` nor by P3-X);
+      **TRUE-argued at its use**: B8's state is reached from a call entry, where no outer borrow
+      is tracked for the call's family, by steps that keep ACT-TU⁺ (`reports/bc3-wC-m96.md` 4.3,
+      `reports/bc3-wI-m115.md` 3.2–3.3: the exit and fold passes by the generic pull-back lemmas,
+      the End run and the call boundary by the rows `actGiveBack`, `actActivate`, `actLiftFrozen`,
+      `actCallEntry` (TRUE-argued) and `actCollapse` (UNKNOWN, TRUE-argued)). Temporary: rounds P4/P5
+      of `reports/bc3-wI-m115.md` thread ACT-TU⁺ from the call entry and replace this row by those
+      five. -/
+  | actTuAtExit_m115I {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
+      (hpend : Env.SimInvariantPending D Δ Γ Ω) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
+      (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
+      Env.P3DTransportOpen D (Env.TrackedActUnimaged_m96C D L Φ Ω)
 
 /-- TODO(selfref): **the open value-level obligations of the P3D transports**
     (`Env.P3DTransportOpen`), the round-35 temporary open proof of the migration (+1; design R27.36
@@ -603,7 +628,10 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
     deleted — both constructors are proved in `Env.TrackedUncrossableX.giveBack_m50B` from the
     soft-slot landing of the reserved borrow's path (`softSlotFold`, `p3xSlotCross_m50B`,
     `outerSlotRobust` carry the new uses); `p3CollapseTracked_m55A` restated with the borrow's
-    exposure `hx` (FALSE as a bare proposition before), TRUE-argued. -/
+    exposure `hx` (FALSE as a bare proposition before), TRUE-argued.
+    Round m118A: `actTuAtExit_m115I` (ACT-TU⁺ at the End exit pass's entry, the bridging row that
+    replaces the deleted residue `Env.exitStep_outerKillCarry_TODO`) FALSE as a bare proposition,
+    TRUE-argued at its use (B8). -/
 theorem Env.P3DTransportOpen.residue_TODO {p : Prop} (h : Env.P3DTransportOpen D p) : p := by
   -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.
   sorry

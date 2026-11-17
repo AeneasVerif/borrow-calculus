@@ -82,6 +82,8 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.SimKitB D Δ Γ.freeze
         (Env.consAnonList [] ((FunDecl.envCall f_d σ values).pushCallFrame Ω)) ∧
       Env.DeadFormsOuter D Δ Γ.freeze
+        (Env.consAnonList [] ((FunDecl.envCall f_d σ values).pushCallFrame Ω)) ∧
+      Env.FksViewHidUnprot_m112D D Δ Γ.freeze
         (Env.consAnonList [] ((FunDecl.envCall f_d σ values).pushCallFrame Ω)) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
   let locals := (f_d.locals.map (fun p => Value.bot none (p.2.subst σ))).reverse
@@ -199,7 +201,8 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Env.consAnonList [] target).HiddenPinned Γ ∧
       Env.PinnedLinks D Δ Γ.freeze (Env.consAnonList [] target) ∧
       Env.FrozenKillStepsV1 D Δ Γ.freeze (Env.consAnonList [] target) ∧
-      Env.FrozenKillStepsHeld2 D Δ Γ.freeze 0 (Env.consAnonList [] target) := by
+      Env.FrozenKillStepsHeld2 D Δ Γ.freeze 0 (Env.consAnonList [] target) ∧
+      Env.FksViewHidUnprot_m112D D Δ Γ.freeze (Env.consAnonList [] target) := by
     /- Call entry turns the caller frame into an outer frame and the held arguments into named
        parameters. The arguments carry no hidden initial lifetime (`hheld`); the views and
        initial lifetimes of the named caller bindings are live in `Γ` (`hidden_wf`,
@@ -282,7 +285,7 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rcases (BC.LftCtx.extend_nil_live _ _ a).mp hl with h | h
       · exact h
       · exact absurd h hn
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · change Env.OuterFrozen Γ.freeze target
       intro x v hm
       have hm' : (BC.Binder.named x, v) ∈ Ω.bindings := by
@@ -437,6 +440,28 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rcases hfr with h | h
         · exact h ha
         · exact h (hfz hr₀ hn)
+    · /- `fks_view_hid` (round m114D; F‴ₕ, no carry at call entry): a subject of the target is a
+         source subject (`hback`), not visible there (`hvisMap`), off the same folds
+         (`hIFHCfwd`); `prot(Γ.freeze, target) = prot(Γ, source)` and the form moves along
+         `Γ^source ≤ Γ.freeze^source` (`Env.FksViewHidUnprot_m112D.restore_m112D`'s argument) -/
+      change Env.FksViewHidUnprot_m112D D Δ Γ.freeze target
+      have hP : Env.prot Γ.freeze target = Env.prot Γ source :=
+        Env.prot_congr rfl hhidT hanchT
+      have hIFHCfwd : ∀ (π₀ : Path) (α₀ : Lifetime), source.InsideFoldedHidingChain π₀ α₀ →
+          target.InsideFoldedHidingChain (rootPath (entryRoot locals.length args.length) π₀)
+            α₀ := by
+        rintro π₀ α₀ ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hr, hmem⟩
+        refine ⟨rootPath (entryRoot locals.length args.length) π_f, e, S, T, n, αs, τs, υs, ηs,
+          ζ, φ, by simp [rootPath, hpos], hprojs, hfwd hr, ?_⟩
+        rwa [Env.chain_congr hhidT hanchT]
+      intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hex
+      obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
+      rw [hhidT] at hh
+      rw [hP] at hnp
+      have hf := hinv.fksViewHidUnprot π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ (fun hv => hnv (hvisMap _ hv))
+        hh hnp hne (fun hi => hex (hIFHCfwd _ _ hi))
+      simp only [hWT]
+      exact HasType.mono (hle.kill (some a)) hf
   -- the callee frame adds bottoms only; the context is frozen, with the same dead lifetimes
   have hacT : Env.AnchorsContained Γ.freeze (Env.consAnonList [] target) := by
     have hle : BC.Ctx.Le (Env.hctx Γ source) (Env.hctx Γ.freeze source) :=
@@ -621,7 +646,7 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh, hp⟩) hex₀).resolve_right ?_)
           rintro ⟨P₁, e, P₂, u, hπ, hu, hpc⟩
           exact hent ⟨.named x, root, P₁, e, P₂, u, hb, hπ, hu, hpc⟩
-    exact ⟨hpre, hvfT, hkT, houtT⟩
+    exact ⟨hpre, hvfT, hkT, houtT, hsel.2.2.2.2.2⟩
   refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_,
     hsel.2.1.mono_live (fun _ h => h), hsel.2.2.1,
     Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2.1,
@@ -630,7 +655,7 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun a ha => Finset.mem_union_left _ ha), hacT,
         (by rw [Env.consAnonList_nil]; exact hhp2), (show Env.AnchorsAcyclicW source from hinv.anchorsAcyclic).of_anchors
           fun p hp => by rwa [Env.consAnonList_nil, hanchT] at hp,
-        Env.FrozenKillSteps2W.ofReal hsel.2.2.2.2⟩
+        Env.FrozenKillSteps2W.ofReal hsel.2.2.2.2.1⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · show Env.AnonDroppable D Δ (Env.hctx Γ.freeze (Env.consAnonList [] target)) _

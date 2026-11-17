@@ -78,6 +78,17 @@ theorem Value.walkShape_arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Ty)
   fold := rfl
   init := by simp [Value.ownInitLfts]
 
+/-- Proof-only (round m110A, `reports/bc3-wA-m110.md`): **the forgettability of the strict
+    ancestors of a rewritten node is kept**: every node of `c` strictly above `P` whose BC view is
+    forgettable in `G` (at some index and position) keeps it so when `nv` is written at the rest of
+    `P` below it. The covers clause of the same-fold cascade steps whose rewrite is no lowering
+    (P-DEMOTE, ActLOWER), read by `Call.Env.KillCarry.of_sameFold_m110A`. -/
+def Value.ForgetKeptAbove_m110A (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (c : Value)
+    (P : PathElems) (nv : Value) : Prop :=
+  ∀ (P₁ P₂ : PathElems) (y y' : Value) (Α : BC.LftSet) (inside : Bool), P = P₁ ++ P₂ → P₂ ≠ [] →
+    Read c P₁ y → Write y P₂ nv y' → BC.Forgettable D Δ.toBC G Α inside y.toBC →
+    BC.Forgettable D Δ.toBC G Α inside y'.toBC
+
 /-- **ActLOWER below a folded value** (`reports/bc3-inv-exitlive-outer.md` §5.1, crate EO1): in
     the named binding `i`, the folded value `K` is read at `Q` along a folded spine; inside its
     field `k`, the activated reserved loan `ARL(a, τ_p, τ_c, β, τ_f, c)` at the loan spine `P`
@@ -88,7 +99,15 @@ theorem Value.walkShape_arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Ty)
     it frozen or hidden. The field re-check of the new field against `K`'s field type is the
     premise (as for `Env.LowerStepAtDepthF`). Round 41 (fix of `reports/bc3-inv-actlower.md`
     [K], adopted): the new future type equals the old one up to lifetimes
-    (`τ'_f.eraseLifetimes = τ_f.eraseLifetimes`); no producer of the step exists yet. -/
+    (`τ'_f.eraseLifetimes = τ_f.eraseLifetimes`); no producer of the step exists yet. Round m105A
+    (`reports/bc3-wA-m105.md`, task 2; `reports/bc3-wA-m100.md` found the step false-leaning for
+    the caller kill-steps: the new header *raises* the activated loan's BC view inside the crossed
+    borrows' contents): in an outer frame the step records DEMOTE's crossing fact, every mutable
+    borrow crossed on `P` keeping its content typed, in every context, across the re-choice.
+    Round m110A (`reports/bc3-wA-m110.md`, task 2): in an outer frame the step also records that
+    the re-choice keeps the forgettability of the activated loan and of its strict ancestors on
+    `P` (`Value.ForgetKeptAbove_m110A`), in the thawed hidden extension: the covers of the tracked
+    nodes at or below the loan, which a raise of `τ_f` does not keep by itself. -/
 def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -120,7 +139,18 @@ def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
-    τ'_f.eraseLifetimes = τ_f.eraseLifetimes ∧
+    (τ'_f.eraseLifetimes = τ_f.eraseLifetimes ∧
+      (Ω.curFrame.bindings.length ≤ i →
+        (∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+          (τ_p_0' τ_p' : BC.Ty) (w' w'' : Value), P = P₁ ++ .deref :: P₂ →
+          Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w') →
+          Write w' P₂ (.activatedResLoan a τ_p τ_c β τ'_f c) w'' →
+          ∀ Θ, HasType D Δ Θ ∅ w' τ_p' → HasType D Δ Θ ∅ w'' τ_p') ∧
+        (∀ (Α : BC.LftSet) (inside : Bool),
+          BC.Forgettable D Δ.toBC (Env.hctx Γ.thaw Ω) Α inside (.resLoan a τ_p τ_c β τ_f) →
+          BC.Forgettable D Δ.toBC (Env.hctx Γ.thaw Ω) Α inside (.resLoan a τ_p τ_c β τ'_f)) ∧
+        Value.ForgetKeptAbove_m110A D Δ (Env.hctx Γ.thaw Ω) vs[k] P
+          (.activatedResLoan a τ_p τ_c β τ'_f c))) ∧
     Ω' = Ω.update i out
 
 private theorem actLower_vav_getElem {Γ : BC.LftCtx} :

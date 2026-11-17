@@ -5299,23 +5299,30 @@ $
 $
 
 *View kill-steps:* a live mutable borrow at a path that is not visible, whose initial lifetime is
-hidden and whose current lifetime $alpha$ is another lifetime keeps its kill-step at
-$alpha$, unless it lies inside a folded value hiding $alpha_0$ or a lifetime of
-$#pchain($Omega$, $alpha_0$)$; BC never sees such a borrow, so nothing else checks its content
-against its promise once $alpha$ dies:
+hidden and not protected and whose current lifetime $alpha$ is another lifetime keeps its
+kill-step at $alpha$, unless it lies inside a folded value hiding $alpha_0$ or a lifetime of
+$#pchain($Omega$, $alpha_0$)$. These are the borrows of the first conjunct of
+$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ with a current lifetime other than
+$alpha_0$, which is then hidden and not protected too; BC never sees such a borrow, so nothing
+else checks its content against its promise once $alpha$ dies:
 $
-  & #pfksviewall($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
+  & #pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
     forall pi_b thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. \
   & quad #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$)
-    and pi_b "is not visible in" Omega and alpha_0 in {#phidden($Omega$)} \
+    and pi_b "is not visible in" Omega
+    and alpha_0 in {#phidden($Omega$)} without #pprot($Gamma$, $Omega$) \
   & quad and alpha != alpha_0
     and pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0
     "or a lifetime of" #pchain($Omega$, $alpha_0$) \
   & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$)
 $
+The clause has no frame premise: it is moved along every context change that does not enlarge
+$#pprot($Gamma$, $Omega$)$, at call entry and at return in particular. It is not required when
+$alpha_0$ is protected: such a borrow's current lifetime cannot be revealed before the protecting
+lifetime ends, which happens in the borrow's own frame, where BC checks the ending.
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
-$#pfksviewall($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
+$#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
 $#pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$)$ are
 conjuncts of the simulation invariant;
 $#pdeadforms($cal(D)$, $Delta$, $Gamma$, $H$, $Omega$)$,
@@ -5448,6 +5455,16 @@ the derivation runs a reorganization of the current frame that keeps the BC view
 images of the shapes' rules, Subtype-MutableBorrow-Dead-Right, the de-reservation and Subtype-Bot) after
 which no current-frame subject needs the last disjunct; the frames that become outer at the call then
 satisfy the clauses without it. Outside the current frame the last disjunct is never used.
+
+In the simulation proof, _REAL_ is the reorganization that precedes a call statement (`call` and
+`callPtr`): a statement may start with a reorganization that keeps the context and the BC view (for a
+`match` it is the reveal, for a call it is _REAL_). The current-frame clauses without the last
+disjunct, which hold at its result, are then carried through the evaluation of the arguments, the held
+argument values included, and through the fresh lifetime and the dropped function pointer of `callPtr`,
+up to the push of the callee frame, where they become the outer-frame clauses of the callee. That _REAL_
+exists (from the simulation invariant, a reorganization to a state satisfying the invariant and these
+clauses, with the same BC view, hidden lifetimes, fold anchors and outer frames) is an open obligation
+of the proof.
 
 *Frozen type-variable payloads:*
 $
@@ -6423,7 +6440,7 @@ borrow-dependency cycle that crosses no pointer indirection; and, from
 @sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
-$#pfksviewall($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
+$#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pouterrevealed($cal(D)$, $Delta$, $Gamma$, $Omega$)$, $#pvarfrozen($Gamma$, $Omega$)$,
 $#panchorsacyclic($Omega$)$, $#ppmbanchorshidden($Gamma$, $Omega$)$, $#pphifoldexists($Omega$)$,

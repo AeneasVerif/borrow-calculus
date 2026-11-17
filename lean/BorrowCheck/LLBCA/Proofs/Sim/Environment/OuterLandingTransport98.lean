@@ -18,7 +18,7 @@ bindings below the current frame, read relative to the current frame's length (`
 of `Env.SimKitKS.of_outer_tuD`), so the stored clauses survive it as soon as the hidden lifetimes
 do not grow by frozen ones, the context does not freeze new lifetimes and the anchor chains grow.
 These are the transports that replace the old current-frame landing kits (which went through the
-temporary bridge `Env.SimKitOpen.landedBridge_m90I`) at those producers. -/
+temporary bridge `Env.SimKitOpen.landedBridge_m90I`, deleted in round m106I) at those producers. -/
 
 variable {D : BC.DeclCtx}
 

@@ -25,7 +25,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- **The activated arm of the End exit's terminal WRAP carries the caller kill-steps under
     ACT-TU⁺** (round m100A; the activated arm of the former residue
-    `Env.exitStep_outerKillCarry_TODO`). When the step keeps the outer frames,
+    `Env.exitStep_outerKillCarry_TODO`, deleted in round m118A). When the step keeps the outer frames,
     `Call.Env.KillCarry.of_outFrames_eq`; otherwise the step writes in an outer frame, its
     visibility and image clauses with ACT-TU⁺ give "no crossed borrow is tracked"
     (`Env.TrackedActUnimaged_m96C.innerCross_m100A`), its hard-free clause the covers premise,

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesDecomp
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
 
 @[expose] public section
 
@@ -829,7 +830,7 @@ def Env.RowAtR_m82A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y) ∧
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
-    N.ResKept u ∧ Ω'.openMbCount < Ω.openMbCount) ∨
+    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ Ω'.openMbCount < Ω.openMbCount) ∨
   (∃ (Ω' : Env) (j : Nat) (π : PathElems),
     Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' j π ∧ Env.WrapSiteOpen_m72D Ω j π) ∨
   (∃ Ω', Env.FoldResFlipStep D Δ Γ Ω Ω')
@@ -949,6 +950,11 @@ theorem Env.descRowDRR_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
         hτ'pv, hτ'cv, hτ'cv, halN⟩, hre', rfl⟩
   refine .inl ⟨_, _, _, hFR, fun {R₁ y} hr => ?_, fun {Γa} => ⟨fun _ => trivial, fun h => h⟩,
     fun r hr => by simpa [Value.resFalseLoans] using hr,
+    Value.MbFoldBack_m119D.wrap (e₀ := .bot) (fun e c => by
+      cases e with
+      | bot => simp [Value.childAt, eq_comm]
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt])
+      (fun _ _ _ _ _ _ he => by cases he) (fun _ _ he => by cases he),
     hFR.openMbCount_lt_m82A (by simp [Value.openMbCount])⟩
   rcases Read.head_cases_frf hr with ⟨-, rfl⟩ | ⟨e, R₂, c, rfl, hc, hcr⟩
   · exact .inl ⟨fun _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ he => (by cases he)⟩

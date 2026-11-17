@@ -606,7 +606,7 @@ theorem Env.botRow_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr), hr, hs', hrel, hlt, hread⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D, hr, hs', hrel, hlt, hread⟩
 
 end BorrowCheck.LLBCA
 

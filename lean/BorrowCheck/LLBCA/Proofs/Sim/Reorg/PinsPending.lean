@@ -126,8 +126,8 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, .nil _ _⟩)
     (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
-    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
@@ -146,8 +146,8 @@ theorem Env.SimInvariantPending.toSimInvariantBO_m98I {D : BC.DeclCtx} {Δ : TyV
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
-    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,

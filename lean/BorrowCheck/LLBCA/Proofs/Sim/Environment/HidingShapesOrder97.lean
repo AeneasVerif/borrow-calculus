@@ -302,7 +302,7 @@ theorem Env.NeutralStep_m76D.decFifth_m97D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u
     (h3 : u.openNodesP_m79C = N.openNodesP_m79C) (hf : u.foldedCnt_m81D < N.foldedCnt_m81D) :
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
   have hcl := hne.toClass
-  obtain ⟨-, -, -, -, -, -, e1, e2, e4⟩ := hne
+  obtain ⟨-, -, -, -, -, -, -, e1, e2, e4⟩ := hne
   obtain ⟨-, c2⟩ := hfr.counts_m81D
   exact ⟨Ω', .single hcl, .of_fifth e1 e2 (hfr.openNodesP_eq_m92C h3) e4 (by omega)⟩
 
@@ -316,7 +316,7 @@ theorem Env.NeutralStep_m76D.decSixth_m97D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u
     (hv : u.visShr_m81D < N.visShr_m81D) :
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
   have hcl := hne.toClass
-  obtain ⟨-, -, -, -, -, -, e1, e2, e4⟩ := hne
+  obtain ⟨-, -, -, -, -, -, -, e1, e2, e4⟩ := hne
   obtain ⟨c1, c2⟩ := hfr.counts_m81D
   exact ⟨Ω', .single hcl, .of_sixth e1 e2 (hfr.openNodesP_eq_m92C h3) e4 (by omega) (by omega)⟩
 

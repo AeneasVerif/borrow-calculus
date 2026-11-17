@@ -21,7 +21,7 @@ existential lifetime), the trans-free rule of `toBC N ≤ t` is analysed:
   `BC.TypeDecl.fieldTypesExists_subtype`) and the round trip `adtStructAdt`:
   `Env.foldStructAdtStepJ_m97D`; Subtype-Adt-Struct: `Env.foldStructStepJ_m97D`.
 
-The residual obligation `Env.HideNt_m81D` is a hypothesis. Round m97D: every result is over round
+The residual obligation is a hypothesis (round m113C: at the derivation's index, `Env.HideNtAt_m113C`). Round m97D: every result is over round
 m92C's order at round m81D's counts (`Env.lt6_m97D`), at a descent state with or without the `⊥`
 closure (`Env.DescStateC_m89A false c`); Subtype-Bot is the `⊥` row when no closure is carried.
 Round m104D: every result is generic in the kind `b` of the loan path (`b = true`: the nested fold
@@ -128,7 +128,7 @@ def Env.FoldStructIH_m87D (b c : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC
     the headers (`BC.TypeDecl.fieldTypesExists_subtype`, at the descent's index) is the premise
     `hfl` of `Env.foldStructAdtStepJ_m97D`. -/
 theorem Env.foldStructAdtTA_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNt_m81D D Δ Γ Ω)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
     {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
@@ -211,16 +211,18 @@ theorem Env.GoalB_m82A.decL_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     over the order, at a state with or without the `⊥` closure). At a descent state whose node is
     a nested folded ADT with a header, some composite restricted step lowers the order
     `Env.lt6_m97D`, given the residual obligation `Env.HideNt_m81D` (used at structures), the
-    index fact of the `⊥` row when no `⊥` closure is carried (`hbi`; Subtype-Bot is then the `⊥`
-    row `Env.descRowBot_m89A`, and a contradiction otherwise) and a step for the case Subtype-Adt
+    `⊥` row when no `⊥` closure is carried (`hbi`, the hook `Env.BotRowB_m111C` — round m111C:
+    formerly the index fact; Subtype-Bot is then that row, and a contradiction otherwise) and a
+    step for the case Subtype-Adt
     (`hA`). The subject's path is only asked to lie on the root's folded spine, out of activated
     content (round m89A's `hspP`, `harl`, which `¬ LandedAt` gives). By induction on the size of
     the target; the rule of `toBC N ≤ t` is one of the cases listed in the module docstring. -/
 theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNt_m81D D Δ Γ Ω)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
     (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
-    (hun : u.LandNode_m62D a) (hbi : c = false → Env.BotIndexB_m102D b D Δ Γ Ω i F P a u)
+    (hun : u.LandNode_m62D a)
+    (hbi : c = false → Env.BotRowB_m111C b Env.lt6_m97D D Δ Γ Ω i F P a u)
     {T₂ : String} {n₂ : Nat} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty} {τs₂ : List BC.Ty}
     {ws : List Value} {ηs₂ : List Lifetime} {φ₂ : Bool} {Rrest : PathElems}
     (hA : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D)
@@ -265,8 +267,8 @@ theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       cases c with
       | true => exact (hnb _ [] .nil List.nil_prefix).elim
       | false =>
-          exact Env.descRowBotB_m102D Env.lt6_m97D.rowLt hs F hspP harl hun (hbi rfl) R R' _
-            Rrest π _ Αn Γw hst hnr (by rw [hN]; exact hf) (by rw [hN]; exact hc) hwb
+          exact hbi rfl R R' _ Rrest π _ Αn Γw hst hnr (by rw [hN]; exact hf)
+            (by rw [hN]; exact hc) hwb
   | mutBorrowDeadRight _ _ _ _ hc =>
       have hsh := hc.toShape
       simp [BC.Ty.shape] at hsh
@@ -421,10 +423,11 @@ theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
 /-- **F2a — the dispatch at a nested folded structure** (proved, round m87D): the dispatch with
     Subtype-Adt answered by `Env.foldStructAdtTA_m87D`. -/
 theorem Env.foldStruct_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNt_m81D D Δ Γ Ω)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
     (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
-    (hun : u.LandNode_m62D a) (hbi : c = false → Env.BotIndexB_m102D b D Δ Γ Ω i F P a u)
+    (hun : u.LandNode_m62D a)
+    (hbi : c = false → Env.BotRowB_m111C b Env.lt6_m97D D Δ Γ Ω i F P a u)
     {T₂ : String} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty} {τs₂ : List BC.Ty}
     {ws : List Value} {φ₂ : Bool} {T_d₂ : BC.TypeDecl} (hT₂ : D.HasTypeDecl T₂ T_d₂)
     (hone : T_d₂.constructors.length = 1) (hex : T_d₂.ctorExists 0 = []) {Rrest : PathElems} :
@@ -446,10 +449,11 @@ def _root_.BorrowCheck.BC.TypeDecl.IsStruct_m87D (T_d : BC.TypeDecl) : Prop :=
     pass lowers the extended measure. The header, the constructor index `0` and the empty list
     of existential lifetimes are read off the node's well-formedness. -/
 theorem Env.foldStructAt_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNt_m81D D Δ Γ Ω)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
     (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
-    (hun : u.LandNode_m62D a) (hbi : c = false → Env.BotIndexB_m102D b D Δ Γ Ω i F P a u)
+    (hun : u.LandNode_m62D a)
+    (hbi : c = false → Env.BotRowB_m111C b Env.lt6_m97D D Δ Γ Ω i F P a u)
     {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty}
     {Αn : BC.LftSet} {Γw : BC.LftCtx}
     {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}

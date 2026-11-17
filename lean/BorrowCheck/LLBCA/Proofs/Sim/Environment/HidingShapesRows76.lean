@@ -36,16 +36,12 @@ variable {D : BC.DeclCtx}
 /-! ## The pass over the restricted classes -/
 
 /-- Proof-only (round m76D): **what each restricted REAL step class owes the pass** (the
-    `Reorg`, the EC `sim_inv` and the relation). Open; round m75D: proved for `rewriteK`, `dres`,
-    `arl` up to `fks_view_all` (`Env.FoldFieldRewrite.keepsEC_m75D`, …). -/
+    `Reorg`, the EC `sim_inv` and the relation). Round m119D: **a theorem**,
+    `Env.realStepKeeps_m76D_m119D` (`HidingShapesIdx119Pass.lean`; the EC field is F‴ₕ and every
+    class keeps it with no residue). -/
 def Env.RealStepKeeps_m76D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Prop :=
   ∀ Ω Ω', Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealStepClass_m75D D Δ Γ Ω Ω' →
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω'
-
-/-- Round m72D's preservation obligation implies the restricted one. -/
-theorem Env.RealStepKeeps_m72D.toM76D {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (h : Env.RealStepKeeps_m72D D Δ Γ) : Env.RealStepKeeps_m76D D Δ Γ :=
-  fun Ω Ω' hI hs => h Ω Ω' hI hs.toM72D
 
 /-- A composite restricted step keeps what a single one keeps. -/
 theorem Env.RealStepKeeps_m76D.transGen {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -98,15 +94,15 @@ def Env.NeutralStep_m76D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y) ∧
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
-    N.ResKept u ∧
+    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧
     Ω'.openMbCount = Ω.openMbCount ∧ Ω'.rlTrueCount = Ω.rlTrueCount ∧
     Env.openNodes_m72D Ω' = Env.openNodes_m72D Ω
 
 /-- A neutral step is a restricted step. -/
 theorem Env.NeutralStep_m76D.toClass {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.NeutralStep_m76D D Δ Γ Ω Ω') : Env.RealStepClass_m75D D Δ Γ Ω Ω' := by
-  obtain ⟨N, u, hfr, hxr, hanc, hk, -, -, -⟩ := h
-  exact .rewriteK hfr hxr hanc hk
+  obtain ⟨N, u, hfr, hxr, hanc, hk, hmb, -, -, -⟩ := h
+  exact .rewriteK hfr hxr hanc hk hmb
 
 /-- **A chain of neutral steps** keeps `Env.RealState_m68D` and the three counts, and is empty or
     a composite restricted step. -/
@@ -122,7 +118,7 @@ theorem Env.neutralChain_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
   | tail _ hst ih =>
       obtain ⟨hs₁, hor, h1, h2, h3⟩ := ih
       have hcl := hst.toClass
-      obtain ⟨-, -, -, -, -, -, e1, e2, e3⟩ := hst
+      obtain ⟨-, -, -, -, -, -, -, e1, e2, e3⟩ := hst
       refine ⟨(hcl.realStep hs₁).2.1, ?_, e1.trans h1, e2.trans h2, e3.trans h3⟩
       rcases hor with rfl | htg
       · exact .inr (.single hcl)
@@ -137,7 +133,7 @@ theorem Env.DropRow_m70D.step_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
     (h : Env.DropRow_m70D D Δ Γ Env.rlTrueCount Ω i) :
     ∃ Ω', Relation.TransGen (Env.RealStepClass_m75D D Δ Γ) Ω Ω' ∧ Env.realLt3_m72D Ω' Ω := by
   rcases h with ⟨N, hN⟩ | ⟨x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, T_d, hk', hget, hQ,
-      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, hxr, hanc, hkept, N', hN'⟩ |
+      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, hxr, hanc, hkept, hmb, N', hN'⟩ |
       ⟨Ω', hst, hlt⟩ | ⟨Ω', hst, hlt⟩
   · obtain ⟨Ω', hst, -, -, -, hlt, -⟩ := hN.step hs hcur
     exact ⟨Ω', .single (.dr hst), Env.realLt3_m72D.of_openMb hlt⟩
@@ -153,7 +149,7 @@ theorem Env.DropRow_m70D.step_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
       rw [Env.curFrame_bindings_length_update]
       exact hcur
     obtain ⟨Ω₂, hst, -, -, -, hlt, -⟩ := hN'.step hs₁ hcur₁
-    exact ⟨Ω₂, .tail (.single (.rewriteK hfr hxr hanc hkept)) (.dr hst),
+    exact ⟨Ω₂, .tail (.single (.rewriteK hfr hxr hanc hkept hmb)) (.dr hst),
       Env.realLt3_m72D.of_openMb (by omega)⟩
   · exact ⟨Ω', .single (.dres hst), hlt.toLt3_m72D⟩
   · exact ⟨Ω', .single (.arl hst), hlt.toLt3_m72D⟩

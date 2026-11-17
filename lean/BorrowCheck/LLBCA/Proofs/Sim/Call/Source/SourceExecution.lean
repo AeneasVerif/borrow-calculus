@@ -74,7 +74,7 @@ private theorem source_loop_entry
 private theorem sourceNoPrefix {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
     {n : Nat} {s s' : BC.Statement} {R : Outcome → Prop}
     (h : ∃ out, EvalStmt D Δ Γ E n s' out ∧ R out) :
-    ∃ E₀ out, Reorg D Δ Γ E Γ E₀ ∧ ((∀ p bs, s ≠ .match p bs) → E₀ = E) ∧
+    ∃ E₀ out, Reorg D Δ Γ E Γ E₀ ∧ (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ Γ E₀ n s' out ∧ R out := by
   obtain ⟨out, he, hr⟩ := h
   exact ⟨E, out, .refl, fun _ => rfl, he, hr⟩
@@ -623,7 +623,7 @@ private theorem source_statement_step
                 (fun _ => ⟨hm₀.noShared hl₀, .emptyDead rfl⟩) (fresh_self hfl.2.1 hγΓ) rfl rfl
                 (fun h => absurd h hγne) (fun _ => hw₁') (.refl rfl) hebody
             rw [hΓc] at hfinal
-            exact ⟨Ω₀, out, hr₀, fun h => (h p branches rfl).elim, hst,
+            exact ⟨Ω₀, out, hr₀, fun h => (h.1 p branches rfl).elim, hst,
               hfinal.prependOn hframes.of_lift
                 (.of_carry (fun _ => hk₁ _ _ fun _ => hL) (hP3r _ _ fun _ => hL))⟩
           obtain rfl := hηs hexc
@@ -784,7 +784,8 @@ private theorem source_statement_step
                                       (hΩ.resolve_right fun h => nomatch h.1) hframe.2.1
                                       ((hsaved.trans (hf₁.toOn _)).trans hframe.1) hcheck hΦ
                                       (hframe.2.2 hΦ ((hk₁ _ _).2 hP3)).2
-                                  obtain rfl := hE₀' fun _ _ h => nomatch h
+                                  obtain rfl := hE₀' ⟨fun _ _ h => (nomatch h),
+                                    fun _ _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
                                   have hfinal := SourceResult.recheck himported hroot
                                     (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1
                                       hCloop hloopResult)
@@ -826,20 +827,33 @@ private theorem source_statement_step
         obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
         exact value_subst_symbolicIds_empty ht.argsSymbolFree
           (((BC.Tys.foldl_symbolicIds_eq_empty τs ∅).mp hs₀.1).2 τ₀ h₀)
+      /- The realization pass before a call (round m106I): a leading reorganization to a state
+         `E'` with the caller's old landing clauses, the same BC view, hidden lifetimes, anchor
+         pairs and frames below; the result is prepended back to `E`. -/
+      obtain ⟨E', hrE, hinv', hL', hP', hto, hhid, hanc, hout, hvarT⟩ := hinv.callRealize_m106I
+      have himg : E'.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
+        simp only [Env.toBCWithSymbolicIds, hto]
+      rw [← himg] at htarget
       obtain ⟨out, he, hi, hn, hframe, -⟩ :=
         hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2) (Φ := Φ)
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hτsym hty hf hcs hinv hv htarget hΦ
-          (Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv hP3))
+          hinj hτsym hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget hΦ
+          (Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' (hP3.of_outFrames_eq hout)))
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
         | abort => trivial
-        | state r Ξ' E' =>
+        | state r Ξ' E'' =>
             obtain ⟨ν', hn', ha', hm⟩ := hn
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
-      exact sourceNoPrefix ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ (hframe.mono hL fun hP =>
-        Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv hP))⟩
+      have hft : FrameTransport E.outFrames E'.outFrames := by
+        rw [hout]
+        exact FrameTransport.refl _
+      exact ⟨E', out, hrE, fun h => absurd rfl (h.2.1 _ _ _ _ _), he,
+        (SourceResult.of_sim hρ hi hC hn₀ (hframe.mono hL fun hP =>
+          Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' hP))).prepend hft
+          (OutcomeCarry.of_outFrames (fun _ => Env.KillCarry.of_outFrames_eq hout
+            (fun a ha => hhid ▸ ha) fun q hq => hanc ▸ hq) hout)⟩
   | callPtr p op αs ops =>
       have hsempty : statementSymbolicIds (.callPtr p op αs ops) = ∅ := by
         simp [statementSymbolicIds, operandSymbolicIds_empty]
@@ -863,21 +877,32 @@ private theorem source_statement_step
       have hcs : Γ₀.constraints ⊆ (liftContext Γ Ξ σ.applyLft).constraints :=
         fun c hc => Finset.mem_union_left _ (hcs₀ hc)
       simp only [BC.Statement.subst]
+      /- The realization pass before a call (round m106I), as for `call`. -/
+      obtain ⟨E', hrE, hinv', hL', hP', hto, hhid, hanc, hout, hvarT⟩ := hinv.callRealize_m106I
+      have himg : E'.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
+        simp only [Env.toBCWithSymbolicIds, hto]
+      rw [← himg] at htarget
       obtain ⟨out, he, hi, hn, hframe⟩ :=
         callPtr_frozen_induction_step hcall
           (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2) (Φ := Φ)
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hty hf hcs hinv hv htarget hΦ
-          (Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv hP3))
+          hinj hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget hΦ
+          (Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' (hP3.of_outFrames_eq hout)))
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
         | abort => trivial
-        | state r Ξ' E' =>
+        | state r Ξ' E'' =>
             obtain ⟨ν', hn', ha', hm⟩ := hn
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
-      exact sourceNoPrefix ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ (hframe.mono hL fun hP =>
-        Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv hP))⟩
+      have hft : FrameTransport E.outFrames E'.outFrames := by
+        rw [hout]
+        exact FrameTransport.refl _
+      exact ⟨E', out, hrE, fun h => absurd rfl (h.2.2 _ _ _ _), he,
+        (SourceResult.of_sim hρ hi hC hn₀ (hframe.mono hL fun hP =>
+          Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' hP))).prepend hft
+          (OutcomeCarry.of_outFrames (fun _ => Env.KillCarry.of_outFrames_eq hout
+            (fun a ha => hhid ▸ ha) fun q hq => hanc ▸ hq) hout)⟩
 
 /-- A pending subtyping of the actual environment is realized by a `Reorg-Subtype` step,
     after which the actual environment is layout equivalent to the target again. -/

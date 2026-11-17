@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeepFks
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeepHid119
 
 @[expose] public section
 
@@ -20,6 +20,12 @@ cp. 3 (A)):
   modulo the single residue `Env.FksVAChanged_m77B` (`fks_view_all` for the live mutable borrows
   whose content's BC view the step changed: the ancestors of the rewritten node inside the folded
   field): `Env.realStepKeepsS_m77B`.
+
+Round m119D: with the EC field F‴ₕ, `Env.RealStepClass_m75D.fksViewHid_m119D` gives it at the
+target of every step (no residue), hence `Env.realStepKeeps_m119D` and
+`Env.realStepKeeps_m76D_m119D` (`HidingShapesIdx119Pass.lean`) are theorems, and
+`Env.realStepKeepsS_m77B` has no hypothesis; `Env.RealStepClass_m75D.varBack_m119D`: every step
+keeps the variable nodes (the realization row's `hvar`).
 -/
 
 namespace BorrowCheck.LLBCA
@@ -32,7 +38,7 @@ variable {D : BC.DeclCtx}
     (all classes of `Env.RealStepClass_m75D` at once). -/
 theorem Env.RealStepClass_m75D.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m75D D Δ Γ Ω Ω')
-    (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   cases h with
   | dr h =>
@@ -42,7 +48,52 @@ theorem Env.RealStepClass_m75D.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   | arl h => exact h.keepsEC_m75D hI hfva
   | wrapV h => exact Env.FoldWrapVStepM.keepsEC_m77B hI h hfva
   | wrapEC h => exact h.keepsEC_m77B hI hfva
-  | rewriteK h hxr hanc hkept => exact h.keepsEC_m75D hI hxr hanc hkept hfva
+  | rewriteK h hxr hanc hkept _ => exact h.keepsEC_m75D hI hxr hanc hkept hfva
+  | rewriteAt h hanc hkept _ => exact h.keepsEC hI hanc hkept hfva
+
+/-- **F‴ₕ across every step of the restricted classes, with no residue** (round m119D): the
+    wrap and same-children classes by their own shape, the two rewrite classes by the rider
+    `Value.MbFoldBack_m119D` they carry. -/
+theorem Env.RealStepClass_m75D.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m75D D Δ Γ Ω Ω') :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  have hs := hI.realState_m68D
+  cases h with
+  | dr h => exact h.fksViewHid_m119D hI
+  | dres h => exact h.fksViewHid_m119D hI
+  | arl h => exact h.fksViewHid_m119D hI
+  | wrapV h => exact Env.FoldWrapVStepM.fksViewHid_m119D hI h
+  | wrapEC h => exact h.fksViewHid_m119D hI
+  | rewriteK h hxr hanc _ hmb =>
+      obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc
+      exact h.fksViewHid_m119D hI hhid hanc' hmb
+  | rewriteAt h hanc _ hmb =>
+      obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc
+      exact h.fksViewHid_m119D hI hhid hanc' hmb
+
+/-- **Every step of the restricted classes keeps the variable payloads** (round m119D, the
+    per-step content of the realization row's hypothesis `hvar`): every variable node of the
+    target is one of the source. -/
+theorem Env.RealStepClass_m75D.varBack_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.RealStepClass_m75D D Δ Γ Ω Ω') : Env.VarBack_m119D Ω Ω' := by
+  cases h with
+  | dr h =>
+      obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, h⟩ := h
+      exact Env.VarBack_m119D.of_spine h.spine_m119D (Value.MbFoldBack_m119D.dmbWrap_m119D).2
+  | dres h =>
+      obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, h⟩ := h
+      exact Env.VarBack_m119D.of_spine h.spine_m119D (Value.MbFoldBack_m119D.resFlip_m119D).2
+  | arl h =>
+      obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
+      exact Env.VarBack_m119D.of_spine h.spine_m119D (Value.MbFoldBack_m119D.arlWrap_m119D).2
+  | wrapV h =>
+      obtain ⟨N, u, hsp, hmb⟩ := (Env.FoldWrapVStepM.toEC_m72D h).spine_m119D
+      exact Env.VarBack_m119D.of_spine hsp hmb.2
+  | wrapEC h =>
+      obtain ⟨N, u, hsp, hmb⟩ := h.spine_m119D
+      exact Env.VarBack_m119D.of_spine hsp hmb.2
+  | rewriteK h _ _ _ hmb => exact Env.VarBack_m119D.of_spine h.spine_m119D hmb.2
+  | rewriteAt h _ _ hmb => exact Env.VarBack_m119D.of_spine h.spine_m119D hmb.2
 
 /-- Proof-only (round m77B): **what each REAL step owes the pass, over the restricted classes**
     (`Env.RealStepClass_m75D`; the corrected `Env.RealStepKeeps_m72D`). -/
@@ -50,11 +101,17 @@ def Env.RealStepKeeps_m77B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : P
   ∀ Ω Ω', Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealStepClass_m75D D Δ Γ Ω Ω' →
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω'
 
+/-- **`Env.RealStepKeeps_m77B` holds** (round m119D, proved: every step of the restricted
+    classes keeps the EC `sim_inv` and the relation, with no residue). -/
+theorem Env.realStepKeeps_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} : Env.RealStepKeeps_m77B D Δ Γ :=
+  fun Ω Ω' hI h => Env.RealStepClass_m75D.keepsEC_m77B (Ω := Ω) (Ω' := Ω') hI h
+    (h.fksViewHid_m119D hI)
+
 /-- **`Env.RealStepKeeps_m77B` from `fks_view_all` across every step** (hypothesis `hfva`: the
     shape of the existing residue row `Env.SimKitOpen.fksVA` at the target of a step). -/
 theorem Env.realStepKeeps_of_fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hfva : ∀ Ω Ω', Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealStepClass_m75D D Δ Γ Ω Ω' →
-      Env.FksViewAll D Δ Γ Ω') :
+      Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Env.RealStepKeeps_m77B D Δ Γ :=
   fun Ω Ω' hI h => h.keepsEC_m77B hI (hfva Ω Ω' hI h)
 
@@ -105,6 +162,8 @@ inductive Env.RealStepClass_m77B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
       (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       (∀ T n h τs vs ηs ζ φ, N = .adt T n false h τs vs ηs ζ φ →
         ηs = [] ∨ ∃ T' n' h' τs' vs' ζ' φ', u = .adt T' n' false h' τs' vs' ηs ζ' φ') →
+      /- round m119D: the new node is no variable node -/
+      (∀ x w, u ≠ .var x w) →
       Env.RealStepClass_m77B D Δ Γ Ω Ω'
 
 /-- The narrowed classes are restricted classes. -/
@@ -116,40 +175,58 @@ theorem Env.RealStepClass_m77B.toM75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' :
   | arl h => exact .arl h
   | wrapV h => exact .wrapV h
   | wrapEC h => exact .wrapEC h
-  | rewriteS h hxr hanc hkept _ _ _ => exact .rewriteK h hxr hanc hkept
+  | rewriteS h hxr hanc hkept hch hnt hfold hnv =>
+      exact .rewriteK h hxr hanc hkept (Value.MbFoldBack_m119D.same hch hnt hfold hnv)
 
-/-- **`fks_view_all` across every narrowed step, modulo `Env.FksVAChanged_m77B`.** -/
+/-- **`fks_view_all` across every narrowed step, modulo `Env.FksVAChanged_m77B`**, from the
+    source's `fks_view_all` (round m119D: an explicit hypothesis, no longer a field of the EC
+    `sim_inv`). -/
 theorem Env.RealStepClass_m77B.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m77B D Δ Γ Ω Ω')
+    (hfva : Env.FksViewAll D Δ Γ Ω)
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   cases h with
-  | dr h => exact h.fksViewAll_m77B hI hres
-  | dres h => exact h.fksViewAll_m77B hI hres
-  | arl h => exact h.fksViewAll_m77B hI hres
-  | wrapV h => exact Env.FoldWrapVStepM.fksViewAll_m77B hI h hres
-  | wrapEC h => exact h.fksViewAll_m77B hI hres
-  | rewriteS h hxr hanc _ hch hnt hfold =>
-      exact h.fksViewAll_same_m77B hI hxr hanc hch hnt hfold hres
+  | dr h => exact h.fksViewAll_m77B hI hfva hres
+  | dres h => exact h.fksViewAll_m77B hI hfva hres
+  | arl h => exact h.fksViewAll_m77B hI hfva hres
+  | wrapV h => exact Env.FoldWrapVStepM.fksViewAll_m77B hI h hfva hres
+  | wrapEC h => exact h.fksViewAll_m77B hI hfva hres
+  | rewriteS h hxr hanc _ hch hnt hfold _ =>
+      exact h.fksViewAll_same_m77B hI hxr hanc hch hnt hfold hfva hres
 
-/-- **Every narrowed REAL step keeps the EC `sim_inv`, modulo `Env.FksVAChanged_m77B`.** -/
+/-- **F‴ₕ across every narrowed step, with no residue** (round m119D; the narrowed rewrite keeps
+    the children, `Value.MbFoldBack_m119D.same`). -/
+theorem Env.RealStepClass_m77B.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m77B D Δ Γ Ω Ω') :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  cases h with
+  | dr h => exact h.fksViewHid_m119D hI
+  | dres h => exact h.fksViewHid_m119D hI
+  | arl h => exact h.fksViewHid_m119D hI
+  | wrapV h => exact Env.FoldWrapVStepM.fksViewHid_m119D hI h
+  | wrapEC h => exact h.fksViewHid_m119D hI
+  | rewriteS h hxr hanc _ hch hnt hfold hnv =>
+      have hs := hI.realState_m68D
+      obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc
+      exact h.fksViewHid_m119D hI hhid hanc' (Value.MbFoldBack_m119D.same hch hnt hfold hnv)
+
+/-- **Every narrowed REAL step keeps the EC `sim_inv`** (round m119D: no residue; before, modulo
+    `Env.FksVAChanged_m77B`). -/
 theorem Env.RealStepClass_m77B.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m77B D Δ Γ Ω Ω')
-    (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') :
+    (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m77B D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
-  h.toM75D.keepsEC_m77B hI (h.fksViewAll_m77B hI hres)
+  h.toM75D.keepsEC_m77B hI (h.fksViewHid_m119D hI)
 
 /-- Proof-only (round m77B): **what each narrowed REAL step owes the pass**. -/
 def Env.RealStepKeepsS_m77B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Prop :=
   ∀ Ω Ω', Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealStepClass_m77B D Δ Γ Ω Ω' →
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω'
 
-/-- **`Env.RealStepKeepsS_m77B` modulo the one named residue** `Env.FksVAChanged_m77B` (at every
-    narrowed step from an EC state). -/
-theorem Env.realStepKeepsS_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (hres : ∀ Ω Ω', Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealStepClass_m77B D Δ Γ Ω Ω' →
-      Env.FksVAChanged_m77B D Δ Γ Ω Ω') :
+/-- **`Env.RealStepKeepsS_m77B` holds** (round m119D: proved, no residue; before, modulo
+    `Env.FksVAChanged_m77B`). -/
+theorem Env.realStepKeepsS_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} :
     Env.RealStepKeepsS_m77B D Δ Γ :=
-  fun Ω Ω' hI h => h.keepsEC_m77B hI (hres Ω Ω' hI h)
+  fun Ω Ω' hI h => Env.RealStepClass_m77B.keepsEC_m77B (Ω := Ω) (Ω' := Ω') hI h
 
 /-- A composite narrowed REAL step keeps what a single one keeps. -/
 theorem Env.RealStepKeepsS_m77B.transGen {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -192,6 +269,7 @@ theorem Env.RealStepClass_m77B.ofNestedRetarget {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (fun _ _ _ _ _ _ _ _ he => by
       cases he
       exact .inr ⟨T₂, n₂, some (αs₂', θ₂), τs₂', ws, ζ₂, φ₂, rfl⟩)
+    (fun _ _ he => by cases he)
 
 /-- **The nested unfold is a narrowed step** (`Env.realNestedUnfold_m75D`'s
     `Env.FoldFieldRewrite`; the folded node hides nothing). -/
@@ -209,6 +287,7 @@ theorem Env.RealStepClass_m77B.ofNestedUnfold {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (fun _ _ _ _ _ _ _ _ he => by
       cases he
       exact .inl rfl)
+    (fun _ _ he => by cases he)
 
 end BorrowCheck.LLBCA
 

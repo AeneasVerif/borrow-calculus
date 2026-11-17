@@ -114,15 +114,17 @@ theorem Env.foldFieldAll_m93 {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
   obtain ⟨hpath, hread, -⟩ := id hst
   obtain ⟨hnwf, -⟩ := Env.nestedNode_wf_m75D hs F.hget F.hQ F.hrK F.hk hpath hread
   obtain ⟨T_d, hT, hcons, -⟩ := hnwf
-  have hbi : false = false → Env.BotIndex_m89A D Δ Γ Ω i F P a u :=
-    fun _ => hOΩ.botIdx i F P a u ha hspP harl hun
+  have hbi : false = false → Env.BotRowB_m111C false Env.lt6_m97D D Δ Γ Ω i F P a u :=
+    fun _ => Env.BotIndexB_m102D.toRow_m111C Env.lt6_m97D.rowLt hs F hspP harl hun
+      (hOΩ.botIdx i F P a u ha hspP harl hun)
   by_cases hstr : T_d.IsStruct_m87D
-  · exact Env.foldStructAt_m87D hs hOΩ.hideNt F hspP harl hun hbi hst hT hstr
+  · exact Env.foldStructAt_m87D hs hOΩ.hideNt.toAt_m113C F hspP harl hun hbi hst hT hstr
   obtain ⟨αs, θ, rfl⟩ : ∃ αs θ, hd = some (αs, θ) := by
     rcases hd with _ | ⟨αs, θ⟩
     · exact absurd (hcons.mpr rfl) (by simp)
     · exact ⟨αs, θ, rfl⟩
-  refine Env.foldDispatch_m87D hs hOΩ.hideNt F hspP harl hun hbi ?_ _ t rfl R R' π Αn Γw hst
+  refine Env.foldDispatch_m87D hs hOΩ.hideNt.toAt_m113C F hspP harl hun hbi
+    ?_ _ t rfl R R' π Αn Γw hst
   intro R₁ R₁' π₁ Αn₁ Γw₁ αs' τs' T_d₂ hst₁ hT₂ hlenα hα hlenτ hτ hcall hw'
   /- the header retarget: an order-neutral step -/
   obtain ⟨Ω₂, hneu, hs₂, hrel₂, hcur₂, root', hget₂, hw⟩ :=

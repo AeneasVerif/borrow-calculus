@@ -413,34 +413,8 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.visAbove_of_barrier hget hrK Value.HeaderBarrier.folded Value.HeaderBarrier.folded hwK
         hwAll⟩
 
-/-! ### ACT-TU⁺ (round m96C; moved here in round m100A so that the End-exit carry can name it) -/
-
-/-- Proof-only (round m96C): **the current of the mutable borrow at `S` of `root` has a congruence
-    image in the stored type of an activated anchor read at a BC-visible path**. An activated
-    reserved node `u` is read at the visible path `Q` of `root` (`Value.VisibleAlong`: the anchors
-    of every crossing step of the End-exit walk, `hvis` in `ExitLive.lean`), with stored type `τ_s`
-    and content `c`; `S = Q ++ loan :: P₁`; the path `P₁ ++ [deref]` is a loan spine of `c`
-    crossing no further activated node, and it has a congruence image in `τ_s`. -/
-def Value.ActImagedAt_m96C (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
-  ∃ (Q : PathElems) (u : Value) (τ_s : BC.Ty) (c : Value) (P₁ : PathElems) (X : BC.Ty),
-    S = Q ++ .loan :: P₁ ∧ root.VisibleAlong Q ∧ Read root Q u ∧
-    u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
-    c.LoanSpineAlong false (P₁ ++ [.deref]) ∧
-    Value.CongAt_m80I D c τ_s (P₁ ++ [.deref]) X
-
-/-- Proof-only (round m96C): **ACT-TU⁺**, the binders and the trackedness of
-    `Env.TrackedActUncrossable_m80I`: at every depth `k`, the current of a tracked mutable borrow
-    of a named binding of the frames below the current one of `outFrames^[k] Ω` has no congruence
-    image in the stored type of a visible activated anchor. -/
-def Env.TrackedActUnimaged_m96C (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω : Env) :
-    Prop :=
-  ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    (Env.outFrames^[k] Ω).OutsideCurFrame π →
-    (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
-    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
-    ¬ root.ActImagedAt_m96C D π.projs
+/-! ### ACT-TU⁺: `Value.ActImagedAt_m96C`, `Env.TrackedActUnimaged_m96C` (round m96C) are defined in
+    `ActTUDef118.lean` since round m118A (the bridging row of `P3DResidue.lean` reads them). -/
 
 end BorrowCheck.LLBCA
 

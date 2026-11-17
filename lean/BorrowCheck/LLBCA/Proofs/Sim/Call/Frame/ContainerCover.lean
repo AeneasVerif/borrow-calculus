@@ -1026,7 +1026,17 @@ theorem _root_.BorrowCheck.LLBCA.Env.MovingLanded.of_rest_m34 {Δ : TyVarCtx} {K
     moving rest fails (a non-frozen non-hidden `α₀` is Route K's class, carried by
     `ReorgEnd.startClassFormsRest_run_m21`); round m41: M5 only when its class's carry
     (`ReorgEnd.KSClassM41`, no fold exemption) fails — its phase-start entry inside the folds
-    hiding the chain (`ReorgEnd.EntryIFHCM41`) or its moving rest. -/
+    hiding the chain (`ReorgEnd.EntryIFHCM41`) or its moving rest. Round m107B (alternative F′,
+    `reports/bc3-wB-m107.md`): `fks_view_all` is no longer read; M5's class is restricted to a
+    view that is not frozen (`ReorgEnd.KSClassM41F_m107B`, which holds the kept borrow: its view is
+    dead in the phase context; its entry off the chain folds is F′'s outer half), so the row asks
+    the failure of that narrower class's moving rest (a narrower row). Round m114D (conjunct swap
+    to F‴ₕ, `reports/bc3-wD-m114.md`): that entry off the chain folds (F′'s outer half,
+    `Env.FksViewOuter_m114D`) is no longer read off the invariant; it is a named conjunct of M5's
+    negated carry (next to `ReorgEnd.EntryIFHCM41`), so the row also covers the M5 members at a
+    phase start where the outer half fails. Verdict of `residual_rest_TODO`: **UNKNOWN as a whole;
+    that slice TRUE-argued, no known member** (consumer OC1 has no witness, crate HVPD rejected by
+    `TypeDecl.WfExists`, `reports/bc3-wD-m112.md` cp. 4). -/
 inductive Env.ResidualLiveRest (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop → Prop where
   | mbKeepExempt {Ξ Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
       {Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env} (hΞ : Ξ = Γs.kill Alpha)
@@ -1064,19 +1074,19 @@ inductive Env.ResidualLiveRest (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop → Prop 
                 Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s))) ∨
         (α₀ ∈ Ω₀.hidden ∧ α₀ ∉ Env.prot Γs Ω₀ ∧
           (∃ η ∈ insert α₀ (Env.chain Ω₀ α₀), Ω.InsideFoldedHiding π η) ∧
-          ¬ (ReorgEnd.EntryIFHCM41 D Δ Γs Alpha Ω₀ ∧
+          ¬ (ReorgEnd.EntryIFHCM41 D Δ Γs Alpha Ω₀ ∧ Env.FksViewOuter_m114D D Δ Γs Ω₀ ∧
             Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
               (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
-                (fun _ π α₀ α => ReorgEnd.KSClassM41 Ω₀ π α₀ α)
+                (fun _ π α₀ α => ReorgEnd.KSClassM41F_m107B Γs Ω₀ π α₀ α)
                 (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
               (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
                 Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
                 Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s))) ∨
         (α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot Γs Ω₀ ∧ Ω.InsideFoldedHidingChain π α₀ ∧
-          ¬ (ReorgEnd.EntryIFHCM41 D Δ Γs Alpha Ω₀ ∧
+          ¬ (ReorgEnd.EntryIFHCM41 D Δ Γs Alpha Ω₀ ∧ Env.FksViewOuter_m114D D Δ Γs Ω₀ ∧
             Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
               (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
-                (fun _ π α₀ α => ReorgEnd.KSClassM41 Ω₀ π α₀ α)
+                (fun _ π α₀ α => ReorgEnd.KSClassM41F_m107B Γs Ω₀ π α₀ α)
                 (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
               (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
                 Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
@@ -1301,7 +1311,9 @@ theorem Env.deadBelowSource_m32 {Ξ : BC.LftCtx} {F : Finset Lifetime} {Ω Ω' :
       `mbKeepExempt`: M5 and M1 without `Env.MovingLanded` (`reports/bc3-w2-m31.md` §2), off
       `Env.FormedAtM21` (round m32); round m34: M1 narrowed to a frozen `α₀` or Route K's moving
       rest failing (`reports/bc3-w2-m34.md`); round m41: M5 narrowed to M5's class carry failing
-      (`ReorgEnd.EntryIFHCM41` or that class's moving rest; `reports/bc3-w2-m41.md`). -/
+      (`ReorgEnd.EntryIFHCM41` or that class's moving rest; `reports/bc3-w2-m41.md`); round m114D:
+      M5's entry off the chain folds (`Env.FksViewOuter_m114D`) is a named conjunct of that carry
+      (UNKNOWN as a whole; that slice TRUE-argued, no known member). -/
 theorem Env.CallerContainerBelow.residual_rest_TODO {P : Prop}
     (h : Env.ResidualLiveRest D Δ P) : P := by
   sorry
@@ -1413,13 +1425,14 @@ theorem Env.CallerContainerBelow.residual_open_live_TODO {P : Prop}
         ReorgEnd.hctx_eq (D := D) (Δ := Δ) htrΩ
       by_cases hh : α₀ ∈ Ω₀.hidden
       · /- round m41: M5's in-run part. A hidden-`α₀` outer borrow whose (dying) view is not `α₀`
-           (`α₀` is live) is in M5's class (`ReorgEnd.KSClassM41`, no fold exemption), carried
-           along the run from its phase-start entry (FKS-VA, and `ReorgEnd.EntryIFHCM41` inside the
-           folds hiding the chain) given the class's moving rest -/
-        by_cases hM5 : ReorgEnd.EntryIFHCM41 D Δ Γs Alpha Ω₀ ∧
+           (`α₀` is live) is in M5's class (round m107B: at a non-frozen view,
+           `ReorgEnd.KSClassM41F_m107B`, entered from F′; no fold exemption), carried
+           along the run from its phase-start entry (F′'s outer half, and `ReorgEnd.EntryIFHCM41`
+           inside the folds hiding the chain) given the class's moving rest -/
+        by_cases hM5 : ReorgEnd.EntryIFHCM41 D Δ Γs Alpha Ω₀ ∧ Env.FksViewOuter_m114D D Δ Γs Ω₀ ∧
             Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
               (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
-                (fun _ π α₀ α => ReorgEnd.KSClassM41 Ω₀ π α₀ α)
+                (fun _ π α₀ α => ReorgEnd.KSClassM41F_m107B Γs Ω₀ π α₀ α)
                 (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
               (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
                 Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
@@ -1428,10 +1441,12 @@ theorem Env.CallerContainerBelow.residual_open_live_TODO {P : Prop}
             subst he
             exact hd.not_live hl
           have hk := ReorgEnd.startClassFormsRest_run_m35
-            (C := fun π α₀ α => ReorgEnd.KSClassM41 Ω₀ π α₀ α) hinv₀ hinvf.group hbatch hpre
-            hF (fun _ _ _ h => by obtain ⟨-, -, b, hb, -⟩ := h; cases hb)
-            (ReorgEnd.ksClassM41_entry hinv₀ hM5.1) Env.slotForms_m44 hM5.2
-            π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnvΩ) ⟨houtΩ₀, hh, a, rfl, hne⟩
+            (C := fun π α₀ α => ReorgEnd.KSClassM41F_m107B Γs Ω₀ π α₀ α) hinv₀ hinvf.group hbatch
+            hpre hF (fun _ _ _ h => by obtain ⟨-, -, b, hb, -⟩ := h; cases hb)
+            (ReorgEnd.ksClassM41F_entry_m107B hinv₀ hM5.1 hM5.2.1)
+            Env.slotForms_m44 hM5.2.2
+            π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnvΩ)
+            ⟨houtΩ₀, hh, a, rfl, hne, ReorgEnd.dead_not_frozen_m107B hinvf.group hd⟩
           rw [← hKΩ, BC.LftCtx.kill_eq_of_dead hd] at hk
           exact HasType.mono hle hk
         have hnp : α₀ ∉ Env.prot (Γs.kill Alpha) Ω := fun hp' => hM2 ⟨hh, hp'⟩
@@ -1486,7 +1501,9 @@ theorem Env.CallerContainerBelow.residual_open_live_TODO {P : Prop}
           have hk := ReorgEnd.startClassFormsRest_run_m21
             (C := fun π α₀ => ReorgEnd.KSClass Γs Ω₀ Ω₀ π α₀ none) hinv₀ hinvf.group hbatch hpre
             hF (ReorgEnd.ksClass_entryH_m17 hinv₀ (ReorgEnd.EntryViewForms.of_hidden_m19 hinv₀
-              (ReorgEnd.EntryViewFormsH_m19.of_fksVA_m24 hinv₀))) Env.slotForms_m44 hK.2
+              (ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m114D hinv₀
+                hinv₀.fksViewHidUnprot_nil_m114D)))
+            Env.slotForms_m44 hK.2
             π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnvΩ) hcl
           rw [← hKΩ, BC.LftCtx.kill_eq_of_dead hd] at hk
           exact HasType.mono hle hk

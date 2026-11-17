@@ -44,6 +44,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
+    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (.callPtr p op αs ops) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
@@ -65,6 +66,24 @@ theorem Env.FksViewAll.of_consAnon_m26w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   have hC : Env.chain (Env.consAnon v Ω) α₀ = Env.chain Ω α₀ := Env.chain_congr hH hA α₀
   have h' := h ⟨k + 1, P⟩ ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_succ.mpr hr)
     (fun hv => hnv (Env.visiblePath_consAnon_succ.mp hv)) (by rw [hH]; exact hh) hne
+    (fun hc => hnc ((Env.insideFoldedHidingChain_consAnon_succ hC).mp hc))
+  rwa [hK] at h'
+
+/-- **`fks_view_hid` (F‴ₕ) below a pushed anonymous value with no hidden lifetime and no anchor
+    pair** (round m114D; the twin of `Env.FksViewAll.of_consAnon_m26w3`; `prot` is kept). -/
+theorem Env.FksViewHidUnprot_m112D.of_consAnon_m114D {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v : Value} {Ω : Env}
+    (h : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnon v Ω))
+    (hH : (Env.consAnon v Ω).hidden = Ω.hidden) (hA : (Env.consAnon v Ω).anchors = Ω.anchors)
+    (hK : Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ Ω) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hnc
+  obtain ⟨k, P⟩ := π
+  have hC : Env.chain (Env.consAnon v Ω) α₀ = Env.chain Ω α₀ := Env.chain_congr hH hA α₀
+  have hP : Env.prot Γ (Env.consAnon v Ω) = Env.prot Γ Ω := Env.prot_congr rfl hH hA
+  have h' := h ⟨k + 1, P⟩ ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_succ.mpr hr)
+    (fun hv => hnv (Env.visiblePath_consAnon_succ.mp hv)) (by rw [hH]; exact hh)
+    (by rw [hP]; exact hnp) hne
     (fun hc => hnc ((Env.insideFoldedHidingChain_consAnon_succ hC).mp hc))
   rwa [hK] at h'
 
@@ -91,9 +110,10 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   /- The stored landing clauses (round m98I): the pop keeps the frames below the current one. -/
   obtain ⟨hlo, hplo⟩ := h.outerPopPlain_m98I rfl
   have hks : Env.SimKitKS D Δ Γ [] Ω := h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
-  have hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) := by
+  have hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) := by
     rw [Env.consAnonList_nil]
-    refine Env.FksViewAll.of_consAnon_m26w3 (v := .fnPtr f τs τ_fn τ_fn_0) h.fksViewAll
+    refine Env.FksViewHidUnprot_m112D.of_consAnon_m114D (v := .fnPtr f τs τ_fn τ_fn_0)
+      h.fksViewHidUnprot
       (by simp [Env.hidden_consAnon, Value.hidden]) (by simp [Env.anchors_consAnon,
         Value.anchorList, Value.folds]) (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
@@ -1242,6 +1262,48 @@ private theorem Value.Frozen.hardHeadLive_of {Γ₀ Γh : BC.LftCtx} {u : Value}
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => trivial
 
+/-- **`promise_landed` (old clause) after adding a fresh live lifetime** (round m106I; the
+    full-clause twin of the `hplo` step of `Env.SimInvariant.addLive`): the fresh `α` is neither
+    the initial lifetime nor the view of a mutable borrow of `Ω`, and the frozen set is kept. -/
+theorem Env.PromiseLandedInv.freshLive_m106I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} {Ω : Env} {α : Lifetime}
+    (hw : Env.WellFormedAndLive D Δ Γ Ω) (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden)
+    (hlive : Γ'.live = insert α Γ.live) (hfr : Γ'.frozen = Γ.frozen)
+    (h : Env.PromiseLandedInv D Γ Ω) : Env.PromiseLandedInv D Γ' Ω := by
+  have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
+  have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
+  intro i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr hsub hexp hl ha
+  have hlb := (hw.allLive _ (List.mem_of_getElem? hb)).read hr
+  have ha' : a ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ i ∧ a ∉ Γ.frozen) := by
+    rwa [hfr] at ha
+  refine h i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr ?_ hexp hl ha'
+  rcases hsub with hh | ⟨hi, ⟨h₁, h₂⟩ | ⟨b, rfl, h₁, h₂⟩⟩
+  · exact .inl hh
+  · rw [hlive] at h₁
+    rw [hfr] at h₂
+    refine .inr ⟨hi, .inl ⟨(Finset.mem_insert.mp h₁).resolve_left fun he => ?_, h₂⟩⟩
+    subst he
+    exact hfreshH.1 hlb.1
+  · rw [hlive] at h₁
+    rw [hfr] at h₂
+    refine .inr ⟨hi, .inr ⟨b, rfl, (Finset.mem_insert.mp h₁).resolve_left fun he => ?_, h₂⟩⟩
+    subst he
+    exact hfreshH.1 (BC.LftValid_some.mp hlb.2.1)
+
+/-- **The old landing kits after dropping the held function pointer** (round m106I; the old-clause
+    twin of `Env.SimInvariant.drop_fnPtr`): the named clauses at no held value. -/
+theorem Env.OldKits_m106I.dropFnPtr_m106I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
+    (h : Env.OldKits_m106I D Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
+    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω := by
+  have hH : ∀ a, a ∈ (Env.consAnonList [] Ω).hidden ↔
+      a ∈ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω).hidden := fun a => by
+    simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
+  have hA : ∀ p, p ∈ (Env.consAnonList [] Ω).anchors ↔
+      p ∈ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω).anchors := fun p => by
+    simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]
+  exact ⟨h.1.loansLanded.heldShift_m11 hH hA, h.2.promiseLanded.swapHeld hH hA⟩
+
 /-- **BC→LLBCα simulation of `Eval-CallPtr`**, reduced to the simulation of
     `Eval-Call`: the pointer operand is evaluated in `Γ`, a fresh `γ` is put below the
     live lifetimes (`Γ.freshBelow γ`), the call of `f` instantiated with the
@@ -1251,7 +1313,7 @@ private theorem Value.Frozen.hardHeadLive_of {Γ₀ Γh : BC.LftCtx} {u : Value}
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStepProt D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Φ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hv hbc hΦ hP3
+  intro n hLower Γ Φ Ω p op αs ops ν protectedSymbols Out hinj hty hf hc hi hold hv hbc hΦ hP3
   cases hbc with
   | callPtr he hΩs0 hop0 hαlen hαlive0 hτs'0 hτout hC hsat hlivek0 hliveout hmops hmτs0
       hlenτs' hυs0 hops0 hargs0 hacc0 hforget hcompat hwrite0 hOut =>
@@ -1321,7 +1383,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           have hfresh : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr hγΓ
           obtain ⟨hpre, hiγ⟩ := reorganization_freshBelow_sim hfresh hγX hi
           have hopγ := callPtr_bc_op_transfer (γ := γ) hi hstart hop
-          obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes, -⟩ :=
+          obtain ⟨Ωl, vl, hl0, hchain, hstages, htypes, -, hkitArgs⟩ :=
             arguments_sim_framed_namespace (Γ := Γ.freshBelow γ) (ops := [op]) (Ωr := Ωs)
               (υr := fun _ => BC.Ty.fnPtr nfn C τs τ_fnout)
               hinj hf (fun c hc' => .assum (Finset.mem_union_left _ (hc hc'))) hty hstart
@@ -1334,11 +1396,16 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 simpa only [operandWithSymbolicIds_eq_self] using hopγ)
               hiγ hv
           obtain ⟨himg₁, hinv₁, hframes₁, hvars₁⟩ := hstages 1 (by simp)
+          /- The old landing kits (round m106I, plan item C): from the realized pre-state (`hold`)
+             across the fresh lifetime and the pointer operand. -/
+          have hkit₁ := hkitArgs (Env.OldKits_m106I.of_named (Γ := Γ.freshBelow γ) hold.1
+            (Env.PromiseLandedInv.freshLive_m106I hi.core.wellFormedAndLive hfresh hγX rfl rfl
+              hold.2)) 1 (by simp)
           have heop := hchain 0 (by simp) op rfl
           simp only [List.range_zero, List.map_nil, List.reverse_nil, Env.consAnonList_nil,
             hl0, zero_add] at heop
           simp only [List.range_one, List.map_cons, List.map_nil, List.reverse_cons,
-            List.reverse_nil, List.nil_append] at hinv₁ hvars₁
+            List.reverse_nil, List.nil_append] at hinv₁ hvars₁ hkit₁
           have hwfv : (vl 0).WellFormed D Δ
               (Env.hctx (Γ.freshBelow γ) (Env.consAnonList [vl 0] (Ωl 1))) ∅ :=
             held_value_wellFormed hinv₁ (List.mem_singleton_self _)
@@ -1351,7 +1418,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               (by simpa only [Env.consAnonList_nil] using hiγ.closedCycles) hwfv
               (Value.AllValidLifetimes.hctx_iff.mpr hvalidv)
               (htypes 0 (by simp))
-          rw [hvl] at hwfv hvalidv hinv₁ heop
+          rw [hvl] at hwfv hvalidv hinv₁ heop hkit₁
           have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
           have hτfnv : τ_fn.ValidLifetimes (Γ.freshBelow γ) :=
             BC.Ty.ValidLifetimes.monoLive (fun _ h => Finset.mem_insert_of_mem h)
@@ -1369,6 +1436,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             hinv₁.hiddenWf.1 (fun x hx hxh => hinv₁.hiddenWf.not_live x hxh hx) hwfv hvalidv
             hτfnv
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
+          have hold₁ := Env.OldKits_m106I.dropFnPtr_m106I hkit₁
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
               w.Frozen Γ₀ := by
             intro q hq P name w hr
@@ -1398,7 +1466,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             fun j τ h => by rw [List.getElem?_map, h]; rfl
           obtain ⟨out, he_c, ho_c, hn_c, hframe_c, hcaller_c⟩ :=
             hcall hLower (Γ := Γ.freshBelow γ) (Φ := Φ) (protectedSymbols := protectedSymbols) hinj
-              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hv₁ hbcCall hΦ
+              hτsym hty hf (fun c hc' => Finset.mem_union_left _ (hc hc')) hi₁ hold₁ hv₁ hbcCall hΦ
               (hP3.of_outFrames_eq hframes₁)
           have hγlive : BC.LftLive (Γ.freshBelow γ) γ := Finset.mem_insert_self _ _
           cases he_c with

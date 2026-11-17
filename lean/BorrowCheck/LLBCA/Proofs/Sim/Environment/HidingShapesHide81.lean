@@ -163,6 +163,7 @@ theorem Env.realHideShr_m81D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
+    Value.MbFoldBack_m119D.shrLoan_m119D
     (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D]),
     hFR, out, ?_, ?_⟩
   · rw [Env.bindings_update Ω i out hget]
@@ -374,6 +375,7 @@ theorem Env.descUnfoldFirstJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
         fun h => by simpa [Value.AnchorsContained] using h⟩)
       (fun r hr => by simpa [Value.resFalseLoans] using hr)
+      Value.MbFoldBack_m119D.unfold_m119D
       Value.openMbCount_unfold_m75D (by simp [Value.rlTrueCount])
       (by simp [Value.openNodes_m72D])
   exact hne.decFifth_m97D hfr (by rw [Value.openNodesP_adt_m92C, Value.openNodesP_adt_m92C])
@@ -506,6 +508,34 @@ theorem Env.DescStateC_m89A.rootRead_m81D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.
   rw [Value.alphaAt_append F.hrK]
   simp only [Value.alphaAt, List.getElem?_eq_getElem F.hk, Env.FoldSite_m73D.fld]
 
+/-- Proof-only (round m113C, H2): **the residual obligation at the derivation's index** (a
+    definition): at a descent state of either kind whose node is a nested folded structure,
+    either its fields are typed at the state's index `Αn`, or some composite restricted step
+    lowers the order. This is exactly what the consumers (`Env.foldStructStepJ_m97D`,
+    `Env.foldStructAdtStepJ_m97D`) use; round m81D's `Env.HideNt_m81D` (every index) implies it
+    (`Env.HideNt_m81D.toAt_m113C`). Its covering case is proved and its uncovered case is the
+    hypothesis `Env.HideNtUncov_m113C` (`HidingShapesIdx113Nt.lean`). -/
+def Env.HideNtAt_m113C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (b c : Bool) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime)
+    (u : Value) (R : PathElems) (R' : BC.PathElems) (T₂ : String)
+    (αs₂ : List (Option Lifetime)) (θ₂ : BC.Ty) (τs₂ : List BC.Ty) (ws : List Value) (φ₂ : Bool)
+    (Rrest : PathElems) (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx)
+    (T_d₂ : BC.TypeDecl),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
+      (.adt T₂ 0 false (some (αs₂, θ₂)) τs₂ ws [] none φ₂) Rrest π t Αn Γw →
+    D.HasTypeDecl T₂ T_d₂ → T_d₂.ctorExists 0 = [] →
+    (∀ j (hj : j < ws.length) (hj' : j < (T_d₂.fieldTypes 0 αs₂ τs₂).length),
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Αn ws[j].toBC (T_d₂.fieldTypes 0 αs₂ τs₂)[j]) ∨
+    Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω
+
+/-- Round m81D's obligation at every index gives it at the derivation's index (proved). -/
+theorem Env.HideNt_m81D.toAt_m113C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.HideNt_m81D D Δ Γ Ω) : Env.HideNtAt_m113C D Δ Γ Ω := by
+  intro b c i F P a u R R' T₂ αs₂ θ₂ τs₂ ws φ₂ Rrest π t Αn Γw T_d₂ hst hT₂ hex
+  obtain ⟨hsp, hrd, -⟩ := hst.rootRead_m81D
+  exact h i F.x F.root (F.Q₀ ++ .field F.k :: R) T₂ αs₂ θ₂ τs₂ ws φ₂ T_d₂ Αn F.hcur F.hget
+    hsp hrd hT₂ hex
+
 /-- **Subtype-Adt-Struct at a nested fold: a step of the pass, from the residual obligation**
     (proved, round m81D; round m97D: over the order, at a state with or without the `⊥`
     closure). At a descent state whose node is a nested folded
@@ -516,7 +546,7 @@ theorem Env.DescStateC_m89A.rootRead_m81D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.
     site of the rewrite). Either way a step lowers `Env.lt6_m97D`; no row has to be exhibited
     after it. -/
 theorem Env.foldStructStepJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNt_m81D D Δ Γ Ω)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
     {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
@@ -537,9 +567,8 @@ theorem Env.foldStructStepJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       BC.Compat D ws[j].toBC
         (T_d₂.fieldTypes 0 (List.replicate T_d₂.lifetimes.length none) τs')[j]) :
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
-  obtain ⟨hsp, hrd, -⟩ := hst.rootRead_m81D
-  rcases hnt i F.x F.root (F.Q₀ ++ .field F.k :: R) T₂ αs₂ θ₂ τs₂ ws φ₂ T_d₂ Αn F.hcur F.hget
-      hsp hrd hT₂ hex with hNt | hstep
+  rcases hnt b c i F P a u R R' T₂ αs₂ θ₂ τs₂ ws φ₂ Rrest π _ Αn Γw T_d₂ hst hT₂ hex
+    with hNt | hstep
   · exact Env.descUnfoldFirstJ_m97D hs F hst (fun T_d hT => by cases hT.unique hT₂; exact hex)
       hlenτ hc (fun τ hτm => by
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτm
@@ -601,7 +630,7 @@ theorem Env.descRTANew_m81D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     field-type subtyping induced by the headers (`BC.TypeDecl.fieldTypesExists_subtype`), so the
     header retarget is only needed at nested folds that are not structures. -/
 theorem Env.foldStructAdtStepJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNt_m81D D Δ Γ Ω)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
     {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
@@ -626,9 +655,8 @@ theorem Env.foldStructAdtStepJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx
       BC.Compat D ws[j].toBC
         (T_d₂.fieldTypes 0 (List.replicate T_d₂.lifetimes.length none) τs₂')[j]) :
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
-  obtain ⟨hsp, hrd, -⟩ := hst.rootRead_m81D
-  rcases hnt i F.x F.root (F.Q₀ ++ .field F.k :: R) T₂ αs₂ θ₂ τs₂ ws φ₂ T_d₂ Αn F.hcur F.hget
-      hsp hrd hT₂ hex with hNt | hstep
+  rcases hnt b c i F P a u R R' T₂ αs₂ θ₂ τs₂ ws φ₂ Rrest π _ Αn Γw T_d₂ hst hT₂ hex
+    with hNt | hstep
   · exact Env.descUnfoldFirstJ_m97D hs F hst (fun T_d hT => by cases hT.unique hT₂; exact hex)
       hlenτ hc (fun τ hτm => by
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτm

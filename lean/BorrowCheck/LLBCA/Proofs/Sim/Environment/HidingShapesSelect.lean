@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesExist
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
 
 @[expose] public section
 
@@ -459,7 +460,7 @@ def Env.DropRow_m70D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (μ₂ : 
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y) ∧
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
-    N.ResKept u ∧ ∃ N', Env.DRInstance_m69D D Δ Γ Ω₁ i N') ∨
+    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ ∃ N', Env.DRInstance_m69D D Δ Γ Ω₁ i N') ∨
   (∃ Ω', Env.FoldResFlipStep D Δ Γ Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω) ∨
   (∃ Ω', Env.FoldArlWrapStep D Δ Γ Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω)
 
@@ -469,7 +470,7 @@ theorem Env.DropRow_m70D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂ : Env → 
     (h : Env.DropRow_m70D D Δ Γ μ₂ Ω i) :
     ∃ Ω', Relation.TransGen (Env.RealStepClass_m68D D Δ Γ) Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω := by
   rcases h with ⟨N, hN⟩ | ⟨x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, T_d, hk', hget, hQ,
-      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, -, -, -, N', hN'⟩ | ⟨Ω', hst, hlt⟩ |
+      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, -, -, -, -, N', hN'⟩ | ⟨Ω', hst, hlt⟩ |
       ⟨Ω', hst, hlt⟩
   · obtain ⟨Ω', hst, -, -, -, hlt, -⟩ := hN.step hs hcur
     exact ⟨Ω', .single (.dr hst), .inl hlt⟩

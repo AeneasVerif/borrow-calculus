@@ -173,6 +173,49 @@ theorem wrapper_pl_inv {D : BC.DeclCtx} :
   ⟨wrapperLLBCEnv_envInv, wrapperState_closed, wrapperIdSubst, wrapper_separated,
     wrapper_envRel⟩
 
+/-- The wrapper's `⊥` holds no landing subject. -/
+theorem wrapper_bot_not_landSubject {τ : BC.Ty} :
+    ∀ P a, ¬ (LLBCA.Value.bot none τ).LandSubjectAt P a := by
+  intro P a h
+  cases P with
+  | nil =>
+      rcases (LLBCA.Value.LandSubjectAt.nil_cases h) with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+          ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+      · cases h
+      · cases h
+      · cases h
+      · simp [LLBCA.Value.SoftNode] at h
+  | cons e P =>
+      obtain ⟨c, hc, -⟩ := (LLBCA.Value.LandSubjectAt.cons_exists h)
+      cases e with
+      | _ => simp [LLBCA.Value.childAt] at hc
+
+/-- **The caller's old landing clauses hold at the wrapper environment** (round m106I): its only
+    binding is a `⊥`, with no landing subject and no mutable borrow, so the wrapper call needs no
+    realization pass. -/
+theorem wrapperLLBCAEnv_oldClauses {D : BC.DeclCtx} :
+    LLBCA.Env.LoansLanded D BC.LftCtx.empty wrapperLLBCAEnv ∧
+      LLBCA.Env.PromiseLandedInv D BC.LftCtx.empty wrapperLLBCAEnv := by
+  have hb : ∀ (i : Nat) (b : LLBCA.Binder) (root : LLBCA.Value),
+      wrapperLLBCAEnv.bindings[i]? = some (b, root) →
+      root = LLBCA.Value.bot none (.lit (.int .u32)) := by
+    intro i b root h
+    cases i with
+    | zero =>
+        simp only [wrapperLLBCAEnv, LLBCA.Env.bindings, List.filterMap_cons, List.filterMap_nil,
+          List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
+        exact h.2.symm
+    | succ i =>
+        simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at h
+  refine ⟨fun i x root P α₀ hget hl _ => ?_,
+    fun i x root S ℓ α₀ α τ_p_0 τ_p w X a hget hr _ _ _ _ => ?_⟩
+  · obtain rfl := hb i _ root hget
+    exact absurd hl (wrapper_bot_not_landSubject P α₀)
+  · obtain rfl := hb i _ root hget
+    exact absurd hr (LLBCA.Read.no_mutBorrow_of_leaf
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ α τ_p_0 τ_p w)
+
 /-- **The LLBCα wrapper call**: at every fuel, the LLBCα wrapper call has an
     evaluation, and when it returns, `x` holds a `u32` literal in an environment
     whose other bindings are anonymous. -/
@@ -197,7 +240,7 @@ theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := BC.LftCtx.empty) (n := n)
       hD hbchk (wrapperStmt_symbolicIds f v_u32) id Function.injective_id
       (wrapper_llbca_inv hD) Out hbc'
-  obtain rfl := hΩ₀ (fun _ _ h => by cases h)
+  obtain rfl := hΩ₀ ⟨fun _ _ h => (by cases h), fun _ => wrapperLLBCAEnv_oldClauses⟩
   refine ⟨out, hevalA, fun Γ'' Ω'' hout'' => ?_⟩
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA

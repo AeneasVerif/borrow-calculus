@@ -19,6 +19,9 @@ that the classes `rewriteK`, `dres`, `arl` of `Env.RealStepClass_m75D` keep the 
   `Env.FoldWrapVStepEC_m72D.keepsEC_m77B`, `Env.FoldWrapVStepM.keepsEC_m77B`;
 * `Env.RealStepClass_m75D.keepsEC_m77B`: every class at once, `fks_view_all` of the target being
   the one hypothesis (`hfva`).
+
+Round m119D: the EC field is F‴ₕ (`Env.FksViewHidUnprot_m112D`), so `hfva` is now F‴ₕ of the
+target; `HidingShapesKeepHid119.lean` proves it for every class (no residue).
 -/
 
 namespace BorrowCheck.LLBCA
@@ -38,7 +41,7 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?)
     (hi : i < Ω.curFrame.bindings.length)
     (hLL : Env.LoansLandedHS_m65D D Γ Ω') (hPL : Env.PromiseLandedInvHS_m65D D Γ Ω')
-    (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Env.SimInvariantEC_m68D D Δ Γ [] Ω' := by
   have hc : ∀ E : Env, Env.consAnonList [] E = E := Env.consAnonList_nil
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := hf.curLen
@@ -84,7 +87,7 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     unreserved loans are the borrow's. Also: `openMbCount` drops. -/
 theorem Env.FoldDeadRightStep.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.FoldDeadRightStep D Δ Γ Ω Ω')
-    (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       Ω'.openMbCount < Ω.openMbCount := by
   have hs := hI.realState_m68D
@@ -104,7 +107,7 @@ theorem Env.FoldDeadRightStep.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     EC landing clauses, and `Env.RetargetFacts.keepsEC_cur_m77B` the rest. -/
 theorem Env.FoldWrapVStepEC_m72D.keepsEC_m77B {Mb : Value → Prop} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω)
-    (h : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω') (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (h : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω') (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨hr, hs', hrel⟩ := h.realStep_m72D hs
@@ -128,7 +131,7 @@ theorem Env.FoldWrapVStepEC_m72D.keepsEC_m77B {Mb : Value → Prop} {Δ : TyVarC
     target** (class `wrapV`, `Env.FoldWrapVStep₀`; any side condition). -/
 theorem Env.FoldWrapVStepM.keepsEC_m77B {Mb : Value → Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω)
-    (h : Env.FoldWrapVStepM Mb D Δ Γ Ω Ω') (hfva : Env.FksViewAll D Δ Γ Ω') :
+    (h : Env.FoldWrapVStepM Mb D Δ Γ Ω Ω') (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
   h.toEC_m72D.keepsEC_m77B hI hfva
 

@@ -25,7 +25,8 @@ theorem call_simulation
     (hs : s = .call p f αs τs ops)
     (hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅)
     (hD : D.WellFormed)
-    (hbchk : D.BorrowChecks) :
+    (hbchk : D.BorrowChecks)
+    (hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s
@@ -35,7 +36,7 @@ theorem call_simulation
     call_frozen_induction_step hD hbchk (n := n) (Φ := fun _ => Γ.frozen) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hτsym hi.core.wellFormedAndLive.tyVarsWf
-      (fun _ h => h) (fun _ h => h) hi hv hbc (fun _ => subset_rfl)
+      (fun _ h => h) (fun _ h => h) hi hold hv hbc (fun _ => subset_rfl)
       (Env.TrackedUncrossableX.of_untracked fun _ _ h => h)
   exact ⟨out, he, ho⟩
 
@@ -45,7 +46,8 @@ theorem callPtr_simulation
     {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {αs : List Lifetime}
     {ops : List BC.Operand} (hs : s = .callPtr p op αs ops)
     (hD : D.WellFormed)
-    (hbchk : D.BorrowChecks) :
+    (hbchk : D.BorrowChecks)
+    (hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s
@@ -58,7 +60,7 @@ theorem callPtr_simulation
       (Φ := fun _ => Γ.frozen) (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf
-      (fun _ h => h) (fun _ h => h) hi hv hbc (fun _ => subset_rfl)
+      (fun _ h => h) (fun _ h => h) hi hold hv hbc (fun _ => subset_rfl)
       (Env.TrackedUncrossableX.of_untracked fun _ _ h => h)
   exact ⟨out, he, ho⟩
 

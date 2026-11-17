@@ -1956,7 +1956,8 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
 /-- **TC-K at an MB-Keep step whose hidden initial lifetime loses its protection** in this End
     ((P1), `reports/bc3-inv-call.md` §3.3; round 34): `α₀` protected at the phase start but not
     after the kill is the hidden disjunct of `ReorgEnd.TckResidual`
-    (`ReorgEnd.tckResidual_of_trace`), whose kill-step at the dead view is the live form. -/
+    (`ReorgEnd.tckResidual_of_trace`), whose clauses (`Env.EstClauses`) give the live form at the
+    dead view. -/
 theorem ReorgEnd.tcK_mbKeepLost_oft {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω_b u Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -1987,7 +1988,7 @@ theorem ReorgEnd.tcK_mbKeepLost_oft {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
       cases hd' with
       | emptyDead hα_eq => cases hα_eq
       | dead hα_eq hn => cases hα_eq; exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .reflOld rfl⟩)
-  rwa [BC.LftCtx.kill_eq_of_dead hd] at h
+  exact h.1 (.inr ⟨hd, (Env.hctx_live_mem_iff _ _ _).2 (.inr hh)⟩)
 
 /-- **The outer forms across the steps touching a caller frame** (round 13,
     `reports/bc3-w1-r13.md` Checkpoint 4; round 14, `reports/bc3-w1-r14.md`): the

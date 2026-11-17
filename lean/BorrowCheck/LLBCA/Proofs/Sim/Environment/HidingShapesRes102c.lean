@@ -41,8 +41,9 @@ variable {D : BC.DeclCtx}
       `Env.FoldTyUnc_m91D` (corner c3, UNKNOWN). Index question: investigator round m101C;
     * `botIdx` — the index fact of the `⊥` row at kind `b` (`Env.BotIndexB_m102D`; `b = false`:
       round m89A's `Env.BotIndex_m89A`; `b = true`: the `⊥` row inside reserved content, which
-      closes the content case `bot`). Verdict: TRUE on crates PAB2C / PDR / PNF (kind `false`),
-      UNKNOWN in general (O1 shape). Index question: round m101C;
+      closes the content case `bot`). Verdict: FALSE as stated (round m101C, crates O1BOT /
+      R-BOT); TRUE on crates PAB2C / PDR / PNF (kind `false`). Round m111C's pass
+      `Env.callRealize_m111C` does not ask it;
     * `act` — Subtype-ReservedLoan-Activate at a non-empty filtered index, at a live reservation
       of either kind (`b = false`: on the field's loan path; `b = true`: inside reserved content).
       Verdict: TRUE-argued at crate R3 (round m82A: the hides exist there; then D-RES), UNKNOWN in
@@ -159,15 +160,17 @@ theorem Env.foldResAll_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
     obtain ⟨hpath, hread, -⟩ := id hst
     obtain ⟨hnwf, -⟩ := Env.nestedNode_wf_m75D hs F.hget F.hQ F.hrK F.hk hpath hread
     obtain ⟨T_d, hT, hcons, -⟩ := hnwf
-    have hbi : false = false → Env.BotIndex_m89A D Δ Γ Ω i F P a u :=
-      fun _ => hOΩ.botIdx false i F P a u ha hspP harl hun
+    have hbi : false = false → Env.BotRowB_m111C false Env.lt6_m97D D Δ Γ Ω i F P a u :=
+      fun _ => Env.BotIndexB_m102D.toRow_m111C Env.lt6_m97D.rowLt hs F hspP harl hun
+        (hOΩ.botIdx false i F P a u ha hspP harl hun)
     by_cases hstr : T_d.IsStruct_m87D
-    · exact Env.foldStructAt_m87D hs hOΩ.hideNt F hspP harl hun hbi hst hT hstr
+    · exact Env.foldStructAt_m87D hs hOΩ.hideNt.toAt_m113C F hspP harl hun hbi hst hT hstr
     obtain ⟨αs, θ, rfl⟩ : ∃ αs θ, hd = some (αs, θ) := by
       rcases hd with _ | ⟨αs, θ⟩
       · exact absurd (hcons.mpr rfl) (by simp)
       · exact ⟨αs, θ, rfl⟩
-    refine Env.foldDispatch_m87D hs hOΩ.hideNt F hspP harl hun hbi ?_ _ t rfl R R' π Αn Γw hst
+    refine Env.foldDispatch_m87D hs hOΩ.hideNt.toAt_m113C F hspP harl hun hbi
+      ?_ _ t rfl R R' π Αn Γw hst
     intro R₁ R₁' π₁ Αn₁ Γw₁ αs' τs' T_d₂ hst₁ hT₂ hlenα hα hlenτ hτ hcall hw'
     obtain ⟨Ω₂, hneu, hs₂, hrel₂, hcur₂, root', hget₂, hw⟩ :=
       Env.descTAJ_m97D hs F hst₁ hT₂ hlenα hα hlenτ hτ hcall hw'

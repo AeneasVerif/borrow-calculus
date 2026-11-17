@@ -37,7 +37,10 @@ variable {D : BC.DeclCtx}
     `∅`, `Env.BotIndex_m89A.of_retarget` with `BC.LftSet.retarget_empty_m89A`; scratch
     `Tests/M89AIndexScratch.lean`); UNKNOWN in general: below a visible shared loan typed by
     Subtype-SharedLoan at a longer lifetime the derivation's index holds the longer lifetime and the
-    value's index the shorter one (round m76D's O1 shape). -/
+    value's index the shorter one (round m76D's O1 shape). Round m101C: **FALSE as stated** (crates
+    O1BOT / R-BOT, `reports/bc3-wC-m101.md` cp. 3: a tuple whose sibling shared loan is covered by
+    the derivation's index only). Round m111C: not asked by the pass `Env.callRealize_m111C`, whose
+    `⊥` row is the `⊥` mode (`Env.botRowB_m111C`); kept for the older passes. -/
 def Env.BotIndex_m89A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
     (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value) : Prop :=
   ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems) (π : List HStep_m61D)

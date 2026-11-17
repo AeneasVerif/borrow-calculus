@@ -33,8 +33,8 @@ def Env.RealDec_m82A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
     lowering `openMbCount`, `wrap` a `wrapEC` step at an open site, `dres` a D-RES step. -/
 theorem Env.RowAtR_m82A.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.RowAtR_m82A D Δ Γ Ω) : Env.RealDec_m82A D Δ Γ Ω := by
-  rcases h with ⟨Ω', N, u, hfr, hxr, hanc, hkept, hlt⟩ | ⟨Ω', j, π, hat, hop⟩ | ⟨Ω', hst⟩
-  · exact ⟨Ω', .single (.rewriteK hfr hxr hanc hkept), Env.realLt3_m72D.of_openMb hlt⟩
+  rcases h with ⟨Ω', N, u, hfr, hxr, hanc, hkept, hmb, hlt⟩ | ⟨Ω', j, π, hat, hop⟩ | ⟨Ω', hst⟩
+  · exact ⟨Ω', .single (.rewriteK hfr hxr hanc hkept hmb), Env.realLt3_m72D.of_openMb hlt⟩
   · exact ⟨Ω', .single (.wrapEC ⟨j, π, hat⟩), hat.realLt3_m72D hop⟩
   · exact ⟨Ω', .single (.dres hst), hst.realLt_m70D.toLt3_m72D⟩
 

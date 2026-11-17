@@ -62,6 +62,61 @@ def Env.DemoteStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i 
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
+/-- **P-DEMOTE of the End exit's cascade** (round m110A, `reports/bc3-wA-m110.md`, task 2):
+    `Env.DemoteStepAtDepthF` (whose other users, the fold pass and the walk measure, are
+    unchanged) plus, in an outer frame, the covers clause: the demotion keeps the forgettability
+    of the strict ancestors of the demoted loan on `P` (`Value.ForgetKeptAbove_m110A`, in the
+    thawed hidden extension). The step's crossing premise covers the crossed mutable borrows
+    only; a crossed live reservation above the demoted loan whose promise records it loses its
+    forgettability (`Tests/M110ADemoteCoverScratch.lean`), which the clause excludes. Whether the
+    walk can always meet the clause is UNKNOWN (round m118A, `reports/bc3-wI-m115.md`
+    Checkpoint 2: P-RELAX does not change a reservation's promise; see residue
+    `Env.exitLiveWalk_folded_otherRes`). Read by `Env.DemoteStepAtDepthFC.killCarry_m110A`. -/
+def Env.DemoteStepAtDepthFC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
+    (P : PathElems) (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Ty)
+    (v_c : Value) (vis : Bool) (τ_f : BC.Ty) (τs_f : List BC.Ty) (f' : Value),
+    Ω.bindings[i]? = some (.named x, root) ∧
+    root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
+    (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
+    vs[k].LoanSpineAlong false P ∧
+    Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_f) ∧
+    Write vs[k] P (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) f' ∧
+    (∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) Λ
+      (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_f)
+      (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f)) ∧
+    (Value.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
+    (∀ P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w' w'', P = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w') →
+      Write w' P₂ (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) w'' →
+      ∀ Θ, HasType D Δ Θ ∅ w' τ_p' → HasType D Δ Θ ∅ w'' τ_p') ∧
+    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
+      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      Value.ForgetKeptAbove_m110A D Δ (Env.hctx Γ.thaw Ω) vs[k] P
+        (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f)) ∧
+    Ω' = Ω.update i out
+
+/-- The cascade's P-DEMOTE is a P-DEMOTE. -/
+theorem Env.DemoteStepAtDepthFC.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
+    {Ω Ω' : Env} (h : Env.DemoteStepAtDepthFC D Δ Γ i Ω Ω') :
+    Env.DemoteStepAtDepthF D Δ Γ i Ω Ω' := by
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
+    vis, τ_f, τs_f, f', h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, -, h₁₄⟩ := h
+  exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
+    vis, τ_f, τs_f, f', h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄⟩
+
 private theorem demote_vav_getElem {Γ : BC.LftCtx} :
     ∀ {vs : List Value}, Values.AllValidLifetimes Γ vs →
       ∀ k (hk : k < vs.length), vs[k].AllValidLifetimes Γ
@@ -135,7 +190,7 @@ theorem Env.DemoteStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have half : vs[k].AllValidLifetimes Γh := demote_vav_getElem ha₅ k hk
   have half' : f'.AllValidLifetimes Γh := half.write hwP (by
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8⟩ := half.read hrc
-    exact ⟨h1, by simp [BC.LftLiveOpt], h3, h4, h5, h6, h7, h8⟩)
+    exact ⟨h1, by simp, h3, h4, h5, h6, h7, h8⟩)
   have halOut := halRoot.write hwK
     (show (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).AllValidLifetimes Γh from
       ⟨ha₁, ha₂, ha₃, ha₄, demote_vav_set half' ha₅ k⟩)

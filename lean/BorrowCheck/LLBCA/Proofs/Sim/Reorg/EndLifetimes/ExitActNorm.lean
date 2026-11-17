@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNormPinD115
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActTUDef118
 
 /-!
 # NORM through an activated reserved node (design v17 R24.3)
@@ -30,12 +32,7 @@ def Value.IsActivatedReserved : Value → Prop
   | .activatedResBorrow .. | .activatedResLoan .. => True
   | _ => False
 
-/-- The stored type an activated reserved node re-checks its content against (`mutBorrow β τ_f
-    τ_p` for a borrow, `mutLoan β τ_f` for a loan); `none` for any other node. -/
-def Value.actStored : Value → Option BC.Ty
-  | .activatedResBorrow _ τ_p β τ_f _ => some (.mutBorrow β τ_f τ_p)
-  | .activatedResLoan _ _ _ β τ_f _ => some (.mutLoan β τ_f)
-  | _ => none
+/- `Value.actStored` is defined in `ActTUDef118.lean` (round m118A). -/
 
 /-- An activated reserved node with its content replaced. -/
 def Value.actSet : Value → Value → Value
@@ -146,7 +143,16 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     R3a of `reports/bc3-wC-m96.md`): in an outer frame the step records that a crossed anchor is
     BC-visible (`Env.CrossVisible_m100A`) and that every mutable borrow of `c` crossed by `P` has a
     congruence image of its current in `τ_s` (`Env.ActNormCrossImg_m96C`), the two clauses read by
-    ACT-TU⁺'s consumer `Env.TrackedActUnimaged_m96C.crossed_untracked_m96C`. -/
+    ACT-TU⁺'s consumer `Env.TrackedActUnimaged_m96C.crossed_untracked_m96C`. Round m105A
+    (`reports/bc3-wA-m105.md`, the corrected statements of `reports/bc3-wA-m100.md`
+    Checkpoint 2): in an outer frame the step also records `M`'s full form (the normed borrow is a
+    fresh subject of the caller kill-steps and outer forms, read by
+    `Call.Env.KillCarry.of_norm_m105A`) and that no node strictly above `M` on `P` has a hard
+    initial lifetime (the covers). Round m118A (`reports/bc3-wI-m115.md` Checkpoint 1): in an
+    outer frame the step also records the dead-view crossing fact `Env.NormCrossHAt_m105A` (as
+    F-H is recorded by the activated WRAP); every producer supplies it — vacuously, since a crossed
+    dead borrow with its full form is pinned by PIN-D before any ActNORM
+    (`Env.NormCrossHAt_m105A.of_notPinD_m115I`), or because nothing is crossed. -/
 def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -165,7 +171,10 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
     (Ω.curFrame.bindings.length ≤ i →
-      Env.CrossVisible_m100A root Q c P ∧ Env.ActNormCrossImg_m96C D c τ_s P) ∧
+      Env.CrossVisible_m100A root Q c P ∧ Env.ActNormCrossImg_m96C D c τ_s P ∧
+      HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
+      (∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
+      Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (Env.hctx Γ.thaw Ω)) ∧
     Ω' = Ω.update i out
 
 /-- The read and the write of an activated NORM, through the activated node. -/
