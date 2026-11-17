@@ -28,7 +28,9 @@ This file gives the carry of those facts, as a depth-1 slice of `Env.OuterLoansL
   `Env.SimInvariant.restoreLandedOuter_m98I` — the stored (outer-frame) clauses at `Γ'`, for
   `Call.simInvariant_restore_held` (round m98I, LL-HS/EC: no current-frame or held clause needed).
 
-The body's transport is the open constructor `Env.P3DTransportOpen.callBodyLanded`.
+The body's transport is the open constructor `Env.P3DTransportOpen.callBodyLandedRes_m130I`
+(round m132D: only the residual the body's final stored outer clauses do not cover; the former
+row `callBodyLanded`).
 -/
 
 @[expose] public section

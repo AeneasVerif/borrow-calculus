@@ -54,14 +54,26 @@ theorem Env.WrapCrossHAtIn.hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
     `reports/bc3-wI-m80.md`): in an outer frame the step also records the clause
     `Env.ActWrapCrossImg_m80I` (every mutable borrow of `c` crossed by `P` is above a congruence
     `⊥` of the stored type `τ_s`, at or above the wrapped node), read by ACT-TU's consumer
-    `Env.TrackedActUncrossable_m80I.crossed_untracked_m80I`. Round m94A (plan R2″ of
+    `Env.TrackedActUncrossable_m80I.crossed_untracked_m80I` (deleted with ACT-TU, round m133A; the
+    clause has no reader left). Round m94A (plan R2″ of
     `reports/bc3-wC-m85.md` (c)): in an outer frame the step also records that **no node strictly
     above the wrapped node on `P` has a hard initial lifetime** (P37 strengthened; the only producer
     `Env.ExitWrapStep.of_arlWrapM_arlShapes` wraps along a structural path below a fake loan,
     `Value.fakeMutLoan_struct_hardInit_wdr`), so the covers premise of the carry
-    (`Env.ExitWrapStepAct.killCarry_of_cross_m83I`) is no longer a hypothesis. Round m100A (plan R3a
+    (`Env.ExitWrapStepAct.killCarry_m133A` since round m133A) is no longer a hypothesis. Round m100A (plan R3a
     of `reports/bc3-wC-m96.md`): in an outer frame a crossed anchor is BC-visible
-    (`Env.CrossVisible_m100A`), so ACT-TU⁺ (visible anchors) applies to every crossed borrow. -/
+    (`Env.CrossVisible_m100A`), so ACT-TU⁺ (visible anchors) applies to every crossed borrow.
+    Round m128C (plan Q1 of `reports/bc3-wA-m124.md`): in an outer frame the step also records a
+    hidden-view borrow at or below the wrapped node (`Env.ActHidBelow_m128C`; the wrapped node is
+    the walk's violator `M` or the topmost crossed borrow `E` above it, `M` on its structural
+    path), read by ACT-HF's consumer (ACT-HF and its consumer are deleted in round m133A; the
+    visibility clause is read by the residue row `Env.P3DTransportOpen.crossGapTracked_m131A`, the
+    hidden-below clause by nothing). Round m133A (design KEEP, `reports/bc3-wA-m131.md`
+    Checkpoint 5): in an outer frame the step also records the crossing clause
+    `Env.ActCrossKeepG_m131A` — every mutable borrow of `c` crossed by `P` keeps its typings in
+    every killed context of `Γ^Ω`, or is in the WRAP gap `Env.WrapGap_m133A` of `n` (the producers
+    compute it with `Env.wrapCross_retype_or_recE`) — read by the kill carry
+    (`Env.ExitWrapStepAct.killCarry_m133A`). -/
 abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value)
       (τ_s : BC.Ty) (P : PathElems) (n : Value) (τ_b : BC.Ty),
@@ -87,7 +99,9 @@ abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     (Ω.curFrame.bindings.length ≤ i → Env.ActWrapCrossImg_m80I D c τ_s P) ∧
     (Ω.curFrame.bindings.length ≤ i →
       ∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
-    (Ω.curFrame.bindings.length ≤ i → Env.CrossVisible_m100A root Q c P) ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      Env.CrossVisible_m100A root Q c P ∧ Env.ActHidBelow_m128C Ω c P ∧
+      Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.WrapGap_m133A D Δ Γ Ω n) c c' P) ∧
     Ω' = Ω.update i out
 
 /-- The field arm of `Env.ExitWrapStep`. -/
@@ -413,8 +427,9 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.visAbove_of_barrier hget hrK Value.HeaderBarrier.folded Value.HeaderBarrier.folded hwK
         hwAll⟩
 
-/-! ### ACT-TU⁺: `Value.ActImagedAt_m96C`, `Env.TrackedActUnimaged_m96C` (round m96C) are defined in
-    `ActTUDef118.lean` since round m118A (the bridging row of `P3DResidue.lean` reads them). -/
+/-! ### ACT-TU⁺ (`Value.ActImagedAt_m96C`, `Env.TrackedActUnimaged_m96C`, round m96C; defined in
+    `ActTUDef118.lean` from round m118A) is deleted in round m133A (design KEEP: no fact is
+    threaded through the End exit). -/
 
 end BorrowCheck.LLBCA
 

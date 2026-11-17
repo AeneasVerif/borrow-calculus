@@ -126,7 +126,7 @@ theorem Env.realMaterializeShr_step_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
-    Value.MbFoldBack_m119D.shrWrap_m119D.toLe_m121D, hs', hrel, root', hget', hrd⟩
+    (Value.MbFoldBack_m119D.shrWrap_m119D.toK_m126D _), hs', hrel, root', hget', hrd⟩
 
 end BorrowCheck.LLBCA
 

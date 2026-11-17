@@ -13,8 +13,8 @@ the class `rewriteAt` of `Env.RealStepClass_m75D` (which no longer asks `hxr`). 
 the side conditions of that class step AT THE NODE to facts about the relaxed CONTENT `v_c'`
 (`Value.ActContentKept_m121D`):
 
-* the relaxed rider `Value.MbFoldBackLe_m121D N u` from the content's
-  (`Value.MbFoldBackLe_m121D.actLift_m121D`);
+* the relaxed rider (at F‴ₕ's contexts since round m126D) `Value.MbFoldBackLeK_m126D Γh N u` from
+  the content's (`Value.MbFoldBackLeK_m126D.actLift_m126D`);
 * the unreserved loans kept, `N.ResKept u` (`Value.ResKept.actLift_m121D`);
 * the fold anchors, `hanc` (`Value.actLift_anchors_m121D`);
 * the decrease: `openMbCount u ≤ openMbCount N` and `rlTrueCount u < rlTrueCount N`
@@ -117,14 +117,14 @@ theorem Value.InsideFoldedHidingIn.resLoan_m121D {res : Bool} {ℓ : LoanId} {α
 
 /-- **The relaxed rider of ACT-LIFT at the node from the content's** (round m121D, proved): if
     every live mutable borrow (resp. variable node) of the relaxed content `v_c'` is one of the
-    content `v_c` in the sense of `Value.MbFoldBackLe_m121D`, then so is every one of the
-    rewritten node (the wraps and the de-reserved reservation add none, and the reservation is no
-    fold). -/
-theorem Value.MbFoldBackLe_m121D.actLift_m121D {Δ : TyVarCtx} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c v_c' : Value} {vis : Bool}
+    content `v_c` in the sense of `Value.MbFoldBackLeK_m126D` (round m126D: at F‴ₕ's contexts;
+    round m121D's every-context form before), then so is every one of the rewritten node (the
+    wraps and the de-reserved reservation add none, and the reservation is no fold). -/
+theorem Value.MbFoldBackLeK_m126D.actLift_m126D {Δ : TyVarCtx} {Γh : BC.LftCtx} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c v_c' : Value} {vis : Bool}
     {τs : List BC.Ty} (L : List (LoanId × Option Lifetime))
-    (h : Value.MbFoldBackLe_m121D D Δ v_c v_c') :
-    Value.MbFoldBackLe_m121D D Δ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
+    (h : Value.MbFoldBackLeK_m126D D Δ Γh v_c v_c') :
+    Value.MbFoldBackLeK_m126D D Δ Γh (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
       (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)) := by
   refine ⟨fun R ℓb αb a τ_p_0 τ_pb w' hr => ?_, fun R name w hr => ?_⟩
   · obtain ⟨R₂, rfl, hr₂⟩ := Value.shrWrap_read_m121D (fun _ _ _ he => by cases he) L hr
@@ -240,26 +240,27 @@ theorem Value.actLift_counts_m121D {ℓ : LoanId} {α₀ β₀ : Lifetime} {α �
 /-- Proof-only (round m121D): **what the relaxed content of ACT-LIFT must keep** besides its LLBCα
     subtyping and view: the unreserved loans, the fold anchors, the two counts not raised, and
     the relaxed rider (every live mutable borrow / variable node of `v_c'` one of `v_c`, same
-    header, content typings at `∅` transported, folds hiding a chain kept). Not implied by
+    header, content typings at `∅` transported — round m126D: in the killed hidden context
+    `Γh.killOpt (some a)` only —, folds hiding a chain kept). Not implied by
     `Subtype … v_c v_c'` (`Tests/M121DCountScratch.lean`); the content construction (VGE) owes
     it. -/
-structure Value.ActContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) (v_c v_c' : Value) :
-    Prop where
+structure Value.ActContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx)
+    (v_c v_c' : Value) : Prop where
   resKept : v_c.ResKept v_c'
   anchors : ∀ {Γa : BC.LftCtx},
     (v_c.AnchorsDead Γa → v_c'.AnchorsDead Γa) ∧
       (v_c.AnchorsContained Γa → v_c'.AnchorsContained Γa)
   openMb : v_c'.openMbCount ≤ v_c.openMbCount
   rlTrue : v_c'.rlTrueCount ≤ v_c.rlTrueCount
-  rider : Value.MbFoldBackLe_m121D D Δ v_c v_c'
+  rider : Value.MbFoldBackLeK_m126D D Δ Γh v_c v_c'
 
 /-- **The node's side conditions of the class step from the content's** (round m121D, proved):
     with `N` the live reservation and `u` its ACT-LIFT rewrite, `N.ResKept u`, the fold anchors,
     the relaxed rider, and the decrease at the node. -/
-theorem Value.ActContentKept_m121D.node {Δ : TyVarCtx} {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c v_c' : Value} {vis : Bool}
+theorem Value.ActContentKept_m121D.node {Δ : TyVarCtx} {Γh : BC.LftCtx} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c v_c' : Value} {vis : Bool}
     {τs : List BC.Ty} (L : List (LoanId × Option Lifetime))
-    (h : Value.ActContentKept_m121D D Δ v_c v_c') :
+    (h : Value.ActContentKept_m121D D Δ Γh v_c v_c') :
     (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).ResKept
         (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)) ∧
       (∀ {Γa : BC.LftCtx},
@@ -269,14 +270,14 @@ theorem Value.ActContentKept_m121D.node {Δ : TyVarCtx} {ℓ : LoanId} {α₀ β
         ((Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).AnchorsContained Γa →
           (Value.shrWrap_m117C L
             (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)).AnchorsContained Γa)) ∧
-      Value.MbFoldBackLe_m121D D Δ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
+      Value.MbFoldBackLeK_m126D D Δ Γh (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
         (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)) ∧
       (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)).openMbCount ≤
         (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).openMbCount ∧
       (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)).rlTrueCount <
         (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).rlTrueCount :=
   ⟨Value.ResKept.actLift_m121D L h.resKept, Value.actLift_anchors_m121D L h.anchors,
-    h.rider.actLift_m121D L, Value.actLift_counts_m121D L h.openMb h.rlTrue⟩
+    h.rider.actLift_m126D L, Value.actLift_counts_m121D L h.openMb h.rlTrue⟩
 
 /-! ## The value-level hypothesis and the environment-level row -/
 
@@ -284,25 +285,21 @@ theorem Value.ActContentKept_m121D.node {Δ : TyVarCtx} {ℓ : LoanId} {α₀ β
     facts** — round m117C's `Value.actLiftContentErase_m117C` (proved) with, in addition,
     `Value.ActContentKept_m121D` (the unreserved loans, the fold anchors, the two counts not
     raised, the relaxed rider) and the LLBCα forgettability of the relaxed content at `∅` from
-    that of its view (`Forgettable.of_toBC`, which needs the relaxed content well formed at `∅`;
-    it is well formed at the content index, whose subsumed hidden loans the erasure is meant to
-    drop). A value-level, state-independent statement. Verdict:
-    TRUE-argued: the structural content construction VGE of round m117C (cp. 5: hides,
-    stored-type extensions and in-place unfolds only, guided by `BC.Subtype.guidedErasure`) keeps
-    every borrow header, lowers only contents' views, releases no virtual mutable loan and
-    re-reserves no loan; not mechanized (the generic backward transport used by
-    `Value.actLiftContentErase_m117C` controls neither the counts nor the rider,
-    `Tests/M121DCountScratch.lean`). -/
+    that of its view. A value-level, state-independent statement. Round m123D dropped the clause
+    "`e₀` is a `BC.SnapErasure` of `v_c.toBC`", which `Env.actLift_m121D` never used and which an
+    in-place unfold does not meet (the unfolded value's view carries the field VIEWS, not the
+    erased declared field types). Round m123D: PROVED from the value-level guided erasure VGE up to
+    the rider, `Value.actLiftContentKept_m123D` (`HidingShapesVGE123Lift.lean`), whose only
+    hypothesis is `Value.VGERider_m123D` (verdict there). -/
 def Value.ActLiftContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ (Γ : BC.LftCtx) (Α' A : BC.LftSet) (Λ : Finset LoanId) (v_c : Value) (e : BC.Ty),
     D.WellFormed → v_c.loanSet ⊆ Λ → v_c.WellFormed D Δ Γ A → v_c.AllValidLifetimes Γ →
     BC.Subtype D Δ.toBC Γ Α' v_c.toBC e → BC.AlphaRetarget Γ Α' A →
     v_c.HiddenLive Γ → v_c.AnchorsDead Γ →
     ∃ (v_c' : Value) (e₀ : BC.Ty), Subtype D Δ Γ A Λ v_c v_c' ∧ v_c'.toBC = e₀ ∧
-      v_c'.WellFormed D Δ Γ A ∧ v_c'.AllValidLifetimes Γ ∧
-      BC.SnapErasure D Γ A v_c.toBC e₀ ∧ BC.Subtype D Δ.toBC Γ ∅ e₀ e ∧
+      v_c'.WellFormed D Δ Γ A ∧ v_c'.AllValidLifetimes Γ ∧ BC.Subtype D Δ.toBC Γ ∅ e₀ e ∧
       (BC.Forgettable D Δ.toBC Γ ∅ true e₀ → Forgettable D Δ Γ ∅ true v_c') ∧
-      Value.ActContentKept_m121D D Δ v_c v_c'
+      Value.ActContentKept_m121D D Δ Γ v_c v_c'
 
 /-- Fresh, pairwise distinct loan ids for a list of lifetimes. -/
 theorem exists_shrWrapFresh_m121D :
@@ -435,7 +432,7 @@ theorem Env.actLift_m121D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Finset.mem_insert_of_mem (shrWrapLoans_sub_m121D L Ω.loanSet
       (hNloans ((Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩ :
         Read (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) [.loan] v_c).loanSet_subset hx)))
-  obtain ⟨v_c', e₀, hsc, hto, hw', hv', -, he0, hfcK, hkeep⟩ :=
+  obtain ⟨v_c', e₀, hsc, hto, hw', hv', he0, hfcK, hkeep⟩ :=
     hK Γh (BC.LftSet.filterLe Γh α Αn) Ac _ v_c e hD hcloans hcwf' hcal hrel
       (shrWrapIdx_align_m117C L hLcov hαα₀) hcHL hcAD
   /- the guard of the de-reserved reservation: `e₀ ≤ e ≤ τ_p` at `∅`, `e₀` forgettable inside -/
@@ -576,8 +573,10 @@ theorem Env.callRealize_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     Env.CallRealizeECI_m119D D Δ Γ (Env.VarBack_m119D Ω₀) Ω₀ :=
   Env.callRealizeFO_m121D fun Ω hinv hrel => (hO Ω hinv hrel).toM116C hK hinv.realState_m68D
 
-/-- **The row `Env.SimKitOpen.callRealize_m106I` from the newest pass** (round m121D, proved).
-    **This is the row's current hypothesis list**: `hK` — `Value.ActLiftContentKept_m121D`
+/-- **The row `Env.SimKitOpen.callRealize_m106I` from the pass of round m121D** (round m121D,
+    proved; round m126D: every hypothesis is a theorem, `Value.actLiftContentKept_m126D`,
+    `Env.FoldOpenNA_m121D.of_realState_m126D`, and the row is the theorem
+    `Env.SimInvariant.callRealize_m106I` of `HidingShapesUE126Row.lean`). Hypotheses: `hK` — `Value.ActLiftContentKept_m121D`
     (value-level); `hO` — `Env.FoldOpenNA_m121D` (`hideNt`: `Env.HideNtUnc_m116C`;
     `botStruct`: `Env.BotStructUnc_m116C`, both kinds), asked at the EC states of the run related
     to the start. No longer asked: `act` (`Env.ActRes_m116C`, closed by ACT-LIFT); the two pure-BC

@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNormKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCascade
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedSource96
 
 /-!
 # The two NORM arms of the End exit's cascade carry the caller kill-steps (round m105A)
@@ -13,9 +12,11 @@ and that no node strictly above `M` on its loan spine has a hard initial lifetim
 so the generic NORM kit `Call.Env.KillCarry.of_norm_m105A` applies:
 - `Env.NormStepAtDepthFN.killCarry_m105A`: for every tracked family (F-N: no mutable borrow is
   crossed inside the folded value's field);
-- `Env.ActNormStep.killCarry_m105A`: under ACT-TU⁺ (`Env.TrackedActUnimaged_m96C`, through the
-  step's visibility and image clauses, `Env.TrackedActUnimaged_m96C.innerCross_m100A`: no crossed
-  borrow is tracked); the crossing fact of the dead-view crossed borrows with a hidden initial
+- `Env.ActNormStep.killCarry_m105A`: round m133A (design KEEP, `reports/bc3-wA-m131.md`
+  Checkpoint 5), for every family of frozen lifetimes with P3-X at the source, through the step's
+  crossing clause `Env.ActCrossKeepG_m131A` and the residue row
+  `Env.P3DTransportOpen.crossGapTracked_m131A` (ACT-HF, round m128C, and ACT-TU⁺ before, are no
+  longer threaded); the crossing fact of the dead-view crossed borrows with a hidden initial
   lifetime (`Env.NormCrossHAt_m105A`, read by the outer forms) is a clause of the step since
   round m118A (`reports/bc3-wI-m115.md` Checkpoint 1; the former hypothesis
   `Env.ActNormCrossH_m105A` is deleted);
@@ -64,22 +65,27 @@ theorem Env.NormStepAtDepthFN.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
   exact Call.Env.KillCarry.of_norm_m105A hD hl hrK hct hKc hwK₁ hwK
     ((hwfK.foldedField hk).1.weak hD) hPf hrc hwP hhid hanc
     (HasType.mono (Env.hctx_le_thaw Γ Ω) hfull) hfree
-    (fun _ _ P₁ P₂ ℓ' β₀ β σ_0 σ u hPe hr => absurd hr (hnc P₁ P₂ ℓ' β₀ β σ_0 σ u hPe))
+    (fun _ _ => Env.ActCrossKeptT_m131A.of_untracked fun P₁ P₂ ℓ' β₀ β σ_0 σ u hPe hr =>
+      absurd hr (hnc P₁ P₂ ℓ' β₀ β σ_0 σ u hPe))
     (Env.NormCrossHAt_m105A.of_noCross fun P₁ P₂ ℓ' β₀ β σ_0 σ u hPe =>
       hnc P₁ P₂ ℓ' β₀ β σ_0 σ u hPe)
 
-/-- **The NORM through an activated node carries the caller kill-steps under ACT-TU⁺** (round
-    m105A; formerly part (A) of
-    `Env.exitStep_outerKillCarry_TODO`). When the step keeps the outer frames,
-    `Call.Env.KillCarry.of_outFrames_eq`; otherwise its outer-frame clause gives the visibility of
-    a crossed anchor and the images of the crossed currents, so under ACT-TU⁺ no crossed borrow is
-    tracked (`Env.TrackedActUnimaged_m96C.innerCross_m100A`), `M`'s full form and the hard-free
-    spine and (round m118A) the crossing fact of the dead-view crossed borrows with a hidden
-    initial lifetime, so `Call.Env.KillCarry.of_norm_m105A` applies at the activated node's
-    content. -/
+/-- **The NORM through an activated node carries the caller kill-steps** (round m105A under
+    ACT-TU⁺, round m128C under ACT-HF; round m133A, design KEEP of `reports/bc3-wA-m131.md`
+    Checkpoint 5: no threaded fact, for every family of frozen lifetimes `hL` with P3-X `hP3` at the
+    source; formerly part (A) of `Env.exitStep_outerKillCarry_TODO`). When the step keeps the
+    outer frames, `Call.Env.KillCarry.of_outFrames_eq`; otherwise its outer-frame clause gives
+    `M`'s full form, the hard-free spine, the crossing fact of the dead-view crossed borrows with a
+    hidden initial lifetime (round m118A) and the crossing clause (round m133A: every crossed borrow
+    keeps its typings in every killed context of `Γ^Ω`, or is in the NORM gap), which with the
+    residue row `Env.P3DTransportOpen.crossGapTracked_m131A` (a tracked crossed borrow in the gap
+    keeps its typings) gives `Env.ActCrossKeptT_m131A` at every depth whose frames contain the
+    binding (`Env.ActCrossKeepG_m131A.keptT_thaw`); `Call.Env.KillCarry.of_norm_m105A` applies at
+    the activated node's content. -/
 theorem Env.ActNormStep.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.ActNormStep D Δ Γ i Ω Ω')
-    (L Φ : Nat → Finset Lifetime) (hT : Env.TrackedActUnimaged_m96C D L Φ Ω) :
+    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -89,16 +95,23 @@ theorem Env.ActNormStep.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env
   · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hhid] at ha; exact ha)
       (fun q hq => by rw [hanc]; exact hq)
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-    hc, hwfK, hP, hrc, hwP, -, -, -, hcl, rfl⟩ := h
+    hc, hwfK, hP, hrc, hwP, -, -, hre, hcl, rfl⟩ := h
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨hvisX, himg, hfull, hfree, hcrossH⟩ := hcl hi
+  obtain ⟨hvisX, -, hfull, hfree, hcrossH, -, hkeep⟩ := hcl hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  obtain ⟨-, -, -, -, hwc⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+  /- design KEEP: the step's crossing clause and the residue row (a tracked crossed borrow in the
+     gap keeps its typings) give the typings kept by every tracked crossed borrow -/
+  have hkept : ∀ k, Call.Env.outOffset (k + 1) Ω ≤ i →
+      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) (Env.TrackedAt_m133A L Φ k) c c' P :=
+    fun k hk => hkeep.keptT_thaw hinv.hiddenWf (Env.P3DTransportOpen.residue_TODO
+      (.crossGapTracked_m131A hinv hL hP3 hget hi hrK hwc hs hc hP hre hvisX
+        (.inr ⟨ℓ, α₀, α, τ_p_0, τ_p, w, hrc, hwP, hfull, rfl⟩) hkeep hk))
   exact Call.Env.KillCarry.of_norm_m105A hD hl hrK (Value.actStored_contentContainer hs c').1 hc
     (Value.actStored_write hs c') hwK ((Value.actStored_wellFormed hs hc hwfK).weak hD) hP hrc
-    hwP hhid hanc (HasType.mono (Env.hctx_le_thaw Γ Ω) hfull) hfree
-    (hT.innerCross_m100A hget hrK hs hc hP hvisX himg) hcrossH
+    hwP hhid hanc (HasType.mono (Env.hctx_le_thaw Γ Ω) hfull) hfree hkept hcrossH
 
 /-- **The NORM through an activated node keeps the outer forms, for every family** (round m118A,
     `reports/bc3-wI-m115.md` Checkpoint 3.1: the `outer` field needs no trackedness). When the step
@@ -117,7 +130,7 @@ theorem Env.ActNormStep.outerForms_m118A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : En
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨-, -, hfull, -, hcrossH⟩ := hcl hi
+  obtain ⟨-, -, hfull, -, hcrossH, -, -⟩ := hcl hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact Call.Env.OuterFormsCarry.of_norm_m105A hl hrK (Value.actStored_contentContainer hs c').1 hc
     hrc hwP (Value.actStored_write hs c') hwK hhid hanc

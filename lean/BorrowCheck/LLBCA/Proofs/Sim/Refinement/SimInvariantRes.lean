@@ -374,12 +374,12 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
         HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p))
     (hdo : Env.OuterProtForms D Δ Γ Ω')
     (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      fun hc => (Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded.toOuter)
+      Env.CoreSimInvariant.loansLandedOuterTODO)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
       Env.CoreSimInvariant.killStepFieldsTODO)
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      fun hc => (Env.CoreSimInvariant.promiseFieldsTODO hc).promiseLanded.toOuter) :
+      Env.CoreSimInvariant.promiseLandedOuterTODO) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc hbindings hres hrk
   h.1.toSimOO_m98I h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)

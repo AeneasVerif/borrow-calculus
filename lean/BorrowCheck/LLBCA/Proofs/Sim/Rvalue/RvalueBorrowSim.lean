@@ -734,16 +734,43 @@ theorem Value.resLoan_ne_self_m11 {res : Bool} {ℓ : LoanId} {α₀ β₀ : Lif
   simp at this
   omega
 
+/-- **A promise's `⊥` cover through a newly reserved place** (round m127I: the former row
+    `Env.P3DTransportOpen.coverThruRes` of round m11, w1, deleted in round m127I — its only user
+    `Env.PromiseLandedInv.resWrap_pk` is not reached from the top theorem — and kept as that
+    lemma's explicit hypothesis). The reserved borrow step `Rv-ReservedBorrow` at a current-frame
+    place: the content `w₀` of a borrow on the mutable place path has a landing walk at its
+    promise type `τ` reaching a ⊥ at `R ++ Y`, strictly through the place `R` the step wraps in a
+    live reservation `RL(true)` (giving `w`). The new node stops such a walk: the value-level loan
+    step `vLoan` never passes a live reservation and `resLoanCur` needs a reserved-loan type at
+    `R`. Then the subject at `R ++ loan :: (Y ++ Z)` of the new content is still covered by the
+    promise. Not ruled out by BC: `PlaceProj-Deref-MutableBorrow` puts no liveness condition on the
+    borrow it dereferences, so the borrow above the place may be a promise subject (hidden initial
+    lifetime or view) whose promise type has a ⊥ inside the place. Verdict (carried over, not
+    re-examined): UNKNOWN (no counterexample known; the type-level steps `tyMutLoan`,
+    `tyShrLoan`, `botBelow`, `tyIte` and `resLoanCur` at a reserved-loan type still pass the new
+    node). -/
+def Value.CoverThruRes_m127I (D : BC.DeclCtx) : Prop :=
+  ∀ {w₀ w m : Value} {R Y Z : PathElems} {τ B : BC.Ty} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {vis : Bool}
+    {τs : List BC.Ty}, Value.StructAtD D true w₀ τ (R ++ Y) (.bot B) → Read w₀ R m →
+    Write w₀ R (.resLoan true ℓ α₀ α τ_p m vis β₀ β τ_f τs) w →
+    Value.PromiseCovers D w τ (R ++ .loan :: (Y ++ Z))
+
 set_option maxHeartbeats 800000 in
 /-- **`promise_landed` across the reservation of a current-frame place** (round m11, the
     `Rv-ReservedBorrow` step; the `RL(true)` twin of `Env.PromiseLandedInv.slIns_pk`), an
     anonymous value pushed: a borrow inside the reserved value is the old one (`MutDescentPk`,
     lifted under the new node); one off the place is unchanged; one whose content holds the place
-    keeps its promise landing off the place, its cover through the place being the residue
-    `Env.P3DTransportOpen.coverThruRes`. The reservation's own lifetimes are not hidden. -/
+    keeps its promise landing off the place, its cover through the place being the hypothesis
+    `hcov` (`Value.CoverThruRes_m127I`; before round m127I the row
+    `Env.P3DTransportOpen.coverThruRes`). The reservation's own lifetimes are not hidden. A
+    transport of the old current-frame `promise_landed`, not used by the simulation since rounds
+    m90I / m98I (the current-frame clause is derived). -/
 theorem Env.PromiseLandedInv.resWrap_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hpark : Env.P3DParked_m132D D)
     {root new m u : Value} {Q : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {vis : Bool} {τs : List BC.Ty}
+    (hcov : Value.CoverThruRes_m127I D)
     (h : Env.PromiseLandedInv D Γ Ω) (hl : Ω.lookup i = some root) (hr : Read root Q m)
     (hw : Write root Q (.resLoan true ℓ α₀ α τ_p m vis β₀ β τ_f τs) new)
     (hd : Value.MutDescentPk D root Q m) (hi : i < Ω.curFrame.bindings.length)
@@ -883,8 +910,7 @@ theorem Env.PromiseLandedInv.resWrap_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
                           · obtain ⟨Y, rfl⟩ := hRS
                             have hT : T = Y ++ S₂ := by simpa using he
                             subst hT
-                            exact .inl (Env.P3DTransportOpen.residue_TODO
-                              (.coverThruRes hwk hR₀ hW₀))
+                            exact .inl (hcov hwk hR₀ hW₀)
                           · have hS₁ : S₁ <+: R := by
                               rcases List.prefix_or_prefix_of_prefix
                                 (show S₁ <+: R ++ T from ⟨S₂, he.symm⟩)
@@ -893,7 +919,7 @@ theorem Env.PromiseLandedInv.resWrap_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
                               · exact absurd h₁ hRS
                             obtain ⟨K, rfl⟩ := hS₁
                             exact .inl ⟨S₁, K ++ .loan :: T, B, by simp,
-                              hwk.write_res_pk hW₀ hR₀ hRS⟩
+                              hwk.write_res_pk hpark hW₀ hR₀ hRS⟩
                         · refine .inr (.inl fun hs => hns ?_)
                           obtain ⟨hsR, hsT⟩ := (Value.FoldedSpineAlong.append_iff_tuD hRw).mp hs
                           refine (Value.FoldedSpineAlong.append_iff_tuD hR₀).mpr
@@ -915,7 +941,7 @@ theorem Env.PromiseLandedInv.resWrap_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
               · have hl₀ : c'.LandSubjectAt X a := Value.LandSubjectAt.write_tuD hlX hwc hRX
                 have hL := h j x' r₀ S ℓ' a₀ a' τ0 τ c' X a hget hn'' hsub₀ hexp₀ hl₀ (.inl hah)
                 rcases hL with ⟨S₁, S₂, B, rfl, hwk⟩ | hns | hbb | harl | hfc
-                · exact .inl ⟨S₁, S₂, B, rfl, hwk.write_res_pk hW₀ hR₀
+                · exact .inl ⟨S₁, S₂, B, rfl, hwk.write_res_pk hpark hW₀ hR₀
                     fun h' => hRX (h'.trans (List.prefix_append _ _))⟩
                 · exact .inr (.inl fun hs => hns
                     (hs.write_tuD hwc (PathElems.not_thru_of_not_prefix_tuD hRX)))

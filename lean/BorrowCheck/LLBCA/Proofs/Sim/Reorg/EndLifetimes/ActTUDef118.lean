@@ -2,16 +2,21 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCrossKeep133
 
 /-!
-# ACT-TU⁺: its definition, below the P3D residue (round m118A)
+# The activated node's stored type and the step clause `Env.ActHidBelow_m128C` (round m118A)
 
-`reports/bc3-wI-m115.md` Checkpoint 3 (the threading of ACT-TU⁺). The statement
-`Env.TrackedActUnimaged_m96C` (round m96C) is read by the bridging row
-`Env.P3DTransportOpen.actTuAtExit_m115I` (`Call/Frame/P3DResidue.lean`), which is upstream of
-`ExitWrapStep.lean`, where the definition lived (round m100A). It is moved here, with the
-activated node's stored type `Value.actStored` it reads (moved from `ExitActNorm.lean`), names and
-statements unchanged. Proof-only.
+Round m118A moved here, below the P3D residue, the definition of ACT-TU⁺
+(`Env.TrackedActUnimaged_m96C`, with `Value.ActImagedAt_m96C`) and the activated node's stored
+type `Value.actStored`; round m128C added its weakening ACT-HF (`Env.TrackedActHiddenFree_m124A`,
+`Env.TrackedActAvoids_m124A`, ACT-FR) and the step clause `Env.ActHidBelow_m128C`, read by ACT-HF's
+consumer. Round m133A (design KEEP, `reports/bc3-wA-m131.md` Checkpoint 5): no fact is threaded
+through the End exit any more; ACT-TU⁺, ACT-HF, ACT-FR and `Value.ActImagedAt_m96C` had no user
+left and are deleted. What remains: `Value.actStored` and the step clause `Env.ActHidBelow_m128C`
+(still recorded by the activated WRAP, ActNORM, WRAP-DR and WRAP-V steps, read by nothing since
+round m133A; a cleanup candidate). This file imports `ActCrossKeep133.lean` (the KEEP clause and
+the gap predicates), so that `P3DResidue.lean` sees them. Proof-only.
 -/
 
 @[expose] public section
@@ -26,34 +31,59 @@ def Value.actStored : Value → Option BC.Ty
   | .activatedResLoan _ _ _ β τ_f _ => some (.mutLoan β τ_f)
   | _ => none
 
-/-- Proof-only (round m96C): **the current of the mutable borrow at `S` of `root` has a congruence
-    image in the stored type of an activated anchor read at a BC-visible path**. An activated
-    reserved node `u` is read at the visible path `Q` of `root` (`Value.VisibleAlong`: the anchors
-    of every crossing step of the End-exit walk, `hvis` in `ExitLive.lean`), with stored type `τ_s`
-    and content `c`; `S = Q ++ loan :: P₁`; the path `P₁ ++ [deref]` is a loan spine of `c`
-    crossing no further activated node, and it has a congruence image in `τ_s`. Round m118A: moved
-    here from `ExitWrapStep.lean`. -/
-def Value.ActImagedAt_m96C (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
-  ∃ (Q : PathElems) (u : Value) (τ_s : BC.Ty) (c : Value) (P₁ : PathElems) (X : BC.Ty),
-    S = Q ++ .loan :: P₁ ∧ root.VisibleAlong Q ∧ Read root Q u ∧
-    u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
-    c.LoanSpineAlong false (P₁ ++ [.deref]) ∧
-    Value.CongAt_m80I D c τ_s (P₁ ++ [.deref]) X
+/-- Proof-only (round m128C): **the step clause of the End exit's activated rewrites read by
+    ACT-HF's consumer** (round m133A: ACT-HF is deleted, the clause has no reader left): a mutable borrow whose view is hidden sits at or below the rewritten node
+    (the end of the loan spine `P` of the activated node's content `c`), along a loan spine of `c`
+    crossing no activated node. Every producer rewrites the walk's violator `M`
+    (`Env.WalkViolator.view_hidden`) or a node above it on its structural path. -/
+def Env.ActHidBelow_m128C (Ω : Env) (c : Value) (P : PathElems) : Prop :=
+  ∃ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    c.LoanSpineAlong false (P ++ S) ∧ Read c (P ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
+    a ∈ Ω.hidden
 
-/-- Proof-only (round m96C): **ACT-TU⁺**, the binders and the trackedness of
-    `Env.TrackedActUncrossable_m80I`: at every depth `k`, the current of a tracked mutable borrow
-    of a named binding of the frames below the current one of `outFrames^[k] Ω` has no congruence
-    image in the stored type of a visible activated anchor. Round m118A: moved here from
-    `ExitWrapStep.lean`. -/
-def Env.TrackedActUnimaged_m96C (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω : Env) :
-    Prop :=
-  ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    (Env.outFrames^[k] Ω).OutsideCurFrame π →
-    (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
-    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
-    ¬ root.ActImagedAt_m96C D π.projs
+/-- The clause at the normed borrow itself (`P = []`: the content of an activated reserved
+    borrow). -/
+theorem Env.ActHidBelow_m128C.of_self {Ω : Env} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (ha : a ∈ Ω.hidden) :
+    Env.ActHidBelow_m128C Ω (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) [] :=
+  ⟨[], ℓ, α₀, a, τ_p_0, τ_p, w, trivial, .base rfl rfl, ha⟩
+
+/-- The clause below a fake loan, from a structural path to the hidden-view borrow through the
+    rewritten node at `R`. -/
+theorem Env.ActHidBelow_m128C.of_fml {Ω : Env} {γ : Option Lifetime} {v : Value}
+    {R S : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hR : v.StructAlong (R ++ S)) (hrM : Read v (R ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (ha : a ∈ Ω.hidden) : Env.ActHidBelow_m128C Ω (.fakeMutLoan γ v) (.loan :: R) :=
+  ⟨S, ℓ, α₀, a, τ_p_0, τ_p, w, Value.StructAlong.loanSpine (R ++ S) hR,
+    Read.cons_iff.mpr ⟨v, rfl, hrM⟩, ha⟩
+
+/-- The clause below a fake loan at the hidden-view borrow itself. -/
+theorem Env.ActHidBelow_m128C.of_fmlM {Ω : Env} {γ : Option Lifetime} {v : Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (ha : a ∈ Ω.hidden) : Env.ActHidBelow_m128C Ω (.fakeMutLoan γ v) (.loan :: R) :=
+  Env.ActHidBelow_m128C.of_fml (S := []) (by simpa using hR) (by simpa using hrM) ha
+
+/-- The clause for a rewrite of the whole content `FML(γ, v)` of an activated reserved loan, the
+    hidden-view borrow at the structural path `R` of `v`. -/
+theorem Env.ActHidBelow_m128C.of_fmlTop {Ω : Env} {γ : Option Lifetime} {v : Value}
+    {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hα : ∃ a, α = some a ∧ a ∈ Ω.hidden) : Env.ActHidBelow_m128C Ω (.fakeMutLoan γ v) [] := by
+  obtain ⟨a, rfl, ha⟩ := hα
+  exact ⟨.loan :: R, ℓ, α₀, a, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R hR,
+    Read.cons_iff.mpr ⟨v, rfl, hrM⟩, ha⟩
+
+/-- The clause for a rewrite at `loan :: R₁` of `FML(γ, v)`, the hidden-view borrow at the
+    structural path `R₁ ++ R₂` of `v`. -/
+theorem Env.ActHidBelow_m128C.of_fmlIn {Ω : Env} {γ : Option Lifetime} {v : Value}
+    {R₁ R₂ : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hR : v.StructAlong (R₁ ++ R₂))
+    (hrM : Read v (R₁ ++ R₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hα : ∃ a, α = some a ∧ a ∈ Ω.hidden) :
+    Env.ActHidBelow_m128C Ω (.fakeMutLoan γ v) (.loan :: R₁) := by
+  obtain ⟨a, rfl, ha⟩ := hα
+  exact Env.ActHidBelow_m128C.of_fml hR hrM ha
 
 end BorrowCheck.LLBCA
 

@@ -143,7 +143,8 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     R3a of `reports/bc3-wC-m96.md`): in an outer frame the step records that a crossed anchor is
     BC-visible (`Env.CrossVisible_m100A`) and that every mutable borrow of `c` crossed by `P` has a
     congruence image of its current in `τ_s` (`Env.ActNormCrossImg_m96C`), the two clauses read by
-    ACT-TU⁺'s consumer `Env.TrackedActUnimaged_m96C.crossed_untracked_m96C`. Round m105A
+    ACT-TU⁺'s consumer `Env.TrackedActUnimaged_m96C.crossed_untracked_m96C` (deleted, round m133A;
+    the visibility clause is now read by the row `crossGapTracked_m131A`). Round m105A
     (`reports/bc3-wA-m105.md`, the corrected statements of `reports/bc3-wA-m100.md`
     Checkpoint 2): in an outer frame the step also records `M`'s full form (the normed borrow is a
     fresh subject of the caller kill-steps and outer forms, read by
@@ -152,7 +153,17 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     outer frame the step also records the dead-view crossing fact `Env.NormCrossHAt_m105A` (as
     F-H is recorded by the activated WRAP); every producer supplies it — vacuously, since a crossed
     dead borrow with its full form is pinned by PIN-D before any ActNORM
-    (`Env.NormCrossHAt_m105A.of_notPinD_m115I`), or because nothing is crossed. -/
+    (`Env.NormCrossHAt_m105A.of_notPinD_m115I`), or because nothing is crossed. Round m128C
+    (`reports/bc3-wA-m124.md` Checkpoint 5, plan Q1): in an outer frame the step also records a
+    hidden-view borrow at or below `M` (`Env.ActHidBelow_m128C`; every producer norms the walk's
+    violator, whose view is hidden), read by ACT-HF's consumer
+    `Env.TrackedActHiddenFree_m124A.innerCross_m128C` (deleted with ACT-HF, round m133A; the
+    clause has no reader left). Round m133A (design KEEP,
+    `reports/bc3-wA-m131.md` Checkpoint 5): in an outer frame the step also records the crossing
+    clause `Env.ActCrossKeepG_m131A` — every mutable borrow of `c` crossed by `P` keeps its typings
+    in every killed context of `Γ^Ω`, or is in the NORM gap `Env.NormGap_m133A` of `M`'s view (the
+    producer computes it with `Env.normCross_retype_or_rec`) — read by the kill carry
+    (`Env.ActNormStep.killCarry_m105A`). -/
 def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -174,7 +185,9 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
       Env.CrossVisible_m100A root Q c P ∧ Env.ActNormCrossImg_m96C D c τ_s P ∧
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
       (∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
-      Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (Env.hctx Γ.thaw Ω)) ∧
+      Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (Env.hctx Γ.thaw Ω) ∧
+      Env.ActHidBelow_m128C Ω c P ∧
+      Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.NormGap_m133A D Δ Γ Ω α) c c' P) ∧
     Ω' = Ω.update i out
 
 /-- The read and the write of an activated NORM, through the activated node. -/

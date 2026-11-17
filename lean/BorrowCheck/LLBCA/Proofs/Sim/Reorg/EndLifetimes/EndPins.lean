@@ -420,9 +420,11 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hp2 : Env.HiddenPinned2Pending Γ Ω) (hdead : Env.ExitDeadPinned Γ Ω)
     (hlive : Env.ExitLivePinned Γ Ω)
     (hk : Env.SimKitB D Δ Γ Ω) (hkh : Env.SimKitH D Δ Γ [] Ω)
-    (hp3 : Env.SimKitP3 D Γ [] Ω := Env.CoreSimInvariant.p3FieldsTODO hinv.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.loansLandedOuterTODO hinv.core)
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO hinv.core)
-    (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO hinv.core)
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.promiseLandedOuterTODO hinv.core)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
       Env.CoreSimInvariant.fksViewHidUnprotTODO hinv.core) :
     Env.SimInvariant D Δ Γ [] Ω := by
@@ -433,7 +435,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hinv.anchorsContained, hinv.varFrozen, Env.HiddenPinned2W.ofReal hL72, hinv.anchorsAcyclic,
     hinv.frozenKillSteps2, hk.pmbAnchorsHidden, hk.phiFoldExists,
     hkh.outerProtForms,
-    hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hpl.promiseLanded.toOuter, hp3.loansLanded.toOuter,
+    hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩,
     hfva⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀

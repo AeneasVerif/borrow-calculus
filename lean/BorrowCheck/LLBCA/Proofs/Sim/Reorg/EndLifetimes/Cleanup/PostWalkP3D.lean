@@ -36,6 +36,214 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
+/-! ### The parked walk order (round m136D)
+
+Round m136D (`reports/bc3-wD-m135.md` Checkpoints 2–3, plan P1): the walk order
+(`Env.WalkNoSiteAbove`, round m5) and the realization dispatch (`Env.WalkRealizeOk`, round m8) are
+no longer conjuncts of `Env.PostWalkStep`; they were read only by the `Env.P3DNext` transports of
+this file (parked since round m132D), which now take the ordered step
+`Env.PostWalkStepOrd_m136D` as an explicit hypothesis. Their producers (the leaf / same-children
+lemmas `Env.WalkNoSiteAbove.of_leaf_m9w3`, `Env.WalkRealizeOk.of_vml_m9w3`, …) are deleted with the
+dispatch that used them. Nothing reached from the top-level theorem reads this section. -/
+
+/-- Proof-only (round m5, Route A′ of `reports/bc3-inv-siteinside-m4.md`): **the walk realizes
+    an outer RightForget or activation site before writing inside its node**: no pending site of
+    those classes (`Value.PendingSiteRA`, at the step's context `Env.hctx Γ Ω`) lies strictly above
+    a position written by the step. Stated on the environments: for every binding `i` the step
+    updates and every write `x` at `W` of its root giving the new root that changes the node there
+    (`x ≠ u`; `W` is then at or above the step's write position). -/
+def Env.WalkNoSiteAbove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (b : BC.Binder) (root out x u : Value) (W : PathElems),
+    Ω.bindings[i]? = some (b, root) → Ω' = Ω.update i out → Write root W x out →
+    Read root W u → x ≠ u → ∀ Q Z, W = Q ++ Z → Z ≠ [] →
+    ¬ Value.PendingSiteRA D Δ (Env.hctx Γ Ω) root Q
+
+/-- Proof-only (round m8, w3, approved): **the walk de-reserves a pending site's node only when
+    its subjects are landed**: when a step rewrites the node at `W` keeping its children (the
+    de-reservation `RL(true) ↦ RL(false)`; every other leaf, and every ancestor of a leaf,
+    changes a child) and `W` is a pending site's node (`Value.PendingSite`, at
+    `Env.hctx Γ Ω`), every subject at `W` of a lifetime not frozen is landed before the step, and
+    so is (promise-landed) a subject at `X` of an exposed borrow's content at `S`,
+    `W = S ++ deref :: X`. The dispatch it encodes (`reports/bc3-w3-m7.md` §1.4): an activation
+    site whose node is an unlanded subject is realized by an ARL wrap (its content becomes
+    activated content), not by a de-reservation. -/
+def Env.WalkRealizeOk (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (b : BC.Binder) (root out x u : Value) (W : PathElems),
+    Ω.bindings[i]? = some (b, root) → Ω' = Ω.update i out → Write root W x out →
+    Read root W u → x ≠ u → (∀ e, x.childAt e = u.childAt e) →
+    Value.PendingSite D Δ (Env.hctx Γ Ω) root W →
+    (∀ a, root.LandSubjectAt W a → a ∉ Γ.frozen → root.LandedAt D Ω W a) ∧
+    ∀ (S X : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+      (w : Value) (a : Lifetime), W = S ++ .deref :: X →
+      Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root.ExposedMB D S → w.LandSubjectAt X a →
+      a ∉ Γ.frozen → Value.PromiseLanded D Ω root S w τ_p X a
+
+
+/-- Proof-only (round m136D; the definition of `Env.PostWalkStep` before round m136D): **a walk
+    step under the walk order**. Read only by the parked `Env.PostWalkStep.p3DNext`. -/
+def Env.PostWalkStepOrd_m136D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
+  (Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∧ Env.WalkNoSiteAbove D Δ Γ Ω Ω' ∧
+    Env.WalkRealizeOk D Δ Γ Ω Ω') ∨
+    (Env.PostWalkStepDRG D Δ Γ Tr Ω Ω' ∧ Env.WalkNoSiteAbove D Δ Γ Ω Ω')
+
+/-- **A pending site is kept by a write passing a fold inside its node** (round m3, w3): every
+    site class (`Value.SiteRF.writeIn_fold_m3w3`, `Value.SiteAct.writeIn_fold_m3w3`,
+    `Value.SiteDR.writeIn_fold_m3w3`, `Value.SiteDB.writeBelow_m3w3`). -/
+theorem Value.BelowPendingSite.writeIn_siteFold_m3w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γh : BC.LftCtx} {root out x v : Value} {τ : BC.Ty} {Q₀ Q₁ R Z Q_K P' : PathElems}
+    {k' : Nat} {T' : String} {n' : Nat} {hd' : Option AdtHeader} {τs' : List BC.Ty}
+    {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime} {φ' : Bool}
+    (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hZ : Z ≠ [])
+    (hanc : root.TypeAnchor D Q₀ v τ) (hsite : Value.SiteAt D Δ Γh v τ Q₁)
+    (hWK : Q₀ ++ Q₁ ++ Z = Q_K ++ .field k' :: P')
+    (hK : Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ')) (hQK : Q₀ ++ Q₁ <+: Q_K)
+    (hxH : x.HoldsLiveRes → ∀ m, Read root (Q₀ ++ Q₁ ++ Z) m → m.HoldsLiveRes) :
+    Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R) := by
+  obtain ⟨Zf, rfl⟩ := hQK
+  have hZ' : Z = Zf ++ .field k' :: P' := by simpa [List.append_assoc] using hWK
+  subst hZ'
+  refine Value.BelowPendingSite.writeIn_fold_m3w3 hw hanc hsite (fun v' hwv hKv hx => ?_) hK
+    hxH
+  rcases hsite.cases_m2w3 with hs | hs | hs | hs
+  · exact .inl (hs.writeIn_fold_m3w3 hwv hKv hx)
+  · exact .inr (.inl (hs.writeIn_fold_m3w3 hwv hKv hx))
+  · exact .inr (.inr (.inl (hs.writeIn_fold_m3w3 hwv hKv hx)))
+  · exact .inr (.inr (.inr (hs.writeBelow_m3w3 hwv hZ hx)))
+
+/-- **Under the walk order, a RightForget or activation site is kept** (round m5, Route A′): a
+    step writing strictly inside a pending site's node of those classes is excluded by
+    `Env.WalkNoSiteAbove` unless the write changes nothing. -/
+theorem Value.BelowPendingSite.of_noSiteAbove_m5w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u v : Value} {τ : BC.Ty}
+    {Q₀ Q₁ R Z : PathElems} (hNS : Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out))
+    {Γh : BC.LftCtx} (hΓh : Γh = Env.hctx Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hr : Read root (Q₀ ++ Q₁ ++ Z) u)
+    (hZ : Z ≠ []) (hanc : root.TypeAnchor D Q₀ v τ)
+    (hs : Value.SiteRF D Δ Γh v τ Q₁ ∨ Value.SiteAct D Δ Γh v τ Q₁) :
+    Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R) := by
+  by_cases hxu : x = u
+  · subst hxu
+    obtain rfl := Call.Write.same_of_read hr hw
+    exact ⟨Q₀ ++ Q₁, R, rfl, Q₀, Q₁, v, τ, rfl, hanc,
+      hs.elim (fun h => .inl h) fun h => .inr (.inl h)⟩
+  · subst hΓh
+    exact absurd ⟨Q₀, Q₁, v, τ, rfl, hanc, hs⟩
+      (hNS i b root out x u _ hget rfl hw hr hxu (Q₀ ++ Q₁) Z rfl hZ)
+
+/-- **R-SITEKEEP for a chain** (round m3, w3; round m5): the chain's raised node written strictly
+    inside a pending site's node above `P` keeps a pending site: RightForget and activation sites
+    by the walk order (`Value.BelowPendingSite.of_noSiteAbove_m5w3`), dead-borrow-type sites and
+    sites at or above the chain's anchor through the anchor's fold
+    (`Value.BelowPendingSite.writeIn_siteFold_m3w3`); otherwise the residue
+    `Env.WalkParked_m132D.leafInSiteDeadRight`. -/
+theorem Env.WalkOpen.chainInPendingSite_m3w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hwpark : Env.WalkParked_m132D D)
+    {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat} {root out u x : Value} {W : PathElems}
+    (h : Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x)
+    (hNS : Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out))
+    (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
+    (hΓh : Γh = Env.hctx Γ Ω) {P : PathElems}
+    (hin : Value.WriteInPendingSite D Δ Γh root P W) :
+    Value.BelowPendingSite D Δ Γh out P := by
+  obtain ⟨⟨xn, hget⟩, hw, hr, hxH⟩ := h.facts_m3w3
+  obtain ⟨Q, R, Z, rfl, rfl, hZ, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩ := id hin
+  obtain ⟨xn', Q_K, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R', P₁, f', c, lf, hW, -, -, -, -, hrK,
+    -⟩ := id h
+  have hxH' : x.HoldsLiveRes → ∀ m, Read root (Q₀ ++ Q₁ ++ Z) m → m.HoldsLiveRes :=
+    fun hx => absurd hx hxH
+  rcases hsite.cases_m2w3 with hs | hs | hs | hs
+  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inl hs)
+  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inr hs)
+  · by_cases hQK : Q₀ ++ Q₁ <+: Q_K
+    · exact Value.BelowPendingSite.writeIn_siteFold_m3w3 hw hZ hanc hsite hW hrK hQK hxH'
+    · exact hwpark.leafInSiteDeadRight (.inl (.inr ⟨u, h⟩)) hout hget hw hZ hanc hs hW hrK hQK
+  · exact Value.BelowPendingSite.writeIn_m3w3 hw hZ hanc hsite
+      (fun v' hwv hx => .inr (.inr (.inr (hs.writeBelow_m3w3 hwv hZ hx)))) hxH'
+
+/-- **R-SITEKEEP** (round m1, w3; what `Env.OuterLoansLandedDNext.leaf_m1w3` and
+    `Env.TrackedCrossPromiseNext.leaf_m1w3` leave open): a leaf (⊥, VML, de-reservation, ARL)
+    written in an outer frame strictly inside the node of a pending realization site above the
+    position `P` (`Value.WriteInPendingSite`) keeps a pending site above `P`. Round m5: RightForget
+    and activation sites by the walk order (`Value.BelowPendingSite.of_noSiteAbove_m5w3`),
+    dead-borrow-type sites and Dead-Right sites at or above the walk's anchor `Q_K` (`hK`: the
+    leaf is written in a field of the fold at `Q_K`) by round m3's transports; the rest is the
+    residue `Env.WalkParked_m132D.leafInSiteDeadRight`. -/
+theorem Env.WalkOpen.leafInPendingSite_m2w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hwpark : Env.WalkParked_m132D D)
+    {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u : Value}
+    (h : (Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
+      Env.PostWalkStepV D Δ Γ Tr Ω (Ω.update i out) ∨
+      Env.PostWalkStepR D Δ Γ Tr Ω (Ω.update i out) ∨
+      Env.PostWalkStepA D Δ Γ Tr Ω (Ω.update i out)) ∨
+      Env.PostWalkStepDR D Δ Γ Ω (Ω.update i out))
+    (hNS : Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out))
+    (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
+    (hΓh : Γh = Env.hctx Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root)) {W P : PathElems}
+    (hw : Write root W x out) (hr : Read root W u) (hxH : ¬ x.HoldsLiveRes)
+    (hK : ∃ (Q_K P' : PathElems) (k' : Nat) (T' : String) (n' : Nat) (hd' : Option AdtHeader)
+      (τs' : List BC.Ty) (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime)
+      (φ' : Bool), W = Q_K ++ .field k' :: P' ∧
+        Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ'))
+    (hin : Value.WriteInPendingSite D Δ Γh root P W) :
+    Value.BelowPendingSite D Δ Γh out P := by
+  obtain ⟨Q, R, Z, rfl, rfl, hZ, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩ := hin
+  obtain ⟨Q_K, P', k', T', n', hd', τs', vs', ηs', ζ', φ', hWK, hKr⟩ := hK
+  have hxH' : x.HoldsLiveRes → ∀ m, Read root (Q₀ ++ Q₁ ++ Z) m → m.HoldsLiveRes :=
+    fun hx => absurd hx hxH
+  rcases hsite.cases_m2w3 with hs | hs | hs | hs
+  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inl hs)
+  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inr hs)
+  · by_cases hQK : Q₀ ++ Q₁ <+: Q_K
+    · exact Value.BelowPendingSite.writeIn_siteFold_m3w3 hw hZ hanc hsite hWK hKr hQK hxH'
+    · exact hwpark.leafInSiteDeadRight (h.imp_left .inl) hout hget hw hZ hanc hs hWK hKr hQK
+  · exact Value.BelowPendingSite.writeIn_m3w3 hw hZ hanc hsite
+      (fun v' hwv hx => .inr (.inr (.inr (hs.writeBelow_m3w3 hwv hZ hx)))) hxH'
+
+/-- **A write at a pending site's own node keeping its children keeps its subject landed or
+    pending** (round m8, w3): `Env.WalkRealizeOk`, or the write changes nothing. Replaces the
+    residue `realizeAtSiteLanded`. -/
+theorem Env.WalkRealizeOk.landed_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u : Value} {P : PathElems}
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out)) {Γh : BC.LftCtx}
+    (hΓh : Γh = Env.hctx Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hw : Write root P x out) (hr : Read root P u) (hsame : ∀ e, x.childAt e = u.childAt e)
+    (hsite : Value.PendingSite D Δ Γh root P) {a : Lifetime} (hl₀ : root.LandSubjectAt P a)
+    (hlift : root.LandedAt D Ω P a → out.LandedAt D Ω P a) (ha : a ∉ Γ.frozen) :
+    out.LandedAt D Ω P a ∨ Value.BelowPendingSite D Δ Γh out P := by
+  by_cases hxu : x = u
+  · subst hxu
+    obtain rfl := Call.Write.same_of_read hr hw
+    exact .inr ⟨P, [], by simp, hsite⟩
+  · subst hΓh
+    exact .inl (hlift ((hRO i b root out x u P hget rfl hw hr hxu hsame hsite).1 a hl₀ ha))
+
+/-- **A write at a pending site's own node keeping its children keeps a promise subject there
+    promise-landed or pending** (round m8, w3): as `Env.WalkRealizeOk.landed_m8w3`. Replaces the
+    residue `realizeAtSitePromise`. -/
+theorem Env.WalkRealizeOk.promise_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u : Value} {S X : PathElems}
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out)) {Γh : BC.LftCtx}
+    (hΓh : Γh = Env.hctx Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hw : Write root (S ++ .deref :: X) x out) (hr : Read root (S ++ .deref :: X) u)
+    (hsame : ∀ e, x.childAt e = u.childAt e)
+    (hsite : Value.PendingSite D Δ Γh root (S ++ .deref :: X)) {ℓ : LoanId} {α₀ a : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value}
+    (hmr : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (he₀ : root.ExposedMB D S)
+    (hl₀ : w.LandSubjectAt X a)
+    (hlift : Value.PromiseLanded D Ω root S w τ_p X a →
+      Value.PromiseLanded D Ω out S w' τ_p X a) (ha : a ∉ Γ.frozen) :
+    Value.PromiseLanded D Ω out S w' τ_p X a ∨
+      Value.BelowPendingSite D Δ Γh out (S ++ .deref :: X) := by
+  by_cases hxu : x = u
+  · subst hxu
+    obtain rfl := Call.Write.same_of_read hr hw
+    exact .inr ⟨_, [], by simp, hsite⟩
+  · subst hΓh
+    exact .inl (hlift ((hRO i b root out x u _ hget rfl hw hr hxu hsame hsite).2 S X ℓ α₀ α
+      τ_p_0 τ_p w a rfl hmr he₀ hl₀ ha))
+
 /-- No folded spine passes a virtual mutable loan. -/
 theorem Value.virtualMutLoan_not_spine_ws {α₀ α : Lifetime} {v : Value} {τ_f : BC.Ty}
     {τs : List BC.Ty} {e : PathElem} {Y : PathElems} :
@@ -76,7 +284,9 @@ theorem Value.virtualMutLoan_not_cross_ws {α₀ α : Lifetime} {v : Value} {τ_
 /-- **P3D across the insertion of a VML whose initial lifetime is tracked out at every depth, or
     hidden by a fold enclosing it** (`hρ`; round 42: the second disjunct, the direct case of the
     hiding-chain disjunct of `Value.LandedAt`): the VML is a dead end for the spines and the
-    crossing walk, and the only loan it adds is its own. -/
+    crossing walk, and the only loan it adds is its own. Round m132D: the soft arm `hLLs` is an explicit hypothesis (before, the
+    optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
+    `Env.P3DTransportOpen.softTransport`); no caller. -/
 theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
     {ρ : Lifetime} {N : Value} {τ_N : BC.Ty} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π N)
     (hw : EnvWrite Ω π (.virtualMutLoan ρ ρ N τ_N []) Ω')
@@ -84,7 +294,13 @@ theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π
       (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
       π.projs = Q ++ e :: S ∧ EnvRead Ω ⟨π.pos, Q⟩ (.adt Tau n false αs τs υs ηs ζ φ) ∧
-        ρ ∈ ηs) :
+        ρ ∈ ηs)
+    (hLLs : ∀ (i : Nat) (b : Binder) (root out : Value), Ω.bindings[i]? = some (b, root) →
+      Ω' = Ω.update i out → ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime),
+      out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
+      out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
+        root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
+          (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀)) :
     Env.P3D D L Φ Ω' := by
   have hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') :=
     Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl
@@ -95,7 +311,7 @@ theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π
       subst hroot hΩ
       obtain ⟨u, hru⟩ := Write.read_source_tuD hwr
       refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
-        (fun k P α₀ hlo hn => ?_) hC
+        (fun k P α₀ hlo hn => ?_) hC (hLLs _ _ _ _ hget rfl)
       · obtain ⟨hcr₀, w₀, hm₀⟩ := Value.CrossableD.write_back_deadEnd_tuD hwr hru
           (fun _ _ => Value.virtualMutLoan_not_spine_ws)
           (fun _ _ _ _ => Value.virtualMutLoan_not_cross_ws) hcr hm
@@ -162,19 +378,26 @@ theorem Value.CrossableD.write_back_loanChild {root root' x u c : Value} {W S : 
 
 /-- **P3D across the write of a reserved loan without a current** `RL(false)` at a binding
     (`reports/bc3-inv-p3dres.md`): a dead end for the folded spines and the crossing walk, with no
-    loan of its own at its position. -/
+    loan of its own at its position. Round m132D: the soft arm `hLLs` is an explicit hypothesis (before, the
+    optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
+    `Env.P3DTransportOpen.softTransport`); no caller. The written `RL(false)` is itself a new soft
+    subject (F-QF1 (c), K-END), owed by `hLLs`. -/
 theorem Env.P3D.envWrite_resFalse {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     {b : Binder} {root out : Value} {W : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool} {τ_f : BC.Ty}
     {τs_l : List BC.Ty} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W (.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) out)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out))) :
+    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hLLs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
+      out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
+        root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
+          (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀)) :
     Env.P3D D L Φ (Ω.update i out) := by
   have hxS : ∀ e Y, ¬ (Value.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).FoldedSpineAlong
       (e :: Y) := fun e Y hs => by simp [Value.FoldedSpineAlong] at hs
   obtain ⟨u, hr⟩ := Write.read_source_tuD hw
   refine h.update_tuD hget (fun k S ℓ' a₀ a τ_p_0 τ_p' w hm htr hcr => ?_)
-    (fun k P a₀ hl hn => ?_) hC
+    (fun k P a₀ hl hn => ?_) hC hLLs
   · obtain ⟨hcr₀, w₀, hm₀⟩ := Value.CrossableD.write_back_loanChild hw hr (c := v_c) rfl hxS
       (fun _ _ _ _ => Value.StructAtD.not_of_noSpine_tuD hxS) hcr hm
     exact ⟨S, ℓ', a₀, a, τ_p_0, τ_p', w₀, hm₀, htr, hcr₀⟩
@@ -182,21 +405,6 @@ theorem Env.P3D.envWrite_resFalse {L Φ : Nat → Finset Lifetime} {Ω : Env} {i
       Value.inert_resLoan_tuD.2.2.2.2.2.2.2.1 hl with hL | ⟨hl₀, hlift⟩
     · exact .inl hL
     · exact .inr ⟨P, a₀, hl₀, hn, hlift⟩
-
-/-- **A de-reservation step keeps P3D** (formerly the residue `walkP3DRes`; proved by
-    I-P3DRES, `reports/bc3-inv-p3dres.md`): `Env.P3D.envWrite_resFalse` at the written node. -/
-theorem Env.PostWalkStepR.p3D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω' : Env} (h : Env.PostWalkStepR D Δ Γ Tr Ω Ω') {L Φ : Nat → Finset Lifetime}
-    (hP3 : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, ℓ, α₀, α, τ_p, v_c,
-    vis, β₀, β, τ_f, τs_l, f', -, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, rfl⟩ := h
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  obtain ⟨hrπ, -⟩ := Env.fieldNode_insert hkl (.base hl hrK) (.base hl hwK rfl) hrc hwP
-  have hwr : Write root (Q ++ .field k :: P)
-      (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) out :=
-    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
-  exact hP3.envWrite_resFalse hget hwr
-    (Env.ChainSubTuD.iterate_of_envWrite hrπ (.base hl hwr rfl) rfl rfl)
 
 /-- **A hard loan across an ARL insertion** (`reports/bc3-inv-p3darl.md` §1, the landing half,
     for any wrapped node): at or below the ARL it is the ARL's content (`InArlArbContent`), the
@@ -230,13 +438,19 @@ theorem Value.HardLoanAt.arlIns {E : Env} {root out N : Value} {W P : PathElems}
 
 /-- **The landing half of P3D across an ARL insertion at a binding** (`walkP3DArl`'s landing
     half, round 48): `Env.P3D.update_tuD` at an empty tracked family, whose crossing premise is
-    vacuous. -/
+    vacuous. Round m132D: the soft arm `hLLs` is an explicit hypothesis (before, the
+    optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
+    `Env.P3DTransportOpen.softTransport`); no caller. -/
 theorem Env.OuterLoansLandedD.update_arlIns {Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     {b : Binder} {root out N : Value} {W : PathElems} {α' β' : Option Lifetime}
     {τ_p' τ_c' X : BC.Ty} (h : Env.OuterLoansLandedD D Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hr : Read root W N)
     (hw : Write root W (.activatedResLoan α' τ_p' τ_c' β' X N) out)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out))) :
+    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hLLs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
+      out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
+        root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
+          (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀)) :
     Env.OuterLoansLandedD D Φ (Ω.update i out) := by
   have h0 : Env.P3D D (fun _ => ∅) Φ Ω :=
     ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ htr => by simp at htr, h⟩
@@ -244,7 +458,7 @@ theorem Env.OuterLoansLandedD.update_arlIns {Φ : Nat → Finset Lifetime} {Ω :
     (fun k P α₀ hl hn => by
       rcases Value.HardLoanAt.arlIns (E := Ω) hr hw hl with hL | ⟨hl₀, hlift⟩
       · exact .inl hL
-      · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩) hC).2
+      · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩) hC hLLs).2
 
 /-! ### The landing half of `Env.P3DNext` across a leaf (round m1) -/
 
@@ -284,7 +498,7 @@ theorem Value.resLoan_flip_childAt_m8w3 {ℓ : LoanId} {α₀ β₀ : Lifetime} 
   | _ => rfl
 
 /-- **The landing half of `Env.P3DNext` across a leaf of the walk** (round m1; the Next form of
-    `Env.P3D.envWrite_bot`, `Env.P3D.envWrite_vml`, `Env.PostWalkStepR.p3D` and
+    `Env.P3D.envWrite_bot`, `Env.P3D.envWrite_vml`, `Env.P3D.envWrite_resFalse` and
     `Env.OuterLoansLandedD.update_arlIns`): `Env.OuterLoansLandedDNext.update_m1w3` at the
     written binding. A subject at or below the leaf is landed: below a ⊥, a VML or an `RL(false)`
     off the folded spines, below an ARL in its activated content; at a VML, its `ρ` is tracked
@@ -294,6 +508,7 @@ theorem Value.resLoan_flip_childAt_m8w3 {ℓ : LoanId} {α₀ β₀ : Lifetime} 
     subject is the source's, its pending site kept unless the leaf is written strictly inside the
     site's node (`Env.WalkOpen.leafInPendingSite_m2w3`). -/
 theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hwpark : Env.WalkParked_m132D D)
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
     (h : Env.PostWalkStepB D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepV D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepA D Δ Γ Tr Ω Ω')
@@ -327,7 +542,7 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · refine .inr ⟨hl₀, hlift, fun hP => ?_⟩
       rcases hpend hP with hP' | hin | ⟨rfl, hsite, hsame⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (.inl hs) hNS' ho hΓh hget hw hr hxH hK hin)
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 hwpark (.inl hs) hNS' ho hΓh hget hw hr hxH hK hin)
       · exact hRO'.landed_m8w3 hΓh hget hw hr hsame hsite hl₀ hlift fun hf => hn (hΦ k α₀ hf)
   rcases h with hB | hV | hR | hA
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, c, τ_b, f', -, hget,
@@ -498,6 +713,7 @@ theorem Value.PromiseLanded.atOrBelow_noSpine_m1w3 {E : Env} {root w' x : Value}
     source's `RL(true)` of the same lifetime, its promise landing kept by a write of the same head
     (`Value.PromiseLanded.write_at_m1w3`). -/
 theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hwpark : Env.WalkParked_m132D D)
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
     (h : Env.PostWalkStepB D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepV D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepA D Δ Γ Tr Ω Ω')
@@ -540,7 +756,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · refine .inr ⟨w, hmr, he₀, hl₀, hlift, fun hP => ?_⟩
       rcases hpend hP with hP' | hin | ⟨rfl, hsite, hsame⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (.inl hs) hNS' ho hΓh hget hw hr hxH hK hin)
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 hwpark (.inl hs) hNS' ho hΓh hget hw hr hxH hK hin)
       · exact hRO'.promise_m8w3 hΓh hget hw hr hsame hsite hmr he₀ hl₀ hlift
           fun hf => ha (hΦ k a hf)
   rcases h with hB | hV | hR | hA
@@ -685,12 +901,13 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `Value.promiseNext_back_off_m3w3`), its landing and pending site carried, unless the raised
     node lies strictly inside the site's node (`Env.WalkOpen.chainInPendingSite_m3w3`). The
     subjects and exposed borrows at or below the raised node: round m5 (Route B), ABS′
-    (`Value.AbsAt.cases_m5w3`) from its hypotheses, owed by `Env.WalkOpen.raiseSubjectAbs`,
+    (`Value.AbsAt.cases_m5w3`) from its hypotheses, owed by `Env.WalkParked_m132D.raiseSubjectAbs`,
     `raiseBorrowAbs`, `raiseSubjectPromiseAbs` (round m6: a site at the subject's own node counts
     as pending, `Value.BelowPendingSite` being "at or below"); the raised node written at a pending
     site's node holding a promise subject is the step's premise `Env.WalkRealizeOk` (round m8,
     `Env.WalkRealizeOk.promise_m8w3`). -/
 theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    (hwpark : Env.WalkParked_m132D D)
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hCh : Env.PostWalkStepC D Δ Γ Tr Ω Ω' fun _ _ _ => True)
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
@@ -713,7 +930,7 @@ theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
   refine ⟨hP3.1.update_m1w3 hget (fun k S ℓ α₀ α τ_p_0 τ_p w' X a hm he hl ha => ?_) hC,
     hP3.2.update_m3w3 hget (fun k P α₀ hl hn => ?_) hC⟩
   · by_cases hWS : W <+: S
-    · rcases Env.WalkOpen.residue_TODO (.raiseBorrowAbs hc hinv hout hP3 hΦ hWS hm he hl ha) with
+    · rcases hwpark.raiseBorrowAbs hc hinv hout hP3 hΦ hWS hm he hl ha with
         hp | hA
       · exact .inl (.inl hp)
       rcases hA.cases_m5w3 hD with hb | hb
@@ -721,8 +938,7 @@ theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
       · exact .inl (.inr (hb.lift_mutBorrow_m5w3 hm he.1))
     rcases Value.promiseNext_back_off_m3w3 (Γh := Γh) (G := (· ∉ Φ k)) (R := False) hw hr hxH
         (fun S' Y T ℓ' α₀' α' τ₀' τ' w₀ w₁ a' hWS' hm' he' hww hrY hl' ha' => by
-          rcases Env.WalkOpen.residue_TODO
-              (.raiseSubjectPromiseAbs hc hinv hout hP3 hΦ hWS' hm' he' hww hrY hl' ha') with
+          rcases hwpark.raiseSubjectPromiseAbs hc hinv hout hP3 hΦ hWS' hm' he' hww hrY hl' ha' with
             hq | hA
           · refine hq.imp_right fun ⟨hT, h₂, h₃⟩ => ⟨hT, h₂, h₃, ?_⟩
             subst hT
@@ -736,10 +952,10 @@ theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
     · refine .inr ⟨w, hmr, he₀, hl₀, hlift, fun hP => ?_⟩
       rcases hpend hP with hP' | hin | ⟨rfl, -, hF⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.chainInPendingSite_m3w3 hc hNS hout hΓh hin)
+      · exact .inr (Env.WalkOpen.chainInPendingSite_m3w3 hwpark hc hNS hout hΓh hin)
       · exact hF.elim
   · by_cases hWP : W <+: P
-    · rcases Env.WalkOpen.residue_TODO (.raiseSubjectAbs hc hinv hout hP3 hΦ hWP hl hn) with
+    · rcases hwpark.raiseSubjectAbs hc hinv hout hP3 hΦ hWP hl hn with
         hL | hA
       · exact .inl (.inl hL)
       rcases hA.cases_m5w3 hD with hb | hb
@@ -751,7 +967,7 @@ theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
     · refine .inr ⟨hl₀, hlift, fun hP => ?_⟩
       rcases hpend hP with hP' | hin | ⟨rfl, -⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.chainInPendingSite_m3w3 hc hNS hout hΓh hin)
+      · exact .inr (Env.WalkOpen.chainInPendingSite_m3w3 hwpark hc hNS hout hΓh hin)
       · exact absurd List.prefix_rfl hWP
 
 /-- **P3D along the walk across a DEAD-RIGHT-F step in an outer frame** (round m17, w3; the
@@ -764,6 +980,7 @@ theorem Env.P3DNext.chain_m3w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
     (`Env.WalkOpen.leafInPendingSite_m2w3`, with the step's walk order). The site at `W` itself
     keeps no children (the dead borrow's `.bot` child is not `C`'s). -/
 theorem Env.P3DNext.deadRight_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hwpark : Env.WalkParked_m132D D)
     (h : Env.PostWalkStepDR D Δ Γ Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
     (hP3 : Env.P3DNext D Δ Γh L Φ Ω) (hC : Env.ChainSubTuD Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) :
@@ -819,7 +1036,7 @@ theorem Env.P3DNext.deadRight_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
     · refine .inr ⟨w₀, hmr, he₀, hl₀, hlift, fun hP => ?_⟩
       rcases hpend hP with hP' | hin | ⟨-, -, hsame⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (Tr := fun _ _ => True) (.inr hDR) hNS
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 hwpark (Tr := fun _ _ => True) (.inr hDR) hNS
           hout hΓh hget hw hr hxH hK hin)
       · exact absurd hsame hns
   · rcases Value.LandSubjectAt.next_back_m1w3 (Γh := Γh) (E := Ω) (R := False) hw hr
@@ -830,7 +1047,7 @@ theorem Env.P3DNext.deadRight_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
     · refine .inr ⟨hl₀, hlift, fun hP => ?_⟩
       rcases hpend hP with hP' | hin | ⟨-, -, hF⟩
       · exact .inr hP'
-      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 (Tr := fun _ _ => True) (.inr hDR) hNS
+      · exact .inr (Env.WalkOpen.leafInPendingSite_m2w3 hwpark (Tr := fun _ _ => True) (.inr hDR) hNS
           hout hΓh hget hw hr hxH hK hin)
       · exact hF.elim
 
@@ -842,9 +1059,12 @@ theorem Env.P3DNext.deadRight_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
     `Env.OuterLoansLandedDNext.leaf_m1w3`) up to `Env.WalkOpen.leafInPendingSite_m2w3`; a
     DEAD-RIGHT-F step there (round m15; round m17, the former residue `deadRightP3D`) by
     `Env.P3DNext.deadRight_m17w3`, up to the same. The TU-D proofs
-    above serve the TU-D-threaded exit pass. -/
+    above serve the TU-D-threaded exit pass. Round m136D: on the ordered step
+    `Env.PostWalkStepOrd_m136D` (the walk order is no longer part of `Env.PostWalkStep`). -/
 theorem Env.PostWalkStep.p3DNext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
+    (hwpark : Env.WalkParked_m132D D)
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (h : Env.PostWalkStepOrd_m136D D Δ Γ Tr Ω Ω')
     {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3DNext D Δ Γh L Φ Ω)
     (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k) (hC : Env.ChainSubTuD Ω Ω')
     (hΓh : Γh = Env.hctx Γ Ω) : Env.P3DNext D Δ Γh L Φ Ω' := by
@@ -852,17 +1072,17 @@ theorem Env.PostWalkStep.p3DNext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → 
   · exact hP3.of_outFrames_eq hout hC
   rcases h with ⟨h, hNS, hRO⟩ | ⟨hDR, hNS⟩
   swap
-  · exact hP3.deadRight_m17w3 hDR.toDR hNS hout hC hΓh
+  · exact hP3.deadRight_m17w3 hwpark hDR.toDR hNS hout hC hΓh
   rcases h.kinds with hB | hV | hCh | hR | hA
-  · exact ⟨hP3.1.leaf_m1w3 (.inl hB) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 (.inl hB) hout hΦ hC hNS hRO hΓh⟩
-  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh⟩
-  · exact hP3.chain_m3w3 hinv hCh hout hΦ hC hNS hRO hΓh
-  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh⟩
-  · exact ⟨hP3.1.leaf_m1w3 (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inl hB) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 hwpark (.inl hB) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 hwpark (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh⟩
+  · exact hP3.chain_m3w3 hwpark hinv hCh hout hΦ hC hNS hRO hΓh
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 hwpark (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh,
+      hP3.2.leaf_m1w3 hwpark (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh⟩
 
 /-! ### A raise is the leaf's write followed by header writes (round 44) -/
 

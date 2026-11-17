@@ -191,7 +191,9 @@ def Env.P3DNext (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (L Φ : Nat �
     site has the full conclusion. Quantified over subjects, not sites (a global "no pending site"
     is FALSE). Round m8 (w3, approved): restricted to the sites the walk realizes
     (`Value.BelowPendingSiteRA`); the subjects owed only by Dead-Right or dead-borrow-type sites
-    are `Env.DeadSitesLanded`, owed at the walk's end by `Env.ProgressOpen.deadSiteLanded`. -/
+    are `Env.DeadSitesLanded`, which `Env.P3DNext.done_m8w3` takes as a hypothesis (the row
+    `Env.ProgressOpen.deadSiteLanded` that supplied it at the walk's end was deleted in round
+    m127I with the discarded conjunct `Env.P3DK` of `Env.postPhaseWalk_kit`). -/
 def Env.NoPendingSubject (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx)
     (L Φ : Nat → Finset Lifetime) (Ω : Env) : Prop :=
   (∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
@@ -348,158 +350,6 @@ theorem Value.BelowPendingSite.write_m1w3 {Γh : BC.LftCtx} {root root' x : Valu
 A write at `P` replacing `n` by a node `x` of the same head (`Value.HeadKeptTuD true n x`, e.g.
 `RL(true)` by `RL(false)`) holding no live reservation keeps every landing of `P`: each disjunct
 reads strictly above `P`, or ends at `P` through a walk that only reads the head of the node. -/
-
-/-- **A typing anchor is kept by a write at its own position** (the endpoint twin of
-    `Value.TypeAnchor.write_tuD`): the anchor reads its fold, borrow or loan strictly above. -/
-theorem Value.TypeAnchor.write_at_m1w3 {root root' x v : Value} {Q : PathElems} {τ : BC.Ty}
-    (h : root.TypeAnchor D Q v τ) (hw : Write root Q x root') (hxH : ¬ x.HoldsLiveRes) :
-    root'.TypeAnchor D Q x τ := by
-  obtain ⟨Q₀, hsp, -, hcase⟩ := h
-  have hW₀ : ¬ Q <+: Q₀ := by
-    rcases hcase with ⟨k, -, -, -, -, -, -, -, -, -, -, rfl, -⟩ | ⟨-, -, -, -, -, rfl, -⟩ |
-        ⟨-, -, -, -, -, -, rfl, -⟩
-    · exact fun h' => by
-        have hl := h'.length_le
-        simp only [List.length_append, List.length_cons, List.length_nil] at hl
-        omega
-    · exact fun h' => by
-        have hl := h'.length_le
-        simp only [List.length_append, List.length_cons, List.length_nil] at hl
-        omega
-    · exact fun h' => by
-        have hl := h'.length_le
-        simp only [List.length_append, List.length_cons, List.length_nil] at hl
-        omega
-  have hsp' : root'.FoldedSpineAlong Q₀ :=
-    Value.FoldedSpineAlong.write_tuD hsp hw fun e Y he => hW₀ ⟨e :: Y, he.symm⟩
-  refine ⟨Q₀, hsp', hw.readback, ?_⟩
-  rcases hcase with ⟨k, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, T_d, rfl, hrK, hT, hτ⟩ |
-      ⟨α, τ_p, β, τ_f, c, rfl, hrB, hτe⟩ | ⟨α, τ_p, τ_c, β, τ_f, c, rfl, hrL, hcs, hres, hτe⟩
-  · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hw hrK hW₀
-    obtain ⟨vs', rfl⟩ : ∃ vs', n' = .adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ := by
-      rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
-      · exact ⟨vs, rfl⟩
-      · exact Write.adt_fwd_tuD hwZ hZ
-    exact .inl ⟨k, T, n, αs, θ₀, τs, vs', ηs, ζ, φ, T_d, rfl, hrn', hT, hτ⟩
-  · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hw hrB hW₀
-    obtain ⟨c', rfl⟩ : ∃ c', n' = .activatedResBorrow α τ_p β τ_f c' := by
-      rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
-      · exact ⟨c, rfl⟩
-      · exact Write.arb_fwd_tuD hwZ hZ
-    exact .inr (.inl ⟨α, τ_p, β, τ_f, c', rfl, hrn', hτe⟩)
-  · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hw hrL hW₀
-    obtain ⟨c₁, rfl, hc₁, hres₁⟩ : ∃ c₁, n' = .activatedResLoan α τ_p τ_c β τ_f c₁ ∧
-        c₁.FoldedSpineAlong [.loan] ∧ ¬ c₁.HoldsLiveRes := by
-      rcases hn' with rfl | ⟨Z, hWZ, hZ, hwZ⟩
-      · exact ⟨c, rfl, hcs, hres⟩
-      · cases Z with
-        | nil => exact absurd rfl hZ
-        | cons e Z =>
-            obtain ⟨c₀, c', hc, hwc, rfl⟩ := Write.cons_tuD hwZ
-            cases e with
-            | loan =>
-                simp only [Value.childAt, Option.some.injEq] at hc
-                subst hc
-                refine ⟨c', rfl, ?_⟩
-                cases Z with
-                | nil => simp at hWZ
-                | cons e₁ Z =>
-                    exact ⟨(Write.foldedSpineAlong_single hwc .loan).mpr hcs,
-                      fun h => hres (Write.holdsLiveRes_back hwc (fun hx => absurd hx hxH) h)⟩
-            | var | deref | field | cycle | bot | ifThenElse => simp [Value.childAt] at hc
-    exact .inr (.inr ⟨α, τ_p, τ_c, β, τ_f, c₁, rfl, hrn', hc₁, hres₁, hτe⟩)
-
-/-- **Deep below ⊥ is kept by a write at the path** of a node of the same head (the endpoint
-    twin of `Value.BelowBotD.write_tuD`). -/
-theorem Value.BelowBotD.write_at_m1w3 {root root' x n : Value} {S : PathElems}
-    (h : root.BelowBotD D S) (hw : Write root S x root') (hr : Read root S n)
-    (hK : Value.HeadKeptTuD true n x) (hxH : ¬ x.HoldsLiveRes) : root'.BelowBotD D S := by
-  obtain ⟨Q, v, τ, S₁, S₂, A, hS, hanc, hst⟩ := h
-  have hrQ : Read root Q v := by
-    obtain ⟨_, -, hrQ, -⟩ := hanc
-    exact hrQ
-  by_cases hSQ : S <+: Q
-  · obtain ⟨rfl, rfl⟩ : S₁ = [] ∧ S₂ = [] := by
-      have hl := hSQ.length_le
-      rw [hS] at hl
-      simp only [List.length_append] at hl
-      exact ⟨List.eq_nil_of_length_eq_zero (by omega), List.eq_nil_of_length_eq_zero (by omega)⟩
-    simp only [List.append_nil] at hS
-    subst hS
-    obtain rfl := Read.det hrQ hr
-    refine ⟨S, x, τ, [], [], A, by simp, hanc.write_at_m1w3 hw hxH, ?_⟩
-    refine hst.write_tuD (.base rfl rfl) (fun e Y he => by simp at he) (fun _ m hm => ?_)
-      fun _ hx => absurd hx hxH
-    obtain rfl := Read.det hm (.base rfl rfl)
-    exact hK
-  · obtain ⟨v', hanc', hv'⟩ := hanc.write_tuD hw hSQ fun hx => absurd hx hxH
-    refine ⟨Q, v', τ, S₁, S₂, A, hS, hanc', ?_⟩
-    rcases hv' with rfl | ⟨Z, hZ, -, hwZ⟩
-    · exact hst
-    · have hZ' : Z = S₁ ++ S₂ := by
-        have h' := hZ.symm.trans hS
-        rw [List.append_assoc] at h'
-        exact List.append_cancel_left h'
-      subst hZ'
-      refine hst.write_tuD hwZ (fun e Y he => ?_) (fun _ m hm => ?_) fun _ hx => absurd hx hxH
-      · have hl := congrArg List.length he
-        simp only [List.length_append, List.length_cons] at hl
-        omega
-      · have hm' : Read root S m := by
-          rw [hS, List.append_assoc]
-          exact hrQ.append hm
-        obtain rfl := Read.det hm' hr
-        exact hK
-
-/-- **Activated content is kept by a write at the path** (it reads its activated node strictly
-    above). -/
-theorem Value.InArlArbContent.write_at_m1w3 {root root' x : Value} {P : PathElems}
-    (h : root.InArlArbContent P) (hw : Write root P x root') : root'.InArlArbContent P := by
-  obtain ⟨Q₀, R, u, rfl, hru, hu⟩ := h
-  have hW₀ : ¬ Q₀ ++ .loan :: R <+: Q₀ := fun h' => by
-    have hl := h'.length_le
-    simp only [List.length_append, List.length_cons] at hl
-    omega
-  obtain ⟨u', hru', hu'⟩ := Write.read_not_below_tuD hw hru hW₀
-  refine ⟨Q₀, R, u', rfl, hru', ?_⟩
-  rcases hu' with rfl | ⟨Z, -, hZ, hwZ⟩
-  · exact hu
-  · rcases hu with ⟨α, τ_p, β, τ_f, c, rfl⟩ | ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩
-    · obtain ⟨c', rfl⟩ := Write.arb_fwd_tuD hwZ hZ
-      exact .inl ⟨_, _, _, _, _, rfl⟩
-    · obtain ⟨c', rfl⟩ := Write.arl_fwd_tuD hwZ hZ
-      exact .inr ⟨_, _, _, _, _, _, rfl⟩
-
-/-- **The hiding-chain fold of a path is kept by a write at the path** (the fold is strictly
-    above). -/
-theorem Value.InsideFoldedHidingChainAlong.write_at_m1w3 {E : Env} {root root' x : Value}
-    {P : PathElems} {α₀ : Lifetime} (h : root.InsideFoldedHidingChainAlong E P α₀)
-    (hw : Write root P x root') : root'.InsideFoldedHidingChainAlong E P α₀ := by
-  obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, rfl, hr, hη⟩ := h
-  have hW₀ : ¬ Q ++ e :: S <+: Q := fun h' => by
-    have hl := h'.length_le
-    simp only [List.length_append, List.length_cons] at hl
-    omega
-  obtain ⟨u', hru', hu'⟩ := Write.read_not_below_tuD hw hr hW₀
-  rcases hu' with rfl | ⟨Z, -, hZ, hwZ⟩
-  · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, rfl, hru', hη⟩
-  · obtain ⟨υs', rfl⟩ := Write.adt_fwd_tuD hwZ hZ
-    exact ⟨Q, e, S, T, n, αs, τs, υs', ηs, ζ, φ, rfl, hru', hη⟩
-
-/-- **Landing is kept by a write at the path** of a node of the same head holding no live
-    reservation. -/
-theorem Value.LandedAt.write_at_m1w3 {E : Env} {root root' x n : Value} {P : PathElems}
-    {α₀ : Lifetime} (h : root.LandedAt D E P α₀) (hw : Write root P x root') (hr : Read root P n)
-    (hK : Value.HeadKeptTuD true n x) (hxH : ¬ x.HoldsLiveRes) : root'.LandedAt D E P α₀ := by
-  rcases h with hns | hbb | harl | hfc
-  · refine .inl fun hs' => hns (Value.FoldedSpineAlong.write_tuD hs' (Write.reverse_tuD hw hr)
-      fun e Y he => ?_)
-    have hl := congrArg List.length he
-    simp only [List.length_append, List.length_cons] at hl
-    omega
-  · exact .inr (.inl (hbb.write_at_m1w3 hw hr hK hxH))
-  · exact .inr (.inr (.inl (harl.write_at_m1w3 hw)))
-  · exact .inr (.inr (.inr (hfc.write_at_m1w3 hw)))
 
 /-- **The promise landing is kept by a write at the subject** of a node of the same head
     holding no live reservation (the content rewritten at `X`, the binding at the subject's

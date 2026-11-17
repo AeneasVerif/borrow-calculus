@@ -386,7 +386,7 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
     ∀ {T Y : PathElems} {e : PathElem} {m x : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime},
       P = T ++ e :: Y → Read x T m → Write x T (.shrLoan vis ℓ α m) x' →
-      (lt = true → m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes) → (lt = true → e = .loan) →
+      (lt = true → m.childAt .ifThenElse = none) → (lt = true → e = .loan) →
       e = .loan ∧ Value.StructAtD D lt x τ (T ++ Y) u := by
   induction h with
   | nil =>
@@ -399,7 +399,7 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
       cases T with
       | nil =>
           obtain rfl := Read.det hr (.base rfl rfl)
-          exact (hE1 hlt).1
+          exact hE1 hlt
       | cons e₀ T =>
           exact Write.childAt_ite_none_tuD (Write.reverse_tuD hw hr) (List.cons_ne_nil e₀ T) hnone
   | botBelow hlt =>
@@ -939,7 +939,7 @@ theorem Value.StructAtD.slFwd_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
 theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
     {T P' : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x T m)
     (hw : Write x T (.shrLoan vis ℓ α m) x') (h : Value.StructAtD D lt x' τ P' u)
-    (hE1 : lt = true → m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
+    (hE1 : lt = true → m.childAt .ifThenElse = none)
     (hE0 : lt = true → ∀ e Y, P' = T ++ e :: Y → e = .loan) :
     ∃ P, PathElems.ShiftTuD T P P' ∧ Value.StructAtD D lt x τ P u := by
   by_cases hP : ∃ e Y, P' = T ++ e :: Y
@@ -952,7 +952,7 @@ theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
         obtain rfl := Read.det hw.readback hn
         exact hx⟩
     obtain rfl := Read.det hn hw.readback
-    exact ⟨fun hlt _ => (hE1 hlt).1, fun _ h => h⟩
+    exact ⟨fun hlt _ => hE1 hlt, fun _ h => h⟩
 
 /-- A crossing walk along a nonempty path leaves its node through a child. -/
 theorem Value.StructAtD.child_of_ne_nil_tuD {n : Value} {τ u : BC.Ty}
@@ -1268,7 +1268,7 @@ theorem Value.AnchoredWalkTuD.slFwd_tuD {lt : Bool} {x x' m : Value} {W Q P F' :
 theorem Value.AnchoredWalkTuD.slBack_tuD {lt : Bool} {x x' m : Value} {W Q' P' : PathElems}
     {u : BC.Ty} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x'.AnchoredWalkTuD D lt Q' P' u)
-    (hE1 : lt = true → m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
+    (hE1 : lt = true → m.childAt .ifThenElse = none)
     (hE0 : lt = true → ∀ e Y, Q' ++ P' = W ++ e :: Y → e = .loan)
     (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
@@ -1433,7 +1433,7 @@ theorem Value.BelowBotD.slFwd_tuD {x x' m : Value} {W P P' : PathElems} {vis : B
 theorem Value.BelowBotD.slBack_tuD {x x' m : Value} {W P P' : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m) (hw : Write x W (.shrLoan vis ℓ α m) x')
     (h : x'.BelowBotD D P') (hP : PathElems.ShiftTuD W P P')
-    (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
+    (hE1 : m.childAt .ifThenElse = none)
     (hE0 : ∀ e Y, P' = W ++ e :: Y → e = .loan)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
@@ -1826,7 +1826,7 @@ theorem Value.CrossableD.slFwd_tuD {x x' m : Value} {W S : PathElems} {vis : Boo
     {ℓ : LoanId} {α : Option Lifetime} {ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime}
     {τ₁ τ₂ : BC.Ty} {w : Value} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (hm : Read x S (.mutBorrow ℓ' α₀ α' τ₁ τ₂ w))
-    (hcr : x.CrossableD D S) (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
+    (hcr : x.CrossableD D S) (hE1 : m.childAt .ifThenElse = none)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
@@ -1901,7 +1901,7 @@ theorem Value.LandedAt.slFwd_tuD {E : Env} {x x' m : Value} {W P P' : PathElems}
 theorem Value.LandedAt.slBack_tuD {E : Env} {x x' m : Value} {W P P' : PathElems}
     {α₀ : Lifetime} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x'.LandedAt D E P' α₀)
-    (hP : PathElems.ShiftTuD W P P') (hE1 : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes)
+    (hP : PathElems.ShiftTuD W P P') (hE1 : m.childAt .ifThenElse = none)
     (hE0 : ∀ e Y, P' = W ++ e :: Y → e = .loan)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),

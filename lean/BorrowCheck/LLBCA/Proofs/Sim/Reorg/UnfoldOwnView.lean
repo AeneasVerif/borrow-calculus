@@ -19,9 +19,12 @@ Round m27: the walk goes through shared loans, fake mutable loans and conditiona
 (`Value.ChainTo_m27`, read at the chain end's view under the wrappers left behind,
 `OwnWrap_m27.apply`; `Value.ownViewGenC_m27`, entry `Value.ownViewGenT_m27`). The residues are
 only at a hard loan node (`Value.HardNode_m27`: a mutable, cyclic mutable, virtual, reserved or
-cyclic reserved loan) at a chain end: `Env.SimKitOpen.ownViewU2` (the subject is the node itself),
-`Env.SimKitOpen.ownViewRRes` (the subject is strictly below it) and
-`Env.SimKitOpen.ownViewExposedLoan` (a mutable borrow strictly below it). A conditional is never
+cyclic reserved loan) at a chain end, explicit hypotheses since round m127I:
+`Value.OwnViewLoanLanded_m127I` (a landing subject at or below the node; the former rows
+`Env.SimKitOpen.ownViewU2` / `ownViewRRes`) and `Value.OwnViewLoanMB_m127I` (a mutable borrow
+strictly below it; the former row `ownViewExposedLoan`). The rows were deleted in round m127I:
+since rounds m90I / m98I no reached producer uses these lemmas (the current-frame landing clauses
+are derived, the plain unfold transports only the outer clauses). A conditional is never
 entered at the other side of a conditional type on the same symbol: the conditionals of a
 well-formed value agree on their side (round m26, `Value.IteAgree_m26`). Proof-only.
 -/
@@ -1138,9 +1141,45 @@ theorem Value.LandSubjectAt.hardNode_m27 {w : Value} {a : Lifetime} (h : w.LandS
   · obtain rfl := Read.det hr (.base rfl rfl)
     simp [Value.HardNode_m27]
 
-/-- The landing subjects of lifetime `a`, landed in `E`. Residues: a hard loan node at a chain
-    end (`ownViewU2`: the subject is the node; `ownViewRRes`: strictly below it). -/
-theorem Value.ownViewSubjLanded_m26 (E : Env) (a : Lifetime) :
+/-- **The own-view residue at a hard loan node, landing subjects** (round m127I; the former rows
+    `Env.SimKitOpen.ownViewU2` (`Y = []`: the subject is the node itself) and
+    `Env.SimKitOpen.ownViewRRes` (`Y ≠ []`: strictly below it), rounds m25 / m27, deleted in round
+    m127I with no reached user): the own-view landing walk of a node `w`, read at the view of a hard
+    loan node `n` reached from `w` through shared loans, fake mutable loans and conditional values
+    (at `C`, under the wrappers `ls`), reaches `⊥`; a landing subject of `a` lies at `Y` in `n`.
+    Then it is landed in `w`. Verdict (carried over from the rows, not re-examined): UNKNOWN —
+    U2: no hard loan is declared at a `⊥` content (`LandedAt` at the node's own position holds
+    only vacuously); R-RES: the content of a reserved or virtual loan is walked at its future type,
+    or not at all, while its own view is its current type (`reports/bc3-inv-rvar.md` §3,
+    `reports/bc3-w1-m27.md` §3). A hypothesis of the own-view lemmas below, which since rounds
+    m90I / m98I serve no reached producer (the current-frame landing clauses are derived). -/
+def Value.OwnViewLoanLanded_m127I (D : BC.DeclCtx) (E : Env) (a : Lifetime) : Prop :=
+  ∀ (w n : Value) (τ : BC.Ty) (S S₂ C Y : PathElems) (A : BC.Ty) (ls : List OwnWrap_m27),
+    Value.StructAtD D true w τ S (.bot A) → τ = OwnWrap_m27.apply ls n.toBC →
+    w.ChainTo_m27 n → n.HardNode_m27 → Read w C n → S ++ S₂ = C ++ Y → n.LandSubjectAt Y a →
+    w.LandedAt D E (S ++ S₂) a
+
+/-- **The own-view residue at a hard loan node, mutable borrows** (round m127I; the former row
+    `Env.SimKitOpen.ownViewExposedLoan`, rounds m26 / m27, deleted in round m127I with no reached
+    user): as `Value.OwnViewLoanLanded_m127I`, with a mutable borrow strictly below the hard loan
+    node `n`. Then the borrow is off the folded spine, deep below `⊥`, or in activated content.
+    Shared and fake loans are walked through and a mutable or cyclic mutable loan is a leaf, so
+    only virtual, reserved and cyclic reserved loans are concerned. Verdict (carried over, not
+    re-examined): UNKNOWN (R-RES, `reports/bc3-w1-m27.md` §3). -/
+def Value.OwnViewLoanMB_m127I (D : BC.DeclCtx) : Prop :=
+  ∀ (w n : Value) (τ : BC.Ty) (S S₂ C Y : PathElems) (A : BC.Ty) (ls : List OwnWrap_m27)
+    (e : PathElem) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (c : Value),
+    Value.StructAtD D true w τ S (.bot A) → τ = OwnWrap_m27.apply ls n.toBC →
+    w.ChainTo_m27 n → n.HardNode_m27 → Read w C n → S ++ S₂ = C ++ e :: Y →
+    Read n (e :: Y) (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) →
+    ¬ w.FoldedSpineAlong (S ++ S₂) ∨ w.BelowBotD D (S ++ S₂) ∨ w.InArlArbContent (S ++ S₂)
+
+/-- The landing subjects of lifetime `a`, landed in `E`. Hypothesis: the residue at a hard loan
+    node at a chain end (`hloan`, `Value.OwnViewLoanLanded_m127I`; before round m127I the rows
+    `ownViewU2` / `ownViewRRes`). -/
+theorem Value.ownViewSubjLanded_m26 (E : Env) (a : Lifetime)
+    (hloan : Value.OwnViewLoanLanded_m127I D E a) :
     Value.OwnViewSubjC_m27 D (fun w P => w.LandSubjectAt P a)
       (fun w P => w.LandedAt D E P a) where
   child h := by
@@ -1153,32 +1192,28 @@ theorem Value.ownViewSubjLanded_m26 (E : Env) (a : Lifetime) :
   loan hwalk hτ hch hn hsub := by
     obtain ⟨x, hr, hx⟩ := Value.LandSubjectAt.split_tuD hsub
     obtain ⟨C, Y, hP, hC, hY⟩ := hch.read_split hr hx.hardNode_m27.not_chainNode
-    cases Y with
-    | nil =>
-        obtain rfl := Read.det hY (.base rfl rfl)
-        exact Env.SimKitOpen.residue_TODO (.ownViewU2 hwalk hτ hch hn hC (by simpa using hP) hx)
-    | cons e Y =>
-        exact Env.SimKitOpen.residue_TODO
-          (.ownViewRRes hwalk hτ hch hn hC hP (Value.LandSubjectAt.of_read_tuD hY hx))
+    exact hloan _ _ _ _ _ _ _ _ _ hwalk hτ hch hn hC hP (Value.LandSubjectAt.of_read_tuD hY hx)
 
 /-- **The own-view lemma OV** (round m25; `reports/bc3-inv-rvar.md` §3), the landing-subject
-    instance of `Value.ownViewGenT_m27`. Residues: a hard loan node at a chain end
-    (`ownViewU2`, `ownViewRRes`). -/
+    instance of `Value.ownViewGenT_m27`. Hypothesis: the residue at a hard loan node at a chain
+    end (`hloan`; before round m127I the rows `ownViewU2`, `ownViewRRes`). -/
 theorem Value.ownView_m25 {E : Env} {w : Value} {τ u : BC.Ty} {S : PathElems}
     (h : Value.StructAtD D true w τ S u) {A : BC.Ty} (hu : u = .bot A)
     (ws : List (SymbolicId × Bool × BC.Ty)) (hτ : τ = BC.Ty.iteWrap_m25 ws w.toBC)
     (hws : Value.WsAgree_m26 ws w) (hag : w.IteAgree_m26) (hnn : w.NoNoneHdr_m25)
-    {S₂ : PathElems} {a : Lifetime} (hsub : w.LandSubjectAt (S ++ S₂) a) :
+    {S₂ : PathElems} {a : Lifetime} (hloan : Value.OwnViewLoanLanded_m127I D E a)
+    (hsub : w.LandSubjectAt (S ++ S₂) a) :
     w.LandedAt D E (S ++ S₂) a :=
-  Value.ownViewGenT_m27 (Value.ownViewSubjLanded_m26 E a) h hu ws hτ hws hag hnn hsub
+  Value.ownViewGenT_m27 (Value.ownViewSubjLanded_m26 E a hloan) h hu ws hτ hws hag hnn hsub
 
 /-- Proof-only (round m26): a mutable borrow at `P`. -/
 def Value.MBAt_m26 (w : Value) (P : PathElems) : Prop :=
   ∃ ℓ α₀ α τp0 τp c, Read w P (.mutBorrow ℓ α₀ α τp0 τp c)
 
-/-- The mutable borrows, own-view landed. Residue: a borrow strictly below a hard loan node at a
-    chain end (`ownViewExposedLoan`). -/
-theorem Value.ownViewSubjMB_m26 :
+/-- The mutable borrows, own-view landed. Hypothesis: the residue at a borrow strictly below a
+    hard loan node at a chain end (`hloan`, `Value.OwnViewLoanMB_m127I`; before round m127I the
+    row `ownViewExposedLoan`). -/
+theorem Value.ownViewSubjMB_m26 (hloan : Value.OwnViewLoanMB_m127I D) :
     Value.OwnViewSubjC_m27 D Value.MBAt_m26 (Value.OwnLanded_m26 D) where
   child h := by
     obtain ⟨ℓ, α₀, α, τp0, τp, c, hr⟩ := h
@@ -1198,20 +1233,22 @@ theorem Value.ownViewSubjMB_m26 :
         obtain rfl := Read.det hY (.base rfl rfl)
         exact hn.elim
     | cons e Y =>
-        exact Env.SimKitOpen.residue_TODO (.ownViewExposedLoan hwalk hτ hch hn hC hP hY)
+        exact hloan _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hwalk hτ hch hn hC hP hY
 
 /-- **The own-view exposure** (round m26; the former residue `ownViewExposed`): a mutable borrow
     inside a value `x` (a field of the unfolded value), exposed in `x`, is not deep below `⊥` by
     `x`'s own landing walk at its own view `x.toBC`. The mutable-borrow instance of
-    `Value.ownViewGenT_m27` (`Value.ownViewSubjMB_m26`); residue: a borrow strictly below a hard
-    loan node at a chain end (`ownViewExposedLoan`). -/
+    `Value.ownViewGenT_m27` (`Value.ownViewSubjMB_m26`); hypothesis: the residue at a borrow
+    strictly below a hard loan node at a chain end (`hloan`; before round m127I the row
+    `ownViewExposedLoan`). -/
 theorem Value.ownViewExposed_m26 {x : Value} {S₁ S₂ : PathElems} {A : BC.Ty} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hloan : Value.OwnViewLoanMB_m127I D)
     (hnn : x.NoNoneHdr_m25) (hag : x.IteAgree_m26)
     (hwalk : Value.StructAtD D true x x.toBC S₁ (.bot A))
     (hrd : Read x (S₁ ++ S₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hexp : x.ExposedMB D (S₁ ++ S₂)) : False := by
-  rcases Value.ownViewGenT_m27 Value.ownViewSubjMB_m26 hwalk rfl [] rfl (.nil _) hag hnn
+  rcases Value.ownViewGenT_m27 (Value.ownViewSubjMB_m26 hloan) hwalk rfl [] rfl (.nil _) hag hnn
       ⟨_, _, _, _, _, _, hrd⟩ with h | h | h
   · exact h hexp.1
   · exact hexp.2.1 h
@@ -1343,9 +1380,11 @@ theorem Value.InsideFoldedHidingChainAlong.unfoldSwap_m25 {E : Env} {Y : PathEle
 
 /-- **A landing in the folded value is one in its unfolded form** when its fields fit their
     declared types exactly: its own typing anchor is replaced by the own-view lemma
-    (`Value.ownView_m25`); its own hiding is excluded for `a ∈ γ⃗` (`hγa`), and through a chain
-    element `η ∈ γ⃗` it is off the folded spine or given by `hU3` (residue U3, per subject). -/
+    (`Value.ownView_m25`, with its hypothesis `hloan`); its own hiding is excluded for `a ∈ γ⃗`
+    (`hγa`), and through a chain element `η ∈ γ⃗` it is off the folded spine or given by `hU3`
+    (residue U3, per subject). -/
 theorem Value.LandedAt.unfold_m25 {E : Env} {X : PathElems} {a : Lifetime}
+    (hloan : Value.OwnViewLoanLanded_m127I D E a)
     (hfit : Value.FieldsFitExact D T n αs τs γs υs)
     (hnn : ∀ (k : Nat) (c : Value), υs[k]? = some c →
       c.NoNoneHdr_m25 ∧ c.IteAgree_m26)
@@ -1370,7 +1409,7 @@ theorem Value.LandedAt.unfold_m25 {E : Env} {X : PathElems} {a : Lifetime}
         simpa [Value.childAt] using hx
       have hsubx : x.LandSubjectAt (S₁ ++ S₂) a := hsub.child_m25 hcK
       exact (Value.ownView_m25 (E := E) hst rfl [] (by simp [BC.Ty.iteWrap_m25, hτ])
-        (.nil _) (hnn k x hx).2 (hnn k x hx).1 hsubx).lift_m25 hcK'
+        (.nil _) (hnn k x hx).2 (hnn k x hx).1 hloan hsubx).lift_m25 hcK'
     · exact .inr (.inl hbb')
   · exact .inr (.inr (.inl harl.unfoldSwap_m25))
   · rcases hfc.unfoldSwap_m25 with hK | hfc'
@@ -1414,7 +1453,10 @@ theorem Value.LandedAt.unfoldChain_m25 {Ω Ω' : Env} {γs : List Lifetime} {i :
     (`Value.LandedAt.unfold_m25`, with the own-view lemma for `K`'s own anchor), and lifted back
     (`under_m18`). The hiding chain survives (`Value.LandedAt.unfoldChain_m25`). `hU3`: the chain
     of a hidden subject's lifetime meets `γ⃗` only for subjects landed otherwise (residue U3, per
-    subject, `Env.SimKitOpen.ownViewChain`). -/
+    subject; the former row `Env.SimKitOpen.ownViewChain`, deleted in round m127I, had no user).
+    `hloan`: the own-view residue at a hard loan node (`Value.OwnViewLoanLanded_m127I`, round
+    m127I; before, the rows `ownViewU2` / `ownViewRRes`). Not used by the simulation since rounds
+    m90I / m98I (the current-frame `loans_landed` is derived, not transported). -/
 theorem Env.unfoldBindingLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder}
     {root root' : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool}
@@ -1432,7 +1474,8 @@ theorem Env.unfoldBindingLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : B
     (hU3 : ∀ (X : PathElems) (a η : Lifetime),
       (Value.adt T n false (some (αs, θ₀)) τs υs γs none φ).LandSubjectAt X a →
       root.FoldedSpineAlong (Q ++ X) → a ∈ (Ω.update i root').hidden → a ∉ γs → η ∈ γs →
-      η ∈ Env.chain Ω a → (Value.adt T n true none τs υs [] none false).LandedAt D Ω X a) :
+      η ∈ Env.chain Ω a → (Value.adt T n true none τs υs [] none false).LandedAt D Ω X a)
+    (hloan : ∀ a, Value.OwnViewLoanLanded_m127I D Ω a) :
     Env.UnfoldBindingLanded D (Ω.update i root') i := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -1459,7 +1502,7 @@ theorem Env.unfoldBindingLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : B
         have hL := hll₀ _ (Value.LandSubjectAt.of_read_tuD (hr.append (Read.foldSwap_m20 hrK')) hy)
         by_cases hQs : root.FoldedSpineAlong Q
         · have hK := hL.down_m18 hm hu hQs
-          have hK' := Value.LandedAt.unfold_m25 hfit hnn hsubK (fun h => hγnh α₀ h hα)
+          have hK' := Value.LandedAt.unfold_m25 (hloan α₀) hfit hnn hsubK (fun h => hγnh α₀ h hα)
             (fun η hη hch hsp => hU3 (e :: Y) α₀ η hsubK
               ((Value.FoldedSpineAlong.append_iff_tuD hr).mpr ⟨hQs, hsp⟩) hα
               (fun h => hγnh α₀ h hα) hη hch) hK

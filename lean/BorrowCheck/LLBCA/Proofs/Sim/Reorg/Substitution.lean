@@ -7848,11 +7848,11 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
     (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.LoansLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded.toOuter)
+      Env.CoreSimInvariant.loansLandedOuterTODO)
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.promiseFieldsTODO hc).promiseLanded.toOuter) :
+      Env.CoreSimInvariant.promiseLandedOuterTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
   /- **The frozen lifetimes are carried through.** The tight image keeps the
@@ -8367,11 +8367,11 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.LoansLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded.toOuter)
+      Env.CoreSimInvariant.loansLandedOuterTODO)
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.promiseFieldsTODO hc).promiseLanded.toOuter) :
+      Env.CoreSimInvariant.promiseLandedOuterTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   have hH := Env.substLifetimes_hiddenCtx_of_fixesHidden σ hcompat hfixH hpreH hinv.hiddenWf
@@ -8402,11 +8402,11 @@ theorem Env.SimInvariant.substLifetimes_of_collapse {Δ : TyVarCtx}
     (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.LoansLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded.toOuter)
+      Env.CoreSimInvariant.loansLandedOuterTODO)
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.promiseFieldsTODO hc).promiseLanded.toOuter) :
+      Env.CoreSimInvariant.promiseLandedOuterTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   have hH := collapse_fixesHidden hσ hfix hαH hβH
@@ -8422,11 +8422,11 @@ theorem Env.SimInvariant.substLifetimes_of_injective {Δ : TyVarCtx}
     (hp3f : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.LoansLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded.toOuter)
+      Env.CoreSimInvariant.loansLandedOuterTODO)
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ)) :=
-      fun hc => (Env.CoreSimInvariant.promiseFieldsTODO hc).promiseLanded.toOuter) :
+      Env.CoreSimInvariant.promiseLandedOuterTODO) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   haveI : LftSubstCompat σ Γ := .of_injective hinj

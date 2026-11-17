@@ -1032,15 +1032,19 @@ theorem call_frozen_induction_step_prot
                 exact hfin
               /- The caller's landing gap at the return (round m21, w3; to be passed to
                  `Call.simInvariant_restore_held`, `reports/bc3-w3-m21.md`): the entry's carry
-                 across the body (`Env.P3DTransportOpen.callBodyLanded`), read back at depth 1 of
+                 across the body (round m132D: the body's final stored outer clauses and the
+                 residual row `Env.P3DTransportOpen.callBodyLandedRes_m130I`), read back at depth 1 of
                  the body's final environment into the popped one. -/
               have hgap_r : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
                   (Env.consAnonList [v_out] Ω_r.popFrame) := by
                 have h_b : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_b₀ :=
-                  Env.P3DTransportOpen.residue_TODO
-                    (.callBodyLanded hi_lift hbodyLift
-                      (fun _ ha => liftContext_caller_frozen _ _ _ ha)
-                      (fun _ ha => Γ.frozenLive ha) hLand_e)
+                  Env.CallerLandedCarry.of_outer_m130I
+                    (by simpa only [Env.consAnonList_nil] using hsim_b.1.loansLandedOuter)
+                    (by simpa only [Env.consAnonList_nil] using hsim_b.1.promiseLandedOuter)
+                    (Env.P3DTransportOpen.residue_TODO
+                      (.callBodyLandedRes_m130I hi_lift hbodyLift
+                        (fun _ ha => liftContext_caller_frozen _ _ _ ha)
+                        (fun _ ha => Γ.frozenLive ha) hLand_e hsim_b.1))
                 refine Env.CallerLandedCarry.return_m21w3 h_b ?_
                   (fun a => Env.chain_mono (fun x hx => ?_) (fun p hp => ?_) a) fun a ha => ?_
                 · rw [Env.outFrames_consAnonList, popFrame_outFrames, hframes_r,

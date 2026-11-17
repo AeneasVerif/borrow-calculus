@@ -107,10 +107,16 @@ theorem Env.ResFlipAt.rlTrueCount_lt {Ω Ω' : Env} {i : Nat} {W : PathElems}
 /-- **A de-reservation keeps landing and lands its own site** (C4 (c), the current-frame
     realization): `RL(false)` is no hard loan, the loans below it are off the folded spines, and
     every other hard loan and landing witness is read back across the write (the dead-end write
-    kit, `Value.HardLoanAt.write_back_deadEnd_tuD`). -/
+    kit, `Value.HardLoanAt.write_back_deadEnd_tuD`). Round m132D: the de-reservation's own new soft
+    subject (the `RL(false)` at `W`; F-QF1 (c) of `reports/bc3-inv-qfold.md`, K11″ D5, owed
+    `Value.LandedFreeD W`, K-END) is the explicit hypothesis `hown` (before: the row
+    `Env.P3DTransportOpen.softTransport`, deleted). Not used by the simulation (no caller outside
+    this file). -/
 theorem Env.ResFlipAt.landedOff {Γ : LftCtx} {Ω Ω' : Env} {i : Nat} {W : PathElems}
     (h : Env.ResFlipAt Ω Ω' i W) {S : Nat → PathElems → Prop}
-    (hS : Env.LoansLandedOff D Γ Ω S) :
+    (hS : Env.LoansLandedOff D Γ Ω S)
+    (hown : ∀ (x : String) (r : Value) (a : Lifetime), Ω'.bindings[i]? = some (.named x, r) →
+      r.SoftLoanAt W a → r.LandedAt D Ω' W a) :
     Env.LoansLandedOff D Γ Ω' fun j P => S j P ∧ ¬ (j = i ∧ P = W) := by
   obtain ⟨x, root, out, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, hget, hr, hw, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -148,7 +154,7 @@ theorem Env.ResFlipAt.landedOff {Γ : LftCtx} {Ω Ω' : Env} {i : Nat} {W : Path
       · /- The de-reservation's own new soft subject (F-QF1 (c) of `reports/bc3-inv-qfold.md`,
            K11″ D5): owed `Value.LandedFreeD W`, K-END. -/
         subst hPW
-        exact Env.P3DTransportOpen.residue_TODO (.softTransport hsa)
+        exact hown x' out a (by rw [hbs, List.getElem?_set_self hlt, hx]) hsa
       · by_cases hWP : W <+: P
         · obtain ⟨T, rfl⟩ := hWP
           cases T with
@@ -174,12 +180,15 @@ def Env.UnlandedAt (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) (j : Nat) (P : Path
 /-- **The current-frame realization after the End** (C4 (c)): from landing off a set of sites
     `S`, given a D-RES at every excepted site holding an unlanded hard loan in every state reached
     by D-RES steps (`hflip`), a run of D-RES steps reaches `loans_landed` (termination:
-    `Env.rlTrueCount`). -/
+    `Env.rlTrueCount`). Round m132D: each flip's own new soft subject is landed (`hown`, see
+    `Env.ResFlipAt.landedOff`). -/
 theorem Env.realizeFlips_loansLanded {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {S : Nat → PathElems → Prop} (h0 : Env.LoansLandedOff D Γ Ω S)
     (hflip : ∀ Ω₁, Relation.ReflTransGen (Env.FoldResFlipStep D Δ Γ) Ω Ω₁ → ∀ j P, S j P →
       Env.UnlandedAt D Γ Ω₁ j P →
-      ∃ Ω₂, Env.FoldResFlipStep D Δ Γ Ω₁ Ω₂ ∧ Env.ResFlipAt Ω₁ Ω₂ j P) :
+      ∃ Ω₂, Env.FoldResFlipStep D Δ Γ Ω₁ Ω₂ ∧ Env.ResFlipAt Ω₁ Ω₂ j P)
+    (hown : ∀ Ω₁ Ω₂ j P, Env.ResFlipAt Ω₁ Ω₂ j P → ∀ (x : String) (r : Value) (a : Lifetime),
+      Ω₂.bindings[j]? = some (.named x, r) → r.SoftLoanAt P a → r.LandedAt D Ω₂ P a) :
     ∃ Ω', Relation.ReflTransGen (Env.FoldResFlipStep D Δ Γ) Ω Ω' ∧ Env.LoansLanded D Γ Ω' := by
   suffices key : ∀ (n : Nat) (Ω₁ : Env) (S₁ : Nat → PathElems → Prop), Ω₁.rlTrueCount = n →
       Relation.ReflTransGen (Env.FoldResFlipStep D Δ Γ) Ω Ω₁ → (∀ j P, S₁ j P → S j P) →
@@ -202,7 +211,7 @@ theorem Env.realizeFlips_loansLanded {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     obtain ⟨j, P, hs, hun⟩ := hex
     obtain ⟨Ω₂, hst, hat⟩ := hflip Ω₁ hreach j P (hsub j P hs) hun
     exact ih _ (hn ▸ hat.rlTrueCount_lt) Ω₂ _ rfl (hreach.tail hst)
-      (fun j' P' h' => hsub j' P' h'.1) (hat.landedOff hoff)
+      (fun j' P' h' => hsub j' P' h'.1) (hat.landedOff hoff (hown _ _ _ _ hat))
 
 end BorrowCheck.LLBCA
 

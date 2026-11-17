@@ -397,14 +397,15 @@ theorem Value.LandedFreeD.write_tuD {root root' x u : Value} {W P : PathElems}
     `Value.BelowBotD.write_slot_tuD`). -/
 theorem Value.LandedFreeD.arrival_tuD {root root' x n : Value} {W X : PathElems}
     (h : root.LandedFreeD D W) (hw : Write root W x root') (hr : Read root W n)
-    (hbb : root.BelowBotD D W → root'.BelowBotD D (W ++ X)) :
+    (hbb : root.FoldedSpineAlong W → ¬ root.InArlArbContent W → root.BelowBotD D W →
+      root'.BelowBotD D (W ++ X)) :
     root'.LandedFreeD D (W ++ X) := by
-  rcases h with hns | hbb' | ⟨Q₀, R, u, hW, hru, hu⟩
-  · refine .inl fun hs => hns ?_
-    exact Value.FoldedSpineAlong.write_tuD (Value.FoldedSpineAlong.of_append_tuD hs)
-      (Write.reverse_tuD hw hr) fun e Y he => by simpa using congrArg List.length he
-  · exact .inr (.inl (hbb hbb'))
-  · refine .inr (.inr ?_)
+  have hoff : ¬ root.FoldedSpineAlong W → root'.LandedFreeD D (W ++ X) := fun hns =>
+    .inl fun hs => hns (Value.FoldedSpineAlong.write_tuD (Value.FoldedSpineAlong.of_append_tuD hs)
+      (Write.reverse_tuD hw hr) fun e Y he => by simpa using congrArg List.length he)
+  have harl : root.InArlArbContent W → root'.LandedFreeD D (W ++ X) := by
+    intro ⟨Q₀, R, u, hW, hru, hu⟩
+    refine .inr (.inr ?_)
     have hWQ : ¬ W <+: Q₀ := fun h' => by
       have := h'.length_le
       rw [hW] at this
@@ -419,6 +420,14 @@ theorem Value.LandedFreeD.arrival_tuD {root root' x n : Value} {W X : PathElems}
         exact .inl ⟨α, τ_p, β, τ_f, c', rfl⟩
       · obtain ⟨c', rfl⟩ := Write.arl_fwd_tuD hwZ hZ
         exact .inr ⟨α, τ_p, τ_c, β, τ_f, c', rfl⟩
+  rcases h with hns | hbb' | ha
+  · exact hoff hns
+  · by_cases hs : root.FoldedSpineAlong W
+    · by_cases ha : root.InArlArbContent W
+      · exact harl ha
+      · exact .inr (.inl (hbb hs ha hbb'))
+    · exact hoff hs
+  · exact harl ha
 
 /-- A hard loan node has no conditional child. -/
 theorem Value.HardLoanAt.childAt_ite_none_tuD {y : Value} {a : Lifetime}
@@ -493,8 +502,7 @@ theorem Env.OuterLoansLandedIn.update {Φ : Nat → Finset Lifetime} {Ω : Env} 
       ∀ (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
         out.LandedAt D (E k) P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
           root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
-          (root.LandedAt D (E k) P₀ α₀' → out.LandedAt D (E k) P α₀) :=
-      fun _ _ _ _ _ _ hs _ => .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))) :
+          (root.LandedAt D (E k) P₀ α₀' → out.LandedAt D (E k) P α₀)) :
     Env.OuterLoansLandedIn D Φ (Ω.update i out) E := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hew : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (.base rfl rfl) rfl
@@ -561,17 +569,31 @@ theorem Env.curFrame_length_le_outOffset_tuD (Ω : Env) :
       have := Env.curFrame_length_le_outOffset_tuD Ω k
       omega
 
+/-- A soft node has no conditional child. -/
+theorem Value.SoftNode.childAt_ite_none_m130I {y : Value} {a : Lifetime} (h : y.SoftNode a) :
+    y.childAt .ifThenElse = none := by
+  cases y with
+  | resLoan res =>
+      cases res with
+      | false => rfl
+      | true => exact h.elim
+  | cyclicResLoan => rfl
+  | _ => exact h.elim
+
 /-- **Landing in fixed environments across a give-back's write at its slot** (`π_l`): the slot,
     where it is a named binding outside the current frame, is landed chain-free (`hslot`); every
     loan arriving below it is then landed (`Value.LandedFreeD.arrival_tuD`, G-SLOT; residue
     `Env.P3DTransportOpen.outerSlotRobust` for claim C-5, unreachable), the others keep their
-    landing. -/
+    landing. Round m132D (port of m130's `slotWrite_m130I`): the slot fact is asked at the landing
+    subjects (hard or soft) of the arrived value, and the soft subjects arriving below the slot are
+    landed exactly like the hard ones (a soft node has no conditional child,
+    `Value.SoftNode.childAt_ite_none_m130I`): no `softTransport`. -/
 theorem Env.OuterLoansLandedIn.slotWrite {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {E : Nat → Env} {π_l : Path} {w : Value} (h : Env.OuterLoansLandedIn D Φ Ω E)
     (hw : EnvWrite Ω π_l w Ω')
     (hslot : ∀ k x root, Call.Env.outOffset (k + 1) Ω ≤ π_l.pos →
       Ω.bindings[π_l.pos]? = some (.named x, root) →
-      (∃ X α₀, w.HardLoanAt X α₀ ∧ α₀ ∉ Φ k) → root.LandedFreeD D π_l.projs) :
+      (∃ X α₀, w.LandSubjectAt X α₀ ∧ α₀ ∉ Φ k) → root.LandedFreeD D π_l.projs) :
     Env.OuterLoansLandedIn D Φ Ω' E := by
   obtain ⟨p, W⟩ := π_l
   cases hw with
@@ -580,34 +602,51 @@ theorem Env.OuterLoansLandedIn.slotWrite {Φ : Nat → Finset Lifetime} {Ω Ω' 
       change root₀ = root at hroot
       subst hroot hΩ
       obtain ⟨n, hrn⟩ := Write.read_source_tuD hwr
-      refine h.update hget (fun k hk x hbx P α₀ hl' hn => ?_) (fun k _ x _ P α₀ hs hn => ?_)
-      rotate_left
-      · /- The soft twin (round m7): off the slot the old root's soft subject; below it, a soft
-           subject arriving with the given-back value. -/
+      refine h.update hget (fun k hk x hbx P α₀ hl' hn => ?_) (fun k hk x hbx P α₀ hs hn => ?_)
+      · subst hbx
         by_cases hWP : W <+: P
-        · exact .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))
+        · obtain ⟨X, rfl⟩ := hWP
+          left
+          obtain ⟨y, hy, hyl⟩ := hl'.split_tuD
+          obtain ⟨m, hm, hmX⟩ := Read.split hy
+          obtain rfl := Read.det hm hwr.readback
+          have hfree := hslot k x root₀ hk hget
+            ⟨X, α₀, .inl (Value.HardLoanAt.of_read_tuD hmX hyl), hn⟩
+          have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
+            obtain rfl := Read.det hy' hmX
+            exact hyl.childAt_ite_none_tuD
+          refine (hfree.arrival_tuD hwr hrn fun hsp hna hbb => ?_).landedAt _ _
+          by_cases hnl : ∀ Z z, Z <+: X → Read m Z z → z.HoldsLiveRes →
+              ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read m Z' z' ∧ z'.childAt .ifThenElse = none
+          · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hend hnl
+          · push Not at hnl
+            exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
+              (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hsp hna hwr
+              ⟨y, hmX⟩ hnl)
+        · exact .inr ⟨P, α₀, hl'.write_tuD (Write.reverse_tuD hwr hrn) hWP, hn,
+            fun hL => hL.write_tuD hwr hrn hWP⟩
+      · subst hbx
+        by_cases hWP : W <+: P
+        · obtain ⟨X, rfl⟩ := hWP
+          left
+          obtain ⟨y, hy, hys⟩ := Value.softLoanAt_iff.mp hs
+          obtain ⟨m, hm, hmX⟩ := Read.split hy
+          obtain rfl := Read.det hm hwr.readback
+          have hfree := hslot k x root₀ hk hget
+            ⟨X, α₀, .inr (Value.softLoanAt_iff.mpr ⟨y, hmX, hys⟩), hn⟩
+          have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
+            obtain rfl := Read.det hy' hmX
+            exact hys.childAt_ite_none_m130I
+          refine (hfree.arrival_tuD hwr hrn fun hsp hna hbb => ?_).landedAt _ _
+          by_cases hnl : ∀ Z z, Z <+: X → Read m Z z → z.HoldsLiveRes →
+              ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read m Z' z' ∧ z'.childAt .ifThenElse = none
+          · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hend hnl
+          · push Not at hnl
+            exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
+              (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hsp hna hwr
+              ⟨y, hmX⟩ hnl)
         · exact .inr ⟨P, α₀, Value.LandSubjectAt.write_tuD (.inr hs) (Write.reverse_tuD hwr hrn)
             hWP, hn, fun hL => hL.write_tuD hwr hrn hWP⟩
-      subst hbx
-      by_cases hWP : W <+: P
-      · obtain ⟨X, rfl⟩ := hWP
-        left
-        obtain ⟨y, hy, hyl⟩ := hl'.split_tuD
-        obtain ⟨m, hm, hmX⟩ := Read.split hy
-        obtain rfl := Read.det hm hwr.readback
-        have hfree := hslot k x root₀ hk hget ⟨X, α₀, Value.HardLoanAt.of_read_tuD hmX hyl, hn⟩
-        have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
-          obtain rfl := Read.det hy' hmX
-          exact hyl.childAt_ite_none_tuD
-        refine (hfree.arrival_tuD hwr hrn fun hbb => ?_).landedAt _ _
-        by_cases hnl : ∀ Z z, Z <+: X → Read m Z z → z.HoldsLiveRes →
-            ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read m Z' z' ∧ z'.childAt .ifThenElse = none
-        · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hend hnl
-        · push Not at hnl
-          exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
-            (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hwr ⟨y, hmX⟩ hnl)
-      · exact .inr ⟨P, α₀, hl'.write_tuD (Write.reverse_tuD hwr hrn) hWP, hn,
-          fun hL => hL.write_tuD hwr hrn hWP⟩
 
 /-! ### Dying outer loans and the give-backs -/
 
@@ -772,12 +811,47 @@ theorem Value.selfLanded_activatedResBorrow_tuD {α β : Option Lifetime} {τ_p 
       | loan => exact .inr ⟨[], X, _, rfl, .base rfl rfl, .inl ⟨α, τ_p, β, τ_f, c, rfl⟩⟩
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
 
+/-- The soft twin of `Value.SelfLandedD`. -/
+def Value.SelfLandedSoftD_m130I (w : Value) : Prop :=
+  ∀ (X : PathElems) (a : Lifetime), w.SoftLoanAt X a →
+    ¬ w.FoldedSpineAlong X ∨ w.InArlArbContent X
+
+theorem Value.selfLandedSoft_activatedResLoan_m130I {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty}
+    {c : Value} : (Value.activatedResLoan α τ_p τ_c β τ_f c).SelfLandedSoftD_m130I := by
+  intro X a hs
+  obtain ⟨y, hy, hys⟩ := Value.softLoanAt_iff.mp hs
+  cases X with
+  | nil =>
+      obtain rfl := Read.det hy (.base rfl rfl)
+      exact hys.elim
+  | cons e X =>
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hy
+      cases e with
+      | loan => exact .inr ⟨[], X, _, rfl, .base rfl rfl, .inr ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩⟩
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
+
+theorem Value.selfLandedSoft_activatedResBorrow_m130I {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
+    {c : Value} : (Value.activatedResBorrow α τ_p β τ_f c).SelfLandedSoftD_m130I := by
+  intro X a hs
+  obtain ⟨y, hy, hys⟩ := Value.softLoanAt_iff.mp hs
+  cases X with
+  | nil =>
+      obtain rfl := Read.det hy (.base rfl rfl)
+      exact hys.elim
+  | cons e X =>
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hy
+      cases e with
+      | loan => exact .inr ⟨[], X, _, rfl, .base rfl rfl, .inl ⟨α, τ_p, β, τ_f, c, rfl⟩⟩
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
+
 /-- **Landing in fixed environments across the write of a self-landed value**: every hard loan
     arriving with the value is off-spine or inside activated content (`Value.SelfLandedD`), the
-    others keep their landing. -/
+    others keep their landing. Round m132D (port of m130's `selfWrite_m130I`): the soft subjects
+    likewise (`hselfS`, `Value.SelfLandedSoftD_m130I`), no `softTransport`. -/
 theorem Env.OuterLoansLandedIn.selfWrite {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {E : Nat → Env} {π : Path} {w : Value} (h : Env.OuterLoansLandedIn D Φ Ω E)
-    (hw : EnvWrite Ω π w Ω') (hself : w.SelfLandedD) : Env.OuterLoansLandedIn D Φ Ω' E := by
+    (hw : EnvWrite Ω π w Ω') (hself : w.SelfLandedD) (hselfS : w.SelfLandedSoftD_m130I) :
+    Env.OuterLoansLandedIn D Φ Ω' E := by
   obtain ⟨p, W⟩ := π
   cases hw with
   | @base root out hl hwr hΩ =>
@@ -786,24 +860,30 @@ theorem Env.OuterLoansLandedIn.selfWrite {Φ : Nat → Finset Lifetime} {Ω Ω' 
       subst hroot hΩ
       obtain ⟨n, hrn⟩ := Write.read_source_tuD hwr
       refine h.update hget (fun k _ x _ P α₀ hl' hn => ?_) (fun k _ x _ P α₀ hs hn => ?_)
-      rotate_left
-      · /- The soft twin (round m7): off the written slot the old root's soft subject; below it,
-           a soft subject arriving with the value (`Value.SelfLandedD` reads the hard ones only). -/
-        by_cases hWP : W <+: P
-        · exact .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))
+      · by_cases hWP : W <+: P
+        · obtain ⟨X, rfl⟩ := hWP
+          left
+          obtain ⟨y, hy, hyl⟩ := hl'.split_tuD
+          obtain ⟨m, hm, hmX⟩ := Read.split hy
+          obtain rfl := Read.det hm hwr.readback
+          rcases hself X α₀ (Value.HardLoanAt.of_read_tuD hmX hyl) with
+            hns | ⟨Q₀, R, u, rfl, hru, hu⟩
+          · exact .inl fun hs => hns ((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2
+          · exact .inr (.inr (.inl ⟨W ++ Q₀, R, u, by simp, hwr.readback.append hru, hu⟩))
+        · exact .inr ⟨P, α₀, hl'.write_tuD (Write.reverse_tuD hwr hrn) hWP, hn,
+            fun hL => hL.write_tuD hwr hrn hWP⟩
+      · by_cases hWP : W <+: P
+        · obtain ⟨X, rfl⟩ := hWP
+          left
+          obtain ⟨y, hy, hys⟩ := Value.softLoanAt_iff.mp hs
+          obtain ⟨m, hm, hmX⟩ := Read.split hy
+          obtain rfl := Read.det hm hwr.readback
+          rcases hselfS X α₀ (Value.softLoanAt_iff.mpr ⟨y, hmX, hys⟩) with
+            hns | ⟨Q₀, R, u, rfl, hru, hu⟩
+          · exact .inl fun hs => hns ((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2
+          · exact .inr (.inr (.inl ⟨W ++ Q₀, R, u, by simp, hwr.readback.append hru, hu⟩))
         · exact .inr ⟨P, α₀, Value.LandSubjectAt.write_tuD (.inr hs) (Write.reverse_tuD hwr hrn)
             hWP, hn, fun hL => hL.write_tuD hwr hrn hWP⟩
-      by_cases hWP : W <+: P
-      · obtain ⟨X, rfl⟩ := hWP
-        left
-        obtain ⟨y, hy, hyl⟩ := hl'.split_tuD
-        obtain ⟨m, hm, hmX⟩ := Read.split hy
-        obtain rfl := Read.det hm hwr.readback
-        rcases hself X α₀ (Value.HardLoanAt.of_read_tuD hmX hyl) with hns | ⟨Q₀, R, u, rfl, hru, hu⟩
-        · exact .inl fun hs => hns ((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2
-        · exact .inr (.inr (.inl ⟨W ++ Q₀, R, u, by simp, hwr.readback.append hru, hu⟩))
-      · exact .inr ⟨P, α₀, hl'.write_tuD (Write.reverse_tuD hwr hrn) hWP, hn,
-          fun hL => hL.write_tuD hwr hrn hWP⟩
 
 /-! ### Soft slots -/
 
@@ -830,13 +910,67 @@ theorem Env.SoftSlotsLanded.slot_tuD {F : Finset Lifetime} {a : Env} {π : Path}
       exact h π.pos x root π.projs n (le_trans (Env.curFrame_length_le_outOffset_tuD a k) hk) hb
         hrl hn
 
+/-- Proof-only (round m132D; m130's `Env.BorrowSlotsLanded_m130I`): **the outer soft slots that
+    are not landing subjects are landed chain-free** (`Value.SoftSlotB_m130I`). What the
+    give-backs need besides `Env.DyingOuterLanded` (which covers the soft subjects of a dying
+    lifetime, `Env.DyingOuterLanded.softSlot_m130I`). -/
+def Env.BorrowSlotsLanded_m130I (D : BC.DeclCtx) (F : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (n : Value),
+    Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) → Read root P n →
+    n.SoftSlotB_m130I F → root.LandedFreeD D P
+
+/-- `Env.SoftSlotsLanded` gives it. -/
+theorem Env.SoftSlotsLanded.toB_m130I {F : Finset Lifetime} {Ω : Env}
+    (h : Env.SoftSlotsLanded D F Ω) : Env.BorrowSlotsLanded_m130I D F Ω := by
+  intro i x root P n hi hb hr hn
+  refine h i x root P n hi hb hr ?_
+  rcases hn with ⟨_, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, rfl, hα⟩
+  · exact .inl ⟨_, _, _, _, _, _, rfl⟩
+  · exact .inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩)
+  · exact .inr (.inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, hα⟩)))
+
+theorem Env.BorrowSlotsLanded_m130I.slot {F : Finset Lifetime} {a : Env} {π : Path} {n : Value}
+    (h : Env.BorrowSlotsLanded_m130I D F a) (hl : EnvRead a π n) (hn : n.SoftSlotB_m130I F) :
+    ∀ k x root, Call.Env.outOffset (k + 1) a ≤ π.pos →
+      a.bindings[π.pos]? = some (.named x, root) → root.LandedFreeD D π.projs := by
+  intro k x root hk hb
+  cases hl with
+  | base hla hrl =>
+      have hla' : a.lookup π.pos = some root := by simp [Env.lookup, hb]
+      rw [hla'] at hla
+      cases hla
+      exact h π.pos x root π.projs n (le_trans (Env.curFrame_length_le_outOffset_tuD a k) hk) hb
+        hrl hn
+
+/-- **A soft subject of a dying lifetime at an outer slot is landed chain-free** (the soft twin of
+    `Env.DyingOuterLanded.slot_tuD`; `Env.DyingOuterLanded` reads the soft subjects). -/
+theorem Env.DyingOuterLanded.softSlot_m130I {G : BC.LftCtx} {a : Env} {π_l : Path} {u : Value}
+    {α₀ : Lifetime} (hdl : Env.DyingOuterLanded D G a)
+    (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hl : EnvRead a π_l u) (hlu : u.SoftNode α₀)
+    (hdead : BC.LftDead G (some α₀)) :
+    ∀ k x root, Call.Env.outOffset (k + 1) a ≤ π_l.pos →
+      a.bindings[π_l.pos]? = some (.named x, root) → root.LandedFreeD D π_l.projs := by
+  intro k x root hk hb
+  have hα : α₀ ∉ G.live := by
+    cases hdead with
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq h => cases hα_eq; exact h
+  cases hl with
+  | base hla hrl =>
+      have hla' : a.lookup π_l.pos = some root := by simp [Env.lookup, hb]
+      rw [hla'] at hla
+      cases hla
+      exact (hdl.at_tuD hk hb (.inr (Value.softLoanAt_iff.mpr ⟨u, hrl, hlu⟩)) hα).free_tuD
+        (Env.mem_hidden_of_lookup hla') (fun _ h => h) (hG α₀ hα)
+
 /-- An unconditional slot fact is a conditional one. -/
 theorem Env.slotCond_tuD {Φ : Nat → Finset Lifetime} {Ω : Env} {π : Path} {w : Value}
     (h : ∀ k x root, Call.Env.outOffset (k + 1) Ω ≤ π.pos →
       Ω.bindings[π.pos]? = some (.named x, root) → root.LandedFreeD D π.projs) :
     ∀ k x root, Call.Env.outOffset (k + 1) Ω ≤ π.pos →
       Ω.bindings[π.pos]? = some (.named x, root) →
-      (∃ X α₀, w.HardLoanAt X α₀ ∧ α₀ ∉ Φ k) → root.LandedFreeD D π.projs :=
+      (∃ X α₀, w.LandSubjectAt X α₀ ∧ α₀ ∉ Φ k) → root.LandedFreeD D π.projs :=
   fun k x root hk hb _ => h k x root hk hb
 
 /-- The only hard loan of a mutable loan node is itself, of its initial lifetime. -/
@@ -864,6 +998,89 @@ theorem BC.LftDead.not_mem_tuD {G : BC.LftCtx} {F : Finset Lifetime} {a : Lifeti
   | emptyDead hα_eq => cases hα_eq
   | dead hα_eq hn => cases hα_eq; exact fun hF => hn (hFG a hF)
 
+/-- A mutable loan node holds no soft subject. -/
+theorem Value.not_softLoanAt_mutLoan_m130I {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Ty} {τs : List BC.Ty} {X : PathElems} {a : Lifetime} :
+    ¬ (Value.mutLoan vis ℓ β₀ β τ_f τs).SoftLoanAt X a := by
+  intro hs
+  obtain ⟨y, hy, hys⟩ := Value.softLoanAt_iff.mp hs
+  cases X with
+  | nil =>
+      obtain rfl := Read.det hy (.base rfl rfl)
+      exact hys.elim
+  | cons e X =>
+      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hy
+      simp [Value.childAt] at hc
+
+/-- `Env.OuterLoansLandedIn.update` with one pull-back arm, to the landing subjects (hard or soft)
+    of the old value. -/
+theorem Env.OuterLoansLandedIn.update_m130I {Φ : Nat → Finset Lifetime} {Ω : Env} {E : Nat → Env}
+    {i : Nat} {b : Binder} {root out : Value} (h : Env.OuterLoansLandedIn D Φ Ω E)
+    (hget : Ω.bindings[i]? = some (b, root))
+    (hLL : ∀ k, Call.Env.outOffset (k + 1) Ω ≤ i → ∀ x, b = .named x →
+      ∀ (P : PathElems) (α₀ : Lifetime), out.LandSubjectAt P α₀ → α₀ ∉ Φ k →
+        out.LandedAt D (E k) P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
+          root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
+          (root.LandedAt D (E k) P₀ α₀' → out.LandedAt D (E k) P α₀)) :
+    Env.OuterLoansLandedIn D Φ (Ω.update i out) E := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hew : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (.base rfl rfl) rfl
+  have hoff := Call.EnvWrite.outOffset_eq hew
+  have hbs := Env.bindings_update Ω i out hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  intro d π x root' α₀ ho hb hl' hΦ
+  have hj := Env.outsideCurFrame_iterate_tuD ho
+  rw [hoff, hoff] at hj
+  rw [Call.Env.iterate_outFrames_getElem?, hoff, hbs] at hb
+  by_cases hji : π.pos + Call.Env.outOffset d Ω = i
+  · rw [hji, List.getElem?_set_self hlt] at hb
+    simp only [Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rcases hLL d (by omega) x rfl π.projs α₀ hl' hΦ with hL | ⟨P₀, α₀', hl₀, hΦ₀, hlift⟩
+    · exact hL
+    · refine hlift (h d ⟨π.pos, P₀⟩ x root α₀' (Env.outsideCurFrame_of_offset_tuD (fun _ => rfl) hj)
+        ?_ hl₀ hΦ₀)
+      rw [Call.Env.iterate_outFrames_getElem?, hji]
+      exact hget
+  · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
+    refine h d π x root' α₀ (Env.outsideCurFrame_of_offset_tuD (fun _ => rfl) hj) ?_ hl' hΦ
+    rw [Call.Env.iterate_outFrames_getElem?]
+    exact hb
+
+/-- **Landing in fixed environments across the swap of a node for a node with the same landing
+    subject**: the new node `x` keeps the head of the old node `n`, holds no live reservation, and
+    its only landing subjects are at its root, of a lifetime of which `n` is a landing subject. -/
+theorem Env.OuterLoansLandedIn.nodeSwap_m130I {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
+    {E : Nat → Env} {π : Path} {x n : Value} (h : Env.OuterLoansLandedIn D Φ Ω E)
+    (hw : EnvWrite Ω π x Ω') (hrd : EnvRead Ω π n)
+    (hK : Value.HeadKeptTuD true n x) (hxH : ¬ x.HoldsLiveRes)
+    (hsub : ∀ X a, x.LandSubjectAt X a → X = [] ∧ n.LandSubjectAt [] a) :
+    Env.OuterLoansLandedIn D Φ Ω' E := by
+  obtain ⟨p, W⟩ := π
+  cases hw with
+  | @base root out hl hwr hΩ =>
+      obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
+      change root₀ = root at hroot
+      subst hroot hΩ
+      have hrn : Read root₀ W n := by
+        cases hrd with
+        | base hla hrl =>
+            rw [hl] at hla
+            cases hla
+            exact hrl
+      refine h.update_m130I hget (fun k _ y _ P α₀ hl' hn => ?_)
+      by_cases hWP : W <+: P
+      · obtain ⟨X, rfl⟩ := hWP
+        obtain ⟨z, hz, hzl⟩ := hl'.split_tuD
+        obtain ⟨m, hm, hmX⟩ := Read.split hz
+        obtain rfl := Read.det hm hwr.readback
+        obtain ⟨rfl, hn'⟩ := hsub X α₀ (Value.LandSubjectAt.of_read_tuD hmX hzl)
+        refine .inr ⟨W, α₀, Value.LandSubjectAt.of_read_tuD hrn hn', hn, fun hL => ?_⟩
+        rw [List.append_nil]
+        exact hL.write_at_m1w3 hwr hrn hK hxH
+      · exact .inr ⟨P, α₀, hl'.write_tuD (Write.reverse_tuD hwr hrn) hWP, hn,
+          fun hL => hL.write_tuD hwr hrn hWP⟩
+
 /-- **The landing half of P3D across a give-back, for every family `Φ`** (`reports/bc3-inv-held.md`
     §C3; the landing half of `Env.P3D.giveBack`): ReorgEnd-MutableBorrow-Kill,
     ReorgEnd-PinnedMutableBorrow-Kill (the borrow's node becomes a dead end, then the content
@@ -875,14 +1092,24 @@ theorem BC.LftDead.not_mem_tuD {G : BC.LftCtx} {F : Finset Lifetime} {a : Lifeti
     (`Value.SelfLandedD`; `Env.OuterLoansLandedIn.selfWrite`). Round 48
     (`reports/bc3-inv-gbcyc.md`): the other give-backs write at soft slots (cyclic loans, cyclic
     reserved borrows and loans, reservations and reserved borrows of a dying initial lifetime),
-    landed chain-free by `Env.SoftSlotsLanded` (`hsl`, with `F` live in `G`, `hFG`); the new
-    `ML(β₀)` of ReorgEnd-CyclicReservedBorrow at a cyclic reserved loan of a frozen `β₀ ∉ Φ k` is
-    the residue `Env.P3DTransportOpen.crlFrozenSlot`. -/
+    landed chain-free by `Env.SoftSlotsLanded` (`hsl`, with `F` live in `G`, `hFG`).
+    Round m132D, plan R3 (m130's `giveBackB_m130I`): `hsl` is only the borrow-slot fact
+    `Env.BorrowSlotsLanded_m130I` (kinds 1, 2, 5); the soft subjects `RL(false)` / `CRL` of a dying
+    lifetime are landed by `hdl` (`Env.DyingOuterLanded.softSlot_m130I`), the `CRL` of
+    ReorgEnd-CyclicReservedBorrow needs no slot fact (node swap). Round m132D (port of `Env.OuterLoansLandedD.giveBack_m130I`, `reports/m130I-part-A.md`
+    A2/A3): no residue row any more but `outerSlotRobust` (inside `slotWrite`). The soft subjects
+    are handled like the hard ones (`Env.OuterLoansLandedIn.slotWrite` reads the slot fact at
+    `Value.LandSubjectAt`; the self-landed values hold their soft subjects in activated content,
+    `Value.SelfLandedSoftD_m130I`); ReorgEnd-ReservedBorrow-Cyclic at a reservation `RL(false)` is
+    a slot write at that soft slot; the `ML(β₀)` written by ReorgEnd-CyclicReservedBorrow over the
+    cyclic reserved loan `CRL(β₀)` is a node swap (`Env.OuterLoansLandedIn.nodeSwap_m130I`: same
+    lifetime, path and head, carried by `Value.LandedAt.write_at_m1w3`). The former rows
+    `Env.P3DTransportOpen.softTransport` and `crlFrozenSlot` are deleted. -/
 theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {F : Finset Lifetime} {a b : Env}
     (hg : DirectReorgEnd.GiveBack D Δ G a b)
     (h : Env.OuterLoansLandedD D Φ a) (hdl : Env.DyingOuterLanded D G a)
-    (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hsl : Env.SoftSlotsLanded D F a)
+    (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hsl : Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)) :
     Env.OuterLoansLandedD D Φ b := by
@@ -914,67 +1141,66 @@ theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
       refine Env.OuterLoansLandedIn.toD ?_ hC
       exact ((hIn.envWrite_deadEnd hw₁ hdeadEnd.1 hdeadEnd.2).slotWrite hw₂
         (Env.slotCond_tuD (Env.slot_envWrite_tuD hw₁ hdisj
-          (hsl.slot_tuD hl (.inl ⟨_, _, _, _, _, _, rfl⟩)))))
+          (hsl.slot hl (.inl ⟨_, _, _, _, _, _, rfl⟩)))))
   | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v'_c v_b v'_b v_l v'_l v''_l
-      _ _ _ _ _ _ _ _ hvl hv'l hv''l hw =>
-      refine Env.OuterLoansLandedIn.toD (hIn.selfWrite hw ?_) hC
+      hl _ hdead _ _ _ _ _ hvl hv'l hv''l hw =>
       subst hvl hv'l hv''l
       cases res_l with
-      | true => exact Value.selfLanded_activatedResLoan_tuD
+      | true =>
+          exact Env.OuterLoansLandedIn.toD (hIn.selfWrite hw
+            Value.selfLanded_activatedResLoan_tuD Value.selfLandedSoft_activatedResLoan_m130I) hC
       | false =>
-          by_cases hb : (vis && β_l.isNone) = true
-          · simpa only [hb, if_true, Bool.false_eq_true, if_false] using
-              Value.selfLanded_fake_cyclicResLoan_tuD
-          · simpa only [hb, if_false, Bool.false_eq_true] using
-              Value.selfLanded_cyclicResLoan_tuD
+          exact Env.OuterLoansLandedIn.toD (hIn.slotWrite hw (Env.slotCond_tuD
+            (hdl.softSlot_m130I hG hl rfl hdead))) hC
   | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l
       τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
       hl hb hdead hdisj _ _ _ hvb hv'b _ _ hvl hv'l hv''l hw₁ hw₂ =>
       have hαF : α₀ ∉ F := BC.LftDead.not_mem_tuD hdead hFG
       have hslb := Env.slotCond_tuD (Φ := Φ) (w := v'_b) (Env.slot_envWrite_tuD hw₁ hdisj
-        (hsl.slot_tuD hb (.inr (.inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, hαF⟩))))))
+        (hsl.slot hb (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, hαF⟩))))
       cases res_l with
       | true =>
           cases res_b with
           | true =>
               subst hv'b hv''l
               exact Env.OuterLoansLandedIn.toD ((hIn.selfWrite hw₁
-                Value.selfLanded_activatedResLoan_tuD).selfWrite hw₂
-                Value.selfLanded_activatedResBorrow_tuD) hC
+                Value.selfLanded_activatedResLoan_tuD
+                Value.selfLandedSoft_activatedResLoan_m130I).selfWrite hw₂
+                Value.selfLanded_activatedResBorrow_tuD
+                Value.selfLandedSoft_activatedResBorrow_m130I) hC
           | false =>
               subst hv''l
               exact Env.OuterLoansLandedIn.toD ((hIn.selfWrite hw₁
-                Value.selfLanded_activatedResLoan_tuD).slotWrite hw₂ hslb) hC
+                Value.selfLanded_activatedResLoan_tuD
+                Value.selfLandedSoft_activatedResLoan_m130I).slotWrite hw₂ hslb) hC
       | false =>
           exact Env.OuterLoansLandedIn.toD ((hIn.slotWrite hw₁ (Env.slotCond_tuD
-            (hsl.slot_tuD hl (.inr (.inr (.inr (.inl
-              ⟨_, _, _, _, _, _, _, _, _, _, rfl, hαF⟩))))))).slotWrite hw₂ hslb) hC
+            (hdl.softSlot_m130I hG hl rfl hdead))).slotWrite hw₂ hslb) hC
   | @cyclicResBorrow π_l π_b π_src vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p v_src Ω₁
       P_src Α_b hl hb hdisj _ _ _ hw₁ hw₂ =>
       have hslb := Env.slotCond_tuD (Φ := Φ) (w := .mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p)
-        (Env.slot_envWrite_tuD hw₁ hdisj (hsl.slot_tuD hb (.inr (.inl ⟨_, _, _, _, _, _, _, _,
+        (Env.slot_envWrite_tuD hw₁ hdisj (hsl.slot hb (.inr (.inl ⟨_, _, _, _, _, _, _, _,
           rfl⟩))))
-      have hsll : ∀ k x root, Call.Env.outOffset (k + 1) a ≤ π_l.pos →
-          a.bindings[π_l.pos]? = some (.named x, root) →
-          (∃ X α₀, (Value.mutLoan vis ℓ β₀ β τ_f τs).HardLoanAt X α₀ ∧ α₀ ∉ Φ k) →
-          root.LandedFreeD D π_l.projs := by
-        intro k x root hk hbx ⟨X, α, hX, hαΦ⟩
-        obtain rfl := hX.mutLoan_tuD
-        by_cases hβF : α ∈ F
-        · cases hl with
-          | base hla hrl =>
-              have hla' : a.lookup π_l.pos = some root := by simp [Env.lookup, hbx]
-              rw [hla'] at hla
-              cases hla
-              exact Env.P3DTransportOpen.residue_TODO (.crlFrozenSlot hrl hβF hαΦ)
-        · exact hsl.slot_tuD hl (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl, hβF⟩))) k x root
-            hk hbx
-      exact Env.OuterLoansLandedIn.toD ((hIn.slotWrite hw₁ hsll).slotWrite hw₂ hslb) hC
+      refine Env.OuterLoansLandedIn.toD ((hIn.nodeSwap_m130I hw₁ hl
+        ⟨fun _ _ => rfl, fun _ _ hh => hh⟩ (fun hh => hh) ?_).slotWrite hw₂ hslb) hC
+      intro X a' hX
+      have hX0 : X = [] := by
+        obtain ⟨y, hy, -⟩ := hX.split_tuD
+        cases X with
+        | nil => rfl
+        | cons e X =>
+            obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hy
+            simp [Value.childAt] at hc
+      subst hX0
+      refine ⟨rfl, ?_⟩
+      rcases hX with hX | hX
+      · obtain rfl := hX.mutLoan_tuD
+        exact .inr (.inr ⟨vis, ℓ, Α_c, β, τ_f, τs, v_c, .base rfl rfl⟩)
+      · exact absurd hX Value.not_softLoanAt_mutLoan_m130I
   | cyclicResBorrowMutReturn hl _ hβ₀ _ _ _ _ _ _ _ hw =>
       refine Env.OuterLoansLandedIn.toD ?_ hC
-      exact hIn.slotWrite hw (Env.slotCond_tuD (hsl.slot_tuD hl
-        (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl, BC.LftDead.not_mem_tuD hβ₀ hFG⟩)))))
+      exact hIn.slotWrite hw (Env.slotCond_tuD (hdl.softSlot_m130I hG hl rfl hβ₀))
 
 /-! ### Threading along the End run -/
 
@@ -1013,7 +1239,7 @@ theorem ReorgEnd.Checked.dyingOuterLanded {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} (hc : ReorgEnd.Checked D Δ G Ω Ω')
     (hC : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd D Δ G a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
-    (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.SoftSlotsLanded D F a)
+    (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
     (h : Env.DyingOuterLanded D G Ω) : Env.DyingOuterLanded D G Ω' := by
   induction hc with
@@ -1038,7 +1264,8 @@ theorem ReorgEnd.Checked.p3D_dl {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
       Env.P3D D L Φ a → Env.DyingOuterLanded D G a → Env.TrackedUncrossableD D L Φ b)
     (hC : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd D Δ G a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
-    {F : Finset Lifetime} (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.SoftSlotsLanded D F a)
+    {F : Finset Lifetime}
+    (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
     (h : Env.P3D D L Φ Ω) (hdl : Env.DyingOuterLanded D G Ω) : Env.P3D D L Φ Ω' := by
   induction hc with
@@ -1060,6 +1287,7 @@ theorem ReorgEnd.Checked.p3D_dl {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
     `BC.NoOutliveFrozen`) and threaded along the run; the give-backs' tracked-uncrossable half
     remains a premise (`hgbTU`). -/
 theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
+    (hpark : Env.P3DParked_m132D D)
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
@@ -1078,7 +1306,7 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
     (hCm : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω_f) (Env.outFrames^[k] Ω'))
     {F : Finset Lifetime}
     (hsl : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a → Env.SoftSlotsLanded D F a)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live) (hL : ∀ k, L k = ∅) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
   have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
@@ -1088,7 +1316,7 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
   have hdl : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
-  exact (((hchecked.p3D_dl hgbTU hCc hsl hFG hs hdl).endLifetimes hmetadata hCm hL).dropDeadHidden hL)
+  exact (((hchecked.p3D_dl hgbTU hCc hsl hFG hs hdl).endLifetimes hmetadata hCm hL).dropDeadHidden hpark hL)
 
 end BorrowCheck.LLBCA
 

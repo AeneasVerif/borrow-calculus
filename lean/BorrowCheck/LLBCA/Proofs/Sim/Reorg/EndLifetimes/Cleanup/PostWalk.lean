@@ -437,38 +437,6 @@ def Env.PostWalkStepW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.CrossedUnburied D Ω i root (Q ++ P) ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) out ∧ Ω' = Ω.update i out
 
-/-- Proof-only (round m5, Route A′ of `reports/bc3-inv-siteinside-m4.md`): **the walk realizes
-    an outer RightForget or activation site before writing inside its node**: no pending site of
-    those classes (`Value.PendingSiteRA`, at the step's context `Env.hctx Γ Ω`) lies strictly above
-    a position written by the step. Stated on the environments: for every binding `i` the step
-    updates and every write `x` at `W` of its root giving the new root that changes the node there
-    (`x ≠ u`; `W` is then at or above the step's write position). -/
-def Env.WalkNoSiteAbove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ (i : Nat) (b : BC.Binder) (root out x u : Value) (W : PathElems),
-    Ω.bindings[i]? = some (b, root) → Ω' = Ω.update i out → Write root W x out →
-    Read root W u → x ≠ u → ∀ Q Z, W = Q ++ Z → Z ≠ [] →
-    ¬ Value.PendingSiteRA D Δ (Env.hctx Γ Ω) root Q
-
-/-- Proof-only (round m8, w3, approved): **the walk de-reserves a pending site's node only when
-    its subjects are landed**: when a step rewrites the node at `W` keeping its children (the
-    de-reservation `RL(true) ↦ RL(false)`; every other leaf, and every ancestor of a leaf,
-    changes a child) and `W` is a pending site's node (`Value.PendingSite`, at
-    `Env.hctx Γ Ω`), every subject at `W` of a lifetime not frozen is landed before the step, and
-    so is (promise-landed) a subject at `X` of an exposed borrow's content at `S`,
-    `W = S ++ deref :: X`. The dispatch it encodes (`reports/bc3-w3-m7.md` §1.4): an activation
-    site whose node is an unlanded subject is realized by an ARL wrap (its content becomes
-    activated content), not by a de-reservation. -/
-def Env.WalkRealizeOk (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ (i : Nat) (b : BC.Binder) (root out x u : Value) (W : PathElems),
-    Ω.bindings[i]? = some (b, root) → Ω' = Ω.update i out → Write root W x out →
-    Read root W u → x ≠ u → (∀ e, x.childAt e = u.childAt e) →
-    Value.PendingSite D Δ (Env.hctx Γ Ω) root W →
-    (∀ a, root.LandSubjectAt W a → a ∉ Γ.frozen → root.LandedAt D Ω W a) ∧
-    ∀ (S X : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-      (w : Value) (a : Lifetime), W = S ++ .deref :: X →
-      Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root.ExposedMB D S → w.LandSubjectAt X a →
-      a ∉ Γ.frozen → Value.PromiseLanded D Ω root S w τ_p X a
-
 /-- Proof-only: **a DEAD-RIGHT-F step of the walk** (round m15, w3): w1's `Env.FoldDeadRightAt`
     (`Reorg/FoldDeadRight.lean`) at a binding `i` of any frame: inside a field of a fold anchor
     with no fold anchor (`ζ = none`), the mutable borrow `C` crossed along a structural path and
@@ -520,18 +488,17 @@ theorem Env.PostWalkStepDRG.toDR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   let ⟨i, hfd, _⟩ := h
   ⟨i, hfd⟩
 
-/-- Proof-only: **one step of the post-phase walk**: the write (`Env.PostWalkStepW`) under the
+/-- Proof-only: **one step of the post-phase walk**: the write (`Env.PostWalkStepW`), or (round
+    m15) a DEAD-RIGHT-F step (`Env.PostWalkStepDR`), gated (round m20, option (A):
+    `Env.PostWalkStepDRG`). Round m136D (`reports/bc3-wD-m135.md` Checkpoints 2–3, plan P1): the
     walk order (`Env.WalkNoSiteAbove`, round m5) and the realization dispatch
-    (`Env.WalkRealizeOk`, round m8); or (round m15) a DEAD-RIGHT-F step
-    (`Env.PostWalkStepDR`), under the walk order (round m17: the dispatch writes the dead borrow at
-    a prefix of the outermost site's path, `Env.FoldDeadRightAt.of_deadRightAlongP_m17w3`; its
-    realization premise holds vacuously, the dead borrow changes its node's children), and (round
-    m20, option (A)) gated: `Env.PostWalkStepDRG`. -/
+    (`Env.WalkRealizeOk`, round m8) are no longer conjuncts of the step: every proved elimination
+    of the step discarded them (kernel-term scan of round m135D, re-run in m136D); their only
+    readers are the parked `Env.P3DNext` transports (`Cleanup/PostWalkP3D.lean`), which take the
+    ordered step `Env.PostWalkStepOrd_m136D` as an explicit hypothesis. -/
 def Env.PostWalkStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
-  (Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∧ Env.WalkNoSiteAbove D Δ Γ Ω Ω' ∧
-    Env.WalkRealizeOk D Δ Γ Ω Ω') ∨
-    (Env.PostWalkStepDRG D Δ Γ Tr Ω Ω' ∧ Env.WalkNoSiteAbove D Δ Γ Ω Ω')
+  Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepDRG D Δ Γ Tr Ω Ω'
 
 /-- Proof-only: **a walk step whose leaf is a ⊥ in a field of the anchor** (the `leafBot` kind of
     `Value.RaiseWrap` at the anchor, no chain; its field typing may pass type-level loan layers and
@@ -833,112 +800,96 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
       (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') {L Φ : Nat → Finset Lifetime}
       (hP3 : Env.TrackedUncrossableX D L Φ Ω) (Ξ : BC.LftCtx) :
       Env.WalkOpen D (Call.Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' ∧ Env.TrackedUncrossableX D L Φ Ω')
+
+/-- Proof-only (round m132D, `reports/bc3-wI-m130.md` plan R1, part D checkpoints D2/D4):
+    **the parked obligations of the P3D transports along the post-phase walk**, the four former rows
+    of `Env.WalkOpen` reached only through B8's P3DK / P3DNext thread (`raiseSubjectAbs`,
+    `raiseBorrowAbs`, `raiseSubjectPromiseAbs`, used only by `Env.P3DNext.chain_m3w3`;
+    `leafInSiteDeadRight`, used only by `Env.WalkOpen.chainInPendingSite_m3w3` /
+    `leafInPendingSite_m2w3`, themselves used only by the `Env.P3DNext` transports). The thread fed
+    only a component of `Env.ProgressPremises` no proved lemma read and is cut in B8; the
+    `Env.P3DNext` transports (`Cleanup/PostWalkP3D.lean`) are kept as a library taking this
+    structure as an explicit hypothesis. Nothing reached from the top-level theorem takes it. -/
+structure Env.WalkParked_m132D (D : BC.DeclCtx) : Prop where
   /-- **R-RAISE, landing half of a chain at its written node, reduced to ABS′** (round m3, w3;
-      part of the former `walkP3DRest`; round m5, Route B): a chain in an outer frame
-      (`Env.PostWalkStepCAt`, raised node `x` at `W`) and a subject of the new value at or below
-      `W` (`W <+: P`), not tracked out (`α₀ ∉ Φ k`): landed, or **ABS′'s hypotheses hold for it at
-      a typing anchor above it** (`Value.AbsAt`: the trans-free typing of the anchor's value at
-      its type — for the raised fold, its assigned field type —, its well-formedness,
-      `AnchorsHidden`, `hhid` (`Env.HiddenWf.hhid`), `hup` (no lifetime of the type above `α₀`),
-      the subject's liveness, folded spine, hard loan, and the R-ARL / Z0 exclusions). The rest
-      is proved: `Value.AbsAt.cases_m5w3` (`Value.landedOrSite`) gives a ⊥ (landed), a site
-      at or above the subject (pending; round m6, the former `raiseSiteAtSubject` absorbed by
-      widening `Value.BelowPendingSite` to "at or below").
-      Verdict: TRUE-argued (medium): the state-level hypotheses are `hinv`'s (`sim_inv` core:
-      well-formedness, `hidden_wf`, `AnchorsHidden`); the typing at the assigned field type is the
-      raise's re-check (`Value.RaiseWrap`'s `WellFormed` of the raised fold, made trans-free by
-      `BC.Subtype.toTransFree`); `hup` and the subject shape are R-RAISE's design claim
-      (atk-f6b F6B-12), not derived.
-      History (`walkP3DRest`, rounds 41–m2): R-WALKP3D, the open kind; the raised headers change
-      the field types the crossing and landing walks of the raised folds read. Round 43–44:
-      X5 FALSE under a type-level loan layer (crate CNMKL, `reports/bc3-inv-wkc.md` §3.2), the
-      new crossing of a borrow with a frozen lifetime, untracked under `hΦ`; the reduction
-      (`Cleanup/HeaderRaise.lean`) leaves `Env.HdrEscFree`, F-WKC3′ (WP-11). Round 59: restated
-      on `Env.P3DNext`; round m1: narrowed to outer frames. Round m3 (w3): split by subject
-      position (`Env.P3DNext.chain_m3w3` proves every subject off the written node). -/
-  | raiseSubjectAbs {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
-      {i : Nat} {root out u x : Value} {W : PathElems}
-      (h : Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x)
-      (hinv : Env.SimInvariantCore D Δ Γ Ω)
-      (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
-      {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3DNext D Δ Γh L Φ Ω)
-      (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k) {k : Nat} {P : PathElems} {α₀ : Lifetime}
-      (hWP : W <+: P) (hl : out.LandSubjectAt P α₀) (hn : α₀ ∉ Φ k) :
-      Env.WalkOpen D (out.LandedAt D Ω P α₀ ∨ Value.AbsAt D Δ Γh out P α₀)
+      round m5, Route B): a chain in an outer frame (`Env.PostWalkStepCAt`, raised node `x` at
+      `W`) and a subject of the new value at or below `W`, not tracked out (`α₀ ∉ Φ k`): landed,
+      or ABS′'s hypotheses hold for it at a typing anchor above it (`Value.AbsAt`). Verdict
+      (round m132D, per `reports/m130I-part-D.md` D4): **UNKNOWN** — the former "TRUE-argued
+      (medium)" is not supported: the statement is mis-stated (`Γh` is free while `Value.AbsAt`
+      asks typing and liveness at `Γh`; `Value.AbsAt` needs a hard loan but the subject may be
+      soft; `L` is unused), and `hup` / the subject shape are R-RAISE's design claim, not derived.
+      Parked in round m132D (former row `Env.WalkOpen.raiseSubjectAbs`). -/
+  raiseSubjectAbs : ∀ {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
+      {i : Nat} {root out u x : Value} {W : PathElems},
+      Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x → Env.SimInvariantCore D Δ Γ Ω →
+      (Ω.update i out).outFrames ≠ Ω.outFrames → ∀ {Γh : BC.LftCtx}
+      {L Φ : Nat → Finset Lifetime}, Env.P3DNext D Δ Γh L Φ Ω →
+      (∀ k a, a ∈ Γ.frozen → a ∈ Φ k) → ∀ {k : Nat} {P : PathElems} {α₀ : Lifetime},
+      W <+: P → out.LandSubjectAt P α₀ → α₀ ∉ Φ k →
+      out.LandedAt D Ω P α₀ ∨ Value.AbsAt D Δ Γh out P α₀
   /-- **R-RAISE, promise half, an exposed borrow at or below the written node, reduced to ABS′**
       (round m3, w3; round m5, Route B): a mutable borrow of the new value at `S` below the chain's
-      raised node (`W <+: S`), exposed, with a subject at `X` of its content `w'`: promise-landed,
-      or ABS′'s hypotheses hold for the subject at a typing anchor **of the content**
-      (`Value.AbsAt D Δ Γh w' X a`; its sites lift to the value through the exposed borrow,
-      `Value.BelowPendingSite.lift_mutBorrow_m5w3`). Verdict: TRUE-argued (medium; the TCP-S rows
-      of `reports/bc3-design-k11.md` §3.1, row W at a raise; the content's anchors are the raised
-      folds inside it). -/
-  | raiseBorrowAbs {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
-      {i : Nat} {root out u x : Value} {W : PathElems}
-      (h : Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x)
-      (hinv : Env.SimInvariantCore D Δ Γ Ω)
-      (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
-      {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3DNext D Δ Γh L Φ Ω)
-      (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k) {k : Nat} {S X : PathElems} {ℓ : LoanId}
-      {α₀ a : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
-      (hWS : W <+: S) (hm : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
-      (he : out.ExposedMB D S) (hl : w'.LandSubjectAt X a) (ha : a ∉ Φ k) :
-      Env.WalkOpen D (Value.PromiseLanded D Ω out S w' τ_p X a ∨ Value.AbsAt D Δ Γh w' X a)
+      raised node, exposed, with a subject at `X` of its content `w'`: promise-landed, or ABS′'s
+      hypotheses hold for the subject at a typing anchor of the content. Verdict (round m132D):
+      **UNKNOWN** (same defects as `raiseSubjectAbs`). Parked in round m132D (former row
+      `Env.WalkOpen.raiseBorrowAbs`). -/
+  raiseBorrowAbs : ∀ {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
+      {i : Nat} {root out u x : Value} {W : PathElems},
+      Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x → Env.SimInvariantCore D Δ Γ Ω →
+      (Ω.update i out).outFrames ≠ Ω.outFrames → ∀ {Γh : BC.LftCtx}
+      {L Φ : Nat → Finset Lifetime}, Env.P3DNext D Δ Γh L Φ Ω →
+      (∀ k a, a ∈ Γ.frozen → a ∈ Φ k) → ∀ {k : Nat} {S X : PathElems} {ℓ : LoanId}
+      {α₀ a : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value},
+      W <+: S → Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → out.ExposedMB D S →
+      w'.LandSubjectAt X a → a ∉ Φ k →
+      Value.PromiseLanded D Ω out S w' τ_p X a ∨ Value.AbsAt D Δ Γh w' X a
   /-- **R-RAISE, promise half, a subject at or below the written node in an outer borrow's
       content, reduced to ABS′** (round m3, w3; round m5, Route B): the chain's raised node lies
       in the content `w` of an exposed mutable borrow at `S` (`W = S ++ deref :: Y`); a subject at
       `Y ++ T` of the new content: promise-landed or below a pending site, or (`T = []`) the old
       content's subject with its promise landing carried, or ABS′'s hypotheses at an anchor of the
-      new content. Verdict: TRUE-argued (medium). -/
-  | raiseSubjectPromiseAbs {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-      {Ω : Env} {i : Nat} {root out u x : Value} {W : PathElems}
-      (h : Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x)
-      (hinv : Env.SimInvariantCore D Δ Γ Ω)
-      (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
-      {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3DNext D Δ Γh L Φ Ω)
-      (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k) {k : Nat} {S Y T : PathElems} {ℓ : LoanId}
-      {α₀ a : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value}
-      (hWS : W = S ++ .deref :: Y) (hm : Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
-      (he : out.ExposedMB D S) (hww : Write w Y x w') (hrY : Read w Y u)
-      (hl : w'.LandSubjectAt (Y ++ T) a) (ha : a ∉ Φ k) :
-      Env.WalkOpen D (((Value.PromiseLanded D Ω out S w' τ_p (Y ++ T) a ∨
+      new content. Verdict (round m132D): **UNKNOWN** (same defects as `raiseSubjectAbs`). Parked
+      in round m132D (former row `Env.WalkOpen.raiseSubjectPromiseAbs`). -/
+  raiseSubjectPromiseAbs : ∀ {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+      {Ω : Env} {i : Nat} {root out u x : Value} {W : PathElems},
+      Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x → Env.SimInvariantCore D Δ Γ Ω →
+      (Ω.update i out).outFrames ≠ Ω.outFrames → ∀ {Γh : BC.LftCtx}
+      {L Φ : Nat → Finset Lifetime}, Env.P3DNext D Δ Γh L Φ Ω →
+      (∀ k a, a ∈ Γ.frozen → a ∈ Φ k) → ∀ {k : Nat} {S Y T : PathElems} {ℓ : LoanId}
+      {α₀ a : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value},
+      W = S ++ .deref :: Y → Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → out.ExposedMB D S →
+      Write w Y x w' → Read w Y u → w'.LandSubjectAt (Y ++ T) a → a ∉ Φ k →
+      ((Value.PromiseLanded D Ω out S w' τ_p (Y ++ T) a ∨
           Value.BelowPendingSite D Δ Γh out (S ++ .deref :: (Y ++ T))) ∨
         (T = [] ∧ w.LandSubjectAt Y a ∧
           (Value.PromiseLanded D Ω root S w τ_p Y a → Value.PromiseLanded D Ω out S w' τ_p Y a))) ∨
-        Value.AbsAt D Δ Γh w' (Y ++ T) a)
+        Value.AbsAt D Δ Γh w' (Y ++ T) a
   /-- **R-SITEKEEP at a Dead-Right site** (round m2, w3; the single residue of R-SITEKEEP since
-      round m5): a walk leaf (⊥, VML, de-reservation, ARL), a chain's raised node or (round m17,
-      the former `deadRightP3D`) a DEAD-RIGHT-F step's dead borrow written strictly inside the
-      node of a pending Dead-Right site (`Value.SiteDR`: the node holds a live reservation and
-      is typed through Subtype-ReservedLoan-Dead-Right), the site's node strictly inside the field of the step's anchor `Q_K` (`hnK`). Proved elsewhere: RightForget and
-      activation sites are never written inside (the walk order `Env.WalkNoSiteAbove`, a premise
-      of `Env.PostWalkStep`, round m5, Route A′ of `reports/bc3-inv-siteinside-m4.md`);
-      dead-borrow-type sites (`Value.SiteDB.writeBelow_m3w3`) and Dead-Right sites at or above the
-      anchor (`Value.SiteDR.writeIn_fold_m3w3`: the write passes a fold) are kept. Inside the
-      anchor's field the write changes the node's view (a ⊥/VML/de-reservation/ARL, or a raised
-      header) and may replace the live reservation the node holds (upstream F6″ D4); no walk step
-      realizes a Dead-Right site. Verdict: **UNKNOWN** — the Dead-Right merge residues are open,
-      `reports/bc3-inv-deadright.md` (no existing invariant excludes Dead-Right typings of folded
-      fields, §1.0). -/
-  | leafInSiteDeadRight {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
-      {i : Nat} {b : BC.Binder} {root out x v : Value} {τ : BC.Ty} {Q₀ Q₁ R Z : PathElems}
-      (h : ((Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
+      round m5): a walk leaf (⊥, VML, de-reservation, ARL), a chain's raised node or a
+      DEAD-RIGHT-F step's dead borrow written strictly inside the node of a pending Dead-Right site
+      (`Value.SiteDR`), the site's node strictly inside the field of the step's anchor `Q_K`
+      (`hnK`), keeps a pending site above the position. RightForget and activation sites are kept
+      by the walk order, dead-borrow-type sites and Dead-Right sites at or above the anchor by
+      round m3's transports. Verdict: **UNKNOWN** — the Dead-Right merge residues are open,
+      `reports/bc3-inv-deadright.md`. Parked in round m132D (former row
+      `Env.WalkOpen.leafInSiteDeadRight`). -/
+  leafInSiteDeadRight : ∀ {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
+      {i : Nat} {b : BC.Binder} {root out x v : Value} {τ : BC.Ty} {Q₀ Q₁ R Z : PathElems},
+      (((Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
         Env.PostWalkStepV D Δ Γ Tr Ω (Ω.update i out) ∨
         Env.PostWalkStepR D Δ Γ Tr Ω (Ω.update i out) ∨
         Env.PostWalkStepA D Δ Γ Tr Ω (Ω.update i out)) ∨
         ∃ u, Env.PostWalkStepCAt D Δ Γ Tr Ω i root out (Q₀ ++ Q₁ ++ Z) u x) ∨
-        Env.PostWalkStepDR D Δ Γ Ω (Ω.update i out))
-      (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
-      (hget : Ω.bindings[i]? = some (b, root))
-      (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hZ : Z ≠ [])
-      (hanc : root.TypeAnchor D Q₀ v τ)
-      (hsite : Value.SiteDR D Δ Γh v τ Q₁)
-      {Q_K P' : PathElems} {k' : Nat} {T' : String} {n' : Nat} {hd' : Option AdtHeader}
-      {τs' : List BC.Ty} {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime}
-      {φ' : Bool} (hWK : Q₀ ++ Q₁ ++ Z = Q_K ++ .field k' :: P')
-      (hK : Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ'))
-      (hnK : ¬ Q₀ ++ Q₁ <+: Q_K) :
-      Env.WalkOpen D (Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R))
+        Env.PostWalkStepDR D Δ Γ Ω (Ω.update i out)) →
+      (Ω.update i out).outFrames ≠ Ω.outFrames → ∀ {Γh : BC.LftCtx},
+      Ω.bindings[i]? = some (b, root) → Write root (Q₀ ++ Q₁ ++ Z) x out → Z ≠ [] →
+      root.TypeAnchor D Q₀ v τ → Value.SiteDR D Δ Γh v τ Q₁ →
+      ∀ {Q_K P' : PathElems} {k' : Nat} {T' : String} {n' : Nat} {hd' : Option AdtHeader}
+        {τs' : List BC.Ty} {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime}
+        {φ' : Bool}, Q₀ ++ Q₁ ++ Z = Q_K ++ .field k' :: P' →
+      Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ') → ¬ Q₀ ++ Q₁ <+: Q_K →
+      Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R)
 
 /-- TODO(selfref): **the open obligations of the post-phase walk** (`Env.WalkOpen`), the single
     open proof of the walk package. Verdicts per constructor: `walkP3DRest` (split round m3)
@@ -975,387 +926,13 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
     `Env.ProgressOpen.deadRightUngated`; round m17: `deadRightCarry`
     reduced to the crossing fact `deadRightCross` (verdict revised to UNKNOWN), `deadRightP3D`
     deleted (`Env.P3DNext.deadRight_m17w3`, the DR step under the walk order) up to
-    `leafInSiteDeadRight`, widened to DEAD-RIGHT-F steps. -/
+    `leafInSiteDeadRight`, widened to DEAD-RIGHT-F steps. Round m132D
+    (`reports/bc3-wI-m130.md` plan R1): B8's P3DK / P3DNext thread is cut (no proved consumer);
+    `raiseSubjectAbs`, `raiseBorrowAbs`, `raiseSubjectPromiseAbs` (verdict corrected to UNKNOWN)
+    and `leafInSiteDeadRight` (UNKNOWN), reached only through it, are deleted and parked as the
+    fields of `Env.WalkParked_m132D`; `walkKillCarry` is the single row left. -/
 theorem Env.WalkOpen.residue_TODO {D : BC.DeclCtx} {p : Prop} (h : Env.WalkOpen D p) : p := by
   sorry
-
-/-- **A pending site is kept by a write passing a fold inside its node** (round m3, w3): every
-    site class (`Value.SiteRF.writeIn_fold_m3w3`, `Value.SiteAct.writeIn_fold_m3w3`,
-    `Value.SiteDR.writeIn_fold_m3w3`, `Value.SiteDB.writeBelow_m3w3`). -/
-theorem Value.BelowPendingSite.writeIn_siteFold_m3w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γh : BC.LftCtx} {root out x v : Value} {τ : BC.Ty} {Q₀ Q₁ R Z Q_K P' : PathElems}
-    {k' : Nat} {T' : String} {n' : Nat} {hd' : Option AdtHeader} {τs' : List BC.Ty}
-    {vs' : List Value} {ηs' : List Lifetime} {ζ' : Option Lifetime} {φ' : Bool}
-    (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hZ : Z ≠ [])
-    (hanc : root.TypeAnchor D Q₀ v τ) (hsite : Value.SiteAt D Δ Γh v τ Q₁)
-    (hWK : Q₀ ++ Q₁ ++ Z = Q_K ++ .field k' :: P')
-    (hK : Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ')) (hQK : Q₀ ++ Q₁ <+: Q_K)
-    (hxH : x.HoldsLiveRes → ∀ m, Read root (Q₀ ++ Q₁ ++ Z) m → m.HoldsLiveRes) :
-    Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R) := by
-  obtain ⟨Zf, rfl⟩ := hQK
-  have hZ' : Z = Zf ++ .field k' :: P' := by simpa [List.append_assoc] using hWK
-  subst hZ'
-  refine Value.BelowPendingSite.writeIn_fold_m3w3 hw hanc hsite (fun v' hwv hKv hx => ?_) hK
-    hxH
-  rcases hsite.cases_m2w3 with hs | hs | hs | hs
-  · exact .inl (hs.writeIn_fold_m3w3 hwv hKv hx)
-  · exact .inr (.inl (hs.writeIn_fold_m3w3 hwv hKv hx))
-  · exact .inr (.inr (.inl (hs.writeIn_fold_m3w3 hwv hKv hx)))
-  · exact .inr (.inr (.inr (hs.writeBelow_m3w3 hwv hZ hx)))
-
-/-- **Under the walk order, a RightForget or activation site is kept** (round m5, Route A′): a
-    step writing strictly inside a pending site's node of those classes is excluded by
-    `Env.WalkNoSiteAbove` unless the write changes nothing. -/
-theorem Value.BelowPendingSite.of_noSiteAbove_m5w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u v : Value} {τ : BC.Ty}
-    {Q₀ Q₁ R Z : PathElems} (hNS : Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out))
-    {Γh : BC.LftCtx} (hΓh : Γh = Env.hctx Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
-    (hw : Write root (Q₀ ++ Q₁ ++ Z) x out) (hr : Read root (Q₀ ++ Q₁ ++ Z) u)
-    (hZ : Z ≠ []) (hanc : root.TypeAnchor D Q₀ v τ)
-    (hs : Value.SiteRF D Δ Γh v τ Q₁ ∨ Value.SiteAct D Δ Γh v τ Q₁) :
-    Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R) := by
-  by_cases hxu : x = u
-  · subst hxu
-    obtain rfl := Call.Write.same_of_read hr hw
-    exact ⟨Q₀ ++ Q₁, R, rfl, Q₀, Q₁, v, τ, rfl, hanc,
-      hs.elim (fun h => .inl h) fun h => .inr (.inl h)⟩
-  · subst hΓh
-    exact absurd ⟨Q₀, Q₁, v, τ, rfl, hanc, hs⟩
-      (hNS i b root out x u _ hget rfl hw hr hxu (Q₀ ++ Q₁) Z rfl hZ)
-
-/-- **R-SITEKEEP for a chain** (round m3, w3; round m5): the chain's raised node written strictly
-    inside a pending site's node above `P` keeps a pending site: RightForget and activation sites
-    by the walk order (`Value.BelowPendingSite.of_noSiteAbove_m5w3`), dead-borrow-type sites and
-    sites at or above the chain's anchor through the anchor's fold
-    (`Value.BelowPendingSite.writeIn_siteFold_m3w3`); otherwise the residue
-    `Env.WalkOpen.leafInSiteDeadRight`. -/
-theorem Env.WalkOpen.chainInPendingSite_m3w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat} {root out u x : Value} {W : PathElems}
-    (h : Env.PostWalkStepCAt D Δ Γ Tr Ω i root out W u x)
-    (hNS : Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out))
-    (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
-    (hΓh : Γh = Env.hctx Γ Ω) {P : PathElems}
-    (hin : Value.WriteInPendingSite D Δ Γh root P W) :
-    Value.BelowPendingSite D Δ Γh out P := by
-  obtain ⟨⟨xn, hget⟩, hw, hr, hxH⟩ := h.facts_m3w3
-  obtain ⟨Q, R, Z, rfl, rfl, hZ, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩ := id hin
-  obtain ⟨xn', Q_K, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R', P₁, f', c, lf, hW, -, -, -, -, hrK,
-    -⟩ := id h
-  have hxH' : x.HoldsLiveRes → ∀ m, Read root (Q₀ ++ Q₁ ++ Z) m → m.HoldsLiveRes :=
-    fun hx => absurd hx hxH
-  rcases hsite.cases_m2w3 with hs | hs | hs | hs
-  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inl hs)
-  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inr hs)
-  · by_cases hQK : Q₀ ++ Q₁ <+: Q_K
-    · exact Value.BelowPendingSite.writeIn_siteFold_m3w3 hw hZ hanc hsite hW hrK hQK hxH'
-    · exact Env.WalkOpen.residue_TODO
-        (.leafInSiteDeadRight (.inl (.inr ⟨u, h⟩)) hout hget hw hZ hanc hs hW hrK hQK)
-  · exact Value.BelowPendingSite.writeIn_m3w3 hw hZ hanc hsite
-      (fun v' hwv hx => .inr (.inr (.inr (hs.writeBelow_m3w3 hwv hZ hx)))) hxH'
-
-/-- **R-SITEKEEP** (round m1, w3; what `Env.OuterLoansLandedDNext.leaf_m1w3` and
-    `Env.TrackedCrossPromiseNext.leaf_m1w3` leave open): a leaf (⊥, VML, de-reservation, ARL)
-    written in an outer frame strictly inside the node of a pending realization site above the
-    position `P` (`Value.WriteInPendingSite`) keeps a pending site above `P`. Round m5: RightForget
-    and activation sites by the walk order (`Value.BelowPendingSite.of_noSiteAbove_m5w3`),
-    dead-borrow-type sites and Dead-Right sites at or above the walk's anchor `Q_K` (`hK`: the
-    leaf is written in a field of the fold at `Q_K`) by round m3's transports; the rest is the
-    residue `Env.WalkOpen.leafInSiteDeadRight`. -/
-theorem Env.WalkOpen.leafInPendingSite_m2w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u : Value}
-    (h : (Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
-      Env.PostWalkStepV D Δ Γ Tr Ω (Ω.update i out) ∨
-      Env.PostWalkStepR D Δ Γ Tr Ω (Ω.update i out) ∨
-      Env.PostWalkStepA D Δ Γ Tr Ω (Ω.update i out)) ∨
-      Env.PostWalkStepDR D Δ Γ Ω (Ω.update i out))
-    (hNS : Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out))
-    (hout : (Ω.update i out).outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx}
-    (hΓh : Γh = Env.hctx Γ Ω)
-    (hget : Ω.bindings[i]? = some (b, root)) {W P : PathElems}
-    (hw : Write root W x out) (hr : Read root W u) (hxH : ¬ x.HoldsLiveRes)
-    (hK : ∃ (Q_K P' : PathElems) (k' : Nat) (T' : String) (n' : Nat) (hd' : Option AdtHeader)
-      (τs' : List BC.Ty) (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime)
-      (φ' : Bool), W = Q_K ++ .field k' :: P' ∧
-        Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ'))
-    (hin : Value.WriteInPendingSite D Δ Γh root P W) :
-    Value.BelowPendingSite D Δ Γh out P := by
-  obtain ⟨Q, R, Z, rfl, rfl, hZ, Q₀, Q₁, v, τ, rfl, hanc, hsite⟩ := hin
-  obtain ⟨Q_K, P', k', T', n', hd', τs', vs', ηs', ζ', φ', hWK, hKr⟩ := hK
-  have hxH' : x.HoldsLiveRes → ∀ m, Read root (Q₀ ++ Q₁ ++ Z) m → m.HoldsLiveRes :=
-    fun hx => absurd hx hxH
-  rcases hsite.cases_m2w3 with hs | hs | hs | hs
-  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inl hs)
-  · exact Value.BelowPendingSite.of_noSiteAbove_m5w3 hNS hΓh hget hw hr hZ hanc (.inr hs)
-  · by_cases hQK : Q₀ ++ Q₁ <+: Q_K
-    · exact Value.BelowPendingSite.writeIn_siteFold_m3w3 hw hZ hanc hsite hWK hKr hQK hxH'
-    · exact Env.WalkOpen.residue_TODO
-        (.leafInSiteDeadRight (h.imp_left .inl) hout hget hw hZ hanc hs hWK hKr hQK)
-  · exact Value.BelowPendingSite.writeIn_m3w3 hw hZ hanc hsite
-      (fun v' hwv hx => .inr (.inr (.inr (hs.writeBelow_m3w3 hwv hZ hx)))) hxH'
-
-/-- **A write at a pending site's own node keeping its children keeps its subject landed or
-    pending** (round m8, w3): `Env.WalkRealizeOk`, or the write changes nothing. Replaces the
-    residue `realizeAtSiteLanded`. -/
-theorem Env.WalkRealizeOk.landed_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u : Value} {P : PathElems}
-    (hRO : Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out)) {Γh : BC.LftCtx}
-    (hΓh : Γh = Env.hctx Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
-    (hw : Write root P x out) (hr : Read root P u) (hsame : ∀ e, x.childAt e = u.childAt e)
-    (hsite : Value.PendingSite D Δ Γh root P) {a : Lifetime} (hl₀ : root.LandSubjectAt P a)
-    (hlift : root.LandedAt D Ω P a → out.LandedAt D Ω P a) (ha : a ∉ Γ.frozen) :
-    out.LandedAt D Ω P a ∨ Value.BelowPendingSite D Δ Γh out P := by
-  by_cases hxu : x = u
-  · subst hxu
-    obtain rfl := Call.Write.same_of_read hr hw
-    exact .inr ⟨P, [], by simp, hsite⟩
-  · subst hΓh
-    exact .inl (hlift ((hRO i b root out x u P hget rfl hw hr hxu hsame hsite).1 a hl₀ ha))
-
-/-- **A write at a pending site's own node keeping its children keeps a promise subject there
-    promise-landed or pending** (round m8, w3): as `Env.WalkRealizeOk.landed_m8w3`. Replaces the
-    residue `realizeAtSitePromise`. -/
-theorem Env.WalkRealizeOk.promise_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : BC.Binder} {root out x u : Value} {S X : PathElems}
-    (hRO : Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out)) {Γh : BC.LftCtx}
-    (hΓh : Γh = Env.hctx Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
-    (hw : Write root (S ++ .deref :: X) x out) (hr : Read root (S ++ .deref :: X) u)
-    (hsame : ∀ e, x.childAt e = u.childAt e)
-    (hsite : Value.PendingSite D Δ Γh root (S ++ .deref :: X)) {ℓ : LoanId} {α₀ a : Lifetime}
-    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value}
-    (hmr : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (he₀ : root.ExposedMB D S)
-    (hl₀ : w.LandSubjectAt X a)
-    (hlift : Value.PromiseLanded D Ω root S w τ_p X a →
-      Value.PromiseLanded D Ω out S w' τ_p X a) (ha : a ∉ Γ.frozen) :
-    Value.PromiseLanded D Ω out S w' τ_p X a ∨
-      Value.BelowPendingSite D Δ Γh out (S ++ .deref :: X) := by
-  by_cases hxu : x = u
-  · subst hxu
-    obtain rfl := Call.Write.same_of_read hr hw
-    exact .inr ⟨_, [], by simp, hsite⟩
-  · subst hΓh
-    exact .inl (hlift ((hRO i b root out x u _ hget rfl hw hr hxu hsame hsite).2 S X ℓ α₀ α
-      τ_p_0 τ_p w a rfl hmr he₀ hl₀ ha))
-
-/-- **Two single-binding updates giving the same environment** update the same binding with the
-    same value, or the second leaves its binding unchanged. -/
-theorem Env.update_eq_m8w3 {Ω : Env} {i i' : Nat} {b b' : BC.Binder} {root root' out out' : Value}
-    (hget : Ω.bindings[i]? = some (b, root)) (hget' : Ω.bindings[i']? = some (b', root'))
-    (he : Ω.update i out = Ω.update i' out') :
-    (i' = i ∧ root' = root ∧ out' = out) ∨ out' = root' := by
-  have h1 := congrArg (fun E : Env => E.bindings[i']?) he
-  simp only [Env.bindings_update Ω i out hget, Env.bindings_update Ω i' out' hget'] at h1
-  by_cases hii : i' = i
-  · subst hii
-    rw [hget] at hget'
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hget')
-    have hlt : i' < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-    rw [List.getElem?_set_self hlt, List.getElem?_set_self hlt] at h1
-    exact .inl ⟨rfl, rfl, (Prod.mk.inj (Option.some.inj h1)).2.symm⟩
-  · have hlt : i' < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
-    rw [List.getElem?_set_ne (Ne.symm hii), hget', List.getElem?_set_self hlt] at h1
-    exact .inr (Prod.mk.inj (Option.some.inj h1)).2.symm
-
-/-- **A write keeping the children of the node it rewrites changes nothing off the prefixes of
-    its path**: any other write giving the same value at a path where it changes the node lies at
-    a prefix of it. -/
-theorem Write.prefix_of_sameChildren_m8w3 {root out x₀ u₀ x u : Value} {W₀ W : PathElems}
-    (hw₀ : Write root W₀ x₀ out) (hr₀ : Read root W₀ u₀)
-    (hc : ∀ e, x₀.childAt e = u₀.childAt e) (hw : Write root W x out) (hr : Read root W u)
-    (hxu : x ≠ u) : W <+: W₀ := by
-  obtain ⟨m', hm', hcase⟩ := Write.read_same_tuD hw₀ hr₀ hc hr
-  obtain rfl := Read.det hm' hw.readback
-  rcases hcase with ⟨rfl, -, -⟩ | rfl | ⟨Z, rfl, -, -⟩
-  · exact List.prefix_rfl
-  · exact absurd rfl hxu
-  · exact List.prefix_append _ _
-
-/-- **A same-children rewrite is the only same-children change of its write**: a write at a path
-    `W` keeping the children there, giving the same value as a write at `W₀` changing its node,
-    is at `W₀`. -/
-theorem Write.eq_of_sameChildren_m8w3 {root out x₀ u₀ x u : Value} {W₀ W : PathElems}
-    (hw₀ : Write root W₀ x₀ out) (hr₀ : Read root W₀ u₀)
-    (hc₀ : ∀ e, x₀.childAt e = u₀.childAt e) (hxu₀ : x₀ ≠ u₀) (hw : Write root W x out)
-    (hr : Read root W u) (hc : ∀ e, x.childAt e = u.childAt e) (hxu : x ≠ u) : W = W₀ := by
-  obtain ⟨Z, rfl⟩ := Write.prefix_of_sameChildren_m8w3 hw₀ hr₀ hc₀ hw hr hxu
-  cases Z with
-  | nil => exact (List.append_nil W).symm
-  | cons e Z =>
-      exfalso
-      obtain ⟨m, hm, hrest⟩ := Read.split hw₀.readback
-      obtain rfl := Read.det hm hw.readback
-      obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hrest
-      rw [hc e] at hce
-      exact hxu₀ (Read.det (hr.append (Read.cons_iff.mpr ⟨c, hce, hrc⟩)) hr₀)
-
-/-- **The walk order for a same-children rewrite** (round m8, the de-reservation): no pending
-    RightForget or activation site strictly above its path gives `Env.WalkNoSiteAbove`. -/
-theorem Env.WalkNoSiteAbove.of_sameChildren_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x₀ u₀ : Value}
-    {W₀ : PathElems} (hget : Ω.bindings[i]? = some (b, root)) (hw₀ : Write root W₀ x₀ out)
-    (hr₀ : Read root W₀ u₀) (hc : ∀ e, x₀.childAt e = u₀.childAt e)
-    (hno : ∀ Q Z, W₀ = Q ++ Z → Z ≠ [] → ¬ Value.PendingSiteRA D Δ (Env.hctx Γ Ω) root Q) :
-    Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out) := by
-  intro i' b' root' out' x u W hget' he hw hr hxu Q Z hWQ hZ
-  rcases Env.update_eq_m8w3 hget hget' he with ⟨rfl, rfl, rfl⟩ | rfl
-  · obtain ⟨Y, hY⟩ := Write.prefix_of_sameChildren_m8w3 hw₀ hr₀ hc hw hr hxu
-    exact hno Q (Z ++ Y) (by rw [← hY, hWQ, List.append_assoc]) (by simp [hZ])
-  · exact absurd (Read.det hw.readback hr) hxu
-
-/-- **The realization premise for a same-children rewrite whose node's subjects are landed**
-    (round m8, the de-reservation at an activation site whose subjects are landed). -/
-theorem Env.WalkRealizeOk.of_sameChildren_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x₀ u₀ : Value}
-    {W₀ : PathElems} (hget : Ω.bindings[i]? = some (b, root)) (hw₀ : Write root W₀ x₀ out)
-    (hr₀ : Read root W₀ u₀) (hc : ∀ e, x₀.childAt e = u₀.childAt e) (hxu₀ : x₀ ≠ u₀)
-    (hland : (∀ a, root.LandSubjectAt W₀ a → a ∉ Γ.frozen → root.LandedAt D Ω W₀ a) ∧
-      ∀ (S X : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-        (τ_p_0 τ_p : BC.Ty) (w : Value) (a : Lifetime), W₀ = S ++ .deref :: X →
-        Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root.ExposedMB D S →
-        w.LandSubjectAt X a → a ∉ Γ.frozen → Value.PromiseLanded D Ω root S w τ_p X a) :
-    Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out) := by
-  intro i' b' root' out' x u W hget' he hw hr hxu hsame _
-  rcases Env.update_eq_m8w3 hget hget' he with ⟨rfl, rfl, rfl⟩ | rfl
-  · obtain rfl := Write.eq_of_sameChildren_m8w3 hw₀ hr₀ hc hxu₀ hw hr hsame hxu
-    exact hland
-  · exact absurd (Read.det hw.readback hr) hxu
-
-/-- **No write strictly inside a node yields the VML over that node** (round m9, the size
-    argument; round m16: any future type, for a node that is no VML — a write inside a node keeps
-    its constructor). -/
-theorem Write.not_vml_self_m9w3 {u x : Value} {e : PathElem} {Z : PathElems} {ρ : Lifetime}
-    {τ_N : BC.Ty} (hu : ∀ a b w τ τs, u ≠ .virtualMutLoan a b w τ τs)
-    (hw : Write u (e :: Z) x (.virtualMutLoan ρ ρ u τ_N [])) : False := by
-  cases hw with
-  | virtualMutLoan hv _ hout _ => exact hu _ _ _ _ _ hv
-  | _ =>
-      first
-        | (rename_i h; cases h; done)
-        | (subst_vars; simp_all)
-
-/-- **A leaf write changes nothing off the prefixes of its path** (round m9): when the new node
-    is not the old one written strictly inside (`hnot`), any write giving the same value at a
-    path where it changes the node lies at a prefix of the leaf's path. -/
-theorem Write.prefix_of_leaf_m9w3 {root out x₀ u₀ x u : Value} {W₀ W : PathElems}
-    (hw₀ : Write root W₀ x₀ out) (hr₀ : Read root W₀ u₀)
-    (hnot : ∀ e Z y, ¬ Write u₀ (e :: Z) y x₀) (hw : Write root W x out) (hr : Read root W u)
-    (hxu : x ≠ u) : W <+: W₀ := by
-  by_cases hWW : W₀ <+: W
-  · obtain ⟨Z, rfl⟩ := hWW
-    cases Z with
-    | nil => exact (List.append_nil W₀).symm ▸ List.prefix_rfl
-    | cons e Z =>
-        exfalso
-        obtain ⟨v₁, v₁', hr₁, hw₁, hw₁'⟩ := Write.split hw
-        obtain rfl := Read.det hr₁ hr₀
-        obtain rfl := Read.det hw₁'.readback hw₀.readback
-        exact hnot e Z x hw₁
-  · obtain ⟨n', hn', hcase⟩ := Write.read_not_below_tuD hw₀ hr hWW
-    obtain rfl := Read.det hn' hw.readback
-    rcases hcase with rfl | ⟨Z, rfl, -, -⟩
-    · exact absurd rfl hxu
-    · exact List.prefix_append _ _
-
-/-- **The walk order for a leaf write** (round m9): as `Env.WalkNoSiteAbove.of_sameChildren_m8w3`,
-    for a leaf not obtained by writing strictly inside the old node. -/
-theorem Env.WalkNoSiteAbove.of_leaf_m9w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {root out x₀ u₀ : Value}
-    {W₀ : PathElems} (hget : Ω.bindings[i]? = some (b, root)) (hw₀ : Write root W₀ x₀ out)
-    (hr₀ : Read root W₀ u₀) (hnot : ∀ e Z y, ¬ Write u₀ (e :: Z) y x₀)
-    (hno : ∀ Q Z, W₀ = Q ++ Z → Z ≠ [] → ¬ Value.PendingSiteRA D Δ (Env.hctx Γ Ω) root Q) :
-    Env.WalkNoSiteAbove D Δ Γ Ω (Ω.update i out) := by
-  intro i' b' root' out' x u W hget' he hw hr hxu Q Z hWQ hZ
-  rcases Env.update_eq_m8w3 hget hget' he with ⟨rfl, rfl, rfl⟩ | rfl
-  · obtain ⟨Y, hY⟩ := Write.prefix_of_leaf_m9w3 hw₀ hr₀ hnot hw hr hxu
-    exact hno Q (Z ++ Y) (by rw [← hY, hWQ, List.append_assoc]) (by simp [hZ])
-  · exact absurd (Read.det hw.readback hr) hxu
-
-/-- **A VML leaf satisfies the realization premise vacuously** (round m9, the size argument): no
-    node it changes keeps its children — at the leaf, the VML's only child is the old node; above
-    it, a kept child would read the old node back at the leaf. -/
-theorem Env.WalkRealizeOk.of_vml_m9w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : BC.Binder} {root out N : Value} {ρ : Lifetime} {τ_N : BC.Ty}
-    {W₀ : PathElems} (hget : Ω.bindings[i]? = some (b, root))
-    (hw₀ : Write root W₀ (.virtualMutLoan ρ ρ N τ_N []) out) (hr₀ : Read root W₀ N)
-    (hnot : ∀ e Z y, ¬ Write N (e :: Z) y (.virtualMutLoan ρ ρ N τ_N [])) :
-    Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out) := by
-  intro i' b' root' out' x u W hget' he hw hr hxu hsame _
-  rcases Env.update_eq_m8w3 hget hget' he with ⟨rfl, rfl, rfl⟩ | rfl
-  · exfalso
-    have hne : (Value.virtualMutLoan ρ ρ N τ_N []) ≠ N := fun h => by
-      have h' := congrArg sizeOf h
-      simp at h'
-      omega
-    obtain ⟨Z, rfl⟩ := Write.prefix_of_leaf_m9w3 hw₀ hr₀ hnot hw hr hxu
-    cases Z with
-    | nil =>
-        rw [List.append_nil] at hw₀ hr₀
-        obtain rfl := Read.det hw.readback hw₀.readback
-        obtain rfl := Read.det hr hr₀
-        have hc := hsame .loan
-        simp only [Value.childAt] at hc
-        have hlt := Value.sizeOf_childAt hc.symm
-        omega
-    | cons e Z =>
-        obtain ⟨m, hm, hrest⟩ := Read.split hw₀.readback
-        obtain rfl := Read.det hm hw.readback
-        obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hrest
-        rw [hsame e] at hce
-        exact hne (Read.det (hr.append (Read.cons_iff.mpr ⟨c, hce, hrc⟩)) hr₀)
-  · exact absurd (Read.det hw.readback hr) hxu
-
-/-- **A leaf keeping none of its node's children satisfies the realization premise vacuously**
-    (round m9): no node the write changes keeps its children — at the leaf by `hns`; above it,
-    a kept child would read the old node back at the leaf (`hne`). -/
-theorem Env.WalkRealizeOk.of_leaf_m9w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : BC.Binder} {root out x₀ u₀ : Value} {W₀ : PathElems}
-    (hget : Ω.bindings[i]? = some (b, root)) (hw₀ : Write root W₀ x₀ out)
-    (hr₀ : Read root W₀ u₀) (hnot : ∀ e Z y, ¬ Write u₀ (e :: Z) y x₀) (hne : x₀ ≠ u₀)
-    (hns : ¬ ∀ e, x₀.childAt e = u₀.childAt e) :
-    Env.WalkRealizeOk D Δ Γ Ω (Ω.update i out) := by
-  intro i' b' root' out' x u W hget' he hw hr hxu hsame _
-  rcases Env.update_eq_m8w3 hget hget' he with ⟨rfl, rfl, rfl⟩ | rfl
-  · exfalso
-    obtain ⟨Z, rfl⟩ := Write.prefix_of_leaf_m9w3 hw₀ hr₀ hnot hw hr hxu
-    cases Z with
-    | nil =>
-        rw [List.append_nil] at hw₀ hr₀
-        obtain rfl := Read.det hw.readback hw₀.readback
-        obtain rfl := Read.det hr hr₀
-        exact hns hsame
-    | cons e Z =>
-        obtain ⟨m, hm, hrest⟩ := Read.split hw₀.readback
-        obtain rfl := Read.det hm hw.readback
-        obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hrest
-        rw [hsame e] at hce
-        exact hne (Read.det (hr.append (Read.cons_iff.mpr ⟨c, hce, hrc⟩)) hr₀)
-  · exact absurd (Read.det hw.readback hr) hxu
-
-/-- **No write strictly inside a live reservation yields an activated reserved loan.** -/
-theorem Write.not_arl_of_resLoan_m9w3 {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β α' β' : Option Lifetime}
-    {τ_p τ_f τ_p' τ_c' X : BC.Ty} {v_c N y : Value} {vis : Bool} {τs_l : List BC.Ty}
-    {e : PathElem} {Z : PathElems}
-    (hw : Write (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) (e :: Z) y
-      (.activatedResLoan α' τ_p' τ_c' β' X N)) : False := by
-  cases hw with
-  | _ =>
-      first
-        | (rename_i h; cases h; done)
-        | (subst_vars; simp_all)
-
-/-- **An ARL wrap of a live reservation keeps none of its children** (its only child is the
-    reservation itself, strictly larger than the reservation's content). -/
-theorem Value.arl_not_sameChildren_m9w3 {ℓ : LoanId} {α₀ β₀ : Lifetime}
-    {α β α' β' : Option Lifetime} {τ_p τ_f τ_p' τ_c' X : BC.Ty} {v_c : Value} {vis : Bool}
-    {τs_l : List BC.Ty} :
-    ¬ ∀ e, (Value.activatedResLoan α' τ_p' τ_c' β' X
-        (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l)).childAt e =
-      (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).childAt e := by
-  intro h
-  have hc := h .loan
-  simp only [Value.childAt, Option.some.injEq] at hc
-  have h' := congrArg sizeOf hc
-  simp at h'
-  omega
 
 /-- Proof-only (round m13, w3): **a value from which LLBCα subtyping can reach an activated
     reserved loan whose region is `a`**: that loan itself, or a node whose subtyping can pass

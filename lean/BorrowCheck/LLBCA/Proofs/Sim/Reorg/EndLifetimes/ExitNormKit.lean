@@ -17,8 +17,10 @@ carry (`Call.Env.KillCarry.of_norm_m105A`) needs, besides the step's data:
 - `hfull`: `M`'s own full form (it is a fresh subject: its kill-step clause at the view `∅`
   asks the live form, and its outer form is read when `α₀` is hidden);
 - `hfree`: no node strictly above `M` on `P` has a hard initial lifetime (the covers);
-- `hnt`: no tracked mutable borrow of `cK` is crossed by `P` (the kill-steps and the outer-view
-  kill-steps; `Env.InnerCrossUntracked_m96C` gives it at an activated node);
+- `hkept` (round m133A, design KEEP; formerly `hnt`, "no tracked mutable borrow of `cK` is
+  crossed by `P`"): every tracked crossed borrow keeps its typings in the killed contexts of the
+  carried context (`Env.ActCrossKeptT_m131A`; the kill-steps and the outer-view kill-steps, read
+  through the K-form crossing facts `Call.Value.DWCrossK_m133A`);
 - `hcrossH` (`Env.NormCrossHAt_m105A`, defined in `ExitNormPinD115.lean` since round m118A): the crossed borrows of `cK` with a dead view and a hidden
   initial lifetime keep their full form across the raise (the outer forms; the twin of the
   WRAP's `Env.WrapCrossHAtIn`).
@@ -114,16 +116,17 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- **The clauses below any path after a NORM** (the NORM twin of
     `Call.Env.CallerKillStepsBelow.of_botWrap_m83I`): the normed borrow takes its full form
     (`hfull`; its view is `∅`, so only the live form is asked), a borrow crossed by the NORM is
-    retyped by the crossing fact at `Θ` (`hcross`), every other borrow keeps its source clause. -/
+    retyped by the crossing fact in the killed contexts of `Θ` (`hcross`; round m133A: the K-form,
+    `Θ` equivalent to the clauses' context), every other borrow keeps its source clause. -/
 theorem Env.CallerKillStepsBelow.of_norm_m105A {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {E E' : Env} {p : Nat} {R : PathElems} {root : Value} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {Θ : BC.LftCtx}
     (hpre : Env.KillStepsOutside D Δ Γ F X E)
     (hl : E.lookup p = some root) (hrn : Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hw : EnvWrite E ⟨p, R⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) E')
-    (hcross : Value.DWCrossAt_m51A D Δ (fun b _ => b ∈ F) Θ root R
+    (hcross : Value.DWCrossK_m133A D Δ (fun b _ => b ∈ F) Θ root R
       (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
-    (hΘ : BC.Ctx.Le Θ (Γ.extend X []))
+    (hΘ : BC.Ctx.Le Θ (Γ.extend X [])) (hΘ' : BC.Ctx.Le (Γ.extend X []) Θ)
     (hfull : α₀ ∈ F → HasType D Δ (Γ.extend X []) ∅ w τ_p) (π : Path) :
     Env.CallerKillStepsBelow D Δ Γ F X E' π := by
   intro S ℓ' β₀ β σ_0 σ u hx hnv hout hF hfr hfold
@@ -132,25 +135,26 @@ theorem Env.CallerKillStepsBelow.of_norm_m105A {Γ : BC.LftCtx} {F : Finset Life
   · exact ⟨fun _ => hfull hF, fun h => absurd rfl h⟩
   obtain ⟨hlive, hkill⟩ := hpre _ ℓ' β₀ β σ_0 σ u₀ hx₀ (fun h => hnv (hvis.mpr h))
     (hout'.mp hout) hF hfr (hfold.imp_right fun hn hi => hn (hIFH β₀ hi))
-  have htr : ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ u₀ σ → HasType D Δ G ∅ u σ := by
+  have htr : ∀ b : Option Lifetime, HasType D Δ ((Γ.extend X []).killOpt b) ∅ u₀ σ →
+      HasType D Δ ((Γ.extend X []).killOpt b) ∅ u σ := by
     rcases hcase with rfl | ⟨R₁, P₂, hR, -, hr₁, hw₁⟩
-    · exact fun _ _ h => h
-    · exact hcross R₁ P₂ ℓ' β₀ β σ_0 σ u₀ u hR hr₁ hw₁ hF
-  exact ⟨fun hc => htr _ hΘ (hlive (hc.imp_right (hIFNH β₀))),
-    fun ha => htr _ (hΘ.trans (BC.Ctx.Le.kill_self _ _)) (hkill ha)⟩
+    · exact fun _ h => h
+    · exact HasType.keepK_m133A hΘ hΘ' (hcross R₁ P₂ ℓ' β₀ β σ_0 σ u₀ u hR hr₁ hw₁ hF)
+  exact ⟨fun hc => htr none (hlive (hc.imp_right (hIFNH β₀))),
+    fun ha => htr (some β₀) (hkill ha)⟩
 
 /-- **The outer-view clauses below any path after a NORM** (the NORM twin of
     `Call.Env.CallerKillStepsVBelow.of_botWrap_m83I`): the normed borrow has the view `∅`, so it
-    is no subject; a crossed borrow is retyped by the crossing fact at `Θc` below `Θ`. -/
+    is no subject; a crossed borrow is retyped by the crossing fact in the killed contexts of `Θ`
+    (round m133A: the K-form). -/
 theorem Env.CallerKillStepsVBelow.of_norm_m105A {Pr : Lifetime → Lifetime → Prop}
-    {Θ Θc : BC.LftCtx} {E E' : Env} {p : Nat} {R : PathElems} {root : Value} {ℓ : LoanId}
+    {Θ : BC.LftCtx} {E E' : Env} {p : Nat} {R : PathElems} {root : Value} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hpre : Env.CallerKillStepsV D Δ Pr Θ E)
     (hl : E.lookup p = some root) (hrn : Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hw : EnvWrite E ⟨p, R⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) E')
-    (hcross : Value.DWCrossAt_m51A D Δ (fun b β => ∃ a, β = some a ∧ Pr b a) Θc root R
-      (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
-    (hΘ : BC.Ctx.Le Θc Θ) (π : Path) :
+    (hcross : Value.DWCrossK_m133A D Δ (fun b β => ∃ a, β = some a ∧ Pr b a) Θ root R
+      (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (π : Path) :
     Env.CallerKillStepsVBelow D Δ Pr Θ E' π := by
   intro S ℓ' b a σ_0 σ u hx hnv hout hP
   rcases EnvWrite.normWrite_back_m105A hl hrn hw hx with
@@ -159,24 +163,22 @@ theorem Env.CallerKillStepsVBelow.of_norm_m105A {Pr : Lifetime → Lifetime → 
   have h₀ := hpre _ ℓ' b a σ_0 σ u₀ hx₀ (fun h => hnv (hvis.mpr h)) (hout'.mp hout) hP
   rcases hcase with rfl | ⟨R₁, P₂, hR, -, hr₁, hw₁⟩
   · exact h₀
-  · exact hcross R₁ P₂ ℓ' b (some a) σ_0 σ u₀ u hR hr₁ hw₁ ⟨a, rfl, hP⟩ _
-      (hΘ.trans (BC.Ctx.Le.kill_self _ _)) h₀
+  · exact hcross R₁ P₂ ℓ' b (some a) σ_0 σ u₀ u hR hr₁ hw₁ ⟨a, rfl, hP⟩ (some a) h₀
 
 /-- **The kill-steps carry across an outer NORM** (the NORM twin of
     `Call.Env.KillStepsCarry.of_botWrap_m83I`): the binding keeps its BC view (`hto`), so
     `Env.KillStepsCarry.one_write` at the binding reduces the carry to the clauses below it,
     `Call.Env.CallerKillStepsBelow.of_norm_m105A` at each depth whose frames below the current one
     contain the binding; the normed borrow's live form is `hfull`. -/
-theorem Env.KillStepsCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+theorem Env.KillStepsCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {R : PathElems} {root out : Value} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hl : Ω.lookup p = some root) (hrn : Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hwr : Write root R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out) (hE : Ω' = Ω.update p out)
     (hto : out.toBC = root.toBC) (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω')
     (hcross : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
-      Value.DWCrossAt_m51A D Δ (fun b _ => b ∈ L k' ∧ b ∉ Φ k') Θ root R
+      Value.DWCrossK_m133A D Δ (fun b _ => b ∈ L k' ∧ b ∉ Φ k') (Env.hctx Ξ.thaw Ω) root R
         (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
-    (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
     (hfull : HasType D Δ (Env.hctx Ξ.thaw Ω) ∅ w τ_p) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
   Env.KillStepsCarry.one_write (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
@@ -191,24 +193,23 @@ theorem Env.KillStepsCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ Θ
           change π'.pos + Env.outOffset k' Ω = p at hp
           omega
         exact Env.CallerKillStepsBelow.of_norm_m105A hk'.toRun hl' hrn hw'
-          ((hcross k' hoff).mono (fun b _ hF₀ => Finset.mem_sdiff.mp (hF hF₀))
-            (BC.Ctx.Le.refl _))
-          (hΘ.trans (Env.hctx_thaw_le_run Ξ Ω))
+          (fun R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ hF₀ =>
+            hcross k' hoff R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ (Finset.mem_sdiff.mp (hF hF₀)))
+          (Env.hctx_thaw_le_run Ξ Ω) (Env.hctx_run_le_thaw rfl)
           (fun _ => HasType.mono (Env.hctx_thaw_le_run Ξ Ω) hfull) π'
 
 /-- **The outer-view kill-steps carry across an outer NORM** (the NORM twin of
     `Call.Env.KillStepsCarryV.of_botWrap_m83I`). -/
-theorem Env.KillStepsCarryV.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+theorem Env.KillStepsCarryV.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {R : PathElems} {root out : Value} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hl : Ω.lookup p = some root) (hrn : Read root R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hwr : Write root R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out) (hE : Ω' = Ω.update p out)
     (hto : out.toBC = root.toBC) (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hcross : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
-      Value.DWCrossAt_m51A D Δ
-        (fun b β => ∃ a, β = some a ∧ b ∈ L k' ∧ a ∈ L k' ∧ (b ∉ Φ k' ∨ a ∉ Φ k')) Θ root R
-        (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
-    (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
+      Value.DWCrossK_m133A D Δ
+        (fun b β => ∃ a, β = some a ∧ b ∈ L k' ∧ a ∈ L k' ∧ (b ∉ Φ k' ∨ a ∉ Φ k'))
+        (Env.hctx Ξ.thaw Ω) root R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
@@ -223,9 +224,8 @@ theorem Env.KillStepsCarryV.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ �
       change π'.pos + Env.outOffset k' Ω = p at hp
       omega
     exact Env.CallerKillStepsVBelow.of_norm_m105A hk' hl' hrn hw'
-      ((hcross k' hoff).mono
-        (fun b β ⟨a, ha, hz, hf, hor⟩ => ⟨a, ha, hZ hz, hF hf, hor⟩) (BC.Ctx.Le.refl _))
-      hΘ π'
+      (fun R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ ⟨a, ha, hz, hf, hor⟩ =>
+        hcross k' hoff R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ ⟨a, ha, hZ hz, hF hf, hor⟩) π'
 
 /-- **The crossing fact of a write below a content container**: a mutable borrow crossed above
     the container `K` (at `Q`) keeps a BC content at least as precise (`K`'s BC view does not read
@@ -282,6 +282,67 @@ theorem Value.containerCross_m105A {Tr : Lifetime → Option Lifetime → Prop} 
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁' hwKP
         have hsub := Write.subtype_back_le hw₂ huR (hbc G)
+        unfold HasType at ht ⊢
+        exact (hsub ∅).trans ht
+
+/-- **The K-form of `Call.Value.containerCross_m105A`** (round m133A, design KEEP): the crossing
+    fact in the killed contexts of `Θ`, a borrow crossed below the container retyped by `hbelow`
+    read at its current before and after the write (the form `Env.ActCrossKeptT_m131A` gives). -/
+theorem Value.containerCrossK_m133A {Tr : Lifetime → Option Lifetime → Prop} {Θ : BC.LftCtx}
+    {root K K' cK cK' nv : Value} {Q P : PathElems} {ek : PathElem}
+    (hrK : Read root Q K) (hct : K.IsContentContainer) (hKc : K.childAt ek = some cK)
+    (hwK : Write K [ek] cK' K') (hwP : Write cK P nv cK')
+    (hbelow : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read cK P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Read cK' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      Tr α₀ α → ∀ b : Option Lifetime,
+        HasType D Δ (Θ.killOpt b) ∅ w τ_p → HasType D Δ (Θ.killOpt b) ∅ w' τ_p) :
+    Value.DWCrossK_m133A D Δ Tr Θ root (Q ++ ek :: P) nv := by
+  have hwKP : Write K (ek :: P) nv K' := by
+    have h := Write.append (Read.cons_iff.mpr ⟨cK, hKc, .base rfl rfl⟩) hwP hwK
+    simpa using h
+  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α K'.toBC K.toBC :=
+    fun G Α => by
+      rw [Write.toBC_container hct hwK]
+      exact BC.Subtype.refl' _
+  have hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
+    rintro ℓ α₀ α τ_p_0 τ_p w rfl
+    simp [Value.IsContentContainer] at hct
+  intro R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ htr b ht
+  rcases List.append_eq_append_iff.mp hR with ⟨a', rfl, hfa⟩ | ⟨c'', hQ, hdc⟩
+  · cases a' with
+    | nil => exact absurd (Read.det hr₁ (by simpa using hrK)).symm (hnmb _ _ _ _ _ _)
+    | cons e₁ P₁ =>
+        simp only [List.cons_append, List.cons.injEq] at hfa
+        obtain ⟨rfl, hP⟩ := hfa
+        obtain ⟨u', hu', huP⟩ := Read.split hr₁
+        obtain rfl := Read.det hu' hrK
+        obtain ⟨c₁, hc₁, hc₁P⟩ := Read.cons_iff.mp huP
+        rw [hKc, Option.some.injEq] at hc₁
+        subst hc₁
+        have hwP' : Write cK (P₁ ++ .deref :: P₂) nv cK' := by
+          rw [← hP]
+          exact hwP
+        exact hbelow P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hc₁P
+          (Read.write_cross_m133A hc₁P hwP' hw₁) htr b ht
+  · cases c'' with
+    | nil =>
+        simp only [List.append_nil] at hQ
+        subst hQ
+        exact absurd (Read.det hr₁ hrK).symm (hnmb _ _ _ _ _ _)
+    | cons e₁ Z =>
+        simp only [List.cons_append, List.cons.injEq] at hdc
+        obtain ⟨rfl, rfl⟩ := hdc
+        subst hQ
+        obtain ⟨m, hm, hmR⟩ := Read.split hrK
+        obtain rfl := Read.det hm hr₁
+        obtain ⟨u₁, hu₁, huR⟩ := Read.cons_iff.mp hmR
+        simp only [Value.childAt, Option.some.injEq] at hu₁
+        subst hu₁
+        obtain ⟨v₁, v₁', hv₁, hw₁', hw₂⟩ := Write.split hw₁
+        obtain rfl := Read.det hv₁ huR
+        obtain rfl := Write.det hw₁' hwKP
+        have hsub := Write.subtype_back_le hw₂ huR (hbc (Θ.killOpt b))
         unfold HasType at ht ⊢
         exact (hsub ∅).trans ht
 
@@ -674,12 +735,14 @@ theorem Env.OuterFormsCarry.of_norm_m105A {L : Nat → Finset Lifetime} {Ξ : BC
     `root` (at `p`) has `M` at the loan-spine path `P` of its child `cK` normed. Given
     - `hfull`: `M`'s full form, in the thawed hidden extension;
     - `hfree`: no node strictly above `M` on `P` has a hard initial lifetime;
-    - `hnt`: no tracked mutable borrow of `cK` is crossed by `P`, at every depth whose frames
-      below the current one contain the binding;
+    - `hkept` (round m133A, design KEEP; formerly `hnt`, "no tracked mutable borrow of `cK` is
+      crossed by `P`"): every tracked mutable borrow of `cK` crossed by `P` keeps its typings in
+      every killed context of `Ξ.thaw^Ω`, at every depth whose frames below the current one contain
+      the binding (`Env.ActCrossKeptT_m131A`);
     - `hcrossH`: the crossing fact of the crossed dead borrows with a hidden initial lifetime,
     the kill-steps and outer-view kill-steps by `Call.Env.KillStepsCarry.of_norm_m105A` /
     `Call.Env.KillStepsCarryV.of_norm_m105A` (crossing facts: above `K` the BC content is kept,
-    below it vacuous by `hnt`), the covers by `Call.Env.RevealCarry.of_norm_m105A`, the frozen
+    below it `hkept`, `Call.Value.containerCrossK_m133A`), the covers by `Call.Env.RevealCarry.of_norm_m105A`, the frozen
     hidden lifetimes by `Call.Env.FrzCarry.walk`, the outer forms by
     `Call.Env.OuterFormsCarry.of_norm_m105A`. -/
 theorem Env.KillCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω : Env}
@@ -694,11 +757,9 @@ theorem Env.KillCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lf
     (hfull : HasType D Δ (Env.hctx Ξ.thaw Ω) ∅ w τ_p)
     (hfree : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read cK P' y →
       y.hardInitLfts = ∅)
-    (hnt : ∀ k, Env.outOffset (k + 1) Ω ≤ p →
-      ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β : Option Lifetime)
-        (σ_0 σ : BC.Ty) (u : Value), P = P₁ ++ .deref :: P₂ →
-        Read cK P₁ (.mutBorrow ℓ' β₀ β σ_0 σ u) →
-        ¬ ((β₀ ∈ L k ∧ β₀ ∉ Φ k) ∨ ∃ a, β = some a ∧ a ∈ L k ∧ a ∉ Φ k))
+    (hkept : ∀ k, Env.outOffset (k + 1) Ω ≤ p →
+      LLBCA.Env.ActCrossKeptT_m131A D Δ (Env.hctx Ξ.thaw Ω) (LLBCA.Env.TrackedAt_m133A L Φ k) cK
+        cK' P)
     (hcrossH : LLBCA.Env.NormCrossHAt_m105A D Δ Ω cK P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
       (Env.hctx Ξ.thaw Ω)) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.update p out) := by
@@ -716,31 +777,29 @@ theorem Env.KillCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lf
   have hwE : EnvWrite Ω ⟨p, Q⟩ K' (Ω.update p out) := .base hl hwo rfl
   have hct' : K'.IsContentContainer := (hwK.isContentContainer_cons).mpr hct
   have hcrossK : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
-      Value.DWCrossAt_m51A D Δ (fun b _ => b ∈ L k' ∧ b ∉ Φ k') (Env.hctx Ξ.thaw Ω) root
+      Value.DWCrossK_m133A D Δ (fun b _ => b ∈ L k' ∧ b ∉ Φ k') (Env.hctx Ξ.thaw Ω) root
         (Q ++ ek :: P) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := fun k' hoff =>
-    Value.containerCross_m105A hrK hct hKc hwK hwP
-      fun P₁ P₂ ℓ' β₀ β σ_0 σ u _ hPe hr₁ _ htr =>
-        absurd (.inl htr) (hnt k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u hPe hr₁)
+    Value.containerCrossK_m133A hrK hct hKc hwK hwP
+      fun P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' htr =>
+        hkept k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' (.inl htr)
   have hcrossV : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
-      Value.DWCrossAt_m51A D Δ
+      Value.DWCrossK_m133A D Δ
         (fun b β => ∃ a, β = some a ∧ b ∈ L k' ∧ a ∈ L k' ∧ (b ∉ Φ k' ∨ a ∉ Φ k'))
         (Env.hctx Ξ.thaw Ω) root (Q ++ ek :: P) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) :=
     fun k' hoff =>
-    Value.containerCross_m105A hrK hct hKc hwK hwP
-      fun P₁ P₂ ℓ' β₀ β σ_0 σ u _ hPe hr₁ _ htr => by
+    Value.containerCrossK_m133A hrK hct hKc hwK hwP
+      fun P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' htr => by
         obtain ⟨a, ha', hβ₀, haL, hor⟩ := htr
-        refine absurd ?_ (hnt k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u hPe hr₁)
+        refine hkept k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' ?_
         rcases hor with h₀ | h₁
         · exact .inl ⟨hβ₀, h₀⟩
         · exact .inr ⟨a, ha', haL, h₁⟩
   exact Env.KillCarry.ofOld
-    ⟨Env.KillStepsCarry.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ).symm hcrossK
-        (BC.Ctx.Le.refl _) hfull,
+    ⟨Env.KillStepsCarry.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ).symm hcrossK hfull,
       Env.RevealCarry.of_norm_m105A hD hrE hwE hct hKc hwK hwfv hP hrc hwP (hctx Ξ.thaw)
         hfree,
       Env.FrzCarry.walk hrE hct' hwE (fun q hq => by rw [hanc]; exact hq),
-      .ofReal (Env.KillStepsCarryV.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ.thaw) hcrossV
-        (BC.Ctx.Le.refl _))⟩
+      .ofReal (Env.KillStepsCarryV.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ.thaw) hcrossV)⟩
     (Env.OuterFormsCarry.of_norm_m105A hl hrK hct hKc hrc hwP hwK hwo hh hanc hfull hcrossH)
 
 end Call

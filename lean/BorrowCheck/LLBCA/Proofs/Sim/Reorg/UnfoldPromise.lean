@@ -353,8 +353,12 @@ theorem Value.PromiseLanded.unfoldChain_m25 {Ω Ω' : Env} {γs : List Lifetime}
     `K` has `K` unfolded in its content (the promise's walk across the node,
     `Value.StructAtD.adtIns_m25`; the other witnesses below `K` moved to the unfolded form,
     `Value.LandedAt.unfold_m25`); a borrow off the slot is the old one. `hU3` as in
-    `Env.unfoldBindingLanded_m25`; `hU3P` its promise twin (residue
-    `Env.SimKitOpen.ownViewChainPromise`). -/
+    `Env.unfoldBindingLanded_m25`; `hU3P` its promise twin (residue P-U3a; the former row
+    `Env.SimKitOpen.ownViewChainPromise`, deleted in round m127I, had no user). `hloan`,
+    `hloanMB`: the own-view residues at a hard loan node (`Value.OwnViewLoanLanded_m127I`,
+    `Value.OwnViewLoanMB_m127I`, round m127I; before, the rows `ownViewU2` / `ownViewRRes` /
+    `ownViewExposedLoan`). Not used by the simulation since rounds m90I / m98I (the current-frame
+    `promise_landed` is derived, not transported). -/
 theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder}
     {root root' : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value} {γs : List Lifetime} {φ : Bool}
@@ -378,7 +382,9 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
       (τ_p_0 τ_p : BC.Ty) (w : Value) (X Y : PathElems) (a η : Lifetime),
       Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root'.ExposedMB D S →
       w.LandSubjectAt X a → S ++ .deref :: X = Q ++ Y → a ∈ (Ω.update i root').hidden →
-      a ∉ γs → η ∈ γs → η ∈ Env.chain Ω a → Value.PromiseLanded D Ω root' S w τ_p X a) :
+      a ∉ γs → η ∈ γs → η ∈ Env.chain Ω a → Value.PromiseLanded D Ω root' S w τ_p X a)
+    (hloan : ∀ a, Value.OwnViewLoanLanded_m127I D Ω a)
+    (hloanMB : Value.OwnViewLoanMB_m127I D) :
     Env.UnfoldBindingPromiseLanded D (Γ.extend γs []) (Ω.update i root') i := by
   have hbind := Env.bindings_update Ω i root' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -438,7 +444,7 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
         have hsp' : root'.FoldedSpineAlong ((Q ++ [.field k]) ++ (S₁ ++ S₂)) := by
           simpa [List.append_assoc] using hexp.1
         have hspx := (Value.FoldedSpineAlong.append_iff_tuD hrx).mp hsp'
-        refine Value.ownViewExposed_m26 (hnn k x' hx).1 (hnn k x' hx).2 hst
+        refine Value.ownViewExposed_m26 hloanMB (hnn k x' hx).1 (hnn k x' hx).2 hst
           (Read.down_m18 hrx (by simpa [List.append_assoc] using hrS)) ⟨hspx.2, fun hbx => ?_,
             fun hax => ?_⟩
         · exact hexp.2.1 (by simpa [List.append_assoc] using hbx.under_m18 hrx hspx.1)
@@ -537,7 +543,7 @@ theorem Env.unfoldBindingPromiseLanded_m25 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
       · exact .inr (.inl fun hs => hns (hFS2.mp hs))
       · by_cases hZ : w₀.FoldedSpineAlong Z'
         · exact Value.PromiseLanded.of_landedAt_m25 hrw
-            ((Value.LandedAt.unfold_m25 hfit hnn hsubK hγa
+            ((Value.LandedAt.unfold_m25 (hloan a) hfit hnn hsubK hγa
               (fun η hη hch hsp => hU3 (e₁ :: Y) a η hsubK
                 ((Value.FoldedSpineAlong.append_iff_tuD hr).mpr
                   ⟨(Value.FoldedSpineAlong.append_iff_tuD hr₁).mpr ⟨hexp₀.1, hZ⟩, hsp⟩)

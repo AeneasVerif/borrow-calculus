@@ -34,7 +34,13 @@ Round m121D: the two pure-BC hypotheses of `Env.callRealize_m119D` are round m11
 `Env.FoldOpen_m116C` only), and `act` is closed by ACT-LIFT: the row's current derivation is
 `Env.SimInvariant.callRealize_of_m121D_m121D` (`HidingShapesActLift121.lean`), from the
 value-level `Value.ActLiftContentKept_m121D` and `Env.FoldOpenNA_m121D` (`hideNt`,
-`botStruct`). -/
+`botStruct`).
+
+Round m126D: every hypothesis is a theorem (`Value.actLiftContentKept_m126D`,
+`Env.hideNtUnc_m126D`, `Env.botStructUnc_m126D`); the pass `Env.callRealize_m126D` has none, the
+row `Env.SimKitOpen.callRealize_m106I` is DELETED and its accessor
+`Env.SimInvariant.callRealize_m106I` is a theorem (`HidingShapesUE126Row.lean`). The reductions
+of this file are historical. -/
 
 @[expose] public section
 

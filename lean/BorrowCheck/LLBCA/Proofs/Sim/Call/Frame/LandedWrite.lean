@@ -333,18 +333,19 @@ theorem Value.ExposedMB.unappend_pk {root v : Value} {Q S : PathElems} (hr : Rea
 /-- The promise's `⊥` cover of a walk is kept by a write not above its end; a write creating a
     holder of a live reservation is the residue `coversHolder`. -/
 theorem Value.StructAtD.write_res_pk {v v' x n : Value} {W P : PathElems} {τ u : BC.Ty}
+    (hpark : Env.P3DParked_m132D D)
     (h : Value.StructAtD D true v τ P u) (hw : Write v W x v') (hr : Read v W n)
     (hW : ¬ W <+: P) : Value.StructAtD D true v' τ P u := by
   by_cases hxn : x.HoldsLiveRes → n.HoldsLiveRes
   · exact h.write_tuD hw (fun e Y he => hW ⟨e :: Y, he.symm⟩)
       (fun he => absurd ⟨[], by simp [he]⟩ hW) fun _ hx m hm => Read.det hr hm ▸ hxn hx
   · have hx : x.HoldsLiveRes := Classical.byContradiction fun h' => hxn fun h'' => absurd h'' h'
-    exact Env.P3DTransportOpen.residue_TODO
-      (.coversHolder h hw hr hW hx fun hn => hxn fun _ => hn)
+    exact hpark.coversHolder h hw hr hW hx fun hn => hxn fun _ => hn
 
 /-- **`promise_landed`'s conclusion across a write strictly inside the borrow's content, off the
     subject** (`hZ`: the write at `Z` of the content is not above the subject `X`). -/
 theorem Value.PromiseLanded.writeContent_pk {E E' : Env} {root root' w w' x u : Value}
+    (hpark : Env.P3DParked_m132D D)
     {S Z X : PathElems} {τ_p : BC.Ty} {a : Lifetime}
     (h : Value.PromiseLanded D E root S w τ_p X a) (hw : Write w Z x w') (hr : Read w Z u)
     (hZ : ¬ Z <+: X)
@@ -352,7 +353,7 @@ theorem Value.PromiseLanded.writeContent_pk {E E' : Env} {root root' w w' x u : 
       root'.InsideFoldedHidingChainAlong E' (S ++ .deref :: X) a) :
     Value.PromiseLanded D E' root' S w' τ_p X a := by
   rcases h with ⟨S₁, S₂, B, rfl, hst⟩ | hns | hbb | harl | hfc
-  · exact .inl ⟨S₁, S₂, B, rfl, hst.write_res_pk hw hr
+  · exact .inl ⟨S₁, S₂, B, rfl, hst.write_res_pk hpark hw hr
       fun hp => hZ (hp.trans (List.prefix_append _ _))⟩
   · exact .inr (.inl fun hs => hns (Value.FoldedSpineAlong.write_tuD hs
       (Write.reverse_tuD hw hr) fun e Y he => hZ ⟨e :: Y, he.symm⟩))
@@ -370,6 +371,7 @@ theorem Value.PromiseLanded.writeContent_pk {E E' : Env} {root root' w w' x u : 
       inside the stored value is landed there (`held_loans_landed`, `Value.LandedAt.writeAt_tuD`),
       any other is the old content's (`promise_landed`, `Value.PromiseLanded.writeContent_pk`). -/
 theorem Env.PromiseLandedInv.store_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hpark : Env.P3DParked_m132D D)
     {root new v old : Value} {Q : PathElems} (h : Env.PromiseLandedInv D Γ (Env.consAnon v Ω))
     (hh : Env.HeldPromiseLanded D [v] Ω) (hhl : Env.HeldLoansLanded D [v] Ω)
     (hl : Ω.lookup i = some root) (hr : Read root Q old)
@@ -467,7 +469,7 @@ theorem Env.PromiseLandedInv.store_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
         Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hrold') hZX
       have hp := h (j + 1) x r₀ S ℓ α₀ α τ_p_0 τ_p w₀ X a hget' hr₁ (.inl hsub') hexp₀ hl₀
         (.inl ha')
-      refine (hp.writeContent_pk hwZ hrold' hZX fun hfc => hfc.write_tuD hw ?_).of_chain (hC a)
+      refine (hp.writeContent_pk hpark hwZ hrold' hZX fun hfc => hfc.write_tuD hw ?_).of_chain (hC a)
       intro hp'
       exact hZX (List.cons_prefix_cons.mp ((List.prefix_append_right_inj S).mp hp')).2
   · -- off the slot: the old root's borrow, with the same content
@@ -503,6 +505,7 @@ theorem Env.PromiseLandedInv.store_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
       not hidden, any other is the old content's (`Value.PromiseLanded.writeContent_pk`);
     * a borrow off the slot is the old root's, with the same content. -/
 theorem Env.PromiseLandedInv.writeLeaf_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hpark : Env.P3DParked_m132D D)
     {root new x old u : Value} {Q : PathElems} (h : Env.PromiseLandedInv D Γ Ω)
     (hl : Ω.lookup i = some root) (hr : Read root Q old)
     (hw : Write root Q x new) (hi : i < Ω.curFrame.bindings.length)
@@ -594,7 +597,7 @@ theorem Env.PromiseLandedInv.writeLeaf_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
         Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hrold') hZX
       have hp := h j x' r₀ S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hr₁ (.inl hsub') hexp₀ hl₀
         (.inl ha')
-      refine (hp.writeContent_pk hwZ hrold' hZX fun hfc => hfc.write_tuD hw ?_).of_chain (hC a)
+      refine (hp.writeContent_pk hpark hwZ hrold' hZX fun hfc => hfc.write_tuD hw ?_).of_chain (hC a)
       intro hp'
       exact hZX (List.cons_prefix_cons.mp ((List.prefix_append_right_inj S).mp hp')).2
   · -- off the slot: the old root's borrow, with the same content
@@ -622,6 +625,7 @@ theorem Env.PromiseLandedInv.writeLeaf_pk {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
 
 /-- `Env.PromiseLandedInv.writeLeaf_pk` from an environment read and write at the place. -/
 theorem Env.PromiseLandedInv.writeLeafEnv_pk {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
+    (hpark : Env.P3DParked_m132D D)
     {x old u : Value} (h : Env.PromiseLandedInv D Γ Ω) (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π x Ω₁) (hi : π.pos < Ω.curFrame.bindings.length)
     (hxmb : ∀ S ℓ α₀ α τ_p_0 τ_p w, ¬ Read x S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -632,7 +636,7 @@ theorem Env.PromiseLandedInv.writeLeafEnv_pk {Γ : BC.LftCtx} {Ω Ω₁ : Env} {
   obtain ⟨hl, hwr, rfl⟩ := hw
   obtain ⟨hl', hrd⟩ := hr
   obtain rfl := Option.some.inj (hl'.symm.trans hl)
-  exact h.writeLeaf_pk hl hrd hwr hi hxmb hxl hH hA
+  exact h.writeLeaf_pk hpark hl hrd hwr hi hxmb hxl hH hA
 
 end BorrowCheck.LLBCA
 

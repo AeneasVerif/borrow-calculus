@@ -16,6 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.OuterAvoids
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReveal
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableExpand
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Row
 
 
 @[expose] public section

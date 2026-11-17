@@ -180,7 +180,8 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
     BC's `endable` of the roots in `E` (`Env.KillCarry.endPinsExitOF`, w3 rounds 20c–21: the
     final kit from the outer forms at the pass's entry, no `kitTODO`), with P3-X transported
     across the exit pins. Round m118A: the carry for the families with ACT-TU⁺ at the pass's entry
-    (the split step contract `Env.ExitLiveStepCarryE_m115I`). -/
+    (the split step contract `Env.ExitLiveStepCarryE_m115I`); round m133A: for the families with
+    P3-X at the pass's entry (design KEEP, no threaded fact). -/
 theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop}
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True))
@@ -190,7 +191,7 @@ theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
     Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hF (fun _ _ _ => trivial) Ω hpend hpre
       hk hend hvars hof Fz hfz
   exact ⟨Ω₁, hr, hs, hto, hft, hv,
-    fun L Φ hL hT => (hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hT).1, htu⟩
+    fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu⟩
 
 /-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of
     Eval-CallPtr-Body-Return), with the caller-image facts. Under a non-endable root, the pin
@@ -234,7 +235,8 @@ theorem reorganization_endLifetimes_frameTransport_of
     dependencies (rounds 31–32, `getUsedConstants` walk): those of B8
     (`Env.TrackedUncrossable.endPhase_TODO`'s docstring) and of the exit pins' carry
     (round m120A: `Env.actTUExitStable_m118A`, the former `Env.exitStep_outerKillCarry_TODO`, is
-    proved), `Env.ExitWrapVStep.carry_TODO`,
+    proved; round m133A: no fact is threaded, the activated WRAP / ActNORM carries read the row
+    `Env.P3DTransportOpen.crossGapTracked_m131A`), `Env.ExitWrapVStep.carry_TODO`,
     `Env.exitLive_arlOther_TODO`, `Env.arlPath_deadClause_adtRest_TODO` and w3's exit-walk
     residues `Env.exitLiveWalk_actOther_res`, `exitLiveWalk_arlNonStruct_crossOther`,
     `exitLiveWalk_arlNonStruct_crossWrapRes`, `exitLiveWalk_arlNormCross`,

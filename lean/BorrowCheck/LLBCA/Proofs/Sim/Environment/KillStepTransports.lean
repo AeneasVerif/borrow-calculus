@@ -15,8 +15,9 @@ of `outer_prot_forms` (`Env.OuterProtKillForms`, F-OUT2, R27.37 §5) and of the 
 `frozen_kill_steps` (`Env.FksViewKillProt`, P2-K) along a step that keeps the outer frames'
 bindings, the current frame's length, the hidden lifetimes and the anchor pairs (the twins of
 `Env.OuterProtForms.of_outerSame`). They let the producers rewriting the current frame pass the
-fields to their builders (`hp3`, `hks`) instead of the bridges `Env.CoreSimInvariant.p3FieldsTODO`
-and `Env.CoreSimInvariant.killStepFieldsTODO`. Proof-only. -/
+fields to their builders (`hlo`, `hks`) instead of the bridges
+`Env.CoreSimInvariant.loansLandedOuterTODO` (round m127I; formerly `p3FieldsTODO`) and
+`Env.CoreSimInvariant.killStepFieldsTODO`. Proof-only. -/
 
 /-- Updating a binding of the current frame leaves the outer frames alone (the Environment-level
     copy of `Env.outFrames_update_of_lt`, `EndLifetimes/Core/KillStepsOuter.lean`). -/

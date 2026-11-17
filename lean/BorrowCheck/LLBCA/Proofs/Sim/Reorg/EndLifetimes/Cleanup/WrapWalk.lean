@@ -319,6 +319,24 @@ def Env.WrapDone (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : 
     Ω.InsideFoldedNotHiding π_b α₀ → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
   Env.FksV2Deltas D Δ Γ Ω
 
+/-- Proof-only (round m136D, `reports/m135D-part-D.md` D4): **the TC-L half of `Env.WrapDone`**
+    (the live form of `frozen_kill_steps` at the subjects inside a folded value not hiding their
+    initial lifetime) — what a walk step can repair; `Env.WrapDone` is it and the FKS v2 deltas
+    `Env.FksV2Deltas` (`Env.WrapDone.of_L_m136D`). -/
+def Env.WrapDoneL (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+      (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      (Ω.OutsideCurFrame π_b ∧ α₀ ∉ Γ.frozen ∪ Ω.hidden.toFinset)) ∧
+    (¬ Ω.InsideFoldedHidingChain π_b α₀) →
+    Ω.InsideFoldedNotHiding π_b α₀ → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
+
+/-- `Env.WrapDone` is its TC-L half and the FKS v2 deltas. -/
+theorem Env.WrapDone.of_L_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hL : Env.WrapDoneL D Δ Γ Ω) (hF : Env.FksV2Deltas D Δ Γ Ω) : Env.WrapDone D Δ Γ Ω :=
+  ⟨hL, hF⟩
+
 /-- The pre-wrap `frozen_kill_steps` at the end of the walk is `frozen_kill_steps` (v1). -/
 theorem Env.FrozenKillStepsPreWrap.toV1 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (hd : Env.WrapDone D Δ Γ Ω) :

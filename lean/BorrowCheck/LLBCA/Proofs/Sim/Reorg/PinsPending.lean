@@ -117,14 +117,16 @@ theorem Env.SimInvariant.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- `sim_inv` once `hidden_pinned` holds again, with L7.2 supplied on its real body, the kit
     conjuncts `pmb_anchors_hidden`, `phi_fold_exists` (`Env.SimKitB`, `hk`)
     and the E2 family (`hkh`; its one producer, Reorg-PinDeadMutableBorrow
-    `Env.SimInvariant.pinDeadMutBorrow`, supplies it explicitly). R27.26 §4, route (K). -/
+    `Env.SimInvariant.pinDeadMutBorrow`, supplies it explicitly). R27.26 §4, route (K). The stored
+    landing clauses `hlo`, `hplo` default to the bridge (round m127I: formerly the old kits). -/
 theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ)
     (hp2 : Env.HiddenPinned2 Γ Ω) (hk : Env.SimKitB D Δ Γ Ω)
     (hkh : Env.SimKitH D Δ Γ [] Ω)
-    (hp3 : Env.SimKitP3 D Γ [] Ω :=
-      ⟨(Env.CoreSimInvariant.p3FieldsTODO h.core).loansLanded, .nil _ _⟩)
-    (hpl : Env.SimKitPL D Γ [] Ω := Env.CoreSimInvariant.promiseFieldsTODO h.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.loansLandedOuterTODO h.core)
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
       Env.CoreSimInvariant.fksViewHidUnprotTODO h.core) :
@@ -133,7 +135,7 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
-    Env.HeldHiddenWf.nil _, hpl.promiseLanded.toOuter, hp3.loansLanded.toOuter, hks.outerProtKillForms,
+    Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms,
     hks.fksViewKillProt, ⟨⟩, ⟨⟩,
     hfva⟩
 

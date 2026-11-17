@@ -485,7 +485,14 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
      outer MB becomes a pinned borrow, no new exposed tracked borrow); **UNKNOWN** at the outer
      WRAP / NORM / DEAD-RIGHT-F at depth (`Env.WrapStepAtDepthF`, `Env.NormStepAtDepthF`,
      `Env.FoldDeadRightAt`: no P3-X transport of these moves is mechanized; a WRAP buries, a
-     NORM / DEAD-RIGHT-F rewrite a crossed borrow, whose P3-X was the pass's crossing premise). -/
+     NORM / DEAD-RIGHT-F rewrite a crossed borrow, whose P3-X was the pass's crossing premise).
+     Round m133A note (`reports/bc3-wI-m134.md` Checkpoint 4): design KEEP (the End exit's crossing
+     clause `Env.ActCrossKeepG_m131A` + one row) applies to (a) only once the family is the
+     recorded one — `Env.FoldPassCrossOpenR` asks the kill-steps at **every** `Φ ⊇ Z`, so every
+     crossed borrow with a non-base-frozen lifetime is tracked for some `Φ` and the statement is
+     "every such crossed borrow is kept", false wherever one is in the gap and not kept; the
+     loan-crossing re-fold shape (m134 crate KGF, BC-accepted) lands in `fold_pass_residual`.
+     Order: the recorded per-depth family, the keep clause on the pass's outer moves, the row. -/
   obtain ⟨hR, hXp⟩ : Env.FoldPassCrossOpenR D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs,
         Relation.TransGen (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a)
         Γ₀.frozen (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs,

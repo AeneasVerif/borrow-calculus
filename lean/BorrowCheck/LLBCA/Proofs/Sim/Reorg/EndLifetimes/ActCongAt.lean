@@ -882,8 +882,9 @@ theorem Env.ActNormCrossImg_m96C.of_noCross {γ : Option Lifetime} {v : Value} {
     rewrite (WRAP or NORM) records in an outer frame about its anchor**: if a mutable borrow of the
     content `c` is crossed by the rewritten path `P`, the activated anchor is read at a BC-visible
     path `Q` of the binding (`root.VisibleAlong Q`). Every crossing producer of the End-exit walk
-    has the visibility (`hvis` in `ExitLive.lean`); ACT-TU⁺ (`Env.TrackedActUnimaged_m96C`) reads
-    only visible anchors. -/
+    has the visibility (`hvis` in `ExitLive.lean`); ACT-TU⁺ (`Env.TrackedActUnimaged_m96C`, deleted
+    in round m133A) read only visible anchors; since round m133A the residue row
+    `Env.P3DTransportOpen.crossGapTracked_m131A` takes it as a hypothesis. -/
 def Env.CrossVisible_m100A (root : Value) (Q : PathElems) (c : Value) (P : PathElems) : Prop :=
   (∃ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), P = P₁ ++ .deref :: P₂ ∧ Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) →

@@ -250,13 +250,13 @@ theorem Value.ExposedMB.slFwd_m24 {x x' m : Value} {W S S' : PathElems} {vis : B
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x.ExposedMB D S)
     (hS : PathElems.ShiftTuD W S S') (hcan : W <+: S → ∃ Y, S = W ++ Y ∧ S' = W ++ .loan :: Y)
-    (hedge : W <+: S → ¬ (m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes) →
+    (hedge : W <+: S → m.childAt .ifThenElse ≠ none →
       ¬ x'.BelowBotD D S') :
     x'.ExposedMB D S' := by
   refine ⟨Value.FoldedSpineAlong.slFwd_tuD hr hw h.1 hS, fun hb => ?_,
     fun ha => h.2.2 (ha.slBack_tuD hr hw hS)⟩
   by_cases hWS : W <+: S
-  · by_cases hE : m.childAt .ifThenElse = none ∧ ¬ m.IsLiveRes
+  · by_cases hE : m.childAt .ifThenElse = none
     · obtain ⟨Y, rfl, rfl⟩ := hcan hWS
       refine h.2.1 (hb.slBack_tuD hr hw hS hE (fun e Y' he => ?_) fun Z hZ hA => ?_)
       · simp only [List.append_cancel_left_eq, List.cons.injEq] at he

@@ -1664,7 +1664,7 @@ theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
-  rcases h with ⟨h, -, -⟩ | ⟨⟨i, hfd, hG⟩, -⟩
+  rcases h with h | ⟨i, hfd, hG⟩
   swap
   · exact hfd.carry_m17w3 hinv hfks hG
   rcases h.kinds with hB | hV | hC | hR | hA

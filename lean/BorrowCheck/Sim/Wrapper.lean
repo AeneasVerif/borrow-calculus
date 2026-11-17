@@ -89,14 +89,13 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
       (fun hr => by
         rw [LLBCA.Env.consAnonList_nil] at hr
         cases wrapperLLBCAEnv_read hr)⟩
-      (hpl := LLBCA.Env.SimKitPL.of_noMutBorrow
-        (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr))
-      (hhl := LLBCA.Env.HeldLoansLanded.nil _ _)
-      (hp3 := LLBCA.Env.SimKitP3.of_noMutBorrowLoan
+      (hplo := (LLBCA.Env.SimKitPL.of_noMutBorrow
+        (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)).promiseLanded.toOuter)
+      (hlo := (LLBCA.Env.SimKitP3.of_noMutBorrowLoan
         (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)
         (fun _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)
         (fun _ _ _ _ _ _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)
-        (fun _ _ _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr))
+        (fun _ _ _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr)).loansLanded.toOuter)
       (hks := LLBCA.Env.SimKitKS.of_noMutBorrow
         (fun _ _ _ _ _ _ _ hr => by cases wrapperLLBCAEnv_read hr))
       (hkh := LLBCA.Env.SimKitH.of_noReads

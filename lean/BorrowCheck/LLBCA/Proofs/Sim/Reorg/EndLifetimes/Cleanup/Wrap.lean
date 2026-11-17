@@ -31,21 +31,9 @@ the live form follows from the phase's evidence (E1 BC `endable`, E2 `endable_dy
 Round 40: the old walk (`Env.PostWrapStep`, `Env.postPhaseWrap_kit` and its progress
 `Env.postWrapWalk_progress_TODO`) is deleted; the walk is `Env.PostWalkStep`
 (`Cleanup/PostWalk.lean`), its kit `Env.postPhaseWalk_kit` (`Cleanup/PostWalkKit.lean`). This file
-keeps the arrivals' end condition and the walk's termination scheme. -/
-
-/-- **The outer live arrivals at a `⊥` region are wrapped** (design v17 R16.2, the third end
-    condition of the walk): at the end of the walk no live mutable borrow of an outer frame at a
-    pin path of a named binding, whose hidden initial lifetime is unprotected in the exit context
-    `Γ'` and was not frozen-protected at the phase entry `Ω₀` (an arrival, R15.2), sits at a `⊥`
-    region (`Value.BotRegionAlong`): the walk wrapped every such borrow below an LLBCα `⊥`, which
-    is not a pin path. -/
-def Env.WrapDoneArrivals (D : BC.DeclCtx) (Γ Γ' : BC.LftCtx) (Ω₀ Ω : Env) : Prop :=
-  ∀ (π_b : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_p_0 τ_p : BC.Ty) (w : Value),
-    Ω.OutsideCurFrame π_b → Ω.bindings[π_b.pos]? = some (.named x, root) →
-    Read root π_b.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → root.PinAlong π_b.projs →
-    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ' Ω → α₀ ∉ Env.frz Γ Ω₀ →
-    ¬ root.BotRegionAlong D π_b.projs
+keeps the walk's termination scheme (round m136D: the arrivals' end condition
+`Env.WrapDoneArrivals` and its trigger `Env.WrapArrivalTrigger` are deleted — the walk's kit's only
+caller discarded the conclusion). -/
 
 /-- **A walk exists once every reachable state is done or makes progress**: a relation `r`, an
     invariant `I`, a goal `Done` and a measure `μ`, every `I`-state being done or having an
@@ -78,21 +66,6 @@ theorem Env.walk_of_progressLex {α : Type} {r : α → α → Prop} {I Done : �
       · exact ⟨a, .refl, hd⟩
       · obtain ⟨c, hbc, hc⟩ := ih b hlt hb
         exact ⟨c, Relation.ReflTransGen.head hab hbc, hc⟩
-
-/-- **An outer live arrival at a `⊥` region** (the negation of a clause of
-    `Env.WrapDoneArrivals`): the trigger of the arrivals' OWRAP (design v17 R16.2). -/
-def Env.WrapArrivalTrigger (D : BC.DeclCtx) (Γ Γ' : BC.LftCtx) (Ω₀ Ω : Env) : Prop :=
-  ∃ (π_b : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_p_0 τ_p : BC.Ty) (w : Value),
-    Ω.OutsideCurFrame π_b ∧ Ω.bindings[π_b.pos]? = some (.named x, root) ∧
-    Read root π_b.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ root.PinAlong π_b.projs ∧
-    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ' Ω ∧ α₀ ∉ Env.frz Γ Ω₀ ∧
-    root.BotRegionAlong D π_b.projs
-
-theorem Env.WrapDoneArrivals.of_not_trigger {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {Ω₀ Ω : Env}
-    (h : ¬ Env.WrapArrivalTrigger D Γ Γ' Ω₀ Ω) : Env.WrapDoneArrivals D Γ Γ' Ω₀ Ω :=
-  fun π_b x root ℓ α₀ α τ_p_0 τ_p w hout hget hrr hpa hα₀ hfrz hbot =>
-    h ⟨π_b, x, root, ℓ, α₀, α, τ_p_0, τ_p, w, hout, hget, hrr, hpa, hα₀, hfrz, hbot⟩
 
 end BorrowCheck.LLBCA
 

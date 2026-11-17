@@ -545,6 +545,31 @@ theorem Value.HardLoanAt.hdr_back {root root' x x' : Value} {Z P : PathElems} {�
         exact Value.HardLoanAt.of_read_tuD hrn
           (hn'.fwd_tuD (Write.reverse_tuD hwZ hrZ) (List.cons_ne_nil _ _))
 
+/-- **A landing subject (hard or soft) after a header write was one before** (round m132D; the
+    soft twin of `Value.HardLoanAt.hdr_back`: the raised node is a fold, no landing subject). -/
+theorem Value.LandSubjectAt.hdr_back_m132D {root root' x x' : Value} {Z P : PathElems}
+    {α₀ : Lifetime} (hw : Write root Z x' root') (hr : Read root Z x) (hx : Value.HdrStep x x')
+    (h : root'.LandSubjectAt P α₀) : root.LandSubjectAt P α₀ := by
+  obtain ⟨n', hrn', hn'⟩ := h.split_tuD
+  obtain ⟨n, hrn, hcase⟩ := Write.hdr_read hw hr hx hrn'
+  rcases hcase with rfl | ⟨Z', -, hwZ, hrZ⟩
+  · exact Value.LandSubjectAt.of_read_tuD hrn hn'
+  · cases Z' with
+    | nil =>
+        obtain rfl := Write.nil_eq_tuD hwZ
+        obtain ⟨_, _, _, _, _, _, _, _, _, -, rfl⟩ := hx
+        rcases hn' with ((⟨_, _, _, _, _, hx'⟩ | ⟨_, _, _, _, hx'⟩) |
+            ⟨_, _, _, _, _, _, _, _, _, _, hx', -⟩) | hs
+        · cases Read.det hx' (.base rfl rfl)
+        · cases Read.det hx' (.base rfl rfl)
+        · cases Read.det hx' (.base rfl rfl)
+        · obtain ⟨m, hm, hsn⟩ := Value.softLoanAt_iff.mp hs
+          obtain rfl := Read.det hm (.base rfl rfl)
+          exact hsn.elim
+    | cons e Z' =>
+        exact Value.LandSubjectAt.of_read_tuD hrn
+          (hn'.fwd_tuD (Write.reverse_tuD hwZ hrZ) (List.cons_ne_nil _ _))
+
 /-- **Activated contents are kept by a header write** (the raised node is no activated node). -/
 theorem Value.InArlArbContent.hdr {root root' x x' : Value} {Z P : PathElems}
     (hw : Write root Z x' root') (hr : Read root Z x) (hx : Value.HdrStep x x')
@@ -605,7 +630,10 @@ theorem Value.LandedAt.hdr {E : Env} {root root' x x' : Value} {Z P : PathElems}
 /-- **P3D across a header write at a binding** (the reduction of the chain kind of R-WALKP3D):
     given that no tracked borrow becomes crossable through a field of the raised fold
     (`hX5`) and that a loan landed before only through such a field is landed after (`hRV`),
-    every other crossing and landing carries over. -/
+    every other crossing and landing carries over. Round m132D: the soft twin `hRVs` of `hRV`
+    (before, the optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
+    `Env.P3DTransportOpen.softTransport`). Not used by the simulation (no caller outside this
+    file). -/
 theorem Env.P3D.update_hdr {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out x x' : Value} {Z : PathElems} (h : Env.P3D D L Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hw : Write root Z x' out) (hr : Read root Z x)
@@ -616,6 +644,8 @@ theorem Env.P3D.update_hdr {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
       ((∃ Q, Value.HdrFieldAnchor Z Q ∧ out.CrossableDFrom D Q S) ∨
         ∃ Q, Q <+: S ∧ root.HdrFieldBelow D Z Q ∧ ¬ out.BelowBotD D Q) → False)
     (hRV : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.HardLoanAt P α₀ → α₀ ∉ Φ k →
+      root.HdrFieldBelow D Z P → out.LandedAt D Ω P α₀)
+    (hRVs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
       root.HdrFieldBelow D Z P → out.LandedAt D Ω P α₀) :
     Env.P3D D L Φ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -624,7 +654,12 @@ theorem Env.P3D.update_hdr {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     exact Env.ChainSubTuD.iterate_of_envWrite (π := ⟨i, Z⟩) (.base hl hr) (.base hl hw rfl)
       (by simp [Value.hidden]) (by simp [Value.folds])
   refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
-    (fun k P α₀ hlo hn => ?_) hC
+    (fun k P α₀ hlo hn => ?_) hC (fun k P α₀ hso hn => ?_)
+  rotate_left 2
+  · by_cases hfb : root.HdrFieldBelow D Z P
+    · exact .inl (hRVs k P α₀ hso hn hfb)
+    · exact .inr ⟨P, α₀, Value.LandSubjectAt.hdr_back_m132D hw hr hx (.inr hso), hn, fun hL =>
+        (hL.hdr hw hr hx).resolve_right hfb⟩
   · rcases hcr.hdr_back hw hr hx with hcr₀ | hesc | hesc
     · obtain ⟨n, hrn, hcase⟩ := Write.hdr_read hw hr hx hm
       obtain ⟨w₀, rfl⟩ : ∃ w₀, n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w₀ := by
@@ -688,7 +723,9 @@ def Env.HdrEscFree (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (E : Env) (
       Env.TrackedAtD L Φ k α₀ α →
       ((∃ Q, Value.HdrFieldAnchor Z Q ∧ r'.CrossableDFrom D Q S) ∨
         ∃ Q, Q <+: S ∧ r.HdrFieldBelow D Z Q ∧ ¬ r'.BelowBotD D Q) → False) ∧
-  ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), r'.HardLoanAt P α₀ → α₀ ∉ Φ k →
+  (∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), r'.HardLoanAt P α₀ → α₀ ∉ Φ k →
+    r.HdrFieldBelow D Z P → r'.LandedAt D E P α₀) ∧
+  ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), r'.SoftLoanAt P α₀ → α₀ ∉ Φ k →
     r.HdrFieldBelow D Z P → r'.LandedAt D E P α₀
 
 /-- **P3D across a chain of header writes at a binding**, each with vacuous escapes. -/
@@ -705,8 +742,8 @@ theorem Env.P3D.update_hdrChain {L Φ : Nat → Finset Lifetime} {Ω : Env} {i :
   induction hch with
   | refl => exact h
   | @step r r₁ r' x x' Z hrZ hx hwZ _ ih =>
-      obtain ⟨hX5, hRV⟩ := hesc r r₁ x x' Z (.refl _) hrZ hx hwZ
-      have h₁ := h.update_hdr (hget' r) hwZ hrZ hx hX5 hRV
+      obtain ⟨hX5, hRV, hRVs⟩ := hesc r r₁ x x' Z (.refl _) hrZ hx hwZ
+      have h₁ := h.update_hdr (hget' r) hwZ hrZ hx hX5 hRV hRVs
       rw [Env.update_update_same] at h₁
       exact ih (fun r₂ r₃ y y' Z' hc hr hy hw => hesc r₂ r₃ y y' Z' (.step hrZ hx hwZ hc) hr hy hw)
         h₁

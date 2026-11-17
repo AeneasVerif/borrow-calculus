@@ -540,8 +540,9 @@ inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
           (N.AnchorsContained Γa → u.AnchorsContained Γa)) →
       N.ResKept u →
       /- round m119D: the rider (F‴ₕ across the step; every producer meets it); relaxed in round
-         m121D to `Value.MbFoldBackLe_m121D` (content typings transported, not equal) -/
-      Value.MbFoldBackLe_m121D D Δ N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+         m121D to `Value.MbFoldBackLe_m121D` (content typings transported, not equal); restricted
+         in round m126D to the contexts F‴ₕ reads (`Value.MbFoldBackLeK_m126D`) -/
+      Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
 
 /-- **Every restricted step class is a `Reorg` keeping `Env.RealState_m68D` and the relation**
     (the proved part of `Env.RealStepKeeps_m72D`, for all classes at once). -/

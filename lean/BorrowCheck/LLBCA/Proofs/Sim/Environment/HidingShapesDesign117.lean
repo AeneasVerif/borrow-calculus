@@ -613,8 +613,9 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_lift_m117C {Δ : TyVarCtx} {Γ : BC
   h.keepsEC hI hanc hkept hfva
 
 /-- **The same, with F‴ₕ of the target from the rider** (round m121D, proved): a rewrite at the
-    actual loan set whose new node meets the relaxed rider `Value.MbFoldBackLe_m121D D Δ N u`
-    (round m119D's `Value.MbFoldBack_m119D N u` with the borrow contents' typings transported)
+    actual loan set whose new node meets the relaxed rider (round m126D: at F‴ₕ's contexts,
+    `Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u`; round m119D's `Value.MbFoldBack_m119D N u`
+    with the borrow contents' typings transported)
     keeps the EC `sim_inv` (F‴ₕ by `Env.FoldFieldRewriteAt_m109C.fksViewHid_m119D`, the hidden
     lifetimes and anchors from the `Reorg` bundle). It is the class step `rewriteAt`. -/
 theorem Env.FoldFieldRewriteAt_m109C.keepsEC_liftR_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -622,7 +623,7 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_liftR_m121D {Δ : TyVarCtx} {Γ : B
     (h : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω')
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hmb : Value.MbFoldBackLe_m121D D Δ N u) :
+    (hkept : N.ResKept u) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
   have hst : Env.RealStepClass_m75D D Δ Γ Ω Ω' := .rewriteAt h hanc hkept hmb
   Env.RealStepClass_m75D.keepsEC_m77B hI hst (Env.RealStepClass_m75D.fksViewHid_m119D hI hst)

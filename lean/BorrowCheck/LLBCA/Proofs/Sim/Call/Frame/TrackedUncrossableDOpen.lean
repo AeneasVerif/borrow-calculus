@@ -355,8 +355,7 @@ theorem Env.P3D.update_back_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i :
     {root out : Value} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hb : Value.P3DBackTuD D id root out)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
-    (hbs : Value.P3DSoftBackTuD D id root out :=
-      fun _ _ _ _ _ hs => .inl (Env.P3DTransportOpen.residue_TODO (.softTransport hs))) :
+    (hbs : Value.P3DSoftBackTuD D id root out) :
     Env.P3D D L Φ (Ω.update i out) := by
   refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
     (fun k P α₀ hl hn => ?_) hC (fun k P α₀ hs hn => ?_)

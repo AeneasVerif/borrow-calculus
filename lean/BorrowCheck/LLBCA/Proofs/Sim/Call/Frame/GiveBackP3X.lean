@@ -505,7 +505,8 @@ theorem Env.TrackedUncrossableX.slotWrite_m50B {L Φ : Nat → Finset Lifetime} 
       obtain ⟨X, rfl⟩ := hWS
       obtain ⟨m, hm, hmX⟩ := Read.split hr
       obtain rfl := Read.det hm hwr.readback
-      have hbb : root₀.BelowBotD D W → out.BelowBotD D (W ++ X) := fun hbb₀ => by
+      have hbb : root₀.FoldedSpineAlong W → ¬ root₀.InArlArbContent W → root₀.BelowBotD D W →
+          out.BelowBotD D (W ++ X) := fun hsp hna hbb₀ => by
         have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
           obtain rfl := Read.det hy' hmX
           rfl
@@ -514,7 +515,8 @@ theorem Env.TrackedUncrossableX.slotWrite_m50B {L Φ : Nat → Finset Lifetime} 
         · exact hbb₀.write_slot_tuD hwr ⟨_, hmX⟩ hend hnl
         · push Not at hnl
           exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
-            (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hj) hget hbb₀ hwr ⟨_, hmX⟩ hnl)
+            (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hj) hget hbb₀ hsp hna hwr ⟨_, hmX⟩
+            hnl)
       rcases hfree.arrival_tuD hwr hrn hbb with hns | hbd | harl
       · exact hns hx.1
       · exact hx.2.1 hbd
@@ -605,12 +607,15 @@ theorem Env.TrackedUncrossableX.selfWrite_m53A {L Φ : Nat → Finset Lifetime} 
     borrow's path, which is a soft slot (`Value.SoftSlotD`: a cyclic reserved borrow, or a reserved
     borrow whose `α₀` dies) hence landed chain-free (`hsl`, i.e. not exposed before the step — the
     premise `hnx` of m85's corrected row) and kept so by the disjoint first write
-    (`Env.slot_envWrite_tuD`): the slot write `slotWrite_m50B`. -/
+    (`Env.slot_envWrite_tuD`): the slot write `slotWrite_m50B`. Round m132D (plan R3): `hsl` is
+    only the borrow-slot fact `Env.BorrowSlotsLanded_m130I`; the cyclic reserved loan of
+    ReorgEnd-CyclicReservedBorrow-MutReturn, a soft subject of the dying `β₀`, is landed by `hdl`
+    (`Env.DyingOuterLanded.softSlot_m130I`). -/
 theorem Env.TrackedUncrossableX.giveBack_m50B {Δ : TyVarCtx} {G : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} {F : Finset Lifetime} {a b : Env}
     (hg : DirectReorgEnd.GiveBack D Δ G a b)
     (hP : Env.TrackedUncrossableX D L Φ a) (hdl : Env.DyingOuterLanded D G a)
-    (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hsl : Env.SoftSlotsLanded D F a)
+    (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hsl : Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live) : Env.TrackedUncrossableX D L Φ b := by
   have hleaf : ∀ {Ω₁ : Env} {π : Path} {α : Option Lifetime} {τ₁ τ₂ τ₃ τ₄ : BC.Ty},
       EnvWrite a π (.deadMutBorrow α τ₁ τ₂ τ₃ τ₄ none) Ω₁ → Env.TrackedUncrossableX D L Φ Ω₁ :=
@@ -629,10 +634,9 @@ theorem Env.TrackedUncrossableX.giveBack_m50B {Δ : TyVarCtx} {G : BC.LftCtx}
         hdead)
   | cyclicMutBorrow _ hl hdisj hw₁ _ _ _ hw₂ =>
       exact (hleaf hw₁).slotWrite_m50B hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
-        (hsl.slot_tuD hl (.inl ⟨_, _, _, _, _, _, rfl⟩)))
+        (hsl.slot hl (.inl ⟨_, _, _, _, _, _, rfl⟩)))
   | cyclicResBorrowMutReturn hl _ hβ₀ _ _ _ _ _ _ _ hw =>
-      exact hP.slotWrite_m50B hw (hsl.slot_tuD hl
-        (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl, BC.LftDead.not_mem_tuD hβ₀ hFG⟩))))
+      exact hP.slotWrite_m50B hw (hdl.softSlot_m130I hG hl rfl hβ₀)
   | resBorrowCyclic _ _ _ _ _ _ _ _ hvl hv'l hv''l hw =>
       subst hvl hv'l hv''l
       exact hP.selfWrite_m53A hw
@@ -658,14 +662,14 @@ theorem Env.TrackedUncrossableX.giveBack_m50B {Δ : TyVarCtx} {G : BC.LftCtx}
           (.ite (Value.LoanOnlyBBI_m53A.fakeMutLoan Value.loanOnlyBBI_mutLoan_m95D)
             Value.loanOnlyBBI_mutLoan_m95D))
       exact hP₁.slotWrite_m50B hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
-        (hsl.slot_tuD hb (.inr (.inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl,
-          BC.LftDead.not_mem_tuD hdead hFG⟩))))))
+        (hsl.slot hb (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl,
+          BC.LftDead.not_mem_tuD hdead hFG⟩))))
   | cyclicResBorrow _ hb hdisj _ _ _ hw₁ hw₂ =>
       /- Round m95D: the cyclic reserved borrow's path is a soft slot, landed chain-free
          (`hsl`); the loan's write is a mutable loan. -/
       exact (hP.selfWrite_m53A hw₁ Value.mbBuried_mutLoan_m95D
         Value.loanOnlyBBI_mutLoan_m95D).slotWrite_m50B hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
-          (hsl.slot_tuD hb (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))
+          (hsl.slot hb (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))
 
 end BorrowCheck.LLBCA
 

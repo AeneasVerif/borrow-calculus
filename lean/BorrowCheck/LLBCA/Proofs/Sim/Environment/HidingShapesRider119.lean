@@ -221,6 +221,43 @@ theorem Value.MbFoldBack_m119D.toLe_m121D {D : BC.DeclCtx} {Δ : TyVarCtx} {N u 
       exact ⟨R', w', hR', fun _ _ hw => hw, hb⟩,
     h.2⟩
 
+/-! ## The rider at F‴ₕ's contexts (round m126D)
+
+`Env.FksViewHidUnprot_m112D` reads the content of a borrow of current lifetime `a` only in the
+state's hidden context with `a` killed, `(Env.hctx Γ Ω).killOpt (some a)`. Round m126D restricts
+the content clause of the relaxed rider to that context (`reports/bc3-wD-m126.md`): every
+"every context" form is false for an in-place unfold whose fields are typed below the declared
+field types only in the state's context (`Tests/M126DRiderCrateScratch.lean`), while a typing at
+`∅` in the state's context moves to the killed one (`BC.Subtype.kill_mono`). -/
+
+/-- Proof-only (round m126D): **the relaxed rider at the killed hidden context `Γh.killOpt (some
+    a)`** (`Γh` the state's hidden context, `a` the borrow's current lifetime): as
+    `Value.MbFoldBackLe_m121D`, with the content typings transported in that context only. -/
+def Value.MbFoldBackLeK_m126D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (N u : Value) :
+    Prop :=
+  (∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+    Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+    ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
+      (∀ τ : BC.Ty, HasType D Δ (Γh.killOpt (some a)) ∅ w τ →
+        HasType D Δ (Γh.killOpt (some a)) ∅ w' τ) ∧
+      ∀ ch, N.InsideFoldedHidingIn α₀ ch R' → u.InsideFoldedHidingIn α₀ ch R) ∧
+  ∀ (R : PathElems) (name : String) (w : Value), Read u R (.var name w) →
+    ∃ R', Read N R' (.var name w)
+
+/-- The every-context rider gives the rider at any killed hidden context. -/
+theorem Value.MbFoldBackLe_m121D.toK_m126D {D : BC.DeclCtx} {Δ : TyVarCtx} {N u : Value}
+    (h : Value.MbFoldBackLe_m121D D Δ N u) (Γh : BC.LftCtx) :
+    Value.MbFoldBackLeK_m126D D Δ Γh N u :=
+  ⟨fun R ℓ α₀ a τ_p_0 τ_p w' hr => by
+      obtain ⟨R', w, hR', htr, hb⟩ := h.1 R ℓ α₀ a τ_p_0 τ_p w' hr
+      exact ⟨R', w, hR', fun τ hw => htr _ τ hw, hb⟩,
+    h.2⟩
+
+/-- The rider of round m119D at any killed hidden context. -/
+theorem Value.MbFoldBack_m119D.toK_m126D {D : BC.DeclCtx} {Δ : TyVarCtx} {N u : Value}
+    (h : Value.MbFoldBack_m119D N u) (Γh : BC.LftCtx) : Value.MbFoldBackLeK_m126D D Δ Γh N u :=
+  (h.toLe_m121D (D := D) (Δ := Δ)).toK_m126D Γh
+
 end BorrowCheck.LLBCA
 
 end
