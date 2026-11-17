@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLandingKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterLandingHide
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMBValues
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMBForms
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PmbAnchorsHiddenFold
@@ -1568,7 +1569,6 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (η : Equiv.Perm SymbolicId) (hh : HideCtx Γ γss.flatten)
     (hinv : Env.SimInvariant D Δ (hideBase Γ γss.flatten) [] Ω)
     (hdvp : Env.DeadVisiblePinned γss.flatten Ω)
-    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γss.flatten) (· ∈ γss.flatten) Ω)
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .mut (.mutBorrow (some β) τ_p τ_c) π_r)
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
@@ -2370,82 +2370,44 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
       (fun x w hm a ha => ⟨hviews x w hm a ha, fun hah =>
         hhw''.not_mem_named (Env.mem_bindings_of_mem_curFrame hm) a ha
           ((hmemH a).mpr (.inl hah))⟩) hdvp'
-  /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
-     `Env.FoldedSubjectsAvoid_m59D` (round m56), the residue of `Env.SimKitOpen.forgetMutBorrow`,
-     and the avoidance of `H` by the initial lifetimes BC sees in the current frame
-     (`hinitC`). -/
-  have hkitsOf : Env.FoldedSubjectsAvoid_m59D D (hideBase Γ γss.flatten) γss.flatten Ω π.pos
-      π.projs →
-      (∀ x w, (BC.Binder.named x, w) ∈ Ω'.curFrame.bindings →
-        ∀ a ∈ w.initLfts, a ∉ γss.flatten) →
-      Env.SimKitP3 D (Γ.kill γss.flatten.toFinset) [] Ω' ∧
-        Env.SimKitPL D (Γ.kill γss.flatten.toFinset) [] Ω' := fun hres hinitC => by
-    have hll₀ : Env.LoansLanded D (hideBase Γ γss.flatten) Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.loansLanded
-    have hpl₀ : Env.PromiseLandedInv D (hideBase Γ γss.flatten) Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.promiseLanded
-    have hinitAll : ∀ (j : Nat) (x : String) (w : Value),
-        (Ω.update π.pos root').bindings[j]? = some (.named x, w) →
-          ∀ a ∈ w.initLfts, a ∉ γss.flatten := by
-      intro j x w hjw a ha haγ
-      have hm' : (BC.Binder.named x, w) ∈ Ω'.bindings := hΩ' ▸ List.mem_of_getElem? hjw
-      rcases hframe hm' with hm' | hm'
-      · exact hinitC x w hm' a ha haγ
-      · exact hγfrz a haγ (hfrz₀ x w hm' (Finset.mem_union_right _ ha))
-    have hviewsAll : ∀ (j : Nat) (x : String) (w : Value),
-        (Ω.update π.pos root').bindings[j]? = some (.named x, w) →
-          ∀ a ∈ w.toBC.lifetimes, a ∉ γss.flatten := by
-      intro j x w hjw a ha haγ
-      have hm' : (BC.Binder.named x, w) ∈ Ω'.bindings := hΩ' ▸ List.mem_of_getElem? hjw
-      rcases hframe hm' with hm' | hm'
-      · exact hviews x w hm' a ha haγ
-      · exact hγfrz a haγ (hfrz₀ x w hm' (Finset.mem_union_left _ ha))
-    have hhidS : ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden := fun a ha => (hmemH a).mpr (.inl ha)
-    have hancS : ∀ q ∈ Ω.anchors, q ∈ Ω'.anchors := fun q hq => (hmemA q).mpr (.inl hq)
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update π.pos root') a := fun a η hη => by
-      rw [← hΩ']
-      exact Env.chain_mono hhidS hancS a hη
-    have hH' : ∀ a, a ∈ (Ω.update π.pos root').hidden ↔ a ∈ Ω.hidden ∨ a ∈ γss.flatten :=
-      fun a => by rw [← hΩ']; exact hmemH a
-    have hfr' : ∀ a, a ∉ (Γ.kill γss.flatten.toFinset).frozen → a ∉ (hideBase Γ γss.flatten).frozen :=
-      fun a h h' => h (hfrK h')
-    have hγfr : ∀ a ∈ γss.flatten, a ∉ (hideBase Γ γss.flatten).frozen := fun a ha hf => by
-      rw [hh.base_frozen] at hf
-      exact (Finset.eq_empty_iff_forall_notMem.mp hh.notFrozen a)
-        (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hf⟩)
-    have hxS : ∀ e Y, ¬ (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' vN))
-        (.mutBorrow (some β) τ_p' v₀.toBC)).FoldedSpineAlong (e :: Y) := by
-      intro e Y
-      simp [Value.FoldedSpineAlong]
-    have hxl : ∀ a, ¬ (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' vN))
-        (.mutBorrow (some β) τ_p' v₀.toBC)).LandSubjectAt [] a := by
-      intro a h
-      obtain ⟨y, hr, hy⟩ := h.own_m20
-      cases Read.det hr (.base rfl rfl)
-      simp [Value.ownInitLfts] at hy
-    have hxH : ¬ (Value.bot (some (.mutBorrow ℓ β₀ (some β) τ_p₀ τ_p' vN))
-        (.mutBorrow (some β) τ_p' v₀.toBC)).HoldsLiveRes := by simp [Value.HoldsLiveRes]
-    have hP3 := Env.LoansLanded.cutHide_m20 (Γ' := Γ.kill γss.flatten.toFinset) hll₀ hget
-      hmr.toRead hwr hxS hxl hxH hH' hC hfr' hinitAll hγfr hres
-    have hPL := Env.PromiseLandedInv.cutHide_m20 (Γ' := Γ.kill γss.flatten.toFinset) hll₀ hpl₀ hget
-      hmr.toRead hwr hxS hxl hxH (fun _ _ _ _ _ _ he => Value.noConfusion he) hH' hC hfr' hKΓ₀
-      hinitAll hviewsAll hγfr hres
+  /- round m90I (LL-HS/EC): `sim_inv` stores only the landing clauses of the frames below the
+     current one; the hide writes in the current frame, so they are transported
+     (`Reorg/OuterLandingHide.lean`); the current-frame clauses are derived from well-formedness,
+     so the former typing residue `Env.FoldedSubjectsAvoid_m59D` (row `forgetMutBorrow`, FALSE) is
+     not needed any more. -/
+  have hlenO : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     rw [hΩ']
-    exact ⟨⟨by simpa only [Env.consAnonList_nil] using hP3, .nil _ _⟩,
-      ⟨by simpa only [Env.consAnonList_nil] using hPL, .nil _ _⟩⟩
-  -- the landing and promise kits from the residues `Env.SimKitOpen.forgetMutBorrow` (round m22)
-  obtain ⟨hp3F, hplF⟩ : Env.SimKitP3 D (Γ.kill γss.flatten.toFinset) [] Ω' ∧
-      Env.SimKitPL D (Γ.kill γss.flatten.toFinset) [] Ω' := by
-    have hres := Env.SimKitOpen.residue_TODO (.forgetMutBorrow hinv hpl hlenPi' hlenγ' hlenv'
-      hlenu' hlenu'' h0' hsteps' hne' (hfl ▸ hnd) (by rw [← hH]; exact h₀.live)
-      (by rw [← hH]; exact h₀.notFrozen) (by rw [← hH]; exact hβ)
-      (by rw [← hH]; exact h₀.unconstrained) hwN
-      (fun x w hm a ha h => hviews x w hm a ha (hfl ▸ h)) (hfl ▸ hdrd))
-    rw [hfl] at hres
-    exact hkitsOf hres hinitC
+    exact Env.curFrame_bindings_length_update Ω π.pos root'
+  have houtO : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => by rw [hbind, List.getElem?_set_ne (by omega)]
+  have hγfrO : ∀ a ∈ γss.flatten, a ∉ (hideBase Γ γss.flatten).frozen := fun a ha hf => by
+    rw [hh.base_frozen] at hf
+    exact (Finset.eq_empty_iff_forall_notMem.mp hh.notFrozen a)
+      (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hf⟩)
+  have hfrO : ∀ a, a ∉ (Γ.kill γss.flatten.toFinset).frozen →
+      a ∉ (hideBase Γ γss.flatten).frozen := fun a h h' => h (hfrK h')
+  have hCO : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a :=
+    Env.chain_mono (fun a ha => (hmemH a).mpr (.inl ha)) (fun q hq => (hmemA q).mpr (.inl hq))
+  have hloF : Env.LoansLandedOuter D (Γ.kill γss.flatten.toFinset) Ω' := by
+    have hlo₀ : Env.LoansLandedOuter D (hideBase Γ γss.flatten) Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
+    exact hlo₀.of_outer_m90I hlenO houtO (fun a ha => by
+        rcases (hmemH a).mp ha with h' | h'
+        · exact .inl h'
+        · exact .inr (hγfrO a h'))
+      hfrO hCO
+  have hploF : Env.PromiseLandedOuter D (Γ.kill γss.flatten.toFinset) Ω' := by
+    have hplo₀ : Env.PromiseLandedOuter D (hideBase Γ γss.flatten) Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter
+    exact hplo₀.of_outer_m90I hlenO houtO (fun a ha => by
+        rcases (hmemH a).mp ha with h' | h'
+        · exact .inl h'
+        · exact .inr ⟨h₀.live (List.mem_toFinset.mpr h'), hγfrO a h'⟩)
+      hfrO hKΓ₀ hCO
   have hinv' : Env.SimInvariant D Δ (Γ.kill γss.flatten.toFinset) [] Ω' :=
-    hpre.toSimB hvf' hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter hdfo'⟩
-      (hhl := hp3F.heldLoansLanded) (hp3 := hp3F) (hpl := hplF) (hks := ⟨hopk, hpk⟩)
+    hpre.toSimHO_m90I hvf' ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter hdfo'⟩
+      (by simpa only [Env.consAnonList_nil] using hloF)
+      (by simpa only [Env.consAnonList_nil] using hploF) (hks := ⟨hopk, hpk⟩)
   have hvfΓ₀ : ∀ Γ₀ : BC.LftCtx, Env.VarPayloadsFrozen Γ₀ Ω → Env.VarPayloadsFrozen Γ₀ Ω' :=
     fun Γ₀ hvf => hvf.write hw hmr.var_not_mem fun w hw' => hvf.read hold w (by
       simpa [Call.varPayloads, hseq.varPayloads] using hw')
@@ -2460,7 +2422,6 @@ theorem reorganization_forget_hide_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (η : Equiv.Perm SymbolicId) (hh : HideCtx Γ γss.flatten)
     (hinv : Env.SimInvariant D Δ (hideBase Γ γss.flatten) [] Ω)
     (hdvp : Env.DeadVisiblePinned γss.flatten Ω)
-    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γss.flatten) (· ∈ γss.flatten) Ω)
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .mut (.mutBorrow (some β) τ_p τ_c) π_r)
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
@@ -2480,7 +2441,7 @@ theorem reorganization_forget_hide_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       Env.SimInvariant D Δ (Γ.kill γss.flatten.toFinset) [] Ω' ∧
       BC.Env.Subtype D Δ.toBC (Γ.kill γss.flatten.toFinset) Ω'.toBC
         (Ω_r'.substSymbolicIds η.symm) := by
-  obtain ⟨Ω', hr, hinv', hsub, -⟩ := reorganization_forget_hide_core_write η hh hinv hdvp hdrd hacc
+  obtain ⟨Ω', hr, hinv', hsub, -⟩ := reorganization_forget_hide_core_write η hh hinv hdvp hacc
     hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hsteps hfolds hnd hβ hkill hforg hwrite hvalid
   exact ⟨Ω', hr, hinv', hsub⟩
 

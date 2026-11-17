@@ -23,12 +23,12 @@ That obligation is REAL (`Env.CallRealize_m67D`). Additive; nothing here is used
 Contents:
 * **The pass** (proved): `reorgPass_m68D` (a `Reorg` run by strong induction on a measure) and
   `Env.callRealize_of_phases_m68D` (the hidden half, then the promise half keeping it).
-* **Today's invariant makes REAL trivial** (proved, `Env.callRealize_of_simInv_m68D`): the present
-  `sim_inv` already contains the old clauses, so `Reorg.refl` realizes. REAL is only meaningful
-  against the EC invariant, stated here as `Env.SimInvariantEC_m68D` (the conjuncts of
-  `Env.SimInvariant` with the four landing conjuncts replaced by their LL-HS/EC forms), with
-  `Env.SimInvariant.toEC_m68D` and `Env.SimInvariantEC_m68D.toSim_m68D` (proved). The full REAL is
-  `Env.CallRealizeEC_m68D` (statement; verdict in its docstring).
+* **The EC invariant** `Env.SimInvariantEC_m68D` (the conjuncts of the pre-D1 `Env.SimInvariant`
+  with the four landing conjuncts replaced by their LL-HS/EC forms), with the conversions
+  `Env.SimInvariant.toEC_m68D` and `Env.SimInvariantEC_m68D.toSim_m68D` (proved; round m102D:
+  both bridge-free, no held value, built by named fields). The full REAL is
+  `Env.CallRealizeEC_m68D` (statement; verdict in its docstring). (Round m102D deleted
+  `Env.callRealize_of_simInv_m68D`, which read the old clauses through round m90I's bridge.)
 * **The generic transport of the EC landing clauses** across a step that keeps the frames below
   (proved, plan item B1 of `bc3-wD-m65.md`): `Env.OuterLanded_m65D.of_outer_eq_m68D`,
   `Env.OuterPromiseLanded_m68D.of_outer_eq_m68D`, `Env.landingHS_of_outer_eq_m68D`.
@@ -112,15 +112,10 @@ theorem Env.PromiseLandedInv.promiseRealized_m68D {Γ : BC.LftCtx} {Ω : Env}
   fun i x root S ℓ α₀ α τ_p_0 τ_p w X a hb hr _ hs hx hl ha =>
     h i x root S ℓ α₀ α τ_p_0 τ_p w X a hb hr (.inl hs) hx hl (.inl ha)
 
-/-- **Under today's `sim_inv`, REAL holds by `Reorg.refl`.** The present `sim_inv` contains the
-    old clauses (`loansLanded`, `promiseLanded`), which are the realized ones. So REAL has content
-    only against an invariant whose landing conjuncts are the LL-HS/EC ones
-    (`Env.SimInvariantEC_m68D`, `Env.CallRealizeEC_m68D`). (Today's clauses are known to fail on
-    reachable states, crates E, TA, NS, GB, R1, RB, R2, RF; the rows `foldHide` /
-    `forgetMutBorrow` hide this, `bc3-wD-m60.md`.) -/
-theorem Env.callRealize_of_simInv_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.CallRealize_m67D D Δ Γ Ω :=
-  ⟨Γ, Ω, .refl, hinv.loansLanded.hiddenRealized_m68D, hinv.promiseLanded.promiseRealized_m68D⟩
+/- Round m102D: `Env.callRealize_of_simInv_m68D` ("under the pre-D1 `sim_inv`, REAL holds by
+   `Reorg.refl`") is deleted: since round m90I (D1) `Env.SimInvariant` no longer stores the old
+   current-frame landing clauses, and its proof read them through the temporary bridge row
+   `Env.SimKitOpen.landedBridge_m90I` (no user). -/
 
 /-! ## The EC invariant (the target of the swap D1 of `bc3-wD-m65.md`) -/
 
@@ -160,27 +155,76 @@ structure Env.SimInvariantEC_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   heldPromiseLandedHS : Env.HeldPromiseLandedHS_m65D D Γ held Ω
   fksViewAll : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω)
 
-/-- Today's `sim_inv` gives the EC one. -/
-theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimInvariantEC_m68D D Δ Γ held Ω :=
-  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
-    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
-    h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
-    h.frozenKillStepsRef, h.hiddenWfHeld, h.promiseLanded.toHS_m65D, h.loansLanded.toHS_m65D,
-    h.outerProtKillForms, h.fksViewKillProt, h.heldLoansLanded.toHS_m65D,
-    h.heldPromiseLanded.toHS_m65D, h.fksViewAll⟩
+/-- **`sim_inv` gives the EC one** (no held value; round m102D: bridge-free). The current-frame
+    EC clauses are derived from well-formedness and the stored clauses of the frames below
+    (`Env.loansLandedHS_of_outer_m65D`, `Env.promiseLandedInvHS_of_outer_m67D`, as round m90I's
+    `Env.SimInvariant.toEC_m90I`, `HidingShapesWire90.lean`, which imports this file); the held
+    clauses are vacuous. Before round m102D this lemma was stated for any held list and read the
+    old clauses through the temporary bridge row `Env.SimKitOpen.landedBridge_m90I`. -/
+theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.SimInvariant D Δ Γ [] Ω) : Env.SimInvariantEC_m68D D Δ Γ [] Ω where
+  core := h.core
+  closedCycles := h.closedCycles
+  borrowDepAcyclic := h.borrowDepAcyclic
+  hiddenWf := h.hiddenWf
+  hiddenPinned := h.hiddenPinned
+  pinnedLinks := h.pinnedLinks
+  frozenKillSteps := h.frozenKillSteps
+  outerRevealedCovered := h.outerRevealedCovered
+  anchorsContained := h.anchorsContained
+  varFrozen := h.varFrozen
+  hiddenPinned2 := h.hiddenPinned2
+  anchorsAcyclic := h.anchorsAcyclic
+  frozenKillSteps2 := h.frozenKillSteps2
+  pmbAnchorsHidden := h.pmbAnchorsHidden
+  phiFoldExists := h.phiFoldExists
+  outerProtForms := h.outerProtForms
+  frozenKillStepsRef := h.frozenKillStepsRef
+  hiddenWfHeld := h.hiddenWfHeld
+  promiseLandedHS := Env.promiseLandedInvHS_of_outer_m67D h.core.wellFormedAndLive.toWellFormed
+    h.hiddenWf h.promiseLandedOuter
+  loansLandedHS := Env.loansLandedHS_of_outer_m65D h.core.wellFormedAndLive.toWellFormed
+    h.hiddenWf h.loansLandedOuter
+  outerProtKillForms := h.outerProtKillForms
+  fksViewKillProt := h.fksViewKillProt
+  heldLoansLandedHS := Env.HeldLoansLandedHS_m65D.nil D Γ Ω
+  heldPromiseLandedHS := fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk
+  fksViewAll := h.fksViewAll
 
-/-- **The EC `sim_inv` at a realized state with no held value is today's `sim_inv`**: what the
-    call entry consumes (`Env.LoansLanded.callEntry_tuD` reads the old clauses). -/
+/-- **The EC `sim_inv` gives `sim_inv`** (no held value). Round m102D: since round m90I (D1)
+    `Env.SimInvariant` stores only the clauses of the frames below the current one, which are the
+    second conjuncts of the EC clauses, so no realization hypothesis is needed (before, this lemma
+    asked `HiddenRealized` / `PromiseRealized` and stored the old clauses). The invariant is built
+    by **named fields**: the two placeholder fields `heldLoansLandedEC` / `heldPromiseLandedEC`
+    (`Env.HeldLandingDerived`) are the two lines to delete when the owner of `Invariant.lean`
+    removes them. -/
 theorem Env.SimInvariantEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (hL : Env.HiddenRealized_m65D D Ω)
-    (hP : Env.PromiseRealized_m65D D Ω) : Env.SimInvariant D Δ Γ [] Ω :=
-  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
-    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
-    h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
-    h.frozenKillStepsRef, h.hiddenWfHeld, h.promiseLandedHS.toOld hP, h.loansLandedHS.toOld hL,
-    h.outerProtKillForms, h.fksViewKillProt, Env.HeldLoansLanded.nil D Ω,
-    Env.HeldPromiseLanded.nil D Ω, h.fksViewAll⟩
+    (h : Env.SimInvariantEC_m68D D Δ Γ [] Ω) : Env.SimInvariant D Δ Γ [] Ω where
+  core := h.core
+  closedCycles := h.closedCycles
+  borrowDepAcyclic := h.borrowDepAcyclic
+  hiddenWf := h.hiddenWf
+  hiddenPinned := h.hiddenPinned
+  pinnedLinks := h.pinnedLinks
+  frozenKillSteps := h.frozenKillSteps
+  outerRevealedCovered := h.outerRevealedCovered
+  anchorsContained := h.anchorsContained
+  varFrozen := h.varFrozen
+  hiddenPinned2 := h.hiddenPinned2
+  anchorsAcyclic := h.anchorsAcyclic
+  frozenKillSteps2 := h.frozenKillSteps2
+  pmbAnchorsHidden := h.pmbAnchorsHidden
+  phiFoldExists := h.phiFoldExists
+  outerProtForms := h.outerProtForms
+  frozenKillStepsRef := h.frozenKillStepsRef
+  hiddenWfHeld := h.hiddenWfHeld
+  promiseLandedOuter := h.promiseLandedHS.2
+  loansLandedOuter := h.loansLandedHS.2
+  outerProtKillForms := h.outerProtKillForms
+  fksViewKillProt := h.fksViewKillProt
+  heldLoansLandedEC := ⟨⟩
+  heldPromiseLandedEC := ⟨⟩
+  fksViewAll := h.fksViewAll
 
 /-- **REAL, full statement (LL-HS/EC; not proved).** From the EC `sim_inv` (no held value: a
     block-level `Reorg` runs between statements), a `Reorg` in the same context reaches a state
@@ -212,7 +256,7 @@ theorem Env.CallRealizeEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Env.CallRealize_m67D D Δ Γ Ω := by
   obtain ⟨Ω', hr, hinv', hL, hP, hto, -⟩ := hR hinv
-  exact ⟨Ω', hr, hinv'.toSim_m68D hL hP, hto, ⟨Γ, Ω', hr, hL, hP⟩⟩
+  exact ⟨Ω', hr, hinv'.toSim_m68D, hto, ⟨Γ, Ω', hr, hL, hP⟩⟩
 
 /-! ## Transport of the EC landing clauses across a step keeping the frames below (B1) -/
 

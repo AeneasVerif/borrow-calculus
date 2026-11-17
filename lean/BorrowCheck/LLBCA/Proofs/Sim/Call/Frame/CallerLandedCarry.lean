@@ -23,7 +23,10 @@ This file gives the carry of those facts, as a depth-1 slice of `Env.OuterLoansL
   environment (`Env.RestoreLandedGap_m21w3`, the outer-frame disjuncts of the two conjuncts for
   the caller's frozen set);
 * `Env.LoansLanded.restore_m21w3`, `Env.PromiseLandedInv.restore_m21w3` — the two conjuncts at
-  `Γ'` from those at `Γ_b` and the gap, for `Call.simInvariant_restore_held`.
+  `Γ'` from those at `Γ_b` and the gap (old full clauses; unused since round m98I);
+* `Env.LoansLandedOuter.restore_m98I`, `Env.PromiseLandedOuter.restore_m98I`,
+  `Env.SimInvariant.restoreLandedOuter_m98I` — the stored (outer-frame) clauses at `Γ'`, for
+  `Call.simInvariant_restore_held` (round m98I, LL-HS/EC: no current-frame or held clause needed).
 
 The body's transport is the open constructor `Env.P3DTransportOpen.callBodyLanded`.
 -/
@@ -172,17 +175,49 @@ theorem Env.PromiseLandedInv.restore_m21w3 {Γ Γ' : BC.LftCtx} {X : Env}
       · exact absurd hi' hi
     exact h i x root S ℓ α₀ α τ_p_0 τ_p w Y a hb hr hsub' hexp hs ha'
 
-/-- **The landing kits at the caller's context** (for `Call.simInvariant_restore_held`'s
-    `toSimB` arguments `hp3`, `hpl`): from the callee's invariant at `Γ`, the caller's context
-    `Γ'` with no more live lifetimes (`hlive'`), and the gap at `Γ'`. -/
-theorem Env.SimInvariant.restoreLandedKits_m21w3 {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+/-- **The stored `loans_landed` at the caller's context** (round m98I, LL-HS/EC): a hidden subject
+    of a frame below the current one is one of the callee's stored clause; one whose lifetime is
+    not frozen in `Γ'` is in the gap. -/
+theorem Env.LoansLandedOuter.restore_m98I {Γ Γ' : BC.LftCtx} {X : Env}
+    (h : Env.LoansLandedOuter D Γ X) (hg : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen X) :
+    Env.LoansLandedOuter D Γ' X := by
+  intro i x root P α₀ hb hs hi hc
+  rcases hc with hh | hF
+  · exact h i x root P α₀ hb hs hi (.inl hh)
+  · exact hg.1 i x root P α₀ hb hi hs hF
+
+/-- **The stored `promise_landed` at the caller's context** (round m98I, LL-HS/EC): every
+    subject of a frame below the current one is in the gap (a hidden lifetime is not frozen,
+    `hnl`). -/
+theorem Env.PromiseLandedOuter.restore_m98I {Γ' : BC.LftCtx} {X : Env}
+    (hg : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen X)
+    (hnl : ∀ a ∈ X.hidden, a ∉ Γ'.frozen) :
+    Env.PromiseLandedOuter D Γ' X := by
+  intro i x root S ℓ α₀ α τ_p_0 τ_p w Y a hb hr hi hsub hexp hs ha
+  have hsub' : (α₀ ∈ X.hidden ∨ ∃ b, α = some b ∧ b ∈ X.hidden) ∨
+      ((α₀ ∈ Γ'.live ∧ α₀ ∉ Γ'.frozen) ∨ ∃ b, α = some b ∧ b ∈ Γ'.live ∧ b ∉ Γ'.frozen) := by
+    rcases hsub with h' | ⟨-, h'⟩
+    · exact .inl h'
+    · exact .inr h'
+  have ha' : a ∉ Γ'.frozen := by
+    rcases ha with h' | h'
+    · exact hnl a h'
+    · exact h'
+  exact hg.2 i x root S ℓ α₀ α τ_p_0 τ_p w Y a hb hi hr hsub' hexp hs ha'
+
+/-- **The stored landing clauses at the caller's context** (round m98I; replaces the old-kit
+    `Env.SimInvariant.restoreLandedKits_m21w3`, which read the current-frame and held clauses
+    through the temporary bridge): from the callee's invariant at `Γ`, the caller's context `Γ'`
+    with no more live lifetimes (`hlive'`), and the gap at `Γ'`. -/
+theorem Env.SimInvariant.restoreLandedOuter_m98I {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω)
     (hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live)
     (hgap : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen (Env.consAnonList held Ω)) :
-    Env.SimKitP3 D Γ' held Ω ∧ Env.SimKitPL D Γ' held Ω :=
-  ⟨⟨h.loansLanded.restore_m21w3 hgap, h.heldLoansLanded⟩,
-    ⟨h.promiseLanded.restore_m21w3 hgap fun a ha hf =>
-      h.hiddenWf.not_live a ha (hlive' a (Γ'.frozenLive hf)), h.heldPromiseLanded⟩⟩
+    Env.LoansLandedOuter D Γ' (Env.consAnonList held Ω) ∧
+      Env.PromiseLandedOuter D Γ' (Env.consAnonList held Ω) :=
+  ⟨h.loansLandedOuter.restore_m98I hgap,
+    Env.PromiseLandedOuter.restore_m98I hgap fun a ha hf =>
+      h.hiddenWf.not_live a ha (hlive' a (Γ'.frozenLive hf))⟩
 
 end BorrowCheck.LLBCA
 

@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Pin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.InitLfts
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLandingKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterLandingHide
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NotSubject
@@ -525,8 +526,7 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     (hAc : ∀ a γ, γ ∈ γs → Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a → A a)
     (hpass : (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden ∨ a ∈ γs) →
-      Env.FoldPinnedOutside (Γ.kill γs.toFinset) Ω' π)
-    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γs) (· ∈ γs) Ω) :
+      Env.FoldPinnedOutside (Γ.kill γs.toFinset) Ω' π) :
     Reorg D Δ (hideBase Γ γs) Ω (Γ.kill γs.toFinset) Ω' ∧
       Env.SimInvariant D Δ (Γ.kill γs.toFinset) [] Ω' := by
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
@@ -1156,44 +1156,40 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
             τ_p w hr₀ hnifhc₀ ((hout' _).mp hob) with h | h
         · exact .inl (Env.form_fold_transfer hh hmemH hanch h)
         · exact .inr (hfzK h)
-  /- round m20 (`Reorg/FoldLandingKit.lean`): the landing and promise kits from the typing residue
-     `Env.FoldedSubjectsAvoid_m59D` alone (the residue `Env.SimKitOpen.foldHide`, round m22,
-     restated round m56). -/
-  have hkitsOf : Env.FoldedSubjectsAvoid_m59D D (hideBase Γ γs) γs Ω π.pos π.projs →
-      Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
-        Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') := fun hres => by
-    have hll₀ : Env.LoansLanded D (hideBase Γ γs) Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.loansLanded
-    have hpl₀ : Env.PromiseLandedInv D (hideBase Γ γs) Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.promiseLanded
-    have hinitAll : ∀ (j : Nat) (x : String) (w : Value),
-        (Ω.update π.pos root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ γs := by
-      intro j x w hjw a ha haγ
-      rcases hframe (List.mem_of_getElem? hjw) with hm' | hm'
-      · exact hinit x w hm' a ha haγ
-      · exact hγfrz a haγ (hfrz₀ x w hm' (Finset.mem_union_right _ ha))
-    have hviewsAll : ∀ (j : Nat) (x : String) (w : Value),
-        (Ω.update π.pos root').bindings[j]? = some (.named x, w) →
-          ∀ a ∈ w.toBC.lifetimes, a ∉ γs := fun j x w hjw a ha =>
-      (hviewsH x w (List.mem_of_getElem? hjw) a ha).2
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update π.pos root') a := fun a η hη =>
-      hchain a η hη
-    have hfr' : ∀ a, a ∉ (Γ.kill γs.toFinset).frozen → a ∉ (hideBase Γ γs).frozen :=
-      fun a h h' => h (hfrK h')
-    have hγfr : ∀ a ∈ γs, a ∉ (hideBase Γ γs).frozen := fun a ha hf => by
-      rw [hh.base_frozen] at hf
-      exact (Finset.eq_empty_iff_forall_notMem.mp hh.notFrozen a)
-        (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hf⟩)
-    exact ⟨⟨by simpa only [Env.consAnonList_nil] using
-        hll₀.fold_m20 hget hmr hur hwr hmemH hC hfr' hinitAll hγfr hres, .nil _ _⟩,
-      ⟨by simpa only [Env.consAnonList_nil] using
-        hpl₀.fold_m20 hll₀ hget hmr hur hwr hmemH hC hfr' hKΓ₀ hinitAll hviewsAll hγfr hres,
-        .nil _ _⟩⟩
-  -- the landing and promise kits from the residue `Env.SimKitOpen.foldHide` (round m22)
-  obtain ⟨hp3, hplK⟩ : Env.SimKitP3 D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') ∧
-      Env.SimKitPL D (Γ.kill γs.toFinset) [] (Ω.update π.pos root') :=
-    hkitsOf (Env.SimKitOpen.residue_TODO (.foldHide hinv hp hfold h₀.live h₀.notFrozen
-      h₀.unconstrained hw hviews hdrd))
+  /- round m90I (LL-HS/EC): `sim_inv` stores only the landing clauses of the frames below the
+     current one; the fold writes in the current frame, so they are transported
+     (`Reorg/OuterLandingHide.lean`); the current-frame clauses are derived from well-formedness,
+     so the former typing residue `Env.FoldedSubjectsAvoid_m59D` (row `foldHide`, FALSE) is not
+     needed any more. -/
+  have hlen' : (Ω.update π.pos root').curFrame.bindings.length = Ω.curFrame.bindings.length :=
+    Env.curFrame_bindings_length_update Ω π.pos root'
+  have hout'' : ∀ j, Ω.curFrame.bindings.length ≤ j →
+      (Ω.update π.pos root').bindings[j]? = Ω.bindings[j]? := fun j hj => by
+    rw [hbind, List.getElem?_set_ne (by omega)]
+  have hγfr₀ : ∀ a ∈ γs, a ∉ (hideBase Γ γs).frozen := fun a ha hf => by
+    rw [hh.base_frozen] at hf
+    exact (Finset.eq_empty_iff_forall_notMem.mp hh.notFrozen a)
+      (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hf⟩)
+  have hfr' : ∀ a, a ∉ (Γ.kill γs.toFinset).frozen → a ∉ (hideBase Γ γs).frozen :=
+    fun a h h' => h (hfrK h')
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update π.pos root') a := fun a η hη =>
+    hchain a η hη
+  have hlo : Env.LoansLandedOuter D (Γ.kill γs.toFinset) (Ω.update π.pos root') := by
+    have hlo₀ : Env.LoansLandedOuter D (hideBase Γ γs) Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
+    exact hlo₀.of_outer_m90I hlen' hout'' (fun a ha => by
+        rcases (hmemH a).mp ha with h' | h'
+        · exact .inl h'
+        · exact .inr (hγfr₀ a h'))
+      hfr' hC
+  have hplo : Env.PromiseLandedOuter D (Γ.kill γs.toFinset) (Ω.update π.pos root') := by
+    have hplo₀ : Env.PromiseLandedOuter D (hideBase Γ γs) Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter
+    exact hplo₀.of_outer_m90I hlen' hout'' (fun a ha => by
+        rcases (hmemH a).mp ha with h' | h'
+        · exact .inl h'
+        · exact .inr ⟨hγlive a h', hγfr₀ a h'⟩)
+      hfr' hKΓ₀ hC
   /- the kill-step kit (round m17): the fold writes in the current frame, so an outer subject of
      the target is one of the source at the same path; an old hidden initial lifetime keeps its
      gates (the anchors are kept), a newly hidden one (in `γ⃗`) takes FKS's outer clause -/
@@ -1257,12 +1253,13 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
           simp at this
         exact HasType.mono (hWK.kill _) (hO₀ π_b ℓ' α₀ a τ_p_0 τ_p w
           ⟨hr₀, hnv₀, ho₀, fun hm => hγnh α₀ hα (List.mem_toFinset.mp hm), .inr hfz⟩)
-  exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimH
+  exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimHO_m90I
     ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw',
     hpinK, hlinks', Env.frozenKillStepsHeld_zero.mpr hv1,
     horc, hac', Env.HiddenPinned2W.ofReal hp2',
     Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from
       hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩ hvf' hkh
-    (hhl := hp3.heldLoansLanded) (hp3 := hp3) (hpl := hplK) (hks := hks)⟩
+    (by simpa only [Env.consAnonList_nil] using hlo)
+    (by simpa only [Env.consAnonList_nil] using hplo) (hks := hks)⟩
 
 end BorrowCheck.LLBCA

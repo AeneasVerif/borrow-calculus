@@ -433,8 +433,8 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hinv.anchorsContained, hinv.varFrozen, Env.HiddenPinned2W.ofReal hL72, hinv.anchorsAcyclic,
     hinv.frozenKillSteps2, hk.pmbAnchorsHidden, hk.phiFoldExists,
     hkh.outerProtForms,
-    hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hpl.promiseLanded, hp3.loansLanded,
-    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hpl.promiseLanded.toOuter, hp3.loansLanded.toOuter,
+    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩,
     hfva⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀
   obtain ⟨x, root, hget, hva⟩ := hvis

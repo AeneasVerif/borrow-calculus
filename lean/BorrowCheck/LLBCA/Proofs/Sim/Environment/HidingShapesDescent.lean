@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesDecomp
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesResInPath
 
 @[expose] public section
 
@@ -22,7 +22,14 @@ with a target type `t`, an index, and
 
 The descent moves down the subject's path; at each node the relation's rule gives a row
 (DEAD-RIGHT-F, the EC wrap), a contradiction, a peel of the target (same node, smaller target) or
-a child state. The cases that stay open are explicit hypotheses (`Env.DropOpenRows_m73D`). -/
+a child state. The cases that stay open are explicit hypotheses (`Env.DropOpenRows_m73D`).
+
+Round m89A (`reports/bc3-wA-m89.md`, round m79C's plan P0): the engine is generic in a second flag
+`c` (the `⊥` closure is carried only when `c = true`, `Env.DescStateC_m89A`) and in its goal `G`:
+the rows it produces are hooks of `Env.DescOpen_m89A` (`dr`, `wrap`), and the subject's path is
+only asked to lie on the root's folded spine out of activated content (no `¬ LandedAt`). The
+promise descent is the kind `(false, false)`, where Subtype-Bot is the field `bot` (the `⊥` row);
+round m82A's kinds are `(b, !b)` (`Env.DropOpenB_m82A.toC_m89A`). -/
 
 namespace BorrowCheck.LLBCA
 
@@ -30,50 +37,7 @@ open BorrowCheck.LLBCA.HidingShapes
 
 variable {D : BC.DeclCtx}
 
-/-! ## The fold site and the descent state -/
-
-/-- Proof-only (round m73D): **a fold of a current-frame binding and one of its fields**: the
-    binding `i` holds `root`, whose folded spine `Q₀` reads the folded value
-    `K = adt T n false (some (αs, θ₀)) τs vs ηs none φ` (no fold anchor), with the field `k` and
-    its declared type `τk`. -/
-structure Env.FoldSite_m73D (D : BC.DeclCtx) (Ω : Env) (i : Nat) where
-  x : String
-  root : Value
-  Q₀ : PathElems
-  T : String
-  n : Nat
-  αs : List (Option Lifetime)
-  θ₀ : BC.Ty
-  τs : List BC.Ty
-  vs : List Value
-  ηs : List Lifetime
-  φ : Bool
-  k : Nat
-  T_d : BC.TypeDecl
-  hcur : i < Ω.curFrame.bindings.length
-  hget : Ω.bindings[i]? = some (.named x, root)
-  hQ : root.FoldedSpineAlong Q₀
-  hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
-  hk : k < vs.length
-  hT : D.HasTypeDecl T T_d
-  hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length
-
-namespace Env.FoldSite_m73D
-
-variable {Ω : Env} {i : Nat}
-
-/-- The field value. -/
-def fld (F : Env.FoldSite_m73D D Ω i) : Value := F.vs[F.k]'F.hk
-
-/-- The declared field type. -/
-def τk (F : Env.FoldSite_m73D D Ω i) : BC.Ty :=
-  (F.T_d.fieldTypesExists F.n F.αs F.τs (F.ηs.map some))[F.k]'F.hk'
-
-/-- The index at the fold. -/
-noncomputable def ΑK (Γ : BC.LftCtx) (F : Env.FoldSite_m73D D Ω i) : BC.LftSet :=
-  Value.alphaAt (Env.hctx Γ Ω) ∅ F.root F.Q₀
-
-end Env.FoldSite_m73D
+/-! ## The descent state (the fold site `Env.FoldSite_m73D` is in `HidingShapesResInPath.lean`) -/
 
 /-- Proof-only (round m73D): **the state of the descent** at the node `N` of the field of the fold
     site `F`, for the subject of lifetime `a` at the path `P` of the binding (landing node `u`):
@@ -105,61 +69,98 @@ def Env.DescState_m73D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : E
 def Env.RowAt_m73D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∃ j, j < Ω.curFrame.bindings.length ∧ Env.DropRow_m72D D Δ Γ Ω j
 
-/-! ## Generic facts -/
+/-! ## The descent of kind `b` (round m82A)
 
-/-- Loan paths of values compose. -/
-theorem Value.SLPathFP.append_m73D {v N : Value} {R S : PathElems} {R' S' : BC.PathElems}
-    (h : v.SLPathFP R R') (hr : Read v R N) (h₂ : N.SLPathFP S S') :
-    v.SLPathFP (R ++ S) (R' ++ S') := by
-  induction h with
-  | nil =>
-      cases Read.det hr (.base rfl rfl)
-      exact h₂
-  | box _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .box (ih hcr)
-  | mutBorrow _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .mutBorrow (ih hcr)
-  | tuple hget _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, hget, Option.some.injEq] at hc
-      subst hc
-      exact .tuple hget (ih hcr)
-  | adt hget _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, hget, Option.some.injEq] at hc
-      subst hc
-      exact .adt hget (ih hcr)
-  | fakeMutLoan _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .fakeMutLoan (ih hcr)
-  | shrLoanVis _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .shrLoanVis (ih hcr)
-  | shrLoanHid _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .shrLoanHid (ih hcr)
-  | iteT _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .iteT (ih hcr)
-  | iteF _ ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      exact .iteF (ih hcr)
+Round m82A makes the descent generic in a kind `b : Bool`: `false` is round m73D's descent
+(loan paths `Value.SLPathFP`, rebuild along `BC.Ty.LoanReplaceFP`, the `⊥` closure, goal
+`Env.RowAt_m73D`); `true` is the descent **inside reserved content** (loan paths entering live
+reservations, `Value.SLPathR_m82A`, rebuild along `BC.Ty.LoanReplaceR_m82A`, no `⊥` closure, goal
+`Env.RowAt_m73D ∨ Env.RowAtR_m82A`). The state of kind `false` is `Env.DescState_m73D` by
+definition (`Env.DescState_m73D.toB_m82A`), so the 33-rule dispatch below serves both. -/
+
+/-- Proof-only (round m82A): the `⊥` closure of the descent of kind `b` (none for `true`: a
+    content state is entered at a live reservation, where the landing walk does not pass the
+    holders above it). -/
+def Env.NoBotB_m82A : Bool → BC.DeclCtx → Value → BC.Ty → PathElems → Prop
+  | false => fun D N t Rrest =>
+      ∀ (A : BC.Ty) (S : PathElems), Value.StructAtD D true N t S (.bot A) → S <+: Rrest → False
+  | true => fun _ _ _ _ => True
+
+/-- Proof-only (round m89A): the `⊥` closure carried by the descent when `c = true` (round
+    m73D's conjunct `nobot`); nothing when `c = false` (the promise descent of round m89A, where
+    Subtype-Bot on the path is a row, and the descent inside reserved content). -/
+def Env.NoBotC_m89A : Bool → BC.DeclCtx → Value → BC.Ty → PathElems → Prop
+  | true => fun D N t Rrest =>
+      ∀ (A : BC.Ty) (S : PathElems), Value.StructAtD D true N t S (.bot A) → S <+: Rrest → False
+  | false => fun _ _ _ _ => True
+
+/-- Proof-only (round m89A): **the state of the descent of kind `(b, c)`**: round m73D's state
+    with the loan path and the rebuild of kind `b` (round m82A) and the `⊥` closure only when
+    `c = true` (round m79C's plan P0: the promise descent drops `nobot`). -/
+def Env.DescStateC_m89A (b c : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value)
+    (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems) (π : List HStep_m61D)
+    (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx) : Prop :=
+  F.fld.SLPathB_m82A b R R' ∧ Read F.fld R N ∧ P = F.Q₀ ++ .field F.k :: (R ++ Rrest) ∧
+  SpineTo_m62D N Rrest π u ∧
+  BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC t ∧
+  (∀ w σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w σ' →
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w t →
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) ∧
+  t.WellFormed D Δ.toBC ∧ t.ValidLifetimes (Env.hctx Γ Ω) ∧
+  BC.Ctx.Le (Env.hctx Γ Ω) Γw ∧ Sees_m61D D Γw N.toBC π (some a) ∧
+  ¬ Sees_m61D D Γw t π (some a) ∧ Env.NoBotC_m89A c D N t Rrest
+
+/-- Proof-only (round m82A): **the state of the descent of kind `b`** (`Env.DescState_m73D` with
+    the loan path, the rebuild and the `⊥` closure of kind `b`). Round m89A: the state of kind
+    `(b, !b)` of `Env.DescStateC_m89A`. -/
+def Env.DescStateB_m82A (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value)
+    (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems) (π : List HStep_m61D)
+    (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx) : Prop :=
+  Env.DescStateC_m89A b (!b) D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw
+
+/-- Forgetting the `⊥` closure (round m89A): a state carrying it is a state of kind `false` in
+    `c`. -/
+theorem Env.DescStateC_m89A.forget_m89A {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value}
+    {R : PathElems} {R' : BC.PathElems} {N : Value} {Rrest : PathElems} {π : List HStep_m61D}
+    {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    (h : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw) :
+    Env.DescStateC_m89A b false D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, trivial⟩
+
+/-- Round m73D's state is the state of kind `false` (by definition). -/
+theorem Env.DescState_m73D.toB_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems}
+    {R' : BC.PathElems} {N : Value} {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty}
+    {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    (h : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw) :
+    Env.DescStateB_m82A false D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw := h
+
+/-- The state of kind `false` is round m73D's (by definition). -/
+theorem Env.DescStateB_m82A.toM73D_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems}
+    {R' : BC.PathElems} {N : Value} {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty}
+    {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    (h : Env.DescStateB_m82A false D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw) :
+    Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw := h
+
+/-- Proof-only (round m82A): **the goal of the descent of kind `b`**: a row of round m72D, and
+    for `true` also a row inside reserved content (`Env.RowAtR_m82A`). -/
+def Env.GoalB_m82A : Bool → BC.DeclCtx → TyVarCtx → BC.LftCtx → Env → Prop
+  | false => Env.RowAt_m73D
+  | true => fun D Δ Γ Ω => Env.RowAt_m73D D Δ Γ Ω ∨ Env.RowAtR_m82A D Δ Γ Ω
+
+/-- A row is a goal of either kind. -/
+theorem Env.RowAt_m73D.toGoalB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.RowAt_m73D D Δ Γ Ω) : Env.GoalB_m82A b D Δ Γ Ω := by
+  cases b with
+  | false => exact h
+  | true => exact .inl h
+
+/-! ## Generic facts -/
 
 /-- **The rebuild moves to a child**: if the node's view `s` (at `R'`) is rebuilt at `t`, and a
     replacement of the node's part `c` at `S'` typed at `tc` (index `Αc`) re-checks the node
@@ -300,17 +301,58 @@ theorem Env.descRowWrap_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
     trivial
   exact ⟨i, F.hcur, .inr (.inr (.inl ⟨_, i, _, hat, hop⟩))⟩
 
+/-- **DEAD-RIGHT-F at a descent node of either kind** (round m82A): round m73D's row for
+    `false`, the restricted rewrite inside reserved content for `true`
+    (`Env.descRowDRR_m82A`). -/
+theorem Env.descRowDRB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {R : PathElems} {R' : BC.PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {τ'_p τ'_c : BC.Ty} {Αn : BC.LftSet}
+    (hpath : F.fld.SLPathB_m82A b R R') (hread : Read F.fld R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hβ : BC.LftDead (Env.hctx Γ Ω) β)
+    (hτw : (BC.Ty.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC)
+    (hτv : BC.Ty.ValidLifetimes (Env.hctx Γ Ω) (.mutBorrow β τ'_p τ'_c))
+    (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false (.mutBorrow α τ_p w.toBC))
+    (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
+    (hreb : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC) w' σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutBorrow β τ'_p τ'_c) →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+    Env.GoalB_m82A b D Δ Γ Ω := by
+  cases b with
+  | false => exact Env.descRowDR_m73D F hpath hread hβ hτw hτv hfB hcomp hreb
+  | true =>
+      exact .inr (Env.descRowDRR_m82A hs F hpath hread hβ hτw hτv hfB hcomp
+        (fun σ' hr => hreb _ σ' hr (.refl rfl)))
+
+/-- **The EC wrap at a descent node of either kind** (round m82A). -/
+theorem Env.descRowWrapB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {R : PathElems}
+    {R' : BC.PathElems} {N : Value} {ρ : Lifetime} {τ' : BC.Ty} {Αn : BC.LftSet}
+    (hpath : F.fld.SLPathB_m82A b R R') (hread : Read F.fld R N)
+    (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn N.toBC τ')
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC)
+    (hreb : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk)
+    (hop : Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R)) :
+    Env.GoalB_m82A b D Δ Γ Ω := by
+  cases b with
+  | false => exact Env.descRowWrap_m73D hs F hpath hread hρ hkill hfN hreb hop
+  | true => exact .inr (Env.descRowWrapR_m82A hs F hpath hread hρ hkill hfN hreb hop)
+
 /-! ## Moving the state: children and peels -/
 
 /-- **The state moves to a child** `N'` of `N` (path element `e`, BC path `S'` of `N`'s view): the
     child's relation `toBC N' ≤ tc` at `Αc`, a re-check of `N`'s view against `t` for any
     replacement of the child typed at `tc` (`hstep`), the child target's well-formedness and
     validity, the new walk context with the two reflection facts, and the `⊥` step. -/
-theorem Env.DescState_m73D.child {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+theorem Env.DescStateC_m89A.child {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems}
     {R' : BC.PathElems} {N : Value} {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty}
     {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
     {e : PathElem} {S' : BC.PathElems} {N' : Value} {Rrest' : PathElems} {π' : List HStep_m61D}
     {sN tc : BC.Ty} {Αc : BC.LftSet} {Γw' : BC.LftCtx}
     (hc : N.childAt e = some N') (hpe : N.SLPathFP [e] S') (hRr : Rrest = e :: Rrest')
@@ -324,22 +366,28 @@ theorem Env.DescState_m73D.child {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
     (hns : ¬ Sees_m61D D Γw' tc π' (some a))
     (hb : ∀ (A : BC.Ty) (S : PathElems), Value.StructAtD D true N' tc S (.bot A) →
       Value.StructAtD D true N t (e :: S) (.bot A)) :
-    Env.DescState_m73D D Δ Γ Ω i F P a u (R ++ [e]) (R' ++ S') N' Rrest' π' tc Αc Γw' := by
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u (R ++ [e]) (R' ++ S') N' Rrest' π' tc Αc Γw' := by
   obtain ⟨hpath, hread, hP, -, -, hreb, -, -, -, -, -, hnb⟩ := hst
   subst hN
   subst hRr
   refine ⟨hpath.append_m73D hread hpe, hread.append (Read.cons_iff.mpr ⟨N', hc, .base rfl rfl⟩),
-    by rw [hP]; simp, hsp', hsub', reb_child_m73D (hpath.read_toBC hread) hreb hstep, htw, htv,
-    hle, hse, hns, fun A S h hpre => hnb A (e :: S) (hb A S h) ((List.prefix_cons_inj e).mpr hpre)⟩
+    by rw [hP]; simp, hsp', hsub', reb_childB_m82A (hpath.read_toBC hread)
+      (hpe.read_toBC (Read.cons_iff.mpr ⟨N', hc, .base rfl rfl⟩)) hreb hstep, htw, htv,
+    hle, hse, hns, ?_⟩
+  cases c with
+  | true =>
+      simp only [Env.NoBotC_m89A] at hnb ⊢
+      exact fun A S h hpre => hnb A (e :: S) (hb A S h) ((List.prefix_cons_inj e).mpr hpre)
+  | false => trivial
 
 /-- **The state peels the target** at the same node: a new target `t'` (index `Αn'`, walk context
     `Γw'`) such that every subtype of `t'` at `Αn'` is a subtype of `t` at `Αn` (`hw`), with the
     reflection facts and the `⊥` step. -/
-theorem Env.DescState_m73D.peel {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+theorem Env.DescStateC_m89A.peel {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems}
     {R' : BC.PathElems} {N : Value} {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty}
     {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
     {t' : BC.Ty} {Αn' : BC.LftSet} {Γw' : BC.LftCtx}
     (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn' N.toBC t')
     (hw : ∀ w, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn' w t' →
@@ -349,10 +397,15 @@ theorem Env.DescState_m73D.peel {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i :
     (hns : ¬ Sees_m61D D Γw' t' π (some a))
     (hb : ∀ (A : BC.Ty) (S : PathElems), Value.StructAtD D true N t' S (.bot A) → S <+: Rrest →
       Value.StructAtD D true N t S (.bot A)) :
-    Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t' Αn' Γw' := by
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t' Αn' Γw' := by
   obtain ⟨hpath, hread, hP, hsp, -, hreb, -, -, -, -, -, hnb⟩ := hst
-  exact ⟨hpath, hread, hP, hsp, hsub', fun w σ' hr h => hreb w σ' hr (hw w h), htw, htv, hle,
-    hse, hns, fun A S h hpre => hnb A S (hb A S h hpre) hpre⟩
+  refine ⟨hpath, hread, hP, hsp, hsub', fun w σ' hr h => hreb w σ' hr (hw w h), htw, htv, hle,
+    hse, hns, ?_⟩
+  cases c with
+  | true =>
+      simp only [Env.NoBotC_m89A] at hnb ⊢
+      exact fun A S h hpre => hnb A S (hb A S h hpre) hpre
+  | false => trivial
 
 /-! ## The first step of the subject's path -/
 
@@ -475,14 +528,22 @@ theorem Value.endNode_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {ad
 
 /-! ## The induction hypothesis and the open cases -/
 
-/-- Proof-only (round m73D): **the descent's induction hypothesis** at the rest `Rrest` of the path
-    and the target `t`: every state there has a row. -/
-def Env.DescIH_m73D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
-    (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value) (Rrest : PathElems)
-    (t : BC.Ty) : Prop :=
+/-- Proof-only (round m89A): **the descent's induction hypothesis of kind `(b, c)`** for the goal
+    `G` at the rest `Rrest` of the path and the target `t`: every state there gives `G`. -/
+def Env.DescIHC_m89A (b c : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value)
+    (Rrest : PathElems) (t : BC.Ty) : Prop :=
   ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (π : List HStep_m61D) (Αn : BC.LftSet)
-    (Γw : BC.LftCtx), Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
-    Env.RowAt_m73D D Δ Γ Ω
+    (Γw : BC.LftCtx), Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw → G
+
+/-- Proof-only (round m73D): **the descent's induction hypothesis** (kind `b`, round m82A) at the rest `Rrest` of the path
+    and the target `t`: every state there has a row. -/
+def Env.DescIHB_m82A (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value)
+    (Rrest : PathElems) (t : BC.Ty) : Prop :=
+  ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (π : List HStep_m61D) (Αn : BC.LftSet)
+    (Γw : BC.LftCtx), Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    Env.GoalB_m82A b D Δ Γ Ω
 
 /-- Proof-only (round m73D): **the open cases of the descent** (`reports/bc3-wD-m73.md`): each
     field asks for a row at a descent state of a given kind. They are what remains of
@@ -533,6 +594,215 @@ structure Env.DropOpen_m73D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧ BC.LftDead (Env.hctx Γ Ω) β) →
     Env.RowAt_m73D D Δ Γ Ω
 
+/-- Proof-only (round m82A): **the open cases of the descent of kind `b`** — the fields of
+    `Env.DropOpen_m73D` at states and goals of kind `b`, plus `bot`: Subtype-Bot at a node of a
+    content state (kind `true`, which has no `⊥` closure; for `false` it is a contradiction,
+    `Env.descBot_m73D`). -/
+structure Env.DropOpenB_m82A (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value) :
+    Prop where
+  fold : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    (∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
+      (ηs : List Lifetime) (φ : Bool), N = .adt T n false hd τs vs ηs none φ) →
+    Env.GoalB_m82A b D Δ Γ Ω
+  res : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw → N.HoldsLiveRes →
+    Env.GoalB_m82A b D Δ Γ Ω
+  vmlSelf : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D) (Αn : BC.LftSet)
+    (Γw : BC.LftCtx) (ρ : Lifetime) (τ' : BC.Ty),
+    Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' u [] π (.mutLoan (some ρ) τ') Αn Γw →
+    (∃ (α₀ α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
+      u = .virtualMutLoan α₀ α v τ_f τs) →
+    BC.LftLive (Env.hctx Γ Ω) ρ →
+    BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn u.toBC τ' →
+    BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true u.toBC →
+    Env.GoalB_m82A b D Δ Γ Ω
+  drOther : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    (∃ (s : SymbolicId) (b : Bool) (w : Value) (τ₀ τ : BC.Ty), N = .ifThenElse s b w τ₀ τ) →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D N.toBC t →
+    ((∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c ∧
+        BC.LftDead (Env.hctx Γ Ω) β) ∨
+      ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧ BC.LftDead (Env.hctx Γ Ω) β) →
+    Env.GoalB_m82A b D Δ Γ Ω
+  bot : b = true → ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (τ_b : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' N Rrest π (.bot τ_b) Αn Γw →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D τ_b N.toBC → τ_b.WellFormed D Δ.toBC → Env.GoalB_m82A b D Δ Γ Ω
+
+/-- Round m73D's open cases are the open cases of kind `false` (the field `bot` is vacuous). -/
+theorem Env.DropOpen_m73D.toB_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value}
+    (h : Env.DropOpen_m73D D Δ Γ Ω i F P a u) : Env.DropOpenB_m82A false D Δ Γ Ω i F P a u :=
+  ⟨h.fold, h.res, h.vmlSelf, h.drOther, fun hb => by cases hb⟩
+
+/-- Proof-only (round m89A): **the DEAD-RIGHT-F hook** of kind `b` for the goal `G`: a mutable
+    borrow at a loan path of the field related by Subtype-MutableBorrow-Dead-Right to a dead
+    borrow type, with the field re-checked at that target, gives `G`. -/
+def Env.DRHook_m89A (b : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) : Prop :=
+  ∀ (R : PathElems) (R' : BC.PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p_0 τ_p : BC.Ty) (w : Value) (β : Option Lifetime) (τ'_p τ'_c : BC.Ty) (Αn : BC.LftSet),
+    F.fld.SLPathB_m82A b R R' → Read F.fld R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    BC.LftDead (Env.hctx Γ Ω) β →
+    (BC.Ty.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC →
+    BC.Ty.ValidLifetimes (Env.hctx Γ Ω) (.mutBorrow β τ'_p τ'_c) →
+    BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false (.mutBorrow α τ_p w.toBC) →
+    BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c) →
+    (∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
+      (.mutBorrow β τ'_p τ'_c) σ' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) → G
+
+/-- Proof-only (round m89A): **the hooks and open cases of the descent of kind `(b, c)` for the
+    goal `G`**. The descent is generic in its goal: the two rows it produces are hooks
+    (`dr`: a DEAD-RIGHT-F instance at a mutable borrow of the path, re-checked at its own target;
+    `wrap`: the EC wrap of a node of the path at an open site, which is not a `⊥` node — what a
+    measure that counts a `⊥` wrapper as a wrapper needs), and the cases it does not decide are
+    fields as in `Env.DropOpenB_m82A` (`fold`, `res`, `vmlSelf`, `drOther`) plus `bot`
+    (Subtype-Bot at a node of the path, when no `⊥` closure is carried: the `⊥` row of round
+    m79C for the promise descent). Round m82A's open cases are the instance
+    `Env.DropOpenB_m82A.toC_m89A` (kind `(b, !b)`, goal `Env.GoalB_m82A b`). -/
+structure Env.DescOpen_m89A (b c : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx)
+    (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems)
+    (a : Lifetime) (u : Value) : Prop where
+  dr : Env.DRHook_m89A b G D Δ Γ Ω i F
+  wrap : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (ρ : Lifetime) (τ' : BC.Ty)
+    (Αn : BC.LftSet),
+    F.fld.SLPathB_m82A b R R' → Read F.fld R N → (∀ (o : Option Value) (A : BC.Ty), N ≠ .bot o A) →
+    BC.LftLive (Env.hctx Γ Ω) ρ →
+    BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn N.toBC τ' →
+    BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC →
+    (∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) →
+    Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R) → G
+  fold : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    (∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
+      (ηs : List Lifetime) (φ : Bool), N = .adt T n false hd τs vs ηs none φ) → G
+  res : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw → N.HoldsLiveRes → G
+  vmlSelf : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D) (Αn : BC.LftSet)
+    (Γw : BC.LftCtx) (ρ : Lifetime) (τ' : BC.Ty),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' u [] π (.mutLoan (some ρ) τ') Αn Γw →
+    (∃ (α₀ α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
+      u = .virtualMutLoan α₀ α v τ_f τs) →
+    BC.LftLive (Env.hctx Γ Ω) ρ →
+    BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn u.toBC τ' →
+    BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true u.toBC → G
+  drOther : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    (∃ (s : SymbolicId) (b : Bool) (w : Value) (τ₀ τ : BC.Ty), N = .ifThenElse s b w τ₀ τ) →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D N.toBC t →
+    ((∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c ∧
+        BC.LftDead (Env.hctx Γ Ω) β) ∨
+      ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧ BC.LftDead (Env.hctx Γ Ω) β) → G
+  bot : c = false → ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (τ_b : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π (.bot τ_b) Αn Γw →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D τ_b N.toBC → τ_b.WellFormed D Δ.toBC → G
+
+/-- Proof-only (round m102D): **the hooks and the node-level open cases of the descent** — the
+    fields of `Env.DescOpen_m89A` without `fold` and `res` (the two cases the descent dispatches
+    before analysing the node's rule, `Env.descendC_m89A`). The node dispatch
+    (`Env.descNode_m73D` and its rule lemmas) only reads these, so a descent whose `fold` / `res`
+    cases need the descent's own induction hypothesis (`Env.descendCI_m102D`) can use it. -/
+structure Env.DescHooks_m102D (b c : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx)
+    (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems)
+    (a : Lifetime) (u : Value) : Prop where
+  dr : Env.DRHook_m89A b G D Δ Γ Ω i F
+  wrap : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (ρ : Lifetime) (τ' : BC.Ty)
+    (Αn : BC.LftSet),
+    F.fld.SLPathB_m82A b R R' → Read F.fld R N → (∀ (o : Option Value) (A : BC.Ty), N ≠ .bot o A) →
+    BC.LftLive (Env.hctx Γ Ω) ρ →
+    BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn N.toBC τ' →
+    BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC →
+    (∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) →
+    Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R) → G
+  vmlSelf : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D) (Αn : BC.LftSet)
+    (Γw : BC.LftCtx) (ρ : Lifetime) (τ' : BC.Ty),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' u [] π (.mutLoan (some ρ) τ') Αn Γw →
+    (∃ (α₀ α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
+      u = .virtualMutLoan α₀ α v τ_f τs) →
+    BC.LftLive (Env.hctx Γ Ω) ρ →
+    BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn u.toBC τ' →
+    BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true u.toBC → G
+  drOther : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    (∃ (s : SymbolicId) (b : Bool) (w : Value) (τ₀ τ : BC.Ty), N = .ifThenElse s b w τ₀ τ) →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D N.toBC t →
+    ((∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c ∧
+        BC.LftDead (Env.hctx Γ Ω) β) ∨
+      ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧ BC.LftDead (Env.hctx Γ Ω) β) → G
+  bot : c = false → ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+    (π : List HStep_m61D) (τ_b : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π (.bot τ_b) Αn Γw →
+    ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+    BC.Compat D τ_b N.toBC → τ_b.WellFormed D Δ.toBC → G
+
+/-- The hooks of the open cases (round m102D). -/
+theorem Env.DescOpen_m89A.hooks_m102D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value}
+    (h : Env.DescOpen_m89A b c G D Δ Γ Ω i F P a u) :
+    Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u :=
+  ⟨h.dr, h.wrap, h.vmlSelf, h.drOther, h.bot⟩
+
+/-- **DEAD-RIGHT-F at a descent node of either kind, re-checked at its own target** (round m89A;
+    the statement of round m82A's `Env.descRowDR0B_m82A`, here so that the descent's `dr` hook has
+    an instance for round m82A's goals). -/
+theorem Env.descRowDR0C_m89A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {R : PathElems} {R' : BC.PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {τ'_p τ'_c : BC.Ty} {Αn : BC.LftSet}
+    (hpath : F.fld.SLPathB_m82A b R R') (hread : Read F.fld R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hβ : BC.LftDead (Env.hctx Γ Ω) β)
+    (hτw : (BC.Ty.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC)
+    (hτv : BC.Ty.ValidLifetimes (Env.hctx Γ Ω) (.mutBorrow β τ'_p τ'_c))
+    (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false (.mutBorrow α τ_p w.toBC))
+    (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
+    (hreb : ∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
+      (.mutBorrow β τ'_p τ'_c) σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+    Env.GoalB_m82A b D Δ Γ Ω := by
+  cases b with
+  | false =>
+      refine ⟨i, F.hcur, .inl (.inl ⟨_, F.x, F.root, F.Q₀, F.T, F.n, F.αs, F.θ₀, F.τs, F.vs,
+        F.ηs, F.φ, F.k, F.hk, R, R', ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, Αn, rfl, F.hget,
+        F.hQ, F.hrK, hpath, hread, hβ, hτw, hτv, hfB, hcomp, fun σ' hrep T_d' hT' hk'' => ?_⟩)⟩
+      cases F.hT.unique hT'
+      exact (hreb σ' hrep).toSubtype
+  | true => exact .inr (Env.descRowDRR_m82A hs F hpath hread hβ hτw hτv hfB hcomp hreb)
+
+/-- **Round m82A's open cases are hooks and open cases of kind `(b, !b)` for the goal
+    `Env.GoalB_m82A b`** (round m89A): the hooks are round m82A's row producers. -/
+theorem Env.DropOpenB_m82A.toC_m89A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) {F : Env.FoldSite_m73D D Ω i} {P : PathElems}
+    {a : Lifetime} {u : Value} (h : Env.DropOpenB_m82A b D Δ Γ Ω i F P a u) :
+    Env.DescOpen_m89A b (!b) (Env.GoalB_m82A b D Δ Γ Ω) D Δ Γ Ω i F P a u := by
+  refine ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ hpath hread hβ hτw hτv hfB hcomp hreb =>
+      Env.descRowDR0C_m89A hs F hpath hread hβ hτw hτv hfB hcomp hreb,
+    fun _ _ _ _ _ _ hpath hread _ hρ hkill hfN hreb hop =>
+      Env.descRowWrapB_m82A hs F hpath hread hρ hkill hfN hreb hop,
+    h.fold, h.res, h.vmlSelf, h.drOther, fun hc => ?_⟩
+  cases b with
+  | false => exact absurd hc (by decide)
+  | true => exact h.bot rfl
+
 /-! ## Contradictions -/
 
 /-- A size bound for optional values. -/
@@ -544,23 +814,33 @@ theorem sizeOf_opt_pos_m73D {X : Type} [SizeOf X] (o : Option X) : 0 < sizeOf o 
       omega
 
 /-- **Subtype-Refl at a descent node is impossible**: the target would reflect the subject. -/
-theorem Env.descRefl_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descRefl_m73D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
     (he : N.toBC = t) : False := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hse, hns, -⟩ := hst
   exact hns (he ▸ hse)
 
-/-- **Subtype-Bot at a descent node is impossible**: the subject would be below `⊥`. -/
-theorem Env.descBot_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+/-- **Subtype-Bot at a descent node**: impossible when the `⊥` closure is carried (`c = true`:
+    the subject would be below `⊥`); otherwise the field `bot` (round m89A: for the promise
+    descent, the `⊥` row). -/
+theorem Env.descBot_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    {τ_b : BC.Ty} (ht : t = .bot τ_b) : False := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hnb⟩ := hst
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hopen : Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u) (hnr : ¬ N.HoldsLiveRes)
+    {τ_b : BC.Ty} (ht : t = .bot τ_b)
+    (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC)
+    (hc : BC.Compat D τ_b N.toBC) (hwb : τ_b.WellFormed D Δ.toBC) : G := by
   subst ht
-  exact hnb τ_b [] .nil (List.nil_prefix)
+  cases c with
+  | true =>
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hnb⟩ := hst
+      simp only [Env.NoBotC_m89A] at hnb
+      exact (hnb τ_b [] .nil (List.nil_prefix)).elim
+  | false => exact hopen.bot rfl _ _ _ _ _ _ _ _ hst hnr hf hc hwb
 
 /-- **At the end of the path, a source that is not the landing node's loan view is impossible.** -/
 theorem descEndNe_m73D {Γh Γw : BC.LftCtx} {u : Value} {t τ : BC.Ty} {a : Lifetime}
@@ -573,10 +853,10 @@ theorem descEndNe_m73D {Γh Γw : BC.LftCtx} {u : Value} {t τ : BC.Ty} {a : Lif
   · exact hτ b X (hN.symm.trans hu)
 
 /-- **A source outside the analysed heads is impossible** at an analysed step. -/
-theorem Env.descNoHead_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descNoHead_m73D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes)
     (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
@@ -610,13 +890,13 @@ theorem Value.isWrap_landNode_m73D {u : Value} {a : Lifetime} (hun : u.LandNode_
 
 /-- **MutableLoan-Right (and RightForget at `∅`)**: peel the target's loan layer; the walk
     context passes the layer (`kill α`), the subtyping context does not change. -/
-theorem Env.descPeelMut_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descPeelMut_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t')
     {α : Option Lifetime} {τ' : BC.Ty} (ht : t = .mutLoan α τ')
-    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC τ') : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC τ') : G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   exact ihT τ' (by simp only [BC.Ty.mutLoan.sizeOf_spec]; omega) R R' N π Αn (Γw.killOpt α)
@@ -627,14 +907,14 @@ theorem Env.descPeelMut_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
       (fun _ _ h _ => .tyMutLoan rfl h))
 
 /-- **SharedLoan-Right**: peel the target's shared-loan layer (index grown by its lifetime). -/
-theorem Env.descPeelShr_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descPeelShr_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t')
     {α : Option Lifetime} {τ' : BC.Ty} (ht : t = .shrLoan α τ')
     (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (insert α Αn) N.toBC τ') :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   exact ihT τ' (by simp only [BC.Ty.shrLoan.sizeOf_spec]; omega) R R' N π (insert α Αn) Γw
@@ -644,14 +924,14 @@ theorem Env.descPeelShr_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
       (fun _ _ h _ => .tyShrLoan rfl h))
 
 /-- **ReservedBorrow-Right**: the target `&α res τ_p β τ_f` is read as `&β mut (τ_f | τ_p)`. -/
-theorem Env.descPeelResBorrow_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descPeelResBorrow_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t')
     {α β : Option Lifetime} {τ_p τ_f : BC.Ty} (ht : t = .resBorrow α τ_p β τ_f)
     (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC (.mutBorrow β τ_f τ_p))
-    (hwf : τ_f.WellFormed D Δ.toBC) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hwf : τ_f.WellFormed D Δ.toBC) : G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   obtain ⟨hpf, hwp, hwf', -, hβc⟩ := BC.Ty.WellFormed.resBorrow_iff.mp htw
@@ -736,16 +1016,16 @@ theorem Value.StructAtD.toResLoan_m73D {v : Value} {τ : BC.Ty} {S : PathElems} 
 
 /-- **ReservedLoan-Right** (focused: a reserved-loan target of dead reservation lifetime, read
     as `mut_loan β τ_f`): a peel, at a node holding no live reservation. -/
-theorem Env.descPeelResLoan_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descPeelResLoan_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t') (hnr : ¬ N.HoldsLiveRes)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t') (hnr : ¬ N.HoldsLiveRes)
     {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} (ht : t = .resLoan α τ_p τ_c β τ_f)
     (hd : BC.LftDead (Env.hctx Γ Ω) α) (hpc : BC.Compat D τ_p τ_c) (hcf : BC.Compat D τ_c τ_f)
     (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC (.mutLoan β τ_f))
     (hwp : τ_p.WellFormed D Δ.toBC) (hwc : τ_c.WellFormed D Δ.toBC) :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨-, -, -, hsp, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   obtain ⟨-, -, -, -, hwf', -, hβc⟩ := BC.Ty.WellFormed.resLoan_iff.mp htw
@@ -761,21 +1041,74 @@ theorem Env.descPeelResLoan_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
   | nil => exact hns ⟨_, _, .nil, hd'⟩
   | mutLoanL he hk => exact hns ⟨Γe, τe, .resLoanF he hk, hd'⟩
 
+/-- **A spine node is not a `⊥` node** (round m89A): the spine path ends at a landing node, and a
+    `⊥` node has no spine child. -/
+theorem SpineTo_m62D.ne_bot_m89A {N u : Value} {Rrest : PathElems} {π : List HStep_m61D}
+    {a : Lifetime} (h : SpineTo_m62D N Rrest π u) (hun : u.LandNode_m62D a) :
+    ∀ (o : Option Value) (A : BC.Ty), N ≠ .bot o A := by
+  intro o A he
+  subst he
+  cases h with
+  | nil => exact hun.elim
+
+/-- **The site is open on a folded spine out of activated content** (round m89A; the twin of
+    `Value.wrapSiteOpen_of_unlanded_m72D` from the two facts its proof uses: no virtual loan
+    strictly above stops a folded spine, and an activated reserved loan strictly above puts the
+    path in its content). -/
+theorem Value.wrapSiteOpen_of_spine_m89A {root : Value} {π R : PathElems} {e : PathElem}
+    (hsp : root.FoldedSpineAlong (π ++ e :: R)) (harl : ¬ root.InArlArbContent (π ++ e :: R)) :
+    root.NoWrapAlong_m72D (π ++ e :: R) := by
+  intro P₁ e₁ P₂ x hP hr hx
+  rw [hP] at hsp
+  have hs := Value.FoldedSpineAlong.suffix_m68D hsp hr
+  cases x with
+  | virtualMutLoan =>
+      cases e₁ with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp [Value.FoldedSpineAlong] at hs
+  | activatedResLoan α τ_p τ_c β τ_f c =>
+      cases e₁ with
+      | loan => exact harl ⟨P₁, P₂, _, hP, hr, .inr ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩⟩
+      | var | deref | cycle | bot | field | ifThenElse =>
+          simp [Value.FoldedSpineAlong] at hs
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+  | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
+  | ifThenElse => exact hx
+
+/-- **An open site strictly above a subject on a folded spine out of activated content**
+    (round m89A; the twin of `Env.wrapSiteOpen_of_unlanded_m72D`). -/
+theorem Env.wrapSiteOpen_of_spine_m89A {Ω : Env} {i : Nat} {x : String} {root : Value}
+    {π R : PathElems} {e : PathElem} (hget : Ω.bindings[i]? = some (.named x, root))
+    (hsp : root.FoldedSpineAlong (π ++ e :: R)) (harl : ¬ root.InArlArbContent (π ++ e :: R)) :
+    Env.WrapSiteOpen_m72D Ω i π := by
+  have hnw := Value.wrapSiteOpen_of_spine_m89A hsp harl
+  exact ⟨x, root, hget, (by
+    have h' : root.NoWrapAlong_m72D (π ++ (e :: R)) := hnw
+    exact Value.NoWrapAlong_m72D.prefix h'), fun N hr => hnw π e R N rfl hr⟩
+
+/-- A path off the folded spine, or in activated content, lands the subject (the first and third
+    disjuncts of `Value.LandedAt`): the two facts the descent uses of an unlanded subject. -/
+theorem Value.spine_of_unlanded_m89A {Ω : Env} {root : Value} {P : PathElems} {a : Lifetime}
+    (h : ¬ root.LandedAt D Ω P a) : root.FoldedSpineAlong P ∧ ¬ root.InArlArbContent P :=
+  ⟨by
+    by_contra hn
+    exact h (.inl hn), fun hc => h (.inr (.inr (.inl hc)))⟩
+
 /-- **RightForget**: at `∅` a peel (the relation `toBC N ≤ τ'` is in `kill ∅ = Γ^Ω`, re-checked by
     MutableLoan-Right); at a live `ρ` the EC wrap of `N` (`Env.descRowWrap_m73D`) at an open site
     (strictly above the subject; at the subject itself unless it is a virtual loan: open case
     `vmlSelf`). -/
-theorem Env.descRightForget_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descRightForget_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (hs : Env.RealState_m68D D Δ Γ Ω)
-    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t')
-    (hopen : Env.DropOpen_m73D D Δ Γ Ω i F P a u) (hla : ¬ F.root.LandedAt D Ω P a)
-    (hun : u.LandNode_m62D a)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t')
+    (hopen : Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u) (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a)
     {α : Option Lifetime} {τ' : BC.Ty} (ht : t = .mutLoan α τ')
     (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt α) Αn N.toBC τ')
-    (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC) : G := by
   cases α with
   | none => exact Env.descPeelMut_m73D hst ihT ht hkill
   | some ρ =>
@@ -787,7 +1120,7 @@ theorem Env.descRightForget_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
         rcases hv with hv | hv
         · cases hv
         · exact hv
-      have hreb' : ∀ w' σ', BC.Ty.LoanReplaceFP F.fld.toBC R' N.toBC w' σ' →
+      have hreb' : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
         intro w' σ' hr hw
@@ -804,35 +1137,42 @@ theorem Env.descRightForget_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
         by_cases hv : ∃ (α₀ α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
             N = .virtualMutLoan α₀ α v τ_f τs
         · exact hopen.vmlSelf R R' [] Αn Γw ρ τ' hst hv hρ hkill hf
-        · have hla' : ¬ F.root.LandedAt D Ω (F.Q₀ ++ .field F.k :: R) a := by
-            rw [hP] at hla
-            simpa using hla
-          refine Env.descRowWrap_m73D hs F hpath hread hρ hkill hf hreb' ⟨F.x, F.root, F.hget,
-            Value.wrapSiteOpen_of_unlanded_m72D (π := F.Q₀) (e := .field F.k) (R := R) hla',
+        · have hsp' : F.root.FoldedSpineAlong (F.Q₀ ++ .field F.k :: R) := by
+            rw [hP] at hspP
+            simpa using hspP
+          have harl' : ¬ F.root.InArlArbContent (F.Q₀ ++ .field F.k :: R) := by
+            rw [hP] at harl
+            simpa using harl
+          refine hopen.wrap R R' N ρ τ' Αn hpath hread (SpineTo_m62D.ne_bot_m89A .nil hun) hρ
+            hkill hf hreb' ⟨F.x, F.root, F.hget,
+            Value.wrapSiteOpen_of_spine_m89A (π := F.Q₀) (e := .field F.k) (R := R) hsp' harl',
             fun N' hr' => ?_⟩
           rw [Read.det hr' hreadAll]
           exact fun hw => hv (Value.isWrap_landNode_m73D hun hw)
       · obtain ⟨e, rest, rfl⟩ := List.exists_cons_of_ne_nil hRr
-        have hla' : ¬ F.root.LandedAt D Ω ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) a := by
-          rw [hP] at hla
-          simpa using hla
-        exact Env.descRowWrap_m73D hs F hpath hread hρ hkill hf hreb'
-          (Env.wrapSiteOpen_of_unlanded_m72D F.hget hla')
+        have hsp' : F.root.FoldedSpineAlong ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) := by
+          rw [hP] at hspP
+          simpa using hspP
+        have harl' : ¬ F.root.InArlArbContent ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) := by
+          rw [hP] at harl
+          simpa using harl
+        exact hopen.wrap R R' N ρ τ' Αn hpath hread (SpineTo_m62D.ne_bot_m89A hsp hun) hρ hkill hf
+          hreb' (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl')
 
 /-! ## Descending through loans of the source -/
 
 /-- **A fake mutable loan of dead lifetime** (Subtype-MutableLoan-Dead-Left, or Dead-Right at a
     fake loan, whose forgettability makes the loan dead): the state moves to the loan's content
     with the same target; the walk context is unchanged (killing a dead lifetime). -/
-theorem Env.descFakeDead_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descFakeDead_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     {a₁ : Option Lifetime} {w : Value} {Rrest' : PathElems} (hN : N = .fakeMutLoan a₁ w)
     (hRr : Rrest = .loan :: Rrest') (hsp' : SpineTo_m62D w Rrest' π u)
     (had : BC.LftDead (Env.hctx Γ Ω) a₁)
-    (hsubc : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w.toBC t) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsubc : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w.toBC t) : G := by
   subst hN
   subst hRr
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
@@ -859,18 +1199,18 @@ theorem Env.descFakeDead_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : N
 /-- **A visible shared loan passed one-sidedly** (Subtype-SharedLoan-Dead-Left or
     -Subsumed: `hre` re-checks the loan from its content at the same target and index): the state
     moves to the content; shared-loan layers do not touch the walk context. -/
-theorem Env.descShrDown_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descShrDown_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     {ℓ : LoanId} {a₁ : Option Lifetime} {w : Value} {Rrest' : PathElems}
     (hN : N = .shrLoan true ℓ a₁ w) (hRr : Rrest = .loan :: Rrest')
     (hsp' : SpineTo_m62D w Rrest' π u)
     (hsubc : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w.toBC t)
     (hre : ∀ w', BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' t →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn (.shrLoan a₁ w') t) :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst hN
   subst hRr
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
@@ -905,12 +1245,12 @@ theorem compat_shrLoan_left_m73D {α : Option Lifetime} {τ τ' : BC.Ty}
     wrong shape; at a visible shared loan, its forgettability makes it dead or subsumed and the
     relation moves to the content (the content's forgettability retargeted to the index,
     `Forgettable.retargetOr`); conditionals are the open case `drOther`. -/
-theorem Env.descDeadRight_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descDeadRight_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
-    (hopen : Env.DropOpen_m73D D Δ Γ Ω i F P a u)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
+    (hopen : Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u)
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
@@ -918,7 +1258,7 @@ theorem Env.descDeadRight_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : 
     (hd : BC.LftDead (Env.hctx Γ Ω) β)
     (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC)
     (hpc : BC.Compat D τ_p τ_c) (hc : BC.Compat D N.toBC (.mutBorrow β τ_p τ_c)) :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨hpath, hread, -, -, -, hreb, htw, htv, hle, -, hns, -⟩ := id hst
   have hD : D.WellFormed := hs.1.declsWf
@@ -936,7 +1276,8 @@ theorem Env.descDeadRight_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : 
         · exact (hns ⟨Γw, _, .nil, hle.lftDead (BC.LftDead.leDead hdb hab)⟩).elim
   | mutBorrow hsp' =>
       simp only [Value.toBC] at hf hc hreb
-      exact Env.descRowDR_m73D F hpath hread hd htw htv hf hc hreb
+      exact hopen.dr R R' _ _ _ _ _ _ _ _ _ Αn hpath hread hd htw htv hf hc
+        (fun σ' hr => hreb _ σ' hr (.refl rfl))
   | fakeMutLoan hsp' =>
       simp only [Value.toBC] at hc
       have hh := hf.forgetHead hD hNwf
@@ -972,19 +1313,19 @@ theorem Env.descDeadRight_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : 
 
 /-- **Subtype-SharedBorrow-Dead-Right at a descent node**: as `Env.descDeadRight_m73D`; no
     mutable borrow has a shared-borrow shape. -/
-theorem Env.descShrDeadRight_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descShrDeadRight_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
-    (hopen : Env.DropOpen_m73D D Δ Γ Ω i F P a u)
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
+    (hopen : Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u)
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {β : Option Lifetime} {τ : BC.Ty} (ht : t = .shrBorrow β τ)
     (hd : BC.LftDead (Env.hctx Γ Ω) β)
     (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC)
-    (hc : BC.Compat D N.toBC (.shrBorrow β τ)) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hc : BC.Compat D N.toBC (.shrBorrow β τ)) : G := by
   subst ht
   obtain ⟨hpath, hread, -, -, -, -, -, -, hle, -, hns, -⟩ := id hst
   have hD : D.WellFormed := hs.1.declsWf
@@ -1036,16 +1377,16 @@ theorem Env.descShrDeadRight_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i
 /-! ## The congruences: the state moves to the child on the subject's path -/
 
 /-- **Subtype-Box.** -/
-theorem Env.descBox_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descBox_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {τ τ' : BC.Ty} (hN : N.toBC = .box τ) (ht : t = .box τ')
-    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ τ') : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ τ') : G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1072,11 +1413,11 @@ theorem Env.descBox_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-MutableBorrow** (the content at the filtered index). -/
-theorem Env.descMutBorrow_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descMutBorrow_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
@@ -1084,7 +1425,7 @@ theorem Env.descMutBorrow_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : 
     (ht : t = .mutBorrow β τ'_p τ'_c) (hge : BC.LftGe (Env.hctx Γ Ω) α β)
     (hp : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ τ'_p τ_p)
     (hc : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (BC.LftSet.filterLe (Env.hctx Γ Ω) α Αn) τ_c τ'_c)
-    (hwf : τ'_p.WellFormed D Δ.toBC) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hwf : τ'_p.WellFormed D Δ.toBC) : G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1114,18 +1455,18 @@ theorem Env.descMutBorrow_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : 
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-Tuple.** -/
-theorem Env.descTuple_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descTuple_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {τs τs' : List BC.Ty} (hN : N.toBC = .tuple τs) (ht : t = .tuple τs')
     (hlen : τs.length = τs'.length)
     (hall : ∀ j (hj : j < τs.length), BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τs[j] τs'[j]) :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1175,11 +1516,11 @@ theorem Env.descTuple_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-Cons** (a constructed ADT, field-wise). -/
-theorem Env.descCons_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descCons_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
@@ -1189,7 +1530,7 @@ theorem Env.descCons_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
     (hlenυ : υs.length = υs'.length)
     (hall : ∀ k (hk : k < υs.length), BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn υs[k] υs'[k])
     (hwf : ∀ j (hj : j < τs'.length), BC.Ty.WellFormed D Δ.toBC τs'[j]) :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1241,17 +1582,17 @@ theorem Env.descCons_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
 
 /-- **Subtype-MutableLoan** (at a fake loan: the content, the walk context killing the target's
     lifetime; at the landing node the target reflects the subject: impossible). -/
-theorem Env.descMutLoan_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descMutLoan_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {α β : Option Lifetime} {τ τ' : BC.Ty} (hN : N.toBC = .mutLoan α τ)
     (ht : t = .mutLoan β τ') (hle' : BC.LftLe (Env.hctx Γ Ω) α β)
-    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ τ') : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ τ') : G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1293,17 +1634,17 @@ theorem Env.descMutLoan_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
 
 /-- **Subtype-MutableLoan-Dead-Left** (at a fake loan: the content; at the landing node the
     subject's lifetime would be dead: impossible). -/
-theorem Env.descMutLoanDeadLeft_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descMutLoanDeadLeft_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {α : Option Lifetime} {τ : BC.Ty} (hN : N.toBC = .mutLoan α τ)
     (hd : BC.LftDead (Env.hctx Γ Ω) α)
-    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ t) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ t) : G := by
   obtain ⟨-, -, -, -, -, -, -, -, hle, -, hns, -⟩ := id hst
   cases hstep with
   | nil =>
@@ -1321,18 +1662,18 @@ theorem Env.descMutLoanDeadLeft_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-SharedLoan** (at a visible shared loan: the content at the grown index). -/
-theorem Env.descShrLoan_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descShrLoan_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {α β : Option Lifetime} {τ τ' : BC.Ty} (hN : N.toBC = .shrLoan α τ)
     (ht : t = .shrLoan β τ') (hle' : BC.LftLe (Env.hctx Γ Ω) α β)
     (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (insert β Αn) τ τ') :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1363,17 +1704,17 @@ theorem Env.descShrLoan_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-SharedLoan-Dead-Left** (at a visible shared loan: the content). -/
-theorem Env.descShrLoanDeadLeft_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descShrLoanDeadLeft_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {α : Option Lifetime} {τ : BC.Ty} (hN : N.toBC = .shrLoan α τ)
     (hd : BC.LftDead (Env.hctx Γ Ω) α)
-    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ t) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ t) : G := by
   obtain ⟨-, -, -, -, -, -, -, -, hle, -, hns, -⟩ := id hst
   cases hstep with
   | nil =>
@@ -1387,17 +1728,17 @@ theorem Env.descShrLoanDeadLeft_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-SharedLoan-Subsumed** (at a visible shared loan: the content). -/
-theorem Env.descShrLoanSubsumed_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descShrLoanSubsumed_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {α β : Option Lifetime} {τ : BC.Ty} (hN : N.toBC = .shrLoan α τ) (hmem : β ∈ Αn)
     (hle' : BC.LftLe (Env.hctx Γ Ω) α β)
-    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ t) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hsub' : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ t) : G := by
   obtain ⟨-, -, -, -, -, -, -, -, hle, -, hns, -⟩ := id hst
   cases hstep with
   | nil =>
@@ -1411,18 +1752,18 @@ theorem Env.descShrLoanSubsumed_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
 /-- **Subtype-IfThenElse** (the branch the value holds). -/
-theorem Env.descIte_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descIte_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
     {s : SymbolicId} {τ₀ τ₁ τ'₀ τ'₁ : BC.Ty} (hN : N.toBC = .ifThenElse s τ₀ τ₁)
     (ht : t = .ifThenElse s τ'₀ τ'₁)
     (h₀ : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ₀ τ'₀)
-    (h₁ : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ₁ τ'₁) : Env.RowAt_m73D D Δ Γ Ω := by
+    (h₁ : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn τ₁ τ'₁) : G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   cases hstep with
@@ -1480,11 +1821,11 @@ theorem Env.descIte_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {
 /-- **Subtype-Cons-Adt** (a constructed value of a declaration without existential lifetimes
     against the folded type: field-wise at the instantiated field types; the walk's `adt` step
     reads the same field types, `TypeDecl.fieldTypes_of_ctorExists_nil`). -/
-theorem Env.descConsAdt_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descConsAdt_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
     (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
@@ -1498,7 +1839,7 @@ theorem Env.descConsAdt_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
     (hn : n < T_d.constructors.length) (hex : T_d.ctorExists n = [])
     (hf : T_d.fieldTypes n αs' τs' = τf) (hlenυ : υs.length = τf.length)
     (hall : ∀ k (hk : k < υs.length), BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn υs[k] τf[k]) :
-    Env.RowAt_m73D D Δ Γ Ω := by
+    G := by
   subst ht
   obtain ⟨-, -, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
   have hD : D.WellFormed := hs.1.declsWf
@@ -1565,17 +1906,17 @@ theorem Env.descConsAdt_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
 /-- **One step of the descent** (round m73D): at an analysed node, the rule relating its view to
     the target gives a row, a contradiction, a peel (`ihT`), a child state (`ihR`), or an open
     case. -/
-theorem Env.descNode_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
+theorem Env.descNode_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
     {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
     {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
-    (hst : Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
-    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t')
-    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t')
-    (hopen : Env.DropOpen_m73D D Δ Γ Ω i F P a u) (hla : ¬ F.root.LandedAt D Ω P a)
-    (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t')
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t')
+    (hopen : Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u) (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b)
-    (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) : Env.RowAt_m73D D Δ Γ Ω := by
+    (hstep : SpineStep_m73D N Rrest π u) (hnr : ¬ N.HoldsLiveRes) : G := by
   have hsub := hst.2.2.2.2.1
   cases hsub with
   | refl he => exact (Env.descRefl_m73D hst he).elim
@@ -1619,7 +1960,9 @@ theorem Env.descNode_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
       exact Env.descShrLoanSubsumed_m73D hst ihR hstep hnr hend h0 hmem hle hsub'
   | box h0 h1 hc => exact Env.descBox_m73D hst ihR hstep hnr hend h0 h1 hc
   | tuple h0 h1 hlen hall => exact Env.descTuple_m73D hst ihR hstep hnr hend h0 h1 hlen hall
-  | bot _ h1 => exact (Env.descBot_m73D hst h1).elim
+  | bot h0 h1 hf hc hwb =>
+      subst h0
+      exact Env.descBot_m73D hst hopen hnr h1 hf hc hwb
   | mutBorrowDeadRight h1 hd hf hpc hc =>
       exact Env.descDeadRight_m73D hst hs ihR hopen hstep hnr hend h1 hd hf hpc hc
   | shrBorrowDeadRight h1 hd hf hc =>
@@ -1632,7 +1975,7 @@ theorem Env.descNode_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
       exact Env.descShrLoanDeadLeft_m73D hst ihR hstep hnr hend h0 hd hsub'
   | mutLoanRightForget h0 h1 hsub' hf =>
       subst h0
-      exact Env.descRightForget_m73D hst hs ihT hopen hla hun h1 hsub' hf
+      exact Env.descRightForget_m73D hst ihT hopen hspP harl hun h1 hsub' hf
   | mutLoanRight h0 h1 hsub' =>
       subst h0
       exact Env.descPeelMut_m73D hst ihT h1 hsub'
@@ -1673,35 +2016,55 @@ theorem SpineTo_m62D.read_m73D {v u : Value} {R : PathElems} {π : List HStep_m6
   | resLoan _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
   | ite _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
 
-/-- **The descent** (round m73D): by strong induction on the rest of the path, then on the size
-    of the target, every descent state has a row, given the open cases. Hidden shared loans are
-    passed (their view is their content's); folded ADTs and live reservations are open cases;
-    every other node is `Env.descNode_m73D`. -/
-theorem Env.descend_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
-    {a : Lifetime} {u : Value} (hopen : Env.DropOpen_m73D D Δ Γ Ω i F P a u)
-    (hla : ¬ F.root.LandedAt D Ω P a) (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+/-- Proof-only (round m102D): the descent's induction hypothesis for the rests strictly shorter
+    than `Rrest` (what the `fold` / `res` cases of `Env.descendCI_m102D` receive). -/
+def Env.DescIHLt_m102D (b c : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value)
+    (Rrest : PathElems) : Prop :=
+  ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest' t'
+
+/-- **The descent with an induction-aware `fold` / `res`** (round m102D): as
+    `Env.descendC_m89A`, from the hooks (`Env.DescHooks_m102D`) and the two cases dispatched before
+    the node's rule — a nested folded ADT (`hfold`) and a node holding a live reservation
+    (`hres`) — which may use the descent's own induction hypothesis at strictly shorter rests of
+    the path (the reservation mode enters the reserved content, whose content descent is such a
+    state). The rests are bounded by `B` (the callers' own inductions need it: a case met at a
+    rest `Rrest` is answered for `Rrest.length ≤ B` only). -/
+theorem Env.descendCI_m102D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hk : Env.DescHooks_m102D b c G D Δ Γ Ω i F P a u) (B : Nat)
+    (hfold : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+      (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx), Rrest.length ≤ B →
+      Env.DescIHLt_m102D b c G D Δ Γ Ω i F P a u Rrest →
+      Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+      (∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
+        (ηs : List Lifetime) (φ : Bool), N = .adt T n false hd τs vs ηs none φ) → G)
+    (hres : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+      (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx), Rrest.length ≤ B →
+      Env.DescIHLt_m102D b c G D Δ Γ Ω i F P a u Rrest →
+      Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw → N.HoldsLiveRes → G)
+    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
         BC.LftLe (Env.hctx Γ Ω) (some a) b) :
-    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → ∀ (sz : Nat) (t : BC.Ty),
-      sizeOf t = sz → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t := by
+    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → m ≤ B → ∀ (sz : Nat) (t : BC.Ty),
+      sizeOf t = sz → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ihm =>
-  intro Rrest hm sz
+  intro Rrest hm hmB sz
   induction sz using Nat.strong_induction_on with
   | _ sz ihsz =>
   intro t hsz R R' N π Αn Γw hst
-  have ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t',
-      Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest' t' :=
-    fun Rrest' hlt t' => ihm Rrest'.length (hm ▸ hlt) Rrest' rfl (sizeOf t') t' rfl
-  have ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t' :=
+  have ihR : Env.DescIHLt_m102D b c G D Δ Γ Ω i F P a u Rrest :=
+    fun Rrest' hlt t' => ihm Rrest'.length (hm ▸ hlt) Rrest' rfl (by omega) (sizeOf t') t' rfl
+  have ihT : ∀ t', sizeOf t' < sizeOf t → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t' :=
     fun t' hlt => ihsz (sizeOf t') (hsz ▸ hlt) t' rfl
   by_cases hnr : N.HoldsLiveRes
-  · exact hopen.res R R' N Rrest π t Αn Γw hst hnr
+  · exact hres R R' N Rrest π t Αn Γw (hm ▸ hmB) ihR hst hnr
   rcases SpineTo_m62D.classify_m73D hst.2.2.2.1 with hstep | ⟨ℓ, α, w, R₁, rfl, rfl, hsp'⟩ |
-      hfold | hres
-  · exact Env.descNode_m73D hst hs ihR ihT hopen hla hun hend hstep hnr
+      hfold' | hres'
+  · exact Env.descNode_m73D hst hs ihR ihT hk hspP harl hun hend hstep hnr
   · obtain ⟨-, -, -, -, hsub, -, htw, htv, hle, hse, hns, -⟩ := id hst
     exact ihR R₁ (by simp) t (R ++ [.loan]) (R' ++ []) w π Αn Γw
       (hst.child (sN := w.toBC) rfl (.shrLoanHid .nil) rfl hsp' (by simp only [Value.toBC])
@@ -1711,8 +2074,70 @@ theorem Env.descend_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
           exact hw)
         htw htv hle (by simpa only [Value.toBC] using hse) hns
         (fun _ _ h => .vLoan rfl (fun h' => by cases h') id h))
-  · exact hopen.fold R R' N Rrest π t Αn Γw hst hfold
-  · exact (hnr hres.holds).elim
+  · exact hfold R R' N Rrest π t Αn Γw (hm ▸ hmB) ihR hst hfold'
+  · exact (hnr hres'.holds).elim
+
+/-- **The descent** (round m73D; round m82A: of kind `b`; round m89A: of kind `(b, c)` and for any
+    goal `G` reached by the hooks of `Env.DescOpen_m89A`): by strong induction on the rest of the
+    path, then on the size of the target, every descent state gives the goal, given the hooks and
+    open cases. Hidden shared loans are passed (their view is their content's); folded ADTs and
+    live reservations are open cases; every other node is `Env.descNode_m73D`. The subject's path
+    is only asked to lie on the root's folded spine, out of activated content (`hspP`, `harl`).
+    Round m102D: the instance of `Env.descendCI_m102D` whose `fold` / `res` ignore the induction
+    hypothesis. -/
+theorem Env.descendC_m89A {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hopen : Env.DescOpen_m89A b c G D Δ Γ Ω i F P a u)
+    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b) :
+    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → ∀ (sz : Nat) (t : BC.Ty),
+      sizeOf t = sz → Env.DescIHC_m89A b c G D Δ Γ Ω i F P a u Rrest t :=
+  fun m Rrest hm =>
+    Env.descendCI_m102D hs F hopen.hooks_m102D m
+      (fun R R' N Rrest π t Αn Γw _ _ hst hN => hopen.fold R R' N Rrest π t Αn Γw hst hN)
+      (fun R R' N Rrest π t Αn Γw _ _ hst hh => hopen.res R R' N Rrest π t Αn Γw hst hh)
+      hspP harl hun hend m Rrest hm le_rfl
+
+/-- **The descent of kind `b`** (round m82A; round m89A: the instance `(b, !b)` of
+    `Env.descendC_m89A` with round m82A's hooks). -/
+theorem Env.descendB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hopen : Env.DropOpenB_m82A b D Δ Γ Ω i F P a u)
+    (hla : ¬ F.root.LandedAt D Ω P a) (hun : u.LandNode_m62D a)
+    (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b) :
+    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → ∀ (sz : Nat) (t : BC.Ty),
+      sizeOf t = sz → Env.DescIHB_m82A b D Δ Γ Ω i F P a u Rrest t :=
+  fun m Rrest hm sz t hsz R R' N π Αn Γw hst =>
+    Env.descendC_m89A hs F (hopen.toC_m89A hs) (Value.spine_of_unlanded_m89A hla).1
+      (Value.spine_of_unlanded_m89A hla).2 hun hend m Rrest hm sz t hsz R R' N π Αn Γw hst
+
+/-- Proof-only (round m73D): **the descent's induction hypothesis** at the rest `Rrest` of the
+    path and the target `t`: every state there has a row (kind `false` of
+    `Env.DescIHB_m82A`). -/
+def Env.DescIH_m73D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
+    (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime) (u : Value) (Rrest : PathElems)
+    (t : BC.Ty) : Prop :=
+  ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (π : List HStep_m61D) (Αn : BC.LftSet)
+    (Γw : BC.LftCtx), Env.DescState_m73D D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    Env.RowAt_m73D D Δ Γ Ω
+
+/-- **The descent** (round m73D; round m82A: the kind `false` of `Env.descendB_m82A`). -/
+theorem Env.descend_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hopen : Env.DropOpen_m73D D Δ Γ Ω i F P a u)
+    (hla : ¬ F.root.LandedAt D Ω P a) (hun : u.LandNode_m62D a)
+    (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b) :
+    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → ∀ (sz : Nat) (t : BC.Ty),
+      sizeOf t = sz → Env.DescIH_m73D D Δ Γ Ω i F P a u Rrest t :=
+  fun m Rrest hm sz t hsz R R' N π Αn Γw hst =>
+    Env.descendB_m82A (b := false) hs F hopen.toB_m82A hla hun hend m Rrest hm sz t hsz R R' N π
+      Αn Γw hst
 
 /-! ## The selection from the open cases -/
 

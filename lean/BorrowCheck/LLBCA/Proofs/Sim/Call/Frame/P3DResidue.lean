@@ -54,15 +54,6 @@ def Value.P3DLandBackTuD_m63A (D : BC.DeclCtx) (f : Lifetime → Lifetime) (v v'
     v'.LandedAt D E' P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime), v.HardLoanAt P₀ α₀' ∧ α₀ = f α₀' ∧
       (v.LandedAt D E P₀ α₀' → v'.LandedAt D E' P α₀)
 
-/-- Proof-only (round 51): **the crossing half of `Value.P3DBackTuD`** (its first conjunct): a
-    crossable borrow of `v'` is the image of a crossable borrow of `v`. -/
-def Value.P3DCrossBackTuD (D : BC.DeclCtx) (f : Lifetime → Lifetime) (v v' : Value) : Prop :=
-  ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w : Value), Read v' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → v'.CrossableD D S →
-  ∃ (S₀ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty)
-    (w₀ : Value), Read v S₀ (.mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀) ∧ α₀ = f α₀' ∧
-    (α = α'.map f ∨ α = none) ∧ v.CrossableD D S₀
-
 /-- Proof-only (round 48, `reports/bc3-inv-gbcyc.md` §3): **a soft slot**, a node a give-back may
     write without a hard loan there: a cyclic mutable loan or a cyclic reserved borrow, a cyclic
     reserved loan, a reservation `RL(false)` or a reserved borrow whose trigger lifetime is not in
@@ -200,62 +191,6 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
         ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
       Env.P3DTransportOpen D (Value.P3DLandBackTuD_m63A D id x' x)
-  /-- **A LOWER of an unanchored fold's header, crossing half** (the End exit's live cascade,
-      `Env.LowerStepAtDepthF`; round 41): the lifetime arguments of the fold's header change
-      (each kept or, dead, replaced by `∅`), nothing else. Round 51: the landing half is proved
-      (F6(b)'s two-target `tyIte`, the ⊥-skeleton kit `SkelKit.lean`,
-      `Value.landingBack_skel_tuD`); this constructor owes the crossing half only (TU-D, to be
-      restated under K11′'s `TrackedCrossPromise`). TRUE-argued (`reports/bc3-inv-actlower.md`
-      §2.1: the crossing walk reads no lifetime), with the landing-dependent `¬ BelowBotD` of the
-      anchor now transported by the same kit. Round m58A: **that argument predates fix N and is
-      refuted**: the crossing walk passes an `∅` type-level loan layer (`tyMutLoanE`,
-      `tyShrLoanE`) but not `mutLoan (some α)` / `shrLoan (some α)` (landing-only), and a
-      declared field type may hold a loan layer over a lifetime parameter (self-referential
-      declarations; `BC.Ty.noEmptyLifetime` only asks it non-empty), which the LOWER turns into
-      `∅`: a borrow below that layer becomes crossable. Verdict: **FALSE as stated** (argued,
-      no kernel-checked crate). Its only producer, `Env.exitCascadeStep_p3D`, is general in the
-      tracked family; no consumer is known to read P3D's TU-D half at a non-empty family
-      (`Env.P3DK` replaced it by `Env.TrackedCrossPromise`), see `reports/bc3-wA-m58.md`.
-      Round m63A census (`reports/bc3-wA-m63.md`): there is exactly one such consumer,
-      `Env.WalkOpen.exitWrapArm` (its route reads `hP3.1` at the kill-carry family
-      `L ⊆ Γ.frozen`), reached through `Env.exitStep_outerKillCarry` ←
-      `Env.ExitWrapStep.killCarryD` ← `Env.exitLiveStepCarryD_all`, which gets P3D at the WRAP's
-      source through the cascade, i.e. through this row. That chain ends in
-      `Call.Env.endPinsExitCarryD_all`, which has no user: a kernel-level reachability scan
-      from `BorrowCheck.Sim.program_does_not_go_wrong` reaches neither this row, `exitActLower`,
-      `Env.exitCascadeStep_p3D`, `Env.exitStep_outerKillCarry` nor `exitWrapArm`. So the
-      restatement at `L = ∅` is not possible without dropping that route (the consumer rests on
-      this FALSE row), and the top-level theorem does not depend on it. Unchanged. -/
-  | exitLower {root out : Value} {W : PathElems} {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
-      {ηs : List Lifetime} {φ : Bool}
-      (hr : Read root W (.adt T n false (some (αs, θ)) τs vs ηs none φ))
-      (hw : Write root W (.adt T n false (some (αs', θ)) τs vs ηs none φ) out)
-      (hlen : αs.length = αs'.length)
-      (hα : ∀ j (hj : j < αs.length), αs'[j]'(hlen ▸ hj) = αs[j] ∨ αs'[j]'(hlen ▸ hj) = none) :
-      Env.P3DTransportOpen D (Value.P3DCrossBackTuD D id root out)
-  /-- **A re-choice of an activated reserved loan's future type, crossing half** (ActLOWER,
-      `Env.ActLowerStep`; round 41): the anchor's type `τ_f` becomes `τ'_f`, with
-      `resLoan(…, τ_f) ≤ resLoan(…, τ'_f)` (`hsub`) and equal up to lifetimes (`he`, fix [K] of
-      `reports/bc3-inv-actlower.md`: without it FALSE as stated, the re-choice moving a `⊥`).
-      Round 51: the landing half is proved (`Value.landingBack_skel_tuD`); this constructor owes
-      the crossing half only (TU-D). TRUE-argued with `he`; no producer of the step exists yet.
-      Round m58A: `he` (equal up to lifetimes) does not exclude `shrLoan (some α)` becoming
-      `shrLoan none` in `τ'_f`, which the crossing walk passes (fix N), so **FALSE as stated**
-      by the same mechanism as `exitLower` (argued). The use site (`Env.exitCascadeStep_p3D`)
-      does supply `he` (`herase`). Round m63A: as `exitLower`, its only consumer chain
-      (`Env.WalkOpen.exitWrapArm` through `Env.exitLiveStepCarryD_all`) reads the TU-D half at a
-      non-empty family and is not reached from the top-level theorem (kernel scan,
-      `reports/bc3-wA-m63.md`). Unchanged. -/
-  | exitActLower {root out : Value} {W : PathElems} {a β : Option Lifetime}
-      {τ_p τ_c τ_f τ'_f : BC.Ty} {c : Value} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-      {A : BC.LftSet}
-      (hr : Read root W (.activatedResLoan a τ_p τ_c β τ_f c))
-      (hw : Write root W (.activatedResLoan a τ_p τ_c β τ'_f c) out)
-      (hsub : BC.Subtype D Δ Γ A (.resLoan a τ_p τ_c β τ_f) (.resLoan a τ_p τ_c β τ'_f))
-      (he : τ'_f.eraseLifetimes = τ_f.eraseLifetimes) :
-      Env.P3DTransportOpen D (Value.P3DCrossBackTuD D id root out)
-
   /-- **Deep below ⊥ across a write creating a holder of a live reservation** (round 48, fix T of
       `reports/bc3-inv-deadend.md` with `reports/bc3-atk-deadend.md` T.2): the landing walk's
       future reading of a reserved-loan type (`tyResLoan`) is barred at a node holding a live
@@ -327,8 +262,21 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       except at this row. Owed: an outer named borrow whose initial lifetime or view is the
       collapsed `α` (`hα`), and whose image under the collapse `σ` is tracked (`htr`), was
       tracked. Since `α` is not frozen and `L ⊆ Γ.frozen`, this is the collapse's `hnoα`
-      (`reports/bc3-w1-r21.md` part 4). Verdict: **UNKNOWN** (`reports/bc3-atk-p3x.md` Target 3
-      (2): leaning not refuted at reachable states; FALSE as a bare proposition). -/
+      (`reports/bc3-w1-r21.md` part 4). Verdict before round m95D: **UNKNOWN**, and **FALSE at
+      reachable states** for a buried borrow (`reports/bc3-wC-m85.md` (a): an arrival viewing a
+      callee-local `γ`, collapsed onto a tracked caller lifetime: its image is tracked, `γ` was
+      not in `L`).
+      Round m95D: restated with the borrow's exposure `hx` before the collapse (P3-X reads only
+      exposed borrows; `Env.TrackedUncrossableX.substLifetimes_m23` now passes it). Verdict:
+      **TRUE-argued** (`reports/bc3-wC-m85.md` (a) item 5), not crated: `α` is neither frozen nor
+      hidden (the collapse's premises), so it is neither a caller lifetime (those are frozen in
+      the callee) nor hidden by a caller fold; a borrow of an outer frame at an exposed position
+      (on a folded spine, not below `⊥`, not in activated content) is typed by its fold's field
+      types, whose lifetimes are the fold header's (caller-visible, hence frozen, or hidden by an
+      enclosing fold) — so its initial lifetime and view are not `α`, and the row is vacuous.
+      The only way an outer borrow carries a callee-local lifetime is an arrival, which lands
+      buried (G-SLOT). Weak links: a view below a field's view by `LftGe` (not equal to a header
+      lifetime), and a callee rename reaching a caller fold (anchor locality, A-7). -/
   | p3CollapseTracked_m55A {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
       {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime} {k : Nat} {π : Path} {x : String}
       {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {α' : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
@@ -337,7 +285,8 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hfix : ∀ a ≠ α, σ a = a) (hL : ∀ k, L k ⊆ Γ.frozen)
       (ho : (Env.outFrames^[k] Ω).OutsideCurFrame π)
       (hb : (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root))
-      (hr : Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w)) (hα : α₀ = α ∨ α' = some α)
+      (hr : Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w)) (hx : root.ExposedMB D π.projs)
+      (hα : α₀ = α ∨ α' = some α)
       (htr : (σ α₀ ∈ L k ∧ σ α₀ ∉ Φ k) ∨ ∃ a, α'.map σ = some a ∧ a ∈ L k ∧ a ∉ Φ k) :
       Env.P3DTransportOpen D ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α' = some a ∧ a ∈ L k ∧ a ∉ Φ k)
   /-- **P3 at the entry of a call body, deeper depths, for the caller's live non-frozen
@@ -413,7 +362,12 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       slot is BC-invisible at the caller's hiding of its lifetime, so its landing witness reaches
       `⊥` at a strict prefix or through type-only steps at the slot, which survive any arrival
       (crate C5-1 refuted, `AtkC5Scratch.lean`). Mechanizing it needs an outer-frame
-      BC-invisibility fact, an invariant conjunct (owner decision, R2). -/
+      BC-invisibility fact, an invariant conjunct (owner decision, R2). Also used by
+      `Env.TrackedUncrossableX.slotWrite_m50B` (round m50) and, through it since round m95D, at the
+      reserved borrow's path of ReorgEnd-ReservedBorrow-Activate / ReorgEnd-CyclicReservedBorrow
+      (a soft slot deep below `⊥` receiving the new borrow over the reservation's content): the
+      same shape (an arrival at an outer slot deep below `⊥`); the verdict is carried over, not
+      re-examined for that slot. -/
   | outerSlotRobust {Ω : Env} {p : Nat} {x : String} {root root' n : Value} {W X : PathElems}
       (hout : Ω.curFrame.bindings.length ≤ p) (hb : Ω.bindings[p]? = some (.named x, root))
       (h : root.BelowBotD D W) (hw : Write root W n root') (hX : ∃ y, Read n X y)
@@ -428,7 +382,15 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       borrows and cyclic reserved loans (a callee-live trigger lifetime inside a caller fold:
       only by an earlier landed arrival, or by a callee Unfold of a lifetime occurring in a caller
       fold, the anchor-locality question A-7); TRUE-argued for the cyclic loans and cyclic
-      reserved borrows (below their cycle partner at the End's entry, `Env.ClosedCycles`). -/
+      reserved borrows (below their cycle partner at the End's entry, `Env.ClosedCycles`; a
+      cyclic reserved borrow leaves its cyclic reserved loan's content only inside the content of
+      a borrow given back in the same run, i.e. inside an arrival at a landed slot,
+      `reports/bc3-wC-m85.md` (a) item 4 — m85's `Env.BrokenCrbBuried`). Not true as a bare
+      proposition in general (no premise records the run; argued, not crated). Round m95D: this row is now also the
+      source of the non-exposure of the reserved borrow's path at ReorgEnd-ReservedBorrow-Activate
+      (reserved borrow, dying `α₀`: UNKNOWN) and ReorgEnd-CyclicReservedBorrow (cyclic reserved
+      borrow: TRUE-argued), the premise `hnx` of m85's correction of the deleted row
+      `p3xGbReserved_m50B` (`Env.TrackedUncrossableX.giveBack_m50B`). -/
   | softSlotFold {Γ : LftCtx} {F : Finset Lifetime} {Ω : Env} {π : Path} {x : String}
       {root n : Value} (hF : Env.OuterFrozen Γ Ω) (hFF : (Env.hctx Γ Ω).frozen ⊆ F)
       (hout : Ω.curFrame.bindings.length ≤ π.pos)
@@ -476,7 +438,12 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (`Value.StructAtD`'s type-level loan / reserved-loan layers, which `BC.Ty.StructAtI` does
       not pass; argued vacuous, not mechanized: the crossing walk passes that position and could
       not continue below it). Verdict: **FALSE as a bare value-level proposition** (no typing
-      relates the anchor that buries the slot to `M`'s fold); at its only use, **UNKNOWN**. -/
+      relates the anchor that buries the slot to `M`'s fold); at its only use, **UNKNOWN**.
+      Round m95D: the same use (`slotWrite_m50B`) is now also reached by the two reserved
+      give-backs that create a mutable borrow at the reserved borrow's path (ReorgEnd-ReservedBorrow-
+      Activate, ReorgEnd-CyclicReservedBorrow; the former row `p3xGbReserved_m50B`): their slot is the
+      reserved borrow's path, a soft slot landed chain-free (`Env.SoftSlotsLanded`), and `M` above it
+      crosses through the new borrow into its content; same verdict, **UNKNOWN**. -/
   | p3xSlotCross_m50B {root out x n : Value} {W S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
       (hw : Write root W x out) (hrW : Read root W n) (hs : root.FoldedSpineAlong W)
@@ -485,30 +452,6 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hthru : out.WrapCrossThru_m50B D S W) (hnab : ¬ out.WrapCrossAbove_m53A D S W) :
       Env.P3DTransportOpen D
         (∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ root.WrapCrossableAt D S)
-  /-- **P3-X across the reserved give-backs writing outside the current frame** (round m50, worker
-      B; part (ii) of `Env.TrackedUncrossable.endPhase_TODO`). Used only for the constructors
-      `resBorrowActivate` and `cyclicResBorrow` of `DirectReorgEnd.GiveBack`
-      (`Env.TrackedUncrossableX.giveBack_m50B`; the six others are proved, modulo
-      `p3xSlotCross_m50B`): `hnew` records their common shape, the step's last write creating a
-      mutable borrow `MB(ℓ, β₀, β_b, …, v_p)` (possibly as the content of an activated reserved
-      borrow) at the borrow's path. Round m53A: `resBorrowCyclic` is proved
-      (`Env.TrackedUncrossableX.selfWrite_m53A`: the written node is an activated reserved loan,
-      a cyclic reserved loan or a fake loan over one; its borrows are in activated content or
-      below a cyclic reserved loan, which no folded spine passes, and a crossing through the slot
-      ends at most two `loan` steps below it, which `PathElems.toBCI` erases). Verdict:
-      **UNKNOWN**: the new mutable borrow at the borrow's path (outside activated content when
-      `res_b = false`) is exposed and tracked when `β₀` or `β_b` is, and wrap-crossable through
-      its new content; no fact at the source covers it. -/
-  | p3xGbReserved_m50B {Δ : TyVarCtx} {G : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {a b : Env}
-      (hg : DirectReorgEnd.GiveBack D Δ G a b) (hout : b.outFrames ≠ a.outFrames)
-      (hP : Env.TrackedUncrossableX D L Φ a)
-      (hnew : ∃ (Ω₁ : Env) (π_b : Path) (ℓ : LoanId) (β₀ : Lifetime) (β_b : Option Lifetime)
-        (τ_b_0 τ_b : BC.Ty) (v_p : Value),
-        EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) b ∨
-          ∃ (α : Option Lifetime) (τ_a : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
-            EnvWrite Ω₁ π_b (.activatedResBorrow α τ_a β τ_f (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p))
-              b) :
-      Env.P3DTransportOpen D (Env.TrackedUncrossableX D L Φ b)
   /-- **The caller's landing across a call body** (round m21, w3; the carry of
       `Call.simInvariant_restore_held`, `reports/bc3-w1-m18.md` §3): the depth-1 landing and
       promise facts of the caller's outer frames (`Env.CallerLandedCarry_m21w3`, for the caller's
@@ -568,7 +511,9 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       moves to the activated side, design §3.1 row "activation") are TRUE-argued by the design's
       ARB/ARL producers, not mechanized; `cyclicResBorrow` writes a new mutable borrow at the
       borrow's path, which may be an exposed tracked borrow whose content's subjects have no
-      promise fact at the source: **UNKNOWN** (the TCP-S twin of `p3xGbReserved_m50B`).
+      promise fact at the source: **UNKNOWN** (the TCP-S twin of the former row
+      `p3xGbReserved_m50B`, deleted round m95D: for P3-X the borrow's path is a soft slot, landed
+      chain-free, so the new borrow is not exposed; not carried over to TCP-S here).
       Round m63A, re-check against the Lean statement: as stated before (premises `hg`, `hP`,
       `hdl`, `hΦG` only) the row was **FALSE as a bare proposition** (argued): its TRUE argument
       reads the slot's chain-free root landing (`Env.SoftSlotsLanded`), but a cyclic mutable
@@ -631,16 +576,17 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
     (E2) TRUE-argued, unreachable, (E3) TRUE-argued (round m3: `hiddenWrapArlChild` and the FALSE
     `expandFn` deleted, unused);
     `endLifetimes` FALSE as stated (round m58A, fix N's `∅` loan layers), deleted with its only
-    use restated at the empty tracked family (`Env.P3D.endLifetimes`); round 41's End-exit steps:
-    `exitLower`, `exitActLower` FALSE as stated (round m58A, argued), used only by the End-exit
-    P3D threading (`ExitP3D.lean`), which the top-level theorem does not reach (round m63A
-    kernel scan); round 44's
+    use restated at the empty tracked family (`Env.P3D.endLifetimes`); round 41's End-exit steps
+    `exitLower`, `exitActLower` (FALSE as stated, round m58A, argued; used only by the End-exit
+    P3D threading `ExitP3D.lean`, not reached from the top-level theorem) deleted with that
+    threading in round m83I (`reports/bc3-wI-m80.md` §5); round 44's
     `giveBackSlotLive` restated round 49 as `outerSlotRobust`, TRUE-argued (unreachable,
     `reports/bc3-atk-c5.md`; widened to `Value.HoldsLiveRes` round 48); round 48's `writeHolder`
     and round 50's `anchorHolder` UNKNOWN, exotic (fix T), `softSlotFold` (Q-FOLD) and
     `crlFrozenSlot` UNKNOWN (`giveBackOther` deleted); round 50's `softTransport` FALSE as a bare
     proposition, TRUE-argued at each use (K-KIT owes the soft twins); round m2's `p3ReorgRun`
-    (FALSE as stated, round m55A) replaced by `p3CollapseTracked_m55A` (UNKNOWN), `p3EvalStmt`
+    (FALSE as stated, round m55A) replaced by `p3CollapseTracked_m55A` (TRUE-argued since its
+    restatement with `hx`, round m95D), `p3EvalStmt`
     restricted to assignments (round m55A; FALSE as stated before), proved and deleted round m58A
     (`EvalRv.trackedUncrossableX_shrBorrow_m58A`, threaded through `assign_sim_framed_of_namespace`), `p3CallEntry` (round m39: deeper depths only, depth 0 proved) TRUE-argued
     for the initial lifetimes and UNKNOWN for the views, `p3LiftFrozen` FALSE as a bare proposition, UNKNOWN at its uses (round m58A: the TRUE argument refuted by Eval-Loop); round m11's `coverThruRes` UNKNOWN; round m21's
@@ -652,7 +598,12 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
     the chain premises `hG`, `hC`);
     round m58A: `tcpEndLifetimes_m55A` proved and deleted; `tcpDropDeadHidden_m55A` proved but for its
     edges, now `tcpSlEdge_m58A` (E1 UNKNOWN TRUE-leaning, E2 FALSE as a bare proposition,
-    TRUE-argued unreachable). -/
+    TRUE-argued unreachable).
+    Round m95D: `p3xGbReserved_m50B` (FALSE as a bare proposition, `reports/bc3-wC-m85.md` (a))
+    deleted — both constructors are proved in `Env.TrackedUncrossableX.giveBack_m50B` from the
+    soft-slot landing of the reserved borrow's path (`softSlotFold`, `p3xSlotCross_m50B`,
+    `outerSlotRobust` carry the new uses); `p3CollapseTracked_m55A` restated with the borrow's
+    exposure `hx` (FALSE as a bare proposition before), TRUE-argued. -/
 theorem Env.P3DTransportOpen.residue_TODO {p : Prop} (h : Env.P3DTransportOpen D p) : p := by
   -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.
   sorry

@@ -1385,8 +1385,7 @@ theorem reorganization_fold_hide_sim_of_pass {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) ∧
         ¬ Ω₁.ProtAfterHide Γ γs a)
       (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω₁ p .mut v π_U →
-        ∃ S : PathElems, π_b = π_U ++ S))
-    (hdrd : Env.DeadRightDone_m59D D Δ (hideBase Γ γs) (· ∈ γs) Ω₁) :
+        ∃ S : PathElems, π_b = π_U ++ S)) :
     ∃ (Ω' : Env) (σ' : SymbolicId → SymbolicId) (π_l : Path) (T : String) (n : Nat)
       (τs τs' : List BC.Ty) (αs' : List (Option Lifetime)) (υs : List Value),
       Reorg D Δ (hideBase Γ γs) Ω₁ (Γ.kill γs.toFinset) Ω' ∧
@@ -1517,7 +1516,7 @@ theorem reorganization_fold_hide_sim_of_pass {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     exact hdone π_b ℓ α₀ α τ0 τp w hr₀ ⟨hA, hnp₁⟩ hnv₀ hpin₀ π_l _ hpl
   obtain ⟨hr₂, hinv₂⟩ := fold_hide_sim hh hinv₁ hpl hm hu hn hfv hw hυv hτ'v hτs' hviews hdvp
     (fun hmH hv hc => fold_hide_frozenKillSteps hinjective hh hinv₁ hend₁ hdvp hfv hrπ hw hcurπ
-      hviews hmH hv (hpass hmH) hc) A hpA hAc hpass hdrd
+      hviews hmH hv (hpass hmH) hc) A hpA hAc hpass
   exact ⟨Ω', η, π_l, T, n, τs, τs', αs', υs, hr₂, hinv₂, η.injective,
     fun s hs => hηS s (Finset.mem_union_right _ hs), hres, hpl, hw⟩
 
@@ -1550,7 +1549,7 @@ theorem reorganization_fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
      positions BC does not see (`toBC` unchanged): every mutable borrow pinnable for its initial
      lifetime `α₀ ∈ A`, outside the value the fold will hide, is pinned (dead; LOWER/NORM first
      when live) or wrapped below a `⊥` (live, `⊥` region). -/
-  obtain ⟨Ω₁, hr₀₁, hinv₁, hto₀₁, hpA, hhid₀₁, hanc₀₁, hdone, hdrd⟩ : ∃ Ω₁,
+  obtain ⟨Ω₁, hr₀₁, hinv₁, hto₀₁, hpA, hhid₀₁, hanc₀₁, hdone, -⟩ : ∃ Ω₁,
       Reorg D Δ (hideBase Γ γs) Ω₀ (hideBase Γ γs) Ω₁ ∧
       Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁ ∧ Ω₁.toBC = Ω₀.toBC ∧
       Env.DeadVisiblePinnedP A Ω₁ ∧ Ω₁.hidden = Ω₀.hidden ∧
@@ -1585,7 +1584,7 @@ theorem reorganization_fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have hanc₁ : ∀ q, q ∈ Ω₁.anchors ↔ q ∈ Ω.anchors := fun q => (hanc₀₁ q).trans (hanc₀ q)
   obtain ⟨Ω', σ', -, -, -, -, -, -, -, hr₂, hinv₂, hσ', -, hres, -, -⟩ :=
     reorganization_fold_hide_sim_of_pass ∅ hinjective hh hacc hfold hend hwrite hvalid hinv₁
-      hto₁ hhid₁ hanc₁ hpA hdone hdrd
+      hto₁ hhid₁ hanc₁ hpA hdone
   exact ⟨Ω', hr₁.trans hr₂, hinv₂, σ', hσ', hres⟩
 
 end BorrowCheck.LLBCA

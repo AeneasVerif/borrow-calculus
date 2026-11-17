@@ -217,9 +217,44 @@ theorem Env.SimInvariant.PreFlip.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, hvf, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
-    hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hpl.promiseLanded, hp3.loansLanded,
-    hks.outerProtKillForms, hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hpl.promiseLanded.toOuter, hp3.loansLanded.toOuter,
+    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩,
     hfva⟩
+
+/-- **`Env.SimInvariant.PreFlip.toSimH` with the stored landing clauses supplied** (round m90I):
+    the clauses of the frames below the current one (`hlo`, `hplo`) instead of the old landing kits
+    `Env.SimKitP3` / `Env.SimKitPL` (the current-frame clauses are not stored, LL-HS/EC). -/
+theorem Env.SimInvariant.PreFlip.toSimHO_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant.PreFlip D Δ Γ held Ω)
+    (hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)) (hkh : Env.SimKitH D Δ Γ held Ω)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
+    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, hvf, h.hiddenPinned2,
+    h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
+    hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hplo, hlo,
+    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩, hfva⟩
+
+/-- `Env.SimInvariant.PreFlip.toSimHO_m90I` with the conjuncts `hk` (`Env.SimKitB`) and the E2
+    family of the kit `hkh` (the stored-clause twin of `Env.SimInvariant.PreFlip.toSimB`). -/
+theorem Env.SimInvariant.PreFlip.toSimBO_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant.PreFlip D Δ Γ held Ω)
+    (hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω))
+    (hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω)) (hkh : Env.SimKitH D Δ Γ held Ω)
+    (hhh : Env.HeldHiddenWf held Ω)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  h.toSimHO_m90I hvf ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms⟩ hlo hplo hhh
+    hks hfva
 
 /-- The two stored conjuncts `Env.SimKitB` of a `sim_inv` state (no bridge). -/
 theorem Env.SimInvariant.kitB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
@@ -302,6 +337,23 @@ theorem Env.SimInvariant.PreFlip.toSimO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   h.toSimH hvf ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ hhh (hhl := hhl)
     (hp3 := hp3) (hpl := hpl) (hks := hks) (hfva := hfva)
 
+/-- `Env.SimInvariant.PreFlip.toSimO` with the stored landing clauses supplied (round m98I): the
+    conjuncts `hk` (`Env.SimKitB`), the kit's field `outer_prot_forms` (`hdo`) and the clauses of the
+    frames below the current one (`hlo`, `hplo`) instead of the old landing kits. -/
+theorem Env.SimInvariant.PreFlip.toSimOO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant.PreFlip D Δ Γ held Ω)
+    (hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω))
+    (hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω))
+    (hdo : Env.OuterProtForms D Δ Γ (Env.consAnonList held Ω))
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  h.toSimHO_m90I hvf ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ hlo hplo hhh hks hfva
+
 /-- `Env.SimInvariant.Base.toSimH` with the conjuncts `hk` (`Env.SimKitB`) and the E2 family of `hkh`. -/
 theorem Env.SimInvariant.Base.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (h : Env.SimInvariant.Base D Δ Γ held Ω)
@@ -319,6 +371,40 @@ theorem Env.SimInvariant.Base.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     Env.SimInvariant D Δ Γ held Ω :=
   h.toSimH (hk.withE2 hkh) hhh (hhl := hhl) (hp3 := hp3) (hpl := hpl) (hks := hks)
     (hfva := hfva)
+
+/-- **`Env.SimInvariant.Base.toSimH` with the stored landing clauses supplied** (round m98I): the
+    clauses of the frames below the current one (`hlo`, `hplo`) instead of the old landing kits
+    (the current-frame and held clauses are not stored, LL-HS/EC). -/
+theorem Env.SimInvariant.Base.toSimHO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant.Base D Δ Γ held Ω)
+    (hkh : Env.SimKitH D Δ Γ held Ω)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
+    h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
+    h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
+    hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hplo, hlo,
+    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩, hfva⟩
+
+/-- `Env.SimInvariant.Base.toSimHO_m98I` with the conjuncts `hk` (`Env.SimKitB`) and the E2 family
+    of `hkh` (the stored-clause twin of `Env.SimInvariant.Base.toSimB`). -/
+theorem Env.SimInvariant.Base.toSimBO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant.Base D Δ Γ held Ω)
+    (hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω))
+    (hkh : Env.SimKitH D Δ Γ held Ω)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
+    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList held Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    Env.SimInvariant D Δ Γ held Ω :=
+  h.toSimHO_m98I (hk.withE2 hkh) hlo hplo hhh hks hfva
 
 end BorrowCheck.LLBCA
 

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
@@ -87,10 +88,9 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact Env.FrozenKillStepsHeld2.of_consAnon (w := .fnPtr f τs τ_fn τ_fn_0)
       (by simp [Value.hidden]) h.fks2
   have hkS : Env.SimKitH D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω := h.kitH
-  have hp3 : Env.SimKitP3 D Γ [] Ω :=
-    h.kitP3_tuD.shift_tuD (fun a => by rw [hhid]) (fun p hp => (hanc7 p).mpr hp) (.nil _ _)
+  /- The stored landing clauses (round m98I): the pop keeps the frames below the current one. -/
+  obtain ⟨hlo, hplo⟩ := h.outerPopPlain_m98I rfl
   have hks : Env.SimKitKS D Δ Γ [] Ω := h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
-  have hpl : Env.SimKitPL D Γ [] Ω := Env.SimKitPL.popPlain h rfl
   have hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) := by
     rw [Env.consAnonList_nil]
     refine Env.FksViewAll.of_consAnon_m26w3 (v := .fnPtr f τs τ_fn τ_fn_0) h.fksViewAll
@@ -101,9 +101,8 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
   -- route (K): the function pointer is popped
   have hkT : Env.SimKitH D Δ Γ [] Ω := hkS.popPlain rfl
-  refine Env.SimInvariant.PreFlip.toSimH (hvf := hvf) (hkh := hkT) (hp3 := hp3) (hks := hks)
-    (hhl := hp3.heldLoansLanded)
-    (hpl := hpl) (hfva := hfva) ?_
+  refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf) (hkh := hkT) (hlo := hlo) (hplo := hplo)
+    (hks := hks) (hfva := hfva) ?_
   have hK : Env.hctx Γ (Env.consAnonList [] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω) := by
     rw [Env.consAnonList_nil, show Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω =

@@ -201,6 +201,40 @@ theorem Env.LoansLanded.update_shape_m14 {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω :
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact (h j x' r P α₀ hb hl hc₀).of_chain_kst (hC α₀)
 
+
+/-- **The stored-clause twin of `Env.LoansLanded.update_shape_m14`** (round m98I, LL-HS/EC: the same proof for the
+    bindings below the current frame). -/
+theorem Env.LoansLandedOuter.update_shape_m98I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {b : Binder} {root out x n : Value} {W : PathElems} (h : Env.LoansLandedOuter D Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root)) (hw : Write root W x out) (hr : Read root W n)
+    (hH : Value.WalkHeadEqTuD n x) (hH' : Value.WalkHeadEqTuD x n)
+    (hA : Value.AnchorHeadShapeM14 n x) (hLS : ∀ a, x.LandSubjectAt [] a → n.LandSubjectAt [] a)
+    (hrefl : ∀ Q y, Read out Q y → ∃ Γ', Value.EndLifetimes D Γ' y y)
+    (hH₀ : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
+    (hA₀ : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i out) := by
+  have hC : Env.ChainSubTuD Ω (Ω.update i out) := fun a =>
+    (Env.chain_congr_perm hH₀ hA₀ a).symm.subset
+  have hbind := Env.bindings_update Ω i out hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hcur := Env.curFrame_bindings_length_update Ω i out
+  intro j x' r P α₀ hb hl hle hc
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hcur ▸ hle
+  have hc₀ : α₀ ∈ Ω.hidden ∨ α₀ ∉ Γ.frozen := by
+    rcases hc with hc | hf
+    · exact .inl ((hH₀ α₀).mp hc)
+    · exact .inr hf
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    have hl₀ := Value.LandSubjectAt.write_back_shape_m14 hw hr hH' (hLS α₀) hl
+    exact ((h j x' root P α₀ hget hl₀ hle₀ hc₀).write_shape_m14 hw hr hH hH' hA hrefl).of_chain_kst
+      (hC α₀)
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact (h j x' r P α₀ hb hl hle₀ hc₀).of_chain_kst (hC α₀)
+
 /-- The head data of a header retyping `K₁ ↦ K₁'` (LOWER). -/
 theorem Value.lowerHeads_m14 {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
     {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
@@ -304,6 +338,46 @@ theorem Env.LoansLanded.update_gen_m14 {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : E
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact (h j x' r P α₀ hb hl hc₀).of_chain_kst (hC α₀)
 
+
+/-- **The stored-clause twin of `Env.LoansLanded.update_gen_m14`** (round m98I, LL-HS/EC: the same proof for the
+    bindings below the current frame). -/
+theorem Env.LoansLandedOuter.update_gen_m98I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {b : Binder} {root out x n : Value} {W : PathElems} (h : Env.LoansLandedOuter D Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root)) (hw : Write root W x out) (hr : Read root W n)
+    (hc : ∀ e, x.childAt e = n.childAt e)
+    (hfw : ∀ P a, root.LandedAt D Ω P a → out.LandedAt D Ω P a)
+    (hLS : ∀ a, x.LandSubjectAt [] a → n.LandSubjectAt [] a)
+    (hH₀ : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
+    (hA₀ : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i out) := by
+  have hC : Env.ChainSubTuD Ω (Ω.update i out) := fun a =>
+    (Env.chain_congr_perm hH₀ hA₀ a).symm.subset
+  have hbind := Env.bindings_update Ω i out hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hcur := Env.curFrame_bindings_length_update Ω i out
+  intro j x' r P α₀ hb hl hle hcd
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hcur ▸ hle
+  have hc₀ : α₀ ∈ Ω.hidden ∨ α₀ ∉ Γ.frozen := by
+    rcases hcd with hcd | hf
+    · exact .inl ((hH₀ α₀).mp hcd)
+    · exact .inr hf
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    have hl₀ : root.LandSubjectAt P α₀ := by
+      obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+      obtain ⟨m', hrm', hm'⟩ := Write.read_same_tuD (Write.reverse_tuD hw hr) hw.readback
+        (fun e => (hc e).symm) hrm
+      rcases hm' with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
+      · exact Value.LandSubjectAt.of_read_tuD hrm' (hLS α₀ hm)
+      · exact Value.LandSubjectAt.of_read_tuD hrm' hm
+      · exact Value.LandSubjectAt.of_read_tuD hrm' (Value.LandSubjectAt.fwd_tuD hm hwZ hZ)
+    exact (hfw P α₀ (h j x' root P α₀ hget hl₀ hle₀ hc₀)).of_chain_kst (hC α₀)
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact (h j x' r P α₀ hb hl hle₀ hc₀).of_chain_kst (hC α₀)
+
 /-- **`loans_landed` across a leaf rewrite at a named binding** (round m15). -/
 theorem Env.LoansLanded.update_leaf_m14 {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {y : String} {root out x n : Value} {W : PathElems} (h : Env.LoansLanded D Γ Ω)
@@ -317,6 +391,37 @@ theorem Env.LoansLanded.update_leaf_m14 {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : 
   · exact Env.LoansLanded.update_shape_m14 h hget hw hr hW hW' hAS hLS hrefl hH hA
   · exact Env.LoansLanded.update_cut_m14 h hget hw hr hxS hK hxH hLS hH hA
   · exact Env.LoansLanded.update_gen_m14 h hget hw hr hc
+      (fun P a hL => hfw D Ω root out W P a hw hr hL) hLS hH hA
+
+/-- **The stored `loans_landed` across a spine-cutting leaf rewrite at a named binding** (round
+    m98I; stored-clause twin of `Env.LoansLanded.update_cut_m14`). -/
+theorem Env.LoansLandedOuter.update_cut_m98I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {y : String} {root out x n : Value} {W : PathElems} (h : Env.LoansLandedOuter D Γ Ω)
+    (hget : Ω.bindings[i]? = some (.named y, root)) (hw : Write root W x out)
+    (hr : Read root W n) (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
+    (hK : Value.HeadKeptTuD true n x) (hxH : ¬ x.HoldsLiveRes)
+    (hLS : ∀ a, x.LandSubjectAt [] a → n.LandSubjectAt [] a)
+    (hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i out) :=
+  Env.LoansLandedOuter.update_top_m98I h hget hw hxS
+    (fun a hx hle hc => (h i y root W a hget (Value.LandSubjectAt.of_read_tuD hr (hLS a hx)) hle
+      hc).write_at_m1w3 hw hr hK hxH) hH hA
+
+/-- **The stored `loans_landed` across a leaf rewrite at a named binding** (round m98I;
+    stored-clause twin of `Env.LoansLanded.update_leaf_m14`). -/
+theorem Env.LoansLandedOuter.update_leaf_m98I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {y : String} {root out x n : Value} {W : PathElems} (h : Env.LoansLandedOuter D Γ Ω)
+    (hget : Ω.bindings[i]? = some (.named y, root)) (hw : Write root W x out)
+    (hr : Read root W n) (hk : Value.LeafLandM14 n x)
+    (hrefl : ∀ Q z, Read out Q z → ∃ Γ', Value.EndLifetimes D Γ' z z)
+    (hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i out) := by
+  obtain ⟨⟨hW, hW', hAS⟩ | ⟨hxS, hK, hxH⟩ | ⟨hc, hfw⟩, hLS⟩ := hk
+  · exact Env.LoansLandedOuter.update_shape_m98I h hget hw hr hW hW' hAS hLS hrefl hH hA
+  · exact Env.LoansLandedOuter.update_cut_m98I h hget hw hr hxS hK hxH hLS hH hA
+  · exact Env.LoansLandedOuter.update_gen_m98I h hget hw hr hc
       (fun P a hL => hfw D Ω root out W P a hw hr hL) hLS hH hA
 
 /-- The leaf-landing condition of a same-shape rewrite (`Value.AnchorHeadEqTuD` both ways). -/

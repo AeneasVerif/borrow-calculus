@@ -165,6 +165,36 @@ theorem Value.read_sameFields_m75D {T : String} {n : Nat} {c c' : Bool}
 
 /-! ## Environment level -/
 
+/-- **The node at a loan spine of a current-frame folded field is well formed and valid at its
+    index** (round m104D: `Env.nestedNode_wf_m75D` for any `Value.LoanSpineAlong` path, which
+    crosses live reservations; the paths of both kinds of the descent are such spines). -/
+theorem Env.nestedNodeL_wf_m104D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hs : Env.RealState_m68D D Δ Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {Q : PathElems} {N : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ₀ : root.FoldedSpineAlong Q₀)
+    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hsQ : vs[k].LoanSpineAlong false Q) (hrN : Read vs[k] Q N) :
+    N.WellFormed D Δ (Env.hctx Γ Ω)
+        (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] Q) ∧
+      N.AllValidLifetimes (Env.hctx Γ Ω) := by
+  have hwf := hs.1
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀
+  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+      (.field k :: Q) :=
+    ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine Q hsQ⟩
+  have hnwf := Value.WellFormed.read_at_spine
+    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspine
+  simp only [Value.alphaAt, List.getElem?_eq_getElem hk] at hnwf
+  have hrAll : Read root (Q₀ ++ .field k :: Q) N :=
+    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
+  exact ⟨hnwf,
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrAll⟩
+
 /-- **The node of a current-frame folded field is well formed and valid at its index** (the
     index at which `Env.FoldFieldRewrite` asks the rewrite's premises). -/
 theorem Env.nestedNode_wf_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -178,21 +208,67 @@ theorem Env.nestedNode_wf_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hsQ : vs[k].SLPathFP Q Q') (hrN : Read vs[k] Q N) :
     N.WellFormed D Δ (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] Q) ∧
-      N.AllValidLifetimes (Env.hctx Γ Ω) := by
+      N.AllValidLifetimes (Env.hctx Γ Ω) :=
+  Env.nestedNodeL_wf_m104D hs hget hQ₀ hrK hk hsQ.loanSpine hrN
+
+/-- **A rewrite of a node of a current-frame folded field as a REAL step, at a loan path of
+    either kind, with its write** (round m104D; round m75D's `Env.realNestedRewrite_m75D` and
+    round m97D's `Env.realNestedRewriteW_m97D`, same proof, generic in the kind `b` of the loan
+    path: `b = true` enters the content of live reservations, `Value.SLPathR_m82A`). The node `N`
+    at the loan path `Q` of the field `k` of a folded value of the current binding `i` is
+    replaced by `u`, with `N ≤ u` (LLBCα, at `N`'s index, for every loan set), `u` well formed
+    and valid there, the enclosing field re-checked with `N`'s view replaced by `u`'s (`hre`),
+    and `Env.FoldFieldRewrite.reorg`'s side conditions. The step is an `Env.FoldFieldRewrite`
+    (its path is a `Value.LoanSpineAlong`, which crosses live reservations), a `Reorg` keeping
+    `Env.RealState_m68D` and the relation; afterwards the binding's root is the write of `u` at
+    the node's path. -/
+theorem Env.realNestedRewriteWB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hs : Env.RealState_m68D D Δ Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {Q : PathElems} {Q' : BC.PathElems} {N u : Value}
+    (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ₀ : root.FoldedSpineAlong Q₀)
+    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hsQ : vs[k].SLPathB_m82A b Q Q') (hrN : Read vs[k] Q N)
+    (hleaf : ∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] Q) Λ N u)
+    (hxwf : u.WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] Q))
+    (hxal : u.AllValidLifetimes (Env.hctx Γ Ω))
+    (hre : ∀ σ', BC.Ty.LoanReplaceB_m82A b vs[k].toBC Q' N.toBC u.toBC σ' →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hxr : ∀ {R : PathElems} {y : Value}, Read u R y →
+      ((∀ ℓ a₀ a p0 p w, y ≠ .mutBorrow ℓ a₀ a p0 p w) ∧
+        (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
+    (hanc : ∀ {Γa : BC.LftCtx},
+      (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
+    (hkept : N.ResKept u) :
+    ∃ Ω', Env.FoldFieldRewrite D Δ Γ N u Ω Ω' ∧
+      Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
+      i < Ω'.curFrame.bindings.length ∧
+      ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
+        Write root (Q₀ ++ .field k :: Q) u root' := by
   have hwf := hs.1
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀
-  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
-      (.field k :: Q) :=
-    ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine Q hsQ.loanSpine⟩
-  have hnwf := Value.WellFormed.read_at_spine
-    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspine
-  simp only [Value.alphaAt, List.getElem?_eq_getElem hk] at hnwf
-  have hrAll : Read root (Q₀ ++ .field k :: Q) N :=
-    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
-  exact ⟨hnwf,
-    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrAll⟩
+  have hhw := hs.2.1
+  obtain ⟨f', hwP⟩ := read_write_exists hrN u
+  obtain ⟨out, hwK⟩ := read_write_exists hrK
+    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+  have hrep := hsQ.write_toBC hrN hwP
+  have hFR : Env.FoldFieldRewrite D Δ Γ N u Ω (Ω.update i out) :=
+    ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', hcur, hget, hQ₀, hrK, hwK,
+      hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep, rfl⟩
+  have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 hxr hanc
+  obtain ⟨hr, hs', hrel⟩ := hFR.realStep_m68D hs hre' hkept
+  refine ⟨_, hFR, hr, hs', hrel, ?_, out, ?_, ?_⟩
+  · rw [Env.curFrame_bindings_length_update]
+    exact hcur
+  · rw [Env.bindings_update Ω i out hget]
+    simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
+  · exact Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
 
 /-- **A rewrite of a node of a current-frame folded field as a REAL step** (the generic form of
     `Env.realNestedRetarget_m69D`): the node `N` at the loan path `Q` of the field `k` of a folded
@@ -201,7 +277,8 @@ theorem Env.nestedNode_wf_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     view replaced by `u`'s (`hre`), and `Env.FoldFieldRewrite.reorg`'s side conditions: `u`'s
     borrows are `N`'s (`hxr`), its fold anchors are `N`'s (`hanc`), its unreserved loans are kept
     (`hkept`). The step is an `Env.FoldFieldRewrite` (class `rewrite`), a `Reorg` keeping
-    `Env.RealState_m68D` and the relation; afterwards `u` is read at the same path. -/
+    `Env.RealState_m68D` and the relation; afterwards `u` is read at the same path. Round m104D:
+    the kind-`false` instance of `Env.realNestedRewriteWB_m104D`. -/
 theorem Env.realNestedRewrite_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -231,22 +308,10 @@ theorem Env.realNestedRewrite_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
         Read root' (Q₀ ++ .field k :: Q) u := by
-  have hwf := hs.1
-  have hhw := hs.2.1
-  obtain ⟨f', hwP⟩ := read_write_exists hrN u
-  obtain ⟨out, hwK⟩ := read_write_exists hrK
-    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
-  have hrep := hsQ.write_toBC hrN hwP
-  have hFR : Env.FoldFieldRewrite D Δ Γ N u Ω (Ω.update i out) :=
-    ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', hcur, hget, hQ₀, hrK, hwK,
-      hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep, rfl⟩
-  have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 hxr hanc
-  obtain ⟨hr, hs', hrel⟩ := hFR.realStep_m68D hs hre' hkept
-  refine ⟨_, hFR, hr, hs', hrel, out, ?_, ?_⟩
-  · rw [Env.bindings_update Ω i out hget]
-    simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
-  · exact (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP)
-      hwK).readback
+  obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw⟩ :=
+    Env.realNestedRewriteWB_m104D (b := false) hs hcur hget hQ₀ hrK hk hsQ hrN hleaf hxwf hxal hre
+      hxr hanc hkept
+  exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback⟩
 
 /-- **Round trip (`adtStructAdt`), first step: the header retarget of a nested fold, lifetime and
     type arguments, as a REAL step.** As `Env.realNestedRetarget_m69D`, with the lifetime
@@ -304,6 +369,61 @@ theorem Env.realNestedRetargetL_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
 
+/-- **Adt-Struct at a nested fold, first step: the in-place unfold as a REAL step** (round
+    m104D: at a loan path of either kind; `Env.realNestedUnfold_m75D` is the kind `false`). The
+    folded structure value `N = T₂⟨αs₂, τs₂⟩{ws}` (constructor without existential lifetimes) at the loan
+    path `Q` of the field `k` of a folded value of the current binding `i` becomes the constructed
+    value `T₂.C{ws}` with the layout annotations `τs₂'` of the target, when the enclosing field
+    re-checks with `N`'s header replaced by the constructor application of the fields' views
+    (`hre`; from Subtype-Adt-Struct's field premises, `N`'s own field typing and Subtype-Cons).
+    Crate RTS: `N = w` inside `v : V<W(A₀; &∅ mut (B | B))>`; afterwards the descent passes the
+    constructed `w` by Subtype-Cons and finds the Dead-Right at the borrow (a row). -/
+theorem Env.realNestedUnfoldB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hs : Env.RealState_m68D D Δ Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {Q : PathElems} {Q' : BC.PathElems}
+    {T₂ : String} {n₂ : Nat} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty}
+    {τs₂ τs₂' : List BC.Ty} {ws : List Value} {φ₂ : Bool}
+    (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ₀ : root.FoldedSpineAlong Q₀)
+    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hsQ : vs[k].SLPathB_m82A b Q Q')
+    (hrN : Read vs[k] Q (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws [] none φ₂))
+    (hex : ∀ T_d, D.HasTypeDecl T₂ T_d → T_d.ctorExists n₂ = [])
+    (hlen : τs₂.length = τs₂'.length)
+    (hc : ∀ j (hj : j < τs₂.length), BC.Compat D τs₂[j] (τs₂'[j]'(hlen ▸ hj)))
+    (hwτ : ∀ τ ∈ τs₂', τ.WellFormed D Δ.toBC)
+    (hcf : ∀ T_d, D.HasTypeDecl T₂ T_d → ∀ j (hj : j < ws.length)
+      (hj' : j < (T_d.fieldTypes n₂ (List.replicate T_d.lifetimes.length none) τs₂').length),
+      BC.Compat D ws[j].toBC
+        (T_d.fieldTypes n₂ (List.replicate T_d.lifetimes.length none) τs₂')[j])
+    (hre : ∀ σ', BC.Ty.LoanReplaceB_m82A b vs[k].toBC Q'
+        (Value.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws [] none φ₂).toBC
+        (Value.adt T₂ n₂ true none τs₂' ws [] none false).toBC σ' →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    ∃ Ω', Env.FoldFieldRewrite D Δ Γ (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws [] none φ₂)
+        (.adt T₂ n₂ true none τs₂' ws [] none false) Ω Ω' ∧
+      Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
+      ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
+        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) := by
+  obtain ⟨hnwf, halN⟩ := Env.nestedNodeL_wf_m104D hs hget hQ₀ hrK hk hsQ.loanSpine hrN
+  obtain ⟨hxwf, hleaf⟩ := Value.foldedUnfold_m75D hnwf hex hlen hc hwτ hcf
+  have hxal : (Value.adt T₂ n₂ true none τs₂' ws [] none false).AllValidLifetimes
+      (Env.hctx Γ Ω) := by
+    obtain ⟨-, -, -, h4, h5⟩ := halN
+    exact ⟨h4, h5⟩
+  obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw⟩ :=
+    Env.realNestedRewriteWB_m104D hs hcur hget hQ₀ hrK hk hsQ hrN hleaf hxwf hxal hre
+      (fun hr => Value.read_sameFields_m75D hr)
+      (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
+        fun h => by simpa [Value.AnchorsContained] using h⟩)
+      (fun r hr => by simpa [Value.resFalseLoans] using hr)
+  exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback⟩
+
 /-- **Adt-Struct at a nested fold, first step: the in-place unfold as a REAL step.** The folded
     structure value `N = T₂⟨αs₂, τs₂⟩{ws}` (constructor without existential lifetimes) at the loan
     path `Q` of the field `k` of a folded value of the current binding `i` becomes the constructed
@@ -343,18 +463,8 @@ theorem Env.realNestedUnfold_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (.adt T₂ n₂ true none τs₂' ws [] none false) Ω Ω' ∧
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
-        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) := by
-  obtain ⟨hnwf, halN⟩ := Env.nestedNode_wf_m75D hs hget hQ₀ hrK hk hsQ hrN
-  obtain ⟨hxwf, hleaf⟩ := Value.foldedUnfold_m75D hnwf hex hlen hc hwτ hcf
-  have hxal : (Value.adt T₂ n₂ true none τs₂' ws [] none false).AllValidLifetimes
-      (Env.hctx Γ Ω) := by
-    obtain ⟨-, -, -, h4, h5⟩ := halN
-    exact ⟨h4, h5⟩
-  exact Env.realNestedRewrite_m75D hs hcur hget hQ₀ hrK hk hsQ hrN hleaf hxwf hxal hre
-    (fun hr => Value.read_sameFields_m75D hr)
-    (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
-      fun h => by simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr)
+        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) :=
+  Env.realNestedUnfoldB_m104D (b := false) hs hcur hget hQ₀ hrK hk hsQ hrN hex hlen hc hwτ hcf hre
 
 /-- The unfold keeps the count of open mutable borrows (the fields are kept). -/
 theorem Value.openMbCount_unfold_m75D {T : String} {n : Nat} {h : Option AdtHeader}

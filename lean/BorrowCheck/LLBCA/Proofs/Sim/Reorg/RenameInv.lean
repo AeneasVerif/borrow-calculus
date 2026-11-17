@@ -419,24 +419,38 @@ theorem Env.LoansLanded.substLifetimes {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {Ω
   exact (h i x root P₀ α₀' hb₀ hl₀ hc₀).map_tuD hM hH
     fun _ _ hη => Env.chain_substLifetimes_of hη
 
-/-- **The P3D kit across a lifetime substitution compatible with `Γ`** separating the hidden
-    lifetimes (the `hp3f` argument of `Env.SimInvariant.substLifetimes` and its instances): a
-    lifetime live in the tight image has only live preimages, a frozen one maps to a frozen one, and
-    a hidden image comes from a hidden lifetime. -/
-theorem Env.SimKitP3.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ) (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsepH : LftSubstSep σ Ω.hidden) :
-    Env.SimKitP3 D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) := by
-  rw [← BC.LftCtx.substLifetimesTight_eq hcompat Γ.frozenLive]
-  have hfz : ∀ a ∈ Γ.frozen, σ a ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen := fun a ha =>
-    Finset.mem_inter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩,
-      (BC.LftCtx.mem_substSet _ _ _).mpr ⟨⟨a, Γ.frozenLive ha, rfl⟩,
-        fun γ hγ => hcompat.live γ a hγ (Γ.frozenLive ha)⟩⟩
-  refine ⟨hinv.loansLanded.substLifetimes σ (fun a ha => ?_) fun a hn hf => hn (hfz a hf), .nil _ _⟩
-  rw [Env.hidden_substLifetimes, List.mem_map] at ha
-  obtain ⟨η, hη, he⟩ := ha
-  rw [hsepH η hη a he.symm]
-  exact hη
+/-- **The stored `loans_landed` across a lifetime substitution** (round m98I; stored-clause twin of
+    `Env.LoansLanded.substLifetimes`). -/
+theorem Env.LoansLandedOuter.substLifetimes_m98I {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (h : Env.LoansLandedOuter D Γ Ω)
+    (hhid : ∀ a, σ a ∈ (Ω.substLifetimes σ).hidden → a ∈ Ω.hidden)
+    (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen) :
+    Env.LoansLandedOuter D Γ' (Ω.substLifetimes σ) := by
+  intro i x root' P α₀ hb hl hle hc
+  rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
+  obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hM := Value.nodeMap_substLifetimes_tuD (D := D) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  obtain ⟨P₀, α₀', hl₀, rfl, rfl⟩ : ∃ P₀ α₀', root.LandSubjectAt P₀ α₀' ∧ α₀ = σ α₀' ∧ P₀ = P := by
+    obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+    rcases hm with hm | hm
+    · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
+      exact ⟨P, α₀', .inl (Value.HardLoanAt.of_read_tuD hrn hn), rfl, rfl⟩
+    · obtain ⟨m', hm', hs⟩ := Value.softLoanAt_iff.mp hm
+      obtain rfl := Read.det hm' (.base rfl rfl)
+      obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hs
+      exact ⟨P, α₀', .inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), rfl, rfl⟩
+  have hle₀ : Ω.curFrame.bindings.length ≤ i := by
+    rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
+  have hc₀ : α₀' ∈ Ω.hidden ∨ α₀' ∉ Γ.frozen := by
+    rcases hc with hh | hf
+    · exact .inl (hhid α₀' hh)
+    · exact .inr (hfz α₀' hf)
+  exact (h i x root P₀ α₀' hb₀ hl₀ hle₀ hc₀).map_tuD hM hH
+    fun _ _ hη => Env.chain_substLifetimes_of hη
 
 /-- **`promise_landed` across a lifetime substitution** (round m16) whose hidden, live and
     non-frozen image lifetimes come from hidden, live and non-frozen ones: a borrow subject of the
@@ -502,24 +516,113 @@ theorem Env.PromiseLandedInv.substLifetimes_m16 {D : BC.DeclCtx} {Γ Γ' : BC.Lf
   · exact .inr (.inr (.inr (.inl (harl.map_tuD hM hH))))
   · exact .inr (.inr (.inr (.inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη))))
 
-/-- **The promise kit across a lifetime substitution compatible with `Γ`** separating the hidden
-    lifetimes (round m16; the twin of `Env.SimKitP3.substLifetimes`). -/
-theorem Env.SimKitPL.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ) (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsepH : LftSubstSep σ Ω.hidden) :
-    Env.SimKitPL D (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) := by
+/-- **The stored `promise_landed` across a lifetime substitution** (round m98I; stored-clause
+    twin of `Env.PromiseLandedInv.substLifetimes_m16`). -/
+theorem Env.PromiseLandedOuter.substLifetimes_m98I {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (h : Env.PromiseLandedOuter D Γ Ω)
+    (hhid : ∀ a, σ a ∈ (Ω.substLifetimes σ).hidden → a ∈ Ω.hidden)
+    (hlive : ∀ a, σ a ∈ Γ'.live → a ∈ Γ.live)
+    (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen) :
+    Env.PromiseLandedOuter D Γ' (Ω.substLifetimes σ) := by
+  intro i x root' S ℓ α₀' α' τ0' τp' w' X a' hb hr hle hsub hexp hl hc
+  rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
+  obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hM := Value.nodeMap_substLifetimes_tuD (D := D) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  obtain ⟨m, hrm, hm⟩ := hM.read_back hr
+  obtain ⟨ℓ₀, α₀, α, τ0, τp, w, rfl⟩ : ∃ ℓ₀ α₀ α τ0 τp w, m = .mutBorrow ℓ₀ α₀ α τ0 τp w := by
+    cases m with
+    | mutBorrow => exact ⟨_, _, _, _, _, _, rfl⟩
+    | bot o τ => cases o <;> simp [Value.substLifetimes] at hm
+    | _ => simp [Value.substLifetimes] at hm
+  simp only [Value.substLifetimes, Value.mutBorrow.injEq] at hm
+  obtain ⟨-, rfl, rfl, -, rfl, rfl⟩ := hm
+  have hlen : (Ω.substLifetimes σ).curFrame.bindings.length = Ω.curFrame.bindings.length := by
+    rw [Env.curFrame_bindings_substLifetimes, List.length_map]
+  have hsub₀ : Env.PromiseSubject Γ Ω i α₀ α := by
+    rcases hsub with (hh | ⟨b', hb', hh⟩) | ⟨hi, (⟨hl', hf⟩ | ⟨b', hb', hl', hf⟩)⟩
+    · exact .inl (.inl (hhid α₀ hh))
+    · obtain ⟨b₀, rfl, rfl⟩ := Option.map_eq_some_iff.mp hb'
+      exact .inl (.inr ⟨b₀, rfl, hhid b₀ hh⟩)
+    · exact .inr ⟨hlen ▸ hi, .inl ⟨hlive α₀ hl', hfz α₀ hf⟩⟩
+    · obtain ⟨b₀, rfl, rfl⟩ := Option.map_eq_some_iff.mp hb'
+      exact .inr ⟨hlen ▸ hi, .inr ⟨b₀, rfl, hlive b₀ hl', hfz b₀ hf⟩⟩
+  have hexp₀ : root.ExposedMB D S :=
+    ⟨(hM.spine_iff).mp hexp.1, fun hbb => hexp.2.1 (hbb.map_tuD hM hH),
+      fun ha => hexp.2.2 (ha.map_tuD hM hH)⟩
+  obtain ⟨X₀, a, hl₀, rfl, rfl⟩ : ∃ X₀ a, w.LandSubjectAt X₀ a ∧ a' = σ a ∧ X₀ = X := by
+    obtain ⟨m', hrm', hm'⟩ := Value.LandSubjectAt.split_tuD hl
+    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm'
+    rcases hm' with hm' | hm'
+    · obtain ⟨a, hn, rfl⟩ := hH.loanB n a' hm'
+      exact ⟨X, a, .inl (Value.HardLoanAt.of_read_tuD hrn hn), rfl, rfl⟩
+    · obtain ⟨m'', hm'', hs⟩ := Value.softLoanAt_iff.mp hm'
+      obtain rfl := Read.det hm'' (.base rfl rfl)
+      obtain ⟨a, hn, rfl⟩ := Value.softNode_substLifetimes_back hs
+      exact ⟨X, a, .inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), rfl, rfl⟩
+  have hc₀ : a ∈ Ω.hidden ∨ a ∉ Γ.frozen := by
+    rcases hc with hh | hf
+    · exact .inl (hhid a hh)
+    · exact .inr (hfz a hf)
+  rcases h i x root S ℓ₀ α₀ α τ0 τp w X₀ a hb₀ hrm (hlen ▸ hle) hsub₀ hexp₀ hl₀ hc₀ with
+    ⟨S₁, S₂, B, rfl, hst⟩ | hns | hbb | harl | hfc
+  · obtain ⟨B', hB'⟩ := hM.tBot B
+    have h' := hst.map_tuD hM
+    rw [hB'] at h'
+    exact .inl ⟨S₁, S₂, B', rfl, h'⟩
+  · exact .inr (.inl fun hs => hns ((hM.spine_iff).mp hs))
+  · exact .inr (.inr (.inl (hbb.map_tuD hM hH)))
+  · exact .inr (.inr (.inr (.inl (harl.map_tuD hM hH))))
+  · exact .inr (.inr (.inr (.inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη))))
+
+/-- **The stored landing clauses across a lifetime substitution compatible with `Γ`** separating
+    the hidden lifetimes (round m98I; replaces the deleted old kits `Env.SimKitP3.substLifetimes` /
+    `Env.SimKitPL.substLifetimes`, which read the old clauses through the temporary bridge, at the
+    `hp3f` / `hplf` arguments of `Env.SimInvariant.substLifetimes` and its instances). -/
+theorem Env.SimInvariant.outerSubstLifetimes_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsepH : LftSubstSep σ Ω.hidden) :
+    Env.LoansLandedOuter D (BC.LftCtx.substLifetimes σ Γ) (Env.consAnonList [] (Ω.substLifetimes σ)) ∧
+      Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)) := by
   rw [← BC.LftCtx.substLifetimesTight_eq hcompat Γ.frozenLive]
   have hfz : ∀ a ∈ Γ.frozen, σ a ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen := fun a ha =>
     Finset.mem_inter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩,
       (BC.LftCtx.mem_substSet _ _ _).mpr ⟨⟨a, Γ.frozenLive ha, rfl⟩,
         fun γ hγ => hcompat.live γ a hγ (Γ.frozenLive ha)⟩⟩
-  refine ⟨hinv.promiseLanded.substLifetimes_m16 σ (fun a ha => ?_) (fun a ha => ?_)
-    (fun a hn hf => hn (hfz a hf)), .nil _ _⟩
-  · rw [Env.hidden_substLifetimes, List.mem_map] at ha
+  have hhid : ∀ a, σ a ∈ (Ω.substLifetimes σ).hidden → a ∈ Ω.hidden := fun a ha => by
+    rw [Env.hidden_substLifetimes, List.mem_map] at ha
     obtain ⟨η, hη, he⟩ := ha
     rw [hsepH η hη a he.symm]
     exact hη
-  · exact ((BC.LftCtx.mem_substSet _ _ _).mp ha).2 a rfl
+  have hlo : Env.LoansLandedOuter D Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
+  have hplo : Env.PromiseLandedOuter D Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter
+  refine ⟨by simpa only [Env.consAnonList_nil] using
+      hlo.substLifetimes_m98I σ hhid fun a hn hf => hn (hfz a hf),
+    by simpa only [Env.consAnonList_nil] using
+      hplo.substLifetimes_m98I σ hhid (fun a ha => ((BC.LftCtx.mem_substSet _ _ _).mp ha).2 a rfl)
+        (fun a hn hf => hn (hfz a hf))⟩
+
+/-- The loan half of `Env.SimInvariant.outerSubstLifetimes_m98I` (same arguments as the former
+    `Env.SimKitP3.substLifetimes`). -/
+theorem Env.SimInvariant.outerSubstLoans_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsepH : LftSubstSep σ Ω.hidden) :
+    Env.LoansLandedOuter D (BC.LftCtx.substLifetimes σ Γ) (Env.consAnonList [] (Ω.substLifetimes σ)) :=
+  (Env.SimInvariant.outerSubstLifetimes_m98I σ hcompat hinv hsepH).1
+
+/-- The promise half of `Env.SimInvariant.outerSubstLifetimes_m98I` (same arguments as the former
+    `Env.SimKitPL.substLifetimes`). -/
+theorem Env.SimInvariant.outerSubstPromise_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hsepH : LftSubstSep σ Ω.hidden) :
+    Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
+      (Env.consAnonList [] (Ω.substLifetimes σ)) :=
+  (Env.SimInvariant.outerSubstLifetimes_m98I σ hcompat hinv hsepH).2
 
 /-! ### Normalizing a reveal -/
 
@@ -605,20 +708,11 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
   have hfrozen : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
     hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
-  /- `ρ` fixes `lifetimes(Γ)`, so a tracked (live, not frozen) lifetime of the target and a
-     non-frozen one come from themselves; a hidden one comes from a hidden one (`ρ` injective). -/
-  have hp3 : Env.SimKitP3 D (BC.LftCtx.substLifetimes ρ Γ) [] (Ω.substLifetimes ρ) := by
-    rw [hΓ]
-    refine ⟨hinv.loansLanded.substLifetimes ρ (fun a ha => ?_) fun a hn hf => hn ?_, .nil _ _⟩
-    · rw [Env.hidden_substLifetimes, List.mem_map] at ha
-      obtain ⟨η, hη, he⟩ := ha
-      rw [← ρ.injective he]
-      exact hη
-    · rw [hfrozen a hf]
-      exact hf
-  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ => hp3)
-    (hplf := fun _ =>
-      Env.SimKitPL.substLifetimes ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
+  /- The stored landing clauses: a hidden image lifetime comes from a hidden one (`ρ` injective). -/
+  have hkits := Env.SimInvariant.outerSubstLifetimes_m98I ρ (.of_injective ρ.injective) hinv
+    (.of_injective ρ.injective _)
+  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ => hkits.1)
+    (hplf := fun _ => hkits.2)
   rw [hΓ] at hinv₁
   have hmap : ηs.map ρ = γs := by
     apply List.ext_getElem (by simp [hlen])

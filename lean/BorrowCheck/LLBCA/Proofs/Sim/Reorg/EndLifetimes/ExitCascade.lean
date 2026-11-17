@@ -216,6 +216,50 @@ theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     · simp only [Value.toBC]
   exact hpre.containerWrite hget hrK hwK hKto (fun e => by simp [Value.visibleChildAt]) hhid hanc
 
+/-- Proof-only (round m100A, plan R3a of `reports/bc3-wC-m96.md` item 2): **the NORM at depth of
+    the live cascade**, `Env.NormStepAtDepthF` with the clause F-N in an outer frame: no mutable
+    borrow is crossed strictly above the normed one in the folded value's field (the field arm of
+    the terminal WRAP records the same, `Env.ExitWrapStepField`). The clause is not added to
+    `Env.NormStepAtDepthF` itself, whose fold-pass producer (`FoldPass.lean`, the outer NORM of the
+    fold pass) norms at a general loan spine; the cascade's only producer norms at the field
+    itself (`P = []`). -/
+def Env.NormStepAtDepthFN (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
+    (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w f' : Value) (act : Bool),
+    Ω.bindings[i]? = some (.named x, root) ∧
+    root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
+    (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
+    vs[k].LoanSpineAlong act P ∧ (act = true → BC.LftDead (Env.hctx Γ Ω) α) ∧
+    Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+    Write vs[k] P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (.mutBorrow ℓ α₀ α τ_p_0 τ_p w : Value).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
+    (∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
+        (σ_0 σ : BC.Ty) (u : Value), P = P₁ ++ .deref :: P₂ →
+        ¬ Read vs[k] P₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) ∧
+    Ω' = Ω.update i out
+
+/-- The cascade's NORM at depth is a NORM at depth. -/
+theorem Env.NormStepAtDepthFN.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
+    {Ω Ω' : Env} (h : Env.NormStepAtDepthFN D Δ Γ i Ω Ω') : Env.NormStepAtDepthF D Δ Γ i Ω Ω' := by
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+    f', act, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, -, h₁₃⟩ := h
+  exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+    f', act, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃⟩
+
 /-- **One step of the live cascade** (design v17 R16.5, R17.2, R24.3; KI-d, R27.14,
     `reports/bc3-inv-exitlive-outer.md` §5.1): a LOWER (dead ↦ `∅`) or a NORM at depth below a
     folded value, a NORM through an activated reserved node (`Env.ActNormStep`), a re-choice of
@@ -223,7 +267,7 @@ theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     demotion of a reserved loan below a folded value (P-DEMOTE, `Env.DemoteStepAtDepthF`), in any
     named binding. Every step keeps the measure; the terminal WRAP is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthF D Δ Γ i Ω Ω' ∨
+  ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthFN D Δ Γ i Ω Ω' ∨
     Env.ActNormStep D Δ Γ i Ω Ω' ∨ Env.ActLowerStep D Δ Γ i Ω Ω' ∨
     Env.DemoteStepAtDepthF D Δ Γ i Ω Ω'
 
@@ -249,15 +293,15 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
       (fun e => (Value.childAt_adt_header e).symm) (fun _ _ he => by cases he) rfl
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
-  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hN.simInvariantCore_outer hinv
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hN.toF.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
-      f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN
+      f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN.toF
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
       (fun e => (Value.childAt_mutBorrow_view e).symm) (fun _ _ he => by cases he) rfl
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hA.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hQ, hrK, hwK, hs,
-      hc, -, hP, hrc, hwP, -, -, -, rfl⟩ := hA
+      hc, -, hP, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'

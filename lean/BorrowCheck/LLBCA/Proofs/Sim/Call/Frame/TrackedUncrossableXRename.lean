@@ -25,14 +25,17 @@ theorem Value.ExposedMB.of_substLifetimes_m23 (σ : Lifetime → Lifetime) {v : 
   Value.ExposedMB.map_back_m23 (Value.nodeMap_substLifetimes_tuD σ)
     (Value.nodeHeads_substLifetimes_tuD σ) h
 
-/-- **P3-X across a lifetime substitution** (twin of `Env.TrackedUncrossable.substLifetimes`). -/
+/-- **P3-X across a lifetime substitution** (twin of `Env.TrackedUncrossable.substLifetimes`).
+    Round m95D: the tracking pull-back `hσ` is asked at exposed borrows only (P3-X reads no other),
+    and receives the exposure of the borrow before the substitution
+    (`Value.ExposedMB.of_substLifetimes_m23`). -/
 theorem Env.TrackedUncrossableX.substLifetimes_m23 {L L' Φ : Nat → Finset Lifetime} {Ω : Env}
     (σ : Lifetime → Lifetime) (h : Env.TrackedUncrossableX D L Φ Ω)
     (hσ : ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
       (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (Env.outFrames^[k] Ω).OutsideCurFrame π →
       (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
-      Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → root.ExposedMB D π.projs →
       ((σ α₀ ∈ L' k ∧ σ α₀ ∉ Φ k) ∨ ∃ a, α.map σ = some a ∧ a ∈ L' k ∧ a ∉ Φ k) →
       (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) :
     Env.TrackedUncrossableX D L' Φ (Ω.substLifetimes σ) := by
@@ -51,9 +54,9 @@ theorem Env.TrackedUncrossableX.substLifetimes_m23 {L L' Φ : Nat → Finset Lif
   | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
       simp only [Value.substLifetimes, Value.mutBorrow.injEq] at hw₀
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hw₀
+      have hx₀ := Value.ExposedMB.of_substLifetimes_m23 σ hx
       exact h d π x v ℓ α₀ α τ_p_0 τ_p w ho₀ hv hr₀
-        (hσ d π x v ℓ α₀ α τ_p_0 τ_p w ho₀ hv hr₀ htr)
-        (Value.ExposedMB.of_substLifetimes_m23 σ hx)
+        (hσ d π x v ℓ α₀ α τ_p_0 τ_p w ho₀ hv hr₀ hx₀ htr) hx₀
         (Value.WrapCrossableAt.of_substLifetimes σ hcr)
   | bot o τ =>
       cases o with
@@ -68,7 +71,7 @@ theorem Env.TrackedUncrossableX.substLifetimes_fix_m23 {L Φ : Nat → Finset Li
     (h : Env.TrackedUncrossableX D L Φ Ω) :
     Env.TrackedUncrossableX D L Φ (Ω.substLifetimes σ) := by
   have hback : ∀ k a, σ a ∈ L k → σ a = a := fun k a ha => hinj (hfix k (σ a) ha)
-  refine h.substLifetimes_m23 σ fun k _ _ _ _ α₀ α _ _ _ _ _ _ htr => ?_
+  refine h.substLifetimes_m23 σ fun k _ _ _ _ α₀ α _ _ _ _ _ _ _ htr => ?_
   rcases htr with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
   · have he := hback k α₀ hl
     rw [he] at hl hn
@@ -93,7 +96,7 @@ theorem Env.TrackedUncrossableX.collapse_m23 {L Φ : Nat → Finset Lifetime} {�
       Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w) → α₀ ≠ α ∧ α' ≠ some α)
     (h : Env.TrackedUncrossableX D L Φ Ω) :
     Env.TrackedUncrossableX D L Φ (Ω.substLifetimes σ) := by
-  refine h.substLifetimes_m23 σ fun k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr htr => ?_
+  refine h.substLifetimes_m23 σ fun k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr _ htr => ?_
   obtain ⟨h₀, h₁⟩ := hnoα k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr
   rcases htr with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
   · rw [hfix α₀ h₀] at hl hn
@@ -143,7 +146,7 @@ theorem Env.TrackedUncrossableX.substLifetimes_live_m23 {Γ : BC.LftCtx}
     fun k a hl hn => by
       obtain ⟨b, hb, he⟩ := Finset.mem_image.mp hl
       exact ⟨hinj he ▸ hb, fun hm => hn (by rw [hfix a (hP2 k hm)]; exact hm)⟩
-  refine h.substLifetimes_m23 σ fun k _ _ _ _ α₀ α _ _ _ _ _ _ htr => ?_
+  refine h.substLifetimes_m23 σ fun k _ _ _ _ α₀ α _ _ _ _ _ _ _ htr => ?_
   rcases htr with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
   · exact .inl (hback k α₀ hl hn)
   · cases α with
@@ -164,7 +167,7 @@ theorem Env.TrackedUncrossableX.collapse_live_m23 {Γ Γ' : BC.LftCtx} {Ω : Env
     Env.TrackedUncrossableX D (fun _ => Γ'.live) (fun _ => Γ'.frozen) (Ω.substLifetimes σ) := by
   have h' : Env.TrackedUncrossableX D (fun _ => Γ'.live) (fun _ => Γ.frozen)
       (Ω.substLifetimes σ) := by
-    refine h.substLifetimes_m23 σ fun k π x root ℓ α₀ α' τ_p_0 τ_p w _ _ _ htr => ?_
+    refine h.substLifetimes_m23 σ fun k π x root ℓ α₀ α' τ_p_0 τ_p w _ _ _ _ htr => ?_
     rcases htr with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
     · by_cases hα₀ : α₀ = α
       · subst hα₀

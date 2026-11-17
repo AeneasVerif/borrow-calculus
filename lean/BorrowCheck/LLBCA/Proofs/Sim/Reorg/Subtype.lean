@@ -5049,14 +5049,15 @@ theorem RetargetedBindings.simKits_m16 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     (hb : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
-    Env.SimKitP3 D Γ [] Ω' ∧ Env.SimKitPL D Γ [] Ω' := by
+    Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') := by
   obtain ⟨hlen, hrel⟩ := hb.subtypeRel_m16
   have h := Env.SimKitOpen.residue_TODO (.subtypeRetarget hrel hlen hcur
     (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
-    (by simpa only [Env.consAnonList_nil] using hinv.loansLanded)
-    (by simpa only [Env.consAnonList_nil] using hinv.promiseLanded))
-  exact ⟨⟨by simpa only [Env.consAnonList_nil] using h.1, .nil _ _⟩,
-    ⟨by simpa only [Env.consAnonList_nil] using h.2, .nil _ _⟩⟩
+    (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter)
+    (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter))
+  exact ⟨by simpa only [Env.consAnonList_nil] using h.1,
+    by simpa only [Env.consAnonList_nil] using h.2⟩
 
 /-- **The kill-step kit across a retargeting** (round m16), by the residue
     `Env.SimKitOpen.subtypeRetargetKS` (UNKNOWN, the class of G-1; verdict there). -/
@@ -5093,8 +5094,8 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariantNoP3 hD hinv.toNoP3 hout hbindings hview hcur hres
     houterK hff hexp horc
-  h.toSim (hbindings.simKits_m16 hinv hcur).1 (hbindings.simKitKS_m16 hinv hcur)
-    (hpl := (hbindings.simKits_m16 hinv hcur).2)
+  h.toSimO_m98I (hbindings.simKits_m16 hinv hcur).1 (hbindings.simKits_m16 hinv hcur).2
+    (hbindings.simKitKS_m16 hinv hcur)
 
 /-- A retargeting keeps the hidden lifetimes; one of the current frame keeps
     `outer_revealed_covered`. -/

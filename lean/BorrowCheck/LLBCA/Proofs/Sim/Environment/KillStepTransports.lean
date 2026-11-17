@@ -533,14 +533,32 @@ theorem Env.PromiseLandedInv.outer {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env}
   obtain ⟨i, hi, hle⟩ := Env.outer_index_kst k hb ho
   exact h i x root π.projs ℓ α₀ α τ_p_0 τ_p w X a hi hr (.inr ⟨hle, htr⟩) hexp hl (.inr ⟨hle, ha⟩)
 
+/-- (E3, round m90I) `Env.OuterLoansLandedD.of_loansLanded_kst` from the stored clause of the frames
+    below the current one alone (the only part it reads). -/
+theorem Env.OuterLoansLandedD.of_loansLandedOuter_m90I {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Ω : Env} (h : Env.LoansLandedOuter D Γ Ω)
+    (hΦ : ∀ k, Γ.frozen ⊆ Φ k) : Env.OuterLoansLandedD D Φ Ω := by
+  intro k π x root α₀ ho hb hl hn
+  obtain ⟨i, hi, hle⟩ := Env.outer_index_kst k hb ho
+  exact h i x root π.projs α₀ hi hl hle (.inr fun hm => hn (hΦ k hm))
+
+/-- (round m90I) `Env.PromiseLandedInv.outer` from the stored clause of the frames below the current
+    one alone (the only part it reads). -/
+theorem Env.PromiseLandedOuter.outer_m90I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.PromiseLandedOuter D Γ Ω) :
+    Env.TrackedCrossPromise D (fun _ => Γ.live) (fun _ => Γ.frozen) Ω := by
+  intro k π x root ℓ α₀ α τ_p_0 τ_p w X a ho hb hr htr hexp hl ha
+  obtain ⟨i, hi, hle⟩ := Env.outer_index_kst k hb ho
+  exact h i x root π.projs ℓ α₀ α τ_p_0 τ_p w X a hi hr hle (.inr ⟨hle, htr⟩) hexp hl (.inr ha)
+
 /-- **P3D in the K11 form from `sim_inv`** (`reports/bc3-design-k11.md` §K′2 "Derived"): the
     promise half from `promise_landed` (`Env.PromiseLandedInv.outer`), the landing half from
-    `loans_landed` (E3, Fix B). -/
+    `loans_landed` (E3, Fix B); since round m90I from the stored outer clauses only (no bridge). -/
 theorem Env.SimInvariant.p3DK {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.P3DK D (fun _ => Γ.live) (fun _ => Γ.frozen) (Env.consAnonList held Ω) :=
-  ⟨Env.PromiseLandedInv.outer h.promiseLanded,
-    Env.OuterLoansLandedD.of_loansLanded_kst h.loansLanded fun _ => subset_rfl⟩
+  ⟨Env.PromiseLandedOuter.outer_m90I h.promiseLandedOuter,
+    Env.OuterLoansLandedD.of_loansLandedOuter_m90I h.loansLandedOuter fun _ => subset_rfl⟩
 
 /-- The per-step value fact of `loans_landed` at a rewrite `root ↦ out` of a binding of the current
     frame (design R27.36 §3.1, claim X8, `.curMove`): when every hard loan of `root` whose

@@ -11,7 +11,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkUnburied
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkMeasureArl
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryLevels
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.P3DNext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DrCrossGoodHeader
 
@@ -940,34 +939,13 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
       (hK : Read root Q_K (.adt T' n' false hd' τs' vs' ηs' ζ' φ'))
       (hnK : ¬ Q₀ ++ Q₁ <+: Q_K) :
       Env.WalkOpen D (Value.BelowPendingSite D Δ Γh out (Q₀ ++ Q₁ ++ R))
-  /-- **R-EXITWRAP**, narrowed (round 37, `reports/bc3-inv-exitouter.md`): the activated arm of
-      an End-exit WRAP writing in an outer frame carries the caller kill-steps, covers, frozen
-      hidden lifetimes and outer-view kill-steps of a tracked family `L ⊆ Γ.frozen`, **given P3D
-      at the step's source** (`Env.P3D D L Φ Ω`). The field arm is proved
-      (`Env.ExitWrapStepField.killCarry`, F-N) and so is the activated arm's outer forms
-      (`Call.Env.OuterFormsCarry.outerActWrap_oft`, F-H). Route: the activated twins of
-      `KillCarry.outerWrapAt_unc`'s four fields (w1's `outerActWrap(_unc)`), the crossing premises
-      from TU (`hP3.1`) at an anchor not deep below `⊥`, `deepCrossFact_exit` at a deep anchor.
-      Verdict: TRUE-argued (medium) under the fixes F1/F2 of `reports/bc3-atk-r2736.md`.
-      Round 53 (`reports/bc3-inv-kc1.md` KC-3, ADOPTED): with the carry-level premise
-      (`Env.CarryLevels Z L`, `Z.Grows`); without it FALSE-argued once TU-D is gone (crate KD,
-      `L 0 = {'e}`). Round m9: its former support `Env.ExitWrapStepAct.crossed_nonSubject` and
-      that lemma's residue `actCrossedEntry` (KC-R3) are deleted — the residue was **FALSE as
-      stated** (w4, `reports/bc3-w4-m9.md` §5 F3: at `Z := fun _ => ∅`, `Grows` holds trivially and
-      crate KC gives a crossed borrow neither frozen at entry nor of dead image) and had no
-      consumer. -/
-  | exitWrapArm {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-      (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-      (h : Env.ExitWrapStepAct D Δ Γ Ω Ω') (hout : Ω'.outFrames ≠ Ω.outFrames)
-      (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
-      {Z : Env.EntryFrozen} (hZ : Z.Grows) (hlev : Env.CarryLevels Z L)
-      (hP3 : Env.P3D D L Φ Ω) :
-      Env.WalkOpen D (Call.Env.KillCarryOld D Δ L Φ Γ Ω Γ Ω')
 
 /-- TODO(selfref): **the open obligations of the post-phase walk** (`Env.WalkOpen`), the single
-    open proof of the walk package. Verdicts per constructor: `walkP3DRest` (split round m3) and
-    `exitWrapArm` (R-EXITWRAP) TRUE-argued, medium; `walkKillCarry`: the carry TRUE-argued, the
-    P3 half UNKNOWN for chains; round 45 (F6″): `raiseLanded` (R-RAISE) TRUE-argued;
+    open proof of the walk package. Verdicts per constructor: `walkP3DRest` (split round m3)
+    TRUE-argued, medium; `exitWrapArm` (R-EXITWRAP, TRUE-argued under P3D and the carry levels,
+    unreachable) deleted in round m83I with the End-exit P3D threading
+    (`reports/bc3-wI-m80.md` §5); `walkKillCarry`: the carry TRUE-argued, the P3 half UNKNOWN
+    for chains; round 45 (F6″): `raiseLanded` (R-RAISE) TRUE-argued;
     round 48: `walkArlCross` TRUE-argued; round 53: `actCrossedEntry` (KC-R3) TRUE-argued (round m9:
     deleted, FALSE as stated, `reports/bc3-w4-m9.md` §5 F3, unused);
     round 59 (K11″ K-WALK): the walk carries `Env.P3DNext` (`walkP3DRest`, `walkLeafNext`,
@@ -1497,31 +1475,6 @@ theorem Value.RaiseWrap.isAdt_m8w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | leafRes => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
   | leafArl => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
   | step => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
-
-/-- **The terminal WRAP of the End exit in an outer frame carries the caller kill-steps under P3D**
-    (design R27.36 §2.6, `Env.exitStep_outerKillCarry` with the `P3D` premise). The field arm by
-    `Env.ExitWrapStepField.killCarry`; the activated arm's outer forms by
-    `Call.Env.OuterFormsCarry.outerActWrap_oft`, its other fields the residue
-    `Env.WalkOpen.exitWrapArm`. The cascade arm of the former statement stays in
-    `Env.exitStep_outerKillCarry_TODO` until P3D is threaded to the exit pass (w1's E1). -/
-theorem Env.exitStep_outerKillCarry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    (h : Env.ExitWrapStep D Δ Γ Ω Ω') (hout : Ω'.outFrames ≠ Ω.outFrames)
-    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
-    {Z : Env.EntryFrozen} (hZ : Z.Grows) (hlev : Env.CarryLevels Z L)
-    (hP3 : Env.P3D D L Φ Ω) : Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
-  obtain ⟨-, -, -, -, -, hh, ha, -⟩ := h.facts hinv hpre
-  rcases h with hA | hF
-  · have hold := Env.WalkOpen.residue_TODO (.exitWrapArm hinv hpre hA hout L Φ hL hZ hlev hP3)
-    obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
-      hwP, -, -, -, -, -, -, -, hcH, rfl⟩ := hA
-    have hi : Ω.curFrame.bindings.length ≤ i := by
-      by_contra hlt
-      exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-    exact Call.Env.KillCarry.ofOld hold
-      (Call.Env.OuterFormsCarry.outerActWrap_oft hl hrK hwK hs hc hrc hwP hh ha (hcH hi))
-  · exact hF.killCarry hinv hpre L Φ Γ
 
 /-- **A walk step whose wrapped node holds an open mutable borrow decreases the measure**
     (`Value.RaiseWrap.openMbCount_lt`; the anchor is reached along a folded spine, off a `⊥` and

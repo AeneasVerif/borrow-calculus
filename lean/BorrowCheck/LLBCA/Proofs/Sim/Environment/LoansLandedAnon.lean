@@ -78,13 +78,16 @@ theorem Env.LoansLanded.pushAnon_tuD {D : BC.DeclCtx} {Γ : LftCtx} {Ω : Env} {
         omega
 
 /-- **`loans_landed` after pushing a held value hiding no lifetime** (round m11: the operand
-    pushes of literals and copies). -/
-theorem Env.SimInvariant.loansLanded_pushPlain_m11 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} {u : Value} (hinv : Env.SimInvariant D Δ Γ held Ω)
+    pushes of literals and copies). Round m98I: the former `Env.SimInvariant.loansLanded_pushPlain_m11`,
+    now from the old clause `h` instead of `sim_inv` (whose old clauses went through the temporary
+    bridge): the old-clause twin of `Env.SimInvariant.outerPushPlain_m98I` for the call-argument path
+    (plan item C). -/
+theorem Env.LoansLanded.pushPlain_m98I {D : BC.DeclCtx} {Γ : LftCtx}
+    {held : List Value} {Ω : Env} {u : Value} (h : Env.LoansLanded D Γ (Env.consAnonList held Ω))
     (hu : u.hidden = []) : Env.LoansLanded D Γ (Env.consAnonList (u :: held) Ω) := by
   have hT : Env.consAnonList (u :: held) Ω = Env.consAnon u (Env.consAnonList held Ω) := rfl
   rw [hT]
-  refine Env.LoansLanded.pushAnon_tuD hinv.loansLanded (fun a => ?_) (fun p => ?_)
+  refine Env.LoansLanded.pushAnon_tuD h (fun a => ?_) (fun p => ?_)
   · rw [Env.hidden_consAnon, hu, List.nil_append]
   · rw [Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append]
 

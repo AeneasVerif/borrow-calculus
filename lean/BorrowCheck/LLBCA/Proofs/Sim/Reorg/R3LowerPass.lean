@@ -83,8 +83,8 @@ theorem Env.LowerStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx
       have hl' : (Ω.update i out).lookup i = some out := by simp [Env.lookup, hget']
       have hwo := hwf'.bindingsWf _ (List.mem_of_getElem? hget')
       have hao := hwf'.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl' (.base rfl rfl))
-      simpa [Env.consAnonList] using Env.LoansLanded.update_shape_m14
-        (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll hr₀' hH hH' hA
+      simpa [Env.consAnonList] using Env.LoansLandedOuter.update_shape_m98I
+        (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwAll hr₀' hH hH' hA
         (fun a hx => absurd hx (hnl a))
         (fun _ y hy => ⟨_, Value.EndLifetimes.refl_of_valid hD ((hwo.weak hD).read hy)
           (hao.read hy)⟩)

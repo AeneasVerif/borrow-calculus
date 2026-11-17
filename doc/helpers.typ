@@ -878,7 +878,9 @@
 #let pbelowbot(d, v, p) = $#box[#raw("below_bot")$(#d, #v, #p)$]$
 /// The promise of a mutable borrow covers a path of its content: promise_covers(𝒟, w, τ_p, X)
 #let ppromisecovers(d, w, t, x) = $#box[#raw("promise_covers")$(#d, #w, #t, #x)$]$
-/// Subject borrows have their landing subjects promise-landed: promise_landed(𝒟, Γ, Ω)
+/// A path of a value passes a hiding shape of its BC view in a context: hid_below(𝒟, Γ, v, P)
+#let phidbelow(d, g, v, p) = $#box[#raw("hid_below")$(#d, #g, #v, #p)$]$
+/// Subject borrows have their landing subjects promise-landed (outer frames), or promise-landed or below a hiding shape (current frame): promise_landed(𝒟, Γ, Ω)
 #let ppromiselanded(d, g, o) = $#box[#raw("promise_landed")$(#d, #g, #o)$]$
 /// A mutable borrow wrap-crossable from a folded value above it: wrap_crossable(𝒟, v, S)
 #let pwrapcross(d, v, s) = $#box[#raw("wrap_crossable")$(#d, #v, #s)$]$
@@ -886,9 +888,9 @@
 #let ptrackedx(d, l, f, o) = $#box[#raw("tracked_uncrossable_x")$(#d, #l, #f, #o)$]$
 /// The held twin of promise_landed: held_promise_landed(𝒟, H, Ω_H)
 #let pheldpromise(d, h, o) = $#box[#raw("held_promise_landed")$(#d, #h, #o)$]$
-/// Hidden and unfrozen outer mutable loans are landed: loans_landed(𝒟, Γ, Ω)
+/// Hidden and unfrozen outer mutable loans are landed; hidden current-frame ones are landed or below a hiding shape: loans_landed(𝒟, Γ, Ω)
 #let ploanslanded(d, g, o) = $#box[#raw("loans_landed")$(#d, #g, #o)$]$
-/// The hidden loans of the held values are landed: held_loans_landed(𝒟, H, Ω_H)
+/// The hidden loans of the held values are landed or below a hiding shape: held_loans_landed(𝒟, H, Ω_H)
 #let pheldlanded(d, h, o) = $#box[#raw("held_loans_landed")$(#d, #h, #o)$]$
 
 #let avbox(v) = $#kw("Box") #v$

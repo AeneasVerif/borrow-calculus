@@ -311,6 +311,49 @@ theorem loansLanded_popFrame {D : BC.DeclCtx} {Γ : BC.LftCtx} {held : List Valu
     rw [hch]
     exact hη
 
+/-- **The stored `loans_landed` (frames below the current one) across `popFrame`** (round m90I):
+    as `loansLanded_popFrame`, for the outer clause only (an outer binding of the popped environment
+    is an outer binding before). -/
+theorem loansLandedOuter_popFrame_m90I {D : BC.DeclCtx} {Γ : BC.LftCtx} {held : List Value}
+    {Ω : Env} (h : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω)) :
+    Env.LoansLandedOuter D Γ (Env.consAnonList held Ω.popFrame) := by
+  rw [consAnonList_popFrame]
+  intro i x root P α₀ hb hl hle hc
+  obtain ⟨hh, -, hch⟩ := popFrame_chain (Env.consAnonList held Ω) α₀
+  have hc' : α₀ ∈ (Env.consAnonList held Ω).hidden ∨ α₀ ∉ Γ.frozen := by
+    rcases hc with hc | hf
+    · exact .inl (hh ▸ hc)
+    · exact .inr hf
+  rcases h i x root P α₀ (popFrame_named_getElem? hb) hl
+      ((curFrame_length_le_popFrame _).trans hle) hc' with
+    h₁ | h₁ | h₁ | ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
+  · exact .inl h₁
+  · exact .inr (.inl h₁)
+  · exact .inr (.inr (.inl h₁))
+  · refine .inr (.inr (.inr ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩))
+    rw [hch]
+    exact hη
+
+/-- **The stored `promise_landed` across `popFrame`** (round m90I), the outer clause only. -/
+theorem promiseLandedOuter_popFrame_m90I {D : BC.DeclCtx} {Γ : BC.LftCtx} {held : List Value}
+    {Ω : Env} (h : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω)) :
+    Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω.popFrame) := by
+  rw [consAnonList_popFrame]
+  intro i x root S ℓ α₀ α τ_p_0 τ_p w X a hb hr hle hsub hexp hl ha
+  have hle' := (curFrame_length_le_popFrame (Env.consAnonList held Ω)).trans hle
+  have hsub' : Env.PromiseSubject Γ (Env.consAnonList held Ω) i α₀ α := by
+    rcases hsub with (h₁ | ⟨b, hbα, h₂⟩) | ⟨-, h₃⟩
+    · exact .inl (.inl ((popFrame_chain (Env.consAnonList held Ω) α₀).1 ▸ h₁))
+    · exact .inl (.inr ⟨b, hbα, (popFrame_chain (Env.consAnonList held Ω) b).1 ▸ h₂⟩)
+    · exact .inr ⟨hle', h₃⟩
+  have hc := popFrame_chain (Env.consAnonList held Ω) a
+  have ha' : a ∈ (Env.consAnonList held Ω).hidden ∨ a ∉ Γ.frozen := by
+    rcases ha with h₁ | h₁
+    · exact .inl (hc.1 ▸ h₁)
+    · exact .inr h₁
+  exact (h i x root S ℓ α₀ α τ_p_0 τ_p w X a (popFrame_named_getElem? hb) hr hle' hsub' hexp hl
+    ha').of_chain (by rw [hc.2.2])
+
 /-- **`held_loans_landed` across `popFrame`**: the held values are unchanged, and so are the
     hidden lifetimes and anchor pairs the landing reads. -/
 theorem heldLoansLanded_popFrame {D : BC.DeclCtx} {held : List Value} {Ω : Env}
@@ -757,12 +800,10 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
       (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
         (fun _ => by rw [anchors_of_values_eq hv])))
-  exact hpre.toSimB hvf hkT (popFrame_e2_family h hkT)
+  exact hpre.toSimBO_m90I hvf hkT (popFrame_e2_family h hkT)
     (h.hiddenWfHeld.of_hidden (fun a ha => hhid ▸ ha) fun v hv _ ha => ⟨v, hv, ha⟩)
-    (hhl := heldLoansLanded_popFrame h.heldLoansLanded)
-    (hp3 := ⟨loansLanded_popFrame h.loansLanded, heldLoansLanded_popFrame h.heldLoansLanded⟩)
-    (hpl := ⟨promiseLanded_popFrame h.promiseLanded,
-      heldPromiseLanded_popFrame h.heldPromiseLanded⟩)
+    (loansLandedOuter_popFrame_m90I h.loansLandedOuter)
+    (promiseLandedOuter_popFrame_m90I h.promiseLandedOuter)
     (hks := by
       have hs : ∀ j, (Env.consAnonList held Ω.popFrame).curFrame.bindings.length ≤ j →
           (Env.consAnonList held Ω).curFrame.bindings.length ≤ j ∧

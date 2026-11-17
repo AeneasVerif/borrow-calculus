@@ -393,7 +393,7 @@ theorem Env.ActNormStep.crossTracked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           (∀ α₀' α' Θ, Θs α₀' α' Θ → BC.CtxBelow (Env.hctx Γ Ω) Θ) →
           c.LoanSpineCrossTracked D Δ Sel Θs P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-    hc, -, hP, hrc, hwP, -, -, -, hΩ⟩ := h
+    hc, -, hP, hrc, hwP, -, -, -, -, hΩ⟩ := h
   refine ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hrK, hc, hwK, hs, hP,
     hrc, hwP, hΩ, fun a ha hD hhw hah hap hok hwf hfull hτp Sel Θs hΘs => ?_⟩
   subst ha

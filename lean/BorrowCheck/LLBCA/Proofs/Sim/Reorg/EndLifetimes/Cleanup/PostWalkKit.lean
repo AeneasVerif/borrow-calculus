@@ -1187,7 +1187,7 @@ def Env.ProgressPremises (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   Env.AnchorsContained (Γ.endLifetimes Alpha) Ω ∧ Env.VarPayloadsFrozen (Γ.endLifetimes Alpha) Ω ∧
   Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
     (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ ∧
-  BC.NoOutliveFrozen Γ Alpha ∧ Env.LoansLanded D Γ Ω₀ ∧
+  BC.NoOutliveFrozen Γ Alpha ∧ Env.LoansLandedOuter D Γ Ω₀ ∧
   Env.P3DNext D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁ ∧
   Γh = Env.hctx (Γ.endLifetimes Alpha) Ω₁ ∧ Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω₁
 
@@ -1303,7 +1303,8 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
         (round 37, `reports/bc3-inv-walkcarry.md` §3.1, `reports/bc3-atk-walkcarry.md` §5): `hgroup`
         (a dying `α₀` is not frozen, so the landing slot is in I2's outer clause; WC14),
         `loans_landed` **at the End's entry `Ω₀`** (`hll₀`; at `Ω₁` it says nothing about a landing
-        slot, WC9), read with `Value.BelowBotD.persist` along the phase and the walk — to be taken
+        slot, WC9; round m98I: only its stored outer-frame clause `Env.LoansLandedOuter`, the one
+        WC14 reads — the whole `sim_inv` at `Ω₀` is also a premise), read with `Value.BelowBotD.persist` along the phase and the walk — to be taken
         from `hinv` once the `sim_inv` field lands (base235; with the Z0 disjunct, without which it
         is FALSE on crate InvFH8 and this statement is vacuous), and P3D at the current walk state
         (`hP3₁`, the gate's (O) slice). Round 40: `Env.WalkSpineOk` is owed at outer-frame anchors
@@ -2516,7 +2517,7 @@ theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fi
     (horc : Env.OuterRevealedCovered D Δ (Γ.endLifetimes Alpha) Ω.dropDeadHidden)
     (hac : Env.AnchorsContained (Γ.endLifetimes Alpha) Ω)
     (hvf : Env.VarPayloadsFrozen (Γ.endLifetimes Alpha) Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLanded D Γ Ω₀)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLandedOuter D Γ Ω₀)
     (hP3 : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
       Env.P3DNext D Δ Γh (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen) Ω₁)
@@ -2906,7 +2907,7 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
     (horc : Env.OuterRevealedCovered D Δ (Γ.endLifetimes Alpha) Ω.dropDeadHidden)
     (hac : Env.AnchorsContained (Γ.endLifetimes Alpha) Ω)
     (hvf : Env.VarPayloadsFrozen (Γ.endLifetimes Alpha) Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLanded D Γ Ω₀)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLandedOuter D Γ Ω₀)
     {Γh : BC.LftCtx}
     (hP3 : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →

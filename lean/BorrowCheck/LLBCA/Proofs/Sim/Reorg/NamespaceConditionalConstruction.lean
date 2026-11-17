@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitPhi
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PmbAnchorsHiddenFold
@@ -960,25 +961,14 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF)
       (fun a => by simp only [Env.consAnonList_nil, hhid])
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
-  -- the landing and promise kits across the inserted conditional (round m18, `IteShiftKit`)
-  obtain ⟨hp3C, hplC⟩ : Env.SimKitP3 D Γ [] Ω' ∧ Env.SimKitPL D Γ [] Ω' := by
-    have hA : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors :=
-      hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
-    have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
-    have hw' := hw
-    obtain ⟨hl, hwr, rfl⟩ := hw'
-    obtain ⟨⟨b₀, root⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
-    simp only at hroot
-    subst hroot
-    have hll : Env.LoansLanded D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.loansLanded
-    have hpl : Env.PromiseLandedInv D Γ Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.promiseLanded
-    exact ⟨⟨by simpa only [Env.consAnonList_nil] using
-        hll.iteIns_m18 hget (hm _ hl) (hu _ hl) hwr hH hA, .nil _ _⟩,
-      ⟨by simpa only [Env.consAnonList_nil] using
-        hpl.iteIns_m18 hget (hm _ hl) (hu _ hl) hwr hH hA, .nil _ _⟩⟩
-  refine Env.SimInvariant.PreFlip.toSimB (hvf := hvf') (hk := hk) (hkh := hkh)
-    (hks := hks) (hhl := .nil D _) (hp3 := hp3C) (hpl := hplC) ?_
+  /- The stored landing clauses (round m98I, LL-HS/EC): the conditional is inserted in the current
+     frame; the frames below are untouched, hidden lifetimes and anchor pairs kept. -/
+  obtain ⟨hloC, hploC⟩ := hinv.outerShift_m98I (held' := []) (Ω' := Ω')
+    (Env.shift_of_outFrames_m98I (congrArg Env.bindings hoF))
+    (fun a => by simp only [Env.consAnonList_nil, hhid])
+    (fun q hq => (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mpr hq)
+  refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf') (hk := hk) (hkh := hkh)
+    (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]
       exact Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw hm hb,

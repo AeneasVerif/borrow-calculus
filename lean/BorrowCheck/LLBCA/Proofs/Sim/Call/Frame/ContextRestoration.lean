@@ -443,10 +443,10 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       h.phiFoldExists⟩
   have hkh : Env.SimKitH D Δ Γ' held Ω :=
     restore_e2_family hΓ hlive' houter hkill hdo h hkT
-  -- the caller's landing and promise kits (w3's landing carry, round m22)
-  obtain ⟨hp3, hpl⟩ := h.restoreLandedKits_m21w3 hlive' hgap
-  refine Env.SimInvariant.Base.toSimB (hk := hkT) (hkh := hkh) (hhh := h.hiddenWfHeld)
-    (hhl := h.heldLoansLanded) (hp3 := hp3) (hpl := hpl)
+  -- the caller's stored landing clauses (w3's landing carry, round m22; stored form, m98I)
+  obtain ⟨hlo, hplo⟩ := h.restoreLandedOuter_m98I hlive' hgap
+  refine Env.SimInvariant.Base.toSimBO_m98I (hk := hkT) (hkh := hkh) (hhh := h.hiddenWfHeld)
+    (hlo := hlo) (hplo := hplo)
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex =>
       HasType.mono (hle.kill _) (h.fksViewAll π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hex)) ⟨hcore,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,

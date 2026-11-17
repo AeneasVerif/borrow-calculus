@@ -138,11 +138,11 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     · rw [h]
       exact ⟨.deadLe hd, .deadLe (.emptyDead rfl)⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
-      f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, hΩ⟩ := hN
+      f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, hΩ⟩ := hN.toF
     exact key hk hget hrK hwK hrc hwP (.inl ⟨_, _, _, _, _, _, _, rfl, rfl⟩) hΩ
       fun _ _ _ _ _ _ _ _ h => by cases h
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-      hc, -, -, hrc, hwP, -, -, -, rfl⟩ := hA
+      hc, -, -, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact ⟨⟨i, Q ++ .loan :: P⟩, x, root, _, _, hget, .base hl hrAll, .base hl hwAll rfl,

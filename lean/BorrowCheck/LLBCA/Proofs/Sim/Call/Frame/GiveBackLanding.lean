@@ -983,7 +983,7 @@ theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
     `(Γ.kill Alpha)^Ω` is not frozen (`BC.NoOutliveFrozen`) and not hidden, so the outer named
     loans of it are landed, chain-free. -/
 theorem Env.DyingOuterLanded.of_loansLanded {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hLL : Env.LoansLanded D Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha) :
+    (hLL : Env.LoansLandedOuter D Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha) :
     Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) Ω := by
   intro k π x root α₀ ho hb hl hα
   have hj := Env.outsideCurFrame_iterate_tuD ho
@@ -994,7 +994,7 @@ theorem Env.DyingOuterLanded.of_loansLanded {Γ : BC.LftCtx} {Alpha : Finset Lif
     exact not_or.mp hα
   have hfz : α₀ ∉ Γ.frozen := fun hf => hα'.1 (hgroup α₀ hf)
   have hlu : Ω.lookup (π.pos + Call.Env.outOffset k Ω) = some root := by simp [Env.lookup, hb]
-  exact ((hLL _ x root π.projs α₀ hb hl (.inr ⟨by omega, hfz⟩)).free_tuD
+  exact ((hLL _ x root π.projs α₀ hb hl (by omega) (.inr hfz)).free_tuD
     (Env.mem_hidden_of_lookup hlu) (fun _ h => h) hα'.2).landedAt _ _
 
 /-- With no tracked lifetime, P3D is its landing half. -/
@@ -1064,7 +1064,8 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
     (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
-    (hP3 : Env.P3D D L Φ Ω) (hLL : Env.LoansLanded D Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hP3 : Env.P3D D L Φ Ω) (hLL : Env.LoansLandedOuter D Γ Ω)
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hgbTU : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
       DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →

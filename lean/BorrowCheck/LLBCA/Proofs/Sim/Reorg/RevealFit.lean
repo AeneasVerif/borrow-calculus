@@ -570,8 +570,8 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       hinv.varFrozen.update hl fun w hw => (Call.subtype_varPayloads hsub) ▸ hw,
       hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq⟩,
       hhp, Env.HiddenPinned2W.ofReal (hp2 hbindings), hfks, hfks2, hO hbindings,
-      by simpa only [Env.consAnonList_nil] using hkits.1.loansLanded,
-      by simpa only [Env.consAnonList_nil] using hkits.2.promiseLanded⟩,
+      by simpa only [Env.consAnonList_nil] using hkits.1,
+      by simpa only [Env.consAnonList_nil] using hkits.2⟩,
     Env.toBC_update_of_toBC hl hto,
     Env.SimKitB.updateNamed hinv hbindings⟩
 

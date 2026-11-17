@@ -153,28 +153,26 @@ theorem Env.SimKitPL.pop {Γ : BC.LftCtx} {held : List Value} {Ω : Env} {out : 
     Env.SimKitPL D Γ held Ω :=
   ⟨h.promiseLanded.swapHeld hH hA, h.heldPromiseLanded.pop hH hA⟩
 
-/-- The promise kit of a `sim_inv` state. -/
-theorem Env.SimInvariant.kitPL {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimKitPL D Γ held Ω :=
-  ⟨h.promiseLanded, h.heldPromiseLanded⟩
-
 /-- **The promise kit after pushing a held value hiding no lifetime and with no mutable borrow**
-    (literals, copies of plain values, function pointers). -/
-theorem Env.SimKitPL.pushPlain {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    {u : Value} (hinv : Env.SimInvariant D Δ Γ held Ω) (hu : u.hidden = [])
+    (literals, copies of plain values, function pointers). Round m98I: takes the old kit `h`
+    instead of `sim_inv` (whose old clauses went through the temporary bridge): the old-clause
+    twin of `Env.SimInvariant.outerPushPlain_m98I`, for the call-argument path (plan item C). -/
+theorem Env.SimKitPL.pushPlain {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {u : Value} (h : Env.SimKitPL D Γ held Ω) (hu : u.hidden = [])
     (hout : ∀ S ℓ α₀ α τ_p_0 τ_p w, ¬ Read u S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     Env.SimKitPL D Γ (u :: held) Ω := by
   have hT : Env.consAnonList (u :: held) Ω = Env.consAnon u (Env.consAnonList held Ω) := rfl
-  refine hinv.kitPL.push_noMB hout (fun a => ?_) (fun p => ?_)
+  refine h.push_noMB hout (fun a => ?_) (fun p => ?_)
   · rw [hT, Env.hidden_consAnon, hu, List.nil_append]
   · rw [hT, Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append]
 
-/-- **The promise kit after popping a held value hiding no lifetime.** -/
-theorem Env.SimKitPL.popPlain {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    {u : Value} (hinv : Env.SimInvariant D Δ Γ (u :: held) Ω) (hu : u.hidden = []) :
+/-- **The promise kit after popping a held value hiding no lifetime.** Round m98I: takes the old
+    kit `h` instead of `sim_inv` (old-clause twin of `Env.SimInvariant.outerPopPlain_m98I`). -/
+theorem Env.SimKitPL.popPlain {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {u : Value} (h : Env.SimKitPL D Γ (u :: held) Ω) (hu : u.hidden = []) :
     Env.SimKitPL D Γ held Ω := by
   have hT : Env.consAnonList (u :: held) Ω = Env.consAnon u (Env.consAnonList held Ω) := rfl
-  refine hinv.kitPL.pop (fun a => ?_) (fun p => ?_)
+  refine h.pop (fun a => ?_) (fun p => ?_)
   · rw [hT, Env.hidden_consAnon, hu, List.nil_append]
   · rw [hT, Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append]
 

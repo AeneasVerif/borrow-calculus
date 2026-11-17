@@ -24,8 +24,10 @@ keeps P3-X.
   the residue row `Env.P3DTransportOpen.p3xSlotCross_m50B`.
 * ReorgEnd-ReservedBorrow-Cyclic writes a node whose borrows are buried and whose box/borrow
   paths are loan steps (`Env.TrackedUncrossableX.selfWrite_m53A`, round m53A).
-* The two reserved give-backs creating a mutable borrow at the borrow's path are the row
-  `Env.P3DTransportOpen.p3xGbReserved_m50B`.
+* The two reserved give-backs creating a mutable borrow at the borrow's path (round m95D) write a
+  mutable loan (`selfWrite_m53A`) and then the new borrow at a soft slot (`Env.SoftSlotsLanded`:
+  the reserved borrow's path is not exposed), i.e. a slot write (`slotWrite_m50B`). The former row
+  `p3xGbReserved_m50B` (FALSE as a bare proposition) is deleted.
 -/
 
 @[expose] public section
@@ -391,6 +393,26 @@ theorem Value.mbBuried_activatedResLoan_m53A {α : Option Lifetime} {τ_p τ_c :
       | var | deref | cycle | bot | field | ifThenElse =>
           exact .inl fun hs => by simp [Value.FoldedSpineAlong] at hs
 
+/-- A mutable loan has no non-empty box/borrow path (round m95D). -/
+theorem Value.loanOnlyBBI_mutLoan_m95D {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} :
+    (Value.mutLoan vis ℓ α₀ α τ_f τs).LoanOnlyBBI_m53A := by
+  intro e Y h
+  cases e with
+  | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.BoxBorrowIteAlong] at h
+
+/-- A mutable loan holds no mutable borrow (round m95D). -/
+theorem Value.mbBuried_mutLoan_m95D {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
+    {τs : List BC.Ty} :
+    (Value.mutLoan vis ℓ α₀ α τ_f τs).MBBuried_m53A := by
+  intro X ℓ' α₀' α' τ_p_0 τ_p w hr
+  cases X with
+  | nil => cases Read.det hr (.base rfl rfl)
+  | cons e X =>
+      obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+
 /-- `Value.MBBuried_m53A` of a conditional choice of nodes. -/
 theorem Value.MBBuried_m53A.ite {c : Prop} [Decidable c] {a b : Value}
     (ha : a.MBBuried_m53A) (hb : b.MBBuried_m53A) : (if c then a else b).MBBuried_m53A := by
@@ -564,8 +586,9 @@ theorem Env.TrackedUncrossableX.selfWrite_m53A {L Φ : Nat → Finset Lifetime} 
 
 /-! ### The give-backs -/
 
-/-- **P3-X across a give-back writing outside the current frame** (part (ii) of
-    `Env.TrackedUncrossable.endPhase_TODO`, round m50): ReorgEnd-MutableBorrow-Kill,
+/-- **P3-X across a give-back** (part (ii) of `Env.TrackedUncrossable.endPhase_TODO`, round m50;
+    since round m95D without the premise that the step writes outside the current frame, which only
+    the deleted row used): ReorgEnd-MutableBorrow-Kill,
     ReorgEnd-PinnedMutableBorrow-Kill and ReorgEnd-CyclicMutableBorrow (a leaf write of the dead
     borrow, then the slot write), ReorgEnd-VirtualMutableLoan and the mutable return of a cyclic
     reserved borrow (the slot write) by `Env.TrackedUncrossableX.slotWrite_m50B`, the slot being
@@ -573,12 +596,19 @@ theorem Env.TrackedUncrossableX.selfWrite_m53A {L Φ : Nat → Finset Lifetime} 
     `Env.DyingOuterLanded.slot_tuD`, or a soft slot, `Env.SoftSlotsLanded.slot_tuD`);
     ReorgEnd-ReservedBorrow-Cyclic (round m53A) by `Env.TrackedUncrossableX.selfWrite_m53A`: it
     writes an activated reserved loan, a cyclic reserved loan or a fake loan over one, whose
-    borrows are buried and whose box/borrow paths are at most two `loan` steps; the two reserved
-    give-backs that create a mutable borrow at the borrow's path are the residue row
-    `Env.P3DTransportOpen.p3xGbReserved_m50B`. -/
+    borrows are buried and whose box/borrow paths are at most two `loan` steps.
+    Round m95D: the two reserved give-backs that create a mutable borrow at the borrow's path
+    (ReorgEnd-ReservedBorrow-Activate, ReorgEnd-CyclicReservedBorrow; the former row
+    `p3xGbReserved_m50B`, FALSE as a bare proposition, `reports/bc3-wC-m85.md` (a)) write the loan's
+    node first (a mutable loan, possibly under a fake loan or an activated reserved loan: no mutable
+    borrow, loan-only box/borrow paths, `selfWrite_m53A`) and then the new borrow at the reserved
+    borrow's path, which is a soft slot (`Value.SoftSlotD`: a cyclic reserved borrow, or a reserved
+    borrow whose `α₀` dies) hence landed chain-free (`hsl`, i.e. not exposed before the step — the
+    premise `hnx` of m85's corrected row) and kept so by the disjoint first write
+    (`Env.slot_envWrite_tuD`): the slot write `slotWrite_m50B`. -/
 theorem Env.TrackedUncrossableX.giveBack_m50B {Δ : TyVarCtx} {G : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} {F : Finset Lifetime} {a b : Env}
-    (hg : DirectReorgEnd.GiveBack D Δ G a b) (hout : b.outFrames ≠ a.outFrames)
+    (hg : DirectReorgEnd.GiveBack D Δ G a b)
     (hP : Env.TrackedUncrossableX D L Φ a) (hdl : Env.DyingOuterLanded D G a)
     (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hsl : Env.SoftSlotsLanded D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live) : Env.TrackedUncrossableX D L Φ b := by
@@ -587,7 +617,6 @@ theorem Env.TrackedUncrossableX.giveBack_m50B {Δ : TyVarCtx} {G : BC.LftCtx}
     fun hw => hP.envWrite_leaf_m23 hw (fun _ _ h => by simp [Value.BoxBorrowIteAlong] at h)
       (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
       (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
-  have hg₀ := hg
   cases hg with
   | mutBorrowKill _ hl hdisj hdead _ hw₁ _ _ _ hw₂ =>
       exact (hleaf hw₁).slotWrite_m50B hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
@@ -615,15 +644,28 @@ theorem Env.TrackedUncrossableX.giveBack_m50B {Δ : TyVarCtx} {G : BC.LftCtx}
               Value.loanOnlyBBI_cyclicResLoan_m53A))
           (.ite (Value.LoanOnlyBBI_m53A.fakeMutLoan Value.loanOnlyBBI_cyclicResLoan_m53A)
             Value.loanOnlyBBI_cyclicResLoan_m53A))
-  | resBorrowActivate _ _ _ _ _ _ _ hvb hv'b _ _ _ _ _ _ hw₂ =>
-      subst hvb hv'b
-      refine Env.P3DTransportOpen.residue_TODO (.p3xGbReserved_m50B hg₀ hout hP ?_)
-      split at hw₂
-      · exact ⟨_, _, _, _, _, _, _, _, .inr ⟨_, _, _, _, hw₂⟩⟩
-      · exact ⟨_, _, _, _, _, _, _, _, .inl hw₂⟩
-  | cyclicResBorrow _ _ _ _ _ _ _ hw₂ =>
-      exact Env.P3DTransportOpen.residue_TODO
-        (.p3xGbReserved_m50B hg₀ hout hP ⟨_, _, _, _, _, _, _, _, .inl hw₂⟩)
+  | resBorrowActivate _ hb hdead hdisj _ _ _ _ _ _ _ hvl hv'l hv''l hw₁ hw₂ =>
+      /- Round m95D: the reserved borrow's path is a soft slot (its `α₀` dies), landed chain-free
+         (`hsl`); the loan's write holds no mutable borrow. -/
+      subst hvl hv'l hv''l
+      have hP₁ := hP.selfWrite_m53A hw₁
+        (.ite Value.mbBuried_activatedResLoan_m53A
+          (.ite (Value.MBBuried_m53A.fakeMutLoan Value.mbBuried_mutLoan_m95D)
+            Value.mbBuried_mutLoan_m95D))
+        (.ite (Value.LoanOnlyBBI_m53A.activatedResLoan
+            (.ite (Value.LoanOnlyBBI_m53A.fakeMutLoan Value.loanOnlyBBI_mutLoan_m95D)
+              Value.loanOnlyBBI_mutLoan_m95D))
+          (.ite (Value.LoanOnlyBBI_m53A.fakeMutLoan Value.loanOnlyBBI_mutLoan_m95D)
+            Value.loanOnlyBBI_mutLoan_m95D))
+      exact hP₁.slotWrite_m50B hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
+        (hsl.slot_tuD hb (.inr (.inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl,
+          BC.LftDead.not_mem_tuD hdead hFG⟩))))))
+  | cyclicResBorrow _ hb hdisj _ _ _ hw₁ hw₂ =>
+      /- Round m95D: the cyclic reserved borrow's path is a soft slot, landed chain-free
+         (`hsl`); the loan's write is a mutable loan. -/
+      exact (hP.selfWrite_m53A hw₁ Value.mbBuried_mutLoan_m95D
+        Value.loanOnlyBBI_mutLoan_m95D).slotWrite_m50B hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
+          (hsl.slot_tuD hb (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))
 
 end BorrowCheck.LLBCA
 

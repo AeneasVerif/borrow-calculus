@@ -94,7 +94,7 @@ theorem Env.ActNormStep.spine_no_bot {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     ∃ (c c' : Value) (P : PathElems), Env.ActSpineAt Ω Ω' i c c' ∧ c.LoanSpineAlong false P ∧
       ∀ P₁ P₂ x, P = P₁ ++ P₂ → Read c P₁ x → (∀ τ, x.toBC ≠ .bot τ) ∧ ∀ o τ, x ≠ .bot o τ := by
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, -,
-    hc, -, hP, hrc, -, -, -, -, hΩ⟩ := h
+    hc, -, hP, hrc, -, -, -, -, -, hΩ⟩ := h
   exact ⟨c, c', P, ⟨x, root, out, Q, u, hget, hrK, hc, hwK, hΩ⟩, hP, fun P₁ P₂ y hPe hy =>
     hP.toBC_ne_bot hrc (fun τ hτ => by simp [Value.toBC] at hτ) hPe hy⟩
 

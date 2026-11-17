@@ -12,6 +12,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ArlLoanPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.WrapV
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapDR
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveArlAdt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAtArl
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongArlPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXCore
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
@@ -895,7 +897,8 @@ theorem Env.exitLiveWalkNorm_actDirect {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   have hre := Env.activatedBorrow_recheck_norm hD hhw hget hrK hvis hwfK hα hαp hdr
   have hstep : Env.ActNormStep D Δ Γ π.pos Ω (Ω.update π.pos out) := by
     refine ⟨x, root, out, Q, _, _, _, _, [], ℓ, α₀, some α, τ_p_0, τ_p, w, hget, hQs, hrK, hwK,
-      rfl, rfl, hwfK, trivial, .base rfl rfl, .base rfl rfl, ?_, ?_, hre, rfl⟩
+      rfl, rfl, hwfK, trivial, .base rfl rfl, .base rfl rfl, ?_, ?_, hre,
+      fun _ => ⟨.of_nil, .of_nil⟩, rfl⟩
     · intro P' S y hPS hry _ b hb
       obtain ⟨rfl, -⟩ := List.append_eq_nil_iff.mp hPS.symm
       cases Read.det hry (.base rfl rfl)
@@ -1321,11 +1324,14 @@ theorem Env.exitLiveWalk_foldedDirect {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     exact hwdr (Α₁ := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) (by exact hfB) (by exact hcomp)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T n false (some (αs, θ₀)) τs (vs.set k (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) ηs none φ)
-  have hstep : Env.NormStepAtDepthF D Δ Γ π.pos Ω (Ω.update π.pos out) := by
+  have hstep : Env.NormStepAtDepthFN D Δ Γ π.pos Ω (Ω.update π.pos out) := by
     refine ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hkl, [], ℓ, α₀, some α,
       τ_p_0, τ_p, w, .mutBorrow ℓ α₀ none τ_p_0 τ_p w, false, hget, hQs, hrK, hwK, hwfK, trivial,
       (fun h => by cases h), (by rw [heq]; exact .base rfl rfl), (by rw [heq]; exact .base rfl rfl),
-      ?_, ?_, ?_, rfl⟩
+      ?_, ?_, ?_, fun _ P₁ P₂ _ _ _ _ _ _ hP => absurd hP (by
+        cases P₁ with
+        | nil => simp
+        | cons _ _ => simp), rfl⟩
     · intro _ P₀ S₀ y hPS hry _ b hb
       obtain ⟨rfl, -⟩ := List.append_eq_nil_iff.mp hPS.symm
       rw [heq] at hry
@@ -2985,7 +2991,8 @@ theorem Env.exitLiveWalk_arlNonStruct_crossWrap {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
       exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwfL hhw hget hQs hrK hR hrM hwv hfM
         (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM) hre
-        hcH
+        hcH (fun _ => Env.ActWrapCrossImg_m80I.fml_of_congrAdt_m86I hwfv hR hP hτ₁ hF hnmF hsub
+          hndrP) (fun _ => .of_visible hvis)
     obtain ⟨N, hσN, hNM⟩ := BC.Ty.StructAt.split_arlShapes hσR
     obtain ⟨N₀, N', hrep₁, hrep₂⟩ := BC.Ty.ReplaceAt.split_arlShapes hrep
     cases hσN.det (BC.Ty.ReplaceAt.structAt_crw hrep₁)
@@ -3012,6 +3019,8 @@ theorem Env.exitLiveWalk_arlNonStruct_crossWrap {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
     exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwfL hhw hget hQs hrK hR hrM hwv hfM
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM) hre hcH
+      (fun _ => Env.ActWrapCrossImg_m80I.fml_of_congrBot_m86I hR hP hτ₁ hnm₂ hsub hndrP)
+      (fun _ => .of_visible hvis)
   obtain ⟨-, -, -, -, -, hhid, hanc, -⟩ := hstep.facts hv.inv.toCore hv.pre
   have hK : Env.hctx Γ (Ω.update π.pos out) = Env.hctx Γ Ω :=
     Env.hctx_congr (fun z => by rw [hhid]) fun q => by rw [hanc]
@@ -4023,6 +4032,8 @@ theorem Env.exitLiveWalk_arlNormCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (hπ : π.projs = Q ++ .loan :: .loan :: R) (hQs : root.FoldedSpineAlong Q)
     (hvx : root.VisibleAlong Q ∨ ∀ R₁ S, R = R₁ ++ S → S ≠ [] →
       ∀ ℓ' β₀ β' σ_0 σ u, ¬ Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u))
+    (himgN : Ω.curFrame.bindings.length ≤ π.pos →
+      Env.ActNormCrossImg_m96C D (.fakeMutLoan γ v) (.mutLoan β τ_f) (.loan :: R))
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R)
     (hre : ∀ v', Write v R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) v' →
@@ -4088,7 +4099,7 @@ theorem Env.exitLiveWalk_arlNormCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     ⟨x, root, out, Q, _, _, _, _, .loan :: R, ℓ, α₀, some α, τ_p_0, τ_p, w, hget, hQs, hrK, hwK,
       rfl, rfl, hwfK, hcP, hrc, hwP,
       fun P' S y hPS hy _ a ha => (Value.fakeMutLoan_struct_hardInit hR hrM P' S y hPS hy a ha).elim,
-      hnwf, hre, rfl⟩
+      hnwf, hre, fun ho => ⟨.of_or hvx, himgN ho⟩, rfl⟩
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK rfl rfl hrc hwP
   rw [← hπ] at hrAll hwAll
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -4316,8 +4327,9 @@ theorem Env.exitLiveWalk_arlNormFull {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       hDR
     exact Env.walkOutcome_wdr hv.inv hv.pre (.inl hstep)
   refine Env.exitLiveWalk_arlNormCore hv hπ
-    (Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong hvis)) (.inl hvis) hrK hR
-    (fun v' hwv => ?_) hfull
+    (Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong hvis)) (.inl hvis)
+    (fun _ => .of_congAt_m96C (.fakeMutLoan (Value.congAt_of_subtypeTF_m86I R hR hsv hst hDR)))
+    hrK hR (fun v' hwv => ?_) hfull
     (fun v' out q R₁ S ℓ' β₀ β' σ_0 σ u u₀ hwv hwK hR₁ hSne hcr' hqpos hq' hr hcur hsj hfullᵢ
         hng hgap =>
       Env.exitLiveWalk_arlNormCross hv hπ hvis hrK hnpd hR hst himg hb hfull v' out q R₁ S ℓ' β₀ β'
@@ -4633,13 +4645,17 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBot {D : BC.DeclCtx} {Δ : TyVarCtx} {
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
       (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
+      (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCross_m86I hnc) (fun _ => .of_noCross hnc)
   exact Env.exitLiveWalk_arlWrapOutcome_fw hv hπ hrK hget hwAll hstep hkill hleα hnc
 
 /-- **ARL-NS-LOAN, Subtype-Bot at a prefix, across crossings above the `⊥`** (round m19; the
     generalisation of `Env.exitLiveWalk_arlNonStruct_loanBot`): `M` is WRAPped as there; the
     rebuild only reads the absence of a mutable borrow between the `⊥` and `M` (`hnmB`); a failed
     outer crossing fact is PIN-E (`Env.exitLiveWalk_arlCross_pinE`); the crossed borrows' fresh
-    kill-steps are `Env.arlWrapCross_fks`, up to the outer gap `hgap`. -/
+    kill-steps are `Env.arlWrapCross_fks`, up to the outer gap `hgap`. Round m86I: the step's
+    outer-frame clause `Env.ActWrapCrossImg_m80I` is the hypothesis `himg` (round m94A: supplied
+    by `Env.ActWrapCrossImg_m80I.fml_of_arlCongBot_m94A` from the descent's congruence path in
+    `Env.exitLiveWalk_arlNonStruct_crossOther`). -/
 theorem Env.exitLiveWalk_arlNonStruct_loanBotX {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -4673,7 +4689,9 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBotX {D : BC.DeclCtx} {Δ : TyVarCtx} 
     (hrb : ∀ w σ', BC.Ty.ReplaceAt v.toBC P₁ N w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.bot A) →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-        (.mutLoan (BC.LftVar.ofOpt γ) σ') (.mutLoan (BC.LftVar.ofOpt β) τ_f)) :
+        (.mutLoan (BC.LftVar.ofOpt γ) σ') (.mutLoan (BC.LftVar.ofOpt β) τ_f))
+    (himg : Ω.curFrame.bindings.length ≤ π.pos →
+      Env.ActWrapCrossImg_m80I D (.fakeMutLoan γ v) (.mutLoan β τ_f) (.loan :: R)) :
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
   by_cases hcH : Ω.curFrame.bindings.length ≤ π.pos →
       Env.WrapCrossHAtIn D Δ Ω (.fakeMutLoan γ v) (.loan :: R)
@@ -4728,7 +4746,7 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBotX {D : BC.DeclCtx} {Δ : TyVarCtx} 
     Env.ExitWrapStep.of_arlWrapM_arlShapes hwfL hhw hget hQs hrK hR hrM hwv hfM
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
-      hcH
+      hcH himg (fun _ => .of_visible hvis)
   exact Env.exitLiveWalk_arlWrapOutcome_x hv hπ hrK hget hwAll hstep hkill hleα
     (Env.arlWrapCross_fks hv hπ hvis hrK hR hwAll hstep (hgap out hwAll hstep))
 
@@ -4843,7 +4861,10 @@ theorem Env.arl_topmostCross {v : Value} {R : PathElems} (hR : v.StructAlong R) 
     exactly as `M` in `Env.exitLiveWalk_arlNonStruct_loanBotX` (the rebuild below the `⊥` reads
     only the path down to `E`; `E`'s forgettability descends from the node at `P₁`); the third
     outcome by `Env.exitLiveWalk_arlWrapOutcomeE`, the crossed borrows above `E` non-subjects
-    (`Env.arlWrapCrossCur_fks`); the outer crossing fact is vacuous in the current frame. -/
+    (`Env.arlWrapCrossCur_fks`); the outer crossing fact is vacuous in the current frame. Round
+    m86I: the step's outer-frame clause `Env.ActWrapCrossImg_m80I` is the hypothesis `himg`
+    (round m94A: supplied by `Env.ActWrapCrossImg_m80I.fml_of_arlCongBot_m94A` in
+    `Env.exitLiveWalk_arlNonStruct_crossOther`). -/
 theorem Env.exitLiveWalk_arlNonStruct_loanBotE {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value}
     {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -4879,7 +4900,9 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBotE {D : BC.DeclCtx} {Δ : TyVarCtx} 
     (hrb : ∀ w σ', BC.Ty.ReplaceAt v.toBC P₁ N w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.bot A) →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-        (.mutLoan (BC.LftVar.ofOpt γ) σ') (.mutLoan (BC.LftVar.ofOpt β) τ_f)) :
+        (.mutLoan (BC.LftVar.ofOpt γ) σ') (.mutLoan (BC.LftVar.ofOpt β) τ_f))
+    (himg : Ω.curFrame.bindings.length ≤ π.pos →
+      Env.ActWrapCrossImg_m80I D (.fakeMutLoan γ v) (.mutLoan β τ_f) (.loan :: R_E)) :
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
   by_cases hcH : Ω.curFrame.bindings.length ≤ π.pos →
       Env.WrapCrossHAtIn D Δ Ω (.fakeMutLoan γ v) (.loan :: R_E)
@@ -4925,7 +4948,7 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBotE {D : BC.DeclCtx} {Δ : TyVarCtx} 
     Env.ExitWrapStep.of_arlWrapM_arlShapes hwfL hhw hget hQs hrK hR_E hrE hwv hfM
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
-      hcH
+      hcH himg (fun _ => .of_visible hvis)
   exact Env.exitLiveWalk_arlWrapOutcomeE hv hrK hget hrE hwAll hstep hkill hleα
     (Env.arlWrapCrossE_fks hv hπ hvis hrK hR hRE hrE hwAll hstep (hgap out hwAll hstep))
 
@@ -4999,7 +5022,8 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBotETop_m52A {D : BC.DeclCtx} {Δ : Ty
     Env.ExitWrapStep.of_arlWrapM_arlShapes hwfL hhw hget hQs hrK hR_E hrE hwv hfM
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
-      hcH
+      hcH (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCrossBC_m86I hR_E hmin)
+      (fun _ => .of_noCrossBC hR_E hmin)
   refine Env.exitLiveWalk_arlWrapOutcomeE hv hrK hget hrE hwAll hstep hkill hleα
     fun q R₁ S ℓ' β₀ β' σ_0 σ u u₀ hR₁ hSne hcr' _ _ _ => ?_
   -- no mutable borrow is crossed above `E`
@@ -5324,7 +5348,8 @@ theorem Env.exitLiveWalk_rnfNorm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hfilt := Env.filterLe_hiddenUnprot_dead hhw hv.view_hidden hv.view_unprot hfree
   have hleaf₀ := (BC.SubtypeTF.mutBorrow_none_of_deadRegion_alpha hD hsub hb hfilt hwM).resolve_right
     fun h => h.2 hfull
-  refine Env.exitLiveWalk_arlNormCore hv hπ hQs (.inr hnc) hrK hR (fun v' hwv => ?_) hfull
+  refine Env.exitLiveWalk_arlNormCore hv hπ hQs (.inr hnc) (fun _ => .of_noCross hnc) hrK hR
+    (fun v' hwv => ?_) hfull
     (fun _ _ _ R₁ S _ _ _ _ _ _ _ _ _ hR₁ hSne hcr' => (hnc R₁ S hR₁ hSne _ _ _ _ _ _ hcr').elim)
   have hrep := Write.toBC_replaceAt_struct R hR hrM hwv
   simp only [Value.toBC] at hrep
@@ -5439,7 +5464,8 @@ theorem Env.exitLiveWalk_rnfLayered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hleaf₀ := (BC.SubtypeTF.mutBorrow_none_of_deadRegion_alpha hD hsub hb hfilt hwM).resolve_right
     fun h => h.2 hfull
   have hleaf := BC.SubtypeTF.mutBorrow_none_reindex_m35w4 (Α' := Α'') hD hleaf₀ hwM₀
-  refine Env.exitLiveWalk_arlNormCore hv hπ hQs (.inr hnc) hrK hR (fun v' hwv => ?_) hfull
+  refine Env.exitLiveWalk_arlNormCore hv hπ hQs (.inr hnc) (fun _ => .of_noCross hnc) hrK hR
+    (fun v' hwv => ?_) hfull
     (fun _ _ _ R₁ S _ _ _ _ _ _ _ _ _ hR₁ hSne hcr' => (hnc R₁ S hR₁ hSne _ _ _ _ _ _ hcr').elim)
   have hrep := Write.toBC_replaceAt_struct R hR hrM hwv
   simp only [Value.toBC] at hrep
@@ -5782,6 +5808,7 @@ theorem Env.exitLiveWalk_arlLoanLevelDR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
       (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
+      (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCross_m86I hnc) (fun _ => .of_noCross hnc)
   exact Env.exitLiveWalk_arlWrapOutcome_fw hv hπ hrK hget hwAll hstep hkill hleα hnc
 
 /-- Inversion of a mutable loan type below a `⊥` (trans-free): Subtype-Bot, or
@@ -5886,6 +5913,7 @@ theorem Env.exitLiveWalk_arlNonStruct_loanBotLoan {D : BC.DeclCtx} {Δ : TyVarCt
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
       (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
+      (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCross_m86I hnc) (fun _ => .of_noCross hnc)
   exact Env.exitLiveWalk_arlWrapOutcome_fw hv hπ hrK hget hwAll hstep hkill hleα hnc
 
 /-- **The whole fake loan passes a judgement that only needs it forgettable and compatible,
@@ -5954,7 +5982,8 @@ theorem Env.exitLiveWalk_arlNonStruct_loanLoanE_core {D : BC.DeclCtx} {Δ : TyVa
     Env.ExitWrapStep.of_arlWrapM_arlShapes hwfL hhw hget hQs hrK hR_E hrE hwv hfM
       (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM)
       (by simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using hre.toSubtype)
-      hcH
+      hcH (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCrossBC_m86I hR_E hmin)
+      (fun _ => .of_noCrossBC hR_E hmin)
   refine Env.exitLiveWalk_arlWrapOutcomeE hv hrK hget hrE hwAll hstep hkill hleα
     fun q R₁ S ℓ' β₀ β' σ_0 σ u u₀ hR₁ hSne hcr' _ _ _ => ?_
   -- no mutable borrow is crossed above `E`
@@ -6285,6 +6314,57 @@ theorem Env.arl_mDescentRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact Env.arl_descentResBC hwfL hv.get hQs hrK (Read.structAt_toBC hrM hR)
     (by simp [Value.toBC, BC.Ty.StructHead]) (fun _ _ _ _ h => by simp [Value.toBC] at h)
 
+/-- `Env.arl_descentResBC` with the type-level congruence path in its node-judgement outcome
+    (round m94A, `BC.SubtypeTF.arlTop_invC_m94A`). -/
+theorem Env.arl_descentResBC_m94A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwfL : Env.WellFormedAndLive D Δ Γ Ω) {p : Nat} {x : String} {root : Value}
+    {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime}
+    {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value}
+    (hget : Ω.bindings[p]? = some (.named x, root)) (hQs : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    {P' : BC.PathElems} {u : BC.Ty} (hst : BC.Ty.StructAt v.toBC P' u)
+    (hsh : u.StructHead) (hnc : ∀ T k τs υs, u ≠ .cons T k τs υs) :
+    BC.SubtypeTF.ArlTopResC_m94A D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+      γ v.toBC (.mutLoan (BC.LftVar.ofOpt β) τ_f) P' u := by
+  have hD : D.WellFormed := hwfL.declsWf
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwfL.bindingsWf _ (List.mem_of_getElem? hget))
+    hQs
+  obtain ⟨-, -, hwfc, hty⟩ := hwfK
+  have hwfσc : (Value.fakeMutLoan γ v).toBC.WellFormed D Δ.toBC := (hwfc.weak hD).toBCWF
+  have htf := BC.Subtype.toTransFree hD hwfσc hty
+  simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at htf hwfσc
+  have hwfσ : v.toBC.WellFormed D Δ.toBC := (BC.Ty.WellFormed.mutLoan_iff.mp hwfσc).1
+  exact BC.SubtypeTF.arlTop_invC_m94A hD (BC.Ty.size (.mutLoan (BC.LftVar.ofOpt β) τ_f) + 1)
+    (Nat.lt_succ_self _) hst hsh hnc hwfσ htf
+
+/-- `Env.arl_mDescentRes` with the type-level congruence path (round m94A). -/
+theorem Env.arl_mDescentRes_m94A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w) {Q R : PathElems}
+    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty}
+    {γ : Option Lifetime} {v : Value}
+    (hπ : π.projs = Q ++ .loan :: .loan :: R) (hQs : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong R) :
+    BC.SubtypeTF.ArlTopResC_m94A D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+      γ v.toBC (.mutLoan (BC.LftVar.ofOpt β) τ_f) (PathElems.toBCS R)
+      (Value.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w).toBC := by
+  have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hv.inv.core.wellFormedAndLive
+  have hrr := hv.read
+  rw [hπ] at hrr
+  obtain ⟨m, hm, hmr⟩ := hrr.split
+  obtain rfl := Read.det hm hrK
+  obtain ⟨c₁, hc₁, hr₁⟩ := Read.cons_iff.mp hmr
+  simp only [Value.childAt, Option.some.injEq] at hc₁
+  subst hc₁
+  obtain ⟨c₂, hc₂, hrM⟩ := Read.cons_iff.mp hr₁
+  simp only [Value.childAt, Option.some.injEq] at hc₂
+  subst hc₂
+  exact Env.arl_descentResBC_m94A hwfL hv.get hQs hrK (Read.structAt_toBC hrM hR)
+    (by simp [Value.toBC, BC.Ty.StructHead]) (fun _ _ _ _ h => by simp [Value.toBC] at h)
+
 /-- Proof-only (round m19): **the crossed-borrow obligation of an ActNORM of `M` through `u`**
     (`Env.exitLiveWalk_arlNormCore`'s `hcross`): the fresh kill-step of an outer-frame mutable
     borrow crossed by `M`'s path, in the gap left by `Env.arlCrossed_retype_exitLive`. -/
@@ -6340,6 +6420,10 @@ theorem Env.exitLiveWalk_arlNonStruct_loanG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     (hπ : π.projs = Q ++ .loan :: .loan :: R) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R)
+    (himgF : Ω.curFrame.bindings.length ≤ π.pos → ∀ {b : Option Lifetime} {τ'_p τ'_c : BC.Ty},
+      BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) (PathElems.toBCS R)
+        (.mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c) → BC.LftDead (Env.hctx Γ Ω) b →
+      Env.ActNormCrossImg_m96C D (.fakeMutLoan γ v) (.mutLoan β τ_f) (.loan :: R))
     (hbotP : ∀ {P₁ P₂ : BC.PathElems} {N A : BC.Ty} {Α' : BC.LftSet},
       PathElems.toBCS R = P₁ ++ P₂ → BC.Ty.StructAt v.toBC P₁ N →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' N (.bot A) →
@@ -6347,6 +6431,7 @@ theorem Env.exitLiveWalk_arlNonStruct_loanG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.bot A) →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           (.mutLoan (BC.LftVar.ofOpt γ) σ') (.mutLoan (BC.LftVar.ofOpt β) τ_f)) →
+      BC.Ty.ArlCongAt_m94A D v.toBC (.mutLoan (BC.LftVar.ofOpt β) τ_f) P₁ (.bot A) →
       Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w)
     (hrfP : ∀ {P₁ P₂ : BC.PathElems} {u₁ τ' : BC.Ty} {ρ : Option Lifetime} {Α' : BC.LftSet},
       PathElems.toBCS R = P₁ ++ P₂ → BC.Ty.StructAt v.toBC P₁ u₁ →
@@ -6378,6 +6463,7 @@ theorem Env.exitLiveWalk_arlNonStruct_loanG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (∀ s, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' s (.bot A) →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) s
           (.mutLoan (BC.LftVar.ofOpt β) τ_f)) →
+      BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) [] (.bot A) →
       Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w)
     (hdrL : ∀ {t : BC.Ty} {Α' : BC.LftSet},
       BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) [] t →
@@ -6396,7 +6482,8 @@ theorem Env.exitLiveWalk_arlNonStruct_loanG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         (.mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c) →
       BC.LftDead (Env.hctx Γ Ω) b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p →
       Env.ArlNormCrossObl D Δ Γ Ω π root Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ α τ_p_0 τ_p w)
-    (hres : BC.SubtypeTF.ArlTopRes D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+    (hres : BC.SubtypeTF.ArlTopResC_m94A D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       γ v.toBC (.mutLoan (BC.LftVar.ofOpt β) τ_f) (PathElems.toBCS R)
       (Value.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w).toBC) :
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
@@ -6445,18 +6532,18 @@ theorem Env.exitLiveWalk_arlNonStruct_loanG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at hres
   rcases hres with
     ⟨t, Α', hpath, hh, hsubu, hbnd, hrb⟩ |
-      ⟨P₁', P₂', u₁, t, Α', hP', hst, hpt, hj, -, hrb⟩ | ⟨t, Α', hpt, hj, -, hrb⟩
+      ⟨P₁', P₂', u₁, t, Α', hP', hst, hpt, hj, -, hrb, hcg⟩ | ⟨t, Α', hpt, hj, -, hrb⟩
   rotate_left
   · -- a node judgement at a prefix: the WRAP of `M` at a `⊥`, WRAP-V-IN through the layers, or
     -- (Dead-Right) WRAP-DR of `M`
     rcases hj with ⟨A, rfl, hNA⟩ | ⟨ρ, τ', rfl, hρ, hkill, hf⟩ | hdr
-    · exact hbotP hP' hst hNA hrb
+    · exact hbotP hP' hst hNA hrb hcg
     · exact hrfP hP' hst hpt hρ hkill hf hrb
     · exact hdrP hP' hst hpt hdr hrb
   · -- a node judgement of the whole loan: WRAP-V-TOP through the layers, or (Dead-Right) the
     -- `Env.exitLiveWalk_arlLoanLevelDR`
     rcases hj with ⟨A, rfl, hNA⟩ | ⟨ρ, τ', rfl, hρ, hkill, hf⟩ | hdr
-    · exact hbotL hNA hrb
+    · exact hbotL hNA hrb hpt
     · exact Env.exitLiveWalk_arlNonStruct_loanVTop hv hπ hvis hrK hR hpt hρ hkill hf hrb
     · exact hdrL hpt hdr hrb
   have hfree := Env.hiddenFree_of_arlBound hhw hget hvis hrK hbnd
@@ -6499,8 +6586,8 @@ theorem Env.exitLiveWalk_arlNonStruct_loanG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (by simpa only [Value.toBC] using (hnwf.weak hD).toBCWF)).resolve_right
       fun h => h.2 hfull)
   refine Env.exitLiveWalk_arlNormCore hv hπ
-    (Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong hvis)) (.inl hvis) hrK hR
-    (fun v' hwv => ?_) hfull
+    (Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong hvis)) (.inl hvis)
+    (fun ho => himgF ho hpath hbd) hrK hR (fun v' hwv => ?_) hfull
     (hnorm hpath hbd hfull)
   have hrep := Write.toBC_replaceAt_struct R hR hrM hwv
   simp only [Value.toBC] at hrep
@@ -6527,18 +6614,19 @@ theorem Env.exitLiveWalk_arlNonStruct_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w :=
   have hQs : root.FoldedSpineAlong Q :=
     Value.PinAlong.foldedSpine _ (Value.PinAlong.of_visibleAlong hvis)
-  Env.exitLiveWalk_arlNonStruct_loanG hv hπ hvis hrK hR
-    (fun hP hst hNA hrb => Env.exitLiveWalk_arlNonStruct_loanBot hv hπ hQs hrK hR hnc hP hst hNA hrb)
+  Env.exitLiveWalk_arlNonStruct_loanG hv hπ hvis hrK hR (fun _ _ _ _ _ _ => .of_noCross hnc)
+    (fun hP hst hNA hrb _ =>
+      Env.exitLiveWalk_arlNonStruct_loanBot hv hπ hQs hrK hR hnc hP hst hNA hrb)
     (fun hP hst hpt hρ hkill hf hrb => Env.exitLiveWalk_arlNonStruct_loanVIn hv hπ hvis hrK hR
       hP hst hpt hρ hkill hf hrb
       (fun R₁ S h hS _ _ _ _ _ _ hr => absurd hr (hnc R₁ S h hS _ _ _ _ _ _)))
     (fun hP hst hpt hdr hrb =>
       Env.exitLiveWalk_arlNonStruct_loanDR hv hπ hQs hrK hR hnc hP hst hpt hdr hrb)
-    (fun hNA hrb => Env.exitLiveWalk_arlNonStruct_loanBotLoan hv hπ hQs hrK hR hnc hNA hrb)
+    (fun hNA hrb _ => Env.exitLiveWalk_arlNonStruct_loanBotLoan hv hπ hQs hrK hR hnc hNA hrb)
     (fun hpt hdr hrb => Env.exitLiveWalk_arlLoanLevelDR hv hπ hQs hrK hR hnc hpt hdr hrb)
     (fun _ _ _ _ _ _ R₁ S _ _ _ _ _ _ u₀ _ _ hR₁ hSne hr₁ _ _ _ _ _ _ _ =>
       (hnc R₁ S hR₁ hSne _ _ _ _ _ u₀ hr₁).elim)
-    (Env.arl_mDescentRes hv hπ hQs hrK hR)
+    (Env.arl_mDescentRes_m94A hv hπ hQs hrK hR)
 
 /-- Proof-only (round m19): **the promise tie of a mutable borrow crossed by `M`'s path, through
     the transparent layers**: the descent of the re-check (`Env.arl_descentResBC`) reaches the
@@ -6754,7 +6842,25 @@ def Env.ArlNormCrossOblN (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω :
       `BC.SrcNFOf`, FALSE at crate O3S, `reports/bc3-w4-m26.md`). Round m24a
       (`reports/bc3-w4-m24a.md`): every crossed-borrow obligation also assumes the borrow
     is **outside the good-header gate** (`¬ Env.DrCrossGated_wdr`): inside it the caller retypes
-    the borrow (`Env.retype_or_gated_m24a`, w3's `Value.DrCrossGood_m19w3.hasType`). (Rows (1a), (1b), (6).) -/
+    the borrow (`Env.retype_or_gated_m24a`, w3's `Value.DrCrossGood_m19w3.hasType`). (Rows (1a), (1b), (6).)
+    Round m86I (`reports/bc3-wI-m86.md`, #19 plan R2) added a fifth conjunct (7) (the clause
+    `Env.ActWrapCrossImg_m80I` at the WRAPs `…_loanBotX` / `…_loanBotE`). Round m94A
+    (`reports/bc3-wA-m94.md`): (7) was FALSE as stated (crate KL, `reports/bc3-wC-m85.md` (e): a
+    `-Right` loan layer above the `⊥`); with the transparent type steps of `Value.CongAt_m80I` and
+    the congruence path of the descent (`BC.SubtypeTF.arlTop_invC_m94A`), the clause is proved at
+    the call sites (`Env.ActWrapCrossImg_m80I.fml_of_arlCongBot_m94A`) and (7) is **removed**.
+    Round m100A (`reports/bc3-wA-m100.md`, plan R3a of `reports/bc3-wC-m96.md`): a new conjunct
+    (8), outer frame only, at the ActNORM outcome of the shared descent (`M`'s image a mutable
+    borrow type of dead region, reached by `BC.Ty.ArlPathAt`): **every borrow crossed on `R` has a
+    congruence image of its current in `τ_f`** (`Env.ActNormCrossImg_m96C`, the image clause of
+    `Env.ActNormStep` read by ACT-TU⁺). Verdict **TRUE-argued**: the descent of the re-check
+    (`BC.SubtypeTF.arlTop_inv`) reaches `M` through the crossed borrows by the structural
+    Subtype-MutableBorrow congruence (a Dead-Right-only crossing ends the descent with a node
+    judgement, the W-DR outcome) and through the `-Right` layers of the target while the source is a
+    structural head — the steps of `Value.CongAt_m80I`; m94A recorded this congruence path for the
+    descent's node-judgement outcome (`BC.SubtypeTF.ArlPreTopC_m94A`), not for its found outcome
+    `BC.SubtypeTF.ArlFoundTop` that this conjunct reads (the same copy of the descent lemmas would
+    prove it). -/
 theorem Env.exitLiveWalk_arlCrossOther_res {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -6858,7 +6964,12 @@ theorem Env.exitLiveWalk_arlCrossOther_res {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
         (.mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c) →
       BC.LftDead (Env.hctx Γ Ω) b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p →
       Env.ArlCrossTiesAbove D Δ Γ Ω β τ_f v R (PathElems.toBCS R).length →
-      Env.ArlNormCrossOblN D Δ Γ Ω π root Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ α τ_p_0 τ_p w) := by
+      Env.ArlNormCrossOblN D Δ Γ Ω π root Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ α τ_p_0 τ_p w) ∧
+    (Ω.OutsideCurFrame π →
+      ∀ {b : Option Lifetime} {τ'_p τ'_c : BC.Ty},
+      BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) (PathElems.toBCS R)
+        (.mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c) → BC.LftDead (Env.hctx Γ Ω) b →
+      Env.ActNormCrossImg_m96C D (.fakeMutLoan γ v) (.mutLoan β τ_f) (.loan :: R)) := by
   sorry
 
 /-- **ARL-NS-CROSS-OTHER** (round m19): the shapes of `Env.exitLiveWalk_arlNonStruct_loan` with a
@@ -6888,7 +6999,7 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
   by_cases hnpd : Env.ArlCrossPinD D Δ Γ Ω v R
   · exact Env.exitLiveWalk_arlCross_pinD hv hπ hrK hnpd
-  obtain ⟨h1, h1', h5, h6⟩ :=
+  obtain ⟨h1, h1', h5, h6, h8⟩ :=
     Env.exitLiveWalk_arlCrossOther_res hv hπ hvis hrK hnpd hR hP hτ₁ hn hshape hcross hntop hnin hndr
   have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hv.inv.core.wellFormedAndLive
@@ -7005,15 +7116,19 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           (.mutLoan (BC.LftVar.ofOpt γ) σ') (.mutLoan (BC.LftVar.ofOpt β) τ_f)) →
       Env.ArlCrossTiesAbove D Δ Γ Ω β τ_f v R P₁'.length →
+      BC.Ty.ArlCongAt_m94A D v.toBC (.mutLoan (BC.LftVar.ofOpt β) τ_f) P₁' (.bot A) →
       Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
-    intro P₁' P₂' N A Α' hP' hσN hNA hrb hT
+    intro P₁' P₂' N A Α' hP' hσN hNA hrb hT hcg
     by_cases hb : ∃ (Q₁ Q₂ : BC.PathElems) (b : Option BC.LftVar) (p c : BC.Ty),
         P₂' = Q₁ ++ .deref :: Q₂ ∧ BC.Ty.StructAt v.toBC (P₁' ++ Q₁) (.mutBorrow b p c)
     · -- the topmost borrow crossed below the `⊥` is wrapped instead of `M` (rounds m20–m21)
       obtain ⟨R_E, S_E, Q₁, ℓE, β₀E, βE, σ0E, σE, uE, hRE, hrE, hPE, hmin⟩ :=
         Env.arl_topmostCross hR hrMv hP' hb
       refine Env.exitLiveWalk_arlNonStruct_loanBotE hv hπ hvis hrK hR hRE hrE ?_ hPE hσN hmin
-        hNA hrb
+        hNA hrb (fun _ => by
+          simpa only [BC.LftVar.monadLift_eq_ofOpt] using
+            Env.ActWrapCrossImg_m80I.fml_of_arlCongBot_m94A (γ := γ)
+              (Value.StructAlong.prefix_m86I (hRE ▸ hR)) hPE hcg hmin)
       intro out hwAll hstep q R₁ S ℓ' β₀ β' σ_0 σ u u₀ hR₁ hSne hcr hqpos hq hr hcur hsj hfull
         hng hgap
       by_cases hout : Ω.OutsideCurFrame π
@@ -7036,6 +7151,9 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
         BC.Ty.StructAt v.toBC (P₁' ++ Q₁) (.mutBorrow b p c) → False :=
       fun Q₁ Q₂ b p c h₁ h₂ => hb ⟨Q₁, Q₂, b, p, c, h₁, h₂⟩
     refine Env.exitLiveWalk_arlNonStruct_loanBotX hv hπ hvis hrK hR hP' hσN hnmB ?_ hNA hrb
+      (fun _ => by
+        simpa only [BC.LftVar.monadLift_eq_ofOpt] using
+          Env.ActWrapCrossImg_m80I.fml_of_arlCongBot_m94A (γ := γ) hR hP' hcg hnmB)
     intro out hwAll hstep q R₁ S ℓ' β₀ β' σ_0 σ u u₀ hR₁ hSne hcr hqpos hq hr hcur hsj hfull
       hng hgapW
     by_cases hout : Ω.OutsideCurFrame π
@@ -7101,12 +7219,18 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
       (∀ s, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' s (.bot A) →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) s
           (.mutLoan (BC.LftVar.ofOpt β) τ_f)) →
+      BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) [] (.bot A) →
       Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
-    intro A Α' hNA hrb
+    intro A Α' hNA hrb hpt
     rcases BC.SubtypeTF.mutLoan_bot_inv_arlLoan hNA with ⟨hfL, hcL, hwA⟩ | ⟨hd, hσA⟩
     swap
-    · refine hbotH (P₁' := []) (List.nil_append _).symm .nil hσA (fun w' σ' hrep hw => ?_)
+    · have hvh : v.toBC.StructHead := by
+        have hσR := Read.structAt_toBC hrMv hR
+        simp only [Value.toBC] at hσR
+        exact BC.Ty.StructAt.structHead hσR trivial
+      refine hbotH (P₁' := []) (List.nil_append _).symm .nil hσA (fun w' σ' hrep hw => ?_)
         (fun _ _ _ _ _ _ _ hlt => absurd hlt (by simp))
+        (BC.Ty.ArlCongAt_m94A.of_nilPath hvh hpt .nil)
       generalize v.toBC = σ₀ at hrep
       cases hrep
       exact hrb _ (.mutLoanDeadLeft (by simp only [BC.LftVar.monadLift_eq_ofOpt]) rfl hd hw)
@@ -7118,11 +7242,11 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
       Env.ArlCrossTieAt D Δ Γ Ω β τ_f P' β'' σ c
   · -- every crossed borrow has its tie: `M`'s own descent
     have hT : ∀ k, Env.ArlCrossTiesAbove D Δ Γ Ω β τ_f v R k := fun _ P' Q₂ β'' σ c hPQ hst _ => hall P' Q₂ β'' σ c hPQ hst
-    refine Env.exitLiveWalk_arlNonStruct_loanG hv hπ hvis hrK hR
-      (fun hP' hσN hNA hrb => hbotH hP' hσN hNA hrb (hT _))
+    refine Env.exitLiveWalk_arlNonStruct_loanG hv hπ hvis hrK hR (fun ho => h8 ho)
+      (fun hP' hσN hNA hrb hcg => hbotH hP' hσN hNA hrb (hT _) hcg)
       (fun hP' hst hpt hρ hkill hf hrb => hrfH hP' hst hpt hρ hkill hf hrb (hT _))
       (fun hP' hst hpt hdr hrb => h2 hP' hst hpt hdr hrb (hT _)) hbotLH h4 ?_
-      (Env.arl_mDescentRes hv hπ hQs hrK hR)
+      (Env.arl_mDescentRes_m94A hv hπ hQs hrK hR)
     intro b τ'_p τ'_c hpath hbd hfull
     by_cases hout : Ω.OutsideCurFrame π
     · intro v' out q R₁ S ℓ' β₀ β' σ_0 σ u u₀ hwv hwK hR₁ hSne hcr hqpos hq hr hcur hsj hfullᵢ
@@ -7177,8 +7301,9 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
         PathElems.toBCS R = P₁' ++ (P₂' ++ .deref :: QE) := by
       intro P₁' P₂' hP'
       rw [hPQE, hP', List.append_assoc]
-    rcases Env.arl_descentResBC hwfL hv.get hQs hrK hstE trivial (fun _ _ _ _ h => by cases h) with
-      ⟨t, Α', hpath, hh, hsubu, -, hrbE⟩ | ⟨P₁', P₂', u₁, t, Α', hP', hst, hpt, hj, -, hrb⟩ |
+    rcases Env.arl_descentResBC_m94A hwfL hv.get hQs hrK hstE trivial
+        (fun _ _ _ _ h => by cases h) with
+      ⟨t, Α', hpath, hh, hsubu, -, hrbE⟩ | ⟨P₁', P₂', u₁, t, Α', hP', hst, hpt, hj, -, hrb, hcg⟩ |
         ⟨t, Α', hpt, hj, -, hrb⟩
     · rcases BC.SubtypeTF.mutBorrow_tie_or_onlyDR hsubu hh with htie | ⟨b, p', c', rfl, hodr⟩
       · exact absurd ⟨t, Α', hpath, hsubu, htie⟩ hnt
@@ -7193,11 +7318,11 @@ theorem Env.exitLiveWalk_arlNonStruct_crossOther {D : BC.DeclCtx} {Δ : TyVarCtx
             by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hcE⟩ hrbE
         simp only [BC.LftVar.monadLift_eq_ofOpt]
     · rcases hj with ⟨A, rfl, hNA⟩ | ⟨ρ, τ', rfl, hρ, hkill, hf⟩ | hdr
-      · exact hbotH (hPR hP') hst hNA hrb (hTP hP')
+      · exact hbotH (hPR hP') hst hNA hrb (hTP hP') hcg
       · exact hrfH (hPR hP') hst hpt hρ hkill hf hrb (hTP hP')
       · exact h2 (hPR hP') hst hpt hdr hrb (hTP hP')
     · rcases hj with ⟨A, rfl, hNA⟩ | ⟨ρ, τ', rfl, hρ, hkill, hf⟩ | hdr
-      · exact hbotLH hNA hrb
+      · exact hbotLH hNA hrb hpt
       · exact Env.exitLiveWalk_arlNonStruct_loanVTop hv hπ hvis hrK hR hpt hρ hkill hf hrb
       · exact h4 hpt hdr hrb
 
@@ -8738,23 +8863,6 @@ theorem Env.ExitKit.toSimKitH_of_outerForms {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   exact ⟨hcons ▸ hk.pmbAnchorsHidden, hcons ▸ hk.phiFoldExists,
     hcons ▸ Env.OuterProtForms.of_outerFormsF hhw hF hof⟩
-
-/-- **P3 is kept by the pins of policy P** (`Env.PinStable`): a pin replaces a mutable borrow by a
-    pinned one with the same children, which no box/borrow spine and no folded spine enters, and
-    which is neither a folded value nor a mutable borrow (`Env.TrackedUncrossable.envWrite_same`). -/
-theorem Env.TrackedUncrossable.pinStable (D : BC.DeclCtx) (Γ : BC.LftCtx)
-    (L Φ : Nat → Finset Lifetime) : Env.PinStable Γ (Env.TrackedUncrossable D L Φ) := by
-  intro Ω Ω' π x root ℓ α₀ τ_p_0 τ_p v_c _ hget hrr _ hw hk
-  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
-  refine hk.envWrite_same (.base hl hrr) hw (fun e => (pin_childAt e).symm) (fun Y hY => ?_)
-    (fun Y hY => ?_) (fun _ _ _ _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he)
-    (fun _ _ _ _ _ _ _ _ he => by cases he)
-  · cases Y with
-    | nil => simp [Value.BoxBorrowAlong]
-    | cons e Y => simp [Value.BoxBorrowAlong] at hY
-  · cases Y with
-    | nil => simp [Value.FoldedSpineAlong]
-    | cons e Y => simp [Value.FoldedSpineAlong] at hY
 
 /-- **P3-X is kept by the pins of policy P** (`Env.PinStable`; w4's round m34, moved here from
     `ExitP3X.lean` in round m50 so that the exit pass can thread P3-X): the pinned borrow is

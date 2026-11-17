@@ -544,36 +544,6 @@ theorem Value.InArlArbContent.write_skel_tuD {root root' x n : Value} {W P : Pat
     · obtain ⟨c', he⟩ := Write.arl_fwd_tuD hwZ hZ
       exact .inr ⟨_, _, _, _, _, _, he⟩
 
-/-- **The landing half of `Value.P3DBackTuD` across a same-shape rewrite changing anchor types up
-    to skeleton** (both ways same-shape; the rewritten node no hard loan): a hard loan after was
-    one before at the same path, and its landing carries over (the hiding-chain disjunct through
-    the chain map). -/
-theorem Value.landingBack_skel_tuD {root root' x n : Value} {W : PathElems}
-    (hw : Write root W x root') (hr : Read root W n)
-    (hH : Value.WalkHeadEqTuD n x) (hA : Value.AnchorHeadSkelTuD n x)
-    (hH' : Value.WalkHeadEqTuD x n) (hL : ∀ a, ¬ x.HardLoanAt [] a) :
-    ∀ (E E' : Env), Env.ChainMapTuD id E E' → ∀ (P : PathElems) (α₀ : Lifetime),
-      root'.HardLoanAt P α₀ →
-      root'.LandedAt D E' P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime), root.HardLoanAt P₀ α₀' ∧
-        α₀ = id α₀' ∧ (root.LandedAt D E P₀ α₀' → root'.LandedAt D E' P α₀) := by
-  intro E E' hC P α₀ hl
-  have hwr := Write.reverse_tuD hw hr
-  have hrx := hw.readback
-  refine .inr ⟨P, α₀, ?_, rfl, fun hL₀ => ?_⟩
-  · obtain ⟨m, hrm, hm⟩ := hl.split_tuD
-    obtain ⟨m', hrm', hm'⟩ := Write.read_same_tuD hwr hrx hH'.1 hrm
-    rcases hm' with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
-    · exact absurd hm (hL α₀)
-    · exact Value.HardLoanAt.of_read_tuD hrm' hm
-    · exact Value.HardLoanAt.of_read_tuD hrm' (hm.fwd_tuD hwZ hZ)
-  · have hL₁ : root'.LandedAt D E P α₀ := by
-      rcases hL₀ with hns | hbb | harl | hfc
-      · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
-      · exact .inr (.inl (hbb.write_skel_tuD hw hr hH hA))
-      · exact .inr (.inr (.inl (harl.write_skel_tuD hw hr hH hA)))
-      · exact .inr (.inr (.inr (hfc.write_same_tuD hw hr hH)))
-    exact hL₁.of_chain_kst fun η hη => hC α₀ η hη
-
 /-- A folded value with its header's lifetime arguments changed has the same shape both ways and
     keeps its anchors up to skeleton (the End exit's LOWER, `Env.LowerStepAtDepthF`). -/
 theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Option Lifetime)}

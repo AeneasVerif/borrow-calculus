@@ -275,7 +275,11 @@ theorem Env.ExitWrapStep.of_arlWrapM_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f))
     (hcrossH : Ω.curFrame.bindings.length ≤ i → Env.WrapCrossHAtIn D Δ Ω (.fakeMutLoan γ v)
-      (.loan :: R) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) τ_b (Env.hctx Γ.thaw Ω) Γ.frozen) :
+      (.loan :: R) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) τ_b (Env.hctx Γ.thaw Ω) Γ.frozen)
+    (himg : Ω.curFrame.bindings.length ≤ i →
+      Env.ActWrapCrossImg_m80I D (.fakeMutLoan γ v) (.mutLoan β τ_f) (.loan :: R))
+    (hvisX : Ω.curFrame.bindings.length ≤ i →
+      Env.CrossVisible_m100A root Q (.fakeMutLoan γ v) (.loan :: R)) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) τ_b) out ∧
       Env.ExitWrapStep D Δ Γ Ω (Ω.update i out) ∧
@@ -290,7 +294,9 @@ theorem Env.ExitWrapStep.of_arlWrapM_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     .fakeMutLoan rfl rfl rfl hwv, hnwf, hforg,
     (by unfold CompatType; simpa only [Value.toBC] using hcA.symm), hwA, hre,
     fun P' S y hPS hy _ a ha => (Value.fakeMutLoan_struct_hardInit hR hrM P' S y hPS hy a ha).elim,
-    ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩, hcrossH, rfl⟩,
+    ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩, hcrossH, himg,
+    fun _ P' S y hPS _ hy => Finset.eq_empty_of_forall_notMem fun a ha =>
+      Value.fakeMutLoan_struct_hardInit hR hrM P' S y hPS hy a ha, hvisX, rfl⟩,
     (BC.Forgettable.mutBorrow_inv hD hwM hfM).1, hnwf.1⟩
 
 /-- **The terminal WRAP in the ARL `⊥` situation, any `β`**: `Env.ActWrapStep.of_arlBot_liveP`'s
@@ -319,7 +325,8 @@ theorem Env.ExitWrapStep.of_arlBot_live_arlShapes {D : BC.DeclCtx} {Δ : TyVarCt
       fun P₁ P₂ ℓ' α₀' α' σ_0 σ u hP hr =>
         hnc P₁ (.deref :: P₂) hP (List.cons_ne_nil _ _) ℓ' α₀' α' σ_0 σ u hr
   exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwf hhw hget hQ hrK hR hrM hwv hfM hcA hwA hre
-    fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc
+    (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
+    (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCross_m86I hnc) (fun _ => .of_noCross hnc)
 
 /-- **The kill-step clauses of the walk at a mutable borrow, from `frozen_kill_steps`** (v2, no
     held binding): `Env.FksAt`'s two clauses are FKS v2's main and outer clauses at the borrow. -/
@@ -464,7 +471,8 @@ theorem Env.ExitWrapStep.of_arlBotPre_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwf hhw hget hQ hrK hR hrM hwv hfM
     (by simp only [Value.toBC]; exact .reflOld rfl)
     (by simpa only [Value.toBC] using hwM) hre
-      fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc
+      (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
+      (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCross_m86I hnc) (fun _ => .of_noCross hnc)
 
 end BorrowCheck.LLBCA
 

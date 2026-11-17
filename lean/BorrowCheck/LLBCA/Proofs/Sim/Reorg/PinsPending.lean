@@ -133,9 +133,27 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
-    Env.HeldHiddenWf.nil _, hpl.promiseLanded, hp3.loansLanded, hks.outerProtKillForms,
-    hks.fksViewKillProt, hp3.heldLoansLanded, hpl.heldPromiseLanded,
+    Env.HeldHiddenWf.nil _, hpl.promiseLanded.toOuter, hp3.loansLanded.toOuter, hks.outerProtKillForms,
+    hks.fksViewKillProt, ⟨⟩, ⟨⟩,
     hfva⟩
+
+/-- `Env.SimInvariantPending.toSimInvariantB` with the stored landing clauses supplied (round
+    m98I): the clauses of the frames below the current one (`hlo`, `hplo`) instead of the old kits. -/
+theorem Env.SimInvariantPending.toSimInvariantBO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ)
+    (hp2 : Env.HiddenPinned2 Γ Ω) (hk : Env.SimKitB D Δ Γ Ω)
+    (hkh : Env.SimKitH D Δ Γ [] Ω)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
+    (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hfva : Env.FksViewAll D Δ Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.fksViewAllTODO h.core) :
+    Env.SimInvariant D Δ Γ [] Ω :=
+  ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
+    Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
+    h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
+    hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
+    Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩, hfva⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/

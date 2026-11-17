@@ -41,9 +41,9 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
     Env.toBC_substLifetimes σ Ω⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
   · exact hinv.substLifetimes_of_injective σ hinjective hfixes (hp3f := fun _ =>
-      Env.SimKitP3.substLifetimes σ (.of_injective hinjective) hinv (.of_injective hinjective _))
+      Env.SimInvariant.outerSubstLoans_m98I σ (.of_injective hinjective) hinv (.of_injective hinjective _))
       (hplf := fun _ =>
-        Env.SimKitPL.substLifetimes σ (.of_injective hinjective) hinv (.of_injective hinjective _))
+        Env.SimInvariant.outerSubstPromise_m98I σ (.of_injective hinjective) hinv (.of_injective hinjective _))
 
 private theorem envSubtype_substSymbolicIds
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -253,9 +253,9 @@ theorem reorganization_renameHiddenAway_sim {Δ : TyVarCtx}
     hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
   have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ =>
-    Env.SimKitP3.substLifetimes ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
+    Env.SimInvariant.outerSubstLoans_m98I ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
     (hplf := fun _ =>
-      Env.SimKitPL.substLifetimes ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
+      Env.SimInvariant.outerSubstPromise_m98I ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
   rw [hΓ] at hinv₁
   have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := by
     intro p hp a ha
@@ -332,9 +332,9 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
   · exact DirectReorg.collapseLifetimes hσ heq hfrz hfix hαH hβH rfl rfl
   · have hH := collapse_fixesHidden (Ω := Ω₁) hσ hfix hαH hβH
     exact hinv₁.substLifetimes_of_collapse σ hσ heq hfix hfixes hαH hβH (hp3f := fun _ =>
-      Env.SimKitP3.substLifetimes σ (.of_collapse hσ heq hfix) hinv₁
+      Env.SimInvariant.outerSubstLoans_m98I σ (.of_collapse hσ heq hfix) hinv₁
         fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
-      (hplf := fun _ => Env.SimKitPL.substLifetimes σ (.of_collapse hσ heq hfix) hinv₁
+      (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I σ (.of_collapse hσ heq hfix) hinv₁
         fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
   · rw [Env.toBC_substLifetimes, hbc₁]
 
@@ -891,7 +891,7 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
     rw [symbolicIds_lifetimes_commute, substSymbolicIds_perm_symm]
   -- policy P
   obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, -, -, -, hvars₀, hk₀, hdo₀,
-      hdoK₀, hdoV₀, hfit₀⟩ :=
+      hdoK₀, hdoV₀, -⟩ :=
     reveal_fit_prepare_kitO hinvn hpl₁ hm₁ hu₁ hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
@@ -910,7 +910,7 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
   have hsub := unfold_bcEnvSubtype hD hinv hinv₀.core (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
     hpl₀ hm₀ hu₀ hγh hH₁ hw₁
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hfit₀ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
     ?_⟩
   intro Γ₀ hΓ₀ hv
   exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁
@@ -1081,7 +1081,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
           fold_hide_pins hinjective hh (hinv.equiv hh.le_base hh.base_le) (hend hHe)
         /- P-WRAP-C (round m59): the DEAD-RIGHT-F mini-pass before the hide
            (`deadRight_pass_m59D`), Reorg-Subtypes of the current frame keeping `toBC` -/
-        obtain ⟨Ω₁, ⟨hr₀₁, hinv₁, hto₀₁, hdvp₁, -⟩, -, hdrd₁⟩ :=
+        obtain ⟨Ω₁, ⟨hr₀₁, hinv₁, hto₀₁, hdvp₁, -⟩, -, -⟩ :=
           deadRight_pass_m59D (· ∈ γss.flatten) (· ∈ γss.flatten) _ Ω₀ rfl hinv₀ hdvp₀
         have hr₁ := hr₀.trans hr₀₁
         have hto₁ : Ω₁.toBC = Ω.toBC := hto₀₁.trans hto₀
@@ -1096,7 +1096,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
           (Ω₁.toBCWithSymbolicIds_congr_of_symbolicIds hη).trans hσ₁
         rw [← hη₁] at hacc hwrite hend
         subst hH hΓ
-        obtain ⟨Ω₂, hr₂, hinv₂, hsub₂⟩ := reorganization_forget_hide_core η hh hinv₁ hdvp₁ hdrd₁ hacc
+        obtain ⟨Ω₂, hr₂, hinv₂, hsub₂⟩ := reorganization_forget_hide_core η hh hinv₁ hdvp₁ hacc
           hlenPi hlenγ hlenτ' hlenυ₁ hlenυ₂ h0' hsteps' hfolds hnd hβ hkill' hforg hwrite hvalid
         have hall₂ : BC.Env.ValidLifetimes (Γ.kill γss.flatten.toFinset)
             (Ω_r'.substSymbolicIds η.symm) := by

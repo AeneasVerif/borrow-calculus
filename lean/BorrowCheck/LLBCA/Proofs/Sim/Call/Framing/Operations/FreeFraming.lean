@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
@@ -314,21 +315,14 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hsn : Env.SameNamedTuD (Env.consAnonList [] Ω) (Env.consAnonList [v] Ω₁) :=
     Env.SameNamedTuD.freeWrite_tuD (place_envRead hpl) hwl
       (mutable_place_current hwf.toWellFormed hclosed hpl)
-  have hp3 : Env.SimKitP3 D Γ [] (Ω₁.pushAnon v) :=
-    ⟨hinv₀.kitP3_tuD.loansLanded.sameNamed_tuD hsn hhidPush fun p hp => (hanc7 p).mpr hp,
-      .nil _ _⟩
+  /- The stored landing clauses (round m98I): the free writes in the current frame and pushes the
+     content; the frames below are untouched. -/
+  obtain ⟨hlo, hplo⟩ := hinv₀.outerShift_m98I (held' := []) (Ω' := Ω₁.pushAnon v) hsn.out hhidPush
+    fun p hp => (hanc7 p).mpr hp
   have hks : Env.SimKitKS D Δ Γ [] (Ω₁.pushAnon v) :=
     Env.SimKitKS.of_outer_tuD (held := []) hinv₀.kitKS_tuD
       (Env.outer_of_outFrames_tuD ((Env.outFrames_consAnonList [v] Ω₁).trans hout)) hhidPush
       hanc7
-  /- The place's box is replaced by `⊥` (no borrow, no landing subject) and its content pushed
-     as an anonymous binding (`Env.PromiseLandedInv.writeLeafEnv_pk`). -/
-  have hplK : Env.SimKitPL D Γ [] (Ω₁.pushAnon v) :=
-    ⟨Env.PromiseLandedInv.writeLeafEnv_pk (u := v)
-      (by simpa only [Env.consAnonList_nil] using hinv₀.promiseLanded) (place_envRead hpl) hwl
-      (mutable_place_current hwf.toWellFormed hclosed hpl)
-      (fun _ _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
-      (fun _ _ hl => absurd hl Value.bot_none_not_landSubjectAt_tuD) hhidPush hanc7, .nil D _⟩
   refine ⟨Ω₁.pushAnon v,
     .free rfl hpl (hforget_v.mono (Env.hctx_le_hctx Γ Ω)
       fun η _ hη => by
@@ -336,9 +330,9 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         exact (Env.hctx_live_mem_iff Γ Ω η).mp hη)
       hcompat_v
       (hinv₀.overwritable_box_payload_hctx hpl hforget_v) hwl rfl rfl,
-    Env.SimInvariant.PreFlip.toSimB (hvf := hvf) (hk := hkT) (hkh := hkhT) (hhl := hp3.heldLoansLanded) (hp3 := hp3)
-      (hks := hks)
-      (hpl := hplK) ⟨⟨hwfT,
+    Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hkh := hkhT)
+      (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo)
+      (hks := hks) ⟨⟨hwfT,
       (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using

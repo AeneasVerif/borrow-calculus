@@ -65,9 +65,9 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Lifetime.swapList_fix (fun hh => hX a (hHX a hh) ha)
         (fun hh => hfresh a hh (by simp [ha]))
   have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen
-    (hp3f := fun _ => Env.SimKitP3.substLifetimes ρ (.of_injective ρ.injective) hinv
+    (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ (.of_injective ρ.injective) hinv
       (.of_injective ρ.injective _))
-    (hplf := fun _ => Env.SimKitPL.substLifetimes ρ (.of_injective ρ.injective) hinv
+    (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I ρ (.of_injective ρ.injective) hinv
       (.of_injective ρ.injective _))
   rw [hΓ] at hinv₁
   have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := by

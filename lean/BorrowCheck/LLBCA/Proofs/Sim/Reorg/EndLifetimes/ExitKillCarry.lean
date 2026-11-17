@@ -14,7 +14,8 @@ each depth `k` to `Ar k` (the arrival-only carry, `reports/bc3-assess-g17.md` §
 depth-indexed per `reports/bc3-swap-l7l8-aliases.md` Round 64). Its live steps are the
 explicit hypothesis `Env.ExitLiveStepCarryE` (`reports/bc3-migrate-P3.md` Round 77), discharged by
 `Env.exitLiveStepCarryE_all` (`Call/Frame/ExitP3X.lean` since round m50, which threads P3-X) up
-to the outer-frame steps (`Env.exitStep_outerKillCarry_TODO`).
+to the outer-frame steps (`Env.exitStep_outerKillCarry_TODO`; round m100A: the activated WRAP
+under ACT-TU⁺ is `Env.ExitWrapStepAct.killCarry_actTU_m100A`, `Call/Frame/ExitActTUPlus.lean`).
 -/
 
 @[expose] public section
@@ -157,64 +158,108 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossable.lowerStepF {D : BC.DeclC
     obtain ⟨rfl, rfl, -, -, rfl, rfl, rfl, rfl, rfl⟩ := he
     exact ⟨αs₁, θ₁, rfl⟩
 
-/-- **Residue: an End-exit cascade or WRAP step that changes the outer frames carries the caller
-    kill-steps** (design v17 R18.1/R18.2; `reports/bc3-w3-r17.md` §4). The steps that keep the
-    outer frames carry them by `Call.Env.KillCarry.of_outFrames_eq`
-    (`Env.exitStep_killCarry`), the live step's PIN by `Call.Env.KillCarry.pin`
-    (`Env.exitLivePin`); this is the rest: a LOWER/NORM/ActNORM/ActLOWER/DEMOTE or an activated
-    terminal WRAP (`Env.ExitCascadeStep`, `Env.ExitWrapStepAct`) writing in an outer frame. Round
-    49: the field arm of the terminal WRAP is no longer part of it (`Env.exitStep_killCarry` closes
-    it by `Env.ExitWrapStepField.killCarry`, F-N, no P3 needed).
+/-- **Residue: an End-exit cascade step, or an activated terminal WRAP at a state where ACT-TU⁺
+    fails, that changes the outer frames carries the caller kill-steps** (design v17
+    R18.1/R18.2; `reports/bc3-w3-r17.md` §4). The steps that keep the outer frames carry them by
+    `Call.Env.KillCarry.of_outFrames_eq`, the live step's PIN by `Call.Env.KillCarry.pin`
+    (`Env.exitLivePin`), the field arm of the terminal WRAP by `Env.ExitWrapStepField.killCarry`
+    (F-N), and (round m100A) **the activated arm of the terminal WRAP under ACT-TU⁺** by
+    `Env.ExitWrapStepAct.killCarry_actTU_m100A` (`Call/Frame/ExitActTUPlus.lean`): the step
+    records in an outer frame the visibility of a crossed anchor (`Env.CrossVisible_m100A`) and
+    the congruence `⊥` of the crossed borrows (`Env.ActWrapCrossImg_m80I`), so under
+    `Env.TrackedActUnimaged_m96C D L Φ Ω` no crossed borrow is tracked
+    (`Env.TrackedActUnimaged_m96C.innerCross_m100A`) and the `⊥`-wrap kit applies. What remains
+    is this residue: (A) a cascade step (`Env.ExitCascadeStep`: LOWER, NORM at depth with F-N,
+    ActNORM, ActLOWER, DEMOTE) writing in an outer frame, for any tracked family; (B) the
+    activated WRAP in an outer frame **at a state where ACT-TU⁺ fails for the family**.
 
-    TODO(selfref): **FALSE as stated** at the activated WRAP arm without P3 (design R27.36 §3.2,
-    crate CBK of `reports/bc3-inv-walk.md`): the WRAP arm is restated with the `P3D` premise as
-    `Env.exitStep_outerKillCarry` (`Cleanup/PostWalk.lean`, residue `Env.WalkOpen.exitWrapArm`,
-    round 36); this statement is kept only because the exit pass (`Env.ExitLiveStepCarryE`,
-    `end_pins_exit_carry_of`, consumed by `MetadataChoice`) does not thread P3D yet (w1's E1).
-    Once it does, this residue narrows to its **cascade arm** (`h : Env.ExitCascadeStep …`,
-    renamed `Env.exitCascade_outerKillCarry_TODO`), the genuine residue below.
-    Round m9 (`reports/bc3-w4-m9.md`): that threading is **blocked as designed**. `Env.P3D`'s
-    TU-D half is FALSE at the End's entry (`reports/bc3-design-k11.md` K2) and was dropped from the
-    End run (`Env.TrackedUncrossable.endPhase_TODO` (iii-e)), so B8 has no source for
-    `Env.P3D D L Φ Ω_w` at the carry's families. The TU available there (`Env.TrackedUncrossable`)
-    does not exclude crate KD (an ARL anchor, not a folded-field one). KC-3's replacement premise
-    (`Env.CarryLevels Z L`) is ungrounded: `Z` is free, and `Env.WalkOpen.actCrossedEntry` is
-    FALSE at `Z := fun _ => ∅` on crate KC (`reports/bc3-inv-kc1.md` §2). The act-WRAP arm needs a
-    tracked fact grounded at the call entry (supervisor decision, report §3).
-    Cascade arm: TRUE-argued (medium) for reachable states, UNKNOWN as stated (a Lean
-    proposition over the step relation from `sim_inv`'s FKS-free part). The cascade writes inside a
-    folded field at a folded spine (`exitCascade_write`), so a tracked `E` above the fold keeps its
-    BC view (`of_toBC_eq`); a tracked `E` inside the folded field above the written `M` (R18.1 row
-    (B)) is closed when `M`'s view is dead (`LoanSpineCrossTracked.of_deadView`) or the region from
-    `E` to `M` is dead (`normCross_struct_cases`). The remaining region — a hidden lifetime anchored
-    to `M`'s view — is excluded by R18.2 from history only: a pre-existing `M` was protected at the
-    call entry and stays protected (`outerProt_persist`), an arrival `M` was typed against a
-    caller-era snapshot (`killStep_loan_snapshot_le`, not mechanized); `sim_inv` carries neither
-    fact. Open case: a loan between `E` and `M` (shared, fake, `resLoan true`, activated), the
-    loan-spine crossing shared with `exitLiveWalkNorm` (R27.12 F2), not known FALSE. The outer WRAP
-    is `Call.Env.KillCarry.outerWrapAtH`'s shape: its crossing premise is the same R18.2 fact, and
-    its `hcrossH : Call.Env.WrapCrossHAt …` obligation (the hidden-chain crossing of the wrap,
-    reviewed base224→229) is **UNKNOWN**.
-    The P3 half (`Env.TrackedUncrossable` across the step) is no longer part of this residue: every
-    cascade step carries it in any frame (`Env.exitCascadeStep_tu`; the LOWER since round 25 by
-    `Env.TrackedUncrossable.lowerStepF`, from the header-changing `envWrite_sameH`), and WRAP by
-    `Env.TrackedUncrossable.envWrite_bot`. -/
+    TODO(selfref): **FALSE as stated** (both parts, at a free tracked family; verdicts per part):
+    * (B) contains the falsifier of the activated arm (`reports/bc3-wI-m80.md` §1, §4; crates
+      KC/KD, `Tests/M80IActScratch.lean`: `e_crossable`, `bot_not_le_box`): the crossed `E` is
+      crossable, hence imaged (`Value.ActCrossableAtV_m96C.imaged_m96C`), so ACT-TU⁺ fails there
+      and the state falls in (B). In the run (B) is **unreachable, TRUE-argued**: ACT-TU⁺ holds at
+      every state of the End exit for the families B8 reads (`reports/bc3-wC-m96.md` 4.3); its
+      removal is the threading of ACT-TU⁺ (rounds R3c–R5: the transports of `ExitP3X.lean`'s
+      twins, B8, the call / return lifts).
+    * (A), NORM at depth (`Env.NormStepAtDepthFN`) and ActNORM (`Env.ActNormStep`): **not
+      provable from the step relations as they stand; TRUE-argued in the run**. Round m100A found
+      that m96's planned kits (`Env.NormStepAtDepthF.killCarry` with F-N,
+      `Env.ActNormStep.killCarry_of_cross` with `Env.InnerCrossUntracked_m96C`) miss the
+      **normed borrow's own fresh obligations**: after the NORM `M` is a mutable borrow with the
+      view `∅`, so (i) its kill-step clause (`Env.KillStepsOutside`) asks the live form of its
+      content, which the source gives only when `M` is inside a folded value not hiding `α₀`
+      (always so below a fold field when `α₀` is tracked, since a tracked lifetime is frozen, not
+      hidden; not so for an ActNORM at a fold-free anchor path), and (ii) its outer form
+      (`Env.OuterFormsF`, read for dead-view borrows with a hidden `α₀`) is new. Both follow from
+      `M`'s full form `Γ^Ω ⊢ toBC w ≤ τ_p` (`hfull` of `Env.exitLiveWalk_arlNormCore`; the
+      `hdr` premise of `exitLiveWalkNorm_actDirect`), which the steps do not record. ActNORM
+      also needs the outer forms of crossed dead-view borrows with a hidden `α₀` (the twin of the
+      WRAP's `Env.WrapCrossHAtIn`), and both kits the covers across a view raised to `∅`
+      (`Env.RevealPayload`'s forgettability, which the lowering kit `envWrite_hardIn` reads for a
+      lowering write only). Corrected kit statements (next round): the step records `M`'s full
+      form (and, for ActNORM, a crossing fact for the dead-view crossed borrows), and the ActNORM
+      kit takes `Env.InnerCrossUntracked_m96C`, which ACT-TU⁺ gives from the step's clauses
+      (`Env.TrackedActUnimaged_m96C.innerCross_m100A`, proved).
+    * (A), LOWER (`Env.LowerStepAtDepthF`): **TRUE-argued** for every family. The write replaces
+      dead header lifetimes of a folded value by `∅`, which respects every variance in both
+      directions (`BC.LftComp.of_deadToEmpty`: both lifetimes are dead in `Γ^Ω`), so every crossed
+      borrow's content keeps its BC view up to dead lifetimes in every kill context; no mutable
+      borrow is written; the hard initial lifetimes and the outer forms are kept.
+    * (A), DEMOTE (`Env.DemoteStepAtDepthF`): **TRUE-argued** for every family: the step records
+      the crossing fact for every crossed borrow in every context (`∀ Θ, HasType Θ … w' →
+      HasType Θ … w''`), the demoted loan has no hard initial lifetime, no mutable borrow is
+      written.
+    * (A), ActLOWER (`Env.ActLowerStep`): **FALSE-leaning as stated, not kernel-checked**: the
+      step **raises** the activated loan's BC header (`res_loan(…, τ_f) ≤ res_loan(…, τ'_f)`) inside
+      the content of the crossed borrows on `P`, and records no crossing fact; a tracked crossed
+      `E` whose promise has `res_loan(…, τ_f)` at that position loses its kill form (the mechanism
+      of `reports/bc3-wC-m85.md` (d)). **Unreachable today**: `Env.ActLowerStep` has no producer.
+      Corrected statement: the step records DEMOTE's crossing fact, or the carry takes
+      `Env.InnerCrossUntracked_m96C`.
+    History: rounds m80I–m94A (`reports/bc3-wI-m80.md`, `bc3-wI-m83.md`, `bc3-wI-m86.md`,
+    `bc3-wA-m94.md`): ACT-TU, the `⊥`-wrap kit `ExitActWrapKit.lean`, the clause
+    `Env.ActWrapCrossImg_m80I` (all producers proved), the hard-free clause; round m96C
+    (`reports/bc3-wC-m96.md`): ACT-TU⁺ with visible anchors replaces ACT-TU; round m100A
+    (`reports/bc3-wA-m100.md`): the step clauses `Env.CrossVisible_m100A` (WRAP, ActNORM),
+    `Env.ActNormCrossImg_m96C` (ActNORM), F-N for the cascade's NORM (`Env.NormStepAtDepthFN`),
+    and the activated WRAP arm proved under ACT-TU⁺. The P3 half (`Env.TrackedUncrossable`
+    across the step) is not part of this residue (`Env.exitCascadeStep_tu`,
+    `Env.TrackedUncrossable.envWrite_bot`). -/
 theorem Env.exitStep_outerKillCarry_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    (h : Env.ExitCascadeStep D Δ Γ Ω Ω' ∨ Env.ExitWrapStepAct D Δ Γ Ω Ω')
-    (hout : Ω'.outFrames ≠ Ω.outFrames) (L Φ : Nat → Finset Lifetime)
-    (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
+    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
+    (h : Env.ExitCascadeStep D Δ Γ Ω Ω' ∨
+      (Env.ExitWrapStepAct D Δ Γ Ω Ω' ∧ ¬ Env.TrackedActUnimaged_m96C D L Φ Ω))
+    (hout : Ω'.outFrames ≠ Ω.outFrames) :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   sorry
 
+/-- **An End-exit cascade step carries the caller kill-steps**: when it keeps the outer frames,
+    by `Call.Env.KillCarry.of_outFrames_eq` (the step keeps the hidden lifetimes and the anchor
+    pairs); otherwise the residue `Env.exitStep_outerKillCarry_TODO` (part (A)). -/
+theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
+    (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
+    Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+  by_cases hout : Ω'.outFrames = Ω.outFrames
+  · obtain ⟨-, -, -, -, -, hh, ha, -⟩ := h.facts hinv hpre
+    exact Env.KillCarry.of_outFrames_eq hout (fun a ha' => by rw [hh] at ha'; exact ha')
+      (fun p hp => by rw [ha]; exact hp)
+  · exact Env.exitStep_outerKillCarry_TODO hinv hpre L Φ hL (.inl h) hout
+
 /-- **An End-exit cascade or WRAP step carries the caller kill-steps**: when it keeps the outer
     frames, by `Call.Env.KillCarry.of_outFrames_eq` (the step keeps the hidden lifetimes and the
-    anchor pairs); otherwise a field WRAP by `Env.ExitWrapStepField.killCarry`, and the rest the
-    residue `Env.exitStep_outerKillCarry_TODO`. -/
+    anchor pairs); otherwise a field WRAP by `Env.ExitWrapStepField.killCarry`, an activated WRAP
+    at a state where ACT-TU⁺ holds for the family by `hAct` (`Env.ExitWrapStepAct.killCarry_actTU_m100A`
+    at the caller, `Call/Frame/ExitP3X.lean`; round m100A), and the rest the residue
+    `Env.exitStep_outerKillCarry_TODO`. -/
 theorem Env.exitStep_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω' ∨ Env.ExitWrapStep D Δ Γ Ω Ω')
-    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
+    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
+    (hAct : Env.ExitWrapStepAct D Δ Γ Ω Ω' → Env.TrackedActUnimaged_m96C D L Φ Ω →
+      Env.KillCarry D Δ L Φ Γ Ω Γ Ω') :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · have hha : Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
@@ -226,8 +271,10 @@ theorem Env.exitStep_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hha.1] at ha; exact ha)
       (fun p hp => by rw [hha.2]; exact hp)
   · rcases h with hc | hA | hF
-    · exact Env.exitStep_outerKillCarry_TODO hinv hpre (.inl hc) hout L Φ hL
-    · exact Env.exitStep_outerKillCarry_TODO hinv hpre (.inr hA) hout L Φ hL
+    · exact Env.exitStep_outerKillCarry_TODO hinv hpre L Φ hL (.inl hc) hout
+    · by_cases hT : Env.TrackedActUnimaged_m96C D L Φ Ω
+      · exact hAct hA hT
+      · exact Env.exitStep_outerKillCarry_TODO hinv hpre L Φ hL (.inr ⟨hA, hT⟩) hout
     · exact hF.killCarry hinv hpre L Φ Γ
 
 /-- **P3 across an End-exit cascade step**, in any frame, by its node rewrite: a LOWER by
@@ -239,11 +286,11 @@ theorem Env.exitCascadeStep_tu {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := h
   · exact hP3.lowerStepF hL
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
-      f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN
+      f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN.toF
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full hk hrK hwK hrc hwP
     exact hP3.mbNone hget hr hw
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hQ, hrK, hwK, hs,
-      hc, -, hP, hrc, hwP, -, -, -, rfl⟩ := hA
+      hc, -, hP, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact hP3.mbNone hget hr hw
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
@@ -256,7 +303,8 @@ theorem Env.exitCascadeStep_tu {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hP3.demote hget hr hw
 
 /-- **The live cascade carries the caller kill-steps**, step by step (`Env.exitStep_killCarry`),
-    the FKS-free part of `sim_inv` and the pin premises carried along (`Env.ExitCascadeStep.facts`). -/
+    the FKS-free part of `sim_inv` and the pin premises carried along (`Env.ExitCascadeStep.facts`;
+    round m100A: `Env.exitCascadeStep_killCarry_m100A`). -/
 theorem Env.exitCascade_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     (h : Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁)
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
@@ -270,7 +318,7 @@ theorem Env.exitCascade_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | tail _ hs ih =>
       obtain ⟨hk, hc, hp, htu⟩ := ih
       obtain ⟨-, hc', hp', -⟩ := hs.facts hc hp
-      exact ⟨hk.trans (Env.exitStep_killCarry hc hp (.inl hs) L Φ hL), hc', hp',
+      exact ⟨hk.trans (Env.exitCascadeStep_killCarry_m100A hc hp hs L Φ hL), hc', hp',
         fun L' Φ' h => Env.exitCascadeStep_tu hs L' Φ' (htu L' Φ' h)⟩
 
 /-- **The depth-`1` outer forms at the End's entry**, in the thawed hidden extension with the

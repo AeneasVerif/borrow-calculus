@@ -353,11 +353,6 @@ theorem Env.SimKitP3.of_sameNamed_tuD {Γ : BC.LftCtx} {held held' : List Value}
     Env.SimKitP3 D Γ held' Ω' :=
   ⟨h.loansLanded.sameNamed_tuD hs hH hA, hhl⟩
 
-/-- The P3D kit of a `sim_inv` state. -/
-theorem Env.SimInvariant.kitP3_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimKitP3 D Γ held Ω :=
-  ⟨h.loansLanded, h.heldLoansLanded⟩
-
 /-- The kill-step kit of a `sim_inv` state. -/
 theorem Env.SimInvariant.kitKS_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimKitKS D Δ Γ held Ω :=

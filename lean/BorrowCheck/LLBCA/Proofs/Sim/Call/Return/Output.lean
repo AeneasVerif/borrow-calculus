@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 
 @[expose] public section
 
@@ -406,29 +407,26 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hhw.writePlace_selfref hr (hpl.cycleFreePath hclosed) (by simp) hwr
           (by simp only [Value.hidden, List.nil_append, List.Perm.refl])
           (fun h => ⟨trivial, h⟩) (by simp [Value.toBC, BC.Ty.lifetimes])
-    have hp3 : Env.SimKitP3 D Γ [out] (Ω.update i (.bot none τ)) :=
-      Env.SimKitP3.of_sameNamed_tuD (held := []) hinv.kitP3_tuD
-        (Env.SameNamedTuD.moveOut_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm
-        (fun p hp => (hAm p).mpr hp)
-        /- The output is the moved named binding: its hidden-lifetime loans are landed there. -/
-        (.of_landed (E := Env.consAnonList [] Ω) hHm (fun p hp => (hAm p).mpr hp)
-          fun k w P α₀ hk hl hh => by
-            cases k with
-            | zero =>
-                simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
-                subst hk
-                exact hinv.loansLanded i xr out P α₀
-                  (by simpa only [Env.consAnonList_nil] using hbr) hl (.inl hh)
-            | succ k => simp at hk)
+    /- The stored landing clauses (round m98I, LL-HS/EC): the frames below the current one are
+       untouched by the move-out; the moved value is a held value of the current frame, whose
+       landing clauses are derived, not stored. -/
+    have hlo₀ : Env.LoansLandedOuter D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
+    have hplo₀ : Env.PromiseLandedOuter D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter
+    have hshift := Env.outer_consAnon_update_nil_tuD (a := out) (n := .bot none τ)
+      (Env.lt_curFrame_length_of_findVarPos hfind)
+    have hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      hlo₀.of_shiftEq_m98I hshift hHm fun p hp => (hAm p).mpr hp
+    have hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      hplo₀.of_shiftEq_m98I hshift hHm fun p hp => (hAm p).mpr hp
     have hks : Env.SimKitKS D Δ Γ [out] (Ω.update i (.bot none τ)) :=
       Env.SimKitKS.of_outer_tuD (held := []) hinv.kitKS_tuD
         (Env.outer_consAnon_update_nil_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm hAm
-    refine Env.SimInvariant.PreFlip.toSimB (hvf := hvf) (hk := hkT)
+    refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
-      (hhl := hp3.heldLoansLanded) (hp3 := hp3)
+      (hlo := hlo) (hplo := hplo)
       (hks := hks)
-      (hpl := Env.SimKitPL.moveOut_pk hinv.promiseLanded
-        (by simpa only [Env.consAnonList_nil] using hbr) hHm hAm)
       (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
         (fun a ha => Or.inr (BC.EnvAccess.not_mem_hidden (held := []) hinv.hiddenWf hacc a
           (hto ▸ ha)))) ?_

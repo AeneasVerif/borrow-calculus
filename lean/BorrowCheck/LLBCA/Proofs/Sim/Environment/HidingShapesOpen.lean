@@ -70,30 +70,52 @@ theorem Env.descRowDR0_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
   cases F.hT.unique hT'
   exact (hreb σ' hrep).toSubtype
 
+/-- **DEAD-RIGHT-F at a descent node of either kind, re-checked at its own target** (round
+    m82A): `Env.descRowDR0_m74D` for kind `false`, the restricted rewrite inside reserved content
+    (`Env.descRowDRR_m82A`) for kind `true`. -/
+theorem Env.descRowDR0B_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {R : PathElems} {R' : BC.PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {τ'_p τ'_c : BC.Ty} {Αn : BC.LftSet}
+    (hpath : F.fld.SLPathB_m82A b R R') (hread : Read F.fld R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hβ : BC.LftDead (Env.hctx Γ Ω) β)
+    (hτw : (BC.Ty.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC)
+    (hτv : BC.Ty.ValidLifetimes (Env.hctx Γ Ω) (.mutBorrow β τ'_p τ'_c))
+    (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false (.mutBorrow α τ_p w.toBC))
+    (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
+    (hreb : ∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
+      (.mutBorrow β τ'_p τ'_c) σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+    Env.GoalB_m82A b D Δ Γ Ω := by
+  cases b with
+  | false => exact Env.descRowDR0_m74D F hpath hread hβ hτw hτv hfB hcomp hreb
+  | true => exact .inr (Env.descRowDRR_m82A hs F hpath hread hβ hτw hτv hfB hcomp hreb)
+
 /-! ## The Dead-Right mode of the descent -/
 
-/-- Proof-only (round m74D): **the Dead-Right mode** at the node `V` of the field of the fold site
+/-- Proof-only (round m74D; round m82A: of kind `b`): **the Dead-Right mode** at the node `V` of the field of the fold site
     `F` (loan path `R`, BC path `R'`), below a node related to the dead borrow type `t` by
     Dead-Right: `V` holds no live reservation, its view is forgettable at `inside = false` (index
     `Α'`) and has `t`'s shape, and the field typing is rebuilt for every replacement of `V`'s view
     that is forgettable at `false`, well formed and of the same shape. -/
-def Env.DRMode_m74D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
+def Env.DRModeB_m82A (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
     (F : Env.FoldSite_m73D D Ω i) (t : BC.Ty) (V : Value) (R : PathElems) (R' : BC.PathElems)
     (Α' : BC.LftSet) : Prop :=
-  F.fld.SLPathFP R R' ∧ Read F.fld R V ∧ ¬ V.HoldsLiveRes ∧
+  F.fld.SLPathB_m82A b R R' ∧ Read F.fld R V ∧ ¬ V.HoldsLiveRes ∧
   BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false V.toBC ∧ V.toBC.shape = t.shape ∧
-  ∀ T σ', BC.Ty.LoanReplaceFP F.fld.toBC R' V.toBC T σ' →
+  ∀ T σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' V.toBC T σ' →
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false T → T.WellFormed D Δ.toBC →
     T.shape = V.toBC.shape →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk
 
-namespace Env.DRMode_m74D
+namespace Env.DRModeB_m82A
 
-variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i}
-  {t : BC.Ty} {V : Value} {R : PathElems} {R' : BC.PathElems} {Α' : BC.LftSet}
+variable {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+  {F : Env.FoldSite_m73D D Ω i} {t : BC.Ty} {V : Value} {R : PathElems} {R' : BC.PathElems} {Α' : BC.LftSet}
 
 /-- The node's view is well formed. -/
-theorem wf (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.DRMode_m74D D Δ Γ Ω i F t V R R' Α') :
+theorem wf (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.DRModeB_m82A b D Δ Γ Ω i F t V R R' Α') :
     V.toBC.WellFormed D Δ.toBC :=
   (h.1.read_toBC h.2.1).wellFormed (Env.field_toBC_wf_m69D hs.1 F.hget F.hQ F.hrK F.hk)
 
@@ -101,7 +123,7 @@ theorem wf (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.DRMode_m74D D Δ Γ Ω 
     `sV`): the child holds no live reservation, is forgettable at `false` (index `Α''`), has `V`'s
     shape, and every forgettable, well-formed, same-shape replacement of the child gives a
     forgettable, well-formed, same-shape replacement of `V`. -/
-theorem child (h : Env.DRMode_m74D D Δ Γ Ω i F t V R R' Α') {e : PathElem}
+theorem child (h : Env.DRModeB_m82A b D Δ Γ Ω i F t V R R' Α') {e : PathElem}
     {S' : BC.PathElems} {V' : Value} {sV : BC.Ty} {Α'' : BC.LftSet}
     (hc : V.childAt e = some V') (hpe : V.SLPathFP [e] S') (hnr : ¬ V'.HoldsLiveRes)
     (hN : V.toBC = sV) (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' false V'.toBC)
@@ -111,16 +133,17 @@ theorem child (h : Env.DRMode_m74D D Δ Γ Ω i F t V R R' Α') {e : PathElem}
       T.shape = V'.toBC.shape →
       BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false s' ∧ s'.WellFormed D Δ.toBC ∧
         s'.shape = sV.shape) :
-    Env.DRMode_m74D D Δ Γ Ω i F t V' (R ++ [e]) (R' ++ S') Α'' := by
+    Env.DRModeB_m82A b D Δ Γ Ω i F t V' (R ++ [e]) (R' ++ S') Α'' := by
   obtain ⟨hpath, hread, -, -, hsV, hreb⟩ := h
   subst hN
   refine ⟨hpath.append_m73D hread hpe, hread.append (Read.cons_iff.mpr ⟨V', hc, .base rfl rfl⟩),
     hnr, hf, hsh.trans hsV, fun T σ' hr hT hTw hTs => ?_⟩
-  obtain ⟨s₁, hr₁, hr₂⟩ := BC.Ty.LoanReplaceFP.split_m69D (hpath.read_toBC hread) hr
+  obtain ⟨s₁, hr₁, hr₂⟩ := BC.Ty.LoanReplaceB_m82A.split_m69D (hpath.read_toBC hread)
+    (hpe.read_toBC (Read.cons_iff.mpr ⟨V', hc, .base rfl rfl⟩)) hr
   obtain ⟨h₁, h₂, h₃⟩ := hstep T s₁ hr₁ hT hTw hTs
   exact hreb s₁ σ' hr₂ h₁ h₂ h₃
 
-end Env.DRMode_m74D
+end Env.DRModeB_m82A
 
 /-- The two dead-borrow targets of the Dead-Right rules have a borrow shape. -/
 theorem shape_contra_m74D {t : BC.Ty} {sh : BC.Shape}
@@ -134,13 +157,15 @@ theorem shape_contra_m74D {t : BC.Ty} {sh : BC.Shape}
   · simp only [BC.Ty.shape] at hsh
     exact hs _ hsh
 
-/-- **The Dead-Right mode has a row** (round m74D), by induction on the spine path from the node
+/-- **The Dead-Right mode has a row** (round m74D; round m82A: of kind `b`; round m89A: for any goal
+    reached by the DEAD-RIGHT-F hook `hdr`), by induction on the spine path from the node
     to the landing node `u` of a hidden subject: a mutable borrow is a DEAD-RIGHT-F row (target
     `&β mut (⊥τ'_p | ⊥τ'_p)`); conditionals, fake loans and shared loans pass to the child; boxes,
     tuples and ADTs have the wrong shape; live reservations are excluded; the landing node is a
     contradiction (its loan, forgettable at `false`, is dead). -/
-theorem Env.drMode_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {a : Lifetime} {u : Value}
+theorem Env.drModeC_m89A {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i)
+    (hdr : Env.DRHook_m89A b G D Δ Γ Ω i F) {a : Lifetime} {u : Value}
     (ha : a ∈ Ω.hidden)
     (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
       ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
@@ -151,7 +176,7 @@ theorem Env.drMode_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
       ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ) :
     ∀ {V : Value} {Rrest : PathElems} {π : List HStep_m61D}, SpineTo_m62D V Rrest π u →
       ∀ {R : PathElems} {R' : BC.PathElems} {Α' : BC.LftSet},
-      Env.DRMode_m74D D Δ Γ Ω i F t V R R' Α' → Env.RowAt_m73D D Δ Γ Ω := by
+      Env.DRModeB_m82A b D Δ Γ Ω i F t V R R' Α' → G := by
   have hD : D.WellFormed := hs.1.declsWf
   have ht' : (∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c) ∨
       ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ :=
@@ -216,7 +241,7 @@ theorem Env.drMode_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
         have hTs : (BC.Ty.mutBorrow β (.bot τ_p') (.bot τ_p')).shape =
             (BC.Ty.mutBorrow β τ_p' τ_c').shape := by
           simp only [BC.Ty.shape, hpc.toShape]
-        exact Env.descRowDR0_m74D F hpath hread hd hTw hTv hf
+        exact hdr _ _ _ _ _ _ _ _ _ _ _ _ hpath hread hd hTw hTv hf
           (BC.Compat.ofShape hVwf hTw (hsV.trans hTs.symm))
           (fun σ' hr => hreb _ σ' hr hTf hTw (hTs.trans hsV.symm))
       · simp [BC.Ty.shape] at hsV
@@ -304,11 +329,86 @@ theorem Env.drMode_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
                 ⟨BC.Compat.ofShape hw0 hTw (hc01.toShape.trans hTs.symm), hw0, hTw⟩,
                 by simp only [BC.Ty.shape]⟩
 
-/-- **The open case `drOther` holds** (round m74D; the field `drOther` of `Env.DropOpen_m73D`
+/-- **The Dead-Right mode has a row** (round m82A; round m89A: `Env.drModeC_m89A` with round m82A's
+    DEAD-RIGHT-F rows as the hook). -/
+theorem Env.drModeB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {a : Lifetime} {u : Value}
+    (ha : a ∈ Ω.hidden)
+    (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b)
+    {t : BC.Ty} (htw : t.WellFormed D Δ.toBC) (htv : t.ValidLifetimes (Env.hctx Γ Ω))
+    (ht : (∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c ∧
+        BC.LftDead (Env.hctx Γ Ω) β) ∨
+      ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ) :
+    ∀ {V : Value} {Rrest : PathElems} {π : List HStep_m61D}, SpineTo_m62D V Rrest π u →
+      ∀ {R : PathElems} {R' : BC.PathElems} {Α' : BC.LftSet},
+      Env.DRModeB_m82A b D Δ Γ Ω i F t V R R' Α' → Env.GoalB_m82A b D Δ Γ Ω :=
+  Env.drModeC_m89A hs F (fun _ _ _ _ _ _ _ _ _ _ _ _ hpath hread hβ hτw hτv hfB hcomp hreb =>
+    Env.descRowDR0B_m82A hs F hpath hread hβ hτw hτv hfB hcomp hreb) ha hend htw htv ht
+
+/-- **The open case `drOther` holds** (round m74D; round m82A: at a state of kind `b`; round m89A: of
+    kind `(b, c)`, for any goal reached by the DEAD-RIGHT-F hook, the path on the root's folded spine; the field `drOther` of `Env.DropOpen_m73D`
     for a hidden, unlanded subject): a conditional related to a dead borrow type by Dead-Right
     starts the Dead-Right mode (its view is forgettable and of the target's shape; any
     forgettable, well-formed, same-shape replacement is again related by Dead-Right and the
     field re-checks through the descent's abstract rebuild). -/
+theorem Env.drOtherC_m89A {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i)
+    (hdr : Env.DRHook_m89A b G D Δ Γ Ω i F) {P : PathElems}
+    {a : Lifetime} {u : Value} (ha : a ∈ Ω.hidden) (hspP : F.root.FoldedSpineAlong P)
+    (hun : u.LandNode_m62D a) :
+    ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+      (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+      Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+      (∃ (s : SymbolicId) (b : Bool) (w : Value) (τ₀ τ : BC.Ty), N = .ifThenElse s b w τ₀ τ) →
+      ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+      BC.Compat D N.toBC t →
+      ((∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c ∧
+          BC.LftDead (Env.hctx Γ Ω) β) ∨
+        ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧
+          BC.LftDead (Env.hctx Γ Ω) β) →
+      G := by
+  intro R R' N Rrest π t Αn Γw hst _ hnr hf hc ht
+  obtain ⟨hpath, hread, hP, hsp, -, hreb, htw, htv, -, -, -, -⟩ := hst
+  have hmem : (BC.Binder.named F.x, F.root) ∈ Ω.bindings := List.mem_of_getElem? F.hget
+  have hrd : Read F.root P u := by
+    rw [hP]
+    exact F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl
+      (hread.append hsp.read_m73D))
+  have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hspP
+  have hNwf : N.toBC.WellFormed D Δ.toBC :=
+    (hpath.read_toBC hread).wellFormed (Env.field_toBC_wf_m69D hs.1 F.hget F.hQ F.hrK F.hk)
+  refine Env.drModeC_m89A hs F hdr ha (fun hnl => Value.endNode_m73D hwfu hun hnl) htw htv
+    (ht.imp id (fun ⟨β, τ, h, _⟩ => ⟨β, τ, h⟩)) hsp
+    ⟨hpath, hread, hnr, hf, hc.toShape, fun T σ' hr hT hTw hTs => hreb T σ' hr ?_⟩
+  have hcT : BC.Compat D T t := BC.Compat.ofShape hTw htw (hTs.trans hc.toShape)
+  rcases ht with ⟨β, τ_p, τ_c, rfl, hd⟩ | ⟨β, τ, rfl, hd⟩
+  · exact .mutBorrowDeadRight rfl hd hT (BC.Ty.WellFormed.mutBorrow_iff.mp htw).1 hcT
+  · exact .shrBorrowDeadRight rfl hd hT hcT
+
+/-- **The open case `drOther` holds at a state of kind `b`** (round m82A; round m89A: the instance
+    `(b, !b)` of `Env.drOtherC_m89A` with round m82A's DEAD-RIGHT-F rows). -/
+theorem Env.drOtherB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (ha : a ∈ Ω.hidden) (hla : ¬ F.root.LandedAt D Ω P a)
+    (hun : u.LandNode_m62D a) :
+    ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+      (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+      Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+      (∃ (s : SymbolicId) (b : Bool) (w : Value) (τ₀ τ : BC.Ty), N = .ifThenElse s b w τ₀ τ) →
+      ¬ N.HoldsLiveRes → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false N.toBC →
+      BC.Compat D N.toBC t →
+      ((∃ (β : Option Lifetime) (τ_p τ_c : BC.Ty), t = .mutBorrow β τ_p τ_c ∧
+          BC.LftDead (Env.hctx Γ Ω) β) ∨
+        ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧
+          BC.LftDead (Env.hctx Γ Ω) β) →
+      Env.GoalB_m82A b D Δ Γ Ω :=
+  Env.drOtherC_m89A hs F (fun _ _ _ _ _ _ _ _ _ _ _ _ hpath hread hβ hτw hτv hfB hcomp hreb =>
+    Env.descRowDR0B_m82A hs F hpath hread hβ hτw hτv hfB hcomp hreb) ha
+    (Value.spine_of_unlanded_m89A hla).1 hun
+
+/-- **The open case `drOther` holds** (round m74D; the kind `false` of `Env.drOtherB_m82A`). -/
 theorem Env.drOther_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} (ha : a ∈ Ω.hidden) (hla : ¬ F.root.LandedAt D Ω P a)
@@ -323,27 +423,9 @@ theorem Env.drOther_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
           BC.LftDead (Env.hctx Γ Ω) β) ∨
         ∃ (β : Option Lifetime) (τ : BC.Ty), t = .shrBorrow β τ ∧
           BC.LftDead (Env.hctx Γ Ω) β) →
-      Env.RowAt_m73D D Δ Γ Ω := by
-  intro R R' N Rrest π t Αn Γw hst _ hnr hf hc ht
-  obtain ⟨hpath, hread, hP, hsp, -, hreb, htw, htv, -, -, -, -⟩ := hst
-  have hmem : (BC.Binder.named F.x, F.root) ∈ Ω.bindings := List.mem_of_getElem? F.hget
-  have hrd : Read F.root P u := by
-    rw [hP]
-    exact F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl
-      (hread.append hsp.read_m73D))
-  have hspP : F.root.FoldedSpineAlong P := by
-    by_contra hn
-    exact hla (.inl hn)
-  have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hspP
-  have hNwf : N.toBC.WellFormed D Δ.toBC :=
-    (hpath.read_toBC hread).wellFormed (Env.field_toBC_wf_m69D hs.1 F.hget F.hQ F.hrK F.hk)
-  refine Env.drMode_m74D hs F ha (fun hnl => Value.endNode_m73D hwfu hun hnl) htw htv
-    (ht.imp id (fun ⟨β, τ, h, _⟩ => ⟨β, τ, h⟩)) hsp
-    ⟨hpath, hread, hnr, hf, hc.toShape, fun T σ' hr hT hTw hTs => hreb T σ' hr ?_⟩
-  have hcT : BC.Compat D T t := BC.Compat.ofShape hTw htw (hTs.trans hc.toShape)
-  rcases ht with ⟨β, τ_p, τ_c, rfl, hd⟩ | ⟨β, τ, rfl, hd⟩
-  · exact .mutBorrowDeadRight rfl hd hT (BC.Ty.WellFormed.mutBorrow_iff.mp htw).1 hcT
-  · exact .shrBorrowDeadRight rfl hd hT hcT
+      Env.RowAt_m73D D Δ Γ Ω :=
+  fun R R' N Rrest π t Αn Γw hst =>
+    Env.drOtherB_m82A (b := false) hs F ha hla hun R R' N Rrest π t Αn Γw hst
 
 /-! ## `vmlSelf`: the subject's own loan view is reflected by every non-`⊥` supertype -/
 
@@ -357,22 +439,19 @@ theorem Env.drOther_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     ReservedBorrow-Right) peel a layer of the target that the walk passes (killing the same
     lifetime in the walk context as RightForget kills in the subtyping context); Subtype-Bot is
     excluded by the `⊥` premise; every other rule has another source head. -/
-theorem loanReflect_m74D {Δ : TyVarCtx} {u : Value} {b : Option Lifetime} {X : BC.Ty}
+theorem loanReflect_m74D {Δ : TyVarCtx} {b : Option Lifetime} {X : BC.Ty}
     {a : Lifetime} (hD : D.WellFormed)
-    (hXwf : (BC.Ty.mutLoan (BC.LftVar.ofOpt b) X).WellFormed D Δ.toBC)
-    (hnr : ¬ u.HoldsLiveRes) :
+    (hXwf : (BC.Ty.mutLoan (BC.LftVar.ofOpt b) X).WellFormed D Δ.toBC) :
     ∀ (n : Nat) (τ : BC.Ty), sizeOf τ = n → ∀ (Γs Γws : BC.LftCtx) (Αs : BC.LftSet),
       BC.SubtypeTF D Δ.toBC Γs Αs (.mutLoan (BC.LftVar.ofOpt b) X) τ →
-      BC.LftLe Γs (some a) b → BC.Ctx.Le Γs Γws → ¬ Sees_m61D D Γws τ [] (some a) →
-      (∀ A, Value.StructAtD D true u τ [] (.bot A) → False) → False := by
+      BC.LftLe Γs (some a) b → BC.Ctx.Le Γs Γws → ¬ Sees_m61D D Γws τ [] (some a) → False := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
-  intro τ hsz Γs Γws Αs h hab hle hns hnb
+  intro τ hsz Γs Γws Αs h hab hle hns
   have ih' : ∀ τ', sizeOf τ' < sizeOf τ → ∀ (Γs Γws : BC.LftCtx) (Αs : BC.LftSet),
       BC.SubtypeTF D Δ.toBC Γs Αs (.mutLoan (BC.LftVar.ofOpt b) X) τ' →
-      BC.LftLe Γs (some a) b → BC.Ctx.Le Γs Γws → ¬ Sees_m61D D Γws τ' [] (some a) →
-      (∀ A, Value.StructAtD D true u τ' [] (.bot A) → False) → False :=
+      BC.LftLe Γs (some a) b → BC.Ctx.Le Γs Γws → ¬ Sees_m61D D Γws τ' [] (some a) → False :=
     fun τ' hlt => ih (sizeOf τ') (hsz ▸ hlt) τ' rfl
   have hdeadSrc : BC.LftDead Γs b → False := fun hd =>
     hns ⟨Γws, τ, .nil, hle.lftDead (BC.LftDead.leDead hd hab)⟩
@@ -403,9 +482,13 @@ theorem loanReflect_m74D {Δ : TyVarCtx} {u : Value} {b : Option Lifetime} {X : 
       obtain ⟨hdb | hdb, -⟩ := hh
       · cases hdb
       · exact hdeadSrc hdb
-  | @bot _ _ _ _ _ τ_b _ h1 _ _ _ =>
-      subst h1
-      exact hnb τ_b .nil
+  | bot h0 _ hf _ _ =>
+      subst h0
+      have hh := hf.forgetHead hD hXwf
+      simp only [BC.ForgetHead, BC.LftVar.toFree?_ofOpt] at hh
+      obtain ⟨hdb | hdb, -⟩ := hh
+      · cases hdb
+      · exact hdeadSrc hdb
   | @mutLoanRight _ _ _ _ α τ₀ τ₁ h0 h1 hsub =>
       subst h0
       subst h1
@@ -413,7 +496,6 @@ theorem loanReflect_m74D {Δ : TyVarCtx} {u : Value} {b : Option Lifetime} {X : 
         hab (hle.trans (BC.Ctx.Le.kill_self Γws α))
         (fun ⟨Γe, τe, hw, hd⟩ =>
           hns ⟨Γe, τe, .mutLoanL (BC.LftVar.monadLift_eq_ofOpt α) hw, hd⟩)
-        (fun A h' => hnb A (.tyMutLoan rfl h'))
   | @mutLoanRightForget _ _ _ _ α τ₀ τ₁ h0 h1 hsub _ =>
       subst h0
       subst h1
@@ -421,13 +503,11 @@ theorem loanReflect_m74D {Δ : TyVarCtx} {u : Value} {b : Option Lifetime} {X : 
         (Γws.killOpt α) _ hsub (BC.LftLe.kill_mono α hab) (hle.kill α)
         (fun ⟨Γe, τe, hw, hd⟩ =>
           hns ⟨Γe, τe, .mutLoanL (BC.LftVar.monadLift_eq_ofOpt α) hw, hd⟩)
-        (fun A h' => hnb A (.tyMutLoan rfl h'))
   | @shrLoanRight _ _ _ _ α τ₀ τ₁ h0 h1 hsub =>
       subst h0
       subst h1
       exact ih' τ₁ (by simp only [BC.Ty.shrLoan.sizeOf_spec]; omega) Γs Γws _ hsub hab hle
         (fun ⟨Γe, τe, hw, hd⟩ => hns ⟨Γe, τe, .shrLoanL hw, hd⟩)
-        (fun A h' => hnb A (.tyShrLoan rfl h'))
   | @resLoanRight _ _ _ _ α β τ_p τ_c τ_f h1 _ _ _ hsub _ _ =>
       subst h1
       have hα := sizeOf_opt_pos_m73D (α >>= fun x => pure (BC.LftVar.free x))
@@ -437,7 +517,6 @@ theorem loanReflect_m74D {Δ : TyVarCtx} {u : Value} {b : Option Lifetime} {X : 
           cases hw with
           | nil => exact hns ⟨_, _, .nil, hd⟩
           | mutLoanL he hk => exact hns ⟨Γe, τe, .resLoanF he hk, hd⟩)
-        (fun A h' => hnb A (Value.StructAtD.toResLoan_m73D h' rfl .nil List.nil_prefix hnr))
   | @resBorrowRight _ _ _ _ α β τ_p τ_f h1 hsub _ =>
       subst h1
       have hα := sizeOf_opt_pos_m73D (α >>= fun x => pure (BC.LftVar.free x))
@@ -446,22 +525,71 @@ theorem loanReflect_m74D {Δ : TyVarCtx} {u : Value} {b : Option Lifetime} {X : 
         (fun ⟨Γe, τe, hw, hd⟩ => by
           cases hw with
           | nil => exact hns ⟨_, _, .nil, hd⟩)
-        (fun A h' => by
-          rcases Value.StructAtD.resBorrow_of_mutBorrow h' rfl with h'' | ⟨hu, -⟩
-          · exact hnb A h''
-          · cases hu)
   | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | ifThenElse h0 | symbolicLeft h0
   | mutBorrow h0 | shrBorrow h0 | shrLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0
   | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0 | shrLoanDeadLeft h0 | adt h0
   | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
       cases h0
 
-/-- **The open case `vmlSelf` is vacuous** (round m74D; the field `vmlSelf` of
+/-- **The open case `vmlSelf` is vacuous** (round m74D; round m82A: at a state of kind `b`, no
+    `⊥` closure needed; round m89A: of kind `(b, c)`, any goal, the path on the root's folded spine; the field `vmlSelf` of
     `Env.DropOpen_m73D` for an unlanded subject): at the landing node itself, the descent's
     target does not reflect the subject's lifetime along the empty path, while the node's own
     view is a type-level loan of a lifetime `≥ a` (or `a` is dead), which every supertype reflects
     unless it starts with `⊥` (`loanReflect_m74D`), and the `⊥` closure of the state excludes
     that. So no wrap of a virtual loan that is itself the subject is ever needed. -/
+theorem Env.vmlSelfC_m89A {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hspP : F.root.FoldedSpineAlong P) (hun : u.LandNode_m62D a) :
+    ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D) (Αn : BC.LftSet)
+      (Γw : BC.LftCtx) (ρ : Lifetime) (τ' : BC.Ty),
+      Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' u [] π (.mutLoan (some ρ) τ') Αn Γw →
+      (∃ (α₀ α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
+        u = .virtualMutLoan α₀ α v τ_f τs) →
+      BC.LftLive (Env.hctx Γ Ω) ρ →
+      BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn u.toBC τ' →
+      BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true u.toBC → G := by
+  intro R R' π Αn Γw ρ τ' hst hv _ _ _
+  exfalso
+  obtain ⟨hpath, hread, hP, hsp, hsub, -, -, -, hle, -, hns, -⟩ := hst
+  obtain ⟨α₀, α, v, τ_f, τs, rfl⟩ := hv
+  have hnr : ¬ (Value.virtualMutLoan α₀ α v τ_f τs).HoldsLiveRes := by
+    simp [Value.HoldsLiveRes]
+  have hmem : (BC.Binder.named F.x, F.root) ∈ Ω.bindings := List.mem_of_getElem? F.hget
+  have hrd : Read F.root P (.virtualMutLoan α₀ α v τ_f τs) := by
+    rw [hP]
+    exact F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl
+      (hread.append hsp.read_m73D))
+  have hπ : π = [] := by
+    cases hsp
+    rfl
+  subst hπ
+  have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hspP
+  have hNwf : (Value.virtualMutLoan α₀ α v τ_f τs).toBC.WellFormed D Δ.toBC :=
+    (hpath.read_toBC hread).wellFormed (Env.field_toBC_wf_m69D hs.1 F.hget F.hQ F.hrK F.hk)
+  rcases Value.endNode_m73D hwfu hun (fun h => hnr h.holds) with hd | ⟨b, X, hu, hab⟩
+  · exact hns ⟨Γw, _, .nil, hle.lftDead hd⟩
+  · rw [hu] at hsub hNwf
+    exact loanReflect_m74D hs.1.declsWf hNwf _ _ rfl _ Γw Αn hsub hab hle hns
+
+/-- **The open case `vmlSelf` is vacuous at a state of kind `b`** (round m82A; round m89A: the
+    instance `(b, !b)` of `Env.vmlSelfC_m89A`). -/
+theorem Env.vmlSelfB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hla : ¬ F.root.LandedAt D Ω P a) (hun : u.LandNode_m62D a) :
+    ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D) (Αn : BC.LftSet)
+      (Γw : BC.LftCtx) (ρ : Lifetime) (τ' : BC.Ty),
+      Env.DescStateB_m82A b D Δ Γ Ω i F P a u R R' u [] π (.mutLoan (some ρ) τ') Αn Γw →
+      (∃ (α₀ α : Lifetime) (v : Value) (τ_f : BC.Ty) (τs : List BC.Ty),
+        u = .virtualMutLoan α₀ α v τ_f τs) →
+      BC.LftLive (Env.hctx Γ Ω) ρ →
+      BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn u.toBC τ' →
+      BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true u.toBC →
+      Env.GoalB_m82A b D Δ Γ Ω :=
+  Env.vmlSelfC_m89A hs F (Value.spine_of_unlanded_m89A hla).1 hun
+
+/-- **The open case `vmlSelf` is vacuous** (round m74D; the kind `false` of
+    `Env.vmlSelfB_m82A`). -/
 theorem Env.vmlSelf_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} (hla : ¬ F.root.LandedAt D Ω P a) (hun : u.LandNode_m62D a) :
@@ -473,33 +601,8 @@ theorem Env.vmlSelf_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
       BC.LftLive (Env.hctx Γ Ω) ρ →
       BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) Αn u.toBC τ' →
       BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true u.toBC →
-      Env.RowAt_m73D D Δ Γ Ω := by
-  intro R R' π Αn Γw ρ τ' hst hv _ _ _
-  exfalso
-  obtain ⟨hpath, hread, hP, hsp, hsub, -, -, -, hle, -, hns, hnb⟩ := hst
-  obtain ⟨α₀, α, v, τ_f, τs, rfl⟩ := hv
-  have hnr : ¬ (Value.virtualMutLoan α₀ α v τ_f τs).HoldsLiveRes := by
-    simp [Value.HoldsLiveRes]
-  have hmem : (BC.Binder.named F.x, F.root) ∈ Ω.bindings := List.mem_of_getElem? F.hget
-  have hrd : Read F.root P (.virtualMutLoan α₀ α v τ_f τs) := by
-    rw [hP]
-    exact F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl
-      (hread.append hsp.read_m73D))
-  have hspP : F.root.FoldedSpineAlong P := by
-    by_contra hn
-    exact hla (.inl hn)
-  have hπ : π = [] := by
-    cases hsp
-    rfl
-  subst hπ
-  have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hspP
-  have hNwf : (Value.virtualMutLoan α₀ α v τ_f τs).toBC.WellFormed D Δ.toBC :=
-    (hpath.read_toBC hread).wellFormed (Env.field_toBC_wf_m69D hs.1 F.hget F.hQ F.hrK F.hk)
-  rcases Value.endNode_m73D hwfu hun (fun h => hnr h.holds) with hd | ⟨b, X, hu, hab⟩
-  · exact hns ⟨Γw, _, .nil, hle.lftDead hd⟩
-  · rw [hu] at hsub hNwf
-    exact loanReflect_m74D hs.1.declsWf hNwf hnr _ _ rfl _ Γw Αn hsub hab hle hns
-      (fun A h => hnb A [] h List.nil_prefix)
+      Env.RowAt_m73D D Δ Γ Ω :=
+  fun R R' π Αn Γw ρ τ' hst => Env.vmlSelfB_m82A (b := false) hs F hla hun R R' π Αn Γw ρ τ' hst
 
 /-! ## The two remaining open cases and the hidden phase -/
 

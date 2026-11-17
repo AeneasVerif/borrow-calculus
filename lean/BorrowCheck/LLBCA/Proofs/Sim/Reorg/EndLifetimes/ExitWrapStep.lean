@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCascadeFks
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitHeaderTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
 
 /-!
 # The terminal WRAP of the live cascade (KI-d)
@@ -49,7 +50,18 @@ theorem Env.WrapCrossHAtIn.hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
       HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p :=
   fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP h₁ h₂ hα => h P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP h₁ h₂ (.inl hα)
 
-/-- The activated arm of `Env.ExitWrapStep`. -/
+/-- The activated arm of `Env.ExitWrapStep`. Round m86I (`reports/bc3-wI-m86.md`, plan R2 of
+    `reports/bc3-wI-m80.md`): in an outer frame the step also records the clause
+    `Env.ActWrapCrossImg_m80I` (every mutable borrow of `c` crossed by `P` is above a congruence
+    `⊥` of the stored type `τ_s`, at or above the wrapped node), read by ACT-TU's consumer
+    `Env.TrackedActUncrossable_m80I.crossed_untracked_m80I`. Round m94A (plan R2″ of
+    `reports/bc3-wC-m85.md` (c)): in an outer frame the step also records that **no node strictly
+    above the wrapped node on `P` has a hard initial lifetime** (P37 strengthened; the only producer
+    `Env.ExitWrapStep.of_arlWrapM_arlShapes` wraps along a structural path below a fake loan,
+    `Value.fakeMutLoan_struct_hardInit_wdr`), so the covers premise of the carry
+    (`Env.ExitWrapStepAct.killCarry_of_cross_m83I`) is no longer a hypothesis. Round m100A (plan R3a
+    of `reports/bc3-wC-m96.md`): in an outer frame a crossed anchor is BC-visible
+    (`Env.CrossVisible_m100A`), so ACT-TU⁺ (visible anchors) applies to every crossed borrow. -/
 abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value)
       (τ_s : BC.Ty) (P : PathElems) (n : Value) (τ_b : BC.Ty),
@@ -72,6 +84,10 @@ abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
       Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ n.NoVmlAlong R) ∧
     (Ω.curFrame.bindings.length ≤ i →
       Env.WrapCrossHAtIn D Δ Ω c P n τ_b (Env.hctx Γ.thaw Ω) Γ.frozen) ∧
+    (Ω.curFrame.bindings.length ≤ i → Env.ActWrapCrossImg_m80I D c τ_s P) ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      ∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
+    (Ω.curFrame.bindings.length ≤ i → Env.CrossVisible_m100A root Q c P) ∧
     Ω' = Ω.update i out
 
 /-- The field arm of `Env.ExitWrapStep`. -/
@@ -125,7 +141,7 @@ theorem Env.ExitWrapStep.toStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : Env.ExitWrapStep D Δ Γ Ω Ω') :
     (∃ i, Env.ActWrapStep D Δ Γ i Ω Ω') ∨ Env.WrapStepAtDepthF D Δ Γ Ω Ω' := by
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
-      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, -, -, -, hΩ⟩ |
+      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, -, -, -, -, -, -, hΩ⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ, hrK,
       hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, -, -, -, hΩ⟩
   · exact .inl ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
@@ -298,7 +314,7 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
-      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, -, rfl⟩ |
+      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, -, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ, hrK,
       hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, hP37, hmb, hncr, rfl⟩
   · -- the activated arm
@@ -396,6 +412,35 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       _, x, root, c, τ_b, _, hget, hrπ, hwπ, hforg, hcwf, Value.not_bot_of_read_mutBorrow hR hbR,
       Env.visAbove_of_barrier hget hrK Value.HeaderBarrier.folded Value.HeaderBarrier.folded hwK
         hwAll⟩
+
+/-! ### ACT-TU⁺ (round m96C; moved here in round m100A so that the End-exit carry can name it) -/
+
+/-- Proof-only (round m96C): **the current of the mutable borrow at `S` of `root` has a congruence
+    image in the stored type of an activated anchor read at a BC-visible path**. An activated
+    reserved node `u` is read at the visible path `Q` of `root` (`Value.VisibleAlong`: the anchors
+    of every crossing step of the End-exit walk, `hvis` in `ExitLive.lean`), with stored type `τ_s`
+    and content `c`; `S = Q ++ loan :: P₁`; the path `P₁ ++ [deref]` is a loan spine of `c`
+    crossing no further activated node, and it has a congruence image in `τ_s`. -/
+def Value.ActImagedAt_m96C (D : BC.DeclCtx) (root : Value) (S : PathElems) : Prop :=
+  ∃ (Q : PathElems) (u : Value) (τ_s : BC.Ty) (c : Value) (P₁ : PathElems) (X : BC.Ty),
+    S = Q ++ .loan :: P₁ ∧ root.VisibleAlong Q ∧ Read root Q u ∧
+    u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
+    c.LoanSpineAlong false (P₁ ++ [.deref]) ∧
+    Value.CongAt_m80I D c τ_s (P₁ ++ [.deref]) X
+
+/-- Proof-only (round m96C): **ACT-TU⁺**, the binders and the trackedness of
+    `Env.TrackedActUncrossable_m80I`: at every depth `k`, the current of a tracked mutable borrow
+    of a named binding of the frames below the current one of `outFrames^[k] Ω` has no congruence
+    image in the stored type of a visible activated anchor. -/
+def Env.TrackedActUnimaged_m96C (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (Ω : Env) :
+    Prop :=
+  ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    (Env.outFrames^[k] Ω).OutsideCurFrame π →
+    (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
+    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
+    ¬ root.ActImagedAt_m96C D π.projs
 
 end BorrowCheck.LLBCA
 

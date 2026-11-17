@@ -306,12 +306,14 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i v') ∧ Env.SimKitB D Δ Γ (Ω.update i v'))
     (hvf' : Env.VarPayloadsFrozen Γ (Ω.update i v'))
     (hP : Env.OuterProtForms D Δ Γ Ω → Env.OuterProtForms D Δ Γ (Ω.update i v'))
-    (hkits : Env.SimKitP3 D Γ [] (Ω.update i v') ∧ Env.SimKitPL D Γ [] (Ω.update i v'))
+    (hkits : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')) ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')))
     (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v'))
     (hfva : Env.FksViewAll D Δ Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
-  h.1.toSimO hvf' h.2 (hdo := hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms))
-    (hhl := .nil D _) (hp3 := hkits.1) (hpl := hkits.2) (hks := hks)
+  h.1.toSimBO_m90I hvf' h.2 ⟨h.2.pmbAnchorsHidden, h.2.phiFoldExists,
+      hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)⟩
+    (Env.HeldHiddenWf.nil _) hkits.1 hkits.2 (hks := hks)
     (hfva := by simpa only [Env.consAnonList_nil] using hfva)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
@@ -681,7 +683,7 @@ theorem DirectRefine.initial_preserves
           exact ht
   exact CheckBinding.simInvariant hinv hpre (hks := hks) (hfva := hfva)
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP
-    (Env.SimInvariant.kitsCut_m16 (π := ⟨i, Pi⟩) hinv (.base hlook hread) (.base hlook hwrite rfl)
+    (Env.SimInvariant.outerCut_m98I (π := ⟨i, Pi⟩) hinv (.base hlook hread) (.base hlook hwrite rfl)
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
       (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV))
@@ -853,7 +855,7 @@ theorem DirectRefine.current_preserves
   exact CheckBinding.simInvariant hinv hpre
     ((show Env.VarPayloadsFrozen Γ Ω by simpa only [Env.consAnonList_nil] using hinv.varFrozen).currentWrite
       hlook hspine hwrite) hP
-    (Env.SimInvariant.kitsCut_m16 (π := ⟨i, Pi⟩) hinv (.base hlook hspine.read_target)
+    (Env.SimInvariant.outerCut_m98I (π := ⟨i, Pi⟩) hinv (.base hlook hspine.read_target)
       (.base hlook hwrite rfl)
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
       (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
@@ -998,16 +1000,16 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     · unfold HasType at ht ⊢
       exact BC.Subtype.trans (BC.Subtype.mono (BC.Ctx.Le.kill_self _ _) (hsubw ∅)) ht
   -- the landing and promise kits along the spine-fixed rewrite (round m21, `SpineFixedLanding`)
-  have hkits : Env.SimKitP3 D Γ [] (Ω.update i v') ∧ Env.SimKitPL D Γ [] (Ω.update i v') := by
+  have hkits : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')) ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')) := by
     have hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
     have hA := Env.anchors_update_iff hlook hancV
-    have hll : Env.LoansLanded D Γ Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.loansLanded
-    have hpl : Env.PromiseLandedInv D Γ Ω := by
-      simpa only [Env.consAnonList_nil] using hinv.promiseLanded
-    exact ⟨⟨by simpa only [Env.consAnonList_nil] using hll.spineFixed_m21 hget hsf hH hA,
-        .nil _ _⟩,
-      ⟨by simpa only [Env.consAnonList_nil] using hpl.spineFixed_m21 hget hsf hH hA, .nil _ _⟩⟩
+    have hll : Env.LoansLandedOuter D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
+    have hpl : Env.PromiseLandedOuter D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter
+    exact ⟨by simpa only [Env.consAnonList_nil] using hll.spineFixed_m98I hget hsf hH hA,
+      by simpa only [Env.consAnonList_nil] using hpl.spineFixed_m98I hget hsf hH hA⟩
   exact CheckBinding.simInvariant hinv hpre
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP hkits
     hks hfva

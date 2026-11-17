@@ -52,7 +52,7 @@ theorem opMove_sim_held_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.AnonPinnedStep Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') ∧
       Env.AnonPinned2Step Γ (Env.consAnonList held Ω) (Env.consAnonList (v :: held) Ω') := by
-  obtain ⟨Ω', v, he, hi, hb, ht, hstep, hstep2⟩ :=
+  obtain ⟨Ω', v, he, hi, hb, ht, hstep, hstep2, -⟩ :=
     opMove_sim_held2_of_namespace hinj hinv hacc hmv hwr
   have hout := move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed
     hinv.closedCycles he

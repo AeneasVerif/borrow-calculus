@@ -243,6 +243,96 @@ theorem Env.PromiseLandedInv.callEntry_pk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
     simpa using hb
 
+/-- The callee frame of a call entry is the current frame of the pushed environment. -/
+theorem entry_curFrame_length_m90I {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value}
+    {Ω : Env} :
+    ((FunDecl.envCall f_d σ values).pushCallFrame Ω).curFrame.bindings.length =
+      (FunDecl.envCall f_d σ values).bindings.length := by
+  rw [Env.curFrame_pushCallFrame _ _ (FunDecl.envCall_noFrame f_d σ values)]
+
+/-- **The stored `loans_landed` at the entry of a call body** (round m90I, LL-HS/EC): the frames
+    below the callee's are the caller's, whose named bindings are landed by the caller's `loans_landed`
+    (`hL`; current frame included: this is what REAL must provide at a call). The callee frame (the
+    parameters, locals and output) is the new current frame: its clause is derived, so the held
+    clause `held_loans_landed` of the arguments is not needed (unlike `Env.LoansLanded.callEntry_tuD`). -/
+theorem Env.LoansLandedOuter.callEntry_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormedAndLive D Δ Γ.freeze
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) allowDead)
+    (hL : Env.LoansLanded D Γ
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)) :
+    Env.LoansLandedOuter D Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
+  have hC : Env.ChainSubTuD
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
+    Env.ChainSubTuD.of_folds_mem entry_folds_mem
+  have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+      (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+    simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+  intro j x root P α₀ hb hl hle hc
+  rw [entry_curFrame_length_m90I] at hle
+  have hh : α₀ ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).hidden := by
+    rcases hc with hc | hf
+    · exact hc
+    · obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
+      have hv := hwf.allLive_read_hctx (π := ⟨j, P⟩) (.base (by simp [Env.lookup, hb]) hrn)
+      rcases (Env.hctx_live_mem_iff _ _ α₀).mp (Value.LandSubjectAt.live_tuD hn hv) with hl' | hh'
+      · exact absurd (Finset.mem_union_left _ hl') hf
+      · exact hh'
+  rw [hbs, List.getElem?_append_right hle] at hb
+  refine (hL (j - (FunDecl.envCall f_d σ values).bindings.length +
+    ((List.range f_d.inputs.length).map values).reverse.length) x root P α₀ ?_ hl
+    (.inl (entry_hidden_sub_pk hh))).of_chain_kst (hC α₀)
+  rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
+  simpa using hb
+
+/-- **The stored `promise_landed` at the entry of a call body** (round m90I; the twin of
+    `Env.LoansLandedOuter.callEntry_m90I`, from the caller's `promise_landed`, without the held
+    clause). -/
+theorem Env.PromiseLandedOuter.callEntry_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormedAndLive D Δ Γ.freeze
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) allowDead)
+    (hL : Env.PromiseLandedInv D Γ
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)) :
+    Env.PromiseLandedOuter D Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
+  have hC : Env.ChainSubTuD
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
+    Env.ChainSubTuD.of_folds_mem entry_folds_mem
+  have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+      (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+    simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+  intro j x root S ℓ α₀ α τ_p_0 τ_p w X a hb hr hle hsub hexp hl ha
+  have ha' : a ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).hidden := by
+    rcases ha with ha | hf
+    · exact ha
+    · obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
+      have hrw : Read root (S ++ .deref :: X) n :=
+        hr.append (Read.cons_iff.mpr ⟨w, by simp [Value.childAt], hrn⟩)
+      have hv := hwf.allLive_read_hctx (π := ⟨j, S ++ .deref :: X⟩)
+        (.base (by simp [Env.lookup, hb]) hrw)
+      rcases (Env.hctx_live_mem_iff _ _ a).mp (Value.LandSubjectAt.live_tuD hn hv) with
+        hl' | hh'
+      · exact absurd (Finset.mem_union_left _ hl') hf
+      · exact hh'
+  have hsub' : α₀ ∈
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden ∨
+      ∃ b, α = some b ∧
+        b ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden := by
+    rcases hsub with (hh | ⟨b, hbα, hbh⟩) | ⟨-, ⟨hl', hf⟩ | ⟨b, -, hl', hf⟩⟩
+    · exact .inl (entry_hidden_sub_pk hh)
+    · exact .inr ⟨b, hbα, entry_hidden_sub_pk hbh⟩
+    · exact absurd (Finset.mem_union_left _ hl') hf
+    · exact absurd (Finset.mem_union_left _ hl') hf
+  rw [entry_curFrame_length_m90I] at hle
+  rw [hbs, List.getElem?_append_right hle] at hb
+  refine (hL (j - (FunDecl.envCall f_d σ values).bindings.length +
+    ((List.range f_d.inputs.length).map values).reverse.length) x root S ℓ α₀ α τ_p_0 τ_p w X
+    a ?_ hr (.inl hsub') hexp hl (.inl (entry_hidden_sub_pk ha'))).of_chain (hC a)
+  rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
+  simpa using hb
+
 /-- Direct callee framing from the full held-argument invariant (`callee_entry_parts`), with the
     whole invariant kit of the target and no bridge (`dead_forms` is derived,
     `Env.SimInvariant.deadForms`). -/
@@ -260,11 +350,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨hpre, hvf, hk, ho⟩ :=
     callee_entry_parts hinv htypes hargsBC hheld hheld2 hinv.deadFormsAnon
       fun hb hr hh hnifhc => hinv.hiddenUnprot_deadSource hb hr hh hnifhc
-  exact hpre.toSimB hvf hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter ho⟩
-    (hhl := .nil D _) (hp3 := ⟨Env.LoansLanded.callEntry_tuD hpre.core.wellFormedAndLive hinv.loansLanded
-      hinv.heldLoansLanded, .nil D _⟩)
-    (hpl := ⟨Env.PromiseLandedInv.callEntry_pk hpre.core.wellFormedAndLive hinv.promiseLanded
-      hinv.heldPromiseLanded, Env.HeldPromiseLanded.nil D _⟩)
+  exact hpre.toSimBO_m90I hvf hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter ho⟩
+    (Env.HeldHiddenWf.nil _)
+    (Env.LoansLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hinv.loansLanded)
+    (Env.PromiseLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hinv.promiseLanded)
     (hks := ⟨Env.OuterProtKillForms.freeze D Δ Γ _,
       Env.FksViewKillProt.freeze hpre.core.wellFormedAndLive⟩)
 

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
@@ -158,9 +159,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hf2₀ := hinv.frozenKillSteps2.real
   have hkS := hinv.kitH
   have hhhS := hinv.hiddenWfHeld
-  have hp3S := hinv.kitP3_tuD
+  have hloS := hinv.loansLandedOuter
   have hksS := hinv.kitKS_tuD
-  have hplS := hinv.kitPL
+  have hploS := hinv.promiseLandedOuter
   have hfvaS := hinv.fksViewAll
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
@@ -178,19 +179,22 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid7 : ∀ a, a ∈ (Env.consAnonList (out :: held) Ω).hidden ↔
       a ∈ (Env.consAnonList held Ω).hidden := fun a => by
     simp only [Env.consAnonList, Env.hidden_consAnon, hcopied.hidden_nil, List.nil_append]
-  have hp3 : Env.SimKitP3 D Γ (out :: held) Ω :=
-    hp3S.shift_tuD hhid7 (fun p hp => (hanc7 p).mpr hp)
-      (hp3S.heldLoansLanded.push_hardFree (Copy.not_hardLoanAt hcopied) hhid7
-        fun p hp => (hanc7 p).mpr hp)
+  /- The stored landing clauses (round m98I): the push keeps the frames below the current one. The
+     old-clause twin of this step (call-argument path, plan item C) is `Env.SimKitP3.shift_tuD` with
+     `Env.HeldLoansLanded.push_hardFree`, and `Env.SimKitPL.push_noMB`. -/
+  have hlo : Env.LoansLandedOuter D Γ (Env.consAnonList (out :: held) Ω) :=
+    hloS.of_shiftEq_m98I (Env.consAnonList_shift_m98I held (out :: held) Ω) hhid7
+      fun p hp => (hanc7 p).mpr hp
+  have hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList (out :: held) Ω) :=
+    hploS.of_shiftEq_m98I (Env.consAnonList_shift_m98I held (out :: held) Ω) hhid7
+      fun p hp => (hanc7 p).mpr hp
   have hks : Env.SimKitKS D Δ Γ (out :: held) Ω := hksS.shift_tuD hhid7 hanc7
-  have hpl : Env.SimKitPL D Γ (out :: held) Ω :=
-    hplS.push_noMB (fun _ _ _ _ _ _ _ hr => hcopied.noMutOrCyclicBorrow hr rfl) hhid7 hanc7
   -- route (K): the copy reads no mutable borrow and hides nothing
   have hkT : Env.SimKitH D Δ Γ (out :: held) Ω :=
     hkS.pushPlain hcopied.hidden_nil (fun hr => hcopied.noMutOrCyclicBorrow hr rfl)
       (hcopied.phiFoldExists ((Env.phiFoldExists_iff_in.mp hkS.phiFoldExists).envRead hr))
       (fun _ _ _ _ _ _ _ _ hr _ => absurd hr hcopied.noPinnedMutBorrow)
-  have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := Env.SimInvariant.Base.toSimH
+  have houtInv : Env.SimInvariant D Δ Γ (out :: held) Ω := Env.SimInvariant.Base.toSimHO_m98I
     ⟨⟨by simpa [Env.consAnonList] using hout,
       by
         rw [show Env.consAnonList (out :: held) Ω = Env.consAnon out (Env.consAnonList held Ω)
@@ -215,7 +219,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _),
       Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
       Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
-        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hhl := hp3.heldLoansLanded) (hp3 := hp3) (hks := hks) (hpl := hpl)
+        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hlo := hlo) (hplo := hplo) (hks := hks)
     (hfva := hfvaS.consAnon_m23 hcopied.hidden_nil
       fun _ _ _ _ _ _ _ hr _ _ _ => (hcopied.noMutOrCyclicBorrow hr rfl).elim)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)

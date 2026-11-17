@@ -347,8 +347,8 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
         omega))
       (fun hi => absurd hi (by omega))
       (hllf := fun _ => by
-        simpa [Env.consAnonList] using Env.LoansLanded.update_deadEnd_m10
-          (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+        simpa [Env.consAnonList] using Env.LoansLandedOuter.update_deadEnd_m98I
+          (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwAll
           (fun e Y hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -879,8 +879,8 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           · exact .inl (.inl ⟨⟨hc, hqw⟩, hB⟩)
         · exact .inr (.inl hb'.2))
       (hllf := fun _ => by
-        simpa [Env.consAnonList] using Env.LoansLanded.update_deadEnd_m10
-          (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+        simpa [Env.consAnonList] using Env.LoansLandedOuter.update_deadEnd_m98I
+          (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwAll
           (fun e Y hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>

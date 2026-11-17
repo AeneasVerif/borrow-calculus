@@ -34,7 +34,8 @@ private theorem PreparedReorgFrameResult.prefix
 
 /-- **The tracking pull-back of a collapse** (round m55A): an outer named borrow whose image under
     the collapse `σ` (moving `α` only) is tracked was tracked, except when its initial lifetime or
-    view is `α` itself (`Env.P3DTransportOpen.p3CollapseTracked_m55A`, the collapse's `hnoα`).
+    view is `α` itself (`Env.P3DTransportOpen.p3CollapseTracked_m55A`, the collapse's `hnoα`, at an
+    exposed borrow since round m95D).
     The premise `hσ` of `Env.TrackedUncrossableX.substLifetimes_m23`. -/
 private theorem collapse_tracked_m55A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime}
@@ -44,13 +45,13 @@ private theorem collapse_tracked_m55A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       (α' : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (Env.outFrames^[k] Ω).OutsideCurFrame π →
       (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root) →
-      Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w) →
+      Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w) → root.ExposedMB D π.projs →
       ((σ α₀ ∈ L k ∧ σ α₀ ∉ Φ k) ∨ ∃ a, α'.map σ = some a ∧ a ∈ L k ∧ a ∉ Φ k) →
       (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α' = some a ∧ a ∈ L k ∧ a ∉ Φ k := by
-  intro k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr htr
+  intro k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr hx htr
   by_cases hα : α₀ = α ∨ α' = some α
   · exact Env.P3DTransportOpen.residue_TODO
-      (.p3CollapseTracked_m55A hinv hmap hnot hfix hL ho hb hr hα htr)
+      (.p3CollapseTracked_m55A hinv hmap hnot hfix hL ho hb hr hx hα htr)
   · obtain ⟨h₀, h₁⟩ := not_or.mp hα
     rcases htr with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
     · rw [hfix α₀ h₀] at hl hn
@@ -506,11 +507,11 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
     have h := hacc.substSymbolicIds (Function.invFun ν)
     rwa [Env.toBCWithSymbolicIds_comp, (Function.leftInverse_invFun hν).comp_eq_id,
       Env.toBCWithSymbolicIds_id] at h
-  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hhid₁, hanc₁, hpA, hdone, hdrd, hv₁, hft₁, hk₁, -, hXΩ₁⟩ :=
+  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hhid₁, hanc₁, hpA, hdone, -, hv₁, hft₁, hk₁, -, hXΩ₁⟩ :=
     fold_hide_pass_framed p hν hh hinvB (hend hne) hv hX hXp ⟨E_r, hwrite, hvalid⟩ hacc'
   obtain ⟨Ω', σ', π_l, T, n, τs, τs', αs', υs, hr₂, hinv₂, hσ', hagree, hres, hpl, hw⟩ :=
     reorganization_fold_hide_sim_of_pass S hν hh hacc hfold (hend hne) hwrite hvalid hinv₁ hto₁
-      hhid₁ hanc₁ hpA hdone hdrd
+      hhid₁ hanc₁ hpA hdone
   have hcons₁ : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hwf₁ : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω₁ :=
     hcons₁ ▸ hinv₁.core.wellFormedAndLive
@@ -618,7 +619,7 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
     fold_hide_pinsA η.injective hh hinvB (hend hHe) (· ∈ γss.flatten)
   /- P-WRAP-C (round m59): the DEAD-RIGHT-F mini-pass before the hide (`deadRight_pass_m59D`), in
      the current frame (the outer frames are kept) -/
-  obtain ⟨Ω₁, ⟨hr₀₁, hinv₁, hto₀₁, hpA₁, hhid₀₁, hanc₀₁, hfr₀₁, -⟩, hout₀₁, hdrd₁⟩ :=
+  obtain ⟨Ω₁, ⟨hr₀₁, hinv₁, hto₀₁, hpA₁, hhid₀₁, hanc₀₁, hfr₀₁, -⟩, hout₀₁, -⟩ :=
     deadRight_pass_m59D (· ∈ γss.flatten) (· ∈ γss.flatten) _ Ω₀ rfl hinv₀ hpA₀
   have hr₁ := hr₀.trans hr₀₁
   have hto₁ : Ω₁.toBC = E.toBC := hto₀₁.trans hto₀
@@ -633,7 +634,7 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
   rw [← hη₁] at hacc hwrite
   subst hH hΓ
   obtain ⟨Ω₂, hr₂, hinv₂, hsub₂, ⟨-, -, -, -, -, hvf₂⟩, hout₂, hanc₂, hhid₂⟩ :=
-    reorganization_forget_hide_core_write η hh hinv₁ hdvp₁ hdrd₁ hacc hlenPi hlenγ hlenτ' hlenυ₁ hlenυ₂
+    reorganization_forget_hide_core_write η hh hinv₁ hdvp₁ hacc hlenPi hlenγ hlenτ' hlenυ₁ hlenυ₂
       h0' hsteps' hfolds hnd hβ hkill' hforg hwrite hvalid
   have hall₂ : BC.Env.ValidLifetimes (Γ.kill γss.flatten.toFinset)
       (E_r.substSymbolicIds η.symm) := by
@@ -1141,9 +1142,9 @@ theorem callee_runtime_direct
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi₂ hν hf₀ hv₂ (hE ▸ hb)
           (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH
-            (hp3f := fun _ => Env.SimKitP3.substLifetimes ρ' (.of_collapse hmap' heq' hfix') hi₂
+            (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ' (.of_collapse hmap' heq' hfix') hi₂
               fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
-            (hplf := fun _ => Env.SimKitPL.substLifetimes ρ' (.of_collapse hmap' heq' hfix') hi₂
+            (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I ρ' (.of_collapse hmap' heq' hfix') hi₂
               fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))) hfixFrozen
           (hi₂.hidden_image_not_frozen_of_collapse hfix' hαH)
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
@@ -1168,9 +1169,9 @@ theorem callee_runtime_direct
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
           (hi.substLifetimes_of_injective ρ' hinj' hfixLift
-            (hp3f := fun _ => Env.SimKitP3.substLifetimes ρ' (.of_injective hinj') hi
+            (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ' (.of_injective hinj') hi
               (.of_injective hinj' _))
-            (hplf := fun _ => Env.SimKitPL.substLifetimes ρ' (.of_injective hinj') hi
+            (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I ρ' (.of_injective hinj') hi
               (.of_injective hinj' _))) hfixLift
           (hi.hidden_image_not_frozen_of_injective hinj' hfixLift)
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)

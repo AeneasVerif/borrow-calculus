@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLower
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
 
 /-!
 # NORM through an activated reserved node (design v17 R24.3)
@@ -141,7 +142,11 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (Subtype-ActivatedReservedBorrow / -Loan with `BC.Subtype.refl` on the header), so its BC
     view is unchanged; the re-check of the new content against `u`'s stored type is the premise
     (at `M`: `&∅ mut ≤ &b mut` for `M`'s stored region `b`, i.e. `b` dead or `∅`). The nodes on
-    `P` with a hard initial lifetime (reserved loans) have it frozen or hidden. -/
+    `P` with a hard initial lifetime (reserved loans) have it frozen or hidden. Round m100A (plan
+    R3a of `reports/bc3-wC-m96.md`): in an outer frame the step records that a crossed anchor is
+    BC-visible (`Env.CrossVisible_m100A`) and that every mutable borrow of `c` crossed by `P` has a
+    congruence image of its current in `τ_s` (`Env.ActNormCrossImg_m96C`), the two clauses read by
+    ACT-TU⁺'s consumer `Env.TrackedActUnimaged_m96C.crossed_untracked_m96C`. -/
 def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -159,6 +164,8 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (.mutBorrow ℓ α₀ α τ_p_0 τ_p w : Value).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      Env.CrossVisible_m100A root Q c P ∧ Env.ActNormCrossImg_m96C D c τ_s P) ∧
     Ω' = Ω.update i out
 
 /-- The read and the write of an activated NORM, through the activated node. -/
@@ -187,7 +194,7 @@ theorem Env.ActNormStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hQ, hrK, hwK, hs,
-    hc, hwfK, hP, hrc, hwP, -, hcwf, hre, rfl⟩ := h
+    hc, hwfK, hP, hrc, hwP, -, hcwf, hre, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
@@ -253,7 +260,7 @@ theorem Env.RetargetFacts.actNormStep {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-    hc, -, hP, hrc, hwP, hP37, -, -, rfl⟩ := h
+    hc, -, hP, hrc, hwP, hP37, -, -, -, rfl⟩ := h
   obtain ⟨-, -, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'

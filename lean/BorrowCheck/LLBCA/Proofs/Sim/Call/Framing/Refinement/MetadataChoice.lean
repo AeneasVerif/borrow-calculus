@@ -885,9 +885,10 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
        (iii-c) below and `Env.TrackedUncrossableX.giveBack_m50B`: arrived borrows are landed
        chain-free, hence not exposed (crate TA's `R` is this case). Its open rows are
        `Env.P3DTransportOpen.p3xSlotCross_m50B` (a crossing of an outer exposed borrow through a
-       buried slot; UNKNOWN), `p3xGbReserved_m50B` (the reserved give-backs creating a mutable
-       borrow, `resBorrowActivate` / `cyclicResBorrow`; UNKNOWN — `resBorrowCyclic` proved in
-       round m53A) and the existing `outerSlotRobust`. History: round m23 (w3)
+       buried slot; UNKNOWN) and the existing `outerSlotRobust` (round m95D: the former row
+       `p3xGbReserved_m50B`, the reserved give-backs creating a mutable borrow, FALSE as a bare
+       proposition, is deleted; both are proved from the soft-slot landing of the reserved
+       borrow's path, whose open input is the existing row `softSlotFold`). History: round m23 (w3)
        restricted it to `b.outFrames ≠ a.outFrames` (the others keep P3,
        `Env.TrackedUncrossable.of_outFrames_eq`); round m24 replaced m23's claim "only below a
        `⊥`" by `BC.SubtypeTF.loanLeftTarget_m24w3` (`reports/bc3-w3-m24.md` §2).
@@ -983,7 +984,8 @@ theorem Env.TrackedCrossPromise.endPhase_giveBack_m55A {D : BC.DeclCtx} {Δ : Ty
       DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b) :=
     fun a b ha hs => hs.chainSub_tuD fun hg => hg.chainSub_tuD (hCg a b ha hg)
-  have hLL : Env.LoansLanded D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.loansLanded
+  have hLL : Env.LoansLandedOuter D Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
   have houter : Env.OuterFrozen Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
@@ -1022,7 +1024,8 @@ theorem Env.TrackedCrossPromise.endPhase_iiik_m55A {D : BC.DeclCtx} {Δ : TyVarC
       Ω'.dropDeadHidden := by
   have hCg := Env.TrackedUncrossable.endPhase_TODO hinv hgroup hchecked hmetadata
   have hP : Env.TrackedCrossPromise D (fun _ => Γ.live) (fun _ => Γ.frozen) Ω :=
-    Env.PromiseLandedInv.outer (by simpa only [Env.consAnonList_nil] using hinv.promiseLanded)
+    Env.PromiseLandedOuter.outer_m90I
+      (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter)
   have hend := Env.TrackedCrossPromise.endPhase_m55A hchecked hmetadata hP
     (Env.TrackedCrossPromise.endPhase_giveBack_m55A hinv hgroup hchecked hmetadata
       fun _ => subset_rfl)
@@ -1039,7 +1042,9 @@ theorem Env.TrackedCrossPromise.endPhase_iiik_m55A {D : BC.DeclCtx} {Δ : TyVarC
     `ReorgEnd.Checked.dyingOuterLanded` with the chain inclusions of `endPhase_TODO` (iii-c)), the
     soft slots are landed (`ReorgEnd.Checked.softSlotsLanded`), a dying lifetime is not hidden, and
     a give-back keeps P3-X by `Env.TrackedUncrossableX.giveBack_m50B` (open rows:
-    `Env.P3DTransportOpen.p3xSlotCross_m50B`, `p3xGbReserved_m50B`, `outerSlotRobust`). -/
+    `Env.P3DTransportOpen.p3xSlotCross_m50B`, `outerSlotRobust`, and `softSlotFold` through the
+    soft-slot landing; round m95D: the row `p3xGbReserved_m50B` is deleted and the premise
+    `b.outFrames ≠ a.outFrames`, read only by it, dropped). -/
 theorem Env.TrackedUncrossableX.endPhase_giveBack_m50B {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
@@ -1049,7 +1054,6 @@ theorem Env.TrackedUncrossableX.endPhase_giveBack_m50B {D : BC.DeclCtx} {Δ : Ty
     ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
       DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
-      b.outFrames ≠ a.outFrames →
       Env.TrackedUncrossableX D L Φ a → Env.TrackedUncrossableX D L Φ b := by
   have hCg := Env.TrackedUncrossable.endPhase_TODO hinv hgroup hchecked hmetadata
   have hC : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
@@ -1057,7 +1061,8 @@ theorem Env.TrackedUncrossableX.endPhase_giveBack_m50B {D : BC.DeclCtx} {Δ : Ty
       DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b) :=
     fun a b ha hs => hs.chainSub_tuD fun hg => hg.chainSub_tuD (hCg a b ha hg)
-  have hLL : Env.LoansLanded D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.loansLanded
+  have hLL : Env.LoansLandedOuter D Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
   have houter : Env.OuterFrozen Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
@@ -1066,7 +1071,7 @@ theorem Env.TrackedUncrossableX.endPhase_giveBack_m50B {D : BC.DeclCtx} {Δ : Ty
   have hdl₀ : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
-  intro a b ha hg hout hP
+  intro a b ha hg hP
   have hdla : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) a :=
     ha.dyingOuterLanded hC (fun _ ha' => ReorgEnd.Checked.softSlotsLanded houter hclosed hgroup ha')
       (Env.hctx_frozen_live_tuD hgroup) hdl₀
@@ -1076,15 +1081,14 @@ theorem Env.TrackedUncrossableX.endPhase_giveBack_m50B {D : BC.DeclCtx} {Δ : Ty
     hα (by
       rw [← hctxa, Env.hctx_live_mem_iff]
       exact .inr hh)
-  exact Env.TrackedUncrossableX.giveBack_m50B hg hout hP hdla hGh
+  exact Env.TrackedUncrossableX.giveBack_m50B hg hP hdla hGh
     (ReorgEnd.Checked.softSlotsLanded houter hclosed hgroup ha) (Env.hctx_frozen_live_tuD hgroup)
 
 /-- **P3-X at the start of the post-phase wrap walk** (round 22; P3-X since round m50): P3-X at
     the End's entry, carried across the ending of the hard shared borrows
     (`Env.TrackedUncrossableX.shrEnvEnd_m23`), the runtime cleanup
     (`ReorgEnd.Checked.trackedUncrossableX_m23`: leaf writes and same-children rewrites; the
-    give-backs keeping the frames below by `of_outFrames_eq`, the others by
-    `Env.TrackedUncrossableX.endPhase_giveBack_m50B`), the metadata End
+    give-backs by `Env.TrackedUncrossableX.endPhase_giveBack_m50B`), the metadata End
     (`Env.TrackedUncrossableX.endLifetimes_m23`) and the dead-hidden cleanup
     (`dropDeadHidden_m24`). -/
 theorem Env.TrackedUncrossable.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1095,18 +1099,11 @@ theorem Env.TrackedUncrossable.endPhase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
     Env.TrackedUncrossableX D L Φ Ω'.dropDeadHidden := by
-  have hgb₀ := Env.TrackedUncrossableX.endPhase_giveBack_m50B (L := L) (Φ := Φ) hinv hgroup
+  /- The give-backs: the former part (ii), `Env.TrackedUncrossableX.endPhase_giveBack_m50B`
+     (round m50; since round m95D for every give-back, not only those writing outside the current
+     frame). -/
+  have hgb := Env.TrackedUncrossableX.endPhase_giveBack_m50B (L := L) (Φ := Φ) hinv hgroup
     hchecked hmetadata
-  /- A give-back keeping the frames below the current one keeps P3-X (round m23); the others are
-     the former part (ii), `Env.TrackedUncrossableX.endPhase_giveBack_m50B` (round m50). -/
-  have hgb : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
-      DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
-      Env.TrackedUncrossableX D L Φ a → Env.TrackedUncrossableX D L Φ b := by
-    intro a b ha hg hP
-    by_cases hout : b.outFrames = a.outFrames
-    · exact hP.of_outFrames_eq hout
-    · exact hgb₀ a b ha hg hout hP
   have hs : Env.TrackedUncrossableX D L Φ
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     hP3.shrEnvEnd_m23 (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
@@ -1197,7 +1194,8 @@ theorem reorganization_endLifetimes_caller_framed_of
       exact hf ha)
   have hCg := Env.TrackedUncrossable.endPhase_TODO hinv hgroup hchecked hmetadata
   have hTCP := Env.TrackedCrossPromise.endPhase_iiik_m55A hinv hgroup hchecked hmetadata
-  have hLL : Env.LoansLanded D Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.loansLanded
+  have hLL : Env.LoansLandedOuter D Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
   /- The End run in the K11 form (round 59, K-END): the landing half by `Env.P3D.endPhase_dl` at
      the empty tracked family (its TU-D half vacuous), the promise half `hTCP`. -/
   have hTU0 : ∀ E : Env, Env.TrackedUncrossableD D (fun _ => ∅) (fun _ => Γ.frozen) E :=
@@ -1205,7 +1203,7 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hP3s : Env.P3DK D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen)
       Ω'.dropDeadHidden :=
     ⟨hTCP, (Env.P3D.endPhase_dl (L := fun _ => ∅) hchecked hmetadata
-      ⟨hTU0 _, Env.OuterLoansLandedD.of_loansLanded_kst hLL fun _ => subset_rfl⟩
+      ⟨hTU0 _, Env.OuterLoansLandedD.of_loansLandedOuter_m90I hLL fun _ => subset_rfl⟩
       hLL hgroup (fun _ b _ _ _ _ => hTU0 b)
       (fun a b ha hs => hs.chainSub_tuD fun hg => hg.chainSub_tuD (hCg a b ha hg))
       hmetadata.chainSub_tuD (fun _ ha => ReorgEnd.Checked.softSlotsLanded houter hclosed hgroup ha)
@@ -1244,7 +1242,7 @@ theorem reorganization_endLifetimes_caller_framed_of
   obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, -, hwa, -, hnl, -, hkit⟩ :=
     Env.postPhaseWalk_kit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd'
       hc' hacyc' hhw' hf' hp' hpl' horc' hac' hvf' hgroup
-      (by simpa only [Env.consAnonList_nil] using hinv.loansLanded) hP3W hΓW
+      (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter) hP3W hΓW
       hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h)
   have hkw : Env.ExitKit D Δ (Γ.endLifetimes Alpha) Ω_w :=
     (hkit _ (Env.ExitKitRest.walkStable Δ _)

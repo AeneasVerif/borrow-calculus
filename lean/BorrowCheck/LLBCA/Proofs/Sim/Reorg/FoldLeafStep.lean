@@ -269,8 +269,8 @@ theorem Env.LeafStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hl' : (Ω.update i out).lookup i = some out := by simp [Env.lookup, hget']
       have hwo := hwf'.bindingsWf _ (List.mem_of_getElem? hget')
       have hao := hwf'.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl' (.base rfl rfl))
-      simpa [Env.consAnonList] using Env.LoansLanded.update_leaf_m14
-        (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+      simpa [Env.consAnonList] using Env.LoansLandedOuter.update_leaf_m98I
+        (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwAll
         (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hland
         (fun _ y hy => ⟨_, Value.EndLifetimes.refl_of_valid hD ((hwo.weak hD).read hy)
           (hao.read hy)⟩)

@@ -1422,7 +1422,8 @@ theorem Env.TrackedUncrossable.envWrite_leaf {L Φ : Nat → Finset Lifetime} {�
 
 
 /-- **P3 across a `⊥` insertion** (the wrap of the fold pass and of the post-phase walk): the
-    env-level form of `Value.WrapCrossableAt.write_back`. -/
+    env-level form of `Value.WrapCrossableAt.write_back`. Round m83I: no user since the End-exit
+    P3D threading is deleted; kept as the template of its P3-X / TU-D twins. -/
 theorem Env.TrackedUncrossable.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {π : Path} {c : Value} {τ_b : BC.Ty} (hP3 : Env.TrackedUncrossable D L Φ Ω)
     (hw : EnvWrite Ω π (.bot (some c) τ_b) Ω') : Env.TrackedUncrossable D L Φ Ω' :=

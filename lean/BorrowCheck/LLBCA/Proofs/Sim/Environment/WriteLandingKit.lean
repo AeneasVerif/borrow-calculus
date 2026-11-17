@@ -1641,6 +1641,50 @@ theorem Env.LoansLanded.updateCut_m16 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b :
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact (h j x' r P α₀ hb hlP hc₀).of_chain_kst (hC α₀)
 
+
+/-- **The stored-clause twin of `Env.LoansLanded.updateCut_m16`** (round m98I, LL-HS/EC: the same proof for the
+    bindings below the current frame). -/
+theorem Env.LoansLandedOuter.updateCut_m98I {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {root new x old : Value} {Q : PathElems} (h : Env.LoansLandedOuter D Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root)) (hrd : Read root Q old) (hwr : Write root Q x new)
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxl : ∀ a, ¬ x.LandSubjectAt [] a)
+    (hxH : ¬ x.HoldsLiveRes)
+    (hH : ∀ a, a ∈ (Ω.update i new).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i new).anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i new) := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i new) a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbind := Env.bindings_update Ω i new hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hcur := Env.curFrame_bindings_length_update Ω i new
+  intro j x' r P α₀ hb hlP hle hc
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hcur ▸ hle
+  have hc₀ : α₀ ∈ Ω.hidden ∨ α₀ ∉ Γ.frozen := by
+    rcases hc with hc | hf
+    · exact .inl ((hH α₀).mp hc)
+    · exact .inr hf
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    by_cases hQP : Q <+: P
+    · obtain ⟨T, rfl⟩ := hQP
+      cases T with
+      | nil =>
+          obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hlP
+          rw [List.append_nil] at hrn
+          obtain rfl := Read.det hrn hwr.readback
+          exact absurd hn (hxl α₀)
+      | cons e Y =>
+          exact .inl fun hs => hxS e Y
+            (((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2)
+    · have hl₀ : root.LandSubjectAt P α₀ :=
+        Value.LandSubjectAt.write_tuD hlP (Write.reverse_tuD hwr hrd) hQP
+      exact ((h j x' root P α₀ hget hl₀ hle₀ hc₀).writeNH_m13 hwr hrd hQP hxH).of_chain_kst (hC α₀)
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact (h j x' r P α₀ hb hlP hle₀ hc₀).of_chain_kst (hC α₀)
+
 /-- **`promise_landed` across the write of a node no folded spine leaves**, with no landing
     subject of its own, no live reservation and no mutable-borrow head, at any binding (round m16):
     no borrow below it is exposed; for a borrow above it, a subject below the node is off its
@@ -1751,6 +1795,115 @@ theorem Env.PromiseLandedInv.updateCut_m16 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     · exact .inr (.inr (.inr (.inl hp)))
     · exact .inr (.inr (.inr (.inr (hp.write_tuD hw (hoff _)))))
 
+
+/-- **The stored-clause twin of `Env.PromiseLandedInv.updateCut_m16`** (round m98I, LL-HS/EC: the same proof for the
+    bindings below the current frame). -/
+theorem Env.PromiseLandedOuter.updateCut_m98I {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {root new x old : Value} {Q : PathElems} (h : Env.PromiseLandedOuter D Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, root)) (hr : Read root Q old) (hw : Write root Q x new)
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxl : ∀ a, ¬ x.LandSubjectAt [] a)
+    (hxH : ¬ x.HoldsLiveRes)
+    (hxm : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hH : ∀ a, a ∈ (Ω.update i new).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i new).anchors ↔ p ∈ Ω.anchors) :
+    Env.PromiseLandedOuter D Γ (Ω.update i new) := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i new) a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbind := Env.bindings_update Ω i new hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hcur := Env.curFrame_bindings_length_update Ω i new
+  intro j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle hsub hexp hlX ha
+  have hsub₀ : Env.PromiseSubject Γ Ω j α₀ α := by
+    rcases hsub with (hh₀ | ⟨c, hc, hch⟩) | ⟨hj, h'⟩
+    · exact .inl (.inl ((hH _).mp hh₀))
+    · exact .inl (.inr ⟨c, hc, (hH _).mp hch⟩)
+    · exact .inr ⟨hcur ▸ hj, h'⟩
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hcur ▸ hle
+  have ha₀ : a ∈ Ω.hidden ∨ a ∉ Γ.frozen := by
+    rcases ha with ha | hf
+    · exact .inl ((hH _).mp ha)
+    · exact .inr hf
+  by_cases hji : j ≠ i
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact (h j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle₀ hsub₀ hexp hlX ha₀).of_chain (hC a)
+  obtain rfl : j = i := Classical.byContradiction hji
+  rw [hbind, List.getElem?_set_self hlt] at hb
+  obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+  subst hb'
+  by_cases hQS : Q <+: S
+  · -- at or below the slot: `x` is no borrow, and nothing below it is exposed
+    exfalso
+    obtain ⟨S', rfl⟩ := hQS
+    obtain ⟨m, hm, hmS⟩ := Read.split hrS
+    obtain rfl := Read.det hm hw.readback
+    cases S' with
+    | nil => exact hxm _ _ _ _ _ _ (Read.det hmS (.base rfl rfl)).symm
+    | cons e Y =>
+        exact hxS e Y ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hexp.1).2
+  by_cases hSQ : S <+: Q
+  · obtain ⟨Z, rfl⟩ := hSQ
+    obtain ⟨n₁, out, hr₁, hw₁, hw₂⟩ := Write.split hw
+    obtain rfl := Read.det hw₂.readback hrS
+    cases Z with
+    | nil => exact absurd ⟨[], by simp⟩ hQS
+    | cons e Z' =>
+    obtain ⟨w₀, rfl, hwZ, rfl⟩ := Write.cons_inv_mutBorrow hw₁
+    obtain ⟨n₂, hn₂, hrold⟩ := Read.split hr
+    obtain rfl := Read.det hn₂ hr₁
+    obtain ⟨c, hc, hrold'⟩ := Read.cons_iff.mp hrold
+    simp only [Value.childAt, Option.some.injEq] at hc
+    subst hc
+    by_cases hZX : Z' <+: X
+    · obtain ⟨X', rfl⟩ := hZX
+      cases X' with
+      | nil =>
+          obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hlX
+          rw [List.append_nil] at hrn
+          obtain rfl := Read.det hrn hwZ.readback
+          exact absurd hn (hxl a)
+      | cons e₁ Y =>
+          exact .inr (.inl fun hs => hxS e₁ Y
+            ((Value.FoldedSpineAlong.append_iff_tuD hwZ.readback).mp hs).2)
+    · have hSlt : ∀ e Y, S ≠ (S ++ .deref :: Z') ++ e :: Y := fun e Y he => by
+        have := congrArg List.length he
+        simp at this
+      have hQS' : ¬ (S ++ .deref :: Z') <+: S := fun hp => by
+        have := hp.length_le
+        simp only [List.length_append, List.length_cons] at this
+        omega
+      have hexp₀ : root.ExposedMB D S :=
+        ⟨Value.FoldedSpineAlong.write_tuD hexp.1 (Write.reverse_tuD hw hr) hSlt,
+          fun hbb => hexp.2.1 (hbb.write_tuD hw hQS' fun hx => absurd hx hxH),
+          fun harl => hexp.2.2 (harl.write_tuD hw hQS')⟩
+      have hl₀ : w₀.LandSubjectAt X a :=
+        Value.LandSubjectAt.write_tuD hlX (Write.reverse_tuD hwZ hrold') hZX
+      have hp := h j x' root S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hr₁ hle₀ hsub₀ hexp₀ hl₀ ha₀
+      refine (hp.writeContentNH_m13 hwZ hrold' hZX hxH fun hfc => hfc.write_tuD hw ?_).of_chain
+        (hC a)
+      intro hp'
+      exact hZX (List.cons_prefix_cons.mp ((List.prefix_append_right_inj S).mp hp')).2
+  · have hoff : ∀ Y, ¬ Q <+: S ++ Y := fun Y hp => by
+      rcases List.prefix_or_prefix_of_prefix hp (List.prefix_append S Y) with h' | h'
+      · exact hQS h'
+      · exact hSQ h'
+    obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD (Write.reverse_tuD hw hr) hrS hQS
+    rcases hn' with rfl | ⟨Z, he, -, -⟩
+    swap
+    · exact absurd ⟨Z, he.symm⟩ hSQ
+    have hexp₀ : root.ExposedMB D S :=
+      ⟨Value.FoldedSpineAlong.write_tuD hexp.1 (Write.reverse_tuD hw hr)
+          fun e Y he => hQS ⟨e :: Y, he.symm⟩,
+        fun hbb => hexp.2.1 (hbb.write_tuD hw hQS fun hx => absurd hx hxH),
+        fun harl => hexp.2.2 (harl.write_tuD hw hQS)⟩
+    have hp := h j x' root S ℓ α₀ α τ_p_0 τ_p w X a hget hrn' hle₀ hsub₀ hexp₀ hlX ha₀
+    refine (?_ : Value.PromiseLanded D Ω new S w τ_p X a).of_chain (hC a)
+    rcases hp with hp | hp | hp | hp | hp
+    · exact .inl hp
+    · exact .inr (.inl hp)
+    · exact .inr (.inr (.inl hp))
+    · exact .inr (.inr (.inr (.inl hp)))
+    · exact .inr (.inr (.inr (.inr (hp.write_tuD hw (hoff _)))))
+
 /-- `Env.LoansLanded.updateCut_m16` and `Env.PromiseLandedInv.updateCut_m16` from an environment
     read and write at the place (round m16). -/
 theorem Env.landingKitsCut_m16 {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path} {x old : Value}
@@ -1781,20 +1934,43 @@ theorem Value.leafCut_m16 {x : Value} (hc : ∀ e, x.childAt e = none)
   rw [hc e] at hc'
   cases hc'
 
-/-- **The landing and promise kits across a spine-cutting write** at an environment place, from a
-    `sim_inv` source (round m16). -/
-theorem Env.SimInvariant.kitsCut_m16 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
+/-- `Env.LoansLandedOuter.updateCut_m98I` and `Env.PromiseLandedOuter.updateCut_m98I` from an
+    environment read and write at the place (round m98I; stored-clause twin of
+    `Env.landingKitsCut_m16`). -/
+theorem Env.landingOuterCut_m98I {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path} {x old : Value}
+    (hll : Env.LoansLandedOuter D Γ Ω) (hpl : Env.PromiseLandedOuter D Γ Ω)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π x Ω₁)
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxl : ∀ a, ¬ x.LandSubjectAt [] a)
+    (hxH : ¬ x.HoldsLiveRes)
+    (hxm : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hH : ∀ a, a ∈ Ω₁.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ Ω₁ ∧ Env.PromiseLandedOuter D Γ Ω₁ := by
+  obtain ⟨hl, hwr, rfl⟩ := hw
+  obtain ⟨hl', hrd⟩ := hr
+  obtain rfl := Option.some.inj (hl'.symm.trans hl)
+  obtain ⟨⟨b, r₀⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr₀
+  subst hr₀
+  exact ⟨hll.updateCut_m98I hget hrd hwr hxS hxl hxH hH hA,
+    hpl.updateCut_m98I hget hrd hwr hxS hxl hxH hxm hH hA⟩
+
+/-- **The stored landing clauses across a spine-cutting write** at an environment place, from a
+    `sim_inv` source (round m98I; replaces the old-kit hub `Env.SimInvariant.kitsCut_m16`, which read
+    the current-frame clauses through the temporary bridge). -/
+theorem Env.SimInvariant.outerCut_m98I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
     {x old : Value} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π x Ω₁)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxl : ∀ a, ¬ x.LandSubjectAt [] a)
     (hxH : ¬ x.HoldsLiveRes)
     (hxm : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hH : ∀ a, a ∈ Ω₁.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors) :
-    Env.SimKitP3 D Γ [] Ω₁ ∧ Env.SimKitPL D Γ [] Ω₁ := by
-  have h := Env.landingKitsCut_m16 (by simpa only [Env.consAnonList_nil] using hinv.loansLanded)
-    (by simpa only [Env.consAnonList_nil] using hinv.promiseLanded) hr hw hxS hxl hxH hxm hH hA
-  exact ⟨⟨by simpa only [Env.consAnonList_nil] using h.1, .nil _ _⟩,
-    ⟨by simpa only [Env.consAnonList_nil] using h.2, .nil _ _⟩⟩
+    Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω₁) ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω₁) := by
+  have h := Env.landingOuterCut_m98I
+    (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter)
+    (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter) hr hw hxS hxl hxH hxm hH hA
+  exact ⟨by simpa only [Env.consAnonList_nil] using h.1,
+    by simpa only [Env.consAnonList_nil] using h.2⟩
 
 /-- A literal is a spine-cutting leaf (round m16). -/
 theorem Value.lit_cut_m16 {q : Option (SymbolicId × Bool)} {l : Literal} :

@@ -525,6 +525,41 @@ theorem Env.LoansLanded.spineFixed_m21 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b 
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact (h j x r P a hb hlP hc₀).of_chain_kst (hC a)
 
+
+/-- **The stored-clause twin of `Env.LoansLanded.spineFixed_m21`** (round m98I, LL-HS/EC: the same proof for the
+    bindings below the current frame). -/
+theorem Env.LoansLandedOuter.spineFixed_m98I {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {v v' : Value} (h : Env.LoansLandedOuter D Γ Ω) (hget : Ω.bindings[i]? = some (b, v))
+    (hsf : Value.SpineFixed v v')
+    (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i v') := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i v') a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbind := Env.bindings_update Ω i v' hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hcur := Env.curFrame_bindings_length_update Ω i v'
+  intro j x r P a hb hlP hle hc
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hcur ▸ hle
+  have hc₀ : a ∈ Ω.hidden ∨ a ∉ Γ.frozen := by
+    rcases hc with hc | hf
+    · exact .inl ((hH a).mp hc)
+    · exact .inr hf
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    by_cases hs : v'.FoldedSpineAlong P
+    · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hlP
+      obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
+      obtain ⟨y, hry, hyy⟩ := hback y' hry'
+      have hl₀ := Value.LandSubjectAt.of_read_tuD hry (hyy.subject_back_m21 hy')
+      exact ((h j x v P a hget hl₀ hle₀ hc₀).spineFixed_m21 hsf).of_chain_kst (hC a)
+    · exact .inl hs
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact (h j x r P a hb hlP hle₀ hc₀).of_chain_kst (hC a)
+
 /-- **`promise_landed` across a spine-fixed rewrite of a binding** keeping the hidden lifetimes
     and the anchors (round m21). -/
 theorem Env.PromiseLandedInv.spineFixed_m21 {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
@@ -573,5 +608,56 @@ theorem Env.PromiseLandedInv.spineFixed_m21 {Γ : BC.LftCtx} {Ω : Env} {i : Nat
     · exact .inr (.inl hsX)
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact (h j x r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hsub₀ hexp hlX ha₀).of_chain (hC a)
+
+
+/-- **The stored-clause twin of `Env.PromiseLandedInv.spineFixed_m21`** (round m98I, LL-HS/EC: the same proof for the
+    bindings below the current frame). -/
+theorem Env.PromiseLandedOuter.spineFixed_m98I {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {v v' : Value} (h : Env.PromiseLandedOuter D Γ Ω) (hget : Ω.bindings[i]? = some (b, v))
+    (hsf : Value.SpineFixed v v')
+    (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors) :
+    Env.PromiseLandedOuter D Γ (Ω.update i v') := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i v') a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbind := Env.bindings_update Ω i v' hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hcur := Env.curFrame_bindings_length_update Ω i v'
+  intro j x r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle hsub hexp hlX ha
+  have hsub₀ : Env.PromiseSubject Γ Ω j α₀ α := by
+    rcases hsub with (hh₀ | ⟨c, hc, hch⟩) | ⟨hj, h'⟩
+    · exact .inl (.inl ((hH _).mp hh₀))
+    · exact .inl (.inr ⟨c, hc, (hH _).mp hch⟩)
+    · exact .inr ⟨hcur ▸ hj, h'⟩
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hcur ▸ hle
+  have ha₀ : a ∈ Ω.hidden ∨ a ∉ Γ.frozen := by
+    rcases ha with ha | hf
+    · exact .inl ((hH _).mp ha)
+    · exact .inr hf
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    obtain ⟨hFS, hback, -⟩ := hsf.path_m21 hexp.1
+    obtain ⟨y, hry, hyy⟩ := hback _ hrS
+    cases hyy with
+    | inert _ hx _ _ => exact (hx .deref (by simp [Value.FoldedSpineAlong])).elim
+    | @mutBorrow _ _ _ _ _ w₀ _ hww =>
+    have hexp₀ : v.ExposedMB D S :=
+      ⟨hFS, fun hbb => hexp.2.1 (hbb.spineFixed_m21 hsf hexp.1),
+        fun harl => hexp.2.2 (harl.spineFixed_m21 hsf hexp.1)⟩
+    by_cases hsX : w.FoldedSpineAlong X
+    · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hlX
+      obtain ⟨-, hbw, -⟩ := hww.path_m21 hsX
+      obtain ⟨z, hrz, hzz⟩ := hbw y' hry'
+      have hl₀ := Value.LandSubjectAt.of_read_tuD hrz (hzz.subject_back_m21 hy')
+      have hp := h j x v S ℓ α₀ α τ_p_0 τ_p w₀ X a hget hry hle₀ hsub₀ hexp₀ hl₀ ha₀
+      refine (hp.spineFixed_m21 hsf hww (.inl ?_)).of_chain (hC a)
+      exact (Value.FoldedSpineAlong.append_iff_tuD hrS).mpr
+        ⟨hexp.1, by simpa [Value.FoldedSpineAlong] using hsX⟩
+    · exact .inr (.inl hsX)
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact (h j x r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle₀ hsub₀ hexp hlX ha₀).of_chain (hC a)
 
 end BorrowCheck.LLBCA

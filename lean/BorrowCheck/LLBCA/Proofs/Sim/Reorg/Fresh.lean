@@ -3269,10 +3269,9 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ (Γ.addLive α) [] Ω :=
-  Env.SimInvariant.PreFlip.toSimB (hvf := h.varFrozen.mono fun _ hx => hx) (hk := hkit)
-    (hkh := hkh) (hhl := h.heldLoansLanded)
-    (hp3 := ⟨h.loansLanded, h.heldLoansLanded⟩)
-    (hpl := ⟨hpl.promiseLanded, h.heldPromiseLanded⟩) (hks := hks) (hfva := hfva)
+  Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := h.varFrozen.mono fun _ hx => hx) (hk := hkit)
+    (hkh := hkh) (hhh := Env.HeldHiddenWf.nil _)
+    (hlo := h.loansLandedOuter) (hplo := hplo) (hks := hks) (hfva := hfva)
     ⟨⟨Env.WellFormedAndLive.addLive hfresh hαX h.core.wellFormedAndLive,
     Env.AnonDroppable.addLive hfresh hαX h.core.wellFormedAndLive
       h.core.anonDroppable,
@@ -3293,15 +3292,16 @@ where
   /- The kit: Reorg-FreshLifetime only grows `Γ`. -/
   hkit : Env.SimKitB D Δ (Γ.addLive α) Ω :=
     h.kitB.of_ctx h.core.wellFormedAndLive.allLive
-  /- `promise_landed`: `α` is fresh, so no mutable borrow has initial lifetime or view `α`; the
-     frozen lifetimes are unchanged. (`loans_landed` reads `Γ.frozen` only.) -/
-  hpl : Env.SimKitPL D (Γ.addLive α) [] Ω := by
+  /- The stored `promise_landed` (round m98I): `α` is fresh, so no mutable borrow has initial
+     lifetime or view `α`; the frozen lifetimes are unchanged. (`loans_landed` reads `Γ.frozen`
+     only.) -/
+  hplo : Env.PromiseLandedOuter D (Γ.addLive α) (Env.consAnonList [] Ω) := by
     have hw := h.core.wellFormedAndLive
     have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
     have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
-    refine ⟨fun i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr hsub hexp hl ha => ?_, .nil _ _⟩
+    intro i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr hle hsub hexp hl ha
     have hlb := (hw.allLive _ (List.mem_of_getElem? hb)).read hr
-    refine h.promiseLanded i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr ?_ hexp hl ha
+    refine h.promiseLandedOuter i x root S ℓ α₀ α' τ_p_0 τ_p w X a hb hr hle ?_ hexp hl ha
     rcases hsub with hh | ⟨hi, ⟨h₁, h₂⟩ | ⟨b, rfl, h₁, h₂⟩⟩
     · exact .inl hh
     · refine .inr ⟨hi, .inl ⟨(Finset.mem_insert.mp h₁).resolve_left fun he => ?_, h₂⟩⟩

@@ -2491,14 +2491,15 @@ private theorem Env.SimKitB.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨vs', hx⟩ := heq.symm.read_adt hr
   exact hk.phiFoldExists hx
 
-/-- Proof-only (round m12, `reports/bc3-w1-m12.md`): **the landing and promise transports along
-    `Env.CyclicSetsEq`** (values equal up to the stored cyclic sets). Proved downstream, where the
+/-- Proof-only (round m12, `reports/bc3-w1-m12.md`; round m98I: on the stored outer-frame clauses
+    `Env.LoansLandedOuter` / `Env.PromiseLandedOuter` instead of the full old ones): **the landing and
+    promise transports along `Env.CyclicSetsEq`** (values equal up to the stored cyclic sets). Proved downstream, where the
     node-map landing kit lives (`Env.cyclicSetsLandingKit_m12`, `Rvalue/RvalueBorrowSim.lean`), and
     passed to the enlargement steps (this module is upstream of that kit). -/
 def Env.CyclicSetsLandingKit (D : BC.DeclCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Ω Ω' : Env}, Env.CyclicSetsEq Ω Ω' →
-    (Env.LoansLanded D Γ Ω → Env.LoansLanded D Γ Ω') ∧
-    (Env.PromiseLandedInv D Γ Ω → Env.PromiseLandedInv D Γ Ω')
+    (Env.LoansLandedOuter D Γ Ω → Env.LoansLandedOuter D Γ Ω') ∧
+    (Env.PromiseLandedOuter D Γ Ω → Env.PromiseLandedOuter D Γ Ω')
 
 /-- **`Γ ⊢ Ω ≈_cyclic Ω'` preserves the simulation invariant** and the BC view,
     provided the new members of every anchor's set are covered at that anchor in
@@ -2521,8 +2522,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
   have hfva₀ : Env.FksViewAll D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.fksViewAll
-  have hll₀ : Env.LoansLanded D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLanded
-  have hpli₀ : Env.PromiseLandedInv D Γ Ω := by simpa [Env.consAnonList] using hinv.promiseLanded
+  have hll₀ : Env.LoansLandedOuter D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLandedOuter
+  have hpli₀ : Env.PromiseLandedOuter D Γ Ω := by
+    simpa [Env.consAnonList] using hinv.promiseLandedOuter
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hkT : Env.SimKitB D Δ Γ Ω' :=
@@ -2534,9 +2536,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
   have hclosed' : Env.ClosedCycles Ω := hclosed
   have hacyc' : Ω.BorrowDepAcyclic := hacyc
   have hhw' : Env.HiddenWf Γ Ω := hhw
-  refine ⟨Env.SimInvariant.PreFlip.toSimB (hhl := .nil D _)
-    (hp3 := ⟨by simpa [Env.consAnonList] using (hcsk heq).1 hll₀, .nil D _⟩)
-    (hpl := ⟨by simpa [Env.consAnonList] using (hcsk heq).2 hpli₀, .nil D _⟩) (hvf := by
+  refine ⟨Env.SimInvariant.PreFlip.toSimBO_m90I (hhh := Env.HeldHiddenWf.nil _)
+    (hlo := by simpa [Env.consAnonList] using (hcsk heq).1 hll₀)
+    (hplo := by simpa [Env.consAnonList] using (hcsk heq).2 hpli₀) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hvf₀).of_cyclicSetsEq heq)
     (hk := hkT)

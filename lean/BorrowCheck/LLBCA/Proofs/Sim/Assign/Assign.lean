@@ -1025,23 +1025,22 @@ theorem assign_sim_realization_core_of_namespace
                         have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                         simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
                         exact (h.flatMap_right _).mem_iff)
-                  have hplT : Env.SimKitPL D Γ [] ((Ω₁.update i_l out_new).pushAnon v_dest) :=
-                    ⟨Env.PromiseLandedInv.store_pk hinv₁.promiseLanded hinv₁.heldPromiseLanded
-                      hinv₁.heldLoansLanded hlook_dest hread_dest.toRead hwrite_new
-                      (Env.lt_curFrame_length_of_findVarPos hfind) hhidSwap
-                      (fun q => by
-                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
-                        simp only [Env.anchors, Env.folds_consAnon]
-                        exact (h.flatMap_right _).mem_iff), .nil D _⟩
-                  refine Env.SimInvariant.PreFlip.toSimO (hk := hkT) (hdo := hdoT)
-                    (hks := hksT) (hhl := .nil D _) (hpl := hplT)
-                    (hp3 := ⟨Env.LoansLanded.store_tuD hinv₁.loansLanded hinv₁.heldLoansLanded
-                      hlook_dest hread_dest.toRead hwrite_new
-                      (Env.lt_curFrame_length_of_findVarPos hfind) hhidSwap
-                      (fun q => by
-                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
-                        simp only [Env.anchors, Env.folds_consAnon]
-                        exact (h.flatMap_right _).mem_iff), .nil D _⟩)
+                  /- The stored landing clauses (round m98I, LL-HS/EC): the store writes in the
+                     current frame and swaps the held value for the old one; the frames below
+                     are untouched, hidden lifetimes and anchor pairs kept. -/
+                  obtain ⟨hloT, hploT⟩ := hinv₁.outerShift_m98I (held' := [])
+                    (Ω' := (Ω₁.update i_l out_new).pushAnon v_dest)
+                    (Env.shift_of_outFrames_m98I (congrArg Env.bindings hoFE))
+                    (fun a => by
+                      change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                        a ∈ (Env.consAnon v_rv Ω₁).hidden
+                      rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon])
+                    (fun q hq => by
+                      have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                      simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList] at hq ⊢
+                      exact (h.flatMap_right _).mem_iff.mpr hq)
+                  refine Env.SimInvariant.PreFlip.toSimOO_m98I (hk := hkT) (hdo := hdoT)
+                    (hks := hksT) (hlo := hloT) (hplo := hploT)
                     (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)

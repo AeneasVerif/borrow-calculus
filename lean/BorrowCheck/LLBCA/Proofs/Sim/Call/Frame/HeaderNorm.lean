@@ -356,7 +356,7 @@ theorem Env.NormStepAtDepthF.headerless_back {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     {i : Nat} {Ω Ω' : Env} (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') {π : Path}
     (hπ : Ω'.BCHeaderless D π) : Ω.BCHeaderless D π := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
-    f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := h
+    f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hwK₁ : Write (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.field k :: P)
       (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) :=
@@ -372,7 +372,7 @@ theorem Env.ActNormStep.headerless_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     {i : Nat} {Ω Ω' : Env} (h : Env.ActNormStep D Δ Γ i Ω Ω') {π : Path}
     (hπ : Ω'.BCHeaderless D π) : Ω.BCHeaderless D π := by
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-    hc, -, -, hrc, hwP, -, -, -, rfl⟩ := h
+    hc, -, -, hrc, hwP, -, -, -, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact Env.BCHeaderless.of_normWrite (.base hl hrK) (Value.HeaderBarrier.of_actStored hs)

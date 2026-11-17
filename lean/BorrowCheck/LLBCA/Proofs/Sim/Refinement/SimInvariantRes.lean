@@ -373,16 +373,17 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
         (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
         HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p))
     (hdo : Env.OuterProtForms D Δ Γ Ω')
-    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
-      Env.CoreSimInvariant.p3FieldsTODO)
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
+      fun hc => (Env.CoreSimInvariant.p3FieldsTODO hc).loansLanded.toOuter)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
       Env.CoreSimInvariant.killStepFieldsTODO)
-    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitPL D Γ [] Ω' :=
-      Env.CoreSimInvariant.promiseFieldsTODO) :
+    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
+      fun hc => (Env.CoreSimInvariant.promiseFieldsTODO hc).promiseLanded.toOuter) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc hbindings hres hrk
-  h.1.toSimO h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)
-    (hhl := .nil D _) (hp3 := hp3f h.1.core) (hpl := hplf h.1.core) (hks := hksf h.1.core)
+  h.1.toSimOO_m98I h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)
+    (hlo := hp3f h.1.core) (hplo := hplf h.1.core) (hks := hksf h.1.core)
 
 /-- `RetargetedBindings.simInvariant_of_sim_resCoreO` for a retargeting re-deriving the bindings
     of `S` only (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii)), given `outer_prot_forms`
@@ -407,11 +408,12 @@ theorem RetargetedBindings.simInvariant_of_sim_resOnO (hD : D.WellFormed)
       q.2.FoldFieldsKept q'.2 ∧ q.2.ResKept q'.2)
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S)
     (hdo : Env.OuterProtForms D Δ Γ Ω')
-    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
       fun _ => (hbindings.simKits_m16 hinv hcur).1)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
       fun _ => hbindings.simKitKS_m16 hinv hcur)
-    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitPL D Γ [] Ω' :=
+    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
       fun _ => (hbindings.simKits_m16 hinv hcur).2) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   hbindings.simInvariant_of_sim_resCoreO hD hinv hhid hval hhidden' hout hcur horc hres
@@ -438,11 +440,12 @@ theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_resOnO (hD : D.WellForme
       q.2.FoldFieldsKept q'.2 ∧ q.2.ResKept q'.2)
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' S)
     (hdo : Env.OuterProtForms D Δ Γ Ω')
-    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitP3 D Γ [] Ω' :=
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
       fun _ => (hbindings.simKits_m16 hinv hcur).1)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
       fun _ => hbindings.simKitKS_m16 hinv hcur)
-    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitPL D Γ [] Ω' :=
+    (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
       fun _ => (hbindings.simKits_m16 hinv hcur).2) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref

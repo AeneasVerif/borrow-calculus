@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 
 @[expose] public section
 
@@ -257,16 +258,22 @@ theorem store_held_result
                 hinv.kitKS_tuD.of_outer_tuD
                   (Env.outer_consAnon_update_tuD (Env.lt_curFrame_length_of_findVarPos hfind))
                   hhidSwap hAswap
+              /- The stored landing clauses (round m98I, LL-HS/EC): the store writes in the
+                 current frame and swaps the held value for the old one; the frames below are
+                 untouched, the hidden lifetimes and anchor pairs are kept. -/
+              have hshift := Env.outer_consAnon_update_tuD (a := old) (b := v) (n := new)
+                (Env.lt_curFrame_length_of_findVarPos hfind)
+              have hlo : Env.LoansLandedOuter D Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                Env.LoansLandedOuter.of_shiftEq_m98I (Ω := Env.consAnon v Ω)
+                  hinv.loansLandedOuter hshift hhidSwap fun p hp => (hAswap p).mpr hp
+              have hplo : Env.PromiseLandedOuter D Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                Env.PromiseLandedOuter.of_shiftEq_m98I (Ω := Env.consAnon v Ω)
+                  hinv.promiseLandedOuter hshift hhidSwap fun p hp => (hAswap p).mpr hp
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
-                hpre.toSimB hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩
-                  (hks := hks)
-                  (hhl := .nil D _) (hp3 := ⟨Env.LoansLanded.store_tuD hinv.loansLanded hinv.heldLoansLanded hlook
-                      hread.toRead hwrite_new (Env.lt_curFrame_length_of_findVarPos hfind)
-                      hhidSwap hAswap, .nil D _⟩)
-                  (hpl := ⟨Env.PromiseLandedInv.store_pk hinv.promiseLanded
-                      hinv.heldPromiseLanded hinv.heldLoansLanded hlook hread.toRead hwrite_new
-                      (Env.lt_curFrame_length_of_findVarPos hfind) hhidSwap hAswap,
-                    .nil D _⟩)
+                hpre.toSimBO_m90I hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists,
+                  .of_deadFormsOuter hE2⟩ (Env.HeldHiddenWf.nil _) hlo hplo (hks := hks)
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),

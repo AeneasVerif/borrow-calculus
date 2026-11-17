@@ -5412,6 +5412,8 @@ $
     or #pbelowbot($cal(D)$, $w$, $X$) or X "enters the content of an ARL or an ARB of" w \
   & quad quad or S pconcat [pderef] pconcat X "lies inside a folded value of" v "hiding" a
     "or a lifetime of" #pchain($Omega$, $a$) \
+  & quad quad or ((#ebinding($x$, $v$)) "in the current frame" and
+    #phidbelow($cal(D)$, $#lhext($Gamma$, $Omega$)$, $v$, $S pconcat [pderef] pconcat X$)) \
   & #ploanslanded($cal(D)$, $Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($Omega$) thin P.
     thin v "has a landing subject of initial lifetime" alpha_0 "at" P \
   & quad and (alpha_0 in #phidden($Omega$) or ((#ebinding($x$, $v$)) "outside the current frame" and
@@ -5419,12 +5421,33 @@ $
   & quad arrow.r.double P "is not a folded spine" or #pbelowbot($cal(D)$, $v$, $P$) or
     P "enters the content of an ARL or an ARB" \
   & quad quad or P "lies inside a folded value of" v "hiding" alpha_0
-    "or a lifetime of" #pchain($Omega$, $alpha_0$)
+    "or a lifetime of" #pchain($Omega$, $alpha_0$) \
+  & quad quad or ((#ebinding($x$, $v$)) "in the current frame" and
+    #phidbelow($cal(D)$, $#lhext($Gamma$, $Omega$)$, $v$, $P$))
 $
-They are conjuncts of the simulation invariant. The last disjunct covers the loans a fold hides: the existential
+They are conjuncts of the simulation invariant. The disjunct "lies inside a folded value" covers the loans a fold hides: the existential
 of a folded value types the loan of its own hidden lifetime, with no $bot$. In $#ppromiselanded($cal(D)$, $Gamma$,
 $Omega$)$ the other disjuncts are read within the content $w$: a $bot$ that an anchor above the MB places
 above the subject does not land it.
+
+The last disjunct (the _hiding shapes_) holds in the current frame only.
+$#phidbelow($cal(D)$, $Gamma'$, $v$, $P$)$ holds when the type walk of the BC view $#tobc($v$)$ along
+$P$ (through boxes, MBs and reserved borrows by their content type, tuples, constructed ADT types, folded
+ADT types by their declared field types, conditional types by the branch $P$ takes, and type-level loans:
+the walk enters a type-level mutable loan, or a reserved-loan type by its future type, in $Gamma'$ with
+that loan's lifetime killed) passes a position whose type, in the context reached, is a _hiding shape_:
+$bot$; an MB, an SB or (by its future lifetime) a reserved-borrow type of a dead lifetime; or, below a
+reserved-loan type entered by its current type, a lifetime of the reservation that is dead
+(`resGone`), a mutable-loan type activated by it (`resAct`), or a reserved-loan type of a dead lifetime
+activated by it (`resDead`). BC does not see the subject below such a position (Subtype-MutableBorrow-Dead-Right,
+the reserved-loan rules, Subtype-Bot), so no rule reads its landing there. In the current frame both clauses
+follow from the well-formedness of the bindings, $#phiddenwf($Gamma$, $Omega$)$ and the outer-frame clause:
+a hidden subject on a folded spine, outside activated content, is either reflected by its binding's view,
+and then inside a folded value hiding it or a lifetime of its chain, or below a hiding shape. Before a call,
+the derivation runs a reorganization of the current frame that keeps the BC view (_REAL_: the value-level
+images of the shapes' rules, Subtype-MutableBorrow-Dead-Right, the de-reservation and Subtype-Bot) after
+which no current-frame subject needs the last disjunct; the frames that become outer at the call then
+satisfy the clauses without it. Outside the current frame the last disjunct is never used.
 
 *Frozen type-variable payloads:*
 $
@@ -6409,6 +6432,10 @@ $#ppinneddeadforms($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pdeadformsouter($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pdeadformsanon($cal(D)$, $Delta$, $Gamma$, $[]$, $Omega$)$ and
 $#punfitfrozen($cal(D)$, $Delta$, $Gamma$, $Omega$)$.
+The current-frame clauses of $#ppromiselanded($cal(D)$, $Gamma$, $Omega$)$ and $#ploanslanded($cal(D)$, $Gamma$,
+$Omega$)$ follow from the other conjuncts and the clauses of the frames below the
+current one (@sec-llbca-hidden, _Promise-landed borrows and landed loans_); only the latter carry information.
+The held clauses below are current-frame clauses too (their derivation for $H != []$ is argued, not proved).
 The simulation invariant is stated between statements, where no operand value is held. While an operand is
 evaluated, it holds with the held values $H$ in place of $[]$, and every other conjunct on $Omega_H$, except the
 forgettability of the anonymous bindings, which ranges over the anonymous bindings of $Omega$ only (in
@@ -6416,7 +6443,8 @@ $#lhext($Gamma$, $Omega_H$)$); the third conjunct of $#phiddenwf($Gamma$, $Omega
 values: $forall v in H. thin {#phidden($Omega_H$)} inter #plftsnl($#tobc($v$)$) = emptyset$; and the held
 loans are landed, $#pheldlanded($cal(D)$, $H$, $Omega_H$)$: for every $v in H$ and every landing subject of $v$ at $P$
 (as in $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$) whose lifetime $alpha_0$ is in $#phidden($Omega_H$)$, $P$ satisfies
-the conclusion of $#ploanslanded($cal(D)$, $Gamma$, $Omega_H$)$ in $v$ (vacuous when $H = []$); and likewise
+the conclusion of $#ploanslanded($cal(D)$, $Gamma$, $Omega_H$)$ in $v$ for a binding of the current frame (with the
+hiding-shape disjunct; vacuous when $H = []$); and likewise
 $#pheldpromise($cal(D)$, $H$, $Omega_H$)$: for every $v in H$ and every exposed MB of $v$ whose initial lifetime
 or view is in $#phidden($Omega_H$)$, every landing subject of its content whose lifetime is in
 $#phidden($Omega_H$)$ satisfies the conclusion of $#ppromiselanded($cal(D)$, $Gamma$, $Omega_H$)$ in $v$.
@@ -6450,8 +6478,10 @@ or carried by a hard head or as the view of an MB of the caller's environment. T
 exposed MBs only: an End may give back, below the $bot$ of a caller's folded value, a folded value holding an MB
 whose view is tracked and which is crossable relative to that value's own field type. The slot of a given-back
 value is landed (as in $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$, by a disjunct other than the hiding one), so
-such an arrival is not exposed; and the only readers of the fact are the walk's wraps, whose crossed MBs are
-exposed.
+such an arrival is not exposed. The same holds for the two End rules that create an MB at the path of a
+reserved borrow (ReorgEnd-ReservedBorrow-Activate, ReorgEnd-CyclicReservedBorrow): a cyclic reserved borrow,
+or a reserved borrow whose initial lifetime dies, is a soft slot of the End, which in a caller frame is landed
+(by a disjunct other than the hiding one) and so not exposed; neither is the new MB. The only readers of the fact are the walk's wraps, whose crossed MBs are exposed.
 
 *Hides.* A BC Reorg-Fold or Reorg-Forget-MutableBorrow that hides the lifetimes $#ov($gamma$)$ is
 simulated by reorganizations of the current frame that keep the BC view, followed by the #llbca rule.
@@ -6465,9 +6495,11 @@ Subtype-Adt, every live MB of a field of a folded value of the current frame (on
 fold anchor, at a path through tuples, boxes, MBs and constructed ADT values) that BC types against the
 declared field type only by Subtype-MutableBorrow-Dead-Right, at it or at an MB above it, and whose
 initial lifetime or view is in $#ov($gamma$)$ or whose content holds a landing subject of a lifetime of
-$#ov($gamma$)$. The rewritten MB becomes a dead MB that keeps it, so its content leaves every folded spine;
-otherwise a live loan of $#ov($gamma$)$ typed there by Dead-Right would stay on a folded spine, unlanded,
-once $#ov($gamma$)$ is hidden. These steps keep $#kw("sim_inv")$ and the BC view.
+$#ov($gamma$)$. The rewritten MB becomes a dead MB that keeps it, so its content leaves every folded spine.
+These steps keep $#kw("sim_inv")$ and the BC view. The landing conjuncts do not depend on them: the hide
+writes in the current frame, where a newly hidden subject that is not landed is below a hiding shape
+(Dead-Right below a loan or inside the type arguments of a nested fold, a reservation, and so on, which the
+rewrite does not reach), and the frames below are unchanged.
 
 We write
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic

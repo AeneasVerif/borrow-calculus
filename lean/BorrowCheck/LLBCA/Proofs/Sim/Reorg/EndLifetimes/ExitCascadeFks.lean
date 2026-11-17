@@ -374,10 +374,10 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       hΩ⟩ := hL
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.adtHeader _ _ _ _ _ _ _ _ _ _) hΩ
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
-      f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, hΩ⟩ := hN
+      f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, hΩ⟩ := hN.toF
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.mutBorrow _ _ _ _ _ _ _) hΩ
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-      hc, -, -, hrc, hwP, -, -, -, rfl⟩ := hA
+      hc, -, -, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll)

@@ -639,7 +639,7 @@ theorem fold_pass_wrapV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A 
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hanc⟩ :=
     h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hcur, hget,
-    hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, hsc, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR,
+    hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR,
     hvR⟩, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hout : (Ω.update i out).outFrames = Ω.outFrames := Env.outFrames_update_of_lt Ω i out hcur
@@ -664,24 +664,13 @@ theorem fold_pass_wrapV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A 
         omega))
       (fun hi => absurd hi (by omega))
       (hllf := fun _ => by
-        simpa [Env.consAnonList] using Env.LoansLanded.update_top_m14
-          (by simpa [Env.consAnonList] using hinv.loansLanded) hget hwAll
+        simpa [Env.consAnonList] using Env.LoansLandedOuter.update_top_m98I
+          (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwAll
           (fun e Y hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.FoldedSpineAlong] at hs)
-          (fun a hx hc => by
-            have ha : a = ρ := by
-              rcases Value.LandSubjectAt.nil_cases hx with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
-                  ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
-              · cases h
-              · cases h
-                rfl
-              · cases h
-              · simp [Value.SoftNode] at h
-            subst ha
-            have hhid : a ∈ Ω.hidden := hc.resolve_right fun hj => by have := hj.1; omega
-            exact .inr (.inr (.inr ((hsc hhid).write_at_m14 hwAll))))
+          (fun _ _ hle _ => absurd hle (by omega))
           (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.virtualMutLoan ρ ρ N τ_N []) (Ω.update i out) :=
     .base hl hwAll rfl
