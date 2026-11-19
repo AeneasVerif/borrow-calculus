@@ -11,7 +11,9 @@ scope conjunct `hsc` of `Env.FoldWrapVStepM` (the new `VML(ρ, …)` is hidden b
 when `ρ` is hidden) is discarded by `Env.FoldWrapVStepM.realStep_m71D`: under LL-HS/EC the
 current-frame landing clauses are re-derived from well-formedness, so the step does not need it.
 It is only supplied by the residue row `Env.FoldPassOpen.vmlScope` when the fold is not reached
-structurally, which made `Env.realRightForget_wrapV_m71D` depend on `sorryAx`.
+structurally, which made `Env.realRightForget_wrapV_m71D` depend on `sorryAx`. (Round m144A:
+the conjunct and the rows `vmlScope` / `vmlScopeSelf` are deleted; `Env.FoldWrapVStepM` is now
+this step at a fixed location.)
 
 Here (additive, with no open obligation; nothing is used by the build):
 
@@ -77,11 +79,11 @@ def Env.FoldWrapVStepEC_m72D (Mb : Value → Prop) (D : BC.DeclCtx) (Δ : TyVarC
     (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (π : PathElems), Env.FoldWrapVAtEC_m72D Mb D Δ Γ Ω Ω' i π
 
-/-- Every WRAP-V-F step is an EC one (the scope conjunct is dropped). -/
+/-- Every WRAP-V-F step is an EC one. -/
 theorem Env.FoldWrapVStepM.toEC_m72D {Mb : Value → Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.FoldWrapVStepM Mb D Δ Γ Ω Ω') : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, h₁, h₂,
-    h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, -, hmb, h₁₇⟩ := h
+    h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, hmb, h₁₇⟩ := h
   exact ⟨i, Q ++ .field k :: P, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f',
     ρ, τ_N, rfl, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅, h₁₆, hmb, h₁₇⟩
 
@@ -192,7 +194,7 @@ theorem Env.FoldWrapVStepEC_m72D.openMbCount_lt_m72D {Δ : TyVarCtx} {Γ : BC.Lf
 
 /-- **WRAP-V-F (EC) exists** at a node of a folded field on any folded spine, from the field
     typing's inversion (`Env.FoldWrapVStepM.of_killTyped` without the scope of the new virtual
-    loan, hence without the residue row `Env.FoldPassOpen.vmlScope`); or DEAD-RIGHT-F at a crossed
+    loan, hence without the residue row `Env.FoldPassOpen.vmlScope`, deleted in round m172A); or DEAD-RIGHT-F at a crossed
     mutable borrow related to the field type only by Dead-Right. -/
 theorem Env.FoldWrapVStepEC_m72D.of_killTyped_m72D {Mb : Value → Prop} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
@@ -309,7 +311,7 @@ theorem Env.FoldWrapVStepEC_m72D.of_killTyped_m72D {Mb : Value → Prop} {Δ : T
     hkill, hforg, hτNwf, hτNal, hre, hmb, rfl⟩
 
 /-- **WRAP-V-F (EC), self-typed** (`Env.FoldWrapVStepM.of_selfTyped` without the scope conjunct,
-    hence without the residue row `Env.FoldPassOpen.vmlScopeSelf`): `N` at the loan spine `P` of
+    hence without the residue row `Env.FoldPassOpen.vmlScopeSelf`, deleted in round m172A): `N` at the loan spine `P` of
     the field is wrapped as `VML(ρ, ρ, N, toBC N, [])`; the field typing's information is the new
     field's re-check `hreb`. -/
 theorem Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D {Mb : Value → Prop} {Δ : TyVarCtx}

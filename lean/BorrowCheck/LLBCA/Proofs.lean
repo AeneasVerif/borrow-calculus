@@ -7,11 +7,11 @@ public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.Typing.PGuard
 public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3LowerPass
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldsEraseTypes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldAnchorPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHval
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRun
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaise
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldResFlip
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldRelax
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDemotePath
@@ -177,9 +177,17 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapOpen
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapImg
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LoanSpineRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapCross
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ShrWrap
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.SubtypeAtLoanSet
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkChain
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkAL
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkStepQ183
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkCarry191
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldNoAnchSubject183
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassGuardCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHeaderGood
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.LandingDispatch
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.RevealCarrySpine
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.HeaderRaise
@@ -273,6 +281,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXCore
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedNotExposed
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedNotExposedCross
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXPrep
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXExpand
@@ -293,6 +303,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameDeadFormsR0
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameDeadFormsCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterE2Steps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.OuterAnchDef
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.OuterAnchExit
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchWrite
 
 
 @[expose] public section

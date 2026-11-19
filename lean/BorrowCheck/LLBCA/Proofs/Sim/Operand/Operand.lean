@@ -205,6 +205,32 @@ theorem Env.OuterFramesFrozen.movePlace {Γ K : LftCtx} {Ω Ω' : Env}
     Env.OuterFramesFrozen K (Env.consAnon v Ω') :=
   hfrozen.movePlaceWith hpl hclosed hwr
 
+/-- Twins of `Env.OuterFramesFrozen.write_place` / `movePlaceWith` / `movePlace` for the stored
+    `outer_anchor` (round m151D): the outer frames are untouched. -/
+theorem Env.OuterAnchAtP_m160A.write_place {Γ : LftCtx} {K : Finset Lifetime} {Ω Ω' : Env}
+    {p : BC.Place} {v nv : Value} {π : Path}
+    (h : Env.OuterAnchAtP_m160A K Ω) (hpl : Place Γ Ω p .mut v π)
+    (hclosed : Env.ClosedCycles Ω) (hwr : EnvWrite Ω π nv Ω') :
+    Env.OuterAnchAtP_m160A K Ω' :=
+  h.of_outFrames (fun q hq => by rwa [Env.outFrames_write_place hpl hclosed hwr] at hq)
+
+theorem Env.OuterAnchAtP_m160A.movePlaceWith {Γ : LftCtx} {K : Finset Lifetime} {Ω Ω' : Env}
+    {p : BC.Place} {v nv w : Value} {π : Path}
+    (h : Env.OuterAnchAtP_m160A K Ω) (hpl : Place Γ Ω p .mut v π)
+    (hclosed : Env.ClosedCycles Ω) (hwr : EnvWrite Ω π nv Ω') :
+    Env.OuterAnchAtP_m160A K (Env.consAnon w Ω') := by
+  refine h.of_outFrames (fun q hq => ?_)
+  rw [show (Env.consAnon w Ω').outFrames = Ω'.outFrames from Env.outFrames_consAnonList [w] Ω',
+    Env.outFrames_write_place hpl hclosed hwr] at hq
+  exact hq
+
+theorem Env.OuterAnchAtP_m160A.movePlace {Γ : LftCtx} {K : Finset Lifetime} {Ω Ω' : Env}
+    {p : BC.Place} {v : Value} {τ : BC.Ty} {π : Path}
+    (h : Env.OuterAnchAtP_m160A K Ω) (hpl : Place Γ Ω p .mut v π)
+    (hclosed : Env.ClosedCycles Ω) (hwr : EnvWrite Ω π (.bot none τ) Ω') :
+    Env.OuterAnchAtP_m160A K (Env.consAnon v Ω') :=
+  h.movePlaceWith hpl hclosed hwr
+
 private theorem wf_consAnon_scalar {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {head : Value} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hscalar : (∃ lv, head = .lit none lv) ∨
@@ -1031,7 +1057,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h))
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨false, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.lit rfl rfl rfl
   have hkT : Env.SimKitH D Δ Γ (.lit none ⟨false, lv⟩ :: held) Ω :=
@@ -1052,7 +1078,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
-      exact hanon hm hb, hfrozen⟩, ?_,
+      exact hanon hm hb, hfrozen, hanch⟩, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
     hhw.consAnon rfl trivial, hsel.1, hsel.2.1, hsel.2.2,
     horc.consAnonList (fun q hq => hq)
@@ -1100,7 +1126,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     (Read.no_mutBorrow_of_leaf
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h))
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨true, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.literalValue rfl rfl rfl
   have hkT : Env.SimKitH D Δ Γ (.lit none ⟨true, lv⟩ :: held) Ω :=
@@ -1123,7 +1149,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨true, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
-      exact hanon hm hb, hfrozen⟩,
+      exact hanon hm hb, hfrozen, hanch⟩,
     hclosed.consAnon Value.ClosedCycles.lit,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit,
     hhw.consAnon rfl trivial, hsel.1, hsel.2.1, hsel.2.2,
@@ -1187,7 +1213,7 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
   have hhhS := hinv.hiddenWfHeld
   have hdoS := hinv.deadFormsOuter
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal, hup, hmut⟩ :=
     access_toBC_mut_held_supported hwf hhw hclosed.tail_consAnonList hacc₀
@@ -1405,6 +1431,9 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
       (hfrozen.stored.consAnonList
         (fun q hq => by rwa [Env.outFrames_write_place hpl_base hclosed.tail_consAnonList hwl_base]
           at hq)).toOuterFrozen (Env.hctx_frozen_le_of_eq
+            (Env.hctx_movePlace Γ (place_envRead hpl) hwl rfl)), (hanch.stored.consAnonList
+        (fun q hq => by rwa [Env.outFrames_write_place hpl_base hclosed.tail_consAnonList hwl_base]
+          at hq)).toStored (Env.hctx_frozen_le_of_eq
             (Env.hctx_movePlace Γ (place_envRead hpl) hwl rfl))⟩, ?_,
       hacyc.move_relocate (hmut.consAnonList (held := held)) hwl,
       hhw.writePlace_selfref (place_envRead hpl) (hpl.cycleFreePath hclosed)
@@ -4601,7 +4630,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   have hhidS := hinv.hiddenWf.2.1
   have hhhS := hinv.hiddenWfHeld
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccFull :
       BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC
         p .immut τ π := by
@@ -4641,6 +4670,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
           from rfl, Env.hctx_consAnon_of_hidden_nil hcopy.hidden_nil]
       exact hanon hm hb,
     (hfrozen.stored.consAnonList (held' := target :: held) (fun q hq => hq)).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil hcopy.hidden_nil)), (hanch.stored.consAnonList (held' := target :: held) (fun q hq => hq)).toStored
       (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil hcopy.hidden_nil))⟩,
     ?_,
     hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow,
@@ -4887,7 +4917,7 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
       have hhidF : (Env.consAnonList vals.reverse (Env.consAnonList held cur)).hidden.toFinset ∩
           Γ.lifetimes = ∅ := by
         simpa only [consAnonList_append] using hinvFinal.hiddenWf.2.1
-      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwStack, hpin, hlinks,
+      obtain ⟨⟨hwfStack, hanon, hfrozen, hanch⟩, hclosedStack, hacycFinal, hhwStack, hpin, hlinks,
         hfks, horc, hac⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
@@ -4959,6 +4989,9 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
             exact hanon hm hb,
           (Env.OuterFramesFrozen.consAnon_stack
           (by simpa only [consAnonList_append] using hfrozen.stored)).toOuterFrozen
+            (by simpa only [consAnonList_append] using
+              Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_tuple Γ vals (Env.consAnonList held cur))), (Env.OuterAnchAtP_m160A.consAnon_stack
+          (by simpa only [consAnonList_append] using hanch.stored)).toStored
             (by simpa only [consAnonList_append] using
               Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_tuple Γ vals (Env.consAnonList held cur)))⟩,
           ?_, ?_, ?_,
@@ -5180,7 +5213,7 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
       have hhidF : (Env.consAnonList vals.reverse (Env.consAnonList held cur)).hidden.toFinset ∩
           Γ.lifetimes = ∅ := by
         simpa only [consAnonList_append] using hinvFinal.hiddenWf.2.1
-      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal, hhwStack, hpin, hlinks,
+      obtain ⟨⟨hwfStack, hanon, hfrozen, hanch⟩, hclosedStack, hacycFinal, hhwStack, hpin, hlinks,
         hfks, horc, hac⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
@@ -5288,6 +5321,11 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
           (Env.OuterFramesFrozen.consAnon_stack
           (w := .adt T n true none τargs vals [] none false)
           (by simpa only [consAnonList_append] using hfrozen.stored)).toOuterFrozen
+            (by simpa only [consAnonList_append] using
+              Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_adt_nil Γ T n true none τargs vals none
+                false (Env.consAnonList held cur))), (Env.OuterAnchAtP_m160A.consAnon_stack
+          (w := .adt T n true none τargs vals [] none false)
+          (by simpa only [consAnonList_append] using hanch.stored)).toStored
             (by simpa only [consAnonList_append] using
               Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_adt_nil Γ T n true none τargs vals none
                 false (Env.consAnonList held cur)))⟩,

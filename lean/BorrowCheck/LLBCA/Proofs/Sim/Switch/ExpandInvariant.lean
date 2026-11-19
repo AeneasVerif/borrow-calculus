@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchSkel
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandLandingKit
 
 @[expose] public section
@@ -2817,6 +2818,25 @@ theorem Env.outsideCurFrame_expandFn {s : SymbolicId} {c : Bool} {Ω : Env} {π 
   rw [Env.expand_curFrame, Env.expand_bindings, List.length_map]
   rfl
 
+
+/-- `outer_anchor` (stored form) across the switch expansion (round m151D; no row since round
+    m166A): every outer root steps by `Value.AnchStep_m155I.expandFn_m166A` (the expansion is the
+    identity on the skeleton of the peeled root), against `outer_frozen` of the target. -/
+theorem Env.OuterAnchAtP_m160A.expandFn_m151D
+    {K : Finset Lifetime} {Ω : Env} {s : SymbolicId} {c : Bool} (h : Env.OuterAnchAtP_m160A K Ω)
+    (hfr : ∀ x v', (BC.Binder.named x, v') ∈ (Ω.expandFn s c).outFrames.bindings →
+      v'.toBC.lifetimes ∪ v'.initLfts ⊆ K) :
+    Env.OuterAnchAtP_m160A K (Ω.expandFn s c) := by
+  intro x v' hm
+  have hm' := hm
+  rw [Env.expand_outFrames, Env.expand_bindings] at hm
+  obtain ⟨q, hq, he⟩ := List.mem_map.mp hm
+  obtain ⟨hb, rfl⟩ := Prod.mk.inj he
+  have hq' : (BC.Binder.named x, q.2) ∈ Ω.outFrames.bindings := by
+    rw [← hb]
+    exact hq
+  exact Value.AnchStep_m155I.expandFn_m166A s c q.2 _ (hfr x _ hm') (h x q.2 hq')
+
 /-- Simplification preserves `outer_frozen`, `hidden_pinned`, `pinned_links` and
     `frozen_kill_steps`: it keeps the initial lifetimes, does not add lifetimes to the BC views,
     keeps the visible paths visible, and transports the typings. -/
@@ -3752,7 +3772,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
     (hk := hk) (hlo := hloE) (hplo := hploE) (hks := hksE)
     (hdo := .of_deadFormsOuter (Env.DeadFormsOuter.expandFn hwal hg (Ω := Ω) hinv.deadFormsOuter))
-    ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     Env.HiddenPinned2W.ofReal (by
       simpa [Env.consAnonList] using
         (show Env.HiddenPinned2 Γ Ω by
@@ -3778,6 +3798,11 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ((hwal.bindingsWf q hq).weak hD) (hwal.allLive q hq) (hg.mem hq)
   · rw [Env.consAnonList_nil]
     exact hof.toOuterFrozen (Env.hctx_frozen_le_of_eq (Env.hctx_expandFn s c Ω))
+  · rw [Env.consAnonList_nil]
+    exact (Env.OuterAnchAtP_m160A.expandFn_m151D
+      (by simpa only [Env.consAnonList_nil] using hinv.core.outerAnch.stored)
+      (fun x v' hm => hof x v' hm)).toStored
+      (Env.hctx_frozen_le_of_eq (Env.hctx_expandFn s c Ω))
   · have h := hinv.closedCycles
     rw [Env.consAnonList_nil] at h ⊢
     exact h.expandFn s c

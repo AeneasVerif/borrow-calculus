@@ -15,6 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndS
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndCarryStored
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PathElemCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerEvidence
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchEndCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
 /-!
@@ -45,7 +46,39 @@ theorem Env.CyclicSetsEq.iterate_outFrames {Ω Ω' : Env} (h : Env.CyclicSetsEq 
 theorem Env.KillCarry.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ω Ω' : Env} {Ξ : BC.LftCtx} (h : Env.CyclicSetsEq Ω Ω') : Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   refine Env.KillCarry.ofOld ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, fun k F _ hk x v' hm => ?_,
-    .ofReal fun k _ _ _ _ hk => ?_⟩ (Env.OuterFormsCarry.touch_TODO (.cyclicSetsEq h))
+    .ofReal fun k _ _ _ _ hk => ?_, fun k F _ hb hA => ?_⟩
+    (Env.OuterFormsCarry.touch_TODO (.cyclicSetsEq h))
+  case refine_5 =>
+    /- the anchor carry (round m167B): a root of `Ω'` is one of `Ω` up to the cyclic sets, with
+       the same BC view and initial lifetimes, and the peeled per-root form is blind to the cyclic
+       sets (`Value.AnchStoredP_m155I.of_eraseCyclicSets`) -/
+    have hmono : F ∪ Ω.reach F ⊆ F ∪ Ω'.reach F :=
+      Finset.union_subset_union subset_rfl
+        (Env.reach_mono_of_anchors subset_rfl fun p hp => by rwa [Env.anchors, h.folds])
+    have back : ∀ x v', (BC.Binder.named x, v') ∈ (Env.outFrames^[k + 1] Ω').bindings →
+        ∃ v, (BC.Binder.named x, v) ∈ (Env.outFrames^[k + 1] Ω).bindings ∧
+          v'.eraseCyclicSets = v.eraseCyclicSets := by
+      intro x v' hm
+      have hk' := Env.CyclicSetsEq.iterate_outFrames h (k + 1)
+      have hm' : (BC.Binder.named x, v'.eraseCyclicSets) ∈
+          (Env.outFrames^[k + 1] Ω').eraseCyclicSets.bindings := by
+        rw [Env.eraseCyclicSets_bindings]
+        exact List.mem_map.mpr ⟨_, hm, rfl⟩
+      rw [← hk', Env.eraseCyclicSets_bindings] at hm'
+      obtain ⟨⟨b, v⟩, hv, he⟩ := List.mem_map.mp hm'
+      simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, he⟩ := he
+      exact ⟨v, hv, he.symm⟩
+    refine ⟨fun x v' hm => ?_, fun x v' hm => ?_⟩
+    · obtain ⟨v, hv, he⟩ := back x v' hm
+      have hi : v'.initLfts = v.initLfts := by
+        rw [← Value.initLfts_eraseCyclicSets v', he, Value.initLfts_eraseCyclicSets]
+      have ht : v'.toBC = v.toBC := by
+        rw [← Value.toBC_eraseCyclicSets v', he, Value.toBC_eraseCyclicSets]
+      rw [hi, ht]
+      exact (hb x v hv).trans hmono
+    · obtain ⟨v, hv, he⟩ := back x v' hm
+      exact ((hA x v hv).of_eraseCyclicSets he).mono hmono
   case refine_1 =>
     simp only [h.hctx Ξ.thaw]
     exact hk.of_cyclicSetsEq (Env.CyclicSetsEq.iterate_outFrames h k)
@@ -170,7 +203,7 @@ theorem Env.caller_of_moving_ec {Ω₁ Ω' : Env} {π_w : Path} {new : Value}
     (`Env.KillCarryQ`): the source's pending positions `Pd` stay pending, and the step adds the
     positions of its landed live-viewed subjects inside a folded value not hiding their initial
     lifetime (`Env.LandedAtM33`), whose live form fails during the run (crate `AtkF15GB`) and is
-    released by the post-phase walk (`Call.Env.pendingRunLanded_m49w3` and `Env.ProgressOpen.walkStepQ_m41w3`). -/
+    released by the post-phase walk (`Call.Env.pendingRunLanded_m49w3` and `Env.PostWalkStep.walkStepQ_m163B`). -/
 theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormed D Δ (Env.hctx Ξ Ω) Ω true)
@@ -196,7 +229,8 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
     (hpostT : ∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
       Env.hctx Ξ Ω = Env.hctx (Γ₀.kill A₀) Ω' ∧ Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r Ω')
     {Ω_rs : BC.Env} (hsri : Env.ReorgInvariant D Δ Γs Alpha Ω_rs Ω)
-    (hsrcF : Env.PhaseOuterFacts D Δ Γs Alpha Ω) (Pd : Nat → Path → Prop) :
+    (hsrcF : Env.PhaseOuterFacts D Δ Γs Alpha Ω) (Pd : Nat → Path → Prop)
+    (hanch : Env.AnchCarryP_m155I L Ω Ω') :
     Env.KillCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd (Env.PdStepM33 D Δ (Env.hctx Ξ Ω) Ω Ω' Pd) := by
   have hD : D.WellFormed := hwf.declsWf
   have hPdL : ∀ k ρ, Pd k ρ → Env.PdStepM33 D Δ (Env.hctx Ξ Ω) Ω Ω' Pd k ρ :=
@@ -479,7 +513,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       hinvf hanon hFp hvar hpostT hland)
   suffices hold : Env.KillCarryOldQ D Δ L Φ Ξ Ω Ξ Ω' Pd
       (Env.PdStepM33 D Δ (Env.hctx Ξ Ω) Ω Ω' Pd) from
-    ⟨hold.steps, hold.reveal, hold.frz, hold.stepsV, ho⟩
+    ⟨hold.steps, hold.reveal, hold.frz, hold.stepsV, ho, hanch⟩
   cases hstep with
   | deadMutBorrow hr hw =>
       rename_i α τ_p_0 τ_p τ_c_0 τ_c v?
@@ -1508,13 +1542,44 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
         Read b.2 P (.var name w) → w.Frozen (Env.frozenCtx Γs.frozen))
     (hphase : ∀ s (Ω_rs : BC.Env),
       ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s →
-      Env.ReorgInvariant D Δ Γs Alpha Ω_rs s → Env.PhaseOuterFacts D Δ Γs Alpha s) :
+      Env.ReorgInvariant D Δ Γs Alpha Ω_rs s → Env.PhaseOuterFacts D Δ Γs Alpha s)
+    (hLf : ∀ k, L k ⊆ Γs.frozen) :
     ∃ Pd' : Nat → Path → Prop,
       Env.KillCarryQ D Δ L Φ (Γs.kill Alpha) Ω (Γs.kill Alpha) Ω' (fun _ _ => False) Pd' ∧
       ∀ k q, Pd' k q → Env.RunLandedM33 D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω Ω' k q := by
   have hsteps := hstepsAt.toChecked
   have hctx₀ : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
     id (ReorgEnd.hctx_eq (D := D) (Δ := Δ) (ShrEnvEnd.toReorgEnd' hbatch))
+  /- Round m167B (m161I's F2): the run's own per-root form of `outer_anchor` on the peeled outer
+     roots, with (C2), against the frozen lifetimes `G₀` of `Γs^Ω₀`: seeded at the batch's source
+     from the stored conjunct (`Env.anchCleanP_root_m160A`), kept along the batch and along each
+     step of the run (`DirectReorgEnd.anchOKP_m160A`); each step reads (C2) from it. -/
+  have hhid₀ : ∀ a, a ∈ Ω.hidden ↔ a ∈ Ω₀.hidden :=
+    ReorgEnd.hidden_iff (D := D) (Δ := Δ) (ShrEnvEnd.toReorgEnd' hbatch)
+  have hG₀ : ∀ a ∈ (Env.hctx Γs Ω₀).frozen, BC.LftLive (Env.hctx (Γs.kill Alpha) Ω) a := by
+    intro a ha
+    rcases Finset.mem_union.mp (show a ∈ Γs.frozen ∪ Env.frz Γs Ω₀ from ha) with hf | hf
+    · exact (Env.hctx_live_mem_iff _ _ a).2 (.inl (hgroup.frozen_live hf))
+    · exact (Env.hctx_live_mem_iff _ _ a).2
+        (.inr ((hhid₀ a).mpr (List.mem_toFinset.mp (Env.frz_subset_hidden Γs Ω₀ hf))))
+  have hA₀ : Env.AnchOKAllP_m160A (Env.hctx Γs Ω₀).frozen (fun _ _ => False) Ω := by
+    have hOF : Env.OuterFrozen Γs Ω₀ := by
+      simpa only [Env.consAnonList_nil] using hinv₀.core.outerFrozen
+    have hAs : Env.OuterAnchStoredP_m155I Γs Ω₀ := by
+      simpa only [Env.consAnonList_nil] using hinv₀.core.outerAnch
+    have hcc : Ω₀.ClosedCycles := by simpa only [Env.consAnonList_nil] using hinv₀.closedCycles
+    have hwf₀ : Env.WellFormedAndLive D Δ Γs Ω₀ := by
+      simpa [Env.consAnonList] using hinv₀.core.wellFormedAndLive
+    have hstart : Env.AnchOKAllP_m160A (Env.hctx Γs Ω₀).frozen (fun _ _ => False) Ω₀ :=
+      fun i x root hi hget => Value.AnchStored_m151D.toAnchOK_m151D
+        (hAs x root (Env.mem_outFrames_bindings_iff_m151D.mpr ⟨i, hi, hget⟩))
+        (Env.anchCleanP_root_m160A hwf₀ hcc hget)
+    have hG₀' : ∀ a ∈ (Env.hctx Γs Ω₀).frozen, BC.LftLive (Env.hctx (Γs.kill Alpha) Ω₀) a := by
+      intro a ha
+      rw [← hctx₀]
+      exact hG₀ a ha
+    exact ReorgEnd.anchOKP_m160A (D := D) (Δ := Δ) (Γf := Env.frozenCtx (Env.hctx Γs Ω₀).frozen)
+      (ShrEnvEnd.toReorgEnd' hbatch) (fun x v hm => hOF x v hm) hcc.outerCycleFree hG₀' hG₀' hstart
   have facts : ∀ s : Env, (∃ (Γ₀ : BC.LftCtx) (A₀ : Finset Lifetime) (Ω_r : BC.Env),
       Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γ₀.kill A₀) s ∧
         Env.ReorgInvariant D Δ Γ₀ A₀ Ω_r s) →
@@ -1539,22 +1604,37 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
       ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω) Ω s →
       Env.hctx (Γs.kill Alpha) s = Env.hctx (Γs.kill Alpha) Ω →
       (∀ a, a ∈ s.hidden ↔ a ∈ Ω.hidden) → Env.OuterFramesFrozen Γf s → s.OuterCycleFree →
+      Env.AnchOKAllP_m160A (Env.hctx Γs Ω₀).frozen (fun _ _ => False) s →
       Env.OuterRevealedCoveredAt D Δ (Γs.kill Alpha) Ω.hidden
         (Env.hctx (Γs.kill Alpha) Ω) s →
       Env.PmbDeadAllIn (Env.hctx (Γs.kill Alpha) Ω) s →
       ∀ Pd : Nat → Path → Prop, ∃ Pd' : Nat → Path → Prop,
         Env.KillCarryQ D Δ L Φ (Γs.kill Alpha) s (Γs.kill Alpha) Ω' Pd Pd' ∧
         ∀ k q, Pd' k q → Pd k q ∨ Env.RunLandedM33 D Δ (Env.hctx (Γs.kill Alpha) Ω) s Ω' k q from by
-    obtain ⟨Pd', h, hc⟩ := key Ω hstepsAt .refl rfl (fun _ => Iff.rfl) hF hC horc hpmb
+    obtain ⟨Pd', h, hc⟩ := key Ω hstepsAt .refl rfl (fun _ => Iff.rfl) hF hC hA₀ horc hpmb
       (fun _ _ => False)
     exact ⟨Pd', h, fun k q hq => (hc k q hq).resolve_left id⟩
   intro s hs
   induction hs using Relation.ReflTransGen.head_induction_on with
   | refl =>
-      exact fun _ _ _ _ _ _ _ Pd => ⟨Pd, Env.KillCarryQ.refl _ _ Pd, fun _ _ h => .inl h⟩
+      exact fun _ _ _ _ _ _ _ _ Pd => ⟨Pd, Env.KillCarryQ.refl _ _ Pd, fun _ _ h => .inl h⟩
   | @head s t hlast hrest ih =>
-      intro hpre hKs hh hFs hCs horcs hpmbs Pd
+      intro hpre hKs hh hFs hCs hAs horcs hpmbs Pd
       obtain ⟨hwf, hcyc, hstep, heq₀, Ω_rs, hsri⟩ := hlast
+      /- the anchor carry of the step (round m167B), from the run's own per-root form -/
+      have hlive_s : ∀ a ∈ Γf.frozen, BC.LftLive (Env.hctx (Γs.kill Alpha) Ω) a := fun a ha =>
+        (Env.hctx_live_mem_iff _ _ a).2 ((hfl a ha).imp (hgroup a) id)
+      have hAt := hstep.anchOKP_m160A hFs hCs hlive_s hG₀ hAs
+      have hanch : Env.AnchCarryP_m155I L s t := DirectReorgEnd.anchCarryP_m167B hstep hFs hCs
+        hlive_s (fun k a ha => (Env.hctx_live_mem_iff _ _ a).2 (.inl (hgroup a (hLf k ha))))
+        (fun a ha => (Env.hctx_live_mem_iff _ _ a).2 (.inr ((hh a).mp ha)))
+        (Env.AnchCleanP_m167B.of_own hAs)
+        (DirectReorgEnd.namedOuterFrame (Γ := Env.frozenCtx Γf.frozen) (Alpha := ∅)
+          (Env.frozenCtx_noOutlive _) hwf hstep hFs hCs fun a ha =>
+            (Env.hctx_live_mem_iff _ _ a).2
+              ((hfl a (Env.frozenCtx_killSet_live ha)).imp (hgroup a) id))
+        (fun p hp => ((DirectReorgEnd.hiddenEndStep (K := Env.hctx (Γs.kill Alpha) Ω)
+          (fun _ => Iff.rfl) hstep).anchorsPerm.mem_iff).2 hp)
       have hwfK := hwf
       have hlastC : ReorgEnd.CheckedAtStep D Δ (Env.hctx (Γs.kill Alpha) Ω) Γs Alpha s t :=
         ⟨hwf, hcyc, hstep, heq₀, Ω_rs, hsri⟩
@@ -1608,12 +1688,14 @@ theorem Env.KillCarry.reorgEndChecked {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : N
           (Env.hctx (Γs.kill Alpha) s) s := by
         rw [hKs]
         exact horcs.congrX hh
-      obtain ⟨Pd'', hc', hch⟩ := ih hpret hKt (fun a => (hhs a).trans (hh a)) hFt hCt horct hpmbt
+      obtain ⟨Pd'', hc', hch⟩ := ih hpret hKt (fun a => (hhs a).trans (hh a)) hFt hCt hAt horct
+        hpmbt
         (Env.PdStepM33 D Δ (Env.hctx (Γs.kill Alpha) s) s t Pd)
       refine ⟨Pd'', (Env.KillCarry.reorgEndStep hwf htgt hcont hstep (fun a ha => (hhs a).mp ha) rfl hgroup
         hFs (fun a ha => (hfl a ha).imp id fun h => (hh a).mpr h) hCs horcs' (hvf t hpret)
         (by rw [hKs]; exact hpmbt) hinv₀ hbatch hpreS hpostS hfin
-        (by rw [hKs, heq₀]; exact hsri.anonDroppable) hFp hvarS hpostT hsri hsrcF Pd).trans hc',
+        (by rw [hKs, heq₀]; exact hsri.anonDroppable) hFp hvarS hpostT hsri hsrcF Pd
+        hanch).trans hc',
         fun k q hq => ?_⟩
       rcases hch k q hq with (h | h) | h
       · exact .inl h
@@ -1660,7 +1742,14 @@ theorem Env.KillCarry.shrEnvEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat →
                 exact .shrBorrow rfl rfl (.deadLe ((Env.hctx_le_thaw Ξ b).lftDead hdd))
                   (.reflOld rfl)) hWcb.symm
               (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
-                (fun _ _ _ _ _ _ => nofun))⟩
+                (fun _ _ _ _ _ _ => nofun)),
+            Env.AnchCarryP_m155I.of_envWrite_m167B hr hw (fun _ _ _ _ hrd hwr =>
+                Value.AnchRootStep_m167B.leaf hrd hwr
+                  (fun e => by
+                    cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+                  (fun _ _ _ _ _ _ he => by cases he) (fun _ _ => trivial)
+                  (by simp [Value.toBC, BC.Ty.lifetimes]) (by simp [Value.initLfts]))
+              (hw.anchors_sub hr (by simp [Value.anchorList, Value.folds]))⟩
               (Env.OuterFormsCarry.touch_TODO (.shrBorrowKill hr hdd hw))),
             fun a => (hw.hidden_mem_iff_of_eq hr rfl a).trans (hh a), hWcb.trans hKb⟩
 

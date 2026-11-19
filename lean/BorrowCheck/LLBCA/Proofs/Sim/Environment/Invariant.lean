@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadForms
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeepBot
 public import BorrowCheck.LLBCA.Proofs.FlipTwins
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SpineFixed
 public import BorrowCheck.LLBCA.Proofs.Expand
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.Linkage
@@ -39,6 +40,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.FksV1
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadFormsHeader
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchStored
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchCarryDef
 
 @[expose] public section
 
@@ -1032,6 +1035,16 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       hidden lifetimes of the held values too: they are bindings of the reference's
       environment. -/
   outerFrozen : Env.OuterFrozen Γ (Env.consAnonList held Ω)
+  /-- The *outer anchor* invariant `outer_anchor(Γ, Ω)` (round m151D; designed in m147D,
+      corrected in m148I), in `Γ^Ω`: the continuation of `outer_frozen` through the fake loan of
+      a visible activated reserved loan of an outer frame — OAV (a mutable borrow at a
+      structural path of the given-back value has a frozen initial lifetime) and (C1′) (the
+      anchor's direct child is acceptable for the frozen lifetimes). Stored form
+      `Env.OuterAnchStoredP_m155I` (round m160A; `Sim/Environment/OuterAnchStored.lean`): the
+      per-root form `Value.AnchStored_m151D` read on the root with every shared-loan and
+      conditional layer peeled (`Value.peelW_m155I`); it gives the unpeeled form back
+      (`Env.OuterAnchStoredP_m155I.toStored`). -/
+  outerAnch : Env.OuterAnchStoredP_m155I Γ (Env.consAnonList held Ω)
 
 /-- Lean-only (owner decision H1): the live-form clause
     of `frozen_kill_steps` for a folded value lying in one of the `h` anonymous bindings on top of
@@ -1763,7 +1776,8 @@ def Env.FoldedSubjectsAvoid_m20 (γs : List Lifetime) (Ω : Env) : Prop :=
     typed at a `⊥` of the declared field type); it is now `BelowBotD` at the current frame, the
     outer frames being covered by the source's `loans_landed` (a lifetime of `γ⃗` is not frozen).
     Verdict (round m60, `reports/bc3-wD-m60.md`): **FALSE-as-stated** even under the completion
-    clause `Env.DeadRightDone_m59D`. Crate TA: Dead-Right inside the type-argument comparison of a
+    clause of the pre-hide DEAD-RIGHT-F pass (`Env.DeadRightDone_m59D`, deleted in round m144A:
+    nothing read it). Crate TA: Dead-Right inside the type-argument comparison of a
     nested fold, `w : W<&'p mut …>` in `z : Out<∅>`. Crate NS: Dead-Right below a shared loan.
     Both are kernel-checked on the BC side and for the LLBCα value (`Tests/FoldLoans{TA,NS}M60D*`).
     In both, `loans_landed` also fails after the hide, so the derivation must change (proposal
@@ -1815,37 +1829,6 @@ def Env.FoldedPromiseAbove_m59D (D : BC.DeclCtx) (Γ : BC.LftCtx) (γs : List Li
 def Env.FoldedSubjectsAvoid_m59D (D : BC.DeclCtx) (Γ : BC.LftCtx) (γs : List Lifetime)
     (Ω : Env) (i₀ : Nat) (Q₀ : PathElems) : Prop :=
   Env.FoldedLoansBot_m59D D γs Ω i₀ Q₀ ∧ Env.FoldedPromiseAbove_m59D D Γ γs Ω
-
-/-- Proof-only (round m59, worker D; P-WRAP-C via DEAD-RIGHT-F, `reports/bc3-atk-wrapc.md`,
-    `reports/bc3-wD-m59.md`): **the completion clause of policy P's DEAD-RIGHT-F selection before
-    a hide of the lifetimes `H`**. No live mutable borrow `C = MB(ℓ, α₀, α, τ_p_0, τ_p, w)` read at
-    a structural path `P` (`Value.StructAlong`) of the field `k` of a folded value `K` (anchor
-    `none`, on a folded spine of a named binding of the current frame) is *selected*, i.e. has its
-    initial lifetime or view in `H` or a landing subject of `H` in its content `w`, while the BC
-    typing of `K`'s field crosses, at `C` or at a borrow above it on `P`, a mutable borrow related to
-    the declared field type only by Subtype-MutableBorrow-Dead-Right
-    (`BC.SubtypeTF.DeadRightAlong` at `toBCS P ++ [deref]`). Every such instance is what
-    `Env.FoldDeadRightStep.of_deadRightAlong` rewrites into a dead borrow (`deadRight_step_m59D`),
-    so the pass reaches a state where the clause holds (`fold_pass_aux`, `deadRight_pass_m59D`).
-    Paths through conditional values or loans are not covered (no existence lemma there,
-    `reports/bc3-wD-m59.md` checkpoint 1 (a)), nor are Dead-Right comparisons of a nested fold's
-    type arguments. Round m60 (`reports/bc3-wD-m60.md`, crates NS and TA) shows both gaps are
-    reachable and leave a hidden loan unlanded after the hide. -/
-def Env.DeadRightDone_m59D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (H : Lifetime → Prop) (Ω : Env) : Prop :=
-  ∀ (i : Nat) (x : String) (root : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
-    (ηs : List Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems)
-    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
-    (T_d : BC.TypeDecl) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-    i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) →
-    root.FoldedSpineAlong Q → Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) →
-    vs[k].StructAlong P → Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    D.HasTypeDecl T T_d →
-    (H α₀ ∨ (∃ b, α = some b ∧ H b) ∨ ∃ X a, w.LandSubjectAt X a ∧ H a) →
-    ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
-      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P ++ [.deref])
 
 /-- Proof-only (round m25): **a type read under conditional types**: the outermost conditional
     types `ws` (symbol, side, other branch) wrapped around `τ` (the own-view walk at the plain
@@ -1930,7 +1913,8 @@ inductive Env.SimKitOpen : Prop → Prop where
       `RetargetedBindings.simInvariant`). Verdict: UNKNOWN (TRUE-argued on reachable states). A
       leaf rule may create a landing subject: Subtype-VirtualMutableLoan-Right wraps a node in
       `VML(ρ, …)`, landed when `ρ` is hidden only if a fold enclosing it hides `ρ` (the
-      WRAP-V-F scope, `Env.FoldPassOpen.vmlScope`). It may also move a borrow's content or a
+      WRAP-V-F scope, formerly the row `Env.FoldPassOpen.vmlScope`, deleted with `Env.FoldPassOpen`
+      in round m172A). It may also move a borrow's content or a
       typing anchor (the ARL / reserved-loan rules), and the promise of a crossed borrow then
       changes. The structural rules keep the node positions and heads, so the landing walks carry
       over. A retarget at a named binding keeps its BC view free of hidden lifetimes (`hidden_wf`),
@@ -1954,7 +1938,8 @@ inductive Env.SimKitOpen : Prop → Prop where
       retarget keeps them, `Env.SimKitKS.of_outerSame`). Producers: the outer-frame retargets
       (`Env.RetargetFacts.simInvariantKept`'s outer branch, `Env.SimInvariant.subtypeNamed_resOnO`'s
       outer finisher, `RetargetedBindings.simInvariant`, `RetargetedBindings.simInvariant_of_sim_resOnO`).
-      Verdict: UNKNOWN, the class of G-1 (`Env.FoldPassOpen.passCrossed`): the kill-step of a
+      Verdict: UNKNOWN, the class of G-1 (formerly the row `Env.FoldPassOpen.passCrossed`, deleted
+      with `Env.FoldPassOpen` in round m172A): the kill-step of a
       crossed outer borrow whose content the retarget changes asks `HasType` of the new content in
       the killed context, which the subtyping relates to the old content only up to the forgotten
       and retyped nodes. -/
@@ -2024,6 +2009,19 @@ inductive Env.SimKitOpen : Prop → Prop where
       (hE : m.childAt .ifThenElse ≠ none)
       (hx : x.ExposedMB D (W ++ Y)) :
       Env.SimKitOpen (¬ x'.BelowBotD D (W ++ .loan :: Y))
+  /- Round m170A: the former row `anchRewrite_m151D` (`outer_anchor` across the cyclic
+     representation change of a checked refinement at an outer named binding; rounds m151D,
+     m154D, m160A, m166A) is PROVED: `Value.AnchStoredP_m155I.cyclicRepr_m170A`
+     (`Environment/OuterAnchCyclicRepr.lean`), used in
+     `DirectRefine.cyclic_preserves_of_currentForget`. -/
+  /- Round m173B: the former temporary row `anchCarry_m167B` (the per-depth anchor carry,
+     `Call.Env.AnchCarryP_m155I`, across five callee producers; round m167B) is PROVED at each:
+     `Call.Env.KillCarry.expandFn` (`Call.Env.AnchCarryP_m155I.expandFn_m173B`),
+     `.initialPreparation` (`InitialViews.anchRootStep_m173B`), `.cyclicPreparation`
+     (`Value.AnchStoredP_m155I.cyclicRepr_m170A`, with the new field `spineFixed` of
+     `CyclicPreparation`), `.outerVml` (`Value.AnchStep_m155I.leaf_m158I`, `ρ` in the root's BC
+     view from `Env.ExitWrapVStep.toOuterVml`) and `.of_sameFold_m110A`
+     (`Value.AnchStep_m155I.container_m173B`). -/
 
 /-- **The invariant-kit residues** (`Env.SimKitOpen`; verdicts in the constructors' docstrings). -/
 theorem Env.SimKitOpen.residue_TODO {p : Prop} (h : Env.SimKitOpen p) : p := by

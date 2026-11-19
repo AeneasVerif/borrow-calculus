@@ -322,7 +322,8 @@ theorem Env.RetargetFacts.lowerStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ha' (Finset.notMem_empty a)
     · exact hP37 P' S y hS hy hff a ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
-    (Write.resKept_lowerAtDepth hk hrK hwK hrc hwP) horc, hto, ha⟩
+    (Write.resKept_lowerAtDepth hk hrK hwK hrc hwP) horc
+    (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩
 
 /-- **LOWER keeps the FKS-free part of `sim_inv` in any frame** (as
     `Env.NormStepAtDepthF.simInvariantCore_outer`). -/

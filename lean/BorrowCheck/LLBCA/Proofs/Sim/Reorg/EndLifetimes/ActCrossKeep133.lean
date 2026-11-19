@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CrossVisible100
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
 
 /-!
@@ -287,6 +287,42 @@ theorem Read.write_cross_m133A {c c' x w w' : Value} {P₁ P₂ : PathElems} {�
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') := .derefMutBorrow rfl rfl rfl hww
   obtain rfl := Write.det hw₁ hw₁'
   exact Write.readback hw₂
+
+/-! ### The kept form (round m150D, plan P4 of `reports/bc3-wD-m147.md` Checkpoint 3.2)
+
+A step that keeps EVERY crossed borrow (`Env.ActCrossKeptT_m131A` at the trivial class) satisfies
+the step clause at any gap, the statement of the residue row
+`Env.P3DTransportOpen.crossGapTracked_m131A`, and gives the kept typings at the carry's context
+`Γ.thaw^Ω` for any class of borrows. Ported from `Tests/M147DClimbScratch.lean` (kernel-checked
+there, unchanged). -/
+
+/-- (K) is the left disjunct of the step clause, at every gap. -/
+theorem Env.ActCrossKeptT_m131A.keepG_m147D {Ξ : BC.LftCtx} {c c' : Value} {P : PathElems}
+    (h : Env.ActCrossKeptT_m131A D Δ Ξ (fun _ _ => True) c c' P)
+    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) :
+    Env.ActCrossKeepG_m131A D Δ Ξ G c c' P :=
+  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' =>
+    .inl (h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' trivial)
+
+/-- For a step that keeps every crossed borrow in every killed context of `Ξ`, the statement of
+    the residue row `Env.P3DTransportOpen.crossGapTracked_m131A` holds at `Ξ` (no row needed). -/
+theorem Env.CrossGapTracked_m131A.of_kept_m147D {Ξ : BC.LftCtx} {c c' : Value} {P : PathElems}
+    (h : Env.ActCrossKeptT_m131A D Δ Ξ (fun _ _ => True) c c' P)
+    (T : Lifetime → Option Lifetime → Prop)
+    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) :
+    Env.CrossGapTracked_m131A D Δ Ξ T G c c' P :=
+  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' _ _ =>
+    h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' trivial
+
+/-- The kept typings at the carry's context `Γ.thaw^Ω`, at any class of borrows (what
+    `Env.ExitWrapStepAct.killCarry_m133A` consumes). -/
+theorem Env.ActCrossKeptT_m131A.thaw_m147D {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    {c c' : Value} {P : PathElems}
+    (h : Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P)
+    (T : Lifetime → Option Lifetime → Prop) :
+    Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) T c c' P :=
+  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' _ =>
+    Env.keep_thaw_m131A hhw (h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' trivial)
 
 end BorrowCheck.LLBCA
 

@@ -303,7 +303,10 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepField.killCarry {Γ : BC.LftCtx
         (fun p hp => by rw [ha]; exact hp),
       .ofReal (Env.KillStepsCarryV.outerWrapAt_unc hk hrE hwE hrc hwP (hctx Ξ.thaw)
         fun _ _ P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hPe hr _ _ _ =>
-          hnc P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hPe hr)⟩
+          hnc P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hPe hr),
+      Env.AnchCarryP_m155I.of_envWrite_m167B hrE hwE
+        (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
+        (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.outerWrapAt_oft hk hrE hwE hrc hwP hh ha
       fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w _ hPe hr _ _ => (hnc P₁ P₂ ℓ α₀ none τ_p_0 τ_p w hPe hr).elim)
 /-- **The outer activated WRAP keeps the outer forms** (round 37, `reports/bc3-inv-exitouter.md`

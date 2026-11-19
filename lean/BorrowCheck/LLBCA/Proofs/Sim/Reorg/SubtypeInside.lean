@@ -59,6 +59,7 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
+    (hanch : Ω.curFrame.bindings.length ≤ i → old.AnchStep_m155I out)
     (hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.update i out))
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out))
     (hp2 : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
@@ -116,6 +117,9 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
   obtain ⟨hcore, hcc, hacyc, hhw3⟩ :=
     hbindings.coreFacts_of_shrink hD hwf.mono_allowDead hinv.core.anonDroppable
       hinv.closedCycles hinv.borrowDepAcyclic hval hhw'' hfrozen
+      (hbindings.outerAnchOut_m166A (Env.RetargetOut_m166A.update hl
+        (by rw [hto]; exact Finset.union_subset_union subset_rfl hinit) hanch) hfrozen
+        hinv.core.outerAnch)
   have hpl := hbindings.pinnedLinks hD hwf hinv.pinnedLinks
   have hhp : (Ω.update i out).HiddenPinned Γ := by
     refine (hinv.hiddenPinned : Ω.HiddenPinned Γ).transportW (fun a => by rw [hheq]; rfl)
@@ -189,6 +193,7 @@ theorem Env.SimInvariant.subtypeNamed_resOnG {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
+    (hanch : Ω.curFrame.bindings.length ≤ i → old.AnchStep_m155I out)
     (hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.update i out))
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) (hres : old.ResKept out)
     (hac : old.ACKept out)
@@ -214,7 +219,7 @@ theorem Env.SimInvariant.subtypeNamed_resOnG {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     fun j hj => by
       rw [Env.bindings_update Ω i out hget]
       exact List.getElem?_set_ne fun h => hj (Finset.mem_singleton.mpr h.symm)
-  hinv.subtypeNamed_ofG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hfks horc
+  hinv.subtypeNamed_ofG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hanch hfks horc
     (fun hb => hb.hiddenPinned2_res hinv hresB)
     (fun hb => hb.outerView_of_residual hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
@@ -231,6 +236,7 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
+    (hanch : Ω.curFrame.bindings.length ≤ i → old.AnchStep_m155I out)
     (hfks : Env.FrozenKillStepsV1 D Δ Γ (Ω.update i out))
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) (hres : old.ResKept out)
     (hac : old.ACKept out)
@@ -238,7 +244,8 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hdo : Env.OuterProtForms D Δ Γ (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
-  hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hfks horc hres hac houtcls
+  hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hanch hfks horc
+    hres hac houtcls
     fun _ hpf hvf hk hkit => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := hkit.1)
       (hplo := hkit.2.1) (hks := hkit.2.2)
 
@@ -404,7 +411,7 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
       (fun a => by rw [hheq]) (Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq]))
   exact hinv.subtypeNamed_resOnO hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto
-    hrinit (hinv.frozenKillSteps.1.write_sameView hl hwr.toRead hw hto hheq hW
+    hrinit (fun h => absurd hcur (Nat.not_lt.mpr h)) (hinv.frozenKillSteps.1.write_sameView hl hwr.toRead hw hto hheq hW
       (Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq])) hin) horc
     (hw.resKept_of fun r hr => by
       obtain rfl := Read.det hr hwr.toRead

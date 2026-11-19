@@ -293,15 +293,17 @@ theorem EnvWrite.refine_cyclicBase
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
+      have hfixT : Value.SpineFixed root target :=
+        Write.spineFixed hwrite fun _ hr' => by
+          cases hread.det hr'
+          exact Value.SpineFixed.cyclicResBorrow_leaf
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem) hob hinit
-          (.base hlook (.base rfl rfl) rfl)
-          (Write.spineFixed hwrite fun _ hr' => by
-            cases hread.det hr'
-            exact Value.SpineFixed.cyclicResBorrow_leaf)) (.refl rfl),
+          (.base hlook (.base rfl rfl) rfl) hfixT) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
-            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob⟩
+            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob,
+          Env.SpineFixed_m173B.update hget hfixT⟩
       refine ⟨.cyclic hp, Call.PreparationSupport.update hlook ?_ ?_⟩
       · intro Ξ hvalid
         exact hvalid.write hwrite.eraseHidden.eraseCyclicSets
@@ -470,15 +472,17 @@ theorem EnvWrite.rebase_cyclicBase_from_current
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
+      have hfixT : Value.SpineFixed root target :=
+        Write.spineFixed hwrite fun _ hr' => by
+          cases hread.det hr'
+          exact Value.SpineFixed.cyclicResBorrow_leaf
       have hp : CyclicPreparation D Δ Γ Ω (Ω.update π.pos target) :=
         ⟨.step (.cyclic hlook hrepr hcheck (hpairs _ htargetMem) hob hinit
-          (.base hlook (.base rfl rfl) rfl)
-          (Write.spineFixed hwrite fun _ hr' => by
-            cases hread.det hr'
-            exact Value.SpineFixed.cyclicResBorrow_leaf)) (.refl rfl),
+          (.base hlook (.base rfl rfl) rfl) hfixT) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
-            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob⟩
+            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob,
+          Env.SpineFixed_m173B.update hget hfixT⟩
       refine ⟨.cyclic hp, hpayloads, ?_⟩
       rw [Env.bindings_update _ _ _ hget]
       apply List.forall₂_iff_get.mpr

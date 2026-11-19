@@ -116,7 +116,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       h.fksViewHidUnprot
       (by simp [Env.hidden_consAnon, Value.hidden]) (by simp [Env.anchors_consAnon,
         Value.anchorList, Value.folds]) (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   obtain ⟨hpin', hlinks', hfks'⟩ :=
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
   -- route (K): the function pointer is popped
@@ -128,7 +128,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     rw [Env.consAnonList_nil, show Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω =
         Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω from rfl,
       Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
-  refine ⟨⟨?_, by simp only [hK]; exact hanon, ?_⟩, ?_,
+  refine ⟨⟨?_, by simp only [hK]; exact hanon, ?_, ?_⟩, ?_,
     hacyc.tail_consAnonList, ?_,
     hpin', hlinks', hfks',
     horc.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp) (fun a => by rw [hhid])
@@ -145,6 +145,9 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans]) (by simp [Value.hidden])
   · exact (hfrozen.stored.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil (v := .fnPtr f τs τ_fn τ_fn_0)
+        rfl).symm)
+  · exact (hanch.stored.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)).toStored
       (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil (v := .fnPtr f τs τ_fn τ_fn_0)
         rfl).symm)
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed

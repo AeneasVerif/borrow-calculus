@@ -29,7 +29,12 @@ theorem Env.KillCarry.hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
     refine ⟨fun k F _ hk => ?_, fun k F _ hk => ?_,
       Env.FrzCarry.of_write hr hw (by simp [Value.initLfts])
         (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _)),
-      .ofReal fun k Z F _ _ hk => ?_⟩
+      .ofReal fun k Z F _ _ hk => ?_,
+      Env.AnchCarryP_m155I.of_envWrite_m167B hr hw (fun _ root out _ hrd hwr =>
+          Value.AnchRootStep_m167B.of_write hrd hwr
+            (Write.toBC_lifetimes_mono hwr hrd (by simp [Value.toBC]))
+            (by simp [Value.initLfts]) fun G _ h => h.shrWrap_m160A hrd hwr)
+        (hw.anchors_sub hr (by simp only [Value.anchorList, Value.folds]; exact List.Subperm.refl _))⟩
     rotate_right
     · -- the outer-view kill-steps: the wrap keeps the borrows and their BC views
       have hk' := hk

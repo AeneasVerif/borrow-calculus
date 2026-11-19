@@ -311,6 +311,60 @@ $
 $
 A callee may thus end a lifetime that occurs at a position of an outer frame that BC does not see.
 
+The initial lifetimes $#pinitlfts($v$)$ stop at an activated reserved loan: the given-back value
+of its fake loan is not a position BC sees. The framing rule is continued through it by a second
+conjunct. Call a path $Q$ of a value $u$ an _anchor_ when it is visible in $u$ and
+reads an activated reserved loan with direct child $c$; when $c$ is a fake loan $#kw("FML") (gamma, w)$,
+a _structural_ path $R$ of $w$ goes through tuple fields, boxes, the current values of mutable
+borrows and the fields of constructed ADT values only. The conjunct reads these configurations on
+the _peeled_ root $#ppeel($v$)$: the value $v$ with every shared-loan and conditional layer removed,
+at every position,
+$
+  #ppeel($#kw("SL") (#kw("vis"), ell, alpha, w)$) = #ppeel($w$) quad
+  #ppeel($#kw("ITE") (s, b, w, tau_0, tau)$) = #ppeel($w$)
+$
+and $#ppeel($dot$)$ commutes with every other constructor (it enters the content of loans,
+borrows, fake loans, activated nodes, type-variable wrappers, cyclic and pinned borrows, and the
+value retained by a bottom or a dead borrow). Then
+$
+  #pouteranchor($Gamma$, $Omega$) ::= forall x thin v. thin
+    (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) arrow.r.double
+    & (forall Q thin c. thin Q "anchor of" #ppeel($v$) "with child" c arrow.r.double
+      #kw("child_ok") (c, #lhext($Gamma$, $Omega$).#kw("frozen"))) \
+    & and (forall Q thin R. thin Q "anchor of" #ppeel($v$) "with child" #kw("FML") (gamma, w) and
+      R "structural in" w and w[R] = #kw("MB") (ell, alpha_0, ...) arrow.r.double
+      alpha_0 in #lhext($Gamma$, $Omega$).#kw("frozen"))
+$
+Read on $v$ itself, the two parts would forget what lies below a shared loan or a conditional (a
+structural path and the direct child stop there), and several steps peel such a layer off an outer
+root (the drop of the dead hidden shared loans at the end of the End phase, the layout restoration
+at a return, the switch expansion) while a shared reborrow inserts one: the unpeeled form is not
+kept across them. These steps are the identity on the peeled root, or change only stored types.
+The two parts read neither the stored types nor the current lifetime of a mutable borrow, so a
+step that changes only these on the peeled root keeps them. Every in-place rewrite of an outer
+root is such a step (a retarget by subtyping that rewrites the current lifetime of a borrow, the
+layout restoration at a return, the switch expansion) or writes a folded value over a folded
+value, a leaf, a dead borrow or a virtual mutable loan whose lifetime is frozen. The cyclic
+representation change of a checked refinement keeps them too: it relates the peeled roots node by
+node, keeping the kind and initial lifetime of every node, and it leaves every folded spine fixed,
+so it exposes no folded ADT on a configuration path; every configuration of the new peeled root is
+thus one of the old peeled root, with the same anchor, the same kind of direct child and the same
+mutable borrows.
+The peeled form implies the unpeeled one. It does not see through other layers: a fake loan, a
+bottom value, an activated node. The conjunct relies on no step placing such a layer at a
+configuration position of an outer root (the End rules write fake loans only over loans whose
+lifetime ends, which the first part excludes at a direct child and which are never structural).
+where $#kw("child_ok") (c, F)$ asks the initial lifetime of $c$ to be in $F$ when $c$ is a mutable
+loan, a virtual mutable loan, a reserved loan or a cyclic reserved loan (the nodes a rule of the
+End phase turns into a fake loan or a bare given-back value, asking the death of that lifetime), and
+excludes a cyclic mutable loan. The second part is the pin-free form of the outer half of the
+second clause of $#phiddenpinned($Gamma$, $Omega$)$ below anchors, with "frozen" for "protected": on such a path no node blocks pinning in a
+well-formed value. Without it a callee could end, inside an outer frame's given-back value, a
+borrow BC protects through the anchor's type. A third part, the absence at a structural position of
+a node at which an End rule writes an unwrapped value (a hidden loan, a cyclic reserved borrow, a
+reserved borrow with $#kw("res") = #kw("false")$), holds at every state with valid lifetimes and
+closed cycles and is not stored; the End phase re-derives it at its start.
+
 = Type-variable context
 
 An #llbca type-variable context $Delta$ contains a partial map from
@@ -6435,7 +6489,7 @@ We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
 invariant. It is the conjunction of: the local well-formedness of the bindings of $Omega$ and the
 links between its loans and borrows, in
 $#lhext($Gamma$, $Omega$)$; $#jallvalid($Gamma$, $Omega$)$; the forgettability of its anonymous
-bindings; $#pouterfrozen($Gamma$, $Omega$)$; $#pclosedcycles($Omega$)$; the absence of a
+bindings; $#pouterfrozen($Gamma$, $Omega$)$; $#pouteranchor($Gamma$, $Omega$)$; $#pclosedcycles($Omega$)$; the absence of a
 borrow-dependency cycle that crosses no pointer indirection; and, from
 @sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
@@ -6488,8 +6542,24 @@ $
 A step from $(Xi, Omega)$ to $(Xi', Omega')$ _carries_ the family $L$ when, if
 $Gamma_0.#kw("frozen") subset.eq Phi(k)$ for every $k$ (with $Gamma_0$ the base context) and $#ptrackedx($cal(D)$, $L$, $Phi$, $Omega$)$, the caller
 kill-step carry holds (the kill-steps, view kill-steps, reveals and outer forms of the outer bindings, at the
-caller contexts, for the borrows tracked by $L$ and $Phi$) and $#ptrackedx($cal(D)$, $L$, $Phi$, $Omega'$)$
-holds. A function body's outcome carries the caller's live lifetimes; at the top level every $Phi(k)$ is the
+caller contexts, for the borrows tracked by $L$ and $Phi$, and the anchor carry below) and
+$#ptrackedx($cal(D)$, $L$, $Phi$, $Omega'$)$ holds. The _anchor carry_ keeps, at every depth $k$ and for every
+$F subset.eq L(k)$, the conjunction of two facts on the outer bindings $#ebinding($x$, $v$)$ of $Omega^((k + 1))$,
+with $G = F union #kw("reach")_Omega (F)$ (the lifetimes reached from $F$ along the anchor pairs of $Omega$):
+$#kw("lifetimes") thin (#tobc($v$)) union #kw("init") thin (v) subset.eq G$, and the peeled root $#ppeel($v$)$ satisfies the
+two clauses of $#kw("outer_anchor")$ against $G$. At a return the callee body's carry at depth $1$ for
+$F = Gamma.#kw("frozen")$ gives $#kw("outer_anchor")$ of the caller's frames below the caller (seeded at the
+call from the caller's $#kw("outer_frozen")$ and $#kw("outer_anchor")$). An End carries it for the families
+$L(k) subset.eq Gamma.#kw("frozen")$ only (a lifetime of $L(k)$ that dies in the End could be the lifetime
+a give-back below an outer anchor asks): each runtime step keeps the per-root form of
+$#kw("outer_anchor")$ from the binding index of depth $k$ on, using the run's own per-root form (with the
+clause that no bare-write site lies at a structural path of a fake loan below an anchor) threaded along
+the run. Every other step keeps it binding by binding: a rewritten outer root gains no lifetime in its BC
+view or initial lifetimes, and its peel keeps the per-root form. The switch expansion and the initial-view
+preparation change only stored types and conditionals the peel removes (the peel's skeleton is kept), the
+cyclic preparation is a spine-fixed cyclic representation change, and the writes of the exit (below a
+content container other than an activated loan) and of WRAP-V (a VML whose anchor lifetime is in the
+root's BC view) write a node with no visible child. A function body's outcome carries the caller's live lifetimes; at the top level every $Phi(k)$ is the
 frozen set, so nothing is tracked. At a call, $Phi(0)$ is the set of the caller's live lifetimes that are frozen,
 or carried by a hard head or as the view of an MB of the caller's environment. The uncrossability is asked of
 exposed MBs only: an End may give back, below the $bot$ of a caller's folded value, a folded value holding an MB
@@ -6506,17 +6576,76 @@ They pin the visible dead MBs whose initial lifetime is in $#ov($gamma$)$ or rea
 anchors (Reorg-PinDeadMutableBorrow), then, for Reorg-Fold, run a pass over the MBs at positions BC does
 not see that are pinnable for such an initial lifetime and lie outside the value to fold: a dead one is
 pinned, a live one is first made dead (its view lowered) and pinned, or, in a $bot$ region, wrapped
-below a $bot$. Before
-both hides, the derivation also rewrites by Reorg-Subtype, with Subtype-MutableBorrow-Dead-Right inside
-Subtype-Adt, every live MB of a field of a folded value of the current frame (on a folded spine, with no
-fold anchor, at a path through tuples, boxes, MBs and constructed ADT values) that BC types against the
-declared field type only by Subtype-MutableBorrow-Dead-Right, at it or at an MB above it, and whose
-initial lifetime or view is in $#ov($gamma$)$ or whose content holds a landing subject of a lifetime of
-$#ov($gamma$)$. The rewritten MB becomes a dead MB that keeps it, so its content leaves every folded spine.
-These steps keep $#kw("sim_inv")$ and the BC view. The landing conjuncts do not depend on them: the hide
-writes in the current frame, where a newly hidden subject that is not landed is below a hiding shape
-(Dead-Right below a loan or inside the type arguments of a nested fold, a reservation, and so on, which the
-rewrite does not reach), and the frames below are unchanged.
+below a $bot$. These steps keep $#kw("sim_inv")$ and the BC view. A $bot$ region is read at the $bot$ of
+the declared field type of an unanchored folded ADT value above the MB; below the wrapped node, the path
+to the MB follows the recursion of forgettability (boxes, constructed fields, MBs, fake mutable and
+shared loans) to the MB itself or to a folded ADT value, and continues from there along the pin path. In
+the current frame, when the typing of the field of a folded value holding the MB, followed along the MB's
+path (boxes, tuples, constructed fields, MBs, fake mutable and shared loans, conditionals, through the
+loan rules on either side), reaches the MB at a mutable borrow type of dead lifetime that the MB is below
+by Subtype-MutableBorrow-Dead-Right, the pass rewrites the MB into a dead MB retaining it, whose view is
+that type: the field still re-checks, and the MB leaves the pass's count of open MBs. In a
+frame below the current one, the pass only takes steps that keep the typing of every MB they cross: a
+wrap below a $bot$ whose path crosses no MB of the field; a view lowering, or (where the field typing
+relates the MB only by Subtype-MutableBorrow-Dead-Right) its rewriting into a dead MB, only when every MB
+its path crosses inside the field has a good header (in every context above the current one where the
+crossed MB's old content is typed at its promise, the new content is too) and, for a lowering, the
+lowered MB itself does. Wrapping at an inner $bot$, or lowering the view of an MB whose promise names no
+lifetime of its content while the promise of an MB above it does, would otherwise change the content
+type below a live MB of the outer binding past that MB's promise, in an unkilled context. With these
+conditions such a lowering or rewriting keeps every caller kill step, cover and outer form, whatever the
+caller frames track and without P3: a good header keeps the crossed MB's content typed at its promise in
+every context above the current one, in particular in every context killed at one of its lifetimes,
+and the lowered MB's own good header gives it its full typing. The pass also
+wraps below a $bot$ a node holding the MB at a path of a field of a folded value that crosses only
+boxes, tuples, MBs, constructed fields, fake mutable and shared loans and conditionals (no node
+with a hard initial lifetime strictly above the wrapped one, so no reserved loan) and no MB of the
+field, when the new field is still a subtype of the declared field type, even if the $bot$ is
+not in the declared field type itself but is read through the type arguments of a constructed ADT
+value inside the field or behind a type-level loan layer (a $bot$ below a shared loan of the field is
+wrapped below that loan); in any frame. Since such a wrap crosses no MB, every caller kill step,
+cover and outer form is kept. The exit of an End takes the same wrap, of a node without hard initial
+lifetime reached from the field along boxes, tuples and constructed fields (crossing no MB), when the
+declared field type has a $bot$ at that node: at any folded value on the pin path of a hidden unprotected
+MB, the innermost one or one enclosing it, whatever the path from the wrapped node down to the MB (it may
+cross other folded values and MBs, which the wrap leaves untouched). When the $bot$ is read only through a folded inner value whose header
+has none, the pass first raises the headers of the nested folded values on the way (outermost
+first; a raise rewrites a header within the declared variances, crosses no MB, keeps the
+forgettability of the forgettable values above it, makes no path newly deep below $bot$ lose that
+property and no exposed MB newly crossable by a wrap), then wraps; a raise keeps the measure of the
+pass, so the raises and the wrap are one step of it. In a frame below the current one, a wrap below
+a $bot$ of the declared field type may also cross MBs of the field when its path crosses only boxes,
+tuples, MBs and conditionals and every crossed MB is exposed (neither deep below a $bot$ nor in
+activated content) and either has a good header or has its initial lifetime and view frozen (then
+nothing stored is owed at it). The caller kill steps of such a wrap are kept because no exposed MB
+that a wrap of its own fold crosses is tracked: the wrap relies on P3 at the state where it is taken,
+which the pass keeps from its start; at depth P3 rests on the still open entry case of a call. A
+frozen crossed MB alone is not enough: an MB of a lower frame whose lifetime is frozen for the
+current frame may be tracked for an intermediate one. Inside a folded value that is not visible up to
+folded values (it lies in activated content), the pass also wraps below the $bot$ of the folded value's
+own field type when every MB the path crosses is live, has a non-hidden initial lifetime and keeps the
+typing of its content in the two contexts killed at its lifetimes: its unkilled typing is owed nowhere
+there, neither by the stored facts nor by the caller kill steps (which, for a live MB not inside a
+folded value visible up to folded values, ask only those two killed contexts), so the wrap needs no
+condition on whether the crossed MBs are frozen or tracked. When the folded value lies below a $bot$
+of the stored type of an enclosing activated reserved node, these two killed typings are not a
+condition either: the activated node's content re-checks against its stored type, so the folded
+value is forgettable at the $bot$; a forgettable ADT type has every MB type read along a structural
+path of its field types typed in the context killed at that MB's lifetime, so each crossed MB that
+is live, has a non-hidden initial lifetime and is related to the field type by the congruence keeps
+the typing of its new content in the two contexts killed at its lifetimes. Inside the content of an activated reserved
+node on the pin path, in any frame, the pass may also rewrite a node of a loan spine of the content
+that holds the MB into a dead borrow keeping it as its retained value (Subtype-MutableBorrow-Dead-Right
+or Subtype-SharedBorrow-Dead-Right), when the content still re-checks against the node's stored type,
+no node of the path, the rewritten one included, has a hard initial lifetime, and every MB the path
+crosses keeps the typing of its content in every context killed at one of its lifetimes. This is the
+same step as the exit of an End taking that rewrite, and it keeps the caller kill steps, covers and
+outer forms for the same reason; it removes the MB from the pass's count of open MBs without changing
+the count of reserved loans; the MBs below the dead borrow sit one step deeper and stay invisible, so
+their stored forms are the source's. The other cases (every wrap crosses a buried
+or a non-frozen bad-header MB, or an MB in activated content that does not keep its two killed
+typings; the $bot$ is read only through a
+reservation or a conditional type; or the lowering is possible only across a bad header) are open.
 
 We write
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic

@@ -349,6 +349,106 @@ theorem SubtypeTF.forgettable_of_forgetAt {D : DeclCtx} {Δ : TyVarCtx} {σ m : 
       · cases he
       · cases he
 
+/-- `SubtypeTF.forgettable_of_forgetAt` with the end point a mutable borrow **or an ADT** (round
+    m169A, the outermost WRAP of the fold pass, `reports/bc3-wC-m165.md` 4.2 (i)): an ADT type is
+    none of the non-forgettable sources of `SubtypeTF.bot_inv_side` either. -/
+theorem SubtypeTF.forgettable_of_forgetAt_m169A {D : DeclCtx} {Δ : TyVarCtx} {σ m : Ty}
+    (hσ : Ty.ForgetAt σ m)
+    (hmb : (∃ β p c, m = .mutBorrow β p c) ∨ ∃ T αs τs, m = .adt T αs τs) :
+    ∀ {Γ : LftCtx} {Α : LftSet} {A : Ty}, SubtypeTF D Δ Γ Α σ (.bot A) →
+      Forgettable D Δ Γ Α false σ := by
+  induction hσ with
+  | nil =>
+      intro Γ Α A h
+      rcases hmb with ⟨β, p, c, rfl⟩ | ⟨T, αs, τs, rfl⟩
+      · rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+            ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+        · exact hf
+        · cases he
+        · cases he
+        · cases he
+        · cases he
+        · cases he
+        · cases he
+      · rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+            ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+        · exact hf
+        · cases he
+        · cases he
+        · cases he
+        · cases he
+        · cases he
+        · cases he
+  | box _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | tuple _ _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | cons _ _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | mutBorrow _ _ =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | mutLoan _ ih =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, hd, hτ⟩ | ⟨_, _, he, -⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+        exact .mutLoan rfl (ih hmb hτ) (.inr hd)
+      · cases he
+      · cases he
+      · cases he
+      · cases he
+  | shrLoan _ ih =>
+      intro Γ Α A h
+      rcases SubtypeTF.bot_inv_side h rfl with hf | he | ⟨_, _, he, -⟩ | ⟨_, _, he, hs, hτ⟩ |
+          ⟨_, _, he⟩ | ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      · exact hf
+      · cases he
+      · cases he
+      · cases he
+        refine .shrLoanOld rfl ((ih hmb hτ).retargetOr (.inr (LftSet.Retarget.of_mem_or_dead
+          fun γ hγ => .inl (Finset.mem_insert_of_mem hγ)))) (.inr hs)
+      · cases he
+      · cases he
+      · cases he
+
 /-- The heads crossed by `ForgetAt`: boxes, tuples, constructor values, mutable borrows, mutable
     and shared loans. -/
 def Ty.ForgetShape : Ty → Prop

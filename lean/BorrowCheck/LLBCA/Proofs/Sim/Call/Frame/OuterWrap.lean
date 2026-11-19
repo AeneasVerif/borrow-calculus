@@ -1831,7 +1831,9 @@ theorem Env.KillCarry.outerWrap {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx
   exact Env.KillCarry.ofOld ⟨Env.KillStepsCarry.outerWrap hk hr hw (hctx Ξ).symm,
     Env.RevealCarry.outerWrap hk hr hw (hctx Ξ.thaw),
     Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw (fun p hp => by rw [ha]; exact hp),
-    .ofReal (Env.KillStepsCarryV.outerWrap hk hr hw (hctx Ξ.thaw))⟩
+    .ofReal (Env.KillStepsCarryV.outerWrap hk hr hw (hctx Ξ.thaw)), Env.AnchCarryP_m155I.of_envWrite_m167B hr hw
+        (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
+        (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.touch_TODO (.outerWrap hk hr hw hh ha))
 
 /-- **`Env.KillCarry` across an outer ⊥-wrap at depth** (any frame), for tracked lifetimes
@@ -1862,7 +1864,9 @@ theorem Env.KillCarry.outerWrapAtH {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lft
     ⟨Env.KillStepsCarry.outerWrapAt hk hr hw hrc hwP (hctx Ξ).symm hcross hL,
     Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),
     Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw (fun p hp => by rw [ha]; exact hp),
-    .ofReal (Env.KillStepsCarryV.outerWrapAt hk hr hw hrc hwP (hctx Ξ.thaw) hcross hL)⟩
+    .ofReal (Env.KillStepsCarryV.outerWrapAt hk hr hw hrc hwP (hctx Ξ.thaw) hcross hL), Env.AnchCarryP_m155I.of_envWrite_m167B hr hw
+        (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
+        (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.touch_TODO
       (.outerWrapAt hD hk hr hw hwfv hP hrc hwP hh ha hcross hL hcrossH))
 

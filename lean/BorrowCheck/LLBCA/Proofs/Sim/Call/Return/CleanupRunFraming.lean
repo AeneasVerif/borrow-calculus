@@ -122,7 +122,8 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
     (hd : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic) (hhw : Env.HiddenWf Γ Ω)
-    (hf : Env.OuterFrozen Γ Ω) (hp : Env.OuterPinned Γ Ω)
+    (hf : Env.OuterFrozen Γ Ω) (hanch : Env.OuterAnchStoredP_m155I Γ Ω)
+    (hp : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω.dropDeadHidden)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -139,7 +140,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
     hretarget.simInvariantPending_of_permissiveV2 hw.declsWf hw hd hc hacyc
       (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden
-      hp.dropDeadHidden hpl hfks horc hhw.2.2.2 hac (Env.VarPayloadsFrozen.mono hvars hΓ₀)
+      hanch.dropDeadHidden_m151D hp.dropDeadHidden hpl hfks horc hhw.2.2.2 hac (Env.VarPayloadsFrozen.mono hvars hΓ₀)
       haa.real,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 

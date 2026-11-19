@@ -21,7 +21,8 @@ killed contexts of the carried context, `Env.ActCrossKeptT_m131A`; formerly `hnt
 crossed, the form ACT-TU gave) and the covers premise `hres` (no live reservation with a tracked
 initial lifetime strictly above the wrapped node) give `Call.Env.KillCarry`; the outer forms by
 `Call.Env.OuterFormsCarry.outerActWrap_oft`. The crossing facts are in their K-form
-(`Call.Value.DWCrossK_m133A`, round m133A). The step-level carry is
+(`Call.Value.DWCrossK_m133A`, round m133A; defined in `ExitWrapDRKit.lean` since round m137A,
+whose dead-wrap kit takes it too). The step-level carry is
 `Env.ExitWrapStepAct.killCarry_m133A` (`ExitKillCarry.lean`); m83I's
 `Env.ExitWrapStepAct.killCarry_of_cross_m83I` and `Call.Env.ActWrapUntracked_m83I` (no user) are
 deleted in round m133A.
@@ -85,27 +86,6 @@ theorem EnvWrite.botWrap_back_m83I {E E' : Env} {p : Nat} {R : PathElems} {root 
       obtain ⟨hl₀, hr₀⟩ := hx₀
       obtain rfl := Option.some.inj (hl₀.symm.trans hl)
       exact .inr ⟨R₁, P₂, hR, hr₀, hwr⟩
-
-/-- Proof-only (round m133A, design KEEP): **the crossing fact in the killed contexts of `Θ`** —
-    `Call.Value.DWCrossAt_m51A` with its contexts restricted to the killed contexts of `Θ` (what
-    the keep lemmas give, `Env.ActCrossKeptT_m131A`): each mutable borrow crossed by `R` whose
-    lifetimes satisfy `Tr` keeps its content typed in every `Θ.killOpt b` when `d` is written below
-    it. -/
-def Value.DWCrossK_m133A (D : BC.DeclCtx) (Δ : TyVarCtx) (Tr : Lifetime → Option Lifetime → Prop)
-    (Θ : BC.LftCtx) (root : Value) (R : PathElems) (d : Value) : Prop :=
-  ∀ (R₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w w' : Value), R = R₁ ++ .deref :: P₂ → Read root R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    Write w P₂ d w' → Tr α₀ α → ∀ b : Option Lifetime,
-      HasType D Δ (Θ.killOpt b) ∅ w τ_p → HasType D Δ (Θ.killOpt b) ∅ w' τ_p
-
-/-- A typing kept in every killed context of `Θ` is kept in every killed context of a context
-    equivalent to `Θ` (round m133A). -/
-theorem HasType.keepK_m133A {Θ G : BC.LftCtx} (h₁ : BC.Ctx.Le Θ G) (h₂ : BC.Ctx.Le G Θ)
-    {w w' : Value} {τ : BC.Ty}
-    (hk : ∀ b : Option Lifetime, HasType D Δ (Θ.killOpt b) ∅ w τ →
-      HasType D Δ (Θ.killOpt b) ∅ w' τ) (b : Option Lifetime)
-    (ht : HasType D Δ (G.killOpt b) ∅ w τ) : HasType D Δ (G.killOpt b) ∅ w' τ :=
-  HasType.mono (h₁.kill b) (hk b (HasType.mono (h₂.kill b) ht))
 
 /-- **The clauses below any path after a `⊥`-wrap** (the `⊥` twin of
     `Call.Env.CallerKillStepsBelow.of_deadWrap_m51A`): a borrow crossed by the wrap is retyped by
@@ -415,7 +395,13 @@ theorem Env.KillCarry.of_actBotWrap_m83I {L Φ : Nat → Finset Lifetime} {Ξ : 
           · exact h₁ haL),
       Env.FrzCarry.walk hrE hct' hwE (fun q hq => by rw [ha]; exact hq),
       .ofReal (Env.KillStepsCarryV.of_botWrap_m83I hl hrn hwr rfl hto hnvR (hctx Ξ.thaw)
-        hcrossV)⟩
+        hcrossV),
+      Env.AnchCarryP_m155I.of_update_m167B hl (fun _ => Value.AnchRootStep_m167B.of_write hrn hwr
+          (by rw [hto]) (by simp [Value.initLfts])
+          (Value.AnchStep_m155I.leaf_m158I hrn hwr
+            (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+            (fun _ _ _ _ _ _ he => by cases he) (fun _ _ => trivial)))
+        (fun q hq => by rw [ha]; exact hq)⟩
     (Env.OuterFormsCarry.outerActWrap_oft hl hrK hwK hs hc hrc hwP hh ha hcrossH)
 
 end Call

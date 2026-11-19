@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryRoots
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryAnch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFromFks
@@ -647,7 +648,23 @@ theorem callee_entry_parts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           rintro ⟨P₁, e, P₂, u, hπ, hu, hpc⟩
           exact hent ⟨.named x, root, P₁, e, P₂, u, hb, hπ, hu, hpc⟩
     exact ⟨hpre, hvfT, hkT, houtT, hsel.2.2.2.2.2⟩
-  refine ⟨⟨?_, ?_, hsel.1⟩, ?_, hacyc', ?_,
+  have hanchE : Env.OuterAnchStoredP_m155I Γ.freeze target := by
+    have hsb : source.bindings = args.map (fun v => (BC.Binder.anon, v)) ++ Ω.bindings :=
+      Env.bindings_consAnonList _ _
+    refine Env.outerAnch_entry_m151D hsourceWF.declsWf hinv.core.wellFormedAndLive
+      hinv.hiddenWf hinv.closedCycles hinv.hiddenPinned2 hinv.core.outerAnch (fun x root hm => ?_)
+      (fun a ha => Finset.mem_union_left _ (Finset.mem_union_left _ ha))
+      (fun a ha => Finset.mem_union_right _ (Env.reach_mono_of_anchors
+        (fun _ h => Finset.mem_union_left _ h) (fun p hp => by rw [hanchT]; exact hp)
+        (Env.prot_subset_prot Γ source ha)))
+      (Env.hctx_frozen_mono_of_sub (fun _ ha => Finset.mem_union_right _ ha)
+        (fun a ha => by rw [hhidT]; exact ha) (fun p hp => by rw [hanchT]; exact hp))
+    have hm' : (BC.Binder.named x, root) ∈ Ω.bindings := by
+      simpa [target, Env.outFrames_pushCallFrame _ _ (FunDecl.envCall_noFrame f_d σ values)]
+        using hm
+    rw [hsb]
+    exact List.mem_append_right _ hm'
+  refine ⟨⟨?_, ?_, hsel.1, by rw [Env.consAnonList_nil]; exact hanchE⟩, ?_, hacyc', ?_,
     hsel.2.1.mono_live (fun _ h => h), hsel.2.2.1,
     Env.frozenKillStepsHeld_zero.mpr hsel.2.2.2.1,
     by simpa only [Env.consAnonList_nil] using

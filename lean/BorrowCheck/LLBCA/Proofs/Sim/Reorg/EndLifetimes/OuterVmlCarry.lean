@@ -414,7 +414,9 @@ theorem Env.OuterFormsCarry.outerVml {L : Nat → Finset Lifetime} {Ξ Θ : BC.L
     the outer-view kill-steps and the outer forms by the twins above (the crossing fact at
     `Env.hctx Γ Ω`, below the thawed context, `Env.hctx_le_thaw`), the frozen hidden lifetimes
     by `Env.FrzCarry.of_write` (the binding's initial lifetimes are kept, the anchors too: the
-    VML has the folds of `n`); the covers are `hrev`. -/
+    VML has the folds of `n`); the covers are `hrev`. Round m173B: the anchor carry by
+    `Value.AnchStep_m155I.leaf_m158I` (the VML has no visible child; its anchor lifetime `ρ` is in
+    the root's BC view, `hρB`, which the write keeps, `hto`). -/
 theorem Env.KillCarry.outerVml {L Φ : Nat → Finset Lifetime} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {root out u c n : Value} {Q P : PathElems} {e : PathElem}
     {ρ : Lifetime} {τ_N : BC.Ty}
@@ -423,7 +425,8 @@ theorem Env.KillCarry.outerVml {L Φ : Nat → Finset Lifetime} {Γ : BC.LftCtx}
     (hwr : Write root (Q ++ e :: P) (.virtualMutLoan ρ ρ n τ_N []) out)
     (hin : out.initLfts = root.initLfts) (hΩ' : Ω' = Ω.update i out)
     (hX : Value.VmlCrossFacts D Δ (Env.hctx Γ Ω) c P (.virtualMutLoan ρ ρ n τ_N []))
-    (hrev : Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω') :
+    (hrev : Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω')
+    (hto : out.toBC = root.toBC) (hρB : ρ ∈ root.toBC.lifetimes) :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   have hr : EnvRead Ω ⟨i, Q ++ e :: P⟩ n :=
     .base hl (hQ.append (Read.cons_iff.mpr ⟨c, hc, hrc⟩))
@@ -440,10 +443,22 @@ theorem Env.KillCarry.outerVml {L Φ : Nat → Finset Lifetime} {Γ : BC.LftCtx}
   have hW : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
     Env.hctx_congr (fun a => by rw [hh]) ha
   have hΘ := Env.hctx_le_thaw Γ Ω
+  /- the anchor carry (round m173B): the VML is a leaf (no visible child, not an activated loan),
+     its anchor lifetime `ρ` in the root's BC view, which the write keeps -/
+  have hanch : Env.AnchCarryP_m155I L Ω Ω' := by
+    subst hΩ'
+    refine Env.AnchCarryP_m155I.of_update_m167B hl (fun _ => ⟨le_of_eq (by rw [hto, hin]), ?_⟩)
+      fun q hq => (ha q).mpr hq
+    exact Value.AnchStep_m155I.leaf_m158I (hQ.append (Read.cons_iff.mpr ⟨c, hc, hrc⟩)) hwr
+      (fun e => by
+        cases e with
+        | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt])
+      (fun _ _ _ _ _ _ he => by cases he)
+      (fun _ hG => hG (Finset.mem_union_left _ (by rw [hto]; exact hρB)))
   refine Env.KillCarry.ofOld ⟨Env.KillStepsCarry.outerVml hrK hwK hct hc hr hw hK hX hΘ, hrev,
     Env.FrzCarry.of_write (π := ⟨i, []⟩) (.base hl (.base rfl rfl)) (.base hl (.base rfl rfl) hΩ')
       (by rw [hin]) fun q hq => (ha q).mpr hq,
-    .ofReal (Env.KillStepsCarryV.outerVml hrK hwK hct hc hr hw hW hX hΘ)⟩
+    .ofReal (Env.KillStepsCarryV.outerVml hrK hwK hct hc hr hw hW hX hΘ), hanch⟩
     (Env.OuterFormsCarry.outerVml hrK hct hc hr hw hh ha hX hΘ)
 
 /-! ### The covers across an outer VML write along a loan spine (round 58) -/

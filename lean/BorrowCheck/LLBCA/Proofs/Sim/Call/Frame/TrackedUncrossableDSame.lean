@@ -744,14 +744,14 @@ theorem Value.StructAtD.not_of_noSpine_tuD {x : Value}
   List.cons_ne_nil e Y (Value.StructAtD.nil_of_noSpine_tuD hxS h rfl)
 
 /-- **P3D across an environment write of a node no folded spine passes and which is not a
-    loan.** -/
-theorem Env.P3D.envWrite_noSpine_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {x : Value} (h : Env.P3D D L Φ Ω) (hw : EnvWrite Ω π x Ω')
+    loan** (round m178A: at the empty tracked family, as `Env.P3D.envWrite_deadEnd_tuD`). -/
+theorem Env.P3D.envWrite_noSpine_tuD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
+    {x : Value} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hw : EnvWrite Ω π x Ω')
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
-    Env.P3D D L Φ Ω' :=
-  h.envWrite_deadEnd_tuD hw hxS (fun _ _ _ _ => Value.StructAtD.not_of_noSpine_tuD hxS) hxL hC hxs
+    Env.P3D D (fun _ => ∅) Φ Ω' :=
+  h.envWrite_deadEnd_tuD hw hxS hxL hC hxs
 
 /-- A node that is not a mutable or virtual mutable loan is no loan. -/
 theorem Value.not_loanAt_tuD {x : Value}
@@ -886,15 +886,15 @@ theorem Value.noSpine_tuD {x : Value}
   exact h e c hc h₁
 
 /-- **P3D across the write of a node no folded spine step leaves, which is not a loan** (the kill,
-    keep and cyclic steps of the End phase). -/
-theorem Env.P3D.envWrite_kill_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {x : Value} (h : Env.P3D D L Φ Ω) (hw : EnvWrite Ω π x Ω')
+    keep and cyclic steps of the End phase; round m178A: at the empty tracked family). -/
+theorem Env.P3D.envWrite_kill_tuD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
+    {x : Value} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hw : EnvWrite Ω π x Ω')
     (hS : ∀ e, ¬ x.FoldedSpineAlong [e])
     (h₁ : ∀ vis ℓ α₀ α τ_f τs, x ≠ .mutLoan vis ℓ α₀ α τ_f τs)
     (h₂ : ∀ α₀ α v τ_f τs, x ≠ .virtualMutLoan α₀ α v τ_f τs)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
-    Env.P3D D L Φ Ω' :=
+    Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.envWrite_noSpine_tuD hw (Value.noSpine_tuD fun e _ _ => hS e) (Value.not_loanAt_tuD h₁ h₂) hC
     hxs
 

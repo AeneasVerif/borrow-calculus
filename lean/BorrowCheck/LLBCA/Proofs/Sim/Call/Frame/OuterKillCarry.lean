@@ -286,7 +286,8 @@ theorem Env.KillStepsCarryV.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : 
     kill-steps from `Env.KillStepsCarry.of_subtype` (the residual borrows `hres`), the revealed
     payloads from `Env.RevealCarry.walk` (P37 (b), `hP37b`), the frozen hidden lifetimes from
     `Env.FrzCarry.walk`, the outer-view kill-steps from `Env.KillStepsCarryV.of_subtype` (the
-    borrows with a hiding evidence `hresV`). The lemma has no caller. (Its former hypothesis
+    borrows with a hiding evidence `hresV`). The lemma has no caller; its outer forms (`ho`) and
+    its anchor carry (`hanch`, round m167B) are premises. (Its former hypothesis
     `hnew`, the header-relative stored parts, is retired with H, `KillCarry.lean`.) -/
 theorem Env.KillCarry.outerSubtypeWalk {L Φ : Nat → Finset Lifetime} {Ξ G : BC.LftCtx}
     {Λ : Finset LoanId} {Ω : Env} {i : Nat} {x : String} {root out K c c' : Value}
@@ -319,7 +320,8 @@ theorem Env.KillCarry.outerSubtypeWalk {L Φ : Nat → Finset Lifetime} {Ξ G : 
       α₀ ∈ L k → a ∈ L k →
       (∃ nh, out.EvidenceBorrowAt D Δ G S ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ nh) →
       HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some a)) ∅ w' τ_p)
-    (ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ (Ω.update i out)) :
+    (ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ (Ω.update i out))
+    (hanch : Env.AnchCarryP_m155I L Ω (Ω.update i out)) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨K₀, K', hK₀, hwK, hwo⟩ := Write.split hw
@@ -336,7 +338,7 @@ theorem Env.KillCarry.outerSubtypeWalk {L Φ : Nat → Finset Lifetime} {Ξ G : 
         fun _ => Finset.sdiff_subset,
       Env.FrzCarry.walk hr hctK' hwE (fun p hp => by rw [haeq]; exact hp),
       .ofReal (Env.KillStepsCarryV.of_subtype hget hsub hcl (Write.toBC_through hw hK hctK)
-        (hctx Ξ).symm hresV)⟩
+        (hctx Ξ).symm hresV), hanch⟩
   exact Env.KillCarry.ofOld hold ho
 
 end BorrowCheck.LLBCA.Call

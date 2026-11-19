@@ -393,6 +393,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFrozen Γ' (Env.consAnonList held Ω))
+    (hanch : Env.OuterAnchStoredP_m155I Γ' (Env.consAnonList held Ω))
     (hkill : Env.CallerKillSteps D Δ Γ' Γ.frozen (Env.hctx Γ' (Env.consAnonList held Ω))
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ' Γ.frozen (Env.consAnonList held Ω).hidden
@@ -436,7 +437,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       h.core.wellFormedAndLive,
       Env.AnonDroppable.mono hle h.core.anonDroppable
         (fun η hη => (Env.hctx_live_mem_iff _ _ η).2
-          (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter⟩
+          (Or.inr (by rw [Env.hidden_consAnonList]; exact List.mem_append_right _ hη))), houter, hanch⟩
   have hkT : Env.SimKitB D Δ Γ' (Env.consAnonList held Ω) :=
     ⟨h.pmbAnchorsHidden.mono fun x hx => (Env.hctx_live_mem_iff Γ _ x).2
         ((Env.hctx_live_mem_iff Γ' _ x).1 hx |>.imp_left (hlive' x)),
@@ -595,6 +596,7 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFrozen Γ (Env.consAnonList held Ω))
+    (hanch : Env.OuterAnchStoredP_m155I Γ (Env.consAnonList held Ω))
     (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen (Env.hctx Γ (Env.consAnonList held Ω))
       (Env.consAnonList held Ω))
     (hrev : Env.CallerRevealedCovered D Δ Γ Γ_b.frozen (Env.consAnonList held Ω).hidden
@@ -608,7 +610,7 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hgap : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter hkill hrev hkillV hdo h hgap
+  exact simInvariant_restore_held hc hc' hty hvars houter hanch hkill hrev hkillV hdo h hgap
 
 end BorrowCheck.LLBCA.Call
 

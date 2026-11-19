@@ -182,6 +182,52 @@ theorem Env.not_ifnh_of_noLandingTrigger_m40w3 {Ω₀ Ω E : Env}
   exact hnl ⟨i, P, α₀, S, x, root, ℓ, a₀, a, τ_p_0, τ_p, w, hslot, hb,
     Value.FoldedSpineAlong.of_append_m21 hs, harl, hrd, hf⟩
 
+/-- Proof-only (round m141A, port of m140D's §3): **the restricted landing trigger is a landing
+    trigger** (`Env.not_ifnh_of_noLandingTrigger_m40w3`). -/
+theorem Env.LandingTriggerI_m140D.toOld {Ω₀ Ω : Env} (h : Env.LandingTriggerI_m140D Ω₀ Ω) :
+    Env.LandingTrigger Ω₀ Ω := by
+  obtain ⟨i, P, α₀, S, ℓ, a₀, a, τ_p_0, τ_p, w, β, hslot, hr, hin⟩ := h
+  by_contra hnl
+  exact Env.not_ifnh_of_noLandingTrigger_m40w3 hnl (E := Ω) (i := i) (p := i) rfl hslot hr β hin
+
+/-- IFNH transports between bindings with the same contents (round m141A, port of m140D). -/
+theorem Env.InsideFoldedNotHiding.congr_m140D {E Ω : Env} {p i : Nat}
+    (hE : E.bindings[p]? = Ω.bindings[i]?) {W : PathElems} {β : Lifetime}
+    (h : E.InsideFoldedNotHiding ⟨p, W⟩ β) : Ω.InsideFoldedNotHiding ⟨i, W⟩ β := by
+  obtain ⟨π_f, k, S, T, n, hd, τs, υs, ηs, ζ, φ, υ, hpos, hπ, ⟨x, v, hbv, hv⟩, hrf, hη, hυ, hS⟩ := h
+  have hpos' : π_f.pos = p := hpos
+  have hbΩ : Ω.bindings[i]? = some (.named x, v) := by rw [← hE, ← hpos']; exact hbv
+  refine ⟨⟨i, π_f.projs⟩, k, S, T, n, hd, τs, υs, ηs, ζ, φ, υ, rfl, hπ, ⟨x, v, hbΩ, hv⟩, ?_, hη,
+    hυ, hS⟩
+  cases hrf with
+  | base hl hr =>
+      have hl' : E.lookup π_f.pos = some v := by simp [Env.lookup, hbv]
+      rw [hl'] at hl
+      cases hl
+      exact .base (by simp [Env.lookup, hbΩ]) hr
+
+/-- Proof-only (round m141A, port of m140D's §3): **B8's reader of the walk's end only needs the
+    restricted trigger** — the statement of `Env.not_ifnh_of_noLandingTrigger_m40w3` from
+    `¬ Env.LandingTriggerI_m140D`. -/
+theorem Env.not_ifnh_of_noLandingTriggerI_m140D {Ω₀ Ω E : Env}
+    (hnl : ¬ Env.LandingTriggerI_m140D Ω₀ Ω) {i p : Nat} (hE : E.bindings[p]? = Ω.bindings[i]?)
+    {P S : PathElems} {α₀ : Lifetime}
+    (hslot : Env.LandingSlot Ω₀ Ω i P α₀) {ℓ : LoanId} {a₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : EnvRead E ⟨p, P ++ S⟩ (.mutBorrow ℓ a₀ (some a) τ_p_0 τ_p w))
+    (β : Lifetime) : ¬ E.InsideFoldedNotHiding ⟨p, P ++ S⟩ β := by
+  intro hin
+  obtain ⟨-, x, r₀, root, -, -, hb, -, -, -⟩ := id hslot
+  have hbE : E.bindings[p]? = some (.named x, root) := hE.trans hb
+  have hrΩ : EnvRead Ω ⟨i, P ++ S⟩ (.mutBorrow ℓ a₀ (some a) τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl hrd =>
+        have hl' : E.lookup p = some root := by simp [Env.lookup, hbE]
+        change E.lookup p = _ at hl
+        rw [hl'] at hl
+        cases hl
+        exact .base (by simp [Env.lookup, hb]) hrd
+  exact hnl ⟨i, P, α₀, S, ℓ, a₀, a, τ_p_0, τ_p, w, β, hslot, hrΩ, hin.congr_m140D hE⟩
+
 /-! ### P2, BC-visible slice (round m45, w3; `reports/bc3-w3-m44.md` §1) -/
 
 /-- A hidden lifetime is live in `Γ^Ω`. -/

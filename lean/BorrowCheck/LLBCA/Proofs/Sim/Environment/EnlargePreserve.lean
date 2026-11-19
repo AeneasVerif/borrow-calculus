@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PmbAnchorsHiddenEnlarge
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargeBack
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchCyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksV2Transport
@@ -1531,6 +1532,19 @@ theorem Env.OuterFramesFrozen.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
     he, Value.initLfts_eraseCyclicSets]
   exact h _ _ hv
 
+/-- `outer_anchor` (stored form) across `Env.CyclicSetsEq` (round m151D; twin of
+    `Env.OuterFramesFrozen.of_cyclicSetsEq`). -/
+theorem Env.OuterAnchStoredP_m155I.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.OuterAnchStoredP_m155I Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
+    Env.OuterAnchStoredP_m155I Γ Ω' := by
+  have hout : Env.CyclicSetsEq Ω.outFrames Ω'.outFrames := by
+    unfold Env.CyclicSetsEq
+    rw [← Env.eraseCyclicSets_outFrames, ← Env.eraseCyclicSets_outFrames, heq]
+  intro x v' hp
+  obtain ⟨v, hv, he⟩ := hout.mem_bindings hp
+  rw [heq.hctx Γ]
+  exact (h _ _ hv).of_eraseCyclicSets he
+
 theorem Env.AnonDroppable.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.AnonDroppable D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.AnonDroppable D Δ Γ Ω' := by
@@ -2539,7 +2553,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
   have hll₀ : Env.LoansLandedOuter D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLandedOuter
   have hpli₀ : Env.PromiseLandedOuter D Γ Ω := by
     simpa [Env.consAnonList] using hinv.promiseLandedOuter
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hkT : Env.SimKitB D Δ Γ Ω' :=
     hk₀.of_cyclicSetsEq heq (hk₀.pmbAnchorsHidden.enlargeCyclicSets h)
@@ -2563,7 +2577,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
       change Env.AnonDroppable D Δ (Env.hctx Γ Ω') Ω'
       rw [(heq.hctx Γ)]
       exact hanon.of_cyclicSetsEq heq, (hfrozen.stored.of_cyclicSetsEq heq).toOuterFrozen
-        (Env.hctx_frozen_le_of_eq (heq.hctx Γ))⟩,
+        (Env.hctx_frozen_le_of_eq (heq.hctx Γ)), hanch.of_cyclicSetsEq heq⟩,
     ?_, ?_,
     hhw'.of_cyclicSetsEq heq, hpin.of_cyclicSetsEq heq, hlinks.of_cyclicSetsEq heq,
     hfks.of_cyclicSetsEq_nil heq, horc.of_cyclicSetsEq heq,

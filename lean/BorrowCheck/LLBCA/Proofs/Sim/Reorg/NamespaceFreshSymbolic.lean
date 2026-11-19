@@ -348,6 +348,10 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     ⟨⟨hwf', ?_,
     (hinv.core.outerFrozen.stored.envWrite hr hw
       (fun _ => by simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes])).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds]))),
+    (hinv.core.outerAnch.stored.of_outFrames (fun q hq => by
+      rwa [Env.outFrames_consAnonList_m151D,
+        EnvWrite.outFrames_of_lt_kst hw (by simp [Env.curFrame, Env.bindings])] at hq)).toStored
       (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
     hinv.outerRevealedCovered.envWrite_of_lt_hctx hw (by simp [Env.curFrame, Env.bindings])
       (fun a => by
@@ -1083,7 +1087,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
             (by simp [Value.folds]) (fun he => by cases he)
             (Value.PhiFoldExists.of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
-              (fun he => by cases he))) ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
+              (fun he => by cases he))) ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, hsel.1, hsel.2.1, hsel.2.2,
           hinv.outerRevealedCovered.envWrite_of_lt_hctx hew
             (Env.lt_curFrame_length_of_findVarPos hfind)
             (fun a => by
@@ -1105,7 +1109,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf (.base hl hread) hew
             (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
             (fun he => by cases he) rfl)⟩⟩
-      rotate_left 5
+      rotate_left 6
       · exact freshSymbolic_hiddenWf hinv.hiddenWf hl (hm root hl) hw
       · exact hwf'
       · rw [Env.consAnonList_nil,
@@ -1124,6 +1128,9 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases hbanon
       · exact (hinv.core.outerFrozen.stored.envWrite (.base hl hread) hew
           (fun _ => by simp [Value.toBC, Value.initLfts, BC.Ty.lifetimes])).toOuterFrozen
+          (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hew (.base hl hread) (by simp [Value.folds])))
+      · exact (hinv.core.outerAnch.stored.of_outFrames (fun q hq => by
+          rwa [Env.outFrames_consAnonList_m151D, hoF] at hq)).toStored
           (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hew (.base hl hread) (by simp [Value.folds])))
       · exact hinv.closedCycles.envWrite hew Value.ClosedCycles.lit
           (hp.cycleFreePath hinv.closedCycles)
@@ -1774,7 +1781,7 @@ private theorem namespaceRegression_invariant :
     (hplo := (Env.SimKitPL.of_noMutBorrow hnmb).promiseLanded.toOuter)
     (hks := Env.SimKitKS.of_noMutBorrow hnmb)
     (hfva := Env.FksViewHidUnprot_m112D.of_noMutBorrow_m114D hnmb)
-    ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
+    ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by
       rcases namespaceRegression_read hr with h | h | h | h
@@ -1798,6 +1805,7 @@ private theorem namespaceRegression_invariant :
     subst v
     exact .lit rfl
   · simp [Env.OuterFrozen, namespaceRegressionEnv, Env.outFrames, Env.bindings]
+  · simp [Env.OuterAnchStoredP_m155I, namespaceRegressionEnv, Env.outFrames, Env.bindings]
   · apply Env.ClosedCycles.of_roots
     intro i v hl
     obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl

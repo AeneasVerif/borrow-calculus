@@ -1977,6 +1977,11 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     exact (Env.OuterFramesFrozen.write_place hfrz₀ hpl hcc hw).toOuterFrozen
       (Env.hctx_frozen_mono_of_sub hfrK (fun a ha => (hmemH a).mpr (.inl ha))
         (fun q hq => (hmemA q).mpr (.inl hq)))
+  have houtA : Env.OuterAnchStoredP_m155I (Γ.kill γss.flatten.toFinset) (Env.consAnonList [] Ω') := by
+    rw [hcons]
+    exact (Env.OuterAnchAtP_m160A.write_place (hcons Ω ▸ hinv.core.outerAnch).stored hpl hcc hw).toStored
+      (Env.hctx_frozen_mono_of_sub hfrK (fun a ha => (hmemH a).mpr (.inl ha))
+        (fun q hq => (hmemA q).mpr (.inl hq)))
   have hrel : ∀ R x, x.NotStruct → (Read vN R x ↔ Read v₀ R x) :=
     fun _ _ hx => hseq.read_iff hx
   have hlinks' : Env.PinnedLinks D Δ (Γ.kill γss.flatten.toFinset) (Env.consAnonList [] Ω') := by
@@ -2191,7 +2196,7 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [← hH, hh.base_kill] at hpmb
     exact hpmb
   have hpre : Env.SimInvariant.PreFlip D Δ (Γ.kill γss.flatten.toFinset) [] Ω' :=
-    ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw', hpinK,
+    ⟨⟨hwf', hdrop, hout, houtA⟩, hcc', hbd, hhw', hpinK,
       hlinks', hfks, horc, hac', Env.HiddenPinned2W.ofReal hp2,
       Env.AnchorsAcyclicW.ofReal ((hcons Ω').symm ▸ haa),
       Env.FrozenKillSteps2W.ofReal ((hcons Ω').symm ▸ hfks2)⟩

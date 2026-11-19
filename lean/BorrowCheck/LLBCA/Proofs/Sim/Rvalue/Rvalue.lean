@@ -499,8 +499,9 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hksT : Env.SimKitKS D Δ Γ [] Ω := Env.SimKitKS.popPlain_kst h rfl
   /- The stored landing clauses (round m98I): the pop keeps the frames below the current one. -/
   obtain ⟨hloT, hploT⟩ := h.outerPopPlain_m98I rfl
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   replace hfrozen := hfrozen.stored
+  replace hanch := hanch.stored
   obtain ⟨hpin', hlinks', hfks'⟩ := Env.selfrefFields_tail_lit ⟨hpin, hlinks, hfks⟩
   have hp2T := Env.HiddenPinned2W.consAnonList_swap (A := [.lit q lv]) (B := []) hp2
       (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
@@ -512,7 +513,7 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   refine ⟨⟨?_, fun hm hb => by
       have h := hanon hm hb
       rwa [show Env.consAnonList [Value.lit q lv] Ω = Env.consAnon (.lit q lv) Ω from rfl,
-        Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])] at h, ?_⟩, ?_,
+        Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])] at h, ?_, ?_⟩, ?_,
     hacyc.tail_consAnonList, ?_, hpin', hlinks', hfks',
     horc.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)
       (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
@@ -535,6 +536,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans]) (by simp [Value.hidden])
   · exact (hfrozen.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil (v := .lit q lv) rfl).symm)
+  · exact (hanch.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)).toStored
       (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil (v := .lit q lv) rfl).symm)
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.lit q lv]) hclosed
   · exact Env.HiddenWf.tail_consAnon (v := .lit q lv) hhw (by simp [Value.hidden])
@@ -999,8 +1002,9 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   have hksT : Env.SimKitKS D Δ Γ [Value.box v] Ω' := Env.SimKitKS.heldOnly_kst hinv'
     (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
     (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed', -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hinv'
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed', -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hinv'
   replace hfrozen := hfrozen.stored
+  replace hanch := hanch.stored
   have hwfResult := wf_consAnon_box hwf
   have hp2T := Env.HiddenPinned2W.consAnonList_swap (A := [v]) (B := [.box v]) hp2V
     (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
@@ -1030,6 +1034,7 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
             (Ω₂ := Env.consAnon v Ω') fun f => by simp [Env.folds_consAnon, Value.folds])]
         exact hanon hm hb,
       (hfrozen.consAnonList (held' := [.box v]) (fun _ hp => hp)).toOuterFrozen
+        (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))), (hanch.consAnonList (held' := [.box v]) (fun _ hp => hp)).toStored
         (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_congr Γ (by simp [Value.folds])))⟩,
       ?_, EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
         hwfResult.toWellFormed, by simpa [Env.consAnonList] using hhw', hpin', hlinks', hfks',

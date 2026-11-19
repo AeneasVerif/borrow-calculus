@@ -122,7 +122,7 @@ theorem Env.FrzCarry.walk {L : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Pat
     The outer-view kill-steps carry the same way, given their clauses inside `K'` (`hinV`).
     See the w1 Round 29 report. The lemma has no caller yet; the outer forms (`ho`, round 13) are
     a premise until it has one (a write below an outer content container touches the caller
-    subjects of the written subtree). -/
+    subjects of the written subtree); so is the anchor carry (`hanch`, round m167B). -/
 theorem Env.KillCarry.walk_of_below {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {K K' c c' : Value} {e : PathElem}
     (hD : D.WellFormed)
@@ -136,7 +136,7 @@ theorem Env.KillCarry.walk_of_below {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
     (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π) (hinV : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π)
-    (ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω') :
+    (ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω') (hanch : Env.AnchCarryP_m155I L Ω Ω') :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hto : K'.toBC = K.toBC := Write.toBC_container hctK hwK
   have hctK' : K'.IsContentContainer := (hwK.isContentContainer_cons).mpr hctK
@@ -146,7 +146,7 @@ theorem Env.KillCarry.walk_of_below {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat
         fun _ => Finset.sdiff_subset,
       Env.FrzCarry.walk hr hctK' hw ha,
       .ofReal (Env.KillStepsCarryV.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-        hK hinV)⟩
+        hK hinV), hanch⟩
   exact Env.KillCarry.ofOld hold ho
 
 end BorrowCheck.LLBCA.Call

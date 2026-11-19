@@ -483,6 +483,7 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
+    (hanch : Ω.curFrame.bindings.length ≤ i → old.AnchStep_m155I out)
     {π : Path} {γs : List Lifetime}
     (hfks : Env.FrozenKillStepsV1Fit D Δ Γ (Ω.update i out) π γs)
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out))
@@ -535,6 +536,9 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   obtain ⟨hcore, hcc, hacyc, hhw3⟩ :=
     hbindings.coreFacts_of_shrink hD hwf.mono_allowDead hinv.core.anonDroppable
       hinv.closedCycles hinv.borrowDepAcyclic hval hhw'' hfrozen
+      (hbindings.outerAnchOut_m166A (Env.RetargetOut_m166A.update hl
+        (by rw [hto]; exact Finset.union_subset_union subset_rfl hinit) hanch) hfrozen
+        hinv.core.outerAnch)
   have hpl := hbindings.pinnedLinks hD hwf hinv.pinnedLinks
   have hhp : (Ω.update i out).HiddenPinned Γ := by
     refine (hinv.hiddenPinned : Ω.HiddenPinned Γ).transportW (fun a => by rw [hheq]; rfl)
@@ -676,6 +680,7 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
   have hbindings := RetargetedBindings.updateNamed hwf hget rfl hrsub (hrval.write hw hnv) hwfOut
     hmb hsb hacOut
   obtain ⟨h₁, h₂, h₃, h₄⟩ := hinv.subtypeNamedFit hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto hrinit
+    (fun h => absurd hcur (Nat.not_lt.mpr h))
     (hfks hbindings) horc (fun hb => hb.hiddenPinned2_res hinv hresB)
     (fun hb => hb.outerView_of_residual hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))

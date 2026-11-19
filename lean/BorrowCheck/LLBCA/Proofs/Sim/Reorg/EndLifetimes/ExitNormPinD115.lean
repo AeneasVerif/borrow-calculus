@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLower
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CrossVisible100
 
 /-!
 # The dead-view crossing fact of a NORM (rounds m105A, m115I, m118A)
@@ -56,8 +56,7 @@ theorem Env.NormCrossHAt_m105A.of_noCross {Ω : Env}
   fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w _ hP hr => absurd hr (h P₁ P₂ ℓ α₀ none τ_p_0 τ_p w hP)
 
 /-- No mutable borrow crossed on `R` below a fake loan (the no-crossing producers of
-    `Env.exitLiveWalk_arlNormCore`), no crossing obligation at `loan :: R` (round m118A; the twin
-    of `Env.ActNormCrossImg_m96C.of_noCross`). -/
+    `Env.exitLiveWalk_arlNormCore`), no crossing obligation at `loan :: R` (round m118A). -/
 theorem Env.NormCrossHAt_m105A.of_noCrossLoan_m118A {Ω : Env} {γ : Option Lifetime}
     {v nv : Value} {R : PathElems} {G : BC.LftCtx}
     (hnc : ∀ R₁ S, R = R₁ ++ S → S ≠ [] →

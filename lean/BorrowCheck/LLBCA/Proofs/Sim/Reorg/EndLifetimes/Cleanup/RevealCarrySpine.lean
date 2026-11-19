@@ -8,7 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LoanSpineCross
 /-!
 # The covers across an outer ⊥-wrap along a loan spine (round 42)
 
-Preparation of `Env.WalkOpen.walkKillCarry`'s KillCarry half (`reports/bc3-w3-r41.md` §1, gap 3):
+Preparation of `Env.WalkOpen.walkKillCarry`'s KillCarry half (round m139A: the row
+`Env.WalkOpen.walkCarry_m139A`) (`reports/bc3-w3-r41.md` §1, gap 3):
 the copies along a loan-spine path (`Value.LoanSpineAlong false`) of the structural-path lemmas of
 `ExitWrapCarry.lean`. `Value.forgettable_branch_lsp` also descends through the value-level loans
 and conditionals the spine passes (fake mutable loans, shared loans, two-phase reserved loans,
@@ -242,10 +243,15 @@ theorem Value.forgettable_branch_lsp {G : BC.LftCtx} (hD : D.WellFormed) :
 
 
 /-- `Value.wrapAt_trackedNodes_ewc` along a loan spine, given that no node strictly above the
-    wrapped one on a forgettability-free prefix has a tracked hard initial lifetime (`hcrossF`). -/
-theorem Value.wrapAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f c f' : Value}
+    written one on a forgettability-free prefix has a tracked hard initial lifetime (`hcrossF`);
+    round m191A: for any node `nd` written over `c` whose only child, at `bot`, is `c` behind a
+    forgettability source, with no hard initial lifetime (the `⊥(some c)` of the outer wrap, the
+    dead borrow `DMB(…, some c)` of a DEAD-RIGHT-F step). -/
+theorem Value.insertAt_trackedNodes_m191A {G : BC.LftCtx} {F : Finset Lifetime} {f c nd f' : Value}
     {P : PathElems} (hD : D.WellFormed) (hwfv : f.WeakWellFormed D Δ)
-    (hP : f.LoanSpineAlong false P) (hrc : Read f P c) (hwP : Write f P (.bot (some c) τ_b) f')
+    (hP : f.LoanSpineAlong false P) (hrc : Read f P c) (hwP : Write f P nd f')
+    (hkk : ∀ e c', nd.childAt e = some c' → e = .bot ∧ c' = c)
+    (hhard : nd.hardInitLfts = ∅) (hsrc : ∀ T, ¬ nd.ForgetFreeAlong (.bot :: T))
     (hcrossF : ∀ P' S y, P = P' ++ S → S ≠ [] → Read f P' y → f.ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∉ F) :
     ∀ {T' : PathElems} {u : Value}, Read f' T' u → f'.ForgetFreeAlong T' →
@@ -256,20 +262,12 @@ theorem Value.wrapAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f c
           ∃ R₁' w', R₁ <+: R₁' ∧ R₁' <+: T' ∧ Read f' R₁' w' ∧
             ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC := by
   intro T' u hu hff hob _
-  have hkk : ∀ e c', (Value.bot (some c) τ_b).childAt e = some c' → e = .bot ∧ c' = c := by
-    intro e c' he
-    cases e with
-    | bot =>
-        simp only [Value.childAt, Option.some.injEq] at he
-        exact ⟨rfl, he.symm⟩
-    | _ => simp [Value.childAt] at he
   rcases Write.read_back_insert hwP hkk hrc hu with ⟨rfl, rfl⟩ | ⟨T, rfl, -⟩ |
     ⟨hPT, x, hx, hxu⟩
   · obtain ⟨a, ha, -⟩ := hob
-    simp [Value.hardInitLfts] at ha
-  · exfalso
-    have hb := Value.forgetFreeAlong_append_read hff hwP.readback
-    simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hb
+    rw [hhard] at ha
+    exact absurd ha (Finset.notMem_empty a)
+  · exact absurd (Value.forgetFreeAlong_append_read hff hwP.readback) (hsrc T)
   · have hffs : f.ForgetFreeAlong T' :=
       Write.forgetFreeAlong_back_above hwP (fun e S h' => hPT ⟨e :: S, h'.symm⟩) hff
     rcases hxu with rfl | ⟨T, hT, hPe, hwx⟩
@@ -307,10 +305,60 @@ theorem Value.wrapAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f c
       rw [Write.hardInitLfts_cons hwx] at ha
       exact hcrossF T' (e :: S) x hPe (List.cons_ne_nil _ _) hx hffs a ha haF
 
+/-- `Value.insertAt_trackedNodes_m191A` for the `⊥(some c)` of an outer ⊥-wrap. -/
+theorem Value.wrapAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f c f' : Value}
+    {P : PathElems} (hD : D.WellFormed) (hwfv : f.WeakWellFormed D Δ)
+    (hP : f.LoanSpineAlong false P) (hrc : Read f P c) (hwP : Write f P (.bot (some c) τ_b) f')
+    (hcrossF : ∀ P' S y, P = P' ++ S → S ≠ [] → Read f P' y → f.ForgetFreeAlong P' →
+      ∀ a ∈ y.hardInitLfts, a ∉ F) :
+    ∀ {T' : PathElems} {u : Value}, Read f' T' u → f'.ForgetFreeAlong T' →
+      (∃ a ∈ u.hardInitLfts, a ∈ F) → (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Read f T' u ∧ f.ForgetFreeAlong T' ∧
+        ∀ (R₁ : PathElems) (w : Value) (Α : BC.LftSet) (inside : Bool), R₁ <+: T' →
+          Read f R₁ w → BC.Forgettable D Δ.toBC G Α inside w.toBC →
+          ∃ R₁' w', R₁ <+: R₁' ∧ R₁' <+: T' ∧ Read f' R₁' w' ∧
+            ∃ (Α' : BC.LftSet) (inside' : Bool), BC.Forgettable D Δ.toBC G Α' inside' w'.toBC :=
+  Value.insertAt_trackedNodes_m191A hD hwfv hP hrc hwP
+    (fun e c' he => by
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at he
+          exact ⟨rfl, he.symm⟩
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
+    (by simp [Value.hardInitLfts])
+    (fun _ hb => by simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hb) hcrossF
+
+/-- **`Env.RevealCarry` across the insertion of a node along a loan spine** (round m191A: the
+    generalization of `Env.RevealCarry.outerWrapAt_lsp` to any node `nd` written over `c` as in
+    `Value.insertAt_trackedNodes_m191A`): the covers of the tracked nodes are kept, given that the
+    crossed nodes above the written one have no hard initial lifetime tracked at a depth whose
+    frames contain the binding (`hcrossF`). -/
+theorem Env.RevealCarry.insertAt_lsp_m191A {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c nd f' : Value} (hD : D.WellFormed)
+    (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
+    (hwfv : vs[k].WeakWellFormed D Δ) (hP : vs[k].LoanSpineAlong false P)
+    (hrc : Read vs[k] P c) (hwP : Write vs[k] P nd f')
+    (hkk : ∀ e c', nd.childAt e = some c' → e = .bot ∧ c' = c)
+    (hhard : nd.hardInitLfts = ∅) (hsrc : ∀ T, ¬ nd.ForgetFreeAlong (.bot :: T))
+    (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
+    (hcrossF : ∀ (d : Nat), Env.outOffset d Ω ≤ p → ∀ (P' S : PathElems) (y : Value),
+      P = P' ++ S → S ≠ [] → Read vs[k] P' y → vs[k].ForgetFreeAlong P' →
+      ∀ a ∈ y.hardInitLfts, a ∉ L d) :
+    Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
+  Env.RevealCarry.of_write hr hw (by rw [hW]; exact BC.Ctx.Le.refl _)
+    fun d _ _ hF hp' _ _ _ hp => Env.RevealPayload.envWrite ‹_› ‹_›
+      fun _ _ hl hrd hwr => hp.fieldRewrite hk hl hrd hwr
+        (Value.insertAt_trackedNodes_m191A hD hwfv hP hrc hwP hkk hhard hsrc
+          fun P' S y hS hSn hy hff a ha haF =>
+            hcrossF d (by have := hp'; simp only at this; omega) P' S y hS hSn hy hff a ha
+              (hF haF))
+
 /-- **`Env.RevealCarry.outerWrapAt` along a loan spine** (round 42): the covers of the tracked
     nodes are kept across an outer ⊥-wrap at a loan-spine path of a folded value's field, given
     that the crossed nodes above the wrapped one have no hard initial lifetime tracked at a depth
-    whose frames contain the binding (`hcrossF`, `Value.wrapAt_trackedNodes_lsp`). -/
+    whose frames contain the binding (`hcrossF`, `Value.wrapAt_trackedNodes_lsp`); round m191A:
+    `Env.RevealCarry.insertAt_lsp_m191A` at `⊥(some c)`. -/
 theorem Env.RevealCarry.outerWrapAt_lsp {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} (hD : D.WellFormed)
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -322,12 +370,15 @@ theorem Env.RevealCarry.outerWrapAt_lsp {L : Nat → Finset Lifetime} {Ξ : BC.L
       P = P' ++ S → S ≠ [] → Read vs[k] P' y → vs[k].ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∉ L d) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
-  Env.RevealCarry.of_write hr hw (by rw [hW]; exact BC.Ctx.Le.refl _)
-    fun d _ _ hF hp' _ _ _ hp => Env.RevealPayload.envWrite ‹_› ‹_›
-      fun _ _ hl hrd hwr => hp.fieldRewrite hk hl hrd hwr
-        (Value.wrapAt_trackedNodes_lsp hD hwfv hP hrc hwP fun P' S y hS hSn hy hff a ha haF =>
-          hcrossF d (by have := hp'; simp only at this; omega) P' S y hS hSn hy hff a ha
-            (hF haF))
+  Env.RevealCarry.insertAt_lsp_m191A hD hk hr hw hwfv hP hrc hwP
+    (fun e c' he => by
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at he
+          exact ⟨rfl, he.symm⟩
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
+    (by simp [Value.hardInitLfts])
+    (fun _ hb => by simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hb) hW hcrossF
 
 end Call
 

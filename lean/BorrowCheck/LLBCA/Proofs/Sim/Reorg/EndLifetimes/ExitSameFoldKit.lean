@@ -638,6 +638,35 @@ theorem Env.OuterFormsCarry.of_sameFold_m110A {L : Nat → Finset Lifetime} {Ξ 
         unfold HasType at ht ⊢
         exact (hsub ∅).trans ht
 
+/-- Round m173B: **a content container other than an activated reserved loan, written at `Q`,
+    is a leaf of the anchor carry**: it has no visible child and its head is accepted below an
+    anchor (`Value.AnchStep_m155I.leaf_m158I`; the folded case is `fold_m158I`). -/
+theorem Value.AnchStep_m155I.container_m173B {root out old K' : Value} {Q : PathElems}
+    (hr : Read root Q old) (hw : Write root Q K' out) (hct : K'.IsContentContainer)
+    (harl : ∀ a τ_p₁ τ_c₁ β τ_f c, K' ≠ .activatedResLoan a τ_p₁ τ_c₁ β τ_f c) :
+    root.AnchStep_m155I out := by
+  refine Value.AnchStep_m155I.leaf_m158I hr hw (fun e => ?_) harl (fun _ _ => ?_)
+  · cases K' with
+    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow =>
+        cases e with
+        | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt]
+    | adt T n cons =>
+        cases cons with
+        | false =>
+            cases e with
+            | deref | loan | bot | var | cycle | field | ifThenElse =>
+                simp [Value.visibleChildAt]
+        | true => simp [Value.IsContentContainer] at hct
+    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
+      | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan
+      | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp [Value.IsContentContainer] at hct
+  · cases K' with
+    | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow | adt =>
+        simp [Value.AnchChildOk_m148I]
+    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
+      | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan
+      | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp [Value.IsContentContainer] at hct
+
 /-! ### The assembly -/
 
 /-- **`Call.Env.KillCarry` across an outer same-fold rewrite below a content container** (round
@@ -672,7 +701,8 @@ theorem Env.KillCarry.of_sameFold_m110A {L Φ : Nat → Finset Lifetime} {Ξ : B
     (hkeep : ∀ (P₁ P₂ : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool),
       P = P₁ ++ P₂ → Read cK P₁ x → Write x P₂ nv x' →
       BC.Forgettable D Δ.toBC (Env.hctx Ξ.thaw Ω) Α inside x.toBC →
-      BC.Forgettable D Δ.toBC (Env.hctx Ξ.thaw Ω) Α inside x'.toBC) :
+      BC.Forgettable D Δ.toBC (Env.hctx Ξ.thaw Ω) Α inside x'.toBC)
+    (hnarl : ∀ a τ_p₁ τ_c₁ β τ_f c, K' ≠ .activatedResLoan a τ_p₁ τ_c₁ β τ_f c) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.update p out) := by
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ (Ω.update p out) = Env.hctx Θ Ω := fun Θ =>
     Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [hanc])
@@ -699,7 +729,13 @@ theorem Env.KillCarry.of_sameFold_m110A {L Φ : Nat → Finset Lifetime} {Ξ : B
         hkeep,
       Env.FrzCarry.walk hrE hct' hwE (fun q hq => by rw [hanc]; exact hq),
       .ofReal (Env.KillStepsCarryV.of_sameFold_m110A hl hrn hwr rfl hs hnmb hinv hto
-        (hctx Ξ.thaw) (fun _ _ => hcrossK _) (BC.Ctx.Le.refl _))⟩
+        (hctx Ξ.thaw) (fun _ _ => hcrossK _) (BC.Ctx.Le.refl _)),
+      Env.AnchCarryP_m155I.of_update_m167B hl
+        (fun _ => Value.AnchRootStep_m167B.of_write hrK hwo (le_of_eq (by rw [hto]))
+          (le_of_eq (by rw [Value.IsContentContainer.initLfts_eq hct',
+            Value.IsContentContainer.initLfts_eq hct]))
+          (Value.AnchStep_m155I.container_m173B hrK hwo hct' hnarl))
+        (fun q hq => by rw [hanc]; exact hq)⟩
     (Env.OuterFormsCarry.of_sameFold_m110A hl hrK hct hKc hrc hwP hwK hwo hh hanc hs hnmb
       fun P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hw₁ ht =>
         hcross P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hw₁ _ (BC.Ctx.Le.refl _) ht)

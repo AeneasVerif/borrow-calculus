@@ -23,6 +23,11 @@ current typing, not from the site's (whose index is existential):
   reservation kept by the type) or at a forgettability rule (RightForget, Bot, Dead-Right), the
   escapes `ResLoanNodeEsc_m14w3`.
 
+Round m163B: `structPathR_inv_m163B` also passes the type-level right layers of the target
+(`RightLayerStep_m163B`: Subtype-MutableLoan/SharedLoan/ReservedLoan/ReservedBorrow-Right, congruences
+on the target with the source unchanged); its escapes are `StructPathEscR_m163B`, read by
+`Value.WellFormed.resRecheckR_m163B`.
+
 Proof-only.
 -/
 
@@ -487,6 +492,253 @@ theorem Value.structAtD_of_tf_m17w3 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
                         .cons hget' h2, by simpa only [BC.Ty.alphaS, hgetm] using h3⟩
               | _ => exact hs.elim
       | _ => cases e with | _ => exact hs.elim
+
+/-- A node at a structural path is no larger than the root. -/
+theorem Ty.StructAt.sizeOf_le_m163B {τ u : BC.Ty} {Q : BC.PathElems}
+    (h : BC.Ty.StructAt τ Q u) : sizeOf u ≤ sizeOf τ := by
+  induction h with
+  | nil => exact Nat.le_refl _
+  | box _ ih =>
+      simp only [BC.Ty.box.sizeOf_spec]
+      omega
+  | @tuple τs i τ₀ u P hget _ ih =>
+      have := List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
+      simp only [BC.Ty.tuple.sizeOf_spec]
+      omega
+  | @cons T n τs υs k υ u P hget _ ih =>
+      have := List.sizeOf_lt_of_mem (List.mem_of_getElem? hget)
+      simp only [BC.Ty.cons.sizeOf_spec]
+      omega
+  | mutBorrow _ ih =>
+      simp only [BC.Ty.mutBorrow.sizeOf_spec]
+      omega
+
+/-- Proof-only (round m163B): **a type-level right layer over the target** — the target `τ` is a
+    mutable loan, a shared loan, a reserved loan or a reserved borrow, and `σ` is below it by the
+    matching right rule (Subtype-MutableLoan-Right, -SharedLoan-Right, -ReservedLoan-Right,
+    -ReservedBorrow-Right) from `σ` below the layer's inner type: a congruence on the target with
+    the source unchanged. -/
+def RightLayerStep_m163B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
+    (σ τ : BC.Ty) : Prop :=
+  (∃ (β : Option Lifetime) (τ' : BC.Ty), τ = .mutLoan β τ' ∧ BC.SubtypeTF D Δ Γ Α σ τ') ∨
+  (∃ (β : Option Lifetime) (τ' : BC.Ty), τ = .shrLoan β τ' ∧
+    BC.SubtypeTF D Δ Γ (insert β Α) σ τ') ∨
+  (∃ (α β : Option Lifetime) (τ_p τ_c τ_f : BC.Ty), τ = .resLoan α τ_p τ_c β τ_f ∧
+    BC.LftDead Γ α ∧ BC.Compat D τ_p τ_c ∧ BC.Compat D τ_c τ_f ∧ τ_p.WellFormed D Δ ∧
+    τ_c.WellFormed D Δ ∧ BC.SubtypeTF D Δ Γ Α σ (.mutLoan β τ_f)) ∨
+  (∃ (α β : Option Lifetime) (τ_p τ_f : BC.Ty), τ = .resBorrow α τ_p β τ_f ∧
+    τ_f.WellFormed D Δ ∧ BC.SubtypeTF D Δ Γ Α σ (.mutBorrow β τ_f τ_p))
+
+/-- Proof-only (round m163B): **the escapes of `structPathR_inv_m163B`**, the escapes of
+    `StructPathEscC_m15w3` that remain once the type-level right layers of the target are peeled:
+    at a level (the source node `σ₁` at `P₁`, typed `σ₁ ≤ τ₁` there, `τ₁` the declared field type
+    of an enclosing Subtype-Cons-Adt or the inner type of a peeled right layer), the target leaves
+    the structural heads at a node `τ₂` that is no ADT type and is not related to the source node
+    `σ₂` by a right layer (`RightLayerStep_m163B`: a forgettability rule — RightForget, Bot —, a
+    conditional, …); or, at a nested level, a crossed mutable borrow is related only by
+    Dead-Right. -/
+def StructPathEscR_m163B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (σ τ : BC.Ty)
+    (P : BC.PathElems) : Prop :=
+  ∃ (P₁ P₂ : BC.PathElems) (σ₁ τ₁ : BC.Ty) (Α₁ : BC.LftSet), P = P₁ ++ P₂ ∧
+    BC.Ty.StructAt σ P₁ σ₁ ∧ BC.SubtypeTF D Δ Γ Α₁ σ₁ τ₁ ∧
+    ((∃ (Q₁ : BC.PathElems) (e : BC.PathElem) (Q₂ : BC.PathElems) (σ₂ τ₂ : BC.Ty),
+        P₂ = Q₁ ++ e :: Q₂ ∧ BC.Ty.StructAt σ₁ Q₁ σ₂ ∧ BC.Ty.StructAt τ₁ Q₁ τ₂ ∧
+        ¬ τ₂.StructHead ∧ (¬ ∃ T αs τs, τ₂ = .adt T αs τs) ∧
+        ¬ RightLayerStep_m163B D Δ Γ (BC.Ty.alphaS Γ Α₁ σ₁ Q₁) σ₂ τ₂) ∨
+      ((P₁ ≠ [] ∨ sizeOf τ₁ < sizeOf τ) ∧ BC.SubtypeTF.DeadRightAlong D Δ Γ Α₁ σ₁ τ₁ P₂))
+
+/-- An escape below a structural prefix of the source is one of the source. -/
+theorem StructPathEscR_m163B.lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {σ σ₁ τ τ' : BC.Ty} {Q₁ R : BC.PathElems} (hσ₁ : BC.Ty.StructAt σ Q₁ σ₁)
+    (hsz : sizeOf τ' < sizeOf τ) (h : StructPathEscR_m163B D Δ Γ σ₁ τ' R) :
+    StructPathEscR_m163B D Δ Γ σ τ (Q₁ ++ R) := by
+  obtain ⟨P₁, P₂, σ₃, τ₃, Α₃, hP, hs3, ht3, hcase⟩ := h
+  refine ⟨Q₁ ++ P₁, P₂, σ₃, τ₃, Α₃, by simp [hP], Ty.StructAt.append_m15w3 hσ₁ hs3, ht3, ?_⟩
+  rcases hcase with ha | ⟨hne, hdr⟩
+  · exact .inl ha
+  · refine .inr ⟨?_, hdr⟩
+    rcases hne with hne | hlt
+    · exact .inl fun h0 => hne (List.append_eq_nil_iff.mp h0).2
+    · exact .inr (lt_trans hlt hsz)
+
+/-- An escape below a nonempty structural prefix of the source is one of the source. -/
+theorem StructPathEscR_m163B.lift_ne {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {σ σ₁ τ τ' : BC.Ty} {Q₁ R : BC.PathElems} (hσ₁ : BC.Ty.StructAt σ Q₁ σ₁) (hQ : Q₁ ≠ [])
+    (h : StructPathEscR_m163B D Δ Γ σ₁ τ' R) :
+    StructPathEscR_m163B D Δ Γ σ τ (Q₁ ++ R) := by
+  obtain ⟨P₁, P₂, σ₃, τ₃, Α₃, hP, hs3, ht3, hcase⟩ := h
+  refine ⟨Q₁ ++ P₁, P₂, σ₃, τ₃, Α₃, by simp [hP], Ty.StructAt.append_m15w3 hσ₁ hs3, ht3, ?_⟩
+  rcases hcase with ha | ⟨-, hdr⟩
+  · exact .inl ha
+  · exact .inr ⟨.inl fun h0 => hQ (List.append_eq_nil_iff.mp h0).1, hdr⟩
+
+/-- **Inversion along a structural path through Subtype-Cons-Adt and the type-level right layers
+    of the target** (round m163B; extends `structPathC_inv_m15w3`): where the target leaves the
+    structural heads at a mutable loan, a shared loan, a reserved loan or a reserved borrow related
+    to the source node by the matching right rule (`RightLayerStep_m163B`), the rule is a
+    congruence on the target with the source unchanged, and the inversion continues below the
+    layer. Outcomes: the node's typing with the rebuild; a Dead-Right crossing at the outer level;
+    or an escape of `StructPathEscR_m163B`. -/
+theorem structPathR_inv_m163B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
+    ∀ (n m : Nat) {σ : BC.Ty} {P : BC.PathElems} {u : BC.Ty} {Α : BC.LftSet} {τ : BC.Ty},
+      P.length < n → sizeOf τ < m → BC.Ty.StructAt σ P u → σ.WellFormed D Δ →
+      BC.SubtypeTF D Δ Γ Α σ τ →
+      (∃ Α' τu, BC.SubtypeTF D Δ Γ Α' u τu ∧ ∀ w σ', BC.Ty.ReplaceAt σ P u w σ' →
+          BC.SubtypeTF D Δ Γ Α' w τu → BC.SubtypeTF D Δ Γ Α σ' τ) ∨
+        BC.SubtypeTF.DeadRightAlong D Δ Γ Α σ τ P ∨ StructPathEscR_m163B D Δ Γ σ τ P
+  | 0, _, _, _, _, _, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
+  | _ + 1, 0, _, _, _, _, _, _, hm, _, _, _ => absurd hm (Nat.not_lt_zero _)
+  | n + 1, m + 1, σ, P, u, Α, τ, hn, hm, hst, hwf, h => by
+      rcases BC.SubtypeTF.structPath_inv hst hwf h with
+        ⟨τu, -, hsub, hrep⟩ | ⟨Q₁, e, Q₂, τ₂, hQ, hstτ, hnh⟩ | hdr
+      · exact .inl ⟨_, τu, hsub, hrep⟩
+      · subst hQ
+        obtain ⟨σ₁, hσ₁, hrest⟩ := BC.Ty.StructAt.split_drr hst
+        rcases BC.SubtypeTF.structPath_inv hσ₁ hwf h with
+          ⟨τu₁, hst₁, hsub₁, hrep₁⟩ | ⟨Q₁', e', Q₂', τ₃, hQ', hstτ', hnh'⟩ | hdr₁
+        · cases hst₁.det hstτ
+          have hwf₁ := hσ₁.wellFormed hwf
+          have hsz : sizeOf τ₂ ≤ sizeOf τ := Ty.StructAt.sizeOf_le_m163B hstτ
+          by_cases hadt : ∃ T αs τs, τ₂ = .adt T αs τs
+          · obtain ⟨T, αv, τsT, rfl⟩ := hadt
+            cases hrest with
+            | @cons T' n' τs' υs k υ _ P' hget hrest' =>
+                cases hsub₁ with
+                | consAdt hlv h0 h1 hT hlα hlenτ hcomp hwfτ hn' hex hft hlenυ hall =>
+                    simp only [BC.Ty.cons.injEq] at h0
+                    obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
+                    simp only [BC.Ty.adt.injEq] at h1
+                    obtain ⟨rfl, rfl, rfl⟩ := h1
+                    have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hget).1
+                    have hυ : υs[k] = υ := (List.getElem?_eq_some_iff.mp hget).2
+                    have hwfυ : υ.WellFormed D Δ :=
+                      (BC.Ty.WellFormed.cons_iff.mp hwf₁).2.2 υ (List.mem_of_getElem? hget)
+                    have hsubk := hall k hk
+                    rw [hυ] at hsubk
+                    have hn₂ : Q₂.length < n := by
+                      simp only [List.length_append, List.length_cons] at hn
+                      omega
+                    have hσk : BC.Ty.StructAt σ (Q₁ ++ [.field k]) υ :=
+                      Ty.StructAt.append_m15w3 hσ₁ (.cons hget .nil)
+                    have hPe : Q₁ ++ BC.PathElem.field k :: Q₂ = (Q₁ ++ [.field k]) ++ Q₂ := by
+                      simp
+                    rcases structPathR_inv_m163B n _ hn₂ (Nat.lt_succ_self _) hrest' hwfυ hsubk with
+                      ⟨Α', τu', hsub', hrep'⟩ | hdr' | hesc
+                    · refine .inl ⟨Α', τu', hsub', fun w σ' hr hw => ?_⟩
+                      obtain ⟨m', hr1, hr2⟩ := BC.Ty.ReplaceAt.split_drr hσ₁ hr
+                      cases hr1 with
+                      | @cons _ _ _ _ _ υ₀ υ' _ _ _ hg hr1' =>
+                          rw [hget] at hg
+                          cases hg
+                          have hυ' := hrep' w υ' hr1' hw
+                          refine hrep₁ _ σ' hr2 (.consAdt hlv rfl rfl hT hlα hlenτ hcomp hwfτ hn'
+                            hex hft (by simpa using hlenυ) fun j hj => ?_)
+                          have hj' : j < υs.length := by simpa using hj
+                          by_cases hjk : j = k
+                          · subst hjk
+                            simpa using hυ'
+                          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                            exact hall j hj'
+                    · exact .inr (.inr ⟨Q₁ ++ [.field k], Q₂, υ, _, _, hPe, hσk, hsubk,
+                        .inr ⟨.inl (by simp), hdr'⟩⟩)
+                    · rw [hPe]
+                      exact .inr (.inr (StructPathEscR_m163B.lift_ne hσk (by simp) hesc))
+                | _ => simp_all
+            | box _ => cases hsub₁ with | _ => simp_all
+            | tuple _ _ => cases hsub₁ with | _ => simp_all
+            | mutBorrow _ => cases hsub₁ with | _ => simp_all
+          · by_cases hR : RightLayerStep_m163B D Δ Γ (BC.Ty.alphaS Γ Α σ Q₁) σ₁ τ₂
+            · have hlen : (e :: Q₂).length < n + 1 := by
+                simp only [List.length_append, List.length_cons] at hn ⊢
+                omega
+              rcases hR with ⟨β, τ', rfl, hm'⟩ | ⟨β, τ', rfl, hm'⟩ |
+                  ⟨α, β, τ_p, τ_c, τ_f, rfl, hd, hc1, hc2, hw1, hw2, hm'⟩ |
+                  ⟨α, β, τ_p, τ_f, rfl, hw, hm'⟩
+              · have hlt : sizeOf τ' < sizeOf τ := lt_of_lt_of_le (ABS.sz_mutLoan _ _) hsz
+                rcases structPathR_inv_m163B (n + 1) m hlen (by omega) hrest hwf₁ hm' with
+                  ⟨Α', τu, hsub', hrep'⟩ | hdr' | hesc
+                · refine .inl ⟨Α', τu, hsub', fun w σ' hr hw => ?_⟩
+                  obtain ⟨m', hr1, hr2⟩ := BC.Ty.ReplaceAt.split_drr hσ₁ hr
+                  exact hrep₁ _ σ' hr2 (.mutLoanRight rfl rfl (hrep' w m' hr1 hw))
+                · exact .inr (.inr ⟨Q₁, e :: Q₂, σ₁, τ', _, rfl, hσ₁, hm', .inr ⟨.inr hlt, hdr'⟩⟩)
+                · exact .inr (.inr (hesc.lift hσ₁ hlt))
+              · have hlt : sizeOf τ' < sizeOf τ := lt_of_lt_of_le (ABS.sz_shrLoan _ _) hsz
+                rcases structPathR_inv_m163B (n + 1) m hlen (by omega) hrest hwf₁ hm' with
+                  ⟨Α', τu, hsub', hrep'⟩ | hdr' | hesc
+                · refine .inl ⟨Α', τu, hsub', fun w σ' hr hw => ?_⟩
+                  obtain ⟨m', hr1, hr2⟩ := BC.Ty.ReplaceAt.split_drr hσ₁ hr
+                  exact hrep₁ _ σ' hr2 (.shrLoanRight rfl rfl (hrep' w m' hr1 hw))
+                · exact .inr (.inr ⟨Q₁, e :: Q₂, σ₁, τ', _, rfl, hσ₁, hm', .inr ⟨.inr hlt, hdr'⟩⟩)
+                · exact .inr (.inr (hesc.lift hσ₁ hlt))
+              · have hlt : sizeOf (BC.Ty.mutLoan β τ_f) < sizeOf τ :=
+                  lt_of_lt_of_le (ABS.sz_resLoan_mutLoan _ _ _ _ _) hsz
+                rcases structPathR_inv_m163B (n + 1) m hlen (by omega) hrest hwf₁ hm' with
+                  ⟨Α', τu, hsub', hrep'⟩ | hdr' | hesc
+                · refine .inl ⟨Α', τu, hsub', fun w σ' hr hw => ?_⟩
+                  obtain ⟨m', hr1, hr2⟩ := BC.Ty.ReplaceAt.split_drr hσ₁ hr
+                  exact hrep₁ _ σ' hr2 (.resLoanRight rfl hd hc1 hc2 (hrep' w m' hr1 hw) hw1 hw2)
+                · exact .inr (.inr ⟨Q₁, e :: Q₂, σ₁, _, _, rfl, hσ₁, hm', .inr ⟨.inr hlt, hdr'⟩⟩)
+                · exact .inr (.inr (hesc.lift hσ₁ hlt))
+              · have hlt : sizeOf (BC.Ty.mutBorrow β τ_f τ_p) < sizeOf τ :=
+                  lt_of_lt_of_le (ABS.sz_resBorrow _ _ _ _) hsz
+                rcases structPathR_inv_m163B (n + 1) m hlen (by omega) hrest hwf₁ hm' with
+                  ⟨Α', τu, hsub', hrep'⟩ | hdr' | hesc
+                · refine .inl ⟨Α', τu, hsub', fun w σ' hr hw' => ?_⟩
+                  obtain ⟨m', hr1, hr2⟩ := BC.Ty.ReplaceAt.split_drr hσ₁ hr
+                  exact hrep₁ _ σ' hr2 (.resBorrowRight rfl (hrep' w m' hr1 hw') hw)
+                · exact .inr (.inr ⟨Q₁, e :: Q₂, σ₁, _, _, rfl, hσ₁, hm', .inr ⟨.inr hlt, hdr'⟩⟩)
+                · exact .inr (.inr (hesc.lift hσ₁ hlt))
+            · exact .inr (.inr ⟨[], Q₁ ++ e :: Q₂, σ, τ, Α, rfl, .nil, h,
+                .inl ⟨Q₁, e, Q₂, σ₁, τ₂, rfl, hσ₁, hstτ, hnh, hadt, hR⟩⟩)
+        · rw [hQ'] at hstτ
+          exact absurd (hstτ.prefix_structHead hstτ') hnh'
+        · obtain ⟨R₁, R₂, a, b, p, c, p', c', hR, h₁, h₂, h₃⟩ := hdr₁
+          exact .inr (.inl ⟨R₁, R₂ ++ e :: Q₂, a, b, p, c, p', c', by simp [hR], h₁, h₂, h₃⟩)
+      · exact .inr (.inl hdr)
+
+/-- **The field re-check of a rewritten live reservation, through the right layers** (round
+    m163B; `Value.WellFormed.resRecheck_m14w3` with `structPathR_inv_m163B` in place of
+    `structPathC_inv_m15w3`): the type-level right layers of the field type above the node
+    (Subtype-MutableLoan/SharedLoan/ReservedLoan/ReservedBorrow-Right) are congruences on the
+    target and no longer escape; the escapes left are `StructPathEscR_m163B`'s. -/
+theorem Value.WellFormed.resRecheckR_m163B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hD : D.WellFormed)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ Γ Α ad)
+    (hk : k < vs.length) {P : PathElems} (hS : vs[k].StructAlong P) {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c : Value} {vis : Bool}
+    {τs_l : List BC.Ty} (hrN : Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
+    {u : Value}
+    (H : ∀ Α' Y, BC.SubtypeTF D Δ.toBC (Γ.killOpt ζ) Α' (.mutLoan β (latestFuture τ_f τs_l)) Y →
+      BC.SubtypeTF D Δ.toBC (Γ.killOpt ζ) Α' u.toBC Y)
+    {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) :
+    (∀ f', Write vs[k] P u f' → BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α f'.toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∨
+    StructPathEscR_m163B D Δ.toBC (Γ.killOpt ζ) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) ∨
+    BC.SubtypeTF.DeadRightAlong D Δ.toBC (Γ.killOpt ζ) Α vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) ∨
+    ResLoanNodeEsc_m14w3 D Δ.toBC (Γ.killOpt ζ)
+      (.resLoan α τ_p v_c.toBC β (latestFuture τ_f τs_l)) := by
+  obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
+  have hty : BC.Subtype D Δ.toBC (Γ.killOpt ζ) Α vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := (hfield T_d hT hk').2
+  have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
+  have hst := Read.structAt_toBC hrN hS
+  rcases structPathR_inv_m163B _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _) hst hfwf
+      (hty.toTransFree hD hfwf) with
+    ⟨Αu, τu, hsub, hrepc⟩ | hdr | hesc
+  · have hN : (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).toBC =
+        .resLoan α τ_p v_c.toBC β (latestFuture τ_f τs_l) := by simp [Value.toBC]
+    rw [hN] at hsub
+    rcases resLoan_rightChain_m14w3 H _ (Nat.lt_succ_self _) hsub with hu | he
+    · exact .inl fun f' hwP =>
+        (hrepc _ _ (Write.toBC_replaceAt_struct P hS hrN hwP) hu).toSubtype
+    · exact .inr (.inr (.inr he))
+  · exact .inr (.inr (.inl hdr))
+  · exact .inr (.inl hesc)
 
 end BorrowCheck.LLBCA
 

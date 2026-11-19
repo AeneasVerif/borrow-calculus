@@ -172,7 +172,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
   have hinv₀ := hinv
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.bot_not_mem_toLLBCA Pi
@@ -339,7 +339,13 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         (hfrozen.stored.movePlaceWith (w := v) hpl hclosed hwl).toOuterFrozen
           (Env.hctx_frozen_le_of_eq
             (Env.hctx_movePlaceWith Γ (place_envRead hpl) hwl (by simp only [Value.hidden])
-              (by simp [Value.folds])))⟩,
+              (by simp [Value.folds]))),
+      (by
+        simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
+          (hanch.stored.movePlaceWith (w := v) hpl hclosed hwl).toStored
+            (Env.hctx_frozen_le_of_eq
+              (Env.hctx_movePlaceWith Γ (place_envRead hpl) hwl (by simp only [Value.hidden])
+                (by simp [Value.folds]))))⟩,
       hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, hhwT,
       hself.1, hself.2.1, hself.2.2,
       Env.OuterRevealedCovered.of_outFrames_hctx (Ω := Ω) hinv₀.outerRevealedCovered

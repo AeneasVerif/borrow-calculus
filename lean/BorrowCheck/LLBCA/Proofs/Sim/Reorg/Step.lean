@@ -1077,14 +1077,8 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         -- and apply the pins of policy P, as for Reorg-Fold
         have hh : HideCtx Γ γss.flatten :=
           ⟨by rw [← hH]; exact hlive, by rw [← hH]; exact hfrz, by rw [← hH]; exact hcons⟩
-        obtain ⟨Ω₀, hr₀, hinv₀, hto₀, hdvp₀⟩ :=
+        obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hdvp₁⟩ :=
           fold_hide_pins hinjective hh (hinv.equiv hh.le_base hh.base_le) (hend hHe)
-        /- P-WRAP-C (round m59): the DEAD-RIGHT-F mini-pass before the hide
-           (`deadRight_pass_m59D`), Reorg-Subtypes of the current frame keeping `toBC` -/
-        obtain ⟨Ω₁, ⟨hr₀₁, hinv₁, hto₀₁, hdvp₁, -⟩, -, -⟩ :=
-          deadRight_pass_m59D (· ∈ γss.flatten) (· ∈ γss.flatten) _ Ω₀ rfl hinv₀ hdvp₀
-        have hr₁ := hr₀.trans hr₀₁
-        have hto₁ : Ω₁.toBC = Ω.toBC := hto₀₁.trans hto₀
         have heq : DirectReorg D Δ Γ Ω (hideBase Γ γss.flatten) Ω :=
           .equiv hh.le_base hh.base_le rfl
         -- LLBCα Reorg-Forget-MutableBorrow (`reorganization_forget_hide_core`), then a BC

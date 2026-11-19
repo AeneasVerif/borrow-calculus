@@ -1831,6 +1831,27 @@ theorem Env.OuterFramesFrozen.write_place_shared
           exact hfrozen.update_of_lt
             (Env.lt_curFrame_length_of_findVarPos hfind)
 
+/-- Twin of `Env.OuterFramesFrozen.write_place_shared` for the stored `outer_anchor` (round m151D). -/
+theorem Env.OuterAnchAtP_m160A.write_place_shared
+    {Γ : LftCtx} {K : Finset Lifetime} {Ω Ω' : Env}
+    {p : BC.Place} {v new : Value} {π : Path}
+    (hfrozen : Env.OuterAnchAtP_m160A K Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γ Ω p .noShrDeref v π)
+    (hwrite : EnvWrite Ω π new Ω') :
+    Env.OuterAnchAtP_m160A K Ω' := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi, hpath, hread⟩ :=
+        placeEval_shared_read (hclosed.root hlook) hpe rfl
+      cases hwrite with
+      | @base old out hlook' hwriteValue hΩ =>
+          subst hΩ
+          simp only [List.nil_append] at hpath
+          obtain ⟨rfl, rfl⟩ := hpath
+          exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind)
+
 /-- `outer_revealed_covered` across a write through a `.noShrDeref` place (current frame) followed
     by the push of an anonymous binding, when the hidden lifetimes and `Γ^Ω` are kept. -/
 theorem Env.OuterRevealedCovered.write_place_shared {Δ : TyVarCtx} {Γ Γp : LftCtx} {Ω Ω' : Env}

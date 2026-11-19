@@ -66,7 +66,7 @@ theorem Subtype.relaxFoldedHeader {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyV
     hlenτ hτ hτwf hτ'wf
   have hlenF : (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length =
       (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
-    simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map]
+    simp only [BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map]
   have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
       CompatType D vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] ∧
       HasType D Δ (Γ.killOpt none) Α vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] := by
@@ -128,7 +128,7 @@ theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
   obtain ⟨hαlen, hθ, hθwf, hsh⟩ := hhdr αs θ₀ rfl
   have hlenF : (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length =
       (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
-    simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map]
+    simp only [BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map]
   have hnew : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length),
       CompatType D vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] ∧
       HasType D Δ (Γ.killOpt none) Α vs[k] (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] := by
@@ -162,8 +162,8 @@ theorem Subtype.relaxFoldedHeaderStruct {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
   refine ⟨rfl, ?_⟩
   simpa only [List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] using hH
 
-/- `Env.RelaxHeaderData` (the header data of a P-RELAX) moved to `Reorg/RetargetOne.lean` in round
-   m54C, so that the residue `Env.FoldPassOpen.relaxLanding` can carry it. -/
+/- `Env.RelaxHeaderData` (the header data of a P-RELAX) is in `Reorg/RetargetOne.lean` (round
+   m54C, for the row `relaxLanding`, deleted in round m144A). -/
 
 /-- P-RELAX's leaf from its header data. -/
 theorem Subtype.relaxFoldedHeaderData {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -210,45 +210,11 @@ theorem Value.walkTree_relaxHeader (T : String) (n : Nat) (cons : Bool)
       exact .inl ((Value.WalkTree.wrapGood_same (P := P₁ ++ [.bot]) P₁ x hcr₁ hdx).resolve_right
         (by simp))
 
-/-- **P-RELAX at depth** (`reports/bc3-inv-rlrec.md` §6.1): inside the field `k` of a folded value
-    `K` read at `Q`, the unanchored folded value at the loan spine `P` has its header
-    `(αs₁, τs₁)` re-typed to `(αs'₁, τs'₁)` along the declared variances or by a structure round
-    trip (`Env.RelaxHeaderData`), the new header valid, as a generic leaf rewrite
-    (`Env.LeafStepAtDepthF`). -/
-def Env.RelaxStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
-    (Ω Ω' : Env) : Prop :=
-  ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
-    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (T₁ : String) (n₁ : Nat) (αs₁ αs'₁ : List (Option Lifetime))
-    (θ₁ : BC.Ty) (τs₁ τs'₁ : List BC.Ty) (vs₁ : List Value) (ηs₁ : List Lifetime)
-    (φ₁ : Bool) (T_d₁ : BC.TypeDecl) (f' : Value),
-    Ω.bindings[i]? = some (.named x, root) ∧
-    root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
-    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
-    (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-    vs[k].LoanSpineAlong false P ∧
-    Read vs[k] P (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) ∧
-    Write vs[k] P (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁) f' ∧
-    D.HasTypeDecl T₁ T_d₁ ∧
-    Env.RelaxHeaderData D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) T₁ T_d₁ n₁
-      αs₁ αs'₁ τs₁ τs'₁ ηs₁ ∧
-    (∀ a ∈ αs'₁, BC.LftValid (Env.hctx Γ Ω) a) ∧
-    (∀ v ∈ τs'₁, BC.Ty.ValidLifetimes (Env.hctx Γ Ω) v) ∧
-    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
-      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
-    (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).WellFormed D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
-    (∀ T_d, D.HasTypeDecl T T_d →
-      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
-    Ω' = Ω.update i out
+/- `Env.RelaxStepAtDepthF` (P-RELAX at depth) is in `Reorg/FoldPass.lean` (round m180B: moved
+   there, unchanged, so that the pass's move `Env.FoldPassMove.raise` can name the outer RAISE). -/
 
 /-- **P-RELAX is a leaf rewrite**, hence (`Env.LeafStepAtDepthF.reorg`,
-    `.simInvariant_outer`) a legal LLBCα `Reorg-Subtype` keeping `sim_inv` and the BC view. -/
+    `.simInvariant_cur`) a legal LLBCα `Reorg-Subtype` keeping `sim_inv` and the BC view. -/
 theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (hD : D.WellFormed) (h : Env.RelaxStepAtDepthF D Δ Γ i Ω Ω') :
     Env.LeafStepAtDepthF D Δ Γ i Ω Ω' := by
@@ -262,7 +228,6 @@ theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (fun _ _ he => by cases he), (by simp [Value.openMbCount]), ⟨id, id⟩,
     (fun x hx => by simpa [Value.resFalseLoans] using hx),
     Value.walkTree_relaxHeader T₁ n₁ false _ _ τs₁ τs'₁ vs₁ ηs₁ none φ₁,
-    Value.relaxLeafLand_m14 hT₁ hdata,
     hP37, hre, rfl⟩
   obtain ⟨-, -, h3, h4, h5⟩ := hv
   exact ⟨hlive, hvalτ, h3, h4, h5⟩
@@ -317,7 +282,7 @@ theorem Env.DemoteStepAtDepthF.toG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     vis, τ_f, τs_f, f', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, fun _ => h12, h13, h14⟩
 
 /-- **The guarded P-DEMOTE is a leaf rewrite**, hence a legal LLBCα `Reorg-Subtype` keeping
-    `sim_inv` in any frame (`Env.LeafStepAtDepthF.simInvariant_outer`). -/
+    `sim_inv` in the current frame (`Env.LeafStepAtDepthF.simInvariant_cur`). -/
 theorem Env.DemoteStepAtDepthFG.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (h : Env.DemoteStepAtDepthFG D Δ Γ i Ω Ω') :
     Env.LeafStepAtDepthF D Δ Γ i Ω Ω' := by
@@ -331,7 +296,7 @@ theorem Env.DemoteStepAtDepthFG.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (fun x hx => ?_), ⟨⟨.stop (.inr ⟨.loan, v_c, rfl⟩) (by simp [Value.hardInitLfts]),
       fun _ _ hcr _ => by
         cases hcr
-        exact .inr ⟨[], rfl⟩⟩⟩, Value.demoteLeafLand_m14, hP37, hre, rfl⟩
+        exact .inr ⟨[], rfl⟩⟩⟩, hP37, hre, rfl⟩
   · obtain ⟨h1, -, h3, h4, h5, h6, h7, h8⟩ := hv
     exact ⟨h1, by simp, h3, h4, h5, h6, h7, h8⟩
   · simp only [Value.resFalseLoans, Bool.false_eq_true, ↓reduceIte, List.nil_append,

@@ -826,7 +826,14 @@ theorem Env.le_unprotAfterHide_mem {Γ : BC.LftCtx} {γs : List Lifetime} (hh : 
     have live regions, so no declaration-level dead clause is needed), R-IMG-HID (round 32: a
     BC-visible PMB/CMB's stored type is part of the binding's BC view, hidden-free by `hidden_wf`)
     and no PMB/CMB entered (pinnable, against `hpin'`).
-    TODO(selfref): UNKNOWN. -/
+    **Round m144A** (plan R8 of `reports/bc3-wD-m142.md`, `reports/m142D-part-D.md` §B): the
+    conclusion is the kill-step **at the view `a`** (before: at `α₀`). It is stronger (the caller
+    recovers the old conclusion by `BC.Ctx.Le.kill_le` with `a ≤ α₀` carried to `Ω'`,
+    `foldHide8_of_view_m142DD`), it is what the truth argument of the branches `a ≠ α₀` gives
+    (the kill-step at any view, from the hide's `Env.Endable` at the header), and the two
+    coincide when `a = α₀`; it is also the fold's F‴ₕ obligation at the same borrow (producer (i)
+    of `Env.SimKitOpen.fksVA`), which a later `fold_hide_fksViewHid` can read from it.
+    TODO(selfref): UNKNOWN (branches (2), (3) TRUE-argued, (1) argued empty). -/
 theorem Env.foldHide8_residue_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} {Ω₁ Ω' : Env} {π : Path} {nv : Value} {bp : Nat} {bP : PathElems}
     {x : String} {root : Value} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
@@ -853,7 +860,7 @@ theorem Env.foldHide8_residue_TODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
         ¬ Ω₁.OutsideCurFrame ⟨bp, bP⟩)))
     (hcur : ¬ Ω₁.OutsideCurFrame ⟨bp, bP⟩) (hfe : DeadFormsImage.FoldExistsOnPath D root bP)
     (hseal : ¬ Env.FoldSealAtM30 D Ω₁ ⟨bp, bP⟩) :
-    HasType D Δ ((Env.hctx (Γ.kill γs.toFinset) Ω').killOpt (some α₀)) ∅ w τ_p := by
+    HasType D Δ ((Env.hctx (Γ.kill γs.toFinset) Ω').killOpt (some a)) ∅ w τ_p := by
   sorry
 
 /-- **(c) `frozen_kill_steps` after the fold**, in `kill(Γ, γ⃗)`, for an environment where the
@@ -1312,10 +1319,13 @@ theorem fold_hide_frozenKillSteps {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
                       · have hk := Env.foldSealL_killForm_read_m30 hD
                           (fun h' => hwf₁.toWellFormed.readValue_hctx h') hseal hr₀
                         exact (hk.mono (BC.Ctx.Le.kill_le hle)).mono (hWK₀.kill _)
-                      · exact Env.foldHide8_residue_TODO hh hinv₁ hall₀ hfv hrπ hw hvisπ hviews
+                      · /- round m144A: the residue concludes at the view `a`; `a ≤ α₀`
+                           carried to the target context -/
+                        exact (Env.foldHide8_residue_TODO hh hinv₁ hall₀ hfv hrπ hw hvisπ hviews
                           hmemH (fun p hp => hw.anchors_sub hrπ (List.Subperm.refl _) _ hp) hh₁
                           hP (hnP hh₁') hd hget hrr hle hbad hB hpin' hfold hdone hob
-                          (hR8'.resolve_left hob) hseal
+                          (hR8'.resolve_left hob) hseal).mono
+                          (BC.Ctx.Le.kill_le (hWK₀.lftLe hle))
             have hdeadOut : α = none → Ω₁.OutsideCurFrame ⟨bp, bP⟩ →
                 HasType D Δ (Env.hctx (Γ.kill γs.toFinset) Ω') ∅ w τ_p := by
               rintro rfl hob
@@ -1563,15 +1573,14 @@ theorem reorganization_fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
      positions BC does not see (`toBC` unchanged): every mutable borrow pinnable for its initial
      lifetime `α₀ ∈ A`, outside the value the fold will hide, is pinned (dead; LOWER/NORM first
      when live) or wrapped below a `⊥` (live, `⊥` region). -/
-  obtain ⟨Ω₁, hr₀₁, hinv₁, hto₀₁, hpA, hhid₀₁, hanc₀₁, hdone, -⟩ : ∃ Ω₁,
+  obtain ⟨Ω₁, hr₀₁, hinv₁, hto₀₁, hpA, hhid₀₁, hanc₀₁, hdone⟩ : ∃ Ω₁,
       Reorg D Δ (hideBase Γ γs) Ω₀ (hideBase Γ γs) Ω₁ ∧
       Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁ ∧ Ω₁.toBC = Ω₀.toBC ∧
       Env.DeadVisiblePinnedP A Ω₁ ∧ Ω₁.hidden = Ω₀.hidden ∧
       (∀ q, q ∈ Ω₁.anchors ↔ q ∈ Ω₀.anchors) ∧
       Ω₁.FoldPassDone (fun a => A a ∧ ¬ Ω₁.ProtAfterHide Γ γs a)
         (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω₁ p .mut v π_U →
-        ∃ S : PathElems, π_b = π_U ++ S) ∧
-      Env.DeadRightDone_m59D D Δ (hideBase Γ γs) (· ∈ γs) Ω₁ := by
+        ∃ S : PathElems, π_b = π_U ++ S) := by
     have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
     have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
     have hendΩ : BC.Env.Endable D Δ.toBC Γ Ω.toBC := Env.endable_toBC_of_withSymbols hinjective
@@ -1587,11 +1596,11 @@ theorem reorganization_fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         (fun x y => (x, y) ∈ Ω₀.anchors ∧ (x ∈ Ω₀.hidden ∨ x ∈ γs)) γ a := by
       simp only [hhid₀, hanc₀]
       exact fun _ ha => ha
-    obtain ⟨Ω₁, ⟨h1, h2, h3, h4, h5, h6, -⟩, hdone, hdrd⟩ :=
-      fold_pass_aux hh A (· ∈ γs) p _ _ Ω₀ rfl rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh hAr
+    obtain ⟨Ω₁, ⟨h1, h2, h3, h4, h5, h6, -⟩, hdone⟩ :=
+      fold_pass_aux hh A p _ _ Ω₀ rfl rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh hAr
         (Env.FoldHval.of_toBC_eq hto₀ ⟨Ω_r', hwrite, hvalid⟩)
         (by rw [hto₀]; exact envAccess_toBC_of_withSymbols_w2 hinjective hacc)
-    exact ⟨Ω₁, h1, h2, h3, h4, h5, h6, hdone, hdrd⟩
+    exact ⟨Ω₁, h1, h2, h3, h4, h5, h6, hdone⟩
   have hr₁ := hr₀.trans hr₀₁
   have hto₁ : Ω₁.toBC = Ω.toBC := hto₀₁.trans hto₀
   have hhid₁ : Ω₁.hidden = Ω.hidden := hhid₀₁.trans hhid₀

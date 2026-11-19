@@ -973,7 +973,8 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hE]
       exact Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw hm hb,
     (Env.OuterFramesFrozen.write_place hinv.core.outerFrozen.stored hp hinv.closedCycles
-      hw).toOuterFrozen (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))⟩,
+      hw).toOuterFrozen (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds]))), (Env.OuterAnchAtP_m160A.write_place hinv.core.outerAnch.stored hp hinv.closedCycles
+      hw).toStored (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))⟩,
     ?_, ?_,
     by simpa [Env.consAnonList] using hhw', hsel.1, hsel.2.1,
     by simpa [Env.consAnonList] using hsel.2.2,

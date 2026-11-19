@@ -4,7 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCascadeFks
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitHeaderTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CrossVisible100
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActDefs
 
 /-!
 # The terminal WRAP of the live cascade (KI-d)
@@ -25,20 +26,9 @@ variable payloads and the strict decrease of the measure. Proof-side.
 
 namespace BorrowCheck.LLBCA
 
-/-- Proof-only (round 41, PIN-E of `reports/bc3-inv-d2pp.md` §2.3 item 4): **the crossing fact of
-    the dead borrows whose full form is an obligation, crossed by a ⊥-wrap, in one context `G`**
-    (`Call.Env.WrapCrossHAt` at `G`; its only consumer, `Call.Env.OuterFormsCarry.outerActWrap_oft`,
-    reads it at `Γ^Ω` thawed). Round 53 (`reports/bc3-inv-kc1.md` §6.2, ADOPTED): the guard is
-    widened from a hidden initial lifetime to "the full form is an obligation" — hidden, or not
-    frozen in `F` (FKS v2's `FksMain` at a view `∅`, which covers a hidden `α₀` renamed by a
-    callee's Unfold, R4(ii)); PIN-E (`Env.exitLiveWalk_arlCross_pinE`) takes the pin premise from
-    the failure either way. -/
-def Env.WrapCrossHAtIn (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (v : Value) (P : PathElems)
-    (c : Value) (τ_b : BC.Ty) (G : BC.LftCtx) (F : Finset Lifetime) : Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
-    P = P₁ ++ .deref :: P₂ → Read v P₁ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
-    Write w P₂ (.bot (some c) τ_b) w' → (α₀ ∈ Ω.hidden ∨ α₀ ∉ F) →
-    HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p
+/- `Env.WrapCrossHAtIn` and `Env.ExitWrapStepAct` are defined in `Reorg/FoldPassActDefs.lean`
+   (round m152A: moved there unchanged, upstream of the fold pass, whose move
+   `Env.FoldPassMove.actWrap` names the latter). -/
 
 /-- The widened crossing fact gives the hidden one. -/
 theorem Env.WrapCrossHAtIn.hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
@@ -49,60 +39,6 @@ theorem Env.WrapCrossHAtIn.hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
       Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ Ω.hidden →
       HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p :=
   fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP h₁ h₂ hα => h P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP h₁ h₂ (.inl hα)
-
-/-- The activated arm of `Env.ExitWrapStep`. Round m86I (`reports/bc3-wI-m86.md`, plan R2 of
-    `reports/bc3-wI-m80.md`): in an outer frame the step also records the clause
-    `Env.ActWrapCrossImg_m80I` (every mutable borrow of `c` crossed by `P` is above a congruence
-    `⊥` of the stored type `τ_s`, at or above the wrapped node), read by ACT-TU's consumer
-    `Env.TrackedActUncrossable_m80I.crossed_untracked_m80I` (deleted with ACT-TU, round m133A; the
-    clause has no reader left). Round m94A (plan R2″ of
-    `reports/bc3-wC-m85.md` (c)): in an outer frame the step also records that **no node strictly
-    above the wrapped node on `P` has a hard initial lifetime** (P37 strengthened; the only producer
-    `Env.ExitWrapStep.of_arlWrapM_arlShapes` wraps along a structural path below a fake loan,
-    `Value.fakeMutLoan_struct_hardInit_wdr`), so the covers premise of the carry
-    (`Env.ExitWrapStepAct.killCarry_m133A` since round m133A) is no longer a hypothesis. Round m100A (plan R3a
-    of `reports/bc3-wC-m96.md`): in an outer frame a crossed anchor is BC-visible
-    (`Env.CrossVisible_m100A`), so ACT-TU⁺ (visible anchors) applies to every crossed borrow.
-    Round m128C (plan Q1 of `reports/bc3-wA-m124.md`): in an outer frame the step also records a
-    hidden-view borrow at or below the wrapped node (`Env.ActHidBelow_m128C`; the wrapped node is
-    the walk's violator `M` or the topmost crossed borrow `E` above it, `M` on its structural
-    path), read by ACT-HF's consumer (ACT-HF and its consumer are deleted in round m133A; the
-    visibility clause is read by the residue row `Env.P3DTransportOpen.crossGapTracked_m131A`, the
-    hidden-below clause by nothing). Round m133A (design KEEP, `reports/bc3-wA-m131.md`
-    Checkpoint 5): in an outer frame the step also records the crossing clause
-    `Env.ActCrossKeepG_m131A` — every mutable borrow of `c` crossed by `P` keeps its typings in
-    every killed context of `Γ^Ω`, or is in the WRAP gap `Env.WrapGap_m133A` of `n` (the producers
-    compute it with `Env.wrapCross_retype_or_recE`) — read by the kill carry
-    (`Env.ExitWrapStepAct.killCarry_m133A`). -/
-abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value)
-      (τ_s : BC.Ty) (P : PathElems) (n : Value) (τ_b : BC.Ty),
-    Ω.bindings[i]? = some (.named x, root) ∧
-    root.FoldedSpineAlong Q ∧ Read root Q u ∧ Write root Q (u.actSet c') out ∧
-    u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
-    u.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-    c.LoanSpineAlong false P ∧
-    Read c P n ∧ Write c P (.bot (some n) τ_b) c' ∧
-    n.WellFormed D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
-    Forgettable D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) false n ∧
-    CompatType D n τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
-    BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
-    (∀ P' S y, P = P' ++ S → Read c P' y → c.ForgetFreeAlong P' →
-      ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
-    (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (τ_p_0 τ_p : BC.Ty) (v : Value),
-      Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ n.NoVmlAlong R) ∧
-    (Ω.curFrame.bindings.length ≤ i →
-      Env.WrapCrossHAtIn D Δ Ω c P n τ_b (Env.hctx Γ.thaw Ω) Γ.frozen) ∧
-    (Ω.curFrame.bindings.length ≤ i → Env.ActWrapCrossImg_m80I D c τ_s P) ∧
-    (Ω.curFrame.bindings.length ≤ i →
-      ∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
-    (Ω.curFrame.bindings.length ≤ i →
-      Env.CrossVisible_m100A root Q c P ∧ Env.ActHidBelow_m128C Ω c P ∧
-      Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.WrapGap_m133A D Δ Γ Ω n) c c' P) ∧
-    Ω' = Ω.update i out
 
 /-- The field arm of `Env.ExitWrapStep`. -/
 abbrev Env.ExitWrapStepField (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
@@ -155,7 +91,7 @@ theorem Env.ExitWrapStep.toStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : Env.ExitWrapStep D Δ Γ Ω Ω') :
     (∃ i, Env.ActWrapStep D Δ Γ i Ω Ω') ∨ Env.WrapStepAtDepthF D Δ Γ Ω Ω' := by
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
-      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, -, -, -, -, -, -, hΩ⟩ |
+      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, -, -, -, -, -, hΩ⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ, hrK,
       hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, -, -, -, hΩ⟩
   · exact .inl ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
@@ -328,7 +264,7 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK,
-      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, -, -, -, -, rfl⟩ |
+      hP, hrc, hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, hQ, hrK,
       hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, hP37, hmb, hncr, rfl⟩
   · -- the activated arm
@@ -375,7 +311,11 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; simp [Value.actStored] at hs) hc
           (Value.FoldedSpineAlong.noVml hPf))
     exact ⟨hr, (Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin' hres
-        horc).simInvariantCore hinv,
+        horc (fun _ => Value.AnchStep_m155I.leaf_m158I hrAll hwAll
+          (fun e => by
+            cases e with
+            | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt])
+          (fun _ _ _ _ _ _ he => by cases he) (fun _ _ => trivial))).simInvariantCore hinv,
       hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hh ha, hto, hft, hh, ha,
       hvar, Env.openMbCount_update_lt hget
         (Write.openMbCount_wrap_lt hwAll hrAll hb' hvQ hR hbR hvR),

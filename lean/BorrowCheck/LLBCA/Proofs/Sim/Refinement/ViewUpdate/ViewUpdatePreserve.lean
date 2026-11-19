@@ -1316,14 +1316,12 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         rw [hhw.2.2.1 x _ (List.mem_of_getElem? hget)] at hin
         simp at hin
   have hhw' := hhw' hview
-  have hf : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
-      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
-        v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts := by
+  have hf : Env.RetargetOut_m166A Ω Ω' := by
     cases hwrite with
     | base hlook hw hΩ =>
         subst Ω'
-        exact fun x v' hp => ⟨v', by
-          rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hlt] at hp, subset_rfl⟩
+        exact .of_outFrames fun p hp => by
+          rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hlt] at hp
   have heq : Ω'.hidden = Ω.hidden := hbindings.hidden_eq
   have hresB : BindingsResKept Ω.bindings Ω'.bindings := by
     cases hwrite with

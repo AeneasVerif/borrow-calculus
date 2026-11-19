@@ -1195,9 +1195,10 @@ theorem Env.EndPinPremises.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : En
 
 /-! ### The carry of a chain step -/
 
-/-- `Env.fieldWalk_carry` with `outer_revealed_covered` after the step given (`horcF`; round m30,
-    w3: a ⊥ leaf's tree is strict, `Value.RaiseWrap.walkTreeFS_m30w3`). -/
-theorem Env.fieldWalk_carryO_m30w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+/-- **`Env.fieldWalk_carryO_m30w3` with the field subtyping at the actual loan set** (round
+    m141A, W4a; port of m140D's lemma, `Tests/M140DW4Scratch.lean` §1): from
+    `Env.fieldRewrite_carryOAt_m140D`; the old lemma is its corollary. -/
+theorem Env.fieldWalk_carryOAt_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
     {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
@@ -1213,13 +1214,9 @@ theorem Env.fieldWalk_carryO_m30w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat �
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (hwfK' : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
       (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
-    (hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' →
-      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f')
+    (hsubf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Ω.loanSet
+      vs[k] f')
     (half : vs[k].AllValidLifetimes (Env.hctx Γ Ω) → f'.AllValidLifetimes (Env.hctx Γ Ω))
-    (hmb : vs[k].MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω →
-      f'.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hsb : vs[k].SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω →
-      f'.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hanc : ∀ {Γa : BC.LftCtx}, (vs[k].AnchorsDead Γa → f'.AnchorsDead Γa) ∧
       (vs[k].AnchorsContained Γa → f'.AnchorsContained Γa))
     (hres : vs[k].ResKept f')
@@ -1240,14 +1237,17 @@ theorem Env.fieldWalk_carryO_m30w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat �
       some vs[k] := by simp [Value.childAt, hk]
   have hwe : Write root (Q ++ [.field k]) f' out :=
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl)) hwK
-  obtain ⟨hr, hcore, hto, hh, ha, hK, hFT⟩ := Env.fieldRewrite_carryO hinv hk hget hQ hrK hwK
-    hwfK hwfK' hsubf half hmb hsb hanc hres horcF
+  obtain ⟨hr, hcore, hto, hh, ha, hK, hFT⟩ := Env.fieldRewrite_carryOAt_m140D hinv hk hget
+    hQ hrK hwK hwfK hwfK' hsubf half hanc hres horcF
   have hKv : ∀ e, (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).visibleChildAt e
       = none := fun e => by
     cases e with
     | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.visibleChildAt]
-  have hsubK := Value.WellFormed.raiseField_subtype hk hwfK hwfK' (BC.Subtype.refl' _)
-    (fun _ _ _ => BC.Compat.reflOld rfl) hsubf
+  have hk2 : k < (vs.set k f').length := by simpa using hk
+  obtain ⟨hwff', hfield'⟩ := hwfK'.foldedField hk2
+  simp only [List.getElem_set_self] at hwff' hfield'
+  have hsubK := (Value.WellFormed.replaceFoldedField_at_m109C hwfK hk
+    (fun T_d hT hk' => hfield' T_d hT hk') hwff' hrE.loanSet_subset hsubf).2
   exact ⟨hr, hcore,
     hfks.chainAt hrE hwE (Value.toBC_wrapFoldedField k f') (Value.MbCorr.raiseField hk hmc) hK
       hh ha
@@ -1259,15 +1259,10 @@ theorem Env.fieldWalk_carryO_m30w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat �
     fun hpre => hpre.chainAt hrE hwE (Value.toBC_wrapFoldedField k f') hKv
       (fun _ _ _ _ _ _ h => by cases h) hK hh ha, hFT⟩
 
-/-- **The carry of a walk step rewriting the field `k` of its anchor along `Pw`** (the common part
-    of kinds (C) and (R) of R-WALKCARRY, `reports/bc3-inv-walkcarry.md` §1.1 column (C)):
-    `Env.fieldRewrite_carryO` with the field facts (subtyping, validity, linkage, anchors,
-    unreserved loans), the `frozen_kill_steps` and pin premises by
-    `Env.FrozenKillStepsPreWrap.chainAt` / `Env.EndPinPremises.chainAt` through the correspondence
-    of the mutable borrows (`hmc`), the payloads by the subtyping of the anchor.
-    `outer_revealed_covered`: along the walk tree of the field (`htree`) by
-    `Env.OuterRevealedCovered.walkF`, P37 (b) from `Env.WalkSpineOk`. -/
-theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+/-- **`Env.fieldWalk_carryG_m139A` with the field subtyping at the actual loan set** (round
+    m141A, W4a; port of m140D's lemma): the carry of the walk's ARL-LIFT step
+    (`Env.PostWalkStepAL_m140D.carry`); the old lemma is its corollary. -/
+theorem Env.fieldWalk_carryAt_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
     {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
@@ -1283,18 +1278,15 @@ theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (hwfK' : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
       (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
-    (hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' →
-      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f')
+    (hsubf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Ω.loanSet
+      vs[k] f')
     (half : vs[k].AllValidLifetimes (Env.hctx Γ Ω) → f'.AllValidLifetimes (Env.hctx Γ Ω))
-    (hmb : vs[k].MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω →
-      f'.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hsb : vs[k].SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω →
-      f'.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hanc : ∀ {Γa : BC.LftCtx}, (vs[k].AnchorsDead Γa → f'.AnchorsDead Γa) ∧
       (vs[k].AnchorsContained Γa → f'.AnchorsContained Γa))
-    (hres : vs[k].ResKept f')
-    (htree : Nonempty {t : Value.WalkTreeF
-      (fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) vs[k] f' // t.SpineGoodF Pw})
+    (hres : vs[k].ResKept f') {F : Value → Prop}
+    (hF : Ω.curFrame.bindings.length ≤ i → ∀ u, F u →
+      ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+    (htree : Nonempty {t : Value.WalkTreeF F vs[k] f' // t.SpineGoodF Pw})
     (hmc : Value.MbCorr vs[k] f' Pw)
     (hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
       (.field k :: Pw)) :
@@ -1317,7 +1309,8 @@ theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
     obtain ⟨⟨t, ht⟩⟩ := htree
     intro ho hh hK
     refine Env.OuterRevealedCovered.walkF hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
-      hctK hKc hwe t (fun P' y hc hy hff a ha => ?_) (fun _ h => h) (fun a => by rw [hh]) hK
+      hctK hKc hwe t (fun P' y hc hy hff a ha => ?_) (hF (Env.curLen_le_of_outFrames_ne ho))
+      (fun a => by rw [hh]) hK
     rcases ht P' y hc hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha
       exact absurd ha (Finset.notMem_empty a)
@@ -1328,16 +1321,132 @@ theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
           rw [hKc, Option.some.injEq] at hc'
           subst hc'
           exact hff⟩ a ha
-  exact Env.fieldWalk_carryO_m30w3 hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf half hmb hsb
+  exact Env.fieldWalk_carryOAt_m140D hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf half
     hanc hres hmc horcF
 
+/-- `Env.fieldWalk_carry` with `outer_revealed_covered` after the step given (`horcF`; round m30,
+    w3: a ⊥ leaf's tree is strict, `Value.RaiseWrap.walkTreeFS_m30w3`). -/
+theorem Env.fieldWalk_carryO_m30w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {Pw : PathElems} {f' : Value}
+    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: Pw))
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hwfK' : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
+      (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' →
+      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f')
+    (half : vs[k].AllValidLifetimes (Env.hctx Γ Ω) → f'.AllValidLifetimes (Env.hctx Γ Ω))
+    (hanc : ∀ {Γa : BC.LftCtx}, (vs[k].AnchorsDead Γa → f'.AnchorsDead Γa) ∧
+      (vs[k].AnchorsContained Γa → f'.AnchorsContained Γa))
+    (hres : vs[k].ResKept f')
+    (hmc : Value.MbCorr vs[k] f' Pw)
+    (horcF : (Ω.update i out).outFrames ≠ Ω.outFrames → (Ω.update i out).hidden = Ω.hidden →
+      Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω →
+      Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) :
+    Env.PostWalkCarry D Δ Γ Ω (Ω.update i out) := by
+  have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
+    EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) (by simp [Env.lookup, hget]) hrK)
+      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+  exact Env.fieldWalk_carryOAt_m140D hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK'
+    (hsubf Ω.loanSet hrf.loanSet_subset) half hanc hres hmc horcF
+
+/-- **The carry of a walk step rewriting the field `k` of its anchor along `Pw`** (the common part
+    of kinds (C) and (R) of R-WALKCARRY, `reports/bc3-inv-walkcarry.md` §1.1 column (C)):
+    `Env.fieldRewrite_carryO` with the field facts (subtyping, validity, linkage, anchors,
+    unreserved loans), the `frozen_kill_steps` and pin premises by
+    `Env.FrozenKillStepsPreWrap.chainAt` / `Env.EndPinPremises.chainAt` through the correspondence
+    of the mutable borrows (`hmc`), the payloads by the subtyping of the anchor.
+    `outer_revealed_covered`: along the walk tree of the field (`htree`) by
+    `Env.OuterRevealedCovered.walkF`, P37 (b) from `Env.WalkSpineOk`. Round m139A (port of
+    `Env.fieldWalk_carryG_m138D`, `Tests/M138DGuardScratch.lean`): the endpoint predicate `F` of the
+    walk tree is generic, owed frozen-or-hidden hard initial lifetimes at an outer-frame anchor
+    only (`hF`): `Env.OuterRevealedCovered.walkF` is called only when the step changes the outer
+    frames. -/
+theorem Env.fieldWalk_carryG_m139A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {Pw : PathElems} {f' : Value}
+    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: Pw))
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hwfK' : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
+      (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' →
+      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f')
+    (half : vs[k].AllValidLifetimes (Env.hctx Γ Ω) → f'.AllValidLifetimes (Env.hctx Γ Ω))
+    (hanc : ∀ {Γa : BC.LftCtx}, (vs[k].AnchorsDead Γa → f'.AnchorsDead Γa) ∧
+      (vs[k].AnchorsContained Γa → f'.AnchorsContained Γa))
+    (hres : vs[k].ResKept f') {F : Value → Prop}
+    (hF : Ω.curFrame.bindings.length ≤ i → ∀ u, F u →
+      ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+    (htree : Nonempty {t : Value.WalkTreeF F vs[k] f' // t.SpineGoodF Pw})
+    (hmc : Value.MbCorr vs[k] f' Pw)
+    (hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.field k :: Pw)) :
+    Env.PostWalkCarry D Δ Γ Ω (Ω.update i out) := by
+  have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
+    EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) (by simp [Env.lookup, hget]) hrK)
+      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+  exact Env.fieldWalk_carryAt_m140D hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK'
+    (hsubf Ω.loanSet hrf.loanSet_subset) half hanc hres hF htree hmc hspine
+
+/-- **The carry of a walk step rewriting the field `k` of its anchor along `Pw`**
+    (`Env.fieldWalk_carryG_m139A` with the unguarded endpoint predicate). -/
+theorem Env.fieldWalk_carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} (hk : k < vs.length) {Pw : PathElems} {f' : Value}
+    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: Pw))
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hwfK' : (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
+      (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' →
+      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f')
+    (half : vs[k].AllValidLifetimes (Env.hctx Γ Ω) → f'.AllValidLifetimes (Env.hctx Γ Ω))
+    (hanc : ∀ {Γa : BC.LftCtx}, (vs[k].AnchorsDead Γa → f'.AnchorsDead Γa) ∧
+      (vs[k].AnchorsContained Γa → f'.AnchorsContained Γa))
+    (hres : vs[k].ResKept f')
+    (htree : Nonempty {t : Value.WalkTreeF
+      (fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) vs[k] f' // t.SpineGoodF Pw})
+    (hmc : Value.MbCorr vs[k] f' Pw)
+    (hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.field k :: Pw)) :
+    Env.PostWalkCarry D Δ Γ Ω (Ω.update i out) :=
+  Env.fieldWalk_carryG_m139A hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf half hanc
+    hres (fun _ _ h => h) htree hmc hspine
 
 /-- **The carry of a chain** (kind (C) of R-WALKCARRY, `reports/bc3-inv-walkcarry.md` §1.1 column
     (C)): `Env.fieldWalk_carry` with the field facts of the raise (subtyping, validity — W1 —,
     linkage, anchors, unreserved loans, the correspondence of the mutable borrows
     `Value.RaiseWrap.mbCorr`). `outer_revealed_covered`: along the raise's walk tree
     (`Value.RaiseWrap.walkTreeF`, a VML leaf a fresh endpoint whose `ρ` is frozen or hidden,
-    `Env.WalkLeafVmlAt`; round 42, formerly the residue `walkChainVmlOrc`). -/
+    `Env.WalkLeafVmlAt`; round 42, formerly the residue `walkChainVmlOrc`). Round m139A (port of
+    `Env.PostWalkStepCG_m138D.carry`, `Tests/M138DAGuardScratch.lean`): the leaf clause is guarded
+    to outer frames, the walk tree's endpoint predicate carries the guard. -/
 theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
@@ -1363,25 +1472,24 @@ theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
         · exact hQ.bot_not_mem' hm
         · exact Value.LoanSpineAlong.botFree_field hR k hb hm)
   have hFv : ∀ ρ τ_N, lf = .vml ρ τ_N →
-      (fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) (lf.node c) :=
-    fun ρ τ_N hρ a ha => by
+      (fun u => Ω.curFrame.bindings.length ≤ i →
+        ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) (lf.node c) :=
+    fun ρ τ_N hρ hge a ha => by
       subst hρ
       simp only [Value.WrapLeaf.node, Value.hardInitLfts, Finset.mem_singleton] at ha
       subst ha
-      exact (hlf a τ_N rfl).imp_right fun h => h.1
+      exact hlf hge a τ_N rfl
   by_cases hb : ∃ τ_b, lf = .bot τ_b
   · /- a ⊥ leaf (round m30): the strict tree, the spine at its strict prefixes only -/
-    obtain ⟨t₁⟩ := hrw.walkTreeFS_m30w3 (F := fun u => ∀ a ∈ u.hardInitLfts,
-      a ∈ Γ.frozen ∨ a ∈ Ω.hidden) (fun _ _ a ha => by simp [Value.hardInitLfts] at ha) hFv
-      (.inl hb)
+    obtain ⟨t₁⟩ := hrw.walkTreeFS_m30w3 (F := fun u => Ω.curFrame.bindings.length ≤ i →
+      ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+      (fun _ _ _ a ha => by simp [Value.hardInitLfts] at ha) hFv (.inl hb)
     obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spineSS_m29w3 ⟨t₁⟩ R hR hrK₁ hwR
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     have hKc : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).childAt (.field k) =
         some vs[k] := by simp [Value.childAt, hk]
     refine Env.fieldWalk_carryO_m30w3 hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
       (fun hv => hv.write hwR (hrw.allValid hD (hv.read hrK₁)))
-      (fun hmbf => hwR.mutBorrowLinked hmbf (hrw.mutBorrowLinked (hmbf.below hrK₁)))
-      (fun hsbf => hwR.sharedBorrowLinked hsbf (hrw.sharedBorrowLinked (hsbf.below hrK₁)))
       (hwR.anchors_of_anchors hrK₁ (hrw.anchors hAD₁)) (Write.resKept_of_kept hwR hrK₁ hrw.resKept)
       (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl) fun ho hh hK => ?_
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -1389,7 +1497,8 @@ theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
     refine Env.OuterRevealedCovered.walkF hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       (by simp [Value.IsContentContainer]) hKc
       (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl)) hwK)
-      t (fun P' y hc hy hff a ha => ?_) (fun _ h => h) (fun a => by rw [hh]) hK
+      t (fun P' y hc hy hff a ha => ?_) (fun _ h => h (Env.curLen_le_of_outFrames_ne ho))
+      (fun a => by rw [hh]) hK
     rcases ht P' y hc hy with h0 | ⟨S, hSne, hS⟩
     · rw [h0] at ha
       exact absurd ha (Finset.notMem_empty a)
@@ -1401,12 +1510,12 @@ theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
           subst hc'
           exact hff⟩ a ha
   · obtain ⟨t₁⟩ := hrw.walkTreeF
-      (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) hFv
-    exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
+      (F := fun u => Ω.curFrame.bindings.length ≤ i →
+        ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) hFv
+    exact Env.fieldWalk_carryG_m139A hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
       (fun hv => hv.write hwR (hrw.allValid hD (hv.read hrK₁)))
-      (fun hmbf => hwR.mutBorrowLinked hmbf (hrw.mutBorrowLinked (hmbf.below hrK₁)))
-      (fun hsbf => hwR.sharedBorrowLinked hsbf (hrw.sharedBorrowLinked (hsbf.below hrK₁)))
       (hwR.anchors_of_anchors hrK₁ (hrw.anchors hAD₁)) (Write.resKept_of_kept hwR hrK₁ hrw.resKept)
+      (fun hge _ h => h hge)
       (Value.walkTree_writeAt_spineS ⟨t₁⟩ R hR hrK₁ hwR)
       (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl)
       (Env.WalkSpineOk.of_split_m30w3 hspine.1 (hspine.2 fun τ h => hb ⟨τ, h⟩))
@@ -1435,10 +1544,6 @@ theorem Env.PostWalkStepR.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
   rw [List.append_nil] at t
   exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
     (fun hv => hv.write hwP (Value.resFlip_allValid (hv.read hrc)))
-    (fun hmbf => hwP.mutBorrowLinked hmbf (Value.mutBorrowLinked_sameChildren
-      (fun e => Value.resFlip_childAt e) (fun _ _ _ _ _ _ h => by cases h) (hmbf.below hrc)))
-    (fun hsbf => hwP.sharedBorrowLinked hsbf (Value.sharedBorrowLinked_sameChildren
-      (fun e => Value.resFlip_childAt e) (fun _ _ _ _ _ h => by cases h) (hsbf.below hrc)))
     (hwP.anchors_of_anchors hrc Value.resFlip_anchors)
     (Write.resKept_of_kept hwP hrc Value.resFlip_resKept) ⟨t⟩
     (Value.MbCorr.write hwP hrc
@@ -1468,8 +1573,6 @@ theorem Env.PostWalkStepA.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
   rw [List.append_nil] at t
   exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
     (fun hv => hv.write hwP (Value.arl_allValid hvl (hv.read hrN)))
-    (fun hmbf => hwP.mutBorrowLinked hmbf (Value.MutBorrowLinked.arl_of_read hmbf hrN))
-    (fun hsbf => hwP.sharedBorrowLinked hsbf (Value.SharedBorrowLinked.arl_of_read hsbf hrN))
     (hwP.anchors_of_anchors hrN ⟨fun hd => hd, fun hc => hc⟩)
     (Write.resKept_of_kept hwP hrN fun r hr' => by simpa [Value.resFalseLoans] using hr') ⟨t⟩
     (Value.MbCorr.write hwP hrN
@@ -1593,19 +1696,120 @@ theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hcr
     hget hQ hrK hwK hwfK hwfK' hsubf
     (fun hv => hv.write hwP hxal)
-    (fun hmbf => hwP.mutBorrowLinked hmbf fun hr => by
-      rcases hrd hr with ⟨-, he⟩ | ⟨R', hR⟩
-      · cases he
-      · exact hmbf (hrN.append hR))
-    (fun hsbf => hwP.sharedBorrowLinked hsbf fun hr => by
-      rcases hrd hr with ⟨-, he⟩ | ⟨R', hR⟩
-      · cases he
-      · exact hsbf (hrN.append hR))
     (hwP.anchors_of_anchors hrN ⟨fun _ => trivial, fun hc => hc⟩)
     (Write.resKept_of_kept hwP hrN fun r hr' => by simpa [Value.resFalseLoans] using hr') ⟨t⟩
     (Value.MbCorr.write hwP hrN
       (Value.MbCorr.leaf (e₀ := .bot) rfl (fun e' x h => (hch e' x h).1)
         (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm) hspine
+
+/-! ### ARL-LIFT (round m141A, W4b; port of m140D §2–§3) -/
+
+/-- The walk tree of the ARL-LIFT node: `wrapSL` at each materialized loan over `wrapARL` over
+    the unchanged node; it crosses only the new nodes. -/
+theorem Value.arlLift_walkTreeF_m140D {F : Value → Prop} (α' : Option Lifetime)
+    (τ_p' τ_c' : BC.Ty) (β' : Option Lifetime) (X : BC.Ty) (N : Value) :
+    ∀ L : List (LoanId × Option Lifetime),
+      Nonempty {t : Value.WalkTreeF F N
+        (Value.shrWrap_m117C L (.activatedResLoan α' τ_p' τ_c' β' X N)) // t.SpineGoodF []}
+  | [] => Value.arl_walkTreeF α' τ_p' τ_c' β' X N
+  | (ℓ, γ) :: L => by
+      obtain ⟨⟨t, ht⟩⟩ := Value.arlLift_walkTreeF_m140D (F := F) α' τ_p' τ_c' β' X N L
+      refine ⟨⟨.wrapSL ℓ γ t, fun P' x hcr hx => ?_⟩⟩
+      cases hcr with
+      | wrapSL hcr' => exact ht P' x hcr' hx
+      | wrapSLSelf => exact .inr ⟨[], rfl⟩
+
+/-- The mutable borrows of a wrapper with a single child are the child's. -/
+theorem Value.MbCorr.wrap_m140D {c w nd : Value} {e₀ : PathElem} (h : Value.MbCorr c w [])
+    (hc : nd.childAt e₀ = some w) (hnd : ∀ e' x, nd.childAt e' = some x → e' = e₀)
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w', nd ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w') :
+    Value.MbCorr c nd [] := by
+  intro S' ℓ α₀ α τ_p_0 τ_p w' hx
+  cases S' with
+  | nil => exact absurd (Read.det hx (.base rfl rfl)) (hmb _ _ _ _ _ _).symm
+  | cons e T =>
+      obtain ⟨d, hd, hdT⟩ := Read.cons_iff.mp hx
+      have he := hnd e d hd
+      rw [← he] at hc
+      obtain rfl : w = d := Option.some.inj (hc.symm.trans hd)
+      obtain ⟨S₀, w₀, hr₀, hfc, hw₀⟩ := h T ℓ α₀ α τ_p_0 τ_p w' hdT
+      refine ⟨S₀, w₀, hr₀, fun a e₁ S Tau n αs τs υs ηs ζ φ hS ha => ?_, ?_⟩
+      · obtain ⟨a', e', S'', αs', τs', υs', ζ', φ', hT, ha'⟩ :=
+          hfc a e₁ S Tau n αs τs υs ηs ζ φ hS ha
+        exact ⟨e :: a', e', S'', αs', τs', υs', ζ', φ', by rw [hT]; rfl,
+          Read.cons_iff.mpr ⟨w, hc, ha'⟩⟩
+      · rcases hw₀ with hw₀ | ⟨-, P₂, hP₂⟩
+        · exact .inl hw₀
+        · simp at hP₂
+
+/-- The mutable borrows of the ARL-LIFT node are those of the wrapped node. -/
+theorem Value.arlLift_mbCorr_m140D (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty)
+    (β' : Option Lifetime) (X : BC.Ty) (N : Value) :
+    ∀ L : List (LoanId × Option Lifetime),
+      Value.MbCorr N (Value.shrWrap_m117C L (.activatedResLoan α' τ_p' τ_c' β' X N)) []
+  | [] => Value.MbCorr.leaf (e₀ := .loan) rfl
+      (fun e' x h => by
+        cases e' with
+        | loan => rfl
+        | var | deref | bot | cycle | field | ifThenElse =>
+            simp [Value.shrWrap_m117C, Value.childAt] at h)
+      (fun _ _ _ _ _ _ h => by simp [Value.shrWrap_m117C] at h)
+  | (ℓ, γ) :: L => Value.MbCorr.wrap_m140D (e₀ := .loan)
+      (Value.arlLift_mbCorr_m140D α' τ_p' τ_c' β' X N L) rfl
+      (fun e' x h => by
+        cases e' with
+        | loan => rfl
+        | var | deref | bot | cycle | field | ifThenElse =>
+            simp [Value.shrWrap_m117C, Value.childAt] at h)
+      (fun _ _ _ _ _ _ h => by simp [Value.shrWrap_m117C] at h)
+
+/-- The wraps change neither the open mutable borrows nor the free live reservations. -/
+theorem Value.shrWrap_counts_m140D (L : List (LoanId × Option Lifetime)) (w : Value) :
+    (Value.shrWrap_m117C L w).openMbCount = w.openMbCount ∧
+      (Value.shrWrap_m117C L w).rlFreeCount = w.rlFreeCount := by
+  induction L with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons p L ih =>
+      obtain ⟨ℓ, γ⟩ := p
+      simpa [Value.shrWrap_m117C, Value.openMbCount, Value.rlFreeCount] using ih
+
+/-- **The carry of an ARL-LIFT step**: `Env.PostWalkCarry` (the `Reorg`, the FKS-free part of
+    `sim_inv`, the pre-wrap `frozen_kill_steps`, the BC view, the hidden lifetimes, the anchors,
+    the variable payloads, the pin premises, the outer frames' transport). -/
+theorem Env.PostWalkStepAL_m140D.carry {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω') :
+    Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, L, α', β', τ_p', τ_c',
+    X, f', hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hleaf, hvl, hLv, hspine, -, -,
+    rfl⟩ := h
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
+    EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
+      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+  have hsubf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Ω.loanSet
+      vs[k] f' :=
+    Subtype.write_spine_at_m109C hD P hP (fun h => by cases h) (hwfK.foldedField hk).1 hrN hwP
+      hrf.loanSet_subset hleaf
+  obtain ⟨t⟩ := Value.walkTree_writeAt_spineS
+    (F := fun u => ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+    (Value.arlLift_walkTreeF_m140D α' τ_p' τ_c' β' X N L) P hP hrN hwP
+  rw [List.append_nil] at t
+  exact Env.fieldWalk_carryAt_m140D hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
+    (fun hv => hv.write hwP (Value.shrWrap_valid_m121D L hLv
+      (Value.arl_allValid hvl (hv.read hrN))))
+    (hwP.anchors_of_anchors hrN
+      ⟨fun hd => (Value.shrWrap_anchorsDead_m121D _ _ L).mpr hd,
+        fun hc => (Value.shrWrap_anchorsContained_m121D _ _ L).mpr hc⟩)
+    (Write.resKept_of_kept hwP hrN fun r hr' => by
+      rw [Value.shrWrap_resFalseLoans_m121D]
+      simpa [Value.resFalseLoans] using hr')
+    (fun _ _ h => h) ⟨t⟩
+    (Value.MbCorr.write hwP hrN (Value.arlLift_mbCorr_m140D α' τ_p' τ_c' β' X N L)
+      (List.append_nil _).symm) hspine
 
 /-- **The kinds of a walk's leaf step** (`Env.PostWalkStepW`): a ⊥ leaf at the anchor (B), a VML
     leaf at the anchor (V), a chain (C), a de-reservation at the anchor (R, F6″) or an ARL wrap
@@ -1637,7 +1841,7 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
             simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc'
             subst hc'
             exact hff⟩, rfl⟩)
-      simpa [Env.WalkLeafOk] using hleaf
+      exact hleaf
   | leafRes hk _ _ _ hwfK hP hrc hwP hsub hwfK' =>
       exact .inr (.inr (.inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _,
         _, _, _, _, _, _, _, _, _, _, _, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrc, hwP, hsub,
@@ -1648,11 +1852,12 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.WalkSpineOk.of_split_m30w3 hspine.1 (hspine.2 fun τ h => by cases h)), hN, rfl⟩)))
   | step hk _ _ _ hwfK hR hrK₁ hin hwR hwfK' =>
       refine .inr (.inr (.inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, _, _,
-        _, _, c, lf, trivial, fun ρ τ_N hρ => ?_, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁,
+        _, _, c, lf, trivial, ?_, hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁,
         hin,
         hwR, hspine, rfl⟩))
+      intro hge ρ' τ' hρ
       subst hρ
-      exact hleaf
+      exact hleaf hge
 
 /-- **A walk step carries the FKS-free part of `sim_inv` and the pre-wrap `frozen_kill_steps`**
     (`Env.PostWalkCarry`), by its kind (`Env.PostWalkStepW.kinds`): a ⊥ leaf at the anchor's field
@@ -1664,9 +1869,10 @@ theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
-  rcases h with h | ⟨i, hfd, hG⟩
-  swap
+  rcases h with h | ⟨i, hfd, hG⟩ | h
+  rotate_left
   · exact hfd.carry_m17w3 hinv hfks hG
+  · exact h.carry hinv hfks
   rcases h.kinds with hB | hV | hC | hR | hA
   · exact hB.carry hinv hfks
   · exact hV.carry hinv hfks

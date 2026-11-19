@@ -977,6 +977,13 @@
 /// outer_frozen(Γ, Ω): the framing invariant
 #let pouterfrozen(g, o) = $#box[#raw("outer_frozen")$(#g, #o)$]$
 
+/// outer_anchor(Γ, Ω): the continuation of outer_frozen through the fake loan of a visible
+/// activated reserved loan of an outer frame
+#let pouteranchor(g, o) = $#box[#raw("outer_anchor")$(#g, #o)$]$
+
+/// peel(v): v with every shared-loan and conditional layer removed, at every position
+#let ppeel(v) = $#box[#raw("peel")$(#v)$]$
+
 #let efresh(o, l) = $#l in.not #o$
 
 #let epushanon(o, v) = $#kw("_") ↦ #v, #o$

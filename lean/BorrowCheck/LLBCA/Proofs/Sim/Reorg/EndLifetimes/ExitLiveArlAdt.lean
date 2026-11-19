@@ -241,9 +241,7 @@ theorem Env.ExitWrapStep.of_arlBotAdt_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hnm : ∀ Q₁ Q₂ (β' : Option BC.LftVar) p' c', PathElems.toBCS R = Q₁ ++ .deref :: Q₂ →
       BC.Ty.StructAt v.toBC Q₁ (.mutBorrow β' p' c') → False)
     (hnc : ∀ R₁ S, R = R₁ ++ S → S ≠ [] →
-      ∀ ℓ' β₀ β' σ_0 σ u, ¬ Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u))
-    (hhb : Ω.curFrame.bindings.length ≤ i →
-      Env.ActHidBelow_m128C Ω (.fakeMutLoan γ v) (.loan :: R)) :
+      ∀ ℓ' β₀ β' σ_0 σ u, ¬ Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC)
         out ∧
@@ -296,7 +294,7 @@ theorem Env.ExitWrapStep.of_arlBotAdt_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwf hhw hget hQ hrK hR hrM hwv hfM
     (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM) hre
     (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
-    (fun _ => Env.ActWrapCrossImg_m80I.fml_of_noCross_m86I hnc) (fun _ => .of_noCross hnc) hhb
+    (fun _ => .of_noCross hnc)
     (fun _ => .fml_of_noCross_m133A hnc)
 
 end BorrowCheck.LLBCA

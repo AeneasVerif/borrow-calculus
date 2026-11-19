@@ -396,14 +396,15 @@ theorem EnvWrite.eq_update_tuD {Ω Ω' : Env} {i : Nat} {v v' : Value}
       rw [hΩ, Write.nil_eq_tuD hwr]
 
 /-- **P3D across the rewrite of one shared borrow's type annotations** (`DirectRefine.initial`,
-    `.current`): a shared borrow is passed by no folded spine and is no loan. -/
-theorem Env.P3D.shrBorrow_retype {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {i : Nat}
+    `.current`): a shared borrow is passed by no folded spine and is no loan. Round m178A: at the
+    empty tracked family (`Env.P3D.update_deadEnd_tuD`). -/
+theorem Env.P3D.shrBorrow_retype {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {i : Nat}
     {v v' : Value} {Pi : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ'₀ τ' : BC.Ty}
-    {α : Option Lifetime} (h : Env.P3D D L Φ Ω) (hl : Ω.lookup i = some v)
+    {α : Option Lifetime} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hl : Ω.lookup i = some v)
     (hwv : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ') v')
     (hw : EnvWrite Ω ⟨i, []⟩ v' Ω')
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
-    Env.P3D D L Φ Ω' := by
+    Env.P3D D (fun _ => ∅) Φ Ω' := by
   obtain rfl := EnvWrite.eq_update_tuD hl hw
   obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
   change root₀ = v at hroot
@@ -413,16 +414,16 @@ theorem Env.P3D.shrBorrow_retype {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
   exact h.update_deadEnd_tuD hget hwv hxS
-    (fun _ _ _ _ => Value.StructAtD.not_of_noSpine_tuD hxS)
     (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ he => by cases he))
     hC
 
 /-- **P3D across one checked refinement step** (`DirectRefine`; twin of
-    `Env.TrackedUncrossable.directRefine`). -/
-theorem Env.P3D.directRefine {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finset Lifetime}
-    {Ω Ω' : Env} (h : Env.P3D D L Φ Ω) (hs : DirectRefine D Δ Γ Ω Ω')
+    `Env.TrackedUncrossable.directRefine`; round m178A: at the empty tracked family, as
+    `Env.P3D.shrBorrow_retype`). -/
+theorem Env.P3D.directRefine {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset Lifetime}
+    {Ω Ω' : Env} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hs : DirectRefine D Δ Γ Ω Ω')
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
-    Env.P3D D L Φ Ω' := by
+    Env.P3D D (fun _ => ∅) Φ Ω' := by
   cases hs with
   | physical hl _ _ _ _ hw hi _ =>
       cases hw with
@@ -446,24 +447,24 @@ def DirectRefine.ChainsKeptTuD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : 
   ∀ a b, DirectRefine D Δ Γ a b →
     ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)
 
-/-- **P3D across a checked refinement** (`Refine`). -/
-theorem Env.P3D.refine {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
-    (hr : Refine D Δ Γ Ω Ω') (hC : DirectRefine.ChainsKeptTuD D Δ Γ) (h : Env.P3D D L Φ Ω) :
-    Env.P3D D L Φ Ω' := by
+/-- **P3D across a checked refinement** (`Refine`; round m178A: at the empty tracked family). -/
+theorem Env.P3D.refine {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
+    (hr : Refine D Δ Γ Ω Ω') (hC : DirectRefine.ChainsKeptTuD D Δ Γ) (h : Env.P3D D (fun _ => ∅) Φ Ω) :
+    Env.P3D D (fun _ => ∅) Φ Ω' := by
   induction hr with
   | refl he => exact he ▸ h
   | step h₁ _ ih => exact ih (h.directRefine h₁ (hC _ _ h₁))
 
-/-- **P3D across the initial preparation.** -/
-theorem Env.P3D.initialPreparation {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finset Lifetime}
+/-- **P3D across the initial preparation** (round m178A: at the empty tracked family). -/
+theorem Env.P3D.initialPreparation {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset Lifetime}
     {Ω Ω' : Env} (hp : InitialPreparation D Δ Γ Ω Ω') (hC : DirectRefine.ChainsKeptTuD D Δ Γ)
-    (h : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' :=
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) : Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.refine hp.refinement hC
 
-/-- **P3D across the cyclic preparation.** -/
-theorem Env.P3D.cyclicPreparation {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finset Lifetime}
+/-- **P3D across the cyclic preparation** (round m178A: at the empty tracked family). -/
+theorem Env.P3D.cyclicPreparation {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset Lifetime}
     {Ω Ω' : Env} (hp : CyclicPreparation D Δ Γ Ω Ω') (hC : DirectRefine.ChainsKeptTuD D Δ Γ)
-    (h : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' :=
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) : Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.refine hp.refinement hC
 
 end BorrowCheck.LLBCA

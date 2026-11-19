@@ -770,7 +770,7 @@ inductive Env.RBCyclicProvM32 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
     (`Env.CallerContainerBelow.residual_open_live_TODO`). Round m33: the former `belowWrite`
     (the live forms below a give-back's last write; FALSE as stated, crate `AtkF15GB`) is
     removed: F-a1 carries the landed live-viewed IFNH subjects pending (`Env.LandedAtM33`,
-    `Env.KillCarry.reorgEndStep`) up to the walk (`Call.Env.pendingRunLanded_m49w3` and `Env.ProgressOpen.walkStepQ_m41w3`). Cases:
+    `Env.KillCarry.reorgEndStep`) up to the walk (`Call.Env.pendingRunLanded_m49w3` and `Env.PostWalkStep.walkStepQ_m163B`). Cases:
     * `belowWriteRBAct` (round 54): below a ReservedBorrow-Cyclic write of an activated reserved
       loan (the source loan `RL(true)`), the forms of the dead-viewed borrows. The live-viewed
       ones, and every subject below the write of an `RL(false)`, are proved at the use
@@ -1274,7 +1274,7 @@ theorem Env.deadBelowSource_m32 {Ξ : BC.LftCtx} {F : Finset Lifetime} {Ω Ω' :
 /-- TODO(selfref): **the open live forms of the cover route** (`Env.ResidualLiveRest`, round m31; `Env.ResidualLiveOpen`, rounds 3,
     12 and 16, `reports/bc3-w1-r16.md`). Verdicts:
     * `belowWrite` — **removed round m33** (F-a1: the run carries its live-viewed IFNH subjects
-      pending, `Env.KillCarryQ`, released by the walk, `Call.Env.pendingRunLanded_m49w3` and `Env.ProgressOpen.walkStepQ_m41w3`);
+      pending, `Env.KillCarryQ`, released by the walk, `Call.Env.pendingRunLanded_m49w3` and `Env.PostWalkStep.walkStepQ_m163B`);
       history (below the last write of a moving End step, with its provenance; round 28,
       `reports/bc3-inv-call.md` §4–§5, `reports/bc3-atk-call.md` claims 12–16). Round 30: the
       dead-viewed borrows of a give-back's landed value are pending (`Pd`), and closed at the

@@ -360,6 +360,351 @@ theorem Env.SimInvariantPreWrap.toCore {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : Set
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinnedPending, h.pinnedLinks,
     h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic⟩
 
+/-! ### Revealable paths, IFR positions and the split of (R) (round m141A)
+
+Port of m140D's W3 scratch (`reports/bc3-wD-m140.md` Checkpoint 1, §1, §2, §4 of
+`Tests/M140DW3Scratch.lean`): a revealable non-visible path is classified by its last invisible
+step (IFR: a field of a folded value read at a revealable path; or directly in the content of an
+activated reserved borrow); the (R) delta of FKS v2 is split into its walkable part (current
+frame, IFR: `Env.FksV2RW_m140D`, part of the walk's `Done`, `Env.WrapDoneRW_m140D`) and the rest
+(`Env.FksV2RRest_m140D`, a row of `Env.ProgressOpen`). Proof-only. -/
+
+section
+variable {Δ : TyVarCtx}
+
+
+/-- The children a revealable path enters. -/
+def Value.revealChildAt_m140D : Value → PathElem → Option Value
+  | .tuple vs, .field i => vs[i]?
+  | .mutBorrow _ _ _ _ _ v, .deref => some v
+  | .fakeMutLoan _ v, .loan => some v
+  | .shrLoan _ _ _ v, .loan => some v
+  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan => some v
+  | .box v, .deref => some v
+  | .adt _ _ _ _ _ vs _ _ _, .field i => vs[i]?
+  | .ifThenElse _ _ v _ _, .ifThenElse => some v
+  | .activatedResBorrow _ _ _ _ v, .loan => some v
+  | _, _ => none
+
+theorem Value.revealableAlong_cons_m140D {v : Value} {e : PathElem} {P : PathElems} :
+    v.RevealableAlong (e :: P) ↔
+      ∃ c, v.revealChildAt_m140D e = some c ∧ c.RevealableAlong P := by
+  cases v with
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
+      | false => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
+  | _ => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
+
+/-- A revealable step is a visible step, a field of a folded value, or the content of an
+    activated reserved borrow. -/
+theorem Value.revealChildAt_cases_m140D {v c : Value} {e : PathElem}
+    (h : v.revealChildAt_m140D e = some c) :
+    v.visibleChildAt e = some c ∨
+      (∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
+        (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat),
+        v = .adt T n false hd τs vs ηs ζ φ ∧ e = .field k ∧ vs[k]? = some c) ∨
+      (∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
+        v = .activatedResBorrow α τ_p β τ_f c ∧ e = .loan) := by
+  cases v with
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.visibleChildAt]
+      | false => simp_all [Value.revealChildAt_m140D]
+  | adt T n cons hd τs vs ηs ζ φ =>
+      cases cons with
+      | true | false =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.visibleChildAt]
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse | activatedResBorrow =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.visibleChildAt]
+  | _ => simp_all [Value.revealChildAt_m140D]
+
+theorem Value.childAt_of_revealChildAt_m140D {v c : Value} {e : PathElem}
+    (h : v.revealChildAt_m140D e = some c) : v.childAt e = some c := by
+  rcases Value.revealChildAt_cases_m140D h with h | ⟨T, n, hd, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ |
+    ⟨α, τ_p, β, τ_f, rfl, rfl⟩
+  · exact Value.childAt_of_visibleChildAt h
+  · simpa [Value.childAt] using hk
+  · simp [Value.childAt]
+
+theorem Value.revealChildAt_of_upToFolded_m140D {v c : Value} {e : PathElem}
+    (h : v.upToFoldedChildAt e = some c) : v.revealChildAt_m140D e = some c := by
+  cases v with
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.upToFoldedChildAt]
+      | false => simp_all [Value.upToFoldedChildAt]
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.upToFoldedChildAt]
+  | _ => simp_all [Value.upToFoldedChildAt]
+
+/-- A path visible up to folded values is revealable. -/
+theorem Value.VisibleAlongUpToFolded.revealable_m140D :
+    ∀ (P : PathElems) {v : Value}, v.VisibleAlongUpToFolded P → v.RevealableAlong P
+  | [], _, _ => by simp [Value.RevealableAlong]
+  | e :: P, v, h => by
+      obtain ⟨c, hc, hP⟩ := Value.visibleAlongUpToFolded_cons.mp h
+      exact Value.revealableAlong_cons_m140D.mpr
+        ⟨c, Value.revealChildAt_of_upToFolded_m140D hc,
+          Value.VisibleAlongUpToFolded.revealable_m140D P hP⟩
+
+/-- A revealable path is a folded spine (the anchor paths of a walk step): it may pass activated
+    reserved borrows. -/
+theorem Value.RevealableAlong.foldedSpine_m140D :
+    ∀ (P : PathElems) {v : Value}, v.RevealableAlong P → v.FoldedSpineAlong P
+  | [], _, _ => by simp [Value.FoldedSpineAlong]
+  | e :: P, v, h => by
+      obtain ⟨c, hc, hP⟩ := Value.revealableAlong_cons_m140D.mp h
+      have ih := Value.RevealableAlong.foldedSpine_m140D P hP
+      cases v with
+      | resLoan res =>
+          cases res with
+          | true =>
+              cases e with
+              | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.FoldedSpineAlong]
+          | false => simp_all [Value.revealChildAt_m140D]
+      | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.FoldedSpineAlong]
+      | _ => simp_all [Value.revealChildAt_m140D]
+
+/-- Reading along a revealable path. -/
+theorem Value.RevealableAlong.append_m140D :
+    ∀ (P : PathElems) {v r : Value} {S : PathElems}, v.RevealableAlong P → Read v P r →
+      r.RevealableAlong S → v.RevealableAlong (P ++ S)
+  | [], v, r, S, _, hr, hS => by
+      obtain rfl := Read.det hr (.base rfl rfl)
+      simpa using hS
+  | e :: P, v, r, S, h, hr, hS => by
+      obtain ⟨c, hc, hP⟩ := Value.revealableAlong_cons_m140D.mp h
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      rw [Value.childAt_of_revealChildAt_m140D hc] at hc'
+      obtain rfl := Option.some.inj hc'
+      exact Value.revealableAlong_cons_m140D.mpr
+        ⟨c, hc, Value.RevealableAlong.append_m140D P hP hr' hS⟩
+
+/-- **Classification of a revealable path** by its LAST invisible step: visible; or fold-rooted
+    (the last invisible step is a field of a folded value); or directly in the content of an
+    activated reserved borrow (the last invisible step enters an activated reserved borrow). -/
+theorem Value.RevealableAlong.classify_m140D :
+    ∀ (P : PathElems) {v : Value}, v.RevealableAlong P →
+      v.VisibleAlong P ∨
+      (∃ (Q : PathElems) (k : Nat) (S : PathElems) (T : String) (n : Nat)
+        (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+        (ζ : Option Lifetime) (φ : Bool) (c : Value),
+        P = Q ++ .field k :: S ∧ v.RevealableAlong Q ∧
+        Read v Q (.adt T n false hd τs vs ηs ζ φ) ∧ vs[k]? = some c ∧ c.VisibleAlong S) ∨
+      (∃ (P₁ P₂ : PathElems) (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime)
+        (τ_f : BC.Ty) (v_b : Value),
+        P = P₁ ++ .loan :: P₂ ∧ v.RevealableAlong P₁ ∧
+        Read v P₁ (.activatedResBorrow α τ_p β τ_f v_b) ∧ v_b.VisibleAlong P₂)
+  | [], _, _ => .inl (by simp [Value.VisibleAlong])
+  | e :: P, v, h => by
+      obtain ⟨c, hc, hP⟩ := Value.revealableAlong_cons_m140D.mp h
+      have hch := Value.childAt_of_revealChildAt_m140D hc
+      rcases Value.RevealableAlong.classify_m140D P hP with hvis |
+        ⟨Q, k, S, T, n, hd, τs, vs, ηs, ζ, φ, c', rfl, hQ, hrQ, hk, hS⟩ |
+        ⟨P₁, P₂, α, τ_p, β, τ_f, v_b, rfl, hP₁, hr₁, hP₂⟩
+      · rcases Value.revealChildAt_cases_m140D hc with hv |
+          ⟨T, n, hd, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ | ⟨α, τ_p, β, τ_f, rfl, rfl⟩
+        · exact .inl (Value.visibleAlong_cons.mpr ⟨c, hv, hvis⟩)
+        · exact .inr (.inl ⟨[], k, P, T, n, hd, τs, vs, ηs, ζ, φ, c, rfl,
+            by simp [Value.RevealableAlong], .base rfl rfl, hk, hvis⟩)
+        · exact .inr (.inr ⟨[], P, α, τ_p, β, τ_f, c, rfl, by simp [Value.RevealableAlong],
+            .base rfl rfl, hvis⟩)
+      · exact .inr (.inl ⟨e :: Q, k, S, T, n, hd, τs, vs, ηs, ζ, φ, c', rfl,
+          Value.revealableAlong_cons_m140D.mpr ⟨c, hc, hQ⟩,
+          Read.cons_iff.mpr ⟨c, hch, hrQ⟩, hk, hS⟩)
+      · exact .inr (.inr ⟨e :: P₁, P₂, α, τ_p, β, τ_f, v_b, rfl,
+          Value.revealableAlong_cons_m140D.mpr ⟨c, hc, hP₁⟩,
+          Read.cons_iff.mpr ⟨c, hch, hr₁⟩, hP₂⟩)
+
+/-! #### IFR: inside a folded value, at a revealable anchor -/
+
+/-- **IFR** (`Env.InsideFoldedNotHiding` with the fold at a REVEALABLE path, not only a path
+    visible up to folded values): `π` is a visible position of the field `k` of a folded value
+    not hiding `α₀`, read at a revealable path of a named binding. The fold may lie in the
+    content of an activated reserved borrow. -/
+def Env.InsideFoldedRevealable_m140D (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧ Ω.RevealablePath π_f ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
+    υ.VisibleAlong S
+
+/-- IFNH is IFR. -/
+theorem Env.InsideFoldedNotHiding.toIFR_m140D {Ω : Env} {π : Path} {α₀ : Lifetime}
+    (h : Ω.InsideFoldedNotHiding π α₀) : Ω.InsideFoldedRevealable_m140D π α₀ := by
+  obtain ⟨π_f, k, S, T, n, hd, τs, υs, ηs, ζ, φ, υ, hpos, hπ, ⟨x, v, hbv, hv⟩, hrf, hη, hυ, hS⟩ := h
+  exact ⟨π_f, k, S, T, n, hd, τs, υs, ηs, ζ, φ, υ, hpos, hπ,
+    ⟨x, v, hbv, Value.VisibleAlongUpToFolded.revealable_m140D _ hv⟩, hrf, hη, hυ, hS⟩
+
+/-- **Normal form of an IFR position**: a named binding, a fold on a folded spine, a field, a
+    loan-spine path of the field: a position a walk leaf can write. -/
+theorem Env.InsideFoldedRevealable_m140D.normal {Ω : Env} {π : Path} {α₀ : Lifetime}
+    (h : Ω.InsideFoldedRevealable_m140D π α₀) :
+    ∃ (x : String) (root : Value) (Q : PathElems) (T : String) (n : Nat)
+      (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+      (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (S : PathElems),
+      π.projs = Q ++ .field k :: S ∧ Ω.bindings[π.pos]? = some (.named x, root) ∧
+      root.FoldedSpineAlong Q ∧ root.RevealableAlong Q ∧
+      Read root Q (.adt T n false hd τs vs ηs ζ φ) ∧
+      vs[k].VisibleAlong S ∧ vs[k].LoanSpineAlong false S ∧ α₀ ∉ ηs := by
+  obtain ⟨π_f, k, S, T, n, hd, τs, υs, ηs, ζ, φ, υ, hpos, hπ, ⟨x, v, hbv, hv⟩, hrf, hη, hυ, hS⟩ := h
+  have hl : Ω.lookup π_f.pos = some v := by simp [Env.lookup, hbv]
+  have hrf' : Read v π_f.projs (.adt T n false hd τs υs ηs ζ φ) := by
+    cases hrf with
+    | base hl' hr' =>
+        rw [hl] at hl'
+        cases hl'
+        exact hr'
+  obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ
+  exact ⟨x, v, π_f.projs, T, n, hd, τs, υs, ηs, ζ, φ, k, hk, S, hπ, hpos ▸ hbv,
+    Value.RevealableAlong.foldedSpine_m140D _ hv, hv, hrf', hS,
+    Value.VisibleAlong.loanSpine S hS, hη⟩
+
+/-- `π` lies **directly in the content of an activated reserved borrow**: the last invisible step
+    of the revealable path enters an activated reserved borrow (no fold between it and `π`). -/
+def Env.ArbDirectPath_m140D (Ω : Env) (π : Path) : Prop :=
+  ∃ (x : String) (root : Value) (P₁ P₂ : PathElems) (α : Option Lifetime) (τ_p : BC.Ty)
+    (β : Option Lifetime) (τ_f : BC.Ty) (v_b : Value),
+    Ω.bindings[π.pos]? = some (.named x, root) ∧ π.projs = P₁ ++ .loan :: P₂ ∧
+    root.RevealableAlong P₁ ∧ Read root P₁ (.activatedResBorrow α τ_p β τ_f v_b) ∧
+    v_b.VisibleAlong P₂
+
+/-- **The (R) positions**: a revealable, non-visible path not inside a fold hiding the chain of
+    `α₀` is IFR or directly in the content of an activated reserved borrow. -/
+theorem Env.RevealablePath.classify_m140D {Ω : Env} {π : Path} {α₀ : Lifetime}
+    (hr : Ω.RevealablePath π) (hnv : ¬ Ω.VisiblePath π)
+    (hch : ¬ Ω.InsideFoldedHidingChain π α₀) :
+    Ω.InsideFoldedRevealable_m140D π α₀ ∨ Ω.ArbDirectPath_m140D π := by
+  obtain ⟨x, root, hb, hrev⟩ := hr
+  have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hb]
+  rcases Value.RevealableAlong.classify_m140D π.projs hrev with hvis |
+    ⟨Q, k, S, T, n, hd, τs, vs, ηs, ζ, φ, c, hπ, hQ, hrQ, hk, hS⟩ |
+    ⟨P₁, P₂, α, τ_p, β, τ_f, v_b, hπ, hP₁, hr₁, hP₂⟩
+  · exact absurd ⟨x, root, hb, hvis⟩ hnv
+  · have hrE : EnvRead Ω ⟨π.pos, Q⟩ (.adt T n false hd τs vs ηs ζ φ) := .base hl hrQ
+    refine .inl ⟨⟨π.pos, Q⟩, k, S, T, n, hd, τs, vs, ηs, ζ, φ, c, rfl, hπ, ⟨x, root, hb, hQ⟩,
+      hrE, fun hη => hch ⟨⟨π.pos, Q⟩, .field k, S, T, n, hd, τs, vs, ηs, ζ, φ, rfl, hπ, hrE,
+        .inl hη⟩, hk, hS⟩
+  · exact .inr ⟨x, root, P₁, P₂, α, τ_p, β, τ_f, v_b, hb, hπ, hP₁, hr₁, hP₂⟩
+
+/-- An IFR position is revealable and not visible. -/
+theorem Env.InsideFoldedRevealable_m140D.revealable {Ω : Env} {π : Path} {α₀ : Lifetime}
+    (h : Ω.InsideFoldedRevealable_m140D π α₀) : Ω.RevealablePath π ∧ ¬ Ω.VisiblePath π := by
+  obtain ⟨x, root, Q, T, n, hd, τs, vs, ηs, ζ, φ, k, hk, S, hπ, hb, -, hQ, hrK, hS, -, -⟩ :=
+    h.normal
+  have hfield : (Value.adt T n false hd τs vs ηs ζ φ).RevealableAlong (.field k :: S) :=
+    Value.revealableAlong_cons_m140D.mpr ⟨vs[k], by simp [Value.revealChildAt_m140D, hk],
+      Value.VisibleAlongUpToFolded.revealable_m140D S hS.upToFolded⟩
+  refine ⟨⟨x, root, hb, hπ ▸ Value.RevealableAlong.append_m140D Q hQ hrK hfield⟩, ?_⟩
+  rintro ⟨x', root', hb', hvis⟩
+  rw [hb] at hb'
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+  rw [hπ] at hvis
+  exact Call.Env.not_visiblePath_field (E := Ω) (p := π.pos) (Q := Q)
+    (.base (by simp [Env.lookup, hb]) hrK) k S ⟨x, root, hb, hvis⟩
+
+/-! #### `Done`: the TC-L clause and the walkable part of (R) -/
+
+/-- The (R) delta of FKS v2 (first conjunct of `Env.FksV2Deltas`). -/
+def Env.FksV2R_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
+    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+    Ω.RevealablePath π_b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
+
+/-- The (O) delta of FKS v2 (second conjunct of `Env.FksV2Deltas`). -/
+def Env.FksV2O_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
+    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p
+
+theorem Env.fksV2Deltas_iff_m140D {Γ : BC.LftCtx} {Ω : Env} :
+    Env.FksV2Deltas D Δ Γ Ω ↔ Env.FksV2R_m140D D Δ Γ Ω ∧ Env.FksV2O_m140D D Δ Γ Ω := Iff.rfl
+
+/-- **The walkable part of (R)**: the subjects of (R) at an IFR position of the CURRENT frame
+    (a fold between the subject and every activated reserved borrow above it; §7: no walk step
+    exists at such a position of an outer frame). -/
+def Env.FksV2RW_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+    π_b.pos < Ω.curFrame.bindings.length → Ω.InsideFoldedRevealable_m140D π_b α₀ →
+    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
+
+/-- **The rest of (R)** (a row, not a walk matter): the subjects of (R) that are neither IFNH
+    nor at an IFR position of the current frame. -/
+def Env.FksV2RRest_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value),
+    EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
+    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π_b α₀ →
+    Ω.RevealablePath π_b → ¬ Ω.InsideFoldedNotHiding π_b α₀ →
+    ¬ (π_b.pos < Ω.curFrame.bindings.length ∧ Ω.InsideFoldedRevealable_m140D π_b α₀) →
+    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
+
+/-- What the rest consists of: directly in the content of an activated reserved borrow, or an
+    IFR position of an OUTER frame that is not IFNH (below an activated reserved borrow). -/
+theorem Env.fksV2RRest_shape_m140D {Ω : Env} {π : Path} {α₀ : Lifetime}
+    (hr : Ω.RevealablePath π) (hnv : ¬ Ω.VisiblePath π)
+    (hch : ¬ Ω.InsideFoldedHidingChain π α₀)
+    (hnw : ¬ (π.pos < Ω.curFrame.bindings.length ∧ Ω.InsideFoldedRevealable_m140D π α₀)) :
+    Ω.ArbDirectPath_m140D π ∨
+      (Ω.OutsideCurFrame π ∧ Ω.InsideFoldedRevealable_m140D π α₀) := by
+  rcases Env.RevealablePath.classify_m140D hr hnv hch with h | h
+  · refine .inr ⟨?_, h⟩
+    unfold Env.OutsideCurFrame
+    by_contra hlt
+    exact hnw ⟨by omega, h⟩
+  · exact .inl h
+
+/-- **The corrected `Done` of the walk**: the TC-L clause and the walkable part of (R). -/
+def Env.WrapDoneRW_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  Env.WrapDoneL D Δ Γ Ω ∧ Env.FksV2RW_m140D D Δ Γ Ω
+
+/-- (R) from `Done` and the rest row. -/
+theorem Env.FksV2R_m140D.of_RW {Γ : BC.LftCtx} {Ω : Env}
+    (hd : Env.WrapDoneRW_m140D D Δ Γ Ω) (hrest : Env.FksV2RRest_m140D D Δ Γ Ω) :
+    Env.FksV2R_m140D D Δ Γ Ω := by
+  intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hα hch hrev
+  by_cases hin : Ω.InsideFoldedNotHiding π_b α₀
+  · exact hd.1 π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, .inl hα, hch⟩ hin
+  · by_cases hw : π_b.pos < Ω.curFrame.bindings.length ∧ Ω.InsideFoldedRevealable_m140D π_b α₀
+    · exact hd.2 π_b ℓ α₀ α τ_p_0 τ_p w hr hα hch hw.1 hw.2
+    · exact hrest π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hα hch hrev hin hw
+
+/-- **`Env.WrapDone` at the end of the walk** from `Done` and the two rows. -/
+theorem Env.WrapDone.of_RW_m140D {Γ : BC.LftCtx} {Ω : Env}
+    (hd : Env.WrapDoneRW_m140D D Δ Γ Ω) (hrest : Env.FksV2RRest_m140D D Δ Γ Ω)
+    (hO : Env.FksV2O_m140D D Δ Γ Ω) : Env.WrapDone D Δ Γ Ω :=
+  ⟨hd.1, Env.FksV2R_m140D.of_RW hd hrest, hO⟩
+
+/-- (O) at a state from O1 at the same state and context. -/
+theorem Env.FksV2O_m140D.of_O1 {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.OuterViewKillStepsAt D Δ Γ (Env.hctx Γ Ω) Ω.hidden Ω) : Env.FksV2O_m140D D Δ Γ Ω :=
+  fun π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, ho, hh, hf⟩ =>
+    h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv ho (fun hm => hh (List.mem_toFinset.mpr hm)) hf
+
+end
+
 end BorrowCheck.LLBCA
 
 end

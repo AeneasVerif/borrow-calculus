@@ -447,9 +447,11 @@ theorem Env.P3D.dropDeadHidden {L Φ : Nat → Finset Lifetime} {Ω : Env}
 
 /-! ### The End phase -/
 
-/-- **P3D across the ending of the hard shared borrows** (`ShrEnvEnd`: kills of shared borrows). -/
-theorem Env.P3D.shrEnvEnd {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : Env.P3D D L Φ Ω) (hs : ShrEnvEnd Γ Ω Ω') : Env.P3D D L Φ Ω' := by
+/-- **P3D across the ending of the hard shared borrows** (`ShrEnvEnd`: kills of shared borrows).
+    Round m178A: at the empty tracked family, as `Env.P3D.envWrite_kill_tuD` (its only use,
+    `Call.Env.TrackedUncrossableX.endPhase_giveBack_m50B`, reads the landing half at `L = ∅`). -/
+theorem Env.P3D.shrEnvEnd {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) (hs : ShrEnvEnd Γ Ω Ω') : Env.P3D D (fun _ => ∅) Φ Ω' := by
   induction hs with
   | refl => exact h
   | tail _ hst ih =>
@@ -488,7 +490,8 @@ theorem Env.P3D.endPhase {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset
     (hCm : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω_f) (Env.outFrames^[k] Ω'))
     (hL : ∀ k, L k = ∅) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
-  have hs : Env.P3D D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
+  obtain rfl : L = fun _ => ∅ := funext hL
+  have hs : Env.P3D D (fun _ => ∅) Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
       (fun _ hα => BC.LftDead.dead rfl hα) Ω)
   exact (((hchecked.p3D hgb hCc hs).endLifetimes hmetadata hCm hL).dropDeadHidden hpark hL)

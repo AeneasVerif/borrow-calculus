@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuterWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillStepTransports
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
 
 /-!
 # Reorg-PinDeadMutableBorrow keeps the simulation invariant
@@ -872,7 +873,7 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         unfold HasType
         rw [hto₀]
         exact ht
-  refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, hfks1,
+  refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, hfks1,
     horc, hac', by simpa only [hcons] using hvf',
     Env.AnchorsAcyclicW.ofReal (hinv.anchorsAcyclic.real.of_subset fun q hq =>
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
@@ -893,6 +894,14 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         · rw [hto] at ha
           exact h (Finset.mem_union_left _ ha)
         · exact h (Finset.mem_union_right _ (hinit ha)))
+  · /- `outer_anchor`: the pinned borrow replaces a mutable borrow, which adds no configuration
+       (`Value.AnchStoredP_m155I.pin_m160A`) -/
+    simp only [Env.consAnonList]
+    refine Env.OuterAnchAtP_m160A.toStored ?_
+      (Env.hctx_frozen_le_of_eq (EnvWrite.hctx_eq hw hr (by simp [Value.folds])))
+    exact (by simpa [Env.consAnonList] using hinv.core.outerAnch.stored :
+      Env.OuterAnchAtP_m160A (Env.hctx Γ Ω).frozen Ω).update hl (fun _ _ _ hok =>
+        hok.pin_m160A hm hwr)
   · have hcc : Ω.ClosedCycles := hinv.closedCycles
     apply Env.ClosedCycles.of_roots
     intro i v hlv

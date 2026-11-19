@@ -62,7 +62,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       p ∈ (Env.consAnonList [Value.lit q lv] Ω).anchors := fun p => by
     simp only [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]
     simp
-  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
+  obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   have hself := Env.selfrefFields_replace_lit (lv' := lv') ⟨hpin, hlinks, hfks⟩
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using
@@ -83,6 +83,8 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
   refine ⟨⟨?_, by simp only [hW]; exact hanon,
       (houter.stored.consAnonList (held' := [.lit none lv']) (fun _ hp => hp)).toOuterFrozen
+        (Env.hctx_frozen_le_of_eq ((Env.hctx_consAnon_of_hidden_nil rfl).trans
+          (Env.hctx_consAnon_of_hidden_nil rfl).symm)), (houterA.stored.consAnonList (held' := [.lit none lv']) (fun _ hp => hp)).toStored
         (Env.hctx_frozen_le_of_eq ((Env.hctx_consAnon_of_hidden_nil rfl).trans
           (Env.hctx_consAnon_of_hidden_nil rfl).symm))⟩,
       ?_,
@@ -371,7 +373,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   /- The stored landing clauses (round m98I): boxing the held value keeps the frames below. -/
   obtain ⟨hlo, hplo⟩ := hi.outerHeld_m98I [Value.box v] hhB (fun p hp => (hanc7 p).mpr hp)
   have hks : Env.SimKitKS D Δ Γ [Value.box v] Ω' := hi.kitKS_tuD.shift_tuD hhB hanc7
-  obtain ⟨⟨hw, hanon, houter⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hi
+  obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hi
   have hself := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
     hkV.wrapTop (e₀ := .deref) ⟨fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt, eq_comm],
@@ -392,6 +394,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         id (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))
       simp only [hW]; exact @hanon,
       (houter.stored.consAnonList (held' := [.box v]) (fun _ hp => hp)).toOuterFrozen
+        (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_congr Γ (by simp [Value.folds]))), (houterA.stored.consAnonList (held' := [.box v]) (fun _ hp => hp)).toStored
         (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_congr Γ (by simp [Value.folds])))⟩,
       ?_, EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
         (wf_consAnon_box hw).toWellFormed, by simpa [Env.consAnonList] using hhw',

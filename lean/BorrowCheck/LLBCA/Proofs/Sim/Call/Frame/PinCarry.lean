@@ -277,7 +277,12 @@ theorem Env.KillCarry.pin {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := by simp only [Value.toBC]
   have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by
     refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-        (hctx Ξ).symm fun k F _ hk π' hp hq => ?_, ?_, ?_, ?_⟩
+        (hctx Ξ).symm fun k F _ hk π' hp hq => ?_, ?_, ?_, ?_,
+      Env.AnchCarryP_m155I.of_envWrite_m167B hr hw (fun _ root out _ hrd hwr =>
+        Value.AnchRootStep_m167B.of_write hrd hwr
+          (Write.toBC_lifetimes_mono hwr hrd (by rw [hto]))
+          (by simp [Value.initLfts]) fun G _ h => h.pin_m160A hrd hwr)
+        fun p hp => (ha p).mpr hp⟩
     · obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
       exact Env.CallerKillStepsBelow.of_pin hk.toRun hr' hw'
         (Env.not_visiblePath_of_binding (Env.not_visibleAlong_iterate k hnv hp hq))

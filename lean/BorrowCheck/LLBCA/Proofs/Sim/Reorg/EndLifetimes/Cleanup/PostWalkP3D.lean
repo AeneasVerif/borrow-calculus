@@ -23,7 +23,9 @@ leaf lemmas below kept (TU-D form, rounds 41–48):
   above the write (`Env.P3D.envWrite_vml`'s second case);
 * round 44: the hidden `ρ` of a VML leaf is always directly enclosed (`Env.WalkLeafOk`, route R1
   of `reports/bc3-inv-p3drest.md`), so the VML kind is closed; a chain was the residue
-  `walkP3DRest` (split round m3);
+  `walkP3DRest` (split round m3); round m139A: the step's clause is guarded to outer frames
+  without the enclosing-fold witness, and the old clause is the explicit hypothesis
+  `Env.WalkVmlOld_m139A` of the leaf transports;
 * round 44: `Value.RaiseWrap.hdrChain` decomposes a raise into its leaf's write and header writes
   (`Cleanup/HeaderRaise.lean`), so a chain step's P3D reduces to the leaf (above) and the
   vacuity of each raise's escapes at its fold's fields (`Env.HdrEscFree`, F-WKC3′'s obligation).
@@ -284,11 +286,14 @@ theorem Value.virtualMutLoan_not_cross_ws {α₀ α : Lifetime} {v : Value} {τ_
 /-- **P3D across the insertion of a VML whose initial lifetime is tracked out at every depth, or
     hidden by a fold enclosing it** (`hρ`; round 42: the second disjunct, the direct case of the
     hiding-chain disjunct of `Value.LandedAt`): the VML is a dead end for the spines and the
-    crossing walk, and the only loan it adds is its own. Round m132D: the soft arm `hLLs` is an explicit hypothesis (before, the
-    optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
-    `Env.P3DTransportOpen.softTransport`); no caller. -/
-theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {ρ : Lifetime} {N : Value} {τ_N : BC.Ty} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π N)
+    crossing walk, and the only loan it adds is its own. Round m132D: the soft arm `hLLs` is an
+    explicit hypothesis (before, the optional soft arm of `Env.P3D.update_tuD`, defaulting to the
+    deleted row `Env.P3DTransportOpen.softTransport`); no caller. Round m178A: at the empty
+    tracked family (the crossing half was pulled back by `Value.CrossableD.write_back_deadEnd_tuD`,
+    deleted with the row `anchorHolder`). -/
+theorem Env.P3D.envWrite_vml {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
+    {ρ : Lifetime} {N : Value} {τ_N : BC.Ty} (h : Env.P3D D (fun _ => ∅) Φ Ω)
+    (hr : EnvRead Ω π N)
     (hw : EnvWrite Ω π (.virtualMutLoan ρ ρ N τ_N []) Ω')
     (hρ : (∀ k, ρ ∈ Φ k) ∨ ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (Tau : String)
       (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
@@ -301,7 +306,7 @@ theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
         root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
           (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀)) :
-    Env.P3D D L Φ Ω' := by
+    Env.P3D D (fun _ => ∅) Φ Ω' := by
   have hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') :=
     Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl
   cases hw with
@@ -310,101 +315,69 @@ theorem Env.P3D.envWrite_vml {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π
       change root₀ = root at hroot
       subst hroot hΩ
       obtain ⟨u, hru⟩ := Write.read_source_tuD hwr
-      refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
+      refine h.update_tuD hget
+        (fun _ _ _ _ _ _ _ _ _ htr _ => absurd htr Env.not_trackedAtD_empty_m178A)
         (fun k P α₀ hlo hn => ?_) hC (hLLs _ _ _ _ hget rfl)
-      · obtain ⟨hcr₀, w₀, hm₀⟩ := Value.CrossableD.write_back_deadEnd_tuD hwr hru
-          (fun _ _ => Value.virtualMutLoan_not_spine_ws)
-          (fun _ _ _ _ => Value.virtualMutLoan_not_cross_ws) hcr hm
-        exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hm₀, htr, hcr₀⟩
-      · by_cases hWP : π.projs <+: P
-        · left
-          obtain ⟨T, rfl⟩ := hWP
-          cases T with
-          | nil =>
-              obtain ⟨n, hrn, hn'⟩ := hlo.split_tuD
-              rw [List.append_nil] at hrn
-              obtain rfl := Read.det hrn hwr.readback
-              rcases hn' with (⟨_, _, _, _, _, hx⟩ | ⟨_, _, _, _, hx⟩) |
-                ⟨_, _, _, _, _, _, _, _, _, _, hx, -⟩
-              · cases Read.det hx (.base rfl rfl)
-              · cases Read.det hx (.base rfl rfl)
-                rcases hρ with hρ | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩
-                · exact absurd (hρ k) hn
-                · cases hrf with
-                  | base hl' hrQ =>
-                      rw [hl] at hl'
-                      cases hl'
-                      have hwr' := hwr
-                      rw [hQ] at hwr'
-                      obtain ⟨υs', hrQ'⟩ := Write.adt_prefix hwr' hrQ
-                      exact .inr (.inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs', ηs, ζ, φ,
-                        by simp [hQ], hrQ', .inl hη⟩))
-              · cases Read.det hx (.base rfl rfl)
-          | cons e Y =>
-              exact .inl fun hs => Value.virtualMutLoan_not_spine_ws
-                ((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2
-        · exact .inr ⟨P, α₀, hlo.write_tuD (Write.reverse_tuD hwr hru) hWP, hn,
-            fun hl₀ => hl₀.write_tuD hwr hru hWP⟩
-
-/-- **Crossability back across the write of a dead end with a loan child**
-    (`reports/bc3-inv-p3dres.md`, the variant of `Value.CrossableD.write_back_deadEnd_tuD` for
-    a written node `x` with a `.loan` child: the bad branch of `Value.CrossableD.write_back_tuD`
-    would need a walk through `x`). -/
-theorem Value.CrossableD.write_back_loanChild {root root' x u c : Value} {W S : PathElems}
-    (hw : Write root W x root') (hr : Read root W u) (hxc : x.childAt .loan = some c)
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
-    (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) := by
-  rcases Value.CrossableD.write_back_tuD hw hr hc hm
-      fun h => absurd h (Value.not_holdsLiveRes_of_noSpine_tuD hxS) with
-    h | ⟨Q, v, τ, R, P₂, A, -, hanc, hst, hbad⟩
-  · exact h
-  · exfalso
-    have hrx := hw.readback
-    rcases hbad with hWQ | ⟨Z, e, Y, rfl, hZ⟩
-    · obtain rfl := hanc.eq_of_deadEnd_tuD hrx hxS hWQ
-      obtain ⟨-, -, hrQ, -⟩ := hanc
-      obtain rfl := Read.det hrQ hrx
-      cases R with
-      | nil => exact hxW _ _ _ _ hst
-      | cons r R => exact hxW _ _ _ _ hst
-    · obtain ⟨-, -, hrQ, -⟩ := hanc
-      obtain ⟨n, hrn, hrest⟩ := Read.split hrx
-      obtain rfl := Read.det hrn hrQ
-      obtain ⟨τ', hst'⟩ := hst.split_tuD hZ hrest
-      exact hxW _ _ _ _ hst'
+      by_cases hWP : π.projs <+: P
+      · left
+        obtain ⟨T, rfl⟩ := hWP
+        cases T with
+        | nil =>
+            obtain ⟨n, hrn, hn'⟩ := hlo.split_tuD
+            rw [List.append_nil] at hrn
+            obtain rfl := Read.det hrn hwr.readback
+            rcases hn' with (⟨_, _, _, _, _, hx⟩ | ⟨_, _, _, _, hx⟩) |
+              ⟨_, _, _, _, _, _, _, _, _, _, hx, -⟩
+            · cases Read.det hx (.base rfl rfl)
+            · cases Read.det hx (.base rfl rfl)
+              rcases hρ with hρ | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩
+              · exact absurd (hρ k) hn
+              · cases hrf with
+                | base hl' hrQ =>
+                    rw [hl] at hl'
+                    cases hl'
+                    have hwr' := hwr
+                    rw [hQ] at hwr'
+                    obtain ⟨υs', hrQ'⟩ := Write.adt_prefix hwr' hrQ
+                    exact .inr (.inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs', ηs, ζ, φ,
+                      by simp [hQ], hrQ', .inl hη⟩))
+            · cases Read.det hx (.base rfl rfl)
+        | cons e Y =>
+            exact .inl fun hs => Value.virtualMutLoan_not_spine_ws
+              ((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2
+      · exact .inr ⟨P, α₀, hlo.write_tuD (Write.reverse_tuD hwr hru) hWP, hn,
+          fun hl₀ => hl₀.write_tuD hwr hru hWP⟩
 
 /-- **P3D across the write of a reserved loan without a current** `RL(false)` at a binding
     (`reports/bc3-inv-p3dres.md`): a dead end for the folded spines and the crossing walk, with no
-    loan of its own at its position. Round m132D: the soft arm `hLLs` is an explicit hypothesis (before, the
-    optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
+    loan of its own at its position. Round m132D: the soft arm `hLLs` is an explicit hypothesis
+    (before, the optional soft arm of `Env.P3D.update_tuD`, defaulting to the deleted row
     `Env.P3DTransportOpen.softTransport`); no caller. The written `RL(false)` is itself a new soft
-    subject (F-QF1 (c), K-END), owed by `hLLs`. -/
-theorem Env.P3D.envWrite_resFalse {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
+    subject (F-QF1 (c), K-END), owed by `hLLs`. Round m178A: at the empty tracked family (the
+    crossing half was pulled back by `Value.CrossableD.write_back_loanChild`, deleted with the row
+    `anchorHolder`). -/
+theorem Env.P3D.envWrite_resFalse {Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     {b : Binder} {root out : Value} {W : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool} {τ_f : BC.Ty}
-    {τs_l : List BC.Ty} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    {τs_l : List BC.Ty} (h : Env.P3D D (fun _ => ∅) Φ Ω)
+    (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W (.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) out)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
     (hLLs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
         root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
           (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀)) :
-    Env.P3D D L Φ (Ω.update i out) := by
+    Env.P3D D (fun _ => ∅) Φ (Ω.update i out) := by
   have hxS : ∀ e Y, ¬ (Value.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).FoldedSpineAlong
       (e :: Y) := fun e Y hs => by simp [Value.FoldedSpineAlong] at hs
   obtain ⟨u, hr⟩ := Write.read_source_tuD hw
-  refine h.update_tuD hget (fun k S ℓ' a₀ a τ_p_0 τ_p' w hm htr hcr => ?_)
+  refine h.update_tuD hget
+    (fun _ _ _ _ _ _ _ _ _ htr _ => absurd htr Env.not_trackedAtD_empty_m178A)
     (fun k P a₀ hl hn => ?_) hC hLLs
-  · obtain ⟨hcr₀, w₀, hm₀⟩ := Value.CrossableD.write_back_loanChild hw hr (c := v_c) rfl hxS
-      (fun _ _ _ _ => Value.StructAtD.not_of_noSpine_tuD hxS) hcr hm
-    exact ⟨S, ℓ', a₀, a, τ_p_0, τ_p', w₀, hm₀, htr, hcr₀⟩
-  · rcases Value.HardLoanAt.write_back_deadEnd_tuD hw hr hxS
-      Value.inert_resLoan_tuD.2.2.2.2.2.2.2.1 hl with hL | ⟨hl₀, hlift⟩
-    · exact .inl hL
-    · exact .inr ⟨P, a₀, hl₀, hn, hlift⟩
+  rcases Value.HardLoanAt.write_back_deadEnd_tuD hw hr hxS
+    Value.inert_resLoan_tuD.2.2.2.2.2.2.2.1 hl with hL | ⟨hl₀, hlift⟩
+  · exact .inl hL
+  · exact .inr ⟨P, a₀, hl₀, hn, hlift⟩
 
 /-- **A hard loan across an ARL insertion** (`reports/bc3-inv-p3darl.md` §1, the landing half,
     for any wrapped node): at or below the ARL it is the ARL's content (`InArlArbContent`), the
@@ -497,6 +470,21 @@ theorem Value.resLoan_flip_childAt_m8w3 {ℓ : LoanId} {α₀ β₀ : Lifetime} 
   | loan => rfl
   | _ => rfl
 
+/-- Proof-only (round m139A): **the old, unguarded VML leaf clause** of a walk step `Ω → Ω'`
+    (before `reports/bc3-wD-m138.md` Q1): a VML written in a named binding `i` has its `ρ`
+    frozen, or hidden by a fold enclosing the written position (`Env.InsideFoldedHiding`), in
+    every frame. The step's clause is now guarded to outer frames and drops the witness
+    (`Env.WalkLeafOk`); the two parked `Env.P3DNext` leaf transports below
+    (`Env.OuterLoansLandedDNext.leaf_m1w3`, `Env.TrackedCrossPromiseNext.leaf_m1w3`) and the
+    parked `Env.PostWalkStep.p3DNext` read the old clause and take it as this explicit
+    hypothesis. FALSE in general at a current-frame anchor with a live local `ρ`
+    (`Tests/M138DACrateScratch.lean`); nothing reached from the top-level theorem takes it. -/
+def Env.WalkVmlOld_m139A (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root out : Value) (W : PathElems) (ρ : Lifetime) (N : Value)
+    (τ_N : BC.Ty), Ω.bindings[i]? = some (.named x, root) →
+    Write root W (.virtualMutLoan ρ ρ N τ_N []) out → Ω' = Ω.update i out →
+    ρ ∈ Γ.frozen ∨ (ρ ∈ Ω.hidden ∧ Ω.InsideFoldedHiding ⟨i, W⟩ ρ)
+
 /-- **The landing half of `Env.P3DNext` across a leaf of the walk** (round m1; the Next form of
     `Env.P3D.envWrite_bot`, `Env.P3D.envWrite_vml`, `Env.P3D.envWrite_resFalse` and
     `Env.OuterLoansLandedD.update_arlIns`): `Env.OuterLoansLandedDNext.update_m1w3` at the
@@ -515,7 +503,8 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     (hll : Env.OuterLoansLandedDNext D Δ Γh Φ Ω) (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k)
     (hC : Env.ChainSubTuD Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
-    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) :
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω)
+    (hvold : Env.WalkVmlOld_m139A Γ Ω Ω') :
     Env.OuterLoansLandedDNext D Δ Γh Φ Ω' := by
   have hgen : ∀ {i : Nat} {b : Binder} {root out x u : Value} {W : PathElems},
       (Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
@@ -561,9 +550,10 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
               (Value.not_isLiveRes_of_noSpine_tuD hxS) α₀)
             fun hs => by simp [Value.SoftNode] at hs)) hl hWP)
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, N, ρ, τ_N, f', -,
-      hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, hρ, -, rfl⟩ := id hV
+      hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := id hV
     have hw : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out :=
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
+    have hρ := hvold i x root out _ ρ N τ_N hget hw rfl
     refine hgen (.inr (.inl hV)) hout hC hNS hRO hget hw
       (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl hrN))
       (fun hx => by simp [Value.HoldsLiveRes] at hx) ⟨Q, P, k, T, n, _, τs, vs, ηs, ζ, φ, rfl, hrK⟩
@@ -720,7 +710,8 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hout : Ω'.outFrames ≠ Ω.outFrames) {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
     (htcp : Env.TrackedCrossPromiseNext D Δ Γh L Φ Ω) (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k)
     (hC : Env.ChainSubTuD Ω Ω') (hNS : Env.WalkNoSiteAbove D Δ Γ Ω Ω')
-    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω) :
+    (hRO : Env.WalkRealizeOk D Δ Γ Ω Ω') (hΓh : Γh = Env.hctx Γ Ω)
+    (hvold : Env.WalkVmlOld_m139A Γ Ω Ω') :
     Env.TrackedCrossPromiseNext D Δ Γh L Φ Ω' := by
   have hgen : ∀ {i : Nat} {b : Binder} {root out x u : Value} {W : PathElems},
       (Env.PostWalkStepB D Δ Γ Tr Ω (Ω.update i out) ∨
@@ -778,9 +769,10 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Value.not_isLiveRes_of_noSpine_tuD hxS) a) fun hs => by simp [Value.SoftNode] at hs))
       hl)
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hkl, P, N, ρ, τ_N, f', -,
-      hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, hρ, -, rfl⟩ := id hV
+      hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := id hV
     have hw : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out :=
       Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkl) rfl rfl hwP) hwK
+    have hρ := hvold i x root out _ ρ N τ_N hget hw rfl
     have hxS : ∀ e Y, ¬ (Value.virtualMutLoan ρ ρ N τ_N []).FoldedSpineAlong (e :: Y) :=
       fun _ _ => Value.virtualMutLoan_not_spine_ws
     refine hgen (.inr (.inl hV)) hout hC hNS hRO hget hw
@@ -1067,22 +1059,23 @@ theorem Env.PostWalkStep.p3DNext {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → 
     (h : Env.PostWalkStepOrd_m136D D Δ Γ Tr Ω Ω')
     {Γh : BC.LftCtx} {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3DNext D Δ Γh L Φ Ω)
     (hΦ : ∀ k a, a ∈ Γ.frozen → a ∈ Φ k) (hC : Env.ChainSubTuD Ω Ω')
-    (hΓh : Γh = Env.hctx Γ Ω) : Env.P3DNext D Δ Γh L Φ Ω' := by
+    (hΓh : Γh = Env.hctx Γ Ω) (hvold : Env.WalkVmlOld_m139A Γ Ω Ω') :
+    Env.P3DNext D Δ Γh L Φ Ω' := by
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact hP3.of_outFrames_eq hout hC
   rcases h with ⟨h, hNS, hRO⟩ | ⟨hDR, hNS⟩
   swap
   · exact hP3.deadRight_m17w3 hwpark hDR.toDR hNS hout hC hΓh
   rcases h.kinds with hB | hV | hCh | hR | hA
-  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inl hB) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 hwpark (.inl hB) hout hΦ hC hNS hRO hΓh⟩
-  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 hwpark (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inl hB) hout hΦ hC hNS hRO hΓh hvold,
+      hP3.2.leaf_m1w3 hwpark (.inl hB) hout hΦ hC hNS hRO hΓh hvold⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh hvold,
+      hP3.2.leaf_m1w3 hwpark (.inr (.inl hV)) hout hΦ hC hNS hRO hΓh hvold⟩
   · exact hP3.chain_m3w3 hwpark hinv hCh hout hΦ hC hNS hRO hΓh
-  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 hwpark (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh⟩
-  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh,
-      hP3.2.leaf_m1w3 hwpark (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh hvold,
+      hP3.2.leaf_m1w3 hwpark (.inr (.inr (.inl hR))) hout hΦ hC hNS hRO hΓh hvold⟩
+  · exact ⟨hP3.1.leaf_m1w3 hwpark (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh hvold,
+      hP3.2.leaf_m1w3 hwpark (.inr (.inr (.inr hA))) hout hΦ hC hNS hRO hΓh hvold⟩
 
 /-! ### A raise is the leaf's write followed by header writes (round 44) -/
 

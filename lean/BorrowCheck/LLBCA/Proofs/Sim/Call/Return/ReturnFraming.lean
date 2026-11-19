@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Pop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.ReturnReorg
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchCarry
 
 @[expose] public section
 
@@ -172,7 +173,7 @@ theorem restore_call_return_framed
     (hexact : Ω_r.outFrames.toBC = saved.toBC)
     (houter : Env.OuterFrozen Γ (Env.consAnonList args saved))
     (hhw : Env.HiddenWf Γ (Env.consAnonList args saved))
-    (hcarry : Env.ReturnFrzCarry Γ held Ω_r)
+    (hcarry : Env.ReturnFrzCarry Γ held Ω_r) (hcarryA : Env.ReturnAnchCarryP_m167B Γ held Ω_r)
     {Θ : BC.LftCtx} (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen Θ Ω_r.outFrames)
     (hrevc : Env.RevealPayload D Δ Θ (Γ_b.frozen \ Γ.frozen) Ω_r.outFrames)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Γ (Env.consAnonList held Ω_r.popFrame)))
@@ -208,7 +209,11 @@ theorem restore_call_return_framed
       (Env.consAnonList held Ω_r.popFrame).hidden (Env.hctx Γ (Env.consAnonList held Ω_r.popFrame))
       (Env.consAnonList held Ω_r.popFrame) :=
     hrevc.callerRevealedCovered (by rw [Env.outFrames_consAnonList, popFrame_outFrames]) hΘ
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho
+  /- `outer_anchor` of the caller after the pop: the return carry of the anchor half (the field
+     `anch` of the body's `Env.KillCarry` at depth 1, rounds m161I / m167B). -/
+  have hoA : Env.OuterAnchStoredP_m155I Γ (Env.consAnonList held Ω_r.popFrame) :=
+    hcarryA.outerAnch
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho hoA
     (hkill.popFrame.mono_ctx hΘ fun _ ha hfr => ⟨ha, hfr⟩)
     hrev (hkillV.popFrame.mono (fun _ _ h => h) hΘ) hdo hi hgap
   refine ⟨hi', (popFrame_image Ω_r).trans hexact, ?_, hv⟩

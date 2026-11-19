@@ -43,7 +43,9 @@ variable {D : BC.DeclCtx}
     source's (`RetargetedBindings.frozenKillSteps_of_residual`). `outer_prot_forms` of the result
     comes from the source's at the kept borrows (`RetargetedBindings.outerProtForms_of_residualOn`);
     at the residual borrows with a hidden protected `α₀` and no view it is the step's obligation
-    `hresO` (`reports/bc3-w2-r21.md` Part 3.3, UNKNOWN; no caller yet). -/
+    `hresO` (`reports/bc3-w2-r21.md` Part 3.3, UNKNOWN; no caller yet). The per-root step of
+    `outer_anchor` (`hanch`, round m166A) is asked of the caller: the walk may rewrite the content
+    of an anchor (`reports/bc3-wI-m158.md`, Checkpoint 4). -/
 theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out K c c' : Value}
     {Q : PathElems} {e : PathElem}
@@ -55,7 +57,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hwfOut : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hresk : root.ResKept out) (hac : root.ACKept out)
+    (hresk : root.ResKept out) (hac : root.ACKept out) (hanch : root.AnchStep_m155I out)
     (hP37b : ∀ P x, t.Crossed P → Read c P x → c.ForgetFreeAlong P →
       ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
     (hres : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -125,7 +127,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       rw [Env.bindings_update Ω i out hget, List.getElem?_set_ne
         (fun he => hj (Finset.mem_singleton.mpr he.symm))]
   exact Env.SimInvariant.subtypeNamed_resOnO hinv hget hsub halOut hwfOut hmutOut hsharedOut hto
-    hinit hfks horc hresk hac houtcls
+    hinit (fun _ => hanch) hfks horc hresk hac houtcls
     (hbindings.outerProtForms_of_residualOn hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp)) hinv.core.anonDroppable
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)

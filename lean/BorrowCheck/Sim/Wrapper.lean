@@ -118,7 +118,9 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
     | cons e P =>
         obtain ⟨c, hc, -⟩ := LLBCA.Read.cons_iff.mp hr
         cases e <;> simp [LLBCA.Value.childAt] at hc
-  refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_⟩, wrapperLLBCAEnv_closedCycles,
+  refine ⟨⟨wrapperLLBCAEnv_wellFormedAndLive hD, ?_, ?_, fun x root hp => by
+      simp [wrapperLLBCAEnv, LLBCA.Env.consAnonList, LLBCA.Env.outFrames, LLBCA.Env.bindings]
+        at hp⟩, wrapperLLBCAEnv_closedCycles,
     wrapperLLBCAEnv_borrowDepAcyclic, ?_, ?_, ?_, ?_,
     fun x v Q₀ e R y c u hp => by
       simp [wrapperLLBCAEnv, LLBCA.Env.consAnonList, LLBCA.Env.outFrames, LLBCA.Env.bindings]

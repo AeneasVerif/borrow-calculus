@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.KillStepAnchored
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PmbAnchorsHiddenG7
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SimKitRetarget
 public import BorrowCheck.LLBCA.Proofs.RetargetPinnedLinks
@@ -4271,6 +4272,75 @@ theorem RetargetedBindings.getElem?_of_outerBindingsKept {Δ : TyVarCtx} {Γ : B
       subst hb
       rw [hsrc, houter i b₀ v v' hi hsrc htgt]
 
+/-- **The outer named bindings of a retarget come from the source's** (field `out` of
+    `Env.RetargetFacts`, round m166A): each outer named binding of the target has a source binding
+    of the same name in the source's outer frames with its BC view and initial lifetimes, and the
+    peeled per-root form of `outer_anchor` steps from it (`Value.AnchStep_m155I`). -/
+def Env.RetargetOut_m166A (Ω Ω' : Env) : Prop :=
+  ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
+    ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
+      v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts ∧ v.AnchStep_m155I v'
+
+/-- The lifetime half of `Env.RetargetOut_m166A` (the `hout` of `Env.OuterPinned.outerFacts`). -/
+theorem Env.RetargetOut_m166A.lfts {Ω Ω' : Env} (h : Env.RetargetOut_m166A Ω Ω') :
+    ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
+      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
+        v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts :=
+  fun x v' hm => by
+    obtain ⟨v, hv, hsub, -⟩ := h x v' hm
+    exact ⟨v, hv, hsub⟩
+
+/-- `Env.RetargetOut_m166A` when the outer named bindings of the target are those of the source. -/
+theorem Env.RetargetOut_m166A.of_outFrames {Ω Ω' : Env}
+    (h : ∀ p ∈ Ω'.outFrames.bindings, p ∈ Ω.outFrames.bindings) : Env.RetargetOut_m166A Ω Ω' :=
+  fun _ v' hm => ⟨v', h _ hm, subset_rfl, .refl v'⟩
+
+/-- `Env.RetargetOut_m166A` of a one-binding update whose new value has fewer BC-view and initial
+    lifetimes, with the per-root step when the binding is outer. -/
+theorem Env.RetargetOut_m166A.update {Ω : Env} {i : Nat} {old out : Value}
+    (hl : Ω.lookup i = some old)
+    (hlft : out.toBC.lifetimes ∪ out.initLfts ⊆ old.toBC.lifetimes ∪ old.initLfts)
+    (hanch : Ω.curFrame.bindings.length ≤ i → old.AnchStep_m155I out) :
+    Env.RetargetOut_m166A Ω (Ω.update i out) := by
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · exact Env.RetargetOut_m166A.of_outFrames fun p hp => by
+      rwa [Env.outFrames_bindings_update_of_lt Ω i out hi] at hp
+  · intro y v' hm
+    rcases Env.mem_outFrames_bindings_update Ω i out _ hm with hm | ⟨hv, w, hmw, hlw⟩
+    · exact ⟨v', hm, subset_rfl, .refl v'⟩
+    · have hw : w = old := Option.some.inj (hlw.symm.trans hl)
+      subst hw
+      simp only at hv
+      subst hv
+      exact ⟨w, hmw, hlft, hanch (Nat.not_lt.mp hi)⟩
+
+/-- `outer_anchor` (stored form) across any retargeting (round m151D; no row since round m166A):
+    every outer named binding of the target steps from a source binding of the same name
+    (`Env.RetargetOut_m166A`), against `outer_frozen` of the target binding. -/
+theorem RetargetedBindings.outerAnchOut_m166A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (hout : Env.RetargetOut_m166A Ω Ω')
+    (hfrozen' : Env.OuterFrozen Γ Ω') (h : Env.OuterAnchStoredP_m155I Γ Ω) :
+    Env.OuterAnchStoredP_m155I Γ Ω' := by
+  intro x v' hm
+  obtain ⟨v, hv, -, hstep⟩ := hout x v' hm
+  rw [hbindings.hctx_eq]
+  exact hstep _ (by rw [← hbindings.hctx_eq]; exact hfrozen' x v' hm) (h x v hv)
+
+/-- `outer_anchor` (stored form) across a retargeting that keeps the outer bindings (round m151D):
+    the outer named roots are those of the source, and `Γ^Ω` is kept. -/
+theorem RetargetedBindings.outerAnch_m151D {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (houter : Env.OuterBindingsKept Ω Ω')
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (h : Env.OuterAnchStoredP_m155I Γ Ω) : Env.OuterAnchStoredP_m155I Γ Ω' :=
+  h.of_outFrames_le (fun p hp => by
+      obtain ⟨i, hi, hget⟩ := Env.mem_outFrames_bindings_iff_m151D.mp hp
+      rw [hcur] at hi
+      exact Env.mem_outFrames_bindings_iff_m151D.mpr
+        ⟨i, hi, by rw [← hbindings.getElem?_of_outerBindingsKept houter hi]; exact hget⟩)
+    (by rw [hbindings.hctx_eq])
+
 /-- **The outer-class kill-steps of the re-derived bindings** (`reports/bc3-hcs-design-v17.md`
     R24.2, hypothesis of `RetargetedBindings.residualKillStepsOn`): the `frozen_kill_steps`
     obligations of a residual borrow of the target with `α₀` not hidden, at a position outside
@@ -4769,7 +4839,7 @@ theorem RetargetedBindings.coreFacts_of_shrink (hD : D.WellFormed)
     (hacyc : Ω.BorrowDepAcyclic)
     (hval : Env.AllValidLifetimes Γ Ω')
     (hhidden' : Env.HiddenWf Γ Ω')
-    (hfrozen : Env.OuterFrozen Γ Ω')
+    (hfrozen : Env.OuterFrozen Γ Ω') (hanch : Env.OuterAnchStoredP_m155I Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     Env.CoreSimInvariant D Δ Γ [] Ω' ∧ Env.ClosedCycles Ω' ∧ Ω'.BorrowDepAcyclic ∧
@@ -4782,7 +4852,7 @@ theorem RetargetedBindings.coreFacts_of_shrink (hD : D.WellFormed)
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω := hbindings.hctx_eq
   refine ⟨⟨hwf', fun hm hb => by
       rw [Env.consAnonList_nil, hW]
-      exact BindingRetargets.anonDroppable hpointwise hdrop hm hb, hfrozen⟩,
+      exact BindingRetargets.anonDroppable hpointwise hdrop hm hb, hfrozen, hanch⟩,
     RetargetedBindings.closedCycles hclosed hpointwise, ?_, hhidden'⟩
   intro ℓ n hcycle
   exact hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc hcycle
@@ -4880,7 +4950,8 @@ theorem RetargetedBindings.simInvariantPending_of_permissiveV (hD : D.WellFormed
     (hacyc : Ω.BorrowDepAcyclic)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hhidden' : Env.HiddenWf Γ Ω')
-    (hfrozen : Env.OuterFrozen Γ Ω') (hpinned : Env.OuterPinned Γ Ω')
+    (hfrozen : Env.OuterFrozen Γ Ω') (hanch : Env.OuterAnchStoredP_m155I Γ Ω')
+    (hpinned : Env.OuterPinned Γ Ω')
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω')
     (horc : Env.OuterRevealedCovered D Δ Γ Ω')
@@ -4898,7 +4969,7 @@ theorem RetargetedBindings.simInvariantPending_of_permissiveV (hD : D.WellFormed
     exact Value.AllValidLifetimes.hctx_iff.mp
       (BindingRetargets.allValidLifetimes hbindings.forall₂ p hp)
   obtain ⟨hcore, hclosed', hacyc', hhidden''⟩ :=
-    hbindings.coreFacts_of_shrink hD hwf hdrop hclosed hacyc hval hhidden' hfrozen
+    hbindings.coreFacts_of_shrink hD hwf hdrop hclosed hacyc hval hhidden' hfrozen hanch
   exact ⟨hcore, hclosed', hacyc', hhidden'',
     Env.HiddenPinnedPending.of_wf hcore.wellFormedAndLive hhidden'' hpinned,
     hbindings.pinnedLinks hD hwf hpl, hfks.v1, horc,
@@ -4918,7 +4989,8 @@ theorem RetargetedBindings.simInvariantPending_of_permissiveV2 (hD : D.WellForme
     (hacyc : Ω.BorrowDepAcyclic)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hhidden' : Env.HiddenWf Γ Ω')
-    (hfrozen : Env.OuterFrozen Γ Ω') (hpinned : Env.OuterPinned Γ Ω')
+    (hfrozen : Env.OuterFrozen Γ Ω') (hanch : Env.OuterAnchStoredP_m155I Γ Ω')
+    (hpinned : Env.OuterPinned Γ Ω')
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω')
     (horc : Env.OuterRevealedCovered D Δ Γ Ω')
@@ -4929,7 +5001,7 @@ theorem RetargetedBindings.simInvariantPending_of_permissiveV2 (hD : D.WellForme
     (hvf : Env.VarPayloadsFrozen Γ Ω) (haa : Env.AnchorsAcyclic Ω) :
     Env.SimInvariantPending D Δ Γ Ω' :=
   hbindings.simInvariantPending_of_permissiveV hD hwf hdrop hclosed hacyc hhid hhidden' hfrozen
-    hpinned hpl hfks horc hah hac hvf haa
+    hanch hpinned hpl hfks horc hah hac hvf haa
 
 /-- **`sim_inv` without the P3D and outer kill-step fields across a retargeting** (F6″ D6,
     `reports/bc3-design-f6b.md` §9.1): no bridge. `RetargetedBindings.simInvariant` adds the two kits. -/
@@ -5011,7 +5083,8 @@ theorem RetargetedBindings.simInvariantNoP3 (hD : D.WellFormed) {Δ : TyVarCtx}
     simpa [Env.consAnonList] using
       hbindings.varFrozen (by simpa [Env.consAnonList] using hinv.varFrozen)) (hk := hk)
     (hdo := .of_deadFormsOuter hdo) ?_
-  refine ⟨⟨hwf', hdrop', hfrozen⟩, ?_,
+  refine ⟨⟨hwf', hdrop', hfrozen,
+    hbindings.outerAnch_m151D houterK hcur (hconsΩ₀ ▸ hinv.core.outerAnch)⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
       hinv.borrowDepAcyclic, hconsΩ'₀ ▸ hhidden', hconsΩ'₀ ▸ hhp, hconsΩ'₀ ▸ hpl,
     by rw [hconsΩ'₀]; exact Env.frozenKillStepsHeld_zero.mpr hfks, by rw [hconsΩ'₀]; exact horc,

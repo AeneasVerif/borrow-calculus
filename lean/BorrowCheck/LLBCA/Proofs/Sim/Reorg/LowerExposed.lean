@@ -1285,7 +1285,8 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
       (hew.anchors_mem_iff (.base hl hm) (by simp [Value.anchorList, Value.folds]))
       (Value.OuterBackF.lowerLive hF hk hrS hlS hwP hlive)
   obtain ⟨hr₁, hinv₁, hto₁⟩ :=
-    hinv.subtypeNamed_resOnO hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit hfks horc
+    hinv.subtypeNamed_resOnO hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit
+      (fun _ => Value.AnchStep_m155I.fold_m158I hF hwQ) hfks horc
       (hwfull.resKept fun r hr => by
         obtain rfl := Read.det hr hm
         exact List.Perm.refl _) (Value.ACKept.of_anchors (hwfull.anchors_of_anchors hm ⟨id, id⟩))

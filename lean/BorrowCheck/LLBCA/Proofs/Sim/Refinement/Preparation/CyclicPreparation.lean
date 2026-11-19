@@ -461,8 +461,32 @@ theorem Env.OrdinaryBases.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     cases hu'
     exact .refl u
 
+/-- Proof-only (round m173B): the bindings of `Ω'` are spine-fixed rewrites of those of `Ω`
+    (`Value.SpineFixed`, the premise of Refine-Cyclic), index by index. -/
+def Env.SpineFixed_m173B (Ω Ω' : Env) : Prop :=
+  ∀ i : Nat, Option.Rel (fun x y : Binder × Value => Value.SpineFixed x.2 y.2)
+    Ω.bindings[i]? Ω'.bindings[i]?
+
+theorem Env.SpineFixed_m173B.update {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
+    (hget : Ω.bindings[i]? = some (b, v)) (h : Value.SpineFixed v w) :
+    Env.SpineFixed_m173B Ω (Ω.update i w) := by
+  intro j
+  rw [Env.bindings_update Ω i w hget]
+  by_cases hij : i = j
+  · subst j
+    have hi := (List.getElem?_eq_some_iff.mp hget).1
+    have hget' : (Ω.bindings.set i (b, w))[i]? = some (b, w) := by simp [hi]
+    rw [hget, hget']
+    exact .some h
+  · have heq : (Ω.bindings.set i (b, w))[j]? = Ω.bindings[j]? := by simp [hij]
+    rw [heq]
+    cases Ω.bindings[j]? with
+    | none => exact .none
+    | some entry => exact .some (Value.SpineFixed.refl entry.2)
+
 /-- A checked cyclic preparation, restricted by actual equal binding images.
-    This is proof-only bookkeeping, not an extra semantic generator. -/
+    This is proof-only bookkeeping, not an extra semantic generator. (Round m173B: with the
+    spine-fixedness of every binding, `spineFixed`, for the anchor carry.) -/
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
@@ -471,6 +495,7 @@ structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   spineVis : Env.SpineVis Ω Ω'
   ordinaryBases : Env.OrdinaryBases D Δ (Env.hctx Γ Ω) Ω Ω'
+  spineFixed : Env.SpineFixed_m173B Ω Ω'
 
 theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -483,7 +508,7 @@ theorem CyclicPreparation.of_root
     (hvis : CyclicRepr.SpineVis v w) (hfix : Value.SpineFixed v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by
   refine ⟨.step (.cyclic hlook hrel hcheck hpairs hob hinit hw hfix) (.refl rfl),
-    hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_, ?_⟩
+    hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_, ?_, ?_⟩
   · rw [hw.root_eq hlook]
     obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
     simp only at heq
@@ -496,6 +521,11 @@ theorem CyclicPreparation.of_root
     exact Env.SpineVis.update hget hvis
   · rw [hw.root_eq hlook]
     exact Env.OrdinaryBases.update hlook hob
+  · rw [hw.root_eq hlook]
+    obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
+    simp only at heq
+    subst old
+    exact Env.SpineFixed_m173B.update hget hfix
 
 theorem CyclicPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

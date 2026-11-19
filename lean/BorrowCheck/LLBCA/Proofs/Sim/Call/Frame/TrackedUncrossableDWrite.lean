@@ -23,19 +23,6 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-- **A typing anchor is kept by any write not above it**: `Value.TypeAnchor.write_tuD` when the
-    written node holds a live reservation only if the replaced one does, the open obligation
-    `Env.P3DTransportOpen.anchorHolder` otherwise (F2′ under fix T). -/
-theorem Value.TypeAnchor.write_res_tuD {root root' x n v : Value} {W Q : PathElems}
-    {τ : BC.Ty} (h : root.TypeAnchor D Q v τ) (hw : Write root W x root') (hr : Read root W n)
-    (hW : ¬ W <+: Q) :
-    ∃ v', root'.TypeAnchor D Q v' τ ∧ (v' = v ∨ ∃ Z, W = Q ++ Z ∧ Z ≠ [] ∧ Write v Z x v') := by
-  by_cases hxn : x.HoldsLiveRes → n.HoldsLiveRes
-  · exact h.write_tuD hw hW fun hx m hm => Read.det hr hm ▸ hxn hx
-  · have hx : x.HoldsLiveRes := Classical.byContradiction fun h' => hxn fun h'' => absurd h'' h'
-    exact Env.P3DTransportOpen.residue_TODO
-      (.anchorHolder h hw hr hW hx fun hn => hxn fun _ => hn)
-
 /-- **Deep below ⊥ is kept by any write not above the path**: `Value.BelowBotD.write_tuD` when the
     written node holds a live reservation only if the replaced one does, the open obligation
     `Env.P3DTransportOpen.writeHolder` otherwise (fix T). -/
@@ -199,51 +186,6 @@ theorem Value.StructAtD.split_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : Pa
           obtain ⟨rfl, rfl⟩ := hP
           exact ih rfl (Read.after_child hr hw)
 
-/-! ### Crossability across a write -/
-
-/-- **Crossability pulls back across a write** (`hr`: the replaced node), unless the write is at or
-    above the witness's anchor, or strictly inside its crossing walk (the second disjunct, which
-    the caller excludes from the shape of the new node). The crossed borrow is read before the
-    write with the same head. (Fix T: the anchor's not-below-⊥ is pulled back when the written
-    node holds a live reservation only if the replaced one does, `hxH`.) -/
-theorem Value.CrossableD.write_back_tuD {root root' x u : Value} {W S : PathElems}
-    (hw : Write root W x root') (hr : Read root W u) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hxH : x.HoldsLiveRes → u.HoldsLiveRes := by intro h; simp [Value.HoldsLiveRes] at h) :
-    (root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀)) ∨
-    ∃ (Q : PathElems) (v : Value) (τ : BC.Ty) (R P₂ : PathElems) (A : BC.Ty),
-      S = Q ++ R ∧ root'.TypeAnchor D Q v τ ∧
-      Value.StructAtD D false v τ (R ++ .deref :: P₂) (.bot A) ∧
-      (W <+: Q ∨ ∃ Z e Y, W = Q ++ Z ∧ R ++ .deref :: P₂ = Z ++ e :: Y) := by
-  obtain ⟨Q, v, τ, R, P₂, A, rfl, hanc, hnd, hst⟩ := hc
-  by_cases hbad : W <+: Q ∨ ∃ Z e Y, W = Q ++ Z ∧ R ++ .deref :: P₂ = Z ++ e :: Y
-  · exact .inr ⟨Q, v, τ, R, P₂, A, rfl, hanc, hst, hbad⟩
-  have hWQ : ¬ W <+: Q := fun h => hbad (.inl h)
-  have hin : ¬ ∃ Z e Y, W = Q ++ Z ∧ R ++ .deref :: P₂ = Z ++ e :: Y := fun h => hbad (.inr h)
-  refine .inl ?_
-  have hwr := Write.reverse_tuD hw hr
-  obtain ⟨v₀, hanc₀, hv₀⟩ := hanc.write_res_tuD hwr hw.readback hWQ
-  have hst₀ : Value.StructAtD D false v₀ τ (R ++ .deref :: P₂) (.bot A) := by
-    rcases hv₀ with rfl | ⟨Z, hWZ, -, hwZ⟩
-    · exact hst
-    · exact hst.write_tuD hwZ (fun e Y he => hin ⟨Z, e, Y, hWZ, he⟩)
-        (fun _ _ _ => Value.HeadKeptTuD.crossing _ _) (fun hl => absurd hl Bool.false_ne_true)
-  have hnd₀ : ¬ root.BelowBotD D Q := fun hb =>
-    hnd (hb.write_tuD hw hWQ fun hx n hn => Read.det hr hn ▸ hxH hx)
-  have hWS : ¬ W <+: Q ++ R := by
-    intro h'
-    obtain ⟨Z, rfl, ⟨T, rfl⟩, -⟩ := List.prefix_append_cases_tuD h' hWQ
-    cases T with
-    | nil => exact hin ⟨Z, .deref, P₂, rfl, by simp⟩
-    | cons t T => exact hin ⟨Z, t, T ++ .deref :: P₂, rfl, by simp⟩
-  obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hwr hm hWS
-  refine ⟨⟨Q, v₀, τ, R, P₂, A, rfl, hanc₀, hnd₀, hst₀⟩, ?_⟩
-  rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
-  · exact ⟨w, hrn'⟩
-  · obtain ⟨w₀, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
-    exact ⟨w₀, hrn'⟩
-
 /-! ### Writes of a dead-end node
 
 A *dead end* is a node that no folded spine and no crossing walk passes (`hxS`, `hxW`): a `⊥`, a
@@ -355,34 +297,6 @@ theorem Value.TypeAnchor.eq_of_deadEnd_tuD {root x v : Value} {W Q : PathElems} 
   | nil => simp
   | cons e Y =>
       exact absurd ((Value.FoldedSpineAlong.append_iff_tuD hrx).mp h.spine_tuD).2 (hxS e Y)
-
-/-- **Crossability pulls back across the write of a dead end** (a node no folded spine and no
-    crossing walk passes), with the crossed borrow's head (fix N: the `∅` layers read no node). -/
-theorem Value.CrossableD.write_back_deadEnd_tuD {root root' x u : Value} {W S : PathElems}
-    (hw : Write root W x root') (hr : Read root W u)
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
-    (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hc : root'.CrossableD D S)
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    root.CrossableD D S ∧ ∃ w₀, Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) := by
-  rcases Value.CrossableD.write_back_tuD hw hr hc hm
-      (fun h => absurd h (Value.not_holdsLiveRes_of_noSpine_tuD hxS)) with
-    h | ⟨Q, v, τ, R, P₂, A, -, hanc, hst, hbad⟩
-  · exact h
-  · exfalso
-    have hrx := hw.readback
-    rcases hbad with hWQ | ⟨Z, e, Y, rfl, hZ⟩
-    · obtain rfl := hanc.eq_of_deadEnd_tuD hrx hxS hWQ
-      obtain ⟨-, -, hrQ, -⟩ := hanc
-      obtain rfl := Read.det hrQ hrx
-      cases R with
-      | nil => exact hxW _ _ _ _ hst
-      | cons r R => exact hxW _ _ _ _ hst
-    · obtain ⟨-, -, hrQ, -⟩ := hanc
-      obtain ⟨n, hrn, hrest⟩ := Read.split hrx
-      obtain rfl := Read.det hrn hrQ
-      obtain ⟨τ', hst'⟩ := hst.split_tuD hZ hrest
-      exact hxW _ _ _ _ hst'
 
 /-- **A loan after the write of a dead end that is not a loan** is landed (below the dead end,
     off every spine), or was a loan before whose landing carries over. -/
@@ -518,21 +432,29 @@ theorem Env.P3D.update_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     · rw [List.getElem?_set_ne (Ne.symm hj)] at hb
       exact .inr ⟨v', P, α₀, hb, hl', hn, fun h₀ => h₀.of_chain_kst (hC 0 α₀)⟩
 
+/-- Round m178A: **no borrow is tracked by the empty family.** -/
+theorem Env.not_trackedAtD_empty_m178A {Φ : Nat → Finset Lifetime} {k : Nat} {α₀ : Lifetime}
+    {α : Option Lifetime} : ¬ Env.TrackedAtD (fun _ => ∅) Φ k α₀ α := by
+  rintro (⟨h₀, -⟩ | ⟨_, -, h₀, -⟩)
+  · exact Finset.notMem_empty _ h₀
+  · exact Finset.notMem_empty _ h₀
+
 /-- **P3D across the write of a dead end that is not a loan** at a binding (the `⊥`-wraps, the
-    End phase's kill, keep and cyclic steps). -/
-theorem Env.P3D.update_deadEnd_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
-    {b : Binder} {root out x : Value} {W : PathElems} (h : Env.P3D D L Φ Ω)
+    End phase's kill, keep and cyclic steps). Round m178A (N6a of `reports/bc3-wC-m164.md`):
+    stated at the empty tracked family, its only use (`ReorgEnd.Checked.dyingOuterLanded`,
+    `Env.P3D.shrEnvEnd` read at `L = ∅` by `Call.Env.TrackedUncrossableX.endPhase_giveBack_m50B`):
+    the crossing half is vacuous. Before, the crossing half was pulled back by
+    `Value.CrossableD.write_back_tuD` (deleted with the row `anchorHolder`). -/
+theorem Env.P3D.update_deadEnd_tuD {Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
+    {b : Binder} {root out x : Value} {W : PathElems} (h : Env.P3D D (fun _ => ∅) Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hw : Write root W x out)
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
-    (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hxL : ∀ α, ¬ x.LoanAt [] α)
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
-    Env.P3D D L Φ (Ω.update i out) := by
+    Env.P3D D (fun _ => ∅) Φ (Ω.update i out) := by
   obtain ⟨u, hr⟩ := Write.read_source_tuD hw
-  refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
+  refine h.update_tuD hget (fun _ _ _ _ _ _ _ _ _ htr _ => absurd htr Env.not_trackedAtD_empty_m178A)
     (fun k P α₀ hl hn => ?_) hC (fun k P α₀ hs hn => ?_)
-  · obtain ⟨hcr₀, w₀, hm₀⟩ := Value.CrossableD.write_back_deadEnd_tuD hw hr hxS hxW hcr hm
-    exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hm₀, htr, hcr₀⟩
   · rcases Value.HardLoanAt.write_back_deadEnd_tuD hw hr hxS hxL hl with hL | ⟨hl₀, hlift⟩
     · exact .inl hL
     · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩
@@ -541,20 +463,20 @@ theorem Env.P3D.update_deadEnd_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {
     · exact .inl hL
     · exact .inr ⟨P, α₀, hl₀, hn, hlift⟩
 
-/-- **P3D across an environment write of a dead end that is not a loan.** -/
-theorem Env.P3D.envWrite_deadEnd_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {x : Value} (h : Env.P3D D L Φ Ω) (hw : EnvWrite Ω π x Ω')
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
-    (hxW : ∀ τ e Y A, ¬ Value.StructAtD D false x τ (e :: Y) A) (hxL : ∀ α, ¬ x.LoanAt [] α)
+/-- **P3D across an environment write of a dead end that is not a loan** (round m178A: at the
+    empty tracked family, as `Env.P3D.update_deadEnd_tuD`). -/
+theorem Env.P3D.envWrite_deadEnd_tuD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
+    {x : Value} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hw : EnvWrite Ω π x Ω')
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
-    Env.P3D D L Φ Ω' := by
+    Env.P3D D (fun _ => ∅) Φ Ω' := by
   cases hw with
   | @base root out hl hwr hΩ =>
       obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
       change root₀ = root at hroot
       subst hroot hΩ
-      exact h.update_deadEnd_tuD hget hwr hxS hxW hxL hC hxs
+      exact h.update_deadEnd_tuD hget hwr hxS hxL hC hxs
 
 /-- A `⊥` value node is a dead end. -/
 theorem Value.bot_deadEnd_tuD {o : Option Value} {τ : BC.Ty} :
@@ -576,14 +498,14 @@ theorem Value.bot_not_loanAt_tuD {o : Option Value} {τ : BC.Ty} (α : Lifetime)
   · cases Read.det hr (.base rfl rfl)
 
 /-- **P3D across a `⊥` insertion** (the wrap of the fold pass and of the post-phase walk; the
-    twin of `Env.TrackedUncrossable.envWrite_bot`). -/
-theorem Env.P3D.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
-    {o : Option Value} {τ_b : BC.Ty} (h : Env.P3D D L Φ Ω)
+    twin of `Env.TrackedUncrossable.envWrite_bot`; round m178A: at the empty tracked family). -/
+theorem Env.P3D.envWrite_bot {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
+    {o : Option Value} {τ_b : BC.Ty} (h : Env.P3D D (fun _ => ∅) Φ Ω)
     (hw : EnvWrite Ω π (.bot o τ_b) Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) : Env.P3D D L Φ Ω' :=
+    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.envWrite_deadEnd_tuD hw (fun _ _ => Value.not_foldedSpineAlong_of_childAt_tuD
-    Value.bot_deadEnd_tuD) (fun _ _ _ _ => Value.StructAtD.not_of_childAt_tuD Value.bot_deadEnd_tuD)
-    Value.bot_not_loanAt_tuD hC
+    Value.bot_deadEnd_tuD) Value.bot_not_loanAt_tuD hC
 
 /-- **A write keeping the hidden lifetimes and the folds keeps the anchor chains at every depth**
     (the `⊥`-wraps with content, the view changes, the pins). -/

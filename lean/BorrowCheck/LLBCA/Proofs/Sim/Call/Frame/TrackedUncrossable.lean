@@ -20,7 +20,8 @@ the fold pass. This file has:
   `Env.KillCarry.outerWrapAt_unc`: the depth-wrap carries with "a crossed tracked borrow is
   impossible" in place of the crossing fact.
 Round 40: the old walk step `Env.PostWrapStep` and its carries (`postWrapStep`, `killCarry_unc`,
-`crossH_open`) are deleted; the new walk's caller carry is `Env.WalkOpen.walkKillCarry` (w3).
+`crossH_open`) are deleted; the new walk's caller carry is `Env.WalkOpen.walkKillCarry` (w3; round m139A:
+`Env.WalkOpen.walkCarry_m139A` and `Env.WalkOpen.walkP3X_m139A`).
 * `Env.KillStepsCarryV.antitone`, `Env.KillCarry.antitone`: the carry for larger frozen sets. -/
 
 namespace BorrowCheck.LLBCA
@@ -137,7 +138,9 @@ theorem Env.KillCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.
       Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),
       Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw
         (fun p hp => by rw [ha]; exact hp),
-      .ofReal (Env.KillStepsCarryV.outerWrapAt_unc hk hr hw hrc hwP (hctx Ξ.thaw) hunc')⟩
+      .ofReal (Env.KillStepsCarryV.outerWrapAt_unc hk hr hw hrc hwP (hctx Ξ.thaw) hunc'), Env.AnchCarryP_m155I.of_envWrite_m167B hr hw
+        (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
+        (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.touchOpen_TODO
       (.outerWrapAtUnc hD hk hr hw hwfv hP hrc hwP hh ha hcrossH))
 
@@ -170,6 +173,6 @@ theorem Env.KillCarry.antitone {L Φ Φ' : Nat → Finset Lifetime} {Ξ Ξ' : BC
     Env.KillCarry D Δ L Φ' Ξ Ω Ξ' Ω' :=
   ⟨fun k F hF => h.steps k F (hF.trans (Finset.sdiff_subset_sdiff subset_rfl (hΦ k))),
     h.reveal.mono fun k => Finset.sdiff_subset_sdiff subset_rfl (hΦ k), h.frz,
-    Env.KillStepsCarryV.antitone h.stepsV hΦ, h.outer⟩
+    Env.KillStepsCarryV.antitone h.stepsV hΦ, h.outer, h.anch⟩
 
 end BorrowCheck.LLBCA.Call

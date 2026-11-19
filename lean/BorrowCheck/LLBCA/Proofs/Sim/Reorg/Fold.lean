@@ -749,6 +749,12 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     (Env.OuterFramesFrozen.write_place hfrz₀ hp hcc hw).toOuterFrozen
       (Env.hctx_frozen_mono_of_sub (fun a ha => by rw [hh.kill_frozen, ← hh.base_frozen]; exact ha)
         (fun a ha => (hmemH a).mpr (.inl ha)) (hw.anchors_sub hr (List.Subperm.refl _)))
+  have houtA : Env.OuterAnchStoredP_m155I (Γ.kill γs.toFinset) (Ω.update π.pos root') :=
+    (Env.OuterAnchAtP_m160A.write_place
+      (hinv.core.outerAnch.stored : Env.OuterAnchAtP_m160A (Env.hctx (hideBase Γ γs) Ω).frozen Ω)
+      hp hcc hw).toStored
+      (Env.hctx_frozen_mono_of_sub (fun a ha => by rw [hh.kill_frozen, ← hh.base_frozen]; exact ha)
+        (fun a ha => (hmemH a).mpr (.inl ha)) (hw.anchors_sub hr (List.Subperm.refl _)))
   have hcc' : (Ω.update π.pos root').ClosedCycles := by
     apply Env.ClosedCycles.of_roots
     intro i v hlv
@@ -1254,7 +1260,7 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
         exact HasType.mono (hWK.kill _) (hO₀ π_b ℓ' α₀ a τ_p_0 τ_p w
           ⟨hr₀, hnv₀, ho₀, fun hm => hγnh α₀ hα (List.mem_toFinset.mp hm), .inr hfz⟩)
   exact ⟨hreorg, Env.SimInvariant.PreFlip.toSimHO_m90I
-    ⟨⟨hwf', hdrop, hout⟩, hcc', hbd, hhw',
+    ⟨⟨hwf', hdrop, hout, houtA⟩, hcc', hbd, hhw',
     hpinK, hlinks', Env.frozenKillStepsHeld_zero.mpr hv1,
     horc, hac', Env.HiddenPinned2W.ofReal hp2',
     Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from

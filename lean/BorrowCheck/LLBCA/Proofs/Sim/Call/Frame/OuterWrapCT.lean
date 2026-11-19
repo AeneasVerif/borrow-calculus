@@ -52,7 +52,10 @@ theorem Env.KillCarry.outerWrapAtHCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : B
       Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),
       Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw
         (fun p hp => by rw [ha]; exact hp),
-      .ofReal (Env.KillStepsCarryV.outerWrapAtCT hk hr hw hrc hwP (hctx Ξ.thaw) hcross hΘ hL)⟩
+      .ofReal (Env.KillStepsCarryV.outerWrapAtCT hk hr hw hrc hwP (hctx Ξ.thaw) hcross hΘ hL),
+      Env.AnchCarryP_m155I.of_envWrite_m167B hr hw
+        (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
+        (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.outerWrapAt_oftCT hk hr hw hrc hwP hh ha hcrossH hΘ)
 
 /-- **`Env.KillCarry` across an outer ⊥-wrap at depth with no crossing fact, the hidden crossing
@@ -86,7 +89,10 @@ theorem Env.KillCarry.outerWrapAt_uncCT {L Φ : Nat → Finset Lifetime} {Ξ Θ 
       Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),
       Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw
         (fun p hp => by rw [ha]; exact hp),
-      .ofReal (Env.KillStepsCarryV.outerWrapAt_unc hk hr hw hrc hwP (hctx Ξ.thaw) hunc')⟩
+      .ofReal (Env.KillStepsCarryV.outerWrapAt_unc hk hr hw hrc hwP (hctx Ξ.thaw) hunc'),
+      Env.AnchCarryP_m155I.of_envWrite_m167B hr hw
+        (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
+        (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.outerWrapAt_oftCT hk hr hw hrc hwP hh ha hcrossH hΘ)
 
 end BorrowCheck.LLBCA.Call

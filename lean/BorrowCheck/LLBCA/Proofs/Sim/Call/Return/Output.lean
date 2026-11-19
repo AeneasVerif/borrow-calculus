@@ -196,7 +196,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         omega)
       (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
   have hinv' := hb.simInvariant_of_sim_resOnO hwf.declsWf hinv hhid' hval hhw'
-    (fun x v' hp => ⟨v', by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp, subset_rfl⟩)
+    (.of_outFrames fun _ hp => by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp)
     (Env.curFrame_bindings_length_update Ω i out)
     (Env.OuterRevealedCovered.envWrite_of_lt_hctx (Ω := Ω) (π := ⟨i, []⟩) hinv.outerRevealedCovered
       (.base hlook (.base rfl rfl) rfl) hi (fun a => by
@@ -437,7 +437,8 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           id (Env.hctx_movePlace Γ hr hwr rfl)]
         exact Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       (Env.OuterFramesFrozen.movePlace (Ω := Ω) hinv.core.outerFrozen.stored hpl hclosed
-        hwr).toOuterFrozen (Env.hctx_frozen_le_of_eq (Env.hctx_movePlace Γ hr hwr rfl))⟩,
+        hwr).toOuterFrozen (Env.hctx_frozen_le_of_eq (Env.hctx_movePlace Γ hr hwr rfl)), (Env.OuterAnchAtP_m160A.movePlace (Ω := Ω) hinv.core.outerAnch.stored hpl hclosed
+        hwr).toStored (Env.hctx_frozen_le_of_eq (Env.hctx_movePlace Γ hr hwr rfl))⟩,
       ?_,
       Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr, hhwT,
       hsel.1, hsel.2.1, hsel.2.2,

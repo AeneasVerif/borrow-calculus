@@ -159,7 +159,8 @@ theorem RetargetedBindings.simInvariantPreWrap_of_permissive {D : BC.DeclCtx} (h
     (hacyc : Ω.BorrowDepAcyclic)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hhidden' : Env.HiddenWf Γ Ω')
-    (hfrozen : Env.OuterFrozen Γ Ω') (hpinned : Env.OuterPinned Γ Ω')
+    (hfrozen : Env.OuterFrozen Γ Ω') (hanch : Env.OuterAnchStoredP_m155I Γ Ω')
+    (hpinned : Env.OuterPinned Γ Ω')
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrapAt D Δ Γ S Ω')
     (horc : Env.OuterRevealedCovered D Δ Γ Ω')
@@ -170,7 +171,7 @@ theorem RetargetedBindings.simInvariantPreWrap_of_permissive {D : BC.DeclCtx} (h
     (hvf : Env.VarPayloadsFrozen Γ Ω) (haa : Env.AnchorsAcyclic Ω) :
     Env.SimInvariantPreWrap D Δ Γ S Ω' := by
   obtain ⟨hcore, hclosed', hacyc', hhidden''⟩ :=
-    hbindings.coreFacts_of_shrink hD hwf hdrop hclosed hacyc hval hhidden' hfrozen
+    hbindings.coreFacts_of_shrink hD hwf hdrop hclosed hacyc hval hhidden' hfrozen hanch
   exact ⟨hcore, hclosed', hacyc', hhidden'',
     Env.HiddenPinnedPending.of_wf hcore.wellFormedAndLive hhidden'' hpinned,
     hbindings.pinnedLinks hD hwf hpl, hfks, horc,
@@ -191,7 +192,8 @@ theorem Env.dropDeadHidden_simPreWrap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ :
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
     (hhidden : Env.HiddenWf Γ Ω)
-    (hfrozen : Env.OuterFrozen Γ Ω) (hpinned : Env.OuterPinned Γ Ω)
+    (hfrozen : Env.OuterFrozen Γ Ω) (hanch : Env.OuterAnchStoredP_m155I Γ Ω)
+    (hpinned : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
@@ -207,6 +209,7 @@ theorem Env.dropDeadHidden_simPreWrap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ :
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
     RetargetedBindings.simInvariantPreWrap_of_permissive hD hwf hdrop hclosed hacyc
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
+      hanch.dropDeadHidden_m151D
       hpinned.dropDeadHidden hpl hfks.pendingAt horc hhidden.2.2.2 hac hbindings
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive) hvf haa,
     Env.toBC_dropDeadHidden Ω⟩

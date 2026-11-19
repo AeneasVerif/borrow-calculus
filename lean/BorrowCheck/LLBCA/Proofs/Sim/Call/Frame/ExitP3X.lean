@@ -335,18 +335,22 @@ namespace BorrowCheck.LLBCA.Call
     `reports/bc3-wA-m131.md` Checkpoint 5): no fact is threaded; the full carry for the families
     with P3-X at the step's source (`Env.exitCascade_killCarry` with P3-X along the cascade by
     `Env.exitCascadeStep_tuX`, `Env.exitStep_killCarry` with `Env.ExitWrapStepAct.killCarry_m133A`
-    at the terminal WRAP). -/
+    at the terminal WRAP). Round m146D: OSV (`Env.OuterStructViews_m146D`) is read by the walk and
+    returned at the step's target (`Env.exitCascade_osv_m146D`,
+    `Env.OuterStructViews_m146D.pinStable`, `Env.ExitWrapStep.osv_m146D`, `Env.ExitWrapVStep.osv_m146D`,
+    `Env.ExitWrapDRStep.osv_m146D`). -/
 theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (E : String → Prop) : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True) := by
-  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf hosv
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
   obtain ⟨Ω₁, hch, hfr, -, hM⟩ :=
-    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf
+    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf hosv
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
   have hrl := Env.exitCascade_rlTrueCount_le hD hch
+  have hosv₁ : Env.OuterStructViews_m146D Γ Ω₁ := Env.exitCascade_osv_m146D hch hinv.toCore hpre hosv
   have hof₁ : ∀ L : Nat → Finset Lifetime, Env.OuterFormsCarry D Δ L Γ Ω Γ Ω₁ := fun L =>
     (Env.exitCascade_outerForms_m118A hch hinv.toCore hpre L).1
   have hkc₁ : ∀ L Φ : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ Γ.frozen) →
@@ -366,6 +370,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       hanc₂.trans (hanc ▸ List.Perm.refl _), fun hx => ⟨_, hvar (hvar₂ hx)⟩,
       Env.WalkLt.of_om (by omega) (by omega),
       fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk.exitCascade hD hch),
+      hK₂ _ (Env.OuterStructViews_m146D.pinStable Γ) hosv₁,
       fun L _ => (hof₁ L).trans (hkc₂ L L Γ).outer,
       fun L Φ hL hP3 => (hkc₁ L Φ (fun k a ha => (hL k a ha).1) hP3).trans (hkc₂ L Φ Γ),
       fun L Φ h => hK₂ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ) (htu₁ L Φ h)⟩
@@ -376,17 +381,16 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount := EnvWrite.rlTrueCount_wrap hrw hww
     refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun hk => hk₂ (hk.exitCascade hD hch), hw.osv_m146D hhid₂ hanc₂ hosv₁,
       fun L _ => (hof₁ L).trans
         (Env.exitStep_outerForms_m118A hinv₁.toCore hpre₁ (.inr hw) L),
       fun L Φ hL hP3 => (hkc₁ L Φ (fun k a ha => (hL k a ha).1) hP3).trans
-        (Env.exitStep_killCarry hinv₁.toCore hpre₁ (.inr hw) L Φ (fun k a ha => (hL k a ha).1)
-          (htu₁ L Φ hP3)),
+        (Env.exitStep_killCarry hinv₁.toCore hpre₁ (.inr hw) L Φ (fun k a ha => (hL k a ha).1)),
       fun L Φ h => hw.tuX L Φ (htu₁ L Φ h)⟩
     obtain ⟨ρ', hρ'⟩ := hvar₂ hx
     exact ⟨ρ', hvar hρ'⟩
   · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
-      fun hx => ⟨_, hvar hx⟩, Env.WalkLt.of_rl hlt, fun hk => hk.exitCascade hD hch,
+      fun hx => ⟨_, hvar hx⟩, Env.WalkLt.of_rl hlt, fun hk => hk.exitCascade hD hch, hosv₁,
       fun L _ => hof₁ L, fun L Φ hL hP3 => hkc₁ L Φ (fun k a ha => (hL k a ha).1) hP3, htu₁⟩
   · -- WRAP-V: `Env.ExitWrapVStep.facts`
     obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, -⟩ :=
@@ -395,7 +399,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     have hrl₂ := hwv.rlTrueCount_eq
     refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun hk => hk₂ (hk.exitCascade hD hch), hwv.osv_m146D hhid₂ hanc₂ hosv₁,
       fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,
       fun L Φ hL hP3 => (hkc₁ L Φ (fun k a ha => (hL k a ha).1) hP3).trans
         (hkc₂ L Φ fun k a ha => (hL k a ha).1),
@@ -408,7 +412,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     obtain ⟨hom₂, hrl₂⟩ := hwd.1.measure
     refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hk₂ (hk.exitCascade hD hch),
+      fun hk => hk₂ (hk.exitCascade hD hch), hwd.1.osv_m146D hhid₂ hanc₂ hosv₁,
       fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,
       fun L Φ hL hP3 => (hkc₁ L Φ (fun k a ha => (hL k a ha).1) hP3).trans
         (hkc₂ L Φ fun k a ha => (hL k a ha).1),

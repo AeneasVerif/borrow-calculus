@@ -3280,6 +3280,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
        (`doc/Proofs/llbca.typ`, § Environments: `Reorg-FreshLifetime` leaves `Ω`
        alone and only grows `Γ`). -/
     h.core.outerFrozen.of_outFrames_le (fun _ hp => hp)
+      (Env.hctx_frozen_mono_of_sub (fun _ hα => hα) (fun _ h => h) (fun _ h => h)), h.core.outerAnch.of_outFrames_le (fun _ hp => hp)
       (Env.hctx_frozen_mono_of_sub (fun _ hα => hα) (fun _ h => h) (fun _ h => h))⟩,
     h.closedCycles, h.borrowDepAcyclic, Env.HiddenWf.addLive hαX h.hiddenWf,
     h.hiddenPinned.mono_live (Finset.subset_insert α Γ.live), hlinks.1,

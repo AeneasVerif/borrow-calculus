@@ -219,14 +219,14 @@ theorem Env.exitCascadeStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     Checkpoint 3.1): when it keeps the outer frames, by `Call.Env.KillCarry.of_outFrames_eq` (the
     step keeps the hidden lifetimes and the anchor pairs); otherwise a NORM at depth by
     `Env.NormStepAtDepthFN.killCarry_m105A`, an ActNORM by `Env.ActNormStep.killCarry_m105A` (round
-    m133A: for a family of frozen lifetimes `hL` with P3-X `hP3` at the source, design KEEP; round
+    m133A: for a family of frozen lifetimes `hL` (round m183A: the dead P3-X premise `hP3` dropped), design KEEP; round
     m118A: its dead-view crossing fact is a clause of the step), a LOWER by
     `Env.LowerStepAtDepthF.killCarry_m110A`, an ActLOWER by `Env.ActLowerStep.killCarry_m110A`, a
     P-DEMOTE by `Env.DemoteStepAtDepthFC.killCarry_m110A`. -/
 theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
-    (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
+    (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, -, hh, ha, -⟩ := h.facts hinv hpre
   by_cases hout : Ω'.outFrames = Ω.outFrames
@@ -235,7 +235,7 @@ theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   · obtain ⟨i, hLw | hN | hA | hAL | hDm⟩ := h
     · exact hLw.killCarry_m110A hh ha L Φ
     · exact hN.killCarry_m105A hinv L Φ
-    · exact hA.killCarry_m105A hinv L Φ hL hP3
+    · exact hA.killCarry_m105A hinv L Φ hL
     · exact hAL.killCarry_m110A hh ha hout L Φ
     · exact hDm.killCarry_m110A hinv hh ha hout L Φ
 
@@ -256,19 +256,21 @@ theorem Env.exitStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     m133A, design KEEP of `reports/bc3-wA-m131.md` Checkpoint 5; round m100A under ACT-TU⁺ and
     round m128C under ACT-HF, `Env.ExitWrapStepAct.killCarry_actTU_m100A`, before; the activated
     arm of the former residue `Env.exitStep_outerKillCarry_TODO`, deleted in round m118A), for
-    every family of frozen lifetimes `hL` with P3-X `hP3` at the source. When the step keeps the
+    every family of frozen lifetimes `hL` (round m183A: the dead P3-X premise `hP3` dropped). When the step keeps the
     outer frames, `Call.Env.KillCarry.of_outFrames_eq`; otherwise the step writes in an outer
     frame, its crossing clause (every crossed borrow keeps its typings in every killed context of
     `Γ^Ω`, or is in the WRAP gap) and the residue row
     `Env.P3DTransportOpen.crossGapTracked_m131A` give `Env.ActCrossKeptT_m131A` at every depth
     whose frames contain the binding (`Env.ActCrossKeepG_m131A.keptT_thaw`), its hard-free clause
     the covers premise, and `Call.Env.KillCarry.of_actBotWrap_m83I` the carry (outer forms by the
-    step's F-H crossing fact). -/
+    step's F-H crossing fact). Round m150D: a step in the kept form (the outer clause's second
+    disjunct) gives `Env.ActCrossKeptT_m131A` at every depth directly
+    (`Env.ActCrossKeptT_m131A.thaw_m147D`), with no residue row. -/
 theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepAct.killCarry_m133A {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hpre : Env.EndPinPremises D Δ Γ Ω) (h : Env.ExitWrapStepAct D Δ Γ Ω Ω')
-    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
-    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
+    Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, -, hh, ha, -⟩ := Env.ExitWrapStep.facts hinv hpre (.inl h)
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact Env.KillCarry.of_outFrames_eq hout (fun a ha' => by rw [hh] at ha'; exact ha')
@@ -277,20 +279,22 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepAct.killCarry_m133A {D : BC.Dec
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, hwfK, hP, hrc,
-    hwP, -, -, hcA, -, hre, -, -, hcH, -, hfree, hcl, rfl⟩ := h
+    hwP, -, -, hcA, -, hre, -, -, hcH, hfree, hcl, rfl⟩ := h
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  obtain ⟨hvisX, -, hkeep⟩ := hcl hi
   obtain ⟨-, -, -, -, hwc⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   /- design KEEP: the step's crossing clause and the residue row (a tracked crossed borrow in the
-     gap keeps its typings) give the typings kept by every tracked crossed borrow -/
+     gap keeps its typings) give the typings kept by every tracked crossed borrow; round m150D:
+     a step in the kept form gives them with no row (`Env.ActCrossKeptT_m131A.thaw_m147D`) -/
   have hkept : ∀ k, Env.outOffset (k + 1) Ω ≤ i →
-      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) (Env.TrackedAt_m133A L Φ k) c c' P :=
-    fun k hk => hkeep.keptT_thaw hinv.hiddenWf (Env.P3DTransportOpen.residue_TODO
-      (.crossGapTracked_m131A hinv hL hP3 hget hi hrK hwc hs hc hP hre hvisX
-        (.inl ⟨n, τ_b, hrc, hwP, hcA, rfl⟩) hkeep hk))
+      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) (Env.TrackedAt_m133A L Φ k) c c' P := by
+    rcases hcl hi with ⟨hvisX, hkeep⟩ | hkT
+    · exact fun k hk => hkeep.keptT_thaw hinv.hiddenWf (Env.P3DTransportOpen.residue_TODO
+        (.crossGapTracked_m131A hinv hL hget hi hrK hwc hs hc hP hre hvisX
+          (.inl ⟨n, τ_b, hrc, hwP, hcA, rfl⟩) hkeep hk))
+    · exact fun k _ => hkT.thaw_m147D hinv.hiddenWf (Env.TrackedAt_m133A L Φ k)
   /- the covers premise: no live reservation strictly above the wrapped node, by the step's
      outer-frame hard-free clause -/
   have hres : ∀ k, Env.outOffset k Ω ≤ i →
@@ -310,17 +314,16 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepAct.killCarry_m133A {D : BC.Dec
     lifetimes and the anchor pairs); otherwise a field WRAP by `Env.ExitWrapStepField.killCarry`,
     an activated WRAP by `Env.ExitWrapStepAct.killCarry_m133A`, a cascade step by
     `Env.exitCascadeStep_killCarry_m100A`. Round m133A (design KEEP): for every family of frozen
-    lifetimes `hL` with P3-X `hP3` at the source (ACT-HF at the source, round m118A–m128C, is no
-    longer a premise). -/
+    lifetimes `hL` (ACT-HF at the source, round m118A–m128C, is no longer a premise; round m183A:
+    nor is P3-X, the dead premise `hP3`). -/
 theorem Env.exitStep_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω' ∨ Env.ExitWrapStep D Δ Γ Ω Ω')
-    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
-    (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
+    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   rcases h with hc | hA | hF
-  · exact Env.exitCascadeStep_killCarry_m100A hinv hpre hc L Φ hL hP3
-  · exact hA.killCarry_m133A hinv hpre L Φ hL hP3
+  · exact Env.exitCascadeStep_killCarry_m100A hinv hpre hc L Φ hL
+  · exact hA.killCarry_m133A hinv hpre L Φ hL
   · exact hF.killCarry hinv hpre L Φ Γ
 
 /-- **P3 across an End-exit cascade step**, in any frame, by its node rewrite: a LOWER by
@@ -384,7 +387,7 @@ theorem Env.exitCascade_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   | tail _ hs ih =>
       obtain ⟨hk, hP3', hc, hp, htu⟩ := ih
       obtain ⟨-, hc', hp', -⟩ := hs.facts hc hp
-      exact ⟨hk.trans (Env.exitCascadeStep_killCarry_m100A hc hp hs L Φ hL hP3'),
+      exact ⟨hk.trans (Env.exitCascadeStep_killCarry_m100A hc hp hs L Φ hL),
         htuX _ _ hs hP3', hc', hp',
         fun L' Φ' h => Env.exitCascadeStep_tu hs L' Φ' (htu L' Φ' h)⟩
 
@@ -404,11 +407,13 @@ theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.outerFormsF_thaw {D : BC.DeclC
 /-- **The End-exit pins carrying `KillCarry` and P3-X** (R-PDF-OUT, `reports/bc3-w3-r20.md` §5): the same pass,
     given the depth-`1` outer forms at its entry for the tracked escape `F` (`hof`; at the End's
     exit pass, the entry's `dead_forms_outer` carried by the `outer` field of the phase's
-    `KillCarry`, the wrap walk by the residue `Env.WalkOpen.walkKillCarry` under P3), the final
+    `KillCarry`, the wrap walk by the residue `Env.WalkOpen.walkKillCarry` under P3; round m139A:
+    `walkCarry_m139A` and `walkP3X_m139A`), the final
     kit by `Env.ExitKit.toSimKitH_of_outerForms` (`end_pins_exit_carry_of`). Round m118A
     (`reports/bc3-wI-m115.md` Checkpoint 3.1): the full carry is given for the families where
     ACT-HF holds at the pass's entry; round m133A (design KEEP): for the families with P3-X at the
-    pass's entry, no fact threaded. -/
+    pass's entry, no fact threaded. Round m146D: OSV at the pass's entry
+    (`Env.OuterStructViews_m146D`) is a premise, threaded along the pass. -/
 theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop} {Ar : Nat → Lifetime → Prop}
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E Ar) (hF : F ⊆ Γ.frozen)
@@ -418,6 +423,7 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
       (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
       Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
       ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
+      Env.OuterStructViews_m146D Γ Ω →
       ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
         FrameTransport Ω.outFrames Ω₁.outFrames ∧
         (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -425,9 +431,9 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
           Env.TrackedUncrossableX D L Φ Ω → Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
         ∀ L Φ : Nat → Finset Lifetime,
           Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ := by
-  intro Ω hpend hpre hk hend hvars hof Fz hfz
+  intro Ω hpend hpre hk hend hvars hof Fz hfz hosv
   obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, -, hkc, htu⟩ :=
-    end_pins_exit_carry_of hlc _ Ω rfl hpend hpre hk hend hF hAr hof hfz
+    end_pins_exit_carry_of hlc _ Ω rfl hpend hpre hk hend hF hAr hof hfz hosv
   exact ⟨Ω₁, hr, hs, hto, hft,
     binding_var_frozen_iff.mpr fun hx =>
       (hvar hx).elim fun _ h => binding_var_frozen_iff.mp hvars h,

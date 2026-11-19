@@ -24,6 +24,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinePinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuterWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SpineFixedLanding
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchCyclicRepr
 
 @[expose] public section
 
@@ -123,6 +125,29 @@ theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact Option.some.inj (hl.symm.trans hlook)
     subst hw
     exact hf.stored.update hlook (houter (Nat.le_of_not_lt hi))
+
+/-- `outer_anchor` (stored form) across a checked root replacement (round m151D; round m154D: the
+    per-root step `hroot` is supplied by the refinement): a current-frame binding leaves the outer
+    frames alone; an outer one keeps its per-root form by `hroot`, against a set containing its
+    BC view and initial lifetimes (the `outer_frozen` check of `CheckBinding`). -/
+theorem CheckBinding.outerAnch_m151D {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
+    (h : CheckBinding D Δ Γ Ω i v') (hlook : Ω.lookup i = some v)
+    (hf : Env.OuterFrozen Γ Ω) (hA : Env.OuterAnchStoredP_m155I Γ Ω)
+    (hhctx : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω)
+    (hroot : Ω.curFrame.bindings.length ≤ i → ∀ G : Finset Lifetime, v.AnchStoredP_m155I G →
+      v'.toBC.lifetimes ∪ v'.initLfts ⊆ G → v'.AnchStoredP_m155I G) :
+    Env.OuterAnchStoredP_m155I Γ (Ω.update i v') := by
+  refine Env.OuterAnchAtP_m160A.toStored ?_ (Env.hctx_frozen_le_of_eq hhctx)
+  by_cases hi : i < Ω.curFrame.bindings.length
+  · exact hA.stored.update_of_lt hi
+  · obtain ⟨b, w, hget, -, -, -, -, -, houter, -⟩ := h
+    have hw : w = v := by
+      have hl : Ω.lookup i = some w := by simp [Env.lookup, hget]
+      exact Option.some.inj (hl.symm.trans hlook)
+    subst hw
+    exact hA.stored.update hlook fun x hm _ hok =>
+      hroot (Nat.le_of_not_lt hi) _ hok (houter (Nat.le_of_not_lt hi) (hf x w hm))
 
 /-- A checked root replacement supplies local guards for every output binding, in
     `Env.hctx Γ Ω`; all outgoing pointers here are still checked against the source. -/
@@ -242,7 +267,9 @@ private theorem CheckBinding.preFlip {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hpin2 : Env.HiddenPinned2W Γ (Ω.update i v'))
     (hO : Env.FksOuter D Δ Γ Ω → Env.FksOuter D Δ Γ (Ω.update i v'))
     (hpfe : Value.PhiFoldExistsV v → Value.PhiFoldExistsV v')
-    (hpmb : Value.PmbAnchorsHidden (Env.hctx Γ Ω) v → Value.PmbAnchorsHidden (Env.hctx Γ Ω) v') :
+    (hpmb : Value.PmbAnchorsHidden (Env.hctx Γ Ω) v → Value.PmbAnchorsHidden (Env.hctx Γ Ω) v')
+    (hroot : Ω.curFrame.bindings.length ≤ i → ∀ G : Finset Lifetime, v.AnchStoredP_m155I G →
+      v'.toBC.lifetimes ∪ v'.initLfts ⊆ G → v'.AnchStoredP_m155I G) :
     Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i v') ∧ Env.SimKitB D Δ Γ (Ω.update i v') := by
   have hk : Env.SimKitB D Δ Γ (Ω.update i v') := by
     obtain ⟨⟨b, old⟩, hget, hold⟩ := Option.map_eq_some_iff.mp hlook
@@ -274,7 +301,10 @@ private theorem CheckBinding.preFlip {D : BC.DeclCtx} {Δ : TyVarCtx}
     · exact absurd hi Env.not_insideFoldedNotHidingHeld_zero
     · exact absurd hlt (Nat.not_lt_zero _)
   refine ⟨?_, hk⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simpa only [Env.consAnonList_nil] using horc,
+  refine ⟨⟨?_, ?_, hf, hcheck.outerAnch_m151D hlook
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen)
+    (by simpa only [Env.consAnonList_nil] using hinv.core.outerAnch) hhctx hroot⟩,
+    ?_, ?_, ?_, ?_, ?_, ?_, by simpa only [Env.consAnonList_nil] using horc,
     by simpa only [Env.consAnonList_nil] using hac',
     by simpa only [Env.consAnonList_nil] using hpin2,
     by
@@ -336,10 +366,8 @@ theorem DirectRefine.physical_preserves
     rwa [Env.consAnonList_nil] at h
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-  have hf : ∀ x v'', (BC.Binder.named x, v'') ∈ (Ω.update i v').outFrames.bindings →
-      ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
-        v''.toBC.lifetimes ∪ v''.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts :=
-    fun x v'' hp => ⟨v'', by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hcur] at hp, subset_rfl⟩
+  have hf : Env.RetargetOut_m166A Ω (Ω.update i v') :=
+    .of_outFrames fun p hp => by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hcur] at hp
   have hhid := hcheck.hidden_eq hlook
   have hhw' := hcheck.hiddenWf hhw
   obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, -⟩ := hcheck
@@ -669,6 +697,7 @@ theorem DirectRefine.initial_preserves
     (fun h => h.write hwrite (.of_leaf hlf fun _ _ _ _ _ _ _ _ h => by cases h))
     (fun h => h.write hwrite hread (.of_leafNode hlf fun _ _ _ _ _ _ _ h => by cases h)
       fun _ _ => by simp [Value.AnchorsDead])
+    (fun _ _ hA _ => hA.shrBorrowWrite_m160A hread hwrite)
   obtain ⟨hks, hfva⟩ := Env.SimKitKS.update_of_backL_fva_m22 hinv hget (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr _ => by
         obtain ⟨r, hr₀, hrr⟩ := hrelI.read_back hr
@@ -852,6 +881,7 @@ theorem DirectRefine.current_preserves
     (fun h => h.write hwrite (.of_leaf hlf fun _ _ _ _ _ _ _ _ h => by cases h))
     (fun h => h.write hwrite hspine.read_target (.of_leafNode hlf fun _ _ _ _ _ _ _ h => by cases h)
       fun _ _ => by simp [Value.AnchorsDead])
+    (fun _ _ hA _ => hA.shrBorrowWrite_m160A hspine.read_target hwrite)
   exact CheckBinding.simInvariant hinv hpre
     ((show Env.VarPayloadsFrozen Γ Ω by simpa only [Env.consAnonList_nil] using hinv.varFrozen).currentWrite
       hlook hspine hwrite) hP
@@ -972,6 +1002,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     ((show Env.HiddenPinned2W Γ Ω by simpa only [Env.consAnonList_nil] using
       hinv.hiddenPinned2).update_of_back hlook hhid (Env.anchors_update_iff hlook hancV)
       (fun _ _ _ _ _ _ _ _ hr' hp => hrel.pinnableMB_back hr' hp)) hO hkpfe hkpmb
+    (fun _ _ hA _ => hA.cyclicRepr_m170A hrel hsf)
   have hD : D.WellFormed := hwf.declsWf
   have hwv : v.WeakWellFormed D Δ :=
     (hwf.bindingsWf _ (List.mem_of_getElem? hget)).weak hD

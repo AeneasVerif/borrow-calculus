@@ -3,6 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RevealRefineCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.PreparationFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchSkel
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchCyclicRepr
 
 /-!
 # The kill-step carry across the preparation of a `match`
@@ -13,17 +16,87 @@ preparation keeps the BC views of the contents of the mutable borrows, in every 
 
 @[expose] public section
 
+namespace BorrowCheck.LLBCA
+
+mutual
+/-- Round m173B: **an initial-view change keeps the skeleton of the peeled root**: it changes
+    only the initial types of shared borrows, which the skeleton forgets. -/
+theorem InitialViews.skel_peelW_m173B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) :
+    w.peelW_m155I.skel_m166A = v.peelW_m155I.skel_m166A := by
+  unfold InitialViews at h
+  split at h
+  case h_2 =>
+      simp only [Value.peelW_m155I, Value.skel_m166A, InitialViewsList.skel_peelW_m173B h]
+  case h_3 =>
+      simp only [Value.peelW_m155I, Value.skel_m166A, InitialViews.skel_peelW_m173B h]
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_12 | h_13 | h_14 | h_15 | h_16 | h_17 | h_18
+    | h_19 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.peelW_m155I, Value.skel_m166A, InitialViews.skel_peelW_m173B hc]
+  case h_10 =>
+      obtain ⟨hh, -⟩ := h
+      cases hh
+      simp only [Value.peelW_m155I, Value.skel_m166A]
+  case h_11 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.peelW_m155I, Value.skel_m166A, InitialViewsList.skel_peelW_m173B hc]
+  case h_20 =>
+      cases h
+      rfl
+termination_by sizeOf v
+
+theorem InitialViewsList.skel_peelW_m173B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {vs ws : List Value} (h : InitialViewsList D Δ Γ vs ws) :
+    Values.skel_m166A (Values.peelW_m155I ws) = Values.skel_m166A (Values.peelW_m155I vs) := by
+  cases vs with
+  | nil =>
+      cases ws with
+      | nil => rfl
+      | cons w ws => cases h
+  | cons v vs =>
+      cases ws with
+      | nil => cases h
+      | cons w ws =>
+          simp only [Values.peelW_m155I, Values.skel_m166A, InitialViews.skel_peelW_m173B h.1,
+            InitialViewsList.skel_peelW_m173B h.2]
+termination_by sizeOf vs
+end
+
+/-- Round m173B: an initial-view change of a root is a root step of the anchor carry (same BC
+    view, same initial lifetimes, same skeleton of the peel). -/
+theorem InitialViews.anchRootStep_m173B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) : v.AnchRootStep_m167B w := by
+  refine ⟨le_of_eq (by rw [h.toBC_eq, InitialViews.initLfts_eq h]), fun G _ hA => ?_⟩
+  unfold Value.AnchStoredP_m155I at hA ⊢
+  exact hA.of_skel_m166A h.skel_peelW_m173B
+
+end BorrowCheck.LLBCA
+
 namespace BorrowCheck.LLBCA.Call
 
-/-- **The carry across an initial-view preparation.** -/
+/-- **The carry across an initial-view preparation.** (Round m173B: the anchor carry binding by
+    binding, `InitialViews.anchRootStep_m173B`.) -/
 theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : InitialPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+  have hanch : Env.AnchCarryP_m155I L Ω Ω' := by
+    refine Env.AnchCarryP_m155I.of_bindingsRel_m167B (refine_frames h.refinement).symm
+      (fun i _ => ?_)
+      (fun p hp => (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf p).mpr hp)
+    have hv := h.views i
+    generalize Ω.bindings[i]? = o at hv ⊢
+    generalize Ω'.bindings[i]? = o' at hv ⊢
+    cases hv with
+    | none => exact .none
+    | some hpq => exact .some ⟨hpq.1, hpq.2.anchRootStep_m173B⟩
   have hold : Env.KillCarryOld D Δ L Φ Γ Ω Γ Ω' := by
     refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv,
       Env.FrzCarry.of_bindings (refine_frames h.refinement).symm (fun i => ?_)
         (fun p hp => (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf p).mpr hp),
-      .ofReal fun k _ _ _ _ hk => ?_⟩
+      .ofReal fun k _ _ _ _ hk => ?_, hanch⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
         (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf))]
       obtain ⟨hfr, hb⟩ :=
@@ -86,10 +159,34 @@ theorem Env.KillCarry.cyclicPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ :
     rw [hg, hg'] at hr
     cases hr with
     | some hpq => exact hpq.2.2
+  /- the anchor carry, binding by binding (round m173B): same BC view (`images`), same initial
+     lifetimes (`CyclicRepr.initLfts_eq`), and the peeled per-root form by
+     `Value.AnchStoredP_m155I.cyclicRepr_m170A` (`views`, `spineFixed`) -/
+  have hanch : Env.AnchCarryP_m155I L Ω Ω' := by
+    refine Env.AnchCarryP_m155I.of_bindingsRel_m167B (refine_frames h.refinement).symm
+      (fun i _ => ?_) (fun p hp => (h.refinement.anchors_iff hD p).mpr hp)
+    have hv := h.views i
+    have him := h.images i
+    have hsv := h.spineVis i
+    have hsf := h.spineFixed i
+    generalize Ω.bindings[i]? = o at hv him hsv hsf ⊢
+    generalize Ω'.bindings[i]? = o' at hv him hsv hsf ⊢
+    cases hv with
+    | none => exact .none
+    | some hpq =>
+      cases him with
+      | some him =>
+        cases hsv with
+        | some hsv =>
+          cases hsf with
+          | some hsf =>
+            refine .some ⟨hpq.1, le_of_eq ?_, fun _ _ hA => hA.cyclicRepr_m170A hpq.2 hsf⟩
+            rw [CyclicRepr.initLfts_eq hpq.2 hsv him.2, him.2]
   have hold : Env.KillCarryOld D Δ L Φ Γ Ω Γ Ω' := by
     refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv,
       Env.FrzCarry.of_bindings (refine_frames h.refinement).symm (fun i => ?_)
-        (fun p hp => (h.refinement.anchors_iff hD p).mpr hp), .ofReal fun k _ _ _ _ hk => ?_⟩
+        (fun p hp => (h.refinement.anchors_iff hD p).mpr hp), .ofReal fun k _ _ _ _ hk => ?_,
+      hanch⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
         (h.refinement.anchors_iff hD))]
       obtain ⟨hfrk, hbk⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm hb k

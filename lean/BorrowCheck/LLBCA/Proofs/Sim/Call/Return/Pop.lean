@@ -783,7 +783,7 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hpre : Env.SimInvariant.PreFlip D Δ Γ held Ω.popFrame := by
     refine ⟨⟨hw', by
         simp only [hW]
-        exact popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
+        exact popFrame_droppable hc h.core.anonDroppable, ?_, ?_⟩, hcl',
       acyclic_relocate id h.borrowDepAcyclic hbw, hhw,
       fun x v hm => by
         rw [Env.prot_congr rfl (hidden_of_values_eq hv) (anchors_of_values_eq hv), hhid]
@@ -799,6 +799,9 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         h.anchorsAcyclic.of_anchors fun p hp => by rwa [anchors_of_values_eq hv] at hp,
         Env.FrozenKillSteps2W.ofReal hfks2⟩
     exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
+      (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
+        (fun _ => by rw [anchors_of_values_eq hv])))
+    exact (h.core.outerAnch.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toStored
       (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
         (fun _ => by rw [anchors_of_values_eq hv])))
   exact hpre.toSimBO_m90I hvf hkT (popFrame_e2_family h hkT)

@@ -1199,7 +1199,7 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       have hrep := hR.write_toBC hK hwP
       rw [hkill]
       exact (hcg.replace hrep (.refl rfl)).toSubtype
-  obtain ⟨-, -, -, hhid₁, hanc₁⟩ := (hrelax.toLeaf hD).simInvariant_outer hinv
+  obtain ⟨-, -, -, hhid₁, hanc₁⟩ := (hrelax.toLeaf hD).simInvariant_cur hinv hcur
   obtain ⟨-, hchain⟩ := Env.FoldPassCarry.hctx_chain_eq (Γ₀ := Γ₀) hhid₁ (fun q => by rw [hanc₁])
   have hget₁ : (Ω.update π_b.pos out).bindings[π_b.pos]? = some (.named x, out) := by
     rw [Env.bindings_update Ω π_b.pos out hget]

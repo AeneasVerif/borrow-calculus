@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitDemote
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPass
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LeafLanding
 
 /-!
 # A generic leaf step below a folded value (P-RELAX, P-DEMOTE in the fold pass)
@@ -56,9 +55,11 @@ theorem Value.FoldedSpineAlong.var_bot_not_mem : ∀ {v : Value} {P : PathElems}
     activated node crossed) becomes `u'` by a leaf `Reorg-Subtype` at the index of its position;
     `u'` keeps `u`'s children, is no (shared) borrow nor variable payload, keeps the open mutable
     borrows, the valid lifetimes, the anchors and the
-    unreserved loans, and has a walk tree and the leaf-landing condition (`Value.LeafLandM14`,
-    round m15: `loans_landed` across the step); in an outer frame the crossed nodes with a hard initial
-    lifetime have it frozen or hidden; the new field re-checks against `K`'s field type. -/
+    unreserved loans, and has a walk tree; in an outer frame the crossed nodes with a hard initial
+    lifetime have it frozen or hidden; the new field re-checks against `K`'s field type. (Round
+    m144A: the leaf-landing conjunct `Value.LeafLandM14` of round m15 is deleted with the row
+    `relaxLanding`: its only reader transported the stored outer landing clause, and every leaf
+    step the pass takes is of the current frame.) -/
 def Env.LeafStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -83,7 +84,6 @@ def Env.LeafStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : 
     (∀ {Γa : BC.LftCtx}, (u.AnchorsDead Γa → u'.AnchorsDead Γa) ∧
       (u.AnchorsContained Γa → u'.AnchorsContained Γa)) ∧
     u.ResKept u' ∧ Nonempty {t : Value.WalkTree u u' // t.SpineGood []} ∧
-    Value.LeafLandM14 u u' ∧
     (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
       vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
@@ -104,7 +104,7 @@ theorem Env.LeafStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, hQ, hrK, hwK,
-    hwfK, hP, hrc, hwP, hleafSub, hleafWf, hleafVal, hch, hnmb, hnsb, -, -, hak, -, -, -, -, hfre,
+    hwfK, hP, hrc, hwP, hleafSub, hleafWf, hleafVal, hch, hnmb, hnsb, -, -, hak, -, -, -, hfre,
     rfl⟩ := h
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
@@ -202,7 +202,7 @@ theorem Env.RetargetFacts.leafStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, -, hrK, hwK,
-    -, hP, hrc, hwP, -, -, -, -, -, -, -, -, -, hres, hleaf, -, hP37, -, rfl⟩ := h
+    -, hP, hrc, hwP, -, -, -, -, -, -, -, -, -, hres, hleaf, hP37, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
@@ -231,52 +231,24 @@ theorem Env.RetargetFacts.leafStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ha' (Finset.notMem_empty a')
     · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a' ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
-    (Write.resKept_of_kept hwK' hrK' hres) horc, hto, ha⟩
+    (Write.resKept_of_kept hwK' hrK' hres) horc
+    (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩
 
-/-- **A leaf rewrite at depth keeps `sim_inv` in any frame.** -/
-theorem Env.LeafStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- **A leaf rewrite at depth of the current frame keeps `sim_inv`** (round m144A, from
+    `Tests/M142DCScratch.lean`, `leafStep_simInvariant_cur_m142DC`): the outer frames are
+    unchanged (`Env.RetargetFacts.simInvariantCur_m144A`). Before (`simInvariant_outer`, any frame) it read the
+    leaf-landing conjunct (row `relaxLanding`) and the row `passCrossed` with `below = true`; all
+    four callers are of the current frame. -/
+theorem Env.LeafStepAtDepthF.simInvariant_cur {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (h : Env.LeafStepAtDepthF D Δ Γ i Ω Ω') :
+    (h : Env.LeafStepAtDepthF D Δ Γ i Ω Ω') (hcur : i < Ω.curFrame.bindings.length) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.leafStepAtDepthF hinv.toCore h
-  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
-  have hD : D.WellFormed := hwfΩ.declsWf
-  obtain ⟨-, hwf', -⟩ := h.reorg hwfΩ hinv.borrowDepAcyclic hinv.closedCycles
-  /- the write path `Q ++ .field k :: P` (`reports/bc3-w1-r3.md` task 2′): the borrows off it are
-     kept; the residue is at the crossed positions and strictly below the rewritten node, whose
-     fold data the step does not record -/
-  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, -, hrK, hwK,
-    -, -, hrc, hwP, -, -, -, -, hnmb, -, -, -, -, -, -, hland, -, hre, rfl⟩ := h
-  have hwAll : Write root (Q ++ .field k :: P) u' out :=
-    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ u' (Ω.update i out) := .base hl hwAll rfl
-  exact ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
-    (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
-      (true = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S))
-    (Env.update_keptFrom_pass hget hwAll
-      (fun q => true = true ∧ ∃ e S, q = (Q ++ .field k :: P) ++ e :: S)
-      fun e S _ _ _ _ _ _ hC _ => absurd ⟨rfl, e, S, rfl⟩ hC)
-    (fun hi => Env.PassRowsAt.union Env.passCrossed_split
-      (hf.passCrossed_TODO hinv hget hi hk hrK hwK hwP hre true).1
-      (Env.PassRowsAt.of_node hew.read_written hnmb))
-    (hllf := fun _ => by
-      have hget' : (Ω.update i out).bindings[i]? = some (.named x, out) := by
-        rw [Env.bindings_update Ω i out hget,
-          List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
-      have hl' : (Ω.update i out).lookup i = some out := by simp [Env.lookup, hget']
-      have hwo := hwf'.bindingsWf _ (List.mem_of_getElem? hget')
-      have hao := hwf'.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl' (.base rfl rfl))
-      simpa [Env.consAnonList] using Env.LoansLandedOuter.update_leaf_m98I
-        (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwAll
-        (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hland
-        (fun _ y hy => ⟨_, Value.EndLifetimes.refl_of_valid hD ((hwo.weak hD).read hy)
-          (hao.read hy)⟩)
-        (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])), hto,
-    hf.hidden, ha⟩
-
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := h
+  exact ⟨hr, hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur,
+    hto, hf.hidden, ha⟩
 
 /-- **A leaf rewrite at depth of the current frame is a step of the fold's pass** keeping the
     measure: the BC view, the visible dead pins (the write is below a folded value), the hidden
@@ -289,9 +261,9 @@ theorem fold_pass_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
     (hdvp : Env.DeadVisiblePinnedP A Ω) (h : Env.LeafStepAtDepthF D Δ Γ₀ i Ω Ω')
     (hcur : i < Ω.curFrame.bindings.length) :
     Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount = Ω.openMbCount := by
-  obtain ⟨hreorg, hinv', hto, hhid, hanc⟩ := h.simInvariant_outer hinv
+  obtain ⟨hreorg, hinv', hto, hhid, hanc⟩ := h.simInvariant_cur hinv hcur
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, hQ, hrK, hwK,
-    -, hP, hrc, hwP, -, -, -, hch, -, -, hnvar, hcnt, -, -, -, -, -, -, rfl⟩ := h
+    -, hP, hrc, hwP, -, -, -, hch, -, -, hnvar, hcnt, -, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hew : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (Ω.update i out) :=
@@ -327,9 +299,7 @@ theorem fold_pass_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
     omega
   have hout := Env.outFrames_update_of_lt Ω _ out hcur
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr,
-    fun _ Z _ _ => (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hanc])).toZ Z,
-    fun _ _ hP3 => hP3.of_outFrames_eq hout
-      (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc]),
+    fun _ _ _ hL _ _ _ => (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hanc])).toX hL,
     .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩ (.cur hout)⟩,
     Env.openMbCount_update_eq hget hlt⟩
 

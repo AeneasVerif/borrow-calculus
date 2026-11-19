@@ -1169,6 +1169,26 @@ def Value.LoanSpineAlong (act : Bool) : Value → PathElems → Prop
   | .activatedResLoan _ _ _ _ _ v, .loan :: P => act = true ∧ v.LoanSpineAlong act P
   | _, _ :: _ => False
 
+/-- A visible path is a loan spine crossing no activated node (round m141A: moved here from
+    `Reorg/EndLifetimes/ExitLive.lean`, unchanged, for the post-phase walk). -/
+theorem Value.VisibleAlong.loanSpine : ∀ (P : PathElems) {v : Value}, v.VisibleAlong P →
+    v.LoanSpineAlong false P
+  | [], _, _ => trivial
+  | e :: P, v, h => by
+      obtain ⟨c, hc, hp⟩ := Value.visibleAlong_cons.mp h
+      have ih := Value.VisibleAlong.loanSpine P hp
+      unfold Value.visibleChildAt at hc
+      split at hc
+      next vs i => exact ⟨c, hc, ih⟩
+      next => cases hc; exact ih
+      next => cases hc; exact ih
+      next => cases hc; exact ih
+      next => cases hc; exact ih
+      next => cases hc; exact ih
+      next vs i => exact ⟨c, hc, ih⟩
+      next => cases hc; exact ih
+      next => cases hc
+
 theorem Value.StructAlong.loanSpine {act : Bool} :
     ∀ (P : PathElems) {v : Value}, v.StructAlong P → v.LoanSpineAlong act P
   | [], _, _ => trivial

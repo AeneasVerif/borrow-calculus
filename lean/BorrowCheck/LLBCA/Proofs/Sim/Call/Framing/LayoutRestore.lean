@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreValue
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreAnch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreKill
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreRevealed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
@@ -471,20 +472,20 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
         exact hhw.2.2.1 x q.2 (hb ▸ hq)
       · obtain ⟨q, hq, hk⟩ := forall₂_exists_left hkept hbt
         exact hk.2.2.2.2.2.2.1 (hhw.2.2.2 q.1 q.2 hq)
-    have hfrozen : ∀ x v', (BC.Binder.named x, v') ∈ Ω'.outFrames.bindings →
-        ∃ v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings ∧
-          v'.toBC.lifetimes ∪ v'.initLfts ⊆ v.toBC.lifetimes ∪ v.initLfts := by
+    have hfrozen : Env.RetargetOut_m166A Ω Ω' := by
       intro x v' hp
       have hr : List.Forall₂ (fun p q : Binder × Value =>
           p.1 = q.1 ∧ (p.1 ≠ .anon →
-            q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts))
+            q.2.toBC.lifetimes ∪ q.2.initLfts ⊆ p.2.toBC.lifetimes ∪ p.2.initLfts ∧
+              p.2.AnchStep_m155I q.2))
           Ω.bindings Ω'.bindings :=
-        hkept.imp fun q q' hk => ⟨hk.1.symm, fun _ => by
-          rw [hk.2.2.2.2.1, hk.2.2.2.2.2.1]⟩
+        hkept.imp fun q q' hk => ⟨hk.1.symm, fun _ => ⟨by rw [hk.2.2.2.2.1, hk.2.2.2.2.2.1],
+          let ⟨_, hew, hr', _⟩ := hk.2.2.2.2.2.2.2.2; Value.AnchStep_m155I.layout_m166A hew hr'⟩⟩
       obtain ⟨⟨b, w⟩, hmem, hb, hsub⟩ := forall₂_exists_left (related_outFrames hframes hr).2 hp
       simp only at hb
       subst hb
-      exact ⟨w, hmem, hsub (by simp)⟩
+      obtain ⟨hsub', hstep⟩ := hsub (by simp)
+      exact ⟨w, hmem, hsub', hstep⟩
     have hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings :=
       retargetedBindings_of_kept hkept _
     have horc : Env.OuterRevealedCovered D Δ Γ Ω' := by

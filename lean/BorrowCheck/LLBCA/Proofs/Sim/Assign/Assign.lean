@@ -761,8 +761,9 @@ theorem assign_sim_realization_core_of_namespace
       have hvf₁ := hinv₁.varFrozen
       have hclosed₁ :
           Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
-      obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
+      obtain ⟨hwf₁, hanon₁, hfrozen₁, hanch₁⟩ := hcore₁
       replace hfrozen₁ := hfrozen₁.stored
+      replace hanch₁ := hanch₁.stored
       obtain ⟨i, Pi⟩ := π_dest
       obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
         access_toBC_mut_held_supported (held := [v_rv]) hwf₁ hinv₁.hiddenWf
@@ -1067,6 +1068,21 @@ theorem assign_sim_realization_core_of_namespace
                         rw [Env.outFrames_write_place (.base hfind hlook_dest hpe)
                           hclosed₁.tail_consAnon (EnvWrite.base hlook_new hwrite_new rfl)] at hq
                         exact hq)).toOuterFrozen (Env.hctx_frozen_le_of_eq
+                          (Env.hctx_eq_of_folds_mem fun f => by
+                            have hp := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                            have e₁ : (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon
+                                v_dest)).folds =
+                                v_dest.folds ++ (Ω₁.update i_l out_new).folds := by
+                              simp [Env.folds]
+                            have e₂ : (Env.consAnonList [v_rv] Ω₁).folds = v_rv.folds ++ Ω₁.folds :=
+                              Env.folds_consAnon v_rv Ω₁
+                            rw [e₁, e₂]
+                            exact hp.mem_iff))
+                      , (hanch₁.of_outFrames (fun q hq => by
+                        change q ∈ (Ω₁.update i_l out_new).outFrames.bindings at hq
+                        rw [Env.outFrames_write_place (.base hfind hlook_dest hpe)
+                          hclosed₁.tail_consAnon (EnvWrite.base hlook_new hwrite_new rfl)] at hq
+                        exact hq)).toStored (Env.hctx_frozen_le_of_eq
                           (Env.hctx_eq_of_folds_mem fun f => by
                             have hp := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                             have e₁ : (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNormPinD115
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchEndCarry
 
 /-!
 # The NORM kit below a content container (round m105A)
@@ -799,7 +800,10 @@ theorem Env.KillCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lf
       Env.RevealCarry.of_norm_m105A hD hrE hwE hct hKc hwK hwfv hP hrc hwP (hctx Ξ.thaw)
         hfree,
       Env.FrzCarry.walk hrE hct' hwE (fun q hq => by rw [hanc]; exact hq),
-      .ofReal (Env.KillStepsCarryV.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ.thaw) hcrossV)⟩
+      .ofReal (Env.KillStepsCarryV.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ.thaw) hcrossV),
+      Env.AnchCarryP_m155I.of_update_m167B hl
+        (fun _ => Value.AnchRootStep_m167B.mbView hrn hwr (by rw [hto]))
+        (fun q hq => by rw [hanc]; exact hq)⟩
     (Env.OuterFormsCarry.of_norm_m105A hl hrK hct hKc hrc hwP hwK hwo hh hanc hfull hcrossH)
 
 end Call

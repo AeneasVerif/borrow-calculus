@@ -19,7 +19,12 @@ Round 35 (`reports/bc3-w1-r35.md`); the P3D twin of `TrackedUncrossableEnd.lean`
 
 `DirectReorgEnd.p3D` is the step lemma; `ReorgEnd.Checked.p3D` the trace form. Both take the
 step's keeping of the anchor chains (`Env.ChainSubTuD`, read by the hiding-chain disjunct of
-`Value.LandedAt`) as a premise; the cyclic-set enlargements keep them outright. -/
+`Value.LandedAt`) as a premise; the cyclic-set enlargements keep them outright.
+
+Round m178A (N6a of `reports/bc3-wC-m164.md`): every lemma here is stated at the empty tracked
+family `L = fun _ => ∅` (its only use, `ReorgEnd.Checked.dyingOuterLanded`, is there): the kill
+steps' crossing half (`Env.P3D.update_deadEnd_tuD`) is not pulled back any more (the row
+`Env.P3DTransportOpen.anchorHolder` it needed is deleted). -/
 
 namespace BorrowCheck.LLBCA
 
@@ -28,8 +33,8 @@ open BorrowCheck.BC (LftCtx)
 variable {D : BC.DeclCtx}
 
 /-- **P3D across `ReorgEnd-EnlargeCyclicSets`**: both writes are of cyclic nodes. -/
-theorem Env.P3D.enlargeCyclicSets {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
-    (h : Env.P3D D L Φ Ω) (hE : EnlargeCyclicSets Γ Ω Ω') : Env.P3D D L Φ Ω' := by
+theorem Env.P3D.enlargeCyclicSets {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) (hE : EnlargeCyclicSets Γ Ω Ω') : Env.P3D D (fun _ => ∅) Φ Ω' := by
   induction hE with
   | refl => exact h
   | tail _ hs ih =>
@@ -69,11 +74,11 @@ theorem Env.P3D.enlargeCyclicSets {L Φ : Nat → Finset Lifetime} {Γ : LftCtx}
 /-- **P3D across one End-phase step** (`DirectReorgEnd`), given P3D across it when it is a
     give-back (`hgb`; design R27.36 §2.6, `Env.P3D.giveBack`). The twin of
     `DirectReorgEnd.trackedUncrossable`. -/
-theorem DirectReorgEnd.p3D {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem DirectReorgEnd.p3D {Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (hs : DirectReorgEnd D Δ Γ Ω Ω')
-    (hgb : DirectReorgEnd.GiveBack D Δ Γ Ω Ω' → Env.P3D D L Φ Ω → Env.P3D D L Φ Ω')
+    (hgb : DirectReorgEnd.GiveBack D Δ Γ Ω Ω' → Env.P3D D (fun _ => ∅) Φ Ω → Env.P3D D (fun _ => ∅) Φ Ω')
     (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
-    (h : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) : Env.P3D D (fun _ => ∅) Φ Ω' := by
   cases hs with
   | deadMutBorrow _ hw =>
       exact h.envWrite_kill_tuD hw (fun e hs => by
@@ -203,13 +208,13 @@ theorem DirectReorgEnd.p3D {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ 
 
 /-- **P3D across the End phase's runtime cleanup**, given P3D across its give-back steps. The
     twin of `ReorgEnd.Checked.trackedUncrossable`. -/
-theorem ReorgEnd.Checked.p3D {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem ReorgEnd.Checked.p3D {Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (hc : ReorgEnd.Checked D Δ Γ Ω Ω')
     (hgb : ∀ a b, ReorgEnd.Checked D Δ Γ Ω a → DirectReorgEnd.GiveBack D Δ Γ a b →
-      Env.P3D D L Φ a → Env.P3D D L Φ b)
+      Env.P3D D (fun _ => ∅) Φ a → Env.P3D D (fun _ => ∅) Φ b)
     (hC : ∀ a b, ReorgEnd.Checked D Δ Γ Ω a → DirectReorgEnd D Δ Γ a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
-    (h : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) : Env.P3D D (fun _ => ∅) Φ Ω' := by
   induction hc with
   | refl => exact h
   | tail hprefix hlast ih =>

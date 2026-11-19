@@ -36,7 +36,7 @@ Here (all additive, with no open obligation in this file; nothing is used by the
 * `Env.realRightForget_wrapV_m71D`: the RightForget row with RightForget's own premises only
   (no `hfn`), for a node at a structural path holding a counted mutable borrow;
 * `Env.FoldWrapVStepM.of_killTyped_struct_m71D`, `Env.realRightForget_wrapV_struct_m71D`: the
-  same at a fold reached structurally, free of the residue row `Env.FoldPassOpen.vmlScope`;
+  same at a fold reached structurally (residue-free; round m144A deleted the scope rows);
 * `Env.DropRow_m71D` (round m70D's rows and the two WRAP-V-F rows), `Env.DropRow_m71D.step`,
   `Env.DropSelect_m71D`, `Env.realCover_of_dropSelect_m71D`, `Env.hiddenPhase_of_dropSelect_m71D`.
 -/
@@ -87,7 +87,7 @@ theorem Env.FoldWrapVStepM.realStep_m71D {Mb : Value → Prop} {Δ : TyVarCtx} {
   obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := h.reorg hwf hhw hacyc hcc
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hcur, hget,
-    -, hrK, hwK, -, -, hrN, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := h
+    -, hrK, hwK, -, -, hrN, hwP, -, -, -, -, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out :=
@@ -115,7 +115,7 @@ theorem Env.FoldWrapVStepM.landed_below_m71D {Mb : Value → Prop} {Δ : TyVarCt
       ∀ (e : PathElem) (R : PathElems) (a : Lifetime) (E : Env),
         root'.LandedAt D E (N ++ e :: R) a := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hcur, hget,
-    -, hrK, hwK, -, -, -, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := h
+    -, hrK, hwK, -, -, -, hwP, -, -, -, -, -, -, -, -, rfl⟩ := h
   have hwAll : Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out :=
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
   refine ⟨i, x, out, Q ++ .field k :: P, hcur, ?_, fun e R a E =>
@@ -129,7 +129,7 @@ theorem Env.FoldWrapVStepM.landed_below_m71D {Mb : Value → Prop} {Δ : TyVarCt
 theorem Env.FoldWrapVStep.openMbCount_lt_m71D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.FoldWrapVStep D Δ Γ Ω Ω') : Ω'.openMbCount < Ω.openMbCount := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, -, hget,
-    hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR,
+    hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hbR,
     hvR⟩, rfl⟩ := h
   have hPf := Value.LoanSpineAlong.foldedSpine P hP
   have hbQ : PathElem.bot ∉ Q := hQ.var_bot_not_mem.2
@@ -252,8 +252,8 @@ theorem Env.DropRow_m71D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂ : Env → 
   · exact ⟨Ω', .single (.wrapV hst), hlt⟩
 
 /-- **WRAP-V-F exists, at a fold reached structurally, with no residue** (round m71D: the proof of
-    `Env.FoldWrapVStepM.of_killTyped` with the scope of the new virtual loan given by
-    `Env.foldWrapV_scope_struct_m14`, so that the row `Env.FoldPassOpen.vmlScope` is not used).
+    `Env.FoldWrapVStepM.of_killTyped` at a structural `Q`; since round m144A, which deleted the
+    step's scope conjunct, `of_killTyped` itself is residue-free and this lemma is its instance).
     Crate RFX is an instance (the fold is the binding's root). -/
 theorem Env.FoldWrapVStepM.of_killTyped_struct_m71D {Mb : Value → Prop} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
@@ -366,12 +366,9 @@ theorem Env.FoldWrapVStepM.of_killTyped_struct_m71D {Mb : Value → Prop} {Δ : 
         (Value.virtualMutLoan ρ ρ N τ_N []).toBC (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N) :=
       .refl (by simp [Value.toBC, latestFuture])
     exact (hrepc _ _ hrep hleaf').toSubtype
-  -- the new virtual loan's scope (`Env.foldWrapV_scope_struct_m14`; else the residue)
-  have hsc : ρ ∈ Ω.hidden → root.InsideFoldedHidingChainAlong Ω (Q ++ .field k :: P) ρ :=
-    Env.foldWrapV_scope_struct_m14 hwf hhw hget hQs hrK hT hk' hτk
   exact .inl ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N,
     hcur, hget, hQ, hrK, hwK, hwfK, Value.StructAlong.loanSpine P hP, hrN, hwP, hnwf, hρ, hkill,
-    hforg, hτNwf, hτNal, hre, hsc, hmb, rfl⟩
+    hforg, hτNwf, hτNal, hre, hmb, rfl⟩
 
 /-- **The RightForget row, without `hfn`** (round m71D; replaces `Env.realRightForget_m69D`, whose
     premise `hfn` is false at crate RFX). A node `N` at a structural path `P` of the field `k` of a
@@ -380,9 +377,9 @@ theorem Env.FoldWrapVStepM.of_killTyped_struct_m71D {Mb : Value → Prop} {Δ : 
     premises of Subtype-MutableLoan-RightForget — and which holds a counted mutable borrow, has a
     REAL step lowering `openMbCount`: WRAP-V-F, or DEAD-RIGHT-F at a mutable borrow crossed by `P`
     that the field type relates only by Dead-Right (`Env.FoldWrapVStepM.of_killTyped`). Nothing is
-    asked of the node once a leaf below it is rewritten. Depends on `sorryAx` through the row
-    `Env.FoldPassOpen.vmlScope`; round m72D's `Env.realRightForget_wrapV_m72D`
-    (`HidingShapesWrapEC.lean`, the step without the scope conjunct) is the same row free of it. -/
+    asked of the node once a leaf below it is rewritten. (It depended on `sorryAx` through the row
+    `Env.FoldPassOpen.vmlScope` until round m144A deleted the step's scope conjunct; round m72D's
+    `Env.realRightForget_wrapV_m72D` is the EC twin.) -/
 theorem Env.realRightForget_wrapV_m71D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}

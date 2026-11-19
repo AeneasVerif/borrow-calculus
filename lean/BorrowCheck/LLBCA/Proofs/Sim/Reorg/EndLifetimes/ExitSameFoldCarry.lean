@@ -100,7 +100,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.LowerStepAtDepthF.killCarry_m110A {Γ : BC.
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt])
     (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ he => by cases he)
-    (fun _ _ _ _ _ _ he => by cases he) ?_ ?_
+    (fun _ _ _ _ _ _ he => by cases he) ?_ ?_ (fun _ _ _ _ _ _ he => by cases he)
   · intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr₁ hw₁ G hG ht
     subst hP
     obtain ⟨m, hm, hmP⟩ := Read.split hrc
@@ -159,6 +159,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.DemoteStepAtDepthFC.killCarry_m110A {Γ : B
     (fun _ _ _ _ _ _ he => by cases he)
     (fun P₁ P₂ ℓ' β₀' β' σ_0 σ u u' hP hr₁ hw₁ G _ ht =>
       hcr P₁ P₂ ℓ' β₀' β' σ_0 σ u u' hP hr₁ hw₁ G ht) ?_
+    (fun _ _ _ _ _ _ he => by cases he)
   intro P₁ P₂ y y' Α inside hP hy hwy hf
   cases P₂ with
   | nil =>
@@ -208,6 +209,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActLowerStep.killCarry_m110A {Γ : BC.LftCt
     (fun _ _ _ _ _ _ he => by cases he)
     (fun P₁ P₂ ℓ' β₀' β' σ_0 σ u u' hP hr₁ hw₁ G _ ht =>
       hcr P₁ P₂ ℓ' β₀' β' σ_0 σ u u' hP hr₁ hw₁ G ht) ?_
+    (fun _ _ _ _ _ _ he => by cases he)
   intro P₁ P₂ y y' Α inside hP hy hwy hf
   cases P₂ with
   | nil =>

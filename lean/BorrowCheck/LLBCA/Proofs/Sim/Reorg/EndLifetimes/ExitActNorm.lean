@@ -1,9 +1,10 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLower
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActCongAt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CrossVisible100
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNormPinD115
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActTUDef118
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchSkel
 
 /-!
 # NORM through an activated reserved node (design v17 R24.3)
@@ -141,10 +142,9 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (at `M`: `&∅ mut ≤ &b mut` for `M`'s stored region `b`, i.e. `b` dead or `∅`). The nodes on
     `P` with a hard initial lifetime (reserved loans) have it frozen or hidden. Round m100A (plan
     R3a of `reports/bc3-wC-m96.md`): in an outer frame the step records that a crossed anchor is
-    BC-visible (`Env.CrossVisible_m100A`) and that every mutable borrow of `c` crossed by `P` has a
-    congruence image of its current in `τ_s` (`Env.ActNormCrossImg_m96C`), the two clauses read by
-    ACT-TU⁺'s consumer `Env.TrackedActUnimaged_m96C.crossed_untracked_m96C` (deleted, round m133A;
-    the visibility clause is now read by the row `crossGapTracked_m131A`). Round m105A
+    BC-visible (`Env.CrossVisible_m100A`, now read by the row `crossGapTracked_m131A`); its image
+    clause `Env.ActNormCrossImg_m96C` (read by ACT-TU⁺'s consumer only) was removed in round
+    m137A. Round m105A
     (`reports/bc3-wA-m105.md`, the corrected statements of `reports/bc3-wA-m100.md`
     Checkpoint 2): in an outer frame the step also records `M`'s full form (the normed borrow is a
     fresh subject of the caller kill-steps and outer forms, read by
@@ -153,12 +153,9 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     outer frame the step also records the dead-view crossing fact `Env.NormCrossHAt_m105A` (as
     F-H is recorded by the activated WRAP); every producer supplies it — vacuously, since a crossed
     dead borrow with its full form is pinned by PIN-D before any ActNORM
-    (`Env.NormCrossHAt_m105A.of_notPinD_m115I`), or because nothing is crossed. Round m128C
-    (`reports/bc3-wA-m124.md` Checkpoint 5, plan Q1): in an outer frame the step also records a
-    hidden-view borrow at or below `M` (`Env.ActHidBelow_m128C`; every producer norms the walk's
-    violator, whose view is hidden), read by ACT-HF's consumer
-    `Env.TrackedActHiddenFree_m124A.innerCross_m128C` (deleted with ACT-HF, round m133A; the
-    clause has no reader left). Round m133A (design KEEP,
+    (`Env.NormCrossHAt_m105A.of_notPinD_m115I`), or because nothing is crossed. Round m128C's
+    hidden-below clause (`Env.ActHidBelow_m128C`, read by ACT-HF's consumer only) was removed in
+    round m137A. Round m133A (design KEEP,
     `reports/bc3-wA-m131.md` Checkpoint 5): in an outer frame the step also records the crossing
     clause `Env.ActCrossKeepG_m131A` — every mutable borrow of `c` crossed by `P` keeps its typings
     in every killed context of `Γ^Ω`, or is in the NORM gap `Env.NormGap_m133A` of `M`'s view (the
@@ -182,11 +179,10 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
     (Ω.curFrame.bindings.length ≤ i →
-      Env.CrossVisible_m100A root Q c P ∧ Env.ActNormCrossImg_m96C D c τ_s P ∧
+      Env.CrossVisible_m100A root Q c P ∧
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
       (∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
       Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (Env.hctx Γ.thaw Ω) ∧
-      Env.ActHidBelow_m128C Ω c P ∧
       Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.NormGap_m133A D Δ Γ Ω α) c c' P) ∧
     Ω' = Ω.update i out
 
@@ -283,7 +279,7 @@ theorem Env.RetargetFacts.actNormStep {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
     hc, -, hP, hrc, hwP, hP37, -, -, -, rfl⟩ := h
-  obtain ⟨-, -, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+  obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
   have hto' : out.toBC = root.toBC := Write.toBC_through hwe hrK hctK
@@ -305,7 +301,8 @@ theorem Env.RetargetFacts.actNormStep {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hwu.resKept_of fun r' hr'' x hx => by
       obtain rfl := hr''.det hru
       simpa [Value.resFalseLoans] using hx
-  exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin' hres horc, hto, ha⟩
+  exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin' hres horc
+    (fun _ => Value.AnchStep_m155I.mbView_m166A hrAll hwAll), hto, ha⟩
 
 /-- **Activated NORM keeps the FKS-free part of `sim_inv` in any frame** (as
     `Env.NormStepAtDepthF.simInvariantCore_outer`). -/

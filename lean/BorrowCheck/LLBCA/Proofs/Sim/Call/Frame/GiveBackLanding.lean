@@ -1249,7 +1249,7 @@ theorem ReorgEnd.Checked.dyingOuterLanded {Δ : TyVarCtx} {G : BC.LftCtx}
       have hGh : ∀ α₀, α₀ ∉ G.live → α₀ ∉ _ := fun α₀ hα hh => hα (by
         rw [hG, Env.hctx_live_mem_iff]
         exact .inr hh)
-      exact (hs.p3D (L := fun _ => ∅) (fun hg hP => Env.P3D.of_landing_tuD
+      exact (hs.p3D (fun hg hP => Env.P3D.of_landing_tuD
           (hP.2.giveBack hg hP.2 hGh (hsl _ hprefix) hFG (hC _ _ hprefix hs)))
         (hC _ _ hprefix hs) (Env.P3D.of_landing_tuD ih)).2
 
@@ -1257,17 +1257,19 @@ theorem ReorgEnd.Checked.dyingOuterLanded {Δ : TyVarCtx} {G : BC.LftCtx}
     twin of `ReorgEnd.Checked.p3D` whose give-back premise is only the tracked-uncrossable half
     (`hgbTU`, given P3D and the dying outer loans' landing at the source); the landing half is
     `Env.OuterLoansLandedD.giveBack`, the dying outer loans threaded alongside
-    (`ReorgEnd.Checked.dyingOuterLanded`). -/
-theorem ReorgEnd.Checked.p3D_dl {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {G : BC.LftCtx}
+    (`ReorgEnd.Checked.dyingOuterLanded`). Round m178A: at the empty tracked family, as
+    `ReorgEnd.Checked.p3D` (its only use, `Env.P3D.endPhase_dl`, is there). -/
+theorem ReorgEnd.Checked.p3D_dl {Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {G : BC.LftCtx}
     {Ω Ω' : Env} (hc : ReorgEnd.Checked D Δ G Ω Ω')
     (hgbTU : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd.GiveBack D Δ G a b →
-      Env.P3D D L Φ a → Env.DyingOuterLanded D G a → Env.TrackedUncrossableD D L Φ b)
+      Env.P3D D (fun _ => ∅) Φ a → Env.DyingOuterLanded D G a →
+      Env.TrackedUncrossableD D (fun _ => ∅) Φ b)
     (hC : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd D Δ G a b →
       ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
     {F : Finset Lifetime}
     (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
-    (h : Env.P3D D L Φ Ω) (hdl : Env.DyingOuterLanded D G Ω) : Env.P3D D L Φ Ω' := by
+    (h : Env.P3D D (fun _ => ∅) Φ Ω) (hdl : Env.DyingOuterLanded D G Ω) : Env.P3D D (fun _ => ∅) Φ Ω' := by
   induction hc with
   | refl => exact h
   | @tail a b hprefix hlast ih =>
@@ -1309,9 +1311,10 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ (Env.hctx (Γ.kill Alpha) Ω).live) (hL : ∀ k, L k = ∅) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
+  obtain rfl : L = fun _ => ∅ := funext hL
   have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
     (fun _ hα => BC.LftDead.dead rfl hα) Ω
-  have hs : Env.P3D D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
+  have hs : Env.P3D D (fun _ => ∅) Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     hP3.shrEnvEnd hshr
   have hdl : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=

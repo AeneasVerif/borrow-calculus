@@ -1647,6 +1647,48 @@ theorem Env.OuterPinned.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
   simp only [Value.initLfts_dropDeadHidden, Env.hidden_dropDeadHidden, hP]
   exact hpinned x w hq
 
+mutual
+/-- **The drop of the dead hidden shared loans is the identity on the peeled root** (round m155I,
+    `Tests/M155IPeelScratch.lean`; ported in round m160A). -/
+theorem Value.peelW_dropDeadHidden_m155I :
+    ∀ v : Value, v.dropDeadHidden.peelW_m155I = v.peelW_m155I
+  | .lit .. | .fnPtr .. | .resBorrow .. | .cyclicResBorrow .. | .var _ _
+  | .mutLoan .. | .pinnedMutBorrow .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan ..
+  | .cyclicMutBorrow .. | .shrBorrow .. | .deadShrBorrow _ _ _ none | .bot none _
+  | .cyclicResLoan .. => by
+      simp only [Value.dropDeadHidden]
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ | .activatedResLoan _ _ _ _ _ c
+  | .activatedResBorrow _ _ _ _ c | .virtualMutLoan _ _ c _ _ | .mutBorrow _ _ _ _ _ c
+  | .fakeMutLoan _ c | .shrLoan false _ none c | .shrLoan false _ (some _) c
+  | .shrLoan true _ _ c | .box c | .ifThenElse _ _ c _ _
+  | .bot (some c) _ | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
+      simp only [Value.dropDeadHidden, Value.peelW_m155I, Value.peelW_dropDeadHidden_m155I c]
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.dropDeadHidden, Value.peelW_m155I, Values.peelW_dropDeadHidden_m155I vs]
+
+theorem Values.peelW_dropDeadHidden_m155I :
+    ∀ vs : List Value, Values.peelW_m155I (Values.dropDeadHidden vs) = Values.peelW_m155I vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.dropDeadHidden, Values.peelW_m155I, Value.peelW_dropDeadHidden_m155I v,
+        Values.peelW_dropDeadHidden_m155I vs]
+end
+
+/-- `outer_anchor` (stored form) across the drop of the dead hidden shared loans (round m151D;
+    round m160A: no row, the drop is the identity on the peeled roots,
+    `Value.peelW_dropDeadHidden_m155I`, and keeps `Γ^Ω`). -/
+theorem Env.OuterAnchStoredP_m155I.dropDeadHidden_m151D {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.OuterAnchStoredP_m155I Γ Ω) : Env.OuterAnchStoredP_m155I Γ Ω.dropDeadHidden := by
+  intro x v hp
+  rw [Env.outFrames_bindings_dropDeadHidden] at hp
+  obtain ⟨⟨b, w⟩, hq, hpq⟩ := List.mem_map.mp hp
+  simp only [Prod.mk.injEq] at hpq
+  obtain ⟨rfl, rfl⟩ := hpq
+  rw [Env.hctx_eq_of_folds (Env.folds_dropDeadHidden Ω)]
+  unfold Value.AnchStoredP_m155I
+  rw [Value.peelW_dropDeadHidden_m155I]
+  exact h x w hq
+
 /-- **The closing step of `Reorg-EndLifetimes`.** One `Reorg-Subtype` that drops every hidden
     shared loan of the empty lifetime. It lands at the *strict* well-formedness mode and leaves
     the BC view untouched, which is what `Env.ReorgInvariant`'s pinned `Ω.toBC = Ω'_r` needs.
@@ -1660,7 +1702,8 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
     (hhidden : Env.HiddenWf Γ Ω)
-    (hfrozen : Env.OuterFrozen Γ Ω) (hpinned : Env.OuterPinned Γ Ω)
+    (hfrozen : Env.OuterFrozen Γ Ω) (hanch : Env.OuterAnchStoredP_m155I Γ Ω)
+    (hpinned : Env.OuterPinned Γ Ω)
     (hpl : Env.PinnedLinks D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
@@ -1678,6 +1721,7 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
     hbindings.simInvariantPending_of_permissiveV hD hwf hdrop hclosed hacyc
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
+      hanch.dropDeadHidden_m151D
       hpinned.dropDeadHidden hpl hfks horc hhidden.2.2.2 hac hvf haa,
     Env.toBC_dropDeadHidden Ω⟩
 

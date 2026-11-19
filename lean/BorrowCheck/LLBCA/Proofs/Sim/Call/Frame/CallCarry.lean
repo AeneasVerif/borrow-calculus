@@ -500,7 +500,33 @@ theorem Env.KillCarry.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
       rw [← hpre k a haN (hF ha)]
       exact ha
   have hold : Env.KillCarryOld D Δ L Φ Ξ Ω (BC.LftCtx.substLifetimes σ Ξ) (Ω.substLifetimes σ) := by
-    refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_, hV⟩
+    refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_, hV, ?_⟩
+    rotate_right
+    · /- the anchor carry (round m167B): the renaming fixes the tracked lifetimes and maps the
+         reached ones to reached ones (as the `frz` bullet); the peeled per-root form is kept by
+         `Value.AnchStoredP_m155I.substLifetimes_m160A` -/
+      intro k F hF hb hA
+      have hG : ∀ a ∈ F ∪ Ω.reach F, σ a ∈ F ∪ (Ω.substLifetimes σ).reach F := by
+        intro a ha
+        rcases Finset.mem_union.mp ha with hF₀ | hR
+        · exact Finset.mem_union_left _ (by rw [hfixL k a (hF hF₀)]; exact hF₀)
+        · exact Finset.mem_union_right _
+            (Env.reach_substLifetimes_of (fun b hb => by rw [hfixL k b (hF hb)]; exact hb) hR)
+      refine ⟨fun x v' hm => ?_, fun x v' hm => ?_⟩
+      · rw [Env.iterate_outFrames_substLifetimes, rename_bindings] at hm
+        obtain ⟨⟨b, v⟩, hp, he⟩ := List.mem_map.mp hm
+        simp only [Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        rw [Value.initLfts_substLifetimes, Value.toBC_substLifetimes_m167B,
+          BC.Ty.lifetimes_substLifetimes, ← Finset.image_union]
+        intro a ha
+        obtain ⟨a₀, ha₀, rfl⟩ := Finset.mem_image.mp ha
+        exact hG a₀ (hb x v hp ha₀)
+      · rw [Env.iterate_outFrames_substLifetimes, rename_bindings] at hm
+        obtain ⟨⟨b, v⟩, hp, he⟩ := List.mem_map.mp hm
+        simp only [Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        exact (hA x v hp).substLifetimes_m160A hG
     rotate_right
     · rw [Env.iterate_outFrames_substLifetimes, rename_bindings] at hm
       obtain ⟨⟨b, v⟩, hp, he⟩ := List.mem_map.mp hm
@@ -659,7 +685,32 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_,
       Env.KillStepsCarryV.callBodyReturn hargs_out hargs_hid he_out he_hid hentry he_live he_live'
         hbody.stepsV hshift hshiftΦ hreturn hrest_out hrest_hid hr_out hfin_out hfin_hid hfin_live
-        hfin_live' he_anc hfin_anc⟩
+        hfin_live' he_anc hfin_anc, ?_⟩
+    rotate_right
+    · /- the anchor carry, one frame down (twin of the `frz` bullet, both halves) -/
+      intro k F hF hb ha
+      have hmono_e : F ∪ Ω.reach F ⊆ F ∪ Ω_e.reach F :=
+        Finset.union_subset_union subset_rfl (Env.reach_mono_of_anchors subset_rfl he_anc)
+      have hmono_b : F ∪ Ω_b₀.reach F ⊆ F ∪ Ω''.reach F :=
+        Finset.union_subset_union subset_rfl (Env.reach_mono_of_anchors subset_rfl hfin_anc)
+      have he : Env.outFrames^[k + 1 + 1] Ω_e = Env.outFrames^[k + 1] Ω := by
+        rw [Function.iterate_succ_apply, he_out, Function.iterate_succ_apply,
+          Function.iterate_succ_apply, hargs_out]
+      have hf : Env.outFrames^[k + 1] Ω'' = Env.outFrames^[k + 1 + 1] Ω_b₀ := by
+        rw [Function.iterate_succ_apply, hfin, Function.iterate_succ_apply,
+          Function.iterate_succ_apply]
+      obtain ⟨hb', ha'⟩ := hbody.anch (k + 1) F (hF.trans (hshift k))
+        (fun y v hm' => by
+          rw [he] at hm'
+          exact (hb y v hm').trans hmono_e)
+        (fun y v hm' => by
+          rw [he] at hm'
+          exact (ha y v hm').mono hmono_e)
+      refine ⟨fun x v' hm => ?_, fun x v' hm => ?_⟩
+      · rw [hf] at hm
+        exact (hb' x v' hm).trans hmono_b
+      · rw [hf] at hm
+        exact (ha' x v' hm).mono hmono_b
     rotate_right
     · have h_e : Env.OuterFrz F (k + 1) Ω_e := fun y v hm' => by
         simp only [Function.iterate_succ_apply, he_out, hargs_out] at hm' h

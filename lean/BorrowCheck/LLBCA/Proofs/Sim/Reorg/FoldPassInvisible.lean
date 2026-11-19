@@ -496,7 +496,7 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       rw [hkill]
       exact (hc _ _ hrep (.refl rfl)).toSubtype
   -- the relaxed environment
-  obtain ⟨-, hinv₁, -, hhid₁, hanc₁⟩ := (hrelax.toLeaf hD).simInvariant_outer hinv
+  obtain ⟨-, hinv₁, -, hhid₁, hanc₁⟩ := (hrelax.toLeaf hD).simInvariant_cur hinv hcur
   obtain ⟨hKeq, hchain⟩ := Env.FoldPassCarry.hctx_chain_eq (Γ₀ := hideBase Γ γs) hhid₁
     (fun q => by rw [hanc₁])
   have hcons₁ : Env.consAnonList [] (Ω.update π_b.pos out) = Ω.update π_b.pos out := by

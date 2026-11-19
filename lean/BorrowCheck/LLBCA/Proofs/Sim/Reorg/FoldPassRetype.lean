@@ -439,7 +439,6 @@ theorem fold_pass_raise_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
       (fun _ _ _ _ _ he => by cases he), (fun _ _ he => by cases he),
       (by simp [Value.openMbCount]), ⟨id, id⟩,
       (fun y hy => by simpa [Value.resFalseLoans] using hy), Value.walkTree_raiseShr ℓ α β xc,
-      Value.shrLoanLeafLand_m14,
       fun h => absurd h (Nat.not_le.mpr hcur), hre, rfl⟩
     simp only [if_true]
     exact hwfx.retarget (BC.AlphaRetarget.same.insert_le hle) hHLx
@@ -451,7 +450,7 @@ theorem fold_pass_raise_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
   have hrr₁ : Read out π_b.projs (.mutBorrow ℓb α₀ (some ab) τ_p_0 τ_p w) := by
     rw [hP'] at hrr ⊢
     exact Write.read_below_foldPass hrU hwAll hch (by simp) hrr
-  obtain ⟨-, -, -, hhid₁, hanc₁⟩ := hstep.simInvariant_outer hinv
+  obtain ⟨-, -, -, hhid₁, hanc₁⟩ := hstep.simInvariant_cur hinv hcur
   obtain ⟨-, hchain⟩ := Env.FoldPassCarry.hctx_chain_eq (Γ₀ := Γ₀) hhid₁ (fun q => by rw [hanc₁])
   have hpin₁ : (Ω.update π_b.pos out).PinnablePath α₀ π_b := by
     obtain ⟨x', root', hget', hpa₀⟩ := hpin
@@ -546,7 +545,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
         simp
       obtain ⟨rfl, rfl, rfl⟩ := hsuf.nil_inv'
       refine ⟨Ω, root, F, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
-        fun _ _ _ _ => Env.FoldPassCarryZ.refl Ω, fun _ _ h => h, .refl⟩, rfl, rfl, rfl, hcur,
+        fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl⟩, rfl, rfl, rfl, hcur,
         hget, hrr, hpa, hpin,
         by rw [hvs]; exact hK₀, rfl, by simpa using hpreP, by simpa using hpre, by simpa using hA,
         fun r hr => hr⟩

@@ -1,0 +1,340 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkStepQ183
+
+/-!
+# The kill carry of the write and DEAD-RIGHT-F walk steps, given the covers (round m191A)
+
+The row `Env.WalkOpen.walkCarry_m139A` owed, at a write (`Env.PostWalkStepW`) or gated DEAD-RIGHT-F
+(`Env.PostWalkStepDRG`) step of the post-phase walk, the five-field carry `Call.Env.KillCarryNA`.
+Both steps rewrite a fold anchor `K ↦ K'` of a named binding (same header and type arguments)
+along a path `Pf`, the mutable borrows of `K'` corresponding to those of `K` (`Value.MbCorr`) and
+its visible borrows staying in place (`Value.VisBack_m183A`), with the step's crossing fact
+(`Value.WalkCrossTracked`) at the walk's gate (round m183A, `Cleanup/WalkStepQ183.lean`). Four of the
+five components follow for every such rewrite, as at an ARL-LIFT step
+(`Env.PostWalkStepAL_m140D.killCarry_m163B`):
+
+* `steps`: `Call.Env.KillStepsCarry.anchor_m191A` (from m183A's `Call.Env.KillStepsCarryQ.anchor_m183A`
+  with no pending position); a tracked crossed borrow is selected by the gate through the tie;
+* `stepsV`: `Call.Env.KillStepsCarryV.anchor_m191A`, the same way;
+* `frz`: `Call.Env.FrzCarry.walk` (a folded value has no initial lifetime);
+* `outer`: `Call.Env.OuterFormsCarry.anchor_m191A` — a subject below the anchor is one of the source
+  (`Call.EnvWrite.anchorBack_m183A`), retyped by the crossing fact (selected by the gate's hidden
+  disjunct) when crossed; a subject above the anchor keeps its BC content (the anchor's BC view does
+  not read its fields); any other subject is unchanged.
+
+The covers (`reveal`) are proved at a gated DEAD-RIGHT-F step
+(`Env.PostWalkStepDRG.revealCarry_m191A`: the step's path crosses no node with a hard initial
+lifetime, and the dead borrow hides its content behind a forgettability source); at a write step and
+at an ARL-LIFT step they stay owed by the row. Proof-only.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+variable {D : BC.DeclCtx}
+
+namespace Call
+
+variable {Δ : TyVarCtx}
+
+variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs vs' : List Value}
+  {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+
+/-- **The kill-steps carry across the rewrite of a fold anchor** (the plain twin of
+    `Env.KillStepsCarryQ.anchor_m183A`, as `Env.KillStepsCarry.fieldInsert_m163B` is of its Q form). -/
+theorem Env.KillStepsCarry.anchor_m191A {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {Q Pf : PathElems} {Sel : Lifetime → Option Lifetime → Prop}
+    (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs vs' ηs ζ φ) Ω')
+    (hmc : LLBCA.Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hvb : LLBCA.Value.VisBack_m183A (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω')
+    (hcross : LLBCA.Value.WalkCrossTracked D Δ Θ Sel (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
+    (hL : ∀ k' a α, a ∈ L k' → a ∉ Φ k' → Env.outOffset (k' + 1) Ω ≤ p → Sel a α) :
+    Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' := fun k' F hF hk' =>
+  (Env.KillStepsCarryQ.anchor_m183A (Pd := fun _ _ => False) hr hw hmc hvb hK hcross hΘ hL
+    k' F hF (Env.CallerKillStepsQ.of_plain hk')).plain
+
+/-- **The outer-view clauses below a rewritten fold anchor**, from the source's
+    (`EnvWrite.anchorBack_m183A`), a crossed borrow retyped by the crossing fact at `Θc`. -/
+theorem Env.CallerKillStepsVBelow.of_anchor_m191A {Pr : Lifetime → Lifetime → Prop}
+    {Θ Θc : BC.LftCtx} {E E' : Env} {p : Nat} {Q Pf : PathElems}
+    {Sel : Lifetime → Option Lifetime → Prop} (hpre : Env.CallerKillStepsV D Δ Pr Θ E)
+    (hr : EnvRead E ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false h τs vs' ηs ζ φ) E')
+    (hmc : LLBCA.Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hvb : LLBCA.Value.VisBack_m183A (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hcross : LLBCA.Value.WalkCrossTracked D Δ Θc Sel (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hsel : ∀ α₀ a, Pr α₀ a → Sel α₀ (some a)) (hΘ : BC.Ctx.Le Θc Θ) :
+    Env.CallerKillStepsVBelow D Δ Pr Θ E' ⟨p, Q⟩ := by
+  intro S ℓ α₀ a τ_p_0 τ_p w hx hnvis hout hP
+  obtain ⟨S₀, w₀, hx₀, hnv₀, hout₀, -, -, hcase⟩ := EnvWrite.anchorBack_m183A hr hw hmc hvb hx
+  have h₀ := hpre _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ (hout₀ hout) hP
+  rcases hcase with rfl | ⟨P₂, hP', hr₁, hr₂⟩
+  · exact h₀
+  · exact hcross S P₂ ℓ α₀ (some a) τ_p_0 τ_p w₀ w hP' hr₁ hr₂ (hsel α₀ a hP) _
+      (hΘ.trans (BC.Ctx.Le.kill_self _ _)) h₀
+
+/-- **The outer-view kill-steps carry across the rewrite of a fold anchor** (the twin of
+    `Env.KillStepsCarryV.fieldInsert_m163B`). -/
+theorem Env.KillStepsCarryV.anchor_m191A {L Φ : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {Q Pf : PathElems} {Sel : Lifetime → Option Lifetime → Prop}
+    (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs vs' ηs ζ φ) Ω')
+    (hmc : LLBCA.Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hvb : LLBCA.Value.VisBack_m183A (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
+    (hcross : LLBCA.Value.WalkCrossTracked D Δ Θ Sel (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
+    (hL : ∀ k' α₀ a, α₀ ∈ L k' → a ∈ L k' → (α₀ ∉ Φ k' ∨ a ∉ Φ k') →
+      Env.outOffset (k' + 1) Ω ≤ p → Sel α₀ (some a)) :
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+  rw [hW]
+  refine Env.CallerKillStepsV.iterate_write k' hr hw
+    (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
+    (fun π' hp hq _ => ?_) hk'
+  obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
+  obtain ⟨p', Q'⟩ := π'
+  change Q' = Q at hq
+  subst hq
+  change p' + Env.outOffset k' Ω = p at hp
+  by_cases hlt : p' < (Env.outFrames^[k'] Ω).curFrame.bindings.length
+  · exact Env.CallerKillStepsVBelow.of_lt_curFrame
+      (by rw [EnvWrite.curFrame_length_eq hw']; exact hlt)
+  · have hoff : Env.outOffset (k' + 1) Ω ≤ p := by
+      rw [Env.outOffset_succ_iterate]
+      omega
+    exact Env.CallerKillStepsVBelow.of_anchor_m191A hk' hr' hw' hmc hvb hcross
+      (fun α₀ a hPr => hL k' α₀ a (hZ hPr.1) (hF hPr.2.1) hPr.2.2 hoff) hΘ
+
+/-- **The outer forms across the rewrite of a fold anchor** (the twin of
+    `Env.OuterFormsCarry.fieldInsert_m163B`): a subject below the anchor is one of the source
+    (`EnvWrite.anchorBack_m183A`), with its folded ancestors hiding a lifetime kept, retyped by the
+    crossing fact (its hidden initial lifetime selected, `hselH`) when `Pf` crosses it; a subject
+    above the anchor keeps its BC content (the anchor's BC view does not read its fields); any
+    other subject is unchanged. -/
+theorem Env.OuterFormsCarry.anchor_m191A {L : Nat → Finset Lifetime} {Ξ Θ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {Q Pf : PathElems} {Sel : Lifetime → Option Lifetime → Prop}
+    (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs vs' ηs ζ φ) Ω')
+    (hmc : LLBCA.Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hvb : LLBCA.Value.VisBack_m183A (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
+    (hcross : LLBCA.Value.WalkCrossTracked D Δ Θ Sel (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hselH : ∀ α₀, α₀ ∈ Ω.hidden → Sel α₀ none) (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
+    Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
+  have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α
+      (Value.adt T n false h τs vs' ηs ζ φ).toBC (Value.adt T n false h τs vs ηs ζ φ).toBC :=
+    fun G Α => by
+      rw [Value.toBC_fold_content h vs]
+      exact BC.Subtype.refl' _
+  have hch : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
+    Env.chain_congr_perm (fun x => by rw [hh]) (fun q => by rw [ha])
+  have hchain : ∀ {q q' : Path} {α₀ : Lifetime},
+      (∀ β, Ω.InsideFoldedHiding q β → Ω'.InsideFoldedHiding q' β) →
+      Ω.InsideFoldedHidingChain q α₀ → Ω'.InsideFoldedHidingChain q' α₀ := fun hT hi =>
+    Env.InsideFoldedHidingChain.transport (fun η hη => hch _ ▸ hη) hT hi
+  intro k' F _ hf
+  rw [hctx]
+  have hreach : Ω.reach F ⊆ Ω'.reach F :=
+    Env.reach_mono_of_anchors subset_rfl fun q hq => by rw [ha]; exact hq
+  intro q ℓ α₀ τ_p_0 τ_p w hd hq hex hhid
+  have hd₀ : k' + 1 ≤ Ω.frameDepth q.pos := by rwa [hw.frameDepth_oe2] at hd
+  have hhid₀ : α₀ ∈ Ω.hidden := by rwa [hh] at hhid
+  by_cases hbelow : ∃ S : PathElems, q = (⟨p, Q⟩ : Path) ++ S
+  · obtain ⟨S, rfl⟩ := hbelow
+    obtain ⟨S₀, w₀, hx₀, -, -, hIFH, -, hcase⟩ := EnvWrite.anchorBack_m183A hr hw hmc hvb hq
+    refine (hf ((⟨p, Q⟩ : Path) ++ S₀) ℓ α₀ τ_p_0 τ_p w₀ hd₀ hx₀
+      (fun hi => hex (hchain hIFH hi)) hhid₀).imp
+      (fun ht => ?_) fun hz => Finset.union_subset_union subset_rfl hreach hz
+    rcases hcase with rfl | ⟨P₂, hP, hr₁, hr₂⟩
+    · exact ht
+    · exact hcross S P₂ ℓ α₀ none τ_p_0 τ_p w₀ w hP hr₁ hr₂ (hselH α₀ hhid₀) _ hΘ ht
+  have hne : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨p, Q⟩ : Path) ++ (e :: S) :=
+    fun e S he => hbelow ⟨e :: S, he⟩
+  have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+    hex (hchain (fun β => (hw.insideFoldedHiding_iff q hne).mpr) hi)
+  rcases EnvWrite.read_cases hw hq with ⟨-, hrE⟩ | ⟨S, hqS, -⟩ | ⟨S, hπ, hne', old, hold, hwo⟩
+  · exact (hf q ℓ α₀ τ_p_0 τ_p w hd₀ hrE hex₀ hhid₀).imp_right
+      fun hz => Finset.union_subset_union subset_rfl hreach hz
+  · exact absurd ⟨S, hqS⟩ hbelow
+  · cases S with
+    | nil => exact absurd rfl hne'
+    | cons e S =>
+        cases hwo with
+        | derefMutBorrow hv hp hout hwr =>
+            cases hv
+            cases hout
+            simp only [List.cons.injEq] at hp
+            obtain ⟨rfl, rfl⟩ := hp
+            refine (hf q ℓ α₀ τ_p_0 τ_p _ hd₀ hold hex₀ hhid₀).imp (fun ht => ?_)
+              fun hz => Finset.union_subset_union subset_rfl hreach hz
+            obtain ⟨qp, qP⟩ := q
+            have hπP : Q = qP ++ .deref :: S := congrArg Path.projs hπ
+            have hpos : p = qp := congrArg Path.pos hπ
+            subst hpos hπP
+            obtain ⟨m, hm, hmR⟩ := EnvRead.split (π₀ := qP) (π₁ := .deref :: S) hr
+            obtain rfl := EnvRead.det hm hold
+            obtain ⟨u, hu, huR⟩ := Read.cons_iff.mp hmR
+            simp only [Value.childAt, Option.some.injEq] at hu
+            subst hu
+            have hsub := Write.subtype_back_le hwr huR (hbc (Env.hctx Ξ.thaw Ω))
+            unfold HasType at ht ⊢
+            exact (hsub ∅).trans ht
+        | base hp _ => cases hp
+        | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot
+        | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
+        | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+
+end Call
+
+/-! ### The kill carry of a step rewriting a fold anchor, given the covers -/
+
+/-- **The kill carry of a walk step rewriting a fold anchor, given the covers** (`hrev`, the
+    `reveal` component, owed by the row `Env.WalkOpen.walkCarry_m139A`): the kill-steps and the
+    outer-view kill-steps by the anchor kit (the tracked crossed borrows are selected by the gate
+    through the tie `hTr`), the frozen hidden lifetimes by `Call.Env.FrzCarry.walk`, the outer forms
+    by `Call.Env.OuterFormsCarry.anchor_m191A` (the crossed borrows with a hidden initial lifetime
+    and no current lifetime are selected by the gate's last disjunct), the anchor carry by the fold
+    class (round m167B). -/
+theorem Env.killCarry_anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω : Env} {i : Nat} {x : String} {root out : Value} {Q Pf : PathElems} {T : String} {n : Nat}
+    {h : Option AdtHeader} {τs : List BC.Ty} {vs vs' : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false h τs vs' ηs ζ φ) out)
+    (hmc : Value.MbCorr (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hvb : Value.VisBack_m183A (.adt T n false h τs vs ηs ζ φ)
+      (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false h τs vs ηs ζ φ) (.adt T n false h τs vs' ηs ζ φ) Pf)
+    (hh : (Ω.update i out).hidden = Ω.hidden) (ha : (Ω.update i out).anchors = Ω.anchors)
+    {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a)
+    (hrev : Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ (Ω.update i out)) :
+    Call.Env.KillCarry D Δ L Φ Γ Ω Γ (Ω.update i out) := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false h τs vs ηs ζ φ) := .base hl hrK
+  have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false h τs vs' ηs ζ φ) (Ω.update i out) :=
+    .base hl hwK rfl
+  have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ (Ω.update i out) = Env.hctx Θ Ω := fun Θ =>
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+  have hΘ : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ.thaw Ω) := Env.hctx_le_thaw Γ Ω
+  exact ⟨Call.Env.KillStepsCarry.anchor_m191A hrE hwE hmc hvb (hctx Γ).symm hcr hΘ
+      (fun k' a _ ha' hn hoff => .inr (.inl ⟨k', hoff, .inl (hTr k' a ha' hn)⟩)),
+    hrev,
+    Call.Env.FrzCarry.walk hrE (by simp [Value.IsContentContainer]) hwE
+      (fun p hp => by rw [ha]; exact hp),
+    .ofReal (Call.Env.KillStepsCarryV.anchor_m191A hrE hwE hmc hvb (hctx Γ.thaw) hcr hΘ
+      (fun k' α₀ a hα₀ haL hor hoff => by
+        refine .inr (.inl ⟨k', hoff, ?_⟩)
+        rcases hor with h₀ | h₁
+        · exact .inl (hTr k' α₀ hα₀ h₀)
+        · exact .inr ⟨a, rfl, hTr k' a haL h₁⟩)),
+    Call.Env.OuterFormsCarry.anchor_m191A hrE hwE hmc hvb hh ha hcr
+      (fun α₀ hα₀ => .inr (.inr (.inr (.inr ⟨rfl, hα₀⟩)))) hΘ,
+    Call.Env.AnchCarryP_m155I.of_update_m167B hl
+      (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) (fun q hq => by rw [ha]; exact hq)⟩
+
+/-- **The kill carry of a write step, given the covers**: the step's raise (`Value.RaiseWrap`, any
+    leaf, any chain) rewrites the fold anchor with the same header and type arguments, its borrows
+    corresponding (`Value.RaiseWrap.mbCorr`) and its visible borrows staying in place
+    (`Value.RaiseWrap.visBack_m183A`). -/
+theorem Env.PostWalkStepW.killCarry_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStepW D Δ Γ Tr Ω Ω')
+    {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a)
+    (hrev : Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω') :
+    Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+  obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inl h)
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
+    hcr, -, -, -, hwK, rfl⟩ := h
+  exact Env.killCarry_anchor_m191A hget hrK hwK hrw.mbCorr hrw.visBack_m183A hcr hh ha hTr hrev
+
+/-- **The kill carry of a gated DEAD-RIGHT-F step, given the covers**: the step's anchor rewrite
+    (`Env.PostWalkStepDRG.anchor_m191A`, the crossing fact rebuilt from the gate). -/
+theorem Env.PostWalkStepDRG.killCarry_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω')
+    {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a)
+    (hrev : Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω') :
+    Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+  obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inr (.inl h))
+  obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, -,
+    hcr, rfl⟩ := h.anchor_m191A hinv
+  exact Env.killCarry_anchor_m191A hget hrK hwK hmc hvb hcr hh ha hTr hrev
+
+/-! ### The covers across a gated DEAD-RIGHT-F step -/
+
+/-- **The covers across a gated DEAD-RIGHT-F step** (round m191A; the DEAD-RIGHT-F case of the open
+    point `reveal` of the row `Env.WalkOpen.walkCarry_m139A`): the dead borrow `DMB(…, some C)` is
+    written over the borrow `C` at a loan-spine path of the anchor's field; its only child, `C` at
+    `bot`, is behind a forgettability source, and it has no hard initial lifetime; and the step
+    itself asks that no node on the path (`P' <+: P`) has a hard initial lifetime (the
+    `hardInitLfts = ∅` conjunct of `Env.FoldDeadRightAt`), which is the crossing premise `hcrossF`
+    of `Call.Env.RevealCarry.insertAt_lsp_m191A`, for EVERY tracked family. -/
+theorem Env.PostWalkStepDRG.revealCarry_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω')
+    (L : Nat → Finset Lifetime) : Call.Env.RevealCarry D Δ L Γ Ω Γ Ω' := by
+  obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inr (.inl h))
+  obtain ⟨i, hfd, -⟩ := h
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
+    β, τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, -, -, -, -, rfl⟩ := hfd
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  obtain ⟨hwff, -⟩ := hwfK.foldedField hk
+  exact Call.Env.RevealCarry.insertAt_lsp_m191A hD hk (.base hl hrK) (.base hl hwK rfl)
+    (hwff.weak hD) hP hrN hwP
+    (fun e c' he => by
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at he
+          exact ⟨rfl, he.symm⟩
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at he)
+    (by simp [Value.hardInitLfts])
+    (fun _ hb => by simp [Value.ForgetFreeAlong, Value.forgetSourceAt] at hb)
+    (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]))
+    (fun _ _ P' S y hS _ hy _ a ha' => by
+      rw [hhard P' S y hS hy] at ha'
+      exact absurd ha' (Finset.notMem_empty a))
+
+/-! ### The step-quantified kill carry, dispatched by step kind -/
+
+/-- **The kill carry of a walk step** (round m191A: moved from `Cleanup/WalkAL.lean`): at a gated
+    DEAD-RIGHT-F step with no row (`Env.PostWalkStepDRG.killCarry_m191A` with the covers
+    `Env.PostWalkStepDRG.revealCarry_m191A`); at a write step and an ARL-LIFT step the covers from
+    the row `Env.WalkOpen.walkCarry_m139A` (its only remaining obligation) and the other components
+    by `Env.PostWalkStepW.killCarry_m191A`, `Env.PostWalkStepAL_m140D.killCarry_m163B`. -/
+theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
+    {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a) :
+    Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+  rcases h with h | h | h
+  · exact h.killCarry_m191A hinv hfks hTr
+      (Env.WalkOpen.residue_TODO (.walkCarry_m139A hinv hfks (.inl h) hTr))
+  · exact h.killCarry_m191A hinv hfks hTr (h.revealCarry_m191A hinv hfks _)
+  · exact h.killCarry_m163B hinv hfks hTr
+      (Env.WalkOpen.residue_TODO (.walkCarry_m139A hinv hfks (.inr h) hTr))
+
+end BorrowCheck.LLBCA
+
+end

@@ -340,7 +340,8 @@ theorem Env.RetargetFacts.actLowerStep {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ha' (Finset.notMem_empty a')
     · exact hP37 P' S y hS hy hff a' ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
-    (Write.resKept_actLowerAtDepth hk hrK hwK hrc hwP) horc, hto, ha⟩
+    (Write.resKept_actLowerAtDepth hk hrK hwK hrc hwP) horc
+    (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩
 
 /-- **ActLOWER keeps the FKS-free part of `sim_inv` in any frame** (as
     `Env.LowerStepAtDepthF.simInvariantCore_outer`). -/

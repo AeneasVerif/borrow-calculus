@@ -1216,6 +1216,13 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         (hw.anchors_sub hr (by
           simp [Value.anchorList, Value.folds, foldAnchors]
           exact List.Subperm.refl _)))
+  have houtA : Env.OuterAnchStoredP_m155I (Γ.extend γs []) (Ω.update π.pos root') :=
+    (Env.OuterAnchAtP_m160A.write_place (hcons ▸ hinv.core.core.outerAnch.stored) hp hcc
+      hw).toStored (Env.hctx_frozen_mono_of_anchors
+        (fun a ha => by rw [BC.LftCtx.extend_nil_frozen]; exact ha)
+        (hw.anchors_sub hr (by
+          simp [Value.anchorList, Value.folds, foldAnchors]
+          exact List.Subperm.refl _)))
   have hcc' : (Ω.update π.pos root').ClosedCycles := by
     apply Env.ClosedCycles.of_roots
     intro i v hlv
@@ -1419,7 +1426,7 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   have hcons' : ∀ Ω₀ : Env, Env.consAnonList [] Ω₀ = Ω₀ := fun _ => by simp [Env.consAnonList]
   have hvf : Env.VarPayloadsFrozen Γ Ω := hinv.core.varFrozen
   have hpf : Env.SimInvariant.PreFlip D Δ (Γ.extend γs []) [] (Ω.update π.pos root') := by
-    refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       Env.HiddenPinned2W.ofReal hp2',
       Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from
         hinv.core.anchorsAcyclic.real).of_subset fun q hq =>
@@ -1432,6 +1439,8 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       exact hdrop
     · rw [hcons']
       exact hout
+    · rw [hcons']
+      exact houtA
     · rw [hcons']
       exact hcc'
     · rw [hcons']

@@ -195,6 +195,18 @@ theorem store_held_result
                           have e₂ : (Env.consAnonList [v] Ω).folds = v.folds ++ Ω.folds :=
                             Env.folds_consAnon v Ω
                           rw [e₁, e₂]
+                          exact hp.mem_iff)), (hinv.core.outerAnch.stored.of_outFrames (fun q hq => by
+                      change q ∈ (Ω.update i_l new).outFrames.bindings at hq
+                      rw [Env.outFrames_write_place hp hclosed.tail_consAnon hwrite] at hq
+                      exact hq)).toStored (Env.hctx_frozen_le_of_eq
+                        (Env.hctx_eq_of_folds_mem fun f => by
+                          have hp := Env.folds_swap_perm hlook hread.toRead hwrite_new
+                          have e₁ : (Env.consAnonList [] ((Ω.update i_l new).pushAnon
+                              old)).folds = old.folds ++ (Ω.update i_l new).folds := by
+                            simp [Env.folds]
+                          have e₂ : (Env.consAnonList [v] Ω).folds = v.folds ++ Ω.folds :=
+                            Env.folds_consAnon v Ω
+                          rw [e₁, e₂]
                           exact hp.mem_iff))⟩,
                   hclosedOut, hacyc,
                   Env.HiddenWf.assign hinv.hiddenWf hlook hread.toRead hwrite_new

@@ -3,7 +3,9 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimePrimitives
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReveal
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassNormForm
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldDesc
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRetype
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassGuardCarry
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
@@ -276,6 +278,146 @@ theorem directReorg_fold_layoutEquivalent {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     fun hne => hb.symm.endable hD hw hwa (hend hne), hwrite', hΓ,
     hle'.allValidLifetimes hvalid⟩, hle'⟩
 
+/-- **P3-X across one move of the fold pass** (round m144A, port of `Env.FoldPassMove.tuX_m142D`,
+    `Tests/M142DAScratch.lean`), for every family `(L, Φ)`: each move re-uses a transport proved
+    for the End exit (`Call/Frame/ExitP3X.lean`): `cur` by `of_outFrames_eq`, PIN by
+    `envWrite_leaf_m23`, WRAP by `envWrite_bot_m23`, NORM by `mbNone_m34w4`, DEAD-RIGHT-F by
+    `leafWrite_m34w4`, the activated WRAP (round m152A) by the End exit's own
+    `Env.ExitWrapStep.tuX`, the retyped zero-crossing WRAP (round m175A, `wrapRt`) by
+    `envWrite_bot_m23` as WRAP, the outer RAISE (round m180B, `raise`) by its certificate
+    (`Env.RaiseStepOuter_m174C.tuX`, clauses 4 and 5, no row), the activated W-DR (round m185B,
+    `actWrapDR`) by the End exit's own `Env.ExitWrapDRStep.tuX`. (Depends on the row
+    `Env.P3DTransportOpen.writeHolder` through `Value.BelowBotD.write_res_tuD`, as
+    `Env.ExitWrapStep.tuX` does; the former row `anchorHolder` was deleted in round m178A.) -/
+theorem _root_.BorrowCheck.LLBCA.Env.FoldPassMove.tuX_m144A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.FoldPassMove D Δ Γ₀ Ω Ω')
+    (L Φ : Nat → Finset Lifetime) (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
+    Env.TrackedUncrossableX D L Φ Ω' := by
+  cases h with
+  | cur hout => exact hP3.of_outFrames_eq hout
+  | pin _ hw =>
+      exact hP3.envWrite_leaf_m23 hw (fun _ _ h => by simp [Value.BoxBorrowIteAlong] at h)
+        (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
+        (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
+  | wrap hw =>
+      obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
+        hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hw
+      obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+      have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+      exact hP3.envWrite_bot_m23 (π := ⟨i, _⟩) (.base hl hw rfl)
+  | norm hn =>
+      obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+        f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := hn
+      obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+      exact hP3.mbNone_m34w4 hget hr hw
+  | deadRight hd =>
+      obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
+        β, τ'_p, τ'_c, hget, -, hrK, hwK, -, hrc, hwP, -, -, -, -, -, rfl⟩ := hd
+      obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+      exact hP3.leafWrite_m34w4 hget hw (fun _ _ h => by simp [Value.BoxBorrowIteAlong] at h)
+        (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
+        (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h)
+  | actWrap hA => exact Env.ExitWrapStep.tuX (.inl hA) L Φ hP3
+  | wrapRt hw =>
+      obtain ⟨i, W, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', -, hget,
+        -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, -, -, -, -, rfl⟩ := hw
+      obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+      have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+      exact hP3.envWrite_bot_m23 (π := ⟨i, _⟩) (.base hl hw rfl)
+  | raise hr => exact hr.tuX L Φ hP3
+  | actWrapDR hA => exact Env.ExitWrapDRStep.tuX (.inl hA) L Φ hP3
+
+/-- **P3-X across the states the fold pass reaches** (round m144A, port of
+    `Env.FoldPassReach.tuX_m142D`): obligation (b) `hXp` of `Call.runtime_fold_framed`, for every
+    family. -/
+theorem _root_.BorrowCheck.LLBCA.Env.FoldPassReach.tuX_m144A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A : Lifetime → Prop} {E Ω₁ : Env}
+    (h : Env.FoldPassReach D Δ Γ₀ A E Ω₁) (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ E) : Env.TrackedUncrossableX D L Φ Ω₁ := by
+  induction h with
+  | refl => exact hP3
+  | tail _ hs ih => exact hs.2.tuX_m144A L Φ ih
+
+/-- **The anchor carry across the states the fold pass reaches** (round m167B, m161I's plan E3;
+    twin of `Env.FoldPassReach.tuX_m144A`, beside the crossing record `Env.FoldPassCrossOn`, which does not
+    owe it: m161I's F3): each move rewrites one outer root in a write class — `cur` keeps the
+    outer frames, PIN is a pinned borrow over a borrow (`pin_m160A`), WRAP / NORM at depth and
+    DEAD-RIGHT-F rewrite a folded value in its fields (the fold class), the activated WRAP writes
+    a `⊥(some n)` leaf below the activated node (the leaf class); round m175A: the retyped
+    zero-crossing WRAP (`wrapRt`) is in the fold class; round m180B: so is the outer RAISE
+    (`raise`, a header rewrite inside a folded value's field); round m185B: the activated W-DR
+    (`actWrapDR`) writes a dead-borrow leaf below the activated node (the leaf class,
+    `Value.AnchStep_m155I.deadWrap_m166A`). -/
+theorem _root_.BorrowCheck.LLBCA.Env.FoldPassReach.anchCarry_m167B {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : Lifetime → Prop} {E Ω₁ : Env}
+    (h : Env.FoldPassReach D Δ Γ₀ A E Ω₁) (L : Nat → Finset Lifetime) :
+    Env.AnchCarryP_m155I L E Ω₁ := by
+  induction h with
+  | refl => exact Env.AnchCarryP_m155I.refl L _
+  | @tail Ω Ω' _ hs ih =>
+      obtain ⟨⟨-, -, -, -, -, ha, -⟩, hm⟩ := hs
+      have ha' : ∀ q ∈ Ω.anchors, q ∈ Ω'.anchors := fun q hq => (ha q).mpr hq
+      refine ih.trans ?_
+      cases hm with
+      | cur hout => exact Env.AnchCarryP_m155I.of_outFrames_eq hout ha'
+      | pin hr hw =>
+          exact Env.AnchCarryP_m155I.of_envWrite_m167B hr hw (fun _ root out _ hrd hwr =>
+            Value.AnchRootStep_m167B.of_write hrd hwr
+              (Write.toBC_lifetimes_mono hwr hrd (by simp [Value.toBC]))
+              (by simp [Value.initLfts]) fun G _ h => h.pin_m160A hrd hwr) ha'
+      | wrap hw =>
+          obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget,
+            -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hw
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
+      | norm hn =>
+          obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
+            f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := hn
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
+      | deadRight hd =>
+          obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p,
+            w, β, τ'_p, τ'_c, hget, -, hrK, hwK, -, hrc, hwP, -, -, -, -, -, rfl⟩ := hd
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
+      | actWrap hA =>
+          obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -,
+            hrc, hwP, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hA
+          obtain ⟨hrn, hwr, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+          have hto : out.toBC = root.toBC :=
+            Write.toBC_through_deep hwr hrK (Value.actStored_contentContainer hs c').1
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.of_write hrn hwr (by rw [hto])
+              (by simp [Value.initLfts])
+              (Value.AnchStep_m155I.leaf_m158I hrn hwr
+                (fun e => by
+                  cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+                (fun _ _ _ _ _ _ he => by cases he) (fun _ _ => trivial))) ha'
+      | wrapRt hw =>
+          obtain ⟨i, W, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', -,
+            hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hw
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
+      | raise hr =>
+          obtain ⟨⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
+            τs₁, τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
+            -, rfl⟩, -⟩ := hr
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
+      | actWrapDR hA =>
+          obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, -, hrK, hwK, hs, hc, -, -, hrc,
+            hdw, hwP, -, -, -, -, -, -, rfl⟩ := hA
+          obtain ⟨hrn, hwr, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+          have hto : out.toBC = root.toBC :=
+            Write.toBC_through_deep hwr hrK (Value.actStored_contentContainer hs c').1
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.of_write hrn hwr (by rw [hto])
+              (by
+                rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+                · simp [Value.initLfts]
+                · simp [Value.initLfts])
+              (Value.AnchStep_m155I.deadWrap_m166A hrn hwr hdw)) ha'
+
 /-- **The fold's pin pass, with the caller-frame transport**: policy P's pins
     (`fold_hide_pinsA`) and the rest of the pass (`fold_pass_aux`), as in
     `reorganization_fold_hide_sim`, also keep the variable payloads and transport the caller
@@ -283,12 +425,14 @@ theorem directReorg_fold_layoutEquivalent {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     obligations: the pins of the current frame keep the outer frames,
     Reorg-PinDeadMutableBorrow carries by `Call.Env.KillCarry.pin`, the pass's own outer ⊥-wraps
     and NORM steps under the relativised crossing hypothesis `hX : Env.FoldPassCrossOn …`
-    (`Env.FoldPassCarryOn`, at `Z = Γ₀.frozen`, design v17.8 R8.5, G-17), the frozen hidden
-    lifetimes from the frame transport and the anchor pairs of the whole pass (round 27). Every
-    step of the pass also keeps P3D (`Env.P3D`, the last conjunct; round 19, P3D since round 35).
+    (`Env.FoldPassCarryOn`, at ONE family `(L, Φ)` under P3-X at the start, round m144A; design
+    v17.8 R8.5, G-17), the frozen hidden
+    lifetimes from the frame transport and the anchor pairs of the whole pass (round 27). (The
+    P3D conjunct of rounds 19/35 is deleted, round m144A: nothing read it.)
 
-    Note: the premise `hX` is open at the single caller (`runtime_fold_framed`), labelled
-    UNKNOWN there (review r16–18 item 1). Its unrelativised predecessor `Env.FoldPassCross` was
+    Note: the premise `hX` is supplied at the single caller (`runtime_fold_framed`) by
+    `Env.FoldPassCrossOpen.of_guards` and `Env.FoldPassReach.tuX_m144A` (round m188B; open and
+    UNKNOWN until then). Its unrelativised predecessor `Env.FoldPassCross` was
     FALSE-as-stated (`reports/bc3-w1-r15.md`, crate A). -/
 theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env}
     {σ : SymbolicId → SymbolicId} {γs : List Lifetime} (p : BC.Place)
@@ -296,15 +440,12 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
     (hend : BC.Env.Endable D Δ.toBC Γ (Ω.toBCWithSymbolicIds σ))
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hX : Env.FoldPassCrossOn D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-      (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) Γ₀.frozen
-      (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-        (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) Ω))
-    (hXp : ∀ (Ω₁ : Env) (L Φ' : Nat → Finset Lifetime),
-      Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-        (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) Ω Ω₁ →
-      (∀ k, L k ⊆ Γ.frozen) → Env.TrackedUncrossableX D L Φ' Ω →
-      Env.TrackedUncrossableX D L Φ' Ω₁)
+    (hX : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+      Env.TrackedUncrossableX D L Φ Ω →
+      Env.FoldPassCrossOn D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+        (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) L Φ
+        (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+          (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) Ω))
     {π : BC.Path} {τ' : BC.Ty} (hval : Env.FoldHval Γ γs π τ' σ Ω)
     (hacc : ∃ τ, BC.Env.PlaceProj Γ Ω.toBC p .mut τ π) :
     ∃ Ω₁, Reorg D Δ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁ ∧
@@ -317,12 +458,11 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
           ¬ Ω₁.ProtAfterHide Γ γs a)
         (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω₁ p .mut v π_U →
           ∃ S : PathElems, π_b = π_U ++ S) ∧
-      Env.DeadRightDone_m59D D Δ (hideBase Γ γs) (· ∈ γs) Ω₁ ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₁.outFrames ∧
       (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+        Env.TrackedUncrossableX D L Φ Ω →
         Env.KillCarry D Δ L Φ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁) ∧
-      (∀ L Φ : Nat → Finset Lifetime, Env.P3D D L Φ Ω → Env.P3D D L Φ Ω₁) ∧
       ∀ L Φ' : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
         Env.TrackedUncrossableX D L Φ' Ω → Env.TrackedUncrossableX D L Φ' Ω₁ := by
   let A : Lifetime → Prop := fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
@@ -343,8 +483,8 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
       cases hc with
       | single h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
       | tail _ h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
-  obtain ⟨Ω₁, ⟨hr₁, hinv₁, hto₁, hpA, hhid₁, hanc₁, hfr₁, hk₁, hU₁, hR₁⟩, hdone, hdrd⟩ :=
-    fold_pass_aux hh A (· ∈ γs) p _ _ Ω₀ rfl rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh
+  obtain ⟨Ω₁, ⟨hr₁, hinv₁, hto₁, hpA, hhid₁, hanc₁, hfr₁, hk₁, hR₁⟩, hdone⟩ :=
+    fold_pass_aux hh A p _ _ Ω₀ rfl rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh
       (by simp only [hhid₀, hanc₀]; exact fun _ ha => ha) (hval.of_toBC_eq hto₀)
       hacc₀
   have hfr := hfr₀.trans hfr₁
@@ -353,61 +493,17 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
   /- the frozen hidden lifetimes, which `hX` does not owe, from the frame transport and the
      anchor pairs of the whole pass -/
   have hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.KillCarry D Δ L Φ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁ :=
-    fun L hL hΦ => (((Env.FoldPassCarry.of_outFrames_eq hout₀ hhid₀ hanc₀).toZ _).trans
-      (hk₁ Ω _ hreach hX)).killCarry (fun k => hh.base_frozen ▸ hL k) hΦ
+      Env.TrackedUncrossableX D L Φ Ω →
+      Env.KillCarry D Δ L Φ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁ := fun L hL hΦ hP3 => by
+    have hL' : ∀ k, L k ⊆ (hideBase Γ γs).frozen := fun k => hh.base_frozen ▸ hL k
+    exact (((Env.FoldPassCarry.of_outFrames_eq hout₀ hhid₀ hanc₀).toX (Φ := Φ) hL').trans
+      (hk₁ Ω L Φ hL' hP3 hreach (hX L hL hΦ hP3))).killCarry
       (Env.FrzCarry.of_frameTransport hfr.2 fun q hq => (hanc₁ q).mpr ((hanc₀ q).mpr hq))
+      ((Env.AnchCarryP_m155I.of_outFrames_eq hout₀ fun q hq => (hanc₀ q).mpr hq).trans
+        (hR₁.anchCarry_m167B L))
   exact ⟨Ω₁, hr₀.trans hr₁, hinv₁, hto₁.trans hto₀, hhid₁.trans hhid₀,
-    fun q => (hanc₁ q).trans (hanc₀ q), hpA, hdone, hdrd, hfr.1 Γ₀ hv, hfr.2.toOn _, hk,
-    fun L Φ' h => hU₁ L Φ' (h.of_outFrames_eq hout₀
-      (Env.ChainSubTuD.of_perm (fun a => by rw [hhid₀]) fun q => (hanc₀ q).symm)),
-    fun L Φ' hL h => hXp Ω₁ L Φ' (hreach.trans hR₁) hL h⟩
-
-/-- The states the fold pass reaches keep the hidden lifetimes and the anchor pairs. -/
-theorem Env.FoldPassReach.hidden_anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {A : Lifetime → Prop} {E Ω : Env} (h : Env.FoldPassReach D Δ Γ₀ A E Ω) :
-    Ω.hidden = E.hidden ∧ ∀ q, q ∈ Ω.anchors ↔ q ∈ E.anchors := by
-  induction h with
-  | refl => exact ⟨rfl, fun _ => Iff.rfl⟩
-  | tail _ hs ih =>
-      obtain ⟨⟨-, -, -, -, hh, ha, -⟩, -⟩ := hs
-      exact ⟨hh.trans ih.1, fun q => (ha q).trans (ih.2 q)⟩
-
-/-- **Claim 4 of `reports/bc3-inv-normform.md`** (round 56): at a state the fold pass reaches, a
-    hidden lifetime of the pass set (`γ⃗`, or reached from `γ⃗` along anchor pairs through hidden or
-    `γ⃗` lifetimes) is protected in `hideBase Γ γ⃗` — the chain restarts at its last `γ⃗` lifetime,
-    which is live there; a lifetime of `γ⃗` itself is not hidden (`hidden_wf`). -/
-theorem Env.foldPass_normProtA {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γs : List Lifetime} {E Ω : Env}
-    (hR : Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-      (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) E Ω)
-    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) :
-    Env.NormProtA (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-      (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) Ω := by
-  obtain ⟨hh, ha⟩ := Env.FoldPassReach.hidden_anchors hR
-  have hhw : Env.HiddenWf (hideBase Γ γs) Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
-  have hlive : ∀ γ ∈ γs, γ ∈ (hideBase Γ γs).live := fun γ hγ =>
-    (BC.LftCtx.extend_nil_live _ γs γ).mpr (.inr hγ)
-  intro α₀ hA hα
-  rcases hA with hγ | ⟨γ, hγ, hT⟩
-  · exact absurd (hlive α₀ hγ) (hhw.not_live α₀ hα)
-  have key : ∀ b, Relation.TransGen
-      (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ b → b ∈ Ω.hidden →
-      ∃ ζ ∈ (hideBase Γ γs).live, Relation.TransGen (Env.AnchorStep Ω) ζ b := by
-    intro b hb
-    induction hb with
-    | single hxy =>
-        intro hbh
-        exact ⟨γ, hlive γ hγ, .single ⟨(ha _).mpr hxy.1, hbh⟩⟩
-    | @tail b c _ hbc ih =>
-        intro hch
-        have hst : Env.AnchorStep Ω b c := ⟨(ha _).mpr hbc.1, hch⟩
-        rcases hbc.2 with hbh | hbγ
-        · obtain ⟨ζ, hζ, hT'⟩ := ih (by rw [hh]; exact hbh)
-          exact ⟨ζ, hζ, hT'.tail hst⟩
-        · exact ⟨b, hlive b hbγ, .single hst⟩
-  obtain ⟨ζ, hζ, hT'⟩ := key α₀ hT hα
-  exact Env.mem_reach.mpr ⟨ζ, hζ, hT'⟩
+    fun q => (hanc₁ q).trans (hanc₀ q), hpA, hdone, hfr.1 Γ₀ hv, hfr.2.toOn _, hk,
+    fun L Φ' _ h => Env.FoldPassReach.tuX_m144A (hreach.trans hR₁) L Φ' h⟩
 
 /-- **The prefix of `Env.FoldPassOwnStep` is unconstrained** (round 15, `reports/bc3-w1-r15.md`):
     taking `P = []`, any rewrite of an outer named binding that contains, anywhere, a mutable borrow
@@ -436,86 +532,28 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
   subst hΓ
   have hh : HideCtx Γ γs := ⟨hlive, hfrz, hcons⟩
   have hinvB := hi.equiv hh.le_base hh.base_le
-  /- TODO(selfref): the crossing hypothesis of the pass's **own** outer-frame steps, relativised
-     (round 16, `reports/bc3-w2-r16.md`): `Env.FoldPassCrossOn` over `Env.FoldPassReach` from `E`
-     at `Z = Γ₀.frozen`. Verdict: **UNKNOWN** (relabelled round 19, review r16–18 item 1).
-     Narrowed round 27 (M4-A, `reports/bc3-w1-r27.md`): (b) `Env.FoldPassReach` is now the closure
-     of the pass's own moves (`Env.FoldPassMove`: in an outer frame only PIN, WRAP, NORM), not of
-     any `Reorg` keeping `Env.FoldPassStep0`'s facts; (a) no field owes the frozen hidden
-     lifetimes (`Env.FoldPassCarryZ` has no `frz` part: every step carries it), and `wrap`'s
-     no-crossing branch owes only the kill-steps (`Env.FoldPassKillZ`). What is owed:
-     - `wrap`: at an own outer ⊥-wrap along a box/tuple/borrow path, `Cross′` for the crossed
-       borrows with a frozen initial lifetime, or the kill-steps / outer-view kill-steps for every
-       `L ⊆ (hideBase Γ γs).frozen` at **every** `Φ ⊇ Z`;
-     - `structWrap`, `norm`: the kill-steps, the outer-view kill-steps and the covers for the
-       tracked sets outside `Φ k` (`F ⊆ L k \ Φ k`; round 27, `Env.KillCarry.reveal`
-       relativised), and the outer forms, at every `Φ ⊇ Z`.
-     The core (assessment crate A, `reports/bc3-assess-g17.md` §1.1): a crossed (or NORM-crossed)
-     caller borrow `E` whose initial lifetime is in `L k \ Φ k`. With `Φ` free above `Z`, crate
-     A's `'a` is tracked; it would not be at the run's per-depth frozen sets (design R21.1), which
-     need a recorded `Φ` (R1, `reports/bc3-invest-history.md` §3, an owner decision). After R1,
-     the residue is G-17's NORM twin (R18.3: a crossed `E` of the prepared callee's era).
-     Round 53 (`reports/bc3-w1-r53.md`): the outer forms of `structWrap` and `norm` are no longer
-     owed; they are derived (`Env.WrapStepAtDepthF.outerForms_fp`,
-     `Env.NormStepAtDepthF.outerForms_fp`) from crossing facts of the crossed dead hidden-`α₀`
-     borrows (`Env.OuterWrapCrossH`, `Env.NormCrossH`: the crossing slice, with `wrap`'s) and,
-     for `norm`, the form of the normed borrow (`Env.NormNewForm`: the non-crossing slice;
-     relativising the escape to `F ⊇ Φ k` does not discharge it, the normed `α₀` being reached
-     from the live `γ⃗`). Round 55 (route N1, `reports/bc3-inv-normform.md`): `norm` is pinned to
-     the normed borrow (`Env.NormStepAtDepthFA`), its dead-view row is P2-K
-     (`Env.NormNewForm.of_parts`), claim 4 (`Env.NormProtA`) is proved (round 56,
-     `Env.foldPass_normProtA`); the live-view rows (one-sided outcomes of the re-check's descent,
-     reflexive images) are `Env.NormNewFormLive.of_residue` (round 56), and `norm` owes only the
-     residue `Env.NormImageDeadClauseOuter` (`Env.FoldPassCrossOpenR`: a non-reflexive image's
-     dead clause; a path through a reserved loan).
-     Round m6 (w3, `reports/bc3-w3-m6.md` §2, after `reports/bc3-inv-deadclause-m8.md` §3.5):
-     the "revealed reserved loan" slice of `rlPath` (an `RL(true)` on the normed path with a hard
-     initial lifetime neither frozen nor hidden, the ORC route) does not reach `norm`: a NORM is
-     taken only when the path is ready (`Env.NormStepAt`'s field "every hard initial lifetime
-     of a forget-free prefix is frozen or hidden", from `NormReadyAlong` in
-     `fold_pass_residual`), and an `RL(true)` is not a forgettability source. So `rlPath` owes
-     only `RL(true)`s whose lifetimes are frozen or hidden, and paths through activated nodes
-     (`act`). Vacuity at frozen positions: not established (UNKNOWN) — nothing writes below an
-     `RL(true)`, so the normed borrow was below it at the call, but `A α₀` reaches caller-era
-     hidden lifetimes through the anchors of revealed `γ`s.
-     Round m55A (second conjunct `hXp`, moved here from the deleted row
-     `Env.P3DTransportOpen.p3ReorgRun`, which was FALSE as stated for any `Reorg`): **P3-X across
-     the pass's own moves** (`Env.FoldPassReach` from `E`, every family `L ⊆ Γ.frozen`, any `Φ'`).
-     Verdict: TRUE-argued at `cur` (the frames below are equal, `of_outFrames_eq`) and PIN (an
-     outer MB becomes a pinned borrow, no new exposed tracked borrow); **UNKNOWN** at the outer
-     WRAP / NORM / DEAD-RIGHT-F at depth (`Env.WrapStepAtDepthF`, `Env.NormStepAtDepthF`,
-     `Env.FoldDeadRightAt`: no P3-X transport of these moves is mechanized; a WRAP buries, a
-     NORM / DEAD-RIGHT-F rewrite a crossed borrow, whose P3-X was the pass's crossing premise).
-     Round m133A note (`reports/bc3-wI-m134.md` Checkpoint 4): design KEEP (the End exit's crossing
-     clause `Env.ActCrossKeepG_m131A` + one row) applies to (a) only once the family is the
-     recorded one — `Env.FoldPassCrossOpenR` asks the kill-steps at **every** `Φ ⊇ Z`, so every
-     crossed borrow with a non-base-frozen lifetime is tracked for some `Φ` and the statement is
-     "every such crossed borrow is kept", false wherever one is in the gap and not kept; the
-     loan-crossing re-fold shape (m134 crate KGF, BC-accepted) lands in `fold_pass_residual`.
-     Order: the recorded per-depth family, the keep clause on the pass's outer moves, the row. -/
-  obtain ⟨hR, hXp⟩ : Env.FoldPassCrossOpenR D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs,
-        Relation.TransGen (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a)
-        Γ₀.frozen (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs,
-          Relation.TransGen (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) E) ∧
-      ∀ (Ω₁ : Env) (L Φ' : Nat → Finset Lifetime),
-        Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-          (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) E Ω₁ →
-        (∀ k, L k ⊆ Γ.frozen) → Env.TrackedUncrossableX D L Φ' E →
-        Env.TrackedUncrossableX D L Φ' Ω₁ := by
-    sorry
-  have hX : Env.FoldPassCrossOn D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-      (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) Γ₀.frozen
-      (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-        (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) E) :=
-    { toFoldPassCrossOpen := hR.toOpen,
-      protA := fun _ hR hinv => Env.foldPass_normProtA hR hinv }
+  /- the crossing record of the pass's own outer-frame steps (`Env.FoldPassCrossOn` over
+     `Env.FoldPassReach` from `E`, at the consumer's family): its `norm` / `deadRight` fields are a
+     theorem (`Env.FoldPassCrossOpen.of_guards`, round m188B: a guarded outer NORM / DEAD-RIGHT-F
+     carries from its guard alone, m184I), its `tuX` field is P3-X transported along the pass
+     (`Env.FoldPassReach.tuX_m144A`). Formerly the open `hR` (UNKNOWN, rounds 16 – m184). -/
+  have hX : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
+      Env.TrackedUncrossableX D L Φ E →
+      Env.FoldPassCrossOn D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+        (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) L Φ
+        (Env.FoldPassReach D Δ (hideBase Γ γs) (fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+          (fun x y => (x, y) ∈ E.anchors ∧ (x ∈ E.hidden ∨ x ∈ γs)) γ a) E) :=
+    fun L _ _ hP3 =>
+      { toFoldPassCrossOpen := Env.FoldPassCrossOpen.of_guards L Φ _
+        /- round m182B: P3-X at every reached state, read by the gated crossing WRAP -/
+        tuX := fun _ hR' => Env.FoldPassReach.tuX_m144A hR' L Φ hP3 }
   have hacc' : ∃ τ, BC.Env.PlaceProj Γ E.toBC p .mut τ π := by
     refine ⟨τ.substSymbolicIds (Function.invFun ν), ?_⟩
     have h := hacc.substSymbolicIds (Function.invFun ν)
     rwa [Env.toBCWithSymbolicIds_comp, (Function.leftInverse_invFun hν).comp_eq_id,
       Env.toBCWithSymbolicIds_id] at h
-  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hhid₁, hanc₁, hpA, hdone, -, hv₁, hft₁, hk₁, -, hXΩ₁⟩ :=
-    fold_hide_pass_framed p hν hh hinvB (hend hne) hv hX hXp ⟨E_r, hwrite, hvalid⟩ hacc'
+  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hhid₁, hanc₁, hpA, hdone, hv₁, hft₁, hk₁, hXΩ₁⟩ :=
+    fold_hide_pass_framed p hν hh hinvB (hend hne) hv hX ⟨E_r, hwrite, hvalid⟩ hacc'
   obtain ⟨Ω', σ', π_l, T, n, τs, τs', αs', υs, hr₂, hinv₂, hσ', hagree, hres, hpl, hw⟩ :=
     reorganization_fold_hide_sim_of_pass S hν hh hacc hfold (hend hne) hwrite hvalid hinv₁ hto₁
       hhid₁ hanc₁ hpA hdone
@@ -549,15 +587,15 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
   have heq : DirectReorg D Δ Γ E (hideBase Γ γs) E := .equiv hh.le_base hh.base_le rfl
   refine ⟨Ω', σ', Reorg.head heq (hr₁.trans hr₂),
     hinv₂, hσ', hagree, hres, hv', ?_, fun L hL hΦ hP3 => ⟨?_,
-      /- round m55A: Reorg-Equiv keeps the environment, the pass keeps P3-X by `hXp` (part of
-         this lemma's open premise above), the fold's write keeps the frames below (`hout`) -/
+      /- round m55A: Reorg-Equiv keeps the environment, the pass keeps P3-X (round m144A: proved,
+         `Env.FoldPassReach.tuX_m144A`), the fold's write keeps the frames below (`hout`) -/
       (hXΩ₁ L Φ hL hP3).of_outFrames_eq hout⟩⟩
   · rw [hout]
     exact hft₁
   · /- a caller subject whose initial lifetime the fold hides was an FKS v1 outer subject at the
        source (its initial lifetime is not frozen: it is hidden, hence dead, at the target, where
        the frozen lifetimes are those of `Γ`, live) -/
-    refine ((Env.KillCarry.of_lftCtxLe hi hh.le_base hX).trans (hk₁ L hL hΦ)).trans
+    refine ((Env.KillCarry.of_lftCtxLe hi hh.le_base hX).trans (hk₁ L hL hΦ hP3)).trans
       (Env.KillCarry.of_outFrames_ctx hout hle (fun q hq => (hanc' q).mpr hq)
         fun π ℓ α₀ τ_p_0 τ_p w hd hr hex hh' hn => ?_)
     have hnf : α₀ ∉ (hideBase Γ γs).frozen := fun hf => by
@@ -622,18 +660,8 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
   have hh : HideCtx Γ γss.flatten :=
     ⟨by rw [← hH]; exact hlive, by rw [← hH]; exact hfrz, by rw [← hH]; exact hcons⟩
   have hinvB := hi.equiv hh.le_base hh.base_le
-  obtain ⟨Ω₀, hr₀, hinv₀, hto₀, hpA₀, hhid₀, hanc₀, hfr₀, hout₀⟩ :=
+  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hpA₁, hhid₁, hanc₁, hfr₁, hout₁⟩ :=
     fold_hide_pinsA η.injective hh hinvB (hend hHe) (· ∈ γss.flatten)
-  /- P-WRAP-C (round m59): the DEAD-RIGHT-F mini-pass before the hide (`deadRight_pass_m59D`), in
-     the current frame (the outer frames are kept) -/
-  obtain ⟨Ω₁, ⟨hr₀₁, hinv₁, hto₀₁, hpA₁, hhid₀₁, hanc₀₁, hfr₀₁, -⟩, hout₀₁, -⟩ :=
-    deadRight_pass_m59D (· ∈ γss.flatten) (· ∈ γss.flatten) _ Ω₀ rfl hinv₀ hpA₀
-  have hr₁ := hr₀.trans hr₀₁
-  have hto₁ : Ω₁.toBC = E.toBC := hto₀₁.trans hto₀
-  have hhid₁ : Ω₁.hidden = E.hidden := hhid₀₁.trans hhid₀
-  have hanc₁ : ∀ q, q ∈ Ω₁.anchors ↔ q ∈ E.anchors := fun q => (hanc₀₁ q).trans (hanc₀ q)
-  have hfr₁ := hfr₀.trans hfr₀₁
-  have hout₁ : Ω₁.outFrames = E.outFrames := hout₀₁.trans hout₀
   have hdvp₁ : Env.DeadVisiblePinned γss.flatten Ω₁ := fun π ℓ α₀ τ_p_0 τ_p v_c h₁ h₂ h₃ =>
     hpA₁ π ℓ α₀ τ_p_0 τ_p v_c h₁ h₂ h₃
   have hη₁ : Ω₁.toBCWithSymbolicIds η = E.toBCWithSymbolicIds η := by

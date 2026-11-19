@@ -931,6 +931,32 @@ theorem call_frozen_induction_step_prot
                     (Env.reach_mono_of_anchors subset_rfl fun p hp => ?_))
                 exact return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out
                   hΩ_r p (by rw [hanc_b]; exact hp)
+              /- The caller's `outer_anchor` of the frames below the caller, from the caller's
+                 stored `outer_frozen` and `outer_anchor` at the entry source across the body (the
+                 field `anch` of `Env.KillCarry`, at depth 1) and the restore, as `hfrzCarry`. -/
+              have hanchCarry : Env.ReturnAnchCarryP_m167B Γ [v_out] Ω_r := by
+                have hmono_e : Γ.frozen ∪ Env.frz Γ (Env.consAnonList _ _) ⊆
+                    Γ.frozen ∪ Ω_e.reach Γ.frozen :=
+                  Finset.union_subset_union subset_rfl
+                    (Env.reach_mono_of_anchors subset_rfl (entry_anchors_mem hentrySubtype))
+                have hb_e : Env.OuterFrzB_m155I Γ.frozen 1 Ω_e := fun x v hm => by
+                  simp only [Function.iterate_succ_apply, Function.iterate_zero_apply, hf_e] at hm
+                  have h := hentrySource.core.outerFrozen x v
+                    (by rwa [Env.outFrames_consAnonList])
+                  rw [Env.hctx_frozen] at h
+                  exact h.trans hmono_e
+                have ha_e : Env.OuterAnchFrzP_m155I Γ.frozen 1 Ω_e := fun x v hm => by
+                  simp only [Function.iterate_succ_apply, Function.iterate_zero_apply, hf_e] at hm
+                  have h := hentrySource.core.outerAnch x v
+                    (by rwa [Env.outFrames_consAnonList])
+                  rw [Env.hctx_frozen] at h
+                  exact h.mono hmono_e
+                refine Env.OuterAnchFrzP_m155I.toReturn_m167B
+                  (hkc_b.anch 1 Γ.frozen hFΓ hb_e ha_e).right ?_ fun p hp => ?_
+                · rw [popFrame_outFrames, hframes_r, Env.outFrames_eq_of_afterCurFrame haf_b]
+                  rfl
+                · exact return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out
+                    hΩ_r p (by rw [hanc_b]; exact hp)
               /- Design v17.1 G-10 / lemma 28. The outer-view kill-steps, at the caller's context,
                  of the borrows of the frames below the caller whose lifetimes are both frozen in the
                  callee's context and one of which is not frozen in the caller's
@@ -1061,7 +1087,7 @@ theorem call_frozen_induction_step_prot
                 restore_call_return_framed hle_b hcon_b hf
                   hi.core.wellFormedAndLive.tyVarsWf
                   hv_r hframe_r (by rw [hframes_r]; exact hexact_b) hargInv.core.outerFrozen
-                  hargInv.hiddenWf hfrzCarry
+                  hargInv.hiddenWf hfrzCarry hanchCarry
                   (by rw [hframes_r]; exact hk_b) (by rw [hframes_r]; exact hr_b)
                   (Env.hctx_le_of_anchors
                     (return_hidden_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out hΩ_r)

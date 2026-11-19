@@ -143,14 +143,6 @@ theorem Value.MbFoldBackLeK_m126D.actLift_m126D {Δ : TyVarCtx} {Γh : BC.LftCtx
 
 /-! ## Unreserved loans, anchors, counts -/
 
-theorem Value.shrWrap_resFalseLoans_m121D (w : Value) :
-    ∀ L : List (LoanId × Option Lifetime),
-      (Value.shrWrap_m117C L w).resFalseLoans = w.resFalseLoans
-  | [] => rfl
-  | (ℓ, γ) :: L => by
-      simp only [Value.shrWrap_m117C, Value.resFalseLoans]
-      exact Value.shrWrap_resFalseLoans_m121D w L
-
 /-- **The unreserved loans of the node are kept** (round m121D, proved) when those of the content
     are: the old node contributes none of its own, the new one its (now unreserved) loan. -/
 theorem Value.ResKept.actLift_m121D {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
@@ -164,22 +156,6 @@ theorem Value.ResKept.actLift_m121D {ℓ : LoanId} {α₀ β₀ : Lifetime} {α 
   simp only [Value.resFalseLoans, Bool.false_eq_true, if_false, List.cons_append,
     List.nil_append, List.mem_cons]
   exact .inr (h r hr)
-
-theorem Value.shrWrap_anchorsDead_m121D (Γa : BC.LftCtx) (w : Value) :
-    ∀ L : List (LoanId × Option Lifetime),
-      (Value.shrWrap_m117C L w).AnchorsDead Γa ↔ w.AnchorsDead Γa
-  | [] => Iff.rfl
-  | (ℓ, γ) :: L => by
-      simp only [Value.shrWrap_m117C, Value.AnchorsDead]
-      exact Value.shrWrap_anchorsDead_m121D Γa w L
-
-theorem Value.shrWrap_anchorsContained_m121D (Γa : BC.LftCtx) (w : Value) :
-    ∀ L : List (LoanId × Option Lifetime),
-      (Value.shrWrap_m117C L w).AnchorsContained Γa ↔ w.AnchorsContained Γa
-  | [] => Iff.rfl
-  | (ℓ, γ) :: L => by
-      simp only [Value.shrWrap_m117C, Value.AnchorsContained]
-      exact Value.shrWrap_anchorsContained_m121D Γa w L
 
 /-- **The fold anchors of the node** (round m121D, proved) from those of the content: dead and
     contained anchors are read through the wraps and the reservation (at the content, in the
@@ -203,14 +179,6 @@ theorem Value.actLift_anchors_m121D {ℓ : LoanId} {α₀ β₀ : Lifetime} {α 
   · rw [Value.shrWrap_anchorsContained_m121D]
     simp only [Value.AnchorsContained] at h ⊢
     exact ⟨hc.1 h.1, hc.2 h.2⟩
-
-theorem Value.shrWrap_openMbCount_m121D (w : Value) :
-    ∀ L : List (LoanId × Option Lifetime),
-      (Value.shrWrap_m117C L w).openMbCount = w.openMbCount
-  | [] => rfl
-  | (ℓ, γ) :: L => by
-      simp only [Value.shrWrap_m117C, Value.openMbCount]
-      exact Value.shrWrap_openMbCount_m121D w L
 
 theorem Value.shrWrap_rlTrueCount_m121D (w : Value) :
     ∀ L : List (LoanId × Option Lifetime),
@@ -300,44 +268,6 @@ def Value.ActLiftContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
       v_c'.WellFormed D Δ Γ A ∧ v_c'.AllValidLifetimes Γ ∧ BC.Subtype D Δ.toBC Γ ∅ e₀ e ∧
       (BC.Forgettable D Δ.toBC Γ ∅ true e₀ → Forgettable D Δ Γ ∅ true v_c') ∧
       Value.ActContentKept_m121D D Δ Γ v_c v_c'
-
-/-- Fresh, pairwise distinct loan ids for a list of lifetimes. -/
-theorem exists_shrWrapFresh_m121D :
-    ∀ (γs : List (Option Lifetime)) (Λ : Finset LoanId),
-      ∃ L : List (LoanId × Option Lifetime), shrWrapFresh_m117C L Λ ∧ L.map Prod.snd = γs ∧
-        ∀ p ∈ L, p.1 ∉ Λ
-  | [], _ => ⟨[], trivial, rfl, fun p hp => by cases hp⟩
-  | γ :: γs, Λ => by
-      obtain ⟨ℓ, hℓ⟩ := exists_freshLoanSet Λ
-      obtain ⟨L, hf, hmap, hout⟩ := exists_shrWrapFresh_m121D γs (insert ℓ Λ)
-      refine ⟨(ℓ, γ) :: L, ⟨hℓ, hf⟩, by simp [hmap], fun p hp => ?_⟩
-      rcases List.mem_cons.mp hp with rfl | hp
-      · exact hℓ
-      · exact fun h => hout p hp (Finset.mem_insert_of_mem h)
-
-theorem shrWrapLoans_sub_m121D :
-    ∀ (L : List (LoanId × Option Lifetime)) (Λ : Finset LoanId), Λ ⊆ shrWrapLoans_m117C L Λ
-  | [], _ => fun _ h => h
-  | (ℓ, _) :: L, Λ =>
-      (Finset.subset_insert ℓ Λ).trans (shrWrapLoans_sub_m121D L (insert ℓ Λ))
-
-/-- **The wraps of a well-formed node are well formed** (visible loans). -/
-theorem Value.shrWrap_wf_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx} {w : Value} :
-    ∀ (L : List (LoanId × Option Lifetime)) (V : BC.LftSet),
-      w.WellFormed D Δ Γ (shrWrapIdx_m117C L V) → (Value.shrWrap_m117C L w).WellFormed D Δ Γ V
-  | [], _, h => h
-  | (ℓ, γ) :: L, V, h => by
-      refine ⟨fun hf => Bool.noConfusion hf, ?_⟩
-      simpa only [if_true] using Value.shrWrap_wf_m121D L (insert γ V) h
-
-/-- **The wraps of a valid node are valid** when their lifetimes are. -/
-theorem Value.shrWrap_valid_m121D {Γ : BC.LftCtx} {w : Value} :
-    ∀ (L : List (LoanId × Option Lifetime)), (∀ p ∈ L, BC.LftValid Γ p.2) →
-      w.AllValidLifetimes Γ → (Value.shrWrap_m117C L w).AllValidLifetimes Γ
-  | [], _, h => h
-  | (ℓ, γ) :: L, hL, h =>
-      ⟨hL (ℓ, γ) List.mem_cons_self,
-        Value.shrWrap_valid_m121D L (fun p hp => hL p (List.mem_cons_of_mem _ hp)) h⟩
 
 /-- **ACT-LIFT at a reservation-mode state of either kind** (round m121D, proved from the
     value-level hypothesis `Value.ActLiftContentKept_m121D`): at a live reservation

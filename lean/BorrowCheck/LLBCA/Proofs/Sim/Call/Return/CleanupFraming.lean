@@ -30,7 +30,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ Φ : Nat → Finset Lifetime, (∀ k, Γ₀.frozen ⊆ Φ k) →
-        ∀ L, ∃ Pd' : Nat → Path → Prop,
+        ∀ L, (∀ k, L k ⊆ Γ.frozen) → ∃ Pd' : Nat → Path → Prop,
           Env.KillCarryQ D Δ L Φ (Γ.kill Alpha) Ω (Γ.kill Alpha) Ω' (fun _ _ => False) Pd' ∧
           ∀ k q, Pd' k q → Env.RunLandedM33 D Δ (Env.hctx (Γ.kill Alpha) Ω)
             (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω' k q) := by
@@ -108,7 +108,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hCbatch hlive).1
   refine ⟨Ω_f, hbatch.trans hchecked.toReorgEnd, hchecked, hif,
     fun p hp => Value.noLifetimeFor.hctx_iff_hctx.mpr (Env.pendingCount_eq_zero_bindings.mp hnf p hp),
-    hclosedf, hvf, hbatchFrame.trans hframe, fun Φ hΦ L => ?_⟩
+    hclosedf, hvf, hbatchFrame.trans hframe, fun Φ hΦ L hLf => ?_⟩
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := fun _ _ _ _ _ _ hr =>
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
@@ -141,7 +141,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (checked_cleanup_var_frozen hcBatch hvbatch (hK _) (by simpa only [hctxB] using hs) b hb
         hr))
     (fun s _ hs hri => hsim.phaseOuterFacts_batch hinv.group hinv s
-      (by simpa only [hctxB] using hs) hri)
+      (by simpa only [hctxB] using hs) hri) hLf
   refine ⟨Pd', (Env.KillCarryQ.ofCarry hkb).trans hq, fun k q hq' => ?_⟩
   have h := hch k q hq'
   rwa [hctxB] at h

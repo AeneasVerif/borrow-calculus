@@ -163,7 +163,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hksS := hinv.kitKS_tuD
   have hploS := hinv.promiseLandedOuter
   have hfvaS := hinv.fksViewHidUnprot
-  obtain ⟨⟨hw, hanon, houter⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
+  obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hp, hrel, hr, hal⟩ := access_shared_hctx hw hhw ha haccHeld
@@ -202,6 +202,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [Env.hctx_consAnon_of_hidden_nil hcopied.hidden_nil]
         exact hanon,
       (houter.stored.consAnonList (held' := out :: held) (fun q hq => hq)).toOuterFrozen
+        (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil hcopied.hidden_nil)), (houterA.stored.consAnonList (held' := out :: held) (fun q hq => hq)).toStored
         (Env.hctx_frozen_le_of_eq (Env.hctx_consAnon_of_hidden_nil hcopied.hidden_nil))⟩,
       Env.ClosedCycles.consAnon hc hcopied.closedCycles,
       ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow,

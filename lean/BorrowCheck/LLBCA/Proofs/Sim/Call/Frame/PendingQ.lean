@@ -751,6 +751,7 @@ structure Env.KillCarryQ (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset
   frz : Env.FrzCarry L Ω Ω'
   stepsV : Env.KillStepsCarryVW D Δ L Φ Ξ Ω Ξ' Ω'
   outer : Env.OuterFormsCarry D Δ L Ξ Ω Ξ' Ω'
+  anch : Env.AnchCarryP_m155I L Ω Ω'
 
 /-- Proof-only (m33): `Env.KillCarryOld` with the pending `steps` component. -/
 structure Env.KillCarryOldQ (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
@@ -767,24 +768,24 @@ variable {L Φ : Nat → Finset Lifetime} {Ξ Ξ' Ξ'' : BC.LftCtx} {Ω Ω' Ω''
 
 theorem ofCarry {Pd : Nat → Path → Prop} (h : Env.KillCarry D Δ L Φ Ξ Ω Ξ' Ω') :
     Env.KillCarryQ D Δ L Φ Ξ Ω Ξ' Ω' (fun _ _ => False) Pd :=
-  ⟨Env.KillStepsCarryQ.of_plain h.steps, h.reveal, h.frz, h.stepsV, h.outer⟩
+  ⟨Env.KillStepsCarryQ.of_plain h.steps, h.reveal, h.frz, h.stepsV, h.outer, h.anch⟩
 
 theorem trans {Pd Pd' Pd'' : Nat → Path → Prop}
     (h : Env.KillCarryQ D Δ L Φ Ξ Ω Ξ' Ω' Pd Pd') (h' : Env.KillCarryQ D Δ L Φ Ξ' Ω' Ξ'' Ω'' Pd' Pd'') :
     Env.KillCarryQ D Δ L Φ Ξ Ω Ξ'' Ω'' Pd Pd'' :=
   ⟨h.steps.trans h'.steps, h.reveal.trans h'.reveal, h.frz.trans h'.frz,
-    Env.KillStepsCarryV.trans h.stepsV h'.stepsV, h.outer.trans h'.outer⟩
+    Env.KillStepsCarryV.trans h.stepsV h'.stepsV, h.outer.trans h'.outer, h.anch.trans h'.anch⟩
 
 theorem mono {Pd₀ Pd Pd' Pd₁ : Nat → Path → Prop}
     (h : Env.KillCarryQ D Δ L Φ Ξ Ω Ξ' Ω' Pd Pd')
     (h₀ : ∀ k ρ, Pd₀ k ρ → Pd k ρ) (h₁ : ∀ k ρ, Pd' k ρ → Pd₁ k ρ) :
     Env.KillCarryQ D Δ L Φ Ξ Ω Ξ' Ω' Pd₀ Pd₁ :=
-  ⟨h.steps.mono h₀ h₁, h.reveal, h.frz, h.stepsV, h.outer⟩
+  ⟨h.steps.mono h₀ h₁, h.reveal, h.frz, h.stepsV, h.outer, h.anch⟩
 
 theorem refl (Ξ : BC.LftCtx) (Ω : Env) (Pd : Nat → Path → Prop) :
     Env.KillCarryQ D Δ L Φ Ξ Ω Ξ Ω Pd Pd :=
   have h := Env.KillCarry.refl (D := D) (Δ := Δ) (L := L) (Φ := Φ) Ξ Ω
-  ⟨fun _ _ _ hk => hk, h.reveal, h.frz, h.stepsV, h.outer⟩
+  ⟨fun _ _ _ hk => hk, h.reveal, h.frz, h.stepsV, h.outer, h.anch⟩
 
 end Env.KillCarryQ
 
