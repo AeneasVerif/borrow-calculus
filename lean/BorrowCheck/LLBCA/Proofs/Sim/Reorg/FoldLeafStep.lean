@@ -90,6 +90,10 @@ def Env.LeafStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : 
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    /- round m203A: a folded leaf hiding lifetimes stays folded with the same hidden list (the
+       rider of `Value.MbFoldBack_m119D.same`, for F‴ₕ) -/
+    (∀ T' n' h τs' vs' ηs' ζ' φ', u = .adt T' n' false h τs' vs' ηs' ζ' φ' →
+      ηs' = [] ∨ ∃ T'' n'' h' τs'' vs'' ζ'' φ'', u' = .adt T'' n'' false h' τs'' vs'' ηs' ζ'' φ'') ∧
     Ω' = Ω.update i out
 
 /-- **A leaf rewrite at depth is a `Reorg-Subtype`** keeping the structural invariants and the
@@ -105,7 +109,7 @@ theorem Env.LeafStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, hQ, hrK, hwK,
     hwfK, hP, hrc, hwP, hleafSub, hleafWf, hleafVal, hch, hnmb, hnsb, -, -, hak, -, -, -, hfre,
-    rfl⟩ := h
+    -, rfl⟩ := h
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
   set ΑK := Value.alphaAt Γh ∅ root Q
@@ -202,7 +206,7 @@ theorem Env.RetargetFacts.leafStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, -, hrK, hwK,
-    -, hP, hrc, hwP, -, -, -, -, -, -, -, -, -, hres, hleaf, hP37, -, rfl⟩ := h
+    -, hP, hrc, hwP, -, -, -, -, -, -, -, -, -, hres, hleaf, hP37, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
@@ -245,9 +249,14 @@ theorem Env.LeafStepAtDepthF.simInvariant_cur {D : BC.DeclCtx} {Δ : TyVarCtx}
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.leafStepAtDepthF hinv.toCore h
-  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := h
-  exact ⟨hr, hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur,
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, hQ, hrK,
+    hwK, -, hP, hrc, hwP, -, -, -, hch, hnmb, -, hnvar, -, -, -, -, -, -, hfold, rfl⟩ := h
+  /- round m203A (plan K3): F‴ₕ across the leaf rewrite (same children, no borrow, folds kept),
+     no row `Env.SimKitOpen.fksVA` -/
+  exact ⟨hr, hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
+      (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
+        (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
+        ((Value.MbFoldBack_m119D.same hch hnmb hfold hnvar).toK_m126D _)),
     hto, hf.hidden, ha⟩
 
 /-- **A leaf rewrite at depth of the current frame is a step of the fold's pass** keeping the
@@ -263,7 +272,7 @@ theorem fold_pass_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
     Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount = Ω.openMbCount := by
   obtain ⟨hreorg, hinv', hto, hhid, hanc⟩ := h.simInvariant_cur hinv hcur
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, u, u', f', hget, hQ, hrK, hwK,
-    -, hP, hrc, hwP, -, -, -, hch, -, -, hnvar, hcnt, -, -, -, -, -, rfl⟩ := h
+    -, hP, hrc, hwP, -, -, -, hch, -, -, hnvar, hcnt, -, -, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hew : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (Ω.update i out) :=

@@ -256,7 +256,8 @@ theorem EnvWrite.keptFrom_belowSameFold_m177B {Ω Ω' : Env} {π : Path} {old nt
     through the default `hllf` of `Env.RetargetFacts.simInvariantKept`, i.e. the EXISTING row
     `Env.SimKitOpen.subtypeRetarget` (`RetargetedBindings.simKits_m16`); m174C argues them from
     clause 4, the transport is not written (plan round 6). `hfvf` is the default
-    (`Env.CoreSimInvariant.fksViewHidUnprotTODO`), as for the pass's WRAP and NORM. -/
+    (`Env.CoreSimInvariant.fksViewHidUnprotTODO`) before round m203A; since then F‴ₕ by
+    `Env.SimInvariant.fksField_m203A` (rider `Value.MbFoldBack_m119D.retarget_m119D`). -/
 theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
@@ -327,7 +328,12 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
       (hf.passCrossed_m144A hinv hget hk hrK hwK hrc hwP (hwff'.weak hD).toBCWF hre' hTd
         (Env.crossGateRows_of_crossAllGood_m172A (Env.CrossAllGood_m171C.of_zeroCross hk hz hrc))
         fun _ _ _ _ _ _ _ he => by cases he).1
-      (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ he => by cases he)),
+      (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ he => by cases he))
+    /- round m203A (plan K3): F‴ₕ across the header raise (same fields and hidden lifetimes),
+       no row `Env.SimKitOpen.fksVA` -/
+    (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
+      (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
+      (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _)),
     hto, hf.hidden, ha⟩
   refine EnvWrite.keptFrom_belowSameFold_m177B hr₀ hew
     (Value.SameFold.adtRaise_m174C T₁ n₁ (some (αs₁, θ₁)) (some (αs'₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁

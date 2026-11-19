@@ -40,11 +40,35 @@ def Env.NamedInitRooted (Z : Finset Lifetime) (Ω : Env) : Prop :=
 def CallerInitProt (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
   ∀ Z : Finset Lifetime, Z ⊆ Γ.live → Env.NamedInitRooted Z Ω → Env.InitRootedAt Z Ω' u
 
+/-! ### The anchor half (plan 7c′ step C, round m205B; lemmas in `Call/Frame/AnchProt.lean`) -/
+
+/-- Proof-only (m198's `Env.NamedAnchRooted`, at every frame): the named bindings satisfy the
+    peeled per-root form of `outer_anchor` against `Z` and what `Z` reaches. -/
+def Env.NamedAnchRooted_m201I (Z : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ (x : String) (root : Value), (BC.Binder.named x, root) ∈ Ω.bindings →
+    root.AnchStoredP_m155I (Z ∪ Ω.reach Z)
+
+/-- Proof-only (m201's addition to step C): the BC views of the named bindings are rooted at `Z`
+    (the half of `Env.OuterFrzB_m155I` that `Env.NamedInitRooted` does not give). -/
+def Env.NamedViewRooted_m201I (Z : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ (x : String) (u : Value), (BC.Binder.named x, u) ∈ Ω.bindings →
+    u.toBC.lifetimes ⊆ Z ∪ Ω.reach Z
+
+/-- Proof-only (step C, m201's corrected `CallerAnchProt`): the anchor half of the facts carried
+    at a named binding `u` of the caller's frame after a call made in `Γ` from `Ω`: for every set
+    `Z` of the caller's live lifetimes rooting the initial lifetimes, the BC views and the
+    per-root form of the named bindings of `Ω`, `u` satisfies the per-root form against `Z` and
+    what it reaches in `Ω'`. -/
+def CallerAnchProt_m201I (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
+  ∀ Z : Finset Lifetime, Z ⊆ Γ.live → Env.NamedInitRooted Z Ω → Env.NamedViewRooted_m201I Z Ω →
+    Env.NamedAnchRooted_m201I Z Ω → u.AnchStoredP_m155I (Z ∪ Ω'.reach Z)
+
 /-- Proof-only: the facts carried at a named binding of the caller's frame after a call: the
-    container facts (`CallerFreshFacts`) and the G-19 carry (`CallerInitProt`). -/
+    container facts (`CallerFreshFacts`), the G-19 carry (`CallerInitProt`) and, round m205B (plan
+    7c′ step C, `reports/bc3-wI-m201.md`), its anchor half (`CallerAnchProt_m201I`). -/
 def CallerFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
-  CallerFreshFacts D Δ Γ Ω Ω' u ∧ CallerInitProt Γ Ω Ω' u
+  CallerFreshFacts D Δ Γ Ω Ω' u ∧ CallerInitProt Γ Ω Ω' u ∧ CallerAnchProt_m201I Γ Ω Ω' u
 
 /-- The rooted form gives `Env.InitProtAt` when `Z` holds no hidden lifetime. -/
 theorem Env.InitRootedAt.initProtAt {Z : Finset Lifetime} {Ω : Env} {u : Value}

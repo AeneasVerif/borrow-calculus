@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesSpineLow
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldRewrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.EvidenceBase
@@ -25,15 +26,7 @@ Each is a `Reorg-Subtype` keeping the structural invariants and `toBC` (`.reorg`
 
 namespace BorrowCheck.LLBCA
 
-/-- A read is the node itself or a read below one of its children. -/
-theorem Read.head_cases_frf {x y : Value} {R : PathElems} (hr : Read x R y) :
-    (R = [] ∧ y = x) ∨ ∃ (e : PathElem) (R' : PathElems) (c : Value),
-      R = e :: R' ∧ x.childAt e = some c ∧ Read c R' y := by
-  cases R with
-  | nil => exact .inl ⟨rfl, Read.det hr (.base rfl rfl)⟩
-  | cons e R' =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      exact .inr ⟨e, R', c, rfl, hc, hcr⟩
+/- `Read.head_cases_frf` is in `Environment/HidingShapesSpineLow.lean` (round m203A: moved, unchanged). -/
 
 /-! ### D-RES -/
 

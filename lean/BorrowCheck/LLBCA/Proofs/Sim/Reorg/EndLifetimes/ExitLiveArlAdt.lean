@@ -294,8 +294,7 @@ theorem Env.ExitWrapStep.of_arlBotAdt_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwf hhw hget hQ hrK hR hrM hwv hfM
     (by simp only [Value.toBC]; exact .reflOld rfl) (by simpa only [Value.toBC] using hwM) hre
     (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
-    (fun _ => .of_noCross hnc)
-    (fun _ => .fml_of_noCross_m133A hnc)
+    (fun _ => .fml_of_noCross_m213A hnc)
 
 end BorrowCheck.LLBCA
 

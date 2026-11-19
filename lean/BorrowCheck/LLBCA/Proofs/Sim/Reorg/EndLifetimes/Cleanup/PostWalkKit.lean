@@ -1544,6 +1544,79 @@ theorem Env.SiteOnTrigger_m140D.of_prefix {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i :
   rw [← List.append_assoc, hQ', ← hW]
   exact ht
 
+/-! ### Round m208A: clause (U) at a realized site that is not buried (repair of m206C) -/
+
+/-- Deep below `⊥` is closed under extension of the path (round m208A; m206C's
+    `Value.BelowBotD.append_m206C`). -/
+theorem Value.BelowBotD.append_m208A {root : Value} {S : PathElems} (h : root.BelowBotD D S)
+    (T : PathElems) : root.BelowBotD D (S ++ T) := by
+  obtain ⟨Q, v, τ, S₁, S₂, A, rfl, hanc, hst⟩ := h
+  exact ⟨Q, v, τ, S₁, S₂ ++ T, A, by simp [List.append_assoc], hanc, hst⟩
+
+/-- Activated content is closed under extension of the path (round m208A; m206C's
+    `Value.InArlArbContent.append_m206C`). -/
+theorem Value.InArlArbContent.append_m208A {root : Value} {P : PathElems}
+    (h : root.InArlArbContent P) (T : PathElems) : root.InArlArbContent (P ++ T) := by
+  obtain ⟨Q₀, R, u, rfl, hr, hu⟩ := h
+  exact ⟨Q₀, R ++ T, u, by simp [List.append_assoc], hr, hu⟩
+
+/-- **A loan spine without activations enters no activated content** (round m208A). -/
+theorem Value.LoanSpineAlong.not_inArlArb_m208A {v : Value} {S : PathElems}
+    (h : v.LoanSpineAlong false S) : ¬ v.InArlArbContent S := by
+  rintro ⟨S₀, R, u, rfl, hru, hu⟩
+  have hx := Value.LoanSpineAlong.read_suffix S₀ h hru
+  rcases hu with ⟨α, τ_p, β, τ_f, c, rfl⟩ | ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩
+  · simp [Value.LoanSpineAlong] at hx
+  · simp [Value.LoanSpineAlong] at hx
+
+/-- **The path of a trigger subject of an outer binding enters no activated content** (round
+    m208A): above the trigger's fold by `Env.WalkTrigSubj_m140D.normal` (an IFNH subject), below
+    it by the field's loan spine, which crosses no activated node. -/
+theorem Env.WalkTrigSubj_m140D.notArb_m208A {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat}
+    {W : PathElems} {x : String} {root : Value} (h : Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W)
+    (hb : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i) :
+    ¬ root.InArlArbContent W := by
+  obtain ⟨x', root', Q, T, n, hd, τs, vs, ηs, ζ, φ, k, hk, S, rfl, hb', -, hrK, hS, hnA, -⟩ :=
+    h.normal
+  rw [hb] at hb'
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+  rintro ⟨Q₀, R, u, hW, hru, hu⟩
+  rcases List.append_eq_append_iff.mp hW with ⟨a', hQ₀, hR⟩ | ⟨c', hQ, hR⟩
+  · cases a' with
+    | nil => simp at hR
+    | cons e a'' =>
+        obtain ⟨rfl, rfl⟩ := List.cons.inj hR
+        subst hQ₀
+        obtain ⟨v₁, h₁, h₂⟩ := hru.split
+        obtain rfl := Read.det h₁ hrK
+        obtain ⟨c, hc, hcu⟩ := Read.cons_iff.mp h₂
+        simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc
+        subst hc
+        exact Value.LoanSpineAlong.not_inArlArb_m208A hS ⟨a'', R, u, rfl, hcu, hu⟩
+  · cases c' with
+    | nil => simp at hR
+    | cons e c'' =>
+        obtain ⟨rfl, -⟩ := List.cons.inj hR
+        exact hnA hi ⟨Q₀, c'', u, hQ, hru, hu⟩
+
+/-- **(U) at a realized site that is not buried** (round m208A, repair of
+    `reports/bc3-wC-m206.md` cp. 5; m206C's `Env.CrossedUnburied.of_leaf_m206C` with both
+    halves discharged): if the outermost realizable site `Qs` on a trigger's path is not deep
+    below a `⊥` of an outer binding (`hnb`, the dispatch's branch condition), no borrow the
+    realizing leaf crosses is deep below a `⊥` (`Value.BelowBotD.append_m208A`) or in activated
+    content (`Env.WalkTrigSubj_m140D.notArb_m208A`). -/
+theorem Env.CrossedUnburied.of_siteOnTrigger_m208A {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat}
+    {x : String} {root : Value} {Qs : PathElems}
+    (hst : Env.SiteOnTrigger_m140D D Δ Γ Ω₀ Ω i root Qs)
+    (hb : Ω.bindings[i]? = some (.named x, root))
+    (hnb : ¬ (Ω.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Qs)) :
+    Env.CrossedUnburied D Ω i root Qs := by
+  intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP _ hi
+  obtain ⟨Z, ht, -, -⟩ := hst
+  refine ⟨fun h => hnb ⟨hi, hP ▸ h.append_m208A _⟩, fun h => ht.notArb_m208A hb hi ?_⟩
+  rw [hP]
+  simpa [List.append_assoc] using h.append_m208A (.deref :: P₂ ++ Z)
+
 /-- Proof-only (round m7): **the premises of the walk's progress** at a reached state `Ω₁` (those
     of `Env.postWalk_progress_m7w3` but the trigger). The `Env.SimInvariant` at `Ω₀` is the
     invariant after rounds m90I / m98I (landing stored only for the outer frames) and m114D
@@ -2058,14 +2131,24 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
         the outermost such site, `Env.SiteOnTrigger_m140D`). Before, it was owed only when no
         realizable site existed in ANY binding (`hnoRA`) but at any trigger; now it is owed at
         more states (a site elsewhere no longer exempts it) and at the subject's own path only.
-        Verdict: **UNKNOWN** (the ⊥-landing argument, not mechanized, at T1, TR and T3). -/
-  | candidateT {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
+        Verdict: **UNKNOWN** (the ⊥-landing argument, not mechanized, at T1, TR and T3).
+        Round m208A (repair of `reports/bc3-wC-m206.md` cp. 5, m206C's `Env.CandidateTRow_m206C`;
+        renamed `candidateT_m206C`): `hno` weakened from "no realizable site at a prefix of `W`"
+        to "every realizable site at a prefix of `W` is deep below a `⊥` of an outer binding"
+        (`Env.postWalk_progress_m7w3` now reads this row also when the outermost realizable site
+        on the trigger's path is buried, where no realization can be justified: crate KU2,
+        `Tests/M206CKU2Scratch.lean` in `w4`, a RightForget site deep below the bare `⊥` cover of
+        an outer binding's field). Weaker premise, the row is owed at more states. At KU2 the
+        expected step is the `⊥` leaf at the cover (it crosses no borrow; argued, m206C cp. 5).
+        Verdict: **UNKNOWN** (as before; not known false at any reachable state). -/
+  | candidateT_m206C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
       {root : Value} {W : PathElems} (hb : Ω₁.bindings[i]? = some (.named x, root))
       (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
       (hno : ∀ Q' Z, W = Q' ++ Z →
-        ¬ Value.RealizableSiteRA_m135D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q') :
+        Value.RealizableSiteRA_m135D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q' →
+        Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Q') :
       Env.ProgressOpen D (∃ Ω₂, Env.PostWalkStepW D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁)
   /-- **The (O) delta of FKS v2 at a reached walk state** (round m141A, W3a of
@@ -2147,8 +2230,22 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       Round m141A (W3b of `reports/bc3-wD-m140.md`): `hsite` / `hout` replaced by `hst : Env.SiteOnTrigger_m140D …` — the
       realized site lies at a prefix of the path of a trigger subject of the binding
       (`Env.WalkTrigSubj_m140D`) and is the outermost realizable site there; the row only gains
-      a premise (weaker), verdict unchanged. -/
-  | leafSharedOuter_m135D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
+      a premise (weaker), verdict unchanged.
+      Round m208A (repair of `reports/bc3-wC-m206.md` cp. 4–5, m206C's
+      `Env.LeafSharedOuterRow_m206C`; renamed `leafSharedOuter_m206C`): clause (U) of the former
+      row `leafSharedOuter_m135D` was **FALSE at its premises at a reachable state** — crate KU2
+      (`Tests/M206CKU2Scratch.lean` in `w4`: BC acceptance and the value facts kernel-checked,
+      the LLBCα state argued): a realizable RightForget site whose fold lies deep below the bare
+      `⊥` cover of an outer binding's field, where the crossed borrow is buried
+      (`ku2_notCrossedUnburied`). Repair: (1) one more premise `hnb` (the realized site is not
+      deep below a `⊥`; the dispatch `Env.postWalk_progress_m7w3` reads `candidateT_m206C` at a
+      buried site instead); (2) (U) is no longer row content: it is the theorem
+      `Env.CrossedUnburied.of_siteOnTrigger_m208A` (its `BelowBotD` half from `hnb`, its
+      activated-content half from the trigger subject of `hst`: the path of a trigger subject of
+      an outer binding enters no activated content, `Env.WalkTrigSubj_m140D.notArb_m208A`).
+      The row now owes (G) and (S) only. Verdict: **UNKNOWN** for (G) and (S), as before
+      (no stored invariant gives them; not known false at any reachable state). -/
+  | leafSharedOuter_m206C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
       {root out f' u nd : Value} {Q P : PathElems} {T : String} {n : Nat}
@@ -2160,15 +2257,15 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
       (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
         (Q ++ .field k :: P))
-      (hi : Ω₁.curFrame.bindings.length ≤ i) :
+      (hi : Ω₁.curFrame.bindings.length ≤ i)
+      (hnb : ¬ root.BelowBotD D (Q ++ .field k :: P)) :
       Env.ProgressOpen D
         (Value.WalkCrossBad_m22w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q)
           (Env.WalkGate D (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i
             root Q) T n αs τs ηs none k vs[k] f' P ∧
         Env.WalkSpineOk (Γ.endLifetimes Alpha) Ω₁ i
-          (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) (.field k :: P) ∧
-        Env.CrossedUnburied D Ω₁ i root (Q ++ .field k :: P))
+          (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) (.field k :: P))
   /-- **R-LEAF-SHARED, current frame: (G) at the bad crossings of hidden initial lifetimes**
       (round m136D, `reports/m135D-part-D.md` D2, D4): as `leafSharedOuter_m135D` at a binding of
       the current frame. There (S) and (U) are trivial (`Env.WalkSpineOk.cur_m136D`,
@@ -2550,13 +2647,22 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
     `Done` is `Env.WrapDoneRW_m140D`; the dispatch is trigger-driven (`candidate` →
     `candidateT`; the RA rows take `Env.SiteOnTrigger_m140D`); W4: the walk step has the
     ARL-LIFT disjunct `Env.PostWalkStepAL_m140D` and `arlIndex_m135D` (FALSE at SACT) is replaced
-    by `arlDescent_m140D` (UNKNOWN, TRUE-argued on the main case). -/
+    by `arlDescent_m140D` (UNKNOWN, TRUE-argued on the main case). Round m208A
+    (`reports/bc3-wA-m208.md`, repair of `reports/bc3-wC-m206.md`): `leafSharedOuter_m135D`,
+    whose clause (U) was FALSE at its premises at the reachable crate KU2, is restated as
+    `leafSharedOuter_m206C` (premise `hnb`; (U) proved, `Env.CrossedUnburied.of_siteOnTrigger_m208A`;
+    owes (G), (S): UNKNOWN), and `candidateT` as `candidateT_m206C` (weaker `hno`: every realizable
+    site on the trigger's path is buried below a `⊥` of an outer binding; UNKNOWN); the dispatch
+    `Env.postWalk_progress_m7w3` splits on the burial of the outermost site. No row of this
+    inductive is known false at its premises at a reachable state. -/
 theorem Env.ProgressOpen.residue_TODO {p : Prop} (h : Env.ProgressOpen D p) : p := by
   sorry
 
 /-- **R-LEAF-SHARED assembled** (round m136D): the rows `leafSharedOuter_m135D` (outer frames)
     and `leafSharedCur_m135D` (current frame, (G) at hidden initial lifetimes only; (S), (U) and
-    the gate's restriction proved, port of `m135DD_leafShared_cur`). -/
+    the gate's restriction proved, port of `m135DD_leafShared_cur`). Round m208A: the outer row
+    is `leafSharedOuter_m206C` (premise `hnb`, the dispatch's branch condition); (U) is proved at
+    both frames (outer: `Env.CrossedUnburied.of_siteOnTrigger_m208A`). -/
 theorem Env.ProgressOpen.leafShared_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
     {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
@@ -2568,7 +2674,8 @@ theorem Env.ProgressOpen.leafShared_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hP : vs[k].LoanSpineAlong false P) (hrN : Read vs[k] P u) (hwP : Write vs[k] P nd f')
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
-      (Q ++ .field k :: P)) :
+      (Q ++ .field k :: P))
+    (hnb : ¬ (Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D (Q ++ .field k :: P))) :
     Value.WalkCrossBad_m22w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
         (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q)
         (Env.WalkGate D (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i
@@ -2582,8 +2689,10 @@ theorem Env.ProgressOpen.leafShared_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr hr' hsel =>
         hG P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr hr' (Env.WalkGate.cur_m136D hi hsel),
       Env.WalkSpineOk.cur_m136D _ _ hi, Env.CrossedUnburied.cur_m136D _ _ hi⟩
-  · exact Env.ProgressOpen.residue_TODO
-      (.leafSharedOuter_m135D hpp hk hb hQ hrK hP hrN hwP hwK hst (by omega))
+  · obtain ⟨hG, hS⟩ := Env.ProgressOpen.residue_TODO
+      (.leafSharedOuter_m206C hpp hk hb hQ hrK hP hrN hwP hwK hst (by omega)
+        fun h => hnb ⟨by omega, h⟩)
+    exact ⟨hG, hS, Env.CrossedUnburied.of_siteOnTrigger_m208A hst hb hnb⟩
 
 /-- **The off-route activation branch of the dispatch after W4** (round m141A, W4c; port of
     m140D §6, with the site premise `Env.SiteOnTrigger_m140D` of W3b): from the descent state (the
@@ -2603,6 +2712,7 @@ theorem Env.progress_arlLift_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     (hP : vs[k].LoanSpineAlong false P)
     (hrc : Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root (Q ++ .field k :: P))
+    (hnb : ¬ (Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D (Q ++ .field k :: P)))
     (hdesc : Env.ArlDescent_m140D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q P T n αs τs vs
       ηs k hk α β τ_p v_c (latestFuture τ_f τs_l)) :
     ∃ Ω₂, Env.PostWalkStepAL_m140D D Δ (Γ.endLifetimes Alpha)
@@ -2613,7 +2723,7 @@ theorem Env.progress_arlLift_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
   refine Env.PostWalkStepAL_m140D.of_descent hc hk hb hQ hrK hP hrc hdesc
     fun u f' out hwP hwK hwfK' => ?_
   obtain ⟨hbad, hspine, hunb⟩ :=
-    Env.ProgressOpen.leafShared_m136D hpp hk hb hQ hrK hP hrc hwP hwK hst
+    Env.ProgressOpen.leafShared_m136D hpp hk hb hQ hrK hP hrc hwP hwK hst hnb
   exact ⟨Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad, hspine, hunb⟩
 
 /-- **The field re-check of a reservation's realization** (round m14, w3; the shared step `hre`
@@ -3040,12 +3150,17 @@ theorem Env.rfRoute_outerVisible_m139A {Γ : BC.LftCtx} {Ω : Env} (hof : Env.Ou
     threaded to every row the dispatch calls. Round m141A (W4c): an activation site OFF the
     derivation route (`¬ Value.ArlRoute_m14w3`) is realized by an ARL-LIFT step
     (`Env.progress_arlLift_m140D`, third disjunct of `Env.PostWalkStep`) from the descent state
-    (row `arlDescent_m140D`, replacing `arlIndex_m135D`); the on-route branch is unchanged. -/
+    (row `arlDescent_m140D`, replacing `arlIndex_m135D`); the on-route branch is unchanged.
+    Round m208A (m206C's `Env.ProgressOfSiteRA_m206C`, proved): one more premise `hnb`, the
+    dispatch's branch condition (the site is not deep below a `⊥` of an outer binding), threaded
+    through `Env.ProgressOpen.leafShared_m136D` at the three realizing leaves (VML, de-reservation,
+    ARL wrap) and the ARL-LIFT step (`Env.progress_arlLift_m140D`). -/
 theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
     (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
     {root : Value} {Qs : PathElems} (hb : Ω₁.bindings[i]? = some (.named x, root))
-    (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root Qs) :
+    (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root Qs)
+    (hnb : ¬ (Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Qs)) :
     ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
   classical
@@ -3091,6 +3206,7 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
       have hwfK' := hc.foldWfAfter_m12w3 hk hb hQf hrK hP hrN hwP
         (fun _ => .virtualMutLoanRight rfl rfl h₃ (.refl rfl) hforg hkill trivial) hbwf hre
       obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrN hwP hwK hst
+        hnb
       have hleaf : Ω₁.curFrame.bindings.length ≤ i →
           ρ ∈ (Γ.endLifetimes Alpha).frozen ∨ ρ ∈ Ω₁.hidden := by
         intro hi
@@ -3120,6 +3236,7 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
       obtain ⟨out, hwK⟩ := read_write_exists hrK
         (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
       obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrN hwP hwK hst
+        hnb
       have hwfK' := hc.foldWfAfter_m12w3 hk hb hQf hrK hP hrN hwP
         (fun _ => .virtualMutLoanRight rfl rfl h₃' (.refl rfl) hforg hkill trivial) hbwf hre
       have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
@@ -3133,6 +3250,7 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     obtain ⟨out, hwK⟩ := read_write_exists hrK
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
     obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrc hwP hwK hst
+      hnb
     obtain ⟨hwm, hcl, -⟩ := hc.guardOfCore_m136D hk hb hQf hrK hP hrc hsv
     have hre := Env.ProgressOpen.deresRecheck_m157A hpp hk hb hQf hrK hs' hP hrc
       (hc.deresRecheckH_m14w3 hk hb hQf hrK hP hrc) hwP hnDR hst
@@ -3151,7 +3269,7 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
        and an ARL-LIFT step -/
     have hdesc := Env.ProgressOpen.residue_TODO
       (.arlDescent_m140D hpp hk hb hQf hrK hs' hrc hP hr hst)
-    obtain ⟨Ω₂, hAL, hlt⟩ := Env.progress_arlLift_m140D hpp hk hb hQf hrK hP hrc hst hdesc
+    obtain ⟨Ω₂, hAL, hlt⟩ := Env.progress_arlLift_m140D hpp hk hb hQf hrK hP hrc hst hnb hdesc
     exact ⟨Ω₂, .inr (.inr hAL), hlt⟩
   obtain ⟨e', hcont, hfv', hcomp, hpe, hwe, hve⟩ : ∃ e',
       BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
@@ -3178,6 +3296,7 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     hwP hnDR hr hst
   have hwfK' := hc.foldWfAfter_m12w3 hk hb hQf hrK hP hrc hwP hsub hxwf hreF
   obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrc hwP hwK hst
+      hnb
   have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
   obtain ⟨hW, hlt⟩ := Env.PostWalkStepW.of_arl_m10w3 hk hb hQf hrK hvl hwfK hP hrc hwP
     (fun Λ _ => hsub Λ) ⟨.inl rfl, hβ, hvp, hve, hvL⟩ hwfK' trivial hcr hspine hunb hwK
@@ -3196,7 +3315,13 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     dispatch is **trigger-driven** — one trigger subject `⟨i, W⟩` is picked
     (`Env.walkTrig_iff_m140D`); if a realizable site lies at a prefix of `W`, the outermost one
     (`Env.SiteOnTrigger_m140D.of_prefix`) is realized (`Env.progress_of_siteRA_m7w3`), else the
-    row `candidateT` at that subject. -/
+    row `candidateT` at that subject. Round m208A (m206C's `Env.postWalk_progress_m206C`,
+    `reports/bc3-wC-m206.md` cp. 5): one more case split — the outermost realizable site `Qs` is
+    realized only when it is NOT deep below a `⊥` of an outer binding (crate KU2: a buried site
+    whose realization would owe a false (U)); when it is, the row `candidateT_m206C` is read at the
+    trigger `Qs ++ Z₀` (every realizable site on that path is then buried: two prefixes of one
+    path are comparable, a site strictly above `Qs` contradicts outermost, a site at or below
+    `Qs` is buried by `Value.BelowBotD.append_m208A`). -/
 theorem Env.postWalk_progress_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
     (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
@@ -3210,9 +3335,24 @@ theorem Env.postWalk_progress_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
       Value.RealizableSiteRA_m135D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q'
   · obtain ⟨Q', Z, hW, hs⟩ := hra
     obtain ⟨Qs, hst⟩ := Env.SiteOnTrigger_m140D.of_prefix ht hW hs
-    exact Env.progress_of_siteRA_m7w3 hpp hb hst
+    by_cases hbb : Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Qs
+    · obtain ⟨Z₀, ht₀, -, hout⟩ := id hst
+      obtain ⟨Ω₂, hW₂, hlt⟩ := Env.ProgressOpen.residue_TODO
+        (.candidateT_m206C hpp hb ht₀ fun Q₁ Z₁ hW₁ hs₁ => by
+          refine ⟨hbb.1, ?_⟩
+          have h₁ : Q₁ <+: Qs ++ Z₀ := ⟨Z₁, hW₁.symm⟩
+          have h₂ : Qs <+: Qs ++ Z₀ := List.prefix_append Qs Z₀
+          rcases List.prefix_or_prefix_of_prefix h₁ h₂ with ⟨T, hT⟩ | ⟨T, hT⟩
+          · by_cases hTn : T = []
+            · subst hTn
+              rw [List.append_nil] at hT
+              exact hT ▸ hbb.2
+            · exact absurd hs₁ (hout Q₁ T hT.symm hTn)
+          · exact hT ▸ hbb.2.append_m208A T)
+      exact ⟨Ω₂, .inl hW₂, hlt⟩
+    · exact Env.progress_of_siteRA_m7w3 hpp hb hst hbb
   · obtain ⟨Ω₂, hW, hlt⟩ := Env.ProgressOpen.residue_TODO
-      (.candidateT hpp hb ht fun Q' Z hW hs => hra ⟨Q', Z, hW, hs⟩)
+      (.candidateT_m206C hpp hb ht fun Q' Z hW hs => absurd ⟨Q', Z, hW, hs⟩ hra)
     exact ⟨Ω₂, .inl hW, hlt⟩
 
 /-- **The post-phase walk exists** (`Env.walk_of_progressLex3_m7w3` on `Env.WalkLex`'s triple

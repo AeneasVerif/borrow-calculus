@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 
@@ -283,9 +284,20 @@ theorem store_held_result
                   (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
                 Env.PromiseLandedOuter.of_shiftEq_m98I (Ω := Env.consAnon v Ω)
                   hinv.promiseLandedOuter hshift hhidSwap fun p hp => (hAswap p).mpr hp
+              /- F‴ₕ (round m208A): the swap (`Env.fksCorr_writeHead_m208A`). -/
+              have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                hinv.fksViewHidUnprot.of_corr_m208A hinv.hiddenPinned hhidSwap hAswap
+                  (Env.fksCorr_writeHead_m208A (E := Env.consAnon v Ω) (o := 1)
+                    (fun j => by simp) hbr hwrite_new hvr
+                    (fun α₀ => Env.chain_congr_perm hhidSwap hAswap α₀)
+                    (.inl ⟨i_l + 1, _, rootr, BC.PathElems.toLLBCA Pi, by simpa using hbr,
+                      hread.toRead, hvr⟩)
+                    (.inl ⟨0, .anon, v, [], by simp, .base rfl rfl, Value.visibleAlong_nil _⟩))
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 hpre.toSimBO_m90I hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists,
                   .of_deadFormsOuter hE2⟩ (Env.HeldHiddenWf.nil _) hlo hplo (hks := hks)
+                  (hfva := hfvaT)
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),

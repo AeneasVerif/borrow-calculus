@@ -18,6 +18,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchProt
 
 @[expose] public section
 
@@ -1287,10 +1288,38 @@ theorem call_frozen_induction_step_prot
                   exact Env.InitRootedAt.mono
                     (h0 x r (by simpa only [zero_add, Function.iterate_one] using hm)) hin
                     fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)
+                /- round m205B (plan 7c′ step C): the anchor half of the G-19 carry. The three
+                   rooted forms of the caller's named bindings shrink to the frames below the
+                   callee at its entry (the arguments only move values out,
+                   `EvalOp.chain_namedAnchShrink_m205B`), which gives the joint premise of the
+                   field `anch` of the body's carry at depth `0`; the restore keeps the per-root
+                   form, the return the anchor pairs -/
+                have hPbA : ∀ {x : String} {u : Value},
+                    (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
+                      CallerAnchProt_m201I Γ Ω (Ω_dest.pushAnon v_dest) u := by
+                  intro x u hmem Z hZ hinit hview hanch
+                  have hanc_e : ∀ q ∈ Ω.anchors, q ∈ Ω_e.anchors := fun q hq =>
+                    entry_anchors_mem hentrySubtype q (Env.anchors_mem_of_folds (fun f hf => by
+                      simpa only [hleninputs] using
+                        EvalOp.chain_folds_mem hlstart hchain ops.length le_rfl f hf) q hq)
+                  have hshr : NamedAnchShrink_m205B Ω Ω_e.outFrames := by
+                    rw [hf_e]
+                    exact EvalOp.chain_namedAnchShrink_m205B hlstart hchain ops.length le_rfl
+                  obtain ⟨hb0, ha0⟩ := Env.callerAnch_entry_m205B hinit hview hanch hshr hanc_e
+                  have h0 := (hkc_b.anch 0 Z hZ hb0 ha0).2
+                  have hmb : (.named x, u) ∈ Ω_b.outFrames.bindings := by
+                    rw [← hframes_r]
+                    exact Env.mem_bindings_of_mem_curFrame (Env.popFrame_named_mem hmem)
+                  obtain ⟨r, w, hm, hew, hr'⟩ := hkept_b x u hmb
+                  exact (Value.AnchStoredP_m155I.layout_m205B
+                    (h0 x r (by simpa only [zero_add, Function.iterate_one] using hm))
+                    hew hr').mono (Finset.union_subset_union subset_rfl
+                      (Env.reach_mono_of_anchors subset_rfl
+                        fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)))
                 have hPb : ∀ {x : String} {u : Value},
                     (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
                       CallerFacts D Δ Γ Ω (Ω_dest.pushAnon v_dest) u :=
-                  fun hmem => ⟨hPbF hmem, hPbI hmem⟩
+                  fun hmem => ⟨hPbF hmem, hPbI hmem, hPbA hmem⟩
                 intro x u' hmem
                 exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hvis_dest
                   hPv hPb hmem

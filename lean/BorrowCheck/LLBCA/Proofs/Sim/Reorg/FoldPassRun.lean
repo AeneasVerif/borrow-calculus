@@ -573,7 +573,8 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
     lemma, the single open goal of the pass, so that the unguarded outer cases reach the same
     residue).
     Hypotheses: those of `fold_pass_residual`, no WRAP selected (`hsel`), no guarded ready NORM
-    (`hreadyG`), no retyped `⊥`-wrap (`hrt`), no raise-then-wrap (`hrw`), no current-frame
+    (`hreadyG`), no retyped `⊥`-wrap (`hrt`), no raise-then-wrap (`hrw`), no tested leaf wrap
+    inside a fold container (`hleaf`, round m195B), no current-frame
     DEAD-RIGHT-F along the field descent (`hdrt`, round m186B). Every state satisfying them either meets one of the proved branches of
     `fold_pass_residual` below its `hreadyG` split (so the lemma holds there) or lies in a slice
     below; the lemma is thus exactly as true as its slices. Slices restated in round
@@ -622,7 +623,7 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
       are outer-frame: under `hug`, which asks `curFrame.length ≤ π_b.pos`, and under `¬ hcur` in
       the DEAD-RIGHT-F outcomes of `hstr` / `hstrL`), with the negations of all its branches in
       context: `hsel`, `hreadyG` (so `hready`: no NORM-ready decomposition at all), `hrt`, `hrw`,
-      `hdrt`, `hdead`, `hdreg`, `hstr`, `hstrL`, `hfullB`, `hfullK`, `hdem`, `hrd`, `hrn`,
+      `hleaf`, `hdrt`, `hdead`, `hdreg`, `hstr`, `hstrL`, `hfullB`, `hfullK`, `hdem`, `hrd`, `hrn`,
       `hinvis`, `hdeep`, `hwv`, `hwvA`, `hwvL`, `hwvT`, `hc24`, `hwvD`, `hdimg`, `hact`, `hactF`,
       `hactDR`. Below an activated node read on the pin path such a state is in `actNoCand` (any
       frame); with an `RL(true)` crossed on `M`'s path inside the fold, in `demoteImg` (or its
@@ -683,8 +684,23 @@ theorem fold_pass_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs :
       the wrap (`Env.FoldPassCrossOn.tuX`), which at depth rests on the open row
       `Env.P3DTransportOpen.p3CallEntry`. Left here from B4: **`outerCrossBad`** (some crossed
       borrow exposed, NOT frozen and failing the m22 gate: a caller borrow dead for the caller with
-      a bad header; no member known, argued unreachable when `endable` was asked after it died,
-      m176C 2.4) and **`outerCrossHybrid`** (the crossing path is not `Value.BoxBorrowIteAlong` —
+      a bad header; m176C 2.4 argued it unreachable when `endable` was asked after it died, but
+      m190I's crate KPL (`reports/bc3-wI-m190.md` cp. 1, BC acceptance kernel-checked) is a member:
+      the caller raises the fold header after its last hide (Reorg-Subtype asks no `Endable`), so
+      the header's `⊥` lies ABOVE the promise's `⊥` of a crossed owed borrow `M`; the wrap at the
+      header's `⊥` loses `M` in every context, the wrap one node lower keeps it. **Round m195B
+      (FOLD-LEAF):** narrowed by the branch `hleaf` (premise `hleaf` here,
+      `Env.WrapSelectL_m195B`, `fold_pass_wrapLeaf_m195B`): the pass searches every structural
+      prefix of `M`'s path inside a folded field (reaching `M`, or a fold above it, along a
+      forget-recursion path) for a `⊥`-wrap passing the field's re-check (R) and keeping every
+      crossed borrow in every context (K); KPL takes it at the promise's `⊥` (argued at the `Env`
+      level; its (R) and (K) are m190I's kernel-checked type facts `kpl_cLeaf_R`, `kpl_cLeaf_K`,
+      `kpl_cLeaf_K_kill`). Left: states where no such position passes — every (R)-passing node
+      loses some form of a crossed borrow in some context (m190I's (HC-1): a non-absorbing
+      promise at the slot, argued to have no member, D-K11's subject reading, not mechanized; or a
+      form lost only in a context outside every owed class, which the every-context (K) refuses),
+      or the passing node is reached only through a loan node / not along a forget-recursion path,
+      or is not forgettable at its index: **UNKNOWN**, no member known) and **`outerCrossHybrid`** (the crossing path is not `Value.BoxBorrowIteAlong` —
       it enters a constructed ADT field — or the `⊥` below the exposed frozen `E` is read through
       a type argument / loan layer: P3-X does not see the crossing), both **UNKNOWN**; and every
       crossing of a BURIED borrow (m165C's KFF / KFFC / KFFA / KFFO / KFFO′ / KFFON: the crossed
@@ -808,6 +824,7 @@ theorem fold_pass_residual_open_m172A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hrt : ¬ ∃ (Ω' : Env) (W S : PathElems), π_b.projs = W ++ S ∧
       Env.WrapStepRtAt_m175A D Δ (hideBase Γ γs) π_b.pos W Ω Ω')
     (hrw : ¬ Env.RaiseWrapCand_m180B D Δ (hideBase Γ γs) Ω π_b)
+    (hleaf : ¬ Env.WrapSelectL_m195B D Δ (hideBase Γ γs) Ω root π_b)
     (hdrt : ¬ ∃ (Q₀ Q : PathElems) (k : Nat) (T : String) (n : Nat)
       (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
       (ηs : List Lifetime) (φ : Bool) (f : Value) (Q' : BC.PathElems) (T_d : BC.TypeDecl)
@@ -839,7 +856,8 @@ theorem fold_pass_residual_open_m172A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
      - `restCur` (current frame, the rest: (F′), (B), (DRx), (b′-loan-rt)): UNKNOWN;
      - `restOuterFold` (outer frame, `M` inside a folded value, current-frame-only moves): UNKNOWN;
      - `outerCrossWrap_m172A`: its part `outerKept` (zero-crossing landing class) TRUE-argued, not
-       mechanized; `outerCrossBad`, `outerCrossHybrid` and the rest UNKNOWN;
+       mechanized; `outerCrossBad` (round m195B: minus the FOLD-LEAF branch `hleaf`, which takes
+       m190I's KPL; no member known), `outerCrossHybrid` and the rest UNKNOWN;
      - `outerNormUnguarded_m172A`: UNKNOWN, no member known;
      - `outerDeadRightUnguarded_m172A`: UNKNOWN, no member known;
      - `actNoCand` (no WRAP / fold-wrap / W-DR candidate below an activated node, incl. A2's
@@ -1041,6 +1059,15 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
   by_cases hrw : Env.RaiseWrapCand_m180B D Δ (hideBase Γ γs) Ω π_b
   · obtain ⟨Ω', hstep, hlt, hrl⟩ := fold_pass_raiseWrap_m180B hinv hdvp hrw
     exact ⟨Ω', hstep, .inr ⟨hrl, .inl hlt⟩⟩
+  /- Round m195B (FOLD-LEAF, round 4′ of `reports/bc3-wI-m190.md`): the prefix search for a leaf
+     wrap inside a fold container (`Env.WrapSelectL_m195B`, `fold_pass_wrapLeaf_m195B`, any frame):
+     some structural prefix of `M`'s path in a folded field whose node's `⊥`-wrap passes the
+     field's re-check (R) and keeps every crossed borrow in every context (K) — m190I's crate KPL,
+     whose candidate is the node at the PROMISE's `⊥` below the header's. No lossy step: (K) asks
+     every form of every crossed borrow. -/
+  by_cases hleaf : Env.WrapSelectL_m195B D Δ (hideBase Γ γs) Ω root π_b
+  · obtain ⟨Ω', hstep, hlt, hrk⟩ := fold_pass_wrapLeaf_m195B hinv hdvp hget hrr hpa hleaf
+    exact ⟨Ω', hstep, .inr ⟨hrk.rl_eq, .inl hlt⟩⟩
   /- Round m186B (slice `drTie`, `reports/m142D-part-B.md` §6 P3): in the current frame, the
      descent of the field typing of a folded value along `M`'s loan path (`BC.SubtypeTF.fieldDesc_fwv`)
      reaches `M` below a dead mutable-borrow image `M` is forgettable and compatible with
@@ -1098,7 +1125,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
         (fun a => Ω.curFrame.bindings.length ≤ π_b.pos → a ∈ (hideBase Γ γs).frozen ∨
           a ∈ Ω.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
   · exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa hA hnp
-      hnv hpin hα hnU hsel hreadyG hrt hrw hdrt
+      hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
   have hready : ¬ root.NormReadyAlong D Δ (Env.hctx (hideBase Γ γs) Ω)
       (fun a => Ω.curFrame.bindings.length ≤ π_b.pos → a ∈ (hideBase Γ γs).frozen ∨
         a ∈ Ω.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := fun hr => by
@@ -1260,7 +1287,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
             fold_pass_deadRightF_outer hinv hdvp (Nat.le_of_not_lt hcur) hown hdrs hgd
           exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
         · exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa
-            hA hnp hnv hpin hα hnU hsel hreadyG hrt hrw hdrt
+            hA hnp hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
   /- #15 (d1)/(c), congruent case (round 16): as cases (a)/(b), the path from the field crossing
      fake mutable loans, shared loans and if-then-else nodes (`Value.SLPathFP`), the field type
      followed through loan types, the field typing decomposing by congruences
@@ -1391,7 +1418,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
             fold_pass_deadRightF_outer hinv hdvp (Nat.le_of_not_lt hcur) hown hdrs hgd
           exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
         · exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa
-            hA hnp hnv hpin hα hnU hsel hreadyG hrt hrw hdrt
+            hA hnp hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
   /- #15 one-sided / misaligned loan nodes with `M`'s full form (round 17, Part 3): as `hstrL`,
      without asking the field typing to decompose along the path. The re-check is the full NORM
      crossing (`Value.normReadyAlong_of_fullForm`, `BC.SubtypeTF.normPath`), which needs `M`'s
@@ -2102,7 +2129,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
   /- The open residue (round m172A: one residue lemma, also reached from the unguarded outer
      NORM / DEAD-RIGHT-F cases above). -/
   exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa hA hnp hnv
-    hpin hα hnU hsel hreadyG hrt hrw hdrt
+    hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
 
 /-- **G-18** (`reports/bc3-hcs-design-v17.md` R6.1, R27.13 §3 #14, `reports/bc3-assess-g18.md`):
     the pin premise of a dead mutable borrow, pinnable, in a named binding of an outer frame, whose

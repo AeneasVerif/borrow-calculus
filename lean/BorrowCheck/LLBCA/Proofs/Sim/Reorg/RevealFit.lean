@@ -472,7 +472,10 @@ theorem Env.FrozenKillStepsV1.below {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-- `Env.SimInvariant.subtypeNamed_ofG` ending in `Env.SimInvariantFit`: `frozen_kill_steps` of
     the result is needed only outside the fit-exempt positions (`Env.FitExempt`,
-    `reports/bc3-hcs-design-v17.md` R25.2), and is concluded there only. -/
+    `reports/bc3-hcs-design-v17.md` R25.2), and is concluded there only. The rewritten binding is
+    of the current frame (`hi`; round m197A, in place of the anchor-step premise of an outer
+    one, which its only caller discharged by `hi`), so the stored landing clauses are the
+    source's. -/
 theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {i : Nat} {x : String} {old out : Value}
@@ -483,7 +486,7 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hto : out.toBC = old.toBC) (hinit : out.initLfts ⊆ old.initLfts)
-    (hanch : Ω.curFrame.bindings.length ≤ i → old.AnchStep_m155I out)
+    (hi : i < Ω.curFrame.bindings.length)
     {π : Path} {γs : List Lifetime}
     (hfks : Env.FrozenKillStepsV1Fit D Δ Γ (Ω.update i out) π γs)
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out))
@@ -537,7 +540,8 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     hbindings.coreFacts_of_shrink hD hwf.mono_allowDead hinv.core.anonDroppable
       hinv.closedCycles hinv.borrowDepAcyclic hval hhw'' hfrozen
       (hbindings.outerAnchOut_m166A (Env.RetargetOut_m166A.update hl
-        (by rw [hto]; exact Finset.union_subset_union subset_rfl hinit) hanch) hfrozen
+        (by rw [hto]; exact Finset.union_subset_union subset_rfl hinit)
+        (fun h => absurd hi (Nat.not_lt.mpr h))) hfrozen
         hinv.core.outerAnch)
   have hpl := hbindings.pinnedLinks hD hwf hinv.pinnedLinks
   have hhp : (Ω.update i out).HiddenPinned Γ := by
@@ -552,7 +556,13 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   have hwal' : Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
     simpa only [Env.consAnonList_nil] using hcore.wellFormedAndLive
   have hR := (hp2 hbindings).revealLive (D := D) (Δ := Δ) hwal'.consHidesNothing
-  have hkits := hbindings.simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)
+  /- the stored landing clauses: the rewritten binding is of the current frame (`hi`), the outer
+     bindings are unchanged (no row `Env.SimKitOpen.subtypeRetarget`, round m197A) -/
+  have hkits := hinv.outerSame_m197A (Env.curFrame_bindings_length_update Ω i out)
+    (fun j hj => by
+      rw [Env.bindings_update Ω i out hget]
+      exact List.getElem?_set_ne fun h => by omega)
+    (fun a => by rw [hheq]) (fun p => by rw [hbindings.anchors_eq])
   have hfks2 : Env.FrozenKillStepsV2Fit D Δ Γ (Ω.update i out) π γs := by
     rintro π_b ℓ α₀ α τ_p_0 τ_p w hE ⟨hr, hnv, hc, hx⟩
     obtain ⟨h₁, h₂⟩ := hfks π_b ℓ α₀ α τ_p_0 τ_p w hE ⟨hr, hnv, hc, hx⟩
@@ -680,8 +690,7 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
   have hbindings := RetargetedBindings.updateNamed hwf hget rfl hrsub (hrval.write hw hnv) hwfOut
     hmb hsb hacOut
   obtain ⟨h₁, h₂, h₃, h₄⟩ := hinv.subtypeNamedFit hget hrsub (hrval.write hw hnv) hwfOut hmb hsb hrto hrinit
-    (fun h => absurd hcur (Nat.not_lt.mpr h))
-    (hfks hbindings) horc (fun hb => hb.hiddenPinned2_res hinv hresB)
+    hcur (hfks hbindings) horc (fun hb => hb.hiddenPinned2_res hinv hresB)
     (fun hb => hb.outerView_of_residual hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
       hinv.core.anonDroppable hv2 hcur'

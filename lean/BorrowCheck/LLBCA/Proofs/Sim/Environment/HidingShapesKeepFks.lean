@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesSpineLow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeep
 
 @[expose] public section
@@ -163,37 +164,8 @@ theorem Write.mb_nonext_m77B (hW : Write root π nt out) (hr : Read root π N)
         obtain ⟨w, rfl, -, -⟩ := Write.cons_inv_mutBorrow hw
         exact ⟨w, hrd⟩
 
-/-- A fold above a position not extending the rewrite position is kept (any rewrite; the
-    argument of `Value.InsideFoldedHidingIn.hiddenWrap_nonext`). -/
-theorem Value.InsideFoldedHidingIn.nonext_m77B {α₀ : Lifetime} {ch : Finset Lifetime}
-    (hW : Write root π nt out) (hr : Read root π N)
-    {S : PathElems} (hS : ∀ T, S ≠ π ++ T) (h : root.InsideFoldedHidingIn α₀ ch S) :
-    out.InsideFoldedHidingIn α₀ ch S := by
-  obtain ⟨Q_f, e, S', T, n, αs, τs, υs, ηs, ζ, φ, rfl, hrf, hη⟩ := h
-  have hQf : ∀ U, Q_f ≠ π ++ U := fun U hU => hS (U ++ e :: S') (by rw [hU]; simp)
-  obtain ⟨r', hr', hrel⟩ := hW.read_fwd_nonext hr hQf hrf
-  rcases hrel with rfl | ⟨T', hQ, hw, -⟩
-  · exact ⟨Q_f, e, S', T, n, αs, τs, υs, ηs, ζ, φ, rfl, hr', hη⟩
-  · cases T' with
-    | nil => exact absurd (by simpa using hQ.symm) (hQf [])
-    | cons e₀ S₀ =>
-        obtain ⟨vs', rfl⟩ := Write.adt_fwd hw (by simp)
-        exact ⟨Q_f, e, S', T, n, αs, τs, vs', ηs, ζ, φ, rfl, hr', hη⟩
-
-/-- A fold read at a strict prefix of the rewrite position is kept, same metadata. -/
-theorem Write.fold_fwd_strictPrefix_m77B (hW : Write root π nt out) (hr : Read root π N)
-    {Q_f : PathElems} (hQf : ∀ U, Q_f ≠ π ++ U) {T : String} {n : Nat} {αs : Option AdtHeader}
-    {τs : List BC.Ty} {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    (hrf : Read root Q_f (.adt T n false αs τs υs ηs ζ φ)) :
-    ∃ υs', Read out Q_f (.adt T n false αs τs υs' ηs ζ φ) := by
-  obtain ⟨r', hr', hrel⟩ := hW.read_fwd_nonext hr hQf hrf
-  rcases hrel with rfl | ⟨T', hQ, hw, -⟩
-  · exact ⟨υs, hr'⟩
-  · cases T' with
-    | nil => exact absurd (by simpa using hQ.symm) (hQf [])
-    | cons e₀ S₀ =>
-        obtain ⟨vs', rfl⟩ := Write.adt_fwd hw (by simp)
-        exact ⟨vs', hr'⟩
+/- `Value.InsideFoldedHidingIn.nonext_m77B` and `Write.fold_fwd_strictPrefix_m77B` are in
+   `Environment/HidingShapesSpineLow.lean` (round m203A: moved, unchanged). -/
 
 /-- **Wrap**: a live mutable borrow of the target below the wrapper `nt` (whose only child is
     `N`, at `e₀`) is the source's, one wrapper step up, with the same content. -/
@@ -295,10 +267,7 @@ theorem Value.InsideFoldedHidingIn.same_ext_m77B {α₀ : Lifetime} {ch : Finset
         obtain ⟨vs', hr'⟩ := hW.fold_fwd_strictPrefix_m77B hr hQf hrf
         exact ⟨Q_f, e, c'' ++ T, T₀, n, αs, τs, vs', ηs, ζ, φ, by rw [hQ]; simp, hr', hη⟩
 
-/-- Below an invisible position nothing is visible. -/
-theorem Value.not_visibleAlong_ext_m77B (hr : Read root π N) (hnv : ¬ root.VisibleAlong π)
-    (T : PathElems) : ¬ root.VisibleAlong (π ++ T) :=
-  fun hv => hnv ((Read.visibleAlong_append hr T).mp hv).1
+/- `Value.not_visibleAlong_ext_m77B` is in `Environment/HidingShapesSpineLow.lean` (round m203A). -/
 
 /-- **The read-back relation across a wrap** (DEAD-RIGHT-F, WRAP-V-F, ARL-WRAP), at an invisible
     position. -/
@@ -339,15 +308,7 @@ theorem Value.FksBack_m77B.same_m77B (hW : Write root π nt out) (hr : Read root
 
 end NodeRewrite
 
-/-- A position inside a field of a folded value is not visible. -/
-theorem Value.not_visibleAlong_foldField_m77B {root : Value} {Q P : PathElems} {T : String}
-    {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ)) :
-    ¬ root.VisibleAlong (Q ++ .field k :: P) := by
-  intro hv
-  have h2 := ((Read.visibleAlong_append hrK (.field k :: P)).mp hv).2
-  simp [Value.VisibleAlong] at h2
+/- `Value.not_visibleAlong_foldField_m77B` is in `Environment/HidingShapesSpineLow.lean` (round m203A). -/
 
 /-! ## Per class -/
 

@@ -68,9 +68,7 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       Env.FksOuter D Δ Γ (Ω.update i out)) (hac : old.ACKept out)
     (fin : Ω.curFrame.bindings.length ≤ i → Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i out) →
       Env.VarPayloadsFrozen Γ (Ω.update i out) → Env.SimKitB D Δ Γ (Ω.update i out) →
-      Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
-        Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
-        Env.SimKitKS D Δ Γ [] (Ω.update i out) →
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
       Env.SimInvariant D Δ Γ [] (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
@@ -170,10 +168,9 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
         (hdo := Env.OuterProtForms.of_outerSame (Ω' := Ω.update i out) hdo₀ hcur hout hH hA)
         (hlo := hlo) (hplo := hplo)
         (hks := Env.SimKitKS.of_outerSame hinv hcur hout hH hA)
-    · exact fin (Nat.le_of_not_lt hi) hpf hvf hk
-        ⟨(hbindings.simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)).1,
-          (hbindings.simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)).2,
-          hbindings.simKitKS_m16 hinv (Env.curFrame_bindings_length_update Ω i out)⟩
+    · /- round m203A (plan K4): the finisher gets the retargeting and chooses where the stored
+         landing clauses and the kill-step kit of an outer binding come from -/
+      exact fin (Nat.le_of_not_lt hi) hpf hvf hk hbindings
   refine ⟨Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval), hsim,
     Env.toBC_update_of_toBC hl hto⟩
@@ -200,9 +197,7 @@ theorem Env.SimInvariant.subtypeNamed_resOnG {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω (Ω.update i out) {i})
     (fin : Ω.curFrame.bindings.length ≤ i → Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i out) →
       Env.VarPayloadsFrozen Γ (Ω.update i out) → Env.SimKitB D Δ Γ (Ω.update i out) →
-      Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
-        Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
-        Env.SimKitKS D Δ Γ [] (Ω.update i out) →
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
       Env.SimInvariant D Δ Γ [] (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
@@ -241,13 +236,22 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out)) (hres : old.ResKept out)
     (hac : old.ACKept out)
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω (Ω.update i out) {i})
-    (hdo : Env.OuterProtForms D Δ Γ (Ω.update i out)) :
+    (hdo : Env.OuterProtForms D Δ Γ (Ω.update i out))
+    /- round m203A (plan K4): the two stored landing clauses of an outer binding's update; the
+       default is the row `Env.SimKitOpen.subtypeRetarget` (`RetargetedBindings.simKits_m16`), as
+       before; `Env.SimInvariant.lowerLive` passes them -/
+    (hlpo : Ω.curFrame.bindings.length ≤ i →
+        Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) := fun _ =>
+      (RetargetedBindings.updateNamed hinv.core.wellFormedAndLive hget rfl hsub halOut hwfOut
+        hmutOut hsharedOut hac).simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
   hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hanch hfks horc
     hres hac houtcls
-    fun _ hpf hvf hk hkit => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := hkit.1)
-      (hplo := hkit.2.1) (hks := hkit.2.2)
+    fun hle hpf hvf hk hb => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := (hlpo hle).1)
+      (hplo := (hlpo hle).2)
+      (hks := hb.simKitKS_m16 hinv (Env.curFrame_bindings_length_update Ω i out))
 
 /-- The clauses of `frozen_kill_steps` at the mutable borrows read at `π ++ S` (`S` possibly
     empty) of `Ω`. -/

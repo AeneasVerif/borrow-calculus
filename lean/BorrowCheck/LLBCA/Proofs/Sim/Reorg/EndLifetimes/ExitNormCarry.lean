@@ -14,8 +14,8 @@ so the generic NORM kit `Call.Env.KillCarry.of_norm_m105A` applies:
   crossed inside the folded value's field);
 - `Env.ActNormStep.killCarry_m105A`: round m133A (design KEEP, `reports/bc3-wA-m131.md`
   Checkpoint 5), for every family of frozen lifetimes with P3-X at the source, through the step's
-  crossing clause `Env.ActCrossKeepG_m131A` and the residue row
-  `Env.P3DTransportOpen.crossGapTracked_m131A` (ACT-HF, round m128C, and ACT-TU⁺ before, are no
+  crossing clause (since round m213A the kept form `Env.ActCrossKeptT_m131A`; before, the gap
+  form and the deleted residue row `crossGapTracked_m131A`) (ACT-HF, round m128C, and ACT-TU⁺ before, are no
   longer threaded); the crossing fact of the dead-view crossed borrows with a hidden initial
   lifetime (`Env.NormCrossHAt_m105A`, read by the outer forms) is a clause of the step since
   round m118A (`reports/bc3-wI-m115.md` Checkpoint 1; the former hypothesis
@@ -77,14 +77,13 @@ theorem Env.NormStepAtDepthFN.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
     outer frames, `Call.Env.KillCarry.of_outFrames_eq`; otherwise its outer-frame clause gives
     `M`'s full form, the hard-free spine, the crossing fact of the dead-view crossed borrows with a
     hidden initial lifetime (round m118A) and the crossing clause (round m133A: every crossed borrow
-    keeps its typings in every killed context of `Γ^Ω`, or is in the NORM gap), which with the
-    residue row `Env.P3DTransportOpen.crossGapTracked_m131A` (a tracked crossed borrow in the gap
-    keeps its typings) gives `Env.ActCrossKeptT_m131A` at every depth whose frames contain the
-    binding (`Env.ActCrossKeepG_m131A.keptT_thaw`); `Call.Env.KillCarry.of_norm_m105A` applies at
+    keeps its typings in every killed context of `Γ^Ω`; since round m213A the kept form, the gap
+    and the row `crossGapTracked_m131A` deleted) gives `Env.ActCrossKeptT_m131A` at every depth
+    whose frames contain the binding (`Env.ActCrossKeptT_m131A.thaw_m147D`); `Call.Env.KillCarry.of_norm_m105A` applies at
     the activated node's content. -/
 theorem Env.ActNormStep.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.ActNormStep D Δ Γ i Ω Ω')
-    (L Φ : Nat → Finset Lifetime) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen) :
+    (L Φ : Nat → Finset Lifetime) :
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -94,20 +93,17 @@ theorem Env.ActNormStep.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env
   · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hhid] at ha; exact ha)
       (fun q hq => by rw [hanc]; exact hq)
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
-    hc, hwfK, hP, hrc, hwP, -, -, hre, hcl, rfl⟩ := h
+    hc, hwfK, hP, hrc, hwP, -, -, -, hcl, rfl⟩ := h
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨hvisX, hfull, hfree, hcrossH, hkeep⟩ := hcl hi
+  obtain ⟨hfull, hfree, hcrossH, hkT⟩ := hcl hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  obtain ⟨-, -, -, -, hwc⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
-  /- design KEEP: the step's crossing clause and the residue row (a tracked crossed borrow in the
-     gap keeps its typings) give the typings kept by every tracked crossed borrow -/
+  /- the step's kept form (round m213A: its crossing clause) gives the typings kept by every
+     tracked crossed borrow, with no row (`Env.ActCrossKeptT_m131A.thaw_m147D`) -/
   have hkept : ∀ k, Call.Env.outOffset (k + 1) Ω ≤ i →
       Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) (Env.TrackedAt_m133A L Φ k) c c' P :=
-    fun k hk => hkeep.keptT_thaw hinv.hiddenWf (Env.P3DTransportOpen.residue_TODO
-      (.crossGapTracked_m131A hinv hL hget hi hrK hwc hs hc hP hre hvisX
-        (.inr ⟨ℓ, α₀, α, τ_p_0, τ_p, w, hrc, hwP, hfull, rfl⟩) hkeep hk))
+    fun k _ => hkT.thaw_m147D hinv.hiddenWf (Env.TrackedAt_m133A L Φ k)
   exact Call.Env.KillCarry.of_norm_m105A hD hl hrK (Value.actStored_contentContainer hs c').1 hc
     (Value.actStored_write hs c') hwK ((Value.actStored_wellFormed hs hc hwfK).weak hD) hP hrc
     hwP hhid hanc (HasType.mono (Env.hctx_le_thaw Γ Ω) hfull) hfree hkept hcrossH
@@ -129,7 +125,7 @@ theorem Env.ActNormStep.outerForms_m118A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : En
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨-, hfull, -, hcrossH, -⟩ := hcl hi
+  obtain ⟨hfull, -, hcrossH, -⟩ := hcl hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact Call.Env.OuterFormsCarry.of_norm_m105A hl hrK (Value.actStored_contentContainer hs c').1 hc
     hrc hwP (Value.actStored_write hs c') hwK hhid hanc

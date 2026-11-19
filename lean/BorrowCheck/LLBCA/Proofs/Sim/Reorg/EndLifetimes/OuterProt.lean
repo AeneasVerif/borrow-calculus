@@ -123,6 +123,30 @@ theorem Env.prot_endExit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
       exact hp
   exact h₁.trans (h₂.trans (h₃.trans h₄))
 
+/-- **Protection at the phase entry, in the killed context, is protection at the start of the
+    exit pass** (round m197A, ported from m194I's `Tests/M194IFzScratch.lean`,
+    `reports/bc3-wI-m194.md` cp. 2): `Env.prot_endExit`, then the wrap's permutation of the anchor
+    pairs. The hypotheses of `Env.outerProt_exit` minus `NoOutliveFrozen`; its conclusion's source
+    set `Env.prot (Γ.kill Alpha) Ω₀` contains `Env.frz Γ Ω₀` under `NoOutliveFrozen`
+    (`Env.frz_subset_protKill_m194I`). -/
+theorem Env.protKill_exit_m194I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ K : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω Ω_w : Env}
+    (hbatch : ShrEnvEnd K Ω₀ Ω_b) (hsteps : ReorgEnd.Checked D Δ K Ω_b Ω_f)
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
+    (hwa : Ω_w.anchors.Perm Ω.dropDeadHidden.anchors) :
+    Env.prot (Γ.kill Alpha) Ω₀ ⊆ Env.prot (Γ.endLifetimes Alpha) Ω_w :=
+  (Env.prot_endExit hbatch hsteps hend).trans
+    (Env.prot_mono_of_anchors subset_rfl fun _ hp => hwa.mem_iff.mpr hp)
+
+/-- The walk's `Fz` of `Env.protKill_exit_m194I` contains today's `Env.frz Γ Ω` (round m197A,
+    from m194I's scratch). -/
+theorem Env.frz_subset_protKill_m194I {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hno : BC.NoOutliveFrozen Γ Alpha) : Env.frz Γ Ω ⊆ Env.prot (Γ.kill Alpha) Ω := by
+  have hfr : Γ.frozen ⊆ (Γ.kill Alpha).live := by
+    rw [← hno.killSet_frozen]
+    exact (Γ.kill Alpha).frozenLive
+  exact Env.reach_mono hfr
+
 /-- **R1′** (design v17 R15.5′, `reports/bc3-assess-g19.md` §3; gap G-19): every mutable borrow at
     a visible path of a named binding of the current frame with a hidden initial lifetime has it
     protected in the killed context `K = kill(Γ, Α)`, i.e. without the dying lifetimes. It

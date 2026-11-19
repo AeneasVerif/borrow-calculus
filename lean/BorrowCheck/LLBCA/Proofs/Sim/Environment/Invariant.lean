@@ -1426,8 +1426,8 @@ def Env.PhiFoldExists (Ω : Env) : Prop :=
     conjuncts `pmb_anchors_hidden`, `phi_fold_exists` and `outer_prot_forms`; `dead_forms_outer` is
     derived from it with FKS v1 and `outer_frozen` (`Env.SimKitH.deadFormsOuter`,
     `Env.SimInvariant.deadFormsOuter`, `E2OuterPerm.lean`), as are `dead_forms`,
-    `pinned_dead_forms`, `dead_forms_anon` and `unfit_frozen` (`Env.SimInvariant.deadForms`,
-    `E2Core.lean`; `Env.SimInvariant.pinnedDeadForms`, `PinnedFromFks.lean`;
+    `pinned_dead_forms`, `dead_forms_anon` and `unfit_frozen` (`dead_forms`: its derivation,
+    unreached, was deleted in round m215B; `Env.SimInvariant.pinnedDeadForms`, `PinnedFromFks.lean`;
     `Env.SimInvariant.deadFormsAnon`; `Env.SimInvariant.unfitFrozen`). -/
 structure Env.SimKitH (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Value) (Ω : Env) :
     Prop where
@@ -1668,7 +1668,7 @@ instance {D : BC.DeclCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env} :
     values, this is the reference's `sim_inv` (`doc/Proofs/llbca.typ`,
     § Simulation of BC), which the reference names without stating. The reference's derived
     `dead_forms`, `pinned_dead_forms`, `dead_forms_anon` and `unfit_frozen` are no fields:
-    `Env.SimInvariant.deadForms` (`E2Core.lean`), `Env.SimInvariant.pinnedDeadForms`
+    `dead_forms` (its derivation, unreached, deleted in round m215B), `Env.SimInvariant.pinnedDeadForms`
     (`PinnedFromFks.lean`), `Env.SimInvariant.deadFormsAnon`, `Env.SimInvariant.unfitFrozen`. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
@@ -1899,7 +1899,31 @@ inductive Env.SimKitOpen : Prop → Prop where
       (before: the old kits `Env.SimKitP3` / `Env.SimKitPL`, i.e. `Env.LoansLanded`,
       `Env.PromiseLandedInv` with the current frame and the held clauses, which are FALSE at
       reachable states since the landing repair of rounds m90I / m98I / m106I; every builder read
-      them only through `.toOuter`). -/
+      them only through `.toOuter`).
+      **Where it is read (round m200B, kernel walk `Tests/M200BKitWalkScratch.lean`)**: exactly two
+      sites. (1) The End exit: by `Env.SimInvariantPending.endKit_bridge_m200B` (all three
+      halves, with row `fksVA` for F‴ₕ). **Round m216A: read at the START of the exit pass**
+      (`end_pins_exit_carry_of`, the walk's exit state), the End kit `Env.EndKit_m196C` being
+      carried along the pass (`end_pins_exit_carry_with`; the step contract
+      `Env.ExitLiveStepCarryE_m115I` returns it; `EndKitCarry.lean`, `EndKitExit216.lean`), and
+      again, as named per-step residues, at the target of the step kinds and halves not yet
+      proved: landing and promise at LOWER, ActLOWER, DEMOTE and WRAP-V; the kill-step half at
+      LOWER and WRAP-V (`Env.EndKit_m196C.cascadeStep_m216A`, `exitWrapV_m216A`). Proved, no row:
+      every pin (outer, dead, exit PIN), W-DR, the `⊥`-WRAP, the kill-step half at NORM, ActNORM,
+      ActLOWER, DEMOTE, landing and promise at NORM and ActNORM. Still owed before the pass: phases
+      1–3 and the post-phase walk (`reports/bc3-wC-m209.md` cp. 5, rounds P2, P3, E4); at the
+      return: see (2). (2) The call return, `Call.simInvariant_restore_held`: the kill-step half
+      only. Every other mention is a default argument whose reached callers pass the argument.
+      **Verdict per half at the End exit** (`reports/bc3-wC-m196.md` cp. 3, 4): landing and promise
+      halves — no breaking step found; every write of the walk and of the exit pass is a spine cut,
+      a same-shape rewrite or lies in activated content (kernel-checked for the `⊥`-wraps, dead
+      wraps and pins, `Env.landingOuter_{botWrap,deadWrap,pin}_m196C`), phases 1–3 rest on the parked
+      P3DK kit: UNKNOWN (TRUE-argued). Kill-step half — UNKNOWN at use, under attack (m196C
+      finding 1: no step contract implies it for an outer live borrow with a hidden PROTECTED
+      initial lifetime crossed by a walk step, an outer activated WRAP in the gap form or an outer
+      ActNORM; investigator round I4). At the return: kill-step half UNKNOWN (new subject classes
+      (a) / (b) of `reports/bc3-wC-m193.md` cp. 3.2, inhabitation unknown). As a bare implication
+      from the core invariant: FALSE-as-stated. -/
   | bridge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
       (h : Env.CoreSimInvariant D Δ Γ held Ω) :
       Env.SimKitOpen (Env.LoansLandedOuter D Γ (Env.consAnonList held Ω) ∧
@@ -1922,7 +1946,14 @@ inductive Env.SimKitOpen : Prop → Prop where
       clauses `Env.LoansLandedOuter` / `Env.PromiseLandedOuter` (the frames below the current one;
       the current-frame clauses are derived, so a retarget of the current frame owes nothing here and
       the row is the same per-binding argument restricted to the outer frames). Verdict unchanged:
-      UNKNOWN (TRUE-argued on reachable states). -/
+      UNKNOWN (TRUE-argued on reachable states). Rounds m197A / m200B: the current-frame retargets
+      (`Env.SimInvariant.outerShift_m98I`) and the fold pass's `⊥` / dead-right moves
+      (`Env.SimInvariant.outerLanding_botWrap_m193C`, `…_deadRightMB_m193C`,
+      `Env.SimInvariant.outerCut_m98I`, passed as `hllf` / `hplf` of
+      `Env.RetargetFacts.simInvariantKept`) no longer read it; it is read (through
+      `RetargetedBindings.simKits_m16`) by `Call.Env.restoreCallerLayout`,
+      `Env.SimInvariant.subtypeNamed_ofG`, and the defaults of `simInvariantKept` at the pass's
+      outer NORM (promise half) and RAISE (both halves). -/
   | subtypeRetarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       (hrel : ∀ j : Nat, Ω'.bindings[j]? = Ω.bindings[j]? ∨
         ∃ (b : Binder) (v v' : Value) (Λ : Finset LoanId), Ω.bindings[j]? = some (b, v) ∧
@@ -1942,7 +1973,11 @@ inductive Env.SimKitOpen : Prop → Prop where
       with `Env.FoldPassOpen` in round m172A): the kill-step of a
       crossed outer borrow whose content the retarget changes asks `HasType` of the new content in
       the killed context, which the subtyping relates to the old content only up to the forgotten
-      and retyped nodes. -/
+      and retyped nodes. Round m200B (plan K2 of `reports/bc3-wC-m193.md`): no longer read by
+      `Env.RetargetFacts.simInvariantKept` (every fold-pass move: `Env.SimKitKS.of_keptOne_m197A`
+      from the kept borrows and the kill-step component of `Env.PassRowsAt`); read (through
+      `RetargetedBindings.simKitKS_m16`) by `Call.Env.restoreCallerLayout` and
+      `Env.SimInvariant.subtypeNamed_ofG` only. -/
   | subtypeRetargetKS {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       (hrel : ∀ j : Nat, Ω'.bindings[j]? = Ω.bindings[j]? ∨
         ∃ (b : Binder) (v v' : Value) (Λ : Finset LoanId), Ω.bindings[j]? = some (b, v) ∧
@@ -2068,8 +2103,10 @@ theorem Env.SimKitOpen.residue_TODO {p : Prop} (h : Env.SimKitOpen p) : p := by
     realization pass (`Env.SimInvariant.callRealize_m106I`) and the old-kit carry
     `Env.OldKits_m106I`.
     Round m132D (`reports/bc3-wI-m130.md` F-2, plan R1): at the **End's exit** the stored landing
-    and promise clauses come from here (`Env.SimInvariantPending.toSimInvariant_exit`, called
-    without `hlo` / `hplo` / `hks` in `ExitLive.lean`). Their future proof there is B8's parked
+    and promise clauses come from here (round m200B: read once, by
+    `Env.SimInvariantPending.endKit_bridge_m200B`; round m216A: at the exit pass's start, plus the
+    named per-step residues of `EndKitExit216.lean`; before m200B, as the defaults of
+    `Env.SimInvariantPending.toSimInvariant_exit`). Their future proof there is B8's parked
     P3DK kit (`Env.P3D.endPhase_dl`, `Env.TrackedCrossPromise.endPhase_iiik_m55A`, the walk
     transports `Env.PostWalkStep.p3DNext`; hypotheses `Env.P3DParked_m132D`,
     `Env.WalkParked_m132D`): `Env.OuterLoansLandedD D (fun _ => Γ.frozen)` at depth 0 is

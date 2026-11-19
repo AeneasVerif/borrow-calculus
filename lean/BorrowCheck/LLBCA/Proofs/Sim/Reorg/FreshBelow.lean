@@ -412,7 +412,8 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω) Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.NoLifetimeFor Γ)
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω) (hdying : Env.DyingLoansIfHard D Δ Γ Ω) :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω) (hdying : Env.DyingLoansIfHard D Δ Γ Ω)
+    (hca : Env.CurAnchIfHard_m201I D Δ Γ Ω) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hk := BC.LftCtx.killSet_freshBelow hγ
@@ -436,7 +437,7 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       (Φ := fun _ => (Γ.freshBelow γ).frozen) subset_rfl hinv
       (BC.LftCtx.noOutliveFrozen_freshBelow hγ) (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
-        hwfBC) hvars (by rw [hk]; exact hR1') (by rw [hk]; exact hdying)
+        hwfBC) hvars (by rw [hk]; exact hR1') (by rw [hk]; exact hdying) (by rw [hk]; exact hca)
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩

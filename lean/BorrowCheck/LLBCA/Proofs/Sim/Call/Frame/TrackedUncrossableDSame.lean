@@ -679,7 +679,7 @@ theorem Env.P3D.update_same_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i :
       Env.TrackedAtD L Φ k α₀ α → ∃ ℓ' α₀' α' τ₁ τ₂ w₀,
         n = .mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀ ∧ Env.TrackedAtD L Φ k α₀' α')
     (hL : ∀ α₀, x.HardLoanAt [] α₀ → n.HardLoanAt [] α₀)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hC : Env.ChainSubTuD Ω (Ω.update i out))
     (hS : ∀ α₀, x.SoftNode α₀ → n.SoftNode α₀ := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D L Φ (Ω.update i out) := by
   refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
@@ -748,7 +748,7 @@ theorem Value.StructAtD.not_of_noSpine_tuD {x : Value}
 theorem Env.P3D.envWrite_noSpine_tuD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
     {x : Value} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hw : EnvWrite Ω π x Ω')
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainSubTuD Ω Ω')
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.envWrite_deadEnd_tuD hw hxS hxL hC hxs
@@ -794,7 +794,7 @@ theorem Env.P3D.envWrite_same_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env
       Env.TrackedAtD L Φ k α₀ α → ∃ ℓ' α₀' α' τ₁ τ₂ w₀,
         n = .mutBorrow ℓ' α₀' α' τ₁ τ₂ w₀ ∧ Env.TrackedAtD L Φ k α₀' α')
     (hL : ∀ α₀, x.HardLoanAt [] α₀ → n.HardLoanAt [] α₀)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainSubTuD Ω Ω')
     (hS : ∀ α₀, x.SoftNode α₀ → n.SoftNode α₀ := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D L Φ Ω' := by
   obtain ⟨p, W⟩ := π
@@ -862,7 +862,7 @@ theorem Env.P3D.envWrite_inert_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : En
     {n x : Value} (h : Env.P3D D L Φ Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π x Ω')
     (hc : ∀ e, x.childAt e = n.childAt e)
     (hs : ∀ e, n.FoldedSpineAlong [e] ↔ x.FoldedSpineAlong [e]) (hn : n.InertTuD)
-    (hx : x.InertTuD) (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hx : x.InertTuD) (hC : Env.ChainSubTuD Ω Ω')
     (hhold : x.HoldsLiveRes ↔ n.HoldsLiveRes := by exact Iff.rfl)
     (hS : ∀ α₀, x.SoftNode α₀ → n.SoftNode α₀ := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D L Φ Ω' := by
@@ -892,7 +892,7 @@ theorem Env.P3D.envWrite_kill_tuD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} 
     (hS : ∀ e, ¬ x.FoldedSpineAlong [e])
     (h₁ : ∀ vis ℓ α₀ α τ_f τs, x ≠ .mutLoan vis ℓ α₀ α τ_f τs)
     (h₂ : ∀ α₀ α v τ_f τs, x ≠ .virtualMutLoan α₀ α v τ_f τs)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainSubTuD Ω Ω')
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.envWrite_noSpine_tuD hw (Value.noSpine_tuD fun e _ _ => hS e) (Value.not_loanAt_tuD h₁ h₂) hC

@@ -110,7 +110,7 @@ theorem callPtr_visibleHiddenProt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : 
   have hα₀ : α₀ ∈ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).initLfts := by simp [Value.initLfts]
   /- an initial lifetime of a binding carrying the facts is protected -/
   have hprot : ∀ u, CallerFacts D Δ Γ' Ω₁ Ωr u → α₀ ∈ u.initLfts → α₀ ∈ Env.prot Γ Ωr :=
-    fun u hu hm => (hu.2 Γ.live hlive hroot).initProtAt hXnl α₀ hm hh
+    fun u hu hm => (hu.2.1 Γ.live hlive hroot).initProtAt hXnl α₀ hm hh
   obtain ⟨_, _, _, _, hcase⟩ := hcaller hmem
   rcases hcase with ⟨-, hPb⟩ | ⟨u_c, P, v, -, hPb, hPv, hvisP, hwr⟩
   · exact hprot root hPb (Read.initLfts_subset hr hva hα₀)

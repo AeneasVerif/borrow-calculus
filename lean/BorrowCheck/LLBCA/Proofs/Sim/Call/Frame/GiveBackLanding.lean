@@ -466,12 +466,13 @@ def Env.OuterLoansLandedIn (D : BC.DeclCtx) (Φ : Nat → Finset Lifetime) (Ω :
     root.LandSubjectAt π.projs α₀ → α₀ ∉ Φ k → root.LandedAt D (E k) π.projs α₀
 
 /-- Landing in the source environment is landing, when the chains grow (only the whole
-    environment's chains are read, Fix B: `hC 0`). -/
+    environment's chains are read, Fix B; round m219A: the premise is stated at depth 0 only,
+    the all-depth form being FALSE across a give-back crossing a frame, crate KGL). -/
 theorem Env.OuterLoansLandedIn.toD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     (h : Env.OuterLoansLandedIn D Φ Ω' fun _ => Ω)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    (hC : Env.ChainSubTuD Ω Ω') :
     Env.OuterLoansLandedD D Φ Ω' :=
-  fun k π x root α₀ ho hb hl hn => (h k π x root α₀ ho hb hl hn).of_chain_kst (hC 0 α₀)
+  fun k π x root α₀ ho hb hl hn => (h k π x root α₀ ho hb hl hn).of_chain_kst (hC α₀)
 
 /-- `Env.OuterLoansLandedD` at a binding read by its position in the environment. -/
 theorem Env.OuterLoansLandedD.at_tuD {Φ : Nat → Finset Lifetime} {Ω : Env}
@@ -1111,7 +1112,7 @@ theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
     (h : Env.OuterLoansLandedD D Φ a) (hdl : Env.DyingOuterLanded D G a)
     (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hsl : Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)) :
+    (hC : Env.ChainSubTuD a b) :
     Env.OuterLoansLandedD D Φ b := by
   have hdeadEnd : ∀ {α : Option Lifetime} {τ₁ τ₂ τ₃ τ₄ : BC.Ty},
       (∀ e Y, ¬ (Value.deadMutBorrow α τ₁ τ₂ τ₃ τ₄ none).FoldedSpineAlong (e :: Y)) ∧
@@ -1238,7 +1239,7 @@ theorem Env.P3D.of_landing_tuD {Φ : Nat → Finset Lifetime} {Ω : Env}
 theorem ReorgEnd.Checked.dyingOuterLanded {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} (hc : ReorgEnd.Checked D Δ G Ω Ω')
     (hC : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd D Δ G a b →
-      ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
+      Env.ChainSubTuD a b)
     (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
     (h : Env.DyingOuterLanded D G Ω) : Env.DyingOuterLanded D G Ω' := by
@@ -1265,7 +1266,7 @@ theorem ReorgEnd.Checked.p3D_dl {Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {
       Env.P3D D (fun _ => ∅) Φ a → Env.DyingOuterLanded D G a →
       Env.TrackedUncrossableD D (fun _ => ∅) Φ b)
     (hC : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd D Δ G a b →
-      ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
+      Env.ChainSubTuD a b)
     {F : Finset Lifetime}
     (hsl : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.BorrowSlotsLanded_m130I D F a)
     (hFG : ∀ x ∈ F, x ∈ G.live)
@@ -1304,8 +1305,8 @@ theorem Env.P3D.endPhase_dl {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Fin
     (hCc : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
       DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
-      ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
-    (hCm : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω_f) (Env.outFrames^[k] Ω'))
+      Env.ChainSubTuD a b)
+    (hCm : Env.ChainSubTuD Ω_f Ω')
     {F : Finset Lifetime}
     (hsl : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a → Env.BorrowSlotsLanded_m130I D F a)

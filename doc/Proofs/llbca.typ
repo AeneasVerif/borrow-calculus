@@ -6642,9 +6642,19 @@ crosses keeps the typing of its content in every context killed at one of its li
 same step as the exit of an End taking that rewrite, and it keeps the caller kill steps, covers and
 outer forms for the same reason; it removes the MB from the pass's count of open MBs without changing
 the count of reserved loans; the MBs below the dead borrow sit one step deeper and stay invisible, so
-their stored forms are the source's. The other cases (every wrap crosses a buried
-or a non-frozen bad-header MB, or an MB in activated content that does not keep its two killed
-typings; the $bot$ is read only through a
+their stored forms are the source's. Finally, in any frame, the pass searches the positions along the
+MB's path inside the field of a folded value: it wraps below a $bot$ any node at a path of the field
+that crosses only boxes, tuples, MBs and constructed fields, from which the path to the MB (or to a
+folded value above it) follows the recursion of forgettability, when the node is forgettable, the new
+field is still a subtype of the declared field type, and every MB the path crosses keeps the typing of
+its content at its promise in every context; the field type need not have a $bot$ at that node. Such a
+wrap loses no form of a crossed MB, so every stored fact and every caller kill step, cover and outer form
+is kept whatever the caller frames track. It is needed when a caller raises a folded value's header
+after its last hide: the header's $bot$ then lies above the $bot$ of the promise of an MB of the field,
+and the wrap at the header's $bot$ loses that MB's typing in every context, while the wrap one node
+lower, at the promise's $bot$, keeps it. The other cases (every wrap crosses a buried
+or a non-frozen bad-header MB and no node along the path passes the search, or an MB in activated
+content that does not keep its two killed typings; the $bot$ is read only through a
 reservation or a conditional type; or the lowering is possible only across a bad header) are open.
 
 We write

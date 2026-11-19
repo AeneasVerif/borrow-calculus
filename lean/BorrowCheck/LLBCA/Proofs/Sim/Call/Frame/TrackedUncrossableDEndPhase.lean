@@ -41,7 +41,8 @@ theorem Value.P3DSoftBackTuD.trans_tuD {a b c : Value} (h₁ : Value.P3DLandBack
 
 /-- **P3D across a pointwise binding relation** keeping the frame shape and the binders, whose
     related values pull back (`hR`), for families whose trackedness pulls back through `f` (`htr`,
-    `hΦ`) and whose anchor chains `f` carries at every depth (`hC`). -/
+    `hΦ`) and whose anchor chains `f` carries in the whole environment (`hC`; round m219A:
+    depth 0, the only one read). -/
 theorem Env.P3D.of_bindingsRel_tuD {L L' Φ Φ' : Nat → Finset Lifetime} {Ω Ω' : Env}
     {R : Value → Value → Prop} {f : Lifetime → Lifetime} (h : Env.P3D D L Φ Ω)
     (hfr : Ω.frames = Ω'.frames)
@@ -50,7 +51,7 @@ theorem Env.P3D.of_bindingsRel_tuD {L L' Φ Φ' : Nat → Finset Lifetime} {Ω �
     (hR : ∀ v v', R v v' → Value.P3DBackTuD D f v v')
     (htr : ∀ k a, f a ∈ L' k → f a ∉ Φ' k → a ∈ L k ∧ a ∉ Φ k)
     (hΦ : ∀ k a, f a ∉ Φ' k → a ∉ Φ k)
-    (hC : ∀ k, Env.ChainMapTuD f (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainMapTuD f Ω Ω')
     (hRs : ∀ v v', R v v' → Value.P3DSoftBackTuD D f v v') :
     Env.P3D D L' Φ' Ω' := by
   have hoff : ∀ d, Call.Env.outOffset d Ω' = Call.Env.outOffset d Ω := fun d =>
@@ -78,10 +79,10 @@ theorem Env.P3D.of_bindingsRel_tuD {L L' Φ Φ' : Nat → Finset Lifetime} {Ω �
     simp only at hb₀
     subst hb₀
     rcases hl with hl | hs
-    · rcases (hR _ _ hRv).2 _ _ (hC 0) P α₀ hl with hL | ⟨P₀, α₀', hl₀, rfl, hlift⟩
+    · rcases (hR _ _ hRv).2 _ _ hC P α₀ hl with hL | ⟨P₀, α₀', hl₀, rfl, hlift⟩
       · exact .inl hL
       · exact .inr ⟨v, P₀, α₀', hsrc, .inl hl₀, hΦ k α₀' hn, hlift⟩
-    · rcases hRs _ _ hRv _ _ (hC 0) P α₀ hs with hL | ⟨P₀, α₀', hl₀, rfl, hlift⟩
+    · rcases hRs _ _ hRv _ _ hC P α₀ hs with hL | ⟨P₀, α₀', hl₀, rfl, hlift⟩
       · exact .inl hL
       · exact .inr ⟨v, P₀, α₀', hsrc, hl₀, hΦ k α₀' hn, hlift⟩
 
@@ -123,7 +124,7 @@ theorem Env.P3D.mapValues_tuD {L L' Φ Φ' : Nat → Finset Lifetime} {Ω : Env}
     (hbs : ∀ v, Value.P3DSoftBackTuD D g v (f v)) :
     Env.P3D D L' Φ' (Ω.mapValuesTuD f) :=
   h.of_bindingsRel_tuD (R := fun v v' => v' = f v) (Env.mapValuesTuD_frames f Ω).symm
-    ((Env.mapValuesTuD_forall₂ f Ω).imp fun _ _ h => h) (fun v _ he => he ▸ hb v) htr hΦ hC
+    ((Env.mapValuesTuD_forall₂ f Ω).imp fun _ _ h => h) (fun v _ he => he ▸ hb v) htr hΦ (hC 0)
     (fun v _ he => he ▸ hbs v)
 
 /-! ### Pull-backs -/
@@ -392,7 +393,7 @@ theorem Value.LandSubjectAt.endBack_m58A {Γ : BC.LftCtx} {root root' : Value} {
     `Env.P3D.endPhase_dl` in `MetadataChoice.lean`, is at `L := fun _ => ∅`). -/
 theorem Env.P3D.endLifetimes {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.P3D D L Φ Ω) (hE : Env.EndLifetimes D Γ Ω Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainSubTuD Ω Ω')
     (hL : ∀ k, L k = ∅) :
     Env.P3D D L Φ Ω' := by
   have hoff : ∀ d, Call.Env.outOffset d Ω' = Call.Env.outOffset d Ω := fun d =>
@@ -407,7 +408,7 @@ theorem Env.P3D.endLifetimes {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω 
     simp only at hb₀
     subst hb₀
     exact .inr ⟨v, P, α₀, hsrc, hl.endBack_m58A hRv, hn,
-      fun hL₀ => hL₀.endShape hRv fun a _ hη => hC 0 a hη⟩
+      fun hL₀ => hL₀.endShape hRv fun a _ hη => hC a hη⟩
 
 /-- **P3D across the dead-hidden cleanup at the empty tracked family** (twin of
     `Env.TrackedUncrossable.dropDeadHidden`). Round m63A: restated with `hL`. Before: any `L`,
@@ -463,7 +464,7 @@ theorem Env.P3D.shrEnvEnd {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' :
               | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ he => by cases he)
-            (Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl)
+            (Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl 0)
 
 /-- **P3D at the start of the post-phase wrap walk** (design R27.36 §2.6, the restatement of
     `Env.TrackedUncrossable.endPhase`): P3D at the End's entry (`hP3`, threaded by E1; replaces
@@ -486,8 +487,8 @@ theorem Env.P3D.endPhase {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset
     (hCc : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
       DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
-      ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
-    (hCm : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω_f) (Env.outFrames^[k] Ω'))
+      Env.ChainSubTuD a b)
+    (hCm : Env.ChainSubTuD Ω_f Ω')
     (hL : ∀ k, L k = ∅) :
     Env.P3D D L Φ Ω'.dropDeadHidden := by
   obtain rfl : L = fun _ => ∅ := funext hL

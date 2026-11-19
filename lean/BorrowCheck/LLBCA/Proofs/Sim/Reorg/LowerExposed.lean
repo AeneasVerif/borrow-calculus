@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.ProtWP2
 public import BorrowCheck.BC.Proofs.SubtypeLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubtypeInside
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
 
 /-!
 # Lowering a live exposed borrow before its pin (G1)
@@ -1284,13 +1285,39 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     exact hdo₀.update_of_backFH hget hhid
       (hew.anchors_mem_iff (.base hl hm) (by simp [Value.anchorList, Value.folds]))
       (Value.OuterBackF.lowerLive hF hk hrS hlS hwP hlive)
+  /- round m203A (plan K4): the stored landing clauses across the lowering (a same-shape write at
+     a borrow whose view becomes `∅`): `Env.LoansLandedOuter.update_same_m98I` and its promise twin
+     `Env.PromiseLandedOuter.update_same_m203A`; no row `Env.SimKitOpen.subtypeRetarget` -/
+  have hAnc : ∀ p, p ∈ (Ω.update π.pos out).anchors ↔ p ∈ Ω.anchors :=
+    hew.anchors_mem_iff (.base hl hm) (by simp [Value.anchorList, Value.folds])
+  have hnl : ∀ a, (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c).HardLoanAt [] a →
+      (Value.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c).HardLoanAt [] a := fun _ hl' =>
+    absurd hl' (Value.not_hardLoanAt_tuD
+      (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
+        (fun _ _ _ _ _ he => by cases he)) (by exact fun h => h) _)
+  have hlpo : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update π.pos out)) ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update π.pos out)) := by
+    refine ⟨?_, ?_⟩
+    · simpa [Env.consAnonList] using Env.LoansLandedOuter.update_same_m98I
+        (by simpa [Env.consAnonList] using hinv.loansLandedOuter) hget hwfull hm
+        Value.walkHeadEq_mutBorrow_tuD Value.anchorHeadEq_mutBorrow_tuD
+        Value.walkHeadEq_mutBorrow_tuD Value.anchorHeadEq_mutBorrow_tuD hnl
+        (fun _ h => by simp [Value.SoftNode] at h) (fun a => by rw [hhid]) hAnc
+    · simpa [Env.consAnonList] using Env.PromiseLandedOuter.update_same_m203A
+        (by simpa [Env.consAnonList] using hinv.promiseLandedOuter) hget hwfull hm
+        Value.walkHeadEq_mutBorrow_tuD Value.anchorHeadEq_mutBorrow_tuD
+        Value.walkHeadEq_mutBorrow_tuD Value.anchorHeadEq_mutBorrow_tuD
+        (fun _ _ _ _ _ _ he => by
+          cases he
+          exact ⟨some g, rfl, .inr rfl⟩) hnl
+        (fun _ h => by simp [Value.SoftNode] at h) (fun a => by rw [hhid]) hAnc
   obtain ⟨hr₁, hinv₁, hto₁⟩ :=
     hinv.subtypeNamed_resOnO hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit
       (fun _ => Value.AnchStep_m155I.fold_m158I hF hwQ) hfks horc
       (hwfull.resKept fun r hr => by
         obtain rfl := Read.det hr hm
         exact List.Perm.refl _) (Value.ACKept.of_anchors (hwfull.anchors_of_anchors hm ⟨id, id⟩))
-      houtcls hdo
+      houtcls hdo (hlpo := fun _ => hlpo)
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
 
 /-! ### Policy P's loop: the weight of the mutable borrows -/

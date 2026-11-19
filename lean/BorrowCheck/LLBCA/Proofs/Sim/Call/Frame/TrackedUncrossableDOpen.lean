@@ -275,7 +275,7 @@ theorem List.Forall₂.join_tuD {α β γ : Type} {R : α → γ → Prop} {S : 
     `Env.TrackedUncrossable.of_cyclicSetsEq`). -/
 theorem Env.P3D.of_cyclicSetsEq {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     (h : Env.P3D D L Φ Ω) (hE : Env.CyclicSetsEq Ω Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    (hC : Env.ChainSubTuD Ω Ω') :
     Env.P3D D L Φ Ω' := by
   have hfr : Ω.frames = Ω'.frames := by
     have h₁ := Env.mapValuesTuD_frames Value.eraseCyclicSets Ω
@@ -354,7 +354,7 @@ theorem Env.P3D.insert_fresh {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω
 theorem Env.P3D.update_back_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat} {b : Binder}
     {root out : Value} (h : Env.P3D D L Φ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hb : Value.P3DBackTuD D id root out)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hC : Env.ChainSubTuD Ω (Ω.update i out))
     (hbs : Value.P3DSoftBackTuD D id root out) :
     Env.P3D D L Φ (Ω.update i out) := by
   refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
@@ -403,7 +403,7 @@ theorem Env.P3D.shrBorrow_retype {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {
     {α : Option Lifetime} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hl : Ω.lookup i = some v)
     (hwv : Write v Pi (.shrBorrow ℓ α₀ τ'₀ α τ') v')
     (hw : EnvWrite Ω ⟨i, []⟩ v' Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    (hC : Env.ChainSubTuD Ω Ω') :
     Env.P3D D (fun _ => ∅) Φ Ω' := by
   obtain rfl := EnvWrite.eq_update_tuD hl hw
   obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
@@ -422,14 +422,14 @@ theorem Env.P3D.shrBorrow_retype {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {
     `Env.P3D.shrBorrow_retype`). -/
 theorem Env.P3D.directRefine {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset Lifetime}
     {Ω Ω' : Env} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hs : DirectRefine D Δ Γ Ω Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    (hC : Env.ChainSubTuD Ω Ω') :
     Env.P3D D (fun _ => ∅) Φ Ω' := by
   cases hs with
   | physical hl _ _ _ _ hw hi _ =>
       cases hw with
       | base _ _ hΩ =>
           subst hΩ
-          exact h.of_outFrames_eq (Env.outFrames_update_of_lt Ω _ _ hi) (hC 0)
+          exact h.of_outFrames_eq (Env.outFrames_update_of_lt Ω _ _ hi) hC
   | initial hl _ _ _ hwv _ hw => exact h.shrBorrow_retype hl hwv hw hC
   | current hl _ _ _ _ hwv _ hw => exact h.shrBorrow_retype hl hwv hw hC
   | cyclic hl _ _ _ _ _ hw hsf =>
@@ -445,7 +445,7 @@ theorem Env.P3D.directRefine {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset 
     `Value.LandedAt`). -/
 def DirectRefine.ChainsKeptTuD (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Prop :=
   ∀ a b, DirectRefine D Δ Γ a b →
-    ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)
+    Env.ChainSubTuD a b
 
 /-- **P3D across a checked refinement** (`Refine`; round m178A: at the empty tracked family). -/
 theorem Env.P3D.refine {Δ : TyVarCtx} {Γ : LftCtx} {Φ : Nat → Finset Lifetime} {Ω Ω' : Env}

@@ -83,7 +83,7 @@ theorem callPtr_dyingLoansIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.Lf
   have hrooted : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u → ∀ a ∈ u.initLfts,
       a ∈ (Env.hctx Γ Ωr).live := by
     intro u hu a ha
-    rcases Finset.mem_union.mp (hu.2 Γ.live hlive hroot ha) with hz | hr
+    rcases Finset.mem_union.mp (hu.2.1 Γ.live hlive hroot ha) with hz | hr
     · exact hL hz
     · exact Finset.mem_union_right _ (Env.reach_subset_hidden Ωr Γ.live hr)
   obtain ⟨x, root, hb, hal⟩ := hvis

@@ -255,15 +255,15 @@ theorem Env.WrapCrossHAtIn.fml_of_noCross {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω :
       subst hc₁
       exact absurd hr₁ (hnc P₁ (.deref :: P₂) hR (by simp) ℓ α₀ none τ_p_0 τ_p w)
 
-/-- The crossing clause `Env.ActCrossKeepG_m131A` with no mutable borrow crossed below a fake
-    loan (round m133A). -/
-theorem Env.ActCrossKeepG_m131A.fml_of_noCross_m133A {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Ξ : BC.LftCtx} {G : PathElems → PathElems → BC.Ty → Value → Value → Prop}
+/-- The kept form `Env.ActCrossKeptT_m131A` with no mutable borrow crossed below a fake loan
+    (round m213A; was the gap clause's `Env.ActCrossKeepG_m131A.fml_of_noCross_m133A`). -/
+theorem Env.ActCrossKeptT_m131A.fml_of_noCross_m213A {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Ξ : BC.LftCtx} {T : Lifetime → Option Lifetime → Prop}
     {γ : Option Lifetime} {v v' : Value} {R : PathElems}
     (hnc : ∀ R₁ S, R = R₁ ++ S → S ≠ [] →
       ∀ ℓ' β₀ β' σ_0 σ u, ¬ Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) :
-    Env.ActCrossKeepG_m131A D Δ Ξ G (.fakeMutLoan γ v) (.fakeMutLoan γ v') (.loan :: R) :=
-  .of_noCross fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP hr => by
+    Env.ActCrossKeptT_m131A D Δ Ξ T (.fakeMutLoan γ v) (.fakeMutLoan γ v') (.loan :: R) :=
+  .of_noCross_m213A fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP hr => by
     cases P₁ with
     | nil => cases Read.det hr (.base rfl rfl)
     | cons e P₁ =>
@@ -295,11 +295,8 @@ theorem Env.ExitWrapStep.of_arlWrapM_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f))
     (hcrossH : Ω.curFrame.bindings.length ≤ i → Env.WrapCrossHAtIn D Δ Ω (.fakeMutLoan γ v)
       (.loan :: R) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) τ_b (Env.hctx Γ.thaw Ω) Γ.frozen)
-    (hvisX : Ω.curFrame.bindings.length ≤ i →
-      Env.CrossVisible_m100A root Q (.fakeMutLoan γ v) (.loan :: R))
-    (hkeep : Ω.curFrame.bindings.length ≤ i →
-      Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω)
-        (Env.WrapGap_m133A D Δ Γ Ω (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (.fakeMutLoan γ v)
+    (hkept : Ω.curFrame.bindings.length ≤ i →
+      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) (.fakeMutLoan γ v)
         (.fakeMutLoan γ v') (.loan :: R)) :
     ∃ out, Write root (Q ++ .loan :: .loan :: R)
         (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) τ_b) out ∧
@@ -318,7 +315,7 @@ theorem Env.ExitWrapStep.of_arlWrapM_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩, hcrossH,
     fun _ P' S y hPS _ hy => Finset.eq_empty_of_forall_notMem fun a ha =>
       Value.fakeMutLoan_struct_hardInit hR hrM P' S y hPS hy a ha,
-    fun hi => .inl ⟨hvisX hi, hkeep hi⟩, rfl⟩,
+    hkept, rfl⟩,
     (BC.Forgettable.mutBorrow_inv hD hwM hfM).1, hnwf.1⟩
 
 /-- **The terminal WRAP in the ARL `⊥` situation, any `β`**: `Env.ActWrapStep.of_arlBot_liveP`'s
@@ -348,8 +345,7 @@ theorem Env.ExitWrapStep.of_arlBot_live_arlShapes {D : BC.DeclCtx} {Δ : TyVarCt
         hnc P₁ (.deref :: P₂) hP (List.cons_ne_nil _ _) ℓ' α₀' α' σ_0 σ u hr
   exact Env.ExitWrapStep.of_arlWrapM_arlShapes hwf hhw hget hQ hrK hR hrM hwv hfM hcA hwA hre
     (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
-    (fun _ => .of_noCross hnc)
-    (fun _ => .fml_of_noCross_m133A hnc)
+    (fun _ => .fml_of_noCross_m213A hnc)
 
 /-- **The kill-step clauses of the walk at a mutable borrow, from `frozen_kill_steps`** (v2, no
     held binding): `Env.FksAt`'s two clauses are FKS v2's main and outer clauses at the borrow. -/
@@ -495,8 +491,7 @@ theorem Env.ExitWrapStep.of_arlBotPre_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (by simp only [Value.toBC]; exact .reflOld rfl)
     (by simpa only [Value.toBC] using hwM) hre
       (fun _ => Env.WrapCrossHAtIn.fml_of_noCross hnc)
-      (fun _ => .of_noCross hnc)
-      (fun _ => .fml_of_noCross_m133A hnc)
+      (fun _ => .fml_of_noCross_m213A hnc)
 
 end BorrowCheck.LLBCA
 

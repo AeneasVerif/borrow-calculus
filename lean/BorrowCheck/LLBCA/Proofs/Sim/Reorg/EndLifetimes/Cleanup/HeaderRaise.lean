@@ -649,10 +649,10 @@ theorem Env.P3D.update_hdr {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
       root.HdrFieldBelow D Z P → out.LandedAt D Ω P α₀) :
     Env.P3D D L Φ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)) := by
+  have hC : Env.ChainSubTuD Ω (Ω.update i out) := by
     obtain ⟨_, _, _, _, _, _, _, _, _, rfl, rfl⟩ := hx
     exact Env.ChainSubTuD.iterate_of_envWrite (π := ⟨i, Z⟩) (.base hl hr) (.base hl hw rfl)
-      (by simp [Value.hidden]) (by simp [Value.folds])
+      (by simp [Value.hidden]) (by simp [Value.folds]) 0
   refine h.update_tuD hget (fun k S ℓ α₀ α τ_p_0 τ_p w hm htr hcr => ?_)
     (fun k P α₀ hlo hn => ?_) hC (fun k P α₀ hso hn => ?_)
   rotate_left 2

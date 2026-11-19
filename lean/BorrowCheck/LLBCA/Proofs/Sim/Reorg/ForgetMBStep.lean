@@ -2201,7 +2201,7 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
       Env.AnchorsAcyclicW.ofReal ((hcons Ω').symm ▸ haa),
       Env.FrozenKillSteps2W.ofReal ((hcons Ω').symm ▸ hfks2)⟩
   /- The E2 family at the post-Forget state (former residue R-FMB-E2, closed in round 10; no bridge):
-     (`dead_forms` is derived, `Env.SimInvariant.deadForms`); `dead_forms_outer`
+     (`dead_forms` is derived; its derivation, unreached, was deleted in round m215B); `dead_forms_outer`
      by `Env.DeadFormsOuter.of_outerKept` (the write is in the current frame); `pinned_dead_forms`
      subject by subject: `H ≠ ∅` is protected (`hprot`), so no subject changes status; a subject
      below the new `⊥` has its form from the rule's `Forgettable` premise (`forget_deadForm`); a

@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 
 @[expose] public section
 
@@ -55,6 +56,16 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun p hp => (hanc7 p).mpr hp)
   have hks : Env.SimKitKS D Δ Γ [.lit none lv'] Ω :=
     h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
+  /- round m203A (plan K3): F‴ₕ across the pop and the push of a literal, no row
+     `Env.SimKitOpen.fksVA` -/
+  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [.lit none lv'] Ω) :=
+    (Env.FksViewHidUnprot_m112D.of_consAnon_m114D (v := .lit q lv) h.fksViewHidUnprot
+      (by simp [Env.hidden_consAnon, Value.hidden])
+      (by simp [Env.anchors_consAnon, Value.anchorList, Value.folds])
+      (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))).consAnon_m114D rfl
+      fun _ _ _ _ _ _ _ hr _ _ _ => (Read.no_mutBorrow_of_leaf
+        (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ h => by cases h) _ _ _ _ _ _ _ hr).elim
   have hhidS := h.hiddenWf.2.1
   have hhid0 : (Env.consAnonList [] Ω).hidden = (Env.consAnonList [Value.lit q lv] Ω).hidden := by
     simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden]
@@ -76,7 +87,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.PmbAnchorsHidden.of_leafNode (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
         (fun _ _ _ _ _ _ _ h => by cases h))
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf) (hkh := hkT) (hlo := hlo) (hplo := hplo)
-    (hks := hks) (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
+    (hks := hks) (hfva := hfvaT) (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
       (by simp [Value.toBC, Literal.toBC, BC.Ty.lifetimes])) ?_
   have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.lit q lv] Ω) :=
@@ -373,6 +384,14 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   /- The stored landing clauses (round m98I): boxing the held value keeps the frames below. -/
   obtain ⟨hlo, hplo⟩ := hi.outerHeld_m98I [Value.box v] hhB (fun p hp => (hanc7 p).mpr hp)
   have hks : Env.SimKitKS D Δ Γ [Value.box v] Ω' := hi.kitKS_tuD.shift_tuD hhB hanc7
+  /- F‴ₕ (round m208A): the box wraps the held head (`Env.fksCorr_wrapHead_m208A`). -/
+  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
+    hi.fksViewHidUnprot.of_corr_m208A hi.hiddenPinned hhB hanc7
+      (Env.fksCorr_wrapHead_m208A (X := Ω') (u := .box v) (v := v) (e₀ := .deref)
+        ⟨fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt, eq_comm],
+          rfl⟩ (fun _ _ _ _ _ _ h => by cases h)
+        (Env.chain_congr_perm (fun a => by simp [Env.hidden_consAnon, Value.hidden])
+          (fun p => by simp [Env.anchors_consAnon, Value.anchorList, Value.folds]))).toCorr
   obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hi
   have hself := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
@@ -410,7 +429,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa [Value.anchorList, Value.folds] using hpu)
         (fun _ h => h.1),
       Env.VarPayloadsFrozen.mono (stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv) hf,
-      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hlo := hlo) (hplo := hplo) (hks := hks)
+      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hlo := hlo) (hplo := hplo) (hks := hks) (hfva := hfvaT)
       (hhh := hhhV.of_hidden
         (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
         (fun u hu a ha => ⟨v, List.mem_singleton_self _, by

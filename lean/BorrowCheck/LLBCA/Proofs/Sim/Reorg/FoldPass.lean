@@ -1324,6 +1324,60 @@ def Env.RaiseStepOuter_m174C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
     (Ω Ω' : Env) : Prop :=
   Env.RelaxStepAtDepthF D Δ Γ i Ω Ω' ∧ Env.RaiseCert_m174C D Δ Γ i Ω Ω'
 
+/-- Proof-only (round m195B, FOLD-LEAF of `reports/bc3-wI-m190.md` cp. 6 round 4′): **every mutable
+    borrow of the field `f` crossed by the write `f ↦ f'` at `W` keeps its typing at its promise in
+    EVERY context** — m165C's kept form, the form `Call.Env.CrossOwedKeptCarry_m187I.of_kept` takes.
+    It contains the build's (K) at every owed class (the stored one, the carry's of every family,
+    the dead-borrow crossing fact `Env.WrapCrossHAtCT`): no class, no family, no gate. -/
+def Env.CrossKeptAll_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (f f' : Value) (W : PathElems) :
+    Prop :=
+  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w w' : Value), W = P₁ ++ .deref :: P₂ →
+    Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+    ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p
+
+/-- Proof-only (round m195B, FOLD-LEAF): **the tests of a leaf wrap candidate** — the node `c` read
+    at the structural path `W` of the field `k` (value `f`) of the folded value read at `Q₀` is
+    wrapped as `⊥(c) : τ_b`, giving the field `f'`:
+    1. the wrapped node: `CompatType c τ_b`, `τ_b` well formed, `c` forgettable at its position
+       (LLBCα, at the index the field descent assigns it);
+    2. (R) the field's re-check: `f'` is a BC subtype of the declared field type, at the folded
+       value's index, in `Γ^Ω`;
+    3. (K) every crossed mutable borrow keeps its typing in every context
+       (`Env.CrossKeptAll_m195B`).
+    No test asks the field type to have a `⊥` at `W`: where it has none on `W` the re-check fails
+    (a `⊥` type is below no box / borrow / ADT type), so the passing positions are at or BELOW a
+    `⊥` of the field type (m190I's "landing reading"; argued, not used). -/
+def Env.WrapLeafTest_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (root : Value) (Q₀ : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime))
+    (τs : List BC.Ty) (ηs : List Lifetime) (k : Nat) (c : Value) (τ_b : BC.Ty) (f f' : Value)
+    (W : PathElems) : Prop :=
+  CompatType D c τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
+    Forgettable D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f W) false c ∧
+    (∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    Env.CrossKeptAll_m195B D Δ f f' W
+
+/-- Proof-only (round m195B, FOLD-LEAF): **a tested `⊥`-wrap at depth** — inside the field `k` of
+    the folded value read at `Q₀` along a folded spine, the node `c` at the structural path `W` is
+    wrapped below `⊥ τ_b`, the write passing the leaf tests (`Env.WrapLeafTest_m195B`). Unlike
+    `Env.WrapStepAtDepthF` the field type need not have a `⊥` at `W` (the re-check is tested), and
+    unlike `Env.WrapStepRtAt_m175A` mutable borrows may be crossed (kept in every context). -/
+def Env.WrapStepLeaf_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∃ (i : Nat) (x : String) (root out : Value) (Q₀ : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (W : PathElems) (c : Value)
+    (τ_b : BC.Ty) (f' : Value),
+    Ω.bindings[i]? = some (.named x, root) ∧
+    root.FoldedSpineAlong Q₀ ∧ Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
+    Write root Q₀ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
+    vs[k].StructAlong W ∧ Read vs[k] W c ∧ Write vs[k] W (.bot (some c) τ_b) f' ∧
+    Env.WrapLeafTest_m195B D Δ Γ Ω root Q₀ T n αs τs ηs k c τ_b vs[k] f' W ∧
+    Ω' = Ω.update i out
+
 /-- Proof-only: **the moves of the fold's pass** (round 27, M4-A (b)): what one step of the pass
     rewrites. In an outer frame the pass only pins a dead mutable borrow (PIN), `⊥`-wraps at depth
     (WRAP, `Env.WrapStepAtDepthF`), NORMs at depth (`Env.NormStepAtDepthF`) or (round m5b) rewrites
@@ -1366,14 +1420,18 @@ inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) 
       LLBCα Subtype-MutableBorrow/SharedBorrow-Dead-Right), in any frame
       (`fold_pass_actWrapDR_m185B`). -/
   | actWrapDR {Ω Ω' : Env} : Env.ExitWrapDRStepAct D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
+  /-- Round m195B (FOLD-LEAF, round 4′ of `reports/bc3-wI-m190.md`): a tested `⊥`-wrap at depth
+      at a prefix of the subject's path inside a folded field, in any frame
+      (`Env.WrapStepLeaf_m195B`, `fold_pass_wrapLeaf_m195B`). -/
+  | wrapLeaf {Ω Ω' : Env} : Env.WrapStepLeaf_m195B D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
 
 /-- Proof-only: **the states the pass reaches from `E`** (R16; restricted round 27, M4-A (b)):
     the reflexive-transitive closure of the pass's own moves (`Env.FoldPassMove`) that keep the
     seven facts of `Env.FoldPassStep0`. Before round 27 it was the closure of *any* `Reorg` in
     `Γ₀` keeping those facts, which over-approximated the pass's trajectory (review r16–18
     item 1); now a reached state differs from `E` in its outer frames only by PIN, WRAP, NORM,
-    DEAD-RIGHT-F, (round m152A) activated-WRAP, (round m175A) retyped-WRAP and (round m180B)
-    certified RAISE steps. -/
+    DEAD-RIGHT-F, (round m152A) activated-WRAP, (round m175A) retyped-WRAP, (round m180B)
+    certified RAISE and (round m195B) tested leaf WRAP steps. -/
 def Env.FoldPassReach (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A : Lifetime → Prop)
     (E : Env) : Env → Prop :=
   Relation.ReflTransGen
@@ -1684,6 +1742,32 @@ def Env.WrapSelect_m171C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (�
     (π_b.pos < Ω.curFrame.bindings.length ∧
       root.BotRegionNoDeadRight D Δ (Env.hctx Γ₀ Ω) π_b.projs) ∨
     Env.WrapSelectG_m179C D Δ Γ₀ Ω root π_b
+
+/-- Proof-only (round m195B, FOLD-LEAF of `reports/bc3-wI-m190.md` cp. 6 round 4′): **the prefix
+    search for a leaf wrap inside a fold container** — SOME prefix `W` of the subject's path inside
+    the field `k` of the (unanchored) folded value read at `Q₀` is a candidate: `W` structural in
+    the field, the node `c` read at `W` reaching the subject (or a folded value above it) along a
+    forget-recursion path `R₁` (as in `Value.BotRegionNoDeadRightAt`), and the write
+    `c ↦ ⊥(c) : τ_b` passing the leaf tests (`Env.WrapLeafTest_m195B`: forgettability and
+    compatibility of `c`, (R) the field's re-check, (K) every crossed borrow kept in every context).
+    The existential over `W` IS the search: the pass takes any passing position, not only the
+    outermost stored `⊥` of the field type (`Env.WrapSelect_m171C`'s witnesses). Member: m190I's
+    crate KPL, with `W` the node at the PROMISE's `⊥` below the header's one (c_leaf; its (R) and
+    (K) in every context kernel-checked at the type level by m190I, `kpl_cLeaf_R`, `kpl_cLeaf_K`;
+    the LLBCα state argued). -/
+def Env.WrapSelectL_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Ω : Env)
+    (root : Value) (π_b : Path) : Prop :=
+  ∃ (Q₀ W R₁ R₂ : PathElems) (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime))
+    (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool)
+    (f c v : Value) (τ_b : BC.Ty) (f' : Value),
+    π_b.projs = Q₀ ++ .field k :: (W ++ (R₁ ++ R₂)) ∧
+    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ vs[k]? = some f ∧
+    f.StructAlong W ∧ Read f W c ∧ c.ForgetRecAlong R₁ ∧ Read c R₁ v ∧
+    (R₂ = [] ∨ ∃ (T' : String) (n' : Nat) (h' : Option AdtHeader) (τs' : List BC.Ty)
+      (vs' : List Value) (ηs' : List Lifetime) (ζ' : Option Lifetime) (φ' : Bool),
+      v = .adt T' n' false h' τs' vs' ηs' ζ' φ') ∧
+    Write f W (.bot (some c) τ_b) f' ∧
+    Env.WrapLeafTest_m195B D Δ Γ₀ Ω root Q₀ T n αs τs ηs k c τ_b f f' W
 
 /-! ### NORM below a folded value (R6.3) -/
 

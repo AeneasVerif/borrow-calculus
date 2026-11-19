@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
 
 @[expose] public section
@@ -309,6 +310,26 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     (.inr fun _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
   have hE2 := Env.DeadFormsOuter.of_perm_w2 (Γ := Γ) (D := D) (Δ := Δ)
     (by simpa only [Env.consAnonList_nil] using hinv₀.deadFormsOuter) hhidT hancT hcorr
+  /- F‴ₕ (round m208A): the box's content is pushed, the place overwritten by `⊥`
+     (`Env.fksCorr_envWriteHead_m208A`). -/
+  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] (Ω₁.pushAnon v)) := by
+    rw [Env.consAnonList_nil]
+    refine (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv₀.fksViewHidUnprot).of_corr_m208A
+      (by simpa only [Env.consAnonList_nil] using hinv₀.hiddenPinned) hhidT hancT
+      (Env.fksCorr_envWriteHead_m208A (E := Ω) (o := 0) (h' := v) (fun j => rfl) hwl hvisP
+        (fun α₀ => Env.chain_congr_perm hhidT hancT α₀) (.inl ?_)
+        (.inr fun _ _ _ _ _ _ _ h => absurd h Value.not_read_mutBorrow_bot))
+    obtain ⟨xr, rootr, hbr, hvr⟩ := hvisP
+    have hrr : Read rootr (BC.PathElems.toLLBCA Pi) (.box v) := by
+      obtain ⟨b', v', hb', hrd⟩ := EnvRead.iff_bindings.mp (place_envRead hpl)
+      simp only at hb'
+      rw [hbr] at hb'
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+      exact hrd
+    exact ⟨i_l, _, rootr, BC.PathElems.toLLBCA Pi ++ [.deref], hbr,
+      hrr.append (Read.derefBox rfl rfl (.base rfl rfl)),
+      Value.VisibleAlong.append hvr hrr (by simp [Value.VisibleAlong])⟩
   have hkhT : Env.SimKitH D Δ Γ [] (Ω₁.pushAnon v) :=
     ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩
   /- The freed value becomes a persistent anonymous binding (no held value). -/
@@ -332,7 +353,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (hinv₀.overwritable_box_payload_hctx hpl hforget_v) hwl rfl rfl,
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hkh := hkhT)
       (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo)
-      (hks := hks) ⟨⟨hwfT,
+      (hks := hks) (hfva := hfvaT) ⟨⟨hwfT,
       (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using

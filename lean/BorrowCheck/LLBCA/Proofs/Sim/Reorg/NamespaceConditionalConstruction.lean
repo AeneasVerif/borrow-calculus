@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.NestedReadRelocation
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ZeroBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.IteShiftKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 
 @[expose] public section
 
@@ -967,8 +968,22 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Env.shift_of_outFrames_m98I (congrArg Env.bindings hoF))
     (fun a => by simp only [Env.consAnonList_nil, hhid])
     (fun q hq => (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mpr hq)
+  /- F‴ₕ (round m208A): the conditional wraps the place's value in place
+     (`Env.fksCorr_envWritePlace_m208A`). -/
+  have hfvaC : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') := by
+    have hAw := hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
+    have hHw : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    rw [Env.consAnonList_nil]
+    exact (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
+      (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hHw hAw
+      (Env.fksCorr_envWritePlace_m208A hw
+        (Env.visiblePath_of_mutable (hp.findVarPos_of_closed hinv.closedCycles) hm hu hn)
+        (.inl ⟨v, .ifThenElse, ⟨fun e c => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt, eq_comm], rfl⟩,
+          hr, fun _ _ _ _ _ _ h => by cases h⟩)
+        (Env.chain_congr_perm hHw hAw))
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf') (hk := hk) (hkh := hkh)
-    (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) ?_
+    (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) (hfva := hfvaC) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]
       exact Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw hm hb,

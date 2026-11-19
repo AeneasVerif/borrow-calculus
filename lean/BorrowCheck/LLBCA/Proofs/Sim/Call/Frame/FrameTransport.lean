@@ -185,18 +185,20 @@ theorem cleanup_frameTransport {Ω Ω' : Env}
 theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop}
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True))
+    (hpin : Env.PinStable Γ (Env.CurAnchHard_m205B Γ E))
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
-  intro Ω hpend hpre hk hend hvars hof Fz hfz hosv
+  intro Ω hpend hpre hk hend hvars hof Fz hfz hosv hcr
   obtain ⟨Ω₁, hr, hs, hto, hft, hv, hkc, htu⟩ :=
-    Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hF (fun _ _ _ => trivial) Ω hpend hpre
-      hk hend hvars hof Fz hfz hosv
+    Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hpin hF (fun _ _ _ => trivial) Ω hpend hpre
+      hk hend hvars hof Fz hfz hosv hcr
   exact ⟨Ω₁, hr, hs, hto, hft, hv,
     fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu⟩
 
 /-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of
     Eval-CallPtr-Body-Return), with the caller-image facts. Under a non-endable root, the pin
     premises need R1′ (`hR1'`) and `hdying` (`Env.DyingLoansIfHard`, `reports/bc3-inv-g19.md`
-    §3.2). -/
+    §3.2), and the walk of the exit pass the current frame's anchor form (`hca`,
+    `Env.CurAnchIfHard_m201I`, round m205B, plan 7c′ step E). -/
 theorem reorganization_endLifetimes_frameTransport_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
@@ -209,7 +211,8 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hR1' : Env.VisibleHiddenProtIfHard D Δ (Γ.kill Alpha) Ω)
-    (hdying : Env.DyingLoansIfHard D Δ (Γ.kill Alpha) Ω) :
+    (hdying : Env.DyingLoansIfHard D Δ (Γ.kill Alpha) Ω)
+    (hca : Env.CurAnchIfHard_m201I D Δ (Γ.kill Alpha) Ω) :
     ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -220,8 +223,10 @@ theorem reorganization_endLifetimes_frameTransport_of
           Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
             Env.TrackedUncrossableX D L Φ Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
-    (fun E => Env.EndPinsExitCarry.of_stepCarry (Env.exitLiveStepCarryE_all E)
-      (by rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen])) hR1' hdying
+    (fun E => Env.EndPinsExitCarry.of_stepCarry
+      (Env.exitLiveStepCarryE_all E (Env.curAnchPassStable_m211B _ _ _ E))
+      (Env.curAnchHard_pinStable_m211B _ E)
+      (by rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen])) hR1' hdying hca
 
 /-- **The lifetime-ending reorganization from BC's endability**, with the caller-image facts (the
     regular End): BC's `endable(kill(Γ, Α), toBC Ω)` (`hall`) gives the relaxed endability of the
@@ -236,7 +241,7 @@ theorem reorganization_endLifetimes_frameTransport_of
     (`Env.TrackedUncrossable.endPhase_TODO`'s docstring) and of the exit pins' carry
     (round m120A: `Env.actTUExitStable_m118A`, the former `Env.exitStep_outerKillCarry_TODO`, is
     proved; round m133A: no fact is threaded, the activated WRAP / ActNORM carries read the row
-    `Env.P3DTransportOpen.crossGapTracked_m131A`), `Env.ExitWrapVStep.carry_TODO`,
+    `crossGapTracked_m131A`, deleted in round m213A: they read the kept form), `Env.ExitWrapVStep.carry_TODO`,
     `Env.exitLive_arlOther_TODO`, `Env.arlPath_deadClause_adtRest_TODO` and w3's exit-walk
     residues `Env.exitLiveWalk_actOther_res`, `exitLiveWalk_arlNonStruct_crossOther`,
     `exitLiveWalk_arlNonStruct_crossWrapRes`, `exitLiveWalk_arlNormCross`,
@@ -265,5 +270,6 @@ theorem reorganization_endLifetimes_frameTransport
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup
     (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars
     (Endable.visibleHiddenProtIfHard hE) (Endable.dyingLoansIfHard hE)
+    (Endable.curAnchIfHard_m201I hE)
 
 end BorrowCheck.LLBCA.Call

@@ -307,8 +307,8 @@ theorem Env.P3D.envWrite_vml {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π :
         root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
           (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀)) :
     Env.P3D D (fun _ => ∅) Φ Ω' := by
-  have hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') :=
-    Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl
+  have hC : Env.ChainSubTuD Ω Ω' :=
+    Env.ChainSubTuD.iterate_of_envWrite hr hw rfl rfl 0
   cases hw with
   | @base root out hl hwr hΩ =>
       obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
@@ -362,7 +362,7 @@ theorem Env.P3D.envWrite_resFalse {Φ : Nat → Finset Lifetime} {Ω : Env} {i :
     {τs_l : List BC.Ty} (h : Env.P3D D (fun _ => ∅) Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W (.resLoan false ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) out)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hC : Env.ChainSubTuD Ω (Ω.update i out))
     (hLLs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
         root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
@@ -419,7 +419,7 @@ theorem Env.OuterLoansLandedD.update_arlIns {Φ : Nat → Finset Lifetime} {Ω :
     {τ_p' τ_c' X : BC.Ty} (h : Env.OuterLoansLandedD D Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hr : Read root W N)
     (hw : Write root W (.activatedResLoan α' τ_p' τ_c' β' X N) out)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hC : Env.ChainSubTuD Ω (Ω.update i out))
     (hLLs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
         root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧

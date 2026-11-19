@@ -30,6 +30,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.HiddenWrapLost
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitHTransports
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 
 @[expose] public section
 
@@ -497,6 +498,13 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   -- route (K): pop the literal (no mutable borrow, no hidden lifetime)
   have hkH : Env.SimKitH D Δ Γ [] Ω := h.kitH.popPlain rfl
   have hksT : Env.SimKitKS D Δ Γ [] Ω := Env.SimKitKS.popPlain_kst h rfl
+  /- round m203A (plan K3): F‴ₕ across the pop of the literal, no row `Env.SimKitOpen.fksVA` -/
+  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) := by
+    rw [Env.consAnonList_nil]
+    exact Env.FksViewHidUnprot_m112D.of_consAnon_m114D (v := .lit q lv) h.fksViewHidUnprot
+      (by simp [Env.hidden_consAnon, Value.hidden])
+      (by simp [Env.anchors_consAnon, Value.anchorList, Value.folds])
+      (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))
   /- The stored landing clauses (round m98I): the pop keeps the frames below the current one. -/
   obtain ⟨hloT, hploT⟩ := h.outerPopPlain_m98I rfl
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
@@ -509,7 +517,7 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [] Ω) :=
     hkS.of_consAnon_plain rfl
   refine Env.SimInvariant.PreFlip.toSimBO_m90I ?_ hvf hkT hkH (Env.HeldHiddenWf.nil _) hloT hploT
-    (hks := hksT)
+    (hks := hksT) (hfva := hfvaT)
   refine ⟨⟨?_, fun hm hb => by
       have h := hanon hm hb
       rwa [show Env.consAnonList [Value.lit q lv] Ω = Env.consAnon (.lit q lv) Ω from rfl,
@@ -1002,6 +1010,16 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   have hksT : Env.SimKitKS D Δ Γ [Value.box v] Ω' := Env.SimKitKS.heldOnly_kst hinv'
     (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
     (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+  /- F‴ₕ (round m208A): the box wraps the held head (`Env.fksCorr_wrapHead_m208A`). -/
+  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
+    hinv'.fksViewHidUnprot.of_corr_m208A hinv'.hiddenPinned
+      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+      (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+      (Env.fksCorr_wrapHead_m208A (X := Ω') (u := .box v) (v := v) (e₀ := .deref)
+        ⟨fun e c => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt, eq_comm],
+          rfl⟩ (fun _ _ _ _ _ _ h => by cases h)
+        (Env.chain_congr_perm (fun a => by simp [Env.hidden_consAnon, Value.hidden])
+          (fun p => by simp [Env.anchors_consAnon, Value.anchorList, Value.folds]))).toCorr
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed', -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hinv'
   replace hfrozen := hfrozen.stored
   replace hanch := hanch.stored
@@ -1019,7 +1037,7 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   obtain ⟨hpin', hlinks', hfks'⟩ := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hks := hksT)
-      (hlo := hoT.1) (hplo := hoT.2)
+      (hlo := hoT.1) (hplo := hoT.2) (hfva := hfvaT)
       (hkh := hkhV.wrapHead_cE2 hkT
         (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
         (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]))

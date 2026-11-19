@@ -142,7 +142,7 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (at `M`: `&∅ mut ≤ &b mut` for `M`'s stored region `b`, i.e. `b` dead or `∅`). The nodes on
     `P` with a hard initial lifetime (reserved loans) have it frozen or hidden. Round m100A (plan
     R3a of `reports/bc3-wC-m96.md`): in an outer frame the step records that a crossed anchor is
-    BC-visible (`Env.CrossVisible_m100A`, now read by the row `crossGapTracked_m131A`); its image
+    BC-visible (`Env.CrossVisible_m100A`, read by the row `crossGapTracked_m131A` until round m213A); its image
     clause `Env.ActNormCrossImg_m96C` (read by ACT-TU⁺'s consumer only) was removed in round
     m137A. Round m105A
     (`reports/bc3-wA-m105.md`, the corrected statements of `reports/bc3-wA-m100.md`
@@ -160,7 +160,13 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     clause `Env.ActCrossKeepG_m131A` — every mutable borrow of `c` crossed by `P` keeps its typings
     in every killed context of `Γ^Ω`, or is in the NORM gap `Env.NormGap_m133A` of `M`'s view (the
     producer computes it with `Env.normCross_retype_or_rec`) — read by the kill carry
-    (`Env.ActNormStep.killCarry_m105A`). -/
+    (`Env.ActNormStep.killCarry_m105A`). Round m213A (round G0 of `reports/bc3-wC-m209.md`): the
+    crossing clause is the **kept form** `Env.ActCrossKeptT_m131A` at the trivial class (the gap
+    disjunct and the residue row `crossGapTracked_m131A` that read it are deleted): both producers
+    cross nothing in an outer frame (`P = []`, or the walk's violator at a structural path of a
+    visible activated reserved loan's given-back value, `Env.WalkViolator.actCrossKept_outer_m209C`);
+    the visibility clause was kept, no longer read; round m216A removed it (no reader, confirmed by
+    the build). -/
 def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -179,11 +185,10 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
     (Ω.curFrame.bindings.length ≤ i →
-      Env.CrossVisible_m100A root Q c P ∧
       HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
       (∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
       Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (Env.hctx Γ.thaw Ω) ∧
-      Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.NormGap_m133A D Δ Γ Ω α) c c' P) ∧
+      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P) ∧
     Ω' = Ω.update i out
 
 /-- The read and the write of an activated NORM, through the activated node. -/

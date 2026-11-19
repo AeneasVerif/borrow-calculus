@@ -19,7 +19,8 @@ with pins pending (`Env.SimInvariantPending`), which has no field of the invaria
 (`Env.SimKitH`). The stored half of the kit (`Env.SimKitB`) is carried alongside, in the
 form the exit steps keep (`Env.ExitKit`): `pmb_anchors_hidden` and `phi_fold_exists`, which give
 `Env.SimKitB` at the exit (`Env.ExitKit.toSimKit`). The dead-form conjuncts of the kit are not carried (R27.26 R2b: no exit step reads them). `pinned_dead_forms` and `dead_forms` are derived conjuncts of the invariant
-(`Env.SimInvariant.pinnedDeadForms`, `Env.SimInvariant.deadForms`), so the exit owes neither.
+(`Env.SimInvariant.pinnedDeadForms`; the derivation of `dead_forms`, unreached, was deleted in
+round m215B), so the exit owes neither.
 
 This file has the kit, its exit form, and its preservation by one pin
 (Reorg-PinDeadMutableBorrow). Proof-side.

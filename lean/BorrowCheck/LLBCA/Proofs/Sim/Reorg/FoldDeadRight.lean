@@ -467,7 +467,7 @@ theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
           (fun _ h => EnvWrite.insideFoldedHiding_insertDead_m22b hr₀ hew h)
           (fun h => absurd h (EnvWrite.not_insideFoldedNotHiding_insertDead_m22b hew S α₀))
     | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc'
-  constructor
+  refine ⟨?_, ?_, ?_⟩
   · intro π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv hα₀ _
     obtain ⟨p, q⟩ := π'
     change p = i at hpi
@@ -483,6 +483,20 @@ theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       simpa only [Env.consAnonList_nil] using hinv.outerProtForms
     exact hop.form_of_keptFrom (fun a ha => hf.hidden ▸ ha) hf.bindings.anchors_eq hleE hf.curLen
       hex hout hh hp hfz (key q ℓ α₀ none τ_p_0 τ_p w' hC hr)
+  · /- round m200B (plan K2): the kill-step rows of a kept borrow are the source's -/
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr _ hh
+    obtain ⟨p, q⟩ := π'
+    change p = i at hpi
+    subst hpi
+    have hH : ∀ a, a ∈ (Ω.update p out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
+    have hok : Env.OuterProtKillForms D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
+    have hvk : Env.FksViewKillProt D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+    exact ⟨fun hex hp hfz => hok.form_of_keptFrom_m193C hH hf.bindings.anchors_eq hleE hf.curLen
+        hex hout hh hp hfz (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr),
+      fun hp hah haf => hvk.form_of_keptFrom_m193C hH hf.bindings.anchors_eq hleE hf.curLen
+        hout hh hp hah haf (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr)⟩
 
 /-- **DEAD-RIGHT-F at depth in an outer frame is a step of the pass** (round m5b, approved
     proposal P-a), as the outer NORM of `fold_pass_norm`: the Reorg-Subtype of
@@ -630,6 +644,15 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
             (fun _ _ _ _ _ he => by cases he))
           (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
+      /- round m200B (plan K2): the promise clause across the dead-right wrap, no row
+         `Env.SimKitOpen.subtypeRetarget` -/
+      (hplf := fun _ => (hinv.outerLanding_deadRightMB_m193C (EnvRead.append
+          (EnvRead.base (π := ⟨i, Q⟩) hl hrK) (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN))
+        hew (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])).2)
+      /- round m203A (plan K3): F‴ₕ across the dead-right wrap, no row `Env.SimKitOpen.fksVA` -/
+      (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
+        (Value.LoanSpineAlong.foldedSpine P hP) hrN hwP hf.hidden hf.bindings.anchors_eq
+        (Value.MbFoldBack_m119D.dmbWrap_m119D.toK_m126D _))
   -- the visible dead pins, the caller-frame facts
   have hewK : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update i out) :=

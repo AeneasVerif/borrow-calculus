@@ -383,14 +383,19 @@ theorem DirectRefine.physical_preserves
     id (Env.hctx_congr (fun a => by rw [hhid])
       (fun p => by rw [hbindings.anchors_eq]))
   obtain ⟨hrest, hder⟩ := Env.update_residualOn hget hff hk
-  -- `outer_prot_forms`: the update is in the current frame, the outer bindings are unchanged
+  /- `outer_prot_forms`, the kill-step kit and the stored landing clauses: the update is in the
+     current frame, the outer bindings are unchanged (no row `Env.SimKitOpen.subtypeRetarget` /
+     `subtypeRetargetKS`, round m197A) -/
+  have hout : ∀ j, Ω.curFrame.bindings.length ≤ j → (Ω.update i v').bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun hm => by
+      rw [Finset.mem_singleton.mp hm] at hj
+      omega
   have hdo : Env.OuterProtForms D Δ Γ (Ω.update i v') :=
     Env.OuterProtForms.of_outerSame (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
-      (Env.curFrame_bindings_length_update Ω i v')
-      (fun j hj => hrest j fun hm => by
-        rw [Finset.mem_singleton.mp hm] at hj
-        omega)
+      (Env.curFrame_bindings_length_update Ω i v') hout
       (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq])
+  have hland := hinv.outerSame_m197A (Env.curFrame_bindings_length_update Ω i v') hout
+    (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq])
   exact hbindings.simInvariant_of_sim_hiddenEq_resOnO hwf.declsWf hinv (fun a => by rw [hhid]) hhw'
     hf (Env.curFrame_bindings_length_update Ω i v')
     ((by simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered :
@@ -399,11 +404,9 @@ theorem DirectRefine.physical_preserves
     (BindingsResKept.update hget hk) {i} hrest hder
     (.of_curFrame (Env.curFrame_bindings_length_update Ω i v')
       fun j hj => (Finset.mem_singleton.mp hj) ▸ hcur) hdo
+    (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i v')
-      (fun j hj => hrest j fun hm => by
-        rw [Finset.mem_singleton.mp hm] at hj
-        omega)
-      (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq]))
+      hout (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq]))
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -8,8 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
 `Env.CrossVisible_m100A` and its builders, moved here in round m137A from `ActCongAt.lean`
 (deleted with the image clauses `Env.ActWrapCrossImg_m80I` / `Env.ActNormCrossImg_m96C` and the
 congruence kit `Value.CongAt_m80I`, which had no reader left after design KEEP, round m133A).
-The clause is recorded by `Env.ExitWrapStepAct` and `Env.ActNormStep` in an outer frame and read
-by the residue row `Env.P3DTransportOpen.crossGapTracked_m131A`. The two path lemmas
+The clause was recorded by `Env.ExitWrapStepAct` and `Env.ActNormStep` in an outer frame and read
+by the residue row `crossGapTracked_m131A` (both deleted in round m213A; the producers now pass
+it to `Env.WalkViolator.actCrossKept_outer_m209C`). The two path lemmas
 `Value.StructAlong.prefix_m86I` and `PathElems.toBCS_append_m86I` moved with it. Proof-only.
 -/
 
@@ -64,8 +65,8 @@ theorem PathElems.toBCS_append_m86I :
     content `c` is crossed by the rewritten path `P`, the activated anchor is read at a BC-visible
     path `Q` of the binding (`root.VisibleAlong Q`). Every crossing producer of the End-exit walk
     has the visibility (`hvis` in `ExitLive.lean`); ACT-TU⁺ (`Env.TrackedActUnimaged_m96C`, deleted
-    in round m133A) read only visible anchors; since round m133A the residue row
-    `Env.P3DTransportOpen.crossGapTracked_m131A` takes it as a hypothesis. -/
+    in round m133A) read only visible anchors; from round m133A to round m213A the residue row
+    `crossGapTracked_m131A` (deleted) took it as a hypothesis. -/
 def Env.CrossVisible_m100A (root : Value) (Q : PathElems) (c : Value) (P : PathElems) : Prop :=
   (∃ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), P = P₁ ++ .deref :: P₂ ∧ Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) →

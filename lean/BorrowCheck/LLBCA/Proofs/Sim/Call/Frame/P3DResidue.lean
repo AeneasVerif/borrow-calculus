@@ -530,66 +530,16 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hL : L ⊆ Γ_c.frozen) (hF : F ⊆ L) (hc : Env.CallerLandedCarry_m21w3 D L F Ω_e)
       (hfin : Env.SimInvariant D Δ Γ_b [] Ω_b) :
       Env.P3DTransportOpen D (Env.CallerLandedResidual_m130I D Γ_b L F Ω_b)
-  /-- **A tracked crossed borrow in the gap of an outer activated WRAP / NORM keeps its typings**
-      (round m133A, design KEEP of `reports/bc3-wA-m131.md` Checkpoint 5; it replaces the bridging
-      row `actTuEndRun_m122A`, deleted: ACT-HF after the End's runtime cleanup and metadata End,
-      argued false at a reachable use, m129). An End-exit activated rewrite in an outer frame (the
-      named binding `root` at `i`, the activated node `u` at `Q` with stored type `τ_s`, its content
-      `c` rewritten into `c'` at the loan-spine path `P`: a `⊥`-wrap of a node `n`, or a NORM of a
-      mutable borrow with its full form — `Env.ActCrossWrite_m133A`, which also fixes the gap `G`
-      to the step's `Env.WrapGap_m133A` / `Env.NormGap_m133A`), with the step's re-check `hre`, the
-      visibility clause `hvisX`, and the step's crossing clause `hkeep` (every crossed borrow keeps
-      its typings in every killed context of `Γ^Ω`, or is in the gap; proved by the producers from
-      `Env.wrapCross_retype_or_recE` / `Env.normCross_retype_or_rec`), at a depth `k` whose frames
-      below the current one contain the binding, for a family `(L, Φ)` of frozen lifetimes with
-      P3-X at the step's source: every mutable borrow of `c` crossed by `P` that is **tracked** at
-      `k` (`Env.TrackedAt_m133A`) and **in the gap** keeps, with its new current, its typings in
-      every killed context of `Γ.thaw^Ω`. The kill carry of the two steps reads it through
-      `Env.ActCrossKeepG_m131A.keptT_thaw` (`Env.ExitWrapStepAct.killCarry_m133A`,
-      `Env.ActNormStep.killCarry_m105A`).
-      Verdict: **UNKNOWN** (not TRUE-argued; m131's truth argument was refuted in both halves by
-      the attack `reports/bc3-wI-m134.md` Checkpoint 3). A tracked crossed borrow below the `⊥`
-      image is kept because the re-check `hre` asks the node at the `⊥` image forgettable (m134
-      KG-A); one above it, congruently imaged, is kept inside the good-header gate, and outside it
-      only if the producer chose the rewritten node by the keep — at a WRAP of a crossed borrow of
-      live view the gap `Env.CrossLbWE` is the wrapped borrow's own type in the promise above it,
-      which no tie excludes (m134 KW-A, `Tests/M134I*Scratch.lean` in `bcsr-par/int`). Not reached
-      by a proved producer in an outer frame (m134 (G): the caller's own fold pass repairs the would-be
-      violator before the call). `hre` and `hkeep` are what make the row survive KW-A and KG-A (at
-      KG-A `hre` fails for the WRAP of `M`; at KW-A, as crated, `hkeep` fails at the root borrow
-      crossed through the fake loan); a KW-A variant where `hkeep` holds everywhere and the
-      conclusion fails is not built, and nothing known excludes it. True only for a producer that
-      picks its node by the keep. As a Lean statement, given `hkeep`, it is equivalent to "every
-      tracked crossed borrow keeps its typings" (the gap only narrows where it is read); the
-      families are those of the carry's consumers (frozen lifetimes, P3-X at the source); over a
-      junk family that satisfies P3-X and tracks a crossed borrow whose typing is not kept (m131's
-      KC′ / KD) it would fail — not checked. It asks more than the carry reads (every `b`, where
-      the carry reads `b ∈ {none, some α₀, view}`; at depth 0 also view-tracked borrows, where only
-      `α₀`-tracked ones are read): a narrowing candidate. Not FALSE at a known reachable use.
-      Round m150D: a step in the KEPT form (every crossed borrow kept, the second disjunct of
-      `Env.ExitWrapStepAct`'s outer clause, supplied by the End exit's candidate producer
-      `Env.exitLiveWalk_actCand_m150D`) does not read this row: its statement is then a theorem
-      (`Env.CrossGapTracked_m131A.of_kept_m147D`). The row is read only by the producers of the
-      first disjunct (kept ∨ gap) and by the ActNORM.
-      Round m183A (m162C, census m181I item 6): the premise `hP3` (P3-X of `(L, Φ)` at the step's
-      source) is **dropped**: it was dead — P3-X is silent on the crossed borrows, which lie in
-      activated content and are not exposed (`Value.actCrossed_notExposed_m156C`), and no proof
-      read it; the family is constrained by `hL` (frozen lifetimes) only. The phrase "with P3-X at
-      the source" above is history. Verdict unchanged: **UNKNOWN**. -/
-  | crossGapTracked_m131A {Δ : TyVarCtx} {Γ : LftCtx} {L Φ : Nat → Finset Lifetime} {Ω : Env}
-      {i : Nat} {x : String} {root out u c c' : Value} {Q P : PathElems} {τ_s : BC.Ty} {k : Nat}
-      {G : PathElems → PathElems → BC.Ty → Value → Value → Prop}
-      (hinv : Env.SimInvariantCore D Δ Γ Ω) (hL : ∀ k a, a ∈ L k → a ∈ Γ.frozen)
-      (hget : Ω.bindings[i]? = some (.named x, root)) (hi : Ω.curFrame.bindings.length ≤ i)
-      (hrK : Read root Q u) (hwc : Write root (Q ++ [.loan]) c' out)
-      (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c) (hP : c.LoanSpineAlong false P)
-      (hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC
-        τ_s)
-      (hvisX : Env.CrossVisible_m100A root Q c P) (hwr : Env.ActCrossWrite_m133A D Δ Γ Ω c P c' G)
-      (hkeep : Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) G c c' P)
-      (hk : Call.Env.outOffset (k + 1) Ω ≤ i) :
-      Env.P3DTransportOpen D
-        (Env.CrossGapTracked_m131A D Δ (Env.hctx Γ.thaw Ω) (Env.TrackedAt_m133A L Φ k) G c c' P)
+  /- Round m213A (round G0 of `reports/bc3-wC-m209.md`): the row `crossGapTracked_m131A` (a
+     tracked crossed borrow in the gap of an outer activated WRAP / NORM keeps its typings; UNKNOWN)
+     is **deleted**. Its two readers (`Env.ExitWrapStepAct.killCarry_m133A`,
+     `Env.ActNormStep.killCarry_m105A`) read it only on the gap disjunct in an outer frame; that
+     disjunct is removed from both step relations, whose outer clause is now the kept form
+     `Env.ActCrossKeptT_m131A` at the trivial class. Every producer supplies it: the walk's
+     violator is at a structural path of a visible activated reserved loan's given-back value, so
+     a crossing makes the frame not outer (`Env.WalkViolator.actCrossKept_outer_m209C`, from
+     `Env.WalkViolator.not_outer_arlStruct_m146D`, i.e. OSV / the stored `outer_anchor`); the
+     other producers cross nothing or were already in the kept form. -/
   /- Round m151D: the row `outerStruct_m146D` (OSV at the exit pass's start, round m146D) is
      deleted: B8 reads OSV off the stored conjunct `outer_anchor` (field `outerAnch` of
      `Env.CoreSimInvariant`, `Env.OuterAnchStoredP_m155I.views` and `Env.OuterAnchViews_m147D.osv`). -/
@@ -665,7 +615,9 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
       `Env.TrackedCrossPromise.giveBack_m55A`). Owed: `Env.TrackedCrossPromise` after the step,
       from it before it, the dying outer loans' landing, the soft-slot landing `hsl`, the unhidden
       dying lifetimes `hG` and the chain inclusions `hC` (round m63A restatement; FALSE as a bare
-      proposition before it). Verdict: TRUE-argued except the soft slots landed deep below `⊥` of
+      proposition before it; round m219A: `hC` of the whole environment only, depth 0 — the
+      all-depth inclusion is FALSE at a give-back crossing a frame, crate KGL; the TCP-S kit reads
+      the chains of the whole environment only, so the verdict is unchanged). Verdict: TRUE-argued except the soft slots landed deep below `⊥` of
       an anchor above the borrow and `cyclicResBorrow` (UNKNOWN); not mechanized. Parked in round
       m132D (former row `Env.P3DTransportOpen.tcpGiveBackSoft_m55A`). -/
   tcpGiveBackSoft_m55A : ∀ {Δ : TyVarCtx} {G : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
@@ -676,7 +628,7 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
         a.curFrame.bindings.length ≤ i → a.bindings[i]? = some (.named x, root) → Read root P n →
         n.SoftSlotD F → ¬ root.FoldedSpineAlong P ∨ root.BelowBotD D P ∨ root.InArlArbContent P) →
       (∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) →
-      (∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)) →
+      (Env.ChainSubTuD a b) →
       Env.TrackedCrossPromise D L Φ b
   /-- **TCP-S across the removal of a shared loan node in a borrow's content, at the edges**
       (round m58A; what is left of the round-m55A row `tcpDropDeadHidden_m55A`, whose non-edge
@@ -750,6 +702,9 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
     `actTuEndRun_m122A` is **deleted** — no fact is threaded from the call entry any more — and
     replaced by `crossGapTracked_m131A` (UNKNOWN; true only for a producer that picks its rewritten
     node by the keep, `reports/bc3-wI-m134.md`; not reached by a proved outer-frame producer).
+    Round m213A (round G0 of `reports/bc3-wC-m209.md`): `crossGapTracked_m131A` is **deleted** —
+    the two step relations record the kept form in an outer frame, supplied by every producer
+    (`Env.WalkViolator.actCrossKept_outer_m209C`).
     Round m132D (`reports/bc3-wI-m130.md` plan R1): B8's P3DK / P3DNext thread is cut (it had no
     proved consumer); the five rows reached only through it — `slRemoveEdge`, `coversHolder`,
     `tcpSlotLive_m55A`, `tcpGiveBackSoft_m55A`, `tcpSlEdge_m58A` — are deleted and parked as the

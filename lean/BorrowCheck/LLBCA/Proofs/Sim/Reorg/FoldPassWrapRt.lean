@@ -882,6 +882,158 @@ theorem fold_pass_wrap_act_m182B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   obtain ⟨Q₀, hreg⟩ := hsel
   exact fold_pass_wrap hinv hdvp hget hrr hpa hreg fun _ _ _ hA => .inr (.inr hA)
 
+/-- **FOLD-LEAF: the tested leaf WRAP inside a fold container** (round m195B, round 4′ of
+    `reports/bc3-wI-m190.md`): at a candidate of the prefix search `Env.WrapSelectL_m195B` (a node
+    `c` at a structural prefix `W` of the subject's path inside the field `k` of a folded value,
+    the subject below it along a forget-recursion path, the write `c ↦ ⊥(c)` passing the leaf tests),
+    the `⊥`-wrap is a step of the pass, in any frame, lowering `openMbCount`. Everything is proved
+    from the branch condition, reusing the proved kits:
+    - `Reorg` and full `sim_inv`: `Env.SimInvariant.wrapAtDepthF_outerRt` (path-generic) with the
+      field retyping = the tested re-check (R), the wrapped node's well-formedness from the folded
+      value's (`Value.WellFormed.read_at_spine`), its forgettability and compatibility tested, no
+      hard initial lifetime at `c` (`Value.ForgetRecAlong.hardInitLfts_eq_m169A`);
+    - stored rows at the crossed positions: `Env.passRowsOwedKept_m192B`, (K) at the stored owed
+      class being an instance of the tested every-context (K);
+    - caller carry: `Env.FoldPassCarryX.wrapOwed_m187I` with `Call.Env.CrossOwedKeptCarry_m187I.of_kept`
+      (every family, no P3) and the dead-borrow crossing fact from the same (K);
+    - the move `Env.FoldPassMove.wrapLeaf` (P3-X and the anchor carry as the other fold-class
+      `⊥`-writes). No row beyond those `Env.SimInvariant.wrapAtDepthF_outerRt` already reads. -/
+theorem fold_pass_wrapLeaf_m195B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A : Lifetime → Prop} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hdvp : Env.DeadVisiblePinnedP A Ω)
+    {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
+    (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
+    (hsel : Env.WrapSelectL_m195B D Δ Γ₀ Ω root π_b) :
+    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' := by
+  obtain ⟨Q₀, W, R₁, R₂, k, T, n, αs, θ₀, τs, vs, ηs, φ, f, c, v, τ_b, f', hP, hK, hf, hsW, hW,
+    hsR, hRv, hv, hwP, hcomp, hτb, hforg, hre, hkept⟩ := hsel
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
+  have hwfRoot := hwf.bindingsWf _ hmem
+  rw [hP] at hrr hpa
+  have hspine : root.FoldedSpineAlong Q₀ :=
+    Value.PinAlong.foldedSpine Q₀ (Value.PinAlong.prefix_of_append Q₀ hpa)
+  have hwfK := Value.WellFormed.read_at_spine hK hwfRoot hspine
+  obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+  have hwfK₀ := hwfK
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hvs, -⟩ := hwfK₀
+  have hwfk := Values.WellFormed.get hvs k hk
+  have hKf : Read root (Q₀ ++ [.field k]) vs[k] :=
+    hK.append (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+  have hKc : Read root (Q₀ ++ .field k :: W) c := by
+    have h := hKf.append hW
+    simpa using h
+  have hr' : Read root ((Q₀ ++ .field k :: W) ++ (R₁ ++ R₂)) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    simpa using hrr
+  have hpa' : root.PinAlong ((Q₀ ++ .field k :: W) ++ (R₁ ++ R₂)) := by simpa using hpa
+  obtain ⟨c', hc', hR⟩ := Read.split hr'
+  cases Read.det hc' hKc
+  /- the end point `v` of the forget-rec part is the subject or a folded value -/
+  have hvshape : (∃ ℓ' α₀' α' τ_p_0' τ_p' w', v = .mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w') ∨
+      ∃ T' n' h' τs' vs' ηs' ζ' φ', v = .adt T' n' false h' τs' vs' ηs' ζ' φ' := by
+    rcases hv with rfl | hadt
+    · rw [List.append_nil] at hR
+      exact .inl ⟨_, _, _, _, _, _, Read.det hRv hR⟩
+    · exact .inr hadt
+  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+      (.field k :: W) :=
+    ⟨vs[k], List.getElem?_eq_getElem hk, Value.StructAlong.foldedSpine W hsW⟩
+  have hcwf := Value.WellFormed.read_at_spine
+    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hW⟩) hwfK hKspine
+  simp only [Value.alphaAt, List.getElem?_eq_getElem hk] at hcwf
+  have hbotFree : PathElem.bot ∉ (Q₀ ++ .field k :: W) ++ (R₁ ++ R₂) := hpa'.bot_not_mem
+  have hbu : PathElem.bot ∉ Q₀ ++ .field k :: W := fun h => hbotFree (List.mem_append_left _ h)
+  have hbR : PathElem.bot ∉ R₁ ++ R₂ := fun h => hbotFree (List.mem_append_right _ h)
+  have hP37 : vs[k].ForgetFreeAlong W →
+      ∀ a ∈ c.hardInitLfts, a ∈ Γ₀.frozen ∨ a ∈ Ω.hidden := by
+    intro _ a ha
+    rw [hsR.hardInitLfts_eq_m169A hRv hvshape] at ha
+    simp at ha
+  obtain ⟨out, hwK⟩ :=
+    read_write_exists hK (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+  have hkill : (Env.hctx Γ₀ Ω).killOpt none = Env.hctx Γ₀ Ω :=
+    BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)
+  /- (R): the field retyping is the tested re-check -/
+  have hrt : ∀ T_d', D.HasTypeDecl T T_d' →
+      ∀ (hk'' : k < (T_d'.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx Γ₀ Ω).killOpt none)
+          (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q₀) vs[k].toBC
+          (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] →
+        BC.Subtype D Δ.toBC ((Env.hctx Γ₀ Ω).killOpt none)
+          (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q₀) f'.toBC
+          (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] := by
+    intro T_d' hT'' hk'' _
+    rw [hkill]
+    exact hre T_d' hT'' hk''
+  /- (K): every crossed borrow kept in every context, in the forms the kits take -/
+  have hkW : ∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
+      (τ_p_0' τ_p' : BC.Ty) (w₁ w₁' : Value), W = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w₁) →
+      Write w₁ P₂ (.bot (some c) τ_b) w₁' →
+      ∀ G : BC.LftCtx, HasType D Δ G ∅ w₁ τ_p' → HasType D Δ G ∅ w₁' τ_p' :=
+    fun P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ =>
+      hkept P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁
+        (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂)
+  obtain ⟨hreorg, hinv', hto, hhid, hanc'⟩ := hinv.wrapAtDepthF_outerRt hk hget hspine hK hwK
+    hwfK hsW hW hwP hrt hcwf hforg hcomp hτb hP37 fun _ hf =>
+      Env.PassRowsAt.mono_m182B
+        (fun q ⟨P₁, R, hPR, hR, hq, _⟩ => by
+          subst hq hPR
+          exact ⟨⟨R, by simp⟩, fun h => hR (by simpa using h)⟩)
+        (Env.passRowsOwedKept_m192B hinv hf hget hk hK hwK hW hwP
+          fun P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _ _ =>
+            hkept P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _)
+  have hew : EnvWrite Ω ⟨π_b.pos, Q₀⟩
+      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update π_b.pos out) :=
+    .base hl hwK rfl
+  have hdvp' := hdvp.write_noVisibleBelow hew
+    (fun e S h => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => exact h.elim)
+    (fun _ _ _ _ _ h => by cases h)
+  have hlt : out.openMbCount < root.openMbCount := by
+    have hb0 : PathElem.bot ∉ Q₀ := fun h => hbu (List.mem_append_left _ h)
+    have hbW : PathElem.bot ∉ W := fun h =>
+      hbu (List.mem_append_right _ (List.mem_cons_of_mem _ h))
+    have h1 := hwK.openMbCount_add hK hb0 (Value.FoldedSpineAlong.noVml hspine)
+    have h2 := hwP.openMbCount_add hW hbW (Value.StructAlong.noVml hsW)
+    have h3 := Values.openMbCount_set (x := f') (List.getElem?_eq_getElem hk)
+    have h4 := hR.openMbCount_le hbR (Value.PinAlong.append_left hpa' hKc).noVml
+    simp only [Value.openMbCount] at h1 h2 h4
+    omega
+  have hwAll : Write root (Q₀ ++ .field k :: W) (.bot (some c) τ_b) out :=
+    Write.append hK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+  have hfr : Call.Env.FoldPassFramed Ω (Ω.update π_b.pos out) :=
+    Call.Env.FoldPassFramed.of_write hget hKc hwAll
+      (fun _ h => Call.Env.not_visiblePath_field (p := π_b.pos) (Q := Q₀) (.base hl hK) k W
+        ⟨x, root, hget, h⟩)
+      (fun hm => hpa'.var_not_mem (List.mem_append_left _ hm))
+      (fun _ _ _ h => Read.bot_var h)
+  have hws : Env.WrapStepLeaf_m195B D Δ Γ₀ Ω (Ω.update π_b.pos out) :=
+    ⟨π_b.pos, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, W, c, τ_b, f', hget, hspine,
+      hK, hwK, hsW, hW, hwP, ⟨hcomp, hτb, hforg, hre, hkept⟩, rfl⟩
+  /- The carry: in the current frame the outer frames are kept; in an outer frame the carry at the
+     owed class of every family (`Env.FoldPassCarryX.wrapOwed_m187I`), from the every-context (K) -/
+  have hcarry : Env.FoldPassCarryOn D Δ Γ₀ A Ω (Ω.update π_b.pos out) := by
+    intro _ L Φ hL _ _ _
+    by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
+    · exact (Env.FoldPassCarry.of_outFrames_eq (Env.outFrames_update_of_lt Ω _ _ hcur) hhid
+        (fun q => by rw [hanc'])).toX hL
+    exact Env.FoldPassCarryX.wrapOwed_m187I hk hD hget hK hwK (hwfk.weak hD) hsW hW hwP
+      (Call.Env.CrossOwedKeptCarry_m187I.of_kept hkW)
+      (fun P₁ P₂ ℓ' α₀' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _ G _ =>
+        hkW P₁ P₂ ℓ' α₀' none τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ G)
+      hhid hanc'
+  exact ⟨Ω.update π_b.pos out, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr,
+    hcarry, .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr⟩
+      (.wrapLeaf hws)⟩, Env.openMbCount_update_lt hget hlt,
+    ⟨⟨π_b.pos, Q₀ ++ .field k :: W⟩, c, _, .base hl hKc, .base hl hwAll rfl, .inl ⟨τ_b, rfl⟩⟩⟩
+
 /-- **The zero-crossing `⊥` leaf at depth along a LOAN SPINE keeps the full `sim_inv`, in any
     frame** (round m180B; m174C's round 3b, m176C's round 8a): `Env.SimInvariant.wrapAtDepthF_outerRt`
     with the structural path generalized to a loan spine (`Value.LoanSpineAlong false`: fake /
@@ -1039,7 +1191,15 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRtL_m180B {D : BC.DeclCtx} {Δ : TyVa
               simp [Value.FoldedSpineAlong] at hs)
         (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
           (fun _ _ _ _ _ he => by cases he))
-        (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])),
+        (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
+    /- round m200B (plan K2): the promise clause across the `⊥`-wrap, no row
+       `Env.SimKitOpen.subtypeRetarget` -/
+    (hplf := fun _ => (hinv.outerLanding_botWrap_m193C hr₀ hew (fun a => by rw [hf.hidden])
+      (fun p => by rw [hf.bindings.anchors_eq])).2)
+    /- round m203A (plan K3): F‴ₕ across the `⊥`-wrap, no row `Env.SimKitOpen.fksVA` -/
+    (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
+      (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
+      (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)),
     hto, hf.hidden, ha⟩
   obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hu hew.read_written

@@ -80,6 +80,26 @@ theorem Value.DeadWrapOf.not_softNode_m185B {d n : Value} (hd : d.DeadWrapOf n) 
   · intro _ h
     simp [Value.SoftNode] at h
 
+/-- A dead wrap is no landing subject and holds no live reservation (round m200B: the remaining
+    facts of `Env.SimInvariant.outerCut_m98I` for the write of a dead wrap). -/
+theorem Value.DeadWrapOf.landingCut_m200B {d n : Value} (hd : d.DeadWrapOf n) :
+    (∀ a, ¬ d.LandSubjectAt [] a) ∧ ¬ d.HoldsLiveRes := by
+  rcases hd with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+  · refine ⟨fun a hx => ?_, id⟩
+    rcases Value.LandSubjectAt.nil_cases hx with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+        ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+    · cases h
+    · cases h
+    · cases h
+    · simp [Value.SoftNode] at h
+  · refine ⟨fun a hx => ?_, id⟩
+    rcases Value.LandSubjectAt.nil_cases hx with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+        ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+    · cases h
+    · cases h
+    · cases h
+    · simp [Value.SoftNode] at h
+
 /-- **The rider of a dead wrap** (round m119D's `Value.MbFoldBack_m119D`): the dead borrow has the
     old node as its only child, at `.bot` (`Value.MbFoldBack_m119D.dmbWrap_m119D` for the mutable
     arm, the same wrap rider for the shared arm). -/
@@ -223,6 +243,12 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         hdw.not_foldedSpine_m185B hdw.not_loanAt_m185B
         (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])
         hdw.not_softNode_m185B)
+    /- round m200B (plan K2): the promise clause across the dead wrap (a spine-cutting node, no
+       landing subject; `Env.SimInvariant.outerCut_m98I`), no row
+       `Env.SimKitOpen.subtypeRetarget` -/
+    (hplf := fun _ => (hinv.outerCut_m98I hr₀ hew hdw.not_foldedSpine_m185B
+      hdw.landingCut_m200B.1 hdw.landingCut_m200B.2 hdw.ne_mutBorrow_m185B
+      (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])).2)
     (hfvf := fun _ => by simpa only [Env.consAnonList_nil] using hfva),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd

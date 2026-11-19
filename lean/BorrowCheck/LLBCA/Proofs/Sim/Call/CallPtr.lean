@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.FnPtrCollapseHctx
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.InitProtCallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.DyingLoansCallPtr
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchCallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 
 @[expose] public section
@@ -69,23 +70,8 @@ theorem Env.FksViewAll.of_consAnon_m26w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (fun hc => hnc ((Env.insideFoldedHidingChain_consAnon_succ hC).mp hc))
   rwa [hK] at h'
 
-/-- **`fks_view_hid` (F‴ₕ) below a pushed anonymous value with no hidden lifetime and no anchor
-    pair** (round m114D; the twin of `Env.FksViewAll.of_consAnon_m26w3`; `prot` is kept). -/
-theorem Env.FksViewHidUnprot_m112D.of_consAnon_m114D {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {v : Value} {Ω : Env}
-    (h : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnon v Ω))
-    (hH : (Env.consAnon v Ω).hidden = Ω.hidden) (hA : (Env.consAnon v Ω).anchors = Ω.anchors)
-    (hK : Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ Ω) :
-    Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hnc
-  obtain ⟨k, P⟩ := π
-  have hC : Env.chain (Env.consAnon v Ω) α₀ = Env.chain Ω α₀ := Env.chain_congr hH hA α₀
-  have hP : Env.prot Γ (Env.consAnon v Ω) = Env.prot Γ Ω := Env.prot_congr rfl hH hA
-  have h' := h ⟨k + 1, P⟩ ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_succ.mpr hr)
-    (fun hv => hnv (Env.visiblePath_consAnon_succ.mp hv)) (by rw [hH]; exact hh)
-    (by rw [hP]; exact hnp) hne
-    (fun hc => hnc ((Env.insideFoldedHidingChain_consAnon_succ hC).mp hc))
-  rwa [hK] at h'
+/- `Env.FksViewHidUnprot_m112D.of_consAnon_m114D` is in `Environment/KillStepTransports.lean`
+   (round m203A: moved, unchanged, so the literal pops of `Rvalue/` can use it). -/
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -1006,7 +992,8 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     of `S`. Ending `γ` before widening means that the endability premise
     concerns the environment produced by the call itself, and so do R1′ and `hdying` under a
     non-endable root (`hR1'`, `Env.VisibleHiddenProtIfHard`; `hdying`, `Env.DyingLoansIfHard`),
-    which the pin premises of the End need. -/
+    which the pin premises of the End need, and the current frame's anchor form (`hca`,
+    `Env.CurAnchIfHard_m201I`, round m205B), which the walk of its exit pass reads. -/
 theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {γ : Lifetime}
     {Ω'' : Env} {ν' : SymbolicId → SymbolicId} {Ω' : BC.Env} (S : Finset SymbolicId)
@@ -1017,7 +1004,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
     (hvalid : BC.Env.ValidLifetimes Γ Ω')
     (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hL1 : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω'') Ω'')
-    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω'') (hdying : Env.DyingLoansIfHard D Δ Γ Ω'') :
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω'') (hdying : Env.DyingLoansIfHard D Δ Γ Ω'')
+    (hca : Env.CurAnchIfHard_m201I D Δ Γ Ω'') :
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelow γ) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolicId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbolicIds η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
@@ -1048,7 +1036,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe, hke⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.noOutliveFrozen_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
-      (by rw [hk]; exact hR1') (by rw [hk]; exact hdying)
+      (by rw [hk]; exact hR1') (by rw [hk]; exact hdying) (by rw [hk]; exact hca)
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hre hie hke
   have hsubΓ : BC.Env.Subtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbolicIds η.symm) := by
@@ -1934,6 +1922,11 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                      `fnptr`-mode output subtyping (`Frame/DyingLoansCallPtr.lean`). -/
                   (callPtr_dyingLoansIfHard (Ξ := Γ.freshBelow γ) hD hi hfresh heop hcaller_c hdecl
                     hτsym (hsig f_d hdecl).2.2 hcwf.2 hcwf.1)
+                  /- the current frame's anchor form at the fresh-lifetime End (round m205B, plan
+                     7c′ step D), from the anchor half of the same carry and R2
+                     (`Frame/AnchCallPtr.lean`) -/
+                  (callPtr_curAnchIfHard_m205B (Ξ := Γ.freshBelow γ) hD hi hfresh heop hcaller_c
+                    hdecl hτsym (hsig f_d hdecl).2.2 hcwf.2 hcwf.1)
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
                   (.state .unit Γ Ω_fin) :=
                 .callPtrBodyReturn (σ := BC.Subst.ofRenaming ρc θ) (ρ_σ := ρc) (θ := θ) (ρ := ρ)

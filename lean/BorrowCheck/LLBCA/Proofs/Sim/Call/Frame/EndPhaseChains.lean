@@ -10,7 +10,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 /-! # The anchor chains and the entry landing of the End phase (proof layer)
 
 Round 46 (`reports/bc3-w1-r46.md`): the argued-TRUE premises of `Env.P3D.endPhase_dl` that
-`Env.TrackedUncrossable.endPhase_TODO` (iii) left open.
+`Env.TrackedUncrossable.endPhase_TODO` (iii) left open. Round m219A: that residue is deleted; the
+chains are read at depth 0 only (the whole environment), where a give-back keeps them with no
+premise (`DirectReorgEnd.GiveBack.chainSub_zero_m219A`); at depth `≥ 1` the give-back inclusion
+is FALSE (crate KGL, `reports/bc3-wI-m214.md` cp. 6).
 
 * (iii-a) the landing half at the End's entry, from `loans_landed` at every depth since round 49
   (`Env.OuterLoansLandedD.of_loansLanded_tuD`, Fix B);
@@ -54,14 +57,16 @@ theorem Env.ChainSubTuD.iterate_of_envWrite_perm {Ω Ω' : Env} {π : Path} {old
     · have hp := (hw'.anchors_perm hr').trans (ha.append_left _)
       exact ((List.perm_append_right_iff _).mp hp).mem_iff.symm
 
-/-- **The anchor chains at every depth across one End-phase step**, given them across it when it
-    is a give-back (`hgb`): every other step writes one node keeping its hidden list and its anchor
-    pairs (`DirectReorgEnd.hiddenEndStep`'s single writes), or enlarges cyclic sets. -/
+/-- **The anchor chains at depth `k` across one End-phase step**, given them at that depth across
+    it when it is a give-back (`hgb`; round m219A: at the step's own depth `k`, see
+    `DirectReorgEnd.GiveBack.chainSub_tuD`): every other step writes one node keeping its hidden
+    list and its anchor pairs (`DirectReorgEnd.hiddenEndStep`'s single writes), or enlarges cyclic
+    sets. -/
 theorem DirectReorgEnd.chainSub_tuD {Δ : TyVarCtx} {Ξ : LftCtx} {Ω Ω' : Env}
-    (hs : DirectReorgEnd D Δ Ξ Ω Ω')
+    (hs : DirectReorgEnd D Δ Ξ Ω Ω') (k : Nat)
     (hgb : DirectReorgEnd.GiveBack D Δ Ξ Ω Ω' →
-      ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
-    (k : Nat) : Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') := by
+      Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω') := by
   cases hs with
   | deadMutBorrow hr hw =>
       exact .iterate_of_envWrite_perm hr hw
@@ -77,9 +82,9 @@ theorem DirectReorgEnd.chainSub_tuD {Δ : TyVarCtx} {Ξ : LftCtx} {Ω Ω' : Env}
   | shrLoan hr _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | mutBorrowKeep hr _ _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | mutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 =>
-      exact hgb (.mutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10) k
+      exact hgb (.mutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10)
   | virtualMutLoan h1 h2 h3 h4 h5 h6 h7 =>
-      exact hgb (.virtualMutLoan h1 h2 h3 h4 h5 h6 h7) k
+      exact hgb (.virtualMutLoan h1 h2 h3 h4 h5 h6 h7)
   | fakeMutLoan hr _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | cyclicMutBorrowKeep hr hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | cyclicMutLoan hr _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
@@ -89,23 +94,23 @@ theorem DirectReorgEnd.chainSub_tuD {Δ : TyVarCtx} {Ξ : LftCtx} {Ω Ω' : Env}
         (hwi.hidden_eq fun r hr => by rw [Read.det hr hri]; rfl)
         (hwi.anchorList_perm fun r hr => by rw [Read.det hr hri]; exact .refl _) k
   | pinnedMutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 =>
-      exact hgb (.pinnedMutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10) k
+      exact hgb (.pinnedMutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10)
   | pinnedMutBorrowCyclic hb hl _ _ hwi hw =>
       have hri := hb.child_read rfl hl
       exact .iterate_of_envWrite_perm hb hw
         (hwi.hidden_eq fun r hr => by rw [Read.det hr hri]; rfl)
         (hwi.anchorList_perm fun r hr => by rw [Read.det hr hri]; exact .refl _) k
   | cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8 =>
-      exact hgb (.cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8) k
+      exact hgb (.cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8)
   | resBorrowKeep hr _ _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | resBorrowActivate h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 =>
-      exact hgb (.resBorrowActivate h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16) k
+      exact hgb (.resBorrowActivate h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16)
   | resBorrowCyclic h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 =>
-      exact hgb (.resBorrowCyclic h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12) k
+      exact hgb (.resBorrowCyclic h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12)
   | cyclicResBorrow h1 h2 h3 h4 h5 h6 h7 h8 =>
-      exact hgb (.cyclicResBorrow h1 h2 h3 h4 h5 h6 h7 h8) k
+      exact hgb (.cyclicResBorrow h1 h2 h3 h4 h5 h6 h7 h8)
   | cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 =>
-      exact hgb (.cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11) k
+      exact hgb (.cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11)
   | cyclicResBorrowKeep hr _ _ hw => exact .iterate_of_envWrite_perm hr hw rfl (.refl _) k
   | activatedResBorrow hr hα hβ hw =>
       subst hα hβ
@@ -287,17 +292,18 @@ def DirectReorgEnd.GiveBackCrossAt (a b : Env) (k : Nat) : Prop :=
   ∃ (π₀ π₁ : Path) (new₀ new₁ : Value) (Ω₁ : Env), EnvWrite a π₀ new₀ Ω₁ ∧
     EnvWrite Ω₁ π₁ new₁ b ∧ Call.Env.outOffset k a ≤ π₀.pos ∧ π₁.pos < Call.Env.outOffset k a
 
-/-- **The anchor chains at every depth across a give-back**, given them at the depths its content
-    leaves (`hcross`): the in-place give-backs (ReorgEnd-VirtualMutableLoan,
+/-- **The anchor chains at depth `k` across a give-back**, given them there when its content
+    leaves the frames below depth `k` (`hcross`; round m219A: at its own `k` only, as the proof
+    always read it — the former `∀ k` premise was FALSE at `k ≥ 1`, crate KGL): the in-place give-backs (ReorgEnd-VirtualMutableLoan,
     ReorgEnd-ReservedBorrow-Cyclic, ReorgEnd-CyclicReservedBorrow-MutableReturn) rewrite one node
     keeping its hidden list and anchor pairs (`DirectReorgEnd.hiddenEndStep`'s facts); the
     two-write give-backs move content whose folds are a permutation, from a slot to a slot with no
     fold (`Env.ChainSubTuD.iterate_of_envWrite₂_tuD`). -/
 theorem DirectReorgEnd.GiveBack.chainSub_tuD {Δ : TyVarCtx} {G : LftCtx} {a b : Env}
-    (hg : DirectReorgEnd.GiveBack D Δ G a b)
-    (hcross : ∀ k, DirectReorgEnd.GiveBackCrossAt a b k →
-      Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
-    (k : Nat) : Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b) := by
+    (hg : DirectReorgEnd.GiveBack D Δ G a b) (k : Nat)
+    (hcross : DirectReorgEnd.GiveBackCrossAt a b k →
+      Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)) :
+    Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b) := by
   have hdouble : ∀ {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value} {Ω₁ : Env},
       EnvRead a π₀ old₀ → EnvWrite a π₀ new₀ Ω₁ → EnvRead Ω₁ π₁ old₁ →
       EnvWrite Ω₁ π₁ new₁ b →
@@ -307,7 +313,7 @@ theorem DirectReorgEnd.GiveBack.chainSub_tuD {Δ : TyVarCtx} {G : LftCtx} {a b :
       Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b) := by
     intro π₀ π₁ old₀ new₀ old₁ new₁ Ω₁ hr₀ hw₀ hr₁ hw₁ hh ha h₁h h₁a
     by_cases hsep : Call.Env.outOffset k a ≤ π₀.pos ∧ π₁.pos < Call.Env.outOffset k a
-    · exact hcross k ⟨π₀, π₁, new₀, new₁, Ω₁, hw₀, hw₁, hsep.1, hsep.2⟩
+    · exact hcross ⟨π₀, π₁, new₀, new₁, Ω₁, hw₀, hw₁, hsep.1, hsep.2⟩
     · exact Env.ChainSubTuD.iterate_of_envWrite₂_tuD hr₀ hw₀ hr₁ hw₁ hh ha h₁h h₁a k
         fun h => by
           by_contra h'
@@ -404,6 +410,32 @@ theorem DirectReorgEnd.GiveBack.chainSub_tuD {Δ : TyVarCtx} {G : LftCtx} {a b :
       refine .iterate_of_envWrite_perm hl hw ?_ ?_ k
       · cases vis with | false | true => simp [Value.hidden, hseq₂.hidden_eq, hseq₁.hidden_eq, hh]
       · cases vis with | false | true => simpa [Value.anchorList, Value.folds, hA₁, hA₂] using ha
+
+/-- Round m219A (the key fact of `reports/bc3-wI-m214.md` cp. 6, `not_zero_m214I`): **no
+    give-back crosses depth 0**: the frames below depth 0 are the whole environment, so the
+    receiving slot cannot be newer than them. -/
+theorem DirectReorgEnd.GiveBackCrossAt.not_zero_m219A {a b : Env}
+    (h : DirectReorgEnd.GiveBackCrossAt a b 0) : False := by
+  obtain ⟨π₀, π₁, new₀, new₁, Ω₁, -, -, -, hlt⟩ := h
+  simp [Call.Env.outOffset] at hlt
+
+/-- Round m219A: **the anchor chains of the whole environment across a give-back** (depth 0 of
+    `DirectReorgEnd.GiveBack.chainSub_tuD`, no premise: no give-back crosses depth 0). This is the
+    only depth the landing kit reads (`hC`, Fix B of round 49: `Value.LandedAt` reads the chains of
+    the whole environment). At a depth `k ≥ 1` the inclusion is FALSE at a crossing give-back
+    (crate KGL, `reports/bc3-wI-m214.md` cp. 6: a loan moved into a callee inside a box; the
+    callee's End gives the caller-era content back across depth 1, and the anchor chain of the
+    caller's frame loses a pair), which is why the former residue
+    `Env.TrackedUncrossable.endPhase_TODO` (all depths) is deleted. -/
+theorem DirectReorgEnd.GiveBack.chainSub_zero_m219A {Δ : TyVarCtx} {G : LftCtx} {a b : Env}
+    (hg : DirectReorgEnd.GiveBack D Δ G a b) : Env.ChainSubTuD a b :=
+  hg.chainSub_tuD 0 fun h => h.not_zero_m219A.elim
+
+/-- Round m219A: **the anchor chains of the whole environment across one End-phase step**, no
+    premise (the give-backs by `DirectReorgEnd.GiveBack.chainSub_zero_m219A`). -/
+theorem DirectReorgEnd.chainSub_zero_m219A {Δ : TyVarCtx} {Ξ : LftCtx} {Ω Ω' : Env}
+    (hs : DirectReorgEnd D Δ Ξ Ω Ω') : Env.ChainSubTuD Ω Ω' :=
+  hs.chainSub_tuD 0 fun hg => hg.chainSub_zero_m219A
 
 /-! ### The landing half at the End's entry -/
 

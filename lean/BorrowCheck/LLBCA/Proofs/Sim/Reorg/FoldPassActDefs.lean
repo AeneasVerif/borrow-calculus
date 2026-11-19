@@ -56,8 +56,8 @@ def Env.WrapCrossHAtIn (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (v : Value) (
     (`Env.ExitWrapStepAct.killCarry_m133A` since round m133A) is no longer a hypothesis. Round m100A (plan R3a
     of `reports/bc3-wC-m96.md`): in an outer frame a crossed anchor is BC-visible
     (`Env.CrossVisible_m100A`), so ACT-TU⁺ (visible anchors) applies to every crossed borrow.
-    The visibility clause is read by the residue row
-    `Env.P3DTransportOpen.crossGapTracked_m131A`. Round m128C's hidden-below clause
+    The visibility clause was read by the residue row
+    `crossGapTracked_m131A` (both deleted in round m213A). Round m128C's hidden-below clause
     (`Env.ActHidBelow_m128C`, read by ACT-HF's consumer only) was removed in round m137A.
     Round m133A (design KEEP, `reports/bc3-wA-m131.md`
     Checkpoint 5): in an outer frame the step also records the crossing clause
@@ -70,6 +70,12 @@ def Env.WrapCrossHAtIn (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (v : Value) (
     for a step in that form the carry reads no residue row
     (`Env.CrossGapTracked_m131A.of_kept_m147D`). The producers of the End exit's candidate
     (`Env.ActWrapCand_m147D`) supply it; the older producers supply the first disjunct.
+    Round m213A (round G0 of `reports/bc3-wC-m209.md`): **the outer clause is the kept form
+    only** — the visibility clause and the gap disjunct are deleted with the residue row
+    `crossGapTracked_m131A` that read them. Every producer of the former gap disjunct has the walk's
+    violator at a structural path of the given-back value of an activated reserved loan, so a
+    crossing makes the frame not outer (`Env.WalkViolator.actCrossKept_outer_m209C`, from
+    `Env.WalkViolator.not_outer_arlStruct_m146D`, i.e. OSV / the stored `outer_anchor`).
     Round m152A: moved unchanged from `ExitWrapStep.lean` (it is also a move of the fold pass,
     `Env.FoldPassMove.actWrap`). -/
 abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
@@ -97,8 +103,6 @@ abbrev Env.ExitWrapStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     (Ω.curFrame.bindings.length ≤ i →
       ∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
     (Ω.curFrame.bindings.length ≤ i →
-      (Env.CrossVisible_m100A root Q c P ∧
-        Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.WrapGap_m133A D Δ Γ Ω n) c c' P) ∨
       Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P) ∧
     Ω' = Ω.update i out
 

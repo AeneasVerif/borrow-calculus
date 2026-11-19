@@ -228,7 +228,9 @@ theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (fun _ _ he => by cases he), (by simp [Value.openMbCount]), ⟨id, id⟩,
     (fun x hx => by simpa [Value.resFalseLoans] using hx),
     Value.walkTree_relaxHeader T₁ n₁ false _ _ τs₁ τs'₁ vs₁ ηs₁ none φ₁,
-    hP37, hre, rfl⟩
+    hP37, hre, (fun _ _ _ _ _ _ _ _ he => by
+      cases he
+      exact .inr ⟨_, _, _, _, _, _, _, rfl⟩), rfl⟩
   obtain ⟨-, -, h3, h4, h5⟩ := hv
   exact ⟨hlive, hvalτ, h3, h4, h5⟩
 
@@ -296,7 +298,7 @@ theorem Env.DemoteStepAtDepthFG.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (fun x hx => ?_), ⟨⟨.stop (.inr ⟨.loan, v_c, rfl⟩) (by simp [Value.hardInitLfts]),
       fun _ _ hcr _ => by
         cases hcr
-        exact .inr ⟨[], rfl⟩⟩⟩, hP37, hre, rfl⟩
+        exact .inr ⟨[], rfl⟩⟩⟩, hP37, hre, (fun _ _ _ _ _ _ _ _ he => by cases he), rfl⟩
   · obtain ⟨h1, -, h3, h4, h5, h6, h7, h8⟩ := hv
     exact ⟨h1, by simp, h3, h4, h5, h6, h7, h8⟩
   · simp only [Value.resFalseLoans, Bool.false_eq_true, ↓reduceIte, List.nil_append,

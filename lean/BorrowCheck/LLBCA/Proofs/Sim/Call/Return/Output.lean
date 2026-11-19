@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.KitE2Call
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryKit
@@ -187,14 +188,18 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨hrest, hder⟩ := Env.update_residualOn hget hff hresk
   /- `outer_prot_forms` at the target: the rewritten binding is of the current frame, so the outer
      frames are unchanged (w2's `…_resOnO`, `reports/bc3-w2-r21.md` Part 3.3) -/
+  have hout : ∀ j, Ω.curFrame.bindings.length ≤ j → (Ω.update i out).bindings[j]? = Ω.bindings[j]? :=
+    fun j hj => hrest j fun hm => by
+      rw [Finset.mem_singleton.mp hm] at hj
+      omega
   have hdo : Env.OuterProtForms D Δ Γ (Ω.update i out) :=
     Env.OuterProtForms.of_outerSame
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
-      (Env.curFrame_bindings_length_update Ω i out)
-      (fun j hj => hrest j fun hm => by
-        rw [Finset.mem_singleton.mp hm] at hj
-        omega)
+      (Env.curFrame_bindings_length_update Ω i out) hout
       (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
+  -- the stored landing clauses likewise (no row `Env.SimKitOpen.subtypeRetarget`, round m197A)
+  have hland := hinv.outerSame_m197A (Env.curFrame_bindings_length_update Ω i out) hout
+    (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
   have hinv' := hb.simInvariant_of_sim_resOnO hwf.declsWf hinv hhid' hval hhw'
     (.of_outFrames fun _ hp => by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hi] at hp)
     (Env.curFrame_bindings_length_update Ω i out)
@@ -203,11 +208,9 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         simp only [hb.hidden_eq]) hb.hctx_eq) (BindingsResKept.update hget hresk) {i} hrest hder
     (.of_curFrame (Env.curFrame_bindings_length_update Ω i out)
       fun j hj => (Finset.mem_singleton.mp hj) ▸ hi) hdo
+    (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i out)
-      (fun j hj => hrest j fun hm => by
-        rw [Finset.mem_singleton.mp hm] at hj
-        omega)
-      (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq]))
+      hout (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq]))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -423,10 +426,21 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hks : Env.SimKitKS D Δ Γ [out] (Ω.update i (.bot none τ)) :=
       Env.SimKitKS.of_outer_tuD (held := []) hinv.kitKS_tuD
         (Env.outer_consAnon_update_nil_tuD (Env.lt_curFrame_length_of_findVarPos hfind)) hHm hAm
+    /- F‴ₕ (round m208A): the root is moved out (`Env.fksCorr_writeHead_m208A` at `P = []`). -/
+    have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ
+        (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
+        (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hHm hAm
+        (Env.fksCorr_writeHead_m208A (E := Ω) (o := 0) (h' := out) (P := [])
+          (fun j => rfl) hbr (.base rfl rfl) (Value.visibleAlong_nil _)
+          (fun α₀ => Env.chain_congr_perm hHm hAm α₀)
+          (.inl ⟨i, _, out, [], hbr, .base rfl rfl, Value.visibleAlong_nil _⟩)
+          (.inr fun _ _ _ _ _ _ _ h => absurd h Value.not_read_mutBorrow_bot))
     refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hlo := hlo) (hplo := hplo)
-      (hks := hks)
+      (hks := hks) (hfva := hfvaT)
       (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
         (fun a ha => Or.inr (BC.EnvAccess.not_mem_hidden (held := []) hinv.hiddenWf hacc a
           (hto ▸ ha)))) ?_

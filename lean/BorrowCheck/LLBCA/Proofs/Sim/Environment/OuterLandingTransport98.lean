@@ -148,6 +148,26 @@ theorem Env.SimInvariant.outerShift_m98I {Δ : TyVarCtx} {Γ : BC.LftCtx} {held 
       Env.PromiseLandedOuter D Γ (Env.consAnonList held' Ω') :=
   ⟨h.loansLandedOuter.of_shiftEq_m98I hout hH hA, h.promiseLandedOuter.of_shiftEq_m98I hout hH hA⟩
 
+/-- **The stored landing clauses across a step keeping the outer frames** (round m197A, K1 of
+    `reports/bc3-wC-m193.md`): `Env.SimInvariant.outerShift_m98I` with the hypotheses of
+    `Env.SimKitKS.of_outerSame`. The current-frame retargets use it in place of the row
+    `Env.SimKitOpen.subtypeRetarget`. -/
+theorem Env.SimInvariant.outerSame_m197A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.SimInvariant D Δ Γ [] Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
+  h.outerShift_m98I (held' := []) (Ω' := Ω') (fun k => by
+      simp only [Env.consAnonList_nil]
+      rw [hcur]
+      exact hout _ (by omega))
+    (fun a => by simp only [Env.consAnonList_nil]; exact hH a)
+    (fun p hp => by
+      simp only [Env.consAnonList_nil] at hp ⊢
+      exact (hA p).mpr hp)
+
 /-- **The stored landing clauses after pushing a held value hiding no lifetime** (literals,
     copies of plain values, function pointers). -/
 theorem Env.SimInvariant.outerPushPlain_m98I {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value}

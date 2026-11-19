@@ -556,8 +556,8 @@ private theorem Env.InsideFoldedHidingChain.of_prefixReads {Ω Ω' : Env} {π π
     frame below (the callee's named bindings become anonymous). `dead_forms_outer` and
     `pinned_dead_forms` move as they are (an outside subject of the target is an outside subject
     of the source). (`unfit_frozen` is derived, `Env.SimInvariant.unfitFrozen`: the former residue
-    R-POP-UF is gone; `dead_forms` is derived too, `Env.SimInvariant.deadForms`: the former residue
-    R-POP-DF is gone.) -/
+    R-POP-UF is gone; `dead_forms` is derived too: the former residue
+    R-POP-DF is gone; its derivation, unreached, was deleted in round m215B.) -/
 theorem popFrame_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω)
     (hkT : Env.SimKitB D Δ Γ (Env.consAnonList held Ω.popFrame)) :

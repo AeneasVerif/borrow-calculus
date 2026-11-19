@@ -728,7 +728,7 @@ theorem Env.TrackedUnexposed.collapse_ofLive {Γ : BC.LftCtx}
 /-! ### P3 is silent on activated content -/
 
 /-- A borrow crossed by an activated rewrite (read in the content `c` of the activated node `u`,
-    the data of `Env.P3DTransportOpen.crossGapTracked_m131A`) is in activated content, hence not
+    the data of the former row `crossGapTracked_m131A`, deleted in round m213A) is in activated content, hence not
     exposed: P3-X and P3-N say nothing about it (round m156C). -/
 theorem Value.actCrossed_notExposed_m156C {root u : Value} {Q P₁ : PathElems} {τ_s : BC.Ty}
     (hrK : Read root Q u) (hs : u.actStored = some τ_s) :

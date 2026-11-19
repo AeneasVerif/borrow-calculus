@@ -42,6 +42,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LoansLandedAnon
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteLandingKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 
 @[expose] public section
 
@@ -1328,6 +1329,15 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
           (Env.lt_curFrame_length_of_findVarPos (Place.findVarPos_of_closed hpl hclosed))
   have hksT : Env.SimKitKS D Δ Γ (v :: held) Ω' :=
     Env.SimKitKS.of_outFramesB hinv₀ (congrArg Env.bindings hoFm) hhidMoveIff hAm
+  /- F‴ₕ (round m208A): the place's value is pushed as the held head, the place overwritten by a
+     `⊥` leaf (`Env.fksCorr_envWriteHead_m208A`). -/
+  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList (v :: held) Ω') :=
+    hinv₀.fksViewHidUnprot.of_corr_m208A hinv₀.hiddenPinned hhidMoveIff hAm
+      (Env.fksCorr_envWriteHead_m208A (E := Env.consAnonList held Ω) (o := 0) (h' := v)
+        (fun _ => rfl) hwl hvisπ (fun α₀ => Env.chain_congr_perm hhidMoveIff hAm α₀) (.inl hhead)
+        (.inr fun S ℓ α₀ a τ_p_0 τ_p w h => absurd h (Read.no_mutBorrow_of_leaf
+          (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ (some a) τ_p_0 τ_p w)))
   /- **Old-clause twin** (round m98I; plan item C of `reports/bc3-wC-m79.md`): the old landing kits
      (`loans_landed`, `promise_landed` with their held clauses) transported from the source to the
      target, as an explicit hypothesis → conclusion transport (no bridge), for the call-argument path
@@ -1420,7 +1430,7 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν, hstep, hstep2, hcarry⟩
   · refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := (hvfS.write hwl (BC.PathElems.var_not_mem_toLLBCA _) (by simp [Call.varPayloads])).consAnon (fun w hw => hvfS.read (place_envRead hpl) w hw)) (hk := hkT)
-      (hks := hksT) (hlo := hloT) (hplo := hploT)
+      (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hhh := hhhS.push (fun a ha => (hhidMoveIff a).mp ha)
         (Env.heldHiddenFree_of_contract hhw hacc₀ (hto ▸ subset_rfl))) ⟨⟨hwfT,
@@ -4965,7 +4975,16 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
                   exact ⟨List.mem_of_getElem? hc, ⟨c, hc, trivial⟩⟩
               | _ => simp [Value.childAt] at hc)
             (fun _ _ _ _ _ _ h => by cases h) (fun a => hp.mem_iff) hAT
-        refine Env.SimInvariant.PreFlip.toSimBO_m90I (hk := hkT) (hkh := hkhT)
+        /- F‴ₕ (round m208A): the stack collapse keeps its subjects (`Env.fksCorr_stack_m208A`). -/
+        have hfvaT := Env.FksViewHidUnprot_m112D.stack_m208A hinvF₀.fksViewHidUnprot
+          hinvF₀.hiddenPinned (consAnonList_append _ _ _) (fun e c hc => by
+              cases e with
+              | field i =>
+                  simp only [Value.childAt] at hc
+                  exact ⟨List.mem_of_getElem? hc, ⟨c, hc, trivial⟩⟩
+              | _ => simp [Value.childAt] at hc)
+            (fun _ _ _ _ _ _ h => by cases h) (fun a => hp.mem_iff) hAT
+        refine Env.SimInvariant.PreFlip.toSimBO_m90I (hk := hkT) (hkh := hkhT) (hfva := hfvaT)
           (hks := Env.SimKitKS.of_outFramesB hinvF₀
             (by
               rw [Env.outFrames_consAnonList (Value.tuple vals :: held),
@@ -5294,7 +5313,16 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
                   exact ⟨List.mem_of_getElem? hc, ⟨c, hc, trivial⟩⟩
               | _ => simp [Value.childAt] at hc)
             (fun _ _ _ _ _ _ h => by cases h) (fun a => hp.mem_iff) hAT
-        refine Env.SimInvariant.PreFlip.toSimBO_m90I (hk := hkT) (hkh := hkhT)
+        /- F‴ₕ (round m208A): the stack collapse keeps its subjects (`Env.fksCorr_stack_m208A`). -/
+        have hfvaT := Env.FksViewHidUnprot_m112D.stack_m208A hinvF₀.fksViewHidUnprot
+          hinvF₀.hiddenPinned (consAnonList_append _ _ _) (fun e c hc => by
+              cases e with
+              | field i =>
+                  simp only [Value.childAt] at hc
+                  exact ⟨List.mem_of_getElem? hc, ⟨c, hc, trivial⟩⟩
+              | _ => simp [Value.childAt] at hc)
+            (fun _ _ _ _ _ _ h => by cases h) (fun a => hp.mem_iff) hAT
+        refine Env.SimInvariant.PreFlip.toSimBO_m90I (hk := hkT) (hkh := hkhT) (hfva := hfvaT)
           (hks := Env.SimKitKS.of_outFramesB hinvF₀ (by
             rw [Env.outFrames_consAnonList
                 (Value.adt T n true none τargs vals [] none false :: held),

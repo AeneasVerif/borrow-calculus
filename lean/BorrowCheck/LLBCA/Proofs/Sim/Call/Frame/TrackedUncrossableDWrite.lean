@@ -388,7 +388,7 @@ theorem Env.P3D.update_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
     (hLL : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.HardLoanAt P α₀ → α₀ ∉ Φ k →
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
         root.HardLoanAt P₀ α₀' ∧ α₀' ∉ Φ k ∧ (root.LandedAt D Ω P₀ α₀' → out.LandedAt D Ω P α₀))
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hC : Env.ChainSubTuD Ω (Ω.update i out))
     (hLLs : ∀ (k : Nat) (P : PathElems) (α₀ : Lifetime), out.SoftLoanAt P α₀ → α₀ ∉ Φ k →
       out.LandedAt D Ω P α₀ ∨ ∃ (P₀ : PathElems) (α₀' : Lifetime),
         root.LandSubjectAt P₀ α₀' ∧ α₀' ∉ Φ k ∧
@@ -427,10 +427,10 @@ theorem Env.P3D.update_tuD {L Φ : Nat → Finset Lifetime} {Ω : Env} {i : Nat}
           · exact .inr ⟨P₀, α₀', .inl hl₀, hn₀, hlift⟩
         · exact hLLs k P α₀ hs hn
       rcases hLL' with hL | ⟨P₀, α₀', hl₀, hn₀, hlift⟩
-      · exact .inl (hL.of_chain_kst (hC 0 α₀))
-      · exact .inr ⟨root, P₀, α₀', hget, hl₀, hn₀, fun h₀ => (hlift h₀).of_chain_kst (hC 0 α₀)⟩
+      · exact .inl (hL.of_chain_kst (hC α₀))
+      · exact .inr ⟨root, P₀, α₀', hget, hl₀, hn₀, fun h₀ => (hlift h₀).of_chain_kst (hC α₀)⟩
     · rw [List.getElem?_set_ne (Ne.symm hj)] at hb
-      exact .inr ⟨v', P, α₀, hb, hl', hn, fun h₀ => h₀.of_chain_kst (hC 0 α₀)⟩
+      exact .inr ⟨v', P, α₀, hb, hl', hn, fun h₀ => h₀.of_chain_kst (hC α₀)⟩
 
 /-- Round m178A: **no borrow is tracked by the empty family.** -/
 theorem Env.not_trackedAtD_empty_m178A {Φ : Nat → Finset Lifetime} {k : Nat} {α₀ : Lifetime}
@@ -449,7 +449,7 @@ theorem Env.P3D.update_deadEnd_tuD {Φ : Nat → Finset Lifetime} {Ω : Env} {i 
     {b : Binder} {root out x : Value} {W : PathElems} (h : Env.P3D D (fun _ => ∅) Φ Ω)
     (hget : Ω.bindings[i]? = some (b, root)) (hw : Write root W x out)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] (Ω.update i out)))
+    (hC : Env.ChainSubTuD Ω (Ω.update i out))
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D (fun _ => ∅) Φ (Ω.update i out) := by
   obtain ⟨u, hr⟩ := Write.read_source_tuD hw
@@ -468,7 +468,7 @@ theorem Env.P3D.update_deadEnd_tuD {Φ : Nat → Finset Lifetime} {Ω : Env} {i 
 theorem Env.P3D.envWrite_deadEnd_tuD {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
     {x : Value} (h : Env.P3D D (fun _ => ∅) Φ Ω) (hw : EnvWrite Ω π x Ω')
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainSubTuD Ω Ω')
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D (fun _ => ∅) Φ Ω' := by
   cases hw with
@@ -502,7 +502,7 @@ theorem Value.bot_not_loanAt_tuD {o : Option Value} {τ : BC.Ty} (α : Lifetime)
 theorem Env.P3D.envWrite_bot {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
     {o : Option Value} {τ_b : BC.Ty} (h : Env.P3D D (fun _ => ∅) Φ Ω)
     (hw : EnvWrite Ω π (.bot o τ_b) Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω')) :
+    (hC : Env.ChainSubTuD Ω Ω') :
     Env.P3D D (fun _ => ∅) Φ Ω' :=
   h.envWrite_deadEnd_tuD hw (fun _ _ => Value.not_foldedSpineAlong_of_childAt_tuD
     Value.bot_deadEnd_tuD) Value.bot_not_loanAt_tuD hC

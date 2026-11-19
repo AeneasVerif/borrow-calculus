@@ -334,8 +334,8 @@ theorem Env.PromiseLandedOuter.callEntry_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {
   simpa using hb
 
 /-- Direct callee framing from the full held-argument invariant (`callee_entry_parts`), with the
-    whole invariant kit of the target and no bridge (`dead_forms` is derived,
-    `Env.SimInvariant.deadForms`). Round m106I: the caller's **old** landing clauses at the
+    whole invariant kit of the target and no bridge (`dead_forms` is derived; its derivation,
+    unreached, was deleted in round m215B). Round m106I: the caller's **old** landing clauses at the
     post-operand state (`hL`, `hP`; current frame included: it becomes an outer frame of the callee)
     are hypotheses, carried from the realization pass before the statement
     (`Env.SimInvariant.callRealize_m106I`) through the argument chain

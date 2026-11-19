@@ -286,7 +286,8 @@ theorem directReorg_fold_layoutEquivalent {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     `Env.ExitWrapStep.tuX`, the retyped zero-crossing WRAP (round m175A, `wrapRt`) by
     `envWrite_bot_m23` as WRAP, the outer RAISE (round m180B, `raise`) by its certificate
     (`Env.RaiseStepOuter_m174C.tuX`, clauses 4 and 5, no row), the activated W-DR (round m185B,
-    `actWrapDR`) by the End exit's own `Env.ExitWrapDRStep.tuX`. (Depends on the row
+    `actWrapDR`) by the End exit's own `Env.ExitWrapDRStep.tuX`, the tested leaf WRAP (round m195B,
+    `wrapLeaf`) by `envWrite_bot_m23` as WRAP. (Depends on the row
     `Env.P3DTransportOpen.writeHolder` through `Value.BelowBotD.write_res_tuD`, as
     `Env.ExitWrapStep.tuX` does; the former row `anchorHolder` was deleted in round m178A.) -/
 theorem _root_.BorrowCheck.LLBCA.Env.FoldPassMove.tuX_m144A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -326,6 +327,12 @@ theorem _root_.BorrowCheck.LLBCA.Env.FoldPassMove.tuX_m144A {D : BC.DeclCtx} {Δ
       exact hP3.envWrite_bot_m23 (π := ⟨i, _⟩) (.base hl hw rfl)
   | raise hr => exact hr.tuX L Φ hP3
   | actWrapDR hA => exact Env.ExitWrapDRStep.tuX (.inl hA) L Φ hP3
+  | wrapLeaf hw =>
+      obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, W, c, τ_b, f', hget, -, hrK,
+        hwK, -, hrc, hwP, -, rfl⟩ := hw
+      obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+      have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+      exact hP3.envWrite_bot_m23 (π := ⟨i, _⟩) (.base hl hw rfl)
 
 /-- **P3-X across the states the fold pass reaches** (round m144A, port of
     `Env.FoldPassReach.tuX_m142D`): obligation (b) `hXp` of `Call.runtime_fold_framed`, for every
@@ -347,7 +354,8 @@ theorem _root_.BorrowCheck.LLBCA.Env.FoldPassReach.tuX_m144A {D : BC.DeclCtx} {�
     zero-crossing WRAP (`wrapRt`) is in the fold class; round m180B: so is the outer RAISE
     (`raise`, a header rewrite inside a folded value's field); round m185B: the activated W-DR
     (`actWrapDR`) writes a dead-borrow leaf below the activated node (the leaf class,
-    `Value.AnchStep_m155I.deadWrap_m166A`). -/
+    `Value.AnchStep_m155I.deadWrap_m166A`); round m195B: the tested leaf WRAP (`wrapLeaf`) is in
+    the fold class. -/
 theorem _root_.BorrowCheck.LLBCA.Env.FoldPassReach.anchCarry_m167B {D : BC.DeclCtx}
     {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : Lifetime → Prop} {E Ω₁ : Env}
     (h : Env.FoldPassReach D Δ Γ₀ A E Ω₁) (L : Nat → Finset Lifetime) :
@@ -417,6 +425,11 @@ theorem _root_.BorrowCheck.LLBCA.Env.FoldPassReach.anchCarry_m167B {D : BC.DeclC
                 · simp [Value.initLfts]
                 · simp [Value.initLfts])
               (Value.AnchStep_m155I.deadWrap_m166A hrn hwr hdw)) ha'
+      | wrapLeaf hw =>
+          obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, W, c, τ_b, f', hget, -,
+            hrK, hwK, -, -, -, -, rfl⟩ := hw
+          exact Env.AnchCarryP_m155I.of_update_m167B (by simp [Env.lookup, hget])
+            (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
 
 /-- **The fold's pin pass, with the caller-frame transport**: policy P's pins
     (`fold_hide_pinsA`) and the rest of the pass (`fold_pass_aux`), as in

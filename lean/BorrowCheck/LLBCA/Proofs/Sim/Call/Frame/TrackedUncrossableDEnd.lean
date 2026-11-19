@@ -46,13 +46,13 @@ theorem Env.P3D.enlargeCyclicSets {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-            (Env.ChainSubTuD.iterate_of_envWrite hb hw₁ rfl rfl)).envWrite_kill_tuD hw₂
+            (Env.ChainSubTuD.iterate_of_envWrite hb hw₁ rfl rfl 0)).envWrite_kill_tuD hw₂
             (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-            (Env.ChainSubTuD.iterate_of_envWrite hl₁ hw₂ rfl rfl)
+            (Env.ChainSubTuD.iterate_of_envWrite hl₁ hw₂ rfl rfl 0)
       | reserved hl hb _ _ hw₁ hw₂ =>
           have hb₁ := EnvWrite.enlargeRes_borrow_read hl hb hw₁
           refine (ih.envWrite_inert_tuD hl hw₁
@@ -62,14 +62,14 @@ theorem Env.P3D.enlargeCyclicSets {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {
               cases e with
               | var | deref | loan | cycle | bot | field | ifThenElse => exact Iff.rfl)
             Value.inert_cyclicResLoan_tuD Value.inert_cyclicResLoan_tuD
-            (Env.ChainSubTuD.iterate_of_envWrite hl hw₁ rfl rfl) Iff.rfl
+            (Env.ChainSubTuD.iterate_of_envWrite hl hw₁ rfl rfl 0) Iff.rfl
             fun _ h => h).envWrite_kill_tuD hw₂
             (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-            (Env.ChainSubTuD.iterate_of_envWrite hb₁ hw₂ rfl rfl)
+            (Env.ChainSubTuD.iterate_of_envWrite hb₁ hw₂ rfl rfl 0)
 
 /-- **P3D across one End-phase step** (`DirectReorgEnd`), given P3D across it when it is a
     give-back (`hgb`; design R27.36 §2.6, `Env.P3D.giveBack`). The twin of
@@ -77,7 +77,7 @@ theorem Env.P3D.enlargeCyclicSets {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {
 theorem DirectReorgEnd.p3D {Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (hs : DirectReorgEnd D Δ Γ Ω Ω')
     (hgb : DirectReorgEnd.GiveBack D Δ Γ Ω Ω' → Env.P3D D (fun _ => ∅) Φ Ω → Env.P3D D (fun _ => ∅) Φ Ω')
-    (hC : ∀ k, Env.ChainSubTuD (Env.outFrames^[k] Ω) (Env.outFrames^[k] Ω'))
+    (hC : Env.ChainSubTuD Ω Ω')
     (h : Env.P3D D (fun _ => ∅) Φ Ω) : Env.P3D D (fun _ => ∅) Φ Ω' := by
   cases hs with
   | deadMutBorrow _ hw =>
@@ -213,7 +213,7 @@ theorem ReorgEnd.Checked.p3D {Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ 
     (hgb : ∀ a b, ReorgEnd.Checked D Δ Γ Ω a → DirectReorgEnd.GiveBack D Δ Γ a b →
       Env.P3D D (fun _ => ∅) Φ a → Env.P3D D (fun _ => ∅) Φ b)
     (hC : ∀ a b, ReorgEnd.Checked D Δ Γ Ω a → DirectReorgEnd D Δ Γ a b →
-      ∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b))
+      Env.ChainSubTuD a b)
     (h : Env.P3D D (fun _ => ∅) Φ Ω) : Env.P3D D (fun _ => ∅) Φ Ω' := by
   induction hc with
   | refl => exact h

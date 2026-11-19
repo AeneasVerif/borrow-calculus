@@ -210,7 +210,7 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       unfold HasType at hold ⊢
       rw [hto.2.2]
       exact hold
-  constructor
+  refine ⟨?_, ?_, ?_⟩
   · intro π' ℓ α₀ α τ_p_0 τ_p w' hpi hC hout hr hnv hα₀ _
     obtain ⟨p, q⟩ := π'
     change p = i at hpi
@@ -262,6 +262,41 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     · exact htr _ hform
     · exact htr none (hgate q hC α₀ none none
         ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩)))⟩) hform
+  · /- round m200B (plan K2): the kill-step rows, at the source's owed class (its last two
+       stored disjuncts are the two kill-step conjuncts, `Env.owStored_exact_m187I`) -/
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr hnv hh
+    obtain ⟨p, q⟩ := π'
+    change p = i at hpi
+    subst hpi
+    have hrq : Read out q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := by
+      cases hr with
+      | base hl' hrd =>
+          rw [hlu] at hl'
+          cases hl'
+          exact hrd
+    obtain ⟨w, hrw, htr⟩ := key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hrq
+    have hkept : Env.KeptFrom Ω (Ω.update p out) ⟨p, q⟩ ⟨ℓ, α₀, some a, τ_p_0, τ_p, w.toBC⟩ :=
+      EnvWrite.keptFrom_off hew (hoff q hC) hb hrw hnv
+    have hok : Env.OuterProtKillForms D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
+    have hvk : Env.FksViewKillProt D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+    have hH : ∀ a, a ∈ (Ω.update p out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
+    refine ⟨fun hex hp hfz => ?_, fun hp hah haf => ?_⟩
+    · have hform := hok.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
+        hex hout hh hp hfz hkept
+      rw [hctxE] at hform ⊢
+      rcases htr with htr | htr
+      · exact htr _ hform
+      · exact htr (some α₀) (hgate q hC α₀ (some a) (some α₀)
+          ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩)))⟩) hform
+    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
+        hout hh hp hah haf hkept
+      rw [hctxE] at hform ⊢
+      rcases htr with htr | htr
+      · exact htr _ hform
+      · exact htr (some a) (hgate q hC α₀ (some a) (some a)
+          ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hp, hah, haf⟩)))⟩) hform
 
 /-- **The outer-class rows at the borrows crossed by an activated WRAP in the kept form** (round
     m152A; round m185B: any written node `m`): (K) in every killed context of `Γ^Ω`. Since round
@@ -398,6 +433,10 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
         (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
           (fun _ _ _ _ _ he => by cases he))
         (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
+    /- round m200B (plan K2): the promise clause across the `⊥`-wrap, no row
+       `Env.SimKitOpen.subtypeRetarget` -/
+    (hplf := fun _ => (hinv.outerLanding_botWrap_m193C hr₀ hew (fun a => by rw [hf.hidden])
+      (fun p => by rw [hf.bindings.anchors_eq])).2)
     (hfvf := fun _ => by simpa only [Env.consAnonList_nil] using hfva),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd

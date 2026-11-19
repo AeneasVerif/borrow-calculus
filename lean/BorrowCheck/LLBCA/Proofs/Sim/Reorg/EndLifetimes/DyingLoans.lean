@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.BC.Proofs.HR.FnptrViews
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnptrCovResBC
 
 /-!
 # The visible nodes of the current frame along the lifetime-ending phase (V9 case 3)
@@ -1057,6 +1058,270 @@ theorem DyingLoanOK.of_ownInitLfts {D : BC.DeclCtx} {L : Finset Lifetime} {H : L
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
   | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
       simp [DyingLoanOK]
+
+/-! ### The reservation lifetimes of the give-backs (round m207B, plan 7c′ step F)
+
+The twin of `CovLive` / `DyingLoanOK` for the reservation lifetimes at covariant positions
+(`BC.Ty.CovRes_m204I`, fact N2 of `reports/bc3-wI-m201.md`): a dying loan gives back a value whose
+BC view has no reserved-loan type of a reservation lifetime outside the live lifetimes at a
+covariant position, so the give-back writes no visible activated reserved loan; a visible reserved
+loan with a reserved content whose initial lifetime dies has a live reservation view, so the End
+does not activate it into a new anchor. The current frame's anchor form along the End run (step F)
+reads it. -/
+
+/-- (Round m205B, moved here from `Call/FnptrCovRes.lean` in round m207B.) Twin of `Value.covView_visibleChildAt`. -/
+theorem Value.covRes_visibleChildAt_m204I {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId)
+    {v c : Value} {e : PathElem} (h : v.visibleChildAt e = some c) {g : Option Lifetime}
+    (hc : BC.Ty.CovRes_m204I D (c.toBC.substSymbolicIds ν) g) :
+    BC.Ty.CovRes_m204I D (v.toBC.substSymbolicIds ν) g := by
+  rw [BC.Ty.CovRes_m204I.iff]
+  cases v with
+  | tuple vs =>
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt] at h
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I, List.map_map]
+          exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? h), hc⟩
+      | _ => simp [Value.visibleChildAt] at h
+  | mutBorrow =>
+      cases e with
+      | deref =>
+          simp only [Value.visibleChildAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I]
+          exact hc
+      | _ => simp [Value.visibleChildAt] at h
+  | fakeMutLoan =>
+      cases e with
+      | loan =>
+          simp only [Value.visibleChildAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I]
+          exact hc
+      | _ => simp [Value.visibleChildAt] at h
+  | shrLoan vis =>
+      cases e with
+      | loan =>
+          simp only [Value.visibleChildAt, Option.some.injEq] at h
+          subst h
+          cases vis with
+          | false =>
+              rw [← BC.Ty.CovRes_m204I.iff]
+              simpa only [Value.toBC] using hc
+          | true =>
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I]
+              exact hc
+      | _ => simp [Value.visibleChildAt] at h
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | loan =>
+              simp only [Value.visibleChildAt, Option.some.injEq] at h
+              subst h
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I]
+              exact .inr hc
+          | _ => simp [Value.visibleChildAt] at h
+      | false => simp [Value.visibleChildAt] at h
+  | box =>
+      cases e with
+      | deref =>
+          simp only [Value.visibleChildAt, Option.some.injEq] at h
+          subst h
+          simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I]
+          exact hc
+      | _ => simp [Value.visibleChildAt] at h
+  | adt T n cons =>
+      cases cons with
+      | true =>
+          cases e with
+          | field i =>
+              simp only [Value.visibleChildAt] at h
+              simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I, List.map_map]
+              exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? h), hc⟩
+          | _ => simp [Value.visibleChildAt] at h
+      | false => simp [Value.visibleChildAt] at h
+  | ifThenElse s b =>
+      cases e with
+      | ifThenElse =>
+          simp only [Value.visibleChildAt, Option.some.injEq] at h
+          subst h
+          cases b with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.substSymbolicIds,
+                BC.Ty.covResChild_m204I]
+              exact .inr hc
+          | true =>
+              simp only [Value.toBC, ↓reduceIte, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I]
+              exact .inl hc
+      | _ => simp [Value.visibleChildAt] at h
+  | _ => simp [Value.visibleChildAt] at h
+
+/-- A reservation lifetime at a covariant position of the BC view of a value read at a visible
+    path is one of the BC view of the whole value. -/
+theorem Read.covRes_toBC_m204I {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId) {v r : Value}
+    {S : PathElems} (hvis : v.VisibleAlong S) (hr : Read v S r) {g : Option Lifetime}
+    (hg : BC.Ty.CovRes_m204I D (r.toBC.substSymbolicIds ν) g) :
+    BC.Ty.CovRes_m204I D (v.toBC.substSymbolicIds ν) g := by
+  induction S generalizing v with
+  | nil =>
+      have he := Read.det hr (.base rfl rfl)
+      subst he
+      exact hg
+  | cons e S ih =>
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      obtain ⟨c', hc', hv'⟩ := Value.visibleAlong_cons.mp hvis
+      obtain rfl : c' = c :=
+        Option.some.inj ((Value.childAt_of_visibleChildAt hc').symm.trans hc)
+      exact Value.covRes_visibleChildAt_m204I ν hc' (ih hv' hcr)
+
+theorem Value.covRes_activatedResLoan_m204I {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId)
+    {a β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {c : Value} :
+    BC.Ty.CovRes_m204I D ((Value.activatedResLoan a τ_p τ_c β τ_f c).toBC.substSymbolicIds ν) a := by
+  rw [BC.Ty.CovRes_m204I.iff]
+  simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I,
+    BC.LftVar.monadLift_eq_ofOpt]
+  exact .inl trivial
+
+theorem Value.covRes_resLoan_m204I {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId)
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs : List BC.Ty}
+    {v_c : Value} {vis : Bool} :
+    BC.Ty.CovRes_m204I D
+      ((Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).toBC.substSymbolicIds ν) α := by
+  rw [BC.Ty.CovRes_m204I.iff]
+  simp only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I,
+    BC.LftVar.monadLift_eq_ofOpt]
+  exact .inl trivial
+
+/-- Proof-only (round m207B): under some symbol map `ν`, every reservation lifetime at a covariant
+    position of `τ` (`BC.Ty.CovRes_m204I`) is a lifetime of `L` (twin of `CovLive`). -/
+def CovResLive_m207B (D : BC.DeclCtx) (L : Finset Lifetime) (τ : BC.Ty) : Prop :=
+  ∃ ν : SymbolicId → SymbolicId,
+    ∀ g, BC.Ty.CovRes_m204I D (τ.substSymbolicIds ν) g → ∃ a, g = some a ∧ a ∈ L
+
+/-- `CovResLive_m207B` descends to a part of the type. -/
+theorem CovResLive_m207B.of_sub {D : BC.DeclCtx} {L : Finset Lifetime} {τ τ' : BC.Ty}
+    (h : CovResLive_m207B D L τ)
+    (hsub : ∀ ν g, BC.Ty.CovRes_m204I D (τ'.substSymbolicIds ν) g →
+      BC.Ty.CovRes_m204I D (τ.substSymbolicIds ν) g) : CovResLive_m207B D L τ' := by
+  obtain ⟨ν, hν⟩ := h
+  exact ⟨ν, fun g hg => hν g (hsub ν g hg)⟩
+
+/-- Proof-only (round m207B): the facts on a loan-like node at a visible path of a named binding
+    of the current frame that the current frame's anchor form needs along the lifetime-ending
+    phase (`L`: the live lifetimes of the phase context): a dying loan gives back a value whose BC
+    view is `CovResLive_m207B L`; a reserved loan with a reserved content whose initial lifetime
+    dies has a live reservation view. -/
+def DyingLoanRes_m207B (D : BC.DeclCtx) (L : Finset Lifetime) : Value → Prop
+  | .mutLoan _ _ α₀ _ τ_f τs => α₀ ∉ L → CovResLive_m207B D L (latestFuture τ_f τs)
+  | .virtualMutLoan α₀ _ _ τ_f τs => α₀ ∉ L → CovResLive_m207B D L (latestFuture τ_f τs)
+  | .resBorrow _ _ α₀ _ τ_p τs _ _ _ _ => α₀ ∉ L → CovResLive_m207B D L (latestFuture τ_p τs)
+  | .resLoan res _ α₀ α _ _ _ β₀ _ τ_f τs =>
+      (res = true → α₀ ∉ L → ∃ a, α = some a ∧ a ∈ L) ∧
+      (res = false → α₀ ∉ L → β₀ ∉ L → CovResLive_m207B D L (latestFuture τ_f τs))
+  | .cyclicResLoan _ _ _ β₀ _ τ_f τs _ => β₀ ∉ L → CovResLive_m207B D L (latestFuture τ_f τs)
+  | _ => True
+
+/-- The BC view of a node, `CovResLive_m207B`, gives its facts (twin of `DyingNodeOK.of_covLive`). -/
+theorem DyingLoanRes_m207B.of_covRes {D : BC.DeclCtx} {L : Finset Lifetime} {w : Value}
+    (h : CovResLive_m207B D L w.toBC) : DyingLoanRes_m207B D L w := by
+  have hc : ∀ {α : Option BC.LftVar} {τ : BC.Ty}, CovResLive_m207B D L (.mutLoan α τ) →
+      CovResLive_m207B D L τ := fun h' => h'.of_sub fun _ _ hg => by
+    rw [BC.Ty.CovRes_m204I.iff]
+    simpa only [BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I] using hg
+  cases w with
+  | mutLoan vis ℓ α₀ α τ_f τs =>
+      intro _
+      cases vis with
+      | true =>
+          simp only [Value.toBC] at h
+          exact hc h
+      | false => simpa only [Value.toBC] using h
+  | virtualMutLoan α₀ α v τ_f τs =>
+      simp only [Value.toBC] at h
+      exact fun _ => hc h
+  | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+      intro _
+      refine h.of_sub fun _ _ hg => ?_
+      rw [BC.Ty.CovRes_m204I.iff]
+      cases res with
+      | true =>
+          simpa only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I] using hg
+      | false =>
+          simpa only [Value.toBC, BC.Ty.substSymbolicIds, BC.Ty.covResChild_m204I] using hg
+  | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      refine ⟨fun hres _ => ?_, fun hres _ _ => ?_⟩
+      · subst hres
+        obtain ⟨ν, hν⟩ := h
+        exact hν α (Value.covRes_resLoan_m204I ν)
+      · subst hres
+        cases vis with
+        | true =>
+            simp only [Value.toBC] at h
+            exact hc h
+        | false => simpa only [Value.toBC] using h
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      intro _
+      cases vis with
+      | true =>
+          simp only [Value.toBC] at h
+          exact hc h
+      | false => simpa only [Value.toBC] using h
+  | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
+  | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+      simp [DyingLoanRes_m207B]
+
+/-- `CovResLive_m207B` of the BC view of a value gives the node facts at each of its visible
+    nodes (twin of `DyingNodeOK.of_covLive_read`). -/
+theorem DyingLoanRes_m207B.of_covRes_read {D : BC.DeclCtx} {L : Finset Lifetime} {S : PathElems}
+    {w r : Value} (h : CovResLive_m207B D L w.toBC) (hv : w.VisibleAlong S) (hr : Read w S r) :
+    DyingLoanRes_m207B D L r := by
+  obtain ⟨ν, hν⟩ := h
+  exact DyingLoanRes_m207B.of_covRes ⟨ν, fun g hg => hν g (Read.covRes_toBC_m204I ν hv hr hg)⟩
+
+/-- The node facts hold at a node whose own initial lifetimes are live. -/
+theorem DyingLoanRes_m207B.of_ownInitLfts {D : BC.DeclCtx} {L : Finset Lifetime} {r : Value}
+    (h : ∀ a ∈ r.ownInitLfts, a ∈ L) : DyingLoanRes_m207B D L r := by
+  cases r with
+  | mutLoan vis ℓ α₀ α τ_f τs =>
+      exact fun hn => absurd (h α₀ (by simp [Value.ownInitLfts])) hn
+  | virtualMutLoan α₀ α v τ_f τs =>
+      exact fun hn => absurd (h α₀ (by simp [Value.ownInitLfts])) hn
+  | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+      exact fun hn => absurd (h α₀ (by simp [Value.ownInitLfts])) hn
+  | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      exact ⟨fun _ hn => absurd (h α₀ (by simp [Value.ownInitLfts])) hn,
+        fun _ hn => absurd (h α₀ (by simp [Value.ownInitLfts])) hn⟩
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      exact fun hn => absurd (h β₀ (by simp [Value.ownInitLfts])) hn
+  | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
+  | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+      simp [DyingLoanRes_m207B]
+
+/-- **The per-root anchor form of the current frame under a non-endable root** (plan 7c′ step E,
+    `reports/bc3-wI-m198.md` (CA), `reports/bc3-wI-m201.md` Checkpoint 5; round m205B; moved here
+    from `OuterProt.lean` and extended in round m207B): when some named binding of the current
+    frame is not endable in `K = kill(Γ, Α)`, (1) every named binding of the current frame
+    satisfies the peeled per-root form of `outer_anchor` (`Value.AnchStoredP_m155I`) against the
+    live lifetimes of `K` and what they protect, and (2) every node at a visible path of a named
+    binding of the current frame has the give-back facts `DyingLoanRes_m207B` for the live
+    lifetimes of the phase context (round m207B, plan 7c′ step F: what the End run needs to carry
+    (1) for the current frame, from N2). The third `…IfHard` premise of the relaxed End of
+    Eval-CallPtr-Body-Return (`Call.callPtr_curAnchIfHard_m205B`); vacuous at a regular End
+    (`Endable.curAnchIfHard_m201I`). -/
+def Env.CurAnchIfHard_m201I (D : BC.DeclCtx) (Δ : TyVarCtx) (K : BC.LftCtx) (Ω : Env) : Prop :=
+  (∃ (x : String) (v : Value), (BC.Binder.named x, v) ∈ Ω.curFrame.bindings ∧
+    ¬ v.Endable D Δ K) →
+  (∀ (x : String) (root : Value), (BC.Binder.named x, root) ∈ Ω.curFrame.bindings →
+    root.AnchStoredP_m155I (K.live ∪ Env.prot K Ω)) ∧
+  Env.NodesOK (DyingLoanRes_m207B D (Env.hctx K Ω).live) Ω
+
+/-- At a regular End every named root is endable, so `Env.CurAnchIfHard_m201I` is vacuous. -/
+theorem Endable.curAnchIfHard_m201I {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {Ω : Env}
+    (h : Endable D Δ K Ω) : Env.CurAnchIfHard_m201I D Δ K Ω :=
+  fun ⟨_, _, hm, hne⟩ => absurd (h hm) hne
 
 end BorrowCheck.LLBCA
 

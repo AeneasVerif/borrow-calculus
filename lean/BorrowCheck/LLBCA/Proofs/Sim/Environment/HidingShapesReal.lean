@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesSpineLow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesInv
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassNormLoan
@@ -345,18 +346,8 @@ theorem Env.landingHS_of_outer_eq_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
 
 /-! ## The dead-borrow wrap realizes the subjects below it -/
 
-/-- The rest of a folded spine below a node read on it is a folded spine of that node. -/
-theorem Value.FoldedSpineAlong.suffix_m68D : ∀ {A B : PathElems} {v u : Value},
-    v.FoldedSpineAlong (A ++ B) → Read v A u → u.FoldedSpineAlong B
-  | [], _, _, _, h, hr => by
-      cases Read.det hr (.base rfl rfl)
-      exact h
-  | _ :: _, _, _, _, h, hr => by
-      obtain ⟨-, c, hc, h'⟩ := Value.foldedSpineAlong_cons_iff.mp h
-      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
-      rw [hc] at hc'
-      cases hc'
-      exact Value.FoldedSpineAlong.suffix_m68D h' hr'
+/- `Value.FoldedSpineAlong.suffix_m68D` is in `Environment/HidingShapesSpineLow.lean` (round m203A:
+   moved, unchanged). -/
 
 /-- No folded spine passes strictly below a dead mutable borrow. -/
 theorem Value.not_foldedSpine_below_deadMut_m68D {v : Value} {N R : PathElems} {e : PathElem}

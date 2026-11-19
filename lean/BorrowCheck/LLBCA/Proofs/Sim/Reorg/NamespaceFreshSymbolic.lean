@@ -16,6 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.E2OtherBinding
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 
 @[expose] public section
 
@@ -1070,9 +1071,22 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
               (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ _ _ _ _ h => by cases h)
               S ℓ α₀ none τ_p_0 τ_p w)
             (Env.chain_congr_perm hHw hAw))
+      /- F‴ₕ (round m208A): the retagged leaf holds no borrow (`Env.fksCorr_envWritePlace_m208A`). -/
+      have hfvaR : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] (Ω.update π.pos out)) := by
+        rw [Env.consAnonList_nil]
+        exact (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
+          (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hHw hAw
+          (Env.fksCorr_envWritePlace_m208A hew (Env.visiblePath_of_mutable hfind hm hu hn)
+            (.inr fun S ℓ α₀ a τ_p_0 τ_p w h => absurd h
+              (Read.no_mutBorrow_of_leaf (nt := .lit (some (t, true)) lv)
+                (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+                (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ (some a) τ_p_0 τ_p w))
+            (Env.chain_congr_perm hHw hAw))
       have hoF := EnvWrite.outFrames_of_lt_kst hew (Env.lt_curFrame_length_of_findVarPos hfind)
       refine ⟨Ω.update π.pos out, hew,
         Env.SimInvariant.PreFlip.toSimBO_m90I (hkh := hkh) (hhh := Env.HeldHiddenWf.nil _)
+          (hfva := hfvaR)
           (hlo := (hinv.outerCut_m98I (.base hl hread) hew Value.lit_cut_m16.1
             Value.lit_cut_m16.2.1 Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
             hHw hAw).1)

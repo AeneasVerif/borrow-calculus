@@ -12,15 +12,12 @@ from what the step keeps, with no threaded fact:
 * `Env.ActCrossKeptT_m131A`: what the carry lemmas consume — every crossed mutable borrow
   satisfying a trackedness predicate `T` keeps, with its new current, its typings against its
   promise in every killed context of `Ξ`;
-* `Env.ActCrossKeepG_m131A`: the step clause — every crossed borrow keeps its typings in every
-  killed context of `Γ^Ω`, or is in a gap `G` (the producers compute it from the keep lemmas
-  `Env.wrapCross_retype_or_recE` / `Env.normCross_retype_or_rec`), with the gaps
-  `Env.WrapGap_m133A` (WRAP) and `Env.NormGap_m133A` (ActNORM);
-* `Env.CrossGapTracked_m131A`: the statement of the one residue row
-  `Env.P3DTransportOpen.crossGapTracked_m131A` (a tracked crossed borrow in the gap keeps its
-  typings);
-* `Env.ActCrossKeepG_m131A.keptT_thaw`: clause and row give what the carry consumes, in the
-  carry's contexts `Γ.thaw^Ω` (`Env.keep_thaw_m131A`).
+* round m213A (round G0 of `reports/bc3-wC-m209.md`): the step clause `Env.ActCrossKeepG_m131A`
+  ("kept, or in a gap"), the gaps `Env.WrapGap_m133A` / `Env.NormGap_m133A`, the write shape
+  `Env.ActCrossWrite_m133A`, the row statement `Env.CrossGapTracked_m131A` and its consumer
+  `keptT_thaw` are **deleted** with the residue row `Env.P3DTransportOpen.crossGapTracked_m131A`:
+  in an outer frame both steps record the kept form (`Env.ActCrossKeptT_m131A` at the trivial
+  class), which `Env.ActCrossKeptT_m131A.thaw_m147D` turns into what the carry consumes.
 
 The gap predicates (`Env.CrossRecGap` and the leaf failures `Env.CrossLbW`, `Env.CrossLbN`,
 `Env.CrossLbWE`, with the BC failures `BC.TgtFailQOf`, `BC.SrcFailQOf`, `BC.SrcNFOf` and their
@@ -183,69 +180,15 @@ theorem Env.ActCrossKeptT_m131A.mono {Ξ : BC.LftCtx}
   fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' ht =>
     h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' (hT α₀ α ht)
 
-/-- **The step clause** (round m131A; outer-frame guard, for `Env.ExitWrapStepAct` and
-    `Env.ActNormStep`): every mutable borrow crossed by `P` keeps its typings in every killed
-    context of `Ξ`, or is in the gap `G` (read at the crossed borrow's path, the path below it, its
-    promise and its currents). -/
-def Env.ActCrossKeepG_m131A (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
-    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) (c c' : Value) (P : PathElems) :
-    Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w w' : Value), P = P₁ ++ .deref :: P₂ →
-    Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Read c' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-    (∀ b : Option Lifetime, HasType D Δ (Ξ.killOpt b) ∅ w τ_p →
-      HasType D Δ (Ξ.killOpt b) ∅ w' τ_p) ∨ G P₁ P₂ τ_p w w'
-
-/-- No crossing: the clause holds. -/
-theorem Env.ActCrossKeepG_m131A.of_noCross {Ξ : BC.LftCtx}
-    {G : PathElems → PathElems → BC.Ty → Value → Value → Prop} {c c' : Value} {P : PathElems}
+/-- No crossing: the kept form holds (round m213A; the twin of the deleted
+    `Env.ActCrossKeepG_m131A.of_noCross`). -/
+theorem Env.ActCrossKeptT_m131A.of_noCross_m213A {Ξ : BC.LftCtx}
+    {T : Lifetime → Option Lifetime → Prop} {c c' : Value} {P : PathElems}
     (h : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
       ¬ Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
-    Env.ActCrossKeepG_m131A D Δ Ξ G c c' P :=
-  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w _ hP hr _ => absurd hr (h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP)
-
-/-- **The gap of an activated WRAP** (round m133A): the wrapped node `n` is a mutable borrow of
-    region `a`, and the crossed borrow (promise `σ`, old current `w`, the wrapped node at the path
-    `P₂` below it) is in the gap of `Env.wrapCross_retype_or_recE`. -/
-def Env.WrapGap_m133A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (n : Value) :
-    PathElems → PathElems → BC.Ty → Value → Value → Prop :=
-  fun _ P₂ σ w _ => ∃ (ℓ : LoanId) (α₀ : Lifetime) (a : Option Lifetime) (pM0 pM : BC.Ty)
-    (v : Value), n = .mutBorrow ℓ α₀ a pM0 pM v ∧
-    Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbWE a) w.toBC (PathElems.toBCS P₂) σ
-
-/-- **The gap of an activated NORM** (round m133A): the normed borrow's view is `some a`, and the
-    crossed borrow is in the gap of `Env.normCross_retype_or_rec`. -/
-def Env.NormGap_m133A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
-    (α : Option Lifetime) : PathElems → PathElems → BC.Ty → Value → Value → Prop :=
-  fun _ P₂ σ w _ => ∃ a, α = some a ∧
-    Env.CrossRecGap D Δ.toBC Γ Ω (Env.CrossLbN Γ Ω a) w.toBC (PathElems.toBCS P₂) σ
-
-/-- Proof-only (round m133A): **the write of an outer-frame activated rewrite with its gap**, as
-    the residue row `Env.P3DTransportOpen.crossGapTracked_m131A` reads it: a `⊥`-wrap of a node `n`
-    at `P` of the content `c` with the WRAP gap of `n`, or a NORM of a mutable borrow at `P` (with
-    its full form) with the NORM gap of its view. -/
-def Env.ActCrossWrite_m133A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
-    (c : Value) (P : PathElems) (c' : Value)
-    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) : Prop :=
-  (∃ (n : Value) (τ_b : BC.Ty), Read c P n ∧ Write c P (.bot (some n) τ_b) c' ∧
-    CompatType D n τ_b ∧ G = Env.WrapGap_m133A D Δ Γ Ω n) ∨
-  (∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧ Write c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) c' ∧
-    HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧ G = Env.NormGap_m133A D Δ Γ Ω α)
-
-/-- **The statement of the one residue row** (round m131A; the constructor
-    `Env.P3DTransportOpen.crossGapTracked_m131A`, read at the depth's trackedness `T` and at the
-    step's gap `G`): a crossed borrow that is tracked and in the gap keeps its typings. -/
-def Env.CrossGapTracked_m131A (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
-    (T : Lifetime → Option Lifetime → Prop)
-    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) (c c' : Value) (P : PathElems) :
-    Prop :=
-  ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w w' : Value), P = P₁ ++ .deref :: P₂ →
-    Read c P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Read c' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-    T α₀ α → G P₁ P₂ τ_p w w' →
-    ∀ b : Option Lifetime, HasType D Δ (Ξ.killOpt b) ∅ w τ_p → HasType D Δ (Ξ.killOpt b) ∅ w' τ_p
+    Env.ActCrossKeptT_m131A D Δ Ξ T c c' P :=
+  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w _ hP hr => absurd hr (h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP)
 
 /-- **The keep lemmas' contexts are the carry's** (round m131A): a typing kept in every killed
     context of `Γ^Ω` is kept in every killed context of `Γ.thaw^Ω`. -/
@@ -262,19 +205,6 @@ theorem Env.keep_thaw_m131A {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ �
   have h₂ : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ.thaw Ω) := Env.hctx_le_thaw Γ Ω
   exact HasType.mono (h₂.kill c) (h c (HasType.mono (h₁.kill c) ht))
 
-/-- **The consumer** (round m131A, in the carry's contexts): the step clause in `Γ^Ω` and the row in
-    `Γ.thaw^Ω` give what the carry reads. -/
-theorem Env.ActCrossKeepG_m131A.keptT_thaw {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {T : Lifetime → Option Lifetime → Prop}
-    {G : PathElems → PathElems → BC.Ty → Value → Value → Prop} {c c' : Value} {P : PathElems}
-    (h : Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) G c c' P)
-    (hrow : Env.CrossGapTracked_m131A D Δ (Env.hctx Γ.thaw Ω) T G c c' P) :
-    Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) T c c' P := by
-  intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' hT b ht
-  rcases h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' with hk | hg
-  · exact Env.keep_thaw_m131A hhw hk b ht
-  · exact hrow P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' hT hg b ht
-
 /-- **The crossed borrow's new current** (round m133A): a write at `P₁ ++ deref :: P₂` through the
     mutable borrow read at `P₁` leaves at `P₁` the same borrow with the written current. -/
 theorem Read.write_cross_m133A {c c' x w w' : Value} {P₁ P₂ : PathElems} {ℓ : LoanId}
@@ -290,29 +220,11 @@ theorem Read.write_cross_m133A {c c' x w w' : Value} {P₁ P₂ : PathElems} {�
 
 /-! ### The kept form (round m150D, plan P4 of `reports/bc3-wD-m147.md` Checkpoint 3.2)
 
-A step that keeps EVERY crossed borrow (`Env.ActCrossKeptT_m131A` at the trivial class) satisfies
-the step clause at any gap, the statement of the residue row
-`Env.P3DTransportOpen.crossGapTracked_m131A`, and gives the kept typings at the carry's context
-`Γ.thaw^Ω` for any class of borrows. Ported from `Tests/M147DClimbScratch.lean` (kernel-checked
-there, unchanged). -/
-
-/-- (K) is the left disjunct of the step clause, at every gap. -/
-theorem Env.ActCrossKeptT_m131A.keepG_m147D {Ξ : BC.LftCtx} {c c' : Value} {P : PathElems}
-    (h : Env.ActCrossKeptT_m131A D Δ Ξ (fun _ _ => True) c c' P)
-    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) :
-    Env.ActCrossKeepG_m131A D Δ Ξ G c c' P :=
-  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' =>
-    .inl (h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' trivial)
-
-/-- For a step that keeps every crossed borrow in every killed context of `Ξ`, the statement of
-    the residue row `Env.P3DTransportOpen.crossGapTracked_m131A` holds at `Ξ` (no row needed). -/
-theorem Env.CrossGapTracked_m131A.of_kept_m147D {Ξ : BC.LftCtx} {c c' : Value} {P : PathElems}
-    (h : Env.ActCrossKeptT_m131A D Δ Ξ (fun _ _ => True) c c' P)
-    (T : Lifetime → Option Lifetime → Prop)
-    (G : PathElems → PathElems → BC.Ty → Value → Value → Prop) :
-    Env.CrossGapTracked_m131A D Δ Ξ T G c c' P :=
-  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' _ _ =>
-    h P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' trivial
+A step that keeps EVERY crossed borrow (`Env.ActCrossKeptT_m131A` at the trivial class) gives the
+kept typings at the carry's context `Γ.thaw^Ω` for any class of borrows. Ported from
+`Tests/M147DClimbScratch.lean` (kernel-checked there, unchanged). Round m213A: since round G0 the
+outer clause of both steps is this form only; `keepG_m147D` and `of_kept_m147D` (to the deleted
+gap clause and row statement) are deleted. -/
 
 /-- The kept typings at the carry's context `Γ.thaw^Ω`, at any class of borrows (what
     `Env.ExitWrapStepAct.killCarry_m133A` consumes). -/

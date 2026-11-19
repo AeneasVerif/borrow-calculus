@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesSpineLow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesResInPath
 
 @[expose] public section
@@ -177,13 +178,8 @@ theorem reb_child_m73D {Δ : BC.TyVarCtx} {Γh : BC.LftCtx} {ΑK Αn Αc : BC.Lf
   obtain ⟨s₁, hr₁, hr₂⟩ := BC.Ty.LoanReplaceFP.split_m69D hat hr
   exact hreb s₁ σ' hr₂ (hstep w s₁ hr₁ hw)
 
-/-- Folded spines are prefix closed. -/
-theorem Value.FoldedSpineAlong.prefix_m73D : ∀ {A B : PathElems} {v : Value},
-    v.FoldedSpineAlong (A ++ B) → v.FoldedSpineAlong A
-  | [], _, _, _ => trivial
-  | _ :: _, _, _, h => by
-      obtain ⟨hh, c, hc, h'⟩ := Value.foldedSpineAlong_cons_iff.mp h
-      exact Value.foldedSpineAlong_cons_iff.mpr ⟨hh, c, hc, Value.FoldedSpineAlong.prefix_m73D h'⟩
+/- `Value.FoldedSpineAlong.prefix_m73D` is in `Environment/HidingShapesSpineLow.lean` (round m203A:
+   moved, unchanged). -/
 
 /-- A replacement at the empty path is the new value. -/
 theorem _root_.BorrowCheck.BC.Ty.LoanReplaceFP.nil_inv_m73D {σ u w σ' : BC.Ty}

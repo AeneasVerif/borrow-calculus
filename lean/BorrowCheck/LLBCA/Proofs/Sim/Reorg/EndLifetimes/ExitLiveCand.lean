@@ -228,7 +228,7 @@ theorem Env.ExitWrapStepAct.of_cand_m150D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     exact hkT.thaw_m147D hhw (fun _ _ => True) P₁ P₂ ℓ α₀ none τ_p_0 τ_p w w' hPe hr₁ hr₁'
       trivial none ht
   exact ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc,
-    hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, fun _ => hcH, hhf, fun _ => .inr hkT, rfl⟩
+    hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, fun _ => hcH, hhf, fun _ => hkT, rfl⟩
 
 /-- **The fresh kill-steps of a kept activated WRAP** (round m150D): the `⊥`-wrap of `n` at the
     loan-spine path `P` of the content `c` of the activated node read at `Q` in the binding `i`,

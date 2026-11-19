@@ -45,7 +45,8 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
 /-- Direct callee framing from the full held-argument invariant, **in parts**: the invariant
     without `var_frozen` and the kit, `var_frozen`, the conjuncts `Env.SimKitB`, and
     `dead_forms_outer` of the target (`dead_forms` and `pinned_dead_forms` are derived,
-    `Env.SimInvariant.deadForms`, `Env.SimInvariant.pinnedDeadForms`). Every supplied argument
+    `Env.SimInvariant.pinnedDeadForms`; the derivation of `dead_forms`, unreached, was deleted in
+    round m215B). Every supplied argument
     enters once, all caller values remain, and the new local/output bottoms keep their actual
     substituted types. No ending prefix or Endable
     premise is needed. `hanonS` is the source's derived `dead_forms_anon`

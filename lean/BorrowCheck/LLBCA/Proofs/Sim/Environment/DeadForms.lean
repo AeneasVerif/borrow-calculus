@@ -124,17 +124,6 @@ def Env.DeadForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Va
       (∀ v ∈ held, BC.Ty.Endable D Δ.toBC Γ' v.toBC) →
       HasType D Δ (Env.hctx Γ' (Env.consAnonList held Ω)) ∅ w τ_p
 
-/-- `Env.DeadForms` at a step with no held value: BC's premise `endable(Γ', Ω)` for a weakening `Γ'`
-    gives every named current-frame subject its form. -/
-theorem Env.DeadForms.atStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
-    (h : Env.DeadForms D Δ Γ [] Ω) (hle : BC.Ctx.Le Γ Γ') (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC)
-    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) (hcur : ¬ Ω.OutsideCurFrame π)
-    (hnamed : ∃ x u, Ω.bindings[π.pos]? = some (BC.Binder.named x, u))
-    (hex : ¬ Ω.InsideFoldedHidingChain π α₀) :
-    HasType D Δ (Env.hctx Γ' Ω) ∅ w τ_p :=
-  h π ℓ α₀ τ_p_0 τ_p w hr (.inr ⟨hcur, hnamed⟩) hex Γ' hle hE (by simp)
-
 /-- `dead_forms_anon(𝒟, Δ, Γ, H, Ω)`: a dead mutable borrow in a persistent anonymous binding of the
     current frame, not inside a folded value hiding its chain, keeps its give-back typing. -/
 @[typst "pdeadformsanon" [true, true, true, true, true] false]

@@ -917,6 +917,24 @@ theorem Env.FksViewHidUnprot_m112D.consAnon_m114D {D : BC.DeclCtx} {Δ : TyVarCt
         rw [hpos]
       · rwa [Env.chain_congr hHe hAe]
 
+/-- **`fks_view_hid` (F‴ₕ) below a pushed anonymous value with no hidden lifetime and no anchor
+    pair** (round m114D; the twin of `Env.FksViewAll.of_consAnon_m26w3`; `prot` is kept). -/
+theorem Env.FksViewHidUnprot_m112D.of_consAnon_m114D {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v : Value} {Ω : Env}
+    (h : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnon v Ω))
+    (hH : (Env.consAnon v Ω).hidden = Ω.hidden) (hA : (Env.consAnon v Ω).anchors = Ω.anchors)
+    (hK : Env.hctx Γ (Env.consAnon v Ω) = Env.hctx Γ Ω) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hnc
+  obtain ⟨k, P⟩ := π
+  have hC : Env.chain (Env.consAnon v Ω) α₀ = Env.chain Ω α₀ := Env.chain_congr hH hA α₀
+  have hP : Env.prot Γ (Env.consAnon v Ω) = Env.prot Γ Ω := Env.prot_congr rfl hH hA
+  have h' := h ⟨k + 1, P⟩ ℓ α₀ a τ_p_0 τ_p w (consAnon_envRead_succ.mpr hr)
+    (fun hv => hnv (Env.visiblePath_consAnon_succ.mp hv)) (by rw [hH]; exact hh)
+    (by rw [hP]; exact hnp) hne
+    (fun hc => hnc ((Env.insideFoldedHidingChain_consAnon_succ hC).mp hc))
+  rwa [hK] at h'
+
 /-- **`fks_view_hid` after pushing a held value hiding no lifetime and holding no mutable borrow**
     (round m114D; the twin of `Env.FksViewAll.pushNoMB_m23`). -/
 theorem Env.FksViewHidUnprot_m112D.pushNoMB_m114D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

@@ -1333,56 +1333,10 @@ theorem Env.actCrossReplace_m133A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨-, -, hwu₀, -⟩ := BC.Ty.WellFormed.mutBorrow_iff.mp hwEb
   exact ⟨hwu₀, Write.toBC_replaceAt_struct P₂ hstr hcM hwu⟩
 
-/-- **The crossing clause of the activated WRAP of a mutable borrow below a visible activated
-    reserved loan's fake loan** (round m133A, design KEEP): the borrow `N` at the structural path
-    `R` of the given-back value `v` wrapped as `⊥(some N) (toBC N)`; every mutable borrow crossed
-    keeps its typings in every killed context of `Γ^Ω`, or is in the WRAP gap of `N`
-    (`Env.wrapCross_retype_or_recE`). -/
-theorem Env.actCrossKeepG_wrap_m133A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
-    {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime}
-    {τ_f : BC.Ty} {γ : Option Lifetime} {v v' : Value} {R : PathElems} {ℓ : LoanId}
-    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hget : Ω.bindings[i]? = some (.named x, root))
-    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
-    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hwv : Write v R (.bot (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC) v') :
-    Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω)
-      (Env.WrapGap_m133A D Δ Γ Ω (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (.fakeMutLoan γ v)
-      (.fakeMutLoan γ v') (.loan :: R) := by
-  intro P₁ P₂ ℓ' β₀ β' σ_0 σ u₀ u hP hr hr'
-  obtain ⟨hwu₀, hrep⟩ := Env.actCrossReplace_m133A hwf hget hrK hR hrM hwv hP hr hr'
-  simp only [Value.toBC] at hrep
-  rcases Env.wrapCross_retype_or_recE (Γ := Γ) (Ω := Ω) (σ := σ) hwf.declsWf hwu₀ hrep with
-    hk | hg
-  · exact .inl hk
-  · exact .inr ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hg⟩
-
-/-- **The crossing clause of the activated NORM of the walk's violator below a visible activated
-    reserved loan's fake loan** (round m133A, design KEEP): `M` (view `α`, hidden and unprotected,
-    full form `hfull`) at the structural path `R` of the given-back value `v` normed; every mutable
-    borrow crossed keeps its typings in every killed context of `Γ^Ω`, or is in the NORM gap of
-    `α` (`Env.normCross_retype_or_rec`). -/
-theorem Env.actCrossKeepG_norm_m133A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
-    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
-    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v v' : Value} {R : PathElems}
-    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hget : Ω.bindings[i]? = some (.named x, root))
-    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
-    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
-    (hwv : Write v R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) v')
-    (hfull : HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) (hα : α ∈ Ω.hidden)
-    (hαp : α ∉ Env.prot Γ Ω) :
-    Env.ActCrossKeepG_m131A D Δ (Env.hctx Γ Ω) (Env.NormGap_m133A D Δ Γ Ω (some α))
-      (.fakeMutLoan γ v) (.fakeMutLoan γ v') (.loan :: R) := by
-  intro P₁ P₂ ℓ' β₀ β' σ_0 σ u₀ u hP hr hr'
-  obtain ⟨hwu₀, hrep⟩ := Env.actCrossReplace_m133A hwf hget hrK hR hrM hwv hP hr hr'
-  simp only [Value.toBC] at hrep
-  rcases Env.normCross_retype_or_rec (σ := σ) hwf.declsWf hhw hwu₀ hrep hfull hα hαp with
-    hk | hg
-  · exact .inl hk
-  · exact .inr ⟨α, rfl, hg⟩
+/- Round m213A (round G0 of `reports/bc3-wC-m209.md`): the two crossing-clause producers
+   `Env.actCrossKeepG_wrap_m133A` / `Env.actCrossKeepG_norm_m133A` (kept ∨ gap, from
+   `Env.wrapCross_retype_or_recE` / `Env.normCross_retype_or_rec`) are deleted with the gap clause:
+   their producers in an outer frame supply the kept form
+   (`Env.WalkViolator.actCrossKept_outer_m209C`). -/
 
 end BorrowCheck.LLBCA

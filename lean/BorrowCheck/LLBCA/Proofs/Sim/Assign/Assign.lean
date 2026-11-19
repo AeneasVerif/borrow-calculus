@@ -23,6 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 
 @[expose] public section
 
@@ -1040,8 +1041,32 @@ theorem assign_sim_realization_core_of_namespace
                       have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                       simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList] at hq ⊢
                       exact (h.flatMap_right _).mem_iff.mpr hq)
+                  /- F‴ₕ (round m208A): the held value is written at the visible destination
+                     and the old value pushed (`Env.fksCorr_writeHead_m208A`). -/
+                  have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ
+                      (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon v_dest)) := by
+                    have hHs : ∀ a, a ∈ (Env.consAnon v_dest (Ω₁.update i_l out_new)).hidden ↔
+                        a ∈ (Env.consAnon v_rv Ω₁).hidden := hhidSwap
+                    have hAs : ∀ p, p ∈ (Env.consAnon v_dest (Ω₁.update i_l out_new)).anchors ↔
+                        p ∈ (Env.consAnon v_rv Ω₁).anchors := fun p => by
+                      have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                      simp only [Env.anchors, Env.folds_consAnon]
+                      exact (h.flatMap_right _).mem_iff
+                    obtain ⟨xd, rd, hgetd, hvd⟩ := id hvisDest
+                    obtain rfl : rd = _ := Option.some.inj
+                      ((by simp [Env.lookup, hgetd] : Ω₁.lookup i_l = some rd).symm.trans hlook_dest)
+                    have hc : Env.FksCorr_m208A (Env.consAnon v_dest (Ω₁.update i_l out_new))
+                        (Env.consAnon v_rv Ω₁) :=
+                      Env.fksCorr_writeHead_m208A (Ω := Ω₁) (E := Env.consAnon v_rv Ω₁) (o := 1)
+                        (fun j => by simp [Env.bindings_consAnon]) hgetd hwrite_new hvd
+                        (Env.chain_congr_perm hHs hAs)
+                        (.inl ⟨i_l + 1, _, _, _, by simpa [Env.bindings_consAnon] using hgetd,
+                          hread_dest.toRead, hvd⟩)
+                        (.inl ⟨0, .anon, v_rv, [], by simp [Env.bindings_consAnon], .base rfl rfl,
+                          Value.visibleAlong_nil _⟩)
+                    exact hinv₁.fksViewHidUnprot.of_corr_m208A hinv₁.hiddenPinned hHs hAs hc
                   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hk := hkT) (hdo := hdoT)
-                    (hks := hksT) (hlo := hloT) (hplo := hploT)
+                    (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT)
                     (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)

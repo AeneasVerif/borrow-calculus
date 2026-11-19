@@ -23,6 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NotSubject
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 
 @[expose] public section
 
@@ -5167,8 +5168,15 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariantNoP3 hD hinv.toNoP3 hout hbindings hview hcur hres
     houterK hff hexp horc
-  h.toSimO_m98I (hbindings.simKits_m16 hinv hcur).1 (hbindings.simKits_m16 hinv hcur).2
-    (hbindings.simKitKS_m16 hinv hcur)
+  /- the outer bindings are kept (`houterK`): the stored landing clauses and the kill-step kit
+     are the source's (no row `Env.SimKitOpen.subtypeRetarget` / `subtypeRetargetKS`, round
+     m197A) -/
+  have hkeep : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]? :=
+    fun _ hj => hbindings.getElem?_of_outerBindingsKept houterK hj
+  have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hbindings.hidden_eq]
+  have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hbindings.anchors_eq]
+  have hland := hinv.outerSame_m197A hcur hkeep hH hA
+  h.toSimO_m98I hland.1 hland.2 (Env.SimKitKS.of_outerSame hinv hcur hkeep hH hA)
 
 /-- A retargeting keeps the hidden lifetimes; one of the current frame keeps
     `outer_revealed_covered`. -/

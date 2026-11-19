@@ -1358,6 +1358,9 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     Env.OuterProtForms.of_outerSame (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
       hwrite.curFrame_bindings_length hout
       (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq])
+  -- the stored landing clauses likewise (no row `Env.SimKitOpen.subtypeRetarget`, round m197A)
+  have hland := hinv.outerSame_m197A hwrite.curFrame_bindings_length hout
+    (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq])
   exact hbindings.simInvariant_of_sim_resOnO hwf.declsWf hinv hhid' hval hhw' hf
     hwrite.curFrame_bindings_length
     (hinv.outerRevealedCovered.envWrite_of_lt_hctx hwrite hlt (fun a => by
@@ -1365,7 +1368,7 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       (by simpa only [Env.consAnonList_nil] using hbindings.hctx_eq))
     hresB {π.pos} hrest hder
     (.of_curFrame hwrite.curFrame_bindings_length fun j hj => (Finset.mem_singleton.mp hj) ▸ hlt)
-    hdo
+    hdo (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv hwrite.curFrame_bindings_length hout
       (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
 
