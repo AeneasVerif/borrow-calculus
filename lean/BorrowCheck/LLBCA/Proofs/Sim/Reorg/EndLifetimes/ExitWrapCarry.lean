@@ -281,7 +281,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepField.killCarry {Γ : BC.LftCtx
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (h : Env.ExitWrapStepField D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
-  obtain ⟨-, -, -, -, -, hh, ha, -⟩ := Env.ExitWrapStep.facts hinv hpre (.inr h)
+  obtain ⟨-, -, -, -, -, hh, ha, -⟩ := Env.ExitWrapStep.facts hinv hpre (.inr (.inl h))
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -309,6 +309,20 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepField.killCarry {Γ : BC.LftCtx
         (fun p hp => by rw [ha]; exact hp)⟩
     (Env.OuterFormsCarry.outerWrapAt_oft hk hrE hwE hrc hwP hh ha
       fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w _ hPe hr _ _ => (hnc P₁ P₂ ℓ α₀ none τ_p_0 τ_p w hPe hr).elim)
+
+/-- **The current-frame crossing arm of the field WRAP carries the caller kill-steps** (round
+    m247A, CUR-4): the step writes in the current frame, so the outer frames are unchanged
+    (`Env.outFrames_update_of_lt`) and `Env.KillCarry.of_outFrames_eq` gives the carry (the step keeps
+    the hidden lifetimes and the anchor pairs), for every family. -/
+theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepFieldC_m230I.killCarry_m247A {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
+    (h : Env.ExitWrapStepFieldC_m230I D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) :
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
+  obtain ⟨-, -, -, -, -, hh, ha, -⟩ := Env.ExitWrapStep.facts hinv hpre (.inr (.inr h))
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', -, hcur, -, -,
+    -, -, -, -, -, -, rfl⟩ := h
+  exact Env.KillCarry.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hcur))
+    (fun a ha' => by rw [hh] at ha'; exact ha') (fun q hq => by rw [ha]; exact hq)
 /-- **The outer activated WRAP keeps the outer forms** (round 37, `reports/bc3-inv-exitouter.md`
     F-H; the activated twin of `Env.OuterFormsCarry.outerWrapAt_oft`): the WRAP inserts
     `⊥(some n, τ_b)` over `n` at `Q ++ .loan :: P` below the activated node `u` at `Q`

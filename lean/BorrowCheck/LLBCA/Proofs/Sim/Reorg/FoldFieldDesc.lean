@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassLoanSpine
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLoanSpineCore250
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ArlLoanPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldWrapV
 
@@ -115,13 +115,16 @@ end SubtypeTF.DescTgt_m186B
     to `u`: `u` reached (below a target node `t`, at an index `Α'`), or a node judgement
     (`SubtypeTF.ArlPreJ`) at a prefix `P₁`; each with the rebuild for any replacement. Round
     m186B: in the first outcome `t` is a target node of the descent (`SubtypeTF.DescTgt_m186B`:
-    well formed and valid where `τ` is). -/
+    well formed and valid where `τ` is); round m250A (m246C's X0, C4 of `reports/bc3-wI-m228-census.md`):
+    so is the node `t` of the second outcome (the judgement's target, e.g. the dead borrow type of
+    a Dead-Right crossing strictly above `u`). -/
 def SubtypeTF.FieldDescRes_fwv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
     (σ τ : Ty) (P : PathElems) (u : Ty) : Prop :=
   (∃ t Α', SubtypeTF D Δ Γ Α' u t ∧ SubtypeTF.DescTgt_m186B D Δ τ t ∧
     ∀ w σ', Ty.LoanReplaceFP σ P u w σ' → SubtypeTF D Δ Γ Α' w t →
       SubtypeTF D Δ Γ Α σ' τ) ∨
   (∃ P₁ P₂ u₁ t Α', P = P₁ ++ P₂ ∧ Ty.LoanAtFP σ P₁ u₁ ∧ SubtypeTF.ArlPreJ D Δ Γ Α' u₁ t ∧
+    SubtypeTF.DescTgt_m186B D Δ τ t ∧
     ∀ w σ', Ty.LoanReplaceFP σ P₁ u₁ w σ' → SubtypeTF D Δ Γ Α' w t →
       SubtypeTF D Δ Γ Α σ' τ)
 
@@ -134,9 +137,9 @@ theorem peel {Α Α' : LftSet} {σ τ τ' u : Ty} {P : PathElems}
     (h : SubtypeTF.FieldDescRes_fwv D Δ Γ Α' σ τ' P u) (hτ : SubtypeTF.DescTgt_m186B D Δ τ τ')
     (hreb : ∀ {s}, SubtypeTF D Δ Γ Α' s τ' → SubtypeTF D Δ Γ Α s τ) :
     SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ P u := by
-  rcases h with ⟨t, Β, hs, ht, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hr⟩
+  rcases h with ⟨t, Β, hs, ht, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, ht, hr⟩
   · exact .inl ⟨t, Β, hs, hτ.trans ht, fun w σ' hrep hw => hreb (hr w σ' hrep hw)⟩
-  · exact .inr ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, fun w σ' hrep hw => hreb (hr w σ' hrep hw)⟩
+  · exact .inr ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hτ.trans ht, fun w σ' hrep hw => hreb (hr w σ' hrep hw)⟩
 
 /-- Through a source step `e` into the child `σ₀` (a congruence or a source peel). -/
 theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e : PathElem} {P : PathElems}
@@ -146,15 +149,62 @@ theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e : PathElem} {P : 
       ∃ σ₀', Ty.LoanReplaceFP σ₀ Q x w σ₀' ∧
         (SubtypeTF D Δ Γ Α₀ σ₀' τ₀ → SubtypeTF D Δ Γ Α σ' τ)) :
     SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ (e :: P) u := by
-  rcases h with ⟨t, Β, hs, ht, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hr⟩
+  rcases h with ⟨t, Β, hs, ht, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, ht, hr⟩
   · refine .inl ⟨t, Β, hs, hτ.trans ht, fun w σ' hrep' hw => ?_⟩
     obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
     exact hb (hr w σ₀' hr₀ hw)
-  · refine .inr ⟨e :: P₁, P₂, u₁, t, Β, by rw [hP]; rfl, hstep hst, hj, fun w σ' hrep' hw => ?_⟩
+  · refine .inr ⟨e :: P₁, P₂, u₁, t, Β, by rw [hP]; rfl, hstep hst, hj, hτ.trans ht,
+      fun w σ' hrep' hw => ?_⟩
     obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
     exact hb (hr w σ₀' hr₀ hw)
 
 end SubtypeTF.FieldDescRes_fwv
+
+/-- (round m250A, C4) **Trans-free inversion at a reserved-borrow target**: a mutable borrow type
+    below a reserved-borrow type is below it by Subtype-ReservedBorrow-Right only, i.e. below the
+    mutable borrow type `&β mut (τ_f | τ_p)`, with `τ_f` well formed (as
+    `SubtypeTF.resBorrow_img_arlCases`, keeping the rule's well-formedness premise). -/
+theorem SubtypeTF.mutBorrow_resBorrow_inv_m250A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {α : Option LftVar} {a' b : Option Lifetime} {p c τ_p τ_f : Ty}
+    (h : SubtypeTF D Δ Γ Α (.mutBorrow α p c)
+      (.resBorrow (LftVar.ofOpt a') τ_p (LftVar.ofOpt b) τ_f)) :
+    SubtypeTF D Δ Γ Α (.mutBorrow α p c) (.mutBorrow (LftVar.ofOpt b) τ_f τ_p) ∧
+      Ty.WellFormed D Δ τ_f := by
+  cases h with
+  | resBorrowRight h1 hsub hwf =>
+      simp only [Ty.resBorrow.injEq] at h1
+      obtain ⟨-, rfl, e, rfl⟩ := h1
+      have e' := congrArg LftVar.toFree? e
+      simp only [LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at e'
+      subst e'
+      exact ⟨by simpa only [LftVar.monadLift_eq_ofOpt] using hsub, hwf⟩
+  | _ => simp only [reduceCtorEq] at *
+
+/-- (round m250A, C4 of `reports/bc3-wI-m228-census.md`, m246C's X0) **A reached outcome at a
+    reserved-borrow image continues to the mutable-borrow type below it**: when the descent
+    reaches a mutable borrow `u` at a target node `res(a', τ_p, b, τ_f)`, the judgement is
+    Subtype-ReservedBorrow-Right (`SubtypeTF.mutBorrow_resBorrow_inv_m250A`), so `u` is reached at
+    the target node `&b mut (τ_f | τ_p)` (`SubtypeTF.DescTgt_m186B.resBorrow`), with the rebuild
+    composed through the same rule. So the slice "(F′) a reserved-borrow image" of the fold pass's
+    residue is the mutable-borrow image case: Dead-Right below it is the branch `hdrt`. -/
+theorem SubtypeTF.FieldDescRes_fwv.reachedResBorrow_m250A {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α Α' : LftSet} {σ τ : Ty} {P : PathElems} {α : Option LftVar} {p c : Ty}
+    {a' b : Option Lifetime} {τ_p τ_f : Ty}
+    (hs : SubtypeTF D Δ Γ Α' (.mutBorrow α p c)
+      (.resBorrow (LftVar.ofOpt a') τ_p (LftVar.ofOpt b) τ_f))
+    (ht : SubtypeTF.DescTgt_m186B D Δ τ (.resBorrow (LftVar.ofOpt a') τ_p (LftVar.ofOpt b) τ_f))
+    (hr : ∀ w σ', Ty.LoanReplaceFP σ P (.mutBorrow α p c) w σ' →
+      SubtypeTF D Δ Γ Α' w (.resBorrow (LftVar.ofOpt a') τ_p (LftVar.ofOpt b) τ_f) →
+      SubtypeTF D Δ Γ Α σ' τ) :
+    SubtypeTF D Δ Γ Α' (.mutBorrow α p c) (.mutBorrow (LftVar.ofOpt b) τ_f τ_p) ∧
+      SubtypeTF.DescTgt_m186B D Δ τ (.mutBorrow (LftVar.ofOpt b) τ_f τ_p) ∧
+      ∀ w σ', Ty.LoanReplaceFP σ P (.mutBorrow α p c) w σ' →
+        SubtypeTF D Δ Γ Α' w (.mutBorrow (LftVar.ofOpt b) τ_f τ_p) → SubtypeTF D Δ Γ Α σ' τ := by
+  obtain ⟨hs', hwf⟩ := SubtypeTF.mutBorrow_resBorrow_inv_m250A hs
+  refine ⟨hs', ht.trans .resBorrow, fun w σ' hrep hw => hr w σ' hrep ?_⟩
+  exact .resBorrowRight (α := a') (β := b) (τ_p := τ_p) (τ_f := τ_f)
+    (by simp only [LftVar.monadLift_eq_ofOpt]) (by simpa only [LftVar.monadLift_eq_ofOpt] using hw)
+    hwf
 
 /-- A closed lifetime variable is a lifted lifetime. -/
 theorem LftVar.closed_lift_fwv {α : Option LftVar} (h : LftVar.ClosedIn [] α) :
@@ -354,7 +404,7 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
                 exact hall j hj'
   | @bot _ _ _ _ _ A h0 h1 hf hc hwA =>
       subst h0 h1
-      exact .inr ⟨[], e :: P, σ, _, Α, rfl, .nil, .inl ⟨A, rfl, .bot rfl rfl hf hc hwA⟩,
+      exact .inr ⟨[], e :: P, σ, _, Α, rfl, .nil, .inl ⟨A, rfl, .bot rfl rfl hf hc hwA⟩, .refl,
         fun w σ' hr hw => by
           cases hr
           exact hw⟩
@@ -386,6 +436,7 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
         exact (ihm hn hlt hσ hwf hsub).peel .mutLoan (.mutLoanRight rfl rfl)
       · exact .inr ⟨[], e :: P, σ, _, Α, rfl, .nil,
           .inr (.inl ⟨ρ, τ', rfl, hρ, hsub, hf⟩),
+          by simpa only [LftVar.monadLift_eq_ofOpt] using SubtypeTF.DescTgt_m186B.refl,
           fun w σ' hr hw => by
             cases hr
             simpa only [LftVar.monadLift_eq_ofOpt] using hw⟩
@@ -454,12 +505,12 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               · simp only [List.getElem_set_ne (Ne.symm hjk)]
                 exact hall j hj'
   | mutBorrowDeadRight h1 hd hf _ hc =>
-      exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inl ⟨_, _, _, h1, hd⟩, hf, h1 ▸ hc⟩),
+      exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inl ⟨_, _, _, h1, hd⟩, hf, h1 ▸ hc⟩), .refl,
         fun w σ' hr hw => by
           cases hr
           exact hw⟩
   | shrBorrowDeadRight h1 hd hf hc =>
-      exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inr ⟨_, _, h1, hd⟩, hf, h1 ▸ hc⟩),
+      exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inr ⟨_, _, h1, hd⟩, hf, h1 ▸ hc⟩), .refl,
         fun w σ' hr hw => by
           cases hr
           exact hw⟩

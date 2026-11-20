@@ -282,13 +282,11 @@ theorem Value.StructAtD.iteIns_m18 {lt : Bool} {x : Value} {τ u : BC.Ty} {P : P
       cases T with
       | nil => exact Value.StructAtD.iteIns_nil_m18 .nil hP hr hw
       | cons e T => simp at hP
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt h₀ h₁ ih₀ ih₁ =>
       intro T Y m x' sI cI τI τI' hP hr hw
       cases T with
-      | nil => exact Value.StructAtD.iteIns_nil_m18 (.tyIte hlt hnone h₀ h₁) hP hr hw
-      | cons e T =>
-          exact .tyIte hlt (Write.childAt_ite_none_tuD hw (List.cons_ne_nil e T) hnone)
-            (ih₀ hP hr hw) (ih₁ hP hr hw)
+      | nil => exact Value.StructAtD.iteIns_nil_m18 (.tyIte hlt h₀ h₁) hP hr hw
+      | cons e T => exact .tyIte hlt (ih₀ hP hr hw) (ih₁ hP hr hw)
   | botBelow hlt =>
       intro T Y m x' sI cI τI τI' hP hr hw
       exact .botBelow hlt
@@ -318,9 +316,9 @@ theorem Value.StructAtD.iteIns_m18 {lt : Bool} {x : Value} {τ u : BC.Ty} {P : P
       | nil => exact Value.StructAtD.iteIns_nil_m18 (.tyResLoan hlt hres h') hP hr hw
       | cons e T =>
           exact .tyResLoan hlt
-            ((Write.headKept_tuD (lt := lt) hw (List.cons_ne_nil e T) fun h n hn => by
+            ((Write.headKept_tuD (lt := lt) hw fun h n hn => by
               obtain rfl := Read.det hr hn
-              exact h).2 hlt hres)
+              exact h) hlt hres)
             (ih hP hr hw)
   | @resLoanCur ℓ₁ α₀ α₁ τp w vis₁ β₀ β₁ τf τs₁ α' τ_p τ_c β' τ_f u P hlt h' ih =>
       intro T Y m x' sI cI τI τI' hP hr hw

@@ -564,7 +564,7 @@ theorem Value.StructAtD.lftErase_m20 {v : Value} {τ u : BC.Ty} {P : PathElems}
       ∃ u', Value.StructAtD D true v τ' P u' ∧ u'.lftErase_m20 = u.lftErase_m20 := by
   induction h with
   | nil => exact fun {τ'} hτ => ⟨τ', .nil, hτ⟩
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt _ _ ih₀ ih₁ =>
       intro τ' hτ
       cases τ' with
       | ifThenElse s' τ₀' τ₁' =>
@@ -575,7 +575,7 @@ theorem Value.StructAtD.lftErase_m20 {v : Value} {τ u : BC.Ty} {P : PathElems}
           cases u₀ with
           | bot B₀ =>
               cases u₁ with
-              | bot B₁ => exact ⟨_, .tyIte hlt hnone hu₀ hu₁, by simp [BC.Ty.lftErase_m20]⟩
+              | bot B₁ => exact ⟨_, .tyIte hlt hu₀ hu₁, by simp [BC.Ty.lftErase_m20]⟩
               | _ => simp [BC.Ty.lftErase_m20] at he₁
           | _ => simp [BC.Ty.lftErase_m20] at he₀
       | _ => simp [BC.Ty.lftErase_m20] at hτ
@@ -728,13 +728,13 @@ theorem Value.StructAtD.foldNode_m20 {x : Value} {τ u : BC.Ty} {P : PathElems}
       ∀ A, u = .bot A → ∃ A', u' = .bot A' := by
   induction h with
   | nil => exact ⟨_, .nil, fun A hA => ⟨A, hA⟩⟩
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt _ _ ih₀ ih₁ =>
       subst hx
       obtain ⟨u₀, hu₀, hb₀⟩ := ih₀ rfl
       obtain ⟨u₁, hu₁, hb₁⟩ := ih₁ rfl
       obtain ⟨B₀, rfl⟩ := hb₀ A₀ rfl
       obtain ⟨B₁, rfl⟩ := hb₁ A₁ rfl
-      exact ⟨_, .tyIte hlt (by simp [Value.childAt]) hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
+      exact ⟨_, .tyIte hlt hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
   | botBelow hlt => exact ⟨_, .botBelow hlt, fun A hA => ⟨A, hA⟩⟩
   | tyMutLoan hlt _ ih =>
       obtain ⟨u', hu', hb⟩ := ih hx
@@ -787,20 +787,19 @@ theorem Value.StructAtD.foldIns_m20 {x : Value} {τ u : BC.Ty} {P : PathElems}
   | nil =>
       intro W Y x' hP hr hw
       exact ⟨_, .nil, fun A hA => ⟨A, hA⟩⟩
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt h₀ h₁ ih₀ ih₁ =>
       intro W Y x' hP hr hw
       cases W with
       | nil =>
           obtain rfl := Read.det hr (.base rfl rfl)
           rw [Write.nil_eq_tuD hw]
-          exact Value.StructAtD.foldNode_m20 (τs := τs) (.tyIte hlt hnone h₀ h₁) rfl
+          exact Value.StructAtD.foldNode_m20 (τs := τs) (.tyIte hlt h₀ h₁) rfl
       | cons e W =>
           obtain ⟨u₀, hu₀, hb₀⟩ := ih₀ hP hr hw
           obtain ⟨u₁, hu₁, hb₁⟩ := ih₁ hP hr hw
           obtain ⟨B₀, rfl⟩ := hb₀ A₀ rfl
           obtain ⟨B₁, rfl⟩ := hb₁ A₁ rfl
-          exact ⟨_, .tyIte hlt (Write.childAt_ite_none_tuD hw (List.cons_ne_nil e W) hnone)
-            hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
+          exact ⟨_, .tyIte hlt hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
   | botBelow hlt =>
       intro W Y x' hP hr hw
       exact ⟨_, .botBelow hlt, fun A hA => ⟨A, hA⟩⟩
@@ -830,8 +829,8 @@ theorem Value.StructAtD.foldIns_m20 {x : Value} {τ u : BC.Ty} {P : PathElems}
           exact ⟨u', .tyResLoan hlt (by simp [Value.HoldsLiveRes]) hu', hb⟩
       | cons e W =>
           exact ⟨u', .tyResLoan hlt
-            ((Write.headKept_tuD (lt := true) hw (List.cons_ne_nil e W) fun h n hn => by
-              simp [Value.HoldsLiveRes] at h).2 hlt hres) hu', hb⟩
+            ((Write.headKept_tuD (lt := true) hw fun h n hn => by
+              simp [Value.HoldsLiveRes] at h) hlt hres) hu', hb⟩
   | @resLoanCur ℓ₁ α₀ α₁ τp w vis₁ β₀ β₁ τf τs₁ α' τ_p τ_c β' τ_f u P hlt h' ih =>
       intro W Y x' hP hr hw
       cases W with
@@ -1505,8 +1504,7 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
                   (fun e₁ Y₁ he => hpass ⟨e₁, Y₁, he⟩) (fun hZ n' hn' => ?_)
                   (by intro _ h'; simp [Value.HoldsLiveRes] at h')⟩
                 obtain rfl := Read.det hn' hmZ.toRead
-                exact ⟨fun _ _ => by simp [Value.childAt], fun _ _ => by
-                  simp [Value.HoldsLiveRes]⟩
+                exact fun _ _ => by simp [Value.HoldsLiveRes]
             · refine .inr (.inl fun hs => hns ?_)
               have h₁ := (Value.FoldedSpineAlong.append_iff_tuD hrZ').mp hs
               exact (Value.FoldedSpineAlong.append_iff_tuD hmZ.toRead).mpr

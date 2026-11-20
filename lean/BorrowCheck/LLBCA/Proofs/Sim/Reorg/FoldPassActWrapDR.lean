@@ -168,7 +168,7 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
   have hA : Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hdw,
-      hwP, hleaf, hdwf, hdal, hre, hhf, hmb, rfl⟩
+      hwP, hleaf, hdwf, hdal, hre, hhf, hmb, fun _ => .inl hkT, rfl⟩
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
     hA.reorg hwf hcore.borrowDepAcyclic hcore.closedCycles
   obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
@@ -249,7 +249,19 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hplf := fun _ => (hinv.outerCut_m98I hr₀ hew hdw.not_foldedSpine_m185B
       hdw.landingCut_m200B.1 hdw.landingCut_m200B.2 hdw.ne_mutBorrow_m185B
       (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])).2)
-    (hfvf := fun _ => by simpa only [Env.consAnonList_nil] using hfva),
+    (hfvf := fun _ => by simpa only [Env.consAnonList_nil] using hfva)
+    /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the activated
+       dead-right wrap, a leaf write (`Env.MembersUnexposed_m210C.leaf_m248B`) -/
+    (houf := fun _ => by
+      have hdH : ¬ d.HoldsLiveRes := by
+        rcases hdw with ⟨β, τp, τc, rfl⟩ | ⟨β, τ', rfl⟩
+        · simp [Value.HoldsLiveRes]
+        · simp [Value.HoldsLiveRes]
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
+          hrAll hwAll hdw.not_foldedSpine_m185B hdw.ne_mutBorrow_m185B hdH
+          (fun p => by rw [ha])),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hv hew.read_written
@@ -291,13 +303,13 @@ theorem fold_pass_actWrapDR_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
   obtain ⟨hr, hinv', hto, hh, ha⟩ :=
     Env.SimInvariant.actWrapDRKept_m185B hinv hget hQ hrK hwK hs hc hcand hmb
   have hmeas := Env.ExitWrapDRStep.measure hG
-  obtain ⟨hP, hrc, hdw, hwP, hleaf, hdwf, hdal, hre, hhf, -⟩ := hcand
+  obtain ⟨hP, hrc, hdw, hwP, hleaf, hdwf, hdal, hre, hhf, hkT⟩ := hcand
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hwfK : u.WellFormed D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) :=
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
   have hA : Env.ExitWrapDRStepAct D Δ Γ₀ Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hdw,
-      hwP, hleaf, hdwf, hdal, hre, hhf, hmb, rfl⟩
+      hwP, hleaf, hdwf, hdal, hre, hhf, hmb, fun _ => .inl hkT, rfl⟩
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'

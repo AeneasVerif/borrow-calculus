@@ -653,6 +653,16 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
         (Value.LoanSpineAlong.foldedSpine P hP) hrN hwP hf.hidden hf.bindings.anchors_eq
         (Value.MbFoldBack_m119D.dmbWrap_m119D.toK_m126D _))
+      /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the dead-right
+         wrap, a leaf write (a dead borrow is on no folded spine) -/
+      (houf := fun _ => by
+        simpa only [Env.consAnonList_nil] using
+          (show Env.MembersUnexposed_m210C D Γ₀ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
+            (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hwAll
+            (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
+            (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
+            (fun p => by rw [hf.bindings.anchors_eq]))
   -- the visible dead pins, the caller-frame facts
   have hewK : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update i out) :=

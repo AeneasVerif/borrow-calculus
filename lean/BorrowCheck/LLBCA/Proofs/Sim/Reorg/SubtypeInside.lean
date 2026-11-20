@@ -66,6 +66,8 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (Ω.update i out).HiddenPinned2 Γ)
     (hO : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
       Env.FksOuter D Δ Γ (Ω.update i out)) (hac : old.ACKept out)
+    (hfva : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
+      Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out))
     (fin : Ω.curFrame.bindings.length ≤ i → Env.SimInvariant.PreFlip D Δ Γ [] (Ω.update i out) →
       Env.VarPayloadsFrozen Γ (Ω.update i out) → Env.SimKitB D Δ Γ (Ω.update i out) →
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
@@ -168,6 +170,14 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
         (hdo := Env.OuterProtForms.of_outerSame (Ω' := Ω.update i out) hdo₀ hcur hout hH hA)
         (hlo := hlo) (hplo := hplo)
         (hks := Env.SimKitKS.of_outerSame hinv hcur hout hH hA)
+        (hfva := by simpa only [Env.consAnonList_nil] using hfva hbindings)
+        /- round m248B: `outer_unexposed` (a current-frame binding: the outer ones are kept) -/
+        (hou := by
+          simpa only [Env.consAnonList_nil] using
+            (show Env.MembersUnexposed_m210C D Γ Ω by
+              simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outerSub_m248B
+              (fun j hj => ⟨hcur ▸ hj, hout j (hcur ▸ hj)⟩)
+              (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA))
     · /- round m203A (plan K4): the finisher gets the retargeting and chooses where the stored
          landing clauses and the kill-step kit of an outer binding come from -/
       exact fin (Nat.le_of_not_lt hi) hpf hvf hk hbindings
@@ -218,7 +228,8 @@ theorem Env.SimInvariant.subtypeNamed_resOnG {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (fun hb => hb.hiddenPinned2_res hinv hresB)
     (fun hb => hb.outerView_of_residual hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
-      hinv.core.anonDroppable hv2 hcur (hb.residualOuterKillStepsOn {i} hinv hcur hrest houtcls)) hac fin
+      hinv.core.anonDroppable hv2 hcur (hb.residualOuterKillStepsOn {i} hinv hcur hrest houtcls)) hac
+    (fun hb => hb.fksViewHidUnprot_of_sim_m221I hinv hresB) fin
 
 /-- `Env.SimInvariant.subtypeNamed_resOnG` given `outer_prot_forms` of the update (`hdo`). -/
 theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -237,21 +248,28 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hac : old.ACKept out)
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω (Ω.update i out) {i})
     (hdo : Env.OuterProtForms D Δ Γ (Ω.update i out))
-    /- round m203A (plan K4): the two stored landing clauses of an outer binding's update; the
-       default is the row `Env.SimKitOpen.subtypeRetarget` (`RetargetedBindings.simKits_m16`), as
-       before; `Env.SimInvariant.lowerLive` passes them -/
+    /- round m203A (plan K4): the two stored landing clauses of an outer binding's update;
+       `Env.SimInvariant.lowerLive` passes them (round m227A: no default any more, the former
+       default was the deleted row `Env.SimKitOpen.subtypeRetarget`) -/
     (hlpo : Ω.curFrame.bindings.length ≤ i →
         Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
-        Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) := fun _ =>
-      (RetargetedBindings.updateNamed hinv.core.wellFormedAndLive hget rfl hsub halOut hwfOut
-        hmutOut hsharedOut hac).simKits_m16 hinv (Env.curFrame_bindings_length_update Ω i out)) :
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)))
+    /- round m223A: the kill-step kit of an outer binding's update (formerly the row
+       `Env.SimKitOpen.subtypeRetargetKS`); `Env.SimInvariant.lowerLive` passes it -/
+    (hksf : Ω.curFrame.bindings.length ≤ i →
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
+      Env.SimKitKS D Δ Γ [] (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
   hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hanch hfks horc
     hres hac houtcls
     fun hle hpf hvf hk hb => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := (hlpo hle).1)
       (hplo := (hlpo hle).2)
-      (hks := hb.simKitKS_m16 hinv (Env.curFrame_bindings_length_update Ω i out))
+      (hks := hksf hle hb)
+      /- F‴ₕ: no row `Env.SimKitOpen.fksVA` (round m223A) -/
+      (hfva := by
+        simpa only [Env.consAnonList_nil] using hb.fksViewHidUnprot_of_sim_m221I hinv
+          (by rw [Env.bindings_update Ω i out hget]; exact BindingsResKept.set hget hres))
 
 /-- The clauses of `frozen_kill_steps` at the mutable borrows read at `π ++ S` (`S` possibly
     empty) of `Ω`. -/
@@ -419,7 +437,8 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq])) hin) horc
     (hw.resKept_of fun r hr => by
       obtain rfl := Read.det hr hwr.toRead
-      exact hres) hacOut houtcls hdo
+      exact hres) hacOut houtcls hdo (hlpo := fun h => absurd hcur (Nat.not_lt.mpr h))
+    (hksf := fun h => absurd hcur (Nat.not_lt.mpr h))
 
 /-- **Reorg-Subtype inside a folded value keeps `sim_inv`** (policy P before Reorg-Unfold, the
     Eval-Match reveals and the exposure G1, `reports/bc3-r10w2-unfold.md` Checkpoint 3). The

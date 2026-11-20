@@ -850,7 +850,6 @@ theorem Value.InArlArbContent.arrival_m55A {root root' x : Value} {W X : PathEle
 theorem Value.slotCover_m55A {w₀ w x : Value} {Y Z : PathElems} {τ : BC.Ty}
     (hpark : Env.P3DParked_m132D D)
     (hwv : Write w₀ Y x w) (hX : ∃ y, Read x Z y)
-    (hend : ∀ y, Read x Z y → y.childAt .ifThenElse = none)
     (hcov : (∃ B, Value.StructAtD D true w₀ τ Y (.bot B)) ∨ w₀.BelowBotD D Y) :
     Value.PromiseCovers D w τ (Y ++ Z) ∨ w.BelowBotD D (Y ++ Z) := by
   by_cases hnl : ∀ Z' z, Z' <+: Z → Read x Z' z → z.HoldsLiveRes →
@@ -860,9 +859,9 @@ theorem Value.slotCover_m55A {w₀ w x : Value} {Y Z : PathElems} {τ : BC.Ty}
       exact hne (List.eq_nil_of_prefix_nil hZ')
     rcases hcov with ⟨B, hst⟩ | hbb
     · obtain ⟨B', hst'⟩ := hst.write_end_tuD (X := Z)
-        (fun _ _ _ hn₀ => hn₀.reroute_tuD Z x hX hend hnl) hxH rfl hwv
+        (fun _ _ _ hn₀ => hn₀.reroute_tuD Z x hX hnl) hxH rfl hwv
       exact .inl ⟨Y ++ Z, [], B', by simp, hst'⟩
-    · exact .inr (hbb.write_slot_tuD hwv hX hend hnl)
+    · exact .inr (hbb.write_slot_tuD hwv hX hnl)
   · push Not at hnl
     exact hpark.tcpSlotLive_m55A hwv hX hcov hnl
 
@@ -875,14 +874,14 @@ theorem Value.PromiseLanded.slot_m55A {E E' : Env} {root out x n w₀ w : Value}
     {S Y Z : PathElems} {τ : BC.Ty} {a_s a : Lifetime}
     (h : Value.PromiseLanded D E root S w₀ τ Y a_s) (hwv : Write w₀ Y x w) (hrv : Read w₀ Y n)
     (hnc : ¬ root.InsideFoldedHidingChainAlong E (S ++ .deref :: Y) a_s)
-    (hX : ∃ y, Read x Z y) (hend : ∀ y, Read x Z y → y.childAt .ifThenElse = none) :
+    (hX : ∃ y, Read x Z y) :
     Value.PromiseLanded D E' out S w τ (Y ++ Z) a := by
   rcases h with ⟨S₁, S₂, B, hY, hst⟩ | hns | hbb | harl | hc
   · by_cases hS₂ : S₂ = []
     · subst hS₂
       rw [List.append_nil] at hY
       subst hY
-      rcases Value.slotCover_m55A hpark hwv hX hend (.inl ⟨B, hst⟩) with h' | h'
+      rcases Value.slotCover_m55A hpark hwv hX (.inl ⟨B, hst⟩) with h' | h'
       · exact .inl h'
       · exact .inr (.inr (.inl h'))
     · have hnp : ¬ Y <+: S₁ := fun hp => hS₂ (by
@@ -893,7 +892,7 @@ theorem Value.PromiseLanded.slot_m55A {E E' : Env} {root out x n w₀ w : Value}
   · exact .inr (.inl fun hs => hns (Value.FoldedSpineAlong.write_tuD
       (Value.FoldedSpineAlong.of_append_tuD hs) (Write.reverse_tuD hwv hrv)
       fun e T he => by simpa using congrArg List.length he))
-  · rcases Value.slotCover_m55A hpark hwv hX hend (.inr hbb) with h' | h'
+  · rcases Value.slotCover_m55A hpark hwv hX (.inr hbb) with h' | h'
     · exact .inl h'
     · exact .inr (.inr (.inl h'))
   · exact .inr (.inr (.inr (.inl (harl.arrival_m55A hwv))))
@@ -930,14 +929,12 @@ theorem Value.TCPBack_m55A.slot {E E' : Env} {root out x n : Value} {W : PathEle
         fun h => h.write_out_m55A hw (PathElems.not_prefix_content_m55A hWS hSW) hC⟩
     · by_cases hYX : Y <+: X
       · obtain ⟨Z, rfl⟩ := hYX
-        obtain ⟨y, hy, hyl⟩ := Value.LandSubjectAt.split_tuD hl
+        obtain ⟨y, hy, -⟩ := Value.LandSubjectAt.split_tuD hl
         obtain ⟨m, hm₁, hm₂⟩ := Read.split hy
         obtain rfl := Read.det hm₁ hwv.readback
         exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, Y, a_s, hm₀, .inl rfl, hx₀,
           Value.LandSubjectAt.of_read_tuD hrv (.inl hn), .inr rfl,
-          fun h => h.slot_m55A hpark hwv hrv (hnc _) ⟨y, hm₂⟩ fun y' hy' => by
-            obtain rfl := Read.det hy' hm₂
-            exact hyl.childAt_ite_none_m55A⟩
+          fun h => h.slot_m55A hpark hwv hrv (hnc _) ⟨y, hm₂⟩⟩
       · exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀,
           hl.write_tuD (Write.reverse_tuD hwv hrv) hYX, .inl rfl,
           fun h => h.write_in_m55A hpark hw hwv hrv hYX hC⟩
@@ -974,9 +971,7 @@ theorem Env.TrackedCrossPromiseIn_m55A.slotWrite {L Φ : Nat → Finset Lifetime
         (fun hsp hna hbb Z ℓ α₀ α τ_p_0 τ_p w hZ => ?_) (fun P hP => ?_) fun _ _ hc => hc
       · by_cases hnl : ∀ Z' z, Z' <+: Z → Read x Z' z → z.HoldsLiveRes →
             ∃ Z'' z', Z'' <+: Z' ∧ Z'' ≠ Z' ∧ Read x Z'' z' ∧ z'.childAt .ifThenElse = none
-        · exact hbb.write_slot_tuD hwr ⟨_, hZ⟩ (fun y hy => by
-            obtain rfl := Read.det hy hZ
-            rfl) hnl
+        · exact hbb.write_slot_tuD hwr ⟨_, hZ⟩ hnl
         · push Not at hnl
           exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
             (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hsp hna hwr ⟨_, hZ⟩
@@ -1098,9 +1093,10 @@ theorem Value.TCPBack_m55A.trans_m58A {N : Lifetime → Prop} {E₁ E₂ E₃ : 
 /-- **Promise landing pulls back across a shared loan node inserted in the borrow's content**
     (`w'` is `w` with `SL(vis, ℓ, α, m)` inserted at `W₁`, the root `x'` is `x` with it inserted at
     `S ++ deref :: W₁`; `X'` corresponds to `X` and is read in `w'`): the walks of the promise
-    cover and of the deep-⊥ landing back by the shift kit, off its edges E1/E2 (the open
-    obligation `Env.P3DParked_m132D.tcpSlEdge_m58A`), the spine forward, the activated contents
-    and the hiding folds back. -/
+    cover and of the deep-⊥ landing back by the shift kit (the promise cover with no edge since
+    (R-a′), round m237A), the deep-⊥ landing off its edge E2 (the open obligation
+    `Env.P3DParked_m132D.tcpSlEdge_m58A`), the spine forward, the activated contents and the
+    hiding folds back. -/
 theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X X' : PathElems}
     (hpark : Env.P3DParked_m132D D)
     {τ : BC.Ty} {a : Lifetime} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -1113,7 +1109,7 @@ theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X 
     obtain ⟨y, hy⟩ := hrX
     rw [he] at hy
     exact Read.slStep_tuD hw hy
-  have hedge : (m.childAt .ifThenElse ≠ none ∨ ∃ Z, W₁ = Z ++ [.loan] ∧
+  have hedge : (∃ Z, W₁ = Z ++ [.loan] ∧
       ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), Read w Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
       (Value.PromiseCovers D w' τ X' ∨ w'.BelowBotD D X') →
@@ -1123,26 +1119,22 @@ theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X 
     · exact .inl hcv
     · exact .inr (.inr (.inl hbb))
   rcases h with ⟨S₁, S₂, B, rfl, hst⟩ | hns | hbb | harl | hc
-  · by_cases hE1 : m.childAt .ifThenElse = none
-    · obtain ⟨P, hP, hst'⟩ := hst.slBack_tuD hr hw (fun _ => hE1) fun _ e Y he => by
-        obtain ⟨y, hy⟩ := hrX
-        obtain ⟨y₁, hy₁, -⟩ := Read.split hy
-        rw [he] at hy₁
-        exact Read.slStep_tuD hw hy₁
-      obtain ⟨S₂', hS₂'⟩ := hP.prefix_back_tuD hX (List.prefix_append S₁ S₂)
-      exact .inl ⟨P, S₂', B, hS₂'.symm, hst'⟩
-    · exact hedge (.inl hE1) (.inl ⟨S₁, S₂, B, rfl, hst⟩)
+  · obtain ⟨P, hP, hst'⟩ := hst.slBack_tuD hr hw fun _ e Y he => by
+      obtain ⟨y, hy⟩ := hrX
+      obtain ⟨y₁, hy₁, -⟩ := Read.split hy
+      rw [he] at hy₁
+      exact Read.slStep_tuD hw hy₁
+    obtain ⟨S₂', hS₂'⟩ := hP.prefix_back_tuD hX (List.prefix_append S₁ S₂)
+    exact .inl ⟨P, S₂', B, hS₂'.symm, hst'⟩
   · exact .inr (.inl fun hs => hns (hs.slFwd_tuD hr hw hX))
-  · by_cases hE : m.childAt .ifThenElse = none ∧ ∀ Z, W₁ = Z ++ [.loan] →
+  · by_cases hE : ∀ Z, W₁ = Z ++ [.loan] →
         ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read w Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
-    · exact .inr (.inr (.inl (hbb.slBack_tuD hr hw hX hE.1 hE0 hE.2)))
+    · exact .inr (.inr (.inl (hbb.slBack_tuD hr hw hX hE0 hE)))
     · refine hedge ?_ (.inr hbb)
-      by_cases h₁ : m.childAt .ifThenElse = none
-      · push Not at hE
-        obtain ⟨Z, hZ, hA⟩ := hE h₁
-        exact .inr ⟨Z, hZ, hA⟩
-      · exact .inl h₁
+      push Not at hE
+      obtain ⟨Z, hZ, hA⟩ := hE
+      exact ⟨Z, hZ, hA⟩
   · exact .inr (.inr (.inr (.inl (harl.slBack_tuD hr hw hX))))
   · have hs : PathElems.ShiftTuD (S ++ .deref :: W₁) (S ++ .deref :: X) (S ++ .deref :: X') := by
       have h₁ := hX.append_left_tuD (S ++ [.deref])
@@ -1152,9 +1144,9 @@ theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X 
 
 /-- **The promise subjects pull back across the removal of one shared loan node** (read back as
     its insertion in `big`): a borrow at or below the node, or off it, is the borrow of `big` at
-    the corresponding path (`Value.ExposedMB.slFwd_m24`, its edge E1 the existing
-    `Env.SimKitOpen.p3xSlEdge`), with the same content, or with the node inserted in its content
-    (`Value.PromiseLanded.slIn_m58A`). -/
+    the corresponding path (`Value.ExposedMB.slFwd_m24`; its edge E1, the former row
+    `Env.SimKitOpen.p3xSlEdge`, deleted by (R-a′) in round m237A), with the same content, or with
+    the node inserted in its content (`Value.PromiseLanded.slIn_m58A`). -/
 theorem Value.SlRemoveTuD.tcpBack_m58A {N : Lifetime → Prop} {E : Env} {big small : Value}
     (hpark : Env.P3DParked_m132D D)
     (h : Value.SlRemoveTuD big small) : Value.TCPBack_m55A D N E E big small := by
@@ -1164,7 +1156,6 @@ theorem Value.SlRemoveTuD.tcpBack_m58A {N : Lifetime → Prop} {E : Env} {big sm
   · obtain ⟨Y, rfl⟩ := hWS
     have hx' : big.ExposedMB D (W ++ .loan :: Y) :=
       hx.slFwd_m24 hr hw (.thru Y) (fun _ => ⟨Y, rfl, rfl⟩)
-        fun _ hE => Env.SimKitOpen.residue_TODO (.p3xSlEdge hr hw hE hx)
     refine .inr ⟨W ++ .loan :: Y, ℓ, α, τ_p_0, τ_p, w, X, a, (Read.slThru_iff_tuD hr hw).mp hm,
       .inl rfl, hx', hl, .inl rfl, fun hp => ?_⟩
     rcases hp with hp | hp | hp | hp | hc
@@ -1178,7 +1169,7 @@ theorem Value.SlRemoveTuD.tcpBack_m58A {N : Lifetime → Prop} {E : Env} {big sm
       exact .inr (.inr (.inr (.inr (hc.slBack_tuD hr hw hs))))
   · have hx' : big.ExposedMB D S :=
       hx.slFwd_m24 hr hw (.out (PathElems.not_thru_of_not_prefix_tuD hWS))
-        (fun h' => absurd h' hWS) fun h' => absurd h' hWS
+        fun h' => absurd h' hWS
     obtain ⟨w₀, hm₀, hk⟩ := Write.mutBorrow_back_m55A (Write.reverse_tuD hw hr) hw.readback hm hWS
     rcases hk with ⟨hSW, rfl⟩ | ⟨W₁, rfl, hwv, hrv⟩
     · refine .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx', hl, .inl rfl,

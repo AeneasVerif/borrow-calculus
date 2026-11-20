@@ -35,9 +35,9 @@ theorem Value.StructAtD.extend_bot_tuD {v : Value} {τ u : BC.Ty} {S : PathElems
       intro A hu T
       subst hu
       exact .botBelow rfl
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
+  | tyIte hlt _ _ ih₀ ih₁ =>
       intro A hu T
-      exact .tyIte hlt hnone (ih₀ rfl T) (ih₁ rfl T)
+      exact .tyIte hlt (ih₀ rfl T) (ih₁ rfl T)
   | botBelow hlt =>
       intro A hu T
       exact .botBelow hlt
@@ -88,32 +88,30 @@ theorem Value.StructAtD.extend_bot_tuD {v : Value} {τ u : BC.Ty} {S : PathElems
       exact .adt hT hwk hτ (ih hu T)
 
 /-- **A landing walk reaching `⊥` at a node along the empty path re-routes to any node `x`**,
-    along any path `X` read in `x` and ending at a node without a conditional child, provided
-    the first node along `X` without a conditional child is no live reservation (`hnl`): the
-    walk only reads the node's conditional child and liveness (`Value.StructAtD.nil_transfer_tuD`);
+    along any path `X` read in `x`, provided the first node along `X` without a conditional child is no live reservation (`hnl`): the
+    walk only reads the node's liveness (`Value.StructAtD.nil_transfer_tuD`);
     a conditional `x` is passed by its value-level step `vIte`. -/
 theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Ty}
     (h : Value.StructAtD D true n τ [] (.bot A)) (X : PathElems) :
-    ∀ (x : Value), (∃ y, Read x X y) → (∀ y, Read x X y → y.childAt .ifThenElse = none) →
+    ∀ (x : Value), (∃ y, Read x X y) →
       (∀ Z z, Z <+: X → Read x Z z → z.HoldsLiveRes →
         ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read x Z' z' ∧ z'.childAt .ifThenElse = none) →
       ∃ A', Value.StructAtD D true x τ X (.bot A') := by
   induction X with
   | nil =>
-      intro x hX hend hnl
-      have hx := hend x (.base rfl rfl)
+      intro x _ hnl
       have hlive : ¬ x.HoldsLiveRes := fun hl => by
         obtain ⟨Z', z', hZ', hne, -, -⟩ := hnl [] x (List.prefix_refl _) (.base rfl rfl) hl
         exact hne (List.eq_nil_of_prefix_nil hZ')
-      exact ⟨A, h.nil_transfer_tuD rfl hx fun _ => hlive⟩
+      exact ⟨A, h.nil_transfer_tuD rfl fun _ => hlive⟩
   | cons e X' ih =>
-      intro x hX hend hnl
+      intro x hX hnl
       by_cases hx : x.childAt .ifThenElse = none
       · have hlive : ¬ x.HoldsLiveRes := fun hl => by
           obtain ⟨Z', z', hZ', hne, -, -⟩ := hnl [] x List.nil_prefix (.base rfl rfl) hl
           exact hne (List.eq_nil_of_prefix_nil hZ')
         exact ⟨A, by
-          simpa using (h.nil_transfer_tuD rfl hx fun _ => hlive).extend_bot_tuD rfl (e :: X')⟩
+          simpa using (h.nil_transfer_tuD rfl fun _ => hlive).extend_bot_tuD rfl (e :: X')⟩
       · obtain ⟨y, hy⟩ := hX
         obtain ⟨c, hc, hcy⟩ := Read.cons_iff.mp hy
         cases x with
@@ -123,7 +121,6 @@ theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Ty}
                 simp only [Value.childAt, Option.some.injEq] at hc
                 subst hc
                 obtain ⟨A', h'⟩ := ih w ⟨y, hcy⟩
-                  (fun y hy => hend y (Read.cons_iff.mpr ⟨w, rfl, hy⟩))
                   (fun Z z hZ hz hl => by
                     obtain ⟨Z', z', hZ', hne, hrz, hzn⟩ := hnl (.ifThenElse :: Z) z
                       (List.cons_prefix_cons.mpr ⟨rfl, hZ⟩) (Read.cons_iff.mpr ⟨w, rfl, hz⟩) hl
@@ -166,17 +163,16 @@ theorem Value.StructAtD.write_end_tuD {v : Value} {τ u : BC.Ty} {P : PathElems}
       subst hu
       rw [Write.nil_eq_tuD hw]
       simpa using hroute v₀ _ _ .nil
-  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt h₀ h₁ ih₀ ih₁ =>
       intro A v' hu hw
       cases P with
       | nil =>
           rw [Write.nil_eq_tuD hw]
-          simpa using hroute _ _ _ (.tyIte hlt hnone h₀ h₁)
+          simpa using hroute _ _ _ (.tyIte hlt h₀ h₁)
       | cons e P =>
           obtain ⟨B₀, h₀'⟩ := ih₀ rfl hw
           obtain ⟨B₁, h₁'⟩ := ih₁ rfl hw
-          exact ⟨B₀, .tyIte hlt ((Write.headKept_tuD (lt := true) hw
-            (List.cons_ne_nil e P) fun h => absurd h hxH).1 rfl hnone) h₀' h₁'⟩
+          exact ⟨B₀, .tyIte hlt h₀' h₁'⟩
   | botBelow hlt =>
       intro A v' hu hw
       exact ⟨_, .botBelow hlt⟩
@@ -230,7 +226,7 @@ theorem Value.StructAtD.write_end_tuD {v : Value} {τ u : BC.Ty} {P : PathElems}
       | cons e P =>
           obtain ⟨B, h''⟩ := ih hu hw
           exact ⟨B, .tyResLoan hlt ((Write.headKept_tuD (lt := true) hw
-            (List.cons_ne_nil e P) fun h => absurd h hxH).2 hlt hres) h''⟩
+            fun h => absurd h hxH) hlt hres) h''⟩
   | resLoanCur hlt _ ih =>
       intro A v' hu hw
       obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
@@ -314,7 +310,6 @@ theorem Value.StructAtD.write_end_tuD {v : Value} {τ u : BC.Ty} {P : PathElems}
     typing anchor, at or above the slot, is kept (`Value.TypeAnchor.write_notThru_tuD`). -/
 theorem Value.BelowBotD.write_slot_tuD {root root' x : Value} {W X : PathElems}
     (h : root.BelowBotD D W) (hw : Write root W x root') (hX : ∃ y, Read x X y)
-    (hend : ∀ y, Read x X y → y.childAt .ifThenElse = none)
     (hnl : ∀ Z z, Z <+: X → Read x Z z → z.HoldsLiveRes →
       ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read x Z' z' ∧ z'.childAt .ifThenElse = none) :
     root'.BelowBotD D (W ++ X) := by
@@ -323,7 +318,7 @@ theorem Value.BelowBotD.write_slot_tuD {root root' x : Value} {W X : PathElems}
     exact hne (List.eq_nil_of_prefix_nil hZ')
   have hroute : ∀ (n : Value) (τ' A : BC.Ty), Value.StructAtD D true n τ' [] (.bot A) →
       ∃ A', Value.StructAtD D true x τ' X (.bot A') :=
-    fun _ _ _ hn => hn.reroute_tuD X x hX hend hnl
+    fun _ _ _ hn => hn.reroute_tuD X x hX hnl
   obtain ⟨Q, v, τ, S₁, S₂, A, hW, hanc, hst⟩ := h
   by_cases hWS : W <+: Q ++ S₁
   · have hS₂ : S₂ = [] := by
@@ -613,13 +608,10 @@ theorem Env.OuterLoansLandedIn.slotWrite {Φ : Nat → Finset Lifetime} {Ω Ω' 
           obtain rfl := Read.det hm hwr.readback
           have hfree := hslot k x root₀ hk hget
             ⟨X, α₀, .inl (Value.HardLoanAt.of_read_tuD hmX hyl), hn⟩
-          have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
-            obtain rfl := Read.det hy' hmX
-            exact hyl.childAt_ite_none_tuD
           refine (hfree.arrival_tuD hwr hrn fun hsp hna hbb => ?_).landedAt _ _
           by_cases hnl : ∀ Z z, Z <+: X → Read m Z z → z.HoldsLiveRes →
               ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read m Z' z' ∧ z'.childAt .ifThenElse = none
-          · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hend hnl
+          · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hnl
           · push Not at hnl
             exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
               (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hsp hna hwr
@@ -635,13 +627,10 @@ theorem Env.OuterLoansLandedIn.slotWrite {Φ : Nat → Finset Lifetime} {Ω Ω' 
           obtain rfl := Read.det hm hwr.readback
           have hfree := hslot k x root₀ hk hget
             ⟨X, α₀, .inr (Value.softLoanAt_iff.mpr ⟨y, hmX, hys⟩), hn⟩
-          have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
-            obtain rfl := Read.det hy' hmX
-            exact hys.childAt_ite_none_m130I
           refine (hfree.arrival_tuD hwr hrn fun hsp hna hbb => ?_).landedAt _ _
           by_cases hnl : ∀ Z z, Z <+: X → Read m Z z → z.HoldsLiveRes →
               ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read m Z' z' ∧ z'.childAt .ifThenElse = none
-          · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hend hnl
+          · exact hbb.write_slot_tuD hwr ⟨y, hmX⟩ hnl
           · push Not at hnl
             exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
               (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hsp hna hwr
@@ -1184,7 +1173,7 @@ theorem Env.OuterLoansLandedD.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
         (Env.slot_envWrite_tuD hw₁ hdisj (hsl.slot hb (.inr (.inl ⟨_, _, _, _, _, _, _, _,
           rfl⟩))))
       refine Env.OuterLoansLandedIn.toD ((hIn.nodeSwap_m130I hw₁ hl
-        ⟨fun _ _ => rfl, fun _ _ hh => hh⟩ (fun hh => hh) ?_).slotWrite hw₂ hslb) hC
+        (fun _ _ hh => hh) (fun hh => hh) ?_).slotWrite hw₂ hslb) hC
       intro X a' hX
       have hX0 : X = [] := by
         obtain ⟨y, hy, -⟩ := hX.split_tuD

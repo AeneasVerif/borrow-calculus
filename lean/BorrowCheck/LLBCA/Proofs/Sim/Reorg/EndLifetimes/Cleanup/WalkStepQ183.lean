@@ -536,7 +536,7 @@ theorem Value.RaiseWrap.visBack_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.
           (fun _ _ _ _ _ _ _ _ h => by cases h))
         (fun _ _ _ _ _ _ h => by cases h) (fun _ _ h => by simp [Value.VisibleAlong] at h)
         (List.append_nil _).symm)
-  | step hk _ _ _ _ _ hrK hin hwR _ _ ih =>
+  | step hk _ _ _ _ _ hrK hin hwR _ _ _ ih =>
       obtain ⟨_, _, _, _, _, _, _, _, rfl⟩ := hin.out_fold_m183A
       exact Value.VisBack_m183A.raiseField hk (Value.VisBack_m183A.write hwR hrK ih
         (fun _ _ _ _ _ _ h => by cases h) (fun _ _ h => by simp [Value.VisibleAlong] at h) rfl)
@@ -550,7 +550,7 @@ theorem Value.RaiseWrap.loanBack_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC
   | leafArl hk _ _ _ _ _ hrc hwP =>
       exact Value.LoanBack_m183A.raiseField hk
         (Value.LoanBack_m183A.write hwP hrc (Value.LoanBack_m183A.leaf _ _) (List.append_nil _).symm)
-  | step hk _ _ _ _ _ hrK _ hwR _ _ ih =>
+  | step hk _ _ _ _ _ hrK _ hwR _ _ _ ih =>
       exact Value.LoanBack_m183A.raiseField hk (Value.LoanBack_m183A.write hwR hrK ih rfl)
 
 /-! ### From the environment to the anchor's value -/

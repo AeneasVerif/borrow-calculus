@@ -168,23 +168,22 @@ theorem Value.P3DBackTuD.of_slIns_tuD {x x' m : Value} {W : PathElems} {vis : Bo
   · obtain ⟨P, hP, hl₀⟩ := Value.HardLoanAt.slBack_tuD hr hw hl
     exact .inr ⟨P, α₀, hl₀, rfl, fun hL => (hL.slFwd_tuD hr hw hP).of_chain_kst (hC α₀)⟩
 
-/-- **`small`, a shared loan node removed from `big`, pulls back to `big`** (E1: `m` without a
-    conditional child; E3: `m` not a live reservation; E2: the removed node not the child of an
-    activated reserved loan). -/
+/-- **`small`, a shared loan node removed from `big`, pulls back to `big`** (E2: the removed node
+    not the child of an activated reserved loan; E1, a conditional `m`, is no edge since (R-a′),
+    round m237A; E3, a live reservation `m`, since round m132D). -/
 theorem Value.P3DBackTuD.of_slRemove_tuD {x x' m : Value} {W : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x')
-    (hE1 : m.childAt .ifThenElse = none)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     Value.P3DBackTuD D id x' x := by
   refine ⟨fun S ℓ' α₀ α' τ_p_0 τ_p w hm hcr => ?_, fun _ _ hC P α₀ hl => ?_⟩
-  · obtain ⟨S', w', hm', hcr'⟩ := Value.CrossableD.slFwd_tuD hr hw hm hcr hE1 hE2
+  · obtain ⟨S', w', hm', hcr'⟩ := Value.CrossableD.slFwd_tuD hr hw hm hcr hE2
     exact ⟨S', ℓ', α₀, α', τ_p_0, τ_p, w', hm', rfl, .inl (by simp), hcr'⟩
   · obtain ⟨P', hP, hl'⟩ := Value.HardLoanAt.slFwd_tuD hr hw hl
     obtain ⟨n', hn', -⟩ := hl'.split_tuD
-    exact .inr ⟨P', α₀, hl', rfl, fun hL => (hL.slBack_tuD hr hw hP hE1
+    exact .inr ⟨P', α₀, hl', rfl, fun hL => (hL.slBack_tuD hr hw hP
       (fun e Y he => Read.slStep_tuD hw (he ▸ hn')) hE2).of_chain_kst (hC α₀)⟩
 
 /-- **A landing subject of `big` (a shared loan node inserted in `small`) is one of `small`** at
@@ -235,12 +234,11 @@ theorem Value.P3DSoftBackTuD.of_slIns_tuD {x x' m : Value} {W : PathElems} {vis 
   obtain ⟨P, hP, hl₀⟩ := Value.LandSubjectAt.slBack_tuD hr hw (.inr hs)
   exact .inr ⟨P, α₀, hl₀, rfl, fun hL => (hL.slFwd_tuD hr hw hP).of_chain_kst (hC α₀)⟩
 
-/-- **`small`, a shared loan node removed from `big`, pulls back softly to `big`** (E1, E2 as
+/-- **`small`, a shared loan node removed from `big`, pulls back softly to `big`** (E2 as
     `Value.P3DBackTuD.of_slRemove_tuD`). -/
 theorem Value.P3DSoftBackTuD.of_slRemove_tuD {x x' m : Value} {W : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x')
-    (hE1 : m.childAt .ifThenElse = none)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
@@ -248,7 +246,7 @@ theorem Value.P3DSoftBackTuD.of_slRemove_tuD {x x' m : Value} {W : PathElems} {v
   intro _ _ hC P α₀ hs
   obtain ⟨P', hP, hl'⟩ := Value.LandSubjectAt.slFwd_tuD hr hw (.inr hs)
   obtain ⟨n', hn', -⟩ := hl'.split_tuD
-  exact .inr ⟨P', α₀, hl', rfl, fun hL => (hL.slBack_tuD hr hw hP hE1
+  exact .inr ⟨P', α₀, hl', rfl, fun hL => (hL.slBack_tuD hr hw hP
     (fun e Y he => Read.slStep_tuD hw (he ▸ hn')) hE2).of_chain_kst (hC α₀)⟩
 
 /-- **A removal of one shared loan node pulls back softly**, at its edges (`slRemoveEdge`'s
@@ -257,16 +255,14 @@ theorem Value.P3DSoftBackTuD.of_slRemove_tuD {x x' m : Value} {W : PathElems} {v
 theorem Value.P3DSoftBackTuD.of_slRemoveTuD {big small : Value} (hpark : Env.P3DParked_m132D D)
     (h : Value.SlRemoveTuD big small) : Value.P3DSoftBackTuD D id big small := by
   obtain ⟨W, m, vis, ℓ, α, hr, hw⟩ := h
-  by_cases hE : m.childAt .ifThenElse = none ∧ ∀ Z, W = Z ++ [.loan] →
+  by_cases hE : ∀ Z, W = Z ++ [.loan] →
       ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), Read small Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
-  · exact Value.P3DSoftBackTuD.of_slRemove_tuD hr hw hE.1 hE.2
+  · exact Value.P3DSoftBackTuD.of_slRemove_tuD hr hw hE
   · refine (hpark.slRemoveEdge hr hw ?_).2
-    by_cases h₁ : m.childAt .ifThenElse = none
-    · push Not at hE
-      obtain ⟨Z, hZ, hA⟩ := hE h₁
-      exact .inr ⟨Z, hZ, hA⟩
-    · exact .inl h₁
+    push Not at hE
+    obtain ⟨Z, hZ, hA⟩ := hE
+    exact ⟨Z, hZ, hA⟩
 
 /-- Landing pull-backs at the identity compose (round m63A; the landing half of
     `Value.P3DBackTuD.trans_tuD`). -/
@@ -287,16 +283,14 @@ theorem Value.P3DLandBackTuD_m63A.of_slRemoveTuD_m63A {big small : Value}
     (hpark : Env.P3DParked_m132D D)
     (h : Value.SlRemoveTuD big small) : Value.P3DLandBackTuD_m63A D id big small := by
   obtain ⟨W, m, vis, ℓ, α, hr, hw⟩ := h
-  by_cases hE : m.childAt .ifThenElse = none ∧ ∀ Z, W = Z ++ [.loan] →
+  by_cases hE : ∀ Z, W = Z ++ [.loan] →
       ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), Read small Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
-  · exact (Value.P3DBackTuD.of_slRemove_tuD hr hw hE.1 hE.2).2
+  · exact (Value.P3DBackTuD.of_slRemove_tuD hr hw hE).2
   · refine (hpark.slRemoveEdge hr hw ?_).1
-    by_cases h₁ : m.childAt .ifThenElse = none
-    · push Not at hE
-      obtain ⟨Z, hZ, hA⟩ := hE h₁
-      exact .inr ⟨Z, hZ, hA⟩
-    · exact .inl h₁
+    push Not at hE
+    obtain ⟨Z, hZ, hA⟩ := hE
+    exact ⟨Z, hZ, hA⟩
 
 /-- **Removals of shared loan nodes pull back their landing** (round m63A: the landing half
     only; before, `Value.P3DBackTuD.of_slRemove_rtg_tuD` pulled back the crossing half too). -/

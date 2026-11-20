@@ -437,10 +437,10 @@ theorem Env.SimInvariant.endKit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     `Env.SimInvariantPending.toSimInvariant_exit` (so even a call passing all four showed the rows
     in its axioms, through that lemma's type). Round m200B read the kit at the END of the exit
     pass; **round m216A reads it at its START** (`end_pins_exit_carry_of`) and carries it along the
-    pass (`Env.ExitLiveStepCarryE_m115I`, `EndKitCarry.lean`, `EndKitExit216.lean`); the step
-    kinds / halves not yet proved read the rows at their target (named residues, listed in the
-    docstring of `Env.EndKit_m196C.cascadeStep_m216A`, `exitWrap_m216A`, `exitWrapV_m216A`; the
-    Core-state twin `Env.SimInvariantCore.endKitBridge_m216A`). -/
+    pass (`Env.ExitLiveStepCarryE_m115I`, `EndKitCarry.lean`, `EndKitExit216.lean`); since round
+    m233A no step kind reads the rows at its target any more (the last residues, F‴ₕ at NORM,
+    ActNORM, ActLOWER and the current-frame activated WRAP, are proved from the steps' (CF) clause;
+    the Core-state twin `Env.SimInvariantCore.endKitBridge_m216A` is deleted). -/
 theorem Env.SimInvariantPending.endKit_bridge_m200B {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) :
     Env.EndKit_m196C D Δ Γ Ω :=
@@ -456,7 +456,9 @@ theorem Env.SimInvariantPending.endKit_bridge_m200B {D : BC.DeclCtx} {Δ : TyVar
     Round m200B (plan E1 of `reports/bc3-wC-m196.md`): the four conjuncts that
     `Env.SimInvariantPending` drops (`hlo`, `hks`, `hplo`, `hfva`) are explicit arguments, no
     longer defaulted to the rows `Env.SimKitOpen.bridge` / `fksVA`; the End exit passes them from
-    the End kit (`Env.SimInvariantPending.toSimInvariant_exit_m196C`). -/
+    the End kit (`Env.SimInvariantPending.toSimInvariant_exit_m196C`). Round m244B: the field
+    `outerUnexposed` (`outer_unexposed`) defaults to the temporary row
+    `Env.SimKitOpen.outerUnexposed_m238I` (`hou`; the End exit supplies it in m238's round R4). -/
 theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω)
     (hp2 : Env.HiddenPinned2Pending Γ Ω) (hdead : Env.ExitDeadPinned Γ Ω)
@@ -465,7 +467,9 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω))
     (hks : Env.SimKitKS D Δ Γ [] Ω)
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω)) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω) :=
+      Env.CoreSimInvariant.outerUnexposedTODO hinv.core) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hL72 := hp2.hiddenPinned2_exit hinv.varFrozen hinv.hiddenWf hdead hlive
   refine ⟨hinv.core, hinv.closedCycles, hinv.borrowDepAcyclic, hinv.hiddenWf,
@@ -476,7 +480,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hkh.outerProtForms,
     hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩,
-    hfva⟩
+    hfva, hou⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀
   obtain ⟨x, root, hget, hva⟩ := hvis
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -490,16 +494,21 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
 
 /-- **The End exit from the End kit** (round m200B, port of m196C's kernel-checked
     `Env.SimInvariantPending.toSimInvariant_exit_m196C`): `toSimInvariant_exit` with the four
-    dropped conjuncts read off `Env.EndKit_m196C`. No `Env.SimKitOpen` row is read here. -/
+    dropped conjuncts read off `Env.EndKit_m196C`. No `Env.SimKitOpen` row is read here. Round
+    m252B (m238I's R4): the field `outerUnexposed` from the member fact `hou` carried from the
+    End's entry across the End run, the post-phase walk and the exit pass (no longer the
+    temporary row `Env.SimKitOpen.outerUnexposed_m238I`). -/
 theorem Env.SimInvariantPending.toSimInvariant_exit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω)
     (hp2 : Env.HiddenPinned2Pending Γ Ω) (hdead : Env.ExitDeadPinned Γ Ω)
     (hlive : Env.ExitLivePinned Γ Ω) (hk : Env.SimKitB D Δ Γ Ω) (hkh : Env.SimKitH D Δ Γ [] Ω)
-    (hkit : Env.EndKit_m196C D Δ Γ Ω) : Env.SimInvariant D Δ Γ [] Ω :=
+    (hkit : Env.EndKit_m196C D Δ Γ Ω) (hou : Env.MembersUnexposed_m210C D Γ Ω) :
+    Env.SimInvariant D Δ Γ [] Ω :=
   hinv.toSimInvariant_exit hp2 hdead hlive hk hkh
     (by simpa only [Env.consAnonList_nil] using hkit.loansLandedOuter) hkit.simKitKS
     (by simpa only [Env.consAnonList_nil] using hkit.promiseLandedOuter)
     (by simpa only [Env.consAnonList_nil] using hkit.fksViewHidUnprot)
+    (by simpa only [Env.consAnonList_nil] using hou)
 
 /-! ### Protection from a live lower bound (design v17 R16.1) -/
 

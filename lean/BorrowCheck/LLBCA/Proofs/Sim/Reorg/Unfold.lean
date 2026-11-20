@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitHTransports
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillStepTransports
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersReveal252
 
 /-!
 # Reorg-Unfold with existential lifetimes
@@ -1075,7 +1076,10 @@ theorem Env.PromiseLandedOuter.of_unfold_m98I {D : BC.DeclCtx} {Γ : BC.LftCtx}
     elsewhere is protected in `Γ ∪ {γ⃗}` (`hidden_pinned` after the reveal). It starts from
     `sim_inv` with the fit-exempt positions skipped (`Env.SimInvariantFit`): after the unfold
     their initial lifetimes are revealed or protected, so they are no longer FKS subjects.
-    `outer_prot_forms` of the source (`hdo`) gives the target's (`unfold_outerProtForms`). -/
+    `outer_prot_forms` of the source (`hdo`) gives the target's (`unfold_outerProtForms`). Round
+    m252B: `outer_unexposed` of the target (`hou`) is an explicit hypothesis, which the callers
+    derive from `sim_inv` before the fit (`Env.SimInvariant.unfoldMembers_m252B`: the reveal
+    lemmas at the state with the fold, `Call/Frame/MembersReveal252.lean`). -/
 theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty}
@@ -1093,7 +1097,8 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hdoK : Env.OuterProtKillForms D Δ Γ Ω :=
       (Env.CoreSimInvariant.killStepFieldsTODO hinv.core.core).outerProtKillForms_nil)
     (hdoV : Env.FksViewKillProt D Δ Γ Ω :=
-      (Env.CoreSimInvariant.killStepFieldsTODO hinv.core.core).fksViewKillProt_nil) :
+      (Env.CoreSimInvariant.killStepFieldsTODO hinv.core.core).fksViewKillProt_nil)
+    (hou : Env.MembersUnexposed_m210C D (Γ.extend γs []) Ω') :
     Env.SimInvariant D Δ (Γ.extend γs []) [] Ω' := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.core.wellFormedAndLive
@@ -1480,7 +1485,8 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       hmemH
   exact Env.SimInvariant.PreFlip.toSimBO_m90I (hhh := Env.HeldHiddenWf.nil _)
     (hlo := by rw [hcons']; exact hll')
-    (hplo := by rw [hcons']; exact hpl') (hvf := by
+    (hplo := by rw [hcons']; exact hpl')
+    (hou := by rw [hcons']; exact hou) (hvf := by
     rw [hcons']
     refine (hvf.write hw hmr.var_not_mem fun w hw' => hvf.read hr w ?_).mono hfrγ
     simpa [Call.varPayloads] using hw') (hk := hk')
@@ -1515,6 +1521,10 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
     (by simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms)
     (by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt)
+    (hinv.unfoldMembers_m252B hp rfl (fun _ => Iff.rfl) (by
+      cases hp with
+      | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl)
+      (Env.lt_curFrame_length_of_findVarPos (hp.findVarPos_of_closed hinv.closedCycles)) hw)
 
 /-- A BC place reached with `immut` along a path that dereferences no shared borrow and enters no
     shared loan is reached with `mut` too. -/

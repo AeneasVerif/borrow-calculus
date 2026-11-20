@@ -235,7 +235,7 @@ theorem Value.RaiseWrap.subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFor
         Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
           (hwfK.foldedField hk).1 hrN hwP (hΛk.trans hΛ')
           fun Λ'' hΛ'' => hsub Λ'' ((hΛk.trans hΛ').trans hΛ'')
-  | step hk hhdr hcmp _ hwfK hR hrK₁ _ hwR hwfK' _ ih =>
+  | step hk hhdr hcmp _ hwfK hR hrK₁ _ hwR hwfK' _ _ ih =>
       intro Λ hΛ
       exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
         Subtype.write_spine hD _ hR (fun h => absurd h Bool.false_ne_true)
@@ -271,7 +271,7 @@ theorem Value.RaiseWrap.allValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
       have hf := vav_getElem_pwc ha₅ _ hk
       exact ⟨ha₁, hval, ha₃, ha₄,
         vav_set_pwc (hf.write hwP (Value.arl_allValid hvl (hf.read hrN))) ha₅ _⟩
-  | step hk _ _ hval _ _ hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ hval _ _ hrK₁ _ hwR _ _ _ ih =>
       rintro ⟨ha₁, -, ha₃, ha₄, ha₅⟩
       have hf := vav_getElem_pwc ha₅ _ hk
       exact ⟨ha₁, hval, ha₃, ha₄, vav_set_pwc (hf.write hwR (ih (hf.read hrK₁))) ha₅ _⟩
@@ -419,7 +419,7 @@ theorem Value.RaiseWrap.mutBorrowLinked {Γ : BC.LftCtx} {Α : BC.LftSet}
       apply Value.MutBorrowLinked.raiseField hk hK
       apply hwP.mutBorrowLinked hf
       exact Value.MutBorrowLinked.arl_of_read hf hrN
-  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ _ ih =>
       intro hK
       have hf : Value.MutBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
       apply Value.MutBorrowLinked.raiseField hk hK
@@ -457,7 +457,7 @@ theorem Value.RaiseWrap.sharedBorrowLinked {Γ : BC.LftCtx} {Α : BC.LftSet}
       apply Value.SharedBorrowLinked.raiseField hk hK
       apply hwP.sharedBorrowLinked hf
       exact Value.SharedBorrowLinked.arl_of_read hf hrN
-  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ _ ih =>
       intro hK
       have hf : Value.SharedBorrowLinked D Δ Γ' Ω _ := hK.below (Read.adtField_pwc hk)
       apply Value.SharedBorrowLinked.raiseField hk hK
@@ -498,7 +498,7 @@ theorem Value.RaiseWrap.anchors {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet
   | leafArl hk _ _ _ _ _ hrN hwP =>
       intro _ Γa
       exact Value.anchors_setField hk (hwP.anchors_of_anchors hrN ⟨fun hd => hd, fun hc => hc⟩)
-  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ _ ih =>
       intro hAD Γa
       exact Value.anchors_setField hk (hwR.anchors_of_anchors hrK₁
         (ih fun R x hr hb => hAD _ x ((Read.adtField_pwc hk).append (hrK₁.append hr))
@@ -534,7 +534,7 @@ theorem Value.RaiseWrap.resKept {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet
   | leafArl hk _ _ _ _ _ hrN hwP =>
       exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwP hrN fun r hr' => by
         simpa [Value.resFalseLoans] using hr')
-  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ _ ih =>
       exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwR hrK₁ ih)
 
 /-! ### The walk tree of a raise -/
@@ -659,7 +659,7 @@ theorem Value.RaiseWrap.walkTreeF {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftS
       obtain ⟨t⟩ := Value.walkTree_writeAt_spineS (Value.arl_walkTreeF _ _ _ _ _ _) _ hP hrN hwP
       rw [List.append_nil] at t
       exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
-  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ _ ih =>
       intro hF
       obtain ⟨t₁⟩ := ih hF
       obtain ⟨t⟩ := Value.walkTree_writeAt_spineS ⟨t₁⟩ _ hR hrK₁ hwR
@@ -759,7 +759,7 @@ theorem Value.RaiseWrap.walkTreeFS_m30w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : 
       rcases hl with ⟨_, h⟩ | ⟨_, _, h⟩
       · cases h
       · cases h
-  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ hR hrK₁ _ hwR _ _ _ ih =>
       intro hFb hF hl
       obtain ⟨t₁⟩ := ih hFb hF hl
       obtain ⟨t⟩ := Value.walkTree_writeAt_spineSS_m29w3 ⟨t₁⟩ _ hR hrK₁ hwR
@@ -1004,7 +1004,7 @@ theorem Value.RaiseWrap.mbCorr {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
             | loan => rfl
             | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at h)
           (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm)
-  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ _ _ ih =>
       exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwR hrK₁ ih rfl)
 
 /-! ### The environment: positions across the rewrite of a folded value -/

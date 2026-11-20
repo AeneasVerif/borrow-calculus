@@ -258,7 +258,7 @@ theorem Value.StructAtD.walkErase_m19 {lt : Bool} {v : Value} {τ u : BC.Ty} {P 
       ∃ u', Value.StructAtD D lt v τ' P u' ∧ u'.walkErase_m19 = u.walkErase_m19 := by
   induction h with
   | nil => exact fun {τ'} hτ => ⟨τ', .nil, hτ⟩
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt _ _ ih₀ ih₁ =>
       intro τ' hτ
       cases τ' with
       | ifThenElse s' τ₀' τ₁' =>
@@ -269,7 +269,7 @@ theorem Value.StructAtD.walkErase_m19 {lt : Bool} {v : Value} {τ u : BC.Ty} {P 
           cases u₀ with
           | bot B₀ =>
               cases u₁ with
-              | bot B₁ => exact ⟨_, .tyIte hlt hnone hu₀ hu₁, by simp [BC.Ty.walkErase_m19]⟩
+              | bot B₁ => exact ⟨_, .tyIte hlt hu₀ hu₁, by simp [BC.Ty.walkErase_m19]⟩
               | _ => simp [BC.Ty.walkErase_m19] at he₁
           | _ => simp [BC.Ty.walkErase_m19] at he₀
       | _ => simp [BC.Ty.walkErase_m19] at hτ
@@ -506,11 +506,8 @@ theorem Value.StructAtD.expandFn_m19 (hD : D.WellFormed) {s : SymbolicId} {c : B
   | @nil v τ =>
       intro _
       exact ⟨_, .nil, fun A hA => ⟨A, by rw [hA]; simp [BC.Ty.expandFn]⟩⟩
-  | @tyIte v s' τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
+  | @tyIte v s' τ₀ τ₁ A₀ A₁ P hlt _ _ ih₀ ih₁ =>
       intro hg
-      have hv : ∀ b w τ_i_0 τ, v ≠ .ifThenElse s b w τ_i_0 τ := by
-        rintro b w τ_i_0 τ rfl
-        simp [Value.childAt] at hnone
       by_cases hs : s = s'
       · subst hs
         cases c with
@@ -526,12 +523,9 @@ theorem Value.StructAtD.expandFn_m19 (hD : D.WellFormed) {s : SymbolicId} {c : B
         obtain ⟨u₁, hu₁, hb₁⟩ := ih₁ hg
         obtain ⟨B₀, rfl⟩ := hb₀ A₀ rfl
         obtain ⟨B₁, rfl⟩ := hb₁ A₁ rfl
-        have hn : (v.expandFn s c).childAt .ifThenElse = none := by
-          rw [Value.childAt_expand s c v _ hv, hnone]
-          rfl
         refine ⟨_, ?_, fun _ _ => ⟨B₀, rfl⟩⟩
         simp only [BC.Ty.expandFn, hs, ↓reduceIte]
-        exact .tyIte hlt hn hu₀ hu₁
+        exact .tyIte hlt hu₀ hu₁
   | botBelow hlt =>
       intro _
       exact ⟨_, by simpa [BC.Ty.expandFn] using .botBelow hlt, fun _ _ => ⟨_, rfl⟩⟩

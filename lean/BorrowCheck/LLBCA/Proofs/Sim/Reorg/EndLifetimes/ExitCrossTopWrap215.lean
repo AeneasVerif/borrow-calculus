@@ -322,6 +322,29 @@ theorem Env.arl_crossAt_m217B {v : Value} {R : PathElems} (hR : v.StructAlong R)
   obtain ⟨ℓE, β₀E, βE, σ0E, σE, uE, rfl⟩ := Value.eq_mutBorrow_of_structAlong_wv hR₂s hte
   exact ⟨R_E, _, ℓE, β₀E, βE, σ0E, σE, uE, rfl, by simp, hmE, hRE₁⟩
 
+/-- **The re-check of a node below a `⊥` after wrapping a mutable borrow inside it** (BC, any
+    context and index): `N ≤ ⊥ A`, the mutable borrow `m` at the structural path `Q₁` of `N` with
+    no mutable borrow crossed strictly above it in `N`. Then `N[Q₁ := ⊥ m] ≤ ⊥ A` and `m` is
+    forgettable (round m233A: ported from m230I's kernel-checked
+    `Tests/M230IBotNodeScratch.lean`). With the rebuild of a descent outcome (`hrb` of `Env.RnfBotCross_m52A`,
+    `BC.SubtypeTF.ArlPreTop`) this is (R) for the wrap of `m`. -/
+theorem BC.SubtypeTF.botNode_replaceBot_m230I {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    (hD : D.WellFormed) {Γ : BC.LftCtx} {Α : BC.LftSet} {N N' A : BC.Ty} {Q₁ : BC.PathElems}
+    {b : Option BC.LftVar} {p c : BC.Ty} (hwfN : N.WellFormed D Δ)
+    (hNM : BC.Ty.StructAt N Q₁ (.mutBorrow b p c))
+    (hrep : BC.Ty.ReplaceAt N Q₁ (.mutBorrow b p c) (.bot (.mutBorrow b p c)) N')
+    (hnm : ∀ Q₁' Q₂' (b' : Option BC.LftVar) p' c', Q₁ = Q₁' ++ .deref :: Q₂' →
+      BC.Ty.StructAt N Q₁' (.mutBorrow b' p' c') → False)
+    (h : BC.SubtypeTF D Δ Γ Α N (.bot A)) :
+    BC.SubtypeTF D Δ Γ Α N' (.bot A) ∧ ∃ Α' ins, BC.Forgettable D Δ Γ Α' ins (.mutBorrow b p c) := by
+  have hNsh : N.StructHead := hNM.structHead (by simp [BC.Ty.StructHead])
+  obtain ⟨hfN, hcN, hwA⟩ := BC.SubtypeTF.bot_inv_structHead_fw h hNsh
+  have hfN' := BC.Forgettable.replaceAt_bot_pre hD (.reflOld rfl) hrep hwfN
+    (BC.Ty.botPromisesAlong_noMut_arlShapes hNM fun Q₁' Q₂' b' p' c' hP₂ hs =>
+      hnm Q₁' Q₂' b' p' c' hP₂ hs) hfN
+  have hcNN' : BC.Compat D N N' := hrep.compat hwfN (.symm (.bot rfl (.reflOld rfl)))
+  exact ⟨.bot rfl rfl hfN' (.trans hcN hcNN') hwA, BC.Forgettable.descend hD hNM.forgetAt hwfN hfN⟩
+
 end BorrowCheck.LLBCA
 
 end

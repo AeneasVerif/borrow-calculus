@@ -1311,13 +1311,84 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
           cases he
           exact ⟨some g, rfl, .inr rfl⟩) hnl
         (fun _ h => by simp [Value.SoftNode] at h) (fun a => by rw [hhid]) hAnc
+  /- round m223A: the kill-step kit (no row `Env.SimKitOpen.subtypeRetargetKS`): every borrow of
+     the binding but the lowered one is kept — off the written path from itself, below it by the
+     same-shape write (`Value.SameShape.mutBorrowView`), above it with the same BC content
+     (`hanc`); the lowered one has no view (`Env.PassRowsKS_m193C` vacuous) -/
+  have hbq : ∀ {q : Path}, q.pos = π.pos → ∃ b v v', Ω.bindings[q.pos]? = some (b, v) ∧
+      (Ω.update π.pos out).bindings[q.pos]? = some (b, v') := fun hq =>
+    ⟨.named x, root, out, by rw [hq]; exact hget, by
+      rw [hq, Env.bindings_update Ω π.pos out hget]
+      exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1⟩
+  have hkept : ∀ (π' : Path) (ℓ' : LoanId) (β₀ : Lifetime) (β : Option Lifetime)
+      (σ₀ σ : BC.Ty) (w' : Value), π'.pos = π.pos → ¬ π'.projs = π.projs →
+      (Ω.update π.pos out).OutsideCurFrame π' →
+      EnvRead (Ω.update π.pos out) π' (.mutBorrow ℓ' β₀ β σ₀ σ w') →
+      ¬ (Ω.update π.pos out).VisiblePath π' →
+      Env.KeptFrom Ω (Ω.update π.pos out) π' ⟨ℓ', β₀, β, σ₀, σ, w'.toBC⟩ := by
+    intro π' ℓ' β₀ β σ₀ σ w' hpi hC _ hr hnv
+    rcases EnvWrite.read_cases hew hr with ⟨hd, hq₀⟩ | ⟨S', hqe, -⟩ |
+        ⟨S', hpe, hS'ne, old, hold, hwo⟩
+    · exact hew.keptFrom_off (fun e T h => hd.1 (by subst h; exact ⟨rfl, List.prefix_append _ _⟩))
+        (hbq hpi) hq₀ hnv
+    · subst hqe
+      cases S' with
+      | nil => exact absurd (List.append_nil _) hC
+      | cons e S'' =>
+          refine hew.keptFrom_belowSameShape (.base hl hm)
+            (Value.SameShape.mutBorrowView ℓ α₀ (some g) none τ_p_0 τ_p v_c) (hbq rfl) hr ?_
+          rintro ⟨y, u, hu, hvu⟩
+          change Ω.bindings[π.pos]? = _ at hu
+          rw [hget] at hu
+          cases hu
+          change root.VisibleAlong (π.projs ++ e :: S'') at hvu
+          rw [hπ] at hvu
+          exact Value.VisibleAlong.not_cross_folded (c := S ++ e :: S'') (by simpa using hvu) hF
+    · cases S' with
+      | nil => exact absurd rfl hS'ne
+      | cons e S'' =>
+          obtain ⟨w₀, rfl, hw₀, rfl⟩ := Write.cons_inv_mutBorrow hwo
+          have hq : ∀ (e' : PathElem) (T : PathElems), π' ≠ π ++ (e' :: T) := fun e' T h => by
+            have hl' := congrArg (fun p : Path => p.projs.length) hpe
+            rw [h] at hl'
+            change (π.projs).length = (π.projs ++ e' :: T ++ .deref :: S'').length at hl'
+            simp at hl'
+          have hr0 : Read root π'.projs (.mutBorrow ℓ' β₀ β σ₀ σ w₀) := by
+            cases hold with
+            | base hl' hrd =>
+                rw [hpi, hl] at hl'
+                cases hl'
+                exact hrd
+          have hwBC := hanc π'.projs S'' ℓ' β₀ β σ₀ σ w₀ w'
+            (congrArg Path.projs hpe) hr0 hw₀
+          exact Env.KeptFrom.of_env rfl (hbq hpi) hold
+            (fun h => hnv ((hew.visiblePath_iff π' hq).mpr h)) hwBC.symm
+            (fun _ h => (hew.insideFoldedHiding_iff π' hq).mpr h)
+            (fun h => .inr ((hew.insideFoldedNotHiding_iff π' hq).mp h))
+  have hks : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update π.pos out).bindings →
+      Env.SimKitKS D Δ Γ [] (Ω.update π.pos out) := fun hb =>
+    Env.SimKitKS.of_keptOne_m197A hinv hb.anchors_eq hhid hb.hctx_eq
+      (Env.curFrame_bindings_length_update Ω π.pos out) (i := π.pos)
+      (fun j hj => by
+        rw [Env.bindings_update Ω π.pos out hget]
+        exact List.getElem?_set_ne fun h => hj h.symm)
+      (fun P => P = π.projs) hkept
+      (fun π' ℓ' β₀ a σ₀ σ w' hpi hC _ hr _ => by
+        have he : π' = π := by
+          cases π'
+          simp only at hpi hC
+          subst hpi hC
+          rfl
+        rw [he] at hr
+        have h := EnvRead.det hr hew.read_written
+        simp at h)
   obtain ⟨hr₁, hinv₁, hto₁⟩ :=
     hinv.subtypeNamed_resOnO hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit
       (fun _ => Value.AnchStep_m155I.fold_m158I hF hwQ) hfks horc
       (hwfull.resKept fun r hr => by
         obtain rfl := Read.det hr hm
         exact List.Perm.refl _) (Value.ACKept.of_anchors (hwfull.anchors_of_anchors hm ⟨id, id⟩))
-      houtcls hdo (hlpo := fun _ => hlpo)
+      houtcls hdo (hlpo := fun _ => hlpo) (hksf := fun _ hb => hks hb)
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
 
 /-! ### Policy P's loop: the weight of the mutable borrows -/

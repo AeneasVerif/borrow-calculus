@@ -17,6 +17,20 @@ view; the new field is re-checked against `K`'s field type (the premise, as for 
 
 namespace BorrowCheck.LLBCA
 
+/-- Proof-only (round m233A; m230I's (CF), `reports/bc3-wI-m230.md` Checkpoint 3): **the borrows
+    crossed by a write at `π` are no subjects of the hidden gate**: a live-view or dead-view mutable
+    borrow of `Ω` strictly above `π` with a hidden unprotected initial lifetime lies inside a fold
+    hiding it or its chain. Every write position at a prefix of a current-frame walk violator's
+    path has it (`Env.WalkViolator.crossNonSubj_m230I`); the current-frame clauses of the step
+    relations of the End exit record it (`Env.ExitWrapStepAct`, `Env.ActNormStep`,
+    `Env.NormStepAtDepthFN`, `Env.ActLowerStep`). -/
+def Env.CrossNonSubj_m230I (Γ : BC.LftCtx) (Ω : Env) (π : Path) : Prop :=
+  ∀ (q : Path) (S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
+    (σ_0 σ : BC.Ty) (u₀ : Value), π = q ++ S → S ≠ [] →
+    EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ u₀) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
+    Ω.InsideFoldedHidingChain q β₀
+
+
 private theorem lower_vav_getElem {Γ : BC.LftCtx} :
     ∀ {vs : List Value}, Values.AllValidLifetimes Γ vs →
       ∀ k (hk : k < vs.length), vs[k].AllValidLifetimes Γ

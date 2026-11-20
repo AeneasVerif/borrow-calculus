@@ -247,10 +247,11 @@ theorem Env.exitStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω' ∨ Env.ExitWrapStep D Δ Γ Ω Ω')
     (L : Nat → Finset Lifetime) : Env.OuterFormsCarry D Δ L Γ Ω Γ Ω' := by
-  rcases h with hc | hA | hF
+  rcases h with hc | hA | hF | hC
   · exact Env.exitCascadeStep_outerForms_m118A hinv hpre hc L
   · exact Env.ExitWrapStepAct.outerForms_m118A hinv hpre hA L
   · exact (hF.killCarry hinv hpre L L Γ).outer
+  · exact (hC.killCarry_m247A hinv hpre L L Γ).outer
 
 /-- **The activated arm of the End exit's terminal WRAP carries the caller kill-steps** (round
     m133A, design KEEP of `reports/bc3-wA-m131.md` Checkpoint 5; round m100A under ACT-TU⁺ and
@@ -288,7 +289,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepAct.killCarry_m133A {D : BC.Dec
      tracked crossed borrow, with no row (`Env.ActCrossKeptT_m131A.thaw_m147D`) -/
   have hkept : ∀ k, Env.outOffset (k + 1) Ω ≤ i →
       Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ.thaw Ω) (Env.TrackedAt_m133A L Φ k) c c' P :=
-    fun k _ => (hcl hi).thaw_m147D hinv.hiddenWf (Env.TrackedAt_m133A L Φ k)
+    fun k _ => (hcl.1 hi).thaw_m147D hinv.hiddenWf (Env.TrackedAt_m133A L Φ k)
   /- the covers premise: no live reservation strictly above the wrapped node, by the step's
      outer-frame hard-free clause -/
   have hres : ∀ k, Env.outOffset k Ω ≤ i →
@@ -315,10 +316,11 @@ theorem Env.exitStep_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω' ∨ Env.ExitWrapStep D Δ Γ Ω Ω')
     (L Φ : Nat → Finset Lifetime) :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
-  rcases h with hc | hA | hF
+  rcases h with hc | hA | hF | hC
   · exact Env.exitCascadeStep_killCarry_m100A hinv hpre hc L Φ
   · exact hA.killCarry_m133A hinv hpre L Φ
   · exact hF.killCarry hinv hpre L Φ Γ
+  · exact hC.killCarry_m247A hinv hpre L Φ Γ
 
 /-- **P3 across an End-exit cascade step**, in any frame, by its node rewrite: a LOWER by
     `Env.TrackedUncrossable.lowerStepF`; a NORM, ActNORM, ActLOWER or DEMOTE by
@@ -407,14 +409,15 @@ theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.outerFormsF_thaw {D : BC.DeclC
     (`reports/bc3-wI-m115.md` Checkpoint 3.1): the full carry is given for the families where
     ACT-HF holds at the pass's entry; round m133A (design KEEP): for the families with P3-X at the
     pass's entry, no fact threaded. Round m146D: OSV at the pass's entry
-    (`Env.OuterStructViews_m146D`) is a premise, threaded along the pass. -/
+    (`Env.OuterStructViews_m146D`) is a premise, threaded along the pass. Round m252B: the member
+    fact `outer_unexposed` at the pass's entry, a premise (it gives `sim_inv`'s field). -/
 theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop} {Ar : Nat → Lifetime → Prop}
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E Ar)
     (hpin : Env.PinStable Γ (Env.CurAnchHard_m205B Γ E)) (hF : F ⊆ Γ.frozen)
     (hAr : ∀ k a, a ∈ F → Ar k a) :
     ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
-      Env.ExitKit D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
+      Env.ExitKit D Δ Γ Ω → Env.MembersUnexposed_m210C D Γ Ω → Env.ExitEndable D Δ Γ E Ω →
       (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
       Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
       ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
@@ -426,9 +429,9 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
           Env.TrackedUncrossableX D L Φ Ω → Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
         ∀ L Φ : Nat → Finset Lifetime,
           Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ := by
-  intro Ω hpend hpre hk hend hvars hof Fz hfz hosv hcr
+  intro Ω hpend hpre hk hou hend hvars hof Fz hfz hosv hcr
   obtain ⟨Ω₁, hr, hs, hto, hft, -, -, hvar, -, hkc, htu⟩ :=
-    end_pins_exit_carry_of hlc hpin _ Ω rfl hpend hpre hk hend hF hAr hof hfz hosv hcr
+    end_pins_exit_carry_of hlc hpin _ Ω rfl hpend hpre hk hou hend hF hAr hof hfz hosv hcr
   exact ⟨Ω₁, hr, hs, hto, hft,
     binding_var_frozen_iff.mpr fun hx =>
       (hvar hx).elim fun _ h => binding_var_frozen_iff.mp hvars h,

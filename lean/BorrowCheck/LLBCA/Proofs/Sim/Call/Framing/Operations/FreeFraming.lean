@@ -344,6 +344,10 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     Env.SimKitKS.of_outer_tuD (held := []) hinv₀.kitKS_tuD
       (Env.outer_of_outFrames_tuD ((Env.outFrames_consAnonList [v] Ω₁).trans hout)) hhidPush
       hanc7
+  /- round m248B: `outer_unexposed` (the free writes in the current frame) -/
+  have houT : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω₁.pushAnon v)) :=
+    hinv₀.outerUnexposed.of_outFrames_anchors_m244B
+      ((Env.outFrames_consAnonList [v] Ω₁).trans hout) subset_rfl subset_rfl hanc7
   refine ⟨Ω₁.pushAnon v,
     .free rfl hpl (hforget_v.mono (Env.hctx_le_hctx Γ Ω)
       fun η _ hη => by
@@ -353,7 +357,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (hinv₀.overwritable_box_payload_hctx hpl hforget_v) hwl rfl rfl,
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hkh := hkhT)
       (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo)
-      (hks := hks) (hfva := hfvaT) ⟨⟨hwfT,
+      (hks := hks) (hfva := hfvaT) (hou := houT) ⟨⟨hwfT,
       (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using

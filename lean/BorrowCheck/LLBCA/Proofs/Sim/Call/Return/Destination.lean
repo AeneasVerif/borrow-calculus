@@ -294,11 +294,18 @@ theorem store_held_result
                     (.inl ⟨i_l + 1, _, rootr, BC.PathElems.toLLBCA Pi, by simpa using hbr,
                       hread.toRead, hvr⟩)
                     (.inl ⟨0, .anon, v, [], by simp, .base rfl rfl, Value.visibleAlong_nil _⟩))
+              obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
+              /- round m248B: `outer_unexposed` (the store writes in the current frame and swaps
+                 the held value for the old one; frames below and anchor pairs kept) -/
+              have houT : Env.MembersUnexposed_m210C D Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                hinv.outerUnexposed.of_outFrames_anchors_m244B
+                  (hout.trans (Env.outFrames_consAnonList [v] Ω).symm) subset_rfl subset_rfl
+                  hAswap
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 hpre.toSimBO_m90I hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists,
                   .of_deadFormsOuter hE2⟩ (Env.HeldHiddenWf.nil _) hlo hplo (hks := hks)
-                  (hfva := hfvaT)
-              obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
+                  (hfva := hfvaT) (hou := houT)
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),
                 hi, ?_, hout, hv⟩

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedNotExposed
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedNotExposedSubst252
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldDesc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassForms

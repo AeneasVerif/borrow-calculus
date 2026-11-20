@@ -1199,7 +1199,17 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRtL_m180B {D : BC.DeclCtx} {Δ : TyVa
     /- round m203A (plan K3): F‴ₕ across the `⊥`-wrap, no row `Env.SimKitOpen.fksVA` -/
     (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
       (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
-      (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)),
+      (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _))
+    /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the `⊥`-wrap, a
+       leaf write (`Env.MembersUnexposed_m210C.leaf_m248B`) -/
+    (houf := fun _ => by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
+          (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hwAll
+          (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
+          (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
+          (fun p => by rw [ha])),
     hto, hf.hidden, ha⟩
   obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hu hew.read_written

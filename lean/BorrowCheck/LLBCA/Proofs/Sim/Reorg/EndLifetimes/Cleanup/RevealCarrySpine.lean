@@ -332,7 +332,12 @@ theorem Value.wrapAt_trackedNodes_lsp {G : BC.LftCtx} {F : Finset Lifetime} {f c
     generalization of `Env.RevealCarry.outerWrapAt_lsp` to any node `nd` written over `c` as in
     `Value.insertAt_trackedNodes_m191A`): the covers of the tracked nodes are kept, given that the
     crossed nodes above the written one have no hard initial lifetime tracked at a depth whose
-    frames contain the binding (`hcrossF`). -/
+    OUTER frames contain the binding (`hcrossF`). Round m244B (`reports/bc3-wI-m241.md` cp. 2,
+    `Env.RevealCarry.insertAt_lsp_m241I`): `hcrossF` is asked at `outOffset (d + 1) Ω ≤ p` only
+    (was `outOffset d Ω ≤ p`, which includes the depth whose CURRENT frame holds the binding,
+    where the payload does not read it, `Env.outFrames_update_of_lt`; at crate KRES that depth
+    tracks the reservation's lifetime and the old premise was unsatisfiable at the family of the
+    use). -/
 theorem Env.RevealCarry.insertAt_lsp_m191A {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c nd f' : Value} (hD : D.WellFormed)
     (hk : k < vs.length) (hr : EnvRead Ω ⟨p, Q⟩ (.adt T n false h τs vs ηs ζ φ))
@@ -342,22 +347,33 @@ theorem Env.RevealCarry.insertAt_lsp_m191A {L : Nat → Finset Lifetime} {Ξ : B
     (hkk : ∀ e c', nd.childAt e = some c' → e = .bot ∧ c' = c)
     (hhard : nd.hardInitLfts = ∅) (hsrc : ∀ T, ¬ nd.ForgetFreeAlong (.bot :: T))
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
-    (hcrossF : ∀ (d : Nat), Env.outOffset d Ω ≤ p → ∀ (P' S : PathElems) (y : Value),
+    (hcrossF : ∀ (d : Nat), Env.outOffset (d + 1) Ω ≤ p → ∀ (P' S : PathElems) (y : Value),
       P = P' ++ S → S ≠ [] → Read vs[k] P' y → vs[k].ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∉ L d) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
   Env.RevealCarry.of_write hr hw (by rw [hW]; exact BC.Ctx.Le.refl _)
-    fun d _ _ hF hp' _ _ _ hp => Env.RevealPayload.envWrite ‹_› ‹_›
-      fun _ _ hl hrd hwr => hp.fieldRewrite hk hl hrd hwr
-        (Value.insertAt_trackedNodes_m191A hD hwfv hP hrc hwP hkk hhard hsrc
-          fun P' S y hS hSn hy hff a ha haF =>
-            hcrossF d (by have := hp'; simp only at this; omega) P' S y hS hSn hy hff a ha
-              (hF haF))
+    fun d F π' hF hp' _ hr' hw' hp => by
+      by_cases hlt : π'.pos < (Env.outFrames^[d] Ω).curFrame.bindings.length
+      · obtain ⟨_, _, hΩ⟩ := hw'
+        refine hp.of_outFrames_eq ?_
+        rw [hΩ]
+        exact Env.outFrames_update_of_lt _ _ _ hlt
+      · have hge : Env.outOffset (d + 1) Ω ≤ p := by
+          rw [Env.outOffset_succ_iterate]
+          have := hp'
+          simp only at this
+          omega
+        exact Env.RevealPayload.envWrite hr' hw' fun _ _ hl hrd hwr =>
+          hp.fieldRewrite hk hl hrd hwr
+            (Value.insertAt_trackedNodes_m191A hD hwfv hP hrc hwP hkk hhard hsrc
+              fun P' S y hS hSn hy hff a ha haF =>
+                hcrossF d hge P' S y hS hSn hy hff a ha (hF haF))
 
 /-- **`Env.RevealCarry.outerWrapAt` along a loan spine** (round 42): the covers of the tracked
     nodes are kept across an outer ⊥-wrap at a loan-spine path of a folded value's field, given
     that the crossed nodes above the wrapped one have no hard initial lifetime tracked at a depth
-    whose frames contain the binding (`hcrossF`, `Value.wrapAt_trackedNodes_lsp`); round m191A:
+    whose OUTER frames contain the binding (`hcrossF`, `Value.wrapAt_trackedNodes_lsp`; round
+    m244B: at `outOffset (d + 1) Ω ≤ p`, see `Env.RevealCarry.insertAt_lsp_m191A`); round m191A:
     `Env.RevealCarry.insertAt_lsp_m191A` at `⊥(some c)`. -/
 theorem Env.RevealCarry.outerWrapAt_lsp {L : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
     {Ω Ω' : Env} {p : Nat} {Q P : PathElems} {c f' : Value} (hD : D.WellFormed)
@@ -366,7 +382,7 @@ theorem Env.RevealCarry.outerWrapAt_lsp {L : Nat → Finset Lifetime} {Ξ : BC.L
     (hwfv : vs[k].WeakWellFormed D Δ) (hP : vs[k].LoanSpineAlong false P)
     (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
-    (hcrossF : ∀ (d : Nat), Env.outOffset d Ω ≤ p → ∀ (P' S : PathElems) (y : Value),
+    (hcrossF : ∀ (d : Nat), Env.outOffset (d + 1) Ω ≤ p → ∀ (P' S : PathElems) (y : Value),
       P = P' ++ S → S ≠ [] → Read vs[k] P' y → vs[k].ForgetFreeAlong P' →
       ∀ a ∈ y.hardInitLfts, a ∉ L d) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=

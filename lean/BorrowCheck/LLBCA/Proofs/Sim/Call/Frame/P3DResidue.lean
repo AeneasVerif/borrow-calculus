@@ -270,104 +270,20 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       (hw : Write root W x root') (hr : Read root W n) (hW : ¬ W <+: S)
       (hx : x.HoldsLiveRes) (hn : ¬ n.HoldsLiveRes) :
       Env.P3DTransportOpen D (root'.BelowBotD D S)
-  /-- **P3-X across a collapse of lifetimes, at the collapsed lifetime** (round m55A; the only
-      slice left of the former row `p3ReorgRun`). The former row quantified over **any**
-      `Reorg` and was **FALSE as stated** (`reports/bc3-atk-p3x.md` Target 1, checked against the
-      Lean in round m55A): `Reorg.subtype` (`EnvSubtype`, Reorganization.lean:822) relates every
-      element of the environment, the frames below the current one included, and
-      Subtype-MutableBorrow (Subtyping.lean:755) lowers a borrow's view (`LftGe Γ α β`) under
-      reflexive subtyping elsewhere; so a run can turn the untracked view of an outer exposed,
-      wrap-crossable borrow (inside a fold, a position BC does not see, so `FrameTransportOn`
-      does not exclude it) into a tracked one, with `Φ` free. Its producers are now discharged
-      one by one (`Call/Source/PreparedRuntimeReorganization.lean`): the reveal and the hidden
-      renames by their own P3-X transports (`reveal_sim_framed`, `callee_hiddenAway`), the forget
-      and the fresh lifetime by `of_outFrames_eq`, the fold pass by the open premise of
-      `runtime_fold_framed`, and the collapse by `Env.TrackedUncrossableX.substLifetimes_m23`
-      except at this row. Owed: an outer named borrow whose initial lifetime or view is the
-      collapsed `α` (`hα`), and whose image under the collapse `σ` is tracked (`htr`), was
-      tracked. Since `α` is not frozen and `L ⊆ Γ.frozen`, this is the collapse's `hnoα`
-      (`reports/bc3-w1-r21.md` part 4). Verdict before round m95D: **UNKNOWN**, and **FALSE at
-      reachable states** for a buried borrow (`reports/bc3-wC-m85.md` (a): an arrival viewing a
-      callee-local `γ`, collapsed onto a tracked caller lifetime: its image is tracked, `γ` was
-      not in `L`).
-      Round m95D: restated with the borrow's exposure `hx` before the collapse (P3-X reads only
-      exposed borrows; `Env.TrackedUncrossableX.substLifetimes_m23` now passes it). Verdict:
-      **TRUE-argued** (`reports/bc3-wC-m85.md` (a) item 5), not crated: `α` is neither frozen nor
-      hidden (the collapse's premises), so it is neither a caller lifetime (those are frozen in
-      the callee) nor hidden by a caller fold; a borrow of an outer frame at an exposed position
-      (on a folded spine, not below `⊥`, not in activated content) is typed by its fold's field
-      types, whose lifetimes are the fold header's (caller-visible, hence frozen, or hidden by an
-      enclosing fold) — so its initial lifetime and view are not `α`, and the row is vacuous.
-      The only way an outer borrow carries a callee-local lifetime is an arrival, which lands
-      buried (G-SLOT). Weak links: a view below a field's view by `LftGe` (not equal to a header
-      lifetime), and a callee rename reaching a caller fold (anchor locality, A-7). -/
-  | p3CollapseTracked_m55A {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
-      {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime} {k : Nat} {π : Path} {x : String}
-      {root : Value} {ℓ : LoanId} {α₀ : Lifetime} {α' : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
-      {w : Value}
-      (hinv : Env.SimInvariant D Δ Γ [] Ω) (hmap : σ α = β) (hnot : α ∉ Γ.frozen)
-      (hfix : ∀ a ≠ α, σ a = a) (hL : ∀ k, L k ⊆ Γ.frozen)
-      (ho : (Env.outFrames^[k] Ω).OutsideCurFrame π)
-      (hb : (Env.outFrames^[k] Ω).bindings[π.pos]? = some (.named x, root))
-      (hr : Read root π.projs (.mutBorrow ℓ α₀ α' τ_p_0 τ_p w)) (hx : root.ExposedMB D π.projs)
-      (hα : α₀ = α ∨ α' = some α)
-      (htr : (σ α₀ ∈ L k ∧ σ α₀ ∉ Φ k) ∨ ∃ a, α'.map σ = some a ∧ a ∈ L k ∧ a ∉ Φ k) :
-      Env.P3DTransportOpen D ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α' = some a ∧ a ∈ L k ∧ a ∉ Φ k)
-  /-- **P3 at the entry of a call body, deeper depths, for the caller's live non-frozen
-      lifetimes** (round m2, w3; the P3 threading of `call_frozen_induction_step_prot`, which
-      replaces the FALSE part (i) of `Env.TrackedUncrossable.endPhase_TODO`). The body's family is
-      the caller's live set at every depth, with the frozen sets `Φ_b` of the call. Proved at the
-      use: the caller-frozen lifetimes below the caller's frame (`Env.TrackedUncrossable.callEntry`)
-      and, round m39 (w3, AvoidsView of `reports/bc3-w3-m36.md`), all of depth `0`
-      (`Env.TrackedUncrossable.depth0_avoids_m39w3`: `Φ_b 0` contains every lifetime some hard
-      head or some mutable borrow view of the caller's environment carries, and the evaluation of
-      the arguments keeps both avoidances, `EvalOp.chain_avoidsHard`/`chain_avoidsView`). This
-      constructor owes the rest: at the depths `k + 1` (the frames below the caller's), for the
-      caller's live lifetimes that are not caller-frozen, which `Φ_b (k + 1) ⊆ Γ.frozen` tracks.
-      Verdict: **TRUE-argued for the initial lifetimes** (the initial lifetimes of the frames below
-      the caller are caller-frozen or reached from hidden ones, `outer_frozen`), **UNKNOWN for the
-      views** (a borrow of an outer frame viewing a caller-live non-frozen lifetime: the same
-      buried-arrival shape as crate TA of `reports/bc3-w3-m27.md`, one frame up). Candidate:
-      m28's restriction of P3 to exposed borrows (`Env.TrackedUncrossableX`, `P3Exposed.lean`),
-      under which only unburied such borrows are owed. Round m50 (worker B): now owed in the P3-X
-      form (the threaded carry is P3-X). Crate TA's shape one frame up (an arrival below a caller
-      fold's `⊥`) is buried, so vacuous here; the views half stays **UNKNOWN** for an exposed outer
-      borrow viewing a caller-live non-frozen lifetime. Round m183A (census m181I item 9, recording
-      m162C F-1): at the top-level call the row is **not derivable from `sim_inv`** (argued false
-      as a bare proposition at an arbitrary `Ω`; vacuous at the wrapper); it stays a base row
-      (m164C F-1) unless the call contract changes. -/
-  | p3CallEntry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω_args Ω_e : Env} {held : List Value}
-      {Φ_b : Nat → Finset Lifetime}
-      (hi : Env.SimInvariant D Δ Γ [] Ω) (hargs : Env.SimInvariant D Δ Γ held Ω_args)
-      (hargs_out : Ω_args.outFrames = Ω.outFrames)
-      (he_out : Ω_e.outFrames = Ω_args) :
-      Env.P3DTransportOpen D (Env.TrackedUncrossableX D
-        (fun k => if k = 0 then ∅ else Γ.live \ Γ.frozen) Φ_b Ω_e)
-  /-- **P3 for the frozen set of a body context from P3 for the caller's live set** (round m2,
-      w3; the P3 threading of a nested call in `Call/Source/SourceExecution.lean`): the nested
-      call's interface asks P3 for the frozen set of the body's lifted context
-      `liftContext Γ Ξ σ` (`Γ.live ∪ σ(Ξ.frozen)`), the body's result carries P3 for `Γ.live`.
-      Verdict: TRUE-argued (no BC rule freezes a lifetime inside a body, so `Ξ.frozen` is the
-      signature's frozen lifetimes, whose `σ`-images are the call's lifetime arguments, live in
-      the caller's context: the two families coincide). Round m50: in the P3-X form, by the same
-      argument (`Env.TrackedUncrossableX.mono`). Round m58A: **that argument is refuted**: BC
-      Eval-Loop (`BC/EvalStatement.lean`, the loop rule's `Γ.Le Γ_f`) runs the loop body in a
-      fixpoint context whose frozen set may be strictly larger (`LftCtx.Le` only asks
-      `Γ.frozen ⊆ Γ_f.frozen`), e.g. a body-local lifetime, whose `σ`-image is not in `Γ.live`;
-      and the row quantifies over any `Ξ` (the use site, `SourceStatementLayoutFor`, only gives
-      the lower bound `∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen`). Verdict: **FALSE as a bare
-      proposition** (`Ξ` with a frozen `β`, `σ β ∉ Γ.live`, and an outer exposed wrap-crossable
-      borrow viewing `σ β`: `hP3` says nothing about it, the conclusion tracks it, and
-      `Env.SimInvariant` has no P3 conjunct to exclude it); **UNKNOWN at its uses** (the
-      loop-frozen lifetime must also be the view of an outer exposed crossable borrow, reachable
-      only through the whole-environment `EnvSubtype` view lowering of round m55A). Restating
-      needs a decision on the nested call's P3 interface (`reports/bc3-wA-m58.md`). -/
-  | p3LiftFrozen {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {E : Env}
-      {Φ : Nat → Finset Lifetime}
-      (hinv : Env.SimInvariant D Δ (Call.liftContext Γ Ξ σ) [] E)
-      (hP3 : Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E) :
-      Env.P3DTransportOpen D
-        (Env.TrackedUncrossableX D (fun _ => (Call.liftContext Γ Ξ σ).frozen) Φ E)
+  /- Round m244B: the former row `p3CollapseTracked_m55A` (P3-X across a collapse of lifetimes,
+     at the collapsed lifetime; round m55A, restated round m95D, TRUE-argued) is DELETED: under the
+     stored conjunct `outer_unexposed` (field `Env.SimInvariant.outerUnexposed`, round m244B) it has
+     no instance (`Env.MembersUnexposed_m210C.collapseRow_m238I`,
+     `Call/Frame/OuterUnexposedCollapse.lean`: the collapsed `α` is neither frozen nor hidden, so a
+     borrow carrying it is a member and not exposed); its use `collapse_tracked_m55A`
+     (`Call/Source/PreparedRuntimeReorganization.lean`) now takes the rule's `α ∉ Ω.hidden`. -/
+  /- Round m244B: the former row `p3CallEntry` (P3 at the entry of a call body, depths `k + 1`,
+     for the caller's live non-frozen lifetimes; round m2; FALSE at crate KF2P before the
+     correction of the walk's chain step in the same round, m240C / m242C) is DELETED: its
+     conclusion follows verbatim from the caller's stored conjunct `outer_unexposed`
+     (`Env.SimInvariant.p3CallEntry_m244B`, from m238I's `p3CallEntry_m238I`,
+     `Call/Frame/OuterUnexposed.lean`). The stored conjunct itself is, until m238's rounds R2–R6,
+     supplied at most producers by the temporary row `Env.SimKitOpen.outerUnexposed_m238I`. -/
   /-- **G-SLOT at a live reservation, at an outer slot** (round 44, claim C-5 of
       `reports/bc3-atk-held.md`; restated round 49 per `reports/bc3-atk-c5.md` §4 (R1)): a value
       given back at the slot of a named binding outside the current frame, deep below `⊥`, whose
@@ -493,7 +409,10 @@ inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
       give-backs that create a mutable borrow at the reserved borrow's path (ReorgEnd-ReservedBorrow-
       Activate, ReorgEnd-CyclicReservedBorrow; the former row `p3xGbReserved_m50B`): their slot is the
       reserved borrow's path, a soft slot landed chain-free (`Env.SoftSlotsLanded`), and `M` above it
-      crosses through the new borrow into its content; same verdict, **UNKNOWN**. -/
+      crosses through the new borrow into its content; same verdict, **UNKNOWN**.
+      Round m237A ((R-a′), `reports/bc3-wC-m235.md` TOP 3): `hbur` holds at more states (the
+      landing walk takes `tyIte` at a conditional value too); the row is owed also where the
+      only burial of the slot is such a step. Same verdict, **UNKNOWN**. -/
   | p3xSlotCross_m50B {root out x n : Value} {W S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
       (hw : Write root W x out) (hrW : Read root W n) (hs : root.FoldedSpineAlong W)
@@ -576,10 +495,13 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
       `Value.P3DSoftBackTuD.of_slRemoveTuD`: a soft subject is pulled back by
       `Value.LandSubjectAt.slFwd_tuD`, only the landing lift is owed at the edge, exactly as for the
       hard subjects; m130 part A, A2). Parked in round m132D
-      (former row `Env.P3DTransportOpen.slRemoveEdge`). -/
+      (former row `Env.P3DTransportOpen.slRemoveEdge`). Round m237A: **E1 deleted** — since (R-a′)
+      (`Value.StructAtD.tyIte` at any value, `reports/bc3-wC-m235.md`) the walk's conditional
+      step at the removed node is a step at `m` (`Value.StructAtD.slDel_tuD` has no E1
+      hypothesis); the field owes the E2 edge only. -/
   slRemoveEdge : ∀ {x x' m : Value} {W : PathElems} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime}, Read x W m → Write x W (.shrLoan vis ℓ α m) x' →
-      (m.childAt .ifThenElse ≠ none ∨ ∃ Z, W = Z ++ [.loan] ∧
+      (∃ Z, W = Z ++ [.loan] ∧
         ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
       Value.P3DLandBackTuD_m63A D id x' x ∧ Value.P3DSoftBackTuD D id x' x
@@ -642,13 +564,15 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
       live-reservation half proved away in round m132D (dead conjunct of the shift kit, dropped:
       E1 is now only "`m` is a conditional"); E2 FALSE as a bare
       proposition, UNKNOWN at its use (m130 part C, C4). Parked in round m132D (former row
-      `Env.P3DTransportOpen.tcpSlEdge_m58A`). -/
+      `Env.P3DTransportOpen.tcpSlEdge_m58A`). Round m237A: **E1 deleted** by (R-a′)
+      (`reports/bc3-wC-m235.md`: the walk at the removed node is a walk at `m`); the field owes
+      the E2 edge only. -/
   tcpSlEdge_m58A : ∀ {w w' m : Value} {W₁ X X' : PathElems} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {τ : BC.Ty},
       Read w W₁ m → Write w W₁ (.shrLoan vis ℓ α m) w' →
       ((X = X' ∧ ∀ e Y, X' ≠ W₁ ++ e :: Y) ∨ ∃ Y, X = W₁ ++ Y ∧ X' = W₁ ++ .loan :: Y) →
       (∃ y, Read w' X' y) →
-      (m.childAt .ifThenElse ≠ none ∨ ∃ Z, W₁ = Z ++ [.loan] ∧
+      (∃ Z, W₁ = Z ++ [.loan] ∧
         ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read w Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
       (Value.PromiseCovers D w' τ X' ∨ w'.BelowBotD D X') →
@@ -724,7 +648,11 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
     `Call.Env.TrackedUncrossableX.endPhase_giveBack_m50B`; kernel walk
     `Tests/M178ACensusScratch.lean`). The dead-end transports are now stated at `L = fun _ => ∅`,
     where their crossing half is vacuous; `write_back_tuD`, `write_back_deadEnd_tuD`,
-    `write_back_loanChild` and `Value.TypeAnchor.write_res_tuD` are deleted. -/
+    `write_back_loanChild` and `Value.TypeAnchor.write_res_tuD` are deleted.
+    Round m244B (R1 of `reports/bc3-wI-m238.md`): `p3CallEntry` and `p3CollapseTracked_m55A` are
+    **deleted** — the field `outerUnexposed` (`outer_unexposed`) of `Env.SimInvariant` gives the
+    first (`Env.SimInvariant.p3CallEntry_m244B`) and refutes every instance of the second
+    (`Env.MembersUnexposed_m210C.collapseRow_m238I`). -/
 theorem Env.P3DTransportOpen.residue_TODO {p : Prop} (h : Env.P3DTransportOpen D p) : p := by
   -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.
   sorry

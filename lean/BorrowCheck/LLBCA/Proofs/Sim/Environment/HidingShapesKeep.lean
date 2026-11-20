@@ -68,7 +68,7 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_⟩
   · rw [hc]
     exact hPL
   · rw [hc]
@@ -79,6 +79,12 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     exact hk2.of_outerSame hlen hout hH hA
   · rw [hc]
     exact hfva
+  · /- round m252B: `outer_unexposed` (a current-frame step: the outer bindings and the anchor
+       pairs are kept) -/
+    rw [hc]
+    exact (show Env.MembersUnexposed_m210C D Γ Ω by simpa only [hc] using hI.outerUnexposed)
+      |>.of_outerSub_m248B (fun j hj => ⟨hlen ▸ hj, hout j (hlen ▸ hj)⟩)
+        (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA)
 
 /-! ## `dr`: DEAD-RIGHT-F -/
 

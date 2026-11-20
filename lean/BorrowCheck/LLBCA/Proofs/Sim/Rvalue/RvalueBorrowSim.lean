@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.StructAtDMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersUnexposedWrite248
 
 /-!
 # The borrow-creating rvalue steps and the rvalue dispatch (split off `Rvalue.lean`, round m6)
@@ -253,6 +254,8 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hks := Env.SimKitKS.of_outFramesB hinvK (congrArg Env.bindings hoFT)
       (fun a => Env.mem_hidden_movePlace (place_envRead hpl) hwrite rfl (w := target)
         (by simp only [target, Value.hidden]) a) hAT) (hfva := hfvaT)
+    /- round m248B: `outer_unexposed` (the borrow writes in the current frame) -/
+    (hou := hinvK.outerUnexposed.of_outFrames_anchors_m244B hoFT subset_rfl subset_rfl hAT)
     (hhh := Env.HeldHiddenWf.single hhw
       (fun a ha => (Env.mem_hidden_movePlace (place_envRead hpl) hwrite rfl (w := target)
         (by simp only [target, Value.hidden]) a).mp ha)
@@ -642,7 +645,9 @@ theorem Value.LandedAt.erase_m12 {E E' : Env} {v r : Value} {P : PathElems} {a :
 
 /-- **The landing and promise transports along `Env.CyclicSetsEq`** (round m12; the kit the
     enlargement steps of `Environment/EnlargePreserve.lean` take as `Env.CyclicSetsLandingKit`).
-    Round m98I: restated on the stored (outer-frame) clauses, the only ones `sim_inv` keeps. -/
+    Round m98I: restated on the stored (outer-frame) clauses, the only ones `sim_inv` keeps.
+    Round m252B: the member fact `outer_unexposed` too (the exposure pull-back of the promise
+    half; the anchor pairs are equal, so the member lifetimes are). -/
 theorem Env.cyclicSetsLandingKit_m12 : Env.CyclicSetsLandingKit D := by
   intro Γ Ω Ω' hE
   have hM := Value.nodeMap_eraseCyclicSets_tuD (D := D)
@@ -664,7 +669,38 @@ theorem Env.cyclicSetsLandingKit_m12 : Env.CyclicSetsLandingKit D := by
   have hcur : ∀ n, Ω'.curFrame.bindings.length ≤ n ↔ Ω.curFrame.bindings.length ≤ n := fun n =>
     (hE.outsideCurFrame_iff ⟨n, []⟩).symm
   refine ⟨fun h j x r P a hbj hl hle hc => ?_, fun h j x r S ℓ a₀ a' τ0 τ w' X a hbj hrS hle hsub
-    hexp hl ha => ?_⟩
+    hexp hl ha => ?_, fun h k π x r ℓ α₀ α τ_p_0 τ_p w ho hbr hr htr hexp => ?_⟩
+  rotate_left 2
+  · /- round m252B: the member fact (depth `0` only) -/
+    cases k with
+    | succ k =>
+        simp only [Env.famAt0_m210C, Nat.add_one_ne_zero, if_false, Finset.notMem_empty,
+          false_and, and_false, exists_false, or_false] at htr
+    | zero =>
+        simp only [Function.iterate_zero, id] at ho hbr
+        obtain ⟨v, hv, he⟩ := hb π.pos _ r hbr
+        have hrF := hM.read hr
+        rw [← he] at hrF
+        obtain ⟨n, hn, hnn⟩ := hM.read_back hrF
+        simp only [Value.eraseCyclicSets] at hnn
+        obtain ⟨w₀, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hnn
+        have hsp : ∀ P, v.FoldedSpineAlong P ↔ r.FoldedSpineAlong P := fun P => by
+          rw [← hM.spine_iff (v := v), ← hM.spine_iff (v := r), he]
+        have hexp' : v.ExposedMB D π.projs := by
+          refine ⟨(hsp π.projs).mpr hexp.1, fun hbb => hexp.2.1 ?_, fun hi => hexp.2.2 ?_⟩
+          · have := hbb.map_tuD hM hHd
+            rw [he] at this
+            exact this.map_back_tuD hM hHd BC.Ty.tyReflect_id_tuD
+          · have := hi.map_tuD hM hHd
+            rw [he] at this
+            exact this.map_back_tuD hM hHd
+        have hML : Env.memLfts_m210C Γ Ω' ⊆ Env.memLfts_m210C Γ Ω :=
+          Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA
+        refine h 0 π x v ℓ α₀ α τ_p_0 τ_p w₀ ((hE.outsideCurFrame_iff π).mpr ho) hv hn ?_ hexp'
+        simp only [Env.famAt0_m210C, if_true] at htr ⊢
+        rcases htr with ⟨h₀, h₀'⟩ | ⟨a, ha, h₁, h₁'⟩
+        · exact .inl ⟨hML h₀, h₀'⟩
+        · exact .inr ⟨a, ha, hML h₁, h₁'⟩
   · obtain ⟨v, hv, he⟩ := hb j _ r hbj
     have hc' : a ∈ Ω.hidden ∨ a ∉ Γ.frozen := by
       rcases hc with hc | hf
@@ -964,6 +1000,7 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hkh := hkhT)
       (hlo := hloT) (hplo := hploT)
       (hks := Env.SimKitKS.of_outFramesB hinvK (congrArg Env.bindings hoFT) hHres hAres) (hfva := hfvaT)
+      (hou := hinvK.outerUnexposed.of_outFrames_anchors_m244B hoFT subset_rfl subset_rfl hAres)
       (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (hHres a).mp ha) (fun a ha => by
         simp only [target, Value.toBC, latestFuture, BC.Ty.lifetimes, Finset.mem_union] at ha
         rcases ha with ((ha | ha) | ha) | ha
@@ -1213,6 +1250,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     (Env.shift_of_outFrames_m98I (congrArg Env.bindings hoFT)) hHres (fun q hq => (hAres q).mpr hq)
   refine Env.SimInvariant.PreFlip.toSimBO_m90I ?_ hvf hkT (hkh := hkhT) (hlo := hloT) (hplo := hploT)
     (hks := Env.SimKitKS.of_outFramesB hinvK (congrArg Env.bindings hoFT) hHres hAres) (hfva := hfvaT)
+      (hou := hinvK.outerUnexposed.of_outFrames_anchors_m244B hoFT subset_rfl subset_rfl hAres)
     (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (hHres a).mp ha) (fun a ha => by
       simp only [target, Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at ha
       rcases ha with ha | ha
@@ -1654,7 +1692,12 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       (by simpa [Env.consAnonList] using hinv₁c.promiseLandedOuter) hlook hpath.read hw hHres hAres
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hlo := hloT) (hplo := hploT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, Env.OuterProtForms.hiddenWrapPush hdo₁ hlook
-      hpath.read hw hHres hAres⟩) (hks := hks) (hfva := hfvaT) (hvf := by
+      hpath.read hw hHres hAres⟩) (hks := hks) (hfva := hfvaT)
+      /- round m248B: `outer_unexposed` across the hidden wrap (a shared loan node inserted at
+         any frame) and the push of the new borrow -/
+      (hou := Env.MembersUnexposed_m210C.slInsPush_m248B
+        (by simpa [Env.consAnonList] using hinv₁c.outerUnexposed) hlook hpath.read hw hAres)
+      (hvf := by
     simpa [Env.consAnonList] using
       (hvf₁.write_stable hwf₁.toWellFormed hread_a hwrite (by simp [Call.varPayloads])
         fun hv hrd hwr => hv.write hrd hwr fun hf => ⟨Or.inl rfl, hf⟩).consAnon
@@ -1933,7 +1976,12 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (by simpa [Env.consAnonList] using hinv₁c.promiseLandedOuter) hlook hpath.read hw hHres hAres
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hlo := hloT) (hplo := hploT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, Env.OuterProtForms.hiddenWrapPush hdo₁ hlook
-      hpath.read hw hHres hAres⟩) (hks := hks) (hfva := hfvaT) (hvf := by
+      hpath.read hw hHres hAres⟩) (hks := hks) (hfva := hfvaT)
+      /- round m248B: `outer_unexposed` across the hidden wrap (a shared loan node inserted at
+         any frame) and the push of the new borrow -/
+      (hou := Env.MembersUnexposed_m210C.slInsPush_m248B
+        (by simpa [Env.consAnonList] using hinv₁c.outerUnexposed) hlook hpath.read hw hAres)
+      (hvf := by
     simpa [Env.consAnonList] using
       (hvf₁.write_stable hwf₁.toWellFormed hread_a hwrite (by simp [Call.varPayloads])
         fun hv hrd hwr => hv.write hrd hwr fun hf => ⟨Or.inl rfl, hf⟩).consAnon
@@ -2809,6 +2857,10 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
   obtain ⟨hloT, hploT⟩ := hinv.outerPushPlain_m98I (u := Value.fnPtr f τs τ_fn τ_fn) rfl
   have hksT : Env.SimKitKS D Δ Γ [Value.fnPtr f τs τ_fn τ_fn] Ω :=
     Env.SimKitKS.pushPlain_kst hinv rfl
+  /- round m248B: `outer_unexposed` across the push of a function pointer -/
+  have houT : Env.MembersUnexposed_m210C D Γ
+      (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn] Ω) :=
+    hinv.outerUnexposed.pushNoHidden_m244B (held := []) rfl
   /- round m203A (plan K3): F‴ₕ across the push of a function pointer (no mutable borrow), no row
      `Env.SimKitOpen.fksVA` -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn] Ω) :=
@@ -2858,7 +2910,7 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
       (.of_leafNode (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ _ _ _ _ _ h => by cases h))
   refine ⟨Ω, _, heval,
     Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf₀.consAnon (by simp [Call.varPayloads])) (hkh := hkT)
-      (hlo := hloT) (hplo := hploT) (hks := hksT) (hfva := hfvaT)
+      (hlo := hloT) (hplo := hploT) (hks := hksT) (hfva := hfvaT) (hou := houT)
       (hhh := Env.HeldHiddenWf.single hhw
         (fun a ha => by simpa [Env.hidden_consAnon, Value.hidden] using ha)
         (fun a ha => Or.inl (BC.LftCtx.live_sub_lifetimes Γ _

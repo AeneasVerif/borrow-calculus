@@ -452,19 +452,19 @@ theorem Value.childAt_setChildTuD_ne {v c₀ c' : Value} {e e' : PathElem}
 /-! ### The structural walk, the spines and the anchors across a write -/
 
 /-- Proof-only (F6″, fixes N and T): the node `x` written over `n` keeps what the walk's
-    type-only steps read at `n` in the landing reading: no conditional child (`tyIte`) and no held
-    live reservation (`tyResLoan`, `Value.HoldsLiveRes`). -/
+    type-only steps read at `n` in the landing reading: no held live reservation (`tyResLoan`,
+    `Value.HoldsLiveRes`). Round m237A (R-a′): the conjunct "no conditional child" (read by
+    `tyIte` before) is deleted, `tyIte` reading no head any more. -/
 def Value.HeadKeptTuD (lt : Bool) (n x : Value) : Prop :=
-  (lt = true → n.childAt .ifThenElse = none → x.childAt .ifThenElse = none) ∧
-  (lt = true → ¬ n.HoldsLiveRes → ¬ x.HoldsLiveRes)
+  lt = true → ¬ n.HoldsLiveRes → ¬ x.HoldsLiveRes
 
 /-- A node keeps its own head. -/
 theorem Value.HeadKeptTuD.refl (lt : Bool) (n : Value) : Value.HeadKeptTuD lt n n :=
-  ⟨fun _ => id, fun _ => id⟩
+  fun _ => id
 
 /-- In the crossing reading the head is never read. -/
 theorem Value.HeadKeptTuD.crossing (n x : Value) : Value.HeadKeptTuD false n x :=
-  ⟨fun hl => absurd hl Bool.false_ne_true, fun hl => absurd hl Bool.false_ne_true⟩
+  fun hl => absurd hl Bool.false_ne_true
 
 /-- A live reservation is a reserved loan of status `true`. -/
 theorem Value.IsLiveRes.eq_tuD {v : Value} (h : v.IsLiveRes) :
@@ -591,10 +591,9 @@ theorem Write.isLiveRes_tuD {v x v' : Value} {W : PathElems} (hw : Write v W x v
 /-- A write strictly below a node keeps its head (`Value.HeadKeptTuD`), when the written node
     holds a live reservation only if the replaced one does (`hxH`). -/
 theorem Write.headKept_tuD {lt : Bool} {v x v' : Value} {W : PathElems} (hw : Write v W x v')
-    (hW : W ≠ []) (hxH : x.HoldsLiveRes → ∀ n, Read v W n → n.HoldsLiveRes) :
+    (hxH : x.HoldsLiveRes → ∀ n, Read v W n → n.HoldsLiveRes) :
     Value.HeadKeptTuD lt v v' :=
-  ⟨fun _ => Write.childAt_ite_none_tuD hw hW,
-    fun _ h h' => h (Write.holdsLiveRes_back hw hxH h')⟩
+  fun _ h h' => h (Write.holdsLiveRes_back hw hxH h')
 
 /-- The node at the end of a write keeps the head of a node strictly above, or is `x`. -/
 theorem Write.headKept_end_tuD {lt : Bool} {v x v' : Value} {W : PathElems}
@@ -604,7 +603,7 @@ theorem Write.headKept_end_tuD {lt : Bool} {v x v' : Value} {W : PathElems}
   | nil =>
       obtain rfl : v' = x := by cases hw with | base _ ho => exact ho | _ => contradiction
       exact hx rfl
-  | cons e W => exact Write.headKept_tuD hw (List.cons_ne_nil e W) hxH
+  | cons _ _ => exact Write.headKept_tuD hw hxH
 
 /-- **The structural walk is kept by a write that is not strictly above its end**; at its end, the
     new node keeps the head the walk's type-only steps read (`hx`, F6″). -/
@@ -617,20 +616,14 @@ theorem Value.StructAtD.write_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P : Path
     Value.StructAtD D lt v' τ P u := by
   induction h generalizing W v' with
   | nil => exact .nil
-  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
-      refine .tyIte hlt ?_ (ih₀ hw hW hx hxH) (ih₁ hw hW hx hxH)
-      refine (Write.headKept_end_tuD hw (hxH hlt) fun hW₀ => ?_).1 hlt hnone
-      subst hW₀
-      cases P with
-      | nil => exact hx rfl v₀ (.base rfl rfl)
-      | cons e Y => exact absurd rfl (hW e Y)
+  | tyIte hlt _ _ ih₀ ih₁ => exact .tyIte hlt (ih₀ hw hW hx hxH) (ih₁ hw hW hx hxH)
   | botBelow hlt => exact .botBelow hlt
   | tyMutLoan hlt _ ih => exact .tyMutLoan hlt (ih hw hW hx hxH)
   | tyShrLoan hlt _ ih => exact .tyShrLoan hlt (ih hw hW hx hxH)
   | tyMutLoanE _ ih => exact .tyMutLoanE (ih hw hW hx hxH)
   | tyShrLoanE _ ih => exact .tyShrLoanE (ih hw hW hx hxH)
   | @tyResLoan v₀ α τ_p τ_c β τ_f u P hlt hres _ ih =>
-      refine .tyResLoan hlt ((Write.headKept_end_tuD hw (hxH hlt) fun hW₀ => ?_).2 hlt hres)
+      refine .tyResLoan hlt ((Write.headKept_end_tuD hw (hxH hlt) fun hW₀ => ?_) hlt hres)
         (ih hw hW hx hxH)
       subst hW₀
       cases P with

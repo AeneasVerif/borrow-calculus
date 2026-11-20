@@ -19,6 +19,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchProt
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterUnexposed
 
 @[expose] public section
 
@@ -582,7 +583,9 @@ theorem call_frozen_induction_step_prot
             exact Finset.union_subset Finset.inter_subset_right hf
           /- P3 at the body's entry for the body's family (the caller's live set): below the
              caller's frame, for the caller-frozen lifetimes, from the caller's P3
-             (`Env.TrackedUncrossable.callEntry`); the rest is `Env.P3DTransportOpen.p3CallEntry`. -/
+             (`Env.TrackedUncrossable.callEntry`); the rest (the caller's live non-frozen
+             lifetimes) from the caller's stored conjunct `outer_unexposed`
+             (`Env.SimInvariant.p3CallEntry_m244B`; the row `p3CallEntry`, round m244B). -/
           have hP3e : Env.TrackedUncrossableX D (fun _ => Γ.live) Φ_b Ω_e := by
             have h₁ : Env.TrackedUncrossableX D (fun k => if k = 0 then ∅ else Γ.frozen) Φ_b Ω_e :=
               Env.TrackedUncrossableX.callEntry_m23 hP3 hargFrame hf_e
@@ -608,9 +611,8 @@ theorem call_frozen_induction_step_prot
                     hav ops.length le_rfl)).2,
                   (Env.AvoidsViewB.consAnonList.mp (EvalOp.chain_avoidsView hlstart hchain
                     havV ops.length le_rfl)).2⟩
-            have h₂ := Env.P3DTransportOpen.residue_TODO
-              (.p3CallEntry (Ω_args := Ωls ops.length) hi hentrySource hargFrame hf_e
-                (Φ_b := Φ_b))
+            have h₂ := Env.SimInvariant.p3CallEntry_m244B (Ω_args := Ωls ops.length) hi hargFrame
+              hf_e (Φ_b := Φ_b)
             refine ((h₁.union_m50B h₀).union_m50B h₂).mono (fun k a ha => ?_)
               fun _ => subset_rfl
             by_cases hk : k = 0

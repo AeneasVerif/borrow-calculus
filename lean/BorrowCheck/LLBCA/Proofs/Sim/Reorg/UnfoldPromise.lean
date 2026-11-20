@@ -37,13 +37,13 @@ theorem Value.StructAtD.adtNode_m25 {x : Value} {τ u : BC.Ty} {P : PathElems}
       ∀ A, u = .bot A → ∃ A', u' = .bot A' := by
   induction h with
   | nil => exact ⟨_, .nil, fun A hA => ⟨A, hA⟩⟩
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt _ _ ih₀ ih₁ =>
       subst hx
       obtain ⟨u₀, hu₀, hb₀⟩ := ih₀ rfl
       obtain ⟨u₁, hu₁, hb₁⟩ := ih₁ rfl
       obtain ⟨B₀, rfl⟩ := hb₀ A₀ rfl
       obtain ⟨B₁, rfl⟩ := hb₁ A₁ rfl
-      exact ⟨_, .tyIte hlt (by simp [Value.childAt]) hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
+      exact ⟨_, .tyIte hlt hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
   | botBelow hlt => exact ⟨_, .botBelow hlt, fun A hA => ⟨A, hA⟩⟩
   | tyMutLoan hlt _ ih =>
       obtain ⟨u', hu', hb⟩ := ih hx
@@ -96,21 +96,20 @@ theorem Value.StructAtD.adtIns_m25 {x : Value} {τ u : BC.Ty} {P : PathElems}
   | nil =>
       intro W Y x' hP hr hw
       exact ⟨_, .nil, fun A hA => ⟨A, hA⟩⟩
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt h₀ h₁ ih₀ ih₁ =>
       intro W Y x' hP hr hw
       cases W with
       | nil =>
           obtain rfl := Read.det hr (.base rfl rfl)
           rw [Write.nil_eq_tuD hw]
           exact Value.StructAtD.adtNode_m25 (c₁ := c₁) (hd₁ := hd₁) (τs₁ := τs₁) (ηs₁ := ηs₁)
-            (ζ₁ := ζ₁) (φ₁ := φ₁) (.tyIte hlt hnone h₀ h₁) rfl
+            (ζ₁ := ζ₁) (φ₁ := φ₁) (.tyIte hlt h₀ h₁) rfl
       | cons e W =>
           obtain ⟨u₀, hu₀, hb₀⟩ := ih₀ hP hr hw
           obtain ⟨u₁, hu₁, hb₁⟩ := ih₁ hP hr hw
           obtain ⟨B₀, rfl⟩ := hb₀ A₀ rfl
           obtain ⟨B₁, rfl⟩ := hb₁ A₁ rfl
-          exact ⟨_, .tyIte hlt (Write.childAt_ite_none_tuD hw (List.cons_ne_nil e W) hnone)
-            hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
+          exact ⟨_, .tyIte hlt hu₀ hu₁, fun A hA => ⟨B₀, rfl⟩⟩
   | botBelow hlt =>
       intro W Y x' hP hr hw
       exact ⟨_, .botBelow hlt, fun A hA => ⟨A, hA⟩⟩
@@ -140,8 +139,8 @@ theorem Value.StructAtD.adtIns_m25 {x : Value} {τ u : BC.Ty} {P : PathElems}
           exact ⟨u', .tyResLoan hlt (by simp [Value.HoldsLiveRes]) hu', hb⟩
       | cons e W =>
           exact ⟨u', .tyResLoan hlt
-            ((Write.headKept_tuD (lt := true) hw (List.cons_ne_nil e W) fun h n hn => by
-              simp [Value.HoldsLiveRes] at h).2 hlt hres) hu', hb⟩
+            ((Write.headKept_tuD (lt := true) hw fun h n hn => by
+              simp [Value.HoldsLiveRes] at h) hlt hres) hu', hb⟩
   | @resLoanCur ℓ₁ α₀ α₁ τp w vis₁ β₀ β₁ τf τs₁ α' τ_p τ_c β' τ_f u P hlt h' ih =>
       intro W Y x' hP hr hw
       cases W with

@@ -58,7 +58,7 @@ theorem Value.StructAtD.split_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : Pa
       obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hP.symm
       obtain rfl := Read.det hr (.base rfl rfl)
       exact ⟨_, .nil⟩
-  | tyIte _ _ _ _ ih₀ _ => exact fun hP hr => ih₀ hP hr
+  | tyIte _ _ _ ih₀ _ => exact fun hP hr => ih₀ hP hr
   | botBelow hlt => exact fun _ _ => ⟨_, .botBelow hlt⟩
   | tyMutLoan _ _ ih => exact fun hP hr => ih hP hr
   | tyShrLoan _ _ ih => exact fun hP hr => ih hP hr

@@ -213,7 +213,9 @@ def Env.ActHasWDRCandAt_m157A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
 /-- **A W-DR candidate is a gated `Env.ExitWrapDRStepAct`** (round m157A): the candidate's data,
     the activated node's context and a mutable borrow held by `n` off a `⊥` (the measure) give
     the step; (K) gives its gate (`Env.ExitWrapDRGate.of_actKept_m157A`, the values of the new
-    binding well formed by `Env.ExitWrapDRStepAct.reorg`). -/
+    binding well formed by `Env.ExitWrapDRStepAct.reorg`). Round m243A: the step records the kept
+    form (K) as its current-frame clause; the result is the step with its gate (the walk wraps it
+    into `Env.ExitWrapDRStepG`, the fold pass reads the gate). -/
 theorem Env.ExitWrapDRStepG.of_wdrCand_m157A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) {i : Nat} {x : String}
     {root out : Value} {Q : PathElems} {u c c' : Value} {τ_s : BC.Ty} {P : PathElems}
@@ -225,7 +227,7 @@ theorem Env.ExitWrapDRStepG.of_wdrCand_m157A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hmb : ∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (v : Value),
       Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ n.NoVmlAlong R) :
-    Env.ExitWrapDRStepG D Δ Γ Ω (Ω.update i out) := by
+    Env.ExitWrapDRStep D Δ Γ Ω (Ω.update i out) ∧ Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -235,7 +237,7 @@ theorem Env.ExitWrapDRStepG.of_wdrCand_m157A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
   have hstep : Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hdw,
-      hwP, hleaf, hdwf, hdal, hre, hhf, hmb, rfl⟩
+      hwP, hleaf, hdwf, hdal, hre, hhf, hmb, fun _ => .inl hkT, rfl⟩
   obtain ⟨-, hwf', -, -, -, -, -, -⟩ :=
     hstep.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   have hget₁ : (Ω.update i out).bindings[i]? = some (.named x, out) := by
@@ -247,6 +249,101 @@ theorem Env.ExitWrapDRStepG.of_wdrCand_m157A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   obtain ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩ := hmb
   exact ⟨.inl hstep, Env.ExitWrapDRGate.of_actKept_m157A hD hget hrK hwK hs hc hrc hwP hdw
     (Value.not_bot_of_read_mutBorrow hR hbR) hwfo hkT⟩
+
+/-! ### Round m243A (CUR-5): the W-DR gate asked in outer frames only -/
+
+/-- A dead wrap is not the node it wraps. -/
+theorem Value.DeadWrapOf.ne_m243A {d n : Value} (hd : d.DeadWrapOf n) : d ≠ n := by
+  rcases hd with ⟨β, p, c, rfl⟩ | ⟨β, p, rfl⟩
+  · intro h
+    have h₁ := congrArg sizeOf h
+    simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec] at h₁
+    omega
+  · intro h
+    have h₁ := congrArg sizeOf h
+    simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec] at h₁
+    omega
+
+/-- **The binding of a dead-wrap write** (round m243A): a dead wrap reaching `Ω.update i out` from
+    `Ω` writes in the binding `i`: any other binding is unchanged by the update, and a dead wrap
+    written in an unchanged binding would read back the node it wraps. -/
+theorem EnvWrite.deadWrap_pos_m243A {Ω : Env} {i : Nat} {out : Value} {π : Path} {n d : Value}
+    (hr : EnvRead Ω π n) (hw : EnvWrite Ω π d (Ω.update i out)) (hdw : d.DeadWrapOf n) :
+    π.pos = i := by
+  by_contra hne
+  obtain ⟨hl, hW, he⟩ := hw
+  obtain ⟨hl₀, hr₀⟩ := hr
+  rw [hl] at hl₀
+  cases hl₀
+  have h₁ : (Ω.update i out).lookup π.pos = Ω.lookup π.pos := Env.lookup_update_ne (Ne.symm hne)
+  rw [he, Env.lookup_update_self hl, hl] at h₁
+  cases h₁
+  exact hdw.ne_m243A (Read.det hW.readback hr₀)
+
+/-- **The frame split of a W-DR step** (round m243A, CUR-5): a W-DR step is gated, or it is a
+    current-frame step with (CF) at its position (`Env.ExitWrapDRCurW_m243A`), or every dead-wrap
+    write reaching its target is in an outer frame. In the current frame the step's recorded
+    clause gives (K), hence the gate (`Env.ExitWrapDRGate.of_actKept_m157A`), or (CF). -/
+theorem Env.ExitWrapDRStep.gateOrCur_m243A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') :
+    Env.ExitWrapDRGate D Δ Γ Ω Ω' ∨ Env.ExitWrapDRCurW_m243A Γ Ω Ω' ∨
+      ∀ (π : Path) (n d : Value), EnvRead Ω π n → EnvWrite Ω π d Ω' → d.DeadWrapOf n →
+        Ω.OutsideCurFrame π := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨-, hwf', -⟩ := h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
+  rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, -, hrK, hwK, hs, hc, -, -,
+      hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩, hcl, rfl⟩ |
+    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d, hget, -, hrK, hwK,
+      -, -, hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩, hcl, rfl⟩
+  · have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
+    by_cases hi : Ω.curFrame.bindings.length ≤ i
+    · refine .inr (.inr fun π n₀ d₀ hr hw hdw₀ => ?_)
+      unfold Env.OutsideCurFrame
+      rw [EnvWrite.deadWrap_pos_m243A hr hw hdw₀]
+      exact hi
+    rcases hcl hi with hkT | hcf
+    · have hget₁ : (Ω.update i out).bindings[i]? = some (.named x, out) := by
+        rw [Env.bindings_update Ω i out hget]
+        exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1
+      have hmem₁ := List.mem_of_getElem? hget₁
+      exact .inl (Env.ExitWrapDRGate.of_actKept_m157A hD hget hrK hwK hs hc hrM hwP hdw
+        (Value.not_bot_of_read_mutBorrow hR hbR)
+        (fun S y hr => ((hwf'.bindingsWf _ hmem₁).weak hD).read hr) hkT)
+    · refine .inr (.inl ⟨⟨i, Q ++ .loan :: P⟩, n, d, .base hl hrAll, .base hl hwAll rfl, hdw,
+        Value.not_bot_of_read_mutBorrow hR hbR, fun ⟨x', v', hv', hvis⟩ => ?_, hi, hcf⟩)
+      change Ω.bindings[i]? = _ at hv'
+      rw [hget] at hv'
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
+      change root.VisibleAlong (Q ++ .loan :: P) at hvis
+      have hu := ((Read.visibleAlong_append hrK _).mp hvis).2
+      cases u with
+      | activatedResBorrow => simp [Value.VisibleAlong] at hu
+      | activatedResLoan => simp [Value.VisibleAlong] at hu
+      | _ => simp [Value.actStored] at hs
+  · have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk
+    have hwK₁ : Write (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.field k :: P) d
+        (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) :=
+      .fieldAdt rfl hget' rfl rfl hwP
+    have hrK₁ : Read (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.field k :: P) m :=
+      .fieldAdt rfl hget' rfl hrM
+    by_cases hi : Ω.curFrame.bindings.length ≤ i
+    · refine .inr (.inr fun π n₀ d₀ hr hw hdw₀ => ?_)
+      unfold Env.OutsideCurFrame
+      rw [EnvWrite.deadWrap_pos_m243A hr hw hdw₀]
+      exact hi
+    refine .inr (.inl ⟨⟨i, Q ++ .field k :: P⟩, m, d, .base hl (hrK.append hrK₁),
+      .base hl (Write.append hrK hwK₁ hwK) rfl, hdw, Value.not_bot_of_read_mutBorrow hR hbR,
+      fun ⟨x', v', hv', hvis⟩ => ?_, hi, hcl hi⟩)
+    change Ω.bindings[i]? = _ at hv'
+    rw [hget] at hv'
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
+    change root.VisibleAlong (Q ++ .field k :: P) at hvis
+    have hu := ((Read.visibleAlong_append hrK _).mp hvis).2
+    simp [Value.VisibleAlong] at hu
 
 end BorrowCheck.LLBCA
 

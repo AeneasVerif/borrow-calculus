@@ -836,10 +836,12 @@ private theorem source_statement_step
         simp only [Env.toBCWithSymbolicIds, hto]
       rw [← himg] at htarget
       obtain ⟨out, he, hi, hn, hframe, -⟩ :=
-        hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2) (Φ := Φ)
+        hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+          (Φ := fun k => Φ k ∪ ((liftContext Γ Ξ σ.applyLft).frozen \ Γ.live))
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hτsym hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget hΦ
-          (Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' (hP3.of_outFrames_eq hout)))
+          hinj hτsym hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget
+          (fun k => (hΦ k).trans Finset.subset_union_left)
+          (hP3.of_outFrames_eq hout).liftExempt_m239B
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
@@ -851,8 +853,7 @@ private theorem source_statement_step
         rw [hout]
         exact FrameTransport.refl _
       exact ⟨E', out, hrE, fun h => absurd rfl (h.2.1 _ _ _ _ _), he,
-        (SourceResult.of_sim hρ hi hC hn₀ (hframe.mono hL fun hP =>
-          Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' hP))).prepend hft
+        (SourceResult.of_sim hρ hi hC hn₀ (hframe.unlift_m239B hL)).prepend hft
           (OutcomeCarry.of_outFrames (fun _ => Env.KillCarry.of_outFrames_eq hout
             (fun a ha => hhid ▸ ha) fun q hq => hanc ▸ hq) hout)⟩
   | callPtr p op αs ops =>
@@ -885,10 +886,12 @@ private theorem source_statement_step
       rw [← himg] at htarget
       obtain ⟨out, he, hi, hn, hframe⟩ :=
         callPtr_frozen_induction_step hcall
-          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2) (Φ := Φ)
+          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+          (Φ := fun k => Φ k ∪ ((liftContext Γ Ξ σ.applyLft).frozen \ Γ.live))
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget hΦ
-          (Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' (hP3.of_outFrames_eq hout)))
+          hinj hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget
+          (fun k => (hΦ k).trans Finset.subset_union_left)
+          (hP3.of_outFrames_eq hout).liftExempt_m239B
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
         cases out with
         | outOfFuel => trivial
@@ -900,8 +903,7 @@ private theorem source_statement_step
         rw [hout]
         exact FrameTransport.refl _
       exact ⟨E', out, hrE, fun h => absurd rfl (h.2.2 _ _ _ _), he,
-        (SourceResult.of_sim hρ hi hC hn₀ (hframe.mono hL fun hP =>
-          Env.P3DTransportOpen.residue_TODO (.p3LiftFrozen hinv' hP))).prepend hft
+        (SourceResult.of_sim hρ hi hC hn₀ (hframe.unlift_m239B hL)).prepend hft
           (OutcomeCarry.of_outFrames (fun _ => Env.KillCarry.of_outFrames_eq hout
             (fun a ha => hhid ▸ ha) fun q hq => hanc ▸ hq) hout)⟩
 

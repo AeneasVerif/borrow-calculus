@@ -84,8 +84,8 @@ theorem Value.StructAtD.of_headEq_tuD {lt : Bool} {n x : Value} {τ u : BC.Ty}
   obtain ⟨hc, hs, hite, hbox, hmb, htup, hadt, hlr, hrl, hhl⟩ := hH
   induction h with
   | nil => exact .nil
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
-      exact .tyIte hlt (by rw [hc]; exact hnone) (ih₀ hc hs hite hbox hmb htup hadt hlr hrl hhl)
+  | tyIte hlt _ _ ih₀ ih₁ =>
+      exact .tyIte hlt (ih₀ hc hs hite hbox hmb htup hadt hlr hrl hhl)
         (ih₁ hc hs hite hbox hmb htup hadt hlr hrl hhl)
   | botBelow hlt => exact .botBelow hlt
   | tyMutLoan hlt _ ih => exact .tyMutLoan hlt (ih hc hs hite hbox hmb htup hadt hlr hrl hhl)
@@ -154,15 +154,14 @@ theorem Value.StructAtD.write_same_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P :
     Value.StructAtD D lt v' τ P u := by
   induction h generalizing W v' with
   | nil => exact .nil
-  | tyIte hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | tyIte hlt h₀ h₁ ih₀ ih₁ =>
       cases W with
       | nil =>
           obtain rfl := Write.nil_eq_tuD hw
           obtain rfl := Read.det hr (.base rfl rfl)
-          exact (Value.StructAtD.tyIte hlt hnone h₀ h₁).of_headEq_tuD hH
+          exact (Value.StructAtD.tyIte hlt h₀ h₁).of_headEq_tuD hH
       | cons e₀ W₀ =>
-          exact .tyIte hlt (Write.childAt_ite_none_tuD hw (List.cons_ne_nil _ _) hnone)
-            (ih₀ hw hr) (ih₁ hw hr)
+          exact .tyIte hlt (ih₀ hw hr) (ih₁ hw hr)
   | tyMutLoan hlt h' ih =>
       cases W with
       | nil =>
@@ -200,8 +199,8 @@ theorem Value.StructAtD.write_same_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P :
           exact (Value.StructAtD.tyResLoan hlt hres h').of_headEq_tuD hH
       | cons e₀ W₀ =>
           exact .tyResLoan hlt
-            ((Write.headKept_tuD (lt := lt) hw (List.cons_ne_nil _ _)
-              fun hx m hm => Read.det hr hm ▸ hH.2.2.2.2.2.2.2.2.2 hx).2 hlt hres) (ih hw hr)
+            ((Write.headKept_tuD (lt := lt) hw fun hx m hm =>
+              Read.det hr hm ▸ hH.2.2.2.2.2.2.2.2.2 hx) hlt hres) (ih hw hr)
   | @resLoanCur ℓ α₀ α τp w vis β₀ β τf τs α' τ_p τ_c β' τ_f u P hlt h' ih =>
       cases W with
       | nil =>

@@ -13,6 +13,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Switch.ExpandInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersUnexposedExpand248
 
 @[expose] public section
 
@@ -51,7 +52,12 @@ theorem symbolic_switch_branch_state {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.toWellFormed
   obtain ⟨ρ, hρ⟩ := hplace.envRead
   have hguards : Ω.GuardsAgree s c := hwf.guardsAgree_of_tag hρ
-  refine ⟨hinv.expandFn hguards, Env.toBCWithSymbolicIds_expand hinj hguards, hguards, ?_⟩
+  /- round m248B: `outer_unexposed` across the expansion -/
+  have hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.expandFn s c)) := by
+    simpa only [Env.consAnonList_nil] using
+      Env.MembersUnexposed_m210C.expandFn_m248B s c hwf.declsWf hguards
+        (by simpa only [Env.consAnonList_nil] using hinv.outerUnexposed)
+  refine ⟨hinv.expandFn hguards hou, Env.toBCWithSymbolicIds_expand hinj hguards, hguards, ?_⟩
   intro Γ₀ hv
   exact Env.varPayloads_expand hv
 

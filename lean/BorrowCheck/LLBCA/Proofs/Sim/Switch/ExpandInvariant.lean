@@ -3721,7 +3721,11 @@ theorem Env.PromiseLandedOuter.expandFn_m98I {D : BC.DeclCtx} {Γ : LftCtx} {Ω 
 
 theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {s : SymbolicId} {c : Bool}
-    (hg : Ω.GuardsAgree s c) :
+    (hg : Ω.GuardsAgree s c)
+    /- round m248B: `outer_unexposed` of the expansion (from the source's by
+       `Env.MembersUnexposed_m210C.expandFn_m248B`, above this file in the import graph; the
+       caller `symbolic_switch_branch_state` passes it) -/
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.expandFn s c))) :
     Env.SimInvariant D Δ Γ [] (Ω.expandFn s c) := by
   have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -3767,7 +3771,7 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [Env.consAnonList_nil] using
       (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
         simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).expandFn_m114D hwal hg
-  refine Env.SimInvariant.PreFlip.toSimOO_m98I (hfva := hfvaE) (hvf := by
+  refine Env.SimInvariant.PreFlip.toSimOO_m98I (hfva := hfvaE) (hou := hou) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
     (hk := hk) (hlo := hloE) (hplo := hploE) (hks := hksE)

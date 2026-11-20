@@ -142,7 +142,9 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
   have hcc₀ : Ω₀.ClosedCycles := hinv₀.core.closedCycles
   have hcur := Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hcc₀)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀, hsub, hall,
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀
+      /- round m252B: `outer_unexposed` after the reveal, from `sim_inv` at the normalized state -/
+      (hinvn.unfoldMembers_m252B hpl₁ hout₀ hanc₀ (place_envRead hpl₀) hcur hw₁), hsub, hall,
     ?_, ?_, ?_, ?_⟩
   rotate_right
   · /- P3 (round 19): the normalization is an injective renaming fixing `Γ ⊇ L k`
@@ -176,7 +178,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     have hanc₁ : (Ω₀.update i_l out).anchors.Perm Ω₀.anchors :=
       EnvWrite.anchors_perm_of_anchorList_eq hw₁ (.base hl hrd) (by
         simp [Value.anchorList, Value.folds, foldAnchors])
-    refine (hk₁.trans (Env.KillCarry.of_outFrames_eq hout₀ hhid₀ hanc₀)).trans
+    refine (hk₁.trans (Env.KillCarry.of_outFrames_eq hout₀ hhid₀ fun q hq => (hanc₀ q).mpr hq)).trans
       (Env.KillCarry.of_outFrames_ctx (write_outFrames_current hcur hw₁)
         (Env.hctx_le (BC.Ctx.Le.thaw_extend_of_live
           (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc) fun x hx => ?_)

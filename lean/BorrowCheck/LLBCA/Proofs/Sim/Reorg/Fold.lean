@@ -1266,6 +1266,18 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
     Env.AnchorsAcyclicW.ofReal ((show Env.AnchorsAcyclic Ω from
       hinv.anchorsAcyclic.real).of_subset hanch'), Env.FrozenKillSteps2W.ofReal hheld⟩ hvf' hkh
     (by simpa only [Env.consAnonList_nil] using hlo)
-    (by simpa only [Env.consAnonList_nil] using hplo) (hks := hks)⟩
+    (by simpa only [Env.consAnonList_nil] using hplo) (hks := hks)
+    /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the hide: the fold
+       is written in the current frame, the anchor pairs are kept, the live set shrinks
+       (`γs` killed) and the frozen set is kept -/
+    (hou := by
+      have hcurL := Env.curFrame_bindings_length_update Ω π.pos root'
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D (hideBase Γ γs) Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outerSub_m248B
+          (fun j hj => ⟨hcurL ▸ hj, by
+            rw [hbind, List.getElem?_set_ne (by rw [hcurL] at hj; omega)]⟩)
+          (Env.memLfts_m210C_subset_m244B hKΓ₀ (by rw [hh.kill_frozen, hh.base_frozen])
+            fun q => ⟨hanch' q, hanch q⟩))⟩
 
 end BorrowCheck.LLBCA

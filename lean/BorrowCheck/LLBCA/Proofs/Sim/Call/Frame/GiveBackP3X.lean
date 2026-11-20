@@ -507,12 +507,9 @@ theorem Env.TrackedUncrossableX.slotWrite_m50B {L Φ : Nat → Finset Lifetime} 
       obtain rfl := Read.det hm hwr.readback
       have hbb : root₀.FoldedSpineAlong W → ¬ root₀.InArlArbContent W → root₀.BelowBotD D W →
           out.BelowBotD D (W ++ X) := fun hsp hna hbb₀ => by
-        have hend : ∀ y', Read m X y' → y'.childAt .ifThenElse = none := fun y' hy' => by
-          obtain rfl := Read.det hy' hmX
-          rfl
         by_cases hnl : ∀ Z z, Z <+: X → Read m Z z → z.HoldsLiveRes →
             ∃ Z' z', Z' <+: Z ∧ Z' ≠ Z ∧ Read m Z' z' ∧ z'.childAt .ifThenElse = none
-        · exact hbb₀.write_slot_tuD hwr ⟨_, hmX⟩ hend hnl
+        · exact hbb₀.write_slot_tuD hwr ⟨_, hmX⟩ hnl
         · push Not at hnl
           exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
             (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hj) hget hbb₀ hsp hna hwr ⟨_, hmX⟩

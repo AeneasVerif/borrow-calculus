@@ -2523,11 +2523,15 @@ private theorem Env.SimKitB.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     `Env.LoansLandedOuter` / `Env.PromiseLandedOuter` instead of the full old ones): **the landing and
     promise transports along `Env.CyclicSetsEq`** (values equal up to the stored cyclic sets). Proved downstream, where the
     node-map landing kit lives (`Env.cyclicSetsLandingKit_m12`, `Rvalue/RvalueBorrowSim.lean`), and
-    passed to the enlargement steps (this module is upstream of that kit). -/
+    passed to the enlargement steps (this module is upstream of that kit). Round m252B (m238I's
+    R2): also the member fact `outer_unexposed` (`Env.MembersUnexposed_m210C`, the field
+    `outerUnexposed` of `Env.SimInvariant`) along `Env.CyclicSetsEq`, proved there by the same
+    exposure pull-back. -/
 def Env.CyclicSetsLandingKit (D : BC.DeclCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Ω Ω' : Env}, Env.CyclicSetsEq Ω Ω' →
     (Env.LoansLandedOuter D Γ Ω → Env.LoansLandedOuter D Γ Ω') ∧
-    (Env.PromiseLandedOuter D Γ Ω → Env.PromiseLandedOuter D Γ Ω')
+    (Env.PromiseLandedOuter D Γ Ω → Env.PromiseLandedOuter D Γ Ω') ∧
+    (Env.MembersUnexposed_m210C D Γ Ω → Env.MembersUnexposed_m210C D Γ Ω')
 
 /-- **`Γ ⊢ Ω ≈_cyclic Ω'` preserves the simulation invariant** and the BC view,
     provided the new members of every anchor's set are covered at that anchor in
@@ -2553,6 +2557,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
   have hll₀ : Env.LoansLandedOuter D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLandedOuter
   have hpli₀ : Env.PromiseLandedOuter D Γ Ω := by
     simpa [Env.consAnonList] using hinv.promiseLandedOuter
+  have hou₀ : Env.MembersUnexposed_m210C D Γ Ω := by
+    simpa [Env.consAnonList] using hinv.outerUnexposed
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hkT : Env.SimKitB D Δ Γ Ω' :=
@@ -2566,7 +2572,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
   have hhw' : Env.HiddenWf Γ Ω := hhw
   refine ⟨Env.SimInvariant.PreFlip.toSimBO_m90I (hhh := Env.HeldHiddenWf.nil _)
     (hlo := by simpa [Env.consAnonList] using (hcsk heq).1 hll₀)
-    (hplo := by simpa [Env.consAnonList] using (hcsk heq).2 hpli₀) (hvf := by
+    (hplo := by simpa [Env.consAnonList] using (hcsk heq).2.1 hpli₀)
+    /- round m252B: `outer_unexposed` along `Env.CyclicSetsEq` (the kit's third half) -/
+    (hou := by simpa [Env.consAnonList] using (hcsk heq).2.2 hou₀) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hvf₀).of_cyclicSetsEq heq)
     (hk := hkT)

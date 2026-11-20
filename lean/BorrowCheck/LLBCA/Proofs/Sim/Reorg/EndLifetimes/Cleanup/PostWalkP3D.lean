@@ -606,7 +606,7 @@ theorem Env.OuterLoansLandedDNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | nil =>
         rw [List.append_nil] at hl ⊢
         refine .inr ⟨rfl, ?_, fun hL => hL.write_at_m1w3 hw hrW
-          ⟨fun _ _ => by simp [Value.childAt], fun _ hn => absurd trivial hn⟩
+          (fun _ hn => absurd trivial hn)
           (fun hx => by simp [Value.HoldsLiveRes] at hx), Value.resLoan_flip_childAt_m8w3⟩
         rcases hl with hh | hs
         · obtain ⟨m, hrm, hm⟩ := hh.split_tuD
@@ -831,7 +831,7 @@ theorem Env.TrackedCrossPromiseNext.leaf_m1w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | nil =>
         rw [List.append_nil] at hl ⊢
         refine .inr ⟨rfl, ?_, fun hp => hp.write_at_m1w3 (hW ▸ hw) hwY hrY
-          ⟨fun _ _ => by simp [Value.childAt], fun _ hn => absurd trivial hn⟩
+          (fun _ hn => absurd trivial hn)
           (fun hx => by simp [Value.HoldsLiveRes] at hx), Value.resLoan_flip_childAt_m8w3⟩
         rcases hl with hh | hs
         · obtain ⟨m, hrm, hm'⟩ := hh.split_tuD
@@ -1102,7 +1102,7 @@ theorem Value.RaiseWrap.hdrChain {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSe
       refine ⟨.adt T n false (some (αs, θ)) τs (vs.set k f') ηs ζ φ,
         Write.of_cons_tuD (by simp [Value.childAt, hk]) hwP, ?_⟩
       exact .step (.base rfl rfl) ⟨_, _, _, _, _, _, _, _, _, rfl, rfl⟩ (.base rfl rfl) (.refl _)
-  | @step _ T n αs θ τs τs' vs ηs ζ φ k hk R P₁ K₁ K₁' f' c lf _ _ _ _ _ hrK₁ _ hwR _ _ ih =>
+  | @step _ T n αs θ τs τs' vs ηs ζ φ k hk R P₁ K₁ K₁' f' c lf _ _ _ _ _ hrK₁ _ hwR _ _ _ ih =>
       obtain ⟨K₁'', hw₁, hch₁⟩ := ih
       obtain ⟨f'', hf''⟩ := read_write_exists hrK₁ K₁''
       have hkc : (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).childAt (.field k) =

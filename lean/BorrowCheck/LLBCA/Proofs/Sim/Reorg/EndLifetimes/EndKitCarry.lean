@@ -865,14 +865,15 @@ theorem Env.endKS_pinStable_m216A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
     `EnvWrite.insertDW_back`: a borrow of the target below the new node is the source's borrow one
     step up, a fold hiding a lifetime there still hides it; any other is the source's, kept or
     crossed) and the crossing transfer on the outer gate (`hcrossKS`); F‴ₕ given the transfer on
-    its gate (the hypothesis of the second conjunct). -/
+    its gate (the hypothesis of the second conjunct). Round m224B: the step below the new node is
+    any path element `e₁` (`.bot` for the wraps, `.loan` for WRAP-V's `VML`). -/
 theorem Env.endKS_wrapBack_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
-    {new : Value} (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    {new : Value} {e₁ : PathElem} (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
     (hV : Env.VisNS_m216A Γ Ω) (hw : EnvWrite Ω π new Ω₁)
     (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
     (hback : ∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w' : Value), EnvRead Ω₁ q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      (∃ T', q = π ++ (PathElem.bot :: T') ∧
+      (∃ T', q = π ++ (e₁ :: T') ∧
         EnvRead Ω (π ++ T') (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
         (∀ a, Ω.InsideFoldedHiding (π ++ T') a → Ω₁.InsideFoldedHiding q a)) ∨
       ((∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) ∧

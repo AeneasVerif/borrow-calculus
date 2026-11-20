@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkStepQ183
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ResUntracked
 
 /-!
 # The kill carry of the write and DEAD-RIGHT-F walk steps, given the covers (round m191A)
@@ -26,7 +27,12 @@ five components follow for every such rewrite, as at an ARL-LIFT step
 The covers (`reveal`) are proved at a gated DEAD-RIGHT-F step
 (`Env.PostWalkStepDRG.revealCarry_m191A`: the step's path crosses no node with a hard initial
 lifetime, and the dead borrow hides its content behind a forgettability source); at a write step and
-at an ARL-LIFT step they stay owed by the row. Proof-only.
+at an ARL-LIFT step they stay owed by the row. Round m244B (m241I's P1a): the `⊥`-leaf, no-chain
+case of the covers at a write step, from RES-0 (`Call.Env.ResUntracked_m241I`, at the family of
+the conclusion): `Env.PostWalkStepW.revealCarry_botLeaf_m241I`; and (m245I) from RES-L
+(`Call.Env.ResLanded_m245I`, the carrier that holds at the reachable states) with the step clause
+(NL) `Call.Env.WalkCrossedUnlanded_m245I`: `Call.Env.RevealCarry.outerWrapAt_resL_m245I`; the write
+step with (NL) is `Call.Env.PostWalkStepWNL_m245I` (`.toW`). Proof-only.
 -/
 
 @[expose] public section
@@ -334,6 +340,119 @@ theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · exact h.killCarry_m191A hinv hfks hTr (h.revealCarry_m191A hinv hfks _)
   · exact h.killCarry_m163B hinv hfks hTr
       (Env.WalkOpen.residue_TODO (.walkCarry_m139A hinv hfks (.inr h) hTr))
+
+/-- **The `⊥`-leaf case (no chain) of row `Env.WalkOpen.walkCarry_m139A` at a walk write step,
+    from RES-0** (round m241I, port m244B; the pattern of `Env.PostWalkStepDRG.revealCarry_m191A`):
+    the `reveal` carry at the family `L \ Φ` across a write step whose leaf is a `⊥` written at a
+    loan-spine path `P` of the field `k` of the anchor, given `Call.Env.ResUntracked_m241I L Φ Ω`
+    (no live reservation of the frames read at depth `d` has a hard initial lifetime in
+    `L d \ Φ d`; a crossed node with a hard initial lifetime on a loan spine is a live reservation,
+    `Value.LoanSpineAlong.hardInitLfts_m83I`). At crate KRES this is the step the walk takes, at the
+    family of the use (m241I cp. 1: the reservation's lifetimes are in `Φ_b 0`). -/
+theorem Env.PostWalkStepW.revealCarry_botLeaf_m241I {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (hs : Env.PostWalkStepW D Δ Γ Tr Ω Ω')
+    {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Ty}
+    {i : Nat} {x : String} {root out : Value} {Q : PathElems} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Ty} (hk : k < vs.length) {P : PathElems} {c f' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hΩ : Ω' = Ω.update i out) (hP : vs[k].LoanSpineAlong false P) (hrc : Read vs[k] P c)
+    (hwP : Write vs[k] P (.bot (some c) τ_b) f') {L Φ : Nat → Finset Lifetime}
+    (hres : Call.Env.ResUntracked_m241I L Φ Ω) :
+    Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω' := by
+  obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inl hs)
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  obtain ⟨hwff, -⟩ := hwfK.foldedField hk
+  subst hΩ
+  exact Call.Env.RevealCarry.outerWrapAt_res_m241I hD hk (.base hl hrK) (.base hl hwK rfl)
+    (hwff.weak hD) hP hrc hwP (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])) hres
+
+/-! ### The `⊥` leaf from RES-L and the step clause (NL) (m245I, port m244B) -/
+
+namespace Call
+
+section ResL
+
+variable {Δ : TyVarCtx} {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty}
+  {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {τ_b : BC.Ty}
+
+/-- **(NL)**, the step clause RES-L needs: no live reservation crossed by the written path (a
+    strict prefix of the leaf path, inside the anchor's field) is landed. State-local, no family.
+    With (NL), RES-L says "no crossed live reservation is tracked". -/
+def Env.WalkCrossedUnlanded_m245I (D : BC.DeclCtx) (Ω : Env) (root : Value) (Q : PathElems)
+    (K : Value) (P : PathElems) : Prop :=
+  ∀ P' S y, P = P' ++ S → S ≠ [] → Read K P' y → y.IsLiveRes →
+    ∀ a ∈ y.hardInitLfts, ¬ root.LandedAt D Ω (Q ++ P') a
+
+/-- **The `reveal` carry across an outer `⊥`-wrap along a loan spine of a fold's field, from
+    RES-L and (NL)** (m241's `Env.RevealCarry.outerWrapAt_res_m241I` with the carrier that is true
+    at crates KHR and KGB). -/
+theorem Env.RevealCarry.outerWrapAt_resL_m245I {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
+    {Ω Ω' : Env} {p : Nat} {x : String} {root : Value} {Q P : PathElems} {c f' : Value}
+    (hD : D.WellFormed) (hk : k < vs.length)
+    (hget : Ω.bindings[p]? = some (.named x, root))
+    (hrK : Read root Q (.adt T n false h τs vs ηs ζ φ))
+    (hw : EnvWrite Ω ⟨p, Q⟩ (.adt T n false h τs (vs.set k f') ηs ζ φ) Ω')
+    (hwfv : vs[k].WeakWellFormed D Δ) (hP : vs[k].LoanSpineAlong false P)
+    (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
+    (hres : Call.Env.ResLanded_m245I D L Φ Ω)
+    (hnl : Env.WalkCrossedUnlanded_m245I D Ω root Q (.adt T n false h τs vs ηs ζ φ)
+      (.field k :: P)) :
+    Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Ξ Ω Ξ Ω' :=
+  Call.Env.RevealCarry.outerWrapAt_lsp hD hk (.base (by simp [Env.lookup, hget]) hrK) hw hwfv hP
+    hrc hwP hW
+    fun d hd P' S y hS hSn hy _ a ha hmem => by
+      obtain ⟨ℓ, α₀, α, τ_p, c', vis, β₀, β, τ_f, ts, rfl, hor⟩ :=
+        Value.LoanSpineAlong.hardInitLfts_m83I (hS ▸ hP) hSn hy a ha
+      have hyK : Read (Value.adt T n false h τs vs ηs ζ φ) (.field k :: P')
+          (.resLoan true ℓ α₀ α τ_p c' vis β₀ β τ_f ts) :=
+        Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hy⟩
+      obtain ⟨haL, haΦ⟩ := Finset.mem_sdiff.mp hmem
+      have hland := hres d p x root _ ℓ α₀ α τ_p c' vis β₀ β τ_f ts hd hget (hrK.append hyK) a hor
+        haL haΦ
+      exact hnl (.field k :: P') S _ (by rw [hS]; rfl) hSn hyK trivial a ha hland
+
+/-- `Env.PostWalkStepW` with the clause (NL) next to (S) (`Env.WalkSpineOkL_m30w3`). -/
+def Env.PostWalkStepWNL_m245I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
+  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs vs' : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (P : PathElems) (c : Value)
+    (lf : Value.WrapLeaf),
+    Ω.bindings[i]? = some (.named x, root) ∧ root.FoldedSpineAlong Q ∧
+    Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
+    Value.RaiseWrap D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ)
+      P c lf ∧
+    Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ)
+      P ∧
+    Env.WalkLeafOk Γ Ω i lf ∧
+    Env.WalkSpineOkL_m30w3 Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P lf ∧
+    Env.CrossedUnburied D Ω i root (Q ++ P) ∧
+    Env.WalkCrossedUnlanded_m245I D Ω root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P ∧
+    Write root Q (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) out ∧ Ω' = Ω.update i out
+
+/-- The step with (NL) is a walk write step. -/
+theorem Env.PostWalkStepWNL_m245I.toW {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
+    (h : Env.PostWalkStepWNL_m245I D Δ Γ Tr Ω Ω') : Env.PostWalkStepW D Δ Γ Tr Ω Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, h1, h2, h3, h4, h5,
+    h6, h7, h8, -, h9, h10⟩ := h
+  exact ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, h1, h2, h3, h4, h5,
+    h6, h7, h8, h9, h10⟩
+
+end ResL
+
+end Call
 
 end BorrowCheck.LLBCA
 

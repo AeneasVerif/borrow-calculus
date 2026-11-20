@@ -45,7 +45,11 @@ variable {D : BC.DeclCtx}
     at the residual borrows with a hidden protected `α₀` and no view it is the step's obligation
     `hresO` (`reports/bc3-w2-r21.md` Part 3.3, UNKNOWN; no caller yet). The per-root step of
     `outer_anchor` (`hanch`, round m166A) is asked of the caller: the walk may rewrite the content
-    of an anchor (`reports/bc3-wI-m158.md`, Checkpoint 4). -/
+    of an anchor (`reports/bc3-wI-m158.md`, Checkpoint 4). Round m223A: the kill-step kit of the
+    result (`hks`) is asked of the caller (no caller yet), formerly the default of
+    `Env.SimInvariant.subtypeNamed_resOnO`, the deleted row `Env.SimKitOpen.subtypeRetargetKS`.
+    Round m227A: likewise the two stored landing clauses of the result (`hlpo`), formerly that
+    default's row `Env.SimKitOpen.subtypeRetarget` (deleted). -/
 theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out K c c' : Value}
     {Q : PathElems} {e : PathElem}
@@ -86,7 +90,10 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       ¬ (Ω.update i out).VisiblePath π' → α₀ ∈ (Ω.update i out).hidden.toFinset →
       α₀ ∈ Env.prot Γ (Ω.update i out) → α₀ ∉ Γ.frozen ∪ Env.frz Γ (Ω.update i out) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, none, τ_p_0, τ_p, w'.toBC⟩ →
-      HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p) :
+      HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p)
+    (hks : Env.SimKitKS D Δ Γ [] (Ω.update i out))
+    (hlpo : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out))) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -132,7 +139,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp)) hinv.core.anonDroppable
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
       (fun a ha => by rw [hheq] at ha; exact ha) (Env.curFrame_bindings_length_update _ _ _)
-      {i} hrest' hresO)
+      {i} hrest' hresO) (hlpo := fun _ => hlpo) (hksf := fun _ _ => hks)
 
 end BorrowCheck.LLBCA
 

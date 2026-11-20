@@ -224,7 +224,10 @@ theorem Env.EndPinPremises.foldedWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     fold pass) norms at a general loan spine; the cascade's only producer norms at the field
     itself (`P = []`). Round m105A (`reports/bc3-wA-m105.md`): the outer-frame clause also
     records that `P` crosses no activated node, `M`'s full form and that no node strictly above
-    `M` on `P` has a hard initial lifetime (read by `Call.Env.KillCarry.of_norm_m105A`). -/
+    `M` on `P` has a hard initial lifetime (read by `Call.Env.KillCarry.of_norm_m105A`). Round m233A
+    (round C5 of `reports/bc3-wI-m230.md`): in the current frame the step records (CF) at the
+    written position (`Env.CrossNonSubj_m230I`; the producer writes the walk's violator itself),
+    read by the End kit for F‴ₕ. -/
 def Env.NormStepAtDepthFN (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -248,12 +251,14 @@ def Env.NormStepAtDepthFN (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
-    (Ω.curFrame.bindings.length ≤ i →
-      (∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
-        (σ_0 σ : BC.Ty) (u : Value), P = P₁ ++ .deref :: P₂ →
-        ¬ Read vs[k] P₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) ∧
-      vs[k].LoanSpineAlong false P ∧ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
-      ∀ P' S y, P = P' ++ S → S ≠ [] → Read vs[k] P' y → y.hardInitLfts = ∅) ∧
+    ((Ω.curFrame.bindings.length ≤ i →
+        (∀ (P₁ P₂ : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
+          (σ_0 σ : BC.Ty) (u : Value), P = P₁ ++ .deref :: P₂ →
+          ¬ Read vs[k] P₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) ∧
+        vs[k].LoanSpineAlong false P ∧ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
+        ∀ P' S y, P = P' ++ S → S ≠ [] → Read vs[k] P' y → y.hardInitLfts = ∅) ∧
+      (¬ Ω.curFrame.bindings.length ≤ i →
+        Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩)) ∧
     Ω' = Ω.update i out
 
 /-- The cascade's NORM at depth is a NORM at depth. -/

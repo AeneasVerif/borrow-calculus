@@ -688,7 +688,7 @@ theorem Value.ownViewGenC_m27 {Subj L : Value → PathElems → Prop}
         (fun _ _ h => by cases h) (fun _ _ h => by cases h)
       obtain ⟨o, rfl⟩ := hg.bot he
       exact K.liftChain hch (fun hY => K.bot hY) hsub
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt h₀ h₁ ih₀ ih₁ =>
       intro A hu ls n hτ hch hg hag' hag hnn S₂ hsub
       cases ls with
       | cons x ls' =>

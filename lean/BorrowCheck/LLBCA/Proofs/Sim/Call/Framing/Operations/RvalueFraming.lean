@@ -54,6 +54,11 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   /- The stored landing clauses (round m98I): replacing the held literal keeps the frames below. -/
   obtain ⟨hlo, hplo⟩ := h.outerHeld_m98I [.lit none lv'] (fun a => by rw [hhid])
     (fun p hp => (hanc7 p).mpr hp)
+  /- round m244B (R2 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the replacement of
+     the held literal (frames below and anchor pairs unchanged) -/
+  have hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [Value.lit none lv'] Ω) :=
+    h.outerUnexposed.of_outFrames_anchors_m244B
+      (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl subset_rfl hanc7
   have hks : Env.SimKitKS D Δ Γ [.lit none lv'] Ω :=
     h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
   /- round m203A (plan K3): F‴ₕ across the pop and the push of a literal, no row
@@ -87,7 +92,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.PmbAnchorsHidden.of_leafNode (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
         (fun _ _ _ _ _ _ _ h => by cases h))
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf) (hkh := hkT) (hlo := hlo) (hplo := hplo)
-    (hks := hks) (hfva := hfvaT) (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
+    (hks := hks) (hfva := hfvaT) (hou := hou) (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
       (by simp [Value.toBC, Literal.toBC, BC.Ty.lifetimes])) ?_
   have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.lit q lv] Ω) :=
@@ -384,6 +389,9 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   /- The stored landing clauses (round m98I): boxing the held value keeps the frames below. -/
   obtain ⟨hlo, hplo⟩ := hi.outerHeld_m98I [Value.box v] hhB (fun p hp => (hanc7 p).mpr hp)
   have hks : Env.SimKitKS D Δ Γ [Value.box v] Ω' := hi.kitKS_tuD.shift_tuD hhB hanc7
+  /- round m248B: `outer_unexposed` across the box of the held value -/
+  have houT : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [Value.box v] Ω') :=
+    hi.outerUnexposed.heldSwap_m248B hanc7
   /- F‴ₕ (round m208A): the box wraps the held head (`Env.fksCorr_wrapHead_m208A`). -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
     hi.fksViewHidUnprot.of_corr_m208A hi.hiddenPinned hhB hanc7
@@ -430,6 +438,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ h => h.1),
       Env.VarPayloadsFrozen.mono (stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv) hf,
       hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hlo := hlo) (hplo := hplo) (hks := hks) (hfva := hfvaT)
+      (hou := houT)
       (hhh := hhhV.of_hidden
         (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
         (fun u hu a ha => ⟨v, List.mem_singleton_self _, by

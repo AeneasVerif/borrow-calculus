@@ -27,7 +27,10 @@ of w1's fold-pass DEAD-RIGHT-F (`Env.FoldDeadRightStep`, `Env.FoldFieldRewrite` 
   case types every changed crossed borrow in the killed contexts of `Γ^Ω`
   (`Env.ExitWrapDRGate.crossK_m137A`), and the K-form dead-wrap kit of `ExitWrapDRKit.lean`;
   it replaces round m51's cross-free carry and closes the former row `killCarryCross`); the
-  progress at an ungated step is the labelled residue `Env.ExitWrapDROpen.ungated`.
+  progress at an ungated step is the labelled residue `Env.ExitWrapDROpen.ungated`. Round m243A
+  (CUR-5): the step records (K) or (CF) at its own position in the current frame; the gate is
+  asked in outer frames only (`Env.ExitWrapDRCurW_m243A`, `Env.ExitWrapDRStep.gateOrCur_m243A`
+  in `ExitLiveCandDR.lean`), and the row `ungated` is outer-frame-only.
 
 Proof-side; no rule, invariant or definition of the simulation is changed.
 -/
@@ -41,7 +44,8 @@ namespace BorrowCheck.LLBCA
 /-- Proof-only: **WRAP-DR in a folded field** (`Env.FoldFieldRewrite`'s data, any frame, any
     anchor): the node `n` at the loan spine `P` of the field `k` of the folded value at the folded
     spine `Q` is rewritten into a dead borrow `d` retaining it, and the field re-checks against its
-    declared type. Round m5: any node. -/
+    declared type. Round m5: any node. Round m243A (CUR-5): in the current frame the step records
+    (CF) at its own position (`Env.CrossNonSubj_m230I`, from the walk's violator). -/
 def Env.ExitWrapDRStepField (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
     Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -67,6 +71,7 @@ def Env.ExitWrapDRStepField (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (v : Value),
       Read m R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ m.NoVmlAlong R) ∧
+    (¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩) ∧
     Ω' = Ω.update i out
 
 /-- Proof-only: **WRAP-DR**, the exit walk's Dead-Right outcome (W-DR): an activated arm or a
@@ -205,7 +210,7 @@ theorem Env.ExitWrapDRStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   rcases h with h | ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d,
-      hget, hQ, hrK, hwK, hwfK, hP, hrM, hdw, hwP, hleaf, hxwf, hxal, hre, -, -, rfl⟩
+      hget, hQ, hrK, hwK, hwfK, hP, hrM, hdw, hwP, hleaf, hxwf, hxal, hre, -, -, -, rfl⟩
   · exact h.reorg hwf hacyc hcc
   · exact Env.foldFieldRewrite_reorg hwf hhw hacyc hcc hk hget hQ hrK hwK hwfK hP hrM hwP hleaf
       hxwf hxal hdw.borrows (fun _ => hdw.anchors) hre
@@ -394,9 +399,21 @@ def Env.ExitWrapDRGate (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω'
       (¬ ∃ w₁, EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₁) ∧ w.toBC = w₁.toBC) →
       Env.DrCrossGated_wdr D Δ Γ Ω α τ_p w₀ w
 
-/-- Proof-only (round m25): **a gated WRAP-DR step** (the exit walk's W-DR outcome). -/
+/-- Proof-only (round m243A, CUR-5): **a current-frame dead wrap with (CF)**: some dead-wrap write
+    reaching `Ω'` is at a position `π` of the current frame, not visible, whose crossed borrows are
+    no subjects of the hidden gate (`Env.CrossNonSubj_m230I`). A witness: its readers use its own
+    position. -/
+def Env.ExitWrapDRCurW_m243A (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∃ (π : Path) (n d : Value), EnvRead Ω π n ∧ EnvWrite Ω π d Ω' ∧ d.DeadWrapOf n ∧
+    n.childAt .bot = none ∧ ¬ Ω.VisiblePath π ∧ ¬ Ω.OutsideCurFrame π ∧
+    Env.CrossNonSubj_m230I Γ Ω π
+
+/-- Proof-only (round m25): **a gated WRAP-DR step** (the exit walk's W-DR outcome). Round m243A
+    (CUR-5): the gate is asked in an OUTER frame only; in the current frame the step may instead
+    carry (CF) at its position (`Env.ExitWrapDRCurW_m243A`). -/
 def Env.ExitWrapDRStepG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  Env.ExitWrapDRStep D Δ Γ Ω Ω' ∧ Env.ExitWrapDRGate D Δ Γ Ω Ω'
+  Env.ExitWrapDRStep D Δ Γ Ω Ω' ∧
+    (Env.ExitWrapDRGate D Δ Γ Ω Ω' ∨ Env.ExitWrapDRCurW_m243A Γ Ω Ω')
 
 /-- Proof-only (round m25): **progress of the exit walk without a violator's own outcome**: the
     cascade, then a ⊥-WRAP, a lowered reservation count, a WRAP-V or a gated WRAP-DR (the tail of
@@ -480,9 +497,9 @@ theorem Env.ExitWrapDRStep.killCarry_m137A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, -, hrK, hwK, hs, hc, hwfK, hP,
-      hrM, hdw, hwP, -, -, -, -, hhi, -, -, rfl⟩ |
+      hrM, hdw, hwP, -, -, -, -, hhi, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d, hget, -, hrK, hwK,
-      hwfK, hP, hrM, hdw, hwP, -, -, -, -, hhi, -, rfl⟩
+      hwfK, hP, hrM, hdw, hwP, -, -, -, -, hhi, -, -, rfl⟩
   · have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     obtain ⟨hrAll, hwAll, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
     have hnvR : ¬ root.VisibleAlong (Q ++ .loan :: P) := fun hvis => by
@@ -534,11 +551,57 @@ inductive Env.ExitWrapDROpen (D : BC.DeclCtx) : Prop → Prop
       `ExitLiveCandDR.lean`), so `hng` says exactly that some crossed borrow whose BC content
       changed loses its typing at its promise in some killed context of `Γ^Ω` (the K-form crossing
       fact fails); a W-DR whose crossed borrows are kept is gated
-      (`Env.ExitWrapDRGate.of_actKept_m157A`). -/
+      (`Env.ExitWrapDRGate.of_actKept_m157A`). Round m243A (CUR-5, m230's
+      `Env.ExitWrapDROpenO_m230I`): **outer frame only** (`hout`: every dead-wrap write reaching
+      `Ω'` is outside the current frame). A current-frame step is a walk outcome without the gate
+      (`Env.ExitWrapDRCurW_m243A`: (CF) at its position, recorded in the step by the walk's
+      producers from the violator, or (K), which gives the gate); the old use is discharged by the
+      frame split `Env.ExitWrapDRStep.gateOrCur_m243A`. -/
   | ungated {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
       (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-      (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hng : ¬ Env.ExitWrapDRGate D Δ Γ Ω Ω') :
+      (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hng : ¬ Env.ExitWrapDRGate D Δ Γ Ω Ω')
+      (hout : ∀ (π : Path) (n d : Value), EnvRead Ω π n → EnvWrite Ω π d Ω' →
+        d.DeadWrapOf n → Ω.OutsideCurFrame π) :
       Env.ExitWrapDROpen D (Env.ExitDRProgress D Δ Γ Ω)
+
+/-- **(CF) at a write position makes the kill-step clauses of a crossed borrow vacuous** (round
+    m243A; the position-level form of `Env.WalkViolator.crossed_fksAt_m230I`): a mutable borrow
+    read at a strict prefix `q` of a current-frame position `π` with (CF) has its initial lifetime
+    protected, not hidden, or inside a fold hiding its chain; so in a target `Ω'` keeping the
+    hidden lifetimes, the protection, the frame and the hiding folds at `q`, neither clause of
+    `Env.FksAt` applies, whatever the new content. -/
+theorem Env.CrossNonSubj_m230I.fksAt_m243A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {π q : Path} {S : PathElems} (hcf : Env.CrossNonSubj_m230I Γ Ω π)
+    (hπ : π = q ++ S) (hS : S ≠ []) {ℓ : LoanId} {β₀ : Lifetime} {β' : Option Lifetime}
+    {σ_0 σ : BC.Ty} {u₀ : Value} (hr : EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ u₀))
+    (hcur : ¬ Ω.OutsideCurFrame q) (hh : Ω'.hidden = Ω.hidden)
+    (hP : Env.prot Γ Ω' = Env.prot Γ Ω)
+    (hcfo : Ω'.OutsideCurFrame q → Ω.OutsideCurFrame q)
+    (hifhc : Ω.InsideFoldedHidingChain q β₀ → Ω'.InsideFoldedHidingChain q β₀)
+    (σ' : BC.Ty) (u : Value) : Env.FksAt D Δ Γ Ω' q β₀ β' σ' u := by
+  refine ⟨fun _ hsub hni => ?_, fun _ _ _ hout => absurd (hcfo hout) hcur⟩
+  exfalso
+  rcases hsub with hhu | ⟨hout, -⟩
+  · rw [hh, hP] at hhu
+    obtain ⟨hβ₀h, hβ₀p⟩ := Finset.mem_sdiff.mp hhu
+    exact hni (hifhc (hcf q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr (List.mem_toFinset.mp hβ₀h) hβ₀p))
+  · exact hcur (hcfo hout)
+
+/-- (CF) at a position gives (CF) at every prefix of it (the borrows strictly above the prefix are
+    strictly above the position). -/
+theorem Env.CrossNonSubj_m230I.prefix_m243A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {P' P S : PathElems} (h : Env.CrossNonSubj_m230I Γ Ω ⟨i, P'⟩) (hP : P' = P ++ S) :
+    Env.CrossNonSubj_m230I Γ Ω ⟨i, P⟩ := by
+  subst hP
+  intro q S' ℓ β₀ β' σ_0 σ u₀ hq hS' hr hh hp
+  refine h q (S' ++ S) ℓ β₀ β' σ_0 σ u₀ ?_ (fun he => hS' (List.append_eq_nil_iff.mp he).1) hr hh
+    hp
+  obtain ⟨qp, qs⟩ := q
+  have h₁ : i = qp := congrArg Path.pos hq
+  have h₂ : P = qs ++ S' := congrArg Path.projs hq
+  subst h₁ h₂
+  show Path.mk i (qs ++ S' ++ S) = Path.mk i (qs ++ (S' ++ S))
+  rw [List.append_assoc]
 
 /-- The single residue of WRAP-DR's labelled obligations (`Env.ExitWrapDROpen`). -/
 theorem Env.ExitWrapDROpen.residue_TODO {D : BC.DeclCtx} {p : Prop}
@@ -555,10 +618,14 @@ theorem Env.ExitWrapDROpen.residue_TODO {D : BC.DeclCtx} {p : Prop}
     in the current frame (`Call.Env.KillCarry.of_outFrames_eq`), the outer carry
     (`Env.ExitWrapDRStep.killCarry_m137A`, from the gate; until round m137A the residue
     `killCarryCross` when a crossed borrow's content changed); round m25: the crossed borrows'
-    kill-steps from the gate (`hg`, `Env.ExitWrapDRGate`). -/
+    kill-steps from the gate (`hg`, `Env.ExitWrapDRGate`). Round m243A (CUR-5): `hg` is the gate
+    OR a current-frame witness with (CF) (`Env.ExitWrapDRCurW_m243A`): then the outer frames are
+    unchanged (the kill carry by `Call.Env.KillCarry.of_outFrames_eq`) and the crossed borrows'
+    clauses are vacuous (`Env.CrossNonSubj_m230I.fksAt_m243A`). -/
 theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
-    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hg : Env.ExitWrapDRGate D Δ Γ Ω Ω') :
+    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω')
+    (hg : Env.ExitWrapDRGate D Δ Γ Ω Ω' ∨ Env.ExitWrapDRCurW_m243A Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧ Env.EndPinPremises D Δ Γ Ω' ∧
       Ω'.toBC = Ω.toBC ∧ Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧
@@ -584,9 +651,9 @@ theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       ∃ (π : Path) (n₀ d₀ : Value), EnvRead Ω π n₀ ∧ EnvWrite Ω π d₀ Ω' ∧ d₀.DeadWrapOf n₀ ∧
         n₀.childAt .bot = none ∧ ¬ Ω.VisiblePath π := by
     rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, -, hP,
-        hrM, hdw, hwP, -, -, -, -, hhi, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩, -, rfl⟩ |
+        hrM, hdw, hwP, -, -, -, -, hhi, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩, -, -, rfl⟩ |
       ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d, hget, hQ, hrK, hwK,
-        -, hP, hrM, hdw, hwP, -, -, -, -, hhi, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩, rfl⟩
+        -, hP, hrM, hdw, hwP, -, -, -, -, hhi, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, -⟩, -, rfl⟩
     · obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
       have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
       obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
@@ -688,10 +755,39 @@ theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       have hu := ((Read.visibleAlong_append hrK _).mp hvis).2
       simp [Value.VisibleAlong] at hu
   have hkc : Ω'.outFrames ≠ Ω.outFrames → ∀ L Φ : Nat → Finset Lifetime,
-      (∀ k a, a ∈ L k → a ∈ Γ.frozen) → Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' :=
-    fun _ L Φ _ => Env.ExitWrapDRStep.killCarry_m137A hinv h hh ha hg L Φ
+      (∀ k a, a ∈ L k → a ∈ Γ.frozen) → Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+    intro hne L Φ _
+    rcases hg with hg | ⟨π', n', d', -, hwπ', -, -, -, hcur', -⟩
+    · exact Env.ExitWrapDRStep.killCarry_m137A hinv h hh ha hg L Φ
+    · /- round m243A: a current-frame write keeps the outer frames -/
+      exfalso
+      obtain ⟨-, -, rfl⟩ := hwπ'
+      exact hne (Env.outFrames_update_of_lt _ _ _ (Nat.lt_of_not_le hcur'))
   have hfr : Env.FksFresh D Δ Γ Ω Ω' := by
     intro q ℓ α₀ α τ_p_0 τ_p w hx hnk
+    rcases hg with hg | ⟨π', n', d', hrπ', hwπ', hdw', -, hnvπ', hcur', hcf'⟩
+    swap
+    · /- round m243A (CUR-5): a current-frame step with (CF) at its position: a crossed borrow's
+         clauses are vacuous (`Env.CrossNonSubj_m230I.fksAt_m243A`) -/
+      rcases EnvWrite.insertDW_back hdw' hrπ' hwπ' hx with ⟨T', rfl, -, -, -⟩ |
+        ⟨-, w₀, hold, rfl | ⟨P₂, hπq, -⟩⟩
+      · exact Env.FksAt.insertDW hdw' hrπ' hwπ' hW hh ha hnvπ'
+          (fun _ _ _ _ _ _ _ hx' => Env.FksAt.of_fks2_arlShapes hinv.frozenKillSteps2 hx') hx
+      · exact (hnk ⟨w, hold, rfl⟩).elim
+      · obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hwπ' hh ha
+        have hpos : q.pos = π'.pos := (congrArg Path.pos hπq).symm
+        have hpk := Env.posKept_of_write hwπ' q fun e' T heq => by
+          have h₁ := congrArg (fun p : Path => p.projs.length) heq
+          rw [hπq] at h₁
+          simp only [Path.append_projs, List.length_append, List.length_cons] at h₁
+          omega
+        refine hcf'.fksAt_m243A hπq (List.cons_ne_nil _ _) hold
+          (fun ho => hcur' (by unfold Env.OutsideCurFrame at ho ⊢; rwa [hpos] at ho)) hh hP'
+          (fun hout => ?_) (fun hi => Env.InsideFoldedHidingChain.transport
+            (fun η hη => (hch α₀) ▸ hη) hpk.2.1 hi) τ_p w
+        unfold Env.OutsideCurFrame at hout ⊢
+        rw [hlen] at hout
+        exact hout
     rcases EnvWrite.insertDW_back hdw₀ hrπ hwπ hx with ⟨T', rfl, -, -, -⟩ |
       ⟨-, w₀, hold, rfl | ⟨P₂, hπq, hwd⟩⟩
     · exact Env.FksAt.insertDW hdw₀ hrπ hwπ hW hh ha hnvπ
@@ -742,9 +838,9 @@ theorem Env.ExitWrapDRStep.measure {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {Ω Ω' : Env} (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') :
     Ω'.openMbCount < Ω.openMbCount ∧ Ω'.rlTrueCount = Ω.rlTrueCount := by
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, -, hP,
-      hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, hvR⟩, -, rfl⟩ |
+      hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, hvR⟩, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d, hget, hQ, hrK, hwK,
-      -, hP, hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, hvR⟩, rfl⟩
+      -, hP, hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, hvR⟩, -, rfl⟩
   · obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
     have hPf := Value.LoanSpineAlong.foldedSpine P hP
     have hbot : PathElem.bot ∉ Q ++ .loan :: P := by
@@ -810,7 +906,8 @@ theorem Env.ExitWrapDRStepAct.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hvT : (BC.Ty.mutBorrow β τ'_p τ'_c).ValidLifetimes (Env.hctx Γ Ω))
     (hre : ∀ c', Write c P
         (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) c' →
-      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s) :
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s)
+    (hcf : ¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: P⟩) :
     ∃ out, Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -853,7 +950,8 @@ theorem Env.ExitWrapDRStepAct.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     fun _ => .mutBorrowDeadRight rfl hd (.refl rfl) hforg hpc hcompT, hxwf,
     ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
       hτ'pv, hτ'cv, hτ'cv, halN⟩, hre c' hwP, hhi,
-    ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩, rfl⟩
+    ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩,
+    fun h => .inr (hcf h), rfl⟩
 
 /-- **WRAP-DR in a folded field, from the node's BC Dead-Right data** (as
     `Env.ExitWrapDRStepAct.of_node`; the field re-check `hre`). -/
@@ -882,7 +980,9 @@ theorem Env.ExitWrapDRStepField.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       ∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hcf : ¬ Ω.curFrame.bindings.length ≤ i →
+      Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩) :
     ∃ out, Env.ExitWrapDRStepField D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -927,7 +1027,7 @@ theorem Env.ExitWrapDRStepField.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     fun _ => .mutBorrowDeadRight rfl hd (.refl rfl) hforg hpc hcompT, hxwf,
     ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
       hτ'pv, hτ'cv, hτ'cv, halN⟩, hre f' hwP, hhi,
-    ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩, rfl⟩
+    ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩, hcf, rfl⟩
 
 /-! ### Kit: the first Dead-Right crossing of a structural path of a value -/
 
@@ -1062,7 +1162,9 @@ theorem Env.ExitWrapDRStepAct.of_arlCrossing {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC
       τ_f)
     (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f (PathElems.toBCS R)) :
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f (PathElems.toBCS R))
+    (hcf : ¬ Ω.curFrame.bindings.length ≤ i →
+      Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R⟩) :
     ∃ out, Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -1093,7 +1195,8 @@ theorem Env.ExitWrapDRStepAct.of_arlCrossing {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     hget hQ hrK rfl rfl hwfK hwfc hcP (Read.cons_iff.mpr ⟨v, rfl, hrC⟩)
     (Value.fakeMutLoan_struct_hardInit_wdr hP₁ hrC)
     (hCto ▸ hfB) hodr.1
-    (hCto ▸ hcomp) (hτ₁.wellFormed hτfwf) (hτ₁.allValid_wvs hτfv) fun c' hw => ?_
+    (hCto ▸ hcomp) (hτ₁.wellFormed hτfwf) (hτ₁.allValid_wvs hτfv) (fun c' hw => ?_)
+    (fun h => (hcf h).prefix_m243A (S := .deref :: P₂) (by simp))
   obtain rfl := Write.det hw (.fakeMutLoan rfl rfl rfl hwv)
   have hrep := Write.toBC_replaceAt_struct P₁ hP₁ hrC hwv
   rw [hCto] at hrep

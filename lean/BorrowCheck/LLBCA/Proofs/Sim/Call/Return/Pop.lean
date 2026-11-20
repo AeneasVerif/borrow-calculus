@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HeldLanded
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ViewFact107Pre
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedBasic
 
 @[expose] public section
 
@@ -824,6 +825,14 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hfva := Env.FksViewHidUnprot_m112D.of_values_m114D h.core.wellFormedAndLive h.hiddenWf
       h.fksViewHidUnprot (fun j => by rw [← List.getElem?_map, ← List.getElem?_map, hv])
       (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv]))
+    /- round m248B: `outer_unexposed` across the pop (the region outside the current frame only
+       shrinks; values and anchor pairs kept) -/
+    (hou := h.outerUnexposed.of_outerSub_m248B
+      (fun j hj => by
+        rw [consAnonList_popFrame] at hj ⊢
+        exact ⟨(curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩)
+      (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl
+        (fun p => by rw [anchors_of_values_eq hv])))
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/

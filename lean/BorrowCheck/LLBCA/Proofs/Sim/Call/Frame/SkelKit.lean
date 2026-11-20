@@ -271,7 +271,7 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : Pat
       cases τ' with
       | bot A' => exact ⟨A', .nil⟩
       | _ => simp [BC.Ty.skelTuD] at hs
-  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt' hnone _ _ ih₀ ih₁ =>
+  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt' _ _ ih₀ ih₁ =>
       intro τ' hs
       cases τ' with
       | ifThenElse s' a b =>
@@ -279,7 +279,7 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : Pat
           obtain ⟨rfl, ha, hb⟩ := hs
           obtain ⟨A₀', h₀⟩ := ih₀ ⟨A₀, rfl⟩ a ha
           obtain ⟨A₁', h₁⟩ := ih₁ ⟨A₁, rfl⟩ b hb
-          exact ⟨A₀', .tyIte hlt' hnone h₀ h₁⟩
+          exact ⟨A₀', .tyIte hlt' h₀ h₁⟩
       | _ => simp [BC.Ty.skelTuD] at hs
   | @botBelow v₀ A P hlt' =>
       intro τ' hs

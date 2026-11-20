@@ -437,7 +437,16 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
        `Env.SimKitOpen.subtypeRetarget` -/
     (hplf := fun _ => (hinv.outerLanding_botWrap_m193C hr₀ hew (fun a => by rw [hf.hidden])
       (fun p => by rw [hf.bindings.anchors_eq])).2)
-    (hfvf := fun _ => by simpa only [Env.consAnonList_nil] using hfva),
+    (hfvf := fun _ => by simpa only [Env.consAnonList_nil] using hfva)
+    /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the activated
+       `⊥`-wrap, a leaf write (`Env.MembersUnexposed_m210C.leaf_m248B`) -/
+    (houf := fun _ => by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
+          hrAll hwAll (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
+          (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
+          (fun p => by rw [ha])),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hv hew.read_written

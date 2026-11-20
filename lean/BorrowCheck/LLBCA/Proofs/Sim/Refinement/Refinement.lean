@@ -407,6 +407,9 @@ theorem DirectRefine.physical_preserves
     (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i v')
       hout (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq]))
+    /- round m248B: `outer_unexposed` (a current-frame binding) -/
+    (houf := fun _ => hinv.outerUnexposed_outerSame_m248B
+      (Env.curFrame_bindings_length_update Ω i v') hout (fun p => by rw [hbindings.anchors_eq]))
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

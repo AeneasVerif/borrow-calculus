@@ -2413,6 +2413,15 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     hpre.toSimHO_m90I hvf' ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter hdfo'⟩
       (by simpa only [Env.consAnonList_nil] using hloF)
       (by simpa only [Env.consAnonList_nil] using hploF) (hks := ⟨hopk, hpk⟩)
+      /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the hide: frames
+         below kept, the only new anchor pairs are `(β, γ)` with `γ` a hidden lifetime, live
+         before (`Env.memLfts_m210C_subset_hide_m248B`) -/
+      (hou := by
+        simpa only [Env.consAnonList_nil] using
+          (show Env.MembersUnexposed_m210C D (hideBase Γ γss.flatten) Ω by
+            simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outFrames_m244B houtF
+            (Env.memLfts_m210C_subset_hide_m248B hKΓ₀ hfrK hmemA
+              fun γ hγ => h₀.live (List.mem_toFinset.mpr hγ)))
   have hvfΓ₀ : ∀ Γ₀ : BC.LftCtx, Env.VarPayloadsFrozen Γ₀ Ω → Env.VarPayloadsFrozen Γ₀ Ω' :=
     fun Γ₀ hvf => hvf.write hw hmr.var_not_mem fun w hw' => hvf.read hold w (by
       simpa [Call.varPayloads, hseq.varPayloads] using hw')

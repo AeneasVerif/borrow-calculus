@@ -3265,6 +3265,39 @@ private theorem BC.LftCtx.killSet_addLive_live_subset {Γ : BC.LftCtx} {α : Lif
     · exact Finset.mem_insert.mpr (.inr (Finset.mem_filter.mpr ⟨hx, fun ⟨b, hb, hle⟩ =>
         hn ⟨b, hb, BC.LftLe.addLive_of_ne hfresh (fun h => hxa (by simpa using h)) hle⟩⟩))
 
+/-- **`outer_unexposed` across Reorg-FreshLifetime** (round m248B): the member lifetimes grow by
+    the fresh `α` only (it anchors no fold), and no borrow carries `α`. -/
+theorem Env.SimInvariant.outerUnexposed_addLive_m248B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {α : Lifetime} (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden)
+    (h : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.MembersUnexposed_m210C D (Γ.addLive α) (Env.consAnonList [] Ω) := by
+  have hw := h.core.wellFormedAndLive
+  have hanch := Env.AllValidLifetimes.anchor_ne hw.allLive hfresh.1 hαX
+  have hfreshH : (Env.hctx Γ Ω).fresh α := Env.hctx_fresh hfresh hαX hanch
+  have hsub : ∀ b, b ∈ Env.memLfts_m210C (Γ.addLive α) (Env.consAnonList [] Ω) → b ≠ α →
+      b ∈ Env.memLfts_m210C Γ (Env.consAnonList [] Ω) := fun b hb hne => by
+    rw [Env.consAnonList_nil] at hb ⊢
+    obtain ⟨h₁, h₂⟩ := Finset.mem_sdiff.mp hb
+    refine Finset.mem_sdiff.mpr ⟨?_, h₂⟩
+    rcases Finset.mem_union.mp h₁ with h₁ | h₁
+    · exact Finset.mem_union_left _ ((Finset.mem_insert.mp h₁).resolve_left hne)
+    · exact Finset.mem_union_right _ (Env.reach_insert_of_not_anchor hanch h₁)
+  intro k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr htr
+  simp only [Env.famAt0_m210C] at htr
+  by_cases hk : k = 0
+  · subst hk
+    have hb₀ : Ω.bindings[π.pos]? = some (.named x, root) := hb
+    have hlb := (hw.allLive _ (List.mem_of_getElem? hb₀)).read hr
+    refine h.outerUnexposed 0 π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr ?_
+    simp only [Env.famAt0_m210C, if_true] at htr ⊢
+    rcases htr with ⟨h₀, -⟩ | ⟨a, rfl, h₁, -⟩
+    · exact .inl ⟨hsub _ h₀ fun he => BC.LftValid.ne_fresh (β := some α₀) hfreshH
+        (BC.LftValid_some.mpr hlb.1) (by rw [he]), Finset.notMem_empty _⟩
+    · exact .inr ⟨a, rfl, hsub _ h₁ fun he => BC.LftValid.ne_fresh (β := some a) hfreshH
+        hlb.2.1 (by rw [he]), Finset.notMem_empty _⟩
+  · simp only [hk, if_false, Finset.notMem_empty, false_and, and_false, exists_false,
+      or_false] at htr
+
 theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α) (hαX : α ∉ Ω.hidden)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -3272,6 +3305,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := h.varFrozen.mono fun _ hx => hx) (hk := hkit)
     (hkh := hkh) (hhh := Env.HeldHiddenWf.nil _)
     (hlo := h.loansLandedOuter) (hplo := hplo) (hks := hks) (hfva := hfva)
+    (hou := Env.SimInvariant.outerUnexposed_addLive_m248B hfresh hαX h)
     ⟨⟨Env.WellFormedAndLive.addLive hfresh hαX h.core.wellFormedAndLive,
     Env.AnonDroppable.addLive hfresh hαX h.core.wellFormedAndLive
       h.core.anonDroppable,

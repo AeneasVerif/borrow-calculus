@@ -659,7 +659,7 @@ theorem Value.StructAtD.endShape {v : Value} {τ u : BC.Ty} {P : PathElems}
       ∃ u', Value.StructAtD D true v' τ' P u' ∧ u'.landShape = u.landShape := by
   induction h with
   | nil => intro v' τ' _ hs; exact ⟨τ', .nil, hs⟩
-  | tyIte _ hnone _ _ ih₀ ih₁ =>
+  | tyIte _ _ _ ih₀ ih₁ =>
       intro v' τ' hE hs
       simp only [BC.Ty.landShape] at hs
       obtain ⟨a, b, rfl, ha, hb⟩ := BC.Ty.eq_ite_of_landShape hs
@@ -668,9 +668,7 @@ theorem Value.StructAtD.endShape {v : Value} {τ u : BC.Ty} {P : PathElems}
       simp only [BC.Ty.landShape] at hs₀ hs₁
       obtain ⟨A₀, rfl⟩ := BC.Ty.eq_bot_of_landShape hs₀
       obtain ⟨A₁, rfl⟩ := BC.Ty.eq_bot_of_landShape hs₁
-      have hn := hE.childAt_tu .ifThenElse
-      rw [hnone] at hn
-      exact ⟨_, .tyIte rfl (Option.Rel.none_left_ls hn) hu₀ hu₁, by simp [BC.Ty.landShape]⟩
+      exact ⟨_, .tyIte rfl hu₀ hu₁, by simp [BC.Ty.landShape]⟩
   | botBelow _ =>
       intro v' τ' _ hs
       simp only [BC.Ty.landShape] at hs

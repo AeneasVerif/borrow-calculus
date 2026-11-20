@@ -625,7 +625,7 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_⟩, hrel⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_⟩, hrel⟩
   · rw [hc]
     exact hs'.2.2.2.2.2.2
   · rw [hc]
@@ -636,6 +636,12 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     exact hk2.of_outerSame hlen hout hH hA
   · rw [hc]
     exact hfva
+  · /- round m252B: `outer_unexposed` (a current-frame step: the outer bindings and the anchor
+       pairs are kept) -/
+    rw [hc]
+    exact (show Env.MembersUnexposed_m210C D Γ Ω by simpa only [hc] using hI.outerUnexposed)
+      |>.of_outerSub_m248B (fun j hj => ⟨hlen ▸ hj, hout j (hlen ▸ hj)⟩)
+        (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA)
 
 /-- `Env.FoldFieldRewrite.keepsEC_of_reorg_m75D` under `Env.FoldFieldRewrite.reorg`'s side
     conditions (the class `rewriteK`: nested retarget, nested unfold). -/

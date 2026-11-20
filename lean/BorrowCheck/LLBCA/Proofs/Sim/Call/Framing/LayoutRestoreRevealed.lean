@@ -6,12 +6,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 /-!
 # `outer_revealed_covered` across the restore of a caller's layout
 
-`Value.restoreLayout` rewrites a binding `v` of the caller's frame into `w.strictView`, where `w`
-has the erasure of `v` (`Value.relayout`): `w` differs from `v` in its stored BC types only, and
-only outside the typed containers, whose contents it keeps; `Value.strictView` removes the hidden
-empty shared wrappers, which BC does not see. Both keep `outer_revealed_covered` of the binding:
-the erasure keeps every node and the contents of the typed containers, and `Value.strictView`
-keeps the nodes it does not remove and their BC views. Proof-only.
+`Value.restoreLayout` rewrites a binding `v` of the caller's frame into a value `w` with the
+erasure of `v` (`Value.relayout`, `Value.relayout_strict`): `w` differs from `v` in its stored BC
+types only, and only outside the typed containers, whose contents it keeps. This keeps
+`outer_revealed_covered` of the binding: the erasure keeps every node and the contents of the
+typed containers. The transport across `Value.strictView` (which removes the hidden empty shared
+wrappers, which BC does not see) is kept for other users. Proof-only.
 -/
 
 @[expose] public section

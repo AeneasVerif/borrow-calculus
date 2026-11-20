@@ -1371,6 +1371,9 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     hdo (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv hwrite.curFrame_bindings_length hout
       (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
+    /- round m248B: `outer_unexposed` (a current-frame write) -/
+    (houf := fun _ => hinv.outerUnexposed_outerSame_m248B hwrite.curFrame_bindings_length hout
+      (fun p => by rw [hbindings.anchors_eq]))
 
 end BorrowCheck.LLBCA
 

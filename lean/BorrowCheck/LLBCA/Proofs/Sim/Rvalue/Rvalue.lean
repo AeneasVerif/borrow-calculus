@@ -491,6 +491,9 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hvf := (h.varFrozen.of_consAnonList).consAnonList (vs := []) (by simp)
+  /- round m248B: `outer_unexposed` across the pop of the literal -/
+  have houT : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω) :=
+    h.outerUnexposed.popNoHidden_m248B (by simp [Value.hidden])
   have hp2 := h.hiddenPinned2
   have haa := h.anchorsAcyclic
   have hf2 := h.fks2
@@ -517,7 +520,7 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [] Ω) :=
     hkS.of_consAnon_plain rfl
   refine Env.SimInvariant.PreFlip.toSimBO_m90I ?_ hvf hkT hkH (Env.HeldHiddenWf.nil _) hloT hploT
-    (hks := hksT) (hfva := hfvaT)
+    (hks := hksT) (hfva := hfvaT) (hou := houT)
   refine ⟨⟨?_, fun hm hb => by
       have h := hanon hm hb
       rwa [show Env.consAnonList [Value.lit q lv] Ω = Env.consAnon (.lit q lv) Ω from rfl,
@@ -1001,6 +1004,10 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   have hkV : Env.SimKitB D Δ Γ (Env.consAnon v Ω') := hinv'.kitB
   have hhhV := hinv'.hiddenWfHeld
   have hkhV := hinv'.kitH
+  /- round m248B: `outer_unexposed` across the box of the held value (anchor pairs kept) -/
+  have houT : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [Value.box v] Ω') :=
+    hinv'.outerUnexposed.heldSwap_m248B
+      (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
   /- The stored landing clauses (round m98I): the pack of the held value keeps the frames below
      the current one. -/
   have hoT := hinv'.outerHeld_m98I [Value.box v]
@@ -1037,7 +1044,7 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   obtain ⟨hpin', hlinks', hfks'⟩ := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hks := hksT)
-      (hlo := hoT.1) (hplo := hoT.2) (hfva := hfvaT)
+      (hlo := hoT.1) (hplo := hoT.2) (hfva := hfvaT) (hou := houT)
       (hkh := hkhV.wrapHead_cE2 hkT
         (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
         (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]))

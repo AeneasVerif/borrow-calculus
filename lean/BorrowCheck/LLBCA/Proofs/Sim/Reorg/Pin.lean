@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedWriteKit248
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinAlong
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PinsPending
@@ -1227,9 +1228,21 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
           (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           (by simp [Value.toBC]) (fun _ _ _ _ _ _ he => by cases he)
           (fun _ _ _ _ _ _ _ _ he => by cases he) (fun a => by rw [hH₀]) hA
+  /- round m248B (R2 of `reports/bc3-wI-m238.md`): `outer_unexposed` — the pinned node is on no
+     folded spine (`Env.MembersUnexposed_m210C.pin_m248B`), at any frame -/
+  have houP : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') := by
+    have hA := hw.anchors_iff_of_folds hr₀ (by simp [Value.folds])
+    cases hw with
+    | @base root₁ root' hl₁ hwv hΩ =>
+        subst hΩ
+        rw [hl₀] at hl₁
+        cases hl₁
+        rw [Env.consAnonList_nil]
+        exact (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).pin_m248B hget hm hwv hA
   refine ⟨hreorg, hinv'.toSimInvariantBO_m98I ?_ ?_ hk
     ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ hkits.1 hkits.2 (hks := hks)
-    (hfva := hfvaP), hto⟩
+    (hfva := hfvaP) (hou := houP), hto⟩
   rotate_left
   · have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm

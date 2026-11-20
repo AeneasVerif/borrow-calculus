@@ -166,7 +166,10 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     cross nothing in an outer frame (`P = []`, or the walk's violator at a structural path of a
     visible activated reserved loan's given-back value, `Env.WalkViolator.actCrossKept_outer_m209C`);
     the visibility clause was kept, no longer read; round m216A removed it (no reader, confirmed by
-    the build). -/
+    the build). Round m233A (round C5 of `reports/bc3-wI-m230.md`): in the current frame the step
+    records (CF) at the written position (`Env.CrossNonSubj_m230I`; both producers write at a
+    prefix of the walk's violator's path, `Env.WalkViolator.crossNonSubj_m230I`), read by the End
+    kit for F‴ₕ (`Env.FksViewHidUnprot_m112D.sameFoldCF_m230I`). -/
 def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -184,11 +187,13 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (.mutBorrow ℓ α₀ α τ_p_0 τ_p w : Value).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
-    (Ω.curFrame.bindings.length ≤ i →
-      HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
-      (∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
-      Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) (Env.hctx Γ.thaw Ω) ∧
-      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P) ∧
+    ((Ω.curFrame.bindings.length ≤ i →
+        HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∧
+        (∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
+        Env.NormCrossHAt_m105A D Δ Ω c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
+          (Env.hctx Γ.thaw Ω) ∧
+        Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P) ∧
+      (¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: P⟩)) ∧
     Ω' = Ω.update i out
 
 /-- The read and the write of an activated NORM, through the activated node. -/

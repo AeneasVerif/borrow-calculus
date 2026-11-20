@@ -1407,7 +1407,7 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       Ω'.UnfoldedPath π ∧
       (∀ υ ∈ υs', ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω'.hidden → a ∈ γs) ∧
       Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
-      (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
+      (∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) ∧
       (∀ Γ₀ : BC.LftCtx,
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -1460,7 +1460,7 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hl' : (Ω.update π.pos out).lookup π.pos = some out := Env.lookup_update_self hl
   refine ⟨Ω.update π.pos out, υs', hr, hinv', hto, ?_, ?_, ?_, ?_,
     Env.outFrames_update_of_lt Ω π.pos out hcur, fun a ha => by rwa [hheq] at ha,
-    fun q hq => (hanc q).mpr hq, ?_, hkit,
+    hanc, ?_, hkit,
     Env.OuterProtForms.of_outerSame (Ω' := Ω.update π.pos out)
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
       (Env.curFrame_bindings_length_update Ω π.pos out)
@@ -1525,7 +1525,9 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-- `reveal_fit_prepare_kit` with `outer_prot_forms`, its live half (F-OUT2) and the gate G₂ of
     `frozen_kill_steps` (P2-K) at the fit state (the fit rewrites one binding of the current frame,
-    keeping the hidden lifetimes and the anchor pairs). -/
+    keeping the hidden lifetimes and the anchor pairs). Round m252B: the anchor pairs are stated
+    kept both ways (an iff; before, only `Ω.anchors ⊆ Ω'.anchors`), for the member fact at the
+    reveal (`Env.SimInvariant.unfoldMembers_m252B`). -/
 theorem reveal_fit_prepare_kitO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {p : BC.Place} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty}
@@ -1543,7 +1545,7 @@ theorem reveal_fit_prepare_kitO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (∀ υ ∈ υs', ∀ a ∈ υ.initLfts, a ∈ Ω'.hidden →
         a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω') ∧
       Ω'.outFrames = Ω.outFrames ∧ (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
-      (∀ q ∈ Ω.anchors, q ∈ Ω'.anchors) ∧
+      (∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) ∧
       (∀ Γ₀ : BC.LftCtx,
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -1591,7 +1593,8 @@ theorem reveal_fit_prepare_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       Env.SimKitB D Δ Γ Ω' := by
   obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit, -, -,
     -, -⟩ := reveal_fit_prepare_kitO hinv hp hm hu hbot
-  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit⟩
+  exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid,
+    fun q hq => (hanc q).mpr hq, hvars, hkit⟩
 
 /-- See `reveal_fit_prepare_kit`. -/
 theorem reveal_fit_prepare {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

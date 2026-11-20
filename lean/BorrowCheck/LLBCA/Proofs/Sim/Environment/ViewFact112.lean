@@ -224,7 +224,7 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_unprot_m112D {Γ : BC.LftCtx}
   rcases hc.1 with hc₁ | ⟨-, hnf⟩
   · have hnp := (Finset.mem_sdiff.mp hc₁).2
     have hv := hinv.view_unprot_m99B hr (List.mem_toFinset.mp hh) hnp
-    have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha hc.2 (.inl ⟨hv.1, hnp⟩)
+    have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha (Env.not_ifhChain_m231B hc.2) (.inl ⟨hv.1, hnp⟩)
     unfold HasType at hf ⊢
     exact hf.mono (hle.kill (some a))
   · exact absurd (Finset.mem_union_right _ hh) hnf
@@ -250,13 +250,13 @@ theorem ReorgEnd.ksClassAF_entry_m112D {Γ : BC.LftCtx}
   have hnv' : ¬ Ω.VisiblePath π := hnv.resolve_right id
   cases α with
   | none =>
-      have h := hop π ℓ α₀ τ_p_0 τ_p w hr hex hout hnv' hh hp hfz
+      have h := hop π ℓ α₀ τ_p_0 τ_p w hr (Env.not_ifhChain_m231B hex) hout hnv' hh hp hfz
       unfold HasType at h ⊢
       exact h.mono (hle.kill none)
   | some a =>
       by_cases ha : a = α₀
       · subst ha
-        have h := hok π ℓ a a τ_p_0 τ_p w hr hex hout hnv' hh hp hfz
+        have h := hok π ℓ a a τ_p_0 τ_p w hr (Env.not_ifhChain_m231B hex) hout hnv' hh hp hfz
         unfold HasType at h ⊢
         exact h.mono (hle.kill (some a))
       · have hnf : a ∉ Γ.frozen := by
@@ -265,7 +265,7 @@ theorem ReorgEnd.ksClassAF_entry_m112D {Γ : BC.LftCtx}
           · exact absurd (Option.some.inj h) ha
           · obtain rfl := Option.some.inj h
             exact hnf
-        have h := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv' hh ha hex
+        have h := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv' hh ha (Env.not_ifhChain_m231B hex)
           (.inr ⟨hout, hnf, fun _ hz => hfz (Finset.mem_union_right _ hz)⟩)
         unfold HasType at h ⊢
         exact h.mono (hle.kill (some a))
@@ -346,7 +346,8 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m112D {Γ : BC.LftCtx}
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
   intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hc ha hh
   rcases hc.1 with hc₁ | ⟨-, hnf⟩
-  · have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv hh (Finset.mem_sdiff.mp hc₁).2 ha hc.2
+  · have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv hh (Finset.mem_sdiff.mp hc₁).2 ha
+      (Env.not_ifhChain_m231B hc.2)
     unfold HasType at hf ⊢
     exact hf.mono (hle.kill (some a))
   · exact absurd (Finset.mem_union_right _ hh) hnf

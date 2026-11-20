@@ -91,8 +91,7 @@ theorem Value.StructAtD.hdrStep {lt : Bool} {x : Value} {τ u : BC.Ty} {Y : Path
     Value.StructAtD D lt x' τ Y u := by
   induction h generalizing x' with
   | nil => exact .nil
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
-      exact .tyIte hlt (by rw [hx.childAt]; exact hnone) (ih₀ hx) (ih₁ hx)
+  | tyIte hlt _ _ ih₀ ih₁ => exact .tyIte hlt (ih₀ hx) (ih₁ hx)
   | botBelow hlt => exact .botBelow hlt
   | tyMutLoan hlt _ ih => exact .tyMutLoan hlt (ih hx)
   | tyShrLoan hlt _ ih => exact .tyShrLoan hlt (ih hx)
@@ -145,10 +144,9 @@ theorem Value.StructAtD.write_equiv_cons {lt : Bool} {v : Value} {τ u : BC.Ty}
   | nil =>
       intro e₀ W₀ v' hw hr
       exact .nil
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
+  | tyIte hlt _ _ ih₀ ih₁ =>
       intro e₀ W₀ v' hw hr
-      exact .tyIte hlt (Write.childAt_ite_none_tuD hw (List.cons_ne_nil _ _) hnone)
-        (ih₀ hw hr) (ih₁ hw hr)
+      exact .tyIte hlt (ih₀ hw hr) (ih₁ hw hr)
   | botBelow hlt =>
       intro e₀ W₀ v' hw hr
       exact .botBelow hlt
@@ -166,8 +164,8 @@ theorem Value.StructAtD.write_equiv_cons {lt : Bool} {v : Value} {τ u : BC.Ty}
       exact .tyShrLoanE (ih hw hr)
   | tyResLoan hlt hres _ ih =>
       intro e₀ W₀ v' hw hr
-      exact .tyResLoan hlt ((Write.headKept_tuD hw (List.cons_ne_nil _ _)
-        fun h n hn => Read.det hr hn ▸ hxH h).2 hlt hres) (ih hw hr)
+      exact .tyResLoan hlt ((Write.headKept_tuD hw fun h n hn => Read.det hr hn ▸ hxH h) hlt hres)
+        (ih hw hr)
   | @resLoanCur ℓ α₀ α τp w vis β₀ β τf τs α' τ_p τ_c β' τ_f u P hlt h' ih =>
       intro e₀ W₀ v' hw hr
       obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw

@@ -234,9 +234,9 @@ theorem Env.ExitWrapDRStepG.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     hs.1.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   have hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
   rcases hs.1 with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, -, hrK, hwK, hst, hc, -, -,
-      hrM, hdw, hwP, -, -, -, -, -, -, -, rfl⟩ |
+      hrM, hdw, hwP, -, -, -, -, -, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d, hget, -, hrK, hwK,
-      -, -, hrM, hdw, hwP, -, -, -, -, -, -, rfl⟩
+      -, -, hrM, hdw, hwP, -, -, -, -, -, -, -, rfl⟩
   · obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hst hc hrM hwP
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll) (.base hl hwAll rfl)

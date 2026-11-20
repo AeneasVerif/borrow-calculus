@@ -450,7 +450,7 @@ theorem Env.ClassKillFormsH.toDead {C : Env → Path → Lifetime → Option Lif
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω')
     (hold : old.toBC = .mutBorrow β τ_p τ_c) (hd : BC.LftDead Ξ β)
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o) : Env.ClassKillFormsH D Δ Ξ H C Ω' :=
+    (hC : Env.ClassBackM231 C Ω Ω') : Env.ClassKillFormsH D Δ Ξ H C Ω' :=
   hO.write_giveBack hr hw
     (fun _ => by
       simp only [Value.toBC, hold]
@@ -477,7 +477,7 @@ theorem Env.ClassKillFormsH.mutBorrowKill {C : Env → Path → Lifetime → Opt
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) v_c.toBC none) Ω₁)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f)
     (hw₂ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω')
-    (hC₁ : ∀ ρ a o, C Ω₁ ρ a o → C Ω ρ a o) (hC₂ : ∀ ρ a o, C Ω' ρ a o → C Ω₁ ρ a o)
+    (hC₁ : Env.ClassBackM231 C Ω Ω₁) (hC₂ : Env.ClassBackM231 C Ω₁ Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ β σ_0 σ w,
       Read (if vis_l then .fakeMutLoan α'_l v_f else v_f) S (.mutBorrow ℓ' β₀ β σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β → HasType D Δ (Ξ.killOpt β) ∅ w σ) :
@@ -502,7 +502,7 @@ theorem Env.ClassKillFormsH.pinnedMutBorrowKill
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c none) Ω₁)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f)
     (hw₂ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω')
-    (hC₁ : ∀ ρ a o, C Ω₁ ρ a o → C Ω ρ a o) (hC₂ : ∀ ρ a o, C Ω' ρ a o → C Ω₁ ρ a o)
+    (hC₁ : Env.ClassBackM231 C Ω Ω₁) (hC₂ : Env.ClassBackM231 C Ω₁ Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ β' σ_0 σ w,
       Read (if vis_l then .fakeMutLoan α'_l v_f else v_f) S (.mutBorrow ℓ' β₀ β' σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
@@ -566,7 +566,7 @@ theorem Env.ClassKillFormsH.virtualMutLoan {C : Env → Path → Lifetime → Op
     (hr : EnvRead Ω π_l (.virtualMutLoan α₀ α v τ_f τs))
     (hα' : (BC.LftLive Ξ α ∧ α' = some α) ∨ (BC.LftDead Ξ (some α) ∧ α' = none))
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v (τ_f :: τs) v_f)
-    (hw : EnvWrite Ω π_l (.fakeMutLoan α' v_f) Ω') (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hw : EnvWrite Ω π_l (.fakeMutLoan α' v_f) Ω') (hC : Env.ClassBackM231 C Ω Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ β σ_0 σ w,
       Read (.fakeMutLoan α' v_f) S (.mutBorrow ℓ' β₀ β σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β → HasType D Δ (Ξ.killOpt β) ∅ w σ) :
@@ -587,7 +587,7 @@ theorem Env.ClassKillFormsH.cyclicMutBorrow {C : Env → Path → Lifetime → O
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω₁)
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_c (τ_f :: τs) v_f)
     (hw₂ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α_l v_f else v_f) Ω')
-    (hC₁ : ∀ ρ a o, C Ω₁ ρ a o → C Ω ρ a o) (hC₂ : ∀ ρ a o, C Ω' ρ a o → C Ω₁ ρ a o)
+    (hC₁ : Env.ClassBackM231 C Ω Ω₁) (hC₂ : Env.ClassBackM231 C Ω₁ Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ β' σ_0 σ w,
       Read (if vis_l then .fakeMutLoan α_l v_f else v_f) S (.mutBorrow ℓ' β₀ β' σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
@@ -619,7 +619,7 @@ theorem Env.ClassKillFormsH.mutBorrowCyclic {C : Env → Path → Lifetime → O
     (hwc : Write v_c π_l (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs) v'_c)
     (hw : EnvWrite Ω π_b
       (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) v'_c.toBC v'_c) Ω')
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hC : Env.ClassBackM231 C Ω Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ β σ_0 σ w,
       Read (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) v'_c.toBC v'_c) S
         (.mutBorrow ℓ' β₀ β σ_0 σ w) →
@@ -663,7 +663,7 @@ theorem Env.ClassKillFormsH.pinnedMutBorrowCyclic
     (hrb : EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c))
     (hw : EnvWrite Ω π_b
       (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) τ_c v'_c) Ω')
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hC : Env.ClassBackM231 C Ω Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ β' σ_0 σ w,
       Read (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) τ_c v'_c) S
         (.mutBorrow ℓ' β₀ β' σ_0 σ w) →
@@ -687,7 +687,7 @@ theorem Env.ClassKillFormsH.cyclicResBorrow {C : Env → Path → Lifetime → O
     (hseq : subtypedValSequence D Δ Ξ Α_b Λ v_c (τ_p :: τs') v_p)
     (hw₁ : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β τ_f τs) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) Ω')
-    (hC₁ : ∀ ρ a o, C Ω₁ ρ a o → C Ω ρ a o) (hC₂ : ∀ ρ a o, C Ω' ρ a o → C Ω₁ ρ a o)
+    (hC₁ : Env.ClassBackM231 C Ω Ω₁) (hC₂ : Env.ClassBackM231 C Ω₁ Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀' β' σ_0 σ w,
       Read (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p) S (.mutBorrow ℓ' β₀' β' σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_b ++ S) ∨ H β₀') → C Ω' (π_b ++ S) β₀' β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
@@ -718,7 +718,7 @@ theorem Env.ClassKillFormsH.cyclicResBorrowMutReturn
     (hrl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c))
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_p (τ_f :: τs) v_f)
     (hw : EnvWrite Ω π_l (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) Ω')
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hC : Env.ClassBackM231 C Ω Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀' β' σ_0 σ w,
       Read (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S
         (.mutBorrow ℓ' β₀' β' σ_0 σ w) →
@@ -798,7 +798,7 @@ theorem Env.ClassKillFormsH.resBorrowActivate {C : Env → Path → Lifetime →
         .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
           (.mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p)
         else .mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p) Ω')
-    (hC₁ : ∀ ρ a o, C Ω₁ ρ a o → C Ω ρ a o) (hC₂ : ∀ ρ a o, C Ω' ρ a o → C Ω₁ ρ a o)
+    (hC₁ : Env.ClassBackM231 C Ω Ω₁) (hC₂ : Env.ClassBackM231 C Ω₁ Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀' β' σ_0 σ w,
       Read (if res_b then
         .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
@@ -864,7 +864,7 @@ theorem Env.ClassKillFormsH.resBorrowCyclic {C : Env → Path → Lifetime → O
     (hrl : EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l))
     {nv : Value}
     (hnv : nv.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC)
-    (hw : EnvWrite Ω π_l nv Ω') (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hw : EnvWrite Ω π_l nv Ω') (hC : Env.ClassBackM231 C Ω Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀' β' σ_0 σ w, Read nv S (.mutBorrow ℓ' β₀' β' σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀') → C Ω' (π_l ++ S) β₀' β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' :=

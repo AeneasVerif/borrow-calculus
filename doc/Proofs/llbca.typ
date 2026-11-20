@@ -364,6 +364,12 @@ borrow BC protects through the anchor's type. A third part, the absence at a str
 a node at which an End rule writes an unwrapped value (a hidden loan, a cyclic reserved borrow, a
 reserved borrow with $#kw("res") = #kw("false")$), holds at every state with valid lifetimes and
 closed cycles and is not stored; the End phase re-derives it at its start.
+The framing rule is continued into the folded values of the outer frames by a third conjunct,
+$#pouterunexposed($cal(D)$, $Gamma$, $Omega$)$: there the BC view stops at the fold's header, and the
+conjunct asks instead that no MB a step of the current frame could expose to a wrap carries a lifetime
+the current frame may still end. It reads the exposure of an MB and the protected lifetimes of the
+hidden lifetimes' anchors, and is defined in @sec-llbca-hidden, beside $#ppromiselanded($cal(D)$, $Gamma$,
+$Omega$)$.
 
 = Type-variable context
 
@@ -5448,8 +5454,15 @@ $l = #llfalse$, only those a folded spine enters), type-level loans of no lifeti
 $l = #lltrue$: type-level loans; a $bot$ type (everything below it is $bot$); a reserved-loan type, by its
 future type at a node that holds no live reservation, and by its
 current type into the content of a live reservation; a reserved-borrow type at an MB, by its current type into the MB's content; and the
-conditional type of a non-conditional value when both branches reach some $bot$ (the walk ends at the
-first branch's). A path $P$ of $v$ is _below_ $bot$, $#pbelowbot($cal(D)$, $v$, $P$)$, when
+conditional type of any value when both branches reach some $bot$ (the walk ends at the first branch's).
+This last step walks both branches of the type along the same value and the same path, the branch a
+conditional value holds included, and it is taken at conditional values too. Since the conditional
+values of the environment on one symbolic identifier hold the same branch (the conditional agreement,
+a conjunct of the simulation invariant, @sec-llbca-bc-sim), a $bot$ it reaches is one of the branch the flags select. It is allowed at conditional
+values so that the walk is kept when a shared loan node is removed (the drop of the dead hidden
+shared loans at the end of the End phase): a step taken at the removed node is then taken at the
+node below it, a conditional value included; the walk is the least one containing the other steps and
+closed under these removals. A path $P$ of $v$ is _below_ $bot$, $#pbelowbot($cal(D)$, $v$, $P$)$, when
 $P = Q pconcat P_1 pconcat P_2$ for an anchor $Q$ with $#pstructatd($cal(D)$, $#lltrue$, $w$, $tau$, $P_1$,
 $#tbot($A$)$)$. An MB at $S$ of $v$ is _exposed_ when $S$ is a folded spine of $v$, not below $bot$, and enters
 no content of an ARL or an ARB. The promise $tau_p$ of an MB with content $w$ _covers_ a path $X$ of $w$,
@@ -5490,6 +5503,31 @@ They are conjuncts of the simulation invariant. The disjunct "lies inside a fold
 of a folded value types the loan of its own hidden lifetime, with no $bot$. In $#ppromiselanded($cal(D)$, $Gamma$,
 $Omega$)$ the other disjuncts are read within the content $w$: a $bot$ that an anchor above the MB places
 above the subject does not land it.
+
+_Unexposed outer borrows._ The _member_ lifetimes of $(Gamma, Omega)$ are the live or protected ones that
+are neither frozen nor reached from a frozen one along the fold anchors:
+$#pmemlfts($Gamma$, $Omega$) = (Gamma.#kw("live") union #pprot($Gamma$, $Omega$)) without
+(Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$))$. They are the lifetimes the current frame may still
+end or reveal. The conjunct $#kw("outer_unexposed")$ asks that no exposed MB of a named binding outside the
+current frame carries one, as its initial lifetime or as its view:
+$
+  & #pouterunexposed($cal(D)$, $Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) thin S.
+    thin #jread($v$, $S$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $w$)$) \
+  & quad and (alpha_0 in #pmemlfts($Gamma$, $Omega$) or alpha^? in #pmemlfts($Gamma$, $Omega$))
+    arrow.r.double "the MB at" S "is not exposed"
+$
+It is the continuation of $#pouterfrozen($Gamma$, $Omega$)$ into the folded values of the outer frames,
+where the BC view stops at the header: an MB of an outer binding that BC sees has frozen lifetimes, and one
+that BC does not see but that lies on a folded spine, not below $bot$ and out of activated content (the
+positions a wrap of the walk or of the fold pass crosses) carries no lifetime of the current frame either,
+unless a fold hiding it is anchored at a frozen lifetime (a hidden lifetime is not frozen, so a
+frozen-reached one is not a member). As $#pouteranchor($Gamma$, $Omega$)$, it is stored, and it has a
+per-depth carry across a function body (_Caller frames_, @sec-llbca-bc-sim) of which it is the instance at
+the top level. It is vacuous at the entry of a function body (the caller's live lifetimes are frozen
+there) and in an environment with one frame. The exactness of the walk's raise is what it rules out: a
+chain raise of the walk to exactly the header the enclosing field type assigns could un-bury an MB of a
+caller frame, so the walk raises only to a header between the old one and that one, keeping every landing
+walk of the raised value.
 
 The last disjunct (the _hiding shapes_) holds in the current frame only.
 $#phidbelow($cal(D)$, $Gamma'$, $v$, $P$)$ holds when the type walk of the BC view $#tobc($v$)$ along
@@ -6488,8 +6526,12 @@ practice: we end $gamma$).
 We write $#kw("sim_inv") (cal(D), Delta, Gamma, Omega)$ for the simulation
 invariant. It is the conjunction of: the local well-formedness of the bindings of $Omega$ and the
 links between its loans and borrows, in
-$#lhext($Gamma$, $Omega$)$; $#jallvalid($Gamma$, $Omega$)$; the forgettability of its anonymous
-bindings; $#pouterfrozen($Gamma$, $Omega$)$; $#pouteranchor($Gamma$, $Omega$)$; $#pclosedcycles($Omega$)$; the absence of a
+$#lhext($Gamma$, $Omega$)$; the agreement of its symbolic identifiers, read anywhere in $Omega$: two
+literals with one symbolic identifier have the same value, a literal with symbolic identifier $s$ has the
+value $b$ of every conditional value $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, and two conditional values
+on one symbolic identifier hold the same branch (the _conditional agreement_); $#jallvalid($Gamma$, $Omega$)$; the forgettability of its anonymous
+bindings; $#pouterfrozen($Gamma$, $Omega$)$; $#pouteranchor($Gamma$, $Omega$)$;
+$#pouterunexposed($cal(D)$, $Gamma$, $Omega$)$; $#pclosedcycles($Omega$)$; the absence of a
 borrow-dependency cycle that crosses no pointer indirection; and, from
 @sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
@@ -6561,7 +6603,17 @@ cyclic preparation is a spine-fixed cyclic representation change, and the writes
 content container other than an activated loan) and of WRAP-V (a VML whose anchor lifetime is in the
 root's BC view) write a node with no visible child. A function body's outcome carries the caller's live lifetimes; at the top level every $Phi(k)$ is the
 frozen set, so nothing is tracked. At a call, $Phi(0)$ is the set of the caller's live lifetimes that are frozen,
-or carried by a hard head or as the view of an MB of the caller's environment. The uncrossability is asked of
+or carried by a hard head or as the view of an MB of the caller's environment. The body's family is the
+caller's live set at every depth, and the body's carry at its entry is assumed nowhere: at depth $0$ no
+tracked lifetime is carried by a hard head or an MB view of the caller's environment (the evaluation of the
+arguments keeps this); below the caller's frame, the caller-frozen lifetimes are tracked as in the caller's
+own carry, one frame down; and the caller's live lifetimes that are not frozen are members of the caller,
+so an MB of the frames below the caller that carries one is not exposed, by the caller's
+$#pouterunexposed($cal(D)$, $Gamma$, $Omega$)$. That conjunct is the instance of the carried fact, in its
+exposure form, at the exempt sets $Phi(k) = Gamma.#kw("frozen")$ (with the lifetimes reached from them):
+a body's carry at exempt sets $Phi(k) subset.eq Gamma.#kw("frozen")$ gives it at every state of the body,
+and at a return the caller's conjunct is rebuilt from the body's carry at depth $1$, as
+$#kw("outer_anchor")$ is. The uncrossability is asked of
 exposed MBs only: an End may give back, below the $bot$ of a caller's folded value, a folded value holding an MB
 whose view is tracked and which is crossable relative to that value's own field type. The slot of a given-back
 value is landed (as in $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$, by a disjunct other than the hiding one), so
@@ -6610,10 +6662,23 @@ declared field type has a $bot$ at that node: at any folded value on the pin pat
 MB, the innermost one or one enclosing it, whatever the path from the wrapped node down to the MB (it may
 cross other folded values and MBs, which the wrap leaves untouched). When the $bot$ is read only through a folded inner value whose header
 has none, the pass first raises the headers of the nested folded values on the way (outermost
-first; a raise rewrites a header within the declared variances, crosses no MB, keeps the
-forgettability of the forgettable values above it, makes no path newly deep below $bot$ lose that
-property and no exposed MB newly crossable by a wrap), then wraps; a raise keeps the measure of the
-pass, so the raises and the wrap are one step of it. In a frame below the current one, a wrap below
+first; a raise rewrites a header within the declared variances to a header between the old one and
+the one the crossing walk of the enclosing field type assigns, not necessarily the latter, crosses no
+MB, keeps the forgettability of the forgettable values above it and makes no path newly deep below
+$bot$ lose that property), then wraps, at the position the raised header types (or at any position
+of the search below, whose crossed MBs keep their promises); a raise keeps the measure of the pass,
+so the raises and the wrap are one step of it. A raise is not asked to make no exposed MB newly
+crossable by a wrap: a raise that types the leaf may fail that (the leaf may lie below an MB of the
+raised value, which the new header then makes crossable; this happens when a callee hides a
+lifetime of a value whose caller's inner header was not raised far enough). It is asked only that no
+exposed MB that a caller frame tracks becomes crossable, which is what keeps P3; an MB that no
+caller frame tracks may become crossable, and since no path becomes newly deep below $bot$, a
+tracked MB that is not exposed stays so. The walk that follows the
+phase of an End raises the folded values on the way to its leaf in the same way: to a header
+between the old one and the assigned one, keeping every landing walk of the raised value (no path
+of it newly deep below $bot$ loses that property, so a buried MB stays buried); it is not asked
+the condition on tracked MBs either. Raising exactly to the assigned header
+could un-bury an MB of a caller frame. In a frame below the current one, a wrap below
 a $bot$ of the declared field type may also cross MBs of the field when its path crosses only boxes,
 tuples, MBs and conditionals and every crossed MB is exposed (neither deep below a $bot$ nor in
 activated content) and either has a good header or has its initial lifetime and view frozen (then

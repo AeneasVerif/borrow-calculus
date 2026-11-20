@@ -605,8 +605,8 @@ theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
-      rcases hh.inv_ite with ⟨hnc, A₀, A₁, h₀, h₁⟩ | ⟨b, c, τi, τ', P, rfl, rfl, hP⟩
-      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) hnc (ih₀ v' S' A₀ h₀ hok')
+      rcases hh.inv_ite with ⟨A₀, A₁, h₀, h₁⟩ | ⟨b, c, τi, τ', P, rfl, rfl, hP⟩
+      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) (ih₀ v' S' A₀ h₀ hok')
           (ih₁ v' S' A₁ h₁ hok')
       · have hokc := hok'.drop (read_child_fws (c := c) (e := .ifThenElse) rfl)
         have key : Value.BotOrSiteAt D c (if b then τ'₀.subst θ else τ'₁.subst θ) P := by
@@ -1190,21 +1190,21 @@ theorem Value.walkSplit_fws (hD : D.WellFormed)
         · simp only [BC.ForgetHead] at hh
           obtain ⟨-, hwp, -, -, -⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hwf
           exact .inl (Value.botTransfer_subst_fws hD (BC.Subtype.toTransFree hD hwp hh.1) θ)
-  | tyIte b hnc h ih =>
+  | tyIte b h ih =>
       intro hT F θ Α i hroot hx hwf hf
       have hh := hf.forgetHead hD hwf
       rcases SubstInv_fws.ite hx with ⟨a, rfl⟩ | ⟨F₀, F₁, rfl, rfl, rfl⟩
       · simp only [BC.ForgetHead] at hh
-        exact .inr (rootSplit_var_fws hlen hroot hh hx (.tyIte b hnc h))
+        exact .inr (rootSplit_var_fws hlen hroot hh hx (.tyIte b h))
       · simp only [BC.ForgetHead] at hh
         obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hwf
         cases b with
         | true =>
             exact (ih hT hroot rfl hw₀ hh.1).imp_right fun hr =>
-              hr.lift (pre := []) (fun _ _ hw' => .tyIte true hnc hw') (fun _ _ hr' => hr')
+              hr.lift (pre := []) (fun _ _ hw' => .tyIte true hw') (fun _ _ hr' => hr')
         | false =>
             exact (ih hT hroot rfl hw₁ hh.2).imp_right fun hr =>
-              hr.lift (pre := []) (fun _ _ hw' => .tyIte false hnc hw') (fun _ _ hr' => hr')
+              hr.lift (pre := []) (fun _ _ hw' => .tyIte false hw') (fun _ _ hr' => hr')
   | tyMutLoan h ih =>
       intro hT F θ Α i hroot hx hwf hf
       have hh := hf.forgetHead hD hwf
@@ -1510,7 +1510,7 @@ private theorem endableWalk_step_fws (hD : D.WellFormed)
       · obtain ⟨-, hwc, -, -, -⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hwf
         exact .of_subtype hD (BC.Subtype.toTransFree hD hwc
           ((EndableInv_fws.resBorrow hE).2 hdead)) hwc
-  | tyIte b _ _ ih =>
+  | tyIte b _ ih =>
       intro hN hwf hE hT
       obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hwf
       obtain ⟨h₀, h₁⟩ := EndableInv_fws.ite hE

@@ -96,6 +96,9 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   /- The stored landing clauses (round m98I): the pop keeps the frames below the current one. -/
   obtain ⟨hlo, hplo⟩ := h.outerPopPlain_m98I rfl
   have hks : Env.SimKitKS D Δ Γ [] Ω := h.kitKS_tuD.shift_tuD (fun a => by rw [hhid]) hanc7
+  /- round m248B: `outer_unexposed` across the pop of the function pointer -/
+  have hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω) :=
+    h.outerUnexposed.heldSwap_m248B hanc7
   have hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) := by
     rw [Env.consAnonList_nil]
     refine Env.FksViewHidUnprot_m112D.of_consAnon_m114D (v := .fnPtr f τs τ_fn τ_fn_0)
@@ -108,7 +111,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   -- route (K): the function pointer is popped
   have hkT : Env.SimKitH D Δ Γ [] Ω := hkS.popPlain rfl
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf) (hkh := hkT) (hlo := hlo) (hplo := hplo)
-    (hks := hks) (hfva := hfva) ?_
+    (hks := hks) (hfva := hfva) (hou := hou) ?_
   have hK : Env.hctx Γ (Env.consAnonList [] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω) := by
     rw [Env.consAnonList_nil, show Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω =

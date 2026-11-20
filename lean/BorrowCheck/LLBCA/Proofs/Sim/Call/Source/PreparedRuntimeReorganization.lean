@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReveal
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldDesc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRetype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassGuardCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterUnexposedCollapse
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
@@ -35,14 +36,15 @@ private theorem PreparedReorgFrameResult.prefix
   exact ⟨(hk L hL).trans hk₂, hP3'⟩
 
 /-- **The tracking pull-back of a collapse** (round m55A): an outer named borrow whose image under
-    the collapse `σ` (moving `α` only) is tracked was tracked, except when its initial lifetime or
-    view is `α` itself (`Env.P3DTransportOpen.p3CollapseTracked_m55A`, the collapse's `hnoα`, at an
-    exposed borrow since round m95D).
+    the collapse `σ` (moving `α` only) is tracked was tracked; when its initial lifetime or view is
+    `α` itself there is no such exposed borrow (round m244B: the stored conjunct `outer_unexposed`,
+    `Env.MembersUnexposed_m210C.collapseRow_m238I`, with the rule's `α ∉ Ω.hidden`; before, the row
+    `Env.P3DTransportOpen.p3CollapseTracked_m55A`).
     The premise `hσ` of `Env.TrackedUncrossableX.substLifetimes_m23`. -/
 private theorem collapse_tracked_m55A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {L Φ : Nat → Finset Lifetime} {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hmap : σ α = β) (hnot : α ∉ Γ.frozen)
-    (hfix : ∀ a ≠ α, σ a = a) (hL : ∀ k, L k ⊆ Γ.frozen) :
+    {L Φ : Nat → Finset Lifetime} {Ω : Env} {σ : Lifetime → Lifetime} {α : Lifetime}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hnot : α ∉ Γ.frozen) (hnh : α ∉ Ω.hidden)
+    (hfix : ∀ a ≠ α, σ a = a) :
     ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
       (α' : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (Env.outFrames^[k] Ω).OutsideCurFrame π →
@@ -52,8 +54,11 @@ private theorem collapse_tracked_m55A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ a, α' = some a ∧ a ∈ L k ∧ a ∉ Φ k := by
   intro k π x root ℓ α₀ α' τ_p_0 τ_p w ho hb hr hx htr
   by_cases hα : α₀ = α ∨ α' = some α
-  · exact Env.P3DTransportOpen.residue_TODO
-      (.p3CollapseTracked_m55A hinv hmap hnot hfix hL ho hb hr hx hα htr)
+  · have hM : Env.MembersUnexposed_m210C D Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerUnexposed
+    have hval : Env.AllValidLifetimes Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.allLive
+    exact (hM.collapseRow_m238I hval hnot hnh ho hb hr hx hα).elim
   · obtain ⟨h₀, h₁⟩ := not_or.mp hα
     rcases htr with ⟨hl, hn⟩ | ⟨a, ha, hl, hn⟩
     · rw [hfix α₀ h₀] at hl hn
@@ -285,7 +290,8 @@ theorem directReorg_fold_layoutEquivalent {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     `leafWrite_m34w4`, the activated WRAP (round m152A) by the End exit's own
     `Env.ExitWrapStep.tuX`, the retyped zero-crossing WRAP (round m175A, `wrapRt`) by
     `envWrite_bot_m23` as WRAP, the outer RAISE (round m180B, `raise`) by its certificate
-    (`Env.RaiseStepOuter_m174C.tuX`, clauses 4 and 5, no row), the activated W-DR (round m185B,
+    (`Env.RaiseStepOuter_m174C.tuX`, clause 4 and, round m250A, the move's family-relative
+    clause 5 `Env.RaiseNoNewCrossX_m250A` at the family, no row), the activated W-DR (round m185B,
     `actWrapDR`) by the End exit's own `Env.ExitWrapDRStep.tuX`, the tested leaf WRAP (round m195B,
     `wrapLeaf`) by `envWrite_bot_m23` as WRAP. (Depends on the row
     `Env.P3DTransportOpen.writeHolder` through `Value.BelowBotD.write_res_tuD`, as
@@ -414,7 +420,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.FoldPassReach.anchCarry_m167B {D : BC.DeclC
             (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) ha'
       | actWrapDR hA =>
           obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, -, hrK, hwK, hs, hc, -, -, hrc,
-            hdw, hwP, -, -, -, -, -, -, rfl⟩ := hA
+            hdw, hwP, -, -, -, -, -, -, -, rfl⟩ := hA
           obtain ⟨hrn, hwr, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
           have hto : out.toBC = root.toBC :=
             Write.toBC_through_deep hwr hrK (Value.actStored_contentContainer hs c').1
@@ -1198,7 +1204,7 @@ theorem callee_runtime_direct
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
           (fun _ hL => Env.KillCarry.collapse hmap' heq' hnot' hfix' hαH hβH hi₂ hL)
-          fun _ hL hp => hp.substLifetimes_m23 ρ' (collapse_tracked_m55A hi₂ hmap' hnot' hfix' hL)
+          fun _ _ hp => hp.substLifetimes_m23 ρ' (collapse_tracked_m55A hi₂ hnot' hαH hfix')
       rw [hE] at hbc
       exact ⟨E_a, hbc, hrel,
         (hrt.prefix hr₂ hfr₂ (fun L hL => hk₂ L _ hL) fun L hL => hX₂ L _ hL).rebase hagree⟩

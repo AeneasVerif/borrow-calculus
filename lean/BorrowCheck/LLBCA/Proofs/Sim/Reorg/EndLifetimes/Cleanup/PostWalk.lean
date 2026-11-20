@@ -40,8 +40,9 @@ re-check of its folded value (W2).
 
 Round 45 (F6″ WP-10, `reports/bc3-design-f6b.md` §9.3): a third leaf, the de-reservation
 `RL(true) ↦ RL(false)` at an activation site (`Value.RaiseWrap.leafRes`, kind (R),
-`Env.PostWalkStepR`); a chain raise goes to exactly the arguments the parent's crossing walk
-assigns (F-WKC3′, relaxed by `Value.NamedRightAlong` for R-NF); the step's crossed borrows are
+`Env.PostWalkStepR`); a chain raise went to exactly the arguments the parent's crossing walk
+assigns (F-WKC3′, relaxed by `Value.NamedRightAlong` for R-NF; since round m244B a BETWEEN-raise
+keeping every landing walk, `Value.RaiseLocal_m224B`, see `Value.RaiseWrap.step`); the step's crossed borrows are
 unburied (`Env.CrossedUnburied`). Round 46: a fourth leaf, the ARL wrap (`leafArl`, kind (A),
 `Env.PostWalkStepA`; its walk is `Value.WalkTreeF.wrapARL`). Round 47: the measure's second
 component is `Value.rlFreeCount` (the live reservations that are not an ARL's direct content), so
@@ -152,10 +153,21 @@ def Value.NamedRightAlong (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α 
       `reports/bc3-inv-p3darl.md`: an ARL only wraps a live reservation or a holder of one);
     * `step`: the wrap lies in a folded value `K₁` read at a loan-spine path `R` of field `k`,
       raised by an inner `RaiseWrap`; `K'` well formed (the re-check of field `k` and the other
-      fields at the raised header); F6″ F-WKC3′ (§9.3.3): `K₁` is raised to exactly the arguments
-      the crossing walk of the raised field type assigns it (`Value.StructAtD D false` along `R`
-      to its header), or `R` passes a named Right layer over a non-forgettable node
-      (`Value.NamedRightAlong`, the relaxation the residue R-NF covers).
+      fields at the raised header); the chain raise is a BETWEEN-raise (round m244B,
+      `reports/bc3-wC-m242.md` P1; was F6″ F-WKC3′ §9.3.3, "raised to EXACTLY the arguments the
+      crossing walk of the raised field type assigns it"): (i) the crossing-path half only — the
+      crossing walk of the raised field type reaches `R` at SOME header (`Value.StructAtD D false`
+      along `R` to an `adt` type), or `R` passes a named Right layer over a non-forgettable node
+      (`Value.NamedRightAlong`, the relaxation the residue R-NF covers); the sandwich
+      `old ≤ new ≤ assigned` is the inner raise's header subtyping and the re-check `K'` well
+      formed; (ii) clause 4 of the fold pass's certificate ("keeps buried") at the raised inner
+      fold, `Value.RaiseLocal_m224B` read at its NEW children (`Value.RaiseWrap.hdrChain`: leaf
+      write first, then the header writes). The former clause 5 of `Env.RaiseCert_m174C` (removed
+      from the certificate in round m250A, kept family-relative for P3-X) is deliberately NOT
+      asked: it is false for the partial raise of crate KF2P (m242C,
+      `kf2p_partial_raise_clause5_fails`). The exact raise had no reader (m242C's kernel-term
+      scan) and, at KF2P, un-buried an outer-frame borrow (m240C), which made row
+      `p3CallEntry` false at that use.
     In all five the raised arguments `τs'` name valid lifetimes only (W1). -/
 inductive Value.RaiseWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     BC.LftSet → Value → Value → PathElems → Value → Value.WrapLeaf → Prop
@@ -255,14 +267,18 @@ inductive Value.RaiseWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
       Value.RaiseWrap D Δ Γ (Value.alphaAt Γ Α vs[k] R) K₁ K₁' P c lf →
       Write vs[k] R K₁' f' →
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
-      (∀ (T₁ : String) (n₁ : Nat) (αs₁ : List (Option Lifetime)) (θ₁ : BC.Ty)
-        (τs₁' : List BC.Ty) (vs₁' : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime)
-        (φ₁ : Bool), K₁' = .adt T₁ n₁ false (some (αs₁, θ₁)) τs₁' vs₁' ηs₁ ζ₁ φ₁ →
-        ∀ T_d, D.HasTypeDecl T T_d →
+      (∀ T_d, D.HasTypeDecl T T_d →
           ∀ (hk' : k < (T_d.fieldTypesExists n αs τs' (ηs.map some)).length),
-            Value.StructAtD D false vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] R
-                (.adt T₁ (αs₁.map BC.LftVar.ofOpt) τs₁') ∨
+            (∃ (T₁ : String) (αsA : List (Option Lifetime)) (τsA : List BC.Ty),
+              Value.StructAtD D false vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] R
+                (.adt T₁ (αsA.map BC.LftVar.ofOpt) τsA)) ∨
               Value.NamedRightAlong D Δ Γ Α vs[k] (T_d.fieldTypesExists n αs τs' (ηs.map some))[k] R) →
+      (∀ (T₁ : String) (n₁ : Nat) (αs₁ : List (Option Lifetime)) (θ₁ : BC.Ty)
+        (τs₁ τs₁' : List BC.Ty) (vs₁ vs₁' : List Value) (ηs₁ : List Lifetime)
+        (ζ₁ : Option Lifetime) (φ₁ : Bool),
+        K₁ = .adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ ζ₁ φ₁ →
+        K₁' = .adt T₁ n₁ false (some (αs₁, θ₁)) τs₁' vs₁' ηs₁ ζ₁ φ₁ →
+        Value.RaiseLocal_m224B D T₁ n₁ αs₁ αs₁ τs₁ τs₁' vs₁' ηs₁) →
       Value.RaiseWrap D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: (R ++ P)) c lf
 
@@ -312,7 +328,7 @@ theorem Value.RaiseWrap.openMbCount_lt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC
       simp only [Value.openMbCount] at h1
       omega
   | leafRes | leafArl => exact hw.elim
-  | step hk _ _ _ _ hR hrK _ hwR _ _ ih =>
+  | step hk _ _ _ _ hR hrK _ hwR _ _ _ ih =>
       refine Value.openMbCount_adt_set_lt hk ?_
       obtain ⟨hb, hnv⟩ := hR.botVml
       have h1 := hwR.openMbCount_add hrK hb hnv
@@ -921,7 +937,45 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
       its content reachable forget-free below it (the covers of that content may be crossed
       nodes above the leaf), and the chains rewrite raised folded values on the path (a
       leaf-kind / chain cover argument, not written); at an ARL-LIFT step the content `N` stays
-      reachable forget-free below the ARL, as for the ARL leaf. The open point is the same at W and AL steps. Verdict: **TRUE-argued, UNKNOWN** (the open point). -/
+      reachable forget-free below the ARL, as for the ARL leaf. The open point is the same at W and AL steps. Verdict: **TRUE-argued, UNKNOWN** (the open point).
+      **Round m239B — finding of `reports/bc3-wI-m236.md` (2, cp. 3), recorded, not repaired:
+      verdict FALSE at crate KRES JOINTLY with row `Env.ProgressOpen.candidateT_m206C`; under
+      investigation.** At KRES (`Tests/M236IKRESScratch.lean` in `int`: a trigger subject in the
+      content of a live outer reservation `RL(true)` of a fold's field, the landed content deep
+      below the `⊥` of the header's reserved-loan current) the only walk step is the `⊥` leaf below
+      the reservation, produced by the open row `candidateT_m206C`; the payload of `F = {'a}`
+      (the reservation is its own cover: its BC view is forgettable) holds before the step and
+      fails after it (a `⊥` current is below no box promise, kernel-checked core
+      `bot_not_le_box`). So the two rows cannot both hold as stated at KRES; m234I's repair (NR)
+      makes `candidateT_m206C` false at its use instead. Needs design (m236I cp. 3: restate on the
+      phase-entry payload, which narrows but is argued false at KRES′, or exempt the trigger).
+      **Round m244B — `reports/bc3-wI-m241.md` (m241I), recorded; row NOT restated yet.** The KRES
+      conflict does NOT arise at the use: at the callee body's family (`Call/ExecutionStep.lean`,
+      `Φ_b 0` holds every caller-live lifetime carried by a hard head of the caller at the call)
+      the reservation's lifetimes `'a`, `'b` are in `Φ_b 0`, so not tracked at depth 0
+      (`kres_untracked_depth0_m241I`, kernel-checked in `int`); depth 1 does not read the caller's
+      frame. So the `⊥` leaf is the right step at KRES and the carry holds across it at the family
+      of the use. What is wrong is THIS ROW'S STATEMENT: **FALSE for an arbitrary family** (no
+      premise ties `Φ` to the crossed nodes; kernel core `kres_payload_after_false_m241I`: after
+      the leaf the payload of any `F ∋ 'a` is false in every context). The kit premise `hcrossF`
+      was also asked one depth too deep; corrected in round m244B
+      (`Call.Env.RevealCarry.insertAt_lsp_m191A` at `outOffset (d + 1) Ω ≤ p`). The intended
+      restatement adds RES-0 at the step's source for the family of the conclusion
+      (`Call.Env.ResUntracked_m241I L Φ Ω`, `Call/Frame/ResUntracked.lean`; m241's
+      `WalkCarryRow_m241I`); its `⊥`-leaf, no-chain case is proved from it
+      (`Env.PostWalkStepW.revealCarry_botLeaf_m241I`, `Cleanup/WalkCarry191.lean`). The
+      restatement waited for an attacker pass, m245I (`reports/bc3-wI-m245.md`): **RES-0 (and
+      RES-T) are FALSE at reachable states as carried premises** (crates KHR, KGB, KGX); the
+      carrier is RES-L (`Call.Env.ResLanded_m245I`: a tracked live outer reservation is landed;
+      RES-0 implies it; at a call entry it follows from the existing landing carry `hLand_e`,
+      `Call.Env.resLanded_callEntry_m245I`), and the write step owes the clause (NL)
+      (`Call.Env.WalkCrossedUnlanded_m245I`: no crossed live reservation is landed;
+      `Call.Env.PostWalkStepWNL_m245I`). **The corrected row is m245I's `WalkCarryRowNL_m245I`
+      (RES-L + (NL)), NOT the RES-0 form**; its `⊥`-leaf case is proved,
+      `Call.Env.RevealCarry.outerWrapAt_resL_m245I`. The row is NOT restated in round m244B.
+      Verdict: FALSE as stated for an arbitrary family; not known false at
+      a reachable use (TRUE-argued at the families of the uses, open point `reveal` UNKNOWN for the
+      non-`⊥` leaves and the chains). -/
   | walkCarry_m139A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
       (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
       (h : Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω')

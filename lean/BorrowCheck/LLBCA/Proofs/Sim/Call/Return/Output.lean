@@ -211,6 +211,9 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i out)
       hout (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq]))
+    /- round m248B: `outer_unexposed` (a current-frame binding) -/
+    (houf := fun _ => hinv.outerUnexposed_outerSame_m248B
+      (Env.curFrame_bindings_length_update Ω i out) hout (fun p => by rw [hb.anchors_eq]))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -437,10 +440,18 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun α₀ => Env.chain_congr_perm hHm hAm α₀)
           (.inl ⟨i, _, out, [], hbr, .base rfl rfl, Value.visibleAlong_nil _⟩)
           (.inr fun _ _ _ _ _ _ _ h => absurd h Value.not_read_mutBorrow_bot))
+    /- round m248B: `outer_unexposed` (the move-out writes in the current frame) -/
+    have houT : Env.MembersUnexposed_m210C D Γ
+        (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      hinv.outerUnexposed.of_outFrames_anchors_m244B
+        (by
+          rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]
+          exact hwr.outFrames_of_lt_kst (Env.lt_curFrame_length_of_findVarPos hfind))
+        subset_rfl subset_rfl hAm
     refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hlo := hlo) (hplo := hplo)
-      (hks := hks) (hfva := hfvaT)
+      (hks := hks) (hfva := hfvaT) (hou := houT)
       (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
         (fun a ha => Or.inr (BC.EnvAccess.not_mem_hidden (held := []) hinv.hiddenWf hacc a
           (hto ▸ ha)))) ?_

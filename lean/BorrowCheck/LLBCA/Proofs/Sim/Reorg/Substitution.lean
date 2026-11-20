@@ -32,6 +32,7 @@ public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.BC.Proofs.Basic
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.BCFieldTypesExists
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedBasic
 
 @[expose] public section
 
@@ -7033,8 +7034,22 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
           fun ⟨b, hb', hle'⟩ => hn ⟨b, hb', hΓΓ'.lftLe hle'⟩⟩
       exact HasType.mono (hleW.kill _) (h.fksViewKillProt π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh hp₀
         ha fun hf => hfa (hfrozen hf))
+  /- round m248B: `outer_unexposed` along `Γ ≤ Γ'`: a carried lifetime live in `Γ'` is live in
+     `Γ` (`hsrc`), `prot` does not grow on the carried lifetimes, the frozen set grows. -/
+  have hou : Env.MembersUnexposed_m210C D Γ' (Env.consAnonList [] Ω) := by
+    have hanc := Env.AllValidLifetimes.anchor_src hw.allLive
+    refine h.outerUnexposed.of_ctx_m248B hw.allLive fun b hb hm => ?_
+    rw [Env.consAnonList_nil] at hb hm ⊢
+    obtain ⟨h₁, h₂⟩ := Finset.mem_sdiff.mp hm
+    refine Finset.mem_sdiff.mpr ⟨?_, fun h₃ => h₂ ?_⟩
+    · rcases Finset.mem_union.mp h₁ with h₁ | h₁
+      · exact Finset.mem_union_left _
+          (hsrc b ((Env.hctx_live_mem_iff Γ Ω b).mp hb) h₁)
+      · exact Finset.mem_union_right _
+          (Env.reach_subset_of_sources (fun p hpa hm => hsrc p.1 (hanc p hpa) hm) h₁)
+    · exact Finset.union_subset_union hfrozen (Env.reach_mono hfrozen) h₃
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := h.varFrozen.mono hfrozen)
-    (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo) (hks := hks)
+    (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo) (hks := hks) (hou := hou)
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh hnp ha hex =>
       /- round m114D: F‴ₕ moves along `Γ ≤ Γ'`; the live lifetimes grow (`hlive`), so does
          `prot`, and an initial lifetime unprotected in `Γ'` is unprotected in `Γ` -/

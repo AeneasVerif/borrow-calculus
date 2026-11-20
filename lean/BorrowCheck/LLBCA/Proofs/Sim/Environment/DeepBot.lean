@@ -20,8 +20,14 @@ without (`lt = false`: crossing, `Value.CrossableD`). The two `sim_inv` conjunct
 `doc/Proofs/llbca.typ` (§ Self-referential values). The fixes:
 
 * F1: the conditional steps follow the branch the value holds (`ite`, `vIte`); a type-only
-  conditional step (`tyIte`) exists for non-conditional values in the landing reading only, and
-  asks both branches (crate CIT).
+  conditional step (`tyIte`) exists in the landing reading only, at any value, and asks both
+  branches (crate CIT). (R-a′, `reports/bc3-wC-m232.md`, `reports/bc3-wC-m235.md`): `tyIte` is
+  also allowed at a conditional value. It asks both branches on the same value and path, the held
+  one included, so under the stored `Env.WellFormed.conditionalAgreement` every landing it gives
+  is a landing of the branch the flags select. It makes the walk the least enlargement of the walk
+  with `tyIte` at non-conditional values only that is closed under the removal of a shared loan
+  node (`dropDeadHidden`): without it, a `tyIte` taken at a shared loan node above a conditional
+  value was lost when the node was removed (edge E1).
 * F2: an activated reserved loan anchors the content of the loan it holds at its future type
   `τ_f`, not at `mut_loan β τ_f` (`Value.TypeAnchor`), so the crossing walk can start there.
 * F3: `Env.OClass` asks the view not hidden.
@@ -71,17 +77,16 @@ theorem Value.IsLiveRes.holds {v : Value} (h : v.IsLiveRes) : v.HoldsLiveRes := 
 
 /-- Value-guided structural walk of the type `τ` assigned to the value `v`, to the type `u` at
     `P` (design R27.36 §1.1, fixes F1 and F4). With `lt = true` (landing) the walk passes
-    type-level loan layers and the conditional type of a non-conditional value whose two branches
-    reach `u`; with `lt = false` (crossing) it does neither, and a value-level loan step only
+    type-level loan layers and the conditional type of any value whose two branches reach `u`; with `lt = false` (crossing) it does neither, and a value-level loan step only
     passes the loan nodes folded spines pass. A conditional value is followed in the branch it
     holds (`ite` against a conditional type, `vIte` keeping the type). -/
 inductive Value.StructAtD (D : BC.DeclCtx) (lt : Bool) :
     Value → BC.Ty → PathElems → BC.Ty → Prop
   | nil {v : Value} {τ : BC.Ty} : Value.StructAtD D lt v τ [] τ
-  /-- (F6″, F6(b)) both branches of a conditional type at a non-conditional value reach some ⊥;
-      the walk ends at branch `0`'s annotation. -/
+  /-- (F6″, F6(b), R-a′) both branches of a conditional type at any value (a conditional value
+      included) reach some ⊥; the walk ends at branch `0`'s annotation. -/
   | tyIte {v : Value} {s : SymbolicId} {τ₀ τ₁ A₀ A₁ : BC.Ty} {P : PathElems} :
-      lt = true → v.childAt .ifThenElse = none →
+      lt = true →
       Value.StructAtD D lt v τ₀ P (.bot A₀) → Value.StructAtD D lt v τ₁ P (.bot A₁) →
       Value.StructAtD D lt v (.ifThenElse s τ₀ τ₁) P (.bot A₀)
   /-- (F6″, F6(c)) below a ⊥ type everything is ⊥ (landing only). -/

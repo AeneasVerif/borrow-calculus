@@ -248,8 +248,7 @@ theorem Value.StructAtD.spineFixed_tuD {lt : Bool} {n : Value} {τ u : BC.Ty} {P
       Value.StructAtD D lt n' τ P u := by
   induction hw with
   | nil => exact fun _ _ => .nil
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
-      exact fun h hs => .tyIte hlt (h.childAt_ite_none_tuD hnone) (ih₀ h hs) (ih₁ h hs)
+  | tyIte hlt _ _ ih₀ ih₁ => exact fun h hs => .tyIte hlt (ih₀ h hs) (ih₁ h hs)
   | botBelow hlt => exact fun _ _ => .botBelow hlt
   | tyMutLoan hlt _ ih => exact fun h hs => .tyMutLoan hlt (ih h hs)
   | tyShrLoan hlt _ ih => exact fun h hs => .tyShrLoan hlt (ih h hs)

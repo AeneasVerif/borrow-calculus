@@ -107,7 +107,9 @@ def Value.ForgetKeptAbove_m110A (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx)
     Round m110A (`reports/bc3-wA-m110.md`, task 2): in an outer frame the step also records that
     the re-choice keeps the forgettability of the activated loan and of its strict ancestors on
     `P` (`Value.ForgetKeptAbove_m110A`), in the thawed hidden extension: the covers of the tracked
-    nodes at or below the loan, which a raise of `τ_f` does not keep by itself. -/
+    nodes at or below the loan, which a raise of `τ_f` does not keep by itself. Round m233A (round
+    C5 of `reports/bc3-wI-m230.md`): in the current frame the step records (CF) at the written
+    position (`Env.CrossNonSubj_m230I`), read by the End kit for F‴ₕ (no producer yet). -/
 def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -150,7 +152,9 @@ def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
           BC.Forgettable D Δ.toBC (Env.hctx Γ.thaw Ω) Α inside (.resLoan a τ_p τ_c β τ_f) →
           BC.Forgettable D Δ.toBC (Env.hctx Γ.thaw Ω) Α inside (.resLoan a τ_p τ_c β τ'_f)) ∧
         Value.ForgetKeptAbove_m110A D Δ (Env.hctx Γ.thaw Ω) vs[k] P
-          (.activatedResLoan a τ_p τ_c β τ'_f c))) ∧
+          (.activatedResLoan a τ_p τ_c β τ'_f c)) ∧
+      (¬ Ω.curFrame.bindings.length ≤ i →
+        Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩)) ∧
     Ω' = Ω.update i out
 
 private theorem actLower_vav_getElem {Γ : BC.LftCtx} :

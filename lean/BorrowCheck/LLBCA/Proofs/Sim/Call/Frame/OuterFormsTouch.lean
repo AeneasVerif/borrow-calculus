@@ -75,15 +75,6 @@ theorem Value.giveBack_mutLoan_le {vis_l : Bool} {ℓ : LoanId} {α₀ α_l : Li
       · exact .mutLoan (α := some α_l) (β := some α_l) rfl rfl (.reflOld rfl) (.reflOld rfl)
       · exact .mutLoan (α := none) (β := some α_l) rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
 
-theorem Value.giveBack_cyclicMutLoan_le {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_f : Value}
-    (hto : v_f.toBC = latestFuture τ_f τs) (Α : BC.LftSet) :
-    BC.Subtype D Δ.toBC K Α (if vis_l then Value.fakeMutLoan α_l v_f else v_f).toBC
-      (Value.cyclicMutLoan vis_l ℓ Α_c α_l τ_f τs).toBC := by
-  cases vis_l with
-  | false => exact .reflOld (by simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto])
-  | true => exact .reflOld (by simp only [↓reduceIte, Value.toBC, hto])
-
 theorem Value.giveBack_virtualMutLoan_le {α₀ α : Lifetime} {α' : Option Lifetime}
     {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hto : v_f.toBC = latestFuture τ_f τs) (hsplit : α' = some α ∨ α' = none) (Α : BC.LftSet) :
@@ -151,19 +142,6 @@ theorem Value.resActivate_loan {res_l vis : Bool} {ℓ : LoanId} {α₀ β₀ : 
     · exact hnoML _ (by simp)
     · exact (hnoML _ rfl).activatedResLoan
 
-/-- The borrow side of ReorgEnd-ReservedBorrow-Activate: same BC view. -/
-theorem Value.resActivate_borrow {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
-    {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_b : List BC.Ty} {v_p : Value}
-    (hto : v_p.toBC = latestFuture τ_p_b τ_s_b) :
-    (if res_b then
-        Value.activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
-          (.mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p)
-      else .mutBorrow ℓ β₀ β_b τ_f_b_0 τ_f_b v_p).toBC =
-      (Value.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b).toBC := by
-  cases res_b with
-  | false => simp [Value.toBC, hto]
-  | true => simp [Value.toBC]
-
 /-- The inner write of ReorgEnd-ReservedBorrow-Cyclic: same BC view. -/
 theorem Value.resCyclic_borrow {res_b : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α₀ α_b β₀ : Lifetime} {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Ty}
@@ -211,13 +189,6 @@ theorem Value.cyclicResLoan_mutLoan {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSe
   by cases vis with
     | false => simp [Value.toBC]
     | true => simp [Value.toBC]
-
-theorem Value.cyclicResBorrow_mutBorrow {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
-    {β_b : Option Lifetime} {τ_b_0 τ_b τ_p : BC.Ty} {τs' : List BC.Ty} {v_p : Value}
-    (hto : v_p.toBC = latestFuture τ_p τs') :
-    (Value.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p).toBC =
-      (Value.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs').toBC := by
-  simp [Value.toBC, hto]
 
 /-- ReorgEnd-CyclicReservedBorrow-MutReturn: the returned content behind a fake loan at a
     lifetime below the cyclic loan's. -/
@@ -1768,6 +1739,183 @@ theorem Env.LandingForms_oft.of_source {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} 
   rw [hctx]
   exact .inl (HasType.mono (Env.hctx_le_thaw Ξ Ω) ht)
 
+/-! ### The moving rest at P2-K's class G₂ (m212I, m218I; ported m223A)
+
+The ten fields of `Env.ClassKillFormsMovingRest` at the class G₂ of the former row
+`OuterTouchOpen.p2kMoving` (residue `Env.OuterFormsCarry.touchOpen_TODO`), given the give-back forms
+`Env.GiveBackFormsM44` (proved downstream, `Env.giveBackForms_m44`) and the run fact `outer_frozen`
+in the phase start's context (in the state predicate, `ReorgEnd.Checked.outerFramesFrozen_m223A`).
+`reports/bc3-wI-m212.md` cp. 3.1, `reports/bc3-wI-m218.md` cp. 1–2. -/
+
+/-- The class of P2-K's moving rest (G₂ at an outer position, with the state facts, off the
+    positions of `Env.FormedAtM21`). -/
+abbrev Env.G2C_m212I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γs : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω₀ : Env) : Env → Path → Lifetime → Option Lifetime → Prop :=
+  Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (Env.OuterGateClass (Env.G2Gate Γs Ω₀))
+    (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀))
+
+/-- The state predicate of P2-K's moving rest: reached, with `outer_frozen` in the phase start's
+    context (m212's `hOF`), a phase source, the state facts. -/
+abbrev Env.G2R_m223A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γs : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω₀ : Env) : Env → Prop :=
+  fun s => (ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧ Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s) ∧
+    Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
+    Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s
+
+/-- The view of a G₂ member is not frozen in the phase context. -/
+theorem Env.G2Gate.view_notFrozen_m212I {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env}
+    {α₀ a : Lifetime} (h : Env.G2Gate Γs Ω₀ α₀ a) :
+    a ∉ (Env.hctx (Γs.kill Alpha) Ω₀).frozen := by
+  classical
+  obtain ⟨-, -, hah, haf⟩ := h
+  intro hm
+  rcases Finset.mem_union.mp hm with hm | hm
+  · exact haf (And.left (Finset.mem_filter.mp hm))
+  · exact hah (Env.frz_subset_hidden _ _ hm)
+
+/-- **A G₂ member of a written value is in the give-back slice** `Env.GBSliceM44`. -/
+theorem Env.G2C_m212I.gbSlice {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ s t : Env}
+    {π_w : Path} {nv : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hs : Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s)
+    (hr : Read nv S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hc : Env.G2C_m212I D Δ Γs Alpha Ω₀ t (π_w ++ S) α₀ α) :
+    Env.GBSliceM44 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s t π_w nv S := by
+  obtain ⟨⟨hout, a, rfl, hg⟩, ht, -⟩ := hc
+  exact ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr,
+    .inr ⟨a, rfl, Env.G2Gate.view_notFrozen_m212I hg⟩⟩
+
+/-- **No G₂ member is visible in an outer frame** of a state whose outer frames are frozen in the
+    phase start's context: its view would be frozen at the start or hidden there. -/
+theorem Env.G2_visible_false_m212I {Γs : BC.LftCtx} {Ω₀ s : Env}
+    (hOF : Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s) {ρ : Path} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : EnvRead s ρ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hout : s.OutsideCurFrame ρ) (hvis : s.VisiblePath ρ) (hg : Env.G2Gate Γs Ω₀ α₀ a) :
+    False := by
+  obtain ⟨x, root, hget, hva⟩ := hvis
+  obtain ⟨b, root', hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+  rw [hget] at hb
+  cases hb
+  have hmem : (BC.Binder.named x, root) ∈ s.outFrames.bindings :=
+    Env.mem_outFrames_bindings_iff.mpr ⟨ρ.pos, hout, hget⟩
+  have ha : a ∈ root.toBC.lifetimes :=
+    Read.toBC_lifetimes_subset hrd hva (by
+      simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+  have hf := hOF x root hmem (Finset.mem_union_left _ ha)
+  obtain ⟨-, -, hah, haf⟩ := hg
+  rcases Finset.mem_union.mp hf with hf | hf
+  · exact haf hf
+  · exact hah (Env.frz_subset_hidden _ _ hf)
+
+/-- **The transfer of a source member's form** (the three in-place moving rules MB-Cyclic,
+    PMB-Cyclic, RB-Cyclic): a member of the moved content that is in G₂ at the target and was
+    neither a non-visible G₂ member nor fold-sealed at the source was at a position of
+    `Env.FormedAtM21` of the source — its form is the source's — since it cannot have been
+    visible there. -/
+theorem Env.G2_transfer_m212I {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ s t : Env}
+    {ρ_s ρ_t : Path} (hOF : Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s)
+    (hs : Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s)
+    (hpos : ρ_s.pos = ρ_t.pos)
+    (hlen : t.curFrame.bindings.length = s.curFrame.bindings.length)
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
+    (hr : EnvRead s ρ_s (.mutBorrow ℓ β₀ β σ_0 σ w))
+    (hC : Env.G2C_m212I D Δ Γs Alpha Ω₀ t ρ_t β₀ β)
+    (hn : ¬ (((¬ s.VisiblePath ρ_s ∨ False) ∧ Env.G2C_m212I D Δ Γs Alpha Ω₀ s ρ_s β₀ β) ∨
+      Env.FoldSealAtM18 D s ρ_s)) :
+    HasType D Δ ((Env.hctx (Γs.kill Alpha) Ω₀).killOpt β) ∅ w σ := by
+  by_cases hfr : Env.FormedAtM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ρ_s
+  · exact hs.formedKill_m21 hfr hr
+  · exfalso
+    obtain ⟨⟨hout, a, rfl, hg⟩, -, -⟩ := hC
+    have houts : s.OutsideCurFrame ρ_s := by
+      unfold Env.OutsideCurFrame at hout ⊢
+      omega
+    have hCs : Env.G2C_m212I D Δ Γs Alpha Ω₀ s ρ_s β₀ (some a) :=
+      ⟨⟨houts, a, rfl, hg⟩, hs, hfr⟩
+    have hvis : s.VisiblePath ρ_s := by
+      by_contra h
+      exact hn (.inl ⟨.inl h, hCs⟩)
+    exact Env.G2_visible_false_m212I hOF hr houts hvis hg
+
+/- m231B: the three give-back twins of m218I (`Env.GBSliceM44.cyclicMutBorrow_m218I`,
+   `…cyclicResBorrow_m218I`, `…resBorrowActivate_m218I`) and `Env.hidden_two_writes_m218I` moved to
+   `Core/FksExit.lean` (namespace `Call` kept), for Route K's rest at `hRKA`'s class. -/
+
+/-- **P2-K's moving rest at the class G₂** (m212I's seven fields, m218I's three; m223A): the ten
+    fields of `Env.ClassKillFormsMovingRest` at G₂, given the give-back forms. The four give-backs
+    and the two cyclic activations are vacuous or the give-back twins: every G₂ member of the
+    written value is on the give-back slice (outer position, a view not frozen in the phase
+    context); the three in-place conversions transfer the source's form (`Env.G2_transfer_m212I`,
+    with `outer_frozen` in the phase start's context from the state predicate); the activation
+    of a reserved borrow is `Env.GBSliceM44.resBorrowActivate_m218I` for every landed member. -/
+theorem Env.ClassKillFormsMovingRest.g2_m223A {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω₀ : Env} (hG : Env.GiveBackFormsM44 D Δ) :
+    Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
+      (Env.G2C_m212I D Δ Γs Alpha Ω₀) (Env.G2R_m223A D Δ Γs Alpha Ω₀) := by
+  refine { mutBorrowKill := ?_, virtualMutLoan := ?_, mutBorrowCyclic := ?_,
+           pinnedMutBorrowKill := ?_, pinnedMutBorrowCyclic := ?_, cyclicMutBorrow := ?_,
+           resBorrowActivate := ?_, resBorrowCyclic := ?_, cyclicResBorrow := ?_,
+           cyclicResBorrowMutReturn := ?_ }
+  · -- mutBorrowKill: every G₂ member is on the give-back slice
+    intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f Α_l _ _ hR _ _ _ _ _ _ _
+      _ _ S_t ℓ' β₀ β σ_0 σ w' hnP hr _ hc _
+    exact absurd (.inr (Env.G2C_m212I.gbSlice hR.2.2 hr hc)) hnP
+  · -- virtualMutLoan
+    intro s t π_l α₀ α α' v v_f τ_f τs Α_l _ _ hR _ _ _ _ _ _ S_t ℓ' β₀ β σ_0 σ w' hnP hr _ hc _
+    exact absurd (Env.G2C_m212I.gbSlice hR.2.2 hr hc) hnP
+  · -- mutBorrowCyclic: the source's form
+    intro s t π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c _ _ hR _ hrb _ _ _ _
+      hw S ℓ' β₀ β σ_0 σ w hrS hC hn
+    exact Env.G2_transfer_m212I (ρ_s := π_b ++ (PathElem.deref :: S))
+      (ρ_t := π_b ++ (PathElem.cycle :: S)) hR.1.2 hR.2.2 rfl
+      hw.curFrame_bindings_length (hrb.append (Read.cons_iff.mpr ⟨v_c, rfl, hrS⟩)) hC hn
+  · -- pinnedMutBorrowKill
+    intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f Α_l _ _ hR _ _ _ _
+      _ _ _ _ _ S_t ℓ' β₀ β' σ_0 σ w' hnP hr _ hc _
+    exact absurd (.inr (Env.G2C_m212I.gbSlice hR.2.2 hr hc)) hnP
+  · -- pinnedMutBorrowCyclic
+    intro s t π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c _ _ hR _ hrb _ _
+      _ _ hw S ℓ' β₀ β' σ_0 σ w hrS hC hn
+    exact Env.G2_transfer_m212I (ρ_s := π_b ++ (PathElem.deref :: S))
+      (ρ_t := π_b ++ (PathElem.cycle :: S)) hR.1.2 hR.2.2 rfl
+      hw.curFrame_bindings_length (hrb.append (Read.cons_iff.mpr ⟨v_c, rfl, hrS⟩)) hC hn
+  · -- cyclicMutBorrow: the give-back twin into an escaped cycle entry
+    intro s Ω₁ t π_b π_l vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f Α_l hwf hΞ hR _ hrb
+      hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w' _ hr _ hc _
+    have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+      Env.hidden_two_writes_m218I hrb hw₁ ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (by
+        cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq])
+    exact Env.GBSliceM44.cyclicMutBorrow_m218I hG hwf hΞ hrb hrl hdisj hw₁ hseq
+      hw₂ hhid (Env.G2C_m212I.gbSlice hR.2.2 hr hc) hr
+  · -- resBorrowActivate: every landed member, under the field's two premises on `nl`
+    intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
+      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ heq hnlH hnlh hw₁ hw₂
+      S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
+    have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+      Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
+        cases res_b with
+        | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
+    exact Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq
+      hnlH hw₁ hw₂ hhid (Env.G2C_m212I.gbSlice hR.2.2 hr hc) hr
+  · -- resBorrowCyclic: the source's form
+    intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS _ hC hn
+    exact Env.G2_transfer_m212I (ρ_s := π_l ++ (PathElem.loan :: S))
+      (ρ_t := π_l ++ S_t) hR.1.2 hR.2.2 rfl
+      hw.curFrame_bindings_length (hro.append (Read.cons_iff.mpr ⟨v_c, hch, hrS⟩)) hC hn
+  · -- cyclicResBorrow: the give-back twin into an escaped cycle entry
+    intro s Ω₁ t π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p Α_b _ _ hR _ hrl hrb
+      hdisj hseq hw₁ hw₂ S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
+    have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+      Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
+        simp [Value.hidden, hseq.hidden_eq])
+    exact Env.GBSliceM44.cyclicResBorrow_m218I hG hrl hrb hdisj hseq hw₁ hw₂
+      hhid (Env.G2C_m212I.gbSlice hR.2.2 hr hc) hr
+  · -- cyclicResBorrowMutReturn
+    intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l _ _ hR _ _ _ _ _ S_t ℓ' β₀' β σ_0 σ w'
+      hnP hr _ hc _
+    exact absurd (Env.G2C_m212I.gbSlice hR.2.2 hr hc) hnP
+
 /-- Proof-only: **the open obligations of the outer forms across the steps touching a caller
     frame** (`Env.OuterFormsCarry.touchOpen_TODO`), indexed by the proposition each one owes:
     ReorgEnd-MutableBorrow-Keep at a hidden **protected** `α₀` below a typed container
@@ -1782,26 +1930,9 @@ theorem Env.LandingForms_oft.of_source {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} 
     own premises. -/
 inductive Env.OuterTouchOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finset Lifetime) :
     Prop → Prop where
-  /-- The landed forms of the moving steps for P2-K's class G₂ along an End phase (the shared
-      landed-forms residue `hmove` of `ReorgEnd.p2kForms_run_m6`, `reports/bc3-inv-mbkeep.md` §1.3;
-      round m6: narrowed to the rest off the K4 slice at the run's reached step sources (m9: off
-      the ORC slots of K4 and K-C, `Env.OrcSlotM9`),
-      `Env.ClassKillFormsMovingRest`, the obligation Route K of `ReorgEnd.tckResidual_open_TODO`
-      shares; m21: asked with the run states' facts and off the positions of `Env.FormedAtM21`,
-      `ReorgEnd.p2kFormsRest_run_m21`;
-      round 55): it replaces the row `mbKeepProt` (MB-Keep below a typed container at a hidden
-      `α₀` that stays protected, (P2)), now `ReorgEnd.tcK_mbKeepProt_oft` given this fact. -/
-  | p2kMoving {Γs : LftCtx} {Alpha : Finset Lifetime} {Ω₀ Ω_b : Env}
-      (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
-      (hbatch : ShrEnvEnd (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_b) :
-      Env.OuterTouchOpen D Δ L (Env.SlotFormsM10 D Δ ∧
-        Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
-        (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
-          (Env.OuterGateClass (Env.G2Gate Γs Ω₀))
-          (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
-        (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
-          Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
-          Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s))
+  /- Round m223A: the row `p2kMoving` (P2-K's moving rest at the class G₂) is deleted — proved,
+     `Env.ClassKillFormsMovingRest.g2_m223A`, given the give-back forms, which `endStep` now
+     carries (`Env.SlotFormsM10`, proved downstream: `Env.slotForms_m44`). -/
   /-- An outer ⊥-wrap at depth with no crossing fact for the tracked lifetimes (the walk of
       `Env.PostWrapStep` under P3, `Env.TrackedUncrossable`, `reports/bc3-w1-r17.md` part 2;
       the fold pass's own WRAP): P3 makes the crossed borrows untracked by the kill-steps; the
@@ -1847,7 +1978,10 @@ theorem Env.OuterFormsCarry.of_swapStep_oft {Ξ : LftCtx} {Ω Ω' : Env}
 /-- TODO(selfref): **the open obligations of the outer forms across the steps touching a caller
     frame** (`Env.OuterTouchOpen`; rounds 14 and 16, `reports/bc3-w1-r14.md`,
     `reports/bc3-w1-r16.md`). Verdicts:
-    * `p2kMoving` (round 55): the landed forms of the moving steps for P2-K's class G₂, the
+    * `p2kMoving` (round 55; **proved and deleted**, round m223A:
+      `Env.ClassKillFormsMovingRest.g2_m223A` from the give-back forms carried by `endStep`, with
+      `outer_frozen` in the phase start's context threaded into the state predicate). For the
+      record: the landed forms of the moving steps for P2-K's class G₂, the
       shared residue `hmove` of `ReorgEnd.p2kForms_run_m6`, asked off the ORC slots
       (`Env.ClassKillFormsMovingRest` at `KSReach ∧ PhaseSrcM6`, rounds m6/m9; the slots' forms
       are `Env.orcSlotForms_m9`; m21: with the run states' facts `Env.StateFactsM21`, off
@@ -1883,14 +2017,14 @@ theorem Env.OuterFormsCarry.touchOpen_TODO {P : Prop} (h : Env.OuterTouchOpen D 
   cases h with
   | outerWrapAtUnc _ hk hr hw _ _ hrc hwP hh ha hcrossH =>
       exact Env.OuterFormsCarry.outerWrapAt_oft hk hr hw hrc hwP hh ha hcrossH
-  | p2kMoving => sorry
 
 /-- **The form at an MB-Keep step whose hidden initial lifetime stays protected** ((P2),
     `reports/bc3-inv-mbkeep.md` §1.2): the kept borrow is in P2-K's class G₂ at the phase start —
     its view `a` dies in this End, so it is neither hidden nor frozen, and the protection after the
     kill is one in `kill(Γ, {a})` (every lifetime below `a` dies with it) — so P2-K's kill-step at
     `a` along the phase (`ReorgEnd.p2kFormsRest_run_m21`, given the landed forms off the ORC slots
-    `hrest`, the ORC slots of K4 and K-C by `Env.orcSlotForms_m9`) is the form. -/
+    — `Env.ClassKillFormsMovingRest.g2_m223A`, m223A — the ORC slots of K4 and K-C and the
+    give-back forms by `hSl`, proved downstream: `Env.slotForms_m44`) is the form. -/
 theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₀ Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv₀ : Env.SimInvariant D Δ Γs [] Ω₀)
@@ -1903,13 +2037,7 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdep : 1 ≤ Ω.frameDepth π.pos) (hh : α₀ ∈ Ω₀.hidden)
     (hpk : α₀ ∈ Env.prot (Γs.kill Alpha) Ω)
     (hd : BC.LftDead (Env.hctx (Γs.kill Alpha) Ω) (some a))
-    (hrest : Env.SlotFormsM10 D Δ ∧
-      Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (fun _ => False)
-      (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (Env.OuterGateClass (Env.G2Gate Γs Ω₀))
-        (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
-      (fun s => ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
-        Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
-        Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s)) :
+    (hSl : Env.SlotFormsM10 D Δ) :
     HasType D Δ (Env.hctx (Γs.kill Alpha) Ω) ∅ v_c τ_p := by
   have htr : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω :=
     (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hpre.toReorgEnd
@@ -1947,7 +2075,8 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     rwa [Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at h
   have hgate : Env.G2Gate Γs Ω₀ α₀ a :=
     ⟨List.mem_toFinset.mpr hh, hprot, fun h => hah (List.mem_toFinset.mp h), haf⟩
-  have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group hbatch hpre hF hrest.1 hrest.2
+  have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group hbatch hpre hF hSl
+    (Env.ClassKillFormsMovingRest.g2_m223A hSl.2.2)
     π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnv)
     ⟨Env.outsideCurFrame_of_depth hdep, a, rfl, hgate⟩
   rw [← hK, BC.LftCtx.kill_eq_of_dead hd] at h
@@ -2026,7 +2155,7 @@ theorem Env.OuterFormsCarry.touch_TODO {Ξ Ξ' : LftCtx} {Ω Ω' : Env}
   | outerWrapAt _ hk hr hw _ _ hrc hwP hh ha _ _ hcrossH =>
       exact Env.OuterFormsCarry.outerWrapAt_oft hk hr hw hrc hwP hh ha hcrossH
   | @endStep Γs Γf Alpha _ _ hwf hstep hΞ hgroup hF hfl hC Ω₀ _ _ _ hinv₀ hbatch hpre hpost hinvf
-      hanon hFp hvar hpostT hland =>
+      hanon hFp hvar hpostT hland hSl =>
       have hD : D.WellFormed := hwf.declsWf
       have hwfb := hwf.bindingsWf
       simp only [Env.hctx_idem] at hwfb
@@ -2244,8 +2373,7 @@ theorem Env.OuterFormsCarry.touch_TODO {Ξ Ξ' : LftCtx} {Ω Ω' : Env}
             by_cases hp : α₀ ∈ Env.prot Γs Ω₀
             · by_cases hpk : α₀ ∈ Env.prot (Γs.kill Alpha) Ω
               · exact HasType.mono hth (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr
-                  hnv hdep hh₀ hpk hd
-                  (Env.OuterFormsCarry.touchOpen_TODO (L := L) (.p2kMoving hinv₀ hbatch)))
+                  hnv hdep hh₀ hpk hd hSl)
               · have hchΩ : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
                   Env.chain_congr_perm (fun x => (hhS x).symm) (fun q => (haS q).symm)
                 have hncΩ : ¬ Ω.InsideFoldedHidingChain π α₀ := fun hi =>

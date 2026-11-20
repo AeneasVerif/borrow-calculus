@@ -103,13 +103,13 @@ theorem Value.StructAtD.map_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
     (h : Value.StructAtD D lt v τ P u) : Value.StructAtD D lt (F v) (f τ) P (f u) := by
   induction h with
   | nil => exact .nil
-  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt hnone _ _ ih₀ ih₁ =>
+  | @tyIte v₀ s τ₀ τ₁ A₀ A₁ P hlt _ _ ih₀ ih₁ =>
       rw [hM.tIte]
       obtain ⟨A₀', h₀⟩ := hM.tBot A₀
       obtain ⟨A₁', h₁⟩ := hM.tBot A₁
       rw [h₀] at ih₀ ⊢
       rw [h₁] at ih₁
-      exact .tyIte hlt (by rw [hM.childAt, hnone]; rfl) ih₀ ih₁
+      exact .tyIte hlt ih₀ ih₁
   | @botBelow v₀ A P hlt =>
       obtain ⟨A', h₀⟩ := hM.tBot A
       rw [h₀]
@@ -213,7 +213,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
       ∃ u, Value.StructAtD D lt v τ P u ∧ f u = u' := by
   induction h with
   | nil => exact fun _ hτ => ⟨_, .nil, hτ⟩
-  | @tyIte v₂ s τ₀' τ₁' A₀' A₁' P hlt' hnone _ _ ih₀ ih₁ =>
+  | @tyIte v₂ s τ₀' τ₁' A₀' A₁' P hlt' _ _ ih₀ ih₁ =>
       intro v τ hv hτ
       obtain ⟨a, b, rfl⟩ := hM.tIteB τ s τ₀' τ₁' hτ
       rw [hM.tIte] at hτ
@@ -223,10 +223,7 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
       obtain ⟨u₁, hu₁, hf₁⟩ := ih₁ hv rfl
       obtain ⟨A₀, rfl⟩ := hM.tBotB u₀ A₀' hf₀
       obtain ⟨A₁, rfl⟩ := hM.tBotB u₁ A₁' hf₁
-      refine ⟨_, .tyIte hlt' ?_ hu₀ hu₁, hf₀⟩
-      subst hv
-      rw [hM.childAt] at hnone
-      exact Option.map_eq_none_iff.mp hnone
+      exact ⟨_, .tyIte hlt' hu₀ hu₁, hf₀⟩
   | @botBelow v₂ A' P hlt' =>
       intro v τ hv hτ
       obtain ⟨A, rfl⟩ := hM.tBotB τ A' hτ

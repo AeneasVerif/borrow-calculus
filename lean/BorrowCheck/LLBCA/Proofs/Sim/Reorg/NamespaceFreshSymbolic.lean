@@ -1093,7 +1093,10 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           (hplo := (hinv.outerCut_m98I (.base hl hread) hew Value.lit_cut_m16.1
             Value.lit_cut_m16.2.1 Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
             hHw hAw).2)
-          (hks := Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF) hHw hAw) (hvf := by
+          (hks := Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF) hHw hAw)
+          /- round m248B: `outer_unexposed` (the retag writes in the current frame) -/
+          (hou := hinv.outerUnexposed.of_outFrames_anchors_m244B hoF subset_rfl subset_rfl hAw)
+          (hvf := by
           have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
           simpa [Env.consAnonList] using hvf₀.write hew (hm root hl).var_not_mem
             (by simp [Call.varPayloads]))

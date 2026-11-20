@@ -1890,6 +1890,63 @@ def Env.ClassKillFormsH (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (H : L
     (w : Value), EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → (¬ Ω.VisiblePath π_b ∨ H α₀) →
     C Ω π_b α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p
 
+/-- Proof-only (m231B): **the class `C` is closed backwards from `Ω'` to `Ω` at every path along
+    which the folds hiding a lifetime are kept** (the gate `∀ η, Ω.InsideFoldedHiding ρ η →
+    Ω'.InsideFoldedHiding ρ η`). The carry lemmas below use the closure only at such paths and
+    supply the gate themselves (`EnvWrite.insideFoldedHiding_iff` off the written path,
+    `EnvWrite.insideFoldedHiding_below` below a same-shape write), so a class may read the fold
+    exemption on the state (`ReorgEnd.KSClass`, m231B); a class that does not read the state
+    ignores the gate. -/
+def Env.ClassBackM231 (C : Env → Path → Lifetime → Option Lifetime → Prop) (Ω Ω' : Env) : Prop :=
+  ∀ ρ a o, (∀ η, Ω.InsideFoldedHiding ρ η → Ω'.InsideFoldedHiding ρ η) → C Ω' ρ a o → C Ω ρ a o
+
+/-- A closure that ignores the gate (a class read at the phase start). -/
+theorem Env.ClassBackM231.of_ungated {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    {Ω Ω' : Env} (h : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o) : Env.ClassBackM231 C Ω Ω' :=
+  fun ρ a o _ hc => h ρ a o hc
+
+/-- The fold gate off the written path. -/
+theorem EnvWrite.ifhGate_off_m231B {nv : Value} (hw : EnvWrite Ω π nv Ω') {ρ : Path}
+    (hρ : ∀ (e : PathElem) (S : PathElems), ρ ≠ π ++ (e :: S)) :
+    ∀ η, Ω.InsideFoldedHiding ρ η → Ω'.InsideFoldedHiding ρ η :=
+  fun _ h => (hw.insideFoldedHiding_iff ρ hρ).mpr h
+
+/-- The fold gate everywhere along a same-shape write. -/
+theorem EnvWrite.ifhGate_same_m231B {old new : Value} (hr : EnvRead Ω π old)
+    (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new) (ρ : Path) :
+    ∀ η, Ω.InsideFoldedHiding ρ η → Ω'.InsideFoldedHiding ρ η := by
+  intro η h
+  by_cases hbelow : ∃ (e : PathElem) (S : PathElems), ρ = π ++ (e :: S)
+  · obtain ⟨e, S, rfl⟩ := hbelow
+    exact (hw.insideFoldedHiding_below hr hs e S).mpr h
+  · exact hw.ifhGate_off_m231B (fun e S h' => hbelow ⟨e, S, h'⟩) η h
+
+/-- A fold read along `Env.CyclicSetsEq` reads a fold with the same metadata (copy of the private
+    `Env.CyclicSetsEq.read_adt` of `EnlargePreserve.lean`). -/
+theorem Env.CyclicSetsEq.read_adt_m231B {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω')
+    {π : Path} {T : String} {n : Nat} {cons : Bool} {hdr : Option AdtHeader} {τs : List BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hr : EnvRead Ω π (.adt T n cons hdr τs vs ηs ζ φ)) :
+    ∃ vs', EnvRead Ω' π (.adt T n cons hdr τs vs' ηs ζ φ) := by
+  obtain ⟨x, hx, hex⟩ := EnvRead.cyclicSetsEq hr heq
+  cases x with
+  | adt T' n' c' αs' τs' υs' ηs' ζ' φ' =>
+      simp only [Value.eraseCyclicSets, Value.adt.injEq] at hex
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, -, rfl, rfl, rfl⟩ := hex
+      exact ⟨_, hx⟩
+  | bot o τ =>
+      cases o with
+      | none => simp [Value.eraseCyclicSets] at hex
+      | some u₀ => simp [Value.eraseCyclicSets] at hex
+  | _ => simp [Value.eraseCyclicSets] at hex
+
+/-- The fold gate along an enlargement of the cyclic sets. -/
+theorem Env.CyclicSetsEq.ifhGate_m231B {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω') (ρ : Path) :
+    ∀ η, Ω.InsideFoldedHiding ρ η → Ω'.InsideFoldedHiding ρ η := by
+  rintro η ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩
+  obtain ⟨vs', hx⟩ := heq.read_adt_m231B hrQ
+  exact ⟨π_f, e, S, _, _, _, _, _, _, _, _, hpos, hprojs, hx, hm⟩
+
 /-- Proof-only (round 53): **every non-visible mutable borrow of the class `C` has its kill-form at
     its view**: `Env.ClassKillFormsH` with the empty filter. -/
 abbrev Env.ClassKillForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
@@ -1902,12 +1959,12 @@ theorem Env.ClassKillFormsH.write_lower {C : Env → Path → Lifetime → Optio
     (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hC : Env.ClassBackM231 C Ω Ω')
     (hat : ∀ ℓ α₀ α τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       (¬ Ω'.VisiblePath π ∨ H α₀) → C Ω' π α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   intro π_b ℓ a₀ a p₀ p w hx hnv hc
-  have hc₀ := hC _ _ _ hc
+  have hc₀ := hC _ _ _ (hw.ifhGate_same_m231B hr hs π_b) hc
   have hty : ∀ {K : BC.LftCtx} {u u₀ : Value}, (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
     intro K u u₀ hle h
@@ -1967,12 +2024,11 @@ theorem Env.ClassKillFormsH.write_giveBack {C : Env → Path → Lifetime → Op
     (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hC : Env.ClassBackM231 C Ω Ω')
     (hin : ∀ (S : PathElems) ℓ α₀ α τ_p_0 τ_p w, Read new S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       (¬ Ω'.VisiblePath (π ++ S) ∨ H α₀) → C Ω' (π ++ S) α₀ α → HasType D Δ (Ξ.killOpt α) ∅ w τ_p) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   intro π_b ℓ a₀ a p₀ p w hx hnv hc
-  have hc₀ := hC _ _ _ hc
   have hty : ∀ {K : BC.LftCtx} {u u₀ : Value}, (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
     intro K u u₀ hle h
@@ -1985,6 +2041,7 @@ theorem Env.ClassKillFormsH.write_giveBack {C : Env → Path → Lifetime → Op
     exact hin S ℓ a₀ a p₀ p w hrx hnv hc
   · have hρ : ∀ (e : PathElem) (S : PathElems), π_b ≠ π ++ (e :: S) :=
       fun e S h => hbelow ⟨e :: S, h⟩
+    have hc₀ := hC _ _ _ (hw.ifhGate_off_m231B hρ) hc
     have hnv₀ : ¬ Ω.VisiblePath π_b ∨ H a₀ :=
       hnv.imp (fun hn h => hn ((hw.visiblePath_iff _ hρ).mpr h)) id
     rcases EnvWrite.read_cases hw hx with ⟨-, hxo⟩ | ⟨S, hS, -⟩ | ⟨S, hS, hSne, y, hy, hwy⟩
@@ -2016,7 +2073,7 @@ theorem Env.ClassKillFormsH.write_leaf {C : Env → Path → Lifetime → Option
     (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
+    (hC : Env.ClassBackM231 C Ω Ω')
     (hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' :=
   hO.write_lower hr hw hs hsub hC fun ℓ α₀ α τ_p_0 τ_p w he => absurd he (hnmb ℓ α₀ α τ_p_0 τ_p w)
@@ -2029,8 +2086,9 @@ theorem Env.ClassKillFormsH.mutBorrowKeep {C : Env → Path → Lifetime → Opt
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) (hd : BC.LftDead Ξ α)
     (hw : EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) Ω')
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o)
-    (hkeep : C Ω' π α₀ none → C Ω π α₀ α) :
+    (hC : Env.ClassBackM231 C Ω Ω')
+    (hkeep : (∀ η, Ω.InsideFoldedHiding π η → Ω'.InsideFoldedHiding π η) →
+      C Ω' π α₀ none → C Ω π α₀ α) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   refine hO.write_lower hr hw
     (sameShape_leaf (fun e => by cases e with | _ => rfl) (fun e => by cases e with | _ => rfl)
@@ -2047,20 +2105,21 @@ theorem Env.ClassKillFormsH.mutBorrowKeep {C : Env → Path → Lifetime → Opt
       obtain ⟨p, P⟩ := π
       have := congrArg Path.projs h'
       simp at this).mpr h)) id
-  have h := hO π ℓ α₀ α τ_p_0 τ_p v_c hr hnv₀ (hkeep hc)
+  have h := hO π ℓ α₀ α τ_p_0 τ_p v_c hr hnv₀
+    (hkeep (hw.ifhGate_off_m231B (Path.ne_append_cons π)) hc)
   rw [BC.LftCtx.kill_eq_of_dead hd] at h
   exact h
 
 /-- Kill-forms across an enlargement of the cyclic sets. -/
 theorem Env.ClassKillFormsH.of_cyclicSetsEq {C : Env → Path → Lifetime → Option Lifetime → Prop}
     (h : Env.ClassKillFormsH D Δ Ξ H C Ω) (heq : Env.CyclicSetsEq Ω Ω')
-    (hC : ∀ ρ a o, C Ω' ρ a o → C Ω ρ a o) : Env.ClassKillFormsH D Δ Ξ H C Ω' := by
+    (hC : Env.ClassBackM231 C Ω Ω') : Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hc
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
   obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
   exact (h π_b ℓ α₀ a τ_p_0 τ_p u hv (hnv.imp (fun hn hvis => hn ((heq.visiblePath_iff π_b).mp hvis)) id)
-    (hC _ _ _ hc)).of_eraseCyclicSets hu.symm
+    (hC _ _ _ (heq.ifhGate_m231B π_b) hc)).of_eraseCyclicSets hu.symm
 
 /-- A leaf write (same children, no folded value) keeps the shape (public `sameShape_leaf`). -/
 theorem Value.SameShape.of_leaf {old new : Value} (hc : ∀ e, new.childAt e = old.childAt e)

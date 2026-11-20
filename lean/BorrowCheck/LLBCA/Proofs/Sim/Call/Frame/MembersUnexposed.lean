@@ -53,20 +53,10 @@ def Env.MembersBuried_m210C (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop 
 
 /-! ### The fact to carry -/
 
-/-- **The member lifetimes** of `(Γ, Ω)`: live or protected, and neither frozen nor
-    frozen-reached. -/
-noncomputable def Env.memLfts_m210C (Γ : BC.LftCtx) (Ω : Env) : Finset Lifetime :=
-  (Γ.live ∪ Env.prot Γ Ω) \ (Γ.frozen ∪ Env.frz Γ Ω)
-
-/-- A family that tracks `M` at depth `0` only. -/
-def Env.famAt0_m210C (M : Finset Lifetime) : Nat → Finset Lifetime :=
-  fun k => if k = 0 then M else ∅
-
-/-- **The fact to carry (depth 0)**: P3-N at the member lifetimes: a mutable borrow of a named
-    binding outside the current frame whose initial lifetime or view is a member lifetime is not
-    exposed. -/
-def Env.MembersUnexposed_m210C (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  Env.TrackedUnexposed D (Env.famAt0_m210C (Env.memLfts_m210C Γ Ω)) (fun _ => ∅) Ω
+/- Round m244B: the definitions `Env.memLfts_m210C` (the member lifetimes), `Env.famAt0_m210C`
+   and `Env.MembersUnexposed_m210C` (the fact to carry, depth 0; now the stored conjunct
+   `outer_unexposed`, field `Env.SimInvariant.outerUnexposed`) moved, unchanged, to
+   `Environment/MembersUnexposedDef.lean`. -/
 
 /-- The same fact, unfolded. -/
 theorem Env.membersUnexposed_iff_m210C {Γ : BC.LftCtx} {Ω : Env} :

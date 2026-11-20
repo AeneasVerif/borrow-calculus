@@ -292,8 +292,7 @@ theorem Value.StructAtD.spineFixed_m21 {lt : Bool} {x : Value} {τ u : BC.Ty} {S
       Value.StructAtD D lt x' τ S u := by
   induction h with
   | nil => exact fun _ _ => .nil
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
-      exact fun hsf hs => .tyIte hlt (hsf.childAt_ite_m21 hnone) (ih₀ hsf hs) (ih₁ hsf hs)
+  | tyIte hlt _ _ ih₀ ih₁ => exact fun hsf hs => .tyIte hlt (ih₀ hsf hs) (ih₁ hsf hs)
   | botBelow hlt => exact fun _ _ => .botBelow hlt
   | tyMutLoan hlt _ ih => exact fun hsf hs => .tyMutLoan hlt (ih hsf hs)
   | tyShrLoan hlt _ ih => exact fun hsf hs => .tyShrLoan hlt (ih hsf hs)

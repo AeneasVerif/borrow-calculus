@@ -1566,9 +1566,431 @@ theorem Value.relayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
                   | ifThenElse => exact .some (Value.PathLE.of_le hy hto hch)
                   | deref | loan | bot | var | cycle | field => exact .none⟩
 
+/-! ### Inverting the erasure, one constructor at a time
+
+Each lemma reads a value off an erasure of a given shape: the erasure keeps the constructor and
+every component that is not a stored BC type. -/
+
+theorem Value.eraseTypes_eq_ifThenElse_m227A {v c : Value} {s : SymbolicId} {b : Bool}
+    {τ_i_0 τ : BC.Ty} (h : v.eraseTypes = .ifThenElse s b c τ_i_0 τ) :
+    ∃ c' τ_i_0' τ', v = .ifThenElse s b c' τ_i_0' τ' ∧ c'.eraseTypes = c := by
+  cases v with
+  | ifThenElse s' b' c' τ_i_0' τ' =>
+      simp only [Value.eraseTypes, Value.ifThenElse.injEq] at h
+      obtain ⟨rfl, rfl, rfl, -, -⟩ := h
+      exact ⟨c', τ_i_0', τ', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_mutBorrow_m227A {v c : Value} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {p₀ p : BC.Ty} (h : v.eraseTypes = .mutBorrow ℓ α₀ α p₀ p c) :
+    ∃ p₀' p' c', v = .mutBorrow ℓ α₀ α p₀' p' c' ∧ c'.eraseTypes = c := by
+  cases v with
+  | mutBorrow ℓ' α₀' α' p₀' p' c' =>
+      simp only [Value.eraseTypes, Value.mutBorrow.injEq] at h
+      obtain ⟨rfl, rfl, rfl, -, -, rfl⟩ := h
+      exact ⟨p₀', p', c', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_virtualMutLoan_m227A {v c : Value} {α₀ α : Lifetime}
+    {τ_f : BC.Ty} {τs : List BC.Ty} (h : v.eraseTypes = .virtualMutLoan α₀ α c τ_f τs) :
+    ∃ c' τ_f' τs', v = .virtualMutLoan α₀ α c' τ_f' τs' ∧ c'.eraseTypes = c := by
+  cases v with
+  | virtualMutLoan α₀' α' c' τ_f' τs' =>
+      simp only [Value.eraseTypes, Value.virtualMutLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, -, -⟩ := h
+      exact ⟨c', τ_f', τs', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_fakeMutLoan_m227A {v c : Value} {α : Option Lifetime}
+    (h : v.eraseTypes = .fakeMutLoan α c) :
+    ∃ c', v = .fakeMutLoan α c' ∧ c'.eraseTypes = c := by
+  cases v with
+  | fakeMutLoan α' c' =>
+      simp only [Value.eraseTypes, Value.fakeMutLoan.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨c', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_shrLoan_m227A {v c : Value} {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} (h : v.eraseTypes = .shrLoan vis ℓ α c) :
+    ∃ c', v = .shrLoan vis ℓ α c' ∧ c'.eraseTypes = c := by
+  cases v with
+  | shrLoan vis' ℓ' α' c' =>
+      simp only [Value.eraseTypes, Value.shrLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨c', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_resLoan_m227A {v c : Value} {res vis : Bool} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {p τ_f : BC.Ty} {τs : List BC.Ty}
+    (h : v.eraseTypes = .resLoan res ℓ α₀ α p c vis β₀ β τ_f τs) :
+    ∃ p' c' τ_f' τs', v = .resLoan res ℓ α₀ α p' c' vis β₀ β τ_f' τs' ∧ c'.eraseTypes = c := by
+  cases v with
+  | resLoan res' ℓ' α₀' α' p' c' vis' β₀' β' τ_f' τs' =>
+      simp only [Value.eraseTypes, Value.resLoan.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, -, rfl, rfl, rfl, rfl, -, -⟩ := h
+      exact ⟨p', c', τ_f', τs', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_activatedResLoan_m227A {v c : Value} {α β : Option Lifetime}
+    {p τ τ_f : BC.Ty} (h : v.eraseTypes = .activatedResLoan α p τ β τ_f c) :
+    ∃ p' τ' τ_f', v = .activatedResLoan α p' τ' β τ_f' c := by
+  cases v with
+  | activatedResLoan α' p' τ' β' τ_f' c' =>
+      simp only [Value.eraseTypes, Value.activatedResLoan.injEq] at h
+      obtain ⟨rfl, -, -, rfl, -, rfl⟩ := h
+      exact ⟨p', τ', τ_f', rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_activatedResBorrow_m227A {v c : Value} {α β : Option Lifetime}
+    {p τ_f : BC.Ty} (h : v.eraseTypes = .activatedResBorrow α p β τ_f c) :
+    ∃ p' τ_f', v = .activatedResBorrow α p' β τ_f' c := by
+  cases v with
+  | activatedResBorrow α' p' β' τ_f' c' =>
+      simp only [Value.eraseTypes, Value.activatedResBorrow.injEq] at h
+      obtain ⟨rfl, -, rfl, -, rfl⟩ := h
+      exact ⟨p', τ_f', rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_box_m227A {v c : Value} (h : v.eraseTypes = .box c) :
+    ∃ c', v = .box c' ∧ c'.eraseTypes = c := by
+  cases v with
+  | box c' =>
+      simp only [Value.eraseTypes, Value.box.injEq] at h
+      exact ⟨c', rfl, h⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_tuple_m227A {v : Value} {ws : List Value}
+    (h : v.eraseTypes = .tuple ws) : ∃ vs, v = .tuple vs ∧ Values.eraseTypes vs = ws := by
+  cases v with
+  | tuple vs =>
+      simp only [Value.eraseTypes, Value.tuple.injEq] at h
+      exact ⟨vs, rfl, h⟩
+  | lit | var | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_deadMutBorrow_m227A {v c : Value} {α : Option Lifetime}
+    {p₀ c₀ p q : BC.Ty} (h : v.eraseTypes = .deadMutBorrow α p₀ c₀ p q (some c)) :
+    ∃ p₀' c₀' p' q' c', v = .deadMutBorrow α p₀' c₀' p' q' (some c') ∧ c'.eraseTypes = c := by
+  cases v with
+  | deadMutBorrow α' p₀' c₀' p' q' o =>
+      cases o with
+      | none => simp [Value.eraseTypes] at h
+      | some c' =>
+          simp only [Value.eraseTypes, Value.deadMutBorrow.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, -, -, -, -, rfl⟩ := h
+          exact ⟨p₀', c₀', p', q', c', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_deadShrBorrow_m227A {v c : Value} {α : Option Lifetime}
+    {τ₀ τ : BC.Ty} (h : v.eraseTypes = .deadShrBorrow α τ₀ τ (some c)) :
+    ∃ τ₀' τ' c', v = .deadShrBorrow α τ₀' τ' (some c') ∧ c'.eraseTypes = c := by
+  cases v with
+  | deadShrBorrow α' τ₀' τ' o =>
+      cases o with
+      | none => simp [Value.eraseTypes] at h
+      | some c' =>
+          simp only [Value.eraseTypes, Value.deadShrBorrow.injEq, Option.some.injEq] at h
+          obtain ⟨rfl, -, -, rfl⟩ := h
+          exact ⟨τ₀', τ', c', rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_botSome_m227A {v c : Value} {τ : BC.Ty}
+    (h : v.eraseTypes = .bot (some c) τ) :
+    ∃ τ' c', v = .bot (some c') τ' ∧ c'.eraseTypes = c := by
+  cases v with
+  | bot o τ' =>
+      cases o with
+      | none => simp [Value.eraseTypes] at h
+      | some c' =>
+          simp only [Value.eraseTypes, Value.bot.injEq, Option.some.injEq] at h
+          exact ⟨τ', c', rfl, h.1⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | adt T n cons => cases cons with | false | true => simp [Value.eraseTypes] at h
+
+theorem Value.eraseTypes_eq_adt_m227A {v : Value} {T : String} {n : Nat} {cons : Bool}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {ws : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} (h : v.eraseTypes = .adt T n cons αs τs ws ηs ζ φ) :
+    ∃ τs' vs, v = .adt T n cons αs τs' vs ηs ζ φ ∧
+      (cons = true → Values.eraseTypes vs = ws) ∧ (cons = false → vs = ws) := by
+  cases v with
+  | adt T' n' cons' αs' τs' vs ηs' ζ' φ' =>
+      cases cons' with
+      | false =>
+          simp only [Value.eraseTypes, Value.adt.injEq] at h
+          obtain ⟨rfl, rfl, rfl, rfl, -, rfl, rfl, rfl, rfl⟩ := h
+          exact ⟨τs', vs, rfl, fun h => Bool.noConfusion h, fun _ => rfl⟩
+      | true =>
+          simp only [Value.eraseTypes, Value.adt.injEq] at h
+          obtain ⟨rfl, rfl, rfl, rfl, -, rfl, rfl, rfl, rfl⟩ := h
+          exact ⟨τs', vs, rfl, fun _ => rfl, fun h => Bool.noConfusion h⟩
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+      simp [Value.eraseTypes] at h
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at h
+
+/-- Two lists with the same erasure have pointwise the same erasures. -/
+theorem Values.eraseTypes_get_m227A {ws vs : List Value}
+    (he : Values.eraseTypes ws = Values.eraseTypes vs) :
+    ∃ hlen : ws.length = vs.length, ∀ i (hi : i < ws.length),
+      ws[i].eraseTypes = vs[i].eraseTypes := by
+  rw [Values.eraseTypes_eq_map, Values.eraseTypes_eq_map] at he
+  have hlen : ws.length = vs.length := by simpa using congrArg List.length he
+  refine ⟨hlen, fun i hi => ?_⟩
+  have hi' : i < vs.length := hlen ▸ hi
+  have := congrArg (fun l => l[i]?) he
+  simpa [hi, hi'] using this
+
+private theorem Values.wellFormed_of_get_m227A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {ad : Bool} :
+    ∀ {vs : List Value}, (∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ Α ad) →
+      Values.WellFormed D Δ Γ Α vs ad
+  | [], _ => trivial
+  | v :: vs, h =>
+      ⟨h 0 (by simp), Values.wellFormed_of_get_m227A fun i hi => h (i + 1) (by simpa using hi)⟩
+
+/-- **A permissively well-formed valid value with the erasure of a strictly well-formed one is
+    strictly well formed** (same context, same set of enclosing shared-loan lifetimes). The only
+    clause of `Value.WellFormed` that validity does not strengthen by itself is the hidden shared
+    loan with no lifetime; it is read off the source, which has the same node under the same
+    enclosing loans (investigator m225I, ported by m227A). -/
+theorem Value.WellFormed.strict_of_eraseTypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hD : D.WellFormed) :
+    ∀ (w v : Value) (Α : BC.LftSet), w.WellFormed D Δ Γ Α true → w.AllValidLifetimes Γ →
+      w.StrictIslands D Δ Γ → v.WellFormed D Δ Γ Α false → w.eraseTypes = v.eraseTypes →
+      w.WellFormed D Δ Γ Α false := by
+  intro w
+  induction hsize : sizeOf w using Nat.strong_induction_on generalizing w with
+  | h n ih =>
+      intro v Α hw hl hi hv he
+      cases w with
+      | lit | var | mutLoan | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | resBorrow =>
+          exact hw
+      | cyclicMutLoan =>
+          exact ⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.1, hw.2.2⟩
+      | cyclicResBorrow =>
+          exact ⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩
+      | fnPtr f τs τ_fn τ_fn_0 =>
+          exact Value.WellFormed.fnPtr_toStrict hD hw hl
+      | cyclicResLoan =>
+          exact ⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩
+      | ifThenElse s b c τ_i_0 τ =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨c', _, _, rfl, hc⟩ := Value.eraseTypes_eq_ifThenElse_m227A he.symm
+          exact ⟨ih (sizeOf c) (by simp at hsize; omega) c rfl c' Α hw.1 hl.1 hi hv.1 hc.symm,
+            hw.2⟩
+      | mutBorrow ℓ α₀ α p₀ p c =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨_, _, c', rfl, hc⟩ := Value.eraseTypes_eq_mutBorrow_m227A he.symm
+          exact ⟨hw.1, hw.2.1, hw.2.2.1,
+            ih (sizeOf c) (by simp at hsize; omega) c rfl c' _ hw.2.2.2.1 hl.2.2.2.2 hi
+              hv.2.2.2.1 hc.symm, hw.2.2.2.2⟩
+      | virtualMutLoan α₀ α c f ts =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨c', _, _, rfl, hc⟩ := Value.eraseTypes_eq_virtualMutLoan_m227A he.symm
+          exact ⟨ih (sizeOf c) (by simp at hsize; omega) c rfl c' Α hw.1 hl.2.2.1 hi hv.1
+            hc.symm, hw.2⟩
+      | fakeMutLoan α c =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨c', rfl, hc⟩ := Value.eraseTypes_eq_fakeMutLoan_m227A he.symm
+          exact ih (sizeOf c) (by simp at hsize; omega) c rfl c' Α hw hl.2 hi hv hc.symm
+      | shrLoan vis ℓ α c =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨c', rfl, hc⟩ := Value.eraseTypes_eq_shrLoan_m227A he.symm
+          refine ⟨fun hvis => ?_, ih (sizeOf c) (by simp at hsize; omega) c rfl c' _ hw.2 hl.2
+            hi hv.2 hc.symm⟩
+          rcases hv.1 hvis with hd | hb
+          · exact absurd hd.1 (by simp)
+          · exact .inr hb
+      | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨_, c', _, _, rfl, hc⟩ := Value.eraseTypes_eq_resLoan_m227A he.symm
+          exact ⟨hw.1, hw.2.1, hw.2.2.1,
+            ih (sizeOf c) (by simp at hsize; omega) c rfl c' _ hw.2.2.2.1 hl.2.2.2.2.1 hi
+              hv.2.2.2.1 hc.symm, hw.2.2.2.2⟩
+      | activatedResLoan α p c β f l =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨_, _, _, rfl⟩ := Value.eraseTypes_eq_activatedResLoan_m227A he.symm
+          exact ⟨hw.1, hw.2.1, hv.2.2.1, hw.2.2.2⟩
+      | activatedResBorrow α p β f b =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨_, _, rfl⟩ := Value.eraseTypes_eq_activatedResBorrow_m227A he.symm
+          exact ⟨hw.1, hv.2.1, hw.2.2⟩
+      | box c =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨c', rfl, hc⟩ := Value.eraseTypes_eq_box_m227A he.symm
+          exact ih (sizeOf c) (by simp at hsize; omega) c rfl c' Α hw hl hi hv hc.symm
+      | deadMutBorrow α p₀ p c₀ c ov =>
+          cases ov with
+          | none => exact hw
+          | some x =>
+              simp only [Value.eraseTypes] at he
+              obtain ⟨_, _, _, _, x', rfl, hx⟩ := Value.eraseTypes_eq_deadMutBorrow_m227A he.symm
+              obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwv⟩ := hw
+              exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct,
+                ih (sizeOf x) (by simp at hsize; omega) x rfl x' Α hwv hl.2.2.2.2.2 hi
+                  hv.2.2.2.2.2.2.2.2.2 hx.symm⟩
+      | deadShrBorrow α τ₀ τ ov =>
+          cases ov with
+          | none => exact hw
+          | some x =>
+              simp only [Value.eraseTypes] at he
+              obtain ⟨_, _, x', rfl, hx⟩ := Value.eraseTypes_eq_deadShrBorrow_m227A he.symm
+              obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwv⟩ := hw
+              exact ⟨h₁, h₂, h₃, h₄, hf, hct,
+                ih (sizeOf x) (by simp at hsize; omega) x rfl x' Α hwv hl.2.2.2 hi
+                  hv.2.2.2.2.2.2 hx.symm⟩
+      | bot ov τ =>
+          cases ov with
+          | none => exact hw
+          | some x =>
+              simp only [Value.eraseTypes] at he
+              obtain ⟨_, x', rfl, hx⟩ := Value.eraseTypes_eq_botSome_m227A he.symm
+              exact ⟨hw.1, hw.2.1,
+                ih (sizeOf x) (by simp at hsize; omega) x rfl x' Α hw.2.2.1 hl hi
+                  hv.2.2.1 hx.symm, hw.2.2.2⟩
+      | tuple ws =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨vs, rfl, hvs⟩ := Value.eraseTypes_eq_tuple_m227A he.symm
+          obtain ⟨hlen, hei⟩ := Values.eraseTypes_get_m227A hvs.symm
+          refine Values.wellFormed_of_get_m227A fun i hi' => ?_
+          have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi')
+          exact ih (sizeOf ws[i]) (by simp at hsize; omega) ws[i] rfl vs[i] Α
+            (Values.WellFormed.get hw i hi') (Values.AllValidLifetimes.get hl i hi')
+            (Values.StrictIslands.get hi i hi') (Values.WellFormed.get hv i (hlen ▸ hi'))
+            (hei i hi')
+      | adt T tag cons αs ts ws ηs ζ φ =>
+          obtain ⟨Td, hd, hshape, hα, ht, htag, hc, hnc, hlen, hcompat, htyped, hvs, hargs⟩ := hw
+          refine ⟨Td, hd, hshape, hα, ht, htag, hc, hnc, hlen, hcompat, htyped, ?_, hargs⟩
+          have hlf : Values.AllValidLifetimes Γ ws := by
+            cases αs with
+            | none => exact hl.2
+            | some as => exact hl.2.2.2.2
+          cases cons with
+          | false =>
+              simp only [Value.eraseTypes] at he
+              obtain ⟨_, vs, rfl, -, hvs'⟩ := Value.eraseTypes_eq_adt_m227A he.symm
+              obtain rfl := hvs' rfl
+              obtain ⟨Td', -, -, -, -, -, -, -, -, -, -, hvs', -⟩ := hv
+              exact hvs'
+          | true =>
+              simp only [Value.eraseTypes] at he
+              obtain ⟨_, vs, rfl, hvs', -⟩ := Value.eraseTypes_eq_adt_m227A he.symm
+              obtain ⟨hlen', hei⟩ := Values.eraseTypes_get_m227A (hvs' rfl).symm
+              obtain ⟨Td', -, -, -, -, -, -, -, -, -, -, hvs', -⟩ := hv
+              refine Values.wellFormed_of_get_m227A fun i hi' => ?_
+              have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi')
+              exact ih (sizeOf ws[i]) (by simp at hsize; omega) ws[i] rfl vs[i] Α
+                (Values.WellFormed.get hvs i hi') (Values.AllValidLifetimes.get hlf i hi')
+                (Values.StrictIslands.get hi i hi') (Values.WellFormed.get hvs' i (hlen' ▸ hi'))
+                (hei i hi')
+
+/-- **`Value.relayout` keeps strict well-formedness**: the relaid value, which has the erasure of
+    the source, is strictly well formed when the source is (m225I, ported by m227A). -/
+theorem Value.relayout_strict {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {u : BC.Ty}
+    (hwf : v.WellFormed D Δ Γ Α) (hval : v.AllValidLifetimes Γ)
+    (hle : BC.Ty.LayoutEquivalent D v.toBC u) (hHL : v.HiddenLive Γ) :
+    ∃ w, Value.Relaid D Δ Γ Α v u w ∧ w.WellFormed D Δ Γ Α false := by
+  obtain ⟨w, hs, hto, hvw, hew, hch⟩ := Value.relayout hD v Α u hwf hval hle
+  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype hD hwf (hs ∅) hHL
+  exact ⟨w, ⟨hs, hto, hvw, hew, hch⟩,
+    Value.WellFormed.strict_of_eraseTypes hD w v Α hwP hvw
+      ((hs ∅).strictIslands hwf.strictIslands) hwf hew⟩
+
 /-- **A value retargeted to a layout-equivalent view.** Everything a binding retargeting asks of
     its target, in the strict mode, together with the facts the retargeting keeps: initial
-    lifetimes, hidden list, anchors and `var` payloads. -/
+    lifetimes, hidden list, anchors and `var` payloads. The target is the relaid value itself
+    (`Value.relayout_strict`), not its strict view: no hidden shared loan is removed (m227A). -/
 theorem Value.restoreLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Ω : Env} {v : Value} {u : BC.Ty}
     (hwf : v.WellFormed D Δ Γ Α) (hval : v.AllValidLifetimes Γ)
@@ -1579,24 +2001,15 @@ theorem Value.restoreLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       t.SharedBorrowLinked D Δ Γ Ω ∧ t.initLfts = v.initLfts ∧ t.hidden = v.hidden ∧
       (v.AnchorsHidden → t.AnchorsHidden) ∧
       (∀ {P name x}, Read t P (.var name x) → ∃ P', Read v P' (.var name x)) ∧
-      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ t = w.strictView ∧ Value.PathLE D v w := by
-  obtain ⟨w, hs, hto, hvw, hew, hch⟩ := Value.relayout hD v Α u hwf hval hle
-  have hwP : w.WellFormed D Δ Γ Α true := Value.WellFormed.subtype hD hwf (hs ∅) hHL
-  obtain ⟨hstrict, hsv⟩ := Value.strictify hD hwP hvw ((hs ∅).strictIslands hwf.strictIslands)
-  have hsub : ∀ Λ, Subtype D Δ Γ Α Λ v w.strictView :=
-    fun Λ => .transRule (hs Λ) (hsv (Λ ∪ v.loanSet))
-  obtain ⟨hmb', hsb'⟩ := (hsub ∅).linked hmb hsb
-  refine ⟨w.strictView, hsub, (Value.strictView_toBC w).trans hto, Value.strictView_allLive hvw,
-    hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_, fun hr => ?_, w, hew, rfl,
-    Value.PathLE.of_le hle hto hch⟩
-  · rw [Value.initLfts_strictView, ← Value.initLfts_eraseTypes w, hew,
-      Value.initLfts_eraseTypes]
-  · rw [Value.hidden_strictView, ← Value.hidden_eraseTypes w, hew, Value.hidden_eraseTypes]
-  · apply Value.anchorsHidden_strictView
-    rw [← Value.anchorsHidden_eraseTypes, hew, Value.anchorsHidden_eraseTypes]
+      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ t = w ∧ Value.PathLE D v w := by
+  obtain ⟨w, ⟨hs, hto, hvw, hew, hch⟩, hstrict⟩ := Value.relayout_strict hD hwf hval hle hHL
+  obtain ⟨hmb', hsb'⟩ := (hs ∅).linked hmb hsb
+  refine ⟨w, hs, hto, hvw, hstrict, hstrict.mutLoanLinked, hmb', hsb', ?_, ?_, fun ha => ?_,
+    fun hr => Read.var_of_eraseTypes hew hr, w, hew, rfl, Value.PathLE.of_le hle hto hch⟩
+  · rw [← Value.initLfts_eraseTypes w, hew, Value.initLfts_eraseTypes]
+  · rw [← Value.hidden_eraseTypes w, hew, Value.hidden_eraseTypes]
+  · rw [← Value.anchorsHidden_eraseTypes, hew, Value.anchorsHidden_eraseTypes]
     exact ha
-  · obtain ⟨P', hr'⟩ := Read.var_of_strictView w hr
-    exact Read.var_of_eraseTypes hew hr'
 
 end BorrowCheck.LLBCA
 

@@ -11,17 +11,17 @@ written at `W` above the node `m` read there (the hidden wrap of a shared reborr
 the dead-hidden cleanup removes them). Folded spines and both structural walks pass a shared
 loan node through `.loan`, and it anchors nothing by itself, so every notion of
 `Environment/DeepBot.lean` corresponds along the path map `PathElems.ShiftTuD W` (a path
-strictly through `W` gains a `.loan` step after `W`). Two edges:
+strictly through `W` gains a `.loan` step after `W`). One edge:
 
-* E1: the landing walk may take a type-level conditional step at the inserted node, which a
-  conditional `m` does not allow (`hE1`, only when reading `big` back to `small` with
-  `lt = true`);
+* E1 (deleted in round m237A): the landing walk took a type-level conditional step at the
+  inserted node, which a conditional `m` did not allow; since (R-a′) (`Value.StructAtD.tyIte`
+  at any value, `reports/bc3-wC-m235.md`) the same step is taken at `m`;
 * E2: when the inserted node is the child of an activated reserved loan, the reserved loan's
   anchor moves from the content of `m` to `m` itself; it exists in `small` only when `m` is a
   loan node folded spines pass (`hE2`, only when reading `big` back to `small`).
 
-Round 43 (F6″ walk, `reports/bc3-w1-r43.md`): E1 also asks `m` not a live reservation (the
-landing walk's `tyResLoan` at the inserted node); a landing walk read back must pass the inserted
+Round 43 (F6″ walk, `reports/bc3-w1-r43.md`): E1 also asked `m` not a live reservation (the
+landing walk's `tyResLoan` at the inserted node; dropped in round m132D, fix T); a landing walk read back must pass the inserted
 node through `.loan` (`hE0`: `botBelow` runs along any path; it holds for read paths,
 `Read.slStep_tuD`); a crossing walk read forward ending at the inserted node's position takes the
 canonical corresponding path (`hcan`: the `∅` type-level loan layers ask for no loan child). -/
@@ -185,13 +185,11 @@ theorem Value.StructAtD.slIns_tuD {lt : Bool} {x : Value} {τ u : BC.Ty} {P : Pa
       cases T with
       | nil => exact Value.StructAtD.slIns_nil_tuD .nil hP hr hw
       | cons e T => simp at hP
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt h₀ h₁ ih₀ ih₁ =>
       intro T Y m x' vis ℓ α hP hr hw
       cases T with
-      | nil => exact Value.StructAtD.slIns_nil_tuD (.tyIte hlt hnone h₀ h₁) hP hr hw
-      | cons e T =>
-          exact .tyIte hlt (Write.childAt_ite_none_tuD hw (List.cons_ne_nil e T) hnone)
-            (ih₀ hP hr hw) (ih₁ hP hr hw)
+      | nil => exact Value.StructAtD.slIns_nil_tuD (.tyIte hlt h₀ h₁) hP hr hw
+      | cons e T => exact .tyIte hlt (ih₀ hP hr hw) (ih₁ hP hr hw)
   | botBelow hlt =>
       intro T Y m x' vis ℓ α hP hr hw
       exact .botBelow hlt
@@ -221,9 +219,9 @@ theorem Value.StructAtD.slIns_tuD {lt : Bool} {x : Value} {τ u : BC.Ty} {P : Pa
       | nil => exact Value.StructAtD.slIns_nil_tuD (.tyResLoan hlt hres h') hP hr hw
       | cons e T =>
           exact .tyResLoan hlt
-            ((Write.headKept_tuD (lt := lt) hw (List.cons_ne_nil e T) fun h n hn => by
+            ((Write.headKept_tuD (lt := lt) hw fun h n hn => by
               obtain rfl := Read.det hr hn
-              exact h).2 hlt hres)
+              exact h) hlt hres)
             (ih hP hr hw)
   | @resLoanCur ℓ₁ α₀ α₁ τp w vis₁ β₀ β₁ τf τs₁ α' τ_p τ_c β' τ_f u P hlt h' ih =>
       intro T Y m x' vis ℓ α hP hr hw
@@ -377,53 +375,47 @@ theorem Write.slBack_cons_tuD {x x' m : Value} {e₀ : PathElem} {T : PathElems}
   exact hr'
 
 /-- **A walk of `big` strictly through the inserted node passes it through `.loan`, and is a walk
-    of `small`** (E1: a landing walk's type-level conditional step at the inserted node needs `m`
-    without a conditional child, and (F6″) its type-level reserved-loan step `m` not a live
-    reservation; `hE0`: a landing walk may also run below a `⊥` type (`botBelow`) along any path,
+    of `small`** (a landing walk's type-level steps at the inserted node are steps at `m`: the
+    conditional one since (R-a′), round m237A, and (F6″) the reserved-loan one since fix T;
+    `hE0`: a landing walk may also run below a `⊥` type (`botBelow`) along any path,
     so the path is required to pass the inserted node through `.loan`). -/
 theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D lt x' τ P u) :
     ∀ {T Y : PathElems} {e : PathElem} {m x : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime},
       P = T ++ e :: Y → Read x T m → Write x T (.shrLoan vis ℓ α m) x' →
-      (lt = true → m.childAt .ifThenElse = none) → (lt = true → e = .loan) →
+      (lt = true → e = .loan) →
       e = .loan ∧ Value.StructAtD D lt x τ (T ++ Y) u := by
   induction h with
   | nil =>
       intro T Y e m x vis ℓ α hP
       simp at hP
-  | @tyIte v s τ₀ τ₁ A₀ A₁ P hlt hnone h₀ h₁ ih₀ ih₁ =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
-      obtain ⟨he, hw₀⟩ := ih₀ hP hr hw hE1 hE0
-      refine ⟨he, .tyIte hlt ?_ hw₀ (ih₁ hP hr hw hE1 hE0).2⟩
-      cases T with
-      | nil =>
-          obtain rfl := Read.det hr (.base rfl rfl)
-          exact hE1 hlt
-      | cons e₀ T =>
-          exact Write.childAt_ite_none_tuD (Write.reverse_tuD hw hr) (List.cons_ne_nil e₀ T) hnone
+  | tyIte hlt _ _ ih₀ ih₁ =>
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      obtain ⟨he, hw₀⟩ := ih₀ hP hr hw hE0
+      exact ⟨he, .tyIte hlt hw₀ (ih₁ hP hr hw hE0).2⟩
   | botBelow hlt =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       exact ⟨hE0 hlt, .botBelow hlt⟩
   | tyMutLoan hlt h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
-      obtain ⟨he, hw₀⟩ := ih hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      obtain ⟨he, hw₀⟩ := ih hP hr hw hE0
       exact ⟨he, .tyMutLoan hlt hw₀⟩
   | tyShrLoan hlt h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
-      obtain ⟨he, hw₀⟩ := ih hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      obtain ⟨he, hw₀⟩ := ih hP hr hw hE0
       exact ⟨he, .tyShrLoan hlt hw₀⟩
   | tyMutLoanE h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
-      obtain ⟨he, hw₀⟩ := ih hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      obtain ⟨he, hw₀⟩ := ih hP hr hw hE0
       exact ⟨he, .tyMutLoanE hw₀⟩
   | tyShrLoanE h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
-      obtain ⟨he, hw₀⟩ := ih hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      obtain ⟨he, hw₀⟩ := ih hP hr hw hE0
       exact ⟨he, .tyShrLoanE hw₀⟩
   | tyResLoan hlt hres h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
-      obtain ⟨he, hw₀⟩ := ih hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      obtain ⟨he, hw₀⟩ := ih hP hr hw hE0
       refine ⟨he, .tyResLoan hlt ?_ hw₀⟩
       cases T with
       | nil =>
@@ -432,11 +424,11 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           exact hres
       | cons e₀ T =>
           exact (Write.headKept_tuD (lt := lt) (Write.reverse_tuD hw hr)
-            (List.cons_ne_nil e₀ T) fun h n hn => by
+            fun h n hn => by
               obtain rfl := Read.det hw.readback hn
-              exact h).2 hlt hres
+              exact h) hlt hres
   | @resLoanCur ℓ₁ α₀ α₁ τp w vis₁ β₀ β₁ τf τs₁ α' τ_p τ_c β' τ_f u P hlt h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -445,10 +437,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .resLoanCur hlt hw₀⟩
   | @ite s b w τ_i_0 τ' τ₀ τ₁ u P h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -457,10 +449,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .ite hw₀⟩
   | @vIte s b w τ_i_0 τ' τ u P h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -469,10 +461,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .vIte hw₀⟩
   | @box w τ u P h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -481,10 +473,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .box hw₀⟩
   | @mutBorrow ℓ₁ α₀ α₁ τp0 τp w β τ_p τ_c u P h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -493,10 +485,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .mutBorrow hw₀⟩
   | @resBorrow ℓ₁ α₀ α₁ τp0 τp w α' τ_c β τ_f u P hlt h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -505,10 +497,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .resBorrow hlt hw₀⟩
   | @vLoan v₀ w τ u P hl hsp hres h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil =>
           obtain rfl := Read.det hr (.base rfl rfl)
@@ -524,12 +516,12 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
           rw [hl] at hc
           cases hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           refine ⟨he, .vLoan (Value.childAt_setChildTuD_self hl)
             (fun hlt => Value.foldedSpineAlong_loan_setChildTuD (hsp hlt))
             (fun h₁ => hres (Value.isLiveRes_setChildTuD.mp h₁)) hw₀⟩
   | @tuple ws τs i w τ u P hwi hτ h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -539,10 +531,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           simp only [Value.childAt] at hc
           rw [hwi] at hc
           cases hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .tuple (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwi).1) hτ hw₀⟩
   | @cons T₀ n cn hd τs' vs ηs ζ φ τs υs k w υ u P hwk hυ h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -552,10 +544,10 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           simp only [Value.childAt] at hc
           rw [hwk] at hc
           cases hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hw₀⟩
   | @adt T₀ n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
-      intro T Y e m x vis ℓ α hP hr hw hE1 hE0
+      intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
       | nil => cases Write.nil_eq_tuD hw
       | cons e₀ T =>
@@ -565,7 +557,7 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           simp only [Value.childAt] at hc
           rw [hwk] at hc
           cases hc
-          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE1 hE0
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .adt hT (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hτ hw₀⟩
 
 /-- A corresponding path below a common prefix. -/
@@ -734,16 +726,15 @@ theorem Value.FoldedSpineAlong.slBack_tuD {x x' m : Value} {W P P' : PathElems} 
       ⟨h₁.write_tuD (Write.reverse_tuD hw hr) fun e Y he => by simp at he, ?_⟩
     simpa [Value.FoldedSpineAlong] using h₂
 
-/-- A landing walk along the empty path only reads whether its node has a conditional child and
-    is a live reservation (F6″: an `∅` type-level loan layer is passed by `tyMutLoan` /
+/-- A landing walk along the empty path only reads whether its node is a live reservation (F6″: an `∅` type-level loan layer is passed by `tyMutLoan` /
     `tyShrLoan` in the landing reading). -/
 theorem Value.StructAtD.nil_transfer_tuD {a b : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D true a τ P u) (hP : P = [])
-    (hb : b.childAt .ifThenElse = none) (hres : ¬ a.HoldsLiveRes → ¬ b.HoldsLiveRes) :
+    (hres : ¬ a.HoldsLiveRes → ¬ b.HoldsLiveRes) :
     Value.StructAtD D true b τ [] u := by
   induction h with
   | nil => exact .nil
-  | tyIte hlt _ _ _ ih₀ ih₁ => exact .tyIte hlt hb (ih₀ hP hres) (ih₁ hP hres)
+  | tyIte hlt _ _ ih₀ ih₁ => exact .tyIte hlt (ih₀ hP hres) (ih₁ hP hres)
   | botBelow hlt => exact .botBelow hlt
   | tyMutLoan hlt _ ih => exact .tyMutLoan hlt (ih hP hres)
   | tyShrLoan hlt _ ih => exact .tyShrLoan hlt (ih hP hres)
@@ -761,39 +752,39 @@ theorem Value.StructAtD.nil_transfer_tuD {a b : Value} {τ u : BC.Ty}
   | cons => simp at hP
   | adt => simp at hP
 
-/-- **A landing walk whose last step enters the loan child of a node without a conditional child,
-    not a live reservation, stops at that node.** -/
+/-- **A landing walk whose last step enters the loan child of a node not a live reservation stops
+    at that node.** -/
 theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.StructAtD D true x τ P u) :
     ∀ {S : PathElems} {n : Value}, P = S ++ [.loan] → Read x S n →
-      n.childAt .ifThenElse = none → ¬ n.IsLiveRes → Value.StructAtD D true x τ S u := by
+      ¬ n.IsLiveRes → Value.StructAtD D true x τ S u := by
   induction h with
   | nil =>
       intro S n hP
       simp at hP
-  | tyIte hlt hnone _ _ ih₀ ih₁ =>
-      intro S n hP hr hn hnl
-      exact .tyIte hlt hnone (ih₀ hP hr hn hnl) (ih₁ hP hr hn hnl)
+  | tyIte hlt _ _ ih₀ ih₁ =>
+      intro S n hP hr hnl
+      exact .tyIte hlt (ih₀ hP hr hnl) (ih₁ hP hr hnl)
   | botBelow hlt =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       exact .botBelow hlt
   | tyMutLoan hlt _ ih =>
-      intro S n hP hr hn hnl
-      exact .tyMutLoan hlt (ih hP hr hn hnl)
+      intro S n hP hr hnl
+      exact .tyMutLoan hlt (ih hP hr hnl)
   | tyShrLoan hlt _ ih =>
-      intro S n hP hr hn hnl
-      exact .tyShrLoan hlt (ih hP hr hn hnl)
+      intro S n hP hr hnl
+      exact .tyShrLoan hlt (ih hP hr hnl)
   | tyMutLoanE _ ih =>
-      intro S n hP hr hn hnl
-      exact .tyMutLoanE (ih hP hr hn hnl)
+      intro S n hP hr hnl
+      exact .tyMutLoanE (ih hP hr hnl)
   | tyShrLoanE _ ih =>
-      intro S n hP hr hn hnl
-      exact .tyShrLoanE (ih hP hr hn hnl)
+      intro S n hP hr hnl
+      exact .tyShrLoanE (ih hP hr hnl)
   | tyResLoan hlt hres _ ih =>
-      intro S n hP hr hn hnl
-      exact .tyResLoan hlt hres (ih hP hr hn hnl)
+      intro S n hP hr hnl
+      exact .tyResLoan hlt hres (ih hP hr hnl)
   | resLoanCur hlt h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil =>
           obtain rfl := Read.det hr (.base rfl rfl)
@@ -804,9 +795,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .resLoanCur hlt (ih hP hr' hn hnl)
+          exact .resLoanCur hlt (ih hP hr' hnl)
   | resBorrow hlt h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -815,9 +806,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .resBorrow hlt (ih hP hr' hn hnl)
+          exact .resBorrow hlt (ih hP hr' hnl)
   | ite h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -826,9 +817,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .ite (ih hP hr' hn hnl)
+          exact .ite (ih hP hr' hnl)
   | vIte h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -837,15 +828,15 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .vIte (ih hP hr' hn hnl)
+          exact .vIte (ih hP hr' hnl)
   | vLoan hl hsp hres h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil =>
           simp only [List.nil_append, List.cons.injEq] at hP
           obtain ⟨-, rfl⟩ := hP
           obtain rfl := Read.det hr (.base rfl rfl)
-          exact h'.nil_transfer_tuD rfl hn fun h₁ h₂ =>
+          exact h'.nil_transfer_tuD rfl fun h₁ h₂ =>
             h₁ (Value.holdsLiveRes_of_loanChild hl hnl h₂)
       | cons e S =>
           simp only [List.cons_append, List.cons.injEq] at hP
@@ -853,9 +844,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           rw [hl] at hc
           cases hc
-          exact .vLoan hl hsp hres (ih hP hr' hn hnl)
+          exact .vLoan hl hsp hres (ih hP hr' hnl)
   | box h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -864,9 +855,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .box (ih hP hr' hn hnl)
+          exact .box (ih hP hr' hnl)
   | mutBorrow h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -875,9 +866,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .mutBorrow (ih hP hr' hn hnl)
+          exact .mutBorrow (ih hP hr' hnl)
   | tuple hwi hτ h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -887,9 +878,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           simp only [Value.childAt] at hc
           rw [hwi] at hc
           cases hc
-          exact .tuple hwi hτ (ih hP hr' hn hnl)
+          exact .tuple hwi hτ (ih hP hr' hnl)
   | cons hwk hυ h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -899,9 +890,9 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           simp only [Value.childAt] at hc
           rw [hwk] at hc
           cases hc
-          exact .cons hwk hυ (ih hP hr' hn hnl)
+          exact .cons hwk hυ (ih hP hr' hnl)
   | adt hT hwk hτ h' ih =>
-      intro S n hP hr hn hnl
+      intro S n hP hr hnl
       cases S with
       | nil => simp at hP
       | cons e S =>
@@ -911,7 +902,7 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           simp only [Value.childAt] at hc
           rw [hwk] at hc
           cases hc
-          exact .adt hT hwk hτ (ih hP hr' hn hnl)
+          exact .adt hT hwk hτ (ih hP hr' hnl)
 
 /-- **Walks correspond forward** (`hcan`: a crossing walk ending at the inserted node's position
     corresponds to the canonical path, through the inserted node; F6″, it may end there through an
@@ -927,24 +918,23 @@ theorem Value.StructAtD.slFwd_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
     · subst hPT
       rcases hcan rfl with hne | rfl
       · exact absurd rfl hne
-      · exact (h.slIns_tuD (T := P) (Y := []) (by simp) hr hw).trunc_loan_tuD rfl hw.readback rfl
+      · exact (h.slIns_tuD (T := P) (Y := []) (by simp) hr hw).trunc_loan_tuD rfl hw.readback
           (by exact fun h => h)
     · exact h.write_tuD hw hn (fun hT _ _ => absurd hT.symm hPT) fun _ hx n hn' => by
         obtain rfl := Read.det hr hn'
         exact hx
   · exact h.slIns_tuD rfl hr hw
 
-/-- **Walks correspond back** (E1 for a landing walk ending at or passing the inserted node, and
-    `hE0`: a landing walk's path passes the inserted node through `.loan`). -/
+/-- **Walks correspond back** (`hE0`: a landing walk's path passes the inserted node through
+    `.loan`). -/
 theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
     {T P' : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x T m)
     (hw : Write x T (.shrLoan vis ℓ α m) x') (h : Value.StructAtD D lt x' τ P' u)
-    (hE1 : lt = true → m.childAt .ifThenElse = none)
     (hE0 : lt = true → ∀ e Y, P' = T ++ e :: Y → e = .loan) :
     ∃ P, PathElems.ShiftTuD T P P' ∧ Value.StructAtD D lt x τ P u := by
   by_cases hP : ∃ e Y, P' = T ++ e :: Y
   · obtain ⟨e, Y, rfl⟩ := hP
-    obtain ⟨rfl, h'⟩ := h.slDel_tuD rfl hr hw hE1 fun hlt => hE0 hlt e Y rfl
+    obtain ⟨rfl, h'⟩ := h.slDel_tuD rfl hr hw fun hlt => hE0 hlt e Y rfl
     exact ⟨_, .thru Y, h'⟩
   · push Not at hP
     refine ⟨P', .out hP, h.write_tuD (Write.reverse_tuD hw hr) hP (fun _ n hn => ?_)
@@ -952,7 +942,7 @@ theorem Value.StructAtD.slBack_tuD {lt : Bool} {x x' m : Value} {τ u : BC.Ty}
         obtain rfl := Read.det hw.readback hn
         exact hx⟩
     obtain rfl := Read.det hn hw.readback
-    exact ⟨fun hlt _ => hE1 hlt, fun _ h => h⟩
+    exact fun _ h => h
 
 /-- A crossing walk along a nonempty path leaves its node through a child. -/
 theorem Value.StructAtD.child_of_ne_nil_tuD {n : Value} {τ u : BC.Ty}
@@ -1262,13 +1252,11 @@ theorem Value.AnchoredWalkTuD.slFwd_tuD {lt : Bool} {x x' m : Value} {W Q P F' :
         · exact absurd ⟨Z, hWZ.symm⟩ hQW
       · exact absurd ⟨Y, hY.symm⟩ hWF
 
-/-- **An anchored walk of `big` is one of `small`** at the corresponding path (E1 for a landing
-    walk; E2 at the edge below an activated reserved loan: only a crossing walk, `m` a loan node
+/-- **An anchored walk of `big` is one of `small`** at the corresponding path (E2 at the edge below an activated reserved loan: only a crossing walk, `m` a loan node
     folded spines pass or without a child). -/
 theorem Value.AnchoredWalkTuD.slBack_tuD {lt : Bool} {x x' m : Value} {W Q' P' : PathElems}
     {u : BC.Ty} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x'.AnchoredWalkTuD D lt Q' P' u)
-    (hE1 : lt = true → m.childAt .ifThenElse = none)
     (hE0 : lt = true → ∀ e Y, Q' ++ P' = W ++ e :: Y → e = .loan)
     (hE2 : ∀ Z, W = Z ++ [.loan] → (∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
@@ -1393,7 +1381,7 @@ theorem Value.AnchoredWalkTuD.slBack_tuD {lt : Bool} {x x' m : Value} {W Q' P' :
       obtain rfl := Read.det hw₂.readback hrQ'
       obtain ⟨n₂, hn₂, hrT⟩ := Read.split hr
       obtain rfl := Read.det hn₂ hn₁
-      obtain ⟨P, hP, hwP⟩ := Value.StructAtD.slBack_tuD hrT hw₁ hwk hE1
+      obtain ⟨P, hP, hwP⟩ := Value.StructAtD.slBack_tuD hrT hw₁ hwk
         fun hlt e Y hP => hE0 hlt e Y (by rw [hP]; simp)
       exact ⟨Q', P, ⟨n₂, τ, hanc.write_notThru_tuD hwr hQ hn₁
         (fun h n hn => by rw [← Read.det hw.readback hn]; exact h), hwP⟩, hP.append_left_tuD Q',
@@ -1428,12 +1416,11 @@ theorem Value.BelowBotD.slFwd_tuD {x x' m : Value} {W P P' : PathElems} {vis : B
   obtain ⟨S₂', rfl⟩ := hFP
   exact ⟨Q', n', τ', P₁, S₂', A, rfl, hanc', hwk'⟩
 
-/-- **Deep below ⊥ corresponds back** (E1; and E2 excluded: the inserted node is not the child of
-    an activated reserved loan). -/
+/-- **Deep below ⊥ corresponds back** (E2 excluded: the inserted node is not the child of an
+    activated reserved loan). -/
 theorem Value.BelowBotD.slBack_tuD {x x' m : Value} {W P P' : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m) (hw : Write x W (.shrLoan vis ℓ α m) x')
     (h : x'.BelowBotD D P') (hP : PathElems.ShiftTuD W P P')
-    (hE1 : m.childAt .ifThenElse = none)
     (hE0 : ∀ e Y, P' = W ++ e :: Y → e = .loan)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
@@ -1441,7 +1428,7 @@ theorem Value.BelowBotD.slBack_tuD {x x' m : Value} {W P P' : PathElems} {vis : 
     x.BelowBotD D P := by
   obtain ⟨Q', n', τ', S₁', S₂', A, rfl, hanc', hwk'⟩ := h
   obtain ⟨Q, P₁, ⟨n, τ, hanc, hwk⟩, hF, -⟩ :=
-    Value.AnchoredWalkTuD.slBack_tuD hr hw ⟨n', τ', hanc', hwk'⟩ (fun _ => hE1)
+    Value.AnchoredWalkTuD.slBack_tuD hr hw ⟨n', τ', hanc', hwk'⟩
       (fun _ e Y he => hE0 e (Y ++ S₂') (by rw [he]; simp))
       (fun Z hZ hA => absurd hA (hE2 Z hZ))
   obtain ⟨S₂, hS₂⟩ := hF.prefix_back_tuD hP (by simp)
@@ -1472,19 +1459,15 @@ theorem Value.StructAtD.not_nil_mutBorrow_tuD {lt : Bool} {v : Value} {τ u : BC
   | cons => simp at hP
   | adt => simp at hP
 
-/-- **Deep below ⊥ below the loan child of a loan node folded spines pass** (no conditional
-    child), whose parent is not an activated reserved loan, holds at the node. -/
+/-- **Deep below ⊥ below the loan child of a loan node not a live reservation**, whose parent is
+    not an activated reserved loan, holds at the node. -/
 theorem Value.BelowBotD.trunc_loan_tuD {root n : Value} {P : PathElems}
     (h : root.BelowBotD D (P ++ [.loan])) (hn : Read root P n)
-    (hs : n.FoldedSpineAlong [.loan]) (hlive : ¬ n.IsLiveRes)
+    (hlive : ¬ n.IsLiveRes)
     (hpar : ∀ Z, P = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read root Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
     root.BelowBotD D P := by
-  have hni : n.childAt .ifThenElse = none := by
-    cases n with
-    | bot o τ => cases o with | none | some => rfl
-    | _ => first | rfl | simp [Value.FoldedSpineAlong] at hs
   obtain ⟨Q, x, τ, S₁, S₂, A, hP, hanc, hwk⟩ := h
   cases S₂ using List.reverseRecOn with
   | nil =>
@@ -1515,7 +1498,7 @@ theorem Value.BelowBotD.trunc_loan_tuD {root n : Value} {P : PathElems}
             obtain ⟨_, _, h', _⟩ := hanc
             exact h'
           obtain rfl := Read.det hrx hn₁
-          exact ⟨Q, x, τ, S₁, [], A, by simp, hanc, hwk.trunc_loan_tuD rfl hrS hni hlive⟩
+          exact ⟨Q, x, τ, S₁, [], A, by simp, hanc, hwk.trunc_loan_tuD rfl hrS hlive⟩
   | append_singleton S₂ a _ =>
       rw [← List.append_assoc] at hP
       obtain ⟨rfl, -⟩ := List.append_inj' hP rfl
@@ -1773,7 +1756,7 @@ theorem Value.CrossableD.slBack_tuD {x x' m : Value} {W S' : PathElems} {vis : B
   obtain ⟨Q', n', τ, R', P₂, A, rfl, hanc', hnb', hwk'⟩ := hcr
   obtain ⟨Q, P, ⟨n, τs, hanc, hwk⟩, hF, hQR⟩ :=
     Value.AnchoredWalkTuD.slBack_tuD hr hw ⟨n', τ, hanc', hwk'⟩ (fun h => by cases h)
-      (fun h => by cases h) (fun Z hZ hA => ⟨rfl, hE2 Z hZ hA, by simp⟩)
+      (fun Z hZ hA => ⟨rfl, hE2 Z hZ hA, by simp⟩)
   rw [← List.append_assoc] at hF
   obtain ⟨S, P₂s, hQP, hS⟩ := hF.split_deref_back_tuD
   have hQS : Q <+: S := by
@@ -1804,7 +1787,7 @@ theorem Value.CrossableD.slBack_tuD {x x' m : Value} {W S' : PathElems} {vis : B
   rcases hQR with hQ | ⟨rfl, hQW, -, P'', hP''⟩
   · exact hnb' (hb.slFwd_tuD hr hw hQ)
   · subst hQW
-    have hsp : m.FoldedSpineAlong [.loan] ∧ ¬ m.IsLiveRes := by
+    have hsp : ¬ m.IsLiveRes := by
       have hn' : n' = m := by
         have h₁ : Read x' (W ++ [.loan]) n' := by
           obtain ⟨_, _, h', _⟩ := hanc'
@@ -1812,21 +1795,21 @@ theorem Value.CrossableD.slBack_tuD {x x' m : Value} {W S' : PathElems} {vis : B
         exact Read.det ((Read.slThru_iff_tuD (Y := []) hr hw).mpr h₁) (by simpa using hr)
       subst hn'
       rw [hP''] at hwk'
-      exact hwk'.loan_spine_tuD
+      exact hwk'.loan_spine_tuD.2
     have hb' := hb.slFwd_tuD hr hw (PathElems.ShiftTuD.thru (W := W) [.loan])
     refine hnb' (Value.BelowBotD.trunc_loan_tuD (by simpa using hb')
-      ((Read.slThru_iff_tuD (Y := []) hr hw).mp (by simpa using hr)) hsp.1 hsp.2 ?_)
+      ((Read.slThru_iff_tuD (Y := []) hr hw).mp (by simpa using hr)) hsp ?_)
     intro Z hZ hA
     obtain ⟨_, _, _, _, _, _, hA⟩ := hA
     rw [List.append_cancel_right hZ] at hw
     cases Read.det hA hw.readback
 
-/-- **A crossable borrow of `small` is a crossable borrow of `big`** (E1, E2 excluded). -/
+/-- **A crossable borrow of `small` is a crossable borrow of `big`** (E2 excluded). -/
 theorem Value.CrossableD.slFwd_tuD {x x' m : Value} {W S : PathElems} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} {ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime}
     {τ₁ τ₂ : BC.Ty} {w : Value} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (hm : Read x S (.mutBorrow ℓ' α₀ α' τ₁ τ₂ w))
-    (hcr : x.CrossableD D S) (hE1 : m.childAt .ifThenElse = none)
+    (hcr : x.CrossableD D S)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
         Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
@@ -1880,10 +1863,10 @@ theorem Value.CrossableD.slFwd_tuD {x x' m : Value} {W S : PathElems} {vis : Boo
       obtain ⟨_, _, h', _⟩ := hanc'
       exact ⟨_, h'⟩
     obtain ⟨y, hy⟩ := hrQ'
-    exact hnb (hb.slBack_tuD hr hw hQ hE1 (fun e Y he => Read.slStep_tuD hw (he ▸ hy)) hE2)
+    exact hnb (hb.slBack_tuD hr hw hQ (fun e Y he => Read.slStep_tuD hw (he ▸ hy)) hE2)
   · subst hQW
     exact hnb ((hb.slBack_tuD hr hw (by simpa using PathElems.ShiftTuD.thru (W := W) [])
-      hE1 (fun e Y he => by simpa using (List.cons.inj (List.append_cancel_left he).symm).1)
+      (fun e Y he => by simpa using (List.cons.inj (List.append_cancel_left he).symm).1)
       hE2).append_tuD [.loan])
 
 /-- **Landing corresponds forward.** -/
@@ -1897,11 +1880,11 @@ theorem Value.LandedAt.slFwd_tuD {E : Env} {x x' m : Value} {W P P' : PathElems}
   · exact .inr (.inr (.inl (harl.slFwd_tuD hr hw hP)))
   · exact .inr (.inr (.inr (hfc.slFwd_tuD hr hw hP)))
 
-/-- **Landing corresponds back** (E1, E2 excluded; `hE0`: the path is read in `big`). -/
+/-- **Landing corresponds back** (E2 excluded; `hE0`: the path is read in `big`). -/
 theorem Value.LandedAt.slBack_tuD {E : Env} {x x' m : Value} {W P P' : PathElems}
     {α₀ : Lifetime} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
     (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x'.LandedAt D E P' α₀)
-    (hP : PathElems.ShiftTuD W P P') (hE1 : m.childAt .ifThenElse = none)
+    (hP : PathElems.ShiftTuD W P P')
     (hE0 : ∀ e Y, P' = W ++ e :: Y → e = .loan)
     (hE2 : ∀ Z, W = Z ++ [.loan] → ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty)
         (β : Option Lifetime) (τ_f : BC.Ty) (c : Value),
@@ -1909,7 +1892,7 @@ theorem Value.LandedAt.slBack_tuD {E : Env} {x x' m : Value} {W P P' : PathElems
     x.LandedAt D E P α₀ := by
   rcases h with hns | hbb | harl | hfc
   · exact .inl fun hs => hns (hs.slFwd_tuD hr hw hP)
-  · exact .inr (.inl (hbb.slBack_tuD hr hw hP hE1 hE0 hE2))
+  · exact .inr (.inl (hbb.slBack_tuD hr hw hP hE0 hE2))
   · exact .inr (.inr (.inl (harl.slBack_tuD hr hw hP)))
   · exact .inr (.inr (.inr (hfc.slBack_tuD hr hw hP)))
 

@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.NotSubject
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitRelocate
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedBasic
 
 @[expose] public section
 
@@ -5117,33 +5118,169 @@ theorem RetargetedBindings.subtypeRel_m16 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
           rw [hbr.1]
       | succ j => simpa using hrel j
 
-/-- **The landing and promise kits across a retargeting** (round m16), by the residue
-    `Env.SimKitOpen.subtypeRetarget` (UNKNOWN, TRUE-argued; verdict there). -/
-theorem RetargetedBindings.simKits_m16 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hb : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
-    Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') ∧
-      Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') := by
-  obtain ⟨hlen, hrel⟩ := hb.subtypeRel_m16
-  have h := Env.SimKitOpen.residue_TODO (.subtypeRetarget hrel hlen hcur
-    (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
-    (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter)
-    (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter))
-  exact ⟨by simpa only [Env.consAnonList_nil] using h.1,
-    by simpa only [Env.consAnonList_nil] using h.2⟩
+/- Round m227A: `RetargetedBindings.simKits_m16` (the landing and promise kits across a
+   retargeting, by the deleted row `Env.SimKitOpen.subtypeRetarget`) is deleted; its readers take
+   the two clauses as explicit arguments. -/
 
-/-- **The kill-step kit across a retargeting** (round m16), by the residue
-    `Env.SimKitOpen.subtypeRetargetKS` (UNKNOWN, the class of G-1; verdict there). -/
-theorem RetargetedBindings.simKitKS_m16 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hb : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+/- Round m223A: `RetargetedBindings.simKitKS_m16` (the kill-step kit by the row
+   `Env.SimKitOpen.subtypeRetargetKS`) is deleted with the row: its readers supply the kit
+   (`RetargetedBindings.simKitKS_of_layout_m221I`, `Env.SimKitKS.of_keptOne_m197A`). -/
+
+/-- **F‴ₕ across a retargeting keeping the unreserved loans** (m221I, ported m223A): the proof of
+    `RetargetedBindings.residualKillStepsOnFH` (hidden-unprotected branch) without the final
+    weakening "view ⟹ `α₀`": a kept target borrow has the source's F‴ₕ form (`Subtype.mbOrigin`,
+    first origin: same signature); a re-derived one sits at a weakly pinnable source position,
+    impossible for a hidden unprotected `α₀` (L7.2 of the source) unless inside a reserved loan
+    made inactive, a forget context; in a forget context of the target the local well-formedness
+    gives the kill-step at the view (`RetargetedBindings.ForgetContextKillSteps`); inside a fold
+    hiding the chain the borrow is exempt. -/
+theorem RetargetedBindings.fksViewHidUnprot_m221I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
+    (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hres : BindingsResKept Ω.bindings Ω'.bindings)
+    (hfc : RetargetedBindings.ForgetContextKillSteps D Δ Γ Ω Ω') :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv hh hnp hne hex
+  have hsubj : α₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' := Finset.mem_sdiff.mpr ⟨hh, hnp⟩
+  have hconsΩ₀ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω := hbindings.hctx_eq
+  have hA : Ω'.anchors = Ω.anchors := hbindings.anchors_eq
+  obtain ⟨pos, P'⟩ := π'
+  obtain ⟨b, v', htgt, hrd⟩ : ∃ b v', Ω'.bindings[pos]? = some (b, v') ∧
+      Read v' P' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := by
+    cases hr with
+    | base hl hrd =>
+        obtain ⟨⟨b, v'⟩, htgt, hv⟩ := Option.map_eq_some_iff.mp hl
+        simp only at hv
+        subst hv
+        exact ⟨b, v', htgt, hrd⟩
+  obtain ⟨⟨b₀, v⟩, hsrc, hb, -, hsub, -, hwf', -⟩ :=
+    BindingRetargets.getElem?_target hbindings.forall₂ htgt
+  simp only at hb
+  subst hb
+  have hp2₀ : Ω.HiddenPinned2 Γ := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenPinned2.real
+  have hα₀ : α₀ ∈ Ω.hidden := by
+    rw [← hbindings.hidden_eq]
+    exact List.mem_toFinset.mp hh
+  have hPeq : Env.prot Γ Ω = Env.prot Γ Ω' :=
+    Env.prot_congr_perm rfl fun p => by rw [hbindings.anchors_eq]
+  have hsrcPin : ∀ (x : String) (P : PathElems) (α₁ : Option Lifetime) (τ₁ : BC.Ty)
+      (w : Value), Ω.bindings[pos]? = some (.named x, v) →
+      Read v P (.mutBorrow ℓ α₀ α₁ τ_p_0 τ₁ w) →
+      v.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P → False := fun x P α₁ τ₁ w hx hrP hpP =>
+    hnp (hPeq ▸ hp2₀ ⟨pos, P⟩ ℓ α₀ α₁ τ_p_0 τ₁ w
+      (.base (by simp [Env.lookup, hx]) hrP) ⟨x, v, hx, hpP⟩ hα₀)
+  /- origin 1: the borrow is kept, with its signature (view and promise included) -/
+  have hkeptAt : ∀ (P : PathElems) (w : Value),
+      Read v P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      w.toBC = w'.toBC → (∀ a, v.InsideFoldedHidingAlong P a → v'.InsideFoldedHidingAlong P' a) →
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p := by
+    intro P w hrP hwP hH
+    by_cases hvis : b₀ = .anon ∨ ¬ v.VisibleAlong P
+    · have hread : EnvRead Ω ⟨pos, P⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
+        .base (by simp [Env.lookup, hsrc]) hrP
+      have hnvis : ¬ Ω.VisiblePath ⟨pos, P⟩ := by
+        rintro ⟨x, u, hu, hvu⟩
+        change Ω.bindings[pos]? = _ at hu
+        rw [hsrc] at hu
+        cases hu
+        rcases hvis with hn | hn
+        · cases hn
+        · exact hn hvu
+      have hT : ∀ β, Ω.InsideFoldedHiding ⟨pos, P⟩ β → Ω'.InsideFoldedHiding ⟨pos, P'⟩ β := by
+        intro β hi
+        obtain ⟨b₁, u, hu, hiu⟩ := Env.insideFoldedHiding_iff_along.mp hi
+        change Ω.bindings[pos]? = _ at hu
+        rw [hsrc] at hu
+        cases hu
+        exact Env.insideFoldedHiding_iff_along.mpr ⟨b₀, v', htgt, hH β hiu⟩
+      have hex₀ : ¬ Ω.InsideFoldedHidingChain ⟨pos, P⟩ α₀ := by
+        refine fun hi => hex ?_
+        rcases Env.InsideFoldedHidingChain.iff_exists.mp hi with hi | ⟨η, hη, hi⟩
+        · exact Env.InsideFoldedHidingChain.iff_exists.mpr (.inl (hT α₀ hi))
+        · have hi' := hT η hi
+          have hηh : η ∈ Ω'.hidden := by
+            obtain ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, -, -, hr, hm⟩ := hi'
+            exact EnvRead.hidden_subset hr η (by simp [Value.hidden, hm])
+          exact Env.InsideFoldedHidingChain.iff_exists.mpr (.inr ⟨η,
+            Env.chain_of_hidden (fun p hp => by rw [hA]; exact hp)
+              (fun y z h _ => Env.mem_hidden_of_mem_anchors (by rw [hA]; exact h)) hη hηh, hi'⟩)
+      have hk := hfv ⟨pos, P⟩ ℓ α₀ a τ_p_0 τ_p w hread hnvis (List.mem_toFinset.mpr hα₀)
+        (by rw [hPeq]; exact hnp) hne hex₀
+      rw [hW]
+      unfold HasType at hk ⊢
+      rwa [hwP] at hk
+    · simp only [not_or, not_not] at hvis
+      obtain ⟨hnamed, hva⟩ := hvis
+      cases b₀ with
+      | anon => exact absurd rfl hnamed
+      | named x =>
+          exact (hsrcPin x P (some a) τ_p w hsrc hrP (hva.pinnableAlong
+            (UnfoldedClean.of_wellFormed hD (hwal.mono_allowDead.bindingsWf _
+              (List.mem_of_getElem? hsrc))))).elim
+  /- origins 2 (inside a reserved loan made inactive) and 3: a forgettable context of the target -/
+  have hforget : (b₀ = .anon ∨ v'.ForgetBlockedAlong P' ∨
+      ∃ (Q : PathElems) (e : PathElem) (R : PathElems) (u : Value) (r : LoanId),
+        P' = Q ++ e :: R ∧ Read v' Q u ∧ u.resLoanFlag = some (r, false)) →
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p := by
+    intro hctx
+    rw [hW]
+    exact hfc pos b₀ v' htgt P' ℓ α₀ (some a) τ_p_0 τ_p w' hrd hsubj hctx
+  have hvl : v.VmlLive (Env.hctx Γ Ω) :=
+    VmlLive.of_allValidLifetimes (hwal.allLive _ (List.mem_of_getElem? hsrc))
+  have hc : Ω.chain α₀ = Ω'.chain α₀ :=
+    Env.chain_congr hbindings.hidden_eq.symm hbindings.anchors_eq.symm α₀
+  rcases hsub.mbOrigin (fun η => η = α₀ ∨ η ∈ Ω'.chain α₀) hvl P'
+      ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ w' hrd rfl with
+    ⟨P, w, hrP, hwP, hH, -, -⟩ | ⟨P, α₁, τ₁, w, hrP, hpP, hrl⟩ | hfb | ⟨a', ha, hh'⟩
+  · exact hkeptAt P w hrP hwP hH
+  · cases b₀ with
+    | anon => exact hforget (.inl rfl)
+    | named x =>
+        by_cases hRL : ∃ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (u : Value)
+            (r : LoanId), P = P₁ ++ e :: P₂ ∧ Read v P₁ u ∧ u.resLoanFlag = some (r, false)
+        · obtain ⟨P₁, e, P₂, u, r, hP, hu, hf⟩ := hRL
+          have hid : u.resLoanId = some r := by
+            cases u with
+            | resLoan res =>
+                simp only [Value.resLoanFlag, Option.some.injEq, Prod.mk.injEq] at hf
+                simp [Value.resLoanId, hf.1]
+            | _ => simp [Value.resLoanFlag] at hf
+          obtain ⟨Q₁, e', Q₂, u', hQ, hu', hr'⟩ := hrl r ⟨P₁, e, P₂, u, hP, hu, hid⟩
+          obtain ⟨res', hf'⟩ := Value.resLoanFlag_of_resLoanId hr'
+          cases res' with
+          | false => exact hforget (.inr (.inr ⟨Q₁, e', Q₂, u', r, hQ, hu', hf'⟩))
+          | true =>
+              exact (hbindings.keep_of_resKept hinv hres pos _ v v' hsrc htgt r P₁ Q₁ u u'
+                hu hf hu' hf').elim
+        · refine (hsrcPin x P α₁ τ₁ w hsrc hrP fun P₁ e P₂ u hP hu hblk => ?_).elim
+          rw [hc] at hblk
+          by_cases hid : u.resLoanId = none
+          · exact hpP P₁ e P₂ u hP hu ⟨hblk, hid⟩
+          · obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.mp hid
+            exact hRL ⟨P₁, e, P₂, u, r, hP, hu, Value.resLoanFlag_of_pinBlocks hr hblk⟩
+  · exact hforget (.inr (.inl hfb))
+  · refine absurd (Env.InsideFoldedHidingChain.iff_exists.mpr ?_) hex
+    rcases ha with rfl | hη
+    · exact .inl (Env.insideFoldedHiding_iff_along.mpr ⟨b₀, v', htgt, hh'⟩)
+    · exact .inr ⟨a', hη, Env.insideFoldedHiding_iff_along.mpr ⟨b₀, v', htgt, hh'⟩⟩
+
+/-- F‴ₕ across a retargeting from a `sim_inv` source keeping the unreserved loans: no row
+    `Env.SimKitOpen.fksVA` (m221I, ported m223A). -/
+theorem RetargetedBindings.fksViewHidUnprot_of_sim_m221I {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env}
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
-    Env.SimKitKS D Δ Γ [] Ω' := by
-  obtain ⟨hlen, hrel⟩ := hb.subtypeRel_m16
-  exact Env.SimKitOpen.residue_TODO (.subtypeRetargetKS hrel hlen hcur
-    (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq])
-    ⟨hinv.outerProtKillForms, hinv.fksViewKillProt⟩)
+    (hres : BindingsResKept Ω.bindings Ω'.bindings) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' :=
+  hbindings.fksViewHidUnprot_m221I hinv.toNoP3
+    (by simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot) hres
+    (hbindings.forgetContextKillSteps' hinv.core.wellFormedAndLive.declsWf hinv.toNoP3)
 
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -5176,7 +5313,17 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
   have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hbindings.hidden_eq]
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hbindings.anchors_eq]
   have hland := hinv.outerSame_m197A hcur hkeep hH hA
+  /- F‴ₕ: no row `Env.SimKitOpen.fksVA` (round m223A, `fksViewHidUnprot_of_sim_m221I`) -/
   h.toSimO_m98I hland.1 hland.2 (Env.SimKitKS.of_outerSame hinv hcur hkeep hH hA)
+    (hfva := by simpa only [Env.consAnonList_nil] using
+      hbindings.fksViewHidUnprot_of_sim_m221I hinv hres)
+    /- round m248B: `outer_unexposed` (the outer bindings are kept) -/
+    (hou := by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outerSub_m248B
+          (fun j hj => ⟨hcur ▸ hj, hkeep j (hcur ▸ hj)⟩)
+          (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA))
 
 /-- A retargeting keeps the hidden lifetimes; one of the current frame keeps
     `outer_revealed_covered`. -/

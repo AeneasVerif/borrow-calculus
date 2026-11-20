@@ -190,7 +190,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActLowerStep.killCarry_m110A {Γ : BC.LftCt
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨hcr, hself, hkeepC⟩ := hcl hi
+  obtain ⟨hcr, hself, hkeepC⟩ := hcl.1 hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hct : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]

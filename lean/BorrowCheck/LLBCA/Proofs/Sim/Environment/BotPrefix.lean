@@ -54,7 +54,7 @@ inductive Value.StructAtDHead (D : BC.DeclCtx) (lt : Bool) :
     Value → BC.Ty → PathElems → BC.Ty → Prop
   | nil {v : Value} {τ : BC.Ty} : Value.StructAtDHead D lt v τ [] τ
   | tyIte {v : Value} {s : SymbolicId} {τ₀ τ₁ A₀ A₁ : BC.Ty} {P : PathElems} :
-      lt = true → v.childAt .ifThenElse = none →
+      lt = true →
       Value.StructAtD D lt v τ₀ P (.bot A₀) → Value.StructAtD D lt v τ₁ P (.bot A₁) →
       Value.StructAtDHead D lt v (.ifThenElse s τ₀ τ₁) P (.bot A₀)
   | botBelow {v : Value} {A : BC.Ty} {P : PathElems} :
@@ -122,7 +122,7 @@ theorem toStructAtD {τ u : BC.Ty} (h : Value.StructAtDHead D lt v τ S u) :
     Value.StructAtD D lt v τ S u := by
   cases h with
   | nil => exact .nil
-  | tyIte h1 h2 h3 h4 => exact .tyIte h1 h2 h3 h4
+  | tyIte h1 h2 h3 => exact .tyIte h1 h2 h3
   | botBelow h1 => exact .botBelow h1
   | tyMutLoan h1 h2 => exact .tyMutLoan h1 h2
   | tyShrLoan h1 h2 => exact .tyShrLoan h1 h2
@@ -213,13 +213,13 @@ theorem inv_adt {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Ty}
 
 theorem inv_ite {s : SymbolicId} {τ₀ τ₁ : BC.Ty}
     (h : Value.StructAtDHead D lt v (.ifThenElse s τ₀ τ₁) S (.bot A)) :
-    (v.childAt .ifThenElse = none ∧ ∃ A₀ A₁, Value.StructAtD D lt v τ₀ S (.bot A₀) ∧
+    (∃ A₀ A₁, Value.StructAtD D lt v τ₀ S (.bot A₀) ∧
         Value.StructAtD D lt v τ₁ S (.bot A₁)) ∨
       ∃ (b : Bool) (w : Value) (τ_i_0 τ' : BC.Ty) (P : PathElems),
         v = .ifThenElse s b w τ_i_0 τ' ∧ S = .ifThenElse :: P ∧
         Value.StructAtD D lt w (if b then τ₀ else τ₁) P (.bot A) := by
   cases h with
-  | tyIte _ h2 h3 h4 => exact .inl ⟨h2, _, _, h3, h4⟩
+  | tyIte _ h2 h3 => exact .inl ⟨_, _, h2, h3⟩
   | ite h1 => exact .inr ⟨_, _, _, _, _, rfl, rfl, h1⟩
 
 end Value.StructAtDHead
@@ -252,7 +252,7 @@ theorem Value.StructAtD.peel {lt : Bool} {v : Value} {τ u : BC.Ty} {S : PathEle
       Value.WalkChainD lt v S₀ v' ∧ Value.StructAtDHead D lt v' τ S' u := by
   induction h with
   | nil => exact ⟨[], _, _, rfl, .nil, .nil⟩
-  | tyIte h1 h2 h3 h4 => exact ⟨[], _, _, rfl, .nil, .tyIte h1 h2 h3 h4⟩
+  | tyIte h1 h2 h3 => exact ⟨[], _, _, rfl, .nil, .tyIte h1 h2 h3⟩
   | botBelow h1 => exact ⟨[], _, _, rfl, .nil, .botBelow h1⟩
   | tyMutLoan h1 h2 => exact ⟨[], _, _, rfl, .nil, .tyMutLoan h1 h2⟩
   | tyShrLoan h1 h2 => exact ⟨[], _, _, rfl, .nil, .tyShrLoan h1 h2⟩
@@ -281,9 +281,9 @@ theorem Value.StructAtD.append_bot {v : Value} {τ B : BC.Ty} {P : PathElems}
   generalize hu : BC.Ty.bot B = u at h
   induction h generalizing R B with
   | nil => subst hu; exact .botBelow rfl
-  | tyIte h1 h2 _ _ ih3 ih4 =>
+  | tyIte h1 _ _ ih3 ih4 =>
       cases hu
-      exact .tyIte h1 h2 (ih3 R rfl) (ih4 R (B := _) rfl)
+      exact .tyIte h1 (ih3 R rfl) (ih4 R (B := _) rfl)
   | botBelow h1 => exact .botBelow h1
   | tyMutLoan h1 _ ih => exact .tyMutLoan h1 (ih R hu)
   | tyShrLoan h1 _ ih => exact .tyShrLoan h1 (ih R hu)
@@ -439,7 +439,7 @@ def Value.BorrowSiteTy (σ : BC.Ty) : Prop :=
       σ = .resBorrow α C β P
 
 /-- Proof-only (m4): the ends of the walks of `Value.BotOrSiteAt`: a ⊥, a dead-borrow site type,
-    or a conditional type (read at a non-conditional value). -/
+    or a conditional type. -/
 def Value.SiteEndTy (u : BC.Ty) : Prop :=
   (∃ B, u = .bot B) ∨ Value.BorrowSiteTy u ∨ ∃ (s : SymbolicId) (τ₀ τ₁ : BC.Ty),
     u = .ifThenElse s τ₀ τ₁
@@ -447,7 +447,7 @@ def Value.SiteEndTy (u : BC.Ty) : Prop :=
 /-- Proof-only (m4): **the ⊥-prefix with dead-borrow sites**: the landing walk of `σ` along `w`
     reaches, at a prefix of `S`, a ⊥ (`bot`, = `Value.BotPrefixAt`) or a dead-borrow site type
     (`site`: the target of a Dead-Right step; below it the source is only forgettable), or a
-    conditional type at a non-conditional value both of whose branches do (`tyIte`). -/
+    conditional type at a value both of whose branches do (`tyIte`). -/
 inductive Value.BotOrSiteAt (D : BC.DeclCtx) : Value → BC.Ty → PathElems → Prop
   | bot {w : Value} {σ : BC.Ty} {S₁ S₂ : PathElems} {B : BC.Ty} :
       Value.StructAtD D true w σ S₁ (.bot B) → Value.BotOrSiteAt D w σ (S₁ ++ S₂)
@@ -457,7 +457,7 @@ inductive Value.BotOrSiteAt (D : BC.DeclCtx) : Value → BC.Ty → PathElems →
   | tyIte {w : Value} {σ : BC.Ty} {S₁ S₂ : PathElems} {s : SymbolicId} {τ₀ τ₁ : BC.Ty}
       {w₁ : Value} :
       Value.StructAtD D true w σ S₁ (.ifThenElse s τ₀ τ₁) → Read w S₁ w₁ →
-      w₁.childAt .ifThenElse = none → Value.BotOrSiteAt D w₁ τ₀ S₂ →
+      Value.BotOrSiteAt D w₁ τ₀ S₂ →
       Value.BotOrSiteAt D w₁ τ₁ S₂ → Value.BotOrSiteAt D w σ (S₁ ++ S₂)
 
 /-- A landing walk at `&β mut (τ_f | τ_p)` is one at `res_borrow(α, τ_p, β, τ_f)`
@@ -513,8 +513,8 @@ theorem append {σ : BC.Ty} (h : Value.BotOrSiteAt D w σ S) (R : PathElems) :
   induction h with
   | bot hw => simpa only [List.append_assoc] using Value.BotOrSiteAt.bot hw
   | site hw hs => simpa only [List.append_assoc] using Value.BotOrSiteAt.site hw hs
-  | tyIte hw hr hnc _ _ ih₀ ih₁ =>
-      simpa only [List.append_assoc] using Value.BotOrSiteAt.tyIte hw hr hnc ih₀ ih₁
+  | tyIte hw hr _ _ ih₀ ih₁ =>
+      simpa only [List.append_assoc] using Value.BotOrSiteAt.tyIte hw hr ih₀ ih₁
 
 /-- **Retyping the walk's start**: every walk of `w` at `τ` to an end type along a prefix of `S`
     is one at `τ'`. -/
@@ -525,8 +525,8 @@ theorem retype {τ τ' : BC.Ty}
   cases h with
   | bot hs => exact .bot (hw _ _ _ rfl (.inl ⟨_, rfl⟩) hs)
   | site hs hσ => exact .site (hw _ _ _ rfl (.inr (.inl hσ)) hs) hσ
-  | tyIte hs hr hnc h₀ h₁ =>
-      exact .tyIte (hw _ _ _ rfl (.inr (.inr ⟨_, _, _, rfl⟩)) hs) hr hnc h₀ h₁
+  | tyIte hs hr h₀ h₁ =>
+      exact .tyIte (hw _ _ _ rfl (.inr (.inr ⟨_, _, _, rfl⟩)) hs) hr h₀ h₁
 
 /-- **One step down the walk**: the conclusion for a child `c` of `f` at `e` lifts to `f`. -/
 theorem descend {f c : Value} {e : PathElem} {τ τ' : BC.Ty}
@@ -536,8 +536,8 @@ theorem descend {f c : Value} {e : PathElem} {τ τ' : BC.Ty}
   cases h with
   | bot hs => exact .bot (S₁ := e :: _) (hstep _ _ hs)
   | site hs hσ => exact .site (S₁ := e :: _) (hstep _ _ hs) hσ
-  | tyIte hs hr hnc h₀ h₁ =>
-      exact .tyIte (S₁ := e :: _) (hstep _ _ hs) (Read.cons_iff.mpr ⟨c, hc, hr⟩) hnc h₀ h₁
+  | tyIte hs hr h₀ h₁ =>
+      exact .tyIte (S₁ := e :: _) (hstep _ _ hs) (Read.cons_iff.mpr ⟨c, hc, hr⟩) h₀ h₁
 
 /-- Through the value-level steps of a walk. -/
 theorem chain {S₀ : PathElems} {v' : Value} {σ : BC.Ty}
@@ -546,9 +546,9 @@ theorem chain {S₀ : PathElems} {v' : Value} {σ : BC.Ty}
   cases h with
   | bot hs => simpa only [List.append_assoc] using Value.BotOrSiteAt.bot (hc.wrap hs)
   | site hs hσ => simpa only [List.append_assoc] using Value.BotOrSiteAt.site (hc.wrap hs) hσ
-  | tyIte hs hr hnc h₀ h₁ =>
+  | tyIte hs hr h₀ h₁ =>
       simpa only [List.append_assoc] using
-        Value.BotOrSiteAt.tyIte (hc.wrap hs) (Read.append hc.read hr) hnc h₀ h₁
+        Value.BotOrSiteAt.tyIte (hc.wrap hs) (Read.append hc.read hr) h₀ h₁
 
 theorem mutLoan {σ : BC.Ty} (α : Option BC.LftVar) (h : Value.BotOrSiteAt D w σ S) :
     Value.BotOrSiteAt D w (.mutLoan α σ) S :=
@@ -590,9 +590,9 @@ theorem resBorrow {α β : Option BC.LftVar} {τ_p τ_f : BC.Ty}
       rcases hs.resBorrow_of_mutBorrow_m4w2 (α := α) rfl with hs' | ⟨-, hs'⟩
       · exact .site hs' hσ
       · exact .site hs' (.inr (.inr ⟨_, _, _, _, rfl⟩))
-  | tyIte hs hr hnc h₀ h₁ =>
+  | tyIte hs hr h₀ h₁ =>
       rcases hs.resBorrow_of_mutBorrow_m4w2 (α := α) rfl with hs' | ⟨hu, -⟩
-      · exact .tyIte hs' hr hnc h₀ h₁
+      · exact .tyIte hs' hr h₀ h₁
       · cases hu
 
 end Value.BotOrSiteAt
@@ -643,8 +643,8 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       simp only [List.length_append] at hS
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
-      rcases hh.inv_ite with ⟨hnc, A₀, A₁, h₀, h₁⟩ | ⟨b, c, τi, τ', P, rfl, rfl, hP⟩
-      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) hnc (ih₀ (by omega) hwf₀ h₀ hok')
+      rcases hh.inv_ite with ⟨A₀, A₁, h₀, h₁⟩ | ⟨b, c, τi, τ', P, rfl, rfl, hP⟩
+      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) (ih₀ (by omega) hwf₀ h₀ hok')
           (ih₁ (by omega) hwf₁ h₁ hok')
       · have hokc := hok'.drop (S₀ := [.ifThenElse]) (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩)
         simp only [List.length_cons] at hS
@@ -978,7 +978,7 @@ theorem Value.promiseCovers_of_subtypes {Δ : BC.TyVarCtx} (hD : D.WellFormed)
       exact .inl ((((Value.BotPrefixAt.of_walk hw).subtype hD hok.prefix h₂ hwP).append _).append
         S₂)
   | site hs hσ => exact .inr ((Value.BotOrSiteAt.site hs hσ).append S₂)
-  | tyIte hs hr hnc h₀ h₁ => exact .inr ((Value.BotOrSiteAt.tyIte hs hr hnc h₀ h₁).append S₂)
+  | tyIte hs hr h₀ h₁ => exact .inr ((Value.BotOrSiteAt.tyIte hs hr h₀ h₁).append S₂)
 
 /-- Proof-only (r56; m4 with dead-borrow sites): **`C` transfers its landing ⊥ to `P`**: every
     landing walk of `C` reaching ⊥ at a readable, live-reservation-free path reaches under `P`, at

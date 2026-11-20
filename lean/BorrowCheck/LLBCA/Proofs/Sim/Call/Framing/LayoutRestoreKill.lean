@@ -329,6 +329,93 @@ theorem RetargetedBindings.OuterClassKillStepsOn.of_layout {Δ : TyVarCtx} {Γ :
     rw [hbindings.hctx_eq]
     exact hconv _ hk₀
 
+/-- **`Env.SimKitKS` across a layout restore** (m221I, ported m223A): no row
+    `Env.SimKitOpen.subtypeRetargetKS`. A layout restore does not narrow: by `Value.layoutKeptBorrow`
+    every non-visible target borrow is a source borrow with a layout-equivalent promise and content
+    view, and layout-equivalent types are subtypes of each other both ways
+    (`BC.Ty.LayoutEquivalent.restoreFacts`); the two KS clauses then transport by
+    `Env.OuterProtKillForms.form_of_keptFrom_m193C` / `Env.FksViewKillProt.form_of_keptFrom_m193C`. -/
+theorem RetargetedBindings.simKitKS_of_layout_m221I {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env}
+    (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hlay : ∀ (i : Nat) (b : Binder) (v v' : Value), Ω.bindings[i]? = some (b, v) →
+      Ω'.bindings[i]? = some (b, v') →
+      ∃ w : Value, w.eraseTypes = v.eraseTypes ∧ (v' = w ∨ v' = w.strictView) ∧
+        Value.PathLE D v w) :
+    Env.SimKitKS D Δ Γ [] Ω' := by
+  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω') := by
+    rw [hbindings.hctx_eq]
+    exact BC.Ctx.Le.refl _
+  have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hbindings.hidden_eq]
+  have hopK : Env.OuterProtKillForms D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
+  have hfvK : Env.FksViewKillProt D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+  /- every non-visible borrow of the target is kept from a source borrow with layout-equivalent
+     promise and content view -/
+  have hkey : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      EnvRead Ω' π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
+      ∃ (τ_p_0s τ_ps : BC.Ty) (c : Value),
+        Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, some a, τ_p_0s, τ_ps, c.toBC⟩ ∧
+        ∀ Ξ, HasType D Δ Ξ ∅ c τ_ps → HasType D Δ Ξ ∅ w' τ_p := by
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv
+    obtain ⟨pos, P'⟩ := π'
+    obtain ⟨b, v', htgt, hrd⟩ : ∃ b v', Ω'.bindings[pos]? = some (b, v') ∧
+        Read v' P' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := by
+      cases hr with
+      | base hl hrd =>
+          obtain ⟨⟨b, v'⟩, htgt, hv⟩ := Option.map_eq_some_iff.mp hl
+          simp only at hv
+          subst hv
+          exact ⟨b, v', htgt, hrd⟩
+    obtain ⟨⟨b₀, v⟩, hsrc, hb, -⟩ := List.Forall₂.exists_of_getElem?_right hbindings.forall₂ htgt
+    simp only at hb
+    subst hb
+    obtain ⟨w, hew, ht, hpl⟩ := hlay pos b₀ v v' hsrc htgt
+    obtain ⟨Q, τ_p_0s, τ_ps, c, hrQ, hvis, hlp, hlc, hHf, hNH⟩ :=
+      Value.layoutKeptBorrow hew ht hpl hrd
+    have hnvis : ¬ Ω.VisiblePath ⟨pos, Q⟩ := by
+      rintro ⟨x, u, hu, hvu⟩
+      change Ω.bindings[pos]? = _ at hu
+      rw [hsrc] at hu
+      cases hu
+      exact hnv ⟨x, v', htgt, hvis.mp hvu⟩
+    have hk : Env.KeptFrom Ω Ω' ⟨pos, P'⟩ ⟨ℓ, α₀, some a, τ_p_0s, τ_ps, c.toBC⟩ := by
+      refine ⟨b₀, v, v', hsrc, htgt, Q, c, hrQ, ?_, rfl, hHf, fun hc => ?_⟩
+      · cases b₀ with
+        | anon => exact .inl rfl
+        | named x => exact .inr fun h => hnvis ⟨x, v, hsrc, h⟩
+      · obtain ⟨x, u, hu, hiu⟩ := Env.insideFoldedNotHiding_iff_along.mp hc
+        change Ω'.bindings[pos]? = _ at hu
+        rw [htgt] at hu
+        cases hu
+        exact .inr (hNH hiu)
+    have hmem : (b₀, v) ∈ Ω.bindings := List.mem_of_getElem? hsrc
+    obtain ⟨Α', hwn⟩ := (hwal.bindingsWf _ hmem).read hrQ hD
+    obtain ⟨-, -, -, hwc, hwp⟩ := hwn
+    have hwcBC : c.toBC.WellFormed D Δ.toBC := hwc.toBC.toWF hwc.bcWellFormed.toBC_closed
+    refine ⟨τ_p_0s, τ_ps, c, hk, fun Ξ h => ?_⟩
+    unfold HasType at h ⊢
+    have h₁ := ((BC.Ty.LayoutEquivalent.restoreFacts hD hwcBC hlc).2 Ξ ∅ .regular).2
+    have h₂ := ((BC.Ty.LayoutEquivalent.restoreFacts hD hwp hlp).2 Ξ ∅ .regular).1
+    exact BC.Subtype.trans (BC.Subtype.trans h₁ h) h₂
+  refine ⟨?_, ?_⟩
+  · simp only [Env.consAnonList_nil]
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz
+    obtain ⟨τ_p_0s, τ_ps, c, hk, hconv⟩ := hkey π' ℓ α₀ a τ_p_0 τ_p w' hr hnv
+    exact hconv _ (Env.OuterProtKillForms.form_of_keptFrom_m193C (w' := c) hopK hH
+      hbindings.anchors_eq hle hcur hex ho hh hp hfz hk)
+  · simp only [Env.consAnonList_nil]
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv ho hh hp hah haf
+    obtain ⟨τ_p_0s, τ_ps, c, hk, hconv⟩ := hkey π' ℓ α₀ a τ_p_0 τ_p w' hr hnv
+    exact hconv _ (Env.FksViewKillProt.form_of_keptFrom_m193C (w' := c) hfvK hH
+      hbindings.anchors_eq hle hcur ho hh hp hah haf hk)
+
 end BorrowCheck.LLBCA
 
 end

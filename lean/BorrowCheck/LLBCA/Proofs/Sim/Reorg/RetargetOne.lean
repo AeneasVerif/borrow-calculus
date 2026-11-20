@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersUnexposedSame248
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterWrap
@@ -89,16 +90,17 @@ theorem Env.RetargetFacts.simInvariantOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?)
     (houtcls : RetargetedBindings.OuterClassKillStepsOn D Δ Γ Ω Ω' {i})
     (hdo : Env.OuterProtForms D Δ Γ Ω')
-    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      fun _ => (h.bindings.simKits_m16 hinv h.curLen).1)
-    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
-      fun _ => h.bindings.simKitKS_m16 hinv h.curLen)
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω'))
+    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω')
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      fun _ => (h.bindings.simKits_m16 hinv h.curLen).2)
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO) :
+      Env.CoreSimInvariant.fksViewHidUnprotTODO)
+    /- round m248B: `outer_unexposed` of the target (default: the temporary row) -/
+    (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
+      Env.CoreSimInvariant.outerUnexposedTODO) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -114,6 +116,7 @@ theorem Env.RetargetFacts.simInvariantOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     h.hiddenWf h.out h.curLen h.orc h.res
     (h.bindings.residualKillStepsOnFH {i} hinv h.curLen hrest' hresS houtcls
       (RetargetedBindings.forgetContextKillSteps' hD h.bindings hinv)) hdo hp3f hksf hplf hfvf
+      (houf := houf)
 
 /-- `Env.RetargetFacts.simInvariantOn` without the P3D and outer kill-step fields (F6″ D6): no
     bridge. -/
@@ -651,6 +654,8 @@ theorem Env.RetargetFacts.simInvariantCur_m144A {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Finset.mem_singleton.mp hj) ▸ hi) (hop.of_outerSame h.curLen hout hH hA')
     (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv h.curLen hout hH hA') (hfvf := hfvf)
+    /- round m248B: `outer_unexposed` (a current-frame retarget) -/
+    (houf := fun _ => hinv.outerUnexposed_outerSame_m248B h.curLen hout hA')
 
 /-- **`sim_inv` across a retarget re-deriving one binding `i`, the borrows of `i` off the
     positions `C` being kept** (`hkept`): the outer-class kill-steps of a kept borrow transport
@@ -666,14 +671,17 @@ theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       Ω'.OutsideCurFrame π' → EnvRead Ω' π' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
       ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
     (hres : Ω.curFrame.bindings.length ≤ i → Env.PassRowsAt D Δ Γ Ω Ω' i C)
-    (hllf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      fun _ => (h.bindings.simKits_m16 hinv h.curLen).1)
+    (hllf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω'))
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      fun _ => (h.bindings.simKits_m16 hinv h.curLen).2)
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO) :
+      Env.CoreSimInvariant.fksViewHidUnprotTODO)
+    /- round m248B: `outer_unexposed` of the target at an outer binding (default: the temporary
+       row) -/
+    (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
+      Env.CoreSimInvariant.outerUnexposedTODO) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
     fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
@@ -705,7 +713,7 @@ theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
      kill-step rows at `C`, no row `Env.SimKitOpen.subtypeRetargetKS` -/
   refine h.simInvariantOn hinv hrest
     (fun π' ℓ α₀ α τ_p_0 τ_p w' hpos hout hr hnv hα₀ hkres => ?_) hdo
-    (hp3f := hllf) (hplf := hplf) (hfvf := hfvf)
+    (hp3f := hllf) (hplf := hplf) (hfvf := hfvf) (houf := houf)
     (hksf := fun _ => Env.SimKitKS.of_keptOne_m197A hinv hA h.hidden h.bindings.hctx_eq h.curLen
       hrest C hkept (hres (Nat.le_of_not_lt hi)).2.2)
   have hpi : π'.pos = i := Finset.mem_singleton.mp hpos
@@ -3271,7 +3279,17 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRt {D : BC.DeclCtx} {Δ : TyVarCtx} {
     /- round m203A (plan K3): F‴ₕ across the `⊥`-wrap, no row `Env.SimKitOpen.fksVA` -/
     (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
       (Value.LoanSpineAlong.foldedSpine (act := false) P (Value.StructAlong.loanSpine P hP)) hrc hwP
-      hf.hidden ha (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)),
+      hf.hidden ha (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _))
+    /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the `⊥`-wrap, a
+       leaf write (`Env.MembersUnexposed_m210C.leaf_m248B`) -/
+    (houf := fun _ => by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
+          (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hwAll
+          (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
+          (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
+          (fun p => by rw [ha])),
     hto, hf.hidden, ha⟩
   obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hu hew.read_written
@@ -3577,7 +3595,15 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
        children), no row `Env.SimKitOpen.fksVA` -/
     (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
       (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
-      (Value.MbFoldBack_m119D.mutBorrowNone_m203A.toK_m126D _)), hto, hf.hidden,
+      (Value.MbFoldBack_m119D.mutBorrowNone_m203A.toK_m126D _))
+    /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across NORM
+       (`Env.MembersUnexposed_m210C.mbNone_m248B`) -/
+    (houf := fun _ => by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.MembersUnexposed_m210C D Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).mbNone_m248B hget
+          (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hwAll
+          (fun p => by rw [ha])), hto, hf.hidden,
     ha⟩
   refine EnvWrite.keptFrom_belowSameShape hr₀ hew
     (Value.SameShape.mutBorrowView ℓ α₀ α none τ_p_0 τ_p w) (Env.update_sameBinder hget out) hrd ?_

@@ -981,6 +981,13 @@
 /// activated reserved loan of an outer frame
 #let pouteranchor(g, o) = $#box[#raw("outer_anchor")$(#g, #o)$]$
 
+/// mem(Γ, Ω): the member lifetimes, (Γ.live ∪ prot(Γ, Ω)) \ (Γ.frozen ∪ frz(Γ, Ω))
+#let pmemlfts(g, o) = $#box[#raw("mem")$(#g, #o)$]$
+
+/// outer_unexposed(𝒟, Γ, Ω): the continuation of outer_frozen into the folded values of the
+/// frames below the current one (no exposed MB of an outer binding carries a member lifetime)
+#let pouterunexposed(d, g, o) = $#box[#raw("outer_unexposed")$(#d, #g, #o)$]$
+
 /// peel(v): v with every shared-loan and conditional layer removed, at every position
 #let ppeel(v) = $#box[#raw("peel")$(#v)$]$
 

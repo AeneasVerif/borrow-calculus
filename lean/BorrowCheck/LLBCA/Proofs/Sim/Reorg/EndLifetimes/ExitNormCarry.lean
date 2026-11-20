@@ -52,7 +52,7 @@ theorem Env.NormStepAtDepthFN.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨hnc, hPf, hfull, hfree⟩ := hcl hi
+  obtain ⟨hnc, hPf, hfull, hfree⟩ := hcl.1 hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hct : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
@@ -97,7 +97,7 @@ theorem Env.ActNormStep.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨hfull, hfree, hcrossH, hkT⟩ := hcl hi
+  obtain ⟨hfull, hfree, hcrossH, hkT⟩ := hcl.1 hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   /- the step's kept form (round m213A: its crossing clause) gives the typings kept by every
      tracked crossed borrow, with no row (`Env.ActCrossKeptT_m131A.thaw_m147D`) -/
@@ -125,7 +125,7 @@ theorem Env.ActNormStep.outerForms_m118A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : En
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
-  obtain ⟨hfull, -, hcrossH, -⟩ := hcl hi
+  obtain ⟨hfull, -, hcrossH, -⟩ := hcl.1 hi
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact Call.Env.OuterFormsCarry.of_norm_m105A hl hrK (Value.actStored_contentContainer hs c').1 hc
     hrc hwP (Value.actStored_write hs c') hwK hhid hanc

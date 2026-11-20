@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnonForms
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenUnprotBlocked
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallChains
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedBasic
 
 @[expose] public section
 
@@ -365,6 +366,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hks := ⟨Env.OuterProtKillForms.freeze D Δ Γ _,
       Env.FksViewKillProt.freeze hpre.core.wellFormedAndLive⟩)
     (hfva := hfvh)
+    (hou := Env.MembersUnexposed_m210C.freeze_m238I)
 
 end BorrowCheck.LLBCA.Call
 

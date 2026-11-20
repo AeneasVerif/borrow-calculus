@@ -547,7 +547,7 @@ theorem Env.ExitWrapStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (hanc : Ω'.anchors = Ω.anchors) (h : Env.OuterStructViews_m146D Γ Ω) :
     Env.OuterStructViews_m146D Γ Ω' := by
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  rcases hs with hAct | hF
+  rcases hs with hAct | hF | hC
   · obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
       hwP, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAct
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
@@ -558,6 +558,9 @@ theorem Env.ExitWrapStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       (fun _ _ _ _ _ _ he => by cases he) hhid hA
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
       hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hF
+    exact h.foldWrite hget hrK hwK hhid hA
+  · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', hget, -, -,
+      hrK, hwK, -, -, -, -, -, rfl⟩ := hC
     exact h.foldWrite hget hrK hwK hhid hA
 
 /-- **OSV across WRAP-V**: the inserted VML has no visible child. -/
@@ -596,9 +599,9 @@ theorem Env.ExitWrapDRStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     · cases he
     · cases he
   rcases hs with ⟨i, x, root, out, Q, u, c, c', τ_s, P, M, d, hget, -, hrK, hwK, hs, hc, -, -,
-      hrM, hdw, hwP, -, -, -, -, -, -, -, rfl⟩ |
+      hrM, hdw, hwP, -, -, -, -, -, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', M, d, hget, -, hrK, hwK, -,
-      -, -, -, -, -, -, -, -, -, -, -, rfl⟩
+      -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩
   · obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
     exact h.leafWrite hget hr hw (hdv hdw) (hda hdw) hhid hA
   · exact h.foldWrite hget hrK hwK hhid hA

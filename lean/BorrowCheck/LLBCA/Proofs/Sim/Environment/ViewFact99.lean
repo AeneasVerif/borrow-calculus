@@ -124,7 +124,7 @@ theorem ReorgEnd.ksClassD_entryH_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     exact (Finset.mem_sdiff.mp hH).2 (hpin x v hmem
       (Finset.mem_inter.mpr ⟨(Finset.mem_sdiff.mp hH).1, hva.initLfts_mb_m17 hrv⟩))
   · obtain ⟨hk, hview⟩ := hc
-    have hm := hfks2.1 π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hv, hk.1, hk.2⟩
+    have hm := hfks2.1 π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hv, hk.1, (Env.not_ifhChain_m231B hk.2)⟩
     cases α with
     | none =>
         have h := hm.1 (.inl rfl)
@@ -326,13 +326,13 @@ theorem ReorgEnd.ksClassAD_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   have hnv' : ¬ Ω.VisiblePath π := hnv.resolve_right id
   cases α with
   | none =>
-      have h := hop π ℓ α₀ τ_p_0 τ_p w hr hex hout hnv' hh hp hfz
+      have h := hop π ℓ α₀ τ_p_0 τ_p w hr (Env.not_ifhChain_m231B hex) hout hnv' hh hp hfz
       unfold HasType at h ⊢
       exact h.mono (hle.kill none)
   | some a =>
       by_cases ha : a = α₀
       · subst ha
-        have h := hok π ℓ a a τ_p_0 τ_p w hr hex hout hnv' hh hp hfz
+        have h := hok π ℓ a a τ_p_0 τ_p w hr (Env.not_ifhChain_m231B hex) hout hnv' hh hp hfz
         unfold HasType at h ⊢
         exact h.mono (hle.kill (some a))
       · have hd : BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some a) := by
@@ -341,7 +341,7 @@ theorem ReorgEnd.ksClassAD_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
           · exact absurd (Option.some.inj h) ha
           · exact h
         exact ReorgEnd.outerDying_killStep_m99B hinv hTC hr hnv' hout (List.mem_toFinset.mp hh)
-          hp ha hd hex
+          hp ha hd (Env.not_ifhChain_m231B hex)
 
 /-! ### The replacement proposed for the conjunct (`reports/bc3-wB-m99.md`, alternative F′) -/
 

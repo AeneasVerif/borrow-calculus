@@ -1065,8 +1065,17 @@ theorem assign_sim_realization_core_of_namespace
                         (.inl ⟨0, .anon, v_rv, [], by simp [Env.bindings_consAnon], .base rfl rfl,
                           Value.visibleAlong_nil _⟩)
                     exact hinv₁.fksViewHidUnprot.of_corr_m208A hinv₁.hiddenPinned hHs hAs hc
+                  /- `outer_unexposed` (round m248B, R2 of `reports/bc3-wI-m238.md`): the store
+                     writes in the current frame; frames below and anchor pairs kept. -/
+                  have houT : Env.MembersUnexposed_m210C D Γ
+                      (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon v_dest)) :=
+                    hinv₁.outerUnexposed.of_outFrames_anchors_m244B hoFE subset_rfl subset_rfl
+                      (fun p => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
+                        exact (h.flatMap_right _).mem_iff)
                   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hk := hkT) (hdo := hdoT)
-                    (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT)
+                    (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT) (hou := houT)
                     (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)

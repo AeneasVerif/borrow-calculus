@@ -9,13 +9,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitSameFoldKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ExitP3X
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.SubtypeAtLoanSet
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaiseMembers252
 
 /-!
 # The RAISE kit of the fold pass (round m177B, `reports/bc3-wC-m174.md` cp. 5, plan round 4)
 
 An outer **RAISE** is the build's P-RELAX at depth (`Env.RelaxStepAtDepthF`: inside the field `k`
 of a folded anchor, the header of a nested unanchored fold `K₁` is re-typed) in any frame, under a
-five-clause certificate (`Env.RaiseCert_m174C`). Round m180B: the move is the pass's constructor
+four-clause certificate (`Env.RaiseCert_m174C`; five clauses before round m250A). Round m180B: the move is the pass's constructor
 `Env.FoldPassMove.raise` (the step and its certificate moved to `Reorg/FoldPass.lean`), taken in a
 chain ending in a leaf (`fold_pass_raiseWrap_m180B`, `Reorg/FoldPassRun.lean`).
 * (j) `Env.RetargetFacts.fieldRewrite_m174C`: the retarget data of any rewrite of a field of a
@@ -26,7 +27,11 @@ chain ending in a leaf (`fold_pass_raiseWrap_m180B`, `Reorg/FoldPassRun.lean`).
   `Call.Env.KillCarry.of_sameFold_m110A`) and `Env.RaiseStepOuter_m174C.carryOn`.
 * (k), the `sim_inv` wrapper `Env.RaiseStepOuter_m174C.simInvariant`, with the new fold case of
   `EnvWrite.keptFrom_below` (`EnvWrite.keptFrom_belowSameFold_m177B`).
-* (l) `Env.RaiseStepOuter_m174C.tuX`: P3-X across a certified RAISE, from clauses 4 and 5.
+* (l) `Env.RaiseStepOuter_m174C.tuX`: P3-X across a certified RAISE, from clause 4 and (round
+  m250A) the move's family-relative clause 5 (`Env.RaiseNoNewCrossX_m250A`; the certificate's
+  former clause 5 is gone); (l′) `Env.RaiseStepOuter_m174C.tuN_m250A` (P3-N across it, clause 4
+  alone) is in `Reorg/FoldPassRaiseN250.lean` (import order: `Env.TrackedUnexposed.update` lies
+  downstream of this file).
 
 Proof-only; no rule, invariant, existing statement or definition of the simulation is changed.
 -/
@@ -192,11 +197,11 @@ theorem Env.RaiseStepOuter_m174C.killCarry {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : 
     (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (L Φ : Nat → Finset Lifetime) :
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
-  obtain ⟨hstep, hcert⟩ := h
+  obtain ⟨hstep, hcert, -⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
     rfl⟩ := hstep
-  obtain ⟨hz, -, hkeep, -, -⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
+  obtain ⟨hz, -, hkeep, -⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
     θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hct : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
@@ -242,6 +247,41 @@ theorem EnvWrite.keptFrom_belowSameFold_m177B {Ω Ω' : Env} {π : Path} {old nt
     (fun _ h => (EnvWrite.insideFoldedHiding_below_sameFold hr₀ hw hs e S).mpr h)
     (fun _ h => EnvWrite.insideFoldedNotHiding_below_sameFold hr₀ hw hs e S h) hb hr hinvis
 
+/-- **The stored landing clauses across a certified RAISE, in any frame** (round m224B, plan R-E
+    of `reports/bc3-wI-m221.md`): `Env.LoansLandedOuter.update_fwd_m224B` and
+    `Env.PromiseLandedOuter.update_fwd_m224B` at the raised fold `K₁` (written at
+    `Q ++ .field k :: P`): the raise keeps `K₁`'s walk head both ways (`Value.walkHeadEq_adtHdr_m224B`:
+    folded spines, the landing walks through `K₁`, the hiding folds and the landing subjects are
+    kept), and carries deep `⊥` and activated content forward (`Value.HeadFwd_m224B.raise`: an
+    anchor at a field of `K₁` by clause 4, the anchor-local `Value.RaiseLocal_m224B`, at the
+    binding's root for `loans_landed` and the exposure of a borrow, inside the borrow's content for
+    `promise_landed`). No row. -/
+theorem Env.RaiseStepOuter_m174C.landing_m224B {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
+    (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (hanc : Ω'.anchors = Ω.anchors) (hll : Env.LoansLandedOuter D Γ Ω)
+    (hpl : Env.PromiseLandedOuter D Γ Ω) :
+    Env.LoansLandedOuter D Γ Ω' ∧ Env.PromiseLandedOuter D Γ Ω' := by
+  obtain ⟨hstep, hcert, -⟩ := h
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+    τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
+    rfl⟩ := hstep
+  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
+    θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
+  obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+  have hHid : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hh]
+  have hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
+  have hL : ∀ a, (Value.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁).HardLoanAt [] a →
+      (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).HardLoanAt [] a :=
+    fun a hl => absurd hl (Value.adt_not_hardLoanAt_m224B a)
+  have hS : ∀ a, (Value.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁).SoftNode a →
+      (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).SoftNode a :=
+    fun _ h => by simp [Value.SoftNode] at h
+  exact ⟨hll.update_fwd_m224B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
+      Value.walkHeadEq_adtHdr_m224B (Value.HeadFwd_m224B.raise hloc) hL hS hHid hA,
+    hpl.update_fwd_m224B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
+      Value.walkHeadEq_adtHdr_m224B (Value.HeadFwd_m224B.raise hloc)
+      (fun _ _ _ _ _ _ he => by cases he) hL hS hHid hA⟩
+
 /-- **Lemma (k): a certified RAISE keeps `sim_inv`, in any frame** (round m177B; m174C's
     `Env.RaiseSimInv_m174C_stmt`, proved). `Env.RaiseStepOuter_m174C.retargetFacts` with
     `Env.RetargetFacts.simInvariantKept`, on the write path `Q ++ .field k :: P` of the raised
@@ -252,10 +292,11 @@ theorem EnvWrite.keptFrom_belowSameFold_m177B {Ω Ω' : Env} {π : Path} {old nt
     - the crossed positions: the outer-class rows by `Env.RetargetFacts.passCrossed_m144A` under
       the crossing gate, vacuous by clause 1 (`Env.CrossAllGood_m171C.of_zeroCross`); the written
       node is a folded value, no borrow (`Env.PassRowsAt.of_node`).
-    **Rows read**: the landing clauses `loans_landed` / `promise_landed` of the outer frames go
-    through the default `hllf` of `Env.RetargetFacts.simInvariantKept`, i.e. the EXISTING row
-    `Env.SimKitOpen.subtypeRetarget` (`RetargetedBindings.simKits_m16`); m174C argues them from
-    clause 4, the transport is not written (plan round 6). `hfvf` is the default
+    **Landing clauses**: before round m224B, `loans_landed` / `promise_landed` of the outer frames
+    went through the defaults `hllf` / `hplf` of `Env.RetargetFacts.simInvariantKept`, i.e. the row
+    `Env.SimKitOpen.subtypeRetarget`; since round m224B they are
+    `Env.RaiseStepOuter_m174C.landing_m224B` (clause 4 in its anchor-local form), no row.
+    `hfvf` is the default
     (`Env.CoreSimInvariant.fksViewHidUnprotTODO`) before round m203A; since then F‴ₕ by
     `Env.SimInvariant.fksField_m203A` (rider `Value.MbFoldBack_m119D.retarget_m119D`). -/
 theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
@@ -263,11 +304,15 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, hf, hto, ha⟩ := h.retargetFacts hinv.toCore
-  obtain ⟨hstep, hcert⟩ := h
+  /- round m224B (plan R-E): the stored landing clauses across the raise, no row -/
+  have hland := h.landing_m224B hf.hidden ha
+    (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter)
+    (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter)
+  obtain ⟨hstep, hcert, -⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hT₁, hdata, -, -, -,
     hcwf, hre, rfl⟩ := hstep
-  obtain ⟨hz, -, -, -, -⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
+  obtain ⟨hz, -, -, -⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
     θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
   /- the anchor is unanchored (`hidden_wf`: no fold on a `⊥`-free path of a binding has an
      anchor) -/
@@ -331,9 +376,13 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
       (Env.PassRowsAt.of_node hew.read_written fun _ _ _ _ _ _ he => by cases he))
     /- round m203A (plan K3): F‴ₕ across the header raise (same fields and hidden lifetimes),
        no row `Env.SimKitOpen.fksVA` -/
+    (hllf := fun _ => by simpa only [Env.consAnonList_nil] using hland.1)
+    (hplf := fun _ => by simpa only [Env.consAnonList_nil] using hland.2)
     (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
       (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
-      (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _)),
+      (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _))
+    /- round m252B: `outer_unexposed` across the raise, by clause 4 (`FoldPassRaiseMembers252.lean`) -/
+    (houf := fun _ => hcert.outerUnexposed_m252B hinv hget hrK hwK hrc hwP ha),
     hto, hf.hidden, ha⟩
   refine EnvWrite.keptFrom_belowSameFold_m177B hr₀ hew
     (Value.SameFold.adtRaise_m174C T₁ n₁ (some (αs₁, θ₁)) (some (αs'₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁
@@ -345,48 +394,22 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
 
 /-! ## (l): P3-X across a certified RAISE -/
 
-/-- **Activated contents are kept by a header rewrite of a folded value** (round m177B): the
-    rewritten node keeps its children and is neither an activated reserved borrow nor loan (the
-    `Value.InArlArbContent` half of `Value.InArlArbContent.write_skel_tuD`, which does not read
-    the fold's header). -/
-theorem Value.InArlArbContent.write_adtRaise_m177B {root root' : Value} {W P : PathElems}
-    {T : String} {n : Nat} {hd hd' : Option AdtHeader} {τs τs' : List BC.Ty} {vs : List Value}
-    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    (h : root.InArlArbContent P) (hw : Write root W (.adt T n false hd' τs' vs ηs ζ φ) root')
-    (hr : Read root W (.adt T n false hd τs vs ηs ζ φ)) : root'.InArlArbContent P := by
-  obtain ⟨Q₀, R, u, rfl, hru, hu⟩ := h
-  obtain ⟨u', hru', hu'⟩ := Write.read_same_tuD hw hr
-    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hru
-  refine ⟨Q₀, R, u', rfl, hru', ?_⟩
-  rcases hu with ⟨α, τ_p, β, τ_f, c, rfl⟩ | ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩
-  · rcases hu' with ⟨-, he, -⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
-    · cases he
-    · exact .inl ⟨_, _, _, _, _, rfl⟩
-    · obtain ⟨c', he⟩ := Write.arb_fwd_tuD hwZ hZ
-      exact .inl ⟨_, _, _, _, _, he⟩
-  · rcases hu' with ⟨-, he, -⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
-    · cases he
-    · exact .inr ⟨_, _, _, _, _, _, rfl⟩
-    · obtain ⟨c', he⟩ := Write.arl_fwd_tuD hwZ hZ
-      exact .inr ⟨_, _, _, _, _, _, he⟩
+/- `Value.InArlArbContent.write_adtRaise_m177B` (activated contents are kept by a header rewrite
+   of a folded value) moved to `Reorg/LandingFwd224.lean` in round m224B, unchanged. -/
 
-/-- **Lemma (l): P3-X across a certified RAISE, every family** (round m177B; m174C's
-    `Env.RaiseP3X_m174C_stmt`, proved). By `Env.TrackedUncrossableX.update_m23`: an exposed,
-    tracked, wrap-crossable borrow of the target is the source's borrow at the same position
-    (`Write.mutBorrow_read_back_same`: the raise keeps the children and writes no borrow), with
-    the same views; it was exposed — on a folded spine (`Value.FoldedSpineAlong.write_back_same`),
-    not deep below `⊥` (clause 4, contraposed), not in activated content
-    (`Value.InArlArbContent.write_adtRaise_m177B`, contraposed) — and wrap-crossable (clause 5).
-    No row. (For `Env.RelaxStepAtDepthF` alone the statement is FALSE, m174C cp. 5.3: clause 5 is
-    exactly what fails.) -/
-theorem Env.RaiseStepOuter_m174C.tuX {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
-    (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (L Φ : Nat → Finset Lifetime)
+/-- **Lemma (l), family-relative: P3-X across an N-form RAISE under the family-relative clause 5**
+    (round m250A; m242C's `Env.RaiseStepOuterN_m242C.tuX_of_noNewCrossT`): as `tuN_m250A` for the
+    exposure; the wrap-crossability pulls back by `Env.RaiseNoNewCrossT_m242C` at the family, the
+    borrow being tracked. No row. (For `Env.RelaxStepAtDepthF` alone the statement is FALSE,
+    m174C cp. 5.3.) -/
+theorem Env.RaiseStepOuter_m174C.tuX_of_noNewCrossT_m250A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
+    (hstep : Env.RelaxStepAtDepthF D Δ Γ i Ω Ω') (hcert : Env.RaiseCert_m174C D Δ Γ i Ω Ω')
+    (L Φ : Nat → Finset Lifetime) (hT : Env.RaiseNoNewCrossT_m242C D L Φ i Ω Ω')
     (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
-  obtain ⟨hstep, hcert⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
     rfl⟩ := hstep
-  obtain ⟨-, -, -, hbb, hwc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
+  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
     θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
   obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
   have hS : ∀ Y, (Value.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁).FoldedSpineAlong Y →
@@ -403,12 +426,24 @@ theorem Env.RaiseStepOuter_m174C.tuX {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
     (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
     (fun _ _ _ _ _ _ he => by cases he) hrr
   refine ⟨S, ℓ, α₀, α₁, τ_p_0, τ_p, w₀, hr₀, ?_,
-    ⟨Value.FoldedSpineAlong.write_back_same hrd hwr hS hx.1, fun hb => hx.2.1 (hbb S hb),
-      fun ha => hx.2.2 (ha.write_adtRaise_m177B hwr hrd)⟩, hwc S hx hcr⟩
+    ⟨Value.FoldedSpineAlong.write_back_same hrd hwr hS hx.1,
+      fun hb => hx.2.1 (hb.write_raise_m224B hwr hrd hloc),
+      fun ha => hx.2.2 (ha.write_adtRaise_m177B hwr hrd)⟩,
+    hT _ root out hget rfl d S ℓ α₀ α τ_p_0 τ_p w hrr htr hx hcr⟩
   rcases hα with rfl | hSW
   · exact htr
   · subst hSW
     cases Read.det hwr.readback hrr
+
+/-- **Lemma (l): P3-X across a certified RAISE, every family** (round m177B; m174C's
+    `Env.RaiseP3X_m174C_stmt`, proved; round m250A: from the N-form certificate and the move's
+    family-relative clause 5 `Env.RaiseNoNewCrossX_m250A`, instantiated at the family, whose P3-X
+    at the source is the hypothesis; `tuX_of_noNewCrossT_m250A`). Same statement as before the
+    round: its reader `Env.FoldPassMove.tuX_m144A` is unchanged. No row. -/
+theorem Env.RaiseStepOuter_m174C.tuX {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
+    (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (L Φ : Nat → Finset Lifetime)
+    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' :=
+  Env.RaiseStepOuter_m174C.tuX_of_noNewCrossT_m250A h.1 h.2.1 L Φ (h.2.2 L Φ hP3) hP3
 
 end BorrowCheck.LLBCA
 

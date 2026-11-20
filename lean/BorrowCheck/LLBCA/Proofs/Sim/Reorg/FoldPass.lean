@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldEvidence
 public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LandingFwd224
 public import BorrowCheck.BC.Proofs.StructPathInv
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FoldedFieldsAtEmpty
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinCarry
@@ -1284,13 +1285,30 @@ def Env.RelaxStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     1. zero crossing (`Value.ZeroCross_m171C`, the build's form of m174C's `ZeroCross_m174C`, same
        definition): no mutable borrow between the anchor and `K₁`, so no borrow of the binding
        changes content type;
-    2. F-WKC3′: `K₁` is raised to exactly the arguments the anchor's crossing walk assigns it;
+    2. the crossing-path half of F-WKC3′ (relaxed in round m244B, `reports/bc3-wC-m242.md`): the
+       anchor's crossing walk reaches `K₁` along `P` at SOME header of `T₁`, not necessarily the
+       new one: the raise is a BETWEEN-raise, `old ≤ new` by `Env.RelaxHeaderData`, `new ≤
+       assigned` by the field re-check of `Env.RelaxStepAtDepthF`. The former exact form ("raised to
+       exactly the assigned arguments") had no reader (the six `Env.RaiseStepOuter_m174C` lemmas
+       never read this clause) and refused, with clause 4, the partial raise of the hide-time twin
+       of crate KF2P (m240C);
     3. the forgettable ancestors of `K₁` in the field stay forgettable (the `hkeep` premise of
        `Call.Env.KillCarry.of_sameFold_m110A`);
-    4. no landing walk is lost (rules out m162's Dead-Right un-burying); read by (l) to pull the
-       exposure of a borrow back;
-    5. no exposed mutable borrow becomes wrap-crossable; read by (l). FALSE for an arbitrary
-       raise (a raised header can put a `⊥` below an exposed borrow of the raised fold). -/
+    4. no landing walk is lost (rules out m162's Dead-Right un-burying), in the ANCHOR-LOCAL form
+       `Value.RaiseLocal_m224B` since round m224B (a landing walk to a `⊥` from a field of `K₁` at
+       its declared type under the old header is, on a prefix, one under the new header; before:
+       `∀ S, root.BelowBotD D S → out.BelowBotD D S`, which follows,
+       `Value.BelowBotD.write_raise_m224B`): read by (l) to pull the exposure of a borrow back,
+       and by the landing transports of (k) (`Env.RaiseStepOuter_m174C.landing_m224B`; the promise
+       clause reads deep `⊥` INSIDE a borrow's content, where only the anchor-local form serves);
+    Former clause 5 ("no exposed mutable borrow becomes wrap-crossable") was REMOVED in round
+    m250A (m242C's N-form `Env.RaiseCertN_m242C`, plan P6): it is FALSE for the partial raise of the
+    hide-time twin of crate KF2P (m242C, kernel-checked `kf2p_partial_raise_clause5_fails`: the
+    crossed borrow `M2` of the raised fold becomes wrap-crossable), so with it the pass had no
+    admissible move there. Its only reader, P3-X across the RAISE (lemma (l)), now takes the
+    FAMILY-RELATIVE clause `Env.RaiseNoNewCrossX_m250A`, a conjunct of the move
+    (`Env.RaiseStepOuter_m174C`); P3-N across the RAISE needs clause 4 only
+    (`Env.RaiseStepOuter_m174C.tuN_m250A`). -/
 def Env.RaiseCert_m174C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -1308,21 +1326,50 @@ def Env.RaiseCert_m174C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : N
     vs[k].ZeroCross_m171C P ∧
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        Value.StructAtD D false vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P
-          (.adt T₁ (αs'₁.map BC.LftVar.ofOpt) τs'₁)) ∧
+        ∃ (αsA : List (Option Lifetime)) (τsA : List BC.Ty),
+          Value.StructAtD D false vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P
+            (.adt T₁ (αsA.map BC.LftVar.ofOpt) τsA)) ∧
     (∀ (P₁ P₂ : PathElems) (y y' : Value) (Α : BC.LftSet) (inside : Bool),
       P = P₁ ++ P₂ → Read vs[k] P₁ y →
       Write y P₂ (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁) y' →
       BC.Forgettable D Δ.toBC (Env.hctx Γ.thaw Ω) Α inside y.toBC →
       BC.Forgettable D Δ.toBC (Env.hctx Γ.thaw Ω) Α inside y'.toBC) ∧
-    (∀ S, root.BelowBotD D S → out.BelowBotD D S) ∧
-    (∀ S, out.ExposedMB D S → out.WrapCrossableAt D S → root.WrapCrossableAt D S)
+    Value.RaiseLocal_m224B D T₁ n₁ αs₁ αs'₁ τs₁ τs'₁ vs₁ ηs₁
+
+/-- Proof-only (m242C, `Tests/M242CStatementsScratch.lean` §A′; ported round m250A): **former
+    clause 5, FAMILY-RELATIVE** — at the family `(L, Φ)`, a TRACKED exposed mutable borrow of the
+    rewritten binding that is wrap-crossable after the step was wrap-crossable before. The
+    untracked crossed borrows (KF2P's `M2`: its initial lifetime and view `'a` are in `Φ_b 0` at the
+    build's families) are not constrained. -/
+def Env.RaiseNoNewCrossT_m242C (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  ∀ (x : String) (root out : Value), Ω.bindings[i]? = some (.named x, root) →
+    Ω' = Ω.update i out →
+    ∀ (d : Nat) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read out S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Env.TrackedAtD L Φ d α₀ α → out.ExposedMB D S → out.WrapCrossableAt D S →
+      root.WrapCrossableAt D S
+
+/-- Proof-only (round m250A, m242C's plan P6): **the family-relative clause 5 of an outer RAISE,
+    at every family whose P3-X holds at the source** (`Env.RaiseNoNewCrossT_m242C`). It is exactly
+    what P3-X across the RAISE reads (`Env.RaiseStepOuter_m174C.tuX`) and it is family-free, so the
+    move and the reach relation keep no family. At the hide-time twin of KF2P it holds (argued,
+    `reports/bc3-wA-m250.md`): a family tracking `'a` at the caller's depth fails P3-X at the
+    source (the sibling borrow `M'` of `M2`, also of lifetime `'a`, is exposed and wrap-crossable
+    under `K1<A, B>`), and at every other family `M2`, the only borrow newly made wrap-crossable,
+    is untracked. -/
+def Env.RaiseNoNewCrossX_m250A (D : BC.DeclCtx) (i : Nat) (Ω Ω' : Env) : Prop :=
+  ∀ L Φ : Nat → Finset Lifetime, Env.TrackedUncrossableX D L Φ Ω →
+    Env.RaiseNoNewCrossT_m242C D L Φ i Ω Ω'
 
 /-- Proof-only (m174C, round m177B): **the outer RAISE move of the fold pass**
-    (`Env.FoldPassMove.raise`, round m180B): P-RELAX at depth with its certificate. -/
+    (`Env.FoldPassMove.raise`, round m180B): P-RELAX at depth with its certificate (round m250A:
+    the N-form, clauses 1–4) and the family-relative clause 5 (`Env.RaiseNoNewCrossX_m250A`), read
+    only by P3-X across the move; to be dropped with P3-X (R5). -/
 def Env.RaiseStepOuter_m174C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
-  Env.RelaxStepAtDepthF D Δ Γ i Ω Ω' ∧ Env.RaiseCert_m174C D Δ Γ i Ω Ω'
+  Env.RelaxStepAtDepthF D Δ Γ i Ω Ω' ∧ Env.RaiseCert_m174C D Δ Γ i Ω Ω' ∧
+    Env.RaiseNoNewCrossX_m250A D i Ω Ω'
 
 /-- Proof-only (round m195B, FOLD-LEAF of `reports/bc3-wI-m190.md` cp. 6 round 4′): **every mutable
     borrow of the field `f` crossed by the write `f ↦ f'` at `W` keeps its typing at its promise in
@@ -1393,7 +1440,8 @@ def Env.WrapStepLeaf_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     (`fold_pass_actWrap_m152A`) takes it in the kept form (every crossed borrow keeps its
     typings), so its kill carry reads no row. Round m175A: the retyped zero-crossing `⊥`-wrap
     (`wrapRt`; round m180B: along a loan spine). Round m180B: the outer RAISE (`raise`, a certified
-    P-RELAX at depth, any frame), taken only in a chain ending in a `wrapRt`. -/
+    P-RELAX at depth, any frame), taken only in a chain ending in a `wrapRt` or (round m250A) a
+    `wrapLeaf`. -/
 inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) :
     Env → Env → Prop where
   | cur {Ω Ω' : Env} : Ω'.outFrames = Ω.outFrames → Env.FoldPassMove D Δ Γ₀ Ω Ω'
@@ -1412,7 +1460,8 @@ inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) 
   | wrapRt {Ω Ω' : Env} : Env.WrapStepRt_m171C D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
   /-- Round m180B (m174C's round 5, W1-w): an outer RAISE, P-RELAX at depth with its certificate
       (`Env.RaiseStepOuter_m174C`), in any frame. It keeps the measure and is taken only in a
-      chain ending in a leaf `wrapRt` (`fold_pass_raiseWrap_m180B`). -/
+      chain ending in a leaf: a `wrapRt` or (round m250A) a tested `wrapLeaf`
+      (`fold_pass_raiseWrap_m180B`). -/
   | raise {Ω Ω' : Env} {i : Nat} : Env.RaiseStepOuter_m174C D Δ Γ₀ i Ω Ω' →
       Env.FoldPassMove D Δ Γ₀ Ω Ω'
   /-- Round m185B (round 8b of `reports/bc3-wC-m179.md`, class A1): the End exit's activated

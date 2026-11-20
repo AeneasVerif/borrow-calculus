@@ -365,7 +365,10 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
       the endable source of the value each give-back lands (`hland`, `Call.Env.LandingSource_oft`,
       E2 at the step's source, `Call.Env.LandingSource_oft.of_phase`, produced by
       `Env.KillCarry.reorgEndStep`); with `hpostT` it serves the landing forms of the give-backs
-      (`Env.LandingForms_oft.of_source`). -/
+      (`Env.LandingForms_oft.of_source`). Round m223A: the forms on the covered slots and the
+      give-back forms (`hSl`, `Env.SlotFormsM10`: a closed fact, proved downstream of this file by
+      `Env.slotForms_m44`), which give P2-K's moving rest at G₂
+      (`Env.ClassKillFormsMovingRest.g2_m223A`). -/
   | endStep {Ξ Γs Γf : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
       (hwf : Env.WellFormed D Δ (Env.hctx Ξ Ω) Ω true)
       (hstep : DirectReorgEnd D Δ (Env.hctx Ξ Ω) Ω Ω')
@@ -386,7 +389,8 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
       (hland : ∀ {Ω₁ : Env} {π : Path} {nv : Value},
         Env.GiveBackLast_oft D Δ (Env.hctx Ξ Ω) Ω Ω' Ω₁ π nv →
           Ω'.curFrame.bindings.length ≤ π.pos →
-          Env.LandingSource_oft D Δ (Env.hctx Ξ Ω) nv) :
+          Env.LandingSource_oft D Δ (Env.hctx Ξ Ω) nv)
+      (hSl : Env.SlotFormsM10 D Δ) :
       Env.OuterTouchStep D Δ L Ξ Ω Ξ Ω'
   /-- ReorgEnd-SharedBorrow-Kill of a hard shared borrow (`Env.KillCarry.shrEnvEnd`). -/
   | shrBorrowKill {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}

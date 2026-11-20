@@ -202,6 +202,82 @@ theorem OutcomeFrame.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifeti
   | abort => trivial
   | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, h.2.2.mono hΓ hP3⟩
 
+/-- **P3 for a larger family at exempt sets enlarged by the new lifetimes** (round m239B, R0 of
+    `reports/bc3-wI-m238.md`, port of m238I's `Env.TrackedUncrossableX.liftFrozen_m238I`): a
+    lifetime of `F` tracked at `Φ k ∪ (F \ L)` is in `L`, tracked at `Φ k`. -/
+theorem _root_.BorrowCheck.LLBCA.Env.TrackedUncrossableX.liftExempt_m239B {D : BC.DeclCtx}
+    {L F : Finset Lifetime} {Φ : Nat → Finset Lifetime} {E : Env}
+    (hP3 : Env.TrackedUncrossableX D (fun _ => L) Φ E) :
+    Env.TrackedUncrossableX D (fun _ => F) (fun k => Φ k ∪ (F \ L)) E :=
+  hP3.tracked_mono_m23 fun k a ha hn => by
+    have hl : a ∈ L := Classical.byContradiction fun hnl =>
+      hn (Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hnl⟩))
+    exact ⟨hl, fun hΦ => hn (Finset.mem_union_left _ hΦ)⟩
+
+/-- **The kill carry depends on the tracked lifetimes only** (round m239B, port of m238I's
+    `Call.Env.KillCarry.shrinkExempt_m238I`): exempt sets enlarged outside the family give the
+    same carry. -/
+theorem Env.KillCarry.shrinkExempt_m239B {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
+    {Φ : Nat → Finset Lifetime} {X : Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
+    (hX : ∀ a ∈ X, a ∉ L)
+    (h : Env.KillCarry D Δ (fun _ => L) (fun k => Φ k ∪ X) Ξ Ω Ξ' Ω') :
+    Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω' := by
+  have hsd : ∀ k, L \ Φ k ⊆ L \ (Φ k ∪ X) := fun k a ha => by
+    obtain ⟨h1, h2⟩ := Finset.mem_sdiff.mp ha
+    refine Finset.mem_sdiff.mpr ⟨h1, fun hm => ?_⟩
+    rcases Finset.mem_union.mp hm with hm | hm
+    · exact h2 hm
+    · exact hX a hm h1
+  refine ⟨fun k F hF => h.steps k F (hF.trans (hsd k)),
+    fun k F hF => h.reveal k F (hF.trans (hsd k)), h.frz, ?_, h.outer, h.anch⟩
+  intro k Z F hZ hF hsrc
+  have hsrc' : Env.CallerKillStepsV D Δ
+      (fun α₀ a => α₀ ∈ Z ∧ a ∈ F ∧ (α₀ ∉ Φ k ∪ X ∨ a ∉ Φ k ∪ X))
+      (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω) := by
+    refine hsrc.mono (fun α₀ a hp => ?_) (BC.Ctx.Le.refl _)
+    obtain ⟨hz, hf, hn⟩ := hp
+    refine ⟨hz, hf, ?_⟩
+    rcases hn with hn | hn
+    · exact .inl fun hm => hn (Finset.mem_union_left _ hm)
+    · exact .inr fun hm => hn (Finset.mem_union_left _ hm)
+  refine (h.stepsV k Z F hZ hF hsrc').mono (fun α₀ a hp => ?_) (BC.Ctx.Le.refl _)
+  obtain ⟨hz, hf, hn⟩ := hp
+  refine ⟨hz, hf, ?_⟩
+  rcases hn with hn | hn
+  · exact .inl fun hm => by
+      rcases Finset.mem_union.mp hm with hm | hm
+      · exact hn hm
+      · exact hX α₀ hm (hZ hz)
+  · exact .inr fun hm => by
+      rcases Finset.mem_union.mp hm with hm | hm
+      · exact hn hm
+      · exact hX a hm (hF hf)
+
+/-- **A nested call's frame result, back at the caller's family** (round m239B, R0 of
+    `reports/bc3-wI-m238.md`; replaces row `Env.P3DTransportOpen.p3LiftFrozen`): a frame result
+    for the family `F ⊇ L` at the exempt sets `Φ k ∪ (F \ L)` is one for `L` at `Φ`. The P3
+    premise of the carry lifts by `Env.TrackedUncrossableX.liftExempt_m239B`; the kill carry
+    shrinks to `L` (`Env.KillCarry.mono`) and drops the exemptions outside `L`
+    (`Env.KillCarry.shrinkExempt_m239B`); the P3 conclusion restricts back
+    (`Env.TrackedUncrossableX.tracked_mono_m23`). -/
+theorem OutcomeFrame.unlift_m239B {D : BC.DeclCtx} {Δ : TyVarCtx} {L F : Finset Lifetime}
+    {Γ₀ Ξs : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env} {out : Outcome}
+    (h : OutcomeFrame D Δ F Γ₀ (fun k => Φ k ∪ (F \ L)) Ξs Ω out) (hL : L ⊆ F) :
+    OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Ξ E =>
+      obtain ⟨hft, hvar, hc⟩ := h
+      refine ⟨hft.mono hL, hvar, fun hΦ hP3 => ?_⟩
+      obtain ⟨hk, hp⟩ := hc (fun k => (hΦ k).trans Finset.subset_union_left) hP3.liftExempt_m239B
+      refine ⟨Env.KillCarry.shrinkExempt_m239B (X := F \ L)
+        (fun a ha hl => (Finset.mem_sdiff.mp ha).2 hl) (hk.mono fun _ => hL), ?_⟩
+      exact hp.tracked_mono_m23 fun k a ha hn => ⟨hL ha, fun hm => by
+        rcases Finset.mem_union.mp hm with hm | hm
+        · exact hn hm
+        · exact (Finset.mem_sdiff.mp hm).2 ha⟩
+
 /-- A transport whose renaming moves only lifetimes outside the frozen lifetimes of a callee
     context moves only lifetimes outside the caller's live ones. -/
 theorem FrameTransportOn.of_lift {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {A B : Env}

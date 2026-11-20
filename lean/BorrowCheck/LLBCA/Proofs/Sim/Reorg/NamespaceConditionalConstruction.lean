@@ -983,7 +983,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           hr, fun _ _ _ _ _ _ h => by cases h⟩)
         (Env.chain_congr_perm hHw hAw))
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf') (hk := hk) (hkh := hkh)
-    (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) (hfva := hfvaC) ?_
+    (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) (hfva := hfvaC)
+    /- round m248B: `outer_unexposed` (the conditional is inserted in the current frame) -/
+    (hou := hinv.outerUnexposed.of_outFrames_anchors_m244B hoF subset_rfl subset_rfl
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]
       exact Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw hm hb,

@@ -16,6 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndCarryStored
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PathElemCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerEvidence
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchEndCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.O1Class239
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
 /-!
@@ -510,7 +511,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
      (`endStep`; its open part, MB-Keep and the give-backs, is `touchOpen_TODO`). -/
   have ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' :=
     Env.OuterFormsCarry.touch_TODO (.endStep hwf hstep hΞ hgroup hF hfl hC hinv₀ hbatch hpre hpost
-      hinvf hanon hFp hvar hpostT hland)
+      hinvf hanon hFp hvar hpostT hland Env.slotForms_m44)
   suffices hold : Env.KillCarryOldQ D Δ L Φ Ξ Ω Ξ Ω' Pd
       (Env.PdStepM33 D Δ (Env.hctx Ξ Ω) Ω Ω' Pd) from
     ⟨hold.steps, hold.reveal, hold.frz, hold.stepsV, ho, hanch⟩
@@ -708,10 +709,6 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       · rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)] at hk
         exact HasType.mono hle hk
       · obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα0
-        have htr : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω :=
-          (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hpre.toReorgEnd
-        have hKΩ : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
-          ReorgEnd.hctx_eq (D := D) (Δ := Δ) htr
         have hnvΩ : ¬ Ω.VisiblePath π := fun hv => hnv' ((hw.visiblePath_iff π hρ).mpr hv)
         have houtΩ : Ω.OutsideCurFrame π := by
           have h₁ := Env.outsideCurFrame_iterate_tuD hout
@@ -722,28 +719,21 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           unfold Env.OutsideCurFrame
           omega
         /- `α₀` not hidden at the phase start (M1 of `reports/bc3-inv-mbkeep.md` §3.2): O1 along
-           the trace, given the landed forms of the moving steps (the shared residue) -/
-        by_cases hM1 : α₀ ∉ Ω₀.hidden ∧
-            Env.MovingLanded D Δ (Γs.kill Alpha) (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀.hidden
-        · obtain ⟨hα₀, hm⟩ := hM1
-          have hfz : a ∉ (Γs.kill Alpha).frozen ∨ α₀ ∉ (Γs.kill Alpha).frozen := by
-            rw [← hΞ]
-            exact .inl (hdnf hd).1
-          have h := Env.OuterViewKillStepsAt.checked hinv₀ hgroup hbatch hpre
-            (Env.OuterViewMovingKept.of_movingLanded hm) π ℓ α₀ a τ_p_0 τ_p v_c hr hnvΩ houtΩ
-            hα₀ hfz
-          rw [← hKΩ, ← hΞ, BC.LftCtx.kill_eq_of_dead hd] at h
-          exact HasType.mono hle h
+           the trace as a class carry at the gate G₁ᵗ (round m239B, W1 of
+           `reports/bc3-wI-m234.md`: `ReorgEnd.o1_mbKeep_m234I`, no `Env.MovingLanded`) -/
+        by_cases hM1 : α₀ ∉ Ω₀.hidden
+        · subst hΞ
+          exact HasType.mono hle (ReorgEnd.o1_mbKeep_m234I hinv₀ hgroup hbatch hpre hpost hinvf hr
+            hnvΩ houtΩ hM1 hd Env.slotForms_m44)
         /- `α₀` hidden at the phase start and protected after the kill (M2): P2-K along the
            phase (`ReorgEnd.tcK_mbKeepProt_oft`), given its landed forms (the shared residue) -/
         by_cases hM2 : α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot (Γs.kill Alpha) Ω
         · subst hΞ
           exact HasType.mono hle (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr hnvΩ
-            (Env.depth_of_outsideCurFrame hr houtΩ) hM2.1 hM2.2 hd
-            (Env.OuterFormsCarry.touchOpen_TODO (L := L) (.p2kMoving hinv₀ hbatch)))
+            (Env.depth_of_outsideCurFrame hr houtΩ) hM2.1 hM2.2 hd Env.slotForms_m44)
         exact Env.CallerContainerBelow.residual_open_live_TODO
-          (.mbKeepContainer hΞ hinv₀ hbatch hpre hpost hinvf hr hd (Option.some_ne_none a) hl hM1
-            hM2 hw k hp' hq' hout hnv' ⟨π_y, y, e, c, R, hy, hty.1, hty.2, hce, hcR, hpos, hproj⟩)
+          (.mbKeepContainer hΞ hinv₀ hbatch hpre hpost hinvf hr hd (Option.some_ne_none a) hl
+            (not_not.mp hM1) hM2 hw k hp' hq' hout hnv' ⟨π_y, y, e, c, R, hy, hty.1, hty.2, hce, hcR, hpos, hproj⟩)
       · subst hyv
         obtain ⟨b, v, hgb, hrd⟩ := EnvRead.iff_bindings.1 hy
         have hΦ : α₀ ∈ Φ k := ((hvf k _ (List.mem_of_getElem? hgb) hrd).read hcR).1

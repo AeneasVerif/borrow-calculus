@@ -34,12 +34,12 @@ namespace BorrowCheck.LLBCA
 variable {D : BC.DeclCtx}
 
 /-- Proof-only: a landing walk from `v` at `τ` down to the node at `R`, reaching it at the type
-    `T` (as `Value.StructAtD` with `lt = true`, any endpoint type; a conditional type at a
-    non-conditional value is followed into either branch). -/
+    `T` (as `Value.StructAtD` with `lt = true`, any endpoint type; a conditional type at any
+    value is followed into either branch). -/
 inductive Value.WalkReach (D : BC.DeclCtx) : Value → BC.Ty → PathElems → BC.Ty → Prop
   | nil {v : Value} {τ : BC.Ty} : Value.WalkReach D v τ [] τ
   | tyIte {v : Value} {s : SymbolicId} {τ₀ τ₁ u : BC.Ty} {P : PathElems} (b : Bool) :
-      v.childAt .ifThenElse = none → Value.WalkReach D v (if b then τ₀ else τ₁) P u →
+      Value.WalkReach D v (if b then τ₀ else τ₁) P u →
       Value.WalkReach D v (.ifThenElse s τ₀ τ₁) P u
   | tyMutLoan {v : Value} {α : Option BC.LftVar} {τ u : BC.Ty} {P : PathElems} :
       Value.WalkReach D v τ P u → Value.WalkReach D v (.mutLoan α τ) P u
@@ -122,17 +122,17 @@ theorem Value.StructAtD.split_mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : 
   | nil =>
       intro R hS _
       simp at hS
-  | @tyIte v' s τ₀ τ₁ A₀ A₁ P _ hnc h₀ h₁ ih₀ ih₁ =>
+  | @tyIte v' s τ₀ τ₁ A₀ A₁ P _ h₀ h₁ ih₀ ih₁ =>
       intro R hS hr
       cases hu
       rcases ih₀ rfl hS hr with ⟨R₁, R₂, B₀, hR₁, hw₀⟩ | ⟨T, β, P', C, hre, hT, hc⟩
       · rcases ih₁ rfl hS hr with ⟨R₁', R₂', B₁, hR₁', hw₁⟩ | ⟨T, β, P', C, hre, hT, hc⟩
         · rcases List.append_eq_append_iff.mp (hR₁.symm.trans hR₁') with
             ⟨a', rfl, -⟩ | ⟨c', rfl, -⟩
-          · exact .inl ⟨R₁ ++ a', R₂', B₀, hR₁', .tyIte rfl hnc (hw₀.append_bot a') hw₁⟩
-          · exact .inl ⟨R₁' ++ c', R₂, B₀, hR₁, .tyIte rfl hnc hw₀ (hw₁.append_bot c')⟩
-        · exact .inr ⟨T, β, P', C, .tyIte false hnc hre, hT, hc⟩
-      · exact .inr ⟨T, β, P', C, .tyIte true hnc hre, hT, hc⟩
+          · exact .inl ⟨R₁ ++ a', R₂', B₀, hR₁', .tyIte rfl (hw₀.append_bot a') hw₁⟩
+          · exact .inl ⟨R₁' ++ c', R₂, B₀, hR₁, .tyIte rfl hw₀ (hw₁.append_bot c')⟩
+        · exact .inr ⟨T, β, P', C, .tyIte false hre, hT, hc⟩
+      · exact .inr ⟨T, β, P', C, .tyIte true hre, hT, hc⟩
   | botBelow _ =>
       intro R _ _
       cases hu
@@ -367,7 +367,7 @@ theorem Env.endEntryCover {Δ : TyVarCtx} (hD : D.WellFormed)
     cases hPc with
     | bot hb => exact .inl (((Value.BotPrefixAt.of_walk hb).subtype hD hok.prefix h₂ hwP).append _)
     | site hs hσ => exact .inr ⟨P, Γ₂, Α₂, h₂, .site hs hσ⟩
-    | tyIte hs hr hnc h₀ h₁ => exact .inr ⟨P, Γ₂, Α₂, h₂, .tyIte hs hr hnc h₀ h₁⟩
+    | tyIte hs hr h₀ h₁ => exact .inr ⟨P, Γ₂, Α₂, h₂, .tyIte hs hr h₀ h₁⟩
 
 /-- **Forgettability and well-formedness descend along a walk's types** (the type side of the walk
     through instantiated field types): every type step of `Value.WalkReach` is a `ForgetHead`
@@ -380,7 +380,7 @@ theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : 
       BC.Forgettable D Δ Θ A i τ → T.WellFormed D Δ ∧ ∃ A' i', BC.Forgettable D Δ Θ A' i' T := by
   induction h with
   | nil => exact fun hw hf => ⟨hw, _, _, hf⟩
-  | tyIte b _ _ ih =>
+  | tyIte b _ ih =>
       intro Θ A i hw hf
       have hh := hf.forgetHead hD hw
       obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hw
@@ -538,7 +538,12 @@ def Env.EndableArgCle (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
     transported down the walk to `M` (a typing up to loan layers: exposure leaves only
     fake-mutable and shared loans, conditionals, boxes, tuples, borrow currents, constructed and
     folded fields on the path), then the trans-free inversion of Subtype-MutableBorrow (or
-    -ReservedBorrow) at the passing type. TRUE-argued; not proved. -/
+    -ReservedBorrow) at the passing type. TRUE-argued; not proved. **Doubtful as stated**
+    (`reports/bc3-wC-m235.md` TOP 2): `Value.WalkReach.tyIte` follows EITHER branch of a
+    conditional type, and typing justifies `P ≤ τ_p` only for the held branch; the step exists at
+    a non-conditional node (e.g. a visible shared loan over a conditional value) and, since (R-a′)
+    (round m237A), at the conditional value itself. A hypothesis of the unused
+    `Env.endEntryCover` only (no user); do not revive it as stated. -/
 def Env.EndEntryAnchorPromise (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env},
     Env.SimInvariant D Δ Γ [] Ω₀ → BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω₀.toBC →
