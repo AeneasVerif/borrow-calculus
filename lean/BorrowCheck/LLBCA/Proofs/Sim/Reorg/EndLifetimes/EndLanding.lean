@@ -89,7 +89,7 @@ def Env.ResFlipAt (Ω Ω' : Env) (i : Nat) (W : PathElems) : Prop :=
 theorem Env.FoldResFlipStep.resFlipAt {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.FoldResFlipStep D Δ Γ Ω Ω') : ∃ i W, Env.ResFlipAt Ω Ω' i W := by
   obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, i, x, root, out, Q, T, n, αs, θ₀, τs, vs,
-    ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK, -, hrN, hwP, -, -, -, -, rfl⟩ := h
+    ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK, -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
   exact ⟨i, Q ++ .field k :: P, x, root, out, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, hget,
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN),
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK, rfl⟩

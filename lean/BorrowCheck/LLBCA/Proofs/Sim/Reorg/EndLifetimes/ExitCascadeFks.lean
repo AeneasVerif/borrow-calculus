@@ -392,7 +392,7 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rw [Value.actStored_visibleChildAt hs] at hd
     cases hd
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.arlFuture _ _ _ _ _ _ _) hΩ
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF

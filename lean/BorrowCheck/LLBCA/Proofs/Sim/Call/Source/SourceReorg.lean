@@ -112,13 +112,14 @@ theorem callee_reorg_realization
     | refl =>
         intro hs hw E ν hn ha hi hb hv
         exact ⟨⟨E.toBCWithSymbolicIds ν, .refl, hb,
-          E, ν, .refl, hi, hn, ha, rfl, hv, .refl _, fun _ _ _ hP3 => ⟨.refl _ _, hP3⟩⟩, hs, hw⟩
+          E, ν, .refl, hi, hn, ha, rfl, hv, .refl _, fun _ _ _ hP3 => ⟨.refl _ _, hP3⟩,
+          Env.NCarryR_m262B.refl _ _⟩, hs, hw⟩
     | @tail b c hpre hstep ih =>
         intro hs hws E ν hn ha hi hb hv
-        obtain ⟨⟨B, hbc, hbB, E_i, ν_i, hrt, hi_i, hn_i, ha_i, hbi, hv_i, hf_i, hk_i⟩,
+        obtain ⟨⟨B, hbc, hbB, E_i, ν_i, hrt, hi_i, hn_i, ha_i, hbi, hv_i, hf_i, hk_i, hN_i⟩,
           hs_i, hw_i⟩ := ih hs hws E ν hn ha hi hb hv
         rw [← hbi] at hbB
-        obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f, hk_f⟩ :=
+        obtain ⟨C, hbc', hbC, E_f, ν_f, hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_f, hk_f, hN_f⟩ :=
           callee_directReorg_realization η θ hD hσlft hσty hfallback hfresh hfull hs_i hw hl
             heargs hf hσ hΓ₀ hθ himages hη havoid hn_i ha_i hw_i hi_i hbB hv_i hstep
         rw [hbi] at hbc'
@@ -128,7 +129,8 @@ theorem callee_reorg_realization
           fun L hL hΦ hP3 =>
             have h₁ := hk_i L hL hΦ hP3
             have h₂ := hk_f L (fun k _ ha => (Reorg.keepsFrozen hrt).1 _ (hL k ha)) hΦ h₁.2
-            ⟨h₁.1.trans h₂.1, h₂.2⟩⟩,
+            ⟨h₁.1.trans h₂.1, h₂.2⟩,
+          hN_i.trans (hN_f.mono fun x hx => (Reorg.keepsFrozen hrt).1 x hx)⟩,
           ?_, LLBCA.Call.directReorg_wellFormed_full hD hstep hw_i⟩
         intro α hα
         rw [directReorg_frozen_eq hstep]

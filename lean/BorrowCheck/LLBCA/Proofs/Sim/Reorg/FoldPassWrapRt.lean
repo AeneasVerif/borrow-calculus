@@ -82,9 +82,10 @@ theorem Env.KillStepsCarryV.outerWrapAt_kept_m165C {L Φ : Nat → Finset Lifeti
       (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       Write w P₂ (.bot (some c) τ_b) w' →
-      α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) →
+      ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ (a ∈ L d ∧ a ∉ Φ d)) →
       ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -101,8 +102,8 @@ theorem Env.KillStepsCarryV.outerWrapAt_kept_m165C {L Φ : Nat → Finset Lifeti
       rw [Env.outOffset_succ_iterate]
       omega
     exact Env.CallerKillStepsVBelow.of_wrapAt hk hk' hr' hw' hrc hwP
-      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr =>
-        hkept k' hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ (hZ hPr.1) (hF hPr.2.1) hPr.2.2
+      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hpr =>
+        hkept k' hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ (hPr α₀ a hpr)
 
 /-! ### The owed-class twins (round m192B, port of m187I's kernel-checked
     `Tests/M187IOwedCarryScratch.lean`, `reports/bc3-wI-m187.md` cp. 2) -/
@@ -169,7 +170,7 @@ def Env.OwCarry_m187I (L Φ : Nat → Finset Lifetime) (d : Nat) (E : Env) (p : 
   (α₀ ∈ L d ∧ α₀ ∉ Φ d ∧
       ((b = none ∧ (α = none ∨ ∃ S : PathElems, E.InsideFoldedNotHiding ((⟨p, Q⟩ : Path) ++ S) α₀)) ∨
         (b = some α₀ ∧ α ≠ none))) ∨
-    (∃ a, α = some a ∧ b = some a ∧ α₀ ∈ L d ∧ a ∈ L d ∧ (α₀ ∉ Φ d ∨ a ∉ Φ d))
+    (∃ a, α = some a ∧ b = some a ∧ ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ (a ∈ L d ∧ a ∉ Φ d)))
 
 /-- **(K) at the owed class of the carry**, for a `⊥`-wrap at `P` in the field `f` of the fold at
     `⟨p, Q⟩` (binding `p` of `Ω`): at every depth `d` whose outer frames contain the binding, a
@@ -201,12 +202,13 @@ theorem Env.CrossOwedKeptCarry_m187I.of_untracked {L Φ : Nat → Finset Lifetim
     {Ω : Env} {p : Nat} {Q : PathElems} {f : Value} {P : PathElems} {c : Value} {τ_b : BC.Ty}
     (hnt : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
-      Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ∀ d, α₀ ∉ L d) :
+      Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        ∀ d, ¬ ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ ∃ a, α = some a ∧ a ∈ L d ∧ a ∉ Φ d)) :
     Env.CrossOwedKeptCarry_m187I D Δ L Φ Ξ Ω p Q f P c τ_b := by
   intro d _ P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ _ b hb
-  rcases hb with ⟨hL, -⟩ | ⟨a, -, -, hL, -⟩
-  · exact absurd hL (hnt P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁ d)
-  · exact absurd hL (hnt P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁ d)
+  rcases hb with ⟨hL, hΦ, -⟩ | ⟨a, ha, -, htr⟩
+  · exact absurd (.inl ⟨hL, hΦ⟩) (hnt P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁ d)
+  · exact absurd (htr.imp id fun h => ⟨a, ha, h.1, h.2⟩) (hnt P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁ d)
 
 /-- **The caller kill-steps across an outer `⊥`-wrap, from (K) at the owed class** (K-form twin of
     `Env.KillStepsCarry.outerWrapAt_kept_m165C`). -/
@@ -264,7 +266,8 @@ theorem Env.KillStepsCarryV.outerWrapAt_owed_m187I {L Φ : Nat → Finset Lifeti
     (hrc : Read vs[k] P c) (hwP : Write vs[k] P (.bot (some c) τ_b) f')
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hkept : Env.CrossOwedKeptCarry_m187I D Δ L Φ Ξ Ω p Q vs[k] P c τ_b) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -281,9 +284,9 @@ theorem Env.KillStepsCarryV.outerWrapAt_owed_m187I {L Φ : Nat → Finset Lifeti
       rw [Env.outOffset_succ_iterate]
       omega
     exact Env.CallerKillStepsVBelow.of_wrapAt_owed_m187I hk hk' hr' hw' hrc hwP
-      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr =>
+      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hpr =>
         hkept k' hoff P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂ (some a)
-          (Or.inr ⟨a, rfl, rfl, hZ (And.left hPr), hF (And.left (And.right hPr)), And.right (And.right hPr)⟩)
+          (Or.inr ⟨a, rfl, rfl, hPr α₀ a hpr⟩)
 
 end BorrowCheck.LLBCA.Call
 
@@ -322,7 +325,8 @@ theorem Env.FoldPassCarryX.wrapZero_m175A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
   have hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      True → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p :=
+      (True ∨ ∃ b, α = some b ∧ True) →
+      ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p :=
     fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w _ hPe h₁ _ _ => absurd h₁ (hz P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hPe)
   have hcrossH : Call.Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b :=
     fun P₁ P₂ ℓ α₀ τ_p_0 τ_p w _ hPe h₁ _ _ => absurd h₁ (hz P₁ P₂ ℓ α₀ none τ_p_0 τ_p w hPe)
@@ -428,8 +432,8 @@ theorem Env.FoldPassCarryX.wrapGuarded_m179C {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     Call.Env.RevealCarry.outerWrapAt_lsp hD hk hr hw hwfv (Value.StructAlong.loanSpine P hP) hrc
       hwP (hctx Γ₀.thaw) ?_,
     .ofReal (Call.Env.KillStepsCarryV.outerWrapAt_kept_m165C hk hr hw hrc hwP (hctx Γ₀.thaw)
-      (fun d hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w _ hPe h₁ _ hL₀ hLa hΦ =>
-        absurd (hΦ.elim (fun h => .inl ⟨hL₀, h⟩) (fun h => .inr ⟨a, rfl, hLa, h⟩))
+      (fun d hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w _ hPe h₁ _ htr =>
+        absurd (htr.imp id fun h => ⟨a, rfl, h.1, h.2⟩)
           (huntr d hoff P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hPe h₁))),
     Call.Env.OuterFormsCarry.outerWrapAt_oftCT hk hr hw hrc hwP hh ha hcrossH
       (Env.hctx_le_thaw Γ₀ Ω)⟩

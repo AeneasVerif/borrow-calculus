@@ -9,9 +9,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterUnexposedCollapse
 Port of investigator m238I's kernel-checked scratch (`reports/bc3-wI-m238.md` cp. 2, 4, 5;
 `Tests/M238IStatementsScratch.lean` of tree `w4`). The field `outerUnexposed` of
 `Env.SimInvariant` is `Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)`
-(`outer_unexposed(𝒟, Γ, Ω)`, `doc/Proofs/llbca.typ`); until every producer supplies it, the
-builders default it to the temporary row `Env.SimKitOpen.outerUnexposed_m238I` (rounds R2–R6 of
-m238 remove it). This file:
+(`outer_unexposed(𝒟, Γ, Ω)`, `doc/Proofs/llbca.typ`); every producer supplies it (rounds R2–R6
+of m238; the temporary row `outerUnexposed_m238I` and the builder default are deleted, round
+m268B). This file:
 - the carried form `Env.OuterUnexposed_m238I` (P3-N at the live set, closed under the anchor reach,
   per-depth exempt sets) and its link with the stored form (`Env.outerUnexposed_frozen_iff_m238I`,
   `.toInv`, `.toCarry_m238I`);

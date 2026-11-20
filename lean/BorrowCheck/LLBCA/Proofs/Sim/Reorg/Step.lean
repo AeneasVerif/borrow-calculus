@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersSubst258
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMB
@@ -22,6 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealFit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LowerExposed
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.HiddenCollapse
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealDrf306
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
 @[expose] public section
@@ -40,7 +42,7 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
     Env.toBC_substLifetimes σ Ω⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
-  · exact hinv.substLifetimes_of_injective σ hinjective hfixes (hp3f := fun _ =>
+  · exact hinv.substLifetimes_of_injective σ hinjective hfixes Env.exposedSubstBack_m258B (hp3f := fun _ =>
       Env.SimInvariant.outerSubstLoans_m98I σ (.of_injective hinjective) hinv (.of_injective hinjective _))
       (hplf := fun _ =>
         Env.SimInvariant.outerSubstPromise_m98I σ (.of_injective hinjective) hinv (.of_injective hinjective _))
@@ -252,7 +254,7 @@ theorem reorganization_renameHiddenAway_sim {Δ : TyVarCtx}
   have hfrozen : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
     hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
-  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ =>
+  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen Env.exposedSubstBack_m258B (hp3f := fun _ =>
     Env.SimInvariant.outerSubstLoans_m98I ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
     (hplf := fun _ =>
       Env.SimInvariant.outerSubstPromise_m98I ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
@@ -331,7 +333,7 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
   refine ⟨Ω₁.substLifetimes σ, hr₁.trans (Reorg.single ?_), ?_, ?_⟩
   · exact DirectReorg.collapseLifetimes hσ heq hfrz hfix hαH hβH rfl rfl
   · have hH := collapse_fixesHidden (Ω := Ω₁) hσ hfix hαH hβH
-    exact hinv₁.substLifetimes_of_collapse σ hσ heq hfix hfixes hαH hβH (hp3f := fun _ =>
+    exact hinv₁.substLifetimes_of_collapse σ hσ heq hfix hfixes hαH hβH Env.exposedSubstBack_m258B (hp3f := fun _ =>
       Env.SimInvariant.outerSubstLoans_m98I σ (.of_collapse hσ heq hfix) hinv₁
         fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
       (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I σ (.of_collapse hσ heq hfix) hinv₁
@@ -866,7 +868,7 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
     exact bcEnvWrite_allValid hwrite hroot hnew
   -- the normalization
   obtain ⟨ρ, hinjρ, hρΓ, hΓρ, hmap, hr₁, hinvn, -⟩ :=
-    reveal_normalize hinv (place_envRead hpl) hnd hfresh
+    reveal_normalize hinv (place_envRead hpl) hnd hfresh Env.exposedSubstBack_m258B
   have hpl₁ := Place.substLifetimes_of_injective ρ hinjρ hΓρ hpl
   simp only [Value.substLifetimes, Option.map_some, Option.map_none, hmap] at hpl₁
   have hm₁ := Env.mutablePath_substLifetimes ρ hm
@@ -889,10 +891,23 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
     intro τ _
     simp only [Function.comp_apply]
     rw [symbolicIds_lifetimes_commute, substSymbolicIds_perm_symm]
+  /- round m306B (DRF-R, `reports/bc3-wI-m299.md`): DEAD-RIGHT-F at the reveal — a maximal run
+     of guarded outer DEAD-RIGHT-F steps (`Env.revealDrf_maxRun_m306B`), keeping `sim_inv`, the
+     view, the hidden lifetimes, the anchor pairs and the current frame (so the place) -/
+  have hcurn := Env.lt_curFrame_length_of_findVarPos
+    (hpl₁.findVarPos_of_closed hinvn.closedCycles)
+  obtain ⟨Ωd, hrund, -⟩ := Env.revealDrf_maxRun_m306B hinvn
+  obtain ⟨hrdf, hinvd, htod, hhidd, hancd, hcurd, hfrd, -, -, -⟩ :=
+    Env.RevealDrfCarry_m306B.ofRun hinvn hrund
+  have hctxd : Env.hctx Γ Ωd = Env.hctx Γ (Ω.substLifetimes ρ) :=
+    Env.hctx_congr (fun a => by rw [hhidd]) hancd
+  have hpld := hpl₁.congrCur_m306B hinvn.closedCycles hcurd hctxd
+  have hmd := hm₁.congrCur_m306B hcurd hcurn
+  have hud := hu₁.congrCur_m306B hcurd hcurn
   -- policy P
   obtain ⟨Ω₀, υs₀, φ₀, hr₀, hinv₀, hview₀, hpl₀, hm₀, hu₀, hH₁, hH₂, hout₀, -, hanc₀, hvars₀, hk₀,
-      hdo₀, hdoK₀, hdoV₀, -⟩ :=
-    reveal_fit_prepare_kitO hinvn hpl₁ hm₁ hu₁ hbot
+      hdo₀, hdoK₀, hdoV₀, hdoH₀, -⟩ :=
+    reveal_fit_prepare_kitO hinvd hpld hmd hud hbot
   -- the plain unfold
   obtain ⟨root, hl, hrd⟩ : ∃ root, Ω₀.lookup i_l = some root ∧
       Read root (BC.PathElems.toLLBCA Pi) (.adt T n false (some (αs, θ₀.substLifetimes ρ))
@@ -907,19 +922,21 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
       (Ω₀.update i_l out) := .base hl hwv rfl
   have hγh : ∀ a ∈ γs, a ∈ Ω₀.hidden := fun a ha =>
     (place_envRead hpl₀).hidden_subset a (by simp [Value.hidden, ha])
-  have hsub := unfold_bcEnvSubtype hD hinv hinv₀.core (hview₀.trans rfl) hρΓ hacc hT hn hwrite hτ₁
-    hpl₀ hm₀ hu₀ hγh hH₁ hw₁
-  refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans hr₀, hinv₀, hpl₀, hm₀, hu₀, hw₁,
-    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀
-      /- round m252B: `outer_unexposed` after the reveal, from `sim_inv` at the normalized state -/
-      (hinvn.unfoldMembers_m252B hpl₁ hout₀ hanc₀ (place_envRead hpl₀)
+  have hsub := unfold_bcEnvSubtype hD hinv hinv₀.core (hview₀.trans htod) hρΓ hacc hT hn hwrite
+    hτ₁ hpl₀ hm₀ hu₀ hγh hH₁ hw₁
+  refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans (hrdf.trans hr₀), hinv₀, hpl₀, hm₀, hu₀, hw₁,
+    unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀ hdoH₀
+      /- round m252B: `outer_unexposed` after the reveal, from `sim_inv` at the normalized state
+         (round m306B: after its DEAD-RIGHT-F run) -/
+      (hinvd.unfoldMembers_m252B hpld hout₀ hanc₀ (place_envRead hpl₀)
         (Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hinv₀.core.closedCycles))
         hw₁), hsub, hall,
     ?_⟩
   intro Γ₀ hΓ₀ hv
   exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁
     (BC.PathElems.var_not_mem_toLLBCA Pi)
-    (hvars₀ Γ₀ (Env.varsFrozen_substLifetimes_perm ρ (fun a ha => hρΓ a (hΓ₀ a ha)) hv))
+    (hvars₀ Γ₀ (hfrd.1 Γ₀
+      (Env.varsFrozen_substLifetimes_perm ρ (fun a ha => hρΓ a (hΓ₀ a ha)) hv)))
 
 /-- One BC reorganization step, simulated in LLBCα. -/
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}

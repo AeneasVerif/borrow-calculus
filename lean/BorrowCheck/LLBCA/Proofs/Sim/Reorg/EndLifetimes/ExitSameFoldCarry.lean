@@ -186,7 +186,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActLowerStep.killCarry_m110A {Γ : BC.LftCt
     (hanc : Ω'.anchors = Ω.anchors) (hout : Ω'.outFrames ≠ Ω.outFrames)
     (L Φ : Nat → Finset Lifetime) : Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-    c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨-, hcl⟩, rfl⟩ := h
+    c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨-, hcl⟩, -, rfl⟩ := h
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))

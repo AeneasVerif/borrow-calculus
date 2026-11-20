@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3DResidue
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HolderLink288
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteLandingKit
 
 @[expose] public section
@@ -23,26 +24,69 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-- **Deep below ⊥ is kept by any write not above the path**: `Value.BelowBotD.write_tuD` when the
-    written node holds a live reservation only if the replaced one does, the open obligation
-    `Env.P3DTransportOpen.writeHolder` otherwise (fix T). -/
-theorem Value.BelowBotD.write_res_tuD {root root' x n : Value} {W S : PathElems}
-    (h : root.BelowBotD D S) (hw : Write root W x root') (hr : Read root W n) (hW : ¬ W <+: S) :
-    root'.BelowBotD D S := by
-  by_cases hxn : x.HoldsLiveRes → n.HoldsLiveRes
-  · exact h.write_tuD hw hW fun hx m hm => Read.det hr hm ▸ hxn hx
-  · have hx : x.HoldsLiveRes := Classical.byContradiction fun h' => hxn fun h'' => absurd h'' h'
-    exact Env.P3DTransportOpen.residue_TODO
-      (.writeHolder h hw hr hW hx fun hn => hxn fun _ => hn)
+/-- A node with no folded spine below it holds no live reservation (round m284A): every holder
+    (`RL(true)`, a shared or fake mutable loan, a conditional) has a folded-spine child. -/
+theorem Value.not_holds_of_noSpine_m284A {x : Value}
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) : ¬ x.HoldsLiveRes := by
+  intro h
+  cases x with
+  | resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
+      cases res with
+      | true => exact hxS .loan [] (by simp [Value.FoldedSpineAlong])
+      | false => exact h
+  | shrLoan vis ℓ α m => exact hxS .loan [] (by simp [Value.FoldedSpineAlong])
+  | fakeMutLoan α m => exact hxS .loan [] (by simp [Value.FoldedSpineAlong])
+  | ifThenElse s b m τ τ' => exact hxS .ifThenElse [] (by simp [Value.FoldedSpineAlong])
+  | _ => exact h
 
-/-- **Landing is kept by a write not above the path** (`hr`: the replaced node). -/
+/-- **Deep below ⊥ across a write that creates no holder of a live reservation** (round m284A):
+    `Value.BelowBotD.write_tuD` when the written node holds a live reservation only if the replaced
+    one does; no row. Every write but the arrivals of the give-backs is of this kind. -/
+theorem Value.BelowBotD.write_nh_m284A {root root' x n : Value} {W S : PathElems}
+    (h : root.BelowBotD D S) (hw : Write root W x root') (hr : Read root W n) (hW : ¬ W <+: S)
+    (hxH : x.HoldsLiveRes → n.HoldsLiveRes) : root'.BelowBotD D S := by
+  refine h.write_tuD hw hW fun hx m hm => ?_
+  obtain rfl := Read.det hr hm
+  exact hxH hx
+
+/-- **Deep below ⊥ across an arrival** (round m284A; round m292A: row-free): any write not above
+    `S`, off activated content, keeps deep below ⊥ of `S` when the node at `S` is not a link
+    (`hS`; `Value.BelowBotD.writeHolder_closed_m288I`, `HolderLink288.lean`). The former row
+    `Env.P3DTransportOpen.writeHolder` is deleted; its spine and slot premises are not needed. -/
+theorem Value.BelowBotD.write_res_tuD {root root' x : Value} {W S : PathElems}
+    (h : root.BelowBotD D S) (hw : Write root W x root') (hW : ¬ W <+: S)
+    (hna : ¬ root.InArlArbContent S) (hS : ∃ s, Read root S s ∧ ¬ s.IsLink_m288I) :
+    root'.BelowBotD D S := by
+  obtain ⟨s, hrs, hs⟩ := hS
+  exact h.writeHolder_closed_m288I hw hW hna hrs hs
+
+/-- **Landing is kept by a write not above the path** (`hr`: the replaced node) that creates no
+    holder of a live reservation (`hxH`; round m284A: no row). -/
 theorem Value.LandedAt.write_tuD {E : Env} {root root' x u : Value} {W P : PathElems}
     {α₀ : Lifetime} (h : root.LandedAt D E P α₀) (hw : Write root W x root') (hr : Read root W u)
-    (hW : ¬ W <+: P) : root'.LandedAt D E P α₀ := by
+    (hW : ¬ W <+: P)
+    (hxH : x.HoldsLiveRes → u.HoldsLiveRes := by intro h; simpa [Value.HoldsLiveRes] using h) :
+    root'.LandedAt D E P α₀ := by
   rcases h with hns | hbb | harl | hfc
   · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_tuD hs' (Write.reverse_tuD hw hr)
       fun e Y he => hW ⟨e :: Y, he.symm⟩)
-  · exact .inr (.inl (hbb.write_res_tuD hw hr hW))
+  · exact .inr (.inl (hbb.write_nh_m284A hw hr hW hxH))
+  · exact .inr (.inr (.inl (harl.write_tuD hw hW)))
+  · exact .inr (.inr (.inr (hfc.write_tuD hw hW)))
+
+/-- **Landing across an arrival** (round m284A; round m292A: at a non-link subject node, `hS`):
+    off the spine and in activated content by the first and third disjuncts, deep below ⊥ by
+    `Value.BelowBotD.write_res_tuD`. -/
+theorem Value.LandedAt.write_slot_m284A {E : Env} {root root' x u : Value} {W P : PathElems}
+    {α₀ : Lifetime} (h : root.LandedAt D E P α₀) (hw : Write root W x root') (hr : Read root W u)
+    (hW : ¬ W <+: P) (hS : ∃ s, Read root P s ∧ ¬ s.IsLink_m288I) :
+    root'.LandedAt D E P α₀ := by
+  rcases h with hn | hbb | harl | hfc
+  · exact .inl fun hs' => hn (Value.FoldedSpineAlong.write_tuD hs' (Write.reverse_tuD hw hr)
+      fun e Y he => hW ⟨e :: Y, he.symm⟩)
+  · by_cases hna : root.InArlArbContent P
+    · exact .inr (.inr (.inl (hna.write_tuD hw hW)))
+    · exact .inr (.inl (hbb.write_res_tuD hw hW hna hS))
   · exact .inr (.inr (.inl (harl.write_tuD hw hW)))
   · exact .inr (.inr (.inr (hfc.write_tuD hw hW)))
 
@@ -317,7 +361,8 @@ theorem Value.LoanAt.write_back_deadEnd_tuD {E : Env} {root root' x u : Value}
         exact absurd hn (hxL α₀)
     | cons e Y =>
         exact .inl fun hs => hxS e Y (((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2)
-  · exact .inr ⟨h.write_tuD (Write.reverse_tuD hw hr) hWP, fun hl => hl.write_tuD hw hr hWP⟩
+  · exact .inr ⟨h.write_tuD (Write.reverse_tuD hw hr) hWP, fun hl => hl.write_tuD hw hr hWP
+      fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)⟩
 
 /-- **A hard loan after the write of a dead end that is not a loan** (F6″ subjects): as
     `Value.LoanAt.write_back_deadEnd_tuD`; a dead end is no live reservation. -/
@@ -338,7 +383,8 @@ theorem Value.HardLoanAt.write_back_deadEnd_tuD {E : Env} {root root' x u : Valu
         exact absurd hn (Value.not_hardLoanAt_tuD hxL (Value.not_isLiveRes_of_noSpine_tuD hxS) α₀)
     | cons e Y =>
         exact .inl fun hs => hxS e Y (((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2)
-  · exact .inr ⟨h.write_tuD (Write.reverse_tuD hw hr) hWP, fun hl => hl.write_tuD hw hr hWP⟩
+  · exact .inr ⟨h.write_tuD (Write.reverse_tuD hw hr) hWP, fun hl => hl.write_tuD hw hr hWP
+      fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)⟩
 
 /-- **A landing subject after the write of a dead end that is neither a hard loan nor a soft
     node** (K11″ D5, the soft twin of `Value.HardLoanAt.write_back_deadEnd_tuD`). -/
@@ -365,7 +411,8 @@ theorem Value.LandSubjectAt.write_back_deadEnd_tuD {E : Env} {root root' x u : V
           exact .inl fun hs => hxS e Y
             (((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2)
     · exact .inr ⟨Value.LandSubjectAt.write_tuD (.inr h) (Write.reverse_tuD hw hr) hWP,
-        fun hl => hl.write_tuD hw hr hWP⟩
+        fun hl => hl.write_tuD hw hr hWP
+      fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)⟩
 
 /-! ### Environment forms -/
 

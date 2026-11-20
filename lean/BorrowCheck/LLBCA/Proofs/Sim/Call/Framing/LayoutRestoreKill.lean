@@ -404,17 +404,25 @@ theorem RetargetedBindings.simKitKS_of_layout_m221I {Δ : TyVarCtx} {Γ : BC.Lft
     have h₁ := ((BC.Ty.LayoutEquivalent.restoreFacts hD hwcBC hlc).2 Ξ ∅ .regular).2
     have h₂ := ((BC.Ty.LayoutEquivalent.restoreFacts hD hwp hlp).2 Ξ ∅ .regular).1
     exact BC.Subtype.trans (BC.Subtype.trans h₁ h) h₂
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · simp only [Env.consAnonList_nil]
     intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz
     obtain ⟨τ_p_0s, τ_ps, c, hk, hconv⟩ := hkey π' ℓ α₀ a τ_p_0 τ_p w' hr hnv
     exact hconv _ (Env.OuterProtKillForms.form_of_keptFrom_m193C (w' := c) hopK hH
       hbindings.anchors_eq hle hcur hex ho hh hp hfz hk)
   · simp only [Env.consAnonList_nil]
-    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv ho hh hp hah haf
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv ho hh hah haf
     obtain ⟨τ_p_0s, τ_ps, c, hk, hconv⟩ := hkey π' ℓ α₀ a τ_p_0 τ_p w' hr hnv
     exact hconv _ (Env.FksViewKillProt.form_of_keptFrom_m193C (w' := c) hfvK hH
-      hbindings.anchors_eq hle hcur ho hh hp hah haf hk)
+      hle hcur ho hh hah haf hk)
+  · /- round m287A: P2-K-H, as F-OUT2 -/
+    simp only [Env.consAnonList_nil]
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz ha hne
+    obtain ⟨τ_p_0s, τ_ps, c, hk, hconv⟩ := hkey π' ℓ α₀ a τ_p_0 τ_p w' hr hnv
+    exact hconv _ (Env.OuterProtKillFormsH_m281I.form_of_keptFrom_m287A (w' := c)
+      (show Env.OuterProtKillFormsH_m281I D Δ Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH) hH
+      hbindings.anchors_eq hle hcur hex ho hh hp hfz ha hne hk)
 
 end BorrowCheck.LLBCA
 

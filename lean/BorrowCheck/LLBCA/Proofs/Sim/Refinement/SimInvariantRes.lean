@@ -376,13 +376,11 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
         Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
       Env.CoreSimInvariant.promiseLandedOuterTODO)
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO)
-    /- round m248B: `outer_unexposed` of the target (default: the temporary row
-       `Env.SimKitOpen.outerUnexposed_m238I`) -/
+        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω'))
+    /- round m248B: `outer_unexposed` of the target (no default since round m268B: the
+       temporary row `outerUnexposed_m238I` is deleted) -/
     (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.outerUnexposedTODO) :
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω')) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc hbindings hres hrk
   h.1.toSimOO_m98I h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)
@@ -414,11 +412,10 @@ theorem RetargetedBindings.simInvariant_of_sim_resOnO (hD : D.WellFormed)
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω')
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
-    /- round m248B: `outer_unexposed` of the target (default: the temporary row
-       `Env.SimKitOpen.outerUnexposed_m238I`) -/
+    /- round m248B: `outer_unexposed` of the target (no default since round m268B: the
+       temporary row `outerUnexposed_m238I` is deleted) -/
     (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.outerUnexposedTODO) :
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω')) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   hbindings.simInvariant_of_sim_resCoreO hD hinv hhid hval hhidden' hout hcur horc hres
     (hbindings.residualKillStepsOn S hinv hcur hrest hder houtcls
@@ -450,11 +447,10 @@ theorem RetargetedBindings.simInvariant_of_sim_hiddenEq_resOnO (hD : D.WellForme
     (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω')
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
-    /- round m248B: `outer_unexposed` of the target (default: the temporary row
-       `Env.SimKitOpen.outerUnexposed_m238I`) -/
+    /- round m248B: `outer_unexposed` of the target (no default since round m268B: the
+       temporary row `outerUnexposed_m238I` is deleted) -/
     (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.outerUnexposedTODO) :
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω')) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨-, hval, -⟩ := RetargetedBindings.hiddenWf_selfref
     (show Env.HiddenWf Γ Ω from hinv.hiddenWf) hbindings

@@ -172,7 +172,7 @@ theorem Env.FoldArlWrapAt_m72D.realLt4P_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     {i : Nat} {π : PathElems} (h : Env.FoldArlWrapAt_m72D D Δ Γ Ω Ω' i π)
     (hop : Env.WrapSiteOpen_m72D Ω i π) : Env.realLt4P_m89A Ω' Ω := by
   obtain ⟨N, α', τ_p', τ_c', β', X, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f',
-    rfl, -, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, rfl⟩ := h
+    rfl, -, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
   obtain ⟨x', root', hget', hnw, hN⟩ := hop
   rw [hget] at hget'
   cases hget'
@@ -270,7 +270,7 @@ theorem Env.FoldArlWrapAt_m72D.realLt3P_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hNb : ∀ x root N, Ω.bindings[i]? = some (.named x, root) → Read root π N →
       ∀ (o : Option Value) (A : BC.Ty), N ≠ .bot o A) : Env.realLt3P_m79C Ω' Ω := by
   obtain ⟨N, α', τ_p', τ_c', β', X, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f',
-    rfl, -, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, rfl⟩ := h
+    rfl, -, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
   obtain ⟨x', root', hget', hnw, hN⟩ := hop
   rw [hget] at hget'
   cases hget'
@@ -318,7 +318,7 @@ theorem Env.DropRow_m70D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env �
   · have hcnt := hfr.openMbCount_eq_m70D heq
     have hcur₁ : i < Ω₁.curFrame.bindings.length := by
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-        -, rfl⟩ := hfr
+        -, -, rfl⟩ := hfr
       rw [Env.curFrame_bindings_length_update]
       exact hcur
     obtain ⟨Ω₂, hst, -, -, -, hl, -⟩ := hN'.step hs₁ hcur₁

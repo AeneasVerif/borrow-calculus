@@ -134,7 +134,8 @@ theorem Env.KillCarry.of_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Fi
     Env.KillCarry D Δ L Φ Ξ Ω Ξ' Ω := by
   exact ⟨fun _ _ _ h => h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩,
     Env.RevealCarry.of_ctx hle, Env.FrzCarry.refl L Ω,
-    .ofReal fun _ _ _ _ _ h => h.mono (fun _ _ => id) hle, Env.OuterFormsCarry.of_ctx hle,
+    .ofReal ⟨fun _ _ _ _ _ h => h.mono (fun _ _ => id) hle, fun _ _ _ h => h.mono (fun _ _ => id) hle⟩,
+    Env.OuterFormsCarry.of_ctx hle,
     Env.AnchCarryP_m155I.refl L Ω⟩
 
 /-- **The carry across a step keeping the outer frames**, the new context weakening the old one
@@ -151,7 +152,8 @@ theorem Env.KillCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : 
     Env.KillCarry D Δ L Φ Ξ Ω Ξ' Ω' := by
   refine ⟨fun k F _ h => ?_, Env.RevealCarry.of_outFrames_ctx hout hle,
     Env.FrzCarry.of_outFrames_eq hout hanc,
-    .ofReal fun k _ _ _ _ h => (h.iterate_congr_outFrames hout k).mono (fun _ _ => id) hle,
+    .ofReal ⟨fun k _ _ _ _ h => (h.iterate_congr_outFrames hout k).mono (fun _ _ => id) hle,
+      fun k _ _ h => (h.iterate_congr_outFrames hout k).mono (fun _ _ => id) hle⟩,
     Env.OuterFormsCarry.of_outFrames_ctx hout hle hanc hnew,
     Env.AnchCarryP_m155I.of_outFrames_eq hout hanc⟩
   cases k with
@@ -233,7 +235,7 @@ theorem Env.KillCarry.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → 
   have hctxE := Env.hctx_eq_of_folds (Γ := Ξ.thaw) (Ω₁ := Ω.expandFn s c) (Ω₂ := Ω)
     (by simp only [Env.folds, Env.expand_bindings, List.flatMap_map, Value.folds_expandFn])
   refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, fun k F _ h x v hm => ?_,
-    .ofReal fun k Z F _ _ h => ?_,
+    .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ h => ?_),
     Env.AnchCarryP_m155I.expandFn_m173B fun k =>
       (Env.iterate_outFrames_reads (D := D) (Δ := Δ) k hg hwk).1⟩
   rotate_right 2

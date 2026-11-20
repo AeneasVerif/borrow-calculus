@@ -246,6 +246,154 @@ theorem EvalOp.avoidsView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a :
           exact hvs i hi
       | _ => simp [Value.childAt] at hc
 
+/-! ### Fix C of `reports/bc3-wC-m300.md` (round m304A): lifetimes fresh at a call
+
+A callee body tracks at depth `0` (the caller's frames) only the caller's lifetimes that are fresh
+at the call (`Env.FreshAtCall_m304A`): no hard head carries them, no mutable borrow has them as
+view, and no folded node of a named binding names them in its header. The last clause is new: at
+crate KV (`reports/bc3-wC-m300.md`) a caller lifetime `'x` named only by a fold header (a pending
+RightForget site `mut_loan 'x σ`) was tracked, and a walk of the callee realizing that site writes
+`VML('x, …)` whose cover need not exist. The one consumer of the depth-0 carry (`CallPtr`, the
+set `{γ}`, `γ` fresh) is unaffected: `γ` is fresh at the call in this sense. -/
+
+/-- Proof-only (round m304A): **no folded node of `v` names `a` in its header** (its lifetime
+    arguments and its type arguments). -/
+def Value.AvoidsHdr_m304A (a : Lifetime) (v : Value) : Prop :=
+  ∀ (P : PathElems) (T : String) (n : Nat) (c : Bool) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    Read v P (.adt T n c (some (αs, θ₀)) τs vs ηs ζ φ) →
+      some a ∉ αs ∧ ∀ τ ∈ τs, a ∉ τ.lifetimes
+
+/-- A value valid in a context where `a` is dead names `a` in no header. -/
+theorem Value.AvoidsHdr_m304A.of_allValid {Ξ : BC.LftCtx} {a : Lifetime} {v : Value}
+    (h : v.AllValidLifetimes Ξ) (ha : ¬ BC.LftLive Ξ a) : v.AvoidsHdr_m304A a := by
+  intro P T n c αs θ₀ τs vs ηs ζ φ hr
+  obtain ⟨hαs, hτs, -⟩ := Value.AllValidLifetimes.read h hr
+  refine ⟨fun hm => ?_, fun τ hτ hm => ha (BC.Ty.lifetimes_allLive (hτs τ hτ) a hm)⟩
+  rcases hαs (some a) hm with h0 | h1
+  · cases h0
+  · exact ha h1
+
+/-- A write of a value naming `a` in no header into such a value. -/
+theorem Value.AvoidsHdr_m304A.write {a : Lifetime} {v new out : Value} {P : PathElems}
+    (h : v.AvoidsHdr_m304A a) (hnew : new.AvoidsHdr_m304A a) (hw : Write v P new out) :
+    out.AvoidsHdr_m304A a := by
+  intro R T n c αs θ₀ τs vs ηs ζ φ hr
+  rcases hw.read_cases hr with ⟨-, hs⟩ | ⟨S, -, hs⟩ | ⟨S, -, hne, old, hold, hwo⟩
+  · exact h R T n c αs θ₀ τs vs ηs ζ φ hs
+  · exact hnew S T n c αs θ₀ τs vs ηs ζ φ hs
+  · have hinv : ∃ vs₀, old = .adt T n c (some (αs, θ₀)) τs vs₀ ηs ζ φ := by
+      cases hwo with
+      | base hp _ => exact absurd hp hne
+      | fieldAdt hv _ _ hout _ =>
+          subst hv
+          injection hout with h₁ h₂ h₃ h₄ h₅ _ h₇ h₈ h₉
+          subst h₁ h₂ h₃ h₄ h₅ h₇ h₈ h₉
+          exact ⟨_, rfl⟩
+      | _ => simp_all
+    obtain ⟨vs₀, rfl⟩ := hinv
+    exact h R T n c αs θ₀ τs vs₀ ηs ζ φ hold
+
+/-- A node with no child that is not a folded value names nothing in a header. -/
+theorem Value.AvoidsHdr_m304A.leaf {a : Lifetime} {v : Value}
+    (hhead : ∀ T n c hd τs vs ηs ζ φ, v ≠ .adt T n c hd τs vs ηs ζ φ)
+    (hleaf : ∀ e, v.childAt e = none) : v.AvoidsHdr_m304A a := by
+  intro P T n c αs θ₀ τs vs ηs ζ φ hr
+  cases P with
+  | nil =>
+      obtain rfl := Read.det hr (.base rfl rfl)
+      exact absurd rfl (hhead T n c _ τs vs ηs ζ φ)
+  | cons e P =>
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hr
+      rw [hleaf e] at hd
+      cases hd
+
+/-- Proof-only (round m304A): **no folded node of a named binding of `Ω` names `a` in its
+    header.** -/
+def Env.AvoidsHdr_m304A (a : Lifetime) (Ω : Env) : Prop :=
+  ∀ (x : String) (v : Value), (BC.Binder.named x, v) ∈ Ω.bindings → v.AvoidsHdr_m304A a
+
+theorem Env.AvoidsHdr_m304A.write {a : Lifetime} {Ω Ω' : Env} {π : Path} {new : Value}
+    (h : Ω.AvoidsHdr_m304A a) (hnew : new.AvoidsHdr_m304A a) (hw : EnvWrite Ω π new Ω') :
+    Ω'.AvoidsHdr_m304A a := by
+  intro x v hb
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hb
+  obtain ⟨b₀, r, out, hr, hout, hwr⟩ := hw.binding_cases
+  by_cases hip : i = π.pos
+  · subst hip
+    rw [hout] at hi
+    cases hi
+    exact (h x r (List.mem_of_getElem? hr)).write hnew hwr
+  · rw [hw.bindings_getElem?_ne hip] at hi
+    exact h x v (List.mem_of_getElem? hi)
+
+/-- Anonymous bindings are not read by `Env.AvoidsHdr_m304A`. -/
+theorem Env.AvoidsHdr_m304A.consAnonList {a : Lifetime} {vs : List Value} {Ω : Env} :
+    (Env.consAnonList vs Ω).AvoidsHdr_m304A a ↔ Ω.AvoidsHdr_m304A a := by
+  simp only [Env.AvoidsHdr_m304A, Env.bindings_consAnonList, List.mem_append, List.mem_map]
+  constructor
+  · intro h x v hb
+    exact h x v (.inr hb)
+  · intro h x v hb
+    rcases hb with ⟨w, -, hw⟩ | hb
+    · cases hw
+    · exact h x v hb
+
+/-- A valid environment names a lifetime dead in its context in no header. -/
+theorem Env.AvoidsHdr_m304A.of_allValid {Ξ : BC.LftCtx} {a : Lifetime} {Ω : Env}
+    (h : ∀ b ∈ Ω.bindings, b.2.AllValidLifetimes Ξ) (ha : ¬ BC.LftLive Ξ a) :
+    Ω.AvoidsHdr_m304A a :=
+  fun _ _ hb => Value.AvoidsHdr_m304A.of_allValid (h _ hb) ha
+
+/-- **Operand evaluation writes no header** (round m304A): it only moves values out, writing a
+    `⊥` leaf; the held components of a tuple or constructor are anonymous bindings. -/
+theorem EvalOp.avoidsHdr_m304A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : Lifetime}
+    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω')
+    (hΩ : Ω.AvoidsHdr_m304A a) : Ω'.AvoidsHdr_m304A a := by
+  induction h with
+  | move _ _ _ _ hw =>
+      exact hΩ.write (Value.AvoidsHdr_m304A.leaf (by simp)
+        fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt]) hw
+  | copy _ _ _ hΩ' =>
+      subst hΩ'
+      exact hΩ
+  | lit _ _ hΩ' =>
+      subst hΩ'
+      exact hΩ
+  | literalValue _ _ hΩ' =>
+      subst hΩ'
+      exact hΩ
+  | @tuple Ω₀ _ v₀ Ω₁ ops vs Ωs _ _ henvs h0 hlast _ _ ih =>
+      have key : ∀ i (hi : i ≤ ops.length), (Ωs[i]'(by omega)).AvoidsHdr_m304A a := by
+        intro i
+        induction i with
+        | zero => exact fun _ => by rw [h0]; exact hΩ
+        | succ i ihi =>
+            intro hi
+            exact Env.AvoidsHdr_m304A.consAnonList.mp
+              (ih i (by omega) (Env.AvoidsHdr_m304A.consAnonList.mpr (ihi (by omega))))
+      rw [← hlast]
+      exact key ops.length le_rfl
+  | @cons Ω₀ _ v₀ Ω₁ _ _ _ ops υs Ωs _ _ _ _ henvs h0 _ _ _ _ _ _ _ _ _ hlast ih =>
+      have key : ∀ i (hi : i ≤ ops.length), (Ωs[i]'(by omega)).AvoidsHdr_m304A a := by
+        intro i
+        induction i with
+        | zero => exact fun _ => by rw [← h0]; exact hΩ
+        | succ i ihi =>
+            intro hi
+            exact Env.AvoidsHdr_m304A.consAnonList.mp
+              (ih i (by omega) (Env.AvoidsHdr_m304A.consAnonList.mpr (ihi (by omega))))
+      rw [← hlast]
+      exact key ops.length le_rfl
+
+/-- Proof-only (round m304A, fix C of `reports/bc3-wC-m300.md`): **`a` is fresh at a call made from
+    `Ω`**: no hard head of `Ω` carries it (`Env.AvoidsHard`), no mutable borrow of `Ω` has it as
+    view (`Env.AvoidsViewB`), and no folded node of a named binding of `Ω` names it in its header
+    (`Env.AvoidsHdr_m304A`). The callee body tracks at depth `0` exactly the caller's live,
+    non-frozen lifetimes fresh at the call (`Φ_b 0`, `Call/ExecutionStep.lean`). -/
+def Env.FreshAtCall_m304A (a : Lifetime) (Ω : Env) : Prop :=
+  Ω.AvoidsHard a ∧ Ω.AvoidsViewB a ∧ Ω.AvoidsHdr_m304A a
+
 end BorrowCheck.LLBCA
 
 namespace BorrowCheck.LLBCA.Call
@@ -362,11 +510,14 @@ theorem Env.AvoidsViewB.toView {a : Lifetime} {Ω : Env} (h : Ω.AvoidsViewB a) 
 /-- Proof-only: the container facts, at a named binding `u` of the caller's frame after a call made
     in the context `Γ` from `Ω` (reaching `Ω'`), of every set of the caller's live lifetimes that
     no hard head of `Ω` carries and no mutable borrow of `Ω` has as view (round m39, w3: the
-    AvoidsView premise of `reports/bc3-w3-m36.md`). -/
+    AvoidsView premise of `reports/bc3-w3-m36.md`). Round m304A (fix C of
+    `reports/bc3-wC-m300.md`): for the sets of lifetimes FRESH at the call
+    (`Env.FreshAtCall_m304A`: also named by no fold header of a named binding of `Ω`), the only
+    sets the one consumer (`CallPtr`, `F = {γ}`, `γ` fresh) instantiates. -/
 def CallerFreshFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
-  ∀ F : Finset Lifetime, F ⊆ Γ.live → Disjoint F Γ.frozen → (∀ a ∈ F, Ω.AvoidsHard a) →
-    (∀ a ∈ F, Ω.AvoidsViewB a) → u.FreshCovered D Δ (Env.hctx Γ Ω') F
+  ∀ F : Finset Lifetime, F ⊆ Γ.live → Disjoint F Γ.frozen →
+    (∀ a ∈ F, Env.FreshAtCall_m304A a Ω) → u.FreshCovered D Δ (Env.hctx Γ Ω') F
 
 end BorrowCheck.LLBCA.Call
 

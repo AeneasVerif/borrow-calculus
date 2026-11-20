@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersUnexposed
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SoftSlotsRun284
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SoftSlots
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndPhaseChains
@@ -16,8 +17,9 @@ P3-N (`Env.TrackedUnexposed`) across the End's runtime cleanup, for every family
 writes by `Env.TrackedUnexposed.envWrite_leaf`, same-children rewrites by
 `Env.TrackedUnexposed.envWrite_same`, the cyclic-set enlargement, the eight give-backs as a
 premise), the run (`ReorgEnd.Checked.trackedUnexposed_m229B`), the batch of hard shared borrows,
-and the give-backs discharged at the End by `Env.TrackedUnexposed.giveBack` with the run's facts
-(`ReorgEnd.Checked.dyingOuterLanded`, `ReorgEnd.Checked.softSlotsLanded`), then the metadata End.
+and the give-backs discharged at the End by `Env.TrackedUnexposed.giveBackC_m210C` with the run's
+facts (round m284A: `ReorgEnd.Checked.dyingSoftC_m284A`, the dying outer loans and the run-carried
+soft slots `Env.SoftSlotsC_m210C`, `Call/Frame/SoftSlotsRun284.lean`), then the metadata End.
 The member fact `Env.MembersUnexposed_m210C` follows by `Env.MembersUnexposed_m210C.of_tracked`:
 the member lifetimes do not grow from `(Γ, Ω)` to `(Γ.kill Α, Ω_f)` (the run keeps the anchors and
 the hidden lifetimes, `Γ.kill Α` has fewer live lifetimes and the frozen set of `Γ`).
@@ -319,9 +321,23 @@ theorem Env.TrackedUnexposed.shrEnvEnd_m229B {L Φ : Nat → Finset Lifetime} {�
 
 /-- **P3-N along the End's runtime cleanup, the give-backs discharged** (for every family): the
     dying outer loans are landed at the End's entry and along the run, a dying lifetime is not
-    hidden, the borrow slots of the run are landed (`ReorgEnd.Checked.softSlotsLanded`, whose
-    producer is the existing `Env.BorrowSlotsLanded_m130I.of_outerFrozen`), and a give-back keeps
-    P3-N (`Env.TrackedUnexposed.giveBack`). As `Env.TrackedCrossPromise.endPhase_giveBack_m55A`. -/
+    hidden, the borrow slots of the run are landed (round m284A: the run-carried
+    `Env.SoftSlotsC_m210C`, carried with the dying outer loans by
+    `ReorgEnd.Checked.dyingSoftC_m284A` from its entry `Env.SoftSlotsC_m210C.endEntry_m284A`; before,
+    `ReorgEnd.Checked.softSlotsLanded`, which read the row `Env.P3DTransportOpen.softSlotFold`), and
+    a give-back keeps P3-N (`Env.TrackedUnexposed.giveBackC_m210C`). As
+    `Env.TrackedCrossPromise.endPhase_giveBack_m55A`.
+    Round m301B (docstring only): **conclusion false at crate KD5/KD8 under the current LLBCα
+    choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
+    borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
+    `kd8_tracked_exposed`); reached only through the FALSE-at-use row
+    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
+    `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
+    Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
+    and the arrival is unexposed (`Tests/M306BKD58Scratch.lean`: `kd5_drf_at_reveal`,
+    `kd58_drf_fixed`), so those instances are no longer false; still false at KD7 (a crossed caller
+    reservation with frozen hard initial lifetimes, not in the class; `reports/bc3-wB-m306.md`). -/
 theorem Env.TrackedUnexposed.endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω Ω_f : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
@@ -335,26 +351,20 @@ theorem Env.TrackedUnexposed.endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     fun _ _ _ hs => hs.chainSub_zero_m219A
   have hLL : Env.LoansLandedOuter D Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
-  have houter : Env.OuterFrozen Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
-  have hclosed : Ω.ClosedCycles := hinv.closedCycles
   have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
     (fun _ hα => BC.LftDead.dead rfl hα) Ω
   have hdl₀ : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
   refine hsteps.trackedUnexposed_m229B (fun a b ha hg hPa => ?_) (hP.shrEnvEnd_m229B hshr)
-  have hdla : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) a :=
-    ha.dyingOuterLanded hC (fun _ ha' => ReorgEnd.Checked.softSlotsLanded houter hclosed hgroup ha')
-      (Env.hctx_frozen_live_tuD hgroup) hdl₀
+  obtain ⟨hdla, hsla⟩ := ha.dyingSoftC_m284A hC ⟨hdl₀, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩
   have hctxa : Env.hctx (Γ.kill Alpha) a = Env.hctx (Γ.kill Alpha) Ω :=
     ReorgEnd.hctx_eq ((ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hshr).trans ha.toReorgEnd)
   have hGh : ∀ α₀, α₀ ∉ (Env.hctx (Γ.kill Alpha) Ω).live → α₀ ∉ a.hidden := fun α₀ hα hh =>
     hα (by
       rw [← hctxa, Env.hctx_live_mem_iff]
       exact .inr hh)
-  exact hPa.giveBack hg hdla hGh (ReorgEnd.Checked.softSlotsLanded houter hclosed hgroup ha)
-    (Env.hctx_frozen_live_tuD hgroup)
+  exact hPa.giveBackC_m210C hg hdla hGh hsla
 
 /-- **The member lifetimes do not grow along the End's batch and checked run**: from `(Γ, Ω)` to
     `(Γ.kill Α, Ω_f)` (the run keeps the anchors, so `prot` and `frz`; `Γ.kill Α` has fewer live
@@ -381,7 +391,18 @@ theorem Env.memLfts_endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finse
 
 /-- **M2: the member fact along the End's batch and checked run** (`reports/bc3-wC-m210.md`): from
     the member fact at the End's entry in `Γ` to the member fact at the end of the checked run in
-    the killed context `Γ.kill Α`. -/
+    the killed context `Γ.kill Α`.
+    Round m301B (docstring only): **conclusion false at crate KD5/KD8 under the current LLBCα
+    choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
+    borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
+    `kd8_tracked_exposed`); reached only through the FALSE-at-use row
+    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
+    `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
+    Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
+    and the arrival is unexposed (`Tests/M306BKD58Scratch.lean`: `kd5_drf_at_reveal`,
+    `kd58_drf_fixed`), so those instances are no longer false; still false at KD7 (a crossed caller
+    reservation with frozen hard initial lifetimes, not in the class; `reports/bc3-wB-m306.md`). -/
 theorem Env.MembersUnexposed_m210C.endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_f : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
@@ -453,7 +474,18 @@ theorem Env.memLfts_endLifetimes_m229B {Γ : BC.LftCtx} {Alpha : Finset Lifetime
 /-- **M2, to the metadata End**: the member fact at the End's entry gives it at the End's target
     `Ω'`, in the walk's context `Γ.endLifetimes Α`. The next step of the End, `dropDeadHidden`, is
     `Env.MembersUnexposed_m210C.endExit_m237A` (edge E1 of `reports/bc3-wC-m210.md`, deleted by
-    (R-a′) in round m237A). -/
+    (R-a′) in round m237A).
+    Round m301B (docstring only): **conclusion false at crate KD5/KD8 under the current LLBCα
+    choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
+    borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
+    `kd8_tracked_exposed`); reached only through the FALSE-at-use row
+    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
+    `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
+    Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
+    and the arrival is unexposed (`Tests/M306BKD58Scratch.lean`: `kd5_drf_at_reveal`,
+    `kd58_drf_fixed`), so those instances are no longer false; still false at KD7 (a crossed caller
+    reservation with frozen hard initial lifetimes, not in the class; `reports/bc3-wB-m306.md`). -/
 theorem Env.MembersUnexposed_m210C.endTarget_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
@@ -554,7 +586,18 @@ theorem Env.MembersUnexposed_m210C.dropDeadHidden_m237A {Γ : BC.LftCtx} {Ω : E
 /-- **M2, to the End's exit**: the member fact at the End's entry gives it after the metadata End
     and the dead-hidden cleanup, in the walk's context `Γ.endLifetimes Α`
     (`Env.MembersUnexposed_m210C.endTarget_m229B`, then
-    `Env.MembersUnexposed_m210C.dropDeadHidden_m237A`). -/
+    `Env.MembersUnexposed_m210C.dropDeadHidden_m237A`).
+    Round m301B (docstring only): **conclusion false at crate KD5/KD8 under the current LLBCα
+    choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
+    borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
+    `kd8_tracked_exposed`); reached only through the FALSE-at-use row
+    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
+    `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
+    Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
+    and the arrival is unexposed (`Tests/M306BKD58Scratch.lean`: `kd5_drf_at_reveal`,
+    `kd58_drf_fixed`), so those instances are no longer false; still false at KD7 (a crossed caller
+    reservation with frozen hard initial lifetimes, not in the class; `reports/bc3-wB-m306.md`). -/
 theorem Env.MembersUnexposed_m210C.endExit_m237A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)

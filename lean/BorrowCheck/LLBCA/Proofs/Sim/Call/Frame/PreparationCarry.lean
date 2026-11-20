@@ -96,7 +96,7 @@ theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ 
     refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv,
       Env.FrzCarry.of_bindings (refine_frames h.refinement).symm (fun i => ?_)
         (fun p hp => (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf p).mpr hp),
-      .ofReal fun k _ _ _ _ hk => ?_, hanch⟩
+      .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_), hanch⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
         (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf))]
       obtain ⟨hfr, hb⟩ :=
@@ -185,7 +185,7 @@ theorem Env.KillCarry.cyclicPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ :
   have hold : Env.KillCarryOld D Δ L Φ Γ Ω Γ Ω' := by
     refine ⟨fun k F _ hk => ?_, Env.RevealCarry.refine h.refinement hinv,
       Env.FrzCarry.of_bindings (refine_frames h.refinement).symm (fun i => ?_)
-        (fun p hp => (h.refinement.anchors_iff hD p).mpr hp), .ofReal fun k _ _ _ _ hk => ?_,
+        (fun p hp => (h.refinement.anchors_iff hD p).mpr hp), .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_),
       hanch⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
         (h.refinement.anchors_iff hD))]

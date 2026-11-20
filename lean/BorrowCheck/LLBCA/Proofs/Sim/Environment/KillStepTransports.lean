@@ -145,7 +145,7 @@ theorem Env.FksViewKillProt.of_outerSame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.FksViewKillProt D Δ Γ Ω' := by
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh ha hf
   have ho₀ : Ω.OutsideCurFrame π_b := by
     unfold Env.OutsideCurFrame at ho ⊢
     rwa [← hcur]
@@ -154,12 +154,46 @@ theorem Env.FksViewKillProt.of_outerSame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
     rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hb]
   rw [hK]
-  rw [Env.prot_congr_perm rfl hA] at hp
   refine h π_b ℓ α₀ a τ_p_0 τ_p w (hread.mp hr) ?_ ho₀
-    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)))
     (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf
   rintro ⟨x, v, hv, hvv⟩
   exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
+
+/-- **P2-K-H across a step keeping the outer frames' bindings**, the current frame's length, the
+    hidden lifetimes and the anchor pairs (round m287A; twin of
+    `Env.OuterProtKillForms.of_outerSame`). -/
+theorem Env.OuterProtKillFormsH_m281I.of_outerSame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterProtKillFormsH_m281I D Δ Γ Ω' := by
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl hA
+  have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf ha hne
+  have ho₀ : Ω.OutsideCurFrame π_b := by
+    unfold Env.OutsideCurFrame at ho ⊢
+    rwa [← hcur]
+  have hb := hout π_b.pos ho₀
+  have hread : ∀ {ρ : Path} {x : Value}, ρ.pos = π_b.pos → (EnvRead Ω' ρ x ↔ EnvRead Ω ρ x) :=
+    fun hρ => by rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hρ, hb]
+  rw [hK]
+  rw [hP] at hp
+  rw [hF] at hnf
+  refine h π_b ℓ α₀ a τ_p_0 τ_p w ((hread rfl).mp hr) ?_ ho₀ ?_
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
+    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hne
+  · rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩
+    exact hfold ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, (hread hpos).mpr hrQ,
+      by rwa [Env.chain_congr_perm hH hA α₀]⟩
+  · rintro ⟨x, v, hv, hvv⟩
+    exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
 
 /-- **The kill-step kit at the target of a step keeping the outer frames** (the retargetings and
     rewrites of the current frame), from the source's `sim_inv`. -/
@@ -172,11 +206,20 @@ theorem Env.SimKitKS.of_outerSame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hc : ∀ E : Env, Env.consAnonList [] E = E := Env.consAnonList_nil
   have hk : Env.OuterProtKillForms D Δ Γ Ω := by simpa only [hc] using hinv.outerProtKillForms
   have hv : Env.FksViewKillProt D Δ Γ Ω := by simpa only [hc] using hinv.fksViewKillProt
-  refine ⟨?_, ?_⟩
+  have hkH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [hc] using hinv.outerProtKillFormsH
+  refine ⟨?_, ?_, ?_⟩
   · rw [hc]
     exact hk.of_outerSame hcur hout hH hA
   · rw [hc]
     exact hv.of_outerSame hcur hout hH hA
+  · rw [hc]
+    exact hkH.of_outerSame hcur hout hH hA
+
+/-- P2-K-H of a kit with no held value (round m287A). -/
+theorem Env.SimKitKS.outerProtKillFormsH_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (h : Env.SimKitKS D Δ Γ [] Ω) : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+  simpa only [Env.consAnonList_nil] using h.outerProtKillFormsH
 
 /-- The live half of `outer_prot_forms` of a kit with no held value. -/
 theorem Env.SimKitKS.outerProtKillForms_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -302,6 +345,38 @@ theorem Env.OuterProtKillForms.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} 
   exact htr _ (h π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ (fun hi => hfold (hch hi)) ho₀ hnv₀
     (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf)
 
+/-- **P2-K-H across a one-binding update** keeping the hidden lifetimes and the anchor pairs, whose
+    new value reads back (`Value.OuterBackLS`; round m287A, twin of
+    `Env.OuterProtKillForms.update_of_backL`: a direct form is at the view already). -/
+theorem Env.OuterProtKillFormsH_m281I.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {i : Nat} {b : BC.Binder} {v v' : Value}
+    (h : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, v)) (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
+    (hb : Value.OuterBackLS D Δ (Env.hctx Γ Ω) b v v') :
+    Env.OuterProtKillFormsH_m281I D Δ Γ (Ω.update i v') := by
+  have hK : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hP : Env.prot Γ (Ω.update i v') = Env.prot Γ Ω := Env.prot_congr_perm rfl hA
+  have hF : Env.frz Γ (Ω.update i v') = Env.frz Γ Ω := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  have hcur := Env.curFrame_bindings_length_update Ω i v'
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hr hfold ho hvis hh hp hnf ha hne
+  rw [hK]
+  obtain ⟨hform, -⟩ | ⟨π₀, w, hpos, hr₀, hnv₀, hch, htr⟩ :=
+    Env.update_backL_subject_kst hget hb hH hA hr hvis
+  · exact hform
+  have ho₀ : Ω.OutsideCurFrame π₀ := by
+    unfold Env.OutsideCurFrame at ho ⊢
+    rwa [hcur, ← hpos] at ho
+  rw [hP] at hp
+  rw [hF] at hnf
+  exact htr _ (h π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ (fun hi => hfold (hch hi)) ho₀ hnv₀
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
+    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hne)
+
 /-- **The gate G₂ of `frozen_kill_steps` across a one-binding update** keeping the hidden lifetimes
     and the anchor pairs, whose new value reads back (`Value.OuterBackL`). -/
 theorem Env.FksViewKillProt.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -312,7 +387,7 @@ theorem Env.FksViewKillProt.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     Env.FksViewKillProt D Δ Γ (Ω.update i v') := by
   have hK : Env.hctx Γ (Ω.update i v') = Env.hctx Γ Ω := Env.hctx_congr hH hA
   have hcur := Env.curFrame_bindings_length_update Ω i v'
-  intro π_b ℓ α₀ a τ_p_0 τ_p w' hr hvis ho hh hp ha hf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hr hvis ho hh ha hf
   rw [hK]
   obtain ⟨hform, -⟩ | ⟨π₀, w, hpos, hr₀, hnv₀, -, htr⟩ :=
     Env.update_backL_subject_kst hget hb hH hA hr hvis
@@ -320,9 +395,8 @@ theorem Env.FksViewKillProt.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   have ho₀ : Ω.OutsideCurFrame π₀ := by
     unfold Env.OutsideCurFrame at ho ⊢
     rwa [hcur, ← hpos] at ho
-  rw [Env.prot_congr_perm rfl hA] at hp
   exact htr _ (h π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ hnv₀ ho₀
-    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)))
     (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf)
 
 /-- **`fks_view_all` (FKS-VA) across a one-binding update** keeping the hidden lifetimes and the
@@ -374,11 +448,15 @@ theorem Env.SimKitKS.update_of_backLS {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   have hc : ∀ E : Env, Env.consAnonList [] E = E := Env.consAnonList_nil
   have hk : Env.OuterProtKillForms D Δ Γ Ω := by simpa only [hc] using hinv.outerProtKillForms
   have hv : Env.FksViewKillProt D Δ Γ Ω := by simpa only [hc] using hinv.fksViewKillProt
-  refine ⟨?_, ?_⟩
+  have hkH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [hc] using hinv.outerProtKillFormsH
+  refine ⟨?_, ?_, ?_⟩
   · rw [hc]
     exact hk.update_of_backL hget hH hA hb
   · rw [hc]
     exact hv.update_of_backL hget hH hA hb
+  · rw [hc]
+    exact hkH.update_of_backL hget hH hA hb
 
 /-- The kill-step kit across a one-binding update reading back, from the source's `sim_inv`. -/
 theorem Env.SimKitKS.update_of_backL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -701,14 +779,37 @@ theorem Env.FksViewKillProt.of_outFramesB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.FksViewKillProt D Δ Γ Ω' := by
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh ha hf
   obtain ⟨π₀, hr₀, ho₀, hvb, -⟩ :=
     Env.outer_shift_subject_kst (α₀ := α₀) hoF hH hA ho hr
   rw [hK]
-  rw [Env.prot_congr_perm rfl hA] at hp
   exact h π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ (fun hv => hvis (hvb hv)) ho₀
-    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)))
     (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf
+
+/-- **P2-K-H across a step keeping the outer frames' bindings** (the current frame may grow or
+    shrink), the hidden lifetimes and the anchor pairs (round m287A). -/
+theorem Env.OuterProtKillFormsH_m281I.of_outFramesB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} (h : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
+    (hoF : Ω'.outFrames.bindings = Ω.outFrames.bindings)
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterProtKillFormsH_m281I D Δ Γ Ω' := by
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl hA
+  have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf ha hne
+  obtain ⟨π₀, hr₀, ho₀, hvb, hib⟩ :=
+    Env.outer_shift_subject_kst (α₀ := α₀) hoF hH hA ho hr
+  rw [hK]
+  rw [hP] at hp
+  rw [hF] at hnf
+  exact h π₀ ℓ α₀ a τ_p_0 τ_p w hr₀ (fun hi => hfold (hib hi)) ho₀ (fun hv => hvis (hvb hv))
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
+    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hne
 
 /-- **`tracked_uncrossable` across a step keeping the outer frames** (the current frame may grow or
     shrink): at depth `0` the subjects are outer bindings at shifted positions; at depth `k + 1`
@@ -740,7 +841,8 @@ theorem Env.SimKitKS.of_outFramesB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hH : ∀ a, a ∈ (Env.consAnonList held' Ω').hidden ↔ a ∈ (Env.consAnonList held Ω).hidden)
     (hA : ∀ p, p ∈ (Env.consAnonList held' Ω').anchors ↔ p ∈ (Env.consAnonList held Ω).anchors) :
     Env.SimKitKS D Δ Γ held' Ω' :=
-  ⟨hinv.outerProtKillForms.of_outFramesB hoF hH hA, hinv.fksViewKillProt.of_outFramesB hoF hH hA⟩
+  ⟨hinv.outerProtKillForms.of_outFramesB hoF hH hA, hinv.fksViewKillProt.of_outFramesB hoF hH hA,
+    hinv.outerProtKillFormsH.of_outFramesB hoF hH hA⟩
 
 /-- The kill-step kit after pushing a held value hiding no lifetime. -/
 theorem Env.SimKitKS.pushPlain_kst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -792,7 +894,8 @@ theorem Env.SimKitKS.push_kst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     fun a => by rw [hT, Env.hidden_consAnon, hu, List.nil_append]
   have hA : ∀ p, p ∈ (Env.consAnonList [u] Ω).anchors ↔ p ∈ (Env.consAnonList [] Ω).anchors :=
     fun p => by rw [hT, Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append]
-  exact ⟨h.outerProtKillForms.of_outFramesB hoF hH hA, h.fksViewKillProt.of_outFramesB hoF hH hA⟩
+  exact ⟨h.outerProtKillForms.of_outFramesB hoF hH hA, h.fksViewKillProt.of_outFramesB hoF hH hA,
+    h.outerProtKillFormsH.of_outFramesB hoF hH hA⟩
 
 /-! ### Environments with no mutable borrow (fixtures) -/
 
@@ -809,6 +912,7 @@ theorem Env.SimKitKS.of_noMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (h : ∀ π ℓ α₀ α τ_p_0 τ_p w, ¬ EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     Env.SimKitKS D Δ Γ [] Ω :=
   ⟨fun _ _ _ _ _ _ _ hr => absurd hr (h _ _ _ _ _ _ _),
+    fun _ _ _ _ _ _ _ hr => absurd hr (h _ _ _ _ _ _ _),
     fun _ _ _ _ _ _ _ hr => absurd hr (h _ _ _ _ _ _ _)⟩
 
 /-- **The promise kit of an environment with no mutable borrow** (no subject borrow). -/

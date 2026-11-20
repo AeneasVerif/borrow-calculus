@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Down
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ActRealizedVGE269
 
 @[expose] public section
 
@@ -107,7 +108,7 @@ theorem Env.unfoldErase_m126D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       fun T_d₀ hT₀ hk' => by
         cases F.hT.unique hT₀
         exact (hre u f'.toBC (hpath.write_toBC hread hwP) hdown hwuT hshape).toSubtype,
-      rfl⟩
+      hvN.actRealized0_m269A, rfl⟩
   have hstep : Env.RealStepClass_m75D D Δ Γ Ω (Ω.update i out) :=
     .rewriteAt hfr.toAt_m109C (fun {Γa} => hvN.anchors Γa) hvN.resKept (hvN.riderK_m126D hD hNwf)
   /- the decrease: the first four counts equal, the folded nodes one fewer -/

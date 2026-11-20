@@ -13,9 +13,9 @@ loan-spine path `P` of the field `k` of a fold anchor. Seen from the binding it 
 the ⊥-wrap of `Env.PostWalkStepB`; below the ARL no position is exposed (`Value.InArlArbContent`)
 nor visible up to folded values (`Value.VisibleAlongUpToFolded` stops at an ARL).
 
-* `Env.PostWalkStepAL_m140D.p3X_m163B`: P3-X across the step (the AL case of the row
-  `Env.WalkOpen.walkP3X_m139A`), by the insertion kit of `TrackedUncrossableXEval.lean` applied to
-  the ARL and then to each shared loan.
+(Round m273A: the P3-X transport of the step and of the walk, `Env.PostWalkStepAL_m140D.p3X_m163B`
+and `Env.PostWalkStep.walkP3X_m163B`, are deleted with the row `Env.WalkOpen.walkP3X_m139A`: P3-X
+along the walk is read off the P3-N carry, `Env.PostWalkStep.tuN_m252B`.)
 
 Proof-only.
 -/
@@ -74,121 +74,6 @@ theorem Value.shrWrap_visibleUpToFolded_m163B :
   | (ℓ, γ) :: Ls, v, T => by
       simpa [Value.shrWrap_m117C, loansPath_m163B, List.replicate_succ,
         Value.VisibleAlongUpToFolded] using Value.shrWrap_visibleUpToFolded_m163B Ls v T
-
-/-! ### P3-X across the step -/
-
-/-- **P3-X across the insertion of a shared loan of any visibility** (the twin of
-    `Env.TrackedUncrossableX.hiddenWrap_m23`, whose proof does not read the visibility). -/
-theorem Env.TrackedUncrossableX.slWrap_m163B {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
-    {π : Path} {v_a : Value} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
-    (hP3 : Env.TrackedUncrossableX D L Φ Ω)
-    (hr : EnvRead Ω π v_a) (hw : EnvWrite Ω π (.shrLoan vis ℓ β v_a) Ω') :
-    Env.TrackedUncrossableX D L Φ Ω' := by
-  refine hP3.envWrite_insertT_m23 (e₀ := .loan) hr hw rfl ?_ ?_ ?_
-    (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h) ?_
-  · intro e c hc
-    cases e with
-    | loan =>
-        simp only [Value.childAt, Option.some.injEq] at hc
-        exact ⟨rfl, hc.symm⟩
-    | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
-  · intro e Y hY
-    cases e with
-    | loan => exact ⟨rfl, by simpa [Value.FoldedSpineAlong] using hY⟩
-    | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong] at hY
-  · intro e Y hY
-    cases e with
-    | loan =>
-        exact ⟨rfl, by simpa [Value.BoxBorrowIteAlong] using hY, by decide, fun _ => rfl⟩
-    | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong] at hY
-  · intro x v v' T hv hv' hx
-    obtain ⟨p, W⟩ := π
-    cases hw with
-    | @base root out hl hwr hΩ =>
-    cases hr with
-    | base hl' hrd =>
-    rw [hl] at hl'
-    cases hl'
-    subst hΩ
-    have hl₀ : Ω.lookup p = some v := by simp [Env.lookup, hv]
-    rw [hl] at hl₀
-    cases hl₀
-    obtain ⟨⟨b, r₀⟩, hget, -⟩ := Option.map_eq_some_iff.mp hl
-    rw [Env.bindings_update Ω p out hget,
-      List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hv'
-    simp only [Option.some.injEq, Prod.mk.injEq] at hv'
-    obtain ⟨-, rfl⟩ := hv'
-    exact Value.ExposedMB.slBack_m23 hrd hwr hx
-
-/-- **P3-X across the insertion of an activated reserved loan**: below it no position is exposed
-    (`Value.InArlArbContent`), so the exposure pull-back of
-    `Env.TrackedUncrossableX.envWrite_insertT_m23` is vacuous. -/
-theorem Env.TrackedUncrossableX.arlWrap_m163B {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
-    {π : Path} {N : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty}
-    (hP3 : Env.TrackedUncrossableX D L Φ Ω)
-    (hr : EnvRead Ω π N) (hw : EnvWrite Ω π (.activatedResLoan α τ_p τ_c β τ_f N) Ω') :
-    Env.TrackedUncrossableX D L Φ Ω' := by
-  refine hP3.envWrite_insertT_m23 (e₀ := .loan) hr hw rfl ?_ ?_ ?_
-    (fun _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h) ?_
-  · intro e c hc
-    cases e with
-    | loan =>
-        simp only [Value.childAt, Option.some.injEq] at hc
-        exact ⟨rfl, hc.symm⟩
-    | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
-  · intro e Y hY
-    cases e with
-    | loan => exact ⟨rfl, by simpa [Value.FoldedSpineAlong] using hY⟩
-    | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong] at hY
-  · intro e Y hY
-    cases e with
-    | loan =>
-        exact ⟨rfl, by simpa [Value.BoxBorrowIteAlong] using hY, by decide, fun _ => rfl⟩
-    | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong] at hY
-  · intro x v v' T _ hv' hx
-    obtain ⟨hl, hrd⟩ := hw.read_written
-    have hl' : Ω'.lookup π.pos = some v' := by simp [Env.lookup, hv']
-    rw [hl] at hl'
-    cases hl'
-    exact (hx.2.2 ⟨π.projs, T, _, rfl, hrd, .inr ⟨α, τ_p, τ_c, β, τ_f, N, rfl⟩⟩).elim
-
-/-- **P3-X across the shared loans of a wrap, inserted one by one** over a node `x` already
-    written at `W` of the binding `i`. -/
-theorem Env.TrackedUncrossableX.shrWrapAt_m163B {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    {i : Nat} {root y x : Value} {W : PathElems} (hl : Ω.lookup i = some root)
-    (hrW : Read root W y) :
-    ∀ (Ls : List (LoanId × Option Lifetime)) {out₁ out : Value}, Write root W x out₁ →
-      Env.TrackedUncrossableX D L Φ (Ω.update i out₁) →
-      Write root W (Value.shrWrap_m117C Ls x) out →
-      Env.TrackedUncrossableX D L Φ (Ω.update i out)
-  | [], _, _, h₁, hP, h => by
-      obtain rfl := Write.det h₁ h
-      exact hP
-  | (ℓ, γ) :: Ls, out₁, out, h₁, hP, h => by
-      obtain ⟨out₂, h₂⟩ := read_write_exists hrW (Value.shrWrap_m117C Ls x)
-      have ih := Env.TrackedUncrossableX.shrWrapAt_m163B hl hrW Ls h₁ hP h₂
-      have hl₂ : (Ω.update i out₂).lookup i = some out₂ := Env.lookup_update_self hl
-      exact ih.slWrap_m163B (π := ⟨i, W⟩) (.base hl₂ h₂.readback)
-        (.base hl₂ (Write.overwrite h₂ h) (Env.update_update_same Ω i out₂ out).symm)
-
-/-- **P3-X across an ARL-LIFT step** (the AL case of `Env.WalkOpen.walkP3X_m139A`): the ARL is
-    inserted over `N` (`Env.TrackedUncrossableX.arlWrap_m163B`), then the shared loans one by one
-    (`Env.TrackedUncrossableX.shrWrapAt_m163B`). No hypothesis beyond P3-X at the source. -/
-theorem Env.PostWalkStepAL_m140D.p3X_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω')
-    {L Φ : Nat → Finset Lifetime} (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
-    Env.TrackedUncrossableX D L Φ Ω' := by
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hrW : Read root (Q ++ .field k :: P) N :=
-    hrK.append (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩)
-  have hwW : Write root (Q ++ .field k :: P)
-      (Value.shrWrap_m117C Ls (.activatedResLoan α' τ_p' τ_c' β' X N)) out :=
-    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
-  obtain ⟨out₁, hw₁⟩ := read_write_exists hrW (.activatedResLoan α' τ_p' τ_c' β' X N)
-  have hP3₁ := hP3.arlWrap_m163B (π := ⟨i, Q ++ .field k :: P⟩) (.base hl hrW) (.base hl hw₁ rfl)
-  exact Env.TrackedUncrossableX.shrWrapAt_m163B hl hrW Ls hw₁ hP3₁ hwW
 
 /-! ### Mutable borrows across the insertion of a node -/
 
@@ -570,9 +455,10 @@ theorem Env.KillStepsCarryV.fieldInsert_m163B {L Φ : Nat → Finset Lifetime} {
     (hcross : LLBCA.Value.WalkCrossTracked D Δ Θ Sel (.adt T n false h τs vs ηs ζ φ)
       (.adt T n false h τs (vs.set k f') ηs ζ φ) (.field k :: P))
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
-    (hL : ∀ k' α₀ a, α₀ ∈ L k' → a ∈ L k' → (α₀ ∉ Φ k' ∨ a ∉ Φ k') →
+    (hL : ∀ k' α₀ a, ((α₀ ∈ L k' ∧ α₀ ∉ Φ k') ∨ (a ∈ L k' ∧ a ∉ Φ k')) →
       Env.outOffset (k' + 1) Ω ≤ p → Sel α₀ (some a)) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -589,7 +475,7 @@ theorem Env.KillStepsCarryV.fieldInsert_m163B {L Φ : Nat → Finset Lifetime} {
       rw [Env.outOffset_succ_iterate]
       omega
     exact Env.CallerKillStepsVBelow.of_fieldInsert_m163B hk hk' hr' hw' hrc hwP hnd hb hnv hcross
-      (fun α₀ a hPr => hL k' α₀ a (hZ hPr.1) (hF hPr.2.1) hPr.2.2 hoff) hΘ
+      (fun α₀ a hpr => hL k' α₀ a (hPr α₀ a hpr) hoff) hΘ
 
 /-- **The outer forms across the insertion of a node in a folded value's field at depth** (the
     twin of `Env.OuterFormsCarry.outerWrapAt_oftCT`): a subject below the new node is the source's,
@@ -840,7 +726,7 @@ theorem Env.PostWalkStepAL_m140D.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
+    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
@@ -878,7 +764,7 @@ theorem Env.PostWalkStepAL_m140D.killCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
+    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
@@ -902,11 +788,8 @@ theorem Env.PostWalkStepAL_m140D.killCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
         (fun p hp => by rw [ha]; exact hp),
       .ofReal (Call.Env.KillStepsCarryV.fieldInsert_m163B hk hrE hwE hrN hwP hnd hb hnv
         (hctx Γ.thaw) hcr hΘ
-        (fun k' α₀ a hα₀ haL hor hoff => by
-          refine .inr (.inl ⟨k', hoff, ?_⟩)
-          rcases hor with h₀ | h₁
-          · exact .inl (hTr k' α₀ hα₀ h₀)
-          · exact .inr ⟨a, rfl, hTr k' a haL h₁⟩)),
+        (fun k' α₀ a htr hoff => .inr (.inl ⟨k', hoff,
+          htr.imp (fun h => hTr k' α₀ h.1 h.2) fun h => ⟨a, rfl, hTr k' a h.1 h.2⟩⟩))),
       Call.Env.AnchCarryP_m155I.of_envWrite_m167B hrE hwE
         (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
         (fun p hp => by rw [ha]; exact hp)⟩
@@ -915,17 +798,6 @@ theorem Env.PostWalkStepAL_m140D.killCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 
 /-! ### The step-quantified carries, dispatched by step kind -/
-
-/-- **P3-X across a walk step**: the ARL-LIFT case proved (`Env.PostWalkStepAL_m140D.p3X_m163B`),
-    the write and gated DEAD-RIGHT-F cases from the row `Env.WalkOpen.walkP3X_m139A`. -/
-theorem Env.PostWalkStep.walkP3X_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
-    (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') {L Φ : Nat → Finset Lifetime}
-    (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
-  rcases h with h | h | h
-  · exact Env.WalkOpen.residue_TODO (.walkP3X_m139A hinv (.inl h) hP3)
-  · exact Env.WalkOpen.residue_TODO (.walkP3X_m139A hinv (.inr h) hP3)
-  · exact h.p3X_m163B hP3
 
 /- The kill carry of a walk step (`Env.PostWalkStep.walkCarry_m163B`) is in
    `Cleanup/WalkCarry191.lean` (round m191A: its write and DEAD-RIGHT-F cases are proved there given

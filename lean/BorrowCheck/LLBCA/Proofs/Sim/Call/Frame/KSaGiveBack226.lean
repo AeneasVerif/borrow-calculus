@@ -581,6 +581,7 @@ theorem Env.ReorgInvariant.simKitKS_endExit_m226B {Ω_f Ω' : Env}
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
     (hA : Env.OuterProtKillForms D Δ (Γ.kill Alpha) Ω_f)
     (hB : Env.FksViewKillProt D Δ (Γ.kill Alpha) Ω_f)
+    (hH : Env.OuterProtKillFormsH_m281I D Δ (Γ.kill Alpha) Ω_f)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') :
     Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] Ω'.dropDeadHidden := by
   /- phase 2 -/
@@ -608,10 +609,20 @@ theorem Env.ReorgInvariant.simKitKS_endExit_m226B {Ω_f Ω' : Env}
     · exact Finset.mem_union_left _ hc
     · exact Finset.mem_union_right _ (hFge hc)
   have hB' : Env.FksViewKillProt D Δ (Γ.endLifetimes Alpha) Ω' := by
-    intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5 h6
+    intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5
     obtain ⟨σ0, σp, w, hsrc, key⟩ := hinvf.killForm_endLifetimes_m209C hend hr
     exact key a (hB π ℓ α₀ a σ0 σp w hsrc (hnv π h1) ((hend.outsideCurFrame_iff π).mp h2)
-      (by rwa [hhid] at h3) (hPle _ h4) (by rwa [hhid] at h5) h6)
+      (by rwa [hhid] at h3) (by rwa [hhid] at h4) h5)
+  /- round m287A: P2-K-H across phase 2, as KS-a (`reports/bc3-wC-m283.md` cp. 4: the twin of
+     `Env.KS3_m209C.endLifetimes`) -/
+  have hH' : Env.OuterProtKillFormsH_m281I D Δ (Γ.endLifetimes Alpha) Ω' := by
+    intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5 h6 h7 h8
+    obtain ⟨σ0, σp, w, hsrc, key⟩ := hinvf.killForm_endLifetimes_m209C hend hr
+    refine key a (hH π ℓ α₀ a σ0 σp w hsrc (hfold π α₀ h1) ((hend.outsideCurFrame_iff π).mp h2)
+      (hnv π h3) (by rwa [hhid] at h4) (hPle _ h5) (fun hc => h6 ?_) (by rwa [hhid] at h7) h8)
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact Finset.mem_union_left _ hc
+    · exact Finset.mem_union_right _ (hFge hc)
   /- phase 3 -/
   have hancD : ∀ q, q ∈ Ω'.dropDeadHidden.anchors ↔ q ∈ Ω'.anchors := by
     intro q
@@ -625,33 +636,46 @@ theorem Env.ReorgInvariant.simKitKS_endExit_m226B {Ω_f Ω' : Env}
     intro K c c' τ hcc hk
     unfold HasType at hk ⊢
     rwa [hcc]
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6
     obtain ⟨Q', c', hr', hcc, hnv', hout, hfold'⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
     simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden, hP, hZ] at h4 h5 h6 ⊢
     simp only [Env.hctx_dropDeadHidden]
     exact hty hcc (hA' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hfold' α₀ h1) (hout h2) (hnv' h3) h4 h5 h6)
-  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6
+  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5
     obtain ⟨Q', c', hr', hcc, hnv', hout, -⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
-    simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden, hP] at h3 h4 h5 ⊢
+    simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden] at h3 h4 ⊢
     simp only [Env.hctx_dropDeadHidden]
-    exact hty hcc (hB' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv' h1) (hout h2) h3 h4 h5 h6)
+    exact hty hcc (hB' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv' h1) (hout h2) h3 h4 h5)
+  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6 h7 h8
+    obtain ⟨Q', c', hr', hcc, hnv', hout, hfold'⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
+    simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden, hP, hZ] at h4 h5 h6 h7 ⊢
+    simp only [Env.hctx_dropDeadHidden]
+    exact hty hcc (hH' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hfold' α₀ h1) (hout h2) (hnv' h3) h4 h5 h6
+      h7 h8)
 
 /-- **The kill-step half of the End kit at the start of the post-phase walk, from the End's
     entry** (rounds P1–P3 of `reports/bc3-wC-m209.md` composed): `Env.SimKitKS` at
     `Ω'.dropDeadHidden` in `Γ.endLifetimes Α`, from `sim_inv` at the entry, the checked run and the
     closing End. No hypothesis beyond the run (m229B: KS-a's moving rules all proved; KS-b by
-    `Env.ClassKillFormsMovingRest.g2_m223A`, `Env.slotForms_m44`). No row. -/
+    `Env.ClassKillFormsMovingRest.g2_m223A`, `Env.slotForms_m44`) except, since round m287A,
+    P2-K-H at the end of the checked run (`hH`; its producer is Route K at
+    `ReorgEnd.KSClassAF_m107B` with the entry `ReorgEnd.ksClassAF_entry_m281I`, round END-KS of
+    `reports/bc3-wI-m281.md`; phases 2–3 carry it here). Round m294A: REACHED, through
+    `ReorgEnd.simKitKS_walkStart_m294A` (`Call/Frame/EndKS294.lean`), which discharges `hH` by
+    `ReorgEnd.outerProtKillFormsH_exit_m294A`; B8 carries the result along the post-phase walk.
+    No row. -/
 theorem ReorgEnd.simKitKS_walkStart_m226B {Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hH : Env.OuterProtKillFormsH_m281I D Δ (Γ.kill Alpha) Ω_f)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') :
     Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] Ω'.dropDeadHidden :=
   hinvf.simKitKS_endExit_m226B
     (ReorgEnd.outerProtKillForms_exit_rest_m226B hinv hbatch hsteps hinvf)
-    (ReorgEnd.fksViewKillProt_exit_m226B hinv hbatch hsteps hinvf Env.slotForms_m44) hend
+    (ReorgEnd.fksViewKillProt_exit_m226B hinv hbatch hsteps hinvf Env.slotForms_m44) hH hend
 
 end KSaGB
 

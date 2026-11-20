@@ -1113,16 +1113,17 @@ def Env.FrozenKillStepsV2 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : E
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p)
 
 /-- The gate G₂ of the second conjunct of `frozen_kill_steps` (P2-K, `reports/bc3-inv-p2.md` §2 with
-    amendment A2 of `reports/bc3-atk-p2.md`: no `¬ Env.InsideFoldedHidingChain` gate): a live
-    mutable borrow outside the current frame, at a path that is not visible, whose initial
-    lifetime `α₀` is hidden and stays protected when its view `a` is killed, the view being
-    neither hidden nor frozen, keeps its kill-step at `a`. The reference's second conjunct of
-    `frozen_kill_steps` is the second conjunct of `Env.FrozenKillStepsV2` (gate G₁) together with
-    this predicate (gate G₂). -/
+    amendment A2 of `reports/bc3-atk-p2.md`: no `¬ Env.InsideFoldedHidingChain` gate; **P2-K-W**
+    since round m278B, `reports/bc3-wI-m274.md` with the attack `reports/bc3-wC-m277.md`: no
+    protection gate `α₀ ∈ prot(Γ.kill {a}, Ω)` either — P2-K-W is P2-K together with m271's G₄):
+    a live mutable borrow outside the current frame, at a path that is not visible, whose initial
+    lifetime `α₀` is hidden, the view `a` being neither hidden nor frozen, keeps its kill-step at
+    `a`. The reference's second conjunct of `frozen_kill_steps` is the second conjunct of
+    `Env.FrozenKillStepsV2` (gate G₁) together with this predicate (gate G₂). -/
 def Env.FksViewKillProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
-    Ω.OutsideCurFrame π_b → α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot (Γ.kill {a}) Ω →
+    Ω.OutsideCurFrame π_b → α₀ ∈ Ω.hidden.toFinset →
     a ∉ Ω.hidden.toFinset → a ∉ Γ.frozen →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
 
@@ -1466,14 +1467,18 @@ structure Env.SimKitPL (D : BC.DeclCtx) (Γ : LftCtx) (held : List Value) (Ω : 
   promiseLanded : Env.PromiseLandedInv D Γ (Env.consAnonList held Ω)
   heldPromiseLanded : Env.HeldPromiseLanded D held Ω
 
-/-- The kill-step conjuncts added by F-OUT2 (`Env.OuterProtKillForms`, design R27.37 §5) and P2-K
-    (`Env.FksViewKillProt`, `reports/bc3-inv-p2.md` with `reports/bc3-atk-p2.md` A1, A2), bundled
-    for the builders of `Env.SimInvariant` (argument `hks`, defaulting to the temporary bridge
-    `Env.CoreSimInvariant.killStepFieldsTODO`). -/
+/-- The kill-step conjuncts added by F-OUT2 (`Env.OuterProtKillForms`, design R27.37 §5), P2-K
+    (`Env.FksViewKillProt`, `reports/bc3-inv-p2.md` with `reports/bc3-atk-p2.md` A1, A2) and, since
+    round m287A, P2-K-H (`Env.OuterProtKillFormsH_m281I`, `reports/bc3-wI-m281.md` with the attack
+    `reports/bc3-wC-m283.md`), bundled for the builders of `Env.SimInvariant` (argument `hks`,
+    defaulting to the temporary bridge `Env.CoreSimInvariant.killStepFieldsTODO`). -/
 structure Env.SimKitKS (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (held : List Value)
     (Ω : Env) : Prop where
   outerProtKillForms : Env.OuterProtKillForms D Δ Γ (Env.consAnonList held Ω)
   fksViewKillProt : Env.FksViewKillProt D Δ Γ (Env.consAnonList held Ω)
+  /-- P2-K-H (`Env.OuterProtKillFormsH_m281I`, round m287A): F-OUT2's gate at a hidden view,
+      concluded at the view. -/
+  outerProtKillFormsH : Env.OuterProtKillFormsH_m281I D Δ Γ (Env.consAnonList held Ω)
 
 /-- Residue hypothesis of `loans_landed` at the plain unfold (`reports/bc3-inv-rvar.md` §3, own-view
     lemma OV with its residues U2, U3, R-RES, and the write-locality of the landing walk): every
@@ -1737,8 +1742,18 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       values; F-OUT2, design R27.37 §5): kill-steps at the initial lifetime. -/
   outerProtKillForms : Env.OuterProtKillForms D Δ Γ (Env.consAnonList held Ω)
   /-- The gate G₂ of the second conjunct of `frozen_kill_steps(𝒟, Δ, Γ, Ω)` (`doc/Proofs/llbca.typ`,
-      § Self-referential values; P2-K, `reports/bc3-inv-p2.md`, `reports/bc3-atk-p2.md` A2). -/
+      § Self-referential values; P2-K, `reports/bc3-inv-p2.md`, `reports/bc3-atk-p2.md` A2), in the
+      gate-free form P2-K-W (round m278B; `reports/bc3-wI-m274.md`, `reports/bc3-wC-m277.md`): no
+      protection gate on the initial lifetime. -/
   fksViewKillProt : Env.FksViewKillProt D Δ Γ (Env.consAnonList held Ω)
+  /-- **P2-K-H** (`Env.OuterProtKillFormsH_m281I`; round m287A, design `reports/bc3-wI-m281.md`
+      cp. 2 with the attack `reports/bc3-wC-m283.md`, ADOPT CORRECTED): the gate of
+      `outer_prot_forms`'s live half (F-OUT2: outer, not visible, off the folds hiding the chain,
+      `α₀` hidden, protected, neither frozen nor frozen-reached) at a HIDDEN view `a ≠ α₀`, concluded
+      at the view (`doc/Proofs/llbca.typ`, § Self-referential values, `outer_prot_kill_forms_h`).
+      Producers: call entry vacuous at `Γ.freeze`, Unfold from F‴ₕ, Fold / Forget-MB from FKS's
+      outer clause, P2-K-W and P2-K-H, the End exit and the return through `Env.SimKitKS`. -/
+  outerProtKillFormsH : Env.OuterProtKillFormsH_m281I D Δ Γ (Env.consAnonList held Ω)
   /-- Former `held_loans_landed(𝒟, H, Ω_H)`: a current-frame clause, not stored in the LL-HS/EC
       form (round m90I; `Env.HeldLandingDerived`). -/
   heldLoansLandedEC : Env.HeldLandingDerived D Γ held Ω
@@ -1756,8 +1771,21 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       or protected, neither frozen nor frozen-reached) is not exposed (`Value.ExposedMB`). It is
       the instance at `Φ = fun _ => Γ.frozen` of the carried fact P3-N
       (`Env.outerUnexposed_frozen_iff_m238I`); it gives the former row `p3CallEntry`
-      (`Env.SimInvariant.p3CallEntry_m244B`). The builders default it to the TEMPORARY row
-      `Env.SimKitOpen.outerUnexposed_m238I` until each producer supplies it (m238's R2–R6). -/
+      (`Env.SimInvariant.p3CallEntry_m244B`). Every producer supplies it (the builders' argument
+      `hou`, no default since round m268B; the former temporary row `outerUnexposed_m238I` is
+      deleted). Round m301B (docstring only; `reports/bc3-wI-m299.md` cp. 3): investigator m299I
+      found that the End simulation's CURRENT choices can return a state violating this conjunct
+      (crate KD8, BC-accepted `kd8_bc`: a callee member borrow `MB(ℓt, m, ∅, …)` given back with a
+      dead view at a caller slot below a Dead-Right header, exposed `kd8_tracked_exposed`, no walk
+      trigger `kd8_not_liveViewed`); the conjunct itself is kept (weakening it drops P3-N where a
+      further callee's wrap can cross the borrow); the planned fix is in the simulation: DEAD-RIGHT-F
+      at the callee's reveal (m293C / C-DRL of m296C; round DRF-L m301B, round DRF-R next).
+      Round m306B (docstring only, `reports/bc3-wB-m306.md`): DR-F at the reveal is in the
+      simulation (`reveal_sim`, maximal run `Env.revealDrf_maxRun_m306B`) for the strict zero-cross
+      class; at KD8 the caller's Dead-Right borrow is rewritten at the reveal and the dead-viewed
+      member borrow arrives below the dead borrow, unexposed (`kd5_drf_at_reveal`, `kd58_drf_fixed`,
+      kernel-checked scratch); KD7 with a dead view (m299I, argued, not crated) is still open (the
+      crossed caller reservation keeps the step out of the class). -/
   outerUnexposed : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)
 
 /-- Proof-only (round m20, moved here round m22): **the typing residue of Reorg-Fold**: no
@@ -1939,7 +1967,54 @@ inductive Env.SimKitOpen : Prop → Prop where
       initial lifetime crossed by a walk step, an outer activated WRAP in the gap form or an outer
       ActNORM; investigator round I4). At the return: kill-step half UNKNOWN (new subject classes
       (a) / (b) of `reports/bc3-wC-m193.md` cp. 3.2, inhabitation unknown). As a bare implication
-      from the core invariant: FALSE-as-stated. -/
+      from the core invariant: FALSE-as-stated.
+      **Round m278B (P2-K-W):** the P2-K component of `Env.SimKitKS` is now gate-free, so this row
+      also asserts m271's G₄ (the kill-step at a non-hidden, non-frozen view of an outer member
+      whose hidden `α₀` the kill of the view unprotects) at the walk exit and at the return. Same
+      verdict, TRUE-argued as for its P2-K part (`reports/bc3-wC-m277.md` cp. 3: the End exit
+      pass's per-step obligation `hcrossKS` is already stated for the class "outer ∧ `α₀`
+      hidden", in every killed context; cp. 1 (d): the return's class (b) carry is parametric in
+      the tracked pairs, its truth argument reads no protection).
+      **Round m287A (P2-K-H):** `Env.SimKitKS` now also carries P2-K-H
+      (`Env.OuterProtKillFormsH_m281I`: F-OUT2's gate at a hidden view, concluded at the view), so
+      this row also asserts P2-K-H at the End exit (`endKit_bridge_m200B`) and at the return.
+      Verdict for that part: TRUE-argued (`reports/bc3-wC-m283.md` cp. 3–4). End exit: phase 1 by
+      Route K at `ReorgEnd.KSClassAF_m107B` (entry `ReorgEnd.ksClassAF_entry_m287A`, proved; run and
+      rest `Env.ClassKillFormsMovingRest.af_m231B` proved; exit-class lemma argued), phases 2–3
+      proved (`Env.KS3_m209C`), the exit pass by the existing every-context step contract
+      (`Env.SimKitKS.stepV_m216A`, proved for P2-K-H), the walk by the carried member fact
+      (members are not crossed, `Env.CrossedUnburied.noMemberU_m243A`; the DRG step at an unburied
+      anchor not checked). Return: the new subjects are class (a′) (`Env.RestoreClassAH_m287A`,
+      P2-K-H subjects whose `α₀` the callee froze), a ghost carry: they were P2-K-H subjects before
+      the call and the callee touches them only by class-wide every-context transfers and uniform
+      renames; supplied here until round RET-KS.
+      **Round m290B (RET-KS, V1, `reports/bc3-wB-m290.md`):** the return builds its kill-step kit
+      by the split (`Env.simKitKS_restore_split_m209C`, in `Call.simInvariant_restore_held`): the
+      callee's three conjuncts and class (b) (P2-K-W's new subjects, hidden `α₀`, view frozen in
+      the callee only) by theorems — the body's view-tracked carry `Call.Env.KillStepsCarryVT`
+      (second half of `Call.Env.KillStepsCarryV`, every initial lifetime). This row is read at the
+      return ONLY for classes (a) and (a′) (F-OUT2 / P2-K-H subjects whose hidden `α₀` the callee
+      frozen-reached): their reach-tracked carry needs the caller's R-closed member fact at the
+      callee's crossing steps (walk gate, exit pass, fold pass), not passed to them (open).
+      **Round m294A (END-KS): the End exit no longer reads the kill-step and landing halves
+      here.** B8 (`reorganization_endLifetimes_caller_framed_of`) builds them at the walk exit —
+      the kill-step half from `sim_inv` at the End's entry (phase 1: P2-K-H by Route K,
+      `ReorgEnd.outerProtKillFormsH_exit_m294A`; phases 2–3 `ReorgEnd.simKitKS_walkStart_m294A`;
+      the walk `Env.SimKitKS.postWalkStep_m294A`, the DRG gate widened to the members,
+      `Env.DrMemberSel_m294A`), the landing half by m289A's walk carry — and passes them to the
+      exit pass (`Env.EndPinsExitCarry`, `end_pins_exit_carry_of`);
+      `Env.SimInvariantPending.endKit_bridge_m200B` reads only the promise half from this row (and
+      F‴ₕ from `fksVA`). This row's remaining reached readers: that promise half at the End exit
+      and the kill-step half at the return (`Call.simInvariant_restore_held`).
+      **Round m297A (RET-KS V2, `reports/bc3-wA-m297.md`, not wired):** classes (a), (a′) are the
+      reach-tracked forms `Env.RFormsS_m297A` at `reach(Γ_b.frozen \ Γ'.frozen)` (kill-step at a
+      hidden view, at `α₀` otherwise; `Env.restoreClassA_of_rForms_m297A`, `…AH…`); they hold at
+      the call entry (`Env.SimInvariant.rForms_m297A`) and are carried by `Env.RCarry_m297A` across
+      every non-crossing callee step (`Call/Frame/RCarry*297.lean`, proved), the walk up to the
+      DEAD-RIGHT-F selection `hselDR` (`Call/Frame/RWalk297.lean`) and phases 2–3 of an End.
+      Owed before this reader goes: the End's checked run and exit pass, the DRG selection (widen
+      `Env.DrMemberSel_m294A`), the fold pass's outer WRAP / RAISE crossings (UNKNOWN), and the
+      plumbing through `Call.OutcomeCarry`. -/
   | bridge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
       (h : Env.CoreSimInvariant D Δ Γ held Ω) :
       Env.SimKitOpen (Env.LoansLandedOuter D Γ (Env.consAnonList held Ω) ∧
@@ -1980,39 +2055,30 @@ inductive Env.SimKitOpen : Prop → Prop where
       The other `sim_inv` producers move the conjunct (no new subject): call entry and return by
       `Env.FksViewHidUnprot_m112D.restore_m112D` (a context order not enlarging `prot`), `popFrame`,
       the current-frame writes, pushes, substitutions and expansions by the transports of round
-      m114D; where a producer still defaults to this row it is listed in `reports/bc3-wD-m114.md`.
+      m114D. Round m272B: Forget-MB (`forget_fksVH_m272B`: the protected set does not shrink) and
+      the Unfold (`unfold_fksViewHidUnprot_m272B`: no new subject; the fit state stores F‴ₕ,
+      `Env.SimInvariantFit.fksVH`) supply it; the builder defaults are gone except that of
+      `Env.SimInvariant.PreFlip.toSimHO_m90I`, read only by producer (i)'s `fold_hide_sim` (its
+      new subjects in a frame below the current one have no stored form at the view,
+      `reports/bc3-wB-m272.md` cp. 1). Round m287A (FOLD-FVH): with P2-K-H stored, `fold_hide_sim`
+      supplies F‴ₕ (outer subjects by P2-K-H / P2-K-W at the source, m283C's correction 3;
+      current-frame ones by the hide's routes at the view, `fold_hide_fksVHCur_m287A`) and that
+      default is gone. Reached reader: `Env.SimInvariantPending.endKit_bridge_m200B` only
+      (explicit, producer (ii)).
       Verdict: TRUE-argued on the reachable states (producers (i)–(iii) TRUE-argued, (iv)
       UNKNOWN inhabitation); as an implication from the core invariant alone FALSE-as-stated, like
       `bridge` (the row is the default source, not a lemma). -/
   | fksVA {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env}
       (h : Env.CoreSimInvariant D Δ Γ held Ω) :
       Env.SimKitOpen (Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
-  /-- **`outer_unexposed` at its producers** (round m244B, R1 of `reports/bc3-wI-m238.md`;
-      TEMPORARY). The stored conjunct `Env.SimInvariant.outerUnexposed`
-      (`Env.MembersUnexposed_m210C`, `outer_unexposed(𝒟, Γ, Ω)`) is introduced behind a builder
-      default: every `sim_inv` producer that does not yet supply the field gets it from here
-      (`Env.CoreSimInvariant.outerUnexposedTODO`, the default of the builders' argument `hou`).
-      What it replaces: rows `Env.P3DTransportOpen.p3CallEntry` (its conclusion now follows from the
-      field, `Env.SimInvariant.p3CallEntry_m244B`) and `p3CollapseTracked_m55A` (no instance under
-      the field, `Env.MembersUnexposed_m210C.collapseRow_m238I`), both deleted in round m244B.
-      Verdict: **FALSE as a bare proposition** (an environment satisfying `Env.CoreSimInvariant` may
-      have an exposed outer borrow carrying a live non-frozen lifetime), like `bridge` and `fksVA`:
-      the row is the default source, not a lemma. On the reachable states each defaulting producer
-      reaches: **TRUE-argued** (m238I cp. 3, 5, 7: no step found after which the conjunct is
-      temporarily false; it is vacuous at a call body's entry, `freeze_m238I`, and at the wrapper,
-      `of_noOuterMutBorrow_m238I`; the End's walk keeps it only with the corrected chain step of
-      round m244B, `Value.RaiseWrap.step` — m240C's crate KF2P falsified it under the former exact
-      raise; m238I's attacker items A1 (KPL's state under `hidden_pinned` 2) and A2 (the walk's
-      chain at a member) are owed before the End-exit producers, round R4). Plan to remove it
-      (m238): R2 — producers that leave the frames below unchanged supply the field
-      (`Env.MembersUnexposed_m210C.of_outFrames_m238I`); R3 — reveal / fold / hide and their pass
-      (`Env.TrackedUnexposed.reveal_m159D`, the fold-pass N twins); R4 — the End (walk, exit pass,
-      `Env.MembersUnexposed_m210C.endTarget_m229B`); R5 — the per-depth carry in N form through
-      `Call.OutcomeCarry`, the return rebuilding the caller's field; R6 — delete this row and the
-      default (owner edit of `wrapper_llbca_inv`: `of_noOuterMutBorrow_m238I`). -/
-  | outerUnexposed_m238I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
-      {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-      Env.SimKitOpen (Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω))
+  /- Round m268B: the former TEMPORARY row `outerUnexposed_m238I` (`outer_unexposed`,
+     `Env.MembersUnexposed_m210C`, at the `sim_inv` producers not yet supplying the stored field
+     `Env.SimInvariant.outerUnexposed`; round m244B, R1 of `reports/bc3-wI-m238.md`; FALSE as a
+     bare proposition, TRUE-argued on the reachable states) is deleted with its accessor
+     `Env.CoreSimInvariant.outerUnexposedTODO` and the builder default of `hou` / `houf`: every
+     producer supplies the field (R2–R4 rounds m244B–m258B; the return rebuilds the caller's field
+     from the body's N carry, round m262B, R5; the wrapper's initial state by
+     `Env.MembersUnexposed_m210C.of_live_frozen_m238I`, the owner's edit of `wrapper_llbca_inv`). -/
   /- Round m237A: the former row `p3xSlEdge` (P3-X across the removal of a shared loan node,
      edge E1: a conditional `m` below the removed node; rounds m24, m132D; m227A P4: FALSE at a
      typed instance in its bare form) is deleted: the definition change (R-a′) of
@@ -2066,9 +2132,12 @@ theorem Env.SimKitOpen.residue_TODO {p : Prop} (h : Env.SimKitOpen p) : p := by
       (FKS clause 2 at the view, then `LftLe α α₀`), give-back arrivals (`Env.killAtView_of_write`,
       not E2: atk-r2737 Y12), a give-back landing into the content of a member
       (`Env.KillFormsAt.write_giveBack`), the call carry `KillCarry.prot` at Return; P2-K
-      (`reports/bc3-inv-p2.md` §2) — Eval-Call vacuous, Fold / Forget-MB vacuous, Unfold vacuous
-      for new members, the End-phase O1 twins with the phase-start gate, landings by
-      `Env.killAtView_of_write`, Return from the call carry (A1); TRUE-argued (atk-r2737
+      (`reports/bc3-inv-p2.md` §2; P2-K-W since round m278B) — Eval-Call vacuous, Fold / Forget-MB
+      vacuous, Unfold by F‴ₕ and `Env.unfoldRevealOpen_m279I` for revealed views, the End-phase O1
+      twins with the phase-start gate, landings by
+      `Env.killAtView_of_write`, Return from the call carry (A1); P2-K-H (round m287A) —
+      Eval-Call vacuous (`Γ.freeze`), Unfold `unfold_outerProtKillFormsH_m287A`, Fold / Forget-MB
+      `hide_outerProtKillFormsH_m287A`, every transport a twin of F-OUT2's; TRUE-argued (atk-r2737
       "TRUE-expected"; atk-p2 "TRUE-leaning", crates AtkP2, AtkP2F, AtkP2R, AtkP2C).
     No longer concluded (round m127I): the current-frame clauses `Env.LoansLanded` /
     `Env.PromiseLandedInv` and the held clauses `Env.HeldLoansLanded` / `Env.HeldPromiseLanded`
@@ -2087,7 +2156,9 @@ theorem Env.SimKitOpen.residue_TODO {p : Prop} (h : Env.SimKitOpen p) : p := by
     transports `Env.PostWalkStep.p3DNext`; hypotheses `Env.P3DParked_m132D`,
     `Env.WalkParked_m132D`): `Env.OuterLoansLandedD D (fun _ => Γ.frozen)` at depth 0 is
     `Env.LoansLandedOuter`; that thread was cut from B8 because it stopped at the walk and its
-    result was thrown away.
+    result was thrown away. Round m294A: at the End's exit only the PROMISE half is still read
+    here (`endKit_bridge_m200B` takes the landing and kill-step halves as arguments, built by B8
+    along the End run and the post-phase walk).
     Verdict: as an implication from the core invariant alone FALSE-as-stated (an environment may
     satisfy `Env.CoreSimInvariant` with an unlanded outer hidden loan); UNKNOWN (TRUE-argued) on
     the reachable states each defaulting producer reaches. Removed (−1) when the last producer
@@ -2119,20 +2190,15 @@ theorem Env.CoreSimInvariant.killStepFieldsTODO {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.SimKitKS D Δ Γ held Ω :=
   h.simKitsTODO.2.2
 
-/-- `fks_view_hid` (F‴ₕ) from the labelled residue `Env.SimKitOpen.fksVA` (the default of the
-    builders' argument `hfva` until each producer supplies it; round m114D, formerly
-    `Env.CoreSimInvariant.fksViewAllTODO` for `fks_view_all`). -/
+/-- `fks_view_hid` (F‴ₕ) from the labelled residue `Env.SimKitOpen.fksVA` (round m114D, formerly
+    `Env.CoreSimInvariant.fksViewAllTODO` for `fks_view_all`). Round m272B: the default of `hfva`
+    in `Env.SimInvariant.PreFlip.toSimHO_m90I` only (read by `fold_hide_sim`), and read explicitly
+    by `Env.SimInvariantPending.endKit_bridge_m200B`. Round m287A: that default is removed; the
+    only reader is `endKit_bridge_m200B`. -/
 theorem Env.CoreSimInvariant.fksViewHidUnprotTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
     Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω) :=
   Env.SimKitOpen.residue_TODO (.fksVA h)
-
-/-- `outer_unexposed` from the labelled TEMPORARY residue `Env.SimKitOpen.outerUnexposed_m238I`
-    (the default of the builders' argument `hou` until each producer supplies it; round m244B). -/
-theorem Env.CoreSimInvariant.outerUnexposedTODO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-    Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω) :=
-  Env.SimKitOpen.residue_TODO (.outerUnexposed_m238I h)
 
 /-- Proof-only (F6″ D6, `reports/bc3-design-f6b.md` §9.1, with C6 of `reports/bc3-atk-f6b.md`):
     `Env.SimInvariant` without `promise_landed`, `loans_landed`, the held landing fields and the
@@ -2175,16 +2241,14 @@ theorem Env.SimInvariantNoP3.toSim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hp3 : Env.SimKitP3 D Γ held Ω) (hks : Env.SimKitKS D Δ Γ held Ω)
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω) :=
       Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core)
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.outerUnexposedTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, hplo, hp3.loansLanded.toOuter,
-    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩,
+    hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
     hfva, hou⟩
 
 /-- `Env.SimInvariantNoP3.toSim` with the stored landing clauses supplied (round m98I): the clauses
@@ -2194,16 +2258,14 @@ theorem Env.SimInvariantNoP3.toSimO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
     (hks : Env.SimKitKS D Δ Γ held Ω)
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core)
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.outerUnexposedTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, hplo, hlo,
-    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩, hfva, hou⟩
+    hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou⟩
 
 /-- `Env.SimInvariant` without the invariant kit (`Env.SimKitH`): the 13 fields its producers
     construct positionally. `Env.SimInvariant.Base.toSimH` adds the kit; `Env.SimInvariant.Base.toSimB`
@@ -2236,16 +2298,14 @@ theorem Env.SimInvariant.Base.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω) :=
       Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
     (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core)
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.outerUnexposedTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
     hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hplo, hlo,
-    hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩,
+    hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
     hfva, hou⟩
 
 /-- `var_frozen` only reads the frozen lifetimes of the context. -/

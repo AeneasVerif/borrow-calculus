@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldDesc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRetype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassGuardCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterUnexposedCollapse
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryN258
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryR262Subst
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceRenaming
 
@@ -27,11 +29,13 @@ private theorem PreparedReorgFrameResult.prefix
     (hr : Reorg D Δ Γ E Γ E₂) (hf : FrameTransportOn Γ.frozen E.outFrames E₂.outFrames)
     (hk : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ E Γ E₂)
     (hX : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
-      Env.TrackedUncrossableX D L Φ E → Env.TrackedUncrossableX D L Φ E₂)
+      Env.TrackedUnexposed D L Φ E → Env.TrackedUnexposed D L Φ E₂)
+    (hN : Env.NCarryR_m262B D Γ.frozen E E₂)
     (h : PreparedReorgFrameResult D Δ Γ₀ Φ Γ E₂ Γ' E_r ν S) :
     PreparedReorgFrameResult D Δ Γ₀ Φ Γ E Γ' E_r ν S := by
-  obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf', hk'⟩ := h
-  refine ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf', fun L hL hΦ hP3 => ?_⟩
+  obtain ⟨E', ν', hr', hi, hn, ha, hb, hv, hf', hk', hN'⟩ := h
+  refine ⟨E', ν', hr.trans hr', hi, hn, ha, hb, hv, hf.trans hf', fun L hL hΦ hP3 => ?_,
+    hN.trans hN'⟩
   obtain ⟨hk₂, hP3'⟩ := hk' L hL hΦ (hX L hL hP3)
   exact ⟨(hk L hL).trans hk₂, hP3'⟩
 
@@ -160,7 +164,8 @@ theorem runtimeSource_lifetime_step
       (liftContext Γ Ξ σ.applyLft) E ((liftContext Γ Ξ σ.applyLft).substLifetimes ρ')
       (E.substLifetimes ρ'))
     (hP3 : ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
-      Env.TrackedUncrossableX D L Φ E → Env.TrackedUncrossableX D L Φ (E.substLifetimes ρ')) :
+      Env.TrackedUnexposed D L Φ E → Env.TrackedUnexposed D L Φ (E.substLifetimes ρ'))
+    (hN : Env.NCarryR_m262B D (liftContext Γ Ξ σ.applyLft).frozen E (E.substLifetimes ρ')) :
     ∃ Ω_a',
       BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ∧
@@ -168,7 +173,7 @@ theorem runtimeSource_lifetime_step
       PreparedReorgFrameResult D Δ Γ₀ Φ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft) Ω_a' ν S := by
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
-  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hρH hrt hk hP3
+  have hfr := runtime_lifetime_framed S hi hν hf hv hsim hfixed hρH hrt hk hP3 hN
   have hrel := hb.substLifetimes hD ρ'
     (bindings_toBCWithSymbolicIds_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
@@ -246,7 +251,7 @@ theorem runtime_unfold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     unfold_transfer η hi hacc hT
   obtain rfl : c = 0 := by omega
   obtain ⟨Ω₀, Ω₁, θ₁, τs₁, υs₀, φ₀, hr₀, -, hpl₀, -, -, hw₁, hinv₁, hsub, hall, hvars, hframes,
-    hk₁, hX₁⟩ := reveal_sim_framed hD hi hacc hT hc hpl hm hu hbot hnd (hlenη ▸ hfresh) hwrite
+    hk₁, hX₁, hNR₁⟩ := reveal_sim_framed hD hi hacc hT hc hpl hm hu hbot hnd (hlenη ▸ hfresh) hwrite
   have hγΓ : ∀ γ ∈ γs, γ ∉ Γ.lifetimes := by
     intro γ hγ hΓm
     have hm' : γ ∈ γs.toFinset ∩ Γ.lifetimes :=
@@ -254,11 +259,11 @@ theorem runtime_unfold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     rw [hfresh.2.2] at hm'
     exact Finset.notMem_empty γ hm'
   have hun := unfold_step (Δ := Δ) hpl₀ hT hone hfresh.2.1 hγΓ hw₁
-  obtain ⟨E', ν', hr', hi', hn', ha', hb', hv', hf', hk'⟩ :=
+  obtain ⟨E', ν', hr', hi', hn', ha', hb', hv', hf', hk', hN'⟩ :=
     runtime_subtype_framed S hinv₁ η.injective (hvars Γ₀ hΓ₀ hv) hsub hall
-  rw [BC.LftCtx.extend_nil_frozen] at hf' hk'
+  rw [BC.LftCtx.extend_nil_frozen] at hf' hk' hN'
   refine ⟨E', ν', (hr₀.tail hun).trans hr', hi', hn', fun s hs => (ha' s hs).trans (hagree s hs),
-    hb', hv', hframes.trans hf', fun L hL hΦ hP3 => ?_⟩
+    hb', hv', hframes.trans hf', fun L hL hΦ hP3 => ?_, hNR₁.trans hN'⟩
   /- Round m55A: P3-X across the reveal and the unfold write is `reveal_sim_framed`'s own
      transport (its run ends at `Ω₁`); the former row `p3ReorgRun` is not needed here. -/
   obtain ⟨hk₂, hP3'⟩ := hk' L hL hΦ (hX₁ L Φ hL hP3)
@@ -293,9 +298,10 @@ theorem directReorg_fold_layoutEquivalent {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (`Env.RaiseStepOuter_m174C.tuX`, clause 4 and, round m250A, the move's family-relative
     clause 5 `Env.RaiseNoNewCrossX_m250A` at the family, no row), the activated W-DR (round m185B,
     `actWrapDR`) by the End exit's own `Env.ExitWrapDRStep.tuX`, the tested leaf WRAP (round m195B,
-    `wrapLeaf`) by `envWrite_bot_m23` as WRAP. (Depends on the row
+    `wrapLeaf`) by `envWrite_bot_m23` as WRAP. (It depended on the row
     `Env.P3DTransportOpen.writeHolder` through `Value.BelowBotD.write_res_tuD`, as
-    `Env.ExitWrapStep.tuX` does; the former row `anchorHolder` was deleted in round m178A.) -/
+    `Env.ExitWrapStep.tuX` did; that row was deleted in round m292A, the former row `anchorHolder`
+    in round m178A.) -/
 theorem _root_.BorrowCheck.LLBCA.Env.FoldPassMove.tuX_m144A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.FoldPassMove D Δ Γ₀ Ω Ω')
     (L Φ : Nat → Finset Lifetime) (hP3 : Env.TrackedUncrossableX D L Φ Ω) :
@@ -482,8 +488,10 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
       (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
         Env.TrackedUncrossableX D L Φ Ω →
         Env.KillCarry D Δ L Φ (hideBase Γ γs) Ω (hideBase Γ γs) Ω₁) ∧
-      ∀ L Φ' : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
-        Env.TrackedUncrossableX D L Φ' Ω → Env.TrackedUncrossableX D L Φ' Ω₁ := by
+      (∀ L Φ' : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
+        Env.TrackedUncrossableX D L Φ' Ω → Env.TrackedUncrossableX D L Φ' Ω₁) ∧
+      ∀ L Φ' : Nat → Finset Lifetime,
+        Env.TrackedUnexposed D L Φ' Ω → Env.TrackedUnexposed D L Φ' Ω₁ := by
   let A : Lifetime → Prop := fun a => a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
     (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a
   obtain ⟨Ω₀, hr₀, hinv₀, hto₀, hpA₀, hhid₀, hanc₀, hfr₀, hout₀⟩ :=
@@ -522,7 +530,8 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
         (hR₁.anchCarry_m167B L))
   exact ⟨Ω₁, hr₀.trans hr₁, hinv₁, hto₁.trans hto₀, hhid₁.trans hhid₀,
     fun q => (hanc₁ q).trans (hanc₀ q), hpA, hdone, hfr.1 Γ₀ hv, hfr.2.toOn _, hk,
-    fun L Φ' _ h => Env.FoldPassReach.tuX_m144A (hreach.trans hR₁) L Φ' h⟩
+    fun L Φ' _ h => Env.FoldPassReach.tuX_m144A (hreach.trans hR₁) L Φ' h,
+    fun L Φ' h => Env.FoldPassReach.tuN_m258B (hreach.trans hR₁) L Φ' h⟩
 
 /-- **The prefix of `Env.FoldPassOwnStep` is unconstrained** (round 15, `reports/bc3-w1-r15.md`):
     taking `P = []`, any rewrite of an outer named binding that contains, anywhere, a mutable borrow
@@ -571,7 +580,7 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
     have h := hacc.substSymbolicIds (Function.invFun ν)
     rwa [Env.toBCWithSymbolicIds_comp, (Function.leftInverse_invFun hν).comp_eq_id,
       Env.toBCWithSymbolicIds_id] at h
-  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hhid₁, hanc₁, hpA, hdone, hv₁, hft₁, hk₁, hXΩ₁⟩ :=
+  obtain ⟨Ω₁, hr₁, hinv₁, hto₁, hhid₁, hanc₁, hpA, hdone, hv₁, hft₁, hk₁, -, hNΩ₁⟩ :=
     fold_hide_pass_framed p hν hh hinvB (hend hne) hv hX ⟨E_r, hwrite, hvalid⟩ hacc'
   obtain ⟨Ω', σ', π_l, T, n, τs, τs', αs', υs, hr₂, hinv₂, hσ', hagree, hres, hpl, hw⟩ :=
     reorganization_fold_hide_sim_of_pass S hν hh hacc hfold (hend hne) hwrite hvalid hinv₁ hto₁
@@ -606,15 +615,20 @@ theorem runtime_fold_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.
   have heq : DirectReorg D Δ Γ E (hideBase Γ γs) E := .equiv hh.le_base hh.base_le rfl
   refine ⟨Ω', σ', Reorg.head heq (hr₁.trans hr₂),
     hinv₂, hσ', hagree, hres, hv', ?_, fun L hL hΦ hP3 => ⟨?_,
-      /- round m55A: Reorg-Equiv keeps the environment, the pass keeps P3-X (round m144A: proved,
-         `Env.FoldPassReach.tuX_m144A`), the fold's write keeps the frames below (`hout`) -/
-      (hXΩ₁ L Φ hL hP3).of_outFrames_eq hout⟩⟩
+      /- round m262B: the carried fact is P3-N — the pass keeps it (`Env.FoldPassReach.tuN_m258B`),
+         the fold's write keeps the frames below (`hout`) -/
+      (hNΩ₁ L Φ hP3).of_outFrames_eq hout⟩,
+    /- round m262B: the N half — the pass keeps P3-N (`Env.FoldPassReach.tuN_m258B`) and the
+       anchor pairs, the fold's write keeps the frames below and the anchor pairs (the new fold
+       has no anchor) -/
+    Env.NCarryR_m262B.of_anchorsEq_m262B (fun L Φ' h => (hNΩ₁ L Φ' h).of_outFrames_eq hout)
+      fun p => (hanc' p).trans (hanc₁ p)⟩
   · rw [hout]
     exact hft₁
   · /- a caller subject whose initial lifetime the fold hides was an FKS v1 outer subject at the
        source (its initial lifetime is not frozen: it is hidden, hence dead, at the target, where
        the frozen lifetimes are those of `Γ`, live) -/
-    refine ((Env.KillCarry.of_lftCtxLe hi hh.le_base hX).trans (hk₁ L hL hΦ hP3)).trans
+    refine ((Env.KillCarry.of_lftCtxLe hi hh.le_base hX).trans (hk₁ L hL hΦ hP3.toX)).trans
       (Env.KillCarry.of_outFrames_ctx hout hle (fun q hq => (hanc' q).mpr hq)
         fun π ℓ α₀ τ_p_0 τ_p w hd hr hex hh' hn => ?_)
     have hnf : α₀ ∉ (hideBase Γ γs).frozen := fun hf => by
@@ -687,7 +701,7 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
     simp only [Env.toBCWithSymbolicIds, hto₁]
   rw [← hη₁] at hacc hwrite
   subst hH hΓ
-  obtain ⟨Ω₂, hr₂, hinv₂, hsub₂, ⟨-, -, -, -, -, hvf₂⟩, hout₂, hanc₂, hhid₂⟩ :=
+  obtain ⟨Ω₂, hr₂, hinv₂, hsub₂, ⟨-, -, -, -, -, hvf₂⟩, hout₂, hanc₂, hhid₂, hsubA₂⟩ :=
     reorganization_forget_hide_core_write η hh hinv₁ hdvp₁ hacc hlenPi hlenγ hlenτ' hlenυ₁ hlenυ₂
       h0' hsteps' hfolds hnd hβ hkill' hforg hwrite hvalid
   have hall₂ : BC.Env.ValidLifetimes (Γ.kill γss.flatten.toFinset)
@@ -700,8 +714,32 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
     hfr₁.1 Γ₀ hv
   have hv₂ : ∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ :=
     hvf₂ Γ₀ hv₁
-  obtain ⟨Ω₃, ν₃, hr₃, hinv₃, hν₃, hagree₃, hres₃, hv₃, hft₃, hk₃⟩ :=
+  obtain ⟨Ω₃, ν₃, hr₃, hinv₃, hν₃, hagree₃, hres₃, hv₃, hft₃, hk₃, hN₃⟩ :=
     runtime_subtype_framed_pullback (Γ₀ := Γ₀) S η hagree hinv₂ hv₂ hsub₂ hall₂
+  /- round m262B: the N half — the pins keep the frames below and the anchor pairs; the forget's
+     core write adds the pairs `(β, γ)` onto the newly hidden lifetimes `γ` (live, not frozen, not
+     hidden before: member lifetimes, `Env.NCarryR_m262B.of_step_m262B`); then the retargeting -/
+  have hNR : Env.NCarryR_m262B D Γ.frozen E Ω₃ := by
+    have hfzB : Γ.frozen ⊆ (hideBase Γ γss.flatten).frozen := by rw [hh.base_frozen]
+    rw [hh.kill_frozen] at hN₃
+    refine ((Env.NCarryR_m262B.of_anchorsEq_m262B (fun _ _ h => h.of_outFrames_eq hout₁) hanc₁).trans
+      (Env.NCarryR_m262B.of_step_m262B (G := γss.flatten.toFinset) hfzB
+        (by simpa only [Env.consAnonList_nil] using hinv₁.outerUnexposed)
+        (by simpa only [Env.consAnonList_nil] using hinv₁.hiddenWf)
+        (fun _ _ h => h.of_outFrames_eq hout₂)
+        (fun q hq => (hsubA₂ q hq).imp_right List.mem_toFinset.mpr) fun γ hγ => ?_)).trans hN₃
+    have hγ' := List.mem_toFinset.mp hγ
+    have hl : γ ∈ (hideBase Γ γss.flatten).live :=
+      hh.base_live.mpr (hh.live (List.mem_toFinset.mpr hγ'))
+    refine ⟨hl, fun hf => ?_, fun hhd => ?_⟩
+    · rw [hh.base_frozen] at hf
+      have hm : γ ∈ γss.flatten.toFinset ∩ Γ.frozen :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ', hf⟩
+      rw [hh.notFrozen] at hm
+      exact Finset.notMem_empty γ hm
+    · have hhw₁ : Env.HiddenWf (hideBase Γ γss.flatten) Ω₁ := by
+        simpa only [Env.consAnonList_nil] using hinv₁.hiddenWf
+      exact hhw₁.not_live γ hhd hl
   have hle : BC.Ctx.Le (Env.hctx (hideBase Γ γss.flatten).thaw Ω₁)
       (Env.hctx (Γ.kill γss.flatten.toFinset).thaw Ω₂) := by
     refine Env.hctx_le (BC.Ctx.Le.thaw_extend_of_live (fun c hc => ?_) fun x hx => ?_)
@@ -716,7 +754,7 @@ theorem runtime_forget_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : B
     simpa only [Env.consAnonList_nil] using hinvB.hiddenWf.not_live
   have heq : DirectReorg D Δ Γ E (hideBase Γ γss.flatten) E := .equiv hh.le_base hh.base_le rfl
   refine ⟨Ω₃, ν₃, Reorg.head heq
-    (hr₁.trans (hr₂.trans hr₃)), hinv₃, hν₃, hagree₃, hres₃, hv₃, ?_, fun L hL hΦ hP3 => ?_⟩
+    (hr₁.trans (hr₂.trans hr₃)), hinv₃, hν₃, hagree₃, hres₃, hv₃, ?_, fun L hL hΦ hP3 => ?_, hNR⟩
   · rw [hh.kill_frozen] at hft₃
     rw [← hout₁, ← hout₂]
     exact hft₃
@@ -1084,7 +1122,8 @@ theorem callee_runtime_direct
       exact ⟨_, .single (.equiv hle' hge' rfl), hb,
         E, ν, .single (.equiv hle' hge' rfl), hi.equiv hle' hge',
         hν, hagree, rfl, hv, .refl _, fun _ _ _ hP3 => ⟨Env.KillCarry.of_ctxLe
-          (BC.Ctx.Le.of_lftCtxLe hle' hge') hX fun x hx hl => hX x hx (hge'.1 x hl), hP3⟩⟩
+          (BC.Ctx.Le.of_lftCtxLe hle' hge') hX fun x hx hl => hX x hx (hge'.1 x hl), hP3⟩,
+        Env.NCarryR_m262B.refl _ _⟩
   | freshLifetime hnew hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α
@@ -1097,7 +1136,7 @@ theorem callee_runtime_direct
         have hc' := (liftContext Γ Ξ σ.applyLft).liveValid c hc
         exact ⟨fun he => hn (he ▸ hc'.1), fun he => hn (he ▸ hc'.2)⟩
       rw [liftContext_addLive]
-      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαX, -, hk₂, hX₂⟩ :=
+      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαX, -, hk₂, hX₂, hN₂⟩ :=
         callee_hiddenAway (β := α) hfull hsig hi hv hf₀
           (fun h => hnew.2.1 (hsig α h))
       have hE : E₂.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
@@ -1108,7 +1147,7 @@ theorem callee_runtime_direct
         fun _ hL _ hP3 => ⟨(hk₂ _ _ hL).trans (Env.KillCarry.addLive hi₂ hnew' hαX),
           /- round m55A: `callee_hiddenAway`'s own P3-X transport; Reorg-FreshLifetime keeps the
              environment -/
-          hX₂ _ _ hL hP3⟩⟩
+          hX₂ _ _ hL hP3⟩, hN₂⟩
   | addConstraint ha hb' hΓ hΩ =>
       subst Ξ'; subst Ω'
       rename_i α β
@@ -1152,7 +1191,7 @@ theorem callee_runtime_direct
       exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
         E, ν, .single (.addConstraint ha' hb'' rfl rfl), hi_same,
         hν, hagree, rfl, hv, .refl _, fun _ _ _ hP3 => ⟨Env.KillCarry.of_ctxLe
-          (BC.Ctx.Le.addConstraint ⟨_, _⟩) hX hX, hP3⟩⟩
+          (BC.Ctx.Le.addConstraint ⟨_, _⟩) hX hX, hP3⟩, Env.NCarryR_m262B.refl _ _⟩
   | @collapseLifetimes ρ α β hmap heq hnot hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       have ha : α ∉ f_d.lifetimes := fun h => hnot (hsig α h)
@@ -1187,7 +1226,7 @@ theorem callee_runtime_direct
       have heq' : BC.LftEq (liftContext Γ Ξ σ.applyLft)
           (some (σ.applyLft α)) (some (σ.applyLft β)) :=
         ⟨hm.le heq.1, hm.le heq.2⟩
-      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαH, hβH, hk₂, hX₂⟩ :=
+      obtain ⟨E₂, hr₂, hi₂, hto₂, hv₂, hfr₂, hαH, hβH, hk₂, hX₂, hN₂⟩ :=
         callee_hiddenAway (β := β) hfull hsig hi hv hf₀ ha
       have hH := collapse_fixesHidden (Ω := E₂) hmap' hfix' hαH hβH
       have hE : E₂.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
@@ -1195,7 +1234,7 @@ theorem callee_runtime_direct
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi₂ hν hf₀ hv₂ (hE ▸ hb)
-          (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH
+          (hi₂.substLifetimes_of_collapse ρ' hmap' heq' hfix' hfixFrozen hαH hβH Env.exposedSubstBack_m258B
             (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ' (.of_collapse hmap' heq' hfix') hi₂
               fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
             (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I ρ' (.of_collapse hmap' heq' hfix') hi₂
@@ -1204,10 +1243,27 @@ theorem callee_runtime_direct
           (.collapseLifetimes hmap' heq' hnot' hfix' hαH hβH rfl rfl)
           (.collapseLifetimes hmap' heq' hnot' hfix' rfl rfl)
           (fun _ hL => Env.KillCarry.collapse hmap' heq' hnot' hfix' hαH hβH hi₂ hL)
-          fun _ _ hp => hp.substLifetimes_m23 ρ' (collapse_tracked_m55A hi₂ hnot' hαH hfix')
+          (fun _ _ hp => hp.substLifetimes_m262B ρ' (collapse_tracked_m55A hi₂ hnot' hαH hfix'))
+          /- round m262B: the collapse moves `σ α` only, which is not frozen, not hidden, and
+             live when its image is (`BC.LftLe.live`): a member lifetime -/
+          (Env.NCarryR_m262B.substLifetimes_moveMembers_m262B subset_rfl
+            (by simpa only [Env.consAnonList_nil] using hi₂.outerUnexposed)
+            (by simpa only [Env.consAnonList_nil] using hi₂.hiddenWf)
+            (fun y hy => hfix' y fun he => hαH (he ▸ hy)) hfixFrozen
+            (fun a hne hlive => by
+              have ha' : a = σ.applyLft α := Classical.byContradiction fun h => hne (hfix' a h)
+              subst ha'
+              rw [hmap'] at hlive
+              exact ⟨BC.LftLe.live heq'.2 hlive, hnot', hαH⟩)
+            fun a hne => by
+              have ha' : a = σ.applyLft α := Classical.byContradiction fun h => hne (hfix' a h)
+              subst ha'
+              rw [hmap']
+              exact hβH)
       rw [hE] at hbc
       exact ⟨E_a, hbc, hrel,
-        (hrt.prefix hr₂ hfr₂ (fun L hL => hk₂ L _ hL) fun L hL => hX₂ L _ hL).rebase hagree⟩
+        (hrt.prefix hr₂ hfr₂ (fun L hL => hk₂ L _ hL) (fun L hL => hX₂ L _ hL) hN₂).rebase
+          hagree⟩
   | @substLifetimes ρ hinj hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'
       obtain ⟨ρ', hinj', hcomm, hcaller, hargs, -⟩ :=
@@ -1222,7 +1278,7 @@ theorem callee_runtime_direct
       obtain ⟨E_a, hbc, hrel, hrt⟩ :=
         runtimeSource_lifetime_step (↑η) θ S hD hws hcomm hcaller
           (typeVariables_rename_fixed hσty hfallback hargs) hi hν hf₀ hv hb
-          (hi.substLifetimes_of_injective ρ' hinj' hfixLift
+          (hi.substLifetimes_of_injective ρ' hinj' hfixLift Env.exposedSubstBack_m258B
             (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ' (.of_injective hinj') hi
               (.of_injective hinj' _))
             (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I ρ' (.of_injective hinj') hi
@@ -1230,7 +1286,8 @@ theorem callee_runtime_direct
           (hi.hidden_image_not_frozen_of_injective hinj' hfixLift)
           (.substLifetimes hinj' hfixLift rfl rfl) (.substLifetimes hinj' hfixLift rfl rfl)
           (fun _ hL => Env.KillCarry.substLifetimes ρ' hinj' fun k a ha => hfixLift a (hL k ha))
-          fun _ hL hp => hp.substLifetimes_fix_m23 hinj' fun k a ha => hfixLift a (hL k ha)
+          (fun _ hL hp => hp.substLifetimes_fix_m262B hinj' fun k a ha => hfixLift a (hL k ha))
+          (Env.NCarryR_m262B.substLifetimes_fix_m262B hinj' hfixLift)
       exact ⟨E_a, hbc, hrel, hrt.rebase hagree⟩
   | endLifetimes hg hend hfinish hΓ =>
       subst Ξ'

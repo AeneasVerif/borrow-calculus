@@ -320,7 +320,7 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     cases hget'
     exact hroot.mbView_m211B hrAll hwAll
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc

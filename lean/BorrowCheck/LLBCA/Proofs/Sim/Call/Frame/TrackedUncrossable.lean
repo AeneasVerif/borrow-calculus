@@ -85,8 +85,8 @@ theorem Env.KillStepsCarryV.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ
     (hunc : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
       (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-      α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) → False) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+      ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ (a ∈ L d ∧ a ∉ Φ d)) → False) :
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -103,8 +103,8 @@ theorem Env.KillStepsCarryV.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ
       rw [Env.outOffset_succ_iterate]
       omega
     exact Env.CallerKillStepsVBelow.of_wrapAt hk hk' hr' hw' hrc hwP
-      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ _ hPr =>
-        (hunc k' hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hP h₁ (hZ hPr.1) (hF hPr.2.1) hPr.2.2).elim
+      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ _ hpr =>
+        (hunc k' hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hP h₁ (hPr α₀ a hpr)).elim
 
 /-- **`Env.KillCarry` across an outer ⊥-wrap at depth with no crossing fact** (the twin of
     `Env.KillCarry.outerWrapAt` under P3): the kill-steps and the outer-view kill-steps by
@@ -128,7 +128,7 @@ theorem Env.KillCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.
     (hunc' : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
       (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-      α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) → False)
+      ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ (a ∈ L d ∧ a ∉ Φ d)) → False)
     (hcrossH : Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
@@ -153,11 +153,12 @@ theorem Env.KillCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.
 theorem Env.KillStepsCarryV.antitone {L Φ Φ' : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω') (hΦ : ∀ k, Φ k ⊆ Φ' k) :
     Env.KillStepsCarryV D Δ L Φ' Ξ Ω Ξ' Ω' := by
-  intro k Z F hZ hF hsrc
-  have h₁ := h k (Z \ Φ' k) F (Finset.sdiff_subset.trans hZ) hF (hsrc.mono
+  refine ⟨fun k Z F hZ hF hsrc => ?_, fun k F hF hsrc =>
+    h.2 k F (hF.trans (Finset.sdiff_subset_sdiff subset_rfl (hΦ k))) hsrc⟩
+  have h₁ := h.1 k (Z \ Φ' k) F (Finset.sdiff_subset.trans hZ) hF (hsrc.mono
     (fun α₀ a hp => ⟨(Finset.mem_sdiff.mp hp.1).1, hp.2.1, .inl (Finset.mem_sdiff.mp hp.1).2⟩)
     (BC.Ctx.Le.refl _))
-  have h₂ := h k Z (F \ Φ' k) hZ (Finset.sdiff_subset.trans hF) (hsrc.mono
+  have h₂ := h.1 k Z (F \ Φ' k) hZ (Finset.sdiff_subset.trans hF) (hsrc.mono
     (fun α₀ a hp => ⟨hp.1, (Finset.mem_sdiff.mp hp.2.1).1, .inr (Finset.mem_sdiff.mp hp.2.1).2⟩)
     (BC.Ctx.Le.refl _))
   refine (h₁.or h₂).mono (fun α₀ a hp => ?_) (BC.Ctx.Le.refl _)

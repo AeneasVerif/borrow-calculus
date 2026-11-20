@@ -249,17 +249,96 @@ theorem Value.P3DSoftBackTuD.of_slRemove_tuD {x x' m : Value} {W : PathElems} {v
   exact .inr ⟨P', α₀, hl', rfl, fun hL => (hL.slBack_tuD hr hw hP
     (fun e Y he => Read.slStep_tuD hw (he ▸ hn')) hE2).of_chain_kst (hC α₀)⟩
 
-/-- **A removal of one shared loan node pulls back softly**, at its edges (`slRemoveEdge`'s
-    configurations) through the parked obligation `Env.P3DParked_m132D.slRemoveEdge` (its soft
-    half since round m132D; before, the row `Env.P3DTransportOpen.softTransport`). -/
-theorem Value.P3DSoftBackTuD.of_slRemoveTuD {big small : Value} (hpark : Env.P3DParked_m132D D)
+/-- **`LandedAt` is "not an exposed position, or inside a fold hiding the chain"** (round m285I,
+    port m289A). -/
+theorem Value.landedAt_iff_m285I {E : Env} {root : Value} {P : PathElems} {a : Lifetime} :
+    root.LandedAt D E P a ↔ ¬ root.ExposedMB D P ∨ root.InsideFoldedHidingChainAlong E P a := by
+  unfold Value.LandedAt Value.ExposedMB
+  constructor
+  · rintro (h | h | h | h)
+    · exact .inl fun hx => h hx.1
+    · exact .inl fun hx => hx.2.1 h
+    · exact .inl fun hx => hx.2.2 h
+    · exact .inr h
+  · rintro (h | h)
+    · by_cases hs : root.FoldedSpineAlong P
+      · by_cases hb : root.BelowBotD D P
+        · exact .inr (.inl hb)
+        · by_cases ha : root.InArlArbContent P
+          · exact .inr (.inr (.inl ha))
+          · exact absurd ⟨hs, hb, ha⟩ h
+      · exact .inl hs
+    · exact .inr (.inr (.inr h))
+
+/-- A position at or below the child of an activated reserved loan is in activated content
+    (round m285I, port m289A). -/
+theorem Value.inArl_of_below_m285I {x : Value} {Z P : PathElems}
+    {α₁ : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {c : Value}
+    (hA : Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) (hWP : (Z ++ [.loan]) <+: P) :
+    x.InArlArbContent P := by
+  obtain ⟨R, rfl⟩ := hWP
+  exact ⟨Z, R, _, by simp, hA, .inr ⟨α₁, τ_p, τ_c, β, τ_f, c, rfl⟩⟩
+
+/-- **`Value.LandedAt.write_tuD` without the row `writeHolder`** (round m285I, port m289A): the
+    written value holds a live reservation only if the overwritten node does. -/
+theorem Value.LandedAt.write_noRes_m285I {E : Env} {root root' x u : Value} {W P : PathElems}
+    {α₀ : Lifetime} (h : root.LandedAt D E P α₀) (hw : Write root W x root') (hr : Read root W u)
+    (hW : ¬ W <+: P) (hxu : x.HoldsLiveRes → u.HoldsLiveRes) : root'.LandedAt D E P α₀ := by
+  rcases h with hns | hbb | harl | hfc
+  · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_tuD hs' (Write.reverse_tuD hw hr)
+      fun e Y he => hW ⟨e :: Y, he.symm⟩)
+  · exact .inr (.inl (hbb.write_tuD hw hW fun hx m hm => Read.det hr hm ▸ hxu hx))
+  · exact .inr (.inr (.inl (harl.write_tuD hw hW)))
+  · exact .inr (.inr (.inr (hfc.write_tuD hw hW)))
+
+/-- **The E2 edge of the removal of one shared loan node, both halves, proved** (round m285I,
+    `reports/bc3-wI-m285.md` cp. 1; port m289A — it was the parked field
+    `Env.P3DParked_m132D.slRemoveEdge`, deleted): below the removed node the subjects of the
+    smaller value are in the activated reserved loan's content (R-ARL disjunct of
+    `Value.LandedAt`); off it they are the subjects of the larger value at the same path, and their
+    landing moves by `Value.LandedAt.write_noRes_m285I`. -/
+theorem Env.slRemoveEdge_m285I {x x' m : Value} {W : PathElems} {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} (hr : Read x W m) (hw : Write x W (.shrLoan vis ℓ α m) x')
+    (hE : ∃ Z, W = Z ++ [.loan] ∧
+        ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
+          (c : Value), Read x Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) :
+    Value.P3DLandBackTuD_m63A D id x' x ∧ Value.P3DSoftBackTuD D id x' x := by
+  obtain ⟨Z, rfl, α₁, τ_p, τ_c, β, τ_f, c, hA⟩ := hE
+  have hrev : Write x' (Z ++ [.loan]) m x := Write.reverse_tuD hw hr
+  have hrs : Read x' (Z ++ [.loan]) (.shrLoan vis ℓ α m) := hw.readback
+  have key : ∀ (E E' : Env), Env.ChainMapTuD id E E' → ∀ (P : PathElems) (a : Lifetime),
+      x.LandSubjectAt P a → x.LandedAt D E' P a ∨
+        (x'.LandSubjectAt P a ∧ (x'.LandedAt D E P a → x.LandedAt D E' P a)) := by
+    intro E E' hC P a hs
+    by_cases hWP : (Z ++ [.loan]) <+: P
+    · exact .inl (.inr (.inr (.inl (Value.inArl_of_below_m285I hA hWP))))
+    · exact .inr ⟨hs.write_tuD hw hWP, fun hL =>
+        (hL.write_noRes_m285I hrev hrs hWP fun h => h).of_chain_kst (hC a)⟩
+  refine ⟨fun E E' hC P a hl => ?_, fun E E' hC P a hl => ?_⟩
+  · rcases key E E' hC P a (.inl hl) with hL | ⟨hs', hlift⟩
+    · exact .inl hL
+    · rcases hs' with hh | -
+      · exact .inr ⟨P, a, hh, rfl, hlift⟩
+      · /- a soft subject of `x'` at the path of a hard one of `x`: the node is not written -/
+        by_cases hWP : (Z ++ [.loan]) <+: P
+        · exact .inl (.inr (.inr (.inl (Value.inArl_of_below_m285I hA hWP))))
+        · exact .inr ⟨P, a, hl.write_tuD hw hWP, rfl, hlift⟩
+  · rcases key E E' hC P a (.inr hl) with hL | ⟨hs', hlift⟩
+    · exact .inl hL
+    · exact .inr ⟨P, a, hs', rfl, hlift⟩
+
+/-- **A removal of one shared loan node pulls back softly** (round m289A: its E2 edge by
+    `Env.slRemoveEdge_m285I`, a theorem; before, the parked field
+    `Env.P3DParked_m132D.slRemoveEdge`, and before round m132D the row
+    `Env.P3DTransportOpen.softTransport`). -/
+theorem Value.P3DSoftBackTuD.of_slRemoveTuD {big small : Value}
     (h : Value.SlRemoveTuD big small) : Value.P3DSoftBackTuD D id big small := by
   obtain ⟨W, m, vis, ℓ, α, hr, hw⟩ := h
   by_cases hE : ∀ Z, W = Z ++ [.loan] →
       ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), Read small Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
   · exact Value.P3DSoftBackTuD.of_slRemove_tuD hr hw hE
-  · refine (hpark.slRemoveEdge hr hw ?_).2
+  · refine (Env.slRemoveEdge_m285I hr hw ?_).2
     push Not at hE
     obtain ⟨Z, hZ, hA⟩ := hE
     exact ⟨Z, hZ, hA⟩
@@ -277,17 +356,16 @@ theorem Value.P3DLandBackTuD_m63A.trans_m63A {a b c : Value}
     · exact .inr ⟨P₀, α₀', hl₀, hα₁.trans hα₀, fun hL => hlift₁ (hlift₀ hL)⟩
 
 /-- **A removal of one shared loan node pulls back its landing** (round m63A; the landing half
-    of the former `Value.P3DBackTuD.of_slRemoveTuD`), at its edges through the open obligation
-    `Env.P3DParked_m132D.slRemoveEdge` (landing half only since round m63A). -/
+    of the former `Value.P3DBackTuD.of_slRemoveTuD`), at its E2 edge by `Env.slRemoveEdge_m285I`
+    (round m289A; before, the parked field `Env.P3DParked_m132D.slRemoveEdge`). -/
 theorem Value.P3DLandBackTuD_m63A.of_slRemoveTuD_m63A {big small : Value}
-    (hpark : Env.P3DParked_m132D D)
     (h : Value.SlRemoveTuD big small) : Value.P3DLandBackTuD_m63A D id big small := by
   obtain ⟨W, m, vis, ℓ, α, hr, hw⟩ := h
   by_cases hE : ∀ Z, W = Z ++ [.loan] →
       ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
         (c : Value), Read small Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
   · exact (Value.P3DBackTuD.of_slRemove_tuD hr hw hE).2
-  · refine (hpark.slRemoveEdge hr hw ?_).1
+  · refine (Env.slRemoveEdge_m285I hr hw ?_).1
     push Not at hE
     obtain ⟨Z, hZ, hA⟩ := hE
     exact ⟨Z, hZ, hA⟩
@@ -295,34 +373,32 @@ theorem Value.P3DLandBackTuD_m63A.of_slRemoveTuD_m63A {big small : Value}
 /-- **Removals of shared loan nodes pull back their landing** (round m63A: the landing half
     only; before, `Value.P3DBackTuD.of_slRemove_rtg_tuD` pulled back the crossing half too). -/
 theorem Value.P3DLandBackTuD_m63A.of_slRemove_rtg_m63A {a b : Value}
-    (hpark : Env.P3DParked_m132D D)
     (h : Relation.ReflTransGen Value.SlRemoveTuD a b) : Value.P3DLandBackTuD_m63A D id a b := by
   induction h with
   | refl => exact (Value.P3DBackTuD.refl_tuD a).2
-  | tail _ hs ih => exact ih.trans_m63A (Value.P3DLandBackTuD_m63A.of_slRemoveTuD_m63A hpark hs)
+  | tail _ hs ih => exact ih.trans_m63A (Value.P3DLandBackTuD_m63A.of_slRemoveTuD_m63A hs)
 
 /-- **The dead-hidden cleanup pulls back the landing** (round m63A; before,
     `Value.P3DBackTuD.of_dropDeadHidden_tuD`, both halves). -/
-theorem Value.P3DLandBackTuD_m63A.of_dropDeadHidden_m63A (hpark : Env.P3DParked_m132D D) (v : Value) :
+theorem Value.P3DLandBackTuD_m63A.of_dropDeadHidden_m63A (v : Value) :
     Value.P3DLandBackTuD_m63A D id v v.dropDeadHidden :=
-  Value.P3DLandBackTuD_m63A.of_slRemove_rtg_m63A hpark (Value.dropDeadHidden_chain_tuD v)
+  Value.P3DLandBackTuD_m63A.of_slRemove_rtg_m63A (Value.dropDeadHidden_chain_tuD v)
 
 /-- **Removals of shared loan nodes pull back softly.** -/
 theorem Value.P3DSoftBackTuD.of_slRemove_rtg_tuD {a b : Value}
-    (hpark : Env.P3DParked_m132D D)
     (h : Relation.ReflTransGen Value.SlRemoveTuD a b) : Value.P3DSoftBackTuD D id a b := by
   induction h with
   | refl =>
       intro _ _ hC P α₀ hs
       exact .inr ⟨P, α₀, .inr hs, rfl, fun hL => hL.of_chain_kst (hC α₀)⟩
   | tail hab hs ih =>
-      exact Value.P3DSoftBackTuD.trans_tuD (Value.P3DLandBackTuD_m63A.of_slRemove_rtg_m63A hpark hab) ih
-        (Value.P3DSoftBackTuD.of_slRemoveTuD hpark hs)
+      exact Value.P3DSoftBackTuD.trans_tuD (Value.P3DLandBackTuD_m63A.of_slRemove_rtg_m63A hab) ih
+        (Value.P3DSoftBackTuD.of_slRemoveTuD hs)
 
 /-- **The dead-hidden cleanup pulls back softly.** -/
-theorem Value.P3DSoftBackTuD.of_dropDeadHidden_tuD (hpark : Env.P3DParked_m132D D) (v : Value) :
+theorem Value.P3DSoftBackTuD.of_dropDeadHidden_tuD (v : Value) :
     Value.P3DSoftBackTuD D id v v.dropDeadHidden :=
-  Value.P3DSoftBackTuD.of_slRemove_rtg_tuD hpark (Value.dropDeadHidden_chain_tuD v)
+  Value.P3DSoftBackTuD.of_slRemove_rtg_tuD (Value.dropDeadHidden_chain_tuD v)
 
 /-- The outer frames of the cleanup are the cleanup of the outer frames. -/
 theorem Env.outFrames_dropDeadHidden_tuD (Ω : Env) :
@@ -412,7 +488,7 @@ theorem Env.P3D.endLifetimes {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω 
     subjects by `Value.P3DLandBackTuD_m63A.of_dropDeadHidden_m63A`, soft ones by
     `Value.P3DSoftBackTuD.of_dropDeadHidden_tuD`. -/
 theorem Env.P3D.dropDeadHidden {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    (hpark : Env.P3DParked_m132D D) (h : Env.P3D D L Φ Ω)
+    (h : Env.P3D D L Φ Ω)
     (hL : ∀ k, L k = ∅) : Env.P3D D L Φ Ω.dropDeadHidden := by
   change Env.P3D D L Φ (Ω.mapValuesTuD Value.dropDeadHidden)
   have hfr : Ω.frames = (Ω.mapValuesTuD Value.dropDeadHidden).frames :=
@@ -431,11 +507,11 @@ theorem Env.P3D.dropDeadHidden {L Φ : Nat → Finset Lifetime} {Ω : Env}
     simp only at hb₀ hRv
     subst hb₀ hRv
     rcases hl with hl | hs
-    · rcases Value.P3DLandBackTuD_m63A.of_dropDeadHidden_m63A hpark (D := D) v _ _ (hC 0) P α₀ hl with
+    · rcases Value.P3DLandBackTuD_m63A.of_dropDeadHidden_m63A (D := D) v _ _ (hC 0) P α₀ hl with
         hL₀ | ⟨P₀, α₁, hl₀, hα, hlift⟩
       · exact .inl hL₀
       · exact .inr ⟨v, P₀, α₁, hsrc, .inl hl₀, fun h₁ => hn (hα.trans (id_eq α₁) ▸ h₁), hlift⟩
-    · rcases Value.P3DSoftBackTuD.of_dropDeadHidden_tuD hpark (D := D) v _ _ (hC 0) P α₀ hs with
+    · rcases Value.P3DSoftBackTuD.of_dropDeadHidden_tuD (D := D) v _ _ (hC 0) P α₀ hs with
         hL₀ | ⟨P₀, α₁, hl₀, hα, hlift⟩
       · exact .inl hL₀
       · exact .inr ⟨v, P₀, α₁, hsrc, hl₀, fun h₁ => hn (hα.trans (id_eq α₁) ▸ h₁), hlift⟩
@@ -468,7 +544,6 @@ theorem Env.P3D.shrEnvEnd {Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' :
     steps after the hard shared borrows keep the anchor chains (`hCc`, `hCm`: the premises
     of the hiding-chain disjunct of `Value.LandedAt`). -/
 theorem Env.P3D.endPhase {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
-    (hpark : Env.P3DParked_m132D D)
     {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
@@ -489,7 +564,7 @@ theorem Env.P3D.endPhase {Δ : TyVarCtx} {Γ : BC.LftCtx} {L Φ : Nat → Finset
   have hs : Env.P3D D (fun _ => ∅) Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     hP3.shrEnvEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
       (fun _ hα => BC.LftDead.dead rfl hα) Ω)
-  exact (((hchecked.p3D hgb hCc hs).endLifetimes hmetadata hCm hL).dropDeadHidden hpark hL)
+  exact (((hchecked.p3D hgb hCc hs).endLifetimes hmetadata hCm hL).dropDeadHidden hL)
 
 end BorrowCheck.LLBCA
 

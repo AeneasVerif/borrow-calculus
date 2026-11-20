@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.RvalueCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.RvalueCarryN262
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvalueBorrowSim
@@ -716,6 +717,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω')) ∧
       (∀ L Φ, Env.TrackedUncrossableX D L Φ Ω →
         Env.TrackedUncrossableX D L Φ (Env.consAnon v Ω')) ∧
+      (∀ L Φ, Env.TrackedUnexposed D L Φ Ω →
+        Env.TrackedUnexposed D L Φ (Env.consAnon v Ω')) ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω' ∧
         Env.HeldPinned2 Γ [v] Ω') ∨
@@ -737,7 +740,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -749,7 +753,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvOp_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv, hp⟩
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv, hp⟩
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       refine Or.inl ?_
       subst hrv
@@ -759,7 +764,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv, hp, hp2⟩
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv, hp, hp2⟩
   | shrBorrowFresh hrv hacc hβ hαβ hal_c hwr hτ =>
       refine Or.inl ?_
       subst hrv
@@ -768,7 +774,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl) hal_c hwr
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he,
-        EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he, hv,
+        EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he,
+        EvalRv.trackedUnexposed_shrBorrow_m262B hw hc he, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -781,7 +788,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj .refl hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he,
-        EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he, hv,
+        EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he,
+        EvalRv.trackedUnexposed_shrBorrow_m262B hw hc he, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -794,7 +802,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvShrBorrowLoan_sim_of_permutation η hinv hacc hβ hαβ hproj .refl hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he,
-        EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he, hv,
+        EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he,
+        EvalRv.trackedUnexposed_shrBorrow_m262B hw hc he, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -807,7 +816,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBoolNot_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -819,7 +829,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         with ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ | habort
       · exact Or.inl ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
           ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -833,7 +844,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBinOpCmp_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -846,7 +858,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBinOpBoolCmp_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -859,7 +872,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvIntNot_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -872,7 +886,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvIntNeg_sim_framed_of_namespace η.injective hf hcs hty ho hsigned hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -885,7 +900,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBinOpBit_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -898,7 +914,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBinOpBoolBit_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -911,7 +928,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBinOpShift_sim_framed_of_namespace η.injective hf hcs hty ho₁ ho₂ hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -924,7 +942,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvIntCast_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -937,7 +956,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvBoolCast_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv,
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv,
         ⟨EvalRv.heldPinned_simple he hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
           EvalRv.heldPinned2_simple he (fun _ h => by cases h) (fun _ h => by cases h)
@@ -950,7 +970,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvNew_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
-        EvalRv.trackedUncrossableX_of_outFrames_m58A hout, hv, hp⟩
+        EvalRv.trackedUncrossableX_of_outFrames_m58A hout,
+        EvalRv.trackedUnexposed_of_outFrames_m262B hout, hv, hp⟩
   | fnPtr hrv =>
       rcases rvalue_sim_of_permutation η hbc₀ hinv hsym with ⟨Ω', v, he, hi, hb, ht⟩ | habort
       · refine Or.inl ?_
@@ -963,6 +984,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact ⟨_, _, he₀, hi, hb, ht, .of_outFrames_eq rfl,
               EvalRv.killCarry_of_outFrames hw hc he₀ rfl,
               EvalRv.trackedUncrossableX_of_outFrames_m58A rfl,
+              EvalRv.trackedUnexposed_of_outFrames_m262B rfl,
               consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads])) hvars,
               ⟨EvalRv.heldPinned_simple he₀ hi.hiddenWf (fun _ h => by cases h)
           (fun _ h => by cases h) (fun _ h => by cases h),
@@ -991,6 +1013,8 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω')) ∧
       (∀ L Φ, Env.TrackedUncrossableX D L Φ Ω →
         Env.TrackedUncrossableX D L Φ (Env.consAnon v Ω')) ∧
+      (∀ L Φ, Env.TrackedUnexposed D L Φ Ω →
+        Env.TrackedUnexposed D L Φ (Env.consAnon v Ω')) ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧ Env.HeldPinned Γ [v] Ω' ∧
         Env.HeldPinned2 Γ [v] Ω') ∨

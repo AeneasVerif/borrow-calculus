@@ -408,7 +408,7 @@ theorem Value.LandSubjectAt.next_back_m1w3 {Γh : BC.LftCtx} {E : Env} {root roo
     · exact .inr ⟨hl₀, hlift,
         fun hp => .inr (hp.writeIn_self_m1w3.imp_right fun h => ⟨rfl, h, hR⟩)⟩
   · exact .inr ⟨Value.LandSubjectAt.write_tuD h (Write.reverse_tuD hw hr) hWP,
-      fun hl => hl.write_tuD hw hr hWP, fun hp => (hp.write_m1w3 hw hWP hxH).imp_right .inl⟩
+      fun hl => hl.write_tuD hw hr hWP (fun h => hxH h _ hr), fun hp => (hp.write_m1w3 hw hWP hxH).imp_right .inl⟩
 
 /-- **The landing half of `Env.P3DNext` across an update of a binding** (the Next form of
     `Env.P3D.update_tuD`'s landing half): each subject of the new value is landed, or is the old
@@ -478,11 +478,13 @@ theorem Write.through_mutBorrow_m1w3 {v v' x w : Value} {A S : PathElems} {ℓ :
 /-- **An exposed borrow after a write not above it was exposed before.** -/
 theorem Value.ExposedMB.write_back_m1w3 {root root' x u : Value} {W S : PathElems}
     (h : root'.ExposedMB D S) (hw : Write root W x root') (hr : Read root W u)
-    (hWS : ¬ W <+: S) : root.ExposedMB D S := by
+    (hWS : ¬ W <+: S)
+    (hxH : x.HoldsLiveRes → u.HoldsLiveRes := by intro h; simpa [Value.HoldsLiveRes] using h) :
+    root.ExposedMB D S := by
   obtain ⟨hs, hb, ha⟩ := h
   exact ⟨Value.FoldedSpineAlong.write_tuD hs (Write.reverse_tuD hw hr)
       fun e Y he => hWS ⟨e :: Y, he.symm⟩,
-    fun hb₀ => hb (hb₀.write_res_tuD hw hr hWS), fun ha₀ => ha (ha₀.write_tuD hw hWS)⟩
+    fun hb₀ => hb (hb₀.write_nh_m284A hw hr hWS hxH), fun ha₀ => ha (ha₀.write_tuD hw hWS)⟩
 
 /-- **The promise landing across a write**: the borrow's content `w` rewritten at `Y` off the
     subject's path (or kept, `hww`), and the binding written off the subject's position (the
@@ -507,7 +509,7 @@ theorem Value.PromiseLanded.write_m1w3 {E : Env} {root root' x : Value} {W S : P
         (Write.reverse_tuD hwY hrY) fun e Z he => hYX ⟨e :: Z, he.symm⟩))
   · rcases hww with rfl | ⟨Y, u, hwY, hrY, hYX⟩
     · exact .inr (.inr (.inl hbb))
-    · exact .inr (.inr (.inl (hbb.write_res_tuD hwY hrY hYX)))
+    · exact .inr (.inr (.inl (hbb.write_nh_m284A hwY hrY hYX fun h => absurd h hxH)))
   · rcases hww with rfl | ⟨Y, u, hwY, -, hYX⟩
     · exact .inr (.inr (.inr (.inl harl)))
     · exact .inr (.inr (.inr (.inl (harl.write_tuD hwY hYX))))
@@ -578,11 +580,11 @@ theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime �
               hww'.readback hl hG with hp | ⟨rfl, hl₀, hlift, hR⟩
           · exact .inl hp
           · rw [List.append_nil]
-            exact .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS, hl₀, hlift,
+            exact .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS (fun h => absurd h hxH), hl₀, hlift,
               fun hp => .inr (hp.writeIn_self_m1w3.imp_right fun h => ⟨rfl, h, hR⟩)⟩
         · have hWF : ¬ S ++ .deref :: Y <+: S ++ .deref :: X := fun h' =>
             hYX ((List.prefix_append_right_inj S).mp h' |> fun h'' => by simpa using h'')
-          refine .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS,
+          refine .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS (fun h => absurd h hxH),
             Value.LandSubjectAt.write_tuD hl hww' hYX, fun hp => hp.write_m1w3 hw hWF hxH
               (.inr ⟨Y, u, Write.reverse_tuD hww' hrY, hww'.readback, hYX⟩),
             fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
@@ -593,7 +595,7 @@ theorem Value.promiseNext_back_m1w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetime �
       · exact absurd ⟨Z, hZ.symm⟩ hSW
     have hWF : ¬ W <+: S ++ .deref :: X := fun h' =>
       (List.prefix_or_prefix_of_prefix h' (List.prefix_append S (.deref :: X))).elim hWS hSW
-    exact .inr ⟨w', hmr, he.write_back_m1w3 hw hr hWS, hl,
+    exact .inr ⟨w', hmr, he.write_back_m1w3 hw hr hWS (fun h => absurd h hxH), hl,
       fun hp => hp.write_m1w3 hw hWF hxH (.inl rfl),
       fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
 
@@ -755,11 +757,11 @@ theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetim
               hww'.readback hl hG with hp | ⟨rfl, hl₀, hlift, hR⟩
           · exact .inl hp
           · rw [List.append_nil]
-            exact .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS, hl₀, hlift,
+            exact .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS (fun h => absurd h hxH), hl₀, hlift,
               fun hp => .inr (hp.writeIn_self_m1w3.imp_right fun h => ⟨rfl, h, hR⟩)⟩
         · have hWF : ¬ S ++ .deref :: Y <+: S ++ .deref :: X := fun h' =>
             hYX ((List.prefix_append_right_inj S).mp h' |> fun h'' => by simpa using h'')
-          refine .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS,
+          refine .inr ⟨w, hmr, he.write_back_m1w3 hw hr hWS (fun h => absurd h hxH),
             Value.LandSubjectAt.write_tuD hl hww' hYX, fun hp => hp.write_m1w3 hw hWF hxH
               (.inr ⟨Y, u, Write.reverse_tuD hww' hrY, hww'.readback, hYX⟩),
             fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
@@ -770,7 +772,7 @@ theorem Value.promiseNext_back_off_m3w3 {Γh : BC.LftCtx} {E : Env} {G : Lifetim
       · exact absurd ⟨Z, hZ.symm⟩ hSW
     have hWF : ¬ W <+: S ++ .deref :: X := fun h' =>
       (List.prefix_or_prefix_of_prefix h' (List.prefix_append S (.deref :: X))).elim hWS hSW
-    exact .inr ⟨w', hmr, he.write_back_m1w3 hw hr hWS, hl,
+    exact .inr ⟨w', hmr, he.write_back_m1w3 hw hr hWS (fun h => absurd h hxH), hl,
       fun hp => hp.write_m1w3 hw hWF hxH (.inl rfl),
       fun hp => (hp.write_m1w3 hw hWF hxH').imp_right .inl⟩
 

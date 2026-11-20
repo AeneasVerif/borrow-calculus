@@ -105,7 +105,7 @@ theorem Env.FoldFieldRewrite.neutral_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
     Env.NeutralStep_m76D D Δ Γ Ω Ω' := by
   refine ⟨N, u, h, hxr, hanc, hkept, hmb, h.openMbCount_eq_m70D h1, ?_⟩
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=

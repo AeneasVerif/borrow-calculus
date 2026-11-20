@@ -39,7 +39,7 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     FrameTransportOn Γ.live saved E.outFrames →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbolicIds ν₀ s) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E →
+    Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
     ∃ E₀ out, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₀ ∧
       (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E₀ n (s.subst σ) out ∧
@@ -75,7 +75,7 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     FrameTransportOn Γ.live saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbolicIds ν₀ b) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E →
+    Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
     ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds
         (liftContext Γ Ξ σ.applyLft) E Out out
@@ -106,7 +106,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     FrameTransportOn Γ.live saved E.outFrames →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbolicIds ν₀ s) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E →
+    Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
     ∃ E₀ out, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₀ ∧
       (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E₀ n (s.subst σ) out ∧
@@ -139,7 +139,7 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     FrameTransportOn Γ.live saved E.outFrames →
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbolicIds ν₀ b) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.live) Φ E →
+    Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
     ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds
         (liftContext Γ Ξ σ.applyLft) E Out out
@@ -184,7 +184,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
@@ -210,7 +210,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
@@ -237,7 +237,7 @@ def CallFrozenInductionStepProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.Lft
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧

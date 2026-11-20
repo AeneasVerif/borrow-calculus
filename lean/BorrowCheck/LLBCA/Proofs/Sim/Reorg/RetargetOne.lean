@@ -95,12 +95,10 @@ theorem Env.RetargetFacts.simInvariantOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO)
-    /- round m248B: `outer_unexposed` of the target (default: the temporary row) -/
+        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω'))
+    /- round m248B: `outer_unexposed` of the target (no default since round m268B) -/
     (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.outerUnexposedTODO) :
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω')) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -518,7 +516,7 @@ theorem Value.LandSubjectAt.write_back_top_m14 {D : BC.DeclCtx} {E : Env}
         exact .inr (.inl (.inl fun hs => hxS e Y
           (((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2)))
   · exact .inr (.inr ⟨Value.LandSubjectAt.write_tuD h (Write.reverse_tuD hw hr) hWP,
-      fun hl => hl.write_tuD hw hr hWP⟩)
+      fun hl => hl.write_tuD hw hr hWP fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)⟩)
 
 /-- **`loans_landed` across the write of a node no folded spine leaves** (round m14, the WRAP-V-F
     wrap), at any binding: as `Env.LoansLanded.update_deadEnd_m10`, the written node's own
@@ -617,15 +615,14 @@ theorem Value.InsideFoldedHidingChainAlong.write_at_m14 {E : Env} {root root' x 
     unchanged, so `outer_prot_forms`, the outer kill-step kit and the stored landing clauses are the
     source's (`Env.SimInvariant.outerShift_m98I`, kernel-checked as
     `Env.RetargetFacts.outerLanding_cur_m142DD`, `Tests/M142DDGlueScratch.lean`): neither the row
-    `Env.SimKitOpen.subtypeRetarget` nor `subtypeRetargetKS` is used; F‴ₕ is `hfvf` (default: the
-    row `Env.SimKitOpen.fksVA`). -/
+    `Env.SimKitOpen.subtypeRetarget` nor `subtypeRetargetKS` is used; F‴ₕ is `hfvf` (no default since
+    round m272B: every caller supplies it). -/
 theorem Env.RetargetFacts.simInvariantCur_m144A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.RetargetFacts D Δ Γ Ω Ω') (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {i : Nat} (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?)
     (hi : i < Ω.curFrame.bindings.length)
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO) :
+        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω')) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hop : Env.OuterProtForms D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.outerProtForms
@@ -675,13 +672,11 @@ theorem Env.RetargetFacts.simInvariantKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO)
-    /- round m248B: `outer_unexposed` of the target at an outer binding (default: the temporary
-       row) -/
+        Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω'))
+    /- round m248B: `outer_unexposed` of the target at an outer binding (no default since round
+       m268B) -/
     (houf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.outerUnexposedTODO) :
+        Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω')) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hrest' : ∀ j ∉ ({i} : Finset Nat), Ω'.bindings[j]? = Ω.bindings[j]? :=
     fun j hj => hrest j fun he => hj (Finset.mem_singleton.mpr he)
@@ -1202,14 +1197,20 @@ theorem Env.passRowsCrossGood_m22 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
     have hvk : Env.FksViewKillProt D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+    have hokH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH
     have hH : ∀ a, a ∈ (Ω.update p out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
-    refine ⟨fun hex hp hfz => ?_, fun hp hah haf => ?_⟩
+    refine ⟨fun hex hp hfz => ?_, fun hah haf => ?_, fun hex hp hfz ha hne => ?_⟩
     · have hform := hok.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
         hex hout hh hp hfz hkept
       rw [hctxE] at hform ⊢
       exact htr _ (BC.Ctx.Le.kill_self _ _) hform
-    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
-        hout hh hp hah haf hkept
+    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hleE hf.curLen
+        hout hh hah haf hkept
+      rw [hctxE] at hform ⊢
+      exact htr _ (BC.Ctx.Le.kill_self _ _) hform
+    · have hform := hokH.form_of_keptFrom_m287A (w' := w) hH hf.bindings.anchors_eq hleE
+        hf.curLen hex hout hh hp hfz ha hne hkept
       rw [hctxE] at hform ⊢
       exact htr _ (BC.Ctx.Le.kill_self _ _) hform
 
@@ -1286,7 +1287,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     `b = none` is the full form (typing in `Γ^Ω`), `b = some β` the kill-step form in
     `(Γ^Ω).kill β`. One disjunct per stored conjunct: `frozen_kill_steps` 1 (full / kill at `α₀`),
     `frozen_kill_steps` 2 (outer view), `fks_view_hid`, `Env.FksViewKillProt`,
-    `outer_prot_forms` (dead half / live half). -/
+    `outer_prot_forms` (dead half / live half), and (round m287A, `reports/bc3-wC-m283.md`
+    correction 5) P2-K-H (`Env.OuterProtKillFormsH_m281I`, at the view). -/
 def Env.OwStored_m187I (Γ : BC.LftCtx) (Ω : Env) (π : Path) (α₀ : Lifetime)
     (α : Option Lifetime) (b : Option Lifetime) : Prop :=
   ¬ Ω.VisiblePath π ∧
@@ -1301,10 +1303,13 @@ def Env.OwStored_m187I (Γ : BC.LftCtx) (Ω : Env) (π : Path) (α₀ : Lifetime
       (∃ a, α = some a ∧ b = some a ∧ α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ a ≠ α₀ ∧
         ¬ Ω.InsideFoldedHidingChain π α₀) ∨
       (∃ a, α = some a ∧ b = some a ∧ Ω.OutsideCurFrame π ∧ α₀ ∈ Ω.hidden.toFinset ∧
-        α₀ ∈ Env.prot (Γ.kill {a}) Ω ∧ a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen) ∨
+        a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen) ∨
       (¬ Ω.InsideFoldedHidingChain π α₀ ∧ Ω.OutsideCurFrame π ∧ α₀ ∈ Ω.hidden.toFinset ∧
         α₀ ∈ Env.prot Γ Ω ∧ α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω ∧
-        ((α = none ∧ b = none) ∨ (α ≠ none ∧ b = some α₀))))
+        ((α = none ∧ b = none) ∨ (α ≠ none ∧ b = some α₀))) ∨
+      (∃ a, α = some a ∧ b = some a ∧ ¬ Ω.InsideFoldedHidingChain π α₀ ∧
+        Ω.OutsideCurFrame π ∧ α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∈ Env.prot Γ Ω ∧
+        α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω ∧ a ∈ Ω.hidden.toFinset ∧ a ≠ α₀))
 
 /-- **The stored invariant types every borrow at its stored owed class** (so `Ow` asks nothing
     that is not stored). -/
@@ -1326,32 +1331,37 @@ theorem Env.SimInvariant.typed_of_owStored_m187I {Γ : BC.LftCtx} {Ω : Env}
     simpa only [Env.consAnonList_nil] using h.outerProtForms
   have hok : Env.OuterProtKillForms D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using h.outerProtKillForms
+  have hokH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using h.outerProtKillFormsH
   obtain ⟨hnv, hO⟩ := hO
   obtain ⟨hf1, hf2⟩ := hfks
   rcases hO with ⟨hc, hex, hb⟩ | ⟨a, rfl, rfl, hout, hnh, hfr⟩ | ⟨a, rfl, rfl, hh, hnp, hne, hex⟩ |
-    ⟨a, rfl, rfl, hout, hh, hp, hah, haf⟩ | ⟨hex, hout, hh, hp, hfz, hb⟩
+    ⟨a, rfl, rfl, hout, hh, hah, haf⟩ | ⟨hex, hout, hh, hp, hfz, hb⟩ |
+    ⟨a, rfl, rfl, hex, hout, hh, hp, hfz, ha, hne⟩
   · obtain ⟨h₁, h₂⟩ := hf1 π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hc, hex⟩
     rcases hb with ⟨rfl, hl⟩ | ⟨rfl, hl⟩
     · exact h₁ hl
     · exact h₂ hl
   · exact hf2 π ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hnh, hfr⟩
   · exact hvh π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hex
-  · exact hvk π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh hp hah haf
+  · exact hvk π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh hah haf
   · rcases hb with ⟨rfl, rfl⟩ | ⟨hl, rfl⟩
     · exact hop π ℓ α₀ τ_p_0 τ_p w hr hex hout hnv hh hp hfz
     · obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hl
       exact hok π ℓ α₀ a τ_p_0 τ_p w hr hex hout hnv hh hp hfz
+  · exact hokH π ℓ α₀ a τ_p_0 τ_p w hr hex hout hnv hh hp hfz ha hne
 
-/-- **Exactness**: typing at the stored owed class IS the five stored conjuncts (FKS v2, both
-    conjuncts; `fks_view_hid`; `Env.FksViewKillProt`; both halves of `outer_prot_forms`). -/
+/-- **Exactness**: typing at the stored owed class IS the six stored conjuncts (FKS v2, both
+    conjuncts; `fks_view_hid`; `Env.FksViewKillProt`; both halves of `outer_prot_forms`; P2-K-H,
+    round m287A). -/
 theorem Env.owStored_exact_m187I {Γ : BC.LftCtx} {Ω : Env}
     (h : ∀ (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w : Value) (b : Option Lifetime), EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Env.OwStored_m187I Γ Ω π α₀ α b → HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
     Env.FrozenKillStepsV2 D Δ Γ Ω ∧ Env.FksViewHidUnprot_m112D D Δ Γ Ω ∧
       Env.FksViewKillProt D Δ Γ Ω ∧ Env.OuterProtForms D Δ Γ Ω ∧
-      Env.OuterProtKillForms D Δ Γ Ω := by
-  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+      Env.OuterProtKillForms D Δ Γ Ω ∧ Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · rintro π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hc, hex⟩
     exact ⟨fun hl => h π ℓ α₀ α τ_p_0 τ_p w none hr ⟨hnv, .inl ⟨hc, hex, .inl ⟨rfl, hl⟩⟩⟩,
       fun hl => h π ℓ α₀ α τ_p_0 τ_p w (some α₀) hr ⟨hnv, .inl ⟨hc, hex, .inr ⟨rfl, hl⟩⟩⟩⟩
@@ -1361,15 +1371,18 @@ theorem Env.owStored_exact_m187I {Γ : BC.LftCtx} {Ω : Env}
   · intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hex
     exact h π ℓ α₀ (some a) τ_p_0 τ_p w (some a) hr
       ⟨hnv, .inr (.inr (.inl ⟨a, rfl, rfl, hh, hnp, hne, hex⟩))⟩
-  · intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh hp hah haf
+  · intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh hah haf
     exact h π ℓ α₀ (some a) τ_p_0 τ_p w (some a) hr
-      ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hp, hah, haf⟩)))⟩
+      ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hah, haf⟩)))⟩
   · intro π ℓ α₀ τ_p_0 τ_p w hr hex hout hnv hh hp hfz
     exact h π ℓ α₀ none τ_p_0 τ_p w none hr
-      ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩)))⟩
+      ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩))))⟩
   · intro π ℓ α₀ a τ_p_0 τ_p w hr hex hout hnv hh hp hfz
     exact h π ℓ α₀ (some a) τ_p_0 τ_p w (some α₀) hr
-      ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩)))⟩
+      ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩))))⟩
+  · intro π ℓ α₀ a τ_p_0 τ_p w hr hex hout hnv hh hp hfz ha hne
+    exact h π ℓ α₀ (some a) τ_p_0 τ_p w (some a) hr
+      ⟨hnv, .inr (.inr (.inr (.inr (.inr ⟨a, rfl, rfl, hex, hout, hh, hp, hfz, ha, hne⟩))))⟩
 
 /-- **The shape of the class** (an upper bound with no gate): a live borrow owes its two
     kill-step forms; the full form is owed only at a dead borrow, inside a folded value not hiding
@@ -1385,7 +1398,7 @@ theorem Env.OwStored_m187I.shape {Γ : BC.LftCtx} {Ω : Env} {π : Path} {α₀ 
     Env.OwShape_m187I Ω π α₀ α b := by
   obtain ⟨-, h⟩ := h
   rcases h with ⟨-, -, hb⟩ | ⟨a, rfl, rfl, -⟩ | ⟨a, rfl, rfl, -⟩ | ⟨a, rfl, rfl, -⟩ |
-    ⟨-, -, -, -, -, hb⟩
+    ⟨-, -, -, -, -, hb⟩ | ⟨a, rfl, rfl, -⟩
   · rcases hb with ⟨rfl, hl⟩ | ⟨rfl, hl⟩
     · exact .inl ⟨rfl, hl⟩
     · exact .inr ⟨hl, .inl rfl⟩
@@ -1395,6 +1408,7 @@ theorem Env.OwStored_m187I.shape {Γ : BC.LftCtx} {Ω : Env} {π : Path} {α₀ 
   · rcases hb with ⟨rfl, rfl⟩ | ⟨hl, rfl⟩
     · exact .inl ⟨rfl, .inl rfl⟩
     · exact .inr ⟨hl, .inl rfl⟩
+  · exact .inr ⟨by simp, .inr rfl⟩
 
 /-- m179C's (K′) class (m184I's `Env.OwKill_m184I`). -/
 def Env.OwKill_m187I (α₀ : Lifetime) (α : Option Lifetime) (b : Option Lifetime) : Prop :=
@@ -1424,13 +1438,14 @@ theorem Env.OwStored_m187I.not_frozen {Γ : BC.LftCtx} {Ω : Env} {π : Path} {�
   by_contra hh
   obtain ⟨-, h⟩ := h
   rcases h with ⟨hc, -⟩ | ⟨a, rfl, -, -, -, hfr⟩ | ⟨a, -, -, hh', -⟩ | ⟨a, -, -, -, hh', -⟩ |
-    ⟨-, -, hh', -⟩
+    ⟨-, -, hh', -⟩ | ⟨a, -, -, -, -, hh', -⟩
   · rcases hc with hc | ⟨-, hc⟩
     · exact hh (And.left (Finset.mem_sdiff.mp hc))
     · exact hc (Finset.mem_union_left _ hf)
   · rcases hfr with hfr | hfr
     · exact hfr (hv a rfl)
     · exact hfr hf
+  · exact hh hh'
   · exact hh hh'
   · exact hh hh'
   · exact hh hh'
@@ -1557,14 +1572,16 @@ theorem EnvWrite.owStored_off_m192B {Γ : BC.LftCtx} {Ω Ω' : Env} {π q : Path
   obtain ⟨hnv, hO⟩ := hO
   refine ⟨fun hv => hnv ((hw.visiblePath_iff q hq).mpr hv), ?_⟩
   rcases hO with ⟨hc, hx, hb⟩ | ⟨a, h₁, h₂, ho, h₃, h₄⟩ | ⟨a, h₁, h₂, h₃, h₄, h₅, hx⟩ |
-    ⟨a, h₁, h₂, ho, h₃, h₄, h₅, h₆⟩ | ⟨hx, ho, h₁, h₂, h₃, hb⟩
+    ⟨a, h₁, h₂, ho, h₃, h₄, h₅⟩ | ⟨hx, ho, h₁, h₂, h₃, hb⟩ |
+    ⟨a, h₁, h₂, hx, ho, h₃, h₄, h₅, h₆, h₇⟩
   · refine .inl ⟨hc.imp_right fun h => ⟨hout h.1, h.2⟩, hex α₀ hx, ?_⟩
     exact hb.imp_left fun h => ⟨h.1, h.2.imp_right fun h' =>
       h'.imp hnh fun h'' => ⟨h''.1, hrev h''.2⟩⟩
   · exact .inr (.inl ⟨a, h₁, h₂, hout ho, h₃, h₄⟩)
   · exact .inr (.inr (.inl ⟨a, h₁, h₂, h₃, h₄, h₅, hex α₀ hx⟩))
-  · exact .inr (.inr (.inr (.inl ⟨a, h₁, h₂, hout ho, h₃, h₄, h₅, h₆⟩)))
-  · exact .inr (.inr (.inr (.inr ⟨hex α₀ hx, hout ho, h₁, h₂, h₃, hb⟩)))
+  · exact .inr (.inr (.inr (.inl ⟨a, h₁, h₂, hout ho, h₃, h₄, h₅⟩)))
+  · exact .inr (.inr (.inr (.inr (.inl ⟨hex α₀ hx, hout ho, h₁, h₂, h₃, hb⟩))))
+  · exact .inr (.inr (.inr (.inr (.inr ⟨a, h₁, h₂, hex α₀ hx, hout ho, h₃, h₄, h₅, h₆, h₇⟩))))
 
 /-- **The stored rows of a `⊥`-wrap inside a folded field at the owed class** (round m192B, ROWS-OW
     of `reports/bc3-wI-m187.md` cp. 6; m187I's `Env.PassRowsOwedKept_m187I_stmt`). The proof of
@@ -1754,7 +1771,7 @@ theorem Env.passRowsOwedKept_m192B : Env.PassRowsOwedKept_m187I_stmt D Δ := by
     rcases htr with htr | htr
     · exact htr _ hform
     · exact htr none (hgate q hC α₀ none none
-        ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩)))⟩) hform
+        ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩))))⟩) hform
   · /- round m200B (plan K2): the kill-step rows, at the source's owed class (its last two
        stored disjuncts are the two kill-step conjuncts, `Env.owStored_exact_m187I`) -/
     intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr hnv hh
@@ -1774,22 +1791,33 @@ theorem Env.passRowsOwedKept_m192B : Env.PassRowsOwedKept_m187I_stmt D Δ := by
       simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
     have hvk : Env.FksViewKillProt D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+    have hokH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH
     have hH : ∀ a, a ∈ (Ω.update p out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
-    refine ⟨fun hex hp hfz => ?_, fun hp hah haf => ?_⟩
+    refine ⟨fun hex hp hfz => ?_, fun hah haf => ?_, fun hex hp hfz ha hne => ?_⟩
     · have hform := hok.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
         hex hout hh hp hfz hkept
       rw [hctxE] at hform ⊢
       rcases htr with htr | htr
       · exact htr _ hform
       · exact htr (some α₀) (hgate q hC α₀ (some a) (some α₀)
-          ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩)))⟩) hform
-    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
-        hout hh hp hah haf hkept
+          ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩))))⟩) hform
+    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hleE hf.curLen
+        hout hh hah haf hkept
       rw [hctxE] at hform ⊢
       rcases htr with htr | htr
       · exact htr _ hform
       · exact htr (some a) (hgate q hC α₀ (some a) (some a)
-          ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hp, hah, haf⟩)))⟩) hform
+          ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hah, haf⟩)))⟩) hform
+    · /- round m287A: P2-K-H's row, at the source's owed class (the sixth stored disjunct) -/
+      have hform := hokH.form_of_keptFrom_m287A (w' := w) hH hf.bindings.anchors_eq hleE
+        hf.curLen hex hout hh hp hfz ha hne hkept
+      rw [hctxE] at hform ⊢
+      rcases htr with htr | htr
+      · exact htr _ hform
+      · exact htr (some a) (hgate q hC α₀ (some a) (some a)
+          ⟨hnv, .inr (.inr (.inr (.inr (.inr ⟨a, rfl, rfl, hex, hout, hh, hp, hfz, ha,
+            hne⟩))))⟩) hform
 
 /-- **The stored rows of the WRAP inside a fold of activated content** (round m182B, round 8c of
     `reports/bc3-wC-m179.md`; twin of `Env.passRowsCrossGood_m22`). Round m192B: an instance of the
@@ -2061,7 +2089,8 @@ theorem Env.crossGateRows_of_exposedGood_m176C {D : BC.DeclCtx} {Δ : TyVarCtx} 
           exact hrd
     obtain ⟨hf₀, hfa⟩ := key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hrq
     exact ⟨fun _ _ hfz => absurd (Finset.mem_union_left _ hf₀) hfz,
-      fun _ _ haf => absurd (hfa a rfl) haf⟩
+      fun _ haf => absurd (hfa a rfl) haf,
+      fun _ _ hfz _ _ => absurd (Finset.mem_union_left _ hf₀) hfz⟩
 
 /-- **G-1, the outer rows of the pass steps** (round m144A; replaces the row-valued
     `Env.RetargetFacts.passCrossed_TODO` of `reports/bc3-w1-r3.md` tasks 2′, 2″). An outer-frame
@@ -3527,7 +3556,7 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     swap
     · exact hT.2 fun a ha hda => hd ⟨a, ha, hda⟩
     obtain ⟨a, rfl, hda⟩ := hd
-    rintro ⟨p, q⟩ ℓ' α₀' τ_p_0' τ_p' w' hp hc - hr' - - hhid hprot - -
+    rintro ⟨p, q⟩ ℓ' α₀' τ_p_0' τ_p' w' hp hc - hr' - - hhid - - -
     simp only at hp hc
     subst p q
     have he := EnvRead.det hew.read_written hr'
@@ -3541,18 +3570,8 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hah : a ∉ Ω.hidden := fun h => hlive ((Env.hctx_live_mem_iff Γ Ω a).2 (.inr h))
     have haΓ : a ∉ Γ.live := fun h => hlive ((Env.hctx_live_mem_iff Γ Ω a).2 (.inl h))
     have haf : a ∉ Γ.frozen := fun h => haΓ (Γ.frozenLive h)
-    have hsub : Γ.live ⊆ (Γ.kill {a}).live := by
-      intro y hy
-      simp only [BC.LftCtx.kill, Finset.mem_filter]
-      refine ⟨hy, ?_⟩
-      rintro ⟨b, hb, hle⟩
-      rw [Finset.mem_singleton] at hb
-      subst hb
-      exact BC.LftDead.not_live (BC.LftDead.leDead (.dead rfl haΓ) hle) hy
-    have hprot' : α₀ ∈ Env.prot Γ Ω := by
-      rwa [Env.prot_congr_perm (Γ' := Γ) (Ω' := Ω) rfl (fun p => by rw [ha])] at hprot
     have hhid' : α₀ ∈ Ω.hidden.toFinset := by rwa [hf.hidden] at hhid
-    have hks := hfk _ _ _ a _ _ _ hr₀ hnv hi hhid' (Env.prot_mono Ω hsub hprot')
+    have hks := hfk _ _ _ a _ _ _ hr₀ hnv hi hhid'
       (fun h => hah (List.mem_toFinset.mp h)) haf
     rw [BC.LftCtx.kill_eq_of_dead hda] at hks
     rwa [Env.hctx_congr (Γ := Γ) (Ω₁ := Ω.update i out) (Ω₂ := Ω) (fun x => by rw [hf.hidden])

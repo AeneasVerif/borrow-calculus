@@ -1149,6 +1149,58 @@ def Env.FoldDeadRightAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : N
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
+/-- Proof-only (round m301B, C-DRL (ii) of `reports/bc3-wC-m296.md`): **DEAD-RIGHT-F at depth
+    with P37 relaxed to "frozen or hidden"**. As `Env.FoldDeadRightAt`, except that the nodes at
+    the prefixes of the rewritten borrow's path, read along a forget-free path of the field, have
+    their hard initial lifetimes frozen in `Γ` or hidden in `Ω` (before: none). This is exactly the
+    premise `hP37b` of `Env.OuterRevealedCovered.walk` and of `Env.WalkSpineOk`; at crate KD7 the
+    crossed caller reservation `RL(true, ℓ1, a, …, c, …)` has hard initial lifetimes `{a, c}`,
+    frozen in the callee (m296C `p37_fails`, m299I `kd7_crossed_hard`), so only the relaxed step
+    rewrites the Dead-Right-typed borrow below it. The strict `Env.FoldDeadRightAt` is kept: two of
+    its readers (`Env.PostWalkStepDRG.revealCarry_m191A`, `Env.FoldDeadRightAt.killCarry_guard_m188B`)
+    conclude carries at EVERY tracked family and need the strict conjunct. -/
+def Env.FoldDeadRightAtFH_m301B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems) (f' : Value)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
+    (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+    Ω.bindings[i]? = some (.named x, root) ∧ root.FoldedSpineAlong Q ∧
+    Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
+    vs[k].LoanSpineAlong false P ∧ Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+    Write vs[k] P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))
+      f' ∧
+    (∀ P' S y, P = P' ++ S → Read vs[k] P' y → vs[k].ForgetFreeAlong P' →
+      ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) Λ
+      (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+      (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))) ∧
+    (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).WellFormed
+      D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
+    (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).AllValidLifetimes (Env.hctx Γ Ω) ∧
+    (∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    Ω' = Ω.update i out
+
+/-- The strict step is a relaxed one (no hard initial lifetime at all). -/
+theorem Env.FoldDeadRightAt.toFH_m301B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
+    {Ω Ω' : Env} (h : Env.FoldDeadRightAt D Δ Γ i Ω Ω') :
+    Env.FoldDeadRightAtFH_m301B D Δ Γ i Ω Ω' := by
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ⟩ := h
+  refine ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, fun P' S y hS hy _ a ha => ?_, hleaf, hxwf, hxal,
+    hre, hΩ⟩
+  rw [hhard P' S y hS hy] at ha
+  exact absurd ha (Finset.notMem_empty a)
+
 /-- Proof-only (round m172A, G1 of `reports/bc3-wC-m171.md` cp. 2.2): **the guard of an outer
     DEAD-RIGHT-F** from `Ω` to `Ω'` in the named binding `i`: for every decomposition of the step
     (`Env.FoldDeadRightAt`'s write data: the folded value read at `Q`, the field `k`, the rewritten

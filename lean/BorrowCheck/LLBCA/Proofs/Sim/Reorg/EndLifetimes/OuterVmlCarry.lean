@@ -350,7 +350,7 @@ theorem Env.KillStepsCarryV.outerVml {L Φ : Nat → Finset Lifetime} {Ξ Θ : B
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hX : Value.VmlCrossFacts D Δ Θ c P (.virtualMutLoan ρ ρ n τ_N []))
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ _ _ hk => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => by
   rw [hW]
   rcases EnvWrite.iterate_outFrames_offset hr hw k with heq | ⟨π', hp, hq, hr', hw'⟩
   · rw [heq]

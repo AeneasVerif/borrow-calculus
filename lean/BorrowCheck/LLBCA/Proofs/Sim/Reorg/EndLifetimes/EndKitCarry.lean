@@ -32,17 +32,22 @@ variable {D : BC.DeclCtx}
 
 /-! ### The kill-step half, per borrow -/
 
-/-- The three kill-step facts (F-OUT2 live half, P2-K, F‴ₕ) at ONE live mutable borrow. -/
+/-- The kill-step facts (F-OUT2 live half, P2-K, F‴ₕ and, since round m287A, P2-K-H) at ONE live
+    mutable borrow (P2-K in its gate-free form P2-K-W since round m278B). -/
 def Env.KitAt_m196C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (q : Path)
     (α₀ a : Lifetime) (τ_p : BC.Ty) (w : Value) : Prop :=
   (¬ Ω.InsideFoldedHidingChain q α₀ → Ω.OutsideCurFrame q → ¬ Ω.VisiblePath q →
       α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω →
       HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p) ∧
     (¬ Ω.VisiblePath q → Ω.OutsideCurFrame q → α₀ ∈ Ω.hidden.toFinset →
-      α₀ ∈ Env.prot (Γ.kill {a}) Ω → a ∉ Ω.hidden.toFinset → a ∉ Γ.frozen →
+      a ∉ Ω.hidden.toFinset → a ∉ Γ.frozen →
       HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p) ∧
     (¬ Ω.VisiblePath q → α₀ ∈ Ω.hidden.toFinset → α₀ ∉ Env.prot Γ Ω → a ≠ α₀ →
       ¬ Ω.InsideFoldedHidingChain q α₀ →
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p) ∧
+    (¬ Ω.InsideFoldedHidingChain q α₀ → Ω.OutsideCurFrame q → ¬ Ω.VisiblePath q →
+      α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω →
+      a ∈ Ω.hidden.toFinset → a ≠ α₀ →
       HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p)
 
 /-- The kill-step half of the kit, borrow by borrow. -/
@@ -50,21 +55,24 @@ def Env.EndKS_m196C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
   ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Env.KitAt_m196C D Δ Γ Ω q α₀ a τ_p w
 
-/-- It is exactly the two KS conjuncts and F‴ₕ. -/
+/-- It is exactly the KS conjuncts (`Env.SimKitKS`, P2-K-H included since round m287A) and F‴ₕ. -/
 theorem Env.endKS_iff_m196C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} :
     Env.EndKS_m196C D Δ Γ Ω ↔
       Env.SimKitKS D Δ Γ [] Ω ∧ Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
   constructor
   · intro h
-    refine ⟨⟨?_, ?_⟩, ?_⟩
+    refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
     · intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5 h6
-      exact (h q ℓ α₀ a τ0 τp w hr).left h1 h2 h3 h4 h5 h6
-    · intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5 h6
-      exact (h q ℓ α₀ a τ0 τp w hr).right.left h1 h2 h3 h4 h5 h6
+      exact (h q ℓ α₀ a τ0 τp w hr).1 h1 h2 h3 h4 h5 h6
     · intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5
-      exact (h q ℓ α₀ a τ0 τp w hr).right.right h1 h2 h3 h4 h5
-  · rintro ⟨⟨h1, h2⟩, h3⟩ q ℓ α₀ a τ0 τp w hr
-    exact ⟨h1 q ℓ α₀ a τ0 τp w hr, h2 q ℓ α₀ a τ0 τp w hr, h3 q ℓ α₀ a τ0 τp w hr⟩
+      exact (h q ℓ α₀ a τ0 τp w hr).2.1 h1 h2 h3 h4 h5
+    · intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5 h6 h7 h8
+      exact (h q ℓ α₀ a τ0 τp w hr).2.2.2 h1 h2 h3 h4 h5 h6 h7 h8
+    · intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5
+      exact (h q ℓ α₀ a τ0 τp w hr).2.2.1 h1 h2 h3 h4 h5
+  · rintro ⟨⟨h1, h2, h4⟩, h3⟩ q ℓ α₀ a τ0 τp w hr
+    exact ⟨h1 q ℓ α₀ a τ0 τp w hr, h2 q ℓ α₀ a τ0 τp w hr, h3 q ℓ α₀ a τ0 τp w hr,
+      h4 q ℓ α₀ a τ0 τp w hr⟩
 
 /-- **The per-step preservation lemma of the kill-step half** (one lemma for every step of an End
     run that keeps `Γ`, the hidden context and the protected sets — every step of the exit pass and
@@ -77,7 +85,6 @@ theorem Env.EndKS_m196C.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     (h : Env.EndKS_m196C D Δ Γ Ω)
     (hctx : Env.hctx Γ Ω₁ = Env.hctx Γ Ω) (hhid : Ω₁.hidden = Ω.hidden)
     (hprot : Env.prot Γ Ω₁ = Env.prot Γ Ω)
-    (hprotK : ∀ a : Lifetime, Env.prot (Γ.kill {a}) Ω₁ = Env.prot (Γ.kill {a}) Ω)
     (hfrz : Env.frz Γ Ω₁ = Env.frz Γ Ω)
     (hout : ∀ q, Ω₁.OutsideCurFrame q → Ω.OutsideCurFrame q)
     (hstep : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
@@ -89,23 +96,25 @@ theorem Env.EndKS_m196C.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     Env.EndKS_m196C D Δ Γ Ω₁ := by
   intro q ℓ α₀ a τ0 τp w hr
   rcases hstep q ℓ α₀ a τ0 τp w hr with ⟨w₀, hr₀, hbc, hvis, hifhc⟩ | hf
-  · obtain ⟨k1, k2, k3⟩ := h q ℓ α₀ a τ0 τp w₀ hr₀
+  · obtain ⟨k1, k2, k3, k4⟩ := h q ℓ α₀ a τ0 τp w₀ hr₀
     have key : ∀ G, HasType D Δ G ∅ w₀ τp → HasType D Δ G ∅ w τp := by
       intro G ht
       unfold HasType at ht ⊢
       rw [hbc]
       exact ht
-    refine ⟨fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 h6 => ?_,
-      fun h1 h2 h3 h4 h5 => ?_⟩
+    refine ⟨fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 => ?_,
+      fun h1 h2 h3 h4 h5 => ?_, fun h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
     · rw [hctx]
       exact key _ (k1 (fun hc => h1 (hifhc hc)) (hout q h2) (hvis h3) (by rwa [hhid] at h4)
         (by rwa [hprot] at h5) (by rwa [hfrz] at h6))
     · rw [hctx]
-      exact key _ (k2 (hvis h1) (hout q h2) (by rwa [hhid] at h3) (by rwa [hprotK] at h4)
-        (by rwa [hhid] at h5) h6)
+      exact key _ (k2 (hvis h1) (hout q h2) (by rwa [hhid] at h3) (by rwa [hhid] at h4) h5)
     · rw [hctx]
       exact key _ (k3 (hvis h1) (by rwa [hhid] at h2) (by rwa [hprot] at h3) h4
         (fun hc => h5 (hifhc hc)))
+    · rw [hctx]
+      exact key _ (k4 (fun hc => h1 (hifhc hc)) (hout q h2) (hvis h3) (by rwa [hhid] at h4)
+        (by rwa [hprot] at h5) (by rwa [hfrz] at h6) (by rwa [hhid] at h7) h8)
   · exact hf
 
 /-! ### The landing half across the spine-cutting writes of the exit (on the BARE clauses) -/
@@ -204,7 +213,6 @@ theorem Env.EndKS_m196C.stepT_m209C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ :
     (h : Env.EndKS_m196C D Δ Γ Ω)
     (hctx : Env.hctx Γ Ω₁ = Env.hctx Γ Ω) (hhid : Ω₁.hidden = Ω.hidden)
     (hprot : Env.prot Γ Ω₁ = Env.prot Γ Ω)
-    (hprotK : ∀ a : Lifetime, Env.prot (Γ.kill {a}) Ω₁ = Env.prot (Γ.kill {a}) Ω)
     (hfrz : Env.frz Γ Ω₁ = Env.frz Γ Ω)
     (hout : ∀ q, Ω₁.OutsideCurFrame q → Ω.OutsideCurFrame q)
     (hstep : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
@@ -218,18 +226,20 @@ theorem Env.EndKS_m196C.stepT_m209C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ :
     Env.EndKS_m196C D Δ Γ Ω₁ := by
   intro q ℓ α₀ a τ0 τp w hr
   rcases hstep q ℓ α₀ a τ0 τp w hr with ⟨w₀, hr₀, key, hvis, hifhc⟩ | hf
-  · obtain ⟨k1, k2, k3⟩ := h q ℓ α₀ a τ0 τp w₀ hr₀
-    refine ⟨fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 h6 => ?_,
-      fun h1 h2 h3 h4 h5 => ?_⟩
+  · obtain ⟨k1, k2, k3, k4⟩ := h q ℓ α₀ a τ0 τp w₀ hr₀
+    refine ⟨fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 => ?_,
+      fun h1 h2 h3 h4 h5 => ?_, fun h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
     · rw [hctx]
       exact key _ (k1 (fun hc => h1 (hifhc hc)) (hout q h2) (hvis h3) (by rwa [hhid] at h4)
         (by rwa [hprot] at h5) (by rwa [hfrz] at h6))
     · rw [hctx]
-      exact key _ (k2 (hvis h1) (hout q h2) (by rwa [hhid] at h3) (by rwa [hprotK] at h4)
-        (by rwa [hhid] at h5) h6)
+      exact key _ (k2 (hvis h1) (hout q h2) (by rwa [hhid] at h3) (by rwa [hhid] at h4) h5)
     · rw [hctx]
       exact key _ (k3 (hvis h1) (by rwa [hhid] at h2) (by rwa [hprot] at h3) h4
         (fun hc => h5 (hifhc hc)))
+    · rw [hctx]
+      exact key _ (k4 (fun hc => h1 (hifhc hc)) (hout q h2) (hvis h3) (by rwa [hhid] at h4)
+        (by rwa [hprot] at h5) (by rwa [hfrz] at h6) (by rwa [hhid] at h7) h8)
   · exact hf
 
 /-- **The per-step lemma, relocation form** (round m209C; ported in round m213A) (the borrows a `⊥`-wrap, a dead wrap or a WRAP-V moves
@@ -241,7 +251,6 @@ theorem Env.EndKS_m196C.stepR_m209C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ :
     (h : Env.EndKS_m196C D Δ Γ Ω)
     (hctx : Env.hctx Γ Ω₁ = Env.hctx Γ Ω) (hhid : Ω₁.hidden = Ω.hidden)
     (hprot : Env.prot Γ Ω₁ = Env.prot Γ Ω)
-    (hprotK : ∀ a : Lifetime, Env.prot (Γ.kill {a}) Ω₁ = Env.prot (Γ.kill {a}) Ω)
     (hfrz : Env.frz Γ Ω₁ = Env.frz Γ Ω)
     (hstep : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
@@ -255,21 +264,24 @@ theorem Env.EndKS_m196C.stepR_m209C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ :
     Env.EndKS_m196C D Δ Γ Ω₁ := by
   intro q ℓ α₀ a τ0 τp w hr
   rcases hstep q ℓ α₀ a τ0 τp w hr with ⟨q₀, w₀, hr₀, key, hvis, hifhc, hout⟩ | hf
-  · obtain ⟨k1, k2, k3⟩ := h q₀ ℓ α₀ a τ0 τp w₀ hr₀
-    refine ⟨fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 h6 => ?_,
-      fun h1 h2 h3 h4 h5 => ?_⟩
+  · obtain ⟨k1, k2, k3, k4⟩ := h q₀ ℓ α₀ a τ0 τp w₀ hr₀
+    refine ⟨fun h1 h2 h3 h4 h5 h6 => ?_, fun h1 h2 h3 h4 h5 => ?_,
+      fun h1 h2 h3 h4 h5 => ?_, fun h1 h2 h3 h4 h5 h6 h7 h8 => ?_⟩
     · have h4' : α₀ ∈ Ω.hidden.toFinset := by rwa [hhid] at h4
       rw [hctx]
       exact key _ (k1 (fun hc => h1 (hifhc hc)) (hout h2) (hvis h3 h4') h4'
         (by rwa [hprot] at h5) (by rwa [hfrz] at h6))
     · have h3' : α₀ ∈ Ω.hidden.toFinset := by rwa [hhid] at h3
       rw [hctx]
-      exact key _ (k2 (hvis h1 h3') (hout h2) h3' (by rwa [hprotK] at h4)
-        (by rwa [hhid] at h5) h6)
+      exact key _ (k2 (hvis h1 h3') (hout h2) h3' (by rwa [hhid] at h4) h5)
     · have h2' : α₀ ∈ Ω.hidden.toFinset := by rwa [hhid] at h2
       rw [hctx]
       exact key _ (k3 (hvis h1 h2') h2' (by rwa [hprot] at h3) h4
         (fun hc => h5 (hifhc hc)))
+    · have h4' : α₀ ∈ Ω.hidden.toFinset := by rwa [hhid] at h4
+      rw [hctx]
+      exact key _ (k4 (fun hc => h1 (hifhc hc)) (hout h2) (hvis h3 h4') h4'
+        (by rwa [hprot] at h5) (by rwa [hfrz] at h6) (by rwa [hhid] at h7) h8)
   · exact hf
 
 /-! ### Phases 2 and 3 of an End run: the kill-step half (round m213A)
@@ -279,10 +291,11 @@ Port of round m209C's fork-1 scratch (`reports/bc3-wC-m209.md` Checkpoint 1,
 across the closing End (`Env.EndLifetimes`) and the closing drop of the hidden dead shared loans,
 with no row and no residue. -/
 
-/-- The three kill-step facts of the End kit at `held = []` (KS-a, KS-b, F‴ₕ). -/
+/-- The kill-step facts of the End kit at `held = []` (KS-a, KS-b, F‴ₕ; since round m287A also
+    P2-K-H, the twin of KS-a at a hidden view). -/
 def Env.KS3_m209C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   Env.OuterProtKillForms D Δ Γ Ω ∧ Env.FksViewKillProt D Δ Γ Ω ∧
-    Env.FksViewHidUnprot_m112D D Δ Γ Ω
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω ∧ Env.OuterProtKillFormsH_m281I D Δ Γ Ω
 
 /-! ### Phase 2: the closing End (`Γ.endLifetimes Α` is `Γ.kill Α` by definition) -/
 
@@ -342,7 +355,7 @@ theorem Env.KS3_m209C.endLifetimes {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Fin
     (h : Env.KS3_m209C D Δ (Γ.kill Alpha) Ω)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω Ω') :
     Env.KS3_m209C D Δ (Γ.endLifetimes Alpha) Ω' := by
-  obtain ⟨hA, hB, hF⟩ := h
+  obtain ⟨hA, hB, hF, hH⟩ := h
   have hhid : Ω'.hidden = Ω.hidden := Env.EndLifetimes.hidden_eq hend
   have hanc : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors := fun ⟨_, _⟩ hp => (hend.mem_anchors.mp hp).left
   have hPle : ∀ G : BC.LftCtx, Env.prot G Ω' ⊆ Env.prot G Ω := fun G =>
@@ -357,7 +370,7 @@ theorem Env.KS3_m209C.endLifetimes {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Fin
     refine h ?_
     obtain ⟨η, hη, hi⟩ := hc.exists_hiding
     exact (hend.insideFoldedHiding hi).toChain (hη.imp id (hend.chain_subset_m209C α₀ η))
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5 h6
     obtain ⟨σ0, σp, w, hsrc, key⟩ := hinv.killForm_endLifetimes_m209C hend hr
     refine key α₀ (hA π ℓ α₀ a σ0 σp w hsrc (hfold π α₀ h1) ((hend.outsideCurFrame_iff π).mp h2)
@@ -365,14 +378,22 @@ theorem Env.KS3_m209C.endLifetimes {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Fin
     rcases Finset.mem_union.mp hc with hc | hc
     · exact Finset.mem_union_left _ hc
     · exact Finset.mem_union_right _ (hFge hc)
-  · intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5 h6
+  · intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5
     obtain ⟨σ0, σp, w, hsrc, key⟩ := hinv.killForm_endLifetimes_m209C hend hr
     exact key a (hB π ℓ α₀ a σ0 σp w hsrc (hnv π h1) ((hend.outsideCurFrame_iff π).mp h2)
-      (by rwa [hhid] at h3) (hPle _ h4) (by rwa [hhid] at h5) h6)
+      (by rwa [hhid] at h3) (by rwa [hhid] at h4) h5)
   · intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5
     obtain ⟨σ0, σp, w, hsrc, key⟩ := hinv.killForm_endLifetimes_m209C hend hr
     exact key a (hF π ℓ α₀ a σ0 σp w hsrc (hnv π h1) (by rwa [hhid] at h2)
       (fun hc => h3 (hPge hc)) h4 (hfold π α₀ h5))
+  · /- round m287A: P2-K-H, as KS-a (`reports/bc3-wC-m283.md` cp. 4) -/
+    intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5 h6 h7 h8
+    obtain ⟨σ0, σp, w, hsrc, key⟩ := hinv.killForm_endLifetimes_m209C hend hr
+    refine key a (hH π ℓ α₀ a σ0 σp w hsrc (hfold π α₀ h1) ((hend.outsideCurFrame_iff π).mp h2)
+      (hnv π h3) (by rwa [hhid] at h4) (hPle _ h5) (fun hc => h6 ?_) (by rwa [hhid] at h7) h8)
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact Finset.mem_union_left _ hc
+    · exact Finset.mem_union_right _ (hFge hc)
 
 /-! ### Phase 3: the closing drop of the hidden dead shared loans -/
 
@@ -448,7 +469,7 @@ theorem Env.read_mutBorrow_dropDeadHidden_m209C {Ω : Env} {p : Nat} {Q : PathEl
 /-- **The three kill-step facts across the closing drop** (phase 3). No row, no residue. -/
 theorem Env.KS3_m209C.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.KS3_m209C D Δ Γ Ω) : Env.KS3_m209C D Δ Γ Ω.dropDeadHidden := by
-  obtain ⟨hA, hB, hF⟩ := h
+  obtain ⟨hA, hB, hF, hH⟩ := h
   have hanc : ∀ q, q ∈ Ω.dropDeadHidden.anchors ↔ q ∈ Ω.anchors := by
     intro q
     simp only [Env.anchors, Env.folds_dropDeadHidden]
@@ -461,22 +482,28 @@ theorem Env.KS3_m209C.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     intro K c c' τ hcc hk
     unfold HasType at hk ⊢
     rwa [hcc]
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6
     obtain ⟨Q', c', hr', hcc, hnv, hout, hfold⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
     simp only [Env.hidden_dropDeadHidden, hP, hZ] at h4 h5 h6
     simp only [Env.hctx_dropDeadHidden]
     exact hty hcc (hA ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hfold α₀ h1) (hout h2) (hnv h3) h4 h5 h6)
-  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6
+  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5
     obtain ⟨Q', c', hr', hcc, hnv, hout, -⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
-    simp only [Env.hidden_dropDeadHidden, hP] at h3 h4 h5
+    simp only [Env.hidden_dropDeadHidden] at h3 h4
     simp only [Env.hctx_dropDeadHidden]
-    exact hty hcc (hB ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv h1) (hout h2) h3 h4 h5 h6)
+    exact hty hcc (hB ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv h1) (hout h2) h3 h4 h5)
   · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5
     obtain ⟨Q', c', hr', hcc, hnv, -, hfold⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
     simp only [Env.hidden_dropDeadHidden, hP] at h2 h3
     simp only [Env.hctx_dropDeadHidden]
     exact hty hcc (hF ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv h1) h2 h3 h4 (hfold α₀ h5))
+  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6 h7 h8
+    obtain ⟨Q', c', hr', hcc, hnv, hout, hfold⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
+    simp only [Env.hidden_dropDeadHidden, hP, hZ] at h4 h5 h6 h7
+    simp only [Env.hctx_dropDeadHidden]
+    exact hty hcc (hH ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hfold α₀ h1) (hout h2) (hnv h3) h4 h5 h6 h7
+      h8)
 
 /-- **Phases 2 and 3 composed**: the kill-step half of the End kit at the start of the post-phase
     walk, from the three facts in the killed context at the end of the checked run. -/
@@ -486,9 +513,10 @@ theorem Env.KS3_m209C.endExit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset L
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω) :
     Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] Ω.dropDeadHidden ∧
       Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω.dropDeadHidden := by
-  obtain ⟨hA, hB, hF⟩ := (h.endLifetimes hinvf hend).dropDeadHidden
+  obtain ⟨hA, hB, hF, hH⟩ := (h.endLifetimes hinvf hend).dropDeadHidden
   exact ⟨⟨by simpa only [Env.consAnonList_nil] using hA,
-    by simpa only [Env.consAnonList_nil] using hB⟩, hF⟩
+    by simpa only [Env.consAnonList_nil] using hB,
+    by simpa only [Env.consAnonList_nil] using hH⟩, hF⟩
 
 
 /-! ### E3 (round m213A): the typing-transfer step lemma at a position-keeping step
@@ -515,7 +543,7 @@ theorem Env.EndKS_m196C.cascadePos_m213A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
   have hch : ∀ a, Env.chain Ω a = Env.chain Ω₁ a :=
     Env.chain_congr_perm (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
   refine h.stepT_m209C (Env.hctx_congr (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors])
-    hp.hidden (Env.prot_congr_perm rfl hanc) (fun _ => Env.prot_congr_perm rfl hanc)
+    hp.hidden (Env.prot_congr_perm rfl hanc)
     (Env.frz_congr_perm_cE2 hanc) (fun q ho => ?_) fun q ℓ α₀ a τ0 τp w hr => ?_
   · unfold Env.OutsideCurFrame at ho ⊢
     rw [← hp.curLen]
@@ -590,7 +618,6 @@ theorem Env.SimKitKS.stepV_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : En
     (h : Env.SimKitKS D Δ Γ [] Ω) (hV : Env.VisNS_m216A Γ Ω)
     (hctx : Env.hctx Γ Ω₁ = Env.hctx Γ Ω) (hhid : Ω₁.hidden = Ω.hidden)
     (hprot : Env.prot Γ Ω₁ = Env.prot Γ Ω)
-    (hprotK : ∀ a : Lifetime, Env.prot (Γ.kill {a}) Ω₁ = Env.prot (Γ.kill {a}) Ω)
     (hfrz : Env.frz Γ Ω₁ = Env.frz Γ Ω)
     (hstep : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Ω₁.OutsideCurFrame q →
@@ -616,16 +643,31 @@ theorem Env.SimKitKS.stepV_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : En
     exact key _ (hA q₀ ℓ α₀ a τ0 τp w₀ hr₀ (fun hc => h1 (hifhc hc)) hout hnv h4'
       (by rwa [hprot] at h5) h6')
   have hB₁ : Env.FksViewKillProt D Δ Γ Ω₁ := by
-    intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5 h6
+    intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5
     have h3' : α₀ ∈ Ω.hidden.toFinset := by rwa [hhid] at h3
     obtain ⟨q₀, w₀, hr₀, key, -, hout⟩ := hstep q ℓ α₀ a τ0 τp w hr h2 h3'
     have hnv : ¬ Ω.VisiblePath q₀ := fun hv =>
-      h6 ((hV q₀ ℓ α₀ a τ0 τp w₀ hr₀ hv h3').2 hout).2
+      h5 ((hV q₀ ℓ α₀ a τ0 τp w₀ hr₀ hv h3').2 hout).2
     rw [hctx]
-    exact key _ (hB q₀ ℓ α₀ a τ0 τp w₀ hr₀ hnv hout h3' (by rwa [hprotK] at h4)
-      (by rwa [hhid] at h5) h6)
+    exact key _ (hB q₀ ℓ α₀ a τ0 τp w₀ hr₀ hnv hout h3' (by rwa [hhid] at h4) h5)
+  /- round m287A: P2-K-H on exactly the same premises (m283C's
+     `Env.OuterProtKillFormsH_m283C.stepV`, `reports/bc3-wC-m283.md` fact 6): `hstep` transfers the
+     typing in every killed context, the view's included -/
+  have hH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using h.outerProtKillFormsH
+  have hH₁ : Env.OuterProtKillFormsH_m281I D Δ Γ Ω₁ := by
+    intro q ℓ α₀ a τ0 τp w hr h1 h2 h3 h4 h5 h6 ha hne
+    have h4' : α₀ ∈ Ω.hidden.toFinset := by rwa [hhid] at h4
+    obtain ⟨q₀, w₀, hr₀, key, hifhc, hout⟩ := hstep q ℓ α₀ a τ0 τp w hr h2 h4'
+    have h6' : α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω := by rwa [hfrz] at h6
+    have hnv : ¬ Ω.VisiblePath q₀ := fun hv =>
+      h6' ((hV q₀ ℓ α₀ a τ0 τp w₀ hr₀ hv h4').2 hout).1
+    rw [hctx]
+    exact key _ (hH q₀ ℓ α₀ a τ0 τp w₀ hr₀ (fun hc => h1 (hifhc hc)) hout hnv h4'
+      (by rwa [hprot] at h5) h6' (by rwa [hhid] at ha) hne)
   exact ⟨by simpa only [Env.consAnonList_nil] using hA₁,
-    by simpa only [Env.consAnonList_nil] using hB₁⟩
+    by simpa only [Env.consAnonList_nil] using hB₁,
+    by simpa only [Env.consAnonList_nil] using hH₁⟩
 
 /-- **F‴ₕ across a step**, the visibility gate discharged by `Env.VisNS_m216A` (the twin of
     `Env.SimKitKS.stepV_m216A` at the gate of F‴ₕ: hidden and unprotected, any frame). -/
@@ -750,7 +792,7 @@ theorem Env.endKS_sameFold_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : En
     unfold Env.OutsideCurFrame at ho ⊢
     rw [← hlen]
     exact ho
-  refine ⟨hks.stepV_m216A hV hctx hhid (hprot Γ) (fun a => hprot (Γ.kill {a}))
+  refine ⟨hks.stepV_m216A hV hctx hhid (hprot Γ)
       (Env.frz_congr_perm_cE2 hanc) fun q ℓ α₀ a τ0 τp w hq ho hh => ?_,
     fun hcrossF => hfv.stepV_m216A hV hctx hhid (hprot Γ) fun q ℓ α₀ a τ0 τp w hq hh hnp => ?_⟩
   · obtain ⟨w₀, h₀, key, hifhc⟩ := hw.sameFold_step_m216A hr hs hhid hanc hnew
@@ -935,7 +977,7 @@ theorem Env.endKS_wrapBack_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : En
       unfold Env.OutsideCurFrame at ho ⊢
       rw [hp, ← hlen]
       exact ho
-  refine ⟨hks.stepV_m216A hV hctx hhid (hprot Γ) (fun a => hprot (Γ.kill {a}))
+  refine ⟨hks.stepV_m216A hV hctx hhid (hprot Γ)
       (Env.frz_congr_perm_cE2 hanc) fun q ℓ α₀ a τ0 τp w hq ho hh => ?_,
     fun hcrossF => hfv.stepV_m216A hV hctx hhid (hprot Γ) fun q ℓ α₀ a τ0 τp w hq hh hnp => ?_⟩
   · obtain ⟨q₀, w₀, hp, h₀, hk, hifhc⟩ := key

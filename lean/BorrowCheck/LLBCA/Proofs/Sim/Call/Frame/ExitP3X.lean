@@ -199,7 +199,7 @@ theorem Env.exitCascadeStep_tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact hP3.mbNone_m34w4 hget hr hw
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, rfl⟩ := hAL
+      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, -, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
     have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
       rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
@@ -357,9 +357,11 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   have hrl := Env.exitCascade_rlTrueCount_le hD hch
   have hosv₁ : Env.OuterStructViews_m146D Γ Ω₁ := Env.exitCascade_osv_m146D hch hinv.toCore hpre hosv
   have hca₁ : Env.CurAnchHard_m205B Γ E Ω₁ := hps.cascade hch hinv hpre hfr hca
-  /- round m252B: the member fact along the cascade (anchors kept) -/
-  have hU₁ : Env.MembersUnexposed_m210C D Γ Ω → Env.MembersUnexposed_m210C D Γ Ω₁ :=
-    fun h => h.exitCascade_m243A hch hanc
+  /- round m252B: the member fact along the cascade (anchors kept); round m262B: P3-N for every
+     family -/
+  have hU₁ : ∀ L Φ : Nat → Finset Lifetime,
+      Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁ :=
+    fun L Φ h => Env.exitCascade_tuN_m243A hch L Φ h
   have hof₁ : ∀ L : Nat → Finset Lifetime, Env.OuterFormsCarry D Δ L Γ Ω Γ Ω₁ := fun L =>
     (Env.exitCascade_outerForms_m118A hch hinv.toCore hpre L).1
   have hkc₁ : ∀ L Φ : Nat → Finset Lifetime,
@@ -380,7 +382,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       Env.WalkLt.of_om (by omega) (by omega),
       fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk.exitCascade hD hch),
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).endPins_m216A hinv₁.toCore hK₂,
-      fun h => hK₂ _ (Env.MembersUnexposed_m210C.pinStable_m243A Γ) (hU₁ h),
+      fun L Φ h => hK₂ _ (Env.TrackedUnexposed.pinStable_m243A Γ L Φ) (hU₁ L Φ h),
       hK₂ _ (Env.OuterStructViews_m146D.pinStable Γ) hosv₁, hK₂ _ hps.pin hca₁,
       fun L _ => (hof₁ L).trans (hkc₂ L L Γ).outer,
       fun L Φ hL hP3 => (hkc₁ L Φ hP3).trans (hkc₂ L Φ Γ),
@@ -394,7 +396,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_om (by omega) (by omega),
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitWrap_m216A hinv₁.toCore hpre₁ hw,
-      fun h => (hU₁ h).exitWrap_m243A hw hanc₂,
+      fun L Φ h => hw.tuN_m243A L Φ (hU₁ L Φ h),
       hw.osv_m146D hhid₂ hanc₂ hosv₁,
       hps.wrap hw hinv₁ hpre₁ hfr₂ hca₁,
       fun L _ => (hof₁ L).trans
@@ -418,7 +420,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitWrapV_m224B hinv₁.toCore hhid₂
         hanc₂ hwv,
-      fun h => (hU₁ h).exitWrapV_m243A hwv hanc₂,
+      fun L Φ h => hwv.tuN_m243A L Φ (hU₁ L Φ h),
       hwv.osv_m146D hhid₂ hanc₂ hosv₁,
       hps.wrapV hwv hinv₁ hpre₁ hca₁,
       fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,
@@ -436,7 +438,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitWrapDR_m216A hinv₁.toCore hwd
         hhid₂ hanc₂,
-      fun h => (hU₁ h).exitWrapDR_m243A hwd.1 hanc₂,
+      fun L Φ h => hwd.1.tuN_m243A L Φ (hU₁ L Φ h),
       hwd.1.osv_m146D hhid₂ hanc₂ hosv₁,
       hps.wrapDR hwd hinv₁ hpre₁ hca₁,
       fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,

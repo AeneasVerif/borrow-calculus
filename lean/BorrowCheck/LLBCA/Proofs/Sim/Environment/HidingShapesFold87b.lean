@@ -83,6 +83,7 @@ theorem Env.realNestedRetargetW_m97D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
+    Value.ActRealized0_m257I.adt_m269A
 
 /-- **S2 (retarget) — Subtype-Adt at a nested fold: the header retarget as an order-neutral step**
     (proved; round m87D's `Env.descTA5_m87D` at the order, at a state with or without the `⊥`

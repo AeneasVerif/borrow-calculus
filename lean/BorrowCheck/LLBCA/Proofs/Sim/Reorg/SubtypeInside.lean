@@ -258,14 +258,19 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
        `Env.SimKitOpen.subtypeRetargetKS`); `Env.SimInvariant.lowerLive` passes it -/
     (hksf : Ω.curFrame.bindings.length ≤ i →
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
-      Env.SimKitKS D Δ Γ [] (Ω.update i out)) :
+      Env.SimKitKS D Δ Γ [] (Ω.update i out))
+    /- round m258B: `outer_unexposed` of an outer binding's update (formerly the builder default,
+       the temporary row `outerUnexposed_m238I`, deleted round m268B); `Env.SimInvariant.lowerLive`
+       passes it (`Env.MembersUnexposed_m210C.mbNone_m248B`) -/
+    (houo : Ω.curFrame.bindings.length ≤ i →
+      Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.update i out))) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
   hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hanch hfks horc
     hres hac houtcls
     fun hle hpf hvf hk hb => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := (hlpo hle).1)
       (hplo := (hlpo hle).2)
-      (hks := hksf hle hb)
+      (hks := hksf hle hb) (hou := houo hle)
       /- F‴ₕ: no row `Env.SimKitOpen.fksVA` (round m223A) -/
       (hfva := by
         simpa only [Env.consAnonList_nil] using hb.fksViewHidUnprot_of_sim_m221I hinv
@@ -438,6 +443,7 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw.resKept_of fun r hr => by
       obtain rfl := Read.det hr hwr.toRead
       exact hres) hacOut houtcls hdo (hlpo := fun h => absurd hcur (Nat.not_lt.mpr h))
+    (houo := fun h => absurd hcur (Nat.not_lt.mpr h))
     (hksf := fun h => absurd hcur (Nat.not_lt.mpr h))
 
 /-- **Reorg-Subtype inside a folded value keeps `sim_inv`** (policy P before Reorg-Unfold, the

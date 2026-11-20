@@ -829,7 +829,7 @@ theorem Env.KillStepsCarryV.outerWrap {L Φ : Nat → Finset Lifetime} {Ξ : BC.
     (hr : EnvRead Ω π (.adt T n false h τs vs ηs ζ φ))
     (hw : EnvWrite Ω π (.adt T n false h τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ) Ω')
     (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' _ _ _ _ hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k' _ _ hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -1258,7 +1258,7 @@ theorem Env.KillStepsCarry.outerWrapAtCT {L Φ : Nat → Finset Lifetime} {Ξ Θ
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
@@ -1279,7 +1279,7 @@ theorem Env.KillStepsCarry.outerWrapAtCT {L Φ : Nat → Finset Lifetime} {Ξ Θ
         exact Env.CallerKillStepsBelow.of_wrapAtCT hk hk'.toRun hr' hw' hrc hwP
           (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hF₀ =>
             hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂
-              (hL k' α₀ (Finset.mem_sdiff.mp (hF hF₀)).1 hoff))
+              (.inl (hL k' α₀ (Finset.mem_sdiff.mp (hF hF₀)).1 hoff)))
           (hΘ.trans (Env.hctx_thaw_le_run Ξ Ω))
 
 /-- **The outer-view kill-steps carry across an outer ⊥-wrap at depth**, with the crossing fact
@@ -1293,10 +1293,10 @@ theorem Env.KillStepsCarryV.outerWrapAtCT {L Φ : Nat → Finset Lifetime} {Ξ �
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : BC.LftCtx, BC.Ctx.Le Θ G → HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z _ hZ _ hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -1313,8 +1313,9 @@ theorem Env.KillStepsCarryV.outerWrapAtCT {L Φ : Nat → Finset Lifetime} {Ξ �
       rw [Env.outOffset_succ_iterate]
       omega
     exact Env.CallerKillStepsVBelow.of_wrapAtCT hk hk' hr' hw' hrc hwP
-      (fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr =>
-        hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂ (hL k' α₀ (hZ hPr.1) hoff)) hΘ
+      (fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hpr =>
+        hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂
+          ((hPr α₀ a hpr).imp (fun h => hL k' α₀ h.1 hoff) fun h => ⟨a, rfl, hL k' a h.1 hoff⟩)) hΘ
 
 /-- **The kill-steps carry across an outer ⊥-wrap at depth** (any frame), given the crossing
     transfer of the crossed borrows whose initial lifetime satisfies `Tr`, which covers the
@@ -1330,7 +1331,7 @@ theorem Env.KillStepsCarry.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : BC
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
   Env.KillStepsCarry.one_write hr hw
@@ -1350,7 +1351,7 @@ theorem Env.KillStepsCarry.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : BC
         exact Env.CallerKillStepsBelow.of_wrapAt hk hk'.toRun hr' hw' hrc hwP
           fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hF₀ =>
             hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂
-              (hL k' α₀ (Finset.mem_sdiff.mp (hF hF₀)).1 hoff)
+              (.inl (hL k' α₀ (Finset.mem_sdiff.mp (hF hF₀)).1 hoff))
 
 /-- **The outer-view kill-steps carry across an outer ⊥-wrap at depth** (any frame). -/
 theorem Env.KillStepsCarryV.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx}
@@ -1362,9 +1363,9 @@ theorem Env.KillStepsCarryV.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : B
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z _ hZ _ hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
@@ -1381,8 +1382,9 @@ theorem Env.KillStepsCarryV.outerWrapAt {L Φ : Nat → Finset Lifetime} {Ξ : B
       rw [Env.outOffset_succ_iterate]
       omega
     exact Env.CallerKillStepsVBelow.of_wrapAt hk hk' hr' hw' hrc hwP
-      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hPr =>
-        hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂ (hL k' α₀ (hZ hPr.1) hoff)
+      fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hpr =>
+        hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂
+          ((hPr α₀ a hpr).imp (fun h => hL k' α₀ h.1 hoff) fun h => ⟨a, rfl, hL k' a h.1 hoff⟩)
 
 /-- **Forgettability across a ⊥-wrap at depth**: a forgettable value stays forgettable once the
     node at a box/tuple/borrow path `P` is wrapped under `⊥`, given that every borrow `P` crosses
@@ -1854,7 +1856,7 @@ theorem Env.KillCarry.outerWrapAtH {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lft
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a)
     (hcrossH : Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
@@ -1910,7 +1912,7 @@ def Value.WrapCrossTracked (D : BC.DeclCtx) (Tr : Lifetime → Prop) (f : Value)
     (τ_b : BC.Ty) : Prop :=
   ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
-    Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Tr α₀ →
+    Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) →
     WrapCrossPre D τ_p P₂ τ_b ∧ w.WrapCrossAll D P₂ τ_b
 
 /-- `Value.WrapCrossAll` gives the crossing fact for any `Tr`. -/
@@ -1931,7 +1933,7 @@ theorem Value.WrapCrossTracked.transfer {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Α�
     ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p := by
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p := by
   intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hT G hty
   obtain ⟨hcr', hall⟩ := hcr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hPe h₁ hT
   subst hPe

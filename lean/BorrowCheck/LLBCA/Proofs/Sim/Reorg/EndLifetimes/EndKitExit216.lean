@@ -530,7 +530,7 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         (Value.SameFold.mutBorrow ℓ α₀ α none τ_p_0 τ_p w) hhid hanc'
         (fun _ _ _ _ _ _ he => by cases he) (hout.2 hfr)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, hout⟩, rfl⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, hout⟩, -, rfl⟩ := hAL
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS hk.fksViewHidUnprot hV
       (by simp [Env.lookup, hget]) hrK hwK (by simp [Value.IsContentContainer])

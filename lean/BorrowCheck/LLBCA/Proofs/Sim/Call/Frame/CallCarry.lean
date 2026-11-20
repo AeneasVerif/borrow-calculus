@@ -412,6 +412,8 @@ theorem Env.KillStepsCarryV.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     [hc : LftSubstCompat σ Ξ.thaw] (hsep : LftSubstSep σ Ω.hidden) (N : Finset Lifetime)
     (hpre : ∀ k a, a ∉ N → σ a ∈ L k → σ a = a)
     (hnew : ∀ k, Env.CallerKillStepsV D Δ (fun α₀ a => (α₀ ∈ N ∨ a ∈ N) ∧ σ α₀ ∈ L k ∧ σ a ∈ L k)
+      (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω))
+    (hnewT : ∀ k, Env.CallerKillStepsV D Δ (fun _ a => a ∈ N ∧ σ a ∈ L k ∧ σ a ∉ Φ k)
       (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω)) :
     Env.KillStepsCarryV D Δ L Φ Ξ Ω (BC.LftCtx.substLifetimes σ Ξ) (Ω.substLifetimes σ) := by
   obtain ⟨hcW, hleW, -, -⟩ := Env.hctx_subst_of_extend (σ := σ) (Γ := Ξ.thaw) (Ω := Ω)
@@ -420,7 +422,21 @@ theorem Env.KillStepsCarryV.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
         (fun c hc => absurd hc List.not_mem_nil) hsep⟩
   rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
-  intro k Z F hZ hF h
+  refine ⟨fun k Z F hZ hF h => ?_, fun k F hF h => ?_⟩
+  swap
+  · /- round m290B: the view-tracked half — a tracked view after the substitution is the
+       source's view, or a lifetime of `N` (`hnewT`); the initial lifetime is free -/
+    have hpre' : Env.CallerKillStepsV D Δ (fun _ a => σ a ∈ F) (Env.hctx Ξ.thaw Ω)
+        (Env.outFrames^[k] Ω) := by
+      intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+      obtain ⟨hFL, hFΦ⟩ := Finset.mem_sdiff.mp (hF hP)
+      by_cases hN : a ∈ N
+      · exact hnewT k π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨hN, hFL, hFΦ⟩
+      · have h₂ := hpre k a hN hFL
+        exact h π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (h₂ ▸ hP)
+    have h' := Env.CallerKillStepsV.substCompat (P := fun _ a => a ∈ F) (hcΘ := hcW) σ hpre'
+    rw [Env.iterate_outFrames_substLifetimes]
+    exact h'.mono (fun _ _ => id) hleW
   have hpre' : Env.CallerKillStepsV D Δ
       (fun α₀ a => σ α₀ ∈ Z ∧ σ a ∈ F ∧ (σ α₀ ∉ Φ k ∨ σ a ∉ Φ k)) (Env.hctx Ξ.thaw Ω)
       (Env.outFrames^[k] Ω) := by
@@ -455,9 +471,27 @@ theorem Env.KillStepsCarryV.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Na
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
   have hnh : ∀ k, ∀ a ∈ L k, a ∉ Ω.hidden := fun k a ha hh =>
     hhw.not_live a hh (Γ.frozenLive (hL k ha))
+  /- round m290B: the view-tracked half at the collapsed view `α` (any initial lifetime): FKS v2 (O)
+     for a non-hidden `α₀`, P2-K-W for a hidden one (`α` is neither frozen nor hidden) -/
+  have hT : ∀ k, Env.CallerKillStepsV D Δ (fun _ a => a ∈ ({α} : Finset Lifetime) ∧
+      σ a ∈ L k ∧ σ a ∉ Φ k) (Env.hctx Γ.thaw Ω) (Env.outFrames^[k] Ω) := by
+    have hP2 : Env.CallerKillStepsV D Δ
+        (fun α₀ a => α₀ ∈ Ω.hidden ∧ a ∉ Ω.hidden ∧ a ∉ Γ.frozen) (Env.hctx Γ Ω) Ω := by
+      have h2 := hinv.fksViewKillProt
+      simp only [Env.consAnonList_nil] at h2
+      intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
+      exact h2 π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (List.mem_toFinset.mpr hP.1)
+        (fun hm => hP.2.1 (List.mem_toFinset.mp hm)) hP.2.2
+    rintro k π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨hN, -, -⟩
+    have hall := (((Env.SimInvariant.callerKillStepsV hinv).or hP2).iterate_outFrames k).mono
+      (fun _ _ => id) (Env.hctx_le_thaw Γ Ω)
+    obtain rfl : a = α := Finset.mem_singleton.mp hN
+    by_cases hh : α₀ ∈ Ω.hidden
+    · exact hall π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (.inr ⟨hh, hαH, hnot⟩)
+    · exact hall π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (.inl ⟨hh, .inl hnot⟩)
   refine Env.KillStepsCarryV.substCompat σ
     (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη))) {α}
-    (fun _ a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) fun k => ?_
+    (fun _ a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) (fun k => ?_) hT
   have hO := ((Env.SimInvariant.callerKillStepsV hinv).iterate_outFrames k).mono (fun _ _ => id)
     (Env.hctx_le_thaw Γ Ω)
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨hN, hσ₀, hσa⟩
@@ -564,6 +598,7 @@ theorem Env.KillCarry.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Na
     (fun _ => Env.RevealPayload.empty) hfix
     (.ofReal (Env.KillStepsCarryV.substCompat σ (fun _ _ _ he => hinj he) ∅
       (fun k _ _ ha => hinj (hfix k _ ha))
+      (fun _ _ _ _ _ _ _ _ _ _ _ hP => by simp at hP)
       fun _ _ _ _ _ _ _ _ _ _ _ hP => by simp at hP))
 
 /-- **The carry across a collapse** (Reorg-CollapseLifetimes of `α` onto `β`, `Γ ⊢ α = β`, `α`
@@ -626,7 +661,20 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω'') :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
       hfin_live hfin_live') fun ζ η h _ => .inl (hfin_anc (ζ, η) h)
-  intro k Z F hZ hF h
+  refine ⟨fun k Z F hZ hF h => ?_, fun k F hF h => ?_⟩
+  swap
+  · /- round m290B: the view-tracked half, one frame down -/
+    have hF_b : F ⊆ L_b (k + 1) \ Φ_b (k + 1) := fun a ha =>
+      Finset.mem_sdiff.mpr ⟨hshift k (Finset.mem_sdiff.mp (hF ha)).1,
+        fun hm => (Finset.mem_sdiff.mp (hF ha)).2
+          ((hshiftΦ k a (Finset.mem_sdiff.mp (hF ha)).1).mp hm)⟩
+    have h_e : Env.CallerKillStepsV D Δ (fun _ a => a ∈ F)
+        (Env.hctx Γ_e.thaw Ω_e) (Env.outFrames^[k + 1] Ω_e) := by
+      rw [Env.iterate_outFrames_succ, he_out]
+      exact (h.iterate_congr_outFrames hargs_out k).mono (fun _ _ => id) hle_e
+    have h_b := hbody.2 (k + 1) F hF_b h_e
+    rw [Env.iterate_outFrames_succ] at h_b
+    exact (h_b.iterate_congr_outFrames hfin k).mono (fun _ _ => id) hle_b
   have hP : ∀ α₀ a, α₀ ∈ Z → a ∈ F →
       ((α₀ ∉ Φ_b (k + 1) ∨ a ∉ Φ_b (k + 1)) ↔ (α₀ ∉ Φ k ∨ a ∉ Φ k)) := fun α₀ a hα ha => by
     rw [hshiftΦ k α₀ (hZ hα), hshiftΦ k a (hF ha)]
@@ -636,7 +684,7 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [Env.iterate_outFrames_succ, he_out]
     exact (h.iterate_congr_outFrames hargs_out k).mono
       (fun α₀ a hp => ⟨hp.1, hp.2.1, (hP α₀ a hp.1 hp.2.1).mp hp.2.2⟩) hle_e
-  have h_b := hbody (k + 1) Z F (hZ.trans (hshift k)) (hF.trans (hshift k)) h_e
+  have h_b := hbody.1 (k + 1) Z F (hZ.trans (hshift k)) (hF.trans (hshift k)) h_e
   rw [Env.iterate_outFrames_succ] at h_b
   exact (h_b.iterate_congr_outFrames hfin k).mono
     (fun α₀ a hp => ⟨hp.1, hp.2.1, (hP α₀ a hp.1 hp.2.1).mpr hp.2.2⟩) hle_b

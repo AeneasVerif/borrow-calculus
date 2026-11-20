@@ -254,7 +254,7 @@ theorem Env.FoldFieldRewrite.openNodesP_eq_m92C {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (he : u.openNodesP_m79C = N.openNodesP_m79C) :
     Env.openNodesP_m79C Ω' = Env.openNodesP_m79C Ω := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=

@@ -186,7 +186,7 @@ theorem Env.exitCascadeStep_tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' :
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact hP3.mbNone_m243A hget hr hw
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, rfl⟩ := hAL
+      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, -, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
     have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
       rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]

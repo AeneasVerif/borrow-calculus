@@ -341,6 +341,27 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hvf := hvf)
     (hks := hks) (hlo := hkits.1) (hplo := hkits.2)
+    /- round m268B: `outer_unexposed` (the retag writes in the current frame; formerly the
+       builder default) -/
+    (hou := hinv.outerUnexposed.of_outFrames_anchors_m244B hoF subset_rfl subset_rfl
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    /- round m272B: F‴ₕ (the retagged leaf holds no borrow, `Env.fksCorr_envWritePlace_m208A`,
+       as the sibling retag below; formerly the builder default, row `Env.SimKitOpen.fksVA`) -/
+    (hfva := by
+      rw [Env.consAnonList_nil]
+      have hH : ∀ a, a ∈ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)).hidden ↔
+          a ∈ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).hidden := fun a => by
+        rw [hw.hidden_eq hr (by simp only [Value.hidden])]
+      have hA := hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
+      exact (show Env.FksViewHidUnprot_m112D D Δ Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ by
+          simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
+        (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hH hA
+        (Env.fksCorr_envWritePlace_m208A hw ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
+          (.inr fun S ℓ α₀ a τ_p_0 τ_p w h => absurd h
+            (Read.no_mutBorrow_of_leaf (nt := .lit (some (t, true)) lv)
+              (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+              (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ (some a) τ_p_0 τ_p w))
+          (Env.chain_congr_perm hH hA)))
     (hdo := .of_deadFormsOuter (hinv.deadFormsOuter.of_otherBinding hob hi0))
     (hk := hinv.kitB.leafWrite hw hr ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
@@ -1798,6 +1819,9 @@ private theorem namespaceRegression_invariant :
     (hplo := (Env.SimKitPL.of_noMutBorrow hnmb).promiseLanded.toOuter)
     (hks := Env.SimKitKS.of_noMutBorrow hnmb)
     (hfva := Env.FksViewHidUnprot_m112D.of_noMutBorrow_m114D hnmb)
+    /- round m268B: `outer_unexposed` (the empty context has no member lifetime; formerly the
+       builder default) -/
+    (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty]))
     ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by

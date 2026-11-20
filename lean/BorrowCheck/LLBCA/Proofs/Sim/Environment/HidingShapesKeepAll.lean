@@ -84,7 +84,7 @@ theorem Env.RealStepClass_m75D.varBack_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, h⟩ := h
       exact Env.VarBack_m119D.of_spine h.spine_m119D (Value.MbFoldBack_m119D.resFlip_m119D).2
   | arl h =>
-      obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
+      obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
       exact Env.VarBack_m119D.of_spine h.spine_m119D (Value.MbFoldBack_m119D.arlWrap_m119D).2
   | wrapV h =>
       obtain ⟨N, u, hsp, hmb⟩ := (Env.FoldWrapVStepM.toEC_m72D h).spine_m119D

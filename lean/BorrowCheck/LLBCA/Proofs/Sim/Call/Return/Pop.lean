@@ -247,6 +247,38 @@ theorem Env.OuterProtKillForms.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   · rintro ⟨x, v, hv, hvv⟩
     exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
 
+/-- **P2-K-H across a step whose outer positions are outer positions of the source with the same
+    bindings** (round m287A; twin of `Env.OuterProtKillForms.outerSub_pop`). -/
+theorem Env.OuterProtKillFormsH_m281I.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {E E' : Env} (h : Env.OuterProtKillFormsH_m281I D Δ Γ E)
+    (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
+      E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    Env.OuterProtKillFormsH_m281I D Δ Γ E' := by
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hP : Env.prot Γ E' = Env.prot Γ E := Env.prot_congr_perm rfl hA
+  have hF : Env.frz Γ E' = Env.frz Γ E := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf ha hne
+  obtain ⟨hle, hb⟩ := hs _ ho
+  have hread : ∀ {ρ : Path} {y : Value}, ρ.pos = π_b.pos → (EnvRead E' ρ y ↔ EnvRead E ρ y) :=
+    fun hρ => by rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hρ, hb]
+  rw [hK]
+  rw [hP] at hp
+  rw [hF] at hnf
+  refine h π_b ℓ α₀ a τ_p_0 τ_p w ((hread rfl).mp hr) ?_ hle ?_
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
+    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hne
+  · rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩
+    refine hfold ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs,
+      (hread hpos).mpr hrQ, ?_⟩
+    rwa [Env.chain_congr_perm hH hA α₀]
+  · rintro ⟨x, v, hv, hvv⟩
+    exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
+
 /-- **The gate G₂ across a step whose outer positions are outer positions of the source with the
     same bindings** (round m9). -/
 theorem Env.FksViewKillProt.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -256,15 +288,14 @@ theorem Env.FksViewKillProt.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
     Env.FksViewKillProt D Δ Γ E' := by
   have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh ha hf
   obtain ⟨hle, hb⟩ := hs _ ho
   have hread : EnvRead E' π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ↔
       EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
     rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hb]
   rw [hK]
-  rw [Env.prot_congr_perm rfl hA] at hp
   refine h _ ℓ α₀ a τ_p_0 τ_p w (hread.mp hr) ?_ hle
-    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)))
     (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf
   rintro ⟨x, v, hv, hvv⟩
   exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
@@ -819,7 +850,9 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact ⟨Env.OuterProtKillForms.outerSub_pop h.outerProtKillForms hs (fun a => by rw [hhid])
           (fun p => by rw [anchors_of_values_eq hv]),
         Env.FksViewKillProt.outerSub_pop h.fksViewKillProt hs (fun a => by rw [hhid])
-          (fun p => by rw [anchors_of_values_eq hv])⟩)
+          (fun p => by rw [anchors_of_values_eq hv]),
+        Env.OuterProtKillFormsH_m281I.outerSub_pop h.outerProtKillFormsH hs
+          (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv])⟩)
     /- `fks_view_hid` (round m114D): every value stays at its position; the callee's bindings
        turning anonymous is harmless (a subject's view is hidden, so it is never visible) -/
     (hfva := Env.FksViewHidUnprot_m112D.of_values_m114D h.core.wellFormedAndLive h.hiddenWf

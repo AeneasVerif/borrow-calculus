@@ -32,7 +32,7 @@ structure Env.SameNamedTuD (E E' : Env) : Prop where
       (∀ P α₀, ¬ r.LandSubjectAt P α₀) ∨
       ∃ (i : Nat) (r₀ : Value) (W : PathElems) (y u : Value), i < E.curFrame.bindings.length ∧
         E.bindings[i]? = some (.named x, r₀) ∧ Write r₀ W y r ∧ Read r₀ W u ∧
-        ∀ P α₀, r.LandSubjectAt P α₀ → ¬ W <+: P
+        (∀ P α₀, r.LandSubjectAt P α₀ → ¬ W <+: P) ∧ ¬ y.HoldsLiveRes
 
 /-- An outer position of `E'` is the shifted outer position of `E`. -/
 theorem Env.SameNamedTuD.outer_of_tuD {E E' : Env}
@@ -89,12 +89,13 @@ theorem Env.LoansLanded.sameNamed_tuD {Γ : BC.LftCtx} {E E' : Env} (h : Env.Loa
       rcases hc with hc | ⟨hc, -⟩
       · exact (hH α₀).mp hc
       · omega
-    rcases hs.cur j x r (by omega) hb with ⟨i, hi, hb'⟩ | hn | ⟨i, r₀, W, y, u, hi, hb', hw, hr, hW⟩
+    rcases hs.cur j x r (by omega) hb with ⟨i, hi, hb'⟩ | hn | ⟨i, r₀, W, y, u, hi, hb', hw, hr, hW, hyH⟩
     · exact (h i x r P α₀ hb' hl (.inl hh)).of_chain_kst (hC α₀)
     · exact absurd hl (hn P α₀)
     · have hl₀ : r₀.LandSubjectAt P α₀ :=
         Value.LandSubjectAt.write_tuD hl (Write.reverse_tuD hw hr) (hW P α₀ hl)
-      exact ((h i x r₀ P α₀ hb' hl₀ (.inl hh)).write_tuD hw hr (hW P α₀ hl)).of_chain_kst
+      exact ((h i x r₀ P α₀ hb' hl₀ (.inl hh)).write_tuD hw hr (hW P α₀ hl)
+        fun h => absurd h hyH).of_chain_kst
         (hC α₀)
 
 /-- **The kill-step fields keep named outer bindings only**, and read the environment through
@@ -131,6 +132,41 @@ theorem Env.OuterProtKillForms.sameOuter_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {E
   · rintro ⟨x, v, hv, hvv⟩
     exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
 
+/-- **P2-K-H keeps named outer bindings only** (round m287A; twin of
+    `Env.OuterProtKillForms.sameOuter_tuD`). -/
+theorem Env.OuterProtKillFormsH_m281I.sameOuter_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {E E' : Env}
+    (h : Env.OuterProtKillFormsH_m281I D Δ Γ E)
+    (hs : ∀ i, E'.bindings[i + E'.curFrame.bindings.length]? =
+      E.bindings[i + E.curFrame.bindings.length]?)
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    Env.OuterProtKillFormsH_m281I D Δ Γ E' := by
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hP : Env.prot Γ E' = Env.prot Γ E := Env.prot_congr_perm rfl hA
+  have hF : Env.frz Γ E' = Env.frz Γ E := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf ha hne
+  obtain ⟨i, -, hb⟩ := Env.SameNamedTuD.outer_of_tuD hs ho
+  set π₀ : Path := ⟨i + E.curFrame.bindings.length, π_b.projs⟩
+  have hread : ∀ {ρ : Path} {y : Value}, ρ.pos = π_b.pos →
+      (EnvRead E' ρ y ↔ EnvRead E ⟨π₀.pos, ρ.projs⟩ y) := fun hρ => by
+    rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hρ, hb]
+  rw [hK]
+  rw [hP] at hp
+  rw [hF] at hnf
+  refine h π₀ ℓ α₀ a τ_p_0 τ_p w ((hread rfl).mp hr) ?_ (by simp [π₀, Env.OutsideCurFrame]) ?_
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
+    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hne
+  · rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩
+    have hπ : (⟨π₀.pos, π_f.projs⟩ : Path) = π_f := by rw [← hpos]
+    refine hfold ⟨⟨π_b.pos, π_f.projs⟩, e, S, T, n, αs, τs, υs, ηs, ζ, φ, rfl, hprojs,
+      (hread (ρ := ⟨π_b.pos, π_f.projs⟩) rfl).mpr (hπ ▸ hrQ), ?_⟩
+    rwa [Env.chain_congr_perm hH hA α₀]
+  · rintro ⟨x, v, hv, hvv⟩
+    exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
+
 /-- **The gate G₂ keeps named outer bindings only.** -/
 theorem Env.FksViewKillProt.sameOuter_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {E E' : Env}
     (h : Env.FksViewKillProt D Δ Γ E)
@@ -139,16 +175,15 @@ theorem Env.FksViewKillProt.sameOuter_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {E E'
     (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
     Env.FksViewKillProt D Δ Γ E' := by
   have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh ha hf
   obtain ⟨i, -, hb⟩ := Env.SameNamedTuD.outer_of_tuD hs ho
   have hread : EnvRead E' π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ↔
       EnvRead E ⟨i + E.curFrame.bindings.length, π_b.projs⟩
         (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
     rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hb]
   rw [hK]
-  rw [Env.prot_congr_perm rfl hA] at hp
   refine h _ ℓ α₀ a τ_p_0 τ_p w (hread.mp hr) ?_ (by simp [Env.OutsideCurFrame])
-    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp
+    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)))
     (fun hm => ha (List.mem_toFinset.mpr ((hH a).mpr (List.mem_toFinset.mp hm)))) hf
   rintro ⟨x, v, hv, hvv⟩
   exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
@@ -194,7 +229,9 @@ theorem Env.SimKitKS.shift_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {held held' : Li
     (hA : ∀ p, p ∈ (Env.consAnonList held' Ω).anchors ↔ p ∈ (Env.consAnonList held Ω).anchors) :
     Env.SimKitKS D Δ Γ held' Ω :=
   ⟨h.outerProtKillForms.sameOuter_tuD (Env.SameNamedTuD.consAnonList_tuD held held' Ω).out hH hA,
-    h.fksViewKillProt.sameOuter_tuD (Env.SameNamedTuD.consAnonList_tuD held held' Ω).out hH hA⟩
+    h.fksViewKillProt.sameOuter_tuD (Env.SameNamedTuD.consAnonList_tuD held held' Ω).out hH hA,
+    h.outerProtKillFormsH.sameOuter_tuD (Env.SameNamedTuD.consAnonList_tuD held held' Ω).out hH
+      hA⟩
 
 /-- **The kill-step kit across a step keeping the outer bindings** (relative to the current frame),
     the hidden lifetimes and the anchor pairs: the kill-step fields read outer bindings only. -/
@@ -207,7 +244,8 @@ theorem Env.SimKitKS.of_outer_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {held held' :
     (hA : ∀ p, p ∈ (Env.consAnonList held' Ω').anchors ↔
       p ∈ (Env.consAnonList held Ω).anchors) :
     Env.SimKitKS D Δ Γ held' Ω' :=
-  ⟨h.outerProtKillForms.sameOuter_tuD hout hH hA, h.fksViewKillProt.sameOuter_tuD hout hH hA⟩
+  ⟨h.outerProtKillForms.sameOuter_tuD hout hH hA, h.fksViewKillProt.sameOuter_tuD hout hH hA,
+    h.outerProtKillFormsH.sameOuter_tuD hout hH hA⟩
 
 /-- The outer bindings across the update of a current-frame binding under a swapped anonymous
     binding. -/
@@ -333,7 +371,7 @@ theorem Env.SameNamedTuD.freeWrite_tuD {Ω Ω₁ : Env} {π : Path} {u v : Value
           rw [List.getElem?_set_self hlt] at hb
           simp only [Option.some.injEq, Prod.mk.injEq] at hb
           obtain ⟨rfl, rfl⟩ := hb
-          refine .inr (.inr ⟨j, root₀, W, .bot none τ, u, hi, hget, hwr, hrd, ?_⟩)
+          refine .inr (.inr ⟨j, root₀, W, .bot none τ, u, hi, hget, hwr, hrd, ?_, fun h => h⟩)
           rintro P α₀ hl ⟨T, rfl⟩
           obtain ⟨n, hn, hln⟩ := Value.LandSubjectAt.split_tuD hl
           obtain ⟨n₁, hn₁, hT⟩ := Read.split hn
@@ -356,7 +394,7 @@ theorem Env.SimKitP3.of_sameNamed_tuD {Γ : BC.LftCtx} {held held' : List Value}
 /-- The kill-step kit of a `sim_inv` state. -/
 theorem Env.SimInvariant.kitKS_tuD {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω) : Env.SimKitKS D Δ Γ held Ω :=
-  ⟨h.outerProtKillForms, h.fksViewKillProt⟩
+  ⟨h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH⟩
 
 end BorrowCheck.LLBCA
 

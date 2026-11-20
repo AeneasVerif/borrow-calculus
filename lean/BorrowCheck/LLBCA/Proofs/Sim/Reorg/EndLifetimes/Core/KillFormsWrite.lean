@@ -93,10 +93,10 @@ theorem Env.OuterProtKillForms.iff_killFormsAt {D : BC.DeclCtx} {Δ : TyVarCtx} 
     fun h π_b ℓ α₀ a τ_p_0 τ_p w hr hx ho hv hh hp hf =>
       h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hx, ho, hv, hh, hp, hf⟩⟩
 
-/-- The gate G₂ of `Env.FksViewKillProt` (P2-K) at `Ω`. -/
+/-- The gate G₂ of `Env.FksViewKillProt` (P2-K-W, round m278B: no protection component) at `Ω`. -/
 def Env.FksViewKillProtGate (Γ : BC.LftCtx) (Ω : Env) (π_b : Path) (α₀ a : Lifetime) : Prop :=
   ¬ Ω.VisiblePath π_b ∧ Ω.OutsideCurFrame π_b ∧ α₀ ∈ Ω.hidden.toFinset ∧
-    α₀ ∈ Env.prot (Γ.kill {a}) Ω ∧ a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen
+    a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen
 
 /-- P2-K is the instance of `Env.KillFormsAt` at the kill-step of the view in `Env.hctx Γ Ω`. -/
 theorem Env.FksViewKillProt.iff_killFormsAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -104,10 +104,10 @@ theorem Env.FksViewKillProt.iff_killFormsAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     Env.FksViewKillProt D Δ Γ Ω ↔
       Env.KillFormsAt D Δ (fun _ a => (Env.hctx Γ Ω).killOpt (some a))
         (Env.FksViewKillProtGate Γ Ω) Ω :=
-  ⟨fun h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hv, ho, hh, hp, ha, hf⟩ =>
-      h π_b ℓ α₀ a τ_p_0 τ_p w hr hv ho hh hp ha hf,
-    fun h π_b ℓ α₀ a τ_p_0 τ_p w hr hv ho hh hp ha hf =>
-      h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hv, ho, hh, hp, ha, hf⟩⟩
+  ⟨fun h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hv, ho, hh, ha, hf⟩ =>
+      h π_b ℓ α₀ a τ_p_0 τ_p w hr hv ho hh ha hf,
+    fun h π_b ℓ α₀ a τ_p_0 τ_p w hr hv ho hh ha hf =>
+      h π_b ℓ α₀ a τ_p_0 τ_p w hr ⟨hv, ho, hh, ha, hf⟩⟩
 
 end BorrowCheck.LLBCA
 

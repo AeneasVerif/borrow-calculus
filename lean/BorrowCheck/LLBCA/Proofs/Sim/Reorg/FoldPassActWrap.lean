@@ -261,7 +261,7 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     rcases htr with htr | htr
     · exact htr _ hform
     · exact htr none (hgate q hC α₀ none none
-        ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩)))⟩) hform
+        ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩))))⟩) hform
   · /- round m200B (plan K2): the kill-step rows, at the source's owed class (its last two
        stored disjuncts are the two kill-step conjuncts, `Env.owStored_exact_m187I`) -/
     intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr hnv hh
@@ -281,22 +281,33 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
     have hvk : Env.FksViewKillProt D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+    have hokH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH
     have hH : ∀ a, a ∈ (Ω.update p out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
-    refine ⟨fun hex hp hfz => ?_, fun hp hah haf => ?_⟩
+    refine ⟨fun hex hp hfz => ?_, fun hah haf => ?_, fun hex hp hfz ha hne => ?_⟩
     · have hform := hok.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
         hex hout hh hp hfz hkept
       rw [hctxE] at hform ⊢
       rcases htr with htr | htr
       · exact htr _ hform
       · exact htr (some α₀) (hgate q hC α₀ (some a) (some α₀)
-          ⟨hnv, .inr (.inr (.inr (.inr ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩)))⟩) hform
-    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
-        hout hh hp hah haf hkept
+          ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inr ⟨by simp, rfl⟩⟩))))⟩) hform
+    · have hform := hvk.form_of_keptFrom_m193C (w' := w) hH hleE hf.curLen
+        hout hh hah haf hkept
       rw [hctxE] at hform ⊢
       rcases htr with htr | htr
       · exact htr _ hform
       · exact htr (some a) (hgate q hC α₀ (some a) (some a)
-          ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hp, hah, haf⟩)))⟩) hform
+          ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hah, haf⟩)))⟩) hform
+    · /- round m287A: P2-K-H's row, at the source's owed class (the sixth stored disjunct) -/
+      have hform := hokH.form_of_keptFrom_m287A (w' := w) hH hf.bindings.anchors_eq hleE
+        hf.curLen hex hout hh hp hfz ha hne hkept
+      rw [hctxE] at hform ⊢
+      rcases htr with htr | htr
+      · exact htr _ hform
+      · exact htr (some a) (hgate q hC α₀ (some a) (some a)
+          ⟨hnv, .inr (.inr (.inr (.inr (.inr ⟨a, rfl, rfl, hex, hout, hh, hp, hfz, ha,
+            hne⟩))))⟩) hform
 
 /-- **The outer-class rows at the borrows crossed by an activated WRAP in the kept form** (round
     m152A; round m185B: any written node `m`): (K) in every killed context of `Γ^Ω`. Since round

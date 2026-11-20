@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLeafStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.WrapVShared
+public import BorrowCheck.LLBCA.Proofs.Typing.ActRealizedDefs269
 
 /-!
 # Rewriting a node of a folded field by an LLBCα subtyping (proof layer)
@@ -210,7 +211,11 @@ theorem Env.foldField_rebuild_struct {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     the node `N` at the loan spine `P` of the field is replaced by `u`, with `N ≤ u` at `N`'s index
     (for every loan set), `u` well formed and valid there, and the new field re-checked against
     `K`'s field type. The common shape of `Env.FoldResFlipStep` and `Env.FoldArlWrapStep`
-    (`reports/bc3-design-f6b.md` §9.1 D3(b, c)), which fix `N` and `u`. -/
+    (`reports/bc3-design-f6b.md` §9.1 D3(b, c)), which fix `N` and `u`. Round m269A
+    (`reports/bc3-wC-m261.md`, correction 1): the new node keeps `act_realized` of the old one
+    (`N.ActRealized0_m257I → u.ActRealized0_m257I`): the LLBCα subtyping `N ≤ u` alone admits a
+    `u` whose activated node no longer keeps the kills of its child (a raise of its stored type),
+    and the step would then break `act_realized`. -/
 def Env.FoldFieldRewrite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (N u : Value)
     (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -229,6 +234,7 @@ def Env.FoldFieldRewrite (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (N u 
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    (N.ActRealized0_m257I → u.ActRealized0_m257I) ∧
     Ω' = Ω.update i out
 
 /-- **A rewrite of a node of a folded field is a `Reorg-Subtype`** keeping the structural
@@ -247,7 +253,7 @@ theorem Env.FoldFieldRewrite.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, hleaf, hxwf, hxal, hre, rfl⟩ := h
+    hP, hrN, hwP, hleaf, hxwf, hxal, hre, -, rfl⟩ := h
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   exact Env.foldFieldRewrite_reorg hwf hhw hacyc hcc hk hget hQ hrK hwK
     (Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ) hP hrN hwP hleaf hxwf hxal
@@ -260,7 +266,7 @@ theorem Env.FoldFieldRewrite.p3D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
     {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3D D L Φ Ω) : Env.P3D D L Φ Ω' := by
   obtain ⟨i, -, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, -, -, -, -, -, -, -, -,
-    -, -, rfl⟩ := h
+    -, -, -, rfl⟩ := h
   exact hP3.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
     (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc])
 

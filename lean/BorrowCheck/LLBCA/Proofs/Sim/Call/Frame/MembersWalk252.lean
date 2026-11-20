@@ -267,7 +267,7 @@ theorem Env.PostWalkStepW.tuN_m252B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, -, -, -, hwK, rfl⟩ := h
+    -, -, -, -, -, -, hwK, rfl⟩ := h
   obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChainKB_m252B T n αs θ₀ τs τs vs vs' ηs ζ φ rfl rfl
   obtain ⟨r, hwr⟩ := read_write_exists hrK K''
   have hwl : Write root (Q ++ P) (lf.node c) r := Write.append hrK hwKK hwr

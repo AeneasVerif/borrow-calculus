@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLower
+public import BorrowCheck.LLBCA.Proofs.Typing.ActRealizedDefs269
 
 /-!
 # ActLOWER: re-choosing the future type of a BC-invisible activated reserved loan
@@ -109,7 +110,11 @@ def Value.ForgetKeptAbove_m110A (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx)
     `P` (`Value.ForgetKeptAbove_m110A`), in the thawed hidden extension: the covers of the tracked
     nodes at or below the loan, which a raise of `τ_f` does not keep by itself. Round m233A (round
     C5 of `reports/bc3-wI-m230.md`): in the current frame the step records (CF) at the written
-    position (`Env.CrossNonSubj_m230I`), read by the End kit for F‴ₕ (no producer yet). -/
+    position (`Env.CrossNonSubj_m230I`), read by the End kit for F‴ₕ (no producer yet). Round
+    m269A (`reports/bc3-wC-m261.md`, correction 1): the new future type keeps the kills of the
+    old one (`TyRef0_m257I τ_f τ'_f`), so the step keeps `act_realized` (a raise of a loan lifetime
+    of `τ_f`, which BC's re-check admits, would break it); the intended EO1 move (a borrow region
+    of `τ_f` set to `∅`) meets it. -/
 def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -155,6 +160,7 @@ def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
           (.activatedResLoan a τ_p τ_c β τ'_f c)) ∧
       (¬ Ω.curFrame.bindings.length ≤ i →
         Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩)) ∧
+    TyRef0_m257I τ_f τ'_f ∧
     Ω' = Ω.update i out
 
 private theorem actLower_vav_getElem {Γ : BC.LftCtx} :
@@ -182,7 +188,7 @@ theorem Env.ActLowerStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-    c, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hhdr, hwhdr, hvalf, hre, -, hcwf, hfre, -,
+    c, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hhdr, hwhdr, hvalf, hre, -, hcwf, hfre, -, -,
     rfl⟩ := h
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
@@ -319,7 +325,7 @@ theorem Env.RetargetFacts.actLowerStep {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-    c, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, hP37, -, -, -, rfl⟩ := h
+    c, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, hP37, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]

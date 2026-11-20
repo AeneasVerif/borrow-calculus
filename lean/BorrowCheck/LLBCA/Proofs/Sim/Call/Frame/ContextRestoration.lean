@@ -383,6 +383,112 @@ theorem restore_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     exact hdo.deadFormsOuter hr hx hout
       (List.mem_toFinset.mp (Env.frz_subset_hidden Γ (Env.consAnonList held Ω) hfrz))
 
+end BorrowCheck.LLBCA.Call
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx)
+
+/-! ### The kill-step kit at the return: the split (round m226B; moved here from
+    `Call/Frame/RestoreKS226.lean` by round m290B, where the return reads it) -/
+
+section RestoreSplit
+
+variable {D : BC.DeclCtx} {Δ : TyVarCtx}
+
+
+/-- Class (a): the KS-a subjects of the caller's context `Γ'` whose initial lifetime is
+    frozen-reached in the callee's context `Γ`. -/
+def Env.RestoreClassA_m209C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (E : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+    ¬ E.InsideFoldedHidingChain π_b α₀ → E.OutsideCurFrame π_b → ¬ E.VisiblePath π_b →
+    α₀ ∈ E.hidden.toFinset → α₀ ∈ Env.prot Γ' E → α₀ ∉ Γ'.frozen ∪ Env.frz Γ' E →
+    α₀ ∈ Env.frz Γ E →
+    HasType D Δ ((Env.hctx Γ' E).killOpt (some α₀)) ∅ w τ_p
+
+/-- Class (a′) (round m287A, `reports/bc3-wI-m281.md` cp. 5): the P2-K-H subjects of the caller's
+    context `Γ'` whose initial lifetime is frozen-reached in the callee's context `Γ` — the pairs of
+    class (a) at a hidden view, concluded at the view. A ghost carry (`reports/bc3-wC-m283.md`
+    cp. 3), supplied by row `Env.SimKitOpen.bridge` until round RET-KS. -/
+def Env.RestoreClassAH_m287A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (E : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+    ¬ E.InsideFoldedHidingChain π_b α₀ → E.OutsideCurFrame π_b → ¬ E.VisiblePath π_b →
+    α₀ ∈ E.hidden.toFinset → α₀ ∈ Env.prot Γ' E → α₀ ∉ Γ'.frozen ∪ Env.frz Γ' E →
+    a ∈ E.hidden.toFinset → a ≠ α₀ → α₀ ∈ Env.frz Γ E →
+    HasType D Δ ((Env.hctx Γ' E).killOpt (some a)) ∅ w τ_p
+
+/-- Class (b): the KS-b subjects of `Γ'` whose view is frozen in the callee's context `Γ` (P2-K-W
+    since round m278B: no protection gate). -/
+def Env.RestoreClassB_m209C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (E : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
+    E.OutsideCurFrame π_b → α₀ ∈ E.hidden.toFinset →
+    a ∉ E.hidden.toFinset → a ∉ Γ'.frozen → a ∈ Γ.frozen →
+    HasType D Δ ((Env.hctx Γ' E).killOpt (some a)) ∅ w τ_p
+
+/-- The live lifetimes of a killed context only shrink along a context order whose target has no
+    more live lifetimes. -/
+theorem BC.LftCtx.kill_live_subset_m209C {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
+    (hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live) (A : Finset Lifetime) :
+    (Γ'.kill A).live ⊆ (Γ.kill A).live := by
+  intro x hx
+  simp only [BC.LftCtx.kill, Finset.mem_filter] at hx ⊢
+  refine ⟨hlive' x hx.1, fun ⟨α, hα, hle⟩ => hx.2 ⟨α, hα, hΓ.lftLe hle⟩⟩
+
+/-- **The split at the return** (the case analysis `Call.simInvariant_restore_held` would do
+    inline): the three kill-step conjuncts at the caller's context from the callee's and the three
+    new-subject classes ((a′) since round m287A). No row. -/
+theorem Env.simKitKS_restore_split_m209C {Γ Γ' : LftCtx} {E : Env}
+    (hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live) (hlive : Γ.live ⊆ Γ'.live)
+    (hle : BC.Ctx.Le (Env.hctx Γ E) (Env.hctx Γ' E))
+    (hnl : ∀ x ∈ E.hidden, x ∉ Γ.live)
+    (hA₀ : Env.OuterProtKillForms D Δ Γ E) (hB₀ : Env.FksViewKillProt D Δ Γ E)
+    (hAH₀ : Env.OuterProtKillFormsH_m281I D Δ Γ E)
+    (hA : Env.RestoreClassA_m209C D Δ Γ Γ' E) (hB : Env.RestoreClassB_m209C D Δ Γ Γ' E)
+    (hAH : Env.RestoreClassAH_m287A D Δ Γ Γ' E) :
+    Env.OuterProtKillForms D Δ Γ' E ∧ Env.FksViewKillProt D Δ Γ' E ∧
+      Env.OuterProtKillFormsH_m281I D Δ Γ' E := by
+  have hP : Env.prot Γ' E = Env.prot Γ E :=
+    Env.prot_congr (Finset.Subset.antisymm (fun x hx => hlive' x hx) hlive) rfl rfl
+  refine ⟨?_, ?_, ?_⟩
+  · intro π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf
+    by_cases hz : α₀ ∈ Env.frz Γ E
+    · exact hA π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf hz
+    · refine HasType.mono (hle.kill _) (hA₀ π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh (hP ▸ hp) ?_)
+      intro hm
+      rcases Finset.mem_union.mp hm with hfr | hfz
+      · exact hnl α₀ (List.mem_toFinset.mp hh) (Γ.frozenLive hfr)
+      · exact hz hfz
+  · intro π ℓ α₀ a τ0 τp w hr hnv hout hh hah haf
+    by_cases hz : a ∈ Γ.frozen
+    · exact hB π ℓ α₀ a τ0 τp w hr hnv hout hh hah haf hz
+    · exact HasType.mono (hle.kill _) (hB₀ π ℓ α₀ a τ0 τp w hr hnv hout hh hah hz)
+  · intro π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne
+    by_cases hz : α₀ ∈ Env.frz Γ E
+    · exact hAH π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne hz
+    · refine HasType.mono (hle.kill _)
+        (hAH₀ π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh (hP ▸ hp) ?_ ha hne)
+      intro hm
+      rcases Finset.mem_union.mp hm with hfr | hfz
+      · exact hnl α₀ (List.mem_toFinset.mp hh) (Γ.frozenLive hfr)
+      · exact hz hfz
+
+/-- **Class (b) from the view-tracked carry** (round m290B): the carried kill-steps at the views
+    frozen in the callee only (`Call.Env.KillStepsCarryVT`, every initial lifetime) are class (b). -/
+theorem Env.restoreClassB_of_viewCarry_m290B {Γ Γ' : LftCtx} {E : Env}
+    (h : Call.Env.CallerKillStepsV D Δ (fun _ a => a ∈ Γ.frozen \ Γ'.frozen) (Env.hctx Γ' E) E) :
+    Env.RestoreClassB_m209C D Δ Γ Γ' E := by
+  intro π ℓ α₀ a τ0 τp w hr hnv hout _ _ haf hz
+  exact h π ℓ α₀ a τ0 τp w hr hnv hout (Finset.mem_sdiff.mpr ⟨hz, haf⟩)
+
+end RestoreSplit
+
+end BorrowCheck.LLBCA
+
+namespace BorrowCheck.LLBCA.Call
+
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
 established by the selected realization, not inferred from an arbitrary body. -/
@@ -401,10 +507,13 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hkillV : Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∉ (Env.consAnonList held Ω).hidden ∧
         a ∈ Γ.frozen ∧ α₀ ∈ Γ.frozen ∧ (a ∉ Γ'.frozen ∨ α₀ ∉ Γ'.frozen))
       (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
+    (hkillB : Env.CallerKillStepsV D Δ (fun _ a => a ∈ Γ.frozen \ Γ'.frozen)
+      (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ' (Env.consAnonList held Ω)) Γ'.frozen 1
       (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω)
-    (hgap : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen (Env.consAnonList held Ω)) :
+    (hgap : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen (Env.consAnonList held Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ' (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ' held Ω := by
   have hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live := by
     intro α ha
@@ -446,8 +555,27 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     restore_e2_family hΓ hlive' houter hkill hdo h hkT
   -- the caller's stored landing clauses (w3's landing carry, round m22; stored form, m98I)
   obtain ⟨hlo, hplo⟩ := h.restoreLandedOuter_m98I hlive' hgap
+  /- round m290B (RET-KS, V1, `reports/bc3-wB-m290.md`): the kill-step kit at the caller's context
+     by the split — the callee's kit moved along `hle`, class (b) from the body's view-tracked
+     carry (`hkillB`, P2-K-W's new subjects). Classes (a) and (a′) (F-OUT2 / P2-K-H subjects whose
+     hidden `α₀` the callee froze-reached) are still read from row `Env.SimKitOpen.bridge` (V2,
+     open: the reach-tracked carry needs caller-level P3-NR at the callee's walk) -/
+  have hks : Env.SimKitKS D Δ Γ' held Ω := by
+    have hB := Env.CoreSimInvariant.killStepFieldsTODO hcore
+    obtain ⟨h1, h2, h3⟩ := Env.simKitKS_restore_split_m209C hlive' hlive hle
+      (fun x hx => h.hiddenWf.not_live x hx) h.outerProtKillForms h.fksViewKillProt
+      h.outerProtKillFormsH
+      (fun π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf _ =>
+        hB.outerProtKillForms π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf)
+      (Env.restoreClassB_of_viewCarry_m290B hkillB)
+      (fun π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne _ =>
+        hB.outerProtKillFormsH π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne)
+    exact ⟨h1, h2, h3⟩
   refine Env.SimInvariant.Base.toSimBO_m98I (hk := hkT) (hkh := hkh) (hhh := h.hiddenWfHeld)
-    (hlo := hlo) (hplo := hplo)
+    (hlo := hlo) (hplo := hplo) (hks := hks)
+    /- round m262B: the caller's `outer_unexposed`, from the body's N carry at depth 1
+       (`Env.TrackedUnexposedR_m210C.callReturn_m262B`, built at the return) -/
+    (hou := hou)
     /- `fks_view_hid` (round m114D): no carry, `restore_m112D`'s argument — the live lifetimes
        grow (`hlive`), so does `prot`, and the form moves along `hle` -/
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp ha hex =>
@@ -604,13 +732,17 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hkillV : Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∉ (Env.consAnonList held Ω).hidden ∧
         a ∈ Γ_b.frozen ∧ α₀ ∈ Γ_b.frozen ∧ (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen))
       (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
+    (hkillB : Env.CallerKillStepsV D Δ (fun _ a => a ∈ Γ_b.frozen \ Γ.frozen)
+      (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList held Ω)) Γ.frozen 1
       (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω)
-    (hgap : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen (Env.consAnonList held Ω)) :
+    (hgap : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen (Env.consAnonList held Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter hanch hkill hrev hkillV hdo h hgap
+  exact simInvariant_restore_held hc hc' hty hvars houter hanch hkill hrev hkillV hkillB hdo h hgap
+    hou
 
 end BorrowCheck.LLBCA.Call
 

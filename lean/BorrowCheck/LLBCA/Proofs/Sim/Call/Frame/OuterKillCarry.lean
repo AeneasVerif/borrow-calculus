@@ -247,14 +247,14 @@ theorem Env.KillStepsCarryV.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : 
       (w' : Value),
       Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       (Env.outFrames^[k] Ω).curFrame.bindings.length + Env.outOffset k Ω ≤ i →
-      α₀ ∈ L k → a ∈ L k →
+      ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ (a ∈ L k ∧ a ∉ Φ k)) →
       (∃ nh, out.EvidenceBorrowAt D Δ G S ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ nh) →
       HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some a)) ∅ w' τ_p) :
     Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω ⟨i, []⟩ root := .base hl (Read.base rfl rfl)
   have hw : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (Write.base rfl rfl) rfl
-  intro k Z F hZ hF hk
+  refine Env.KillStepsCarryV.of_tracked_m290B fun k Pr hPr hk => ?_
   have hk' := hk.mono (fun _ _ => id) (Env.hctx_thaw_le_run Ξ Ω)
   refine (Env.CallerKillStepsV.iterate_write k hr hw
     (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (fun π' hp hq hw' => ?_) hk').mono
@@ -278,7 +278,7 @@ theorem Env.KillStepsCarryV.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : 
     exact hget
   exact Env.CallerKillStepsVBelow.of_subtype hk' hgetk hsub hcl
     fun S ℓ α₀ a τ_p_0 τ_p w' hrd hnv hcur hP hev =>
-      hres k S ℓ α₀ a τ_p_0 τ_p w' hrd hnv (by change _ ≤ p at hcur; omega) (hZ hP.1) (hF hP.2.1) hev
+      hres k S ℓ α₀ a τ_p_0 τ_p w' hrd hnv (by change _ ≤ p at hcur; omega) (hPr α₀ a hP) hev
 
 /-- **`Env.KillCarry` across the outer-frame P7d′ step** (`Env.SimInvariant.outerSubtypeWalk`):
     a subtyping of the named binding `x` at `i` rewriting the content `c` of its typed container
@@ -317,7 +317,7 @@ theorem Env.KillCarry.outerSubtypeWalk {L Φ : Nat → Finset Lifetime} {Ξ G : 
       (w' : Value),
       Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ out.VisibleAlong S →
       (Env.outFrames^[k] Ω).curFrame.bindings.length + Env.outOffset k Ω ≤ i →
-      α₀ ∈ L k → a ∈ L k →
+      ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ (a ∈ L k ∧ a ∉ Φ k)) →
       (∃ nh, out.EvidenceBorrowAt D Δ G S ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ nh) →
       HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some a)) ∅ w' τ_p)
     (ho : Env.OuterFormsCarry D Δ L Ξ Ω Ξ (Ω.update i out))

@@ -25,12 +25,22 @@ theorem Env.OuterProtKillForms.freeze (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.
   fun _ _ _ _ _ _ _ _ _ _ _ _ hp hn =>
     absurd (Finset.mem_union_right _ (Env.prot_freeze_subset_frz Γ Ω hp)) hn
 
+/-- **P2-K-H is vacuous at `Γ.freeze`** (round m287A; m283C's
+    `Env.OuterProtKillFormsH_m283C.freeze`, `reports/bc3-wC-m283.md` fact 1): a protected `α₀` is
+    frozen-reached, so the push, which moves every caller binding to an outer frame, owes
+    nothing. -/
+theorem Env.OuterProtKillFormsH_m281I.freeze (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) : Env.OuterProtKillFormsH_m281I D Δ Γ.freeze Ω :=
+  fun _ _ _ _ _ _ _ _ _ _ _ _ hp hn _ _ =>
+    absurd (Finset.mem_union_right _ (Env.prot_freeze_subset_frz Γ Ω hp)) hn
+
 /-- **The FKS gate G₂ is vacuous at `Γ.freeze`** in a well-formed state: the view of a mutable
-    borrow is live in `Γ^Ω`, so it is hidden or live, hence frozen in `Γ.freeze`. -/
+    borrow is live in `Γ^Ω`, so it is hidden or live, hence frozen in `Γ.freeze` (P2-K-W since
+    round m278B: the protection gate was never read; m274I's `FksViewKillProtW_m274I.freeze`). -/
 theorem Env.FksViewKillProt.freeze {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω allowDead) :
     Env.FksViewKillProt D Δ Γ.freeze Ω := by
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr _ _ _ _ hah haf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr _ _ _ hah haf
   exfalso
   have hv := BC.LftValid_some.mp (hwf.allLive_read_hctx hr).2.1
   rcases (Env.hctx_live_mem_iff Γ.freeze Ω a).mp hv with hl | hh
@@ -364,7 +374,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Env.LoansLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hL)
     (Env.PromiseLandedOuter.callEntry_m90I hpre.core.wellFormedAndLive hP)
     (hks := ⟨Env.OuterProtKillForms.freeze D Δ Γ _,
-      Env.FksViewKillProt.freeze hpre.core.wellFormedAndLive⟩)
+      Env.FksViewKillProt.freeze hpre.core.wellFormedAndLive,
+      Env.OuterProtKillFormsH_m281I.freeze D Δ Γ _⟩)
     (hfva := hfvh)
     (hou := Env.MembersUnexposed_m210C.freeze_m238I)
 

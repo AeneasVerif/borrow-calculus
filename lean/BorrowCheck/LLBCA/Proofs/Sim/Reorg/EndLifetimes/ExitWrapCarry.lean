@@ -302,7 +302,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepField.killCarry {Γ : BC.LftCtx
       Env.FrzCarry.walk hrE (by simp [Value.IsContentContainer]) hwE
         (fun p hp => by rw [ha]; exact hp),
       .ofReal (Env.KillStepsCarryV.outerWrapAt_unc hk hrE hwE hrc hwP (hctx Ξ.thaw)
-        fun _ _ P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hPe hr _ _ _ =>
+        fun _ _ P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hPe hr _ =>
           hnc P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hPe hr),
       Env.AnchCarryP_m155I.of_envWrite_m167B hrE hwE
         (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)

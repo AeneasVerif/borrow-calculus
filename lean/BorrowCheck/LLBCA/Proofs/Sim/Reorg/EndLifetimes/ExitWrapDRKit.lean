@@ -422,9 +422,11 @@ theorem Env.KillStepsCarryV.of_deadWrap_m51A {L Φ : Nat → Finset Lifetime} {�
     (hdw : d.DeadWrapOf n) (hl : Ω.lookup p = some root) (hrn : Read root R n)
     (hwr : Write root R d out) (hE : Ω' = Ω.update p out) (hto : out.toBC = root.toBC)
     (hnvR : ¬ root.VisibleAlong R) (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
-    (hcross : Value.DWCrossK_m133A D Δ (fun α₀ _ => Tr α₀) (Env.hctx Ξ.thaw Ω) root R d)
+    (hcross : Value.DWCrossK_m133A D Δ (fun α₀ α => Tr α₀ ∨ ∃ b, α = some b ∧ Tr b)
+      (Env.hctx Ξ.thaw Ω) root R d)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z _ hZ _ hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
@@ -438,8 +440,9 @@ theorem Env.KillStepsCarryV.of_deadWrap_m51A {L Φ : Nat → Finset Lifetime} {�
       change π'.pos + Env.outOffset k' Ω = p at hp
       omega
     exact Env.CallerKillStepsVBelow.of_deadWrap_m51A hdw hk' hl' hrn hw' hnvR
-      (fun R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ ⟨_, _, hpr⟩ =>
-        hcross R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ (hL k' α₀ (hZ hpr.1) hoff)) π'
+      (fun R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ ⟨a, ha, hpr⟩ =>
+        hcross R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁
+          ((hPr α₀ a hpr).imp (fun h => hL k' α₀ h.1 hoff) fun h => ⟨a, ha, hL k' a h.1 hoff⟩)) π'
 
 /-- `Value.wrapAt_trackedNodes_lsp` for a dead wrap (round m51): the tracked nodes of the
     rewritten content are nodes of the source at the same path, and each ancestor cover there has

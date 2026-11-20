@@ -426,7 +426,7 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
       (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
         (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
         Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-        Tr α₀ → ∀ G : LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+        (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → ∀ G : LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
       (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a)
       (hcrossH : Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b) :
       Env.OuterTouchStep D Δ L Ξ Ω Ξ Ω'

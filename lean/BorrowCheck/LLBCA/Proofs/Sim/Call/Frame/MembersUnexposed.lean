@@ -460,22 +460,53 @@ theorem Env.TrackedUnexposed.giveBackC_m210C {G : BC.LftCtx}
         (.ite Value.mbBuried_activatedResLoan_m53A
           (.ite (Value.MBBuried_m53A.fakeMutLoan Value.mbBuried_cyclicResLoan_m53A)
             Value.mbBuried_cyclicResLoan_m53A))
+        (Value.not_holds_ite_m284A (fun h => h) (Value.not_holds_ite_m284A (fun h => h) (fun h => h)))
   | resBorrowActivate _ hb hdead hdisj _ _ _ _ hv'b _ _ hvl hv'l hv''l hw₁ hw₂ =>
       subst hvl hv'l hv''l hv'b
       have hP₁ := hP.selfWrite hw₁
         (.ite Value.mbBuried_activatedResLoan_m53A
           (.ite (Value.MBBuried_m53A.fakeMutLoan Value.mbBuried_mutLoan_m95D)
             Value.mbBuried_mutLoan_m95D))
+        (Value.not_holds_ite_m284A (fun h => h) (Value.not_holds_ite_m284A (fun h => h) (fun h => h)))
       split at hw₂
       · exact hP₁.selfWrite hw₂ Value.mbBuried_activatedResBorrow_m210C
       · rename_i hres
         have hres' := Bool.eq_false_iff.mpr hres
         subst hres'
         exact hP₁.slotWrite hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
-          (hsl.slot hb (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, rfl⟩))))
+          (hsl.slot hb (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, rfl⟩))) (Value.not_holds_ite_m284A (fun h => h) (Value.not_holds_ite_m284A (fun h => h) (fun h => h))))
   | cyclicResBorrow _ hb hdisj _ _ _ hw₁ hw₂ =>
       exact (hP.selfWrite hw₁ Value.mbBuried_mutLoan_m95D).slotWrite hw₂
         (Env.slot_envWrite_tuD hw₁ hdisj (hsl.slot hb (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))
+
+/-- **The residual from its N-narrowed form and the body's reach-closed N carry** (round m270I; moved here from
+    `UnexposedKill270.lean` in round m284A, read at the call return, `Call/ExecutionStep.lean`). -/
+theorem Env.CallerLandedResidual.of_N_m270I {Γ_b : BC.LftCtx} {L F : Finset Lifetime} {Ω : Env}
+    {Φ₀ : Finset Lifetime}
+    (hN : Env.TrackedUnexposedR_m210C D (fun _ => L) (fun k => if k = 0 then Φ₀ else F) Ω)
+    (hLh : ∀ a ∈ L, a ∉ Ω.hidden)
+    (hres : Env.CallerLandedResidualN_m270I D Γ_b L F Ω) :
+    Env.CallerLandedResidual_m130I D Γ_b L F Ω := by
+  obtain ⟨hres₁, hres₂⟩ := hres
+  refine ⟨hres₁, fun π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr hsub hexp hs ha hcase => ?_⟩
+  /- a borrow tracked at depth 1 by the carry is not exposed -/
+  have hnt : ¬ ((α₀ ∈ L ∪ Ω.reach L ∧ α₀ ∉ F ∪ Ω.reach F) ∨
+      ∃ b, α = some b ∧ b ∈ L ∪ Ω.reach L ∧ b ∉ F ∪ Ω.reach F) := fun htr =>
+    hN 1 π x root ℓ α₀ α τ_p_0 τ_p w (by simpa using hout) (by simpa using hb) hr
+      (by simpa using htr) hexp
+  /- a non-hidden lifetime of `L \ F` is tracked -/
+  have hreachF : ∀ c, c ∉ Ω.hidden → c ∉ F → c ∉ F ∪ Ω.reach F := fun c hc hcF hm =>
+    (Finset.mem_union.mp hm).elim hcF fun h =>
+      hc (List.mem_toFinset.mp (Env.reach_subset_hidden Ω F h))
+  rcases hsub with hhid | htrk
+  · rcases hcase with ⟨hnh, -⟩ | ⟨hah, haf⟩
+    · exact absurd hhid hnh
+    · exact hres₂ π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr hhid hnt hexp hs ha hah haf
+  · exfalso
+    apply hnt
+    rcases htrk with ⟨hL, hF⟩ | ⟨b, rfl, hL, hF⟩
+    · exact .inl ⟨Finset.mem_union_left _ hL, hreachF α₀ (hLh α₀ hL) hF⟩
+    · exact .inr ⟨b, rfl, Finset.mem_union_left _ hL, hreachF b (hLh b hL) hF⟩
 
 end BorrowCheck.LLBCA
 

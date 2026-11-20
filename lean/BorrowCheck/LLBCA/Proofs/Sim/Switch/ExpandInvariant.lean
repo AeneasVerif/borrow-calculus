@@ -3427,6 +3427,28 @@ theorem Env.OuterProtKillForms.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   rw [Env.hctx_expandFn (Γ := Γ) s c Ω]
   exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
 
+/-- **Simplification keeps P2-K-H** (round m287A), as `Env.OuterProtKillForms.expandFn_m18`. -/
+theorem Env.OuterProtKillFormsH_m281I.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (hwal : Env.WellFormedAndLive D Δ Γ Ω) {s : SymbolicId} {c : Bool}
+    (hg : Ω.GuardsAgree s c) (h : Env.OuterProtKillFormsH_m281I D Δ Γ Ω) :
+    Env.OuterProtKillFormsH_m281I D Δ Γ (Ω.expandFn s c) := by
+  have hD := hwal.declsWf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hnv hh hp hnf ha hne
+  obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+  obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+  rw [Env.outsideCurFrame_expandFn] at ho
+  rw [Env.hidden_expandFn] at hh ha
+  rw [Env.prot_expandFn_m18] at hp
+  rw [Env.frz_expandFn_m18] at hnf
+  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hi => hfold hi.expandFn) ho
+    (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) hh hp hnf ha hne
+  obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
+  obtain ⟨p', P'⟩ := π'
+  have hgv : v₀.GuardsAgree s c :=
+    hg.read (hry.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  rw [Env.hctx_expandFn (Γ := Γ) s c Ω]
+  exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv hf
+
 /-- **Simplification keeps the gate G₂ of `frozen_kill_steps`** (round m18; P2-K), as
     `Env.OuterProtKillForms.expandFn_m18`. -/
 theorem Env.FksViewKillProt.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -3434,14 +3456,13 @@ theorem Env.FksViewKillProt.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hg : Ω.GuardsAgree s c) (h : Env.FksViewKillProt D Δ Γ Ω) :
     Env.FksViewKillProt D Δ Γ (Ω.expandFn s c) := by
   have hD := hwal.declsWf
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv ho hh hp ha hfa
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv ho hh ha hfa
   obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
   obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
   rw [Env.outsideCurFrame_expandFn] at ho
   rw [Env.hidden_expandFn] at hh ha
-  rw [Env.prot_expandFn_m18] at hp
   have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) ho
-    hh hp ha hfa
+    hh ha hfa
   obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
   obtain ⟨p', P'⟩ := π'
   have hgv : v₀.GuardsAgree s c :=
@@ -3766,7 +3787,10 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms).expandFn_m18 hwal hg,
       by simpa only [Env.consAnonList_nil] using
         (show Env.FksViewKillProt D Δ Γ Ω by
-          simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt).expandFn_m18 hwal hg⟩
+          simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt).expandFn_m18 hwal hg,
+      by simpa only [Env.consAnonList_nil] using
+        (show Env.OuterProtKillFormsH_m281I D Δ Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH).expandFn_m18 hwal hg⟩
   have hfvaE : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] (Ω.expandFn s c)) := by
     simpa only [Env.consAnonList_nil] using
       (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by

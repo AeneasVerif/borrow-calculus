@@ -1588,12 +1588,13 @@ theorem Env.PostWalkStepA.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
     Subtype-MutableBorrow-Dead-Right), the new anchor's well-formedness (`Value.WellFormed.
     replaceFoldedField` with the step's re-check), the dead borrow's validity, linkage and anchors
     through its only child `C`, the walk tree ending at the dead borrow (a forgettability source
-    with no hard initial lifetime), the spine's hard lifetimes (none: the step's P37 conjunct), up
+    with no hard initial lifetime), the spine's hard lifetimes (frozen or hidden: the relaxed P37 of
+    `Env.FoldDeadRightAtFH_m301B`, round m301B), up
     to the crossing fact, proved at a good header (`Value.DrCrossGood_m19w3.hasType`, round m19),
     which the step's gate gives (`Env.DrStepGated_m20w3`, round m20, option (A)). -/
-theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.FoldDeadRightAtFH_m301B.carry_m301B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
-    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.FoldDeadRightAt D Δ Γ i Ω Ω')
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.FoldDeadRightAtFH_m301B D Δ Γ i Ω Ω')
     (hG : Env.DrStepGated_m20w3 D Δ Γ Tr Ω i Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -1646,7 +1647,7 @@ theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
         have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
         exact (hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
-          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' hsel G hle hold T_d hT hk').hasType hD hle
+          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' (.inl hsel) G hle hold T_d hT hk').hasType hD hle
           (hwff'.weak hD).toBCWF (hre T_d hT hk') hr₂'
   have hch : ∀ e d, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e = some d →
@@ -1679,7 +1680,7 @@ theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
   rw [List.append_nil] at t
   have hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
       (.field k :: P) := by
-    intro _ P' S y hPS hy _ a ha
+    intro _ P' S y hPS hy hff a ha
     cases P' with
     | nil =>
         cases Read.det hy (.base rfl rfl)
@@ -1688,10 +1689,10 @@ theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hy
         simp only [List.cons_append, List.cons.injEq] at hPS
         obtain ⟨rfl, hPS⟩ := hPS
+        have hc' := hc
         simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc
         subst hc
-        rw [hhard P'' S y hPS hcr] at ha
-        exact absurd ha (Finset.notMem_empty a)
+        exact hhard P'' S y hPS hcr (hff.2 _ hc') a ha
   exact Env.fieldWalk_carry hinv hfks hk
     hcr
     hget hQ hrK hwK hwfK hwfK' hsubf
@@ -1701,6 +1702,16 @@ theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Value.MbCorr.write hwP hrN
       (Value.MbCorr.leaf (e₀ := .bot) rfl (fun e' x h => (hch e' x h).1)
         (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm) hspine
+
+/-- **The carry of a DEAD-RIGHT-F step** (round m17, w3): `Env.FoldDeadRightAtFH_m301B.carry_m301B`
+    at the strict step (`Env.FoldDeadRightAt.toFH_m301B`; round m301B: the walk's spine fact
+    `Env.WalkSpineOk` asks only "frozen or hidden", so the relaxed P37 suffices). -/
+theorem Env.FoldDeadRightAt.carry_m17w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.FoldDeadRightAt D Δ Γ i Ω Ω')
+    (hG : Env.DrStepGated_m20w3 D Δ Γ Tr Ω i Ω') :
+    Env.PostWalkCarry D Δ Γ Ω Ω' :=
+  h.toFH_m301B.carry_m301B hinv hfks hG
 
 /-! ### ARL-LIFT (round m141A, W4b; port of m140D §2–§3) -/
 
@@ -1784,7 +1795,7 @@ theorem Env.PostWalkStepAL_m140D.carry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, L, α', β', τ_p', τ_c',
-    X, f', hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hleaf, hvl, hLv, hspine, -, -,
+    X, f', hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hleaf, hvl, hLv, hspine, -, -, -,
     rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
@@ -1820,7 +1831,7 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.PostWalkStepC D Δ Γ Tr Ω Ω' (fun _ _ _ => True) ∨ Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepA D Δ Γ Tr Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK,
-    hrw, hcr, hleaf, hspine, -, hwK, rfl⟩ := h
+    hrw, hcr, hleaf, -, hspine, -, -, hwK, rfl⟩ := h
   cases hrw with
   | leafBot hk _ _ _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
       refine .inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,

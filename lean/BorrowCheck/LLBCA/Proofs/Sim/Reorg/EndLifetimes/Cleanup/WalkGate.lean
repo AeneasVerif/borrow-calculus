@@ -128,7 +128,7 @@ theorem Value.WrapCrossTracked.toWalk {Δ : TyVarCtx} {Θ Γ₀ : BC.LftCtx} {Α
     have h := Read.det hr'' h₂
     injection h
   subst he
-  exact hcr.transfer hD hwf hP hrc hc P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w'' rfl h₁ hw'' hT G hG
+  exact hcr.transfer hD hwf hP hrc hc P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w'' rfl h₁ hw'' (.inl hT) G hG
 
 /-- **The hidden-chain crossing fact of round 28 gives the walk's** at the dead hidden-`α₀`
     slice of the gate. -/

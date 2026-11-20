@@ -3364,7 +3364,8 @@ where
         (hnot hlb.2.2.2.1) (hwb.2.2.2.1.weak hw.declsWf).toBC_closed
         (hwb.2.2.2.2.closed _) ht
     refine ⟨fun π_b ℓ α₀ a τ_p_0 τ_p w hb hex ho hnv hh hp hfz => ?_,
-      fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh hp ha hfa => ?_⟩
+      fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh ha hfa => ?_,
+      fun π_b ℓ α₀ a τ_p_0 τ_p w hb hex ho hnv hh hp hfz ha hne => ?_⟩
     · have ht := h.outerProtKillForms π_b ℓ α₀ a τ_p_0 τ_p w hb hex ho hnv hh
         (Env.reach_insert_of_not_anchor hanch hp) hfz
       have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
@@ -3372,9 +3373,15 @@ where
       show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some α₀)) ∅ w τ_p
       rw [hcomm, BC.LftCtx.addLive_kill hfreshH hα₀]
       exact tr hb ht
-    · have ht := h.fksViewKillProt π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh
-        (Env.reach_insert_of_not_anchor hanch
-          (Env.reach_mono (BC.LftCtx.killSet_addLive_live_subset hfresh {a}) hp)) ha hfa
+    · have ht := h.fksViewKillProt π_b ℓ α₀ a τ_p_0 τ_p w hb hnv ho hh ha hfa
+      have ha' : (some a : Option Lifetime) ≠ some α :=
+        BC.LftValid.ne_fresh hfreshH (hw.allLive_read_hctx hb).2.1
+      show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some a)) ∅ w τ_p
+      rw [hcomm, BC.LftCtx.addLive_kill hfreshH ha']
+      exact tr hb ht
+    · /- round m287A: P2-K-H, as F-OUT2 at the view -/
+      have ht := h.outerProtKillFormsH π_b ℓ α₀ a τ_p_0 τ_p w hb hex ho hnv hh
+        (Env.reach_insert_of_not_anchor hanch hp) hfz ha hne
       have ha' : (some a : Option Lifetime) ≠ some α :=
         BC.LftValid.ne_fresh hfreshH (hw.allLive_read_hctx hb).2.1
       show HasType D Δ ((Env.hctx (Γ.addLive α) Ω).killOpt (some a)) ∅ w τ_p

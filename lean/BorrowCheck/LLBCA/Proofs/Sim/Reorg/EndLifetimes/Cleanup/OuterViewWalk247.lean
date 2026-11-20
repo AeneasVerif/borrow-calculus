@@ -197,7 +197,7 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
   obtain ⟨-, -, -, -, hh, ha, -⟩ := LLBCA.Env.PostWalkStep.carry hinv hfks hs
   rcases hs with hs | hs | hs
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-      hcr, -, -, -, hwK, rfl⟩ := hs
+      hcr, -, -, -, -, -, hwK, rfl⟩ := hs
     have hl : Ω.lookup i = some root := by simp [LLBCA.Env.lookup, hget]
     exact hU.anchorWrite_m247A hl hrK hwK hh ha fun hi =>
       Env.CallerKillStepsVBelow.of_anchor_m191A hU.toV_m247A (.base hl hrK) (.base hl hwK rfl)
@@ -209,7 +209,7 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
       Env.CallerKillStepsVBelow.of_anchor_m191A hU.toV_m247A (.base hl hrK) (.base hl hwK rfl)
         hmc hvb hcr (fun _ _ hP => hP.gate hi) (BC.Ctx.Le.refl _)
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-      X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := hs
+      X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := hs
     have hl : Ω.lookup i = some root := by simp [LLBCA.Env.lookup, hget]
     exact hU.anchorWrite_m247A hl hrK hwK hh ha fun hi =>
       Env.CallerKillStepsVBelow.of_fieldInsert_m163B hk hU.toV_m247A (.base hl hrK)

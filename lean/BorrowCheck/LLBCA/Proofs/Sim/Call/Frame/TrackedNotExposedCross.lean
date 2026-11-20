@@ -168,13 +168,9 @@ theorem Env.WrapStepAtDepthF.killX_of_unexposed_kept_m165C {Γ₀ : BC.LftCtx}
     Call.Env.KillStepsCarryV.outerWrapAt_kept_m165C hk hr hw hrc hwP (hctx Γ₀.thaw) ?_⟩
   · intro d hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hl₀ hn
     exact hkeep d hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ (.inl ⟨hl₀, hn⟩)
-  · intro d hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hPe h₁ h₂ hl₀ hla hn
-    refine hkeep d hoff P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hPe h₁ h₂ ?_
-    by_cases hα₀ : α₀ ∈ Φ d
-    · rcases hn with hn | hn
-      · exact absurd hα₀ hn
-      · exact .inr ⟨a, rfl, hla, hn⟩
-    · exact .inl ⟨hl₀, hα₀⟩
+  · intro d hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hPe h₁ h₂ htr
+    exact hkeep d hoff P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hPe h₁ h₂
+      (htr.imp id fun h => ⟨a, rfl, h.1, h.2⟩)
 
 end BorrowCheck.LLBCA
 
@@ -270,13 +266,9 @@ theorem Env.WrapStepAtDepthF.killX_of_unexposed_m164C {Γ₀ : BC.LftCtx}
     Call.Env.KillStepsCarryV.outerWrapAt_unc hk hr hw hrc hwP (hctx Γ₀.thaw) ?_⟩
   · intro d hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hPe h₁ hl₀ hn
     exact hno d hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hPe h₁ (.inl ⟨hl₀, hn⟩)
-  · intro d hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hPe h₁ hl₀ hla hn
-    refine hno d hoff P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hPe h₁ ?_
-    by_cases hα₀ : α₀ ∈ Φ d
-    · rcases hn with hn | hn
-      · exact absurd hα₀ hn
-      · exact .inr ⟨a, rfl, hla, hn⟩
-    · exact .inl ⟨hl₀, hα₀⟩
+  · intro d hoff P₁ P₂ ℓ α₀ a τ_p_0 τ_p w hPe h₁ htr
+    exact hno d hoff P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hPe h₁
+      (htr.imp id fun h => ⟨a, rfl, h.1, h.2⟩)
 
 /-- **Under P3-N, a tracked outer subject of the pass is buried**: a mutable borrow of an outer
     named binding on a pin path (the pass's subjects, `fold_pass_wrap`'s `hpa`) whose initial

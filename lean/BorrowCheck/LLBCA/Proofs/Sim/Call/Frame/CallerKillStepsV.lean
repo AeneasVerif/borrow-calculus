@@ -126,7 +126,7 @@ theorem Env.KillStepsCarryV.write_noMB {L Φ : Nat → Finset Lifetime} {Ξ : BC
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hno : new.NoMutBorrow) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ _ _ hk =>
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk =>
   (Env.CallerKillStepsV.iterate_write k hr hw
     (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
     (fun _ _ _ hw' => .of_noMutBorrow hw' hno)
@@ -139,10 +139,10 @@ theorem Env.KillStepsCarryV.one_write {L Φ : Nat → Finset Lifetime} {Ξ : BC.
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ _ _ hk =>
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ hP hk =>
   (Env.CallerKillStepsV.iterate_write k hr hw
     (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
-    (fun π' hp hq _ => (hin k π' hp hq).mono (fun _ _ h => h.2.2) (BC.Ctx.Le.refl _))
+    (fun π' hp hq _ => (hin k π' hp hq).mono (fun _ _ h => hP _ _ h) (BC.Ctx.Le.refl _))
     (hk.mono (fun _ _ => id) (Env.hctx_thaw_le_run Ξ Ω))).mono (fun _ _ => id)
     (Env.hctx_run_le_thaw hK)
 
@@ -156,7 +156,7 @@ theorem Env.KillStepsCarryV.two_writes {L Φ : Nat → Finset Lifetime} {Ξ : BC
     (hno₀ : new₀.NoMutBorrow) (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π₁) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ _ _ hk => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ hP hk => by
   have h₁ := Env.CallerKillStepsV.iterate_write k hr₀ hw₀
     (fun Α => (hsub₀ Α).mono (Env.hctx_thaw_le_run Ξ Ω))
     (fun _ _ _ hw' => .of_noMutBorrow hw' hno₀)
@@ -165,7 +165,7 @@ theorem Env.KillStepsCarryV.two_writes {L Φ : Nat → Finset Lifetime} {Ξ : BC
     (fun Α => (hsub₁ Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_) h₁).mono
     (fun _ _ => id) (Env.hctx_run_le_thaw hK)
   exact (hin k π' (by rw [← EnvWrite.outOffset_eq hw₀ k]; exact hp) hq).mono
-    (fun _ _ h => h.2.2) (BC.Ctx.Le.refl _)
+    (fun _ _ h => hP _ _ h) (BC.Ctx.Le.refl _)
 
 end BorrowCheck.LLBCA.Call
 

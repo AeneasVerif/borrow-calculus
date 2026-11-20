@@ -12,8 +12,8 @@ Round m13 (`reports/bc3-w1-m13.md`): moved here, unchanged, from
 TU-D kit (the operand steps) can use them: the one-step shape of a write (`Value.setChildTuD`,
 `Write.cons_tuD`, `Write.reverse_tuD`), and the walk, spines, anchors, deep ⊥, activated contents,
 loans and landing subjects kept by a write not (strictly) above the positions they read. The
-holder cases (`…write_res_tuD`) stay in `TrackedUncrossableDWrite.lean` (they use the open
-obligations of `Call/Frame/P3DResidue.lean`). -/
+holder cases (`…write_res_tuD`) stay in `TrackedUncrossableDWrite.lean` (round m292A: row-free,
+through `Call/Frame/HolderLink288.lean`). -/
 
 namespace BorrowCheck.LLBCA
 

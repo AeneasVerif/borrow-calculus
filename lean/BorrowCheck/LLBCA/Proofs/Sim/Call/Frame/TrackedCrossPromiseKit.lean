@@ -196,26 +196,44 @@ theorem PathElems.prefix_deref_cancel_m55A {S Y X : PathElems}
 /-- **The exposure pulls back across a write not at or above the borrow**: the spine by the
     reversed write, `¬ BelowBotD` and `¬ InArlArbContent` by the forward ones. -/
 theorem Value.ExposedMB.write_back_m55A {root out x u : Value} {W S : PathElems}
-    (h : out.ExposedMB D S) (hw : Write root W x out) (hr : Read root W u) (hW : ¬ W <+: S) :
+    (h : out.ExposedMB D S) (hw : Write root W x out) (hr : Read root W u) (hW : ¬ W <+: S)
+    (hxH : x.HoldsLiveRes → u.HoldsLiveRes := by intro h; simpa [Value.HoldsLiveRes] using h) :
     root.ExposedMB D S :=
   ⟨Value.FoldedSpineAlong.write_tuD h.1 (Write.reverse_tuD hw hr)
       fun e Y he => hW ⟨e :: Y, he.symm⟩,
-    fun hb => h.2.1 (hb.write_res_tuD hw hr hW), fun hi => h.2.2 (hi.write_tuD hw hW)⟩
+    fun hb => h.2.1 (hb.write_nh_m284A hw hr hW hxH), fun hi => h.2.2 (hi.write_tuD hw hW)⟩
 
-/-- **A promise's `⊥` walk is kept by a write not at or above its end**:
-    `Value.StructAtD.write_tuD` when the written node holds a live reservation only if the
-    replaced one does, the open obligation `Env.P3DParked_m132D.coversHolder` otherwise. -/
+/-- `Value.ExposedMB.write_back_m55A` at any write, when the node at the borrow's position is not
+    a link (`hS`, the borrow itself; round m292A, replacing the parked
+    `write_back_park_m284A`): `Value.BelowBotD.write_res_tuD`, row-free. -/
+theorem Value.ExposedMB.write_back_nl_m292A {root out x u : Value} {W S : PathElems}
+    (h : out.ExposedMB D S) (hw : Write root W x out) (hr : Read root W u) (hW : ¬ W <+: S)
+    (hS : ∃ s, Read root S s ∧ ¬ s.IsLink_m288I) :
+    root.ExposedMB D S := by
+  have ha₀ : ¬ root.InArlArbContent S := fun hi => h.2.2 (hi.write_tuD hw hW)
+  exact ⟨Value.FoldedSpineAlong.write_tuD h.1 (Write.reverse_tuD hw hr)
+      fun e Y he => hW ⟨e :: Y, he.symm⟩,
+    fun hb => h.2.1 (hb.write_res_tuD hw hW ha₀ hS), ha₀⟩
+
+/-- **A promise's `⊥` walk across an arrival strictly below its end** (round m292A restatement,
+    `hPW`): `Value.StructAtD.write_tuD` when the written node holds a live reservation only if the
+    replaced one does; `Value.StructAtD.coversHolder_closed_m288I` when the walk's end node is not
+    a link; the parked residue `Env.P3DParked_m132D.coversHolder` otherwise. -/
 theorem Value.StructAtD.write_res_m55A {v v' x n : Value} {W P : PathElems} {τ u : BC.Ty}
     (hpark : Env.P3DParked_m132D D)
     (h : Value.StructAtD D true v τ P u) (hw : Write v W x v') (hr : Read v W n)
-    (hW : ¬ W <+: P) : Value.StructAtD D true v' τ P u := by
+    (hPW : P <+: W) (hW : ¬ W <+: P) : Value.StructAtD D true v' τ P u := by
   by_cases hxn : x.HoldsLiveRes → n.HoldsLiveRes
   · refine h.write_tuD hw (fun e Y he => hW ⟨e :: Y, he.symm⟩) (fun hWP => ?_)
       (fun _ hx m hm => Read.det hr hm ▸ hxn hx)
     subst hWP
     exact absurd (List.prefix_refl W) hW
   · have hx : x.HoldsLiveRes := Classical.byContradiction fun h' => hxn fun h'' => absurd h'' h'
-    exact hpark.coversHolder h hw hr hW hx fun hn => hxn fun _ => hn
+    obtain ⟨T, rfl⟩ := hPW
+    obtain ⟨m, hm, -⟩ := Read.split hr
+    by_cases hl : m.IsLink_m288I
+    · exact hpark.coversHolder h hw hr ⟨T, rfl⟩ hW hm hl hx fun hn => hxn fun _ => hn
+    · exact h.coversHolder_closed_m288I hw hW hm hl
 
 /-- **A mutable borrow after a write not at or above it** was a mutable borrow of the same head
     before; the write is outside its content (`¬ S <+: W`), or inside it, at `Y`. -/
@@ -277,18 +295,21 @@ theorem Value.PromiseLanded.write_out_m55A {E E' : Env} {root out x w : Value}
   · have h' : Value.PromiseLanded D E out S w τ X a := .inr (.inr (.inr (.inr (hc.write_tuD hw hW))))
     exact h'.of_chain_m55A hC
 
-/-- **Promise landing across a write in the borrow's content, not at or above the subject.** -/
+/-- **Promise landing across a write in the borrow's content, not at or above the subject**
+    (round m292A: the subject's node is not a link, `hX`; no parked obligation). -/
 theorem Value.PromiseLanded.write_in_m55A {E E' : Env} {root out x u w₀ w : Value}
-    (hpark : Env.P3DParked_m132D D)
     {S Y X : PathElems} {τ : BC.Ty} {a : Lifetime} (h : Value.PromiseLanded D E root S w₀ τ X a)
     (hw : Write root (S ++ .deref :: Y) x out) (hwv : Write w₀ Y x w) (hrv : Read w₀ Y u)
-    (hY : ¬ Y <+: X) (hC : Env.ChainSubTuD E E') : Value.PromiseLanded D E' out S w τ X a := by
+    (hY : ¬ Y <+: X) (hX : ∃ s, Read w₀ X s ∧ ¬ s.IsLink_m288I) (hC : Env.ChainSubTuD E E') :
+    Value.PromiseLanded D E' out S w τ X a := by
+  obtain ⟨s, hrs, hs⟩ := hX
   rcases h with ⟨S₁, S₂, B, rfl, hst⟩ | hns | hbb | harl | hc
-  · exact .inl ⟨S₁, S₂, B, rfl,
-      hst.write_res_m55A hpark hwv hrv fun h' => hY (h'.trans (List.prefix_append _ _))⟩
+  · exact .inl ⟨S₁, S₂, B, rfl, hst.coversHolder_below_m292A hwv hY hrs hs⟩
   · exact .inr (.inl fun hs => hns (Value.FoldedSpineAlong.write_tuD hs (Write.reverse_tuD hwv hrv)
       fun e Z he => hY ⟨e :: Z, he.symm⟩))
-  · exact .inr (.inr (.inl (hbb.write_res_tuD hwv hrv hY)))
+  · by_cases hna : w₀.InArlArbContent X
+    · exact .inr (.inr (.inr (.inl (hna.write_tuD hwv hY))))
+    · exact .inr (.inr (.inl (hbb.writeHolder_closed_m288I hwv hY hna hrs hs)))
   · exact .inr (.inr (.inr (.inl (harl.write_tuD hwv hY))))
   · have h' : Value.PromiseLanded D E out S w τ X a := .inr (.inr (.inr (.inr
       (hc.write_tuD hw fun hp => hY (PathElems.prefix_deref_cancel_m55A hp)))))
@@ -307,7 +328,6 @@ theorem PathElems.not_prefix_content_m55A {W S X : PathElems} (hWS : ¬ W <+: S)
     at or below the write is unexposed or no borrow; a subject at or below the write in a
     borrow's content is off-spine or none; the others are kept. -/
 theorem Value.TCPBack_m55A.deadEnd {N : Lifetime → Prop} {E E' : Env} {root out x u : Value}
-    (hpark : Env.P3DParked_m132D D)
     {W : PathElems} (hw : Write root W x out) (hr : Read root W u)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ α, ¬ x.LoanAt [] α)
     (hxs : ∀ α, ¬ x.SoftNode α)
@@ -325,6 +345,7 @@ theorem Value.TCPBack_m55A.deadEnd {N : Lifetime → Prop} {E E' : Env} {root ou
         exact hxS e Y (((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hx.1).2)
   · obtain ⟨w₀, hm₀, hk⟩ := Write.mutBorrow_back_m55A hw hr hm hWS
     have hx₀ := hx.write_back_m55A hw hr hWS
+      fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)
     rcases hk with ⟨hSW, rfl⟩ | ⟨Y, rfl, hwv, hrv⟩
     · exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀, hl, .inl rfl,
         fun h => h.write_out_m55A hw (PathElems.not_prefix_content_m55A hWS hSW) hC⟩
@@ -345,14 +366,13 @@ theorem Value.TCPBack_m55A.deadEnd {N : Lifetime → Prop} {E E' : Env} {root ou
         | cons e T =>
             exact .inr (.inl fun hs =>
               hxS e T (((Value.FoldedSpineAlong.append_iff_tuD hwv.readback).mp hs).2))
-      · exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀,
-          hl.write_tuD (Write.reverse_tuD hwv hrv) hYX, .inl rfl,
-          fun h => h.write_in_m55A hpark hw hwv hrv hYX hC⟩
+      · have hl₀ : w₀.LandSubjectAt X a := hl.write_tuD (Write.reverse_tuD hwv hrv) hYX
+        exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀, hl₀, .inl rfl,
+          fun h => h.write_in_m55A hw hwv hrv hYX hl₀.nonLink_m292A hC⟩
 
 /-- **TCP-S across an environment write of a dead end** that is neither a loan, a soft node nor a
     mutable borrow. -/
 theorem Env.TrackedCrossPromise.envWrite_deadEnd_m55A {L Φ : Nat → Finset Lifetime}
-    (hpark : Env.P3DParked_m132D D)
     {Ω Ω' : Env} {π : Path} {x : Value} (h : Env.TrackedCrossPromise D L Φ Ω)
     (hw : EnvWrite Ω π x Ω') (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxL : ∀ α, ¬ x.LoanAt [] α) (hxs : ∀ α, ¬ x.SoftNode α)
@@ -360,13 +380,12 @@ theorem Env.TrackedCrossPromise.envWrite_deadEnd_m55A {L Φ : Nat → Finset Lif
     (hC : Env.ChainSubTuD Ω Ω') : Env.TrackedCrossPromise D L Φ Ω' :=
   h.envWrite_m55A (N := fun _ => False) hw (fun _ _ hf => hf.elim) hC fun _ _ _ hwr => by
     obtain ⟨u, hr⟩ := Write.read_source_tuD hwr
-    exact Value.TCPBack_m55A.deadEnd hpark hwr hr hxS hxL hxs hxM hC
+    exact Value.TCPBack_m55A.deadEnd hwr hr hxS hxL hxs hxM hC
 
 /-- **TCP-S across the write of a node no folded spine step leaves**, which is neither a loan,
     a soft node nor a mutable borrow (the kill, keep and cyclic steps of the End phase; the twin
     of `Env.P3D.envWrite_kill_tuD`). -/
 theorem Env.TrackedCrossPromise.envWrite_kill_m55A {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
-    (hpark : Env.P3DParked_m132D D)
     {π : Path} {x : Value} (h : Env.TrackedCrossPromise D L Φ Ω) (hw : EnvWrite Ω π x Ω')
     (hS : ∀ e, ¬ x.FoldedSpineAlong [e])
     (h₁ : ∀ vis ℓ α₀ α τ_f τs, x ≠ .mutLoan vis ℓ α₀ α τ_f τs)
@@ -375,13 +394,12 @@ theorem Env.TrackedCrossPromise.envWrite_kill_m55A {L Φ : Nat → Finset Lifeti
     (hC : Env.ChainSubTuD Ω Ω')
     (hxs : ∀ α, ¬ x.SoftNode α := by intro _ h; simp [Value.SoftNode] at h) :
     Env.TrackedCrossPromise D L Φ Ω' :=
-  h.envWrite_deadEnd_m55A hpark hw (Value.noSpine_tuD fun e _ _ => hS e) (Value.not_loanAt_tuD h₁ h₂)
+  h.envWrite_deadEnd_m55A hw (Value.noSpine_tuD fun e _ _ => hS e) (Value.not_loanAt_tuD h₁ h₂)
     hxs hxM hC
 
 /-- **TCP-S across the ending of the hard shared borrows** (`ShrEnvEnd`: kills of shared
     borrows; the twin of `Env.P3D.shrEnvEnd`). -/
 theorem Env.TrackedCrossPromise.shrEnvEnd_m55A {L Φ : Nat → Finset Lifetime} {Γ : LftCtx}
-    (hpark : Env.P3DParked_m132D D)
     {Ω Ω' : Env} (h : Env.TrackedCrossPromise D L Φ Ω) (hs : ShrEnvEnd Γ Ω Ω') :
     Env.TrackedCrossPromise D L Φ Ω' := by
   induction hs with
@@ -389,7 +407,7 @@ theorem Env.TrackedCrossPromise.shrEnvEnd_m55A {L Φ : Nat → Finset Lifetime} 
   | tail _ hst ih =>
       cases hst with
       | kill hr _ hw =>
-          exact ih.envWrite_kill_m55A hpark hw
+          exact ih.envWrite_kill_m55A hw
             (fun e hs => by
               cases e with
               | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -528,7 +546,6 @@ theorem Env.TrackedCrossPromise.envWrite_inert_m55A {L Φ : Nat → Finset Lifet
 
 /-- **TCP-S across `ReorgEnd-EnlargeCyclicSets`**: both writes are of cyclic nodes. -/
 theorem Env.TrackedCrossPromise.enlargeCyclicSets_m55A {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
-    (hpark : Env.P3DParked_m132D D)
     (h : Env.TrackedCrossPromise D L Φ Ω) (hE : EnlargeCyclicSets Γ Ω Ω') : Env.TrackedCrossPromise D L Φ Ω' := by
   induction hE with
   | refl => exact h
@@ -536,12 +553,12 @@ theorem Env.TrackedCrossPromise.enlargeCyclicSets_m55A {L Φ : Nat → Finset Li
       cases hs with
       | mutable hb hl _ _ hw₁ hw₂ =>
           have hl₁ := EnvWrite.enlargeMut_loan_read hb hl hw₁
-          refine (ih.envWrite_kill_m55A hpark hw₁ (fun e hs => by
+          refine (ih.envWrite_kill_m55A hw₁ (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-            (fun _ _ _ _ _ _ h => by cases h) (Env.ChainSubTuD.iterate_of_envWrite hb hw₁ rfl rfl 0)).envWrite_kill_m55A hpark hw₂
+            (fun _ _ _ _ _ _ h => by cases h) (Env.ChainSubTuD.iterate_of_envWrite hb hw₁ rfl rfl 0)).envWrite_kill_m55A hw₂
             (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -558,7 +575,7 @@ theorem Env.TrackedCrossPromise.enlargeCyclicSets_m55A {L Φ : Nat → Finset Li
               | var | deref | loan | cycle | bot | field | ifThenElse => exact Iff.rfl)
             Value.inert_cyclicResLoan_tuD Value.inert_cyclicResLoan_tuD
             (Env.ChainSubTuD.iterate_of_envWrite hl hw₁ rfl rfl 0) Iff.rfl
-            fun _ h => h).envWrite_kill_m55A hpark hw₂
+            fun _ h => h).envWrite_kill_m55A hw₂
             (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -569,42 +586,41 @@ theorem Env.TrackedCrossPromise.enlargeCyclicSets_m55A {L Φ : Nat → Finset Li
 /-- **TCP-S across one End-phase step** (`DirectReorgEnd`), given P3D across it when it is a
     give-back (`hgb`). The twin of `DirectReorgEnd.p3D`. -/
 theorem DirectReorgEnd.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
-    (hpark : Env.P3DParked_m132D D)
     {Ω Ω' : Env} (hs : DirectReorgEnd D Δ Γ Ω Ω')
     (hgb : DirectReorgEnd.GiveBack D Δ Γ Ω Ω' → Env.TrackedCrossPromise D L Φ Ω → Env.TrackedCrossPromise D L Φ Ω')
     (hC : Env.ChainSubTuD Ω Ω')
     (h : Env.TrackedCrossPromise D L Φ Ω) : Env.TrackedCrossPromise D L Φ Ω' := by
   cases hs with
   | deadMutBorrow _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ h => by cases h) hC
   | pinnedMutBorrowReset _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ h => by cases h) hC
   | deadShrBorrow _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ h => by cases h) hC
   | shrBorrowKeep _ _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ h => by cases h) hC
   | shrBorrowKill _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
@@ -636,21 +652,21 @@ theorem DirectReorgEnd.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
           | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong])
         Value.inert_fakeMutLoan_tuD Value.inert_fakeMutLoan_tuD hC
   | cyclicMutBorrowKeep _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ h => by cases h) hC
   | cyclicMutLoan _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
           (fun _ _ _ _ _ _ h => by cases h) hC
   | mutBorrowCyclic _ _ _ _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
@@ -659,7 +675,7 @@ theorem DirectReorgEnd.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
   | pinnedMutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 =>
       exact hgb (.pinnedMutBorrowKill h1 h2 h3 h4 h5 h6 h7 h8 h9 h10) h
   | pinnedMutBorrowCyclic _ _ _ _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
@@ -668,7 +684,7 @@ theorem DirectReorgEnd.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
   | cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8 =>
       exact hgb (.cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8) h
   | resBorrowKeep _ _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
@@ -683,7 +699,7 @@ theorem DirectReorgEnd.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
   | cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 =>
       exact hgb (.cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11) h
   | cyclicResBorrowKeep _ _ _ hw =>
-      exact h.envWrite_kill_m55A hpark hw (fun e hs => by
+      exact h.envWrite_kill_m55A hw (fun e hs => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
@@ -708,12 +724,11 @@ theorem DirectReorgEnd.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx}
         (fun α hl => absurd hl (Value.not_hardLoanAt_tuD
           (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
             (fun _ _ _ _ _ he => by cases he)) (by exact fun h => h) α)) hC
-  | enlargeCyclicSets hE => exact h.enlargeCyclicSets_m55A hpark hE
+  | enlargeCyclicSets hE => exact h.enlargeCyclicSets_m55A hE
 
 /-- **TCP-S across the End phase's runtime cleanup**, given P3D across its give-back steps. The
     twin of `ReorgEnd.Checked.p3D`. -/
 theorem ReorgEnd.Checked.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCtx} {Γ : LftCtx}
-    (hpark : Env.P3DParked_m132D D)
     {Ω Ω' : Env} (hc : ReorgEnd.Checked D Δ Γ Ω Ω')
     (hgb : ∀ a b, ReorgEnd.Checked D Δ Γ Ω a → DirectReorgEnd.GiveBack D Δ Γ a b →
       Env.TrackedCrossPromise D L Φ a → Env.TrackedCrossPromise D L Φ b)
@@ -723,7 +738,7 @@ theorem ReorgEnd.Checked.tcp_m55A {L Φ : Nat → Finset Lifetime} {Δ : TyVarCt
   induction hc with
   | refl => exact h
   | tail hprefix hlast ih =>
-      exact hlast.2.2.1.tcp_m55A hpark (fun hg => hgb _ _ hprefix hg) (hC _ _ hprefix hlast.2.2.1) ih
+      exact hlast.2.2.1.tcp_m55A (fun hg => hgb _ _ hprefix hg) (hC _ _ hprefix hlast.2.2.1) ih
 
 
 /-! ### Promise landing read in a fixed environment (the give-backs' intermediate states) -/
@@ -792,7 +807,6 @@ theorem Env.TrackedCrossPromiseIn_m55A.update_outer {L Φ : Nat → Finset Lifet
 /-- **The fixed-environment form across the write of a dead end** that is neither a loan, a soft
     node nor a mutable borrow (a give-back's first write, the borrow's kill). -/
 theorem Env.TrackedCrossPromiseIn_m55A.envWrite_deadEnd {L Φ : Nat → Finset Lifetime}
-    (hpark : Env.P3DParked_m132D D)
     {Ω Ω' E : Env} {π : Path} {x : Value} (h : Env.TrackedCrossPromiseIn_m55A D L Φ Ω E)
     (hw : EnvWrite Ω π x Ω') (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxL : ∀ α, ¬ x.LoanAt [] α) (hxs : ∀ α, ¬ x.SoftNode α)
@@ -805,7 +819,7 @@ theorem Env.TrackedCrossPromiseIn_m55A.envWrite_deadEnd {L Φ : Nat → Finset L
       subst hroot hΩ
       obtain ⟨u, hr⟩ := Write.read_source_tuD hwr
       exact h.update_outer (N := fun _ => False) hget
-        (fun _ _ _ _ => Value.TCPBack_m55A.deadEnd hpark hwr hr hxS hxL hxs hxM fun _ _ hc => hc)
+        (fun _ _ _ _ => Value.TCPBack_m55A.deadEnd hwr hr hxS hxL hxs hxM fun _ _ hc => hc)
         (fun _ _ hf => hf.elim) fun _ _ hc => hc
 
 /-! ### Give-backs at a hard slot -/
@@ -888,7 +902,8 @@ theorem Value.PromiseLanded.slot_m55A {E E' : Env} {root out x n w₀ w : Value}
         have h1 := hp.length_le
         rw [hY, List.length_append] at h1
         exact List.eq_nil_of_length_eq_zero (by omega))
-      exact .inl ⟨S₁, S₂ ++ Z, B, by rw [hY, List.append_assoc], hst.write_res_m55A hpark hwv hrv hnp⟩
+      exact .inl ⟨S₁, S₂ ++ Z, B, by rw [hY, List.append_assoc], hst.write_res_m55A hpark hwv hrv
+        ⟨S₂, hY.symm⟩ hnp⟩
   · exact .inr (.inl fun hs => hns (Value.FoldedSpineAlong.write_tuD
       (Value.FoldedSpineAlong.of_append_tuD hs) (Write.reverse_tuD hwv hrv)
       fun e T he => by simpa using congrArg List.length he))
@@ -923,7 +938,7 @@ theorem Value.TCPBack_m55A.slot {E E' : Env} {root out x n : Value} {W : PathEle
     · exact hx.2.1 h
     · exact hx.2.2 h
   · obtain ⟨w₀, hm₀, hk⟩ := Write.mutBorrow_back_m55A hw hr hm hWS
-    have hx₀ := hx.write_back_m55A hw hr hWS
+    have hx₀ := hx.write_back_nl_m292A hw hr hWS ⟨_, hm₀, fun h => h.elim⟩
     rcases hk with ⟨hSW, rfl⟩ | ⟨Y, rfl, hwv, hrv⟩
     · exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀, hl, .inl rfl,
         fun h => h.write_out_m55A hw (PathElems.not_prefix_content_m55A hWS hSW) hC⟩
@@ -935,9 +950,9 @@ theorem Value.TCPBack_m55A.slot {E E' : Env} {root out x n : Value} {W : PathEle
         exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, Y, a_s, hm₀, .inl rfl, hx₀,
           Value.LandSubjectAt.of_read_tuD hrv (.inl hn), .inr rfl,
           fun h => h.slot_m55A hpark hwv hrv (hnc _) ⟨y, hm₂⟩⟩
-      · exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀,
-          hl.write_tuD (Write.reverse_tuD hwv hrv) hYX, .inl rfl,
-          fun h => h.write_in_m55A hpark hw hwv hrv hYX hC⟩
+      · have hl₀ : w₀.LandSubjectAt X a := hl.write_tuD (Write.reverse_tuD hwv hrv) hYX
+        exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀, hl₀, .inl rfl,
+          fun h => h.write_in_m55A hw hwv hrv hYX hl₀.nonLink_m292A hC⟩
 
 /-- **The fixed-environment form across a give-back's write at a dying hard-loan slot**
     (`hn`, of the lifetime `a_s`, untracked and unhidden), where it is a named binding outside the
@@ -1038,14 +1053,14 @@ theorem Env.TrackedCrossPromise.giveBack_m55A {Δ : TyVarCtx} {G : BC.LftCtx}
   cases hg with
   | mutBorrowKill _ hl hdisj hdead _ hw₁ _ _ _ hw₂ =>
       have hha := hG _ (hdeadD hdead)
-      exact ((hIn.envWrite_deadEnd hpark hw₁ hdS hdL (fun _ hs => by simp [Value.SoftNode] at hs)
+      exact ((hIn.envWrite_deadEnd hw₁ hdS hdL (fun _ hs => by simp [Value.SoftNode] at hs)
         (fun _ _ _ _ _ _ he => by cases he)).slotWrite hpark hw₂ ((hw₁.read_disjoint hdisj).mpr hl)
         (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) (hΦd hdead) (hhid₁ hw₁ hha) hha
         (Env.slot_envWrite_tuD hw₁ hdisj (hdl.slot_tuD hG hl
           (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) hdead))).toTCP hC
   | pinnedMutBorrowKill _ hl hdisj hdead _ hw₁ _ _ _ hw₂ =>
       have hha := hG _ (hdeadD hdead)
-      exact ((hIn.envWrite_deadEnd hpark hw₁ hdS hdL (fun _ hs => by simp [Value.SoftNode] at hs)
+      exact ((hIn.envWrite_deadEnd hw₁ hdS hdL (fun _ hs => by simp [Value.SoftNode] at hs)
         (fun _ _ _ _ _ _ he => by cases he)).slotWrite hpark hw₂ ((hw₁.read_disjoint hdisj).mpr hl)
         (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) (hΦd hdead) (hhid₁ hw₁ hha) hha
         (Env.slot_envWrite_tuD hw₁ hdisj (hdl.slot_tuD hG hl
@@ -1094,11 +1109,13 @@ theorem Value.TCPBack_m55A.trans_m58A {N : Lifetime → Prop} {E₁ E₂ E₃ : 
     (`w'` is `w` with `SL(vis, ℓ, α, m)` inserted at `W₁`, the root `x'` is `x` with it inserted at
     `S ++ deref :: W₁`; `X'` corresponds to `X` and is read in `w'`): the walks of the promise
     cover and of the deep-⊥ landing back by the shift kit (the promise cover with no edge since
-    (R-a′), round m237A), the deep-⊥ landing off its edge E2 (the open obligation
-    `Env.P3DParked_m132D.tcpSlEdge_m58A`), the spine forward, the activated contents and the
-    hiding folds back. -/
+    (R-a′), round m237A), the spine forward, the activated contents and the hiding folds back.
+    Round m289A (port of m285I's `Value.PromiseLanded.slIn_m285I`, `reports/bc3-wI-m285.md`
+    cp. 4): at the E2 edge (the inserted node is the child of an activated reserved loan) the
+    deep-⊥ case is closed by the R-ARL disjunct (the subject at or below the inserted node) or by
+    `Value.BelowBotD.write_tuD` across the removal (the subject off it), with no hypothesis; the
+    parked field `Env.P3DParked_m132D.tcpSlEdge_m58A` (FALSE as a bare proposition) is deleted. -/
 theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X X' : PathElems}
-    (hpark : Env.P3DParked_m132D D)
     {τ : BC.Ty} {a : Lifetime} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     (hrx : Read x (S ++ .deref :: W₁) m)
     (hwx : Write x (S ++ .deref :: W₁) (.shrLoan vis ℓ α m) x')
@@ -1109,15 +1126,6 @@ theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X 
     obtain ⟨y, hy⟩ := hrX
     rw [he] at hy
     exact Read.slStep_tuD hw hy
-  have hedge : (∃ Z, W₁ = Z ++ [.loan] ∧
-      ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
-        (c : Value), Read w Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)) →
-      (Value.PromiseCovers D w' τ X' ∨ w'.BelowBotD D X') →
-      Value.PromiseLanded D E x S w τ X a := fun hE hcb => by
-    rcases hpark.tcpSlEdge_m58A hr hw hX.eq_or_tuD hrX hE hcb with
-      hcv | hbb
-    · exact .inl hcv
-    · exact .inr (.inr (.inl hbb))
   rcases h with ⟨S₁, S₂, B, rfl, hst⟩ | hns | hbb | harl | hc
   · obtain ⟨P, hP, hst'⟩ := hst.slBack_tuD hr hw fun _ e Y he => by
       obtain ⟨y, hy⟩ := hrX
@@ -1131,10 +1139,20 @@ theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X 
         ¬ ∃ (α₁ : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
           (c : Value), Read w Z (.activatedResLoan α₁ τ_p τ_c β τ_f c)
     · exact .inr (.inr (.inl (hbb.slBack_tuD hr hw hX hE0 hE)))
-    · refine hedge ?_ (.inr hbb)
-      push Not at hE
-      obtain ⟨Z, hZ, hA⟩ := hE
-      exact ⟨Z, hZ, hA⟩
+    · push Not at hE
+      obtain ⟨Z, rfl, α₁, τ_p, τ_c, β, τ_f, c, hA⟩ := hE
+      by_cases hWX : (Z ++ [.loan]) <+: X
+      · exact .inr (.inr (.inr (.inl (Value.inArl_of_below_m285I hA hWX))))
+      · /- off the removed node: `X = X'`, and the removal is a plain write there -/
+        have hXX : X = X' := by
+          rcases hX.eq_or_tuD with ⟨hxx, -⟩ | ⟨Y, hY, -⟩
+          · exact hxx
+          · exact absurd ⟨Y, hY.symm⟩ hWX
+        subst hXX
+        have hrev : Write w' (Z ++ [.loan]) m w := Write.reverse_tuD hw hr
+        exact .inr (.inr (.inl (hbb.write_tuD hrev hWX fun hx n hn => by
+          obtain rfl := Read.det hw.readback hn
+          exact hx)))
   · exact .inr (.inr (.inr (.inl (harl.slBack_tuD hr hw hX))))
   · have hs : PathElems.ShiftTuD (S ++ .deref :: W₁) (S ++ .deref :: X) (S ++ .deref :: X') := by
       have h₁ := hX.append_left_tuD (S ++ [.deref])
@@ -1148,7 +1166,6 @@ theorem Value.PromiseLanded.slIn_m58A {E : Env} {x x' w w' m : Value} {S W₁ X 
     `Env.SimKitOpen.p3xSlEdge`, deleted by (R-a′) in round m237A), with the same content, or with
     the node inserted in its content (`Value.PromiseLanded.slIn_m58A`). -/
 theorem Value.SlRemoveTuD.tcpBack_m58A {N : Lifetime → Prop} {E : Env} {big small : Value}
-    (hpark : Env.P3DParked_m132D D)
     (h : Value.SlRemoveTuD big small) : Value.TCPBack_m55A D N E E big small := by
   obtain ⟨W, m, vis, ℓ', α', hr, hw⟩ := h
   intro S ℓ α₀ α τ_p_0 τ_p w X a hm hx hl
@@ -1186,23 +1203,22 @@ theorem Value.SlRemoveTuD.tcpBack_m58A {N : Lifetime → Prop} {E : Env} {big sm
       obtain ⟨X', hX, hl'⟩ := Value.LandSubjectAt.slFwd_tuD hrw hww hl
       obtain ⟨y, hy, -⟩ := hl'.split_tuD
       exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X', a, hm₀, .inl rfl, hx', hl', .inl rfl,
-        fun hp => Value.PromiseLanded.slIn_m58A hpark hr hw hrw hww hX ⟨y, hy⟩ hp⟩
+        fun hp => Value.PromiseLanded.slIn_m58A hr hw hrw hww hX ⟨y, hy⟩ hp⟩
 
 /-- **The promise subjects pull back across removals of shared loan nodes.** -/
 theorem Value.tcpBack_slRemove_rtg_m58A {N : Lifetime → Prop} {E E' : Env}
-    (hpark : Env.P3DParked_m132D D)
     (hC : Env.ChainSubTuD E E') {a b : Value} (h : Relation.ReflTransGen Value.SlRemoveTuD a b) :
     Value.TCPBack_m55A D N E E' a b := by
   induction h with
   | refl => exact Value.TCPBack_m55A.refl hC _
-  | tail _ hbc ih => exact ih.trans_m58A (hbc.tcpBack_m58A hpark (E := E'))
+  | tail _ hbc ih => exact ih.trans_m58A (hbc.tcpBack_m58A (E := E'))
 
 /-- **The promise subjects pull back across the dead-hidden cleanup** (formerly the open
-    obligation `tcpDropDeadHidden_m55A`; its edges are `tcpSlEdge_m58A`). -/
+    obligation `tcpDropDeadHidden_m55A`; its edges were the parked field `tcpSlEdge_m58A`, deleted
+    in round m289A: `Value.PromiseLanded.slIn_m58A` needs no edge hypothesis). -/
 theorem Value.tcpBack_dropDeadHidden_m58A {N : Lifetime → Prop} {E E' : Env}
-    (hpark : Env.P3DParked_m132D D)
     (hC : Env.ChainSubTuD E E') (v : Value) : Value.TCPBack_m55A D N E E' v v.dropDeadHidden :=
-  Value.tcpBack_slRemove_rtg_m58A hpark hC (Value.dropDeadHidden_chain_tuD v)
+  Value.tcpBack_slRemove_rtg_m58A hC (Value.dropDeadHidden_chain_tuD v)
 
 /-! ### The metadata End (round m58A) -/
 
@@ -1259,20 +1275,18 @@ theorem Env.TrackedCrossPromise.endLifetimes_m55A {L Φ : Nat → Finset Lifetim
     `Value.tcpBack_dropDeadHidden_m58A` (round m58A; before: the open obligation
     `tcpDropDeadHidden_m55A`). -/
 theorem Env.TrackedCrossPromise.dropDeadHidden_m55A {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    (hpark : Env.P3DParked_m132D D)
     (h : Env.TrackedCrossPromise D L Φ Ω) : Env.TrackedCrossPromise D L Φ Ω.dropDeadHidden :=
   h.of_bindingsRel_m55A (R := fun v v' => v' = Value.dropDeadHidden v) (N := fun _ => False)
     (Env.mapValuesTuD_frames Value.dropDeadHidden Ω).symm
     ((Env.mapValuesTuD_forall₂ Value.dropDeadHidden Ω).imp fun _ _ h => h)
     (fun v _ he => he ▸
-      Value.tcpBack_dropDeadHidden_m58A hpark (Env.chainSub_dropDeadHidden_tuD Ω 0) v)
+      Value.tcpBack_dropDeadHidden_m58A (Env.chainSub_dropDeadHidden_tuD Ω 0) v)
     (fun _ _ hf => hf.elim)
 
 /-- **TCP-S at the start of the post-phase walk** (the promise half of `Env.P3DK` there; the twin
     of `Env.P3D.endPhase`): carried across the ending of the hard shared borrows, the runtime
     cleanup (its give-backs the premise `hgb`), the metadata End and the dead-hidden cleanup. -/
 theorem Env.TrackedCrossPromise.endPhase_m55A {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (hpark : Env.P3DParked_m132D D)
     {L Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
@@ -1289,9 +1303,9 @@ theorem Env.TrackedCrossPromise.endPhase_m55A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hCm : Env.ChainSubTuD Ω_f Ω') :
     Env.TrackedCrossPromise D L Φ Ω'.dropDeadHidden := by
   have hs : Env.TrackedCrossPromise D L Φ (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
-    hP.shrEnvEnd_m55A hpark (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+    hP.shrEnvEnd_m55A (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
       (fun _ hα => BC.LftDead.dead rfl hα) Ω)
-  exact ((hchecked.tcp_m55A hpark hgb hCc hs).endLifetimes_m55A hmetadata hCm).dropDeadHidden_m55A hpark
+  exact ((hchecked.tcp_m55A hgb hCc hs).endLifetimes_m55A hmetadata hCm).dropDeadHidden_m55A
 
 end BorrowCheck.LLBCA
 

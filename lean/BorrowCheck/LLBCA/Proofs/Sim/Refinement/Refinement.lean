@@ -26,6 +26,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuterWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SpineFixedLanding
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchCyclicRepr
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.MembersRefine258
 
 @[expose] public section
 
@@ -339,12 +340,14 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hkits : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')) ∧
       Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')))
     (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v'))
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v')) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v'))
+    (hou : Env.MembersUnexposed_m210C D Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimBO_m90I hvf' h.2 ⟨h.2.pmbAnchorsHidden, h.2.phiFoldExists,
       hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)⟩
     (Env.HeldHiddenWf.nil _) hkits.1 hkits.2 (hks := hks)
     (hfva := by simpa only [Env.consAnonList_nil] using hfva)
+    (hou := by rw [Env.consAnonList_nil]; exact hou)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
@@ -717,6 +720,9 @@ theorem DirectRefine.initial_preserves
           rw [hcc.toBC_eq]
           exact ht
   exact CheckBinding.simInvariant hinv hpre (hks := hks) (hfva := hfva)
+    /- round m258B: `outer_unexposed` (a leaf write at a binding of any frame) -/
+    (hou := hinv.outerUnexposed_nil_m258B.shrBorrowRetype_m258B hget hread hwrite
+      (Env.anchors_update_iff hlook hancV))
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP
     (Env.SimInvariant.outerCut_m98I (π := ⟨i, Pi⟩) hinv (.base hlook hread) (.base hlook hwrite rfl)
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
@@ -896,6 +902,9 @@ theorem DirectRefine.current_preserves
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
       (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV)) hks hfva
+    /- round m258B: `outer_unexposed` (a leaf write at a binding of any frame) -/
+    (hinv.outerUnexposed_nil_m258B.shrBorrowRetype_m258B hget hspine.read_target hwrite
+      (Env.anchors_update_iff hlook hancV))
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1050,6 +1059,8 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
   exact CheckBinding.simInvariant hinv hpre
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP hkits
     hks hfva
+    /- round m258B: `outer_unexposed` (the spine-fixed rewrite) -/
+    (hinv.outerUnexposed_nil_m258B.spineFixed_m258B hget hsf (Env.anchors_update_iff hlook hancV))
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/

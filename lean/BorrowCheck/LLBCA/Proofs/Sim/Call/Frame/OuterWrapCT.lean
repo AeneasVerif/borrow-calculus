@@ -40,7 +40,7 @@ theorem Env.KillCarry.outerWrapAtHCT {L Φ : Nat → Finset Lifetime} {Ξ Θ : B
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Tr α₀ → Value.CrossTransfer D Δ Θ w w' τ_p)
+      (Tr α₀ ∨ ∃ b, α = some b ∧ Tr b) → Value.CrossTransfer D Δ Θ w w' τ_p)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a)
     (hcrossH : Env.WrapCrossHAtCT D Δ Θ Ω vs[k] P c τ_b)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
@@ -78,7 +78,7 @@ theorem Env.KillCarry.outerWrapAt_uncCT {L Φ : Nat → Finset Lifetime} {Ξ Θ 
     (hunc' : ∀ d, Env.outOffset (d + 1) Ω ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId)
       (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-      α₀ ∈ L d → a ∈ L d → (α₀ ∉ Φ d ∨ a ∉ Φ d) → False)
+      ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ (a ∈ L d ∧ a ∉ Φ d)) → False)
     (hcrossH : Env.WrapCrossHAtCT D Δ Θ Ω vs[k] P c τ_b)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by

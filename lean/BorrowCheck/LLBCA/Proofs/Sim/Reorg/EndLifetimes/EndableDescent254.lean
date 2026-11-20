@@ -314,7 +314,7 @@ theorem BC.Ty.Endable.deadGood_or_adt_m254A {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · exact .inl ((BC.Ty.Endable_mutBorrow.mp he).1 hb)
   · exact .inr h
 
-/-! ### The corrected statements of ED-1 / ED-2 (NOT proved; for the next round) -/
+/-! ### The corrected statements of ED-1 / ED-2 (round m254A), proved in round m256A -/
 
 /-- ED's escapes at a pin path `Q` of a root (m249I's statement, ported): a node at a prefix of
     `Q` whose BC view is forgettable outside an indirection, a node typed in a killed context
@@ -339,7 +339,8 @@ inductive Env.EDEscape_m249I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
       (hd : D.HasTypeDecl T T_d) (hts : T_d.TwoStateAt n k R) :
       Env.EDEscape_m249I D Δ Γ Ω root Q
 
-/-- **ED-1, corrected statement (round m254A; NOT proved)**: m249I's `Env.EndableDescentArl_m249I`
+/-- **ED-1, corrected statement (round m254A; PROVED in round m256A, `Env.endableDescentArlG_m256A`,
+    with the first disjunct always: `τ'' = τ_f`, `Env.deadGood_arlFuture_m256A`)**: m249I's `Env.EndableDescentArl_m249I`
     with the hereditary target fact `BC.Ty.DeadGoodAlong_m254A` in place of `Endable` (an
     endable type above the stored future type is not available in general: the descent passes
     field instances of ADT types, which need not be endable, `BC.Ty.Endable.adt_fieldHeaderF_m254A`).
@@ -367,12 +368,43 @@ def Env.EndableDescentImgG_m254A (D : BC.DeclCtx) : Prop :=
     (τ_f τ'' : BC.Ty) (R : BC.PathElems) (b : Option Lifetime) (τ'_p τ'_c : BC.Ty),
     τ_f.WellFormed D Δ.toBC →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α τ_f τ'' →
-    BC.Ty.DeadGoodAlong_m254A D Δ.toBC (Env.hctx Γ Ω) τ'' →
+    BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω) τ'' →
     BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) R (.mutBorrow b τ'_p τ'_c) →
     Env.ImgGoodAbove_m254A D Δ Γ Ω b τ'_p τ'_c ∨
     ∃ (R₁ R₂ : BC.PathElems) (σ t : BC.Ty) (Α' : BC.LftSet), R = R₁ ++ R₂ ∧
       BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) R₁ σ ∧
       BC.SubtypeTF.ArlPreJ D Δ.toBC (Env.hctx Γ Ω) Α' σ t
+
+/-- **ED-1 holds** (round m256A): the stored future type itself is above `τ_f` and is dead-good,
+    a fortiori along the paths of `Ty.ArlPathAt` (`Env.deadGood_arlFuture_m256A`). No escape. -/
+theorem Env.endableDescentArlG_m256A (D : BC.DeclCtx) : Env.EndableDescentArlG_m254A D := by
+  intro Δ Γ E Ω p x root Q a τ_p₁ τ_c₁ β τ_f c hwfL hhw hend hget hlt hE hpa hr
+  have hcurget : Ω.curFrame.bindings[p]? = some (.named x, root) := by
+    have hget' := hget
+    rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt] at hget'
+    exact hget'
+  have hendr : root.toBC.Endable D Δ.toBC Γ := by
+    apply hend x root.toBC _ hE
+    simp only [Env.toBC, bindingsToBC]
+    exact List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hcurget, rfl⟩
+  have hg := Env.deadGood_arlFuture_m256A hwfL hhw hget hendr hpa hr
+  refine .inl ⟨∅, τ_f, .refl rfl, fun P b p c hp hb => ?_⟩
+  rw [BC.LftVar.monadLift_eq_ofOpt] at hp
+  exact hg.apply (BC.Ty.GPath_m256A.of_arlPathAt hp) hb
+
+/-- **ED-2 holds** (round m256A): (GD) carries the dead-good fact from `τ''` down to `τ_f`, so the
+    image's own clause holds and the image itself is the good type above it. -/
+theorem Env.endableDescentImgG_m256A (D : BC.DeclCtx) (hD : D.WellFormed) :
+    Env.EndableDescentImgG_m254A D := by
+  intro Δ Γ Ω Α β τ_f τ'' R b τ'_p τ'_c hw hsub hgood hst
+  rw [BC.LftVar.monadLift_eq_ofOpt] at hst
+  have hg := BC.Ty.DeadGood_m256A.down hD hsub.toSubtype hw hgood
+  refine .inl ⟨∅, b, τ'_p, τ'_c, .refl rfl, fun hb => ?_⟩
+  have hp : BC.Ty.GPath_m256A D (fun g => ¬ BC.LftDead (Env.hctx Γ Ω) g)
+      (.mutLoan (BC.LftVar.ofOpt β) τ_f) R (.mutBorrow (BC.LftVar.ofOpt b) τ'_p τ'_c) :=
+    BC.Ty.GPath_m256A.of_arlPathAt hst
+  cases hp with
+  | mutLoan hp' => exact hg.apply hp' hb
 
 end BorrowCheck.LLBCA
 

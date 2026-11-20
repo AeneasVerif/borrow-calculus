@@ -11,7 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Frozen
 Low in the import graph (it imports `Environment/Invariant.lean` only), so that the producers of
 `Env.SimInvariant` that leave the outer frames unchanged (m238I's R2: assignments, operands,
 rvalues, pushes of held values, …) can supply the field `outerUnexposed` without the temporary
-row `Env.SimKitOpen.outerUnexposed_m238I`:
+row `outerUnexposed_m238I` (deleted round m268B):
 - `Env.TrackedUnexposed.of_outFrames_eq_m244B` (P3-N reads the frames below the current one only;
   the twin of `Env.TrackedUnexposed.of_outFrames_eq`, `Call/Frame/TrackedNotExposed.lean`, here
   without its imports);

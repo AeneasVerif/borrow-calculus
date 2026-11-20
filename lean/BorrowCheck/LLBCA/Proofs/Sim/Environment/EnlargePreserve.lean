@@ -2398,19 +2398,33 @@ theorem Env.OuterProtKillForms.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} 
     ((heq.outsideCurFrame_iff π_b).mpr ho) (fun hv => hvis ((heq.visiblePath_iff π_b).mp hv))
     hh hp hnf).of_eraseCyclicSets hw
 
+/-- **P2-K-H along `Env.CyclicSetsEq`** (round m287A; twin of
+    `Env.OuterProtKillForms.of_cyclicSetsEq`). -/
+theorem Env.OuterProtKillFormsH_m281I.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
+    (heq : Env.CyclicSetsEq Ω Ω') : Env.OuterProtKillFormsH_m281I D Δ Γ Ω' := by
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf ha hne
+  obtain ⟨w₀, hr₀, hw⟩ := heq.read_MB hr
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω :=
+    Env.prot_congr rfl heq.hidden (by simp only [Env.anchors, heq.folds])
+  rw [hP] at hp
+  rw [heq.frz_eq Γ] at hnf
+  rw [heq.hidden] at hh ha
+  rw [(heq.hctx Γ)]
+  exact (h π_b ℓ α₀ a τ_p_0 τ_p w₀ hr₀ (fun hi => hfold (hi.of_cyclicSetsEq heq))
+    ((heq.outsideCurFrame_iff π_b).mpr ho) (fun hv => hvis ((heq.visiblePath_iff π_b).mp hv))
+    hh hp hnf ha hne).of_eraseCyclicSets hw
+
 /-- **The gate G₂ of `frozen_kill_steps` along `Env.CyclicSetsEq`**. -/
 theorem Env.FksViewKillProt.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.FksViewKillProt D Δ Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.FksViewKillProt D Δ Γ Ω' := by
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh hp ha hf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh ha hf
   obtain ⟨w₀, hr₀, hw⟩ := heq.read_MB hr
-  have hP : Env.prot (Γ.kill {a}) Ω' = Env.prot (Γ.kill {a}) Ω :=
-    Env.prot_congr rfl heq.hidden (by simp only [Env.anchors, heq.folds])
-  rw [hP] at hp
   rw [heq.hidden] at hh ha
   rw [(heq.hctx Γ)]
   exact (h π_b ℓ α₀ a τ_p_0 τ_p w₀ hr₀ (fun hv => hvis ((heq.visiblePath_iff π_b).mp hv))
-    ((heq.outsideCurFrame_iff π_b).mpr ho) hh hp ha hf).of_eraseCyclicSets hw
+    ((heq.outsideCurFrame_iff π_b).mpr ho) hh ha hf).of_eraseCyclicSets hw
 
 /-- `fks_view_all` along `Env.CyclicSetsEq` (round m22b, w1; as `Env.FksViewKillProt`). -/
 theorem Env.FksViewAll.of_cyclicSetsEq_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -2552,6 +2566,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
   have hksV : Env.FksViewKillProt D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+  have hksH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH
   have hfva₀ : Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot
   have hll₀ : Env.LoansLandedOuter D Γ Ω := by simpa [Env.consAnonList] using hinv.loansLandedOuter
@@ -2598,7 +2614,10 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
         exact hksO.of_cyclicSetsEq heq,
       by
         rw [Env.consAnonList_nil]
-        exact hksV.of_cyclicSetsEq heq⟩),
+        exact hksV.of_cyclicSetsEq heq,
+      by
+        rw [Env.consAnonList_nil]
+        exact hksH.of_cyclicSetsEq heq⟩),
     heq.toBC.symm⟩
   case refine_1 => exact h.preserves_wellFormedAndLive hwf' hcov
   case refine_2 => exact hclosed'.of_cyclicSetsEq heq hagree

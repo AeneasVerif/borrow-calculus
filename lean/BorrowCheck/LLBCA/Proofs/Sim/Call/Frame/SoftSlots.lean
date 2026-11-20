@@ -15,8 +15,10 @@ every state of the run (`Env.OuterFrozen.reorgEnd_exit_cycleFree`). A soft slot 
 position is excluded: a cyclic mutable loan or cyclic reserved borrow is a cycle entry; the
 trigger lifetime of the others is an initial lifetime of the binding (`Read.initLfts_subset`),
 hence frozen. At an invisible position the slot is off every folded spine, in activated content,
-or inside a folded value (Lemma V, `Value.visible_or_landedFree_tuD`): the last case is the
-Q-FOLD residue `Env.P3DTransportOpen.softSlotFold`. -/
+or inside a folded value (Lemma V, `Value.visible_or_landedFree_tuD`): the last case was the
+Q-FOLD residue `Env.P3DTransportOpen.softSlotFold`. Round m284A: the producer built on it
+(`Env.BorrowSlotsLanded_m130I.of_outerFrozen`, `ReorgEnd.Checked.softSlotsLanded`) and the row are
+deleted; the End run carries `Env.SoftSlotsC_m210C` (`Call/Frame/SoftSlotsRun284.lean`). -/
 
 namespace BorrowCheck.LLBCA
 
@@ -129,60 +131,12 @@ theorem Value.visible_or_landedFree_tuD : ∀ {P : PathElems} {root n : Value}, 
             · exact .inr (.inr (.inr ⟨[], e, P, T, m, αs, τs, υs, ηs, ζ, φ, rfl, .base rfl rfl⟩))
           · exact .inr (.inl fun hs' => hs (Value.FoldedSpineAlong.of_append_tuD (A := [e]) hs'))
 
-/-- **The soft slots that are not landing subjects are landed chain-free in a state with
-    `outer_frozen` and no visible outer cycle entry**, the frozen set of `Γ^Ω` in `F`; inside a
-    folded value it is the Q-FOLD residue (`Env.P3DTransportOpen.softSlotFold`). Round m132D
-    (plan R3, `reports/m130I-part-A.md` A4): only the kinds of `Value.SoftSlotB_m130I` (the
-    consumers read the soft subjects `RL(false)` / `CRL` only at a dying lifetime, where
-    `Env.DyingOuterLanded` gives them); before, all five kinds of `Value.SoftSlotD`
-    (`Env.SoftSlotsLanded.of_outerFrozen`). -/
-theorem Env.BorrowSlotsLanded_m130I.of_outerFrozen {Γ : BC.LftCtx} {F : Finset Lifetime}
-    {Ω : Env} (hF : Env.OuterFrozen Γ Ω) (hC : Ω.OuterCycleFree)
-    (hFF : (Env.hctx Γ Ω).frozen ⊆ F) : Env.BorrowSlotsLanded_m130I D F Ω := by
-  intro i x root P n hi hb hr hn
-  have hlu : Ω.lookup i = some root := by simp [Env.lookup, hb]
-  by_cases hvis : root.VisibleAlong P
-  · exfalso
-    have hmem : (BC.Binder.named x, root) ∈ Ω.outFrames.bindings := by
-      have h := Env.outFrames_getElem?_of_ge hi
-      rw [hb] at h
-      exact List.mem_of_getElem? h
-    have hlf : ∀ a ∈ n.initLfts, a ∈ F := fun a ha =>
-      hFF (hF x root hmem (Finset.mem_union_right _ (hr.initLfts_subset hvis ha)))
-    have hcyc : n.isCycleEntry = false :=
-      hC (π := ⟨i, P⟩) (.base hlu hr) ⟨x, root, hb, hvis⟩ hi
-    rcases hn with ⟨_, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, _, rfl⟩ |
-        ⟨_, _, α₀, _, _, _, _, _, _, _, rfl, hα⟩
-    · simp [Value.isCycleEntry] at hcyc
-    · simp [Value.isCycleEntry] at hcyc
-    · exact hα (hlf α₀ (by simp [Value.initLfts]))
-  · rcases Value.visible_or_landedFree_tuD hr with hv | hns | harl | hfold
-    · exact absurd hv hvis
-    · exact .inl hns
-    · exact .inr (.inr harl)
-    · by_cases hsp : root.FoldedSpineAlong P
-      · by_cases harl : root.InArlArbContent P
-        · exact .inr (.inr harl)
-        · exact Env.P3DTransportOpen.residue_TODO
-            (.softSlotFold (π := ⟨i, P⟩) hF hFF hi hb hr hn hvis hsp harl hfold)
-      · exact .inl hsp
-
-/-- **The soft slots are landed chain-free at every state of the End's runtime cleanup**, at the
-    frozen set of `Γ^Ω`: `outer_frozen` and the absence of visible outer cycle entries hold at
-    every state of the run (`Env.OuterFrozen.reorgEnd_exit_cycleFree`), which keeps `Γ^Ω`. Round
-    m132D: the borrow-slot kinds only (`Env.BorrowSlotsLanded_m130I`). -/
-theorem ReorgEnd.Checked.softSlotsLanded {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω a : Env} (houter : Env.OuterFrozen Γ Ω)
-    (hclosed : Ω.ClosedCycles) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (ha : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a) :
-    Env.BorrowSlotsLanded_m130I D (Env.hctx Γ Ω).frozen a := by
-  have hsteps : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω a :=
-    (ShrEnvEnd.reorgEnd (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
-      (fun _ hα => BC.LftDead.dead rfl hα) Ω)).trans ha.toReorgEnd
-  obtain ⟨hF, hC⟩ := houter.reorgEnd_exit_cycleFree hgroup hclosed hsteps
-  exact Env.BorrowSlotsLanded_m130I.of_outerFrozen hF hC fun x hx => by
-    rwa [ReorgEnd.hctx_eq hsteps] at hx
+/- Round m284A: `Env.BorrowSlotsLanded_m130I.of_outerFrozen` (the borrow slots landed chain-free at
+   a state with `outer_frozen` and no visible outer cycle entry, but for the Q-FOLD residue
+   `Env.P3DTransportOpen.softSlotFold` inside a folded value) and its End-run instance
+   `ReorgEnd.Checked.softSlotsLanded` are DELETED with that row: the End run carries the soft-slot
+   fact `Env.SoftSlotsC_m210C` instead (`ReorgEnd.Checked.dyingSoftC_m284A`,
+   `Call/Frame/SoftSlotsRun284.lean`), whose entry is a theorem. -/
 
 /-- The frozen lifetimes of `Γ^Ω` are live in `kill(Γ, Α)^Ω`: `Γ`'s survive the kill
     (`BC.NoOutliveFrozen`), the others are hidden. -/

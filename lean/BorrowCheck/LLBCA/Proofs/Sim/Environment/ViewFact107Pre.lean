@@ -70,7 +70,8 @@ theorem Env.SimInvariant.fksViewHidUnprot_nil_m114D {Γ : BC.LftCtx} {Ω : Env}
     consumers C2 (`ReorgEnd.ksClassAF_entry_m107B`) and C3 (`ReorgEnd.ksClassM41F_entry_m107B`) at
     such a view. **Not a conjunct** (the conjunct is F‴ₕ): it is a named hypothesis inside the
     negated carries of the residue rows `ReorgEnd.tckResidual_open_TODO` (`hRKA`) and
-    `Env.CallerContainerBelow.residual_rest_TODO` (`mbKeepExempt`, M5). Verdict of that slice:
+    `Env.CallerContainerBelow.residual_rest_TODO` (`mbKeepExempt`, M5; deleted round m278B).
+    Verdict of that slice:
     TRUE-argued — no known member (consumer OC1 has no witness: the only construction is rejected
     by `TypeDecl.WfExists`, crate HVPD, `reports/bc3-wD-m112.md` cp. 4). -/
 def Env.FksViewOuter_m114D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=

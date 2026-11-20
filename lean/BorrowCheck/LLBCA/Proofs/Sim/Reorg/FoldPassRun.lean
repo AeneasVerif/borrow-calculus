@@ -21,6 +21,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActWrapDR
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassWrapRt
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldNoAnchSubject183
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActRaise282
 
 /-!
 # The fold's pin pass: the residual steps, one step, and the pass
@@ -330,13 +331,17 @@ def Env.FoldPassOuterKeptL_m180B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.Lf
 
 /-- Proof-only: **progress of a residual step**: fewer reserved loans with a current; or as many,
     and fewer open mutable borrows; or as many of both, with the pass's borrow at `π_b` now dead,
-    invisible and pinnable (the following PIN removes it). -/
+    invisible and pinnable (the following PIN removes it); or (round m282B, the ActRAISE arm) as
+    many of both, and fewer activated reserved loans (`Env.arlCount_m282B`: the elimination leaf).
+    The pass's measure is thus `(Env.rlTrueCount, Env.openMbCount, Env.arlCount_m282B)`,
+    lexicographic (`fold_pass_aux3_m282B`). -/
 def Env.PassProgress (Ω Ω_n : Env) (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 : BC.Ty) :
     Prop :=
   Ω_n.rlTrueCount < Ω.rlTrueCount ∨ (Ω_n.rlTrueCount = Ω.rlTrueCount ∧
-    (Ω_n.openMbCount < Ω.openMbCount ∨ (Ω_n.openMbCount = Ω.openMbCount ∧ ∃ τ_p' w',
+    (Ω_n.openMbCount < Ω.openMbCount ∨ (Ω_n.openMbCount = Ω.openMbCount ∧ ((∃ τ_p' w',
       EnvRead Ω_n π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p' w') ∧
-      ¬ Ω_n.VisiblePath π_b ∧ Ω_n.PinnablePath α₀ π_b)))
+      ¬ Ω_n.VisiblePath π_b ∧ Ω_n.PinnablePath α₀ π_b) ∨
+      Ω_n.arlCount_m282B < Ω.arlCount_m282B))))
 
 /-- **#15 (b′-deep): the chain of invisible folds, relaxed outermost first, then NORM**. By
     induction on `Env.FoldChainFP`: at a `step`, P-RELAX of the next fold's header to the instance
@@ -619,7 +624,8 @@ theorem Env.foldPass_liveBelowView_vacuous_m246C {Γ : BC.LftCtx} {γs : List Li
     Hypotheses: those of `fold_pass_residual`, no WRAP selected (`hsel`), no guarded ready NORM
     (`hreadyG`), no retyped `⊥`-wrap (`hrt`), no raise-then-wrap (`hrw`), no tested leaf wrap
     inside a fold container (`hleaf`, round m195B), no current-frame
-    DEAD-RIGHT-F along the field descent (`hdrt`, round m186B). Every state satisfying them either meets one of the proved branches of
+    DEAD-RIGHT-F along the field descent (`hdrt`, round m186B), no ActRAISE candidate on the
+    subject's path (`hactR`, round m282B; vacuous in an outer frame). Every state satisfying them either meets one of the proved branches of
     `fold_pass_residual` below its `hreadyG` split (so the lemma holds there) or lies in a slice
     below; the lemma is thus exactly as true as its slices. Slices restated in round
     m152A (`reports/bc3-wA-m152.md`; names of `reports/m142D-part-B.md` §4–§6). Context at the
@@ -857,6 +863,20 @@ theorem Env.foldPass_liveBelowView_vacuous_m246C {Γ : BC.LftCtx} {γs : List Li
       with a dead borrow type and no `⊥` at the node's position; the W-DR's hard-initial-lifetime
       clause is stronger than the WRAP's side clauses, so a side-clause failure alone gives no
       member. None crated.)
+      **Round m282B (S2-3 of `reports/bc3-wI-m264.md`, `reports/bc3-wB-m282.md`):** its
+      current-frame in-fold part (Stage-2 proper: `u` an activated reserved loan at a structural
+      path `P` of a field of an outermost unanchored fold `K`, crate KW-AFC) is narrowed by the
+      branch `hactR` (`Env.ActRaiseCand_m282B`, `fold_pass_actRaiseCand_m282B`, the move `cur`: an
+      `Env.FoldFieldRewrite`): the ActRAISE `⊥`-wrap of `u` or of a structural ancestor (the
+      subject buried) and the elimination of `u` with a content exact at its own
+      `mut_loan β τ_f` (one activated reserved loan fewer: the measure's third component
+      `Env.arlCount_m282B`). Left there, by the producer (`Env.actRaise_notCand_m282B`): the
+      producer's named residues (`Env.ActRaiseResidue_m276A`: a Dead-Right crossing on `P`, a
+      non-structural head above `u`, a borrow type / target-only loan layer at `u`), the RAISE
+      leaf (it needs a content realized at the field image, S2-4; KW-AFC's member is there), the
+      elimination with an inexact content (likewise), and the gaps e (anchored `K`), f (a live
+      reservation on the field path), k (a fold above `K`), an activated reserved BORROW `u`, a
+      second activated node between `K` and `u`. **UNKNOWN** (unchanged).
     **No slice is documented false at a reachable use.** Round m250A: before it this lemma was
     FALSE (argued, m240C side finding, m242C cp. 6 with the kernel-checked
     `kf2p_partial_raise_clause5_fails`) at the hide-time twin of crate KF2P (the callee hides `'k2`
@@ -923,7 +943,8 @@ theorem fold_pass_residual_open_m172A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         BC.LftDead (Env.hctx (hideBase Γ γs) Ω) β ∧
         BC.Forgettable D Δ.toBC (Env.hctx (hideBase Γ γs) Ω) Α' false
           (.mutBorrow (some a : Option Lifetime) τc wc.toBC) ∧
-        BC.Compat D (.mutBorrow (some a : Option Lifetime) τc wc.toBC) (.mutBorrow β τ'_p τ'_c)) :
+        BC.Compat D (.mutBorrow (some a : Option Lifetime) τc wc.toBC) (.mutBorrow β τ'_p τ'_c))
+    (hactR : ¬ Env.ActRaiseCand_m282B D Δ (hideBase Γ γs) Ω root π_b) :
     ∃ Ω_n, Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω_n ∧
       Env.PassProgress Ω Ω_n π_b ℓ α₀ τ_p_0 := by
   /- the shape `Env.FoldAnchSubject_m183A` (outer frame, structural path below a visible
@@ -946,7 +967,8 @@ theorem fold_pass_residual_open_m172A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
      - `actNoCand` (no WRAP / fold-wrap / W-DR candidate below an activated node, incl. A2's
        (K′)-failing part not below a stored `⊥` of an enclosing activated node or with a dead,
        hidden-`α₀` or Dead-Right crossing — round m192B's HDR-GOOD route takes the rest; minus
-       `Env.FoldAnchSubject_m183A`, `hnoAnch`): UNKNOWN.
+       `Env.FoldAnchSubject_m183A`, `hnoAnch`; round m282B: minus the ActRAISE candidates
+       `hactR`, current frame, in-fold): UNKNOWN.
      Round m250A: the hide-time twin of KF2P (no admissible move before) is in `hrw` (a partial
      RAISE chain, certificate without clause 5, then a tested `wrapLeaf`).
      Out of the residue: `drTie` (branch `hdrt`, m186B); `actFoldFrozen` (round m192B: branch
@@ -1125,7 +1147,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
   · obtain ⟨Ω_n, hstep, heq, hrn, hnv', hpin', hrk⟩ :=
       fold_pass_norm hinv hdvp hget hrr hpa hA hnv hpin hreadyG
-    exact ⟨Ω_n, hstep, .inr ⟨hrk.rl_eq, .inr ⟨heq, τ_p, w, hrn, hnv', hpin'⟩⟩⟩
+    exact ⟨Ω_n, hstep, .inr ⟨hrk.rl_eq, .inr ⟨heq, .inl ⟨τ_p, w, hrn, hnv', hpin'⟩⟩⟩⟩
   /- Round m175A (W1-s of `reports/bc3-wC-m171.md` cp. 3.2): a retyped zero-crossing `⊥`-wrap at
      depth (`Env.WrapStepRtAt_m175A`) whose wrapped node holds `M`, any frame
      (`fold_pass_wrapRt_m175A`; m174C's class B1: the keeping step of KFFO′ and KFFON). Round
@@ -1210,6 +1232,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
           a ∈ Ω.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
   · exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa hA hnp
       hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
+      (fun hc => absurd hc.cur (Nat.not_lt.mpr hug.1))
   have hready : ¬ root.NormReadyAlong D Δ (Env.hctx (hideBase Γ γs) Ω)
       (fun a => Ω.curFrame.bindings.length ≤ π_b.pos → a ∈ (hideBase Γ γs).frozen ∨
         a ∈ Ω.hidden) π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := fun hr => by
@@ -1372,6 +1395,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
           exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
         · exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa
             hA hnp hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
+            (fun hc => absurd hc.cur hcur)
   /- #15 (d1)/(c), congruent case (round 16): as cases (a)/(b), the path from the field crossing
      fake mutable loans, shared loans and if-then-else nodes (`Value.SLPathFP`), the field type
      followed through loan types, the field typing decomposing by congruences
@@ -1503,6 +1527,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
           exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
         · exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa
             hA hnp hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
+            (fun hc => absurd hc.cur hcur)
   /- #15 one-sided / misaligned loan nodes with `M`'s full form (round 17, Part 3): as `hstrL`,
      without asking the field typing to decompose along the path. The re-check is the full NORM
      crossing (`Value.normReadyAlong_of_fullForm`, `BC.SubtypeTF.normPath`), which needs `M`'s
@@ -1636,7 +1661,8 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       fold_pass_norm hstep₁.2.1 hstep₁.2.2.2.1 hget₁ hrr₁ hpa₁ hA hnv₁ hpin₁ hready₁
     have h1 := hrx.rlTrueCount_eq
     have h2 := hrk.rl_eq
-    exact ⟨Ω_n, hstep₁.trans hstep₂, .inr ⟨by omega, .inr ⟨by omega, τ_p, w, hrn', hnv', hpin'⟩⟩⟩
+    exact ⟨Ω_n, hstep₁.trans hstep₂,
+        .inr ⟨by omega, .inr ⟨by omega, .inl ⟨τ_p, w, hrn', hnv', hpin'⟩⟩⟩⟩
   /- #15 (b′), current frame, structural: P-RELAX then NORM (the `hrn` branch),
      `fold_pass_invisibleFold_relax`. -/
   by_cases hinvis : Env.FoldPassInvisibleFold D Ω π x root π_b
@@ -1711,7 +1737,8 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
     · obtain ⟨Ω_n, hstep₂, heq₂, hrn', hnv', hpin', hrk⟩ :=
         fold_pass_norm hstep₁.2.1 hstep₁.2.2.2.1 hget₁ hrr₁ hpa₁ hA hnv₁ hpin₁ hready₁
       have h2 := hrk.rl_eq
-      exact ⟨Ω_n, hstep₁.trans hstep₂, .inr ⟨by omega, .inr ⟨by omega, τ_p, w, hrn', hnv', hpin'⟩⟩⟩
+      exact ⟨Ω_n, hstep₁.trans hstep₂,
+        .inr ⟨by omega, .inr ⟨by omega, .inl ⟨τ_p, w, hrn', hnv', hpin'⟩⟩⟩⟩
     · obtain ⟨hstep₂, hlt, hrl₂⟩ := fold_pass_deadRightF hstep₁.2.1 hstep₁.2.2.2.1 hdrs
         (Env.FoldDeadRightStep.fksViewHid_m119D (Env.SimInvariant.toEC_m90I hstep₁.2.1) hdrs)
       exact ⟨Ω₂, hstep₁.trans hstep₂, .inr ⟨by omega, .inl (by omega)⟩⟩
@@ -2210,10 +2237,22 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w, Read.down_m18 hrn hrr', hbS,
         (Value.PinAlong.noVml hpa').drop hrn⟩
     exact ⟨Ω', hstep, .inr ⟨hrl, .inl hlt⟩⟩
+  /- round m282B (S2-3 of `reports/bc3-wI-m264.md`, `reports/bc3-wB-m282.md`): no WRAP / fold
+     wrap / W-DR candidate, but the subject's path crosses, in the current frame, an outermost
+     unanchored fold and then an activated reserved loan at a structural path of its field, where
+     an ActRAISE step the pass takes is done (`Env.ActRaiseCand_m282B`: the `⊥`-wrap of the node
+     or of a structural ancestor — the subject is buried — or the elimination of the node with an
+     exact content — one activated reserved loan fewer, the third component of the measure);
+     `fold_pass_actRaiseCand_m282B`. Crate KW-AFC's member needs the RAISE leaf with a realized
+     content (S2-4) and stays in the residue (`Env.actRaise_notCand_m282B` classifies it). -/
+  by_cases hactR : Env.ActRaiseCand_m282B D Δ (hideBase Γ γs) Ω root π_b
+  · obtain ⟨Ω', hstep, hrl, hlt | ⟨hmb, harl⟩⟩ := fold_pass_actRaiseCand_m282B hinv hdvp hrr hpa hactR
+    · exact ⟨Ω', hstep, .inr ⟨hrl, .inl hlt⟩⟩
+    · exact ⟨Ω', hstep, .inr ⟨hrl, .inr ⟨hmb, .inr harl⟩⟩⟩
   /- The open residue (round m172A: one residue lemma, also reached from the unguarded outer
      NORM / DEAD-RIGHT-F cases above). -/
   exact fold_pass_residual_open_m172A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa hA hnp hnv
-    hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt
+    hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt hactR
 
 /-- **G-18** (`reports/bc3-hcs-design-v17.md` R6.1, R27.13 §3 #14, `reports/bc3-assess-g18.md`):
     the pin premise of a dead mutable borrow, pinnable, in a named binding of an outer frame, whose
@@ -2323,18 +2362,19 @@ theorem fold_pass_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀) (hnv : ¬ Ω.VisiblePath π_b) (hpin : Ω.PinnablePath α₀ π_b)
     (hnU : ¬ ∀ π_U v, Place (hideBase Γ γs) Ω p .mut v π_U → ∃ S : PathElems, π_b = π_U ++ S) :
     ∃ Ω', Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω' ∧ (Ω'.rlTrueCount < Ω.rlTrueCount ∨
-      (Ω'.rlTrueCount = Ω.rlTrueCount ∧ Ω'.openMbCount < Ω.openMbCount)) := by
+      (Ω'.rlTrueCount = Ω.rlTrueCount ∧ (Ω'.openMbCount < Ω.openMbCount ∨
+        (Ω'.openMbCount = Ω.openMbCount ∧ Ω'.arlCount_m282B < Ω.arlCount_m282B)))) := by
   cases α with
   | none =>
       obtain ⟨Ω', hstep, hlt, hrk⟩ := fold_pass_dead hh hinv hend hdvp hAh hr hA hnp hnv hpin
-      exact ⟨Ω', hstep, .inr ⟨hrk.rl_eq, hlt⟩⟩
+      exact ⟨Ω', hstep, .inr ⟨hrk.rl_eq, .inl hlt⟩⟩
   | some a =>
       obtain ⟨x, root, hget, hrr, hpa⟩ := fold_pass_root hh hinv hr (hAh α₀ hA) hpin
       obtain ⟨Ω_n, hstep, hcase⟩ := fold_pass_residual hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr
         hpa hA hnp hnv hpin (by simp) hnU
-      rcases hcase with hlt | ⟨hreq, hlt | ⟨hmeq, τ_p', w', hr', hnv', hpin'⟩⟩
+      rcases hcase with hlt | ⟨hreq, hlt | ⟨hmeq, ⟨τ_p', w', hr', hnv', hpin'⟩ | harl⟩⟩
       · exact ⟨Ω_n, hstep, .inl hlt⟩
-      · exact ⟨Ω_n, hstep, .inr ⟨hreq, hlt⟩⟩
+      · exact ⟨Ω_n, hstep, .inr ⟨hreq, .inl hlt⟩⟩
       · have hend' : BC.Env.Endable D Δ.toBC Γ Ω_n.toBC := by rw [hstep.2.2.1]; exact hend
         have hAh' : ∀ a, A a → a ∈ γs ∨ a ∈ Ω_n.hidden := by
           rw [hstep.2.2.2.2.1]; exact hAh
@@ -2343,14 +2383,17 @@ theorem fold_pass_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
         obtain ⟨Ω', hstep', hlt, hrk⟩ :=
           fold_pass_dead hh hstep.2.1 hend' hstep.2.2.2.1 hAh' hr' hA hnp' hnv' hpin'
         have := hrk.rl_eq
-        exact ⟨Ω', hstep.trans hstep', .inr ⟨by omega, by omega⟩⟩
+        exact ⟨Ω', hstep.trans hstep', .inr ⟨by omega, .inl (by omega)⟩⟩
+      · -- round m282B: the ActRAISE elimination (third component of the measure)
+        exact ⟨Ω_n, hstep, .inr ⟨hreq, .inr ⟨hmeq, harl⟩⟩⟩
 
-/-- **The fold's pin pass** (§3.1–§3.2), by lexicographic induction on the reserved loans with a
-    current and the mutable borrows not below a `⊥`: while a mutable borrow at an invisible position pinnable for its initial lifetime
-    `α₀ ∈ A` lies outside the value to fold, take a step of the pass. -/
-theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
+/-- **The fold's pin pass, with the measure `(rlTrueCount, openMbCount, arlCount)`** (round
+    m282B: the third component for the ActRAISE elimination, `Env.arlCount_m282B`), by
+    lexicographic strong induction: while a mutable borrow at an invisible position pinnable for
+    its initial lifetime `α₀ ∈ A` lies outside the value to fold, take a step of the pass. -/
+theorem fold_pass_aux3_m282B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
     (hh : HideCtx Γ γs) (A : Lifetime → Prop) (p : BC.Place) :
-    ∀ (r n : Nat) (Ω : Env), Ω.rlTrueCount = r → Ω.openMbCount = n →
+    ∀ (r n m : Nat) (Ω : Env), Ω.rlTrueCount = r → Ω.openMbCount = n → Ω.arlCount_m282B = m →
       Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Env.Endable D Δ.toBC Γ Ω.toBC →
       Env.DeadVisiblePinnedP A Ω → (∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) →
       (∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
@@ -2366,8 +2409,11 @@ theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : L
   | _ r ihr =>
   intro n
   induction n using Nat.strong_induction_on with
-  | _ n ih =>
-  intro Ω hr₀ hn hinv hend hdvp hAh hAr π τ' σ hval hacc₀
+  | _ n ihn =>
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+  intro Ω hr₀ hn hm hinv hend hdvp hAh hAr π τ' σ hval hacc₀
   by_cases hdone : Ω.FoldPassDone (fun a => A a ∧ ¬ Ω.ProtAfterHide Γ γs a)
       (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω p .mut v π_U → ∃ S : PathElems, π_b = π_U ++ S)
   · exact ⟨Ω, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
@@ -2385,13 +2431,36 @@ theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : L
         (fun x y => (x, y) ∈ Ω'.anchors ∧ (x ∈ Ω'.hidden ∨ x ∈ γs)) γ a := by
       simp only [hstep.2.2.2.2.1, hstep.2.2.2.2.2.1]
       exact hAr
-    rcases hlt with hlt | ⟨hreq, hlt⟩
-    · obtain ⟨Ω₁, hstep₁, hdone₁⟩ := ihr _ (hr₀ ▸ hlt) _ Ω' rfl rfl hstep.2.1 hend'
+    rcases hlt with hlt | ⟨hreq, hlt | ⟨hmeq, hlt⟩⟩
+    · obtain ⟨Ω₁, hstep₁, hdone₁⟩ := ihr _ (hr₀ ▸ hlt) _ _ Ω' rfl rfl rfl hstep.2.1 hend'
         hstep.2.2.2.1 hAh' hAr' (hstep.foldHval hval) hacc'
       exact ⟨Ω₁, hstep.trans hstep₁, hdone₁⟩
-    · obtain ⟨Ω₁, hstep₁, hdone₁⟩ := ih _ (hn ▸ hlt) Ω' (hreq.trans hr₀) rfl hstep.2.1 hend'
-        hstep.2.2.2.1 hAh' hAr' (hstep.foldHval hval) hacc'
+    · obtain ⟨Ω₁, hstep₁, hdone₁⟩ := ihn _ (hn ▸ hlt) _ Ω' (hreq.trans hr₀) rfl rfl hstep.2.1
+        hend' hstep.2.2.2.1 hAh' hAr' (hstep.foldHval hval) hacc'
       exact ⟨Ω₁, hstep.trans hstep₁, hdone₁⟩
+    · obtain ⟨Ω₁, hstep₁, hdone₁⟩ := ih _ (hm ▸ hlt) Ω' (hreq.trans hr₀) (hmeq.trans hn) rfl
+        hstep.2.1 hend' hstep.2.2.2.1 hAh' hAr' (hstep.foldHval hval) hacc'
+      exact ⟨Ω₁, hstep.trans hstep₁, hdone₁⟩
+
+/-- **The fold's pin pass** (§3.1–§3.2), by lexicographic induction on the reserved loans with a
+    current and the mutable borrows not below a `⊥` (round m282B: and the activated reserved
+    loans, `fold_pass_aux3_m282B`; this interface is unchanged): while a mutable borrow at an
+    invisible position pinnable for its initial lifetime `α₀ ∈ A` lies outside the value to fold,
+    take a step of the pass. -/
+theorem fold_pass_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
+    (hh : HideCtx Γ γs) (A : Lifetime → Prop) (p : BC.Place) :
+    ∀ (r n : Nat) (Ω : Env), Ω.rlTrueCount = r → Ω.openMbCount = n →
+      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → BC.Env.Endable D Δ.toBC Γ Ω.toBC →
+      Env.DeadVisiblePinnedP A Ω → (∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) →
+      (∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+        (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) →
+      ∀ {π : BC.Path} {τ' : BC.Ty} {σ : SymbolicId → SymbolicId}, Env.FoldHval Γ γs π τ' σ Ω →
+      (∃ τ, BC.Env.PlaceProj Γ Ω.toBC p .mut τ π) →
+      ∃ Ω₁, Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω₁ ∧
+        Ω₁.FoldPassDone (fun a => A a ∧ ¬ Ω₁.ProtAfterHide Γ γs a)
+          (fun π_b => ∀ π_U v, Place (hideBase Γ γs) Ω₁ p .mut v π_U →
+          ∃ S : PathElems, π_b = π_U ++ S) :=
+  fun r n Ω hr hn => fold_pass_aux3_m282B hh A p r n _ Ω hr hn rfl
 
 end BorrowCheck.LLBCA
 

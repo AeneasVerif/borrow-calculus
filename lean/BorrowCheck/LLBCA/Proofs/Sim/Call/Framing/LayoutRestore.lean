@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreValue
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreAnch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreKill
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreLanding
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreMembers258
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreRevealed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameRelations
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
@@ -563,6 +564,14 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
             (show Env.PromiseLandedOuter D Γ Ω by
               simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter).layout_m227A
               hcurL hhid hchL hlayL)
+        /- round m258B: `outer_unexposed` across the layout restore (no temporary row) -/
+        (houf := fun _ => by
+          rw [Env.consAnonList_nil]
+          have hou₀ := hinv.outerUnexposed
+          rw [Env.consAnonList_nil] at hou₀
+          exact hou₀.layout_m258B hcurL
+            (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl
+              (fun p => by rw [RetargetedBindings.anchors_eq hbindings])) hlayL)
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
         hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
       RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩

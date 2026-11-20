@@ -151,7 +151,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         (Value.actStored_headerBarrier hs c').2 hwK hwAll,
       fun _ _ _ _ _ _ _ _ h => by cases h⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
     exact key hk hget hrK hwK hrc hwP (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, rfl, rfl⟩))) hΩ
       fun _ _ _ _ _ _ _ _ h => by cases h
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,

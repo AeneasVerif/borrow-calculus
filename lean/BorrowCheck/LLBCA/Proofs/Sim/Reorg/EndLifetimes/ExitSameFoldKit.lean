@@ -217,9 +217,10 @@ theorem Env.KillStepsCarryV.of_sameFold_m110A {L Φ : Nat → Finset Lifetime} {
     (hto : out.toBC = root.toBC) (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hcross : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
       Value.DWCrossAt_m51A D Δ
-        (fun b β => ∃ a, β = some a ∧ b ∈ L k' ∧ a ∈ L k' ∧ (b ∉ Φ k' ∨ a ∉ Φ k')) Θ root R nv)
+        (fun b β => ∃ a, β = some a ∧ ((b ∈ L k' ∧ b ∉ Φ k') ∨ (a ∈ L k' ∧ a ∉ Φ k'))) Θ root R nv)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
@@ -234,7 +235,7 @@ theorem Env.KillStepsCarryV.of_sameFold_m110A {L Φ : Nat → Finset Lifetime} {
       omega
     exact Env.CallerKillStepsVBelow.of_sameFold_m110A hk' hl' hrn hw' hs hnmb hinv
       ((hcross k' hoff).mono
-        (fun b β ⟨a, ha, hz, hf, hor⟩ => ⟨a, ha, hZ hz, hF hf, hor⟩) (BC.Ctx.Le.refl _))
+        (fun b β ⟨a, ha, hpr⟩ => ⟨a, ha, hPr b a hpr⟩) (BC.Ctx.Le.refl _))
       hΘ π'
 
 /-! ### The covers -/

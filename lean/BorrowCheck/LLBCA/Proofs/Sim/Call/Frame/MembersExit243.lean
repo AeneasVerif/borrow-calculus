@@ -127,6 +127,12 @@ theorem Env.PostWalkStepDRG.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   let ⟨_, hfd, _⟩ := h
   hfd.tuN_m243A L Φ hP3
 
+/-- A shared-loan wrap of a node holding no live reservation holds none (round m284A). -/
+theorem Value.not_holds_shrWrap_m284A : ∀ (L : List (LoanId × Option Lifetime)) {w : Value},
+    ¬ w.HoldsLiveRes → ¬ (Value.shrWrap_m117C L w).HoldsLiveRes
+  | [], _, h => h
+  | (_, _) :: L, _, h => Value.not_holds_shrWrap_m284A L h
+
 /-- **P3-N across ARL-LIFT** (`Env.PostWalkStepAL_m140D`): the written `SL(…SL(ARL(N)))` keeps
     every borrow of `N` in activated content (`Env.TrackedUnexposed.selfWrite`). -/
 theorem Env.PostWalkStepAL_m140D.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -134,11 +140,12 @@ theorem Env.PostWalkStepAL_m140D.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (L Φ : Nat → Finset Lifetime) (hP3 : Env.TrackedUnexposed D L Φ Ω) :
     Env.TrackedUnexposed D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Lw, α', β', τ_p', τ_c',
-    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
+    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
   obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrN hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact hP3.selfWrite (π_l := ⟨i, _⟩) (.base hl hw rfl)
     (Value.mbBuried_shrWrapArl_m243A Lw α' β' τ_p' τ_c' X N)
+    (Value.not_holds_shrWrap_m284A Lw fun h => h)
 
 /-! ### A raise: its leaf write, then header writes -/
 
@@ -220,6 +227,7 @@ theorem Env.TrackedUnexposed.walkLeafWrite_m243A {L Φ : Nat → Finset Lifetime
     (hw : Write root W (lf.node c) out) : Env.TrackedUnexposed D L Φ (Ω.update i out) := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact h.selfWrite (π_l := ⟨i, W⟩) (.base hl hw rfl) (Value.WrapLeaf.mbBuried_m243A lf c)
+    (by cases lf with | bot | vml | res | arl => exact fun h => h)
 
 /-- Proof-only (round m243A): **the certificate clause of a walk step** ("positions deep below
     `⊥` stay deep below `⊥`", `Value.RaiseLocal_m224B`-style, in its root form): for the step's
@@ -249,7 +257,7 @@ theorem Env.PostWalkStepW.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hkb : Env.WalkChainKB_m243A D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, -, -, -, hwK, rfl⟩ := h
+    -, -, -, -, -, -, hwK, rfl⟩ := h
   by_cases hleaf : Write root (Q ++ P) (lf.node c) out
   · exact hP3.walkLeafWrite_m243A hget hleaf
   · obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChain
@@ -347,7 +355,7 @@ theorem Env.DrStepGated_m20w3.all_of_belowBot_m243A {Δ : TyVarCtx} {Γ : BC.Lft
     Value.DrCrossGood_m19w3 D Δ (Env.hctx Γ Ω) G (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ α :=
   hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' C nd hget hrK hwK hΩ hrc hwP P₁ P₂ ℓ α₀ α
-    τ_p_0 τ_p w w' hP hr hr' (.inl ⟨hi, hbb⟩) G hle ht T_d hT hk'
+    τ_p_0 τ_p w w' hP hr hr' (.inl (.inl ⟨hi, hbb⟩)) G hle ht T_d hT hk'
 
 /-- Proof-only (m202C's `Env.DrgCrossesNoMember_m202C`): **E4's residue for the gated
     DEAD-RIGHT-F step**: at an outer anchor that is NOT deep below a `⊥`, the step crosses no

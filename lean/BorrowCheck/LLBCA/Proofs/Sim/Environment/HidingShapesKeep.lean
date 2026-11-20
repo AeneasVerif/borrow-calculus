@@ -62,11 +62,13 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hf.bindings.anchors_eq]
   have hk1 : Env.OuterProtKillForms D Δ Γ Ω := by simpa only [hc] using hI.outerProtKillForms
   have hk2 : Env.FksViewKillProt D Δ Γ Ω := by simpa only [hc] using hI.fksViewKillProt
+  have hk3 : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [hc] using hI.outerProtKillFormsH
   refine ⟨hno'.core, hno'.closedCycles, hno'.borrowDepAcyclic, hno'.hiddenWf,
     hno'.hiddenPinned, hno'.pinnedLinks, hno'.frozenKillSteps, hno'.outerRevealedCovered,
     hno'.anchorsContained, hno'.varFrozen, hno'.hiddenPinned2, hno'.anchorsAcyclic,
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
-    hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_,
+    hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
     (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_⟩
   · rw [hc]
@@ -77,6 +79,8 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     exact hk1.of_outerSame hlen hout hH hA
   · rw [hc]
     exact hk2.of_outerSame hlen hout hH hA
+  · rw [hc]
+    exact hk3.of_outerSame hlen hout hH hA
   · rw [hc]
     exact hfva
   · /- round m252B: `outer_unexposed` (a current-frame step: the outer bindings and the anchor

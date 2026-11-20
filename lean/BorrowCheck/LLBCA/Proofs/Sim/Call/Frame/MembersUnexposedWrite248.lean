@@ -110,7 +110,7 @@ theorem Env.TrackedUnexposed.slIns_m248B {L Φ : Nat → Finset Lifetime} {Ω : 
               hx.slBack_m23 hr hw⟩
         | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
   · obtain ⟨w₀, hr₀, -⟩ := Write.mutBorrow_back_m55A hw hr hrr hWS
-    exact ⟨S, ℓ', α₀, α', τ_p_0, τ_p, w₀, hr₀, htr, hx.write_back_m23 hw hr hWS⟩
+    exact ⟨S, ℓ', α₀, α', τ_p_0, τ_p, w₀, hr₀, htr, hx.write_back_m23 hw hr hWS id⟩
 
 /-- **The stored form from P3-N at a larger member family** (round m248B). -/
 theorem Env.MembersUnexposed_m210C.of_tracked_subset_m248B {Γ : BC.LftCtx} {Ω : Env}

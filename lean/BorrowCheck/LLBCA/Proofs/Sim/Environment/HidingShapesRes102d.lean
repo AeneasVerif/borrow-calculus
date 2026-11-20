@@ -88,7 +88,7 @@ theorem Env.botWrapAtB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
   have hFR : Env.FoldFieldRewrite D Δ Γ N (.bot (some N) A) Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', hcur, hget, hQ₀, hrK, hwK,
       hsQ.loanSpine, hrN, hwP, fun _ => .bot rfl rfl (.refl rfl) hforg hcompT, hxwf, hxal,
-      hre _ (by simpa only [Value.toBC] using hrep), rfl⟩
+      hre _ (by simpa only [Value.toBC] using hrep), Value.ActRealized0_m257I.bot_m269A A, rfl⟩
   have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 (fun hr => Value.read_botSome_m69D hr)
     fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩

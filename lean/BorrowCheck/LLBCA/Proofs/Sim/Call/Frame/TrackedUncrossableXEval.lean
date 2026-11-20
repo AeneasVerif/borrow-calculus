@@ -106,7 +106,8 @@ theorem Env.TrackedUncrossableX.envWrite_insertT_m23 {L Φ : Nat → Finset Life
     (hkM : ∀ ℓ α₀ α τ_p_0 τ_p w, k ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hX : ∀ (x : String) (v v' : Value) (T : PathElems),
       Ω.bindings[π.pos]? = some (.named x, v) → Ω'.bindings[π.pos]? = some (.named x, v') →
-      v'.ExposedMB D (π.projs ++ e₀ :: T) → v.ExposedMB D (π.projs ++ T)) :
+      v'.ExposedMB D (π.projs ++ e₀ :: T) → v.ExposedMB D (π.projs ++ T))
+    (hkH : k.HoldsLiveRes → n.HoldsLiveRes := by intro h; simpa [Value.HoldsLiveRes] using h) :
     Env.TrackedUncrossableX D L Φ Ω' := by
   obtain ⟨p, W⟩ := π
   cases hw with
@@ -147,7 +148,7 @@ theorem Env.TrackedUncrossableX.envWrite_insertT_m23 {L Φ : Nat → Finset Life
             obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hKR
             obtain ⟨rfl, -⟩ := hk e c hc
             exact hne Y rfl
-      exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hw₀, htr, hx.write_back_m23 hwr hrd hWS, hcr₀⟩
+      exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hw₀, htr, hx.write_back_m23 hwr hrd hWS hkH, hcr₀⟩
 
 /-- P3-X across the insertion of a spine-only node that no box/borrow path passes (twin of
     `Env.TrackedUncrossable.envWrite_insert`). -/
@@ -162,9 +163,10 @@ theorem Env.TrackedUncrossableX.envWrite_insert_m23 {L Φ : Nat → Finset Lifet
     (hkM : ∀ ℓ α₀ α τ_p_0 τ_p w, k ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hX : ∀ (x : String) (v v' : Value) (T : PathElems),
       Ω.bindings[π.pos]? = some (.named x, v) → Ω'.bindings[π.pos]? = some (.named x, v') →
-      v'.ExposedMB D (π.projs ++ e₀ :: T) → v.ExposedMB D (π.projs ++ T)) :
+      v'.ExposedMB D (π.projs ++ e₀ :: T) → v.ExposedMB D (π.projs ++ T))
+    (hkH : k.HoldsLiveRes → n.HoldsLiveRes := by intro h; simpa [Value.HoldsLiveRes] using h) :
     Env.TrackedUncrossableX D L Φ Ω' :=
-  hP3.envWrite_insertT_m23 hr hw hk0 hk hkS (fun e Y h => absurd h (hkB e Y)) hkA hkM hX
+  hP3.envWrite_insertT_m23 hr hw hk0 hk hkS (fun e Y h => absurd h (hkB e Y)) hkA hkM hX hkH
 
 /-- **P3-X across the insertion of a node no folded spine passes** (e.g. the virtual mutable loan
     of `Reorg/EndLifetimes/WrapV.lean`): no exposed borrow lies below the new node, so the exposure
@@ -180,6 +182,7 @@ theorem Env.TrackedUncrossableX.envWrite_insert_noSpine_m23 {L Φ : Nat → Fins
     (hkM : ∀ ℓ α₀ α τ_p_0 τ_p w, k ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.TrackedUncrossableX D L Φ Ω' := by
   refine hP3.envWrite_insert_m23 hr hw hk0 hk (fun e Y h => absurd h (hkS e Y)) hkB hkA hkM ?_
+    (fun h => absurd h (Value.not_holds_of_noSpine_m284A hkS))
   intro x v v' T _ hv' hx
   obtain ⟨hl, hrd⟩ := hw.read_written
   have hl' : Ω'.lookup π.pos = some v' := by simp [Env.lookup, hv']

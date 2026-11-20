@@ -18,9 +18,8 @@ half of the kit at the start of the post-phase walk.
 
 - **KS-b** (`ReorgEnd.fksViewKillProt_exit_m226B`): every KS-b subject of the run's last state in
   the killed context is in P2-K's class G₂ read at the entry (`Env.G2Gate`): the hidden lifetimes
-  and the anchors are kept by the run, `a` is not frozen (`NoOutliveFrozen`), and the protection
-  after the kill of `a` in the killed context is one after the kill of `a` in `Γ`
-  (`BC.LftCtx.kill_kill_live_subset_m226B`). The class carry is `ReorgEnd.p2kFormsRest_run_m21`;
+  are kept by the run and `a` is not frozen (`NoOutliveFrozen`); since round m278B (P2-K-W) no
+  protection argument at all (m274I's `ReorgEnd.g2wGate_of_exit_m274I`). The class carry is `ReorgEnd.p2kFormsRest_run_m21`;
   its landed-forms rest of the moving rules is `Env.ClassKillFormsMovingRest.g2_m223A` (m229B,
   after m223A's merge), given the slot forms `hSl`.
 -/
@@ -44,20 +43,17 @@ theorem BC.LftCtx.kill_kill_live_subset_m226B (Γ : BC.LftCtx) (Alpha A : Finset
 
 /-- **The KS-b subjects of a state of the run are in the class G₂ of the entry** (the class
     change entry → exit of m209 cp. 1): a non-visible outer live mutable borrow of a state `s`
-    reached from the entry `Ω` by the batch and the checked run, whose initial lifetime is hidden
-    and protected after the kill of its view `a` in the killed context, `a` neither hidden nor
-    frozen there. -/
+    reached from the entry `Ω` by the batch and the checked run, whose initial lifetime is hidden,
+    its view `a` neither hidden nor frozen there (P2-K-W, round m278B: no protection gate). -/
 theorem ReorgEnd.g2Gate_of_ksb_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω s : Env} (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω s) {α₀ a : Lifetime}
-    (h3 : α₀ ∈ s.hidden.toFinset) (h4 : α₀ ∈ Env.prot ((Γ.kill Alpha).kill {a}) s)
+    (h3 : α₀ ∈ s.hidden.toFinset)
     (h5 : a ∉ s.hidden.toFinset) (h6 : a ∉ (Γ.kill Alpha).frozen) :
     Env.G2Gate Γ Ω α₀ a := by
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · exact List.mem_toFinset.mpr
       ((ReorgEnd.hidden_iff_oe2 htr α₀).mp (List.mem_toFinset.mp h3))
-  · have h := Env.prot_mono s (BC.LftCtx.kill_kill_live_subset_m226B Γ Alpha {a}) h4
-    rwa [Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at h
   · exact fun h => h5 (List.mem_toFinset.mpr
       ((ReorgEnd.hidden_iff_oe2 htr a).mpr (List.mem_toFinset.mp h)))
   · rwa [hgroup.killSet_frozen] at h6
@@ -86,8 +82,8 @@ theorem ReorgEnd.fksViewKillProt_exit_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ReorgEnd.Checked.stateFactsM44 hinv hbatch h₀ hx hinvf
   have hrun := ReorgEnd.p2kFormsRest_run_m21 hinv hinvf.group hbatch hsteps hF hSl
     (Call.Env.ClassKillFormsMovingRest.g2_m223A hSl.2.2)
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr h1 h2 h3 h4 h5 h6
-  have hgate := ReorgEnd.g2Gate_of_ksb_m226B hinvf.group htr h3 h4 h5 h6
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr h1 h2 h3 h5 h6
+  have hgate := ReorgEnd.g2Gate_of_ksb_m226B hinvf.group htr h3 h5 h6
   rw [hK]
   exact hrun π_b ℓ α₀ (some a) τ_p_0 τ_p w hr (.inl h1) ⟨h2, a, rfl, hgate⟩
 

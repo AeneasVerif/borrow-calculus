@@ -209,9 +209,10 @@ theorem Env.KillStepsCarryV.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ :
     (hto : out.toBC = root.toBC) (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hcross : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
       Value.DWCrossK_m133A D Δ
-        (fun b β => ∃ a, β = some a ∧ b ∈ L k' ∧ a ∈ L k' ∧ (b ∉ Φ k' ∨ a ∉ Φ k'))
+        (fun b β => ∃ a, β = some a ∧ ((b ∈ L k' ∧ b ∉ Φ k') ∨ (a ∈ L k' ∧ a ∉ Φ k')))
         (Env.hctx Ξ.thaw Ω) root R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
@@ -225,8 +226,8 @@ theorem Env.KillStepsCarryV.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ :
       change π'.pos + Env.outOffset k' Ω = p at hp
       omega
     exact Env.CallerKillStepsVBelow.of_norm_m105A hk' hl' hrn hw'
-      (fun R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ ⟨a, ha, hz, hf, hor⟩ =>
-        hcross k' hoff R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ ⟨a, ha, hZ hz, hF hf, hor⟩) π'
+      (fun R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ ⟨a, ha, hpr⟩ =>
+        hcross k' hoff R₁ P₂ ℓ' b β σ_0 σ u u' hR hr₁ hw₁ ⟨a, ha, hPr b a hpr⟩) π'
 
 /-- **The crossing fact of a write below a content container**: a mutable borrow crossed above
     the container `K` (at `Q`) keeps a BC content at least as precise (`K`'s BC view does not read
@@ -785,16 +786,14 @@ theorem Env.KillCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lf
         hkept k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' (.inl htr)
   have hcrossV : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
       Value.DWCrossK_m133A D Δ
-        (fun b β => ∃ a, β = some a ∧ b ∈ L k' ∧ a ∈ L k' ∧ (b ∉ Φ k' ∨ a ∉ Φ k'))
+        (fun b β => ∃ a, β = some a ∧ ((b ∈ L k' ∧ b ∉ Φ k') ∨ (a ∈ L k' ∧ a ∉ Φ k')))
         (Env.hctx Ξ.thaw Ω) root (Q ++ ek :: P) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) :=
     fun k' hoff =>
     Value.containerCrossK_m133A hrK hct hKc hwK hwP
       fun P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' htr => by
-        obtain ⟨a, ha', hβ₀, haL, hor⟩ := htr
-        refine hkept k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁' ?_
-        rcases hor with h₀ | h₁
-        · exact .inl ⟨hβ₀, h₀⟩
-        · exact .inr ⟨a, ha', haL, h₁⟩
+        obtain ⟨a, ha', hor⟩ := htr
+        exact hkept k' hoff P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hr₁'
+          (hor.imp id fun h => ⟨a, ha', h.1, h.2⟩)
   exact Env.KillCarry.ofOld
     ⟨Env.KillStepsCarry.of_norm_m105A hl hrn hwr rfl hto (hctx Ξ).symm hcrossK hfull,
       Env.RevealCarry.of_norm_m105A hD hrE hwE hct hKc hwK hwfv hP hrc hwP (hctx Ξ.thaw)

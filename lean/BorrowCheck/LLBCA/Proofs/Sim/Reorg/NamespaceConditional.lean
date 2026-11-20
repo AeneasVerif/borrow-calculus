@@ -269,7 +269,10 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     (hlo := (Env.SimKitP3.of_noMutBorrowLoan hnml hnvml hnrl hncrl).loansLanded.toOuter)
     (hplo := (Env.SimKitPL.of_noMutBorrow hnmb).promiseLanded.toOuter)
     (hks := Env.SimKitKS.of_noMutBorrow hnmb)
-    (hfva := Env.FksViewHidUnprot_m112D.of_noMutBorrow_m114D hnmb) ?_
+    (hfva := Env.FksViewHidUnprot_m112D.of_noMutBorrow_m114D hnmb)
+    /- round m268B: `outer_unexposed` (the empty context has no member lifetime; formerly the
+       builder default) -/
+    (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty])) ?_
   refine ⟨⟨hfull, ?_, ?_, fun x root hmem => by
       simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem⟩,
     ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,

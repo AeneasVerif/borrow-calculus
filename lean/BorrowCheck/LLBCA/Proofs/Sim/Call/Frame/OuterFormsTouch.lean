@@ -1767,7 +1767,7 @@ theorem Env.G2Gate.view_notFrozen_m212I {Γs : BC.LftCtx} {Alpha : Finset Lifeti
     {α₀ a : Lifetime} (h : Env.G2Gate Γs Ω₀ α₀ a) :
     a ∉ (Env.hctx (Γs.kill Alpha) Ω₀).frozen := by
   classical
-  obtain ⟨-, -, hah, haf⟩ := h
+  obtain ⟨-, hah, haf⟩ := h
   intro hm
   rcases Finset.mem_union.mp hm with hm | hm
   · exact haf (And.left (Finset.mem_filter.mp hm))
@@ -1803,7 +1803,7 @@ theorem Env.G2_visible_false_m212I {Γs : BC.LftCtx} {Ω₀ s : Env}
     Read.toBC_lifetimes_subset hrd hva (by
       simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
   have hf := hOF x root hmem (Finset.mem_union_left _ ha)
-  obtain ⟨-, -, hah, haf⟩ := hg
+  obtain ⟨-, hah, haf⟩ := hg
   rcases Finset.mem_union.mp hf with hf | hf
   · exact haf hf
   · exact hah (Env.frz_subset_hidden _ _ hf)
@@ -2018,11 +2018,11 @@ theorem Env.OuterFormsCarry.touchOpen_TODO {P : Prop} (h : Env.OuterTouchOpen D 
   | outerWrapAtUnc _ hk hr hw _ _ hrc hwP hh ha hcrossH =>
       exact Env.OuterFormsCarry.outerWrapAt_oft hk hr hw hrc hwP hh ha hcrossH
 
-/-- **The form at an MB-Keep step whose hidden initial lifetime stays protected** ((P2),
-    `reports/bc3-inv-mbkeep.md` §1.2): the kept borrow is in P2-K's class G₂ at the phase start —
-    its view `a` dies in this End, so it is neither hidden nor frozen, and the protection after the
-    kill is one in `kill(Γ, {a})` (every lifetime below `a` dies with it) — so P2-K's kill-step at
-    `a` along the phase (`ReorgEnd.p2kFormsRest_run_m21`, given the landed forms off the ORC slots
+/-- **The form at an MB-Keep step whose initial lifetime is hidden at the phase start** ((P2),
+    `reports/bc3-inv-mbkeep.md` §1.2; since round m278B with no protection premise — m274I's
+    `ReorgEnd.tcK_mbKeepW_oft_m274I`, P2-K-W: protected after the kill or not, inside the chain
+    folds or not): the kept borrow is in P2-K's class G₂ at the phase start — its view `a` dies in
+    this End, so it is neither hidden nor frozen — so P2-K's kill-step at `a` along the phase (`ReorgEnd.p2kFormsRest_run_m21`, given the landed forms off the ORC slots
     — `Env.ClassKillFormsMovingRest.g2_m223A`, m223A — the ORC slots of K4 and K-C and the
     give-back forms by `hSl`, proved downstream: `Env.slotForms_m44`) is the form. -/
 theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -2035,7 +2035,6 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p v_c)) (hnv : ¬ Ω.VisiblePath π)
     (hdep : 1 ≤ Ω.frameDepth π.pos) (hh : α₀ ∈ Ω₀.hidden)
-    (hpk : α₀ ∈ Env.prot (Γs.kill Alpha) Ω)
     (hd : BC.LftDead (Env.hctx (Γs.kill Alpha) Ω) (some a))
     (hSl : Env.SlotFormsM10 D Δ) :
     HasType D Δ (Env.hctx (Γs.kill Alpha) Ω) ∅ v_c τ_p := by
@@ -2052,29 +2051,8 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
   have hah : a ∉ Ω₀.hidden := fun h =>
     hd.not_live ((Env.hctx_live_mem_iff _ Ω a).2 (.inr ((ReorgEnd.hidden_iff_oe2 htr a).2 h)))
   have haf : a ∉ Γs.frozen := fun h => hanot (hinvf.group.frozen_live h)
-  have hsub : (Γs.kill Alpha).live ⊆ (Γs.kill {a}).live := by
-    intro x hx
-    simp only [BC.LftCtx.kill, Finset.mem_filter] at hx ⊢
-    refine ⟨hx.1, ?_⟩
-    rintro ⟨b, hb, hle⟩
-    rw [Finset.mem_singleton] at hb
-    subst hb
-    by_cases hal : b ∈ Γs.live
-    · have hex : ∃ α ∈ Alpha, BC.LftLe Γs (some b) (some α) := by
-        by_contra hn
-        apply hanot
-        simp only [BC.LftCtx.kill, Finset.mem_filter]
-        exact ⟨hal, hn⟩
-      obtain ⟨α', hα', hle'⟩ := hex
-      exact hx.2 ⟨α', hα', .trans hle hle'⟩
-    · cases BC.LftDead.leDead (.dead rfl hal) hle with
-      | emptyDead hα_eq => cases hα_eq
-      | dead hα_eq hn => cases hα_eq; exact hn hx.1
-  have hprot : α₀ ∈ Env.prot (Γs.kill {a}) Ω₀ := by
-    have h := Env.prot_mono Ω hsub hpk
-    rwa [Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at h
   have hgate : Env.G2Gate Γs Ω₀ α₀ a :=
-    ⟨List.mem_toFinset.mpr hh, hprot, fun h => hah (List.mem_toFinset.mp h), haf⟩
+    ⟨List.mem_toFinset.mpr hh, fun h => hah (List.mem_toFinset.mp h), haf⟩
   have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group hbatch hpre hF hSl
     (Env.ClassKillFormsMovingRest.g2_m223A hSl.2.2)
     π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnv)
@@ -2371,16 +2349,9 @@ theorem Env.OuterFormsCarry.touch_TODO {Ξ Ξ' : LftCtx} {Ω Ω' : Env}
             have hbtc : Ω.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p v_c :=
               ⟨π_y, y, e, c, R, hy, hty.1, hty.2, hce, hcR, hpos, hproj⟩
             by_cases hp : α₀ ∈ Env.prot Γs Ω₀
-            · by_cases hpk : α₀ ∈ Env.prot (Γs.kill Alpha) Ω
-              · exact HasType.mono hth (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr
-                  hnv hdep hh₀ hpk hd hSl)
-              · have hchΩ : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
-                  Env.chain_congr_perm (fun x => (hhS x).symm) (fun q => (haS q).symm)
-                have hncΩ : ¬ Ω.InsideFoldedHidingChain π α₀ := fun hi =>
-                  hnc (Env.InsideFoldedHidingChain.transport (fun η hη => hchΩ _ ▸ hη)
-                    (fun β => (hw.insideFoldedHiding_iff π hq).2) hi)
-                exact HasType.mono hth (ReorgEnd.tcK_mbKeepLost_oft hinv₀ hbatch hpre hpost
-                  hinvf hr hnv hbtc hh₀ hp hpk hncΩ hd)
+            · /- round m278B (P2-K-W): protected after the kill or not -/
+              exact HasType.mono hth (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr
+                hnv hdep hh₀ hd hSl)
             · exact HasType.mono hth
                 (ReorgEnd.tcK_mbKeep hinv₀ hbatch hpre hpost hinvf hr hnv hbtc hh₀ hp hex hd)
           · subst hyv

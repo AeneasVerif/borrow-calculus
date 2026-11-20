@@ -1546,8 +1546,10 @@ def Env.KillStepsCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset L
     the context `Ξ'`** (FKS v2, O3), at every depth `k`, for every set `Z ⊆ L k` of tracked
     initial lifetimes and `F ⊆ L k` of tracked current lifetimes, for the pairs one of whose
     lifetimes is outside the caller frozen set `Φ k` (the C2 subjects), typed in the step's own
-    context, thawed, as `Env.KillStepsCarry`. -/
-def Env.KillStepsCarryV (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
+    context, thawed, as `Env.KillStepsCarry`. Round m290B (RET-KS, `reports/bc3-wB-m290.md`): the
+    first half of the carry; the second half is `Env.KillStepsCarryVT` (pairs tracked by their
+    view alone, any initial lifetime). -/
+def Env.KillStepsCarryV0 (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
     (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
   ∀ (k : Nat) (Z F : Finset Lifetime), Z ⊆ L k → F ⊆ L k →
     Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∈ Z ∧ a ∈ F ∧ (α₀ ∉ Φ k ∨ a ∉ Φ k))
@@ -1555,19 +1557,81 @@ def Env.KillStepsCarryV (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset 
     Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∈ Z ∧ a ∈ F ∧ (α₀ ∉ Φ k ∨ a ∉ Φ k))
       (Env.hctx Ξ'.thaw Ω') (Env.outFrames^[k] Ω')
 
+/-- Proof-only (round m290B, RET-KS, `reports/bc3-wB-m290.md` cp. 2): **the view-tracked
+    outer-view kill-steps are carried**: at every depth `k`, for every set `F ⊆ L k \ Φ k` of
+    tracked views, the kill-step at the view of EVERY live mutable borrow outside the current frame,
+    at a path BC does not see, whose view is in `F` — whatever its initial lifetime (hidden ones
+    included, renamed ones included). It is what the return's class (b)
+    (`Env.RestoreClassB_m209C`: hidden `α₀`, view frozen in the callee only) reads. -/
+def Env.KillStepsCarryVT (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
+    (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
+  ∀ (k : Nat) (F : Finset Lifetime), F ⊆ L k \ Φ k →
+    Env.CallerKillStepsV D Δ (fun _ a => a ∈ F) (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω) →
+    Env.CallerKillStepsV D Δ (fun _ a => a ∈ F) (Env.hctx Ξ'.thaw Ω') (Env.outFrames^[k] Ω')
+
+/-- Proof-only: **the outer-view kill-steps are carried**: the pairs tracked by both lifetimes
+    (`Env.KillStepsCarryV0`) and, since round m290B, the pairs tracked by their view alone
+    (`Env.KillStepsCarryVT`). -/
+def Env.KillStepsCarryV (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
+    (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
+  Env.KillStepsCarryV0 D Δ L Φ Ξ Ω Ξ' Ω' ∧ Env.KillStepsCarryVT D Δ L Φ Ξ Ω Ξ' Ω'
+
+/-- **A pair of the outer-view carry is tracked by P3** (round m290B): its initial lifetime or its
+    view is in `L \ Φ` — the tracked class of `Env.TrackedUnexposed`. -/
+theorem Env.KillStepsCarryV.tracked_m290B {L Φ : Finset Lifetime} {Z F : Finset Lifetime}
+    (hZ : Z ⊆ L) (hF : F ⊆ L) {α₀ a : Lifetime} (hP : α₀ ∈ Z ∧ a ∈ F ∧ (α₀ ∉ Φ ∨ a ∉ Φ)) :
+    (α₀ ∈ L ∧ α₀ ∉ Φ) ∨ (a ∈ L ∧ a ∉ Φ) := by
+  rcases hP.2.2 with h | h
+  · exact .inl ⟨hZ hP.1, h⟩
+  · exact .inr ⟨hF hP.2.1, h⟩
+
+/-- **A view-tracked pair is tracked by P3**, by its view (round m290B). -/
+theorem Env.KillStepsCarryVT.tracked_m290B {L Φ : Finset Lifetime} {F : Finset Lifetime}
+    (hF : F ⊆ L \ Φ) {a : Lifetime} (ha : a ∈ F) : a ∈ L ∧ a ∉ Φ :=
+  Finset.mem_sdiff.mp (hF ha)
+
+/-- **The two halves from one predicate-generic transfer** (round m290B): a step transferring the
+    outer-view clauses of every set of pairs one of whose lifetimes is outside `Φ k` carries both
+    halves. -/
+theorem Env.KillStepsCarryV.of_pairs_m290B {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω : Env} {Ξ' : BC.LftCtx} {Ω' : Env}
+    (h : ∀ (k : Nat) (P : Lifetime → Lifetime → Prop),
+      (∀ α₀ a, P α₀ a → α₀ ∉ Φ k ∨ a ∉ Φ k) →
+      Env.CallerKillStepsV D Δ P (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω) →
+      Env.CallerKillStepsV D Δ P (Env.hctx Ξ'.thaw Ω') (Env.outFrames^[k] Ω')) :
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω' :=
+  ⟨fun k _ _ _ _ hk => h k _ (fun _ _ hp => hp.2.2) hk,
+    fun k _ hF hk => h k _ (fun _ _ hp => .inr (Finset.mem_sdiff.mp (hF hp)).2) hk⟩
+
+/-- **The two halves from one transfer of every P3-tracked set of pairs** (round m290B): a step
+    transferring the outer-view clauses of every set of pairs whose initial lifetime or view is in
+    `L k \ Φ k` (the tracked class of `Env.TrackedUnexposed`, which P3 keeps uncrossed) carries both
+    halves. -/
+theorem Env.KillStepsCarryV.of_tracked_m290B {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω : Env} {Ξ' : BC.LftCtx} {Ω' : Env}
+    (h : ∀ (k : Nat) (Pr : Lifetime → Lifetime → Prop),
+      (∀ α₀ a, Pr α₀ a → (α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ (a ∈ L k ∧ a ∉ Φ k)) →
+      Env.CallerKillStepsV D Δ Pr (Env.hctx Ξ.thaw Ω) (Env.outFrames^[k] Ω) →
+      Env.CallerKillStepsV D Δ Pr (Env.hctx Ξ'.thaw Ω') (Env.outFrames^[k] Ω')) :
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω' :=
+  ⟨fun k _ _ hZ hF hk => h k _ (fun _ _ hp => Env.KillStepsCarryV.tracked_m290B hZ hF hp) hk,
+    fun k _ hF hk => h k _ (fun _ _ hp => .inr (Finset.mem_sdiff.mp (hF hp))) hk⟩
+
 theorem Env.KillStepsCarryV.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     (Ξ : BC.LftCtx) (Ω : Env) : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω :=
-  fun _ _ _ _ _ h => h
+  ⟨fun _ _ _ _ _ h => h, fun _ _ _ h => h⟩
 
 theorem Env.KillStepsCarryV.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} (h₁ : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ₁ Ω₁)
     (h₂ : Env.KillStepsCarryV D Δ L Φ Ξ₁ Ω₁ Ξ₂ Ω₂) : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ₂ Ω₂ :=
-  fun k Z F hZ hF h => h₂ k Z F hZ hF (h₁ k Z F hZ hF h)
+  ⟨fun k Z F hZ hF h => h₂.1 k Z F hZ hF (h₁.1 k Z F hZ hF h),
+    fun k F hF h => h₂.2 k F hF (h₁.2 k F hF h)⟩
 
 theorem Env.KillStepsCarryV.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' Φ : Nat → Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env} (h : Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ' Ω')
     (hL : ∀ k, L' k ⊆ L k) : Env.KillStepsCarryV D Δ L' Φ Ξ Ω Ξ' Ω' :=
-  fun k Z F hZ hF => h k Z F (hZ.trans (hL k)) (hF.trans (hL k))
+  ⟨fun k Z F hZ hF => h.1 k Z F (hZ.trans (hL k)) (hF.trans (hL k)),
+    fun k F hF => h.2 k F (hF.trans (Finset.sdiff_subset_sdiff (hL k) subset_rfl))⟩
 
 /-- FKS v2 alias of `Env.KillStepsCarryV`, `True`-bodied until the FKS v2 flip
     (`files/fksv2/bodiesV.diff`). The producers state it on its real body

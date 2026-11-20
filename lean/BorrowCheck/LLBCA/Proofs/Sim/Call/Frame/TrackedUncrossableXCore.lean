@@ -35,11 +35,26 @@ variable {D : BC.DeclCtx}
     `Value.ExposedMB.write_back_m1w3`, restated here below the cleanup files). -/
 theorem Value.ExposedMB.write_back_m23 {root root' x u : Value} {W S : PathElems}
     (h : root'.ExposedMB D S) (hw : Write root W x root') (hr : Read root W u)
-    (hWS : ¬ W <+: S) : root.ExposedMB D S := by
+    (hWS : ¬ W <+: S)
+    (hxH : x.HoldsLiveRes → u.HoldsLiveRes := by intro h; simpa [Value.HoldsLiveRes] using h) :
+    root.ExposedMB D S := by
   obtain ⟨hs, hb, ha⟩ := h
   exact ⟨Value.FoldedSpineAlong.write_tuD hs (Write.reverse_tuD hw hr)
       fun e Y he => hWS ⟨e :: Y, he.symm⟩,
-    fun hb₀ => hb (hb₀.write_res_tuD hw hr hWS), fun ha₀ => ha (ha₀.write_tuD hw hWS)⟩
+    fun hb₀ => hb (hb₀.write_nh_m284A hw hr hWS hxH), fun ha₀ => ha (ha₀.write_tuD hw hWS)⟩
+
+/-- **An exposed borrow after an arrival** (round m284A; round m292A: at a non-link node at `S`,
+    `hS` — the borrow itself) was exposed before: `Value.BelowBotD.write_res_tuD` (row-free) at
+    the borrow's position. -/
+theorem Value.ExposedMB.write_back_slot_m284A {root root' x u : Value} {W S : PathElems}
+    (h : root'.ExposedMB D S) (hw : Write root W x root') (hr : Read root W u)
+    (hWS : ¬ W <+: S) (hS : ∃ s, Read root S s ∧ ¬ s.IsLink_m288I) :
+    root.ExposedMB D S := by
+  obtain ⟨hs, hb, ha⟩ := h
+  have ha₀ : ¬ root.InArlArbContent S := fun ha₀ => ha (ha₀.write_tuD hw hWS)
+  exact ⟨Value.FoldedSpineAlong.write_tuD hs (Write.reverse_tuD hw hr)
+      fun e Y he => hWS ⟨e :: Y, he.symm⟩,
+    fun hb₀ => hb (hb₀.write_res_tuD hw hWS ha₀ hS), ha₀⟩
 
 /-- **An exposed borrow after a same-head rewrite was exposed before**, at any path: the folded
     spines pull back (`hS`), and the deep-⊥ and activated-content positions push forward
@@ -281,7 +296,8 @@ theorem Env.TrackedUncrossableX.envWrite_leaf_m23 {L Φ : Nat → Finset Lifetim
   refine hP3.update_m23 hget fun k x' _ S ℓ α₀ α τ_p_0 τ_p w hrr htr hx hcr => ?_
   obtain ⟨w₀, hr₀, hcr₀⟩ := Value.WrapCrossableAt.write_back_leaf hwr hxB hxS hxK hxM hrr hcr
   exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hr₀, htr,
-    hx.write_back_m23 hwr hru (hx.not_below_leaf_m23 hwr hxS hxM hrr), hcr₀⟩
+    hx.write_back_m23 hwr hru (hx.not_below_leaf_m23 hwr hxS hxM hrr)
+      (fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)), hcr₀⟩
 
 /-- P3-X across a `⊥` insertion (twin of `Env.TrackedUncrossable.envWrite_bot`). -/
 theorem Env.TrackedUncrossableX.envWrite_bot_m23 {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}

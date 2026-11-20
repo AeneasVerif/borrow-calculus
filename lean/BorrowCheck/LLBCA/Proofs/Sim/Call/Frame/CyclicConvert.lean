@@ -199,7 +199,7 @@ theorem Env.KillStepsCarryV.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ :
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ _ _ hk => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => by
   have hk' := hk.mono (fun _ _ => id) (Env.hctx_thaw_le_run Ξ Ω)
   refine (Env.CallerKillStepsV.iterate_write k hr hw
     (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_) hk').mono

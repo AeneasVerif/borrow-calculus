@@ -37,7 +37,7 @@ theorem call_simulation
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hτsym hi.core.wellFormedAndLive.tyVarsWf
       (fun _ h => h) (fun _ h => h) hi hold hv hbc (fun _ => subset_rfl)
-      (Env.TrackedUncrossableX.of_untracked fun _ _ h => h)
+      (Env.TrackedUnexposed.of_untracked fun _ _ h => h)
   exact ⟨out, he, ho⟩
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`.** -/
@@ -61,7 +61,7 @@ theorem callPtr_simulation
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf
       (fun _ h => h) (fun _ h => h) hi hold hv hbc (fun _ => subset_rfl)
-      (Env.TrackedUncrossableX.of_untracked fun _ _ h => h)
+      (Env.TrackedUnexposed.of_untracked fun _ _ h => h)
   exact ⟨out, he, ho⟩
 
 end BorrowCheck.LLBCA.Call

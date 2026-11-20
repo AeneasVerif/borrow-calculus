@@ -366,7 +366,8 @@ theorem Env.TrackedUnexposed.envWrite_leaf {L Φ : Nat → Finset Lifetime} {Ω 
   refine hP3.update hget fun k x' _ S ℓ α₀ α τ_p_0 τ_p w hrr htr hx => ?_
   have hWS := hx.not_below_leaf_m23 hwr hxS hxM hrr
   obtain ⟨w₀, hr₀, -⟩ := Write.mutBorrow_back_m55A hwr hru hrr hWS
-  exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hr₀, htr, hx.write_back_m23 hwr hru hWS⟩
+  exact ⟨S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hr₀, htr, hx.write_back_m23 hwr hru hWS
+    fun h => absurd h (Value.not_holds_of_noSpine_m284A hxS)⟩
 
 /-- P3-N across a `⊥` insertion. -/
 theorem Env.TrackedUnexposed.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
@@ -381,7 +382,18 @@ theorem Env.TrackedUnexposed.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω �
     a live reservation, as in the P3-X twin), so not exposed; a borrow outside the arrived value
     keeps its head (`Write.mutBorrow_back_m55A`) and its exposure pulls back
     (`Value.ExposedMB.write_back_m23`). No crossing is involved: the row
-    `Env.P3DTransportOpen.p3xSlotCross_m50B` of the P3-X twin is not used. -/
+    `Env.P3DTransportOpen.p3xSlotCross_m50B` of the P3-X twin is not used.
+    Round m301B (docstring only): **conclusion false at crate KD5/KD8 under the current LLBCα
+    choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; kernel-checked
+    `kd5_tracked_exposed`, `kd8_tracked_exposed`: the arrived member borrow `MB(ℓt, m, …)` is
+    exposed in the caller's folded binding); reached only through the FALSE-at-use row
+    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
+    `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
+    Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
+    and the arrival is unexposed (`Tests/M306BKD58Scratch.lean`: `kd5_drf_at_reveal`,
+    `kd58_drf_fixed`), so those instances are no longer false; still false at KD7 (a crossed caller
+    reservation with frozen hard initial lifetimes, not in the class; `reports/bc3-wB-m306.md`). -/
 theorem Env.TrackedUnexposed.slotWrite {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {π_l : Path} {x : Value} (h : Env.TrackedUnexposed D L Φ Ω) (hw : EnvWrite Ω π_l x Ω')
     (hslot : ∀ k x root, Call.Env.outOffset (k + 1) Ω ≤ π_l.pos →
@@ -423,7 +435,8 @@ theorem Env.TrackedUnexposed.slotWrite {L Φ : Nat → Finset Lifetime} {Ω Ω' 
       · exact hx.2.1 hbd
       · exact hx.2.2 harl
     · obtain ⟨w₀, hr₀, -⟩ := Write.mutBorrow_back_m55A hwr hrn hr hWS
-      exact ⟨root₀, S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hget, hr₀, htr, hx.write_back_m23 hwr hrn hWS⟩
+      exact ⟨root₀, S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hget, hr₀, htr,
+        hx.write_back_slot_m284A hwr hrn hWS ⟨_, hr₀, fun h => h.elim⟩⟩
   · rw [List.getElem?_set_ne (Ne.symm hjp)] at hb
     exact ⟨v', S, ℓ, α₀, α, τ_p_0, τ_p, w', hb, hr, htr, hx⟩
 
@@ -434,7 +447,8 @@ theorem Env.TrackedUnexposed.slotWrite {L Φ : Nat → Finset Lifetime} {Ω Ω' 
     exposure pulls back. -/
 theorem Env.TrackedUnexposed.selfWrite {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {π_l : Path} {x : Value} (h : Env.TrackedUnexposed D L Φ Ω) (hw : EnvWrite Ω π_l x Ω')
-    (hns : x.MBBuried_m53A) : Env.TrackedUnexposed D L Φ Ω' := by
+    (hns : x.MBBuried_m53A) (hxH : ¬ x.HoldsLiveRes := by exact fun h => h) :
+    Env.TrackedUnexposed D L Φ Ω' := by
   have hoff : ∀ d, Call.Env.outOffset d Ω' = Call.Env.outOffset d Ω :=
     Call.EnvWrite.outOffset_eq hw
   obtain ⟨p, W⟩ := π_l
@@ -460,7 +474,8 @@ theorem Env.TrackedUnexposed.selfWrite {L Φ : Nat → Finset Lifetime} {Ω Ω' 
       · exact hsp ((Value.FoldedSpineAlong.append_iff_tuD hm).mp hx.1).2
       · exact hx.2.2 ⟨W ++ Q₀, R, u, by rw [hX, List.append_assoc], hm.append hru, hu⟩
     · obtain ⟨w₀, hr₀, -⟩ := Write.mutBorrow_back_m55A hwr hrn hr hWS
-      exact ⟨root₀, S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hget, hr₀, htr, hx.write_back_m23 hwr hrn hWS⟩
+      exact ⟨root₀, S, ℓ, α₀, α, τ_p_0, τ_p, w₀, hget, hr₀, htr,
+        hx.write_back_m23 hwr hrn hWS fun h => absurd h hxH⟩
   · rw [List.getElem?_set_ne (Ne.symm hjp)] at hb
     exact ⟨v', S, ℓ, α₀, α, τ_p_0, τ_p, w', hb, hr, htr, hx⟩
 
@@ -502,15 +517,17 @@ theorem Env.TrackedUnexposed.giveBack {Δ : TyVarCtx} {G : BC.LftCtx}
         (.ite Value.mbBuried_activatedResLoan_m53A
           (.ite (Value.MBBuried_m53A.fakeMutLoan Value.mbBuried_cyclicResLoan_m53A)
             Value.mbBuried_cyclicResLoan_m53A))
+        (Value.not_holds_ite_m284A (fun h => h) (Value.not_holds_ite_m284A (fun h => h) (fun h => h)))
   | resBorrowActivate _ hb hdead hdisj _ _ _ _ _ _ _ hvl hv'l hv''l hw₁ hw₂ =>
       subst hvl hv'l hv''l
       have hP₁ := hP.selfWrite hw₁
         (.ite Value.mbBuried_activatedResLoan_m53A
           (.ite (Value.MBBuried_m53A.fakeMutLoan Value.mbBuried_mutLoan_m95D)
             Value.mbBuried_mutLoan_m95D))
+        (Value.not_holds_ite_m284A (fun h => h) (Value.not_holds_ite_m284A (fun h => h) (fun h => h)))
       exact hP₁.slotWrite hw₂ (Env.slot_envWrite_tuD hw₁ hdisj
         (hsl.slot hb (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl,
-          BC.LftDead.not_mem_tuD hdead hFG⟩))))
+          BC.LftDead.not_mem_tuD hdead hFG⟩))) (Value.not_holds_ite_m284A (fun h => h) (Value.not_holds_ite_m284A (fun h => h) (fun h => h))))
   | cyclicResBorrow _ hb hdisj _ _ _ hw₁ hw₂ =>
       exact (hP.selfWrite hw₁ Value.mbBuried_mutLoan_m95D).slotWrite hw₂
         (Env.slot_envWrite_tuD hw₁ hdisj (hsl.slot hb (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))

@@ -294,7 +294,7 @@ theorem Env.KillCarry.pin {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
       subst hb
       exact Env.not_visibleAlong_iterate k hnv hp hq b r hget
     · exact Env.FrzCarry.of_write hr hw (by simp [Value.initLfts]) (fun p hp => (ha p).mpr hp)
-    · refine .ofReal fun k _ _ _ _ hk => ?_
+    · refine .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_)
       rw [hctx]
       exact Env.CallerKillStepsV.iterate_write k hr hw
         (fun _ => by rw [hto]; exact BC.Subtype.refl' _)

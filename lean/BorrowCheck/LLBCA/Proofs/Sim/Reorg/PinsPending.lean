@@ -128,17 +128,15 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω) :=
       Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core)
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.outerUnexposedTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
     Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms,
-    hks.fksViewKillProt, ⟨⟩, ⟨⟩,
+    hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
     hfva, hou⟩
 
 /-- `Env.SimInvariantPending.toSimInvariantB` with the stored landing clauses supplied (round
@@ -150,16 +148,14 @@ theorem Env.SimInvariantPending.toSimInvariantBO_m98I {D : BC.DeclCtx} {Δ : TyV
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
     (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.fksViewHidUnprotTODO h.core)
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.outerUnexposedTODO h.core) :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
-    Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms, hks.fksViewKillProt, ⟨⟩, ⟨⟩, hfva, hou⟩
+    Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/

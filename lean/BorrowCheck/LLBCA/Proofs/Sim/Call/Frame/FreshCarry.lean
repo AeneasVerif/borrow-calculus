@@ -35,7 +35,7 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → F
     fun hτ => BC.Ty.ValidLifetimes.not_mem_lifetimes hfreshH hτ
   have hold : Env.KillCarryOld D Δ L Φ Γ Ω (Γ.addLive α) Ω := by
     refine ⟨fun k F _ h => ?_, fun k F _ h => ?_, Env.FrzCarry.refl _ _,
-      .ofReal fun k Z F _ _ h => ?_, Env.AnchCarryP_m155I.refl _ _⟩
+      .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ h => ?_), Env.AnchCarryP_m155I.refl _ _⟩
     rotate_right
     · -- the outer-view kill-steps: `BC.Subtype.addLive`, the current lifetime not being `α`
       intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP

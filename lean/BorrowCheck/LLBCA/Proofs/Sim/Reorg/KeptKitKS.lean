@@ -99,20 +99,47 @@ theorem Env.OuterProtKillForms.form_of_keptFrom_m193C {Δ : TyVarCtx} {Γ : BC.L
   rw [hwP] at hform
   exact hform.mono (hle.kill (some α₀))
 
-/-- **The kill-step at the view of a `fks_view_kill_prot` subject kept from a source borrow.** -/
-theorem Env.FksViewKillProt.form_of_keptFrom_m193C {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hop : Env.FksViewKillProt D Δ Γ Ω)
+/-- **The kill-step at the view of a P2-K-H subject kept from a source borrow** (round m287A;
+    twin of `Env.OuterProtKillForms.form_of_keptFrom_m193C`). -/
+theorem Env.OuterProtKillFormsH_m281I.form_of_keptFrom_m287A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hop : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hA : Ω'.anchors = Ω.anchors) (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω'))
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     {π' : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
+    (hex : ¬ Ω'.InsideFoldedHidingChain π' α₀) (ho : Ω'.OutsideCurFrame π')
+    (hh : α₀ ∈ Ω'.hidden.toFinset) (hp : α₀ ∈ Env.prot Γ Ω')
+    (hfz : α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω') (ha : a ∈ Ω'.hidden.toFinset) (hne : a ≠ α₀)
+    (hk : Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩) :
+    HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p := by
+  have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun p => by rw [hA]
+  have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [← hA]; exact hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [hA]; exact hp)
+  obtain ⟨P, w, hread, hwP, hnvis, ho₀, hex₀⟩ := hk.srcGates_m193C hA hcur hex ho
+  have hform := hop ⟨π'.pos, P⟩ ℓ α₀ a τ_p_0 τ_p w hread hex₀ ho₀ hnvis
+    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp hh))) (hP ▸ hp) (hF ▸ hfz)
+    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp ha))) hne
+  unfold HasType at hform ⊢
+  rw [hwP] at hform
+  exact hform.mono (hle.kill (some a))
+
+/-- **The kill-step at the view of a `fks_view_kill_prot` subject kept from a source borrow**
+    (P2-K-W since round m278B: no protection gate, so no anchor premise; m277C's
+    `Env.FksViewKillProtW_m277C.form_of_keptFrom`). -/
+theorem Env.FksViewKillProt.form_of_keptFrom_m193C {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (hop : Env.FksViewKillProt D Δ Γ Ω)
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
+    (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω'))
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    {π' : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
     (ho : Ω'.OutsideCurFrame π')
-    (hh : α₀ ∈ Ω'.hidden.toFinset) (hp : α₀ ∈ Env.prot (Γ.kill {a}) Ω')
+    (hh : α₀ ∈ Ω'.hidden.toFinset)
     (hah : a ∉ Ω'.hidden.toFinset) (haf : a ∉ Γ.frozen)
     (hk : Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩) :
     HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p := by
-  have hP : Env.prot (Γ.kill {a}) Ω' = Env.prot (Γ.kill {a}) Ω :=
-    Env.prot_congr_perm rfl fun p => by rw [hA]
   obtain ⟨b, v, v', hsrc, htgt, P, w, hrP, hnP, hwP, -, -⟩ := hk
   change w.toBC = w'.toBC at hwP
   have hread : EnvRead Ω ⟨π'.pos, P⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
@@ -130,7 +157,7 @@ theorem Env.FksViewKillProt.form_of_keptFrom_m193C {Δ : TyVarCtx} {Γ : BC.LftC
     rw [← hcur]
     exact ho
   have hform := hop ⟨π'.pos, P⟩ ℓ α₀ a τ_p_0 τ_p w hread hnvis ho₀
-    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp hh))) (hP ▸ hp)
+    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp hh)))
     (fun h => hah (List.mem_toFinset.mpr ((hH _).mpr (List.mem_toFinset.mp h)))) haf
   unfold HasType at hform ⊢
   rw [hwP] at hform
@@ -138,7 +165,8 @@ theorem Env.FksViewKillProt.form_of_keptFrom_m193C {Δ : TyVarCtx} {Γ : BC.LftC
 
 /-- The residue rows of the kill-step kit at the positions `C` of the retargeted binding `i`
     (the kill-step twin of `Env.PassRows1` / `Env.PassRows2`, for a hidden initial lifetime;
-    m193C). -/
+    m193C; the second row gate-free since round m278B, m277C's `Env.PassRowsKSW_m277C`; the third
+    row, P2-K-H's, since round m287A, `reports/bc3-wC-m283.md` correction 5). -/
 def Env.PassRowsKS_m193C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω' : Env) (i : Nat)
     (C : PathElems → Prop) : Prop :=
   ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
@@ -147,7 +175,10 @@ def Env.PassRowsKS_m193C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω' 
     α₀ ∈ Ω'.hidden.toFinset →
     (¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p) ∧
-    (α₀ ∈ Env.prot (Γ.kill {a}) Ω' → a ∉ Ω'.hidden.toFinset → a ∉ Γ.frozen →
+    (a ∉ Ω'.hidden.toFinset → a ∉ Γ.frozen →
+      HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p) ∧
+    (¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+      a ∈ Ω'.hidden.toFinset → a ≠ α₀ →
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)
 
 /-- **`Env.SimKitKS` across a rewrite of one binding `i`, the borrows of `i` off `C` kept**
@@ -174,6 +205,8 @@ theorem Env.SimKitKS.of_keptOne_m197A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
   have hfvK : Env.FksViewKillProt D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
+  have hopH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH
   /- a borrow of another binding is kept from itself -/
   have hother : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w' : Value), π'.pos ≠ i →
@@ -198,7 +231,7 @@ theorem Env.SimKitKS.of_keptOne_m197A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     by_cases hpi : π'.pos = i
     · exact hkept π' ℓ α₀ α τ_p_0 τ_p w' hpi (fun hC => hn ⟨hpi, hC⟩) ho hr hnv
     · exact hother π' ℓ α₀ α τ_p_0 τ_p w' hpi hr hnv
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz
     by_cases hC : π'.pos = i ∧ C π'.projs
@@ -206,10 +239,16 @@ theorem Env.SimKitKS.of_keptOne_m197A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact hopK.form_of_keptFrom_m193C hH hA hle hcur hex ho hh hp hfz
         (hkeptAll π' ℓ α₀ (some a) τ_p_0 τ_p w' hC ho hr hnv)
   · rw [Env.consAnonList_nil]
-    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv ho hh hp hah haf
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv ho hh hah haf
     by_cases hC : π'.pos = i ∧ C π'.projs
-    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv hh).right hp hah haf
-    · exact hfvK.form_of_keptFrom_m193C hH hA hle hcur ho hh hp hah haf
+    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv hh).2.1 hah haf
+    · exact hfvK.form_of_keptFrom_m193C hH hle hcur ho hh hah haf
+        (hkeptAll π' ℓ α₀ (some a) τ_p_0 τ_p w' hC ho hr hnv)
+  · rw [Env.consAnonList_nil]
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz ha hne
+    by_cases hC : π'.pos = i ∧ C π'.projs
+    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv hh).2.2 hex hp hfz ha hne
+    · exact hopH.form_of_keptFrom_m287A hH hA hle hcur hex ho hh hp hfz ha hne
         (hkeptAll π' ℓ α₀ (some a) τ_p_0 τ_p w' hC ho hr hnv)
 
 /-- A `⊥`-wrap is a spine-cutting node with no landing subject of its own. -/

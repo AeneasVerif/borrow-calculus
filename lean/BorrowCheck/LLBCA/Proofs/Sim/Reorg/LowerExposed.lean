@@ -1389,6 +1389,12 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
         obtain rfl := Read.det hr hm
         exact List.Perm.refl _) (Value.ACKept.of_anchors (hwfull.anchors_of_anchors hm ⟨id, id⟩))
       houtcls hdo (hlpo := fun _ => hlpo) (hksf := fun _ hb => hks hb)
+      /- round m258B: `outer_unexposed` (the view lowered to `none`: NORM's member transport) -/
+      (houo := fun _ => by
+        rw [Env.consAnonList_nil]
+        have hou₀ := hinv.outerUnexposed
+        rw [Env.consAnonList_nil] at hou₀
+        exact hou₀.mbNone_m248B hget hm hwfull hAnc)
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
 
 /-! ### Policy P's loop: the weight of the mutable borrows -/

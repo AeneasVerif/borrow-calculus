@@ -163,7 +163,8 @@ theorem Env.FoldDeadRightAt.toStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
     τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, -, hleaf, hxwf, hxal, hre, rfl⟩ := h
   exact ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ,
-    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, hleaf, hxwf, hxal, hre, rfl⟩
+    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, hleaf, hxwf, hxal, hre,
+    Value.ActRealized0_m257I.deadMutBorrow_m269A _ _ _ _ _, rfl⟩
 
 /-- **DEAD-RIGHT-F exists** at a folded field whose typing crosses, along the structural path `P`,
     a mutable borrow related to the field type only by Subtype-MutableBorrow-Dead-Right (`hdr`, for
@@ -323,7 +324,7 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hanc⟩ :=
     h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ,
-    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, rfl⟩ := h
+    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hout : (Ω.update i out).outFrames = Ω.outFrames := Env.outFrames_update_of_lt Ω i out hcur
   have hrAll : Read root (Q ++ .field k :: P) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
@@ -495,11 +496,94 @@ theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
     exact ⟨fun hex hp hfz => hok.form_of_keptFrom_m193C hH hf.bindings.anchors_eq hleE hf.curLen
         hex hout hh hp hfz (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr),
-      fun hp hah haf => hvk.form_of_keptFrom_m193C hH hf.bindings.anchors_eq hleE hf.curLen
-        hout hh hp hah haf (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr)⟩
+      fun hah haf => hvk.form_of_keptFrom_m193C hH hleE hf.curLen
+        hout hh hah haf (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr),
+      fun hex hp hfz ha hne => (show Env.OuterProtKillFormsH_m281I D Δ Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH).form_of_keptFrom_m287A
+        hH hf.bindings.anchors_eq hleE hf.curLen hex hout hh hp hfz ha hne
+        (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr)⟩
 
-/-- **DEAD-RIGHT-F at depth in an outer frame is a step of the pass** (round m5b, approved
-    proposal P-a), as the outer NORM of `fold_pass_norm`: the Reorg-Subtype of
+/-- Proof-only (round m306B, C-DRL (iii)): **the stored rows at the gate-failing crossings of an
+    outer DEAD-RIGHT-F** from `Ω` to `Ω'` in the binding `i`, at every decomposition of the step:
+    what `fold_pass_deadRightF_outer0_rows_m306B` reads of a guard. Given by the m172A guard
+    (`Env.DrOuterGuard_m172A.rows_m306B`: no gate-failing crossing) and by the m176C guard
+    (`Env.DrOuterGuard176_m306B.rows_m306B`: the gate-failing crossed borrows are frozen,
+    `Env.crossGateRows_of_exposedGood_m176C`). -/
+def Env.DrOuterRows_m306B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (k : Nat) (f : Value) (P : PathElems) (f' : Value)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
+    (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+    Ω.bindings[i]? = some (.named x, root) →
+    Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) →
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out →
+    Ω' = Ω.update i out → vs[k]? = some f → Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    Write f P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) f' →
+    Env.PassRowsAt D Δ Γ Ω Ω' i (fun q =>
+      ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
+        ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁)
+
+/-- The m172A guard gives the rows (no crossing fails the gate). -/
+theorem Env.DrOuterGuard_m172A.rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {i : Nat} {Ω Ω' : Env} (hg : Env.DrOuterGuard_m172A D Δ Γ i Ω Ω') :
+    Env.DrOuterRows_m306B D Δ Γ i Ω Ω' :=
+  fun x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK hwK hΩ
+    hf hrN hwP =>
+  Env.crossGateRows_of_crossAllGood_m172A
+    (hg x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK hwK
+      hΩ hf hrN hwP)
+
+/-- Proof-only (round m306B, C-DRL (iii) of `reports/bc3-wC-m296.md`): **the m176C guard of an
+    outer DEAD-RIGHT-F** from `Ω` to `Ω'` in the binding `i`: at every decomposition of the step,
+    every crossed borrow is exposed and is frozen or passes the m22 gate
+    (`Env.CrossAllExposedGood_m176C`). At a reveal its frozen half follows from the stored
+    `outer_unexposed` (an exposed live crossed borrow is no member, hence frozen) — which is why
+    DR-F at the reveal comes first (`reports/bc3-wI-m299.md` cp. 4 (3)). -/
+def Env.DrOuterGuard176_m306B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (k : Nat) (f : Value) (P : PathElems) (f' : Value)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
+    (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
+    Ω.bindings[i]? = some (.named x, root) →
+    Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) →
+    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out →
+    Ω' = Ω.update i out → vs[k]? = some f → Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    Write f P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) f' →
+    Env.CrossAllExposedGood_m176C D Δ Γ Ω root Q T n αs τs vs ηs k f' P
+
+/-- The m176C guard gives the rows: a gate-failing crossed borrow is frozen
+    (`Env.crossGateRows_of_exposedGood_m176C`). -/
+theorem Env.DrOuterGuard176_m306B.rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {i : Nat} {Ω Ω' : Env} (hg : Env.DrOuterGuard176_m306B D Δ Γ i Ω Ω') :
+    Env.DrOuterRows_m306B D Δ Γ i Ω Ω' := by
+  intro x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK hwK hΩ
+    hf hrN hwP
+  have hk : k < vs.length := (List.getElem?_eq_some_iff.mp hf).1
+  have hfk : vs[k] = f := (List.getElem?_eq_some_iff.mp hf).2
+  subst hfk hΩ
+  exact Env.crossGateRows_of_exposedGood_m176C hget hk hrK hwK hrN hwP
+    (hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK
+      hwK rfl hf hrN hwP)
+
+/-- **DEAD-RIGHT-F at depth in an outer frame, at the relaxed P37** (round m301B; the part of
+    `fold_pass_deadRightF_outer` that does not read the pass's own step): the Reorg-Subtype of
+    `Env.foldFieldRewrite_reorg` (any frame); `sim_inv` by `Env.RetargetFacts.simInvariantKept`;
+    `outer_revealed_covered` by the walk (`Env.OuterRevealedCovered.walk`) whose leaf is `stop` at
+    the dead borrow, the nodes crossed above it having their hard initial lifetimes frozen or hidden
+    on a forget-free path (`Env.FoldDeadRightAtFH_m301B`'s relaxed P37, exactly the walk's premise
+    `hP37b`); the rest as `fold_pass_deadRightF_outer` (round m5b): the crossed positions at good
+    headers under the guard `hg`, the positions below the written node kept from the dead borrow's
+    old borrow, P3D, the visible dead pins, the caller-frame facts, the measures.
+    Round m306B (C-DRL (iii)): stated over the stored rows at the gate-failing crossings
+    (`Env.DrOuterRows_m306B`, the only use of the guard), which the m172A guard gives
+    (`fold_pass_deadRightF_outer0_m301B`) and the m176C guard gives
+    (`fold_pass_deadRightF_outer0_176_m306B`).
+    Before round m301B (the strict statement): **DEAD-RIGHT-F at depth in an outer frame is a step
+    of the pass** (round m5b, approved proposal P-a), as the outer NORM of `fold_pass_norm`: the Reorg-Subtype of
     `Env.foldFieldRewrite_reorg` (any frame); `sim_inv` by `Env.RetargetFacts.simInvariantKept`
     as for a leaf step at depth (`Env.LeafStepAtDepthF.simInvariant_outer`): the borrows off the
     write path are kept, the crossed positions are proved at good headers
@@ -515,17 +599,16 @@ theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     enters a dead borrow, which is no loan; the hidden lifetimes and folds are `C`'s); the
     caller-frame carry is the hypothesis field `Env.FoldPassCrossOn.deadRight` at the own step
     `hown`. It lowers `openMbCount` and keeps `rlTrueCount`, as `fold_pass_deadRightF`. -/
-theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {A : Lifetime → Prop} {Ω Ω' : Env} {i : Nat} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
-    (hdvp : Env.DeadVisiblePinnedP A Ω) (hout : Ω.curFrame.bindings.length ≤ i)
-    (hown : Env.FoldPassOwnStep A Ω Ω') (h : Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω')
-    (hg : Env.DrOuterGuard_m172A D Δ Γ₀ i Ω Ω') :
-    Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
+theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ : BC.LftCtx} {A : Lifetime → Prop} {Ω Ω' : Env} {i : Nat}
+    (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hdvp : Env.DeadVisiblePinnedP A Ω) (h : Env.FoldDeadRightAtFH_m301B D Δ Γ₀ i Ω Ω')
+    (hg : Env.DrOuterRows_m306B D Δ Γ₀ i Ω Ω') :
+    Env.FoldPassStep0 D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
       Ω'.rlTrueCount = Ω.rlTrueCount := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ₀ Ω := hcons ▸ hinv.hiddenWf
-  have h₀ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
     τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, rfl⟩ := h
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -573,12 +656,11 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
   obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine hleafT P hP hrN hwP
   have horc : Env.OuterRevealedCovered D Δ Γ₀ (Ω.update i out) := by
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hhw hl hrK hctK hKc hwe t
-      (fun P' y hcr hy _ a' ha' => ?_) (fun a => by rw [hhid]) hb.hctx_eq
+      (fun P' y hcr hy hff a' ha' => ?_) (fun a => by rw [hhid]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a')
-    · rw [hhard P' S y hS hy] at ha'
-      exact absurd ha' (Finset.notMem_empty a')
+    · exact hhard P' S y hS hy hff a' ha'
   have hf := Env.RetargetFacts.updateAny hhw hget hb hhid hto' hin' hres horc
     (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK)
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
@@ -616,9 +698,8 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           exact ⟨T_d, hT, hlen ▸ hk⟩
         have hgood := Env.passRowsCrossGood_m22 hinv hf hget hk hrK hwK hrN hwP
           (hwff'.weak hD).toBCWF hre hTd
-        have hbad := Env.crossGateRows_of_crossAllGood_m172A (Ω' := Ω.update i out) (i := i)
-          (hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget
-            hrK hwK rfl (List.getElem?_eq_getElem hk) hrN hwP)
+        have hbad := hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p
+          τ'_c hget hrK hwK rfl (List.getElem?_eq_getElem hk) hrN hwP
         have hbelow := Env.passRowsBelowDead_m22b (D := D) (Δ := Δ) hinv hf hget hrK
           (EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
             (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hew
@@ -703,11 +784,48 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
     have := EnvWrite.rlTrueCount_add (π := ⟨i, Q ++ .field k :: P⟩) (.base hl hrAll) hew
     simp only [Value.rlTrueCount] at this
     omega
-  have h0 : Env.FoldPassStep0 D Δ Γ₀ A Ω (Ω.update i out) :=
-    ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩
-  exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr,
-    fun _ _ _ _ _ hR hX => hX.deadRight i Ω _ hR hinv hown hout h₀ hg,
-    .single_move h0 (.deadRight h₀)⟩, Env.openMbCount_update_lt hget hlt, hrl⟩
+  exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩,
+    Env.openMbCount_update_lt hget hlt, hrl⟩
+
+/-- **The outer DR-F step under the m172A guard** (round m301B; round m306B: a corollary of
+    `fold_pass_deadRightF_outer0_rows_m306B`, statement unchanged). -/
+theorem fold_pass_deadRightF_outer0_m301B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A : Lifetime → Prop} {Ω Ω' : Env} {i : Nat} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hdvp : Env.DeadVisiblePinnedP A Ω) (h : Env.FoldDeadRightAtFH_m301B D Δ Γ₀ i Ω Ω')
+    (hg : Env.DrOuterGuard_m172A D Δ Γ₀ i Ω Ω') :
+    Env.FoldPassStep0 D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
+      Ω'.rlTrueCount = Ω.rlTrueCount :=
+  fold_pass_deadRightF_outer0_rows_m306B hinv hdvp h hg.rows_m306B
+
+/-- **C-DRL (iii): the outer DR-F step under the m176C guard** (round m306B; `reports/bc3-wC-m296.md`
+    cp. 7 (c)): the reorganization, the whole `sim_inv` at the target, the view, the pins, the
+    hidden lifetimes, the anchors and the caller-frame facts, with the crossed borrows exposed and
+    frozen-or-gated (`Env.DrOuterGuard176_m306B`) instead of all gated; the stored rows at the
+    gate-failing (frozen) crossings by `Env.crossGateRows_of_exposedGood_m176C`. -/
+theorem fold_pass_deadRightF_outer0_176_m306B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A : Lifetime → Prop} {Ω Ω' : Env} {i : Nat} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hdvp : Env.DeadVisiblePinnedP A Ω) (h : Env.FoldDeadRightAtFH_m301B D Δ Γ₀ i Ω Ω')
+    (hg : Env.DrOuterGuard176_m306B D Δ Γ₀ i Ω Ω') :
+    Env.FoldPassStep0 D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
+      Ω'.rlTrueCount = Ω.rlTrueCount :=
+  fold_pass_deadRightF_outer0_rows_m306B hinv hdvp h hg.rows_m306B
+
+/-- **DEAD-RIGHT-F at depth in an outer frame is a step of the pass** (round m5b; round m301B:
+    the reorganization, `sim_inv` and measure parts are `fold_pass_deadRightF_outer0_m301B` at the
+    relaxed P37, `Env.FoldDeadRightAt.toFH_m301B`): the caller-frame carry is the hypothesis field
+    `Env.FoldPassCrossOn.deadRight` at the own step `hown`, which reads the strict step. -/
+theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A : Lifetime → Prop} {Ω Ω' : Env} {i : Nat} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hdvp : Env.DeadVisiblePinnedP A Ω) (hout : Ω.curFrame.bindings.length ≤ i)
+    (hown : Env.FoldPassOwnStep A Ω Ω') (h : Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω')
+    (hg : Env.DrOuterGuard_m172A D Δ Γ₀ i Ω Ω') :
+    Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
+      Ω'.rlTrueCount = Ω.rlTrueCount := by
+  obtain ⟨h0, hlt, hrl⟩ := fold_pass_deadRightF_outer0_m301B hinv hdvp h.toFH_m301B hg
+  obtain ⟨hreorg, hinv', hto, hdvp', hhid, hanc, hfr⟩ := id h0
+  exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, hanc, hfr,
+    fun _ _ _ _ _ hR hX => hX.deadRight i Ω _ hR hinv hown hout h hg,
+    .single_move h0 (.deadRight h)⟩, hlt, hrl⟩
 
 end BorrowCheck.LLBCA
 

@@ -961,7 +961,7 @@ theorem Env.PostWalkStepW.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inl h)
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    hcr, -, -, -, hwK, rfl⟩ := h
+    hcr, -, -, -, -, -, hwK, rfl⟩ := h
   exact Env.walkStepQ_anchor_m183A hget hrK hwK hrw.mbCorr hrw.visBack_m183A hrw.loanBack_m183A
     hcr (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm hTr hLI
 
@@ -970,8 +970,10 @@ theorem Env.PostWalkStepW.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     borrow `C` (its only child, at `bot`), so the rewrite's borrows correspond and stay in place
     off the leaf as for a raise, and no mutable loan appears off the leaf; the crossing fact is
     the gate's (`Env.DrStepGated_m20w3`, by `Value.DrCrossGood_m19w3.hasType`, as in
-    `Env.FoldDeadRightAt.carry_m17w3`). -/
-theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    `Env.FoldDeadRightAt.carry_m17w3`). Round m294A: at the widened selection of the gate
+    (`Env.WalkGate ∨ Env.DrMemberSel_m294A`); `Env.PostWalkStepDRG.anchor_m191A` is its
+    restriction to `Env.WalkGate`. -/
+theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') :
     ∃ (i : Nat) (x : String) (root out : Value) (Q Pf : PathElems) (T : String) (n : Nat)
@@ -983,7 +985,8 @@ theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Value.MbCorr (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
       Value.VisBack_m183A (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
       Value.LoanBack_m183A (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
-      Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+      Value.WalkCrossTracked D Δ (Env.hctx Γ Ω)
+        (fun α₀ α => Env.WalkGate D Γ Tr Ω i root Q α₀ α ∨ Env.DrMemberSel_m294A Γ Ω i α₀ α)
         (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
       Ω' = Ω.update i out := by
   obtain ⟨i, hfd, hG⟩ := h
@@ -1007,7 +1010,8 @@ theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       fun Λ'' _ => hleaf Λ''
   have hwff' : f'.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
     hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hxwf
-  have hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+  have hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω)
+      (fun α₀ α => Env.WalkGate D Γ Tr Ω i root Q α₀ α ∨ Env.DrMemberSel_m294A Γ Ω i α₀ α)
       (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (.field k :: P) := by
     intro P₁f P₂ ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁ hr₂ hsel G hle hold
@@ -1050,6 +1054,28 @@ theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Value.LoanBack_m183A.raiseField hk (Value.LoanBack_m183A.write hwP hrN
       (Value.LoanBack_m183A.leaf _ _) (List.append_nil _).symm),
     hcr, rfl⟩
+
+/-- **The anchor rewrite of a gated DEAD-RIGHT-F step** (round m191A), the crossing fact at
+    `Env.WalkGate` (the restriction of `Env.PostWalkStepDRG.anchorM_m294A`). -/
+theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') :
+    ∃ (i : Nat) (x : String) (root out : Value) (Q Pf : PathElems) (T : String) (n : Nat)
+      (hd : Option AdtHeader) (τs : List BC.Ty) (vs vs' : List Value) (ηs : List Lifetime)
+      (ζ : Option Lifetime) (φ : Bool),
+      Ω.bindings[i]? = some (.named x, root) ∧
+      Read root Q (.adt T n false hd τs vs ηs ζ φ) ∧
+      Write root Q (.adt T n false hd τs vs' ηs ζ φ) out ∧
+      Value.MbCorr (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
+      Value.VisBack_m183A (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
+      Value.LoanBack_m183A (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
+      Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
+        (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
+      Ω' = Ω.update i out := by
+  obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, hlb,
+    hcr, hΩ⟩ := h.anchorM_m294A hinv
+  exact ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, hlb,
+    hcr.mono_sel fun _ _ h => .inl h, hΩ⟩
 
 /-- **The pending carry of a gated DEAD-RIGHT-F step** (the DEAD-RIGHT-F case of the former row
     `Env.ProgressOpen.walkStepQ_m41w3`): the step's anchor rewrite

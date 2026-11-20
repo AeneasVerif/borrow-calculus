@@ -150,6 +150,8 @@ structure Env.SimInvariantEC_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   loansLandedHS : Env.LoansLandedHS_m65D D Γ (Env.consAnonList held Ω)
   outerProtKillForms : Env.OuterProtKillForms D Δ Γ (Env.consAnonList held Ω)
   fksViewKillProt : Env.FksViewKillProt D Δ Γ (Env.consAnonList held Ω)
+  /-- P2-K-H (round m287A): the field `Env.SimInvariant.outerProtKillFormsH`. -/
+  outerProtKillFormsH : Env.OuterProtKillFormsH_m281I D Δ Γ (Env.consAnonList held Ω)
   /-- LL-HS/EC `held_loans_landed`. -/
   heldLoansLandedHS : Env.HeldLoansLandedHS_m65D D Γ held Ω
   /-- LL-HS/EC `held_promise_landed`. -/
@@ -194,6 +196,7 @@ theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     h.hiddenWf h.loansLandedOuter
   outerProtKillForms := h.outerProtKillForms
   fksViewKillProt := h.fksViewKillProt
+  outerProtKillFormsH := h.outerProtKillFormsH
   heldLoansLandedHS := Env.HeldLoansLandedHS_m65D.nil D Γ Ω
   heldPromiseLandedHS := fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk
   fksViewHidUnprot := h.fksViewHidUnprot
@@ -230,6 +233,7 @@ theorem Env.SimInvariantEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   loansLandedOuter := h.loansLandedHS.2
   outerProtKillForms := h.outerProtKillForms
   fksViewKillProt := h.fksViewKillProt
+  outerProtKillFormsH := h.outerProtKillFormsH
   heldLoansLandedEC := ⟨⟩
   heldPromiseLandedEC := ⟨⟩
   fksViewHidUnprot := h.fksViewHidUnprot
@@ -399,7 +403,7 @@ theorem Env.FoldDeadRightStep.real_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
         Env.TrackedUncrossableX D L Φ Ω') := by
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := h.reorg hwf hhw hacyc hcc
   obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ,
-    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, rfl⟩ := h
+    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
@@ -689,7 +693,7 @@ theorem Env.FoldFieldRewrite.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u
   obtain ⟨-, hhw, -, -, horc, hLL, hPL⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=
@@ -720,7 +724,7 @@ theorem Env.FoldArlWrapStep.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.FoldArlWrapStep D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
+  obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
   exact h.realStep_m68D hs hre fun r hr => by simpa [Value.resFalseLoans] using hr
 
 /-- **The hidden phase with the three existing step classes** (proved, under coverage with a

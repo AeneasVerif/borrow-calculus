@@ -47,7 +47,7 @@ theorem Env.CyclicSetsEq.iterate_outFrames {Ω Ω' : Env} (h : Env.CyclicSetsEq 
 theorem Env.KillCarry.of_cyclicSetsEq {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ω Ω' : Env} {Ξ : BC.LftCtx} (h : Env.CyclicSetsEq Ω Ω') : Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   refine Env.KillCarry.ofOld ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, fun k F _ hk x v' hm => ?_,
-    .ofReal fun k _ _ _ _ hk => ?_, fun k F _ hb hA => ?_⟩
+    .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_), fun k F _ hb hA => ?_⟩
     (Env.OuterFormsCarry.touch_TODO (.cyclicSetsEq h))
   case refine_5 =>
     /- the anchor carry (round m167B): a root of `Ω'` is one of `Ω` up to the cyclic sets, with
@@ -161,7 +161,7 @@ theorem Env.KillStepsCarryV.sameShape {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hs : old.SameShape new)
     (hno : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ _ _ hk => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => by
   have hk' := hk.mono (fun _ _ => id) (Env.hctx_thaw_le_run Ξ Ω)
   refine (Env.CallerKillStepsV.iterate_write k hr hw
     (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_) hk').mono
@@ -687,7 +687,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       /- the live form of the kept borrow, in the state the step reaches (current lifetime `∅`):
          by `Env.killStep_or_container` there, the kill-step at `∅`, a `var` payload (vacuous:
          its borrows are frozen in `Φ k`, untracked), or a typed container above it
-         (`Env.ResidualLiveOpen.mbKeepContainer`) -/
+         (M1 by O1, M2 by P2-K-W along the phase; round m278B) -/
       have hρ : ∀ (e : PathElem) (S : PathElems), π ≠ π ++ (e :: S) := fun e S h => by
         have h' : π.projs.length = (π.projs ++ e :: S).length :=
           congrArg (fun p : Path => p.projs.length) h
@@ -725,15 +725,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         · subst hΞ
           exact HasType.mono hle (ReorgEnd.o1_mbKeep_m234I hinv₀ hgroup hbatch hpre hpost hinvf hr
             hnvΩ houtΩ hM1 hd Env.slotForms_m44)
-        /- `α₀` hidden at the phase start and protected after the kill (M2): P2-K along the
-           phase (`ReorgEnd.tcK_mbKeepProt_oft`), given its landed forms (the shared residue) -/
-        by_cases hM2 : α₀ ∈ Ω₀.hidden ∧ α₀ ∈ Env.prot (Γs.kill Alpha) Ω
-        · subst hΞ
-          exact HasType.mono hle (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr hnvΩ
-            (Env.depth_of_outsideCurFrame hr houtΩ) hM2.1 hM2.2 hd Env.slotForms_m44)
-        exact Env.CallerContainerBelow.residual_open_live_TODO
-          (.mbKeepContainer hΞ hinv₀ hbatch hpre hpost hinvf hr hd (Option.some_ne_none a) hl
-            (not_not.mp hM1) hM2 hw k hp' hq' hout hnv' ⟨π_y, y, e, c, R, hy, hty.1, hty.2, hce, hcR, hpos, hproj⟩)
+        /- `α₀` hidden at the phase start (M2; round m278B, P2-K-W: protected after the kill or
+           not, inside the chain folds or not — m274I's `ReorgEnd.tcK_mbKeepW_oft_m274I`): P2-K
+           along the phase (`ReorgEnd.tcK_mbKeepProt_oft`, no protection premise). The former
+           row `Env.ResidualLiveOpen.mbKeepContainer` / `Env.ResidualLiveRest.mbKeepExempt` and
+           the residue lemma `residual_rest_TODO` are gone. -/
+        subst hΞ
+        exact HasType.mono hle (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr hnvΩ
+          (Env.depth_of_outsideCurFrame hr houtΩ) (not_not.mp hM1) hd Env.slotForms_m44)
       · subst hyv
         obtain ⟨b, v, hgb, hrd⟩ := EnvRead.iff_bindings.1 hy
         have hΦ : α₀ ∈ Φ k := ((hvf k _ (List.mem_of_getElem? hgb) hrd).read hcR).1

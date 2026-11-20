@@ -94,7 +94,7 @@ theorem reorganization_rename_frameTransport
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinj : Function.Injective σ) (hfixed : ∀ α ∈ Γ.frozen, σ α = α) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.substLifetimes σ) (Ω.toBC.substLifetimes σ) := by
-  have hi := hinv.substLifetimes_of_injective σ hinj hfixed (hp3f := fun _ =>
+  have hi := hinv.substLifetimes_of_injective σ hinj hfixed Env.exposedSubstBack_m258B (hp3f := fun _ =>
     Env.SimInvariant.outerSubstLoans_m98I σ (.of_injective hinj) hinv (.of_injective hinj _))
     (hplf := fun _ =>
       Env.SimInvariant.outerSubstPromise_m98I σ (.of_injective hinj) hinv (.of_injective hinj _))
@@ -117,7 +117,7 @@ theorem reorganization_collapse_frameTransport
   have hfixed : ∀ γ ∈ Γ.frozen, σ γ = γ :=
     fun γ hγ => hfix γ (fun he => hn (he ▸ hγ))
   have hH := collapse_fixesHidden (Ω := Ω) hσ hfix hαH hβH
-  have hi := hinv.substLifetimes_of_collapse σ hσ heq hfix hfixed hαH hβH (hp3f := fun _ =>
+  have hi := hinv.substLifetimes_of_collapse σ hσ heq hfix hfixed hαH hβH Env.exposedSubstBack_m258B (hp3f := fun _ =>
     Env.SimInvariant.outerSubstLoans_m98I σ (.of_collapse hσ heq hfix) hinv
       fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
     (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I σ (.of_collapse hσ heq hfix) hinv

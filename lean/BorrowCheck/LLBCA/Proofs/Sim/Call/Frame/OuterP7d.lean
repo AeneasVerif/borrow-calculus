@@ -49,7 +49,9 @@ variable {D : BC.DeclCtx}
     result (`hks`) is asked of the caller (no caller yet), formerly the default of
     `Env.SimInvariant.subtypeNamed_resOnO`, the deleted row `Env.SimKitOpen.subtypeRetargetKS`.
     Round m227A: likewise the two stored landing clauses of the result (`hlpo`), formerly that
-    default's row `Env.SimKitOpen.subtypeRetarget` (deleted). -/
+    default's row `Env.SimKitOpen.subtypeRetarget` (deleted). Round m258B: likewise
+    `outer_unexposed` of the result (`hou`), formerly the builder default (the temporary row
+    `outerUnexposed_m238I`, deleted round m268B). -/
 theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) {i : Nat} {x : String} {root out K c c' : Value}
     {Q : PathElems} {e : PathElem}
@@ -93,7 +95,8 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       HasType D Δ (Env.hctx Γ (Ω.update i out)) ∅ w' τ_p)
     (hks : Env.SimKitKS D Δ Γ [] (Ω.update i out))
     (hlpo : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
-      Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out))) :
+      Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)))
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.update i out))) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -139,7 +142,7 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp)) hinv.core.anonDroppable
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
       (fun a ha => by rw [hheq] at ha; exact ha) (Env.curFrame_bindings_length_update _ _ _)
-      {i} hrest' hresO) (hlpo := fun _ => hlpo) (hksf := fun _ _ => hks)
+      {i} hrest' hresO) (hlpo := fun _ => hlpo) (hksf := fun _ _ => hks) (houo := fun _ => hou)
 
 end BorrowCheck.LLBCA
 

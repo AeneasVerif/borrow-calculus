@@ -176,9 +176,10 @@ theorem Env.KillStepsCarryV.of_botWrap_m83I {L Φ : Nat → Finset Lifetime} {Ξ
     (hnvR : ¬ root.VisibleAlong R) (hW : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hcross : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
       Value.DWCrossK_m133A D Δ
-        (fun α₀ α => ∃ a, α = some a ∧ α₀ ∈ L k' ∧ a ∈ L k' ∧ (α₀ ∉ Φ k' ∨ a ∉ Φ k'))
+        (fun α₀ α => ∃ a, α = some a ∧ ((α₀ ∈ L k' ∧ α₀ ∉ Φ k') ∨ (a ∈ L k' ∧ a ∉ Φ k')))
         (Env.hctx Ξ.thaw Ω) root R (.bot (some n) τ_b)) :
-    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := fun k' Z F hZ hF hk' => by
+    Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' :=
+  Env.KillStepsCarryV.of_tracked_m290B fun k' Pr hPr hk' => by
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
@@ -192,8 +193,8 @@ theorem Env.KillStepsCarryV.of_botWrap_m83I {L Φ : Nat → Finset Lifetime} {Ξ
       change π'.pos + Env.outOffset k' Ω = p at hp
       omega
     exact Env.CallerKillStepsVBelow.of_botWrap_m83I hk' hl' hrn hw' hnvR
-      (fun R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ ⟨a, ha, hz, hf, hor⟩ =>
-        hcross k' hoff R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ ⟨a, ha, hZ hz, hF hf, hor⟩) π'
+      (fun R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ ⟨a, ha, hpr⟩ =>
+        hcross k' hoff R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ ⟨a, ha, hPr α₀ a hpr⟩) π'
 
 /-- **The covers across an outer `⊥`-wrap below a content container** (the `⊥` twin of
     `Call.Env.RevealCarry.of_deadWrap_m51A`): the container `K` at `⟨p, Q⟩` (a folded value or an
@@ -373,15 +374,13 @@ theorem Env.KillCarry.of_actBotWrap_m83I {L Φ : Nat → Finset Lifetime} {Ξ : 
         hkept k' hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr₁ hr₁' (.inl htr)
   have hcrossV : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
       Value.DWCrossK_m133A D Δ
-        (fun α₀ α => ∃ a, α = some a ∧ α₀ ∈ L k' ∧ a ∈ L k' ∧ (α₀ ∉ Φ k' ∨ a ∉ Φ k'))
+        (fun α₀ α => ∃ a, α = some a ∧ ((α₀ ∈ L k' ∧ α₀ ∉ Φ k') ∨ (a ∈ L k' ∧ a ∉ Φ k')))
         (Env.hctx Ξ.thaw Ω) root (Q ++ .loan :: P) (.bot (some n) τ_b) := fun k' hoff =>
     Value.actBotWrap_cross_m83I hrK hwK hs hc hrc hwP
       fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr₁ hr₁' htr => by
-        obtain ⟨a, ha', hα₀, haL, hor⟩ := htr
-        refine hkept k' hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr₁ hr₁' ?_
-        rcases hor with h₀ | h₁
-        · exact .inl ⟨hα₀, h₀⟩
-        · exact .inr ⟨a, ha', haL, h₁⟩
+        obtain ⟨a, ha', hor⟩ := htr
+        exact hkept k' hoff P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr₁ hr₁'
+          (hor.imp id fun h => ⟨a, ha', h.1, h.2⟩)
   exact Env.KillCarry.ofOld
     ⟨Env.KillStepsCarry.of_botWrap_m83I hl hrn hwr rfl hto hnvR (hctx Ξ).symm hcrossK,
       Env.RevealCarry.of_botWrap_m83I hD hrE hwE hct hc (Value.actStored_write hs c') hwfv hP

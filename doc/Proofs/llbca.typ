@@ -5271,7 +5271,9 @@ $
     or alpha_0 in Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$)
 $
 Its restriction to the paths that are not visible, with an initial lifetime hidden and protected but neither frozen
-nor frozen-reached, is stored; a live one keeps its kill-step at its initial lifetime:
+nor frozen-reached, is stored; a live one keeps its kill-step at its initial lifetime, and, when its current
+lifetime $alpha$ is another hidden lifetime (a lifetime of $#pchain($Omega$, $alpha_0$)$, never frozen nor
+frozen-reached), at $alpha$ too:
 $
   & #pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
     forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. thin
@@ -5285,8 +5287,18 @@ $
   & quad arrow.r.double (alpha^? = emptyset arrow.r.double
     #phas_type($cal(D)$, $Delta$, $#lhext($Gamma$, $Omega$)$, $emptyset$, $w$, $tau_p$)) \
   & quad quad and (alpha^? != emptyset arrow.r.double
-    #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha_0$)$, $emptyset$, $w$, $tau_p$))
+    #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha_0$)$, $emptyset$, $w$, $tau_p$)) \
+  & quad quad and (alpha^? = alpha and alpha in {#phidden($Omega$)} and alpha != alpha_0 arrow.r.double
+    #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$))
 $
+The last conjunct is not implied by the second: the content may be typed at its promise only once the hidden
+lifetimes of the chain between $alpha$ and $alpha_0$ are killed. It holds at the call entry vacuously (every
+protected lifetime is frozen-reached in $#lfreezeall($Gamma$)$), it is created at Reorg-Unfold from
+$#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$ (a revealed chain root makes an unprotected initial
+lifetime protected again) and at Reorg-Fold and Reorg-Forget-MutableBorrow from the second conjunct of
+$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ (a newly hidden current lifetime or initial lifetime),
+and every other step either moves it or rewrites the content of such a borrow with a typing transfer in every
+killed context.
 A dead mutable borrow of a named binding that lacks its give-back typing, not inside a folded value hiding its
 initial lifetime or a lifetime of its anchor chain, has its initial lifetime frozen or frozen-reached outside the
 current frame, and visible or protected inside it (it follows from the well-formedness of $Omega$,
@@ -5332,7 +5344,8 @@ $#avadt($Tau$, $n$, $#llfalse$, $(#ov($alpha^?$), theta_0)^?$, $#ov($tau$)$, $#o
 with $alpha_0$ or a lifetime of $#pchain($Omega$, $alpha_0$)$ in ${#ov($eta$)}$) is exempt, as BC may fold it with a current that does not satisfy
 its promise. A live one outside the current frame whose initial lifetime is not hidden and whose
 current lifetime $alpha$ or initial lifetime is not frozen keeps its kill-step at $alpha$, and so does one whose
-initial lifetime is hidden and stays protected when $alpha$ is killed, $alpha$ being neither hidden nor frozen:
+initial lifetime is hidden, $alpha$ being neither hidden nor frozen, whether or not $alpha_0$ stays
+protected when $alpha$ is killed:
 $
   & #pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
     (forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. \
@@ -5353,7 +5366,7 @@ $
     and pi_b "is not visible in" Omega and pi_b "lies outside the current frame" \
   & quad and (alpha_0 in.not {#phidden($Omega$)}
     and (alpha in.not Gamma.#kw("frozen") or alpha_0 in.not Gamma.#kw("frozen")) \
-  & quad quad or alpha_0 in {#phidden($Omega$)} and alpha_0 in #pprot($#lkillset($Gamma$, ${alpha}$)$, $Omega$)
+  & quad quad or alpha_0 in {#phidden($Omega$)}
     and alpha in.not {#phidden($Omega$)} union Gamma.#kw("frozen")) \
   & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$))
 $

@@ -475,7 +475,8 @@ theorem Env.FrozenKillStepsV1.below {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     `reports/bc3-hcs-design-v17.md` R25.2), and is concluded there only. The rewritten binding is
     of the current frame (`hi`; round m197A, in place of the anchor-step premise of an outer
     one, which its only caller discharged by `hi`), so the stored landing clauses are the
-    source's. -/
+    source's. Round m272B: F‴ₕ of the result (`hfv`, from the retargeting, e.g.
+    `RetargetedBindings.fksViewHidUnprot_of_sim_m221I`) is stored in the fit state. -/
 theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     {i : Nat} {x : String} {old out : Value}
@@ -493,7 +494,9 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hp2 : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
       (Ω.update i out).HiddenPinned2 Γ)
     (hO : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
-      Env.FksOuter D Δ Γ (Ω.update i out)) (hac : old.ACKept out) :
+      Env.FksOuter D Δ Γ (Ω.update i out)) (hac : old.ACKept out)
+    (hfv : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings →
+      Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out)) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariantFit D Δ Γ (Ω.update i out) π γs ∧
       (Ω.update i out).toBC = Ω.toBC ∧ Env.SimKitB D Δ Γ (Ω.update i out) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -584,8 +587,8 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       hinv.varFrozen.update hl fun w hw => (Call.subtype_varPayloads hsub) ▸ hw,
       hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq⟩,
       hhp, Env.HiddenPinned2W.ofReal (hp2 hbindings), hfks, hfks2, hO hbindings,
-      by simpa only [Env.consAnonList_nil] using hkits.1,
-      by simpa only [Env.consAnonList_nil] using hkits.2⟩,
+      ⟨by simpa only [Env.consAnonList_nil] using hkits.1,
+        by simpa only [Env.consAnonList_nil] using hkits.2⟩, hfv hbindings⟩,
     Env.toBC_update_of_toBC hl hto,
     Env.SimKitB.updateNamed hinv hbindings⟩
 
@@ -695,6 +698,8 @@ theorem Env.SimInvariant.subtypeAtFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp))
       hinv.core.anonDroppable hv2 hcur'
       (hb.residualOuterKillStepsOn {π.pos} hinv hcur' hrest houtcls)) hacOut
+    /- round m272B: F‴ₕ of the fit state (`Env.SimInvariantFit.fksVH`) across the retargeting -/
+    (fun hb => hb.fksViewHidUnprot_of_sim_m221I hinv hresB)
   exact ⟨h₁, h₂, h₃, hrsub, hW, hheq,
     Env.anchors_update_iff hl (fun p => by rw [hrsub.anchorList_eq]), h₄⟩
 
@@ -1413,6 +1418,7 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
       Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' ∧
+      Env.OuterProtKillFormsH_m281I D Δ Γ Ω' ∧
       Value.FieldsFitExact D T n αs τs γs υs' := by
   have hcore := hinv.toCore
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
@@ -1475,6 +1481,12 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (by simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt)
       (Env.curFrame_bindings_length_update Ω π.pos out)
       (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
+      (fun a => by rw [hheq]) hanc,
+    /- round m287A: P2-K-H at the fit state (the fit rewrites one current-frame binding) -/
+    Env.OuterProtKillFormsH_m281I.of_outerSame (Ω' := Ω.update π.pos out)
+      (by simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH)
+      (Env.curFrame_bindings_length_update Ω π.pos out)
+      (fun j hj => by rw [Env.bindings_update Ω π.pos out hget, List.getElem?_set_ne (by omega)])
       (fun a => by rw [hheq]) hanc, hexO⟩
   · cases hp with
     | @base i v hf hlv hpe =>
@@ -1525,7 +1537,8 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-- `reveal_fit_prepare_kit` with `outer_prot_forms`, its live half (F-OUT2) and the gate G₂ of
     `frozen_kill_steps` (P2-K) at the fit state (the fit rewrites one binding of the current frame,
-    keeping the hidden lifetimes and the anchor pairs). Round m252B: the anchor pairs are stated
+    keeping the hidden lifetimes and the anchor pairs; round m287A: and P2-K-H, which
+    `unfold_plain_sim_fit` takes as `hdoH`). Round m252B: the anchor pairs are stated
     kept both ways (an iff; before, only `Ω.anchors ⊆ Ω'.anchors`), for the member fact at the
     reveal (`Env.SimInvariant.unfoldMembers_m252B`). -/
 theorem reveal_fit_prepare_kitO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -1551,14 +1564,15 @@ theorem reveal_fit_prepare_kitO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimKitB D Δ Γ Ω' ∧ Env.OuterProtForms D Δ Γ Ω' ∧
       Env.OuterProtKillForms D Δ Γ Ω' ∧ Env.FksViewKillProt D Δ Γ Ω' ∧
+      Env.OuterProtKillFormsH_m281I D Δ Γ Ω' ∧
       Value.FieldsFitExact D T n αs τs γs υs' := by
   -- round m25: the fit is always run (its fields fit the declared types exactly, the basis of
   -- the own-view lemma at the unfold); the fit keeps the header and the anchor
   obtain ⟨Ω', υs', hr, hinv', hto, hp', hm', hu', hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK,
-      hdoV, hex⟩ := reveal_fit_construct hinv hp hm hu hbot
+      hdoV, hdoH, hex⟩ := reveal_fit_construct hinv hp hm hu hbot
   exact ⟨Ω', υs', φ, hr, hinv', hto, hp', hm', hu', hH,
     reveal_initLfts hinv' hp' hm' hu' hbot hH, hout, hhid, hanc, hvars, hkit, hdo, hdoK, hdoV,
-    hex⟩
+    hdoH, hex⟩
 
 /-- **Policy P before a reveal** (Reorg-Unfold, Eval-Match-Adt), fused with the unfold
     (`reports/bc3-hcs-design-v17.md`, Revision 25): the folded value about to be unfolded at a
@@ -1592,7 +1606,7 @@ theorem reveal_fit_prepare_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimKitB D Δ Γ Ω' := by
   obtain ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid, hanc, hvars, hkit, -, -,
-    -, -⟩ := reveal_fit_prepare_kitO hinv hp hm hu hbot
+    -, -, -⟩ := reveal_fit_prepare_kitO hinv hp hm hu hbot
   exact ⟨Ω', υs', φ', hr, hinv', hto, hp', hm', hu', hH, hH₂, hout, hhid,
     fun q hq => (hanc q).mpr hq, hvars, hkit⟩
 

@@ -49,7 +49,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (.callPtr p op αs ops) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
-    Env.TrackedUncrossableX D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out
@@ -1013,10 +1013,11 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
       (∃ η : Equiv.Perm SymbolicId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbolicIds η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
       (∀ q ∈ Ω_fin.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
-      ∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (Γ.freshBelow γ).frozen) →
-          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUncrossableX D L Φ Ω'' →
+      (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ (Γ.freshBelow γ).frozen) →
+          (∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUnexposed D L Φ Ω'' →
           Env.KillCarry D Δ L Φ (Γ.freshBelow γ) Ω'' Γ Ω_fin ∧
-            Env.TrackedUncrossableX D L Φ Ω_fin := by
+            Env.TrackedUnexposed D L Φ Ω_fin) ∧
+      Env.NCarryR_m262B D (Γ.freshBelow γ).frozen Ω'' Ω_fin := by
   have hD := hi.core.wellFormedAndLive.declsWf
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj' (Ω''.symbolicIds ∪ S)
   have hinput : Ω''.toBCWithSymbolicIds η = Ω''.toBCWithSymbolicIds ν' :=
@@ -1036,7 +1037,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
     bcEnv_exists_endLifetimes (D := D) hD ((Γ.freshBelow γ).kill {γ}) Ω''.toBC
       (by simpa only [Env.toBCWithSymbolicIds_id, Env.consAnonList_nil] using
         image_bindings_wellFormedF hi.core.wellFormedAndLive id)
-  obtain ⟨Ω_e, hre, hie, htoe, hve, hfe, hke⟩ :=
+  obtain ⟨Ω_e, hre, hie, htoe, hve, hfe, hke, hkeN⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.noOutliveFrozen_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
       (by rw [hk]; exact hR1') (by rw [hk]; exact hdying) (by rw [hk]; exact hca)
@@ -1069,7 +1070,10 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
     Reorg.single (.subtype rfl hs hiw.core.wellFormedAndLive.allLive)
   refine ⟨Ω_e.withCurFrame bs, hre.trans hrw, hiw,
     ⟨η, fun s hs => hη s (Finset.mem_union_right _ hs), ?_⟩, ?_,
-    envSubtype_preserves_var_frozen hs hve, fun L hL hΦ hP3 => ?_⟩
+    envSubtype_preserves_var_frozen hs hve, fun L hL hΦ hP3 => ?_,
+    /- round m262B: the End of `γ`, then the retargeting of the current frame -/
+    hkeN.trans (Env.NCarryR_m262B.of_anchorsEq_m262B (fun _ _ h => h.of_outFrames_eq hout)
+      fun p => by rw [RetargetedBindings.anchors_eq hrb])⟩
   · simp only [Env.toBCWithSymbolicIds, hb, env_substSymbolicIds_perm_symm]
   · rw [hout]
     exact hfe
@@ -1552,7 +1556,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 rw [himgr]
                 exact hwidenFn (himgr ▸ image_bindings_wellFormedF hir.core.wellFormedAndLive ν')
               obtain ⟨hframeR, hvarsR, hkc_c⟩ := hframe_c
-              obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin, hkfin⟩ :=
+              obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin, hkfin,
+                hkfinN⟩ :=
                 callPtr_return (Φ := Φ) protectedSymbols hinj' hfresh hf hir hsubX hvalΩ' hvarsR
                   (by
                     /- every named binding of the caller's frame has no hard head dead in `Γ`,
@@ -1708,6 +1713,21 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                       · rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hl with h | h
                         · exact hγΓ h
                         · exact hγX h
+                    /- nor a lifetime named by a fold header of a named binding there (round
+                       m304A, fix C of `reports/bc3-wC-m300.md`): `γ` is fresh at the call -/
+                    have hfrγ : ∀ a ∈ ({γ} : Finset Lifetime), Env.FreshAtCall_m304A a (Ωl 1) := by
+                      intro a ha
+                      refine ⟨havγ a ha, havVγ a ha, ?_⟩
+                      obtain rfl := Finset.mem_singleton.mp ha
+                      refine EvalOp.avoidsHdr_m304A heop (Env.AvoidsHdr_m304A.of_allValid
+                        (Ξ := Γ.extend Ω.hidden []) (fun b hb => ?_) fun hl => ?_)
+                      · have hv := hi.core.wellFormedAndLive.allLive b
+                          (by simpa only [Env.consAnonList] using hb)
+                        simp only [Env.consAnonList] at hv
+                        exact Value.AllValidLifetimes.hctx_iff.mp hv
+                      · rcases (BC.LftCtx.extend_nil_live Γ Ω.hidden a).1 hl with h | h
+                        · exact hγΓ h
+                        · exact hγX h
                     have hγF : ({γ} : Finset Lifetime) ⊆ (Γ.freshBelow γ).live :=
                       Finset.singleton_subset_iff.mpr hγlive
                     have hγZ : Disjoint ({γ} : Finset Lifetime) (Γ.freshBelow γ).frozen :=
@@ -1856,7 +1876,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                     rcases hcase with ⟨hv, hPb⟩ | ⟨u_c, P, w, hv, hPb, hPv, hvisP, hwr⟩
                     · exact Or.inr (Or.inr (Value.HardCovered.of_nodes none
                         (fun _ _ h => by cases h) fun Pc c hr hfree _ hnf =>
-                          hnode hr hfree (.inl hv) (.inl (hPb.1 {γ} hγF hγZ havγ havVγ)) hnf))
+                          hnode hr hfree (.inl hv) (.inl (hPb.1 {γ} hγF hγZ hfrγ)) hnf))
                     · have hwcov : w.HardCovered D Δ (Env.hctx Γ Ωr) := by
                         have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
                         obtain ⟨hwS, hsubS, -⟩ := hsig f_d hdecl
@@ -1912,7 +1932,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                       refine Or.inr (Or.inr (Value.HardCovered.of_nodes (some P)
                         (fun T c hT hr => ?_) fun Pc c hr hfree hn hnf =>
                           hnode hr hfree (.inr ⟨u_c, P, w, hv, hwr, hn P rfl⟩)
-                            (.inr ⟨u_c, P, w, hPb.1 {γ} hγF hγZ havγ havVγ, hvisP, hwr, hn P rfl⟩) hnf))
+                            (.inr ⟨u_c, P, w, hPb.1 {γ} hγF hγZ hfrγ, hvisP, hwr, hn P rfl⟩) hnf))
                       cases hT
                       obtain rfl := Read.det hr hwr.readback
                       exact hwcov)
@@ -1969,8 +1989,23 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                     (Env.anchors_mem_of_folds fun f hf => by
                       simpa only [Env.folds_consAnon, Value.folds, List.nil_append] using
                         EvalOp.folds_mem heop f hf))
-                exact ((OutcomeCarry.of_outFrames (fun _ => hpre_k) hframes₁).trans hkc_c).trans
-                  fun hΦ hP3 => hkfin _ (fun _ => Finset.Subset.refl _) hΦ hP3
+                /- round m262B: the N half of the operand step (the anchor pairs only shrink) -/
+                have hpre_N : Env.NCarryR_m262B D Γ.frozen Ω (Ωl 1) :=
+                  Env.NCarryR_m262B.of_anchorsSub_m262B (Γ := Γ) subset_rfl
+                    (by simpa only [Env.consAnonList_nil] using hi.outerUnexposed)
+                    (by simpa only [Env.consAnonList_nil] using hi.hiddenWf)
+                    (fun _ _ h => h.of_outFrames_eq hframes₁)
+                    (Env.anchors_sub_of_folds_m262B
+                      (by simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.1)
+                      (fun f hf => by
+                        simpa only [Env.folds_consAnon, Value.folds, List.nil_append] using
+                          EvalOp.folds_mem heop f hf)
+                      fun a ha => EvalOp.hidden_mem heop (fun _ h => h) a
+                        (by rw [Env.hidden_consAnon]; exact List.mem_append_right _ ha))
+                exact ((OutcomeCarry.of_outFrames (fun _ => hpre_k) hframes₁ hpre_N).trans
+                  hkc_c).trans
+                  ⟨fun hΦ hP3 => hkfin _ (fun _ => Finset.Subset.refl _) hΦ hP3,
+                    hkfinN.mono (Finset.Subset.refl _)⟩
               rw [← hframes₁]
               exact hframeR.trans (hframefin.toOn _)
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs

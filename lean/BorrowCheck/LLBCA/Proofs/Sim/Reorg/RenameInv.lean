@@ -638,7 +638,7 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     {φ : Bool}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.adt T n cons αs τs vs ηs ζ φ)) (hηnd : ηs.Nodup)
-    (hfresh : BC.Fresh ηs.length γs Γ.lifetimes) :
+    (hfresh : BC.Fresh ηs.length γs Γ.lifetimes) (hxb : Env.ExposedSubstBack_m258B D) :
     ∃ ρ : Equiv.Perm Lifetime, Function.Injective ρ ∧ (∀ a ∈ Γ.lifetimes, ρ a = a) ∧
       BC.LftCtx.substLifetimes ρ Γ = Γ ∧ ηs.map ρ = γs ∧
       Reorg D Δ Γ Ω Γ (Ω.substLifetimes ρ) ∧
@@ -711,7 +711,7 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
   /- The stored landing clauses: a hidden image lifetime comes from a hidden one (`ρ` injective). -/
   have hkits := Env.SimInvariant.outerSubstLifetimes_m98I ρ (.of_injective ρ.injective) hinv
     (.of_injective ρ.injective _)
-  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen (hp3f := fun _ => hkits.1)
+  have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen hxb (hp3f := fun _ => hkits.1)
     (hplf := fun _ => hkits.2)
   rw [hΓ] at hinv₁
   have hmap : ηs.map ρ = γs := by
