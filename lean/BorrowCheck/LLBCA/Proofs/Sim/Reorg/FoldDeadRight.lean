@@ -163,8 +163,7 @@ theorem Env.FoldDeadRightAt.toStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
     τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, -, hleaf, hxwf, hxal, hre, rfl⟩ := h
   exact ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ,
-    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, hleaf, hxwf, hxal, hre,
-    Value.ActRealized0_m257I.deadMutBorrow_m269A _ _ _ _ _, rfl⟩
+    k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP, hleaf, hxwf, hxal, hre, rfl⟩
 
 /-- **DEAD-RIGHT-F exists** at a folded field whose typing crosses, along the structural path `P`,
     a mutable borrow related to the field type only by Subtype-MutableBorrow-Dead-Right (`hdr`, for
@@ -825,7 +824,7 @@ theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
   obtain ⟨hreorg, hinv', hto, hdvp', hhid, hanc, hfr⟩ := id h0
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, hanc, hfr,
     fun _ _ _ _ _ hR hX => hX.deadRight i Ω _ hR hinv hown hout h hg,
-    .single_move h0 (.deadRight h)⟩, hlt, hrl⟩
+    .single_move h0 (.deadRight h fun _ => hg)⟩, hlt, hrl⟩
 
 end BorrowCheck.LLBCA
 

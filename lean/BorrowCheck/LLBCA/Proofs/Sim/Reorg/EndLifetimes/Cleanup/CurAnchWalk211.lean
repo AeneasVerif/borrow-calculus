@@ -29,9 +29,9 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     Env.CurAnchHard_m205B Γ E Ω' := by
   obtain ⟨-, -, -, -, -, ha, -⟩ := Env.PostWalkStep.carry hinv hfks hs
   have hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  rcases hs with hW | hDR | hAL
+  rcases hs with hW | hDR | hAL | hAW
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, -,
-      -, -, -, -, -, -, hwK, rfl⟩ := hW
+      -, -, -, -, -, -, -, hwK, rfl⟩ := hW
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
@@ -45,5 +45,8 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
+  · /- round m332A: an AW step writes a dead borrow retaining the node -/
+    obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hAW
+    exact h.write_leaf_m211B hr hw hdw.leaf_m211B.1 hdw.leaf_m211B.2 hanc
 
 end BorrowCheck.LLBCA

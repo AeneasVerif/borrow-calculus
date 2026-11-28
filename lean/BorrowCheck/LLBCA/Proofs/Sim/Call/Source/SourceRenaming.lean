@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryR262Subst
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeKit315
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RCarryKit342
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 
@@ -34,7 +36,9 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω₂) ∧
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
         Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₂) ∧
-      Env.NCarryR_m262B D Γ.frozen Ω Ω₂ := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
+        Env.TrackedFree_m312A D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω₂) ∧
+      Env.NCarryR_m262B D Γ.frozen Ω Ω₂ ∧ Env.RCarryB_m342 D Δ Γ.frozen Γ Ω Γ Ω₂ := by
   classical
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -105,16 +109,30 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hout : ((Ω.substLifetimes ρ).withCurFrame out).outFrames =
       (Ω.substLifetimes ρ).outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ out)
+  /- round m342B: the reach-tracked carry — the injective renaming fixing the frozen lifetimes
+     (`Env.RCarryB_m342.substInj_m342`), then the retargeting of the current frame -/
+  have hRB : Env.RCarryB_m342 D Δ Γ.frozen Γ Ω Γ ((Ω.substLifetimes ρ).withCurFrame out) := by
+    have hR₁ := Env.RCarryB_m342.substInj_m342 (D := D) (Δ := Δ) (Ξ := Γ) (Ω := Ω) ρ ρ.injective
+      hfrozen
+    rw [hΓ] at hR₁
+    exact hR₁.trans_m342 (Env.NCarryR_m262B.substLifetimes_fix_m262B ρ.injective hfrozen)
+      (.ofF_m342 fun _ => Env.RCarryF_m297A.of_outFrames hout
+        (fun q hq => by rwa [RetargetedBindings.anchors_eq hr] at hq) hsubH
+        (Env.hctx_le_of_anchors hsubH fun q hq => by rwa [RetargetedBindings.anchors_eq hr]))
   refine ⟨(Ω.substLifetimes ρ).withCurFrame out,
     (Reorg.single (DirectReorg.substLifetimes ρ.injective hfrozen hΓ rfl)).trans
       (Reorg.single (DirectReorg.subtype rfl hs hi₂.core.wellFormedAndLive.allLive)),
     hi₂, hb₂, envSubtype_preserves_var_frozen hs
       (rename_env_var_frozen (fun a ha => hfrozen a (hf ha)) hvars), ?_, ?_, ?_, ?_,
+    /- round m315B: the tracked-free fact, as P3-N: the renaming is injective and fixes the frozen
+       lifetimes, the retargeting keeps the frames below -/
+    fun L Φ hL hTF => (hTF.substLifetimes_fix_m315B (σ := ρ) ρ.injective
+      fun k a ha => hfrozen a (hL k ha)).of_outFrames_eq hout,
     /- round m262B: an injective renaming fixing the frozen lifetimes, then a retargeting of the
        current frame keeping the anchor pairs -/
     (Env.NCarryR_m262B.substLifetimes_fix_m262B ρ.injective hfrozen).trans
       (Env.NCarryR_m262B.of_anchorsEq_m262B (fun _ _ h => h.of_outFrames_eq hout)
-        fun p => by rw [RetargetedBindings.anchors_eq hr])⟩
+        fun p => by rw [RetargetedBindings.anchors_eq hr]), hRB⟩
   · rw [hout]
     exact rename_caller_frameTransportOn hinv ρ.injective hfrozen
   rotate_right
@@ -170,7 +188,11 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
         Env.KillCarry D Δ L Φ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₂) ∧
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
         Env.TrackedUnexposed D L Φ E → Env.TrackedUnexposed D L Φ E₂) ∧
-      Env.NCarryR_m262B D (liftContext Γ Ξ σ.applyLft).frozen E E₂ := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ (liftContext Γ Ξ σ.applyLft).frozen) →
+        Env.TrackedFree_m312A D L Φ E → Env.TrackedFree_m312A D L Φ E₂) ∧
+      Env.NCarryR_m262B D (liftContext Γ Ξ σ.applyLft).frozen E E₂ ∧
+      Env.RCarryB_m342 D Δ (liftContext Γ Ξ σ.applyLft).frozen (liftContext Γ Ξ σ.applyLft) E
+        (liftContext Γ Ξ σ.applyLft) E₂ := by
   classical
   let X : Finset Lifetime :=
     if β ∈ f_d.lifetimes then {σ.applyLft α} else {σ.applyLft α, σ.applyLft β}
@@ -184,9 +206,9 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
       rcases hx with rfl | rfl
       · exact (hfull α ha).2
       · exact (hfull β hβ).2
-  obtain ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂, hk₂, hU₂, hN₂⟩ :=
+  obtain ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂, hk₂, hU₂, hT₂, hN₂, hR₂⟩ :=
     reorganization_renameHiddenAway_framed X hi hv hf₀ hX
-  refine ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂ _ ?_, ?_, hk₂, hU₂, hN₂⟩
+  refine ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂ _ ?_, ?_, hk₂, hU₂, hT₂, hN₂, hR₂⟩
   · by_cases hβ : β ∈ f_d.lifetimes
     · simp [X, hβ]
     · simp [X, hβ]

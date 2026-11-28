@@ -145,7 +145,7 @@ theorem Env.DropRow_m70D.step_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
   · have hcnt := hfr.openMbCount_eq_m70D heq
     have hcur₁ : i < Ω₁.curFrame.bindings.length := by
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-        -, -, rfl⟩ := hfr
+        -, rfl⟩ := hfr
       rw [Env.curFrame_bindings_length_update]
       exact hcur
     obtain ⟨Ω₂, hst, -, -, -, hlt, -⟩ := hN'.step hs₁ hcur₁

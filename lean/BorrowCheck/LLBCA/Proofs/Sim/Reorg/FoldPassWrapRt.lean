@@ -556,6 +556,52 @@ theorem Write.crossedMutBorrow_m182B {f f' nv w w' : Value} {P₁ P₂ : PathEle
       exact hwo.readback
   | _ => simp_all
 
+/-- **(K1) The gated crossing WRAP keeps every crossed hidden-`α₀` borrow in every context above
+    `Γ^Ω`** (round m314A, port of m311I's kernel-checked scratch lemma, `reports/bc3-wI-m311.md`
+    cp. 2): under the guard `Env.CrossAllExposedGood_m176C`, a crossed borrow (any view) with a
+    HIDDEN initial lifetime is not frozen (`hidden_wf`), so the m22 gate holds there, and the good
+    header retypes its new content (`Value.DrCrossGood_m19w3.hasType`). The twin of
+    `Env.wrapCrossHAtCT_of_guard_m179C` without `α = none`. -/
+theorem Env.wrapHidKept_of_guard_m311I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {root : Value} {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {k : Nat} (hk : k < vs.length) {P : PathElems} {c f' : Value} {τ_b : BC.Ty}
+    (hD : D.WellFormed) (hhw : Env.HiddenWf Γ Ω)
+    (hwP : Write vs[k] P (.bot (some c) τ_b) f')
+    (hwf' : f'.toBC.WellFormed D Δ.toBC)
+    (hTd : ∃ T_d, D.HasTypeDecl T T_d ∧
+      k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hre : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hg : Env.CrossAllExposedGood_m176C D Δ Γ Ω root Q T n αs τs vs ηs k f' P) :
+    ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+      (w w' : Value), P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ Ω.hidden →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p := by
+  intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hhid G hle hty
+  have hkc : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk
+  have hr' : Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') :=
+    Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂
+  obtain ⟨T_d, hT, hk'⟩ := hTd
+  rcases (hg P₁ (.deref :: P₂) hPe (by simp)).2 with hgood | hfrz
+  · exact (hgood vs[k] ℓ α₀ α τ_p_0 τ_p w w' hkc h₁ hr' G hle hty T_d hT hk').hasType hD hle
+      hwf' (hre T_d hT hk') hr'
+  · exact absurd (Γ.frozenLive (hfrz vs[k] ℓ α₀ α τ_p_0 τ_p w hkc h₁).1) (hhw.not_live α₀ hhid)
+
+/-- **(K2) The WRAP in activated content crosses no borrow with a hidden initial lifetime**
+    (round m314A, port of m311I's kernel-checked scratch lemma): the first conjunct of
+    `Env.CrossKilledKept_m179C`. -/
+theorem Env.wrapA_noHidCross_m311I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {f f' : Value} {P : PathElems} {c : Value} {τ_b : BC.Ty}
+    (hwP : Write f P (.bot (some c) τ_b) f') (hK : Env.CrossKilledKept_m179C D Δ Γ Ω f f' P) :
+    ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+      (w w' : Value), P = P₁ ++ .deref :: P₂ → Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Write w P₂ (.bot (some c) τ_b) w' → α₀ ∉ Ω.hidden :=
+  fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ =>
+    (hK P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂)).1
+
 /-- **WRAP at a `⊥` region** (`reports/bc3-hcs-design-v17.md` §3.0, §3.2, R6.2): the node of a
     `⊥` region at the `⊥` of the field type is wrapped below a `⊥`
     (`Env.SimInvariant.wrapAtDepthF_outerRt`), in any frame. The legality comes from the folded
@@ -795,6 +841,19 @@ theorem fold_pass_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
   have hws : Env.WrapStepAtDepthF D Δ Γ₀ Ω (Ω.update π_b.pos out) :=
     ⟨π_b.pos, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, Q, u, Ab, Ab, f',
       hget, hspine, hK, hwK, hwfK, hsQ, hQ, hwP, hbotF, hcA, hcwf, hforg, hcomp, hAb, rfl⟩
+  /- round m314A (R4 of `reports/bc3-wI-m311.md`): the crossing record of the move, in an outer
+     frame from the three branches of `hg`: zero crossing (vacuous), the gated WRAP ((K1)), the
+     WRAP in activated content ((K2): no crossed hidden initial lifetime) -/
+  have hwch : Env.WrapCrossHid_m311 D Δ Γ₀ Ω (Ω.update π_b.pos out) := by
+    refine ⟨π_b.pos, x, root, out, Q₀, T, n, some (αs, θ₀), τs, vs, ηs, none, φ, k, hk, Q, u, Ab,
+      f', hget, hK, hwK, hQ, hwP, fun ho P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ hh₁ => ?_,
+      rfl⟩
+    rcases hg ho with hz | ⟨-, hG⟩ | ⟨-, hA⟩
+    · exact absurd h₁ (hz P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ hPe)
+    · exact Env.wrapHidKept_of_guard_m311I hk hD hhw hwP (hwff'.weak hD).toBCWF ⟨T_d, hT, hk'⟩ hre
+        hG P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ hh₁
+    · exact absurd hh₁
+        (Env.wrapA_noHidCross_m311I hwP hA P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂)
   have hcarry : Env.FoldPassCarryOn D Δ Γ₀ A Ω (Ω.update π_b.pos out) := by
     intro _ L Φ hL _ hReach hXrec
     by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
@@ -850,7 +909,7 @@ theorem fold_pass_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
         cases ha
   exact ⟨Ω.update π_b.pos out, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr,
     hcarry, .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr⟩
-      (.wrap hws)⟩, Env.openMbCount_update_lt hget hlt,
+      (.wrap hws hwch)⟩, Env.openMbCount_update_lt hget hlt,
     ⟨⟨π_b.pos, Q₀ ++ .field k :: Q⟩, u, _, .base hl hKu, .base hl hwAll rfl, .inl ⟨Ab, rfl⟩⟩⟩
 
 /-- **The WRAP branch of the pass** (round m172A, port of m171C's kernel-checked

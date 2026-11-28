@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.MatchFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.NonOpaqueWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PreparationCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RCarryPrep297
 
 
 @[expose] public section
@@ -23,7 +24,8 @@ theorem physical_view_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l) ∧
+      ∀ L : Finset Lifetime, Env.RCarryF_m297A D Δ L Γ Ω Γ Ω_l := by
   obtain ⟨π, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
     halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis, hhdr⟩ := h
   have hwfBC := hwfw.toBC
@@ -66,7 +68,14 @@ theorem physical_view_frameTransport
     rw [hout]
     exact FrameTransport.refl _
   exact ⟨Ω_l, href, hi, hbc, hv, hframe,
-    fun _ _ _ => href.killCarry_of_outFrames hwfΩ.declsWf hout⟩
+    fun _ _ _ => href.killCarry_of_outFrames hwfΩ.declsWf hout,
+    /- round m342B: the refinement keeps the frames below, the hidden lifetimes and the anchor
+       pairs -/
+    fun _ => Env.RCarryF_m297A.of_outFrames hout
+      (fun q hq => (href.anchors_iff hwfΩ.declsWf q).mp hq)
+      (fun a ha => by rwa [href.hidden_eq] at ha)
+      (Env.hctx_le_of_anchors (fun a ha => by rwa [href.hidden_eq] at ha)
+        fun q hq => (href.anchors_iff hwfΩ.declsWf q).mpr hq)⟩
 
 theorem physical_view_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
@@ -112,7 +121,8 @@ theorem finish_constructor_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l) ∧
+      ∀ L : Finset Lifetime, Env.RCarryF_m297A D Δ L Γ Ω Γ Ω_l := by
   obtain ⟨η, hr₁, hs₁⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
@@ -133,7 +143,15 @@ theorem finish_constructor_frameTransport
     exact (preparation_frameTransport h).outFrames
   exact ⟨Ω_l, h.refinement.trans href, hi, houtputs.trans hbc, hv, hframe,
     fun _ _ _ => (h.preparation.killCarry hinv).trans
-      (href.killCarry_of_outFrames hinv.core.wellFormedAndLive.declsWf hout)⟩
+      (href.killCarry_of_outFrames hinv.core.wellFormedAndLive.declsWf hout),
+    /- round m342B: the match preparation (`MatchPreparation.rCarryF_m297A`), then the
+       refinement keeping the frames below -/
+    fun _ => (MatchPreparation.rCarryF_m297A h.preparation hinv).trans
+      (Env.RCarryF_m297A.of_outFrames hout
+        (fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mp hq)
+        (fun a ha => by rwa [href.hidden_eq] at ha)
+        (Env.hctx_le_of_anchors (fun a ha => by rwa [href.hidden_eq] at ha)
+          fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mpr hq))⟩
 
 theorem finish_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
@@ -187,7 +205,8 @@ theorem refinePlace_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames ∧
-      ∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l) ∧
+      ∀ L : Finset Lifetime, Env.RCarryF_m297A D Δ L Γ Ω Γ Ω_l := by
   rcases updateViewPlace_constructionF hD hinv hacc hT hex hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hex hinv hvars hphysical
   · obtain ⟨π_b, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,

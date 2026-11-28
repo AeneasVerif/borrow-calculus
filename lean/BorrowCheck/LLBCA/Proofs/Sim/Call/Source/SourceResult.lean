@@ -12,6 +12,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXPrep
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXExpand
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryR262
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFree312
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RCarryKit342
 
 
 @[expose] public section
@@ -27,65 +29,82 @@ namespace BorrowCheck.LLBCA.Call
     P3 at a sub-family does not give. At the top level `Φ = fun _ => Γ.frozen` and `L = Γ.frozen`
     track nothing, so P3 holds there (`Env.TrackedUncrossable.of_untracked`). Round m50 (worker B):
     the carried P3 is P3-X (`Env.TrackedUncrossableX`, P3 at exposed borrows; P3 itself is FALSE
-    after a reachable End, crate TA of `reports/bc3-w3-m27.md`). -/
+    after a reachable End, crate TA of `reports/bc3-w3-m27.md`). Round m315B
+    (`reports/bc3-wB-m315.md`, T1 of `reports/bc3-wA-m312.md`): the X half also takes the
+    tracked-free fact `Env.TrackedFree_m312A` at the source and returns it at the target (B8's walk
+    reads it at every walk state). Round m342B (R5 of `reports/bc3-wI-m311.md`, the m262B pattern):
+    the last conjunct is the reach-tracked carry `Env.RCarry_m297A` for every family below `L`
+    (`Env.RCarryB_m342`), which the return reads (classes (a), (a′) of
+    `Call.simInvariant_restore_held`). -/
 def OutcomeCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ : BC.LftCtx)
     (Φ : Nat → Finset Lifetime) (Ξ : BC.LftCtx) (Ω : Env) (Ξ' : BC.LftCtx) (Ω' : Env) : Prop :=
   ((∀ k, Γ₀.frozen ⊆ Φ k) → Env.TrackedUnexposed D (fun _ => L) Φ Ω →
-    Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUnexposed D (fun _ => L) Φ Ω') ∧
-  Env.NCarryR_m262B D L Ω Ω'
+    Env.TrackedFree_m312A D (fun _ => L) Φ Ω →
+    Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUnexposed D (fun _ => L) Φ Ω' ∧
+      Env.TrackedFree_m312A D (fun _ => L) Φ Ω') ∧
+  Env.NCarryR_m262B D L Ω Ω' ∧ Env.RCarryB_m342 D Δ L Ξ Ω Ξ' Ω'
 
 theorem OutcomeCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ₁ Ξ₂ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (h₁ : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ₁ Ω₁) (h₂ : OutcomeCarry D Δ L Γ₀ Φ Ξ₁ Ω₁ Ξ₂ Ω₂) :
     OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ₂ Ω₂ :=
-  ⟨fun hΦ hP3 =>
-    have a := h₁.1 hΦ hP3
-    have b := h₂.1 hΦ a.2
-    ⟨a.1.trans b.1, b.2⟩, h₁.2.trans h₂.2⟩
+  ⟨fun hΦ hP3 hTF =>
+    have a := h₁.1 hΦ hP3 hTF
+    have b := h₂.1 hΦ a.2.1 a.2.2
+    ⟨a.1.trans b.1, b.2⟩, h₁.2.1.trans h₂.2.1, h₁.2.2.trans_m342 h₁.2.1 h₂.2.2⟩
 
 theorem OutcomeCarry.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} (Ξ : BC.LftCtx) (Ω : Env) :
     OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ Ω :=
-  ⟨fun _ hP3 => ⟨Env.KillCarry.refl Ξ Ω, hP3⟩, Env.NCarryR_m262B.refl L Ω⟩
+  ⟨fun _ hP3 hTF => ⟨Env.KillCarry.refl Ξ Ω, hP3, hTF⟩, Env.NCarryR_m262B.refl L Ω,
+    Env.RCarryB_m342.refl Ξ Ω⟩
 
-/-- **A carry for a smaller family**, given that P3 for the smaller family at the source gives
-    P3 for the larger one there (`hP3`). -/
+/-- **A carry for a smaller family**, given that P3 (and the tracked-free fact) for the smaller
+    family at the source gives P3 (and the fact) for the larger one there (`hP3`, `hTF`). -/
 theorem OutcomeCarry.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (h : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω') (hL : L' ⊆ L)
     (hP3 : Env.TrackedUnexposed D (fun _ => L') Φ Ω →
-      Env.TrackedUnexposed D (fun _ => L) Φ Ω) :
+      Env.TrackedUnexposed D (fun _ => L) Φ Ω)
+    (hTF : Env.TrackedFree_m312A D (fun _ => L') Φ Ω →
+      Env.TrackedFree_m312A D (fun _ => L) Φ Ω) :
     OutcomeCarry D Δ L' Γ₀ Φ Ξ Ω Ξ' Ω' :=
-  ⟨fun hΦ hp =>
-    have a := h.1 hΦ (hP3 hp)
-    ⟨a.1.mono fun _ => hL, a.2.mono (fun _ => hL) fun _ => subset_rfl⟩, h.2.mono hL⟩
+  ⟨fun hΦ hp ht =>
+    have a := h.1 hΦ (hP3 hp) (hTF ht)
+    ⟨a.1.mono fun _ => hL, a.2.1.mono (fun _ => hL) fun _ => subset_rfl,
+      a.2.2.tracked_mono fun _ _ ha hn => ⟨hL ha, hn⟩⟩, h.2.1.mono hL, h.2.2.mono_m342 hL⟩
 
 /-- A carry of the family `L` and a P3 transport for it give the carry under P3. -/
 theorem OutcomeCarry.of_carry {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω')
     (hp : Env.TrackedUnexposed D (fun _ => L) Φ Ω → Env.TrackedUnexposed D (fun _ => L) Φ Ω')
-    (hN : Env.NCarryR_m262B D L Ω Ω') :
-    OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' := ⟨fun hΦ hP3 => ⟨hk hΦ, hp hP3⟩, hN⟩
+    (htf : Env.TrackedFree_m312A D (fun _ => L) Φ Ω → Env.TrackedFree_m312A D (fun _ => L) Φ Ω')
+    (hN : Env.NCarryR_m262B D L Ω Ω') (hR : Env.RCarryB_m342 D Δ L Ξ Ω Ξ' Ω') :
+    OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' :=
+  ⟨fun hΦ hP3 hTF => ⟨hk hΦ, hp hP3, htf hTF⟩, hN, hR⟩
 
 /-- The carry of a prepared reorganization (`PreparedReorgFrameResult`'s last component) for a
     family `L` below its bound `F`. -/
 theorem OutcomeCarry.of_prepared {D : BC.DeclCtx} {Δ : TyVarCtx} {L F : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (hk : ∀ L' : Nat → Finset Lifetime, (∀ k, L' k ⊆ F) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-      Env.TrackedUnexposed D L' Φ Ω →
-      Env.KillCarry D Δ L' Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUnexposed D L' Φ Ω')
-    (hN : Env.NCarryR_m262B D F Ω Ω')
+      Env.TrackedUnexposed D L' Φ Ω → Env.TrackedFree_m312A D L' Φ Ω →
+      Env.KillCarry D Δ L' Φ Ξ Ω Ξ' Ω' ∧ Env.TrackedUnexposed D L' Φ Ω' ∧
+        Env.TrackedFree_m312A D L' Φ Ω')
+    (hN : Env.NCarryR_m262B D F Ω Ω') (hR : Env.RCarryB_m342 D Δ F Ξ Ω Ξ' Ω')
     (hL : L ⊆ F) : OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' :=
-  ⟨fun hΦ hP3 => hk _ (fun _ => hL) hΦ hP3, hN.mono hL⟩
+  ⟨fun hΦ hP3 hTF => hk _ (fun _ => hL) hΦ hP3 hTF, hN.mono hL, hR.mono_m342 hL⟩
 
 /-- A carry for the family `L`, with frames below the current one kept, under P3. -/
 theorem OutcomeCarry.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ξ Ξ' : BC.LftCtx} {Ω Ω' : Env}
     (hk : (∀ k, Γ₀.frozen ⊆ Φ k) → Env.KillCarry D Δ (fun _ => L) Φ Ξ Ω Ξ' Ω')
-    (hout : Ω'.outFrames = Ω.outFrames) (hN : Env.NCarryR_m262B D L Ω Ω') :
+    (hout : Ω'.outFrames = Ω.outFrames) (hN : Env.NCarryR_m262B D L Ω Ω')
+    (hR : Env.RCarryB_m342 D Δ L Ξ Ω Ξ' Ω') :
     OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω' :=
-  OutcomeCarry.of_carry hk (fun hP3 => hP3.of_outFrames_eq hout) hN
+  OutcomeCarry.of_carry hk (fun hP3 => hP3.of_outFrames_eq hout)
+    (fun hTF => hTF.of_outFrames_eq hout) hN hR
 
 /-- Additional evidence about a selected execution, not a changed outcome
 simulation contract. Stops carry no residual heap obligation. The last component carries the
@@ -204,11 +223,13 @@ theorem OutcomeFrame.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {L L' : Finset Lifeti
     {Φ : Nat → Finset Lifetime} {Ω : Env} {out : Outcome} (h : OutcomeFrame D Δ L Γ₀ Φ Ξs Ω out)
     (hΓ : L' ⊆ L)
     (hP3 : Env.TrackedUnexposed D (fun _ => L') Φ Ω →
-      Env.TrackedUnexposed D (fun _ => L) Φ Ω) : OutcomeFrame D Δ L' Γ₀ Φ Ξs Ω out := by
+      Env.TrackedUnexposed D (fun _ => L) Φ Ω)
+    (hTF : Env.TrackedFree_m312A D (fun _ => L') Φ Ω →
+      Env.TrackedFree_m312A D (fun _ => L) Φ Ω) : OutcomeFrame D Δ L' Γ₀ Φ Ξs Ω out := by
   cases out with
   | outOfFuel => trivial
   | abort => trivial
-  | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, h.2.2.mono hΓ hP3⟩
+  | state r Ξ E => exact ⟨h.1.mono hΓ, h.2.1, h.2.2.mono hΓ hP3 hTF⟩
 
 /-- **P3 for a larger family at exempt sets enlarged by the new lifetimes** (round m239B, R0 of
     `reports/bc3-wI-m238.md`, port of m238I's `Env.TrackedUncrossableX.liftFrozen_m238I`): a
@@ -227,6 +248,16 @@ theorem _root_.BorrowCheck.LLBCA.Env.TrackedUnexposed.liftExempt_m262B {D : BC.D
     {L F : Finset Lifetime} {Φ : Nat → Finset Lifetime} {E : Env}
     (hP3 : Env.TrackedUnexposed D (fun _ => L) Φ E) :
     Env.TrackedUnexposed D (fun _ => F) (fun k => Φ k ∪ (F \ L)) E :=
+  hP3.tracked_mono fun k a ha hn => by
+    have hl : a ∈ L := Classical.byContradiction fun hnl =>
+      hn (Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hnl⟩))
+    exact ⟨hl, fun hΦ => hn (Finset.mem_union_left _ hΦ)⟩
+
+/-- `Env.TrackedUncrossableX.liftExempt_m239B` for the tracked-free fact (round m315B). -/
+theorem _root_.BorrowCheck.LLBCA.Env.TrackedFree_m312A.liftExempt_m315B {D : BC.DeclCtx}
+    {L F : Finset Lifetime} {Φ : Nat → Finset Lifetime} {E : Env}
+    (hP3 : Env.TrackedFree_m312A D (fun _ => L) Φ E) :
+    Env.TrackedFree_m312A D (fun _ => F) (fun k => Φ k ∪ (F \ L)) E :=
   hP3.tracked_mono fun k a ha hn => by
     have hl : a ∈ L := Classical.byContradiction fun hnl =>
       hn (Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hnl⟩))
@@ -287,14 +318,19 @@ theorem OutcomeFrame.unlift_m239B {D : BC.DeclCtx} {Δ : TyVarCtx} {L F : Finset
   | abort => trivial
   | state r Ξ E =>
       obtain ⟨hft, hvar, hc⟩ := h
-      refine ⟨hft.mono hL, hvar, fun hΦ hP3 => ?_, hc.2.mono hL⟩
-      obtain ⟨hk, hp⟩ := hc.1 (fun k => (hΦ k).trans Finset.subset_union_left) hP3.liftExempt_m262B
+      refine ⟨hft.mono hL, hvar, fun hΦ hP3 hTF => ?_, hc.2.1.mono hL, hc.2.2.mono_m342 hL⟩
+      obtain ⟨hk, hp, ht⟩ := hc.1 (fun k => (hΦ k).trans Finset.subset_union_left)
+        hP3.liftExempt_m262B hTF.liftExempt_m315B
       refine ⟨Env.KillCarry.shrinkExempt_m239B (X := F \ L)
-        (fun a ha hl => (Finset.mem_sdiff.mp ha).2 hl) (hk.mono fun _ => hL), ?_⟩
-      exact hp.tracked_mono fun k a ha hn => ⟨hL ha, fun hm => by
-        rcases Finset.mem_union.mp hm with hm | hm
-        · exact hn hm
-        · exact (Finset.mem_sdiff.mp hm).2 ha⟩
+        (fun a ha hl => (Finset.mem_sdiff.mp ha).2 hl) (hk.mono fun _ => hL), ?_, ?_⟩
+      · exact hp.tracked_mono fun k a ha hn => ⟨hL ha, fun hm => by
+          rcases Finset.mem_union.mp hm with hm | hm
+          · exact hn hm
+          · exact (Finset.mem_sdiff.mp hm).2 ha⟩
+      · exact ht.tracked_mono fun k a ha hn => ⟨hL ha, fun hm => by
+          rcases Finset.mem_union.mp hm with hm | hm
+          · exact hn hm
+          · exact (Finset.mem_sdiff.mp hm).2 ha⟩
 
 /-- A transport whose renaming moves only lifetimes outside the frozen lifetimes of a callee
     context moves only lifetimes outside the caller's live ones. -/

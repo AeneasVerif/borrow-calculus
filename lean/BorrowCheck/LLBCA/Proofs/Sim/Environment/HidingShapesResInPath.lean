@@ -841,7 +841,7 @@ theorem Env.FoldFieldRewrite.openMbCount_lt_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx
     {Ω Ω' : Env} (h : Env.FoldFieldRewrite D Δ Γ N u Ω Ω')
     (hlt : u.openMbCount < N.openMbCount) : Ω'.openMbCount < Ω.openMbCount := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hPf := Value.LoanSpineAlong.foldedSpine P hP
   have hbQ : PathElem.bot ∉ Q := hQ.var_bot_not_mem.2
   have hbP : PathElem.bot ∉ P := hPf.var_bot_not_mem.2
@@ -947,8 +947,7 @@ theorem Env.descRowDRR_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, f', hcur, hget, hQ₀, hrK, hwK,
       hsQ, hread, hwP, fun _ => .mutBorrowDeadRight rfl hβ (.refl rfl) hforg hpc hcompT, hxwf,
       ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
-        hτ'pv, hτ'cv, hτ'cv, halN⟩, hre',
-      Value.ActRealized0_m257I.deadMutBorrow_m269A _ _ _ _ _, rfl⟩
+        hτ'pv, hτ'cv, hτ'cv, halN⟩, hre', rfl⟩
   refine .inl ⟨_, _, _, hFR, fun {R₁ y} hr => ?_, fun {Γa} => ⟨fun _ => trivial, fun h => h⟩,
     fun r hr => by simpa [Value.resFalseLoans] using hr,
     Value.MbFoldBack_m119D.wrap (e₀ := .bot) (fun e c => by

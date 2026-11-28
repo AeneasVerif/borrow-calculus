@@ -533,6 +533,16 @@ def Env.EstClauses (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (_Ω : Env)
     HasType D Δ Ξ ∅ w τ_p) ∧
   (α ≠ none → HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p)
 
+/-- **The clauses of TC-K with the view form at a hidden initial lifetime** (round m309A, END-FVH-T
+    of `reports/bc3-wI-m303.md`; m303I's design, adopted by the attack `reports/bc3-wC-m305.md`):
+    `Env.EstClauses`, and, when `α₀` is hidden at the phase start `Ω₀`, the kill-step at the view.
+    The conclusion of `ReorgEnd.TckResidual` and of the residue `ReorgEnd.tckResidual_open_TODO`;
+    its second conjunct gives F‴ₕ at the end of the checked End run
+    (`ReorgEnd.fksVH_runExit_m303I`, `Call/Frame/EndFvh303.lean`). The old readers take `.1`. -/
+def Env.EstClausesV_m303I (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Ω₀ u : Env) (π : Path)
+    (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty) (w : Value) : Prop :=
+  Env.EstClauses D Δ Ξ u π α₀ α τ_p w ∧ (α₀ ∈ Ω₀.hidden → HasType D Δ (Ξ.killOpt α) ∅ w τ_p)
+
 /-- A borrow at `π` lies below the content of a typed container that is anchored or at a position
     visible up to folded values (the containers of `Env.TypedContainerBelow`). -/
 def Env.BelowTypedContainer (Ω : Env) (π : Path) (ℓ : LoanId) (α₀ : Lifetime)
@@ -4998,7 +5008,10 @@ theorem ReorgEnd.outerCurKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
     the endable evidence of its root does not give it: the root is a named root outside `S`, or of
     an outer frame, or the evidence leaves a live lifetime `b' ≤ α ≤ α₀` of its bound (G-2(a),
     residual R-b′; round 19: the witness `b'` is passed). The exemption premise is
-    the one of `ReorgEnd.frozenKillSteps`' TC-K (`X` the hidden lifetimes of the phase start). -/
+    the one of `ReorgEnd.frozenKillSteps`' TC-K (`X` the hidden lifetimes of the phase start).
+    Round m309A (END-FVH-T): the conclusion is `Env.EstClausesV_m303I` (the clauses and, at a
+    hidden `α₀`, the kill-step at the view; `ReorgEnd.frozenKillSteps` and the other old readers
+    take `.1`). -/
 def ReorgEnd.TckResidual (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω Ω_b Ω_f : Env) (S : Set Nat) : Prop :=
   ∀ (u : Env) (X : List Lifetime),
@@ -5021,7 +5034,7 @@ def ReorgEnd.TckResidual (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alph
           BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀)) ∨
         ¬ (b = .anon ∨
           ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length)) →
-    Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ α τ_p w
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w
 
 /-! ### The binders and the current frame along the End trace (round 19) -/
 
@@ -7209,12 +7222,17 @@ end RestAF231
     `hRK`'s entry G-V comes from F′'s hidden half (then `of_unseen_m107B`; since m114D
     `ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m114D`,
     class unchanged); `hRKA`'s class is the outer protected class at a view that is not frozen
-    (`ReorgEnd.KSClassAF_m107B`, entered from F′'s outer half, `ReorgEnd.ksClassAF_entry_m107B`), so
-    the residue gains the members of `ReorgEnd.KSClassA` at a frozen view `a ≠ α₀` (where the
-    kill-step at `a` is false at reachable states, crate VF2 inside its callee). To keep the row
-    honest its conclusion is `Env.EstClauses` (what `Env.TypedContainerBelow.of_leaving_at` and
+    (`ReorgEnd.KSClassAF_m107B`, entered from F′'s outer half, `ReorgEnd.ksClassAF_entry_m107B`).
+    The conclusion was set to `Env.EstClauses` (what `Env.TypedContainerBelow.of_leaving_at` and
     `ReorgEnd.frozenKillSteps` read), not the kill-step at the view: at a surviving view
     `a ≠ α₀` that is the kill-step at `α₀` only. Verdict unchanged (UNKNOWN as a whole).
+    (Correction, round m309A, from `reports/bc3-wI-m303.md` cp. 4 and `reports/bc3-wC-m305.md`
+    point 2: this paragraph used to say that "the residue gains the members of `ReorgEnd.KSClassA`
+    at a frozen view `a ≠ α₀` (where the kill-step at `a` is false at reachable states, crate VF2
+    inside its callee)". That overstated the residue: VF2's false view form is at a frozen view of
+    a hidden `α₀` that stays PROTECTED in `kill(Γ, Α)`, and such a subject is not in `hcls` — every
+    hidden subject of `hcls` is unprotected in `kill(Γ, Α)` (`ReorgEnd.tckCls_hidden_unprot_m303I`)
+    and has no frozen live view (`ReorgEnd.tckView_shape_m305C`, kernel-checked).)
     **Round m114D (conjunct swap to F‴ₕ, `reports/bc3-wD-m114.md`)**: the invariant's view
     clause is `fks_view_hid` (`Env.FksViewHidUnprot_m112D`, hidden unprotected `α₀` only). `hRK`'s
     entry G-V comes from it unchanged (`ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m114D`). `hRKA`'s
@@ -7238,7 +7256,27 @@ end RestAF231
     `KSClassAF_m107B` comes from the stored P2-K-W and P2-K-H (`ReorgEnd.ksClassAF_entry_m287A`),
     so `hRKA` reads `¬ (Env.SlotFormsM10 ∧ member)`: F′'s outer half (`Env.FksViewOuter_m114D`) is
     no longer a conjunct, and this row no longer covers the members of `KSClassAF_m107B` at a phase
-    start where that outer half fails (the statement is narrowed). Verdict unchanged otherwise. -/
+    start where that outer half fails (the statement is narrowed). Verdict unchanged otherwise.
+    **Round m309A (END-FVH-T, `reports/bc3-wI-m303.md` cp. 4, attacked in
+    `reports/bc3-wC-m305.md`, verdict ADOPT): the conclusion is `Env.EstClausesV_m303I`** —
+    `Env.EstClauses` and, when `α₀` is hidden at the phase start, the kill-step at the VIEW
+    (`HasType (Ξ.killOpt α) w τ_p`). The hypotheses are unchanged (every negated carry is still
+    derived from `¬ conclusion` in `ReorgEnd.tckResidual_core`, whose proved branches all build the
+    view form). Its second conjunct gives F‴ₕ at the end of the checked End run
+    (`ReorgEnd.fksVH_runExit_m303I`, `Call/Frame/EndFvh303.lean`), so the row
+    `Env.SimKitOpen.fksVA` is deleted. **What the added conjunct asks beyond `Env.EstClauses`**
+    (m305C point 1; `ReorgEnd.tckView_shape_m305C`, `Env.EstClauses.view_trivial_m305C`, both
+    kernel-checked, `Call/Frame/EndFvh303.lean`): at a dead view, the view `∅` or the view `α₀`
+    it is a clause of `Env.EstClauses`; so it asks exactly the kill-step at a view `a` that is a
+    STRICT anchor-chain lifetime of `α₀` (`a ∈ chain_Ω(α₀) \ {α₀}`), live, hidden, unprotected in
+    `kill(Γ, Α)` and not frozen (in `Ξ` nor in `Γ`), of a subject lying outside every fold that
+    hides `α₀` or a lifetime of `chain_Ω(α₀)`. A subject whose chain has no hidden anchor adds
+    nothing. Verdict of the added conjunct: **TRUE-argued** (m305C cp. 3: no falsifier at any door —
+    VF2 moved to a hidden view, a type-argument fold or a Forget-MB anchor hiding the view, G19 at
+    the CallPtr `End {γ}` (medium, as that slice), RB / L-cur incl. crate MP, OUT, activated
+    content; at the hide of the view BC's `Endable` and the hiding barrier give the live form,
+    `BC.lftLe_hideBarrier_m305C`, `BC.endable_mutBorrow_dead_m305C` [K in m305C's scratch]). The
+    residue's verdict stays **UNKNOWN as a whole**. -/
 theorem ReorgEnd.tckResidual_open_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -7305,7 +7343,7 @@ theorem ReorgEnd.tckResidual_open_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx}
           Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s) ∧
       C π α₀)
     (hslice : ReorgEnd.TckOpenSlice D Δ Γ Alpha Ω u π α₀ α) :
-    Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ α τ_p w := by
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
   sorry
 
 /-- **The TC-K residual, split** (round 31; formerly `ReorgEnd.tckResidual_core_TODO`;
@@ -7361,15 +7399,16 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
           α₀ ∈ X.toFinset \ Env.prot Γ Ω)))
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hshape : Env.ShapeBack u Ω_f) :
-    Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ α τ_p w := by
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
   classical
   have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u :=
     (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hu₀.toReorgEnd
   have hD : D.WellFormed := hinvf.wellFormed.declsWf
   /- round m107B: the clauses from the kill-step at the view (`α ≤ α₀` from `u`'s
-     well-formedness) -/
+     well-formedness); round m309A: and the view form itself (`Env.EstClausesV_m303I`) -/
   have hest : HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p →
-      Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ α τ_p w := by
+      Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+    intro hv₀
     have htrace : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
       (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hsteps.toReorgEnd
     obtain ⟨hwfu, -, hclu⟩ := hu₁.stateFacts hinvf (ReorgEnd.hctx_eq htrace).symm
@@ -7377,13 +7416,13 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hwb := hwfu.bindingsWf _ (List.mem_of_getElem? hb)
     rw [hclu] at hwb
     obtain ⟨Α, hv⟩ := hwb.read hrd hD
-    exact Env.estPair_of_killStep_m107B hv.1
+    exact ⟨Env.estPair_of_killStep_m107B hv.1 hv₀, fun _ => hv₀⟩
   by_cases hfr : Env.FormedAtM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) u π
   · -- the `⊥`-image case (forgettability, also through pinned and cyclic contents) and the
     -- fold-sealed case, from the facts of `u` (m27)
     exact hest (Env.StateFactsM21.formedKill_m21
       (ReorgEnd.Checked.stateFactsM44 hinv hbatch hu₀ hu₁ hinvf) hfr hr)
-  by_cases hk : Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ α τ_p w
+  by_cases hk : Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w
   · exact hk
   -- E3 (round 51): a covered subject has its kill-form; a revealed node's cover is one
   have hcov : ¬ Env.SubjectCovered D Δ (Env.hctx (Γ.kill Alpha) Ω) u π := fun hc =>
@@ -7570,7 +7609,7 @@ theorem ReorgEnd.tckResidual_rest {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (α₀ ∈ u.hidden.toFinset \
             (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∨
           α₀ ∈ X.toFinset \ Env.prot Γ Ω))) :
-    Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ α τ_p w :=
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w :=
   ReorgEnd.tckResidual_core hinv hbatch hsteps hinvf S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w hr
     hnv htc hcls hlast hsl hg2 hinvf.group
     (Env.ShapeBack.of_reorgEnd hu₁.toReorgEnd)
@@ -7650,6 +7689,104 @@ theorem ReorgEnd.tckResidual_of_trace {Δ : TyVarCtx} {Γ : BC.LftCtx}
           · exact hn (Env.prot_mono Ω (Finset.filter_subset _ _) hpr)
   exact ReorgEnd.tckResidual_rest hinv hbatch hsteps hinvf S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α
     τ_p_0 τ_p w hr hnv htc hcls hlast hsl hg2
+
+/-- **TC-K at a state of the checked End run, with the view form at a hidden `α₀`** (round m309A,
+    END-FVH-T of `reports/bc3-wI-m303.md`; the former local `tck` of `ReorgEnd.frozenKillSteps`,
+    extracted, which reads its `.1`): at a state `u` of the run `Ω_b ⇝ Ω_f` (with its facts), a
+    non-visible mutable borrow below a typed container, of TC-K's class, has the clauses
+    `Env.EstClauses` and, when `α₀` is hidden at the phase start, its kill-step at the view
+    (`Env.EstClausesV_m303I`). Proved from the endable evidence of the root
+    (`Env.killStep_of_rootEvidence`, which concludes at the view); the other cases are the
+    residual `hres` (`ReorgEnd.TckResidual`, conclusion `Env.EstClausesV_m303I` since round m309A).
+    Read at `u = Ω_f` for F‴ₕ at the end of the run (`ReorgEnd.tckView_exit_m309A`). -/
+theorem ReorgEnd.tckV_m303I {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) {S : Set Nat}
+    (hres : ReorgEnd.TckResidual D Δ Γ Alpha Ω Ω_b Ω_f S)
+    (u : Env) (X : List Lifetime) (Γvu : BC.LftCtx)
+    (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
+    (hsuf : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
+    (hwfu : Env.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) u true)
+    (hcl : Env.hctx (Env.hctx (Γ.kill Alpha) Ω) u = Env.hctx (Γ.kill Alpha) Ω)
+    (hhu : ∀ a, a ∈ u.hidden ↔ a ∈ Ω.hidden) (hX : ∀ a, a ∈ X ↔ a ∈ Ω.hidden)
+    (hanon : Env.AnonDroppable D Δ (Env.hctx (Γ.kill Alpha) Ω) u)
+    (hval : ∀ p ∈ u.bindings, p.2.AllValidLifetimes Γvu)
+    (hadu : ∀ p ∈ u.bindings, p.2.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω))
+    (hsrcu : Env.SourceAt D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden)) S u)
+    (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value) (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hnv : ¬ u.VisiblePath π) (hbelow : u.BelowTypedContainer π ℓ α₀ α τ_p_0 τ_p w)
+    (hcase : (α₀ ∈ u.hidden.toFinset \
+          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+        (¬ u.InsideFoldedHidingChain π α₀)) ∨
+      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀)))) :
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+  classical
+  set Ξ := Env.hctx (Γ.kill Alpha) Ω
+  have hD : D.WellFormed := hinvf.wellFormed.declsWf
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Ξ :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have hgroupH : BC.NoOutliveFrozen (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden)) := by
+    intro α hα
+    rw [hKΞ]
+    rcases Env.mem_hctx_frozen hα with h | h
+    · exact (Env.hctx_live_mem_iff _ _ _).2 (.inl (hgroup α h))
+    · exact (Env.hctx_live_mem_iff _ _ _).2 (.inr h)
+  have hres' := hres u X hpre hsuf hX π ℓ α₀ α τ_p_0 τ_p w hr hnv hbelow hcase
+  cases hr with
+  | @base root hlook hread =>
+      obtain ⟨⟨b, root'⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hlook
+      change root' = root at hroot
+      subst root'
+      have hmem : (b, root) ∈ u.bindings := List.mem_of_getElem? hget
+      /- round m107B: TC-K is stated as `Env.EstClauses`; from the kill-step at the view by
+         `α ≤ α₀` (`u`'s well-formedness) -/
+      have hαα₀' : BC.LftLe Ξ α (some α₀) := by
+        have hwb := hwfu.bindingsWf _ hmem
+        rw [hcl] at hwb
+        obtain ⟨Α, hv⟩ := hwb.read hread hD
+        exact hv.1
+      have hks : HasType D Δ (Ξ.killOpt α) ∅ w τ_p ∨ ((α ≠ none ∧ ∃ b' : Option Lifetime,
+          ¬ BC.LftDead Ξ b' ∧ BC.LftLe Ξ b' (some α₀)) ∨ ¬ (b = .anon ∨
+          ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length)) := by
+        by_cases hgood : b = .anon ∨
+            ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length
+        · have hev : root.EndableEvidence D Δ (Env.hctx Γ Ω)
+              (BC.LftCtx.liveUnion (Env.hctx Γ Ω) Γvu) (Alpha.filter (· ∉ Ω.hidden)) := by
+            rcases hgood with rfl | ⟨x, rfl, hS, hlt⟩
+            · exact .forgettable rfl (by rw [hKΞ]; exact BorrowCheck.BC.Ctx.Le.refl _)
+                (hanon (b := .anon) (v := root) hmem rfl)
+            · have hgetC : u.curFrame.bindings[π.pos]? = some (.named x, root) := by
+                rw [Env.curFrame_bindings_getElem? hlt]
+                exact hget
+              exact .source rfl ((hsrcu hS hgetC).mono_valid BC.LftCtx.liveUnion_left)
+          rcases Env.killStep_of_rootEvidence hKΞ hwfu hgroupH hcl
+              (fun p hp => (hval p hp).monoLive BC.LftCtx.liveUnion_right) hadu
+              (fun η hη => BC.LftCtx.liveUnion_left _
+                ((Env.hctx_live_mem_iff _ _ _).2 (.inr ((hhu η).1 hη)))) hget hev hread with
+            hk | ⟨b', hnd, hge⟩
+          · exact .inl hk
+          · have hαα₀ : BC.LftLe Ξ α (some α₀) := by
+              have hwb := hwfu.bindingsWf _ hmem
+              rw [hcl] at hwb
+              obtain ⟨Α, hv⟩ := hwb.read hread hD
+              exact hv.1
+            cases α with
+            | none => exact absurd ((BC.LftDead.emptyDead rfl).leDead hge) hnd
+            | some a => exact .inr (.inl ⟨nofun, b', hnd, .trans hge hαα₀⟩)
+        · exact .inr (.inr hgood)
+      rcases hks with hk | hks
+      · exact ⟨Env.estPair_of_killStep_m107B hαα₀' hk, fun _ => hk⟩
+      · refine hres' fun b' root' hget' => ?_
+        rw [hget] at hget'
+        cases hget'
+        exact hks
 
 /-- **`frozen_kill_steps` along the runtime phase** (route B of `reports/bc3-assess-fks-phase.md`
     §3.3): the side relation `Env.FrozenKillStepsKeep` at the entry (`of_entry`), in the phase
@@ -7767,55 +7904,9 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.EstClauses D Δ Ξ u π α₀ α τ_p w := by
     intro u X Γvu hpre hsuf hwfu hcl hhu hX hanon hval hadu hsrcu π ℓ α₀ α τ_p_0 τ_p w hr hnv
       hbelow hcase
-    have hres' := hres u X hpre hsuf hX π ℓ α₀ α τ_p_0 τ_p w hr hnv hbelow hcase
-    cases hr with
-    | @base root hlook hread =>
-        obtain ⟨⟨b, root'⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hlook
-        change root' = root at hroot
-        subst root'
-        have hmem : (b, root) ∈ u.bindings := List.mem_of_getElem? hget
-        /- round m107B: TC-K is stated as `Env.EstClauses`; from the kill-step at the view by
-           `α ≤ α₀` (`u`'s well-formedness) -/
-        have hαα₀' : BC.LftLe Ξ α (some α₀) := by
-          have hwb := hwfu.bindingsWf _ hmem
-          rw [hcl] at hwb
-          obtain ⟨Α, hv⟩ := hwb.read hread hD
-          exact hv.1
-        have hks : HasType D Δ (Ξ.killOpt α) ∅ w τ_p ∨ ((α ≠ none ∧ ∃ b' : Option Lifetime,
-            ¬ BC.LftDead Ξ b' ∧ BC.LftLe Ξ b' (some α₀)) ∨ ¬ (b = .anon ∨
-            ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length)) := by
-          by_cases hgood : b = .anon ∨
-              ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length
-          · have hev : root.EndableEvidence D Δ (Env.hctx Γ Ω)
-                (BC.LftCtx.liveUnion (Env.hctx Γ Ω) Γvu) (Alpha.filter (· ∉ Ω.hidden)) := by
-              rcases hgood with rfl | ⟨x, rfl, hS, hlt⟩
-              · exact .forgettable rfl (by rw [hKΞ]; exact BorrowCheck.BC.Ctx.Le.refl _)
-                  (hanon (b := .anon) (v := root) hmem rfl)
-              · have hgetC : u.curFrame.bindings[π.pos]? = some (.named x, root) := by
-                  rw [Env.curFrame_bindings_getElem? hlt]
-                  exact hget
-                exact .source rfl ((hsrcu hS hgetC).mono_valid BC.LftCtx.liveUnion_left)
-            rcases Env.killStep_of_rootEvidence hKΞ hwfu hgroupH hcl
-                (fun p hp => (hval p hp).monoLive BC.LftCtx.liveUnion_right) hadu
-                (fun η hη => BC.LftCtx.liveUnion_left _
-                  ((Env.hctx_live_mem_iff _ _ _).2 (.inr ((hhu η).1 hη)))) hget hev hread with
-              hk | ⟨b', hnd, hge⟩
-            · exact .inl hk
-            · have hαα₀ : BC.LftLe Ξ α (some α₀) := by
-                have hwb := hwfu.bindingsWf _ hmem
-                rw [hcl] at hwb
-                obtain ⟨Α, hv⟩ := hwb.read hread hD
-                exact hv.1
-              cases α with
-              | none => exact absurd ((BC.LftDead.emptyDead rfl).leDead hge) hnd
-              | some a => exact .inr (.inl ⟨nofun, b', hnd, .trans hge hαα₀⟩)
-          · exact .inr (.inr hgood)
-        rcases hks with hk | hks
-        · exact Env.estPair_of_killStep_m107B hαα₀' hk
-        · refine hres' fun b' root' hget' => ?_
-          rw [hget] at hget'
-          cases hget'
-          exact hks
+    /- round m309A: the extracted `ReorgEnd.tckV_m303I` (at the view too), its clauses -/
+    exact (ReorgEnd.tckV_m303I hinv hgroup hinvf hres u X Γvu hpre hsuf hwfu hcl hhu hX hanon
+      hval hadu hsrcu π ℓ α₀ α τ_p_0 τ_p w hr hnv hbelow hcase).1
   /- **TC-K below the written path of a moving step** (`hopen2`), from `tck` at the target. -/
   have hopen2 :
       ∀ (s t : Env) (π_l : Path), ReorgEnd.Checked D Δ Ξ Ω_b t → ReorgEnd.Checked D Δ Ξ t Ω_f →

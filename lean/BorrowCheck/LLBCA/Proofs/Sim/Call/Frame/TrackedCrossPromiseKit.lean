@@ -215,12 +215,19 @@ theorem Value.ExposedMB.write_back_nl_m292A {root out x u : Value} {W S : PathEl
       fun e Y he => hW ⟨e :: Y, he.symm⟩,
     fun hb => h.2.1 (hb.write_res_tuD hw hW ha₀ hS), ha₀⟩
 
+/- Round m321A: the named propositions `Env.CoversHolderLink_m316A` and `Env.TcpSlotLive_m316A`
+   (round m316A) moved to `Call/Frame/P3DResidue.lean`: they are the second and third parts of the
+   row `Env.P3DTransportOpen.outerSlotRobust` (its promise twins), `Env.coversHolderLink_m321A`,
+   `Env.tcpSlotLive_m321A`; round m333B: no longer in the row (the End run's arrivals take the
+   promise-slot premise `Env.PromSafeAt_m333B`), read only by the parked kit. -/
+
 /-- **A promise's `⊥` walk across an arrival strictly below its end** (round m292A restatement,
     `hPW`): `Value.StructAtD.write_tuD` when the written node holds a live reservation only if the
     replaced one does; `Value.StructAtD.coversHolder_closed_m288I` when the walk's end node is not
-    a link; the parked residue `Env.P3DParked_m132D.coversHolder` otherwise. -/
+    a link; the residue `Env.CoversHolderLink_m316A` otherwise (round m316A: the named
+    proposition instead of the parked structure). -/
 theorem Value.StructAtD.write_res_m55A {v v' x n : Value} {W P : PathElems} {τ u : BC.Ty}
-    (hpark : Env.P3DParked_m132D D)
+    (hcov : Env.CoversHolderLink_m316A D)
     (h : Value.StructAtD D true v τ P u) (hw : Write v W x v') (hr : Read v W n)
     (hPW : P <+: W) (hW : ¬ W <+: P) : Value.StructAtD D true v' τ P u := by
   by_cases hxn : x.HoldsLiveRes → n.HoldsLiveRes
@@ -232,7 +239,7 @@ theorem Value.StructAtD.write_res_m55A {v v' x n : Value} {W P : PathElems} {τ 
     obtain ⟨T, rfl⟩ := hPW
     obtain ⟨m, hm, -⟩ := Read.split hr
     by_cases hl : m.IsLink_m288I
-    · exact hpark.coversHolder h hw hr ⟨T, rfl⟩ hW hm hl hx fun hn => hxn fun _ => hn
+    · exact hcov h hw hr ⟨T, rfl⟩ hW hm hl hx fun hn => hxn fun _ => hn
     · exact h.coversHolder_closed_m288I hw hW hm hl
 
 /-- **A mutable borrow after a write not at or above it** was a mutable borrow of the same head
@@ -860,9 +867,10 @@ theorem Value.InArlArbContent.arrival_m55A {root root' x : Value} {W X : PathEle
 /-- **G-SLOT in a borrow's content** (the promise twin of `Value.BelowBotD.write_slot_tuD`): a
     promise walk reaching `⊥` exactly at the written slot, or a deep `⊥` there from an anchor in
     the content, extends below the arrived value along `Z`; at a live reservation on the way,
-    through the open obligation `Env.P3DParked_m132D.tcpSlotLive_m55A`. -/
+    through the open obligation `Env.TcpSlotLive_m316A` (round m316A: the named proposition, the
+    parked field `Env.P3DParked_m132D.tcpSlotLive_m55A`'s statement). -/
 theorem Value.slotCover_m55A {w₀ w x : Value} {Y Z : PathElems} {τ : BC.Ty}
-    (hpark : Env.P3DParked_m132D D)
+    (hlive : Env.TcpSlotLive_m316A D)
     (hwv : Write w₀ Y x w) (hX : ∃ y, Read x Z y)
     (hcov : (∃ B, Value.StructAtD D true w₀ τ Y (.bot B)) ∨ w₀.BelowBotD D Y) :
     Value.PromiseCovers D w τ (Y ++ Z) ∨ w.BelowBotD D (Y ++ Z) := by
@@ -877,14 +885,14 @@ theorem Value.slotCover_m55A {w₀ w x : Value} {Y Z : PathElems} {τ : BC.Ty}
       exact .inl ⟨Y ++ Z, [], B', by simp, hst'⟩
     · exact .inr (hbb.write_slot_tuD hwv hX hnl)
   · push Not at hnl
-    exact hpark.tcpSlotLive_m55A hwv hX hcov hnl
+    exact hlive hwv hX hcov hnl
 
 /-- **The arrivals below a slot inherit the slot's promise landing** (a dying hard loan in the
     content of an exposed borrow; design §3.1 row G, "inheritance"): every disjunct of
     `Value.PromiseLanded` at the slot is prefix-closed, but the hiding chain (`hnc`, the slot's
     lifetime is not hidden). -/
 theorem Value.PromiseLanded.slot_m55A {E E' : Env} {root out x n w₀ w : Value}
-    (hpark : Env.P3DParked_m132D D)
+    (hcov : Env.CoversHolderLink_m316A D) (hlive : Env.TcpSlotLive_m316A D)
     {S Y Z : PathElems} {τ : BC.Ty} {a_s a : Lifetime}
     (h : Value.PromiseLanded D E root S w₀ τ Y a_s) (hwv : Write w₀ Y x w) (hrv : Read w₀ Y n)
     (hnc : ¬ root.InsideFoldedHidingChainAlong E (S ++ .deref :: Y) a_s)
@@ -895,19 +903,19 @@ theorem Value.PromiseLanded.slot_m55A {E E' : Env} {root out x n w₀ w : Value}
     · subst hS₂
       rw [List.append_nil] at hY
       subst hY
-      rcases Value.slotCover_m55A hpark hwv hX (.inl ⟨B, hst⟩) with h' | h'
+      rcases Value.slotCover_m55A hlive hwv hX (.inl ⟨B, hst⟩) with h' | h'
       · exact .inl h'
       · exact .inr (.inr (.inl h'))
     · have hnp : ¬ Y <+: S₁ := fun hp => hS₂ (by
         have h1 := hp.length_le
         rw [hY, List.length_append] at h1
         exact List.eq_nil_of_length_eq_zero (by omega))
-      exact .inl ⟨S₁, S₂ ++ Z, B, by rw [hY, List.append_assoc], hst.write_res_m55A hpark hwv hrv
+      exact .inl ⟨S₁, S₂ ++ Z, B, by rw [hY, List.append_assoc], hst.write_res_m55A hcov hwv hrv
         ⟨S₂, hY.symm⟩ hnp⟩
   · exact .inr (.inl fun hs => hns (Value.FoldedSpineAlong.write_tuD
       (Value.FoldedSpineAlong.of_append_tuD hs) (Write.reverse_tuD hwv hrv)
       fun e T he => by simpa using congrArg List.length he))
-  · rcases Value.slotCover_m55A hpark hwv hX (.inr hbb) with h' | h'
+  · rcases Value.slotCover_m55A hlive hwv hX (.inr hbb) with h' | h'
     · exact .inl h'
     · exact .inr (.inr (.inl h'))
   · exact .inr (.inr (.inr (.inl (harl.arrival_m55A hwv))))
@@ -918,8 +926,8 @@ theorem Value.PromiseLanded.slot_m55A {E E' : Env} {root out x n w₀ w : Value}
     an arrival in the content of an exposed borrow inherits the slot's promise landing (the slot,
     a hard loan of the unhidden `a_s`, is the witness); the others are kept. -/
 theorem Value.TCPBack_m55A.slot {E E' : Env} {root out x n : Value} {W : PathElems}
-    (hpark : Env.P3DParked_m132D D)
-    {a_s : Lifetime} (hw : Write root W x out) (hr : Read root W n) (hn : n.HardLoanAt [] a_s)
+    (hcov : Env.CoversHolderLink_m316A D) (hlive : Env.TcpSlotLive_m316A D)
+    {a_s : Lifetime} (hw : Write root W x out) (hr : Read root W n) (hn : n.LandSubjectAt [] a_s)
     (hfree : root.LandedFreeD D W)
     (hbbW : root.FoldedSpineAlong W → ¬ root.InArlArbContent W → root.BelowBotD D W →
       ∀ (Z : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
@@ -948,8 +956,8 @@ theorem Value.TCPBack_m55A.slot {E E' : Env} {root out x n : Value} {W : PathEle
         obtain ⟨m, hm₁, hm₂⟩ := Read.split hy
         obtain rfl := Read.det hm₁ hwv.readback
         exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, Y, a_s, hm₀, .inl rfl, hx₀,
-          Value.LandSubjectAt.of_read_tuD hrv (.inl hn), .inr rfl,
-          fun h => h.slot_m55A hpark hwv hrv (hnc _) ⟨y, hm₂⟩⟩
+          Value.LandSubjectAt.of_read_tuD hrv hn, .inr rfl,
+          fun h => h.slot_m55A hcov hlive hwv hrv (hnc _) ⟨y, hm₂⟩⟩
       · have hl₀ : w₀.LandSubjectAt X a := hl.write_tuD (Write.reverse_tuD hwv hrv) hYX
         exact .inr ⟨S, ℓ, α, τ_p_0, τ_p, w₀, X, a, hm₀, .inl rfl, hx₀, hl₀, .inl rfl,
           fun h => h.write_in_m55A hw hwv hrv hYX hl₀.nonLink_m292A hC⟩
@@ -957,15 +965,17 @@ theorem Value.TCPBack_m55A.slot {E E' : Env} {root out x n : Value} {W : PathEle
 /-- **The fixed-environment form across a give-back's write at a dying hard-loan slot**
     (`hn`, of the lifetime `a_s`, untracked and unhidden), where it is a named binding outside the
     current frame landed chain-free (`hslot`; G-SLOT at the root through
-    `Env.P3DTransportOpen.outerSlotRobust` at a live reservation, as
+    `Env.P3DTransportOpen.outerSlotRobust` at a live reservation until round m328B, now the slot
+    premise `hsafe` and `Value.BelowBotD.arrivalT_m328B`, as
     `Env.OuterLoansLandedIn.slotWrite`). -/
 theorem Env.TrackedCrossPromiseIn_m55A.slotWrite {L Φ : Nat → Finset Lifetime} {Ω Ω' E : Env}
-    (hpark : Env.P3DParked_m132D D)
+    (hcov : Env.CoversHolderLink_m316A D) (hlive : Env.TcpSlotLive_m316A D)
     {π_l : Path} {x n : Value} {a_s : Lifetime} (h : Env.TrackedCrossPromiseIn_m55A D L Φ Ω E)
-    (hw : EnvWrite Ω π_l x Ω') (hr : EnvRead Ω π_l n) (hn : n.HardLoanAt [] a_s)
+    (hw : EnvWrite Ω π_l x Ω') (hr : EnvRead Ω π_l n) (hn : n.LandSubjectAt [] a_s)
     (haΦ : ∀ k, a_s ∉ Φ k) (hah : a_s ∉ Ω.hidden) (haE : a_s ∉ E.hidden)
     (hslot : ∀ k xn root, Call.Env.outOffset (k + 1) Ω ≤ π_l.pos →
-      Ω.bindings[π_l.pos]? = some (.named xn, root) → root.LandedFreeD D π_l.projs) :
+      Ω.bindings[π_l.pos]? = some (.named xn, root) → root.LandedFreeD D π_l.projs)
+    (hsafe : Env.SlotSafeAt_m328B D Ω π_l x) :
     Env.TrackedCrossPromiseIn_m55A D L Φ Ω' E := by
   obtain ⟨p, W⟩ := π_l
   cases hw with
@@ -982,15 +992,9 @@ theorem Env.TrackedCrossPromiseIn_m55A.slotWrite {L Φ : Nat → Finset Lifetime
       refine h.update_outer (N := fun c => c = a_s) hget (fun k hk xn hbx => ?_)
         (fun k c hc => hc ▸ haΦ k) fun _ _ hc => hc
       subst hbx
-      refine Value.TCPBack_m55A.slot hpark hwr hrn hn (hslot k xn root₀ hk hget)
+      refine Value.TCPBack_m55A.slot hcov hlive hwr hrn hn (hslot k xn root₀ hk hget)
         (fun hsp hna hbb Z ℓ α₀ α τ_p_0 τ_p w hZ => ?_) (fun P hP => ?_) fun _ _ hc => hc
-      · by_cases hnl : ∀ Z' z, Z' <+: Z → Read x Z' z → z.HoldsLiveRes →
-            ∃ Z'' z', Z'' <+: Z' ∧ Z'' ≠ Z' ∧ Read x Z'' z' ∧ z'.childAt .ifThenElse = none
-        · exact hbb.write_slot_tuD hwr ⟨_, hZ⟩ hnl
-        · push Not at hnl
-          exact Env.P3DTransportOpen.residue_TODO (.outerSlotRobust
-            (le_trans (Env.curFrame_length_le_outOffset_tuD _ k) hk) hget hbb hsp hna hwr ⟨_, hZ⟩
-            hnl)
+      · exact Value.BelowBotD.arrivalT_m328B (hsafe k xn root₀ hk hget) hwr ⟨_, hZ⟩ hsp hna hbb
       · obtain ⟨Q, e, R, T, m, αs, τs, υs, ηs, ζ, φ, -, hrQ, hη⟩ := hP
         rcases hη with hη | ⟨η, -, hc⟩
         · exact hah (Env.mem_hidden_of_lookup hl a_s
@@ -1014,20 +1018,40 @@ theorem EnvWrite.hidden_mem_m55A {Ω Ω' : Env} {π : Path} {w : Value} (h : Env
         · exact .inl (Env.mem_hidden_of_lookup hl a h)
         · exact .inr h
 
+/-- Proof-only (round m316A): **the parked field `Env.P3DParked_m132D.tcpGiveBackSoft_m55A` as a
+    named proposition** (its statement verbatim): TCP-S across the five give-backs at a soft slot
+    or with a reserved node. UNKNOWN as stated (`cyclicResBorrow`, soft slots deep below `⊥` of an
+    anchor above the borrow); round m316A proves the five cases from a run-carried soft-slot
+    promise fact instead (`Call/Frame/EndPromise316.lean`). -/
+def Env.TcpGiveBackSoft_m316A (D : BC.DeclCtx) : Prop :=
+  ∀ {Δ : TyVarCtx} {G : BC.LftCtx} {L Φ : Nat → Finset Lifetime}
+    {a b : Env} {F : Finset Lifetime},
+    DirectReorgEnd.GiveBack D Δ G a b → Env.TrackedCrossPromise D L Φ a →
+    Env.OuterLoansLandedD D (fun _ => G.live) a → (∀ k, Φ k ⊆ G.live) →
+    (∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (n : Value),
+      a.curFrame.bindings.length ≤ i → a.bindings[i]? = some (.named x, root) → Read root P n →
+      n.SoftSlotD F → ¬ root.FoldedSpineAlong P ∨ root.BelowBotD D P ∨ root.InArlArbContent P) →
+    (∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) →
+    (Env.ChainSubTuD a b) →
+    Env.TrackedCrossPromise D L Φ b
+
 /-- **TCP-S across a give-back** (the promise half of design §3.1 row G): the three give-backs at
     a dying hard-loan slot (ReorgEnd-MutableBorrow-Kill, -PinnedMutableBorrow-Kill, the borrow's
     node becoming a dead end first; ReorgEnd-VirtualMutableLoan) by
     `Env.TrackedCrossPromiseIn_m55A.slotWrite` (the slot is landed chain-free,
     `Env.DyingOuterLanded.slot_tuD`, and is a promise subject of its lifetime, dying, so
     untracked, `hΦG`, and unhidden, `hG`); the five others (soft slots, reserved nodes) through
-    the open obligation `Env.P3DParked_m132D.tcpGiveBackSoft_m55A`. -/
-theorem Env.TrackedCrossPromise.giveBack_m55A {Δ : TyVarCtx} {G : BC.LftCtx}
-    (hpark : Env.P3DParked_m132D D)
+    the open obligation `Env.TcpGiveBackSoft_m316A` (round m316A: the named propositions
+    `hcov`, `hlive`, `hsoft` instead of the parked structure; `Env.TrackedCrossPromise.giveBack_m55A`
+    is this lemma at the fields of `Env.P3DParked_m132D`). -/
+theorem Env.TrackedCrossPromise.giveBackH_m316A {Δ : TyVarCtx} {G : BC.LftCtx}
+    (hcov : Env.CoversHolderLink_m316A D) (hlive : Env.TcpSlotLive_m316A D)
+    (hsoft : Env.TcpGiveBackSoft_m316A D)
     {L Φ : Nat → Finset Lifetime} {a b : Env} (hg : DirectReorgEnd.GiveBack D Δ G a b)
     (h : Env.TrackedCrossPromise D L Φ a) (hdl : Env.DyingOuterLanded D G a)
     (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hΦG : ∀ k, Φ k ⊆ G.live)
     (hC : Env.ChainSubTuD a b)
-    {F : Finset Lifetime} (hsl : Env.SoftSlotsLanded D F a) :
+    {F : Finset Lifetime} (hsl : Env.SoftSlotsLanded D F a) (hds : Env.DyingOuterSafe_m328B D G a) :
     Env.TrackedCrossPromise D L Φ b := by
   have hIn : Env.TrackedCrossPromiseIn_m55A D L Φ a a := h.toIn_m55A
   have hdeadD : ∀ {α₀ : Lifetime}, BC.LftDead G (some α₀) → α₀ ∉ G.live := fun hd => by
@@ -1054,34 +1078,50 @@ theorem Env.TrackedCrossPromise.giveBack_m55A {Δ : TyVarCtx} {G : BC.LftCtx}
   | mutBorrowKill _ hl hdisj hdead _ hw₁ _ _ _ hw₂ =>
       have hha := hG _ (hdeadD hdead)
       exact ((hIn.envWrite_deadEnd hw₁ hdS hdL (fun _ hs => by simp [Value.SoftNode] at hs)
-        (fun _ _ _ _ _ _ he => by cases he)).slotWrite hpark hw₂ ((hw₁.read_disjoint hdisj).mpr hl)
-        (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) (hΦd hdead) (hhid₁ hw₁ hha) hha
+        (fun _ _ _ _ _ _ he => by cases he)).slotWrite hcov hlive hw₂ ((hw₁.read_disjoint hdisj).mpr hl)
+        (.inl (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩))) (hΦd hdead) (hhid₁ hw₁ hha) hha
         (Env.slot_envWrite_tuD hw₁ hdisj (hdl.slot_tuD hG hl
-          (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) hdead))).toTCP hC
+          (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) hdead))
+        ((hds.slotDead_m328B hl (.inl (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩))) hdead).envWrite_m328B hw₁ hdisj hl fun h => h.elim)).toTCP hC
   | pinnedMutBorrowKill _ hl hdisj hdead _ hw₁ _ _ _ hw₂ =>
       have hha := hG _ (hdeadD hdead)
       exact ((hIn.envWrite_deadEnd hw₁ hdS hdL (fun _ hs => by simp [Value.SoftNode] at hs)
-        (fun _ _ _ _ _ _ he => by cases he)).slotWrite hpark hw₂ ((hw₁.read_disjoint hdisj).mpr hl)
-        (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) (hΦd hdead) (hhid₁ hw₁ hha) hha
+        (fun _ _ _ _ _ _ he => by cases he)).slotWrite hcov hlive hw₂ ((hw₁.read_disjoint hdisj).mpr hl)
+        (.inl (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩))) (hΦd hdead) (hhid₁ hw₁ hha) hha
         (Env.slot_envWrite_tuD hw₁ hdisj (hdl.slot_tuD hG hl
-          (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) hdead))).toTCP hC
+          (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩)) hdead))
+        ((hds.slotDead_m328B hl (.inl (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩))) hdead).envWrite_m328B hw₁ hdisj hl fun h => h.elim)).toTCP hC
   | virtualMutLoan hl hdead _ _ _ _ hw =>
       have hha := hG _ (hdeadD hdead)
-      exact (hIn.slotWrite hpark hw hl (.inl (.inr ⟨_, _, _, _, .base rfl rfl⟩)) (hΦd hdead) hha hha
-        (hdl.slot_tuD hG hl (.inl (.inr ⟨_, _, _, _, .base rfl rfl⟩)) hdead)).toTCP hC
+      exact (hIn.slotWrite hcov hlive hw hl (.inl (.inl (.inr ⟨_, _, _, _, .base rfl rfl⟩))) (hΦd hdead) hha hha
+        (hdl.slot_tuD hG hl (.inl (.inr ⟨_, _, _, _, .base rfl rfl⟩)) hdead) (hds.slotDead_m328B hl (.inl (.inl (.inr ⟨_, _, _, _, .base rfl rfl⟩))) hdead)).toTCP hC
   | cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8 =>
-      exact hpark.tcpGiveBackSoft_m55A (.cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8) h hdl hΦG hsl hG hC
+      exact hsoft (.cyclicMutBorrow h1 h2 h3 h4 h5 h6 h7 h8) h hdl hΦG hsl hG hC
   | resBorrowCyclic h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 =>
-      exact hpark.tcpGiveBackSoft_m55A (Δ := Δ)
+      exact hsoft (Δ := Δ)
         (.resBorrowCyclic h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12) h hdl hΦG hsl hG hC
   | resBorrowActivate h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 =>
-      exact hpark.tcpGiveBackSoft_m55A
+      exact hsoft
         (.resBorrowActivate h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16) h hdl hΦG hsl hG hC
   | cyclicResBorrow h1 h2 h3 h4 h5 h6 h7 h8 =>
-      exact hpark.tcpGiveBackSoft_m55A (.cyclicResBorrow h1 h2 h3 h4 h5 h6 h7 h8) h hdl hΦG hsl hG hC
+      exact hsoft (.cyclicResBorrow h1 h2 h3 h4 h5 h6 h7 h8) h hdl hΦG hsl hG hC
   | cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 =>
-      exact hpark.tcpGiveBackSoft_m55A
+      exact hsoft
         (.cyclicResBorrowMutReturn h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11) h hdl hΦG hsl hG hC
+
+/-- **TCP-S across a give-back, from the parked structure** (round m55A; round m316A: the
+    instance of `Env.TrackedCrossPromise.giveBackH_m316A` at the fields of
+    `Env.P3DParked_m132D`). -/
+theorem Env.TrackedCrossPromise.giveBack_m55A {Δ : TyVarCtx} {G : BC.LftCtx}
+    (hpark : Env.P3DParked_m132D D)
+    {L Φ : Nat → Finset Lifetime} {a b : Env} (hg : DirectReorgEnd.GiveBack D Δ G a b)
+    (h : Env.TrackedCrossPromise D L Φ a) (hdl : Env.DyingOuterLanded D G a)
+    (hG : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden) (hΦG : ∀ k, Φ k ⊆ G.live)
+    (hC : Env.ChainSubTuD a b)
+    {F : Finset Lifetime} (hsl : Env.SoftSlotsLanded D F a) (hds : Env.DyingOuterSafe_m328B D G a) :
+    Env.TrackedCrossPromise D L Φ b :=
+  h.giveBackH_m316A hpark.coversHolder hpark.tcpSlotLive_m55A hpark.tcpGiveBackSoft_m55A hg hdl
+    hG hΦG hC hsl hds
 
 /-! ### The dead-hidden cleanup (round m58A) -/
 

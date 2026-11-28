@@ -39,18 +39,19 @@ theorem ReorgEnd.Checked.landedC_m289A {Φ : Nat → Finset Lifetime} {Δ : TyVa
     (hC : ∀ a b, ReorgEnd.Checked D Δ G Ω a → DirectReorgEnd D Δ G a b →
       Env.ChainSubTuD a b)
     (h : Env.OuterLoansLandedD D Φ Ω)
-    (hds : Env.DyingOuterLanded D G Ω ∧ Env.SoftSlotsC_m210C D Ω) :
+    (hds : Env.DyingOuterLanded D G Ω ∧ Env.SoftSlotsC_m210C D Ω)
+    (hS : ∀ a, ReorgEnd.Checked D Δ G Ω a → Env.DyingOuterSafe_m328B D G a) :
     Env.OuterLoansLandedD D Φ Ω' := by
   induction hc with
   | refl => exact h
   | @tail a b hprefix hlast ih =>
-      have hda := ReorgEnd.Checked.dyingSoftC_m284A hprefix hC hds
+      have hda := ReorgEnd.Checked.dyingSoftC_m284A hprefix hC hS hds
       obtain ⟨-, -, hs, Γ₀, Alpha, -, hG, -⟩ := hlast
       have hGh : ∀ α₀, α₀ ∉ G.live → α₀ ∉ a.hidden := fun α₀ hα hh => hα (by
         rw [hG, Env.hctx_live_mem_iff]
         exact .inr hh)
       exact (hs.p3D (fun hg hP => Env.P3D.of_landing_tuD
-          (hP.2.giveBackC_m284A hg hda.1 hGh hda.2 (hC _ _ hprefix hs)))
+          (hP.2.giveBackC_m284A hg hda.1 hGh hda.2 (hC _ _ hprefix hs) (hS _ hprefix)))
         (hC _ _ hprefix hs) (Env.P3D.of_landing_tuD ih)).2
 
 /-- **The dead-hidden cleanup keeps the per-depth landing** (round m285I, port m289A): the landing
@@ -83,7 +84,8 @@ theorem Env.LoansLandedOuter.walkStart_m285I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
-    (hhid : ∀ a, a ∈ Ω'.dropDeadHidden.hidden → a ∉ (Γ.endLifetimes Alpha).frozen) :
+    (hhid : ∀ a, a ∈ Ω'.dropDeadHidden.hidden → a ∉ (Γ.endLifetimes Alpha).frozen)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω) :
     Env.LoansLandedOuter D (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
   have hLL : Env.LoansLandedOuter D Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter
@@ -97,7 +99,7 @@ theorem Env.LoansLandedOuter.walkStart_m285I {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
   have h1 := hchecked.landedC_m289A (fun _ _ _ hs' => hs'.chainSub_zero_m219A) hs
-    ⟨hdl, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩
+    ⟨hdl, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩ hS
   have h2 := ((Env.P3D.of_landing_tuD h1).endLifetimes hmetadata (hmetadata.chainSub_tuD 0)
     fun _ => rfl).2
   exact h2.dropDeadHidden_m285I.toOuter_m285I (fun a ha => by

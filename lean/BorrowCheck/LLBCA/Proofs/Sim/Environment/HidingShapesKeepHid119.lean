@@ -92,7 +92,7 @@ theorem Env.FoldFieldRewrite.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hanc : Ω'.anchors = Ω.anchors) (hmb : Value.MbFoldBack_m119D N u) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   exact Env.FksViewHidUnprot_m112D.field_m119D hk hI hget hQ hrK hwK hP hrN hwP hhid hanc
     (hmb.toK_m126D _)
 
@@ -104,7 +104,7 @@ theorem Env.FoldFieldRewriteAt_m109C.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.L
     (hanc : Ω'.anchors = Ω.anchors) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   exact Env.FksViewHidUnprot_m112D.field_m119D hk hI hget hQ hrK hwK hP hrN hwP hhid hanc hmb
 
 /-- **F‴ₕ across DEAD-RIGHT-F** (class `dr`; no residue): a wrap at `.bot`. -/
@@ -127,7 +127,7 @@ theorem Env.FoldArlWrapStep.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
+  obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
   refine h.fksViewHid_m119D hI hhid hanc
     (Value.MbFoldBack_m119D.wrap (e₀ := .loan) (fun e c => ?_) (fun _ _ _ _ _ _ he => by cases he)
       (fun _ _ he => by cases he))
@@ -235,14 +235,14 @@ theorem Env.SpineRewrite_m119D.of_field {Ω : Env} {i : Nat} {b : BC.Binder} {ro
 theorem Env.FoldFieldRewrite.spine_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u : Value}
     {Ω Ω' : Env} (h : Env.FoldFieldRewrite D Δ Γ N u Ω Ω') : Env.SpineRewrite_m119D N u Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   exact Env.SpineRewrite_m119D.of_field hk hget hQ hrK hwK hP hrN hwP
 
 theorem Env.FoldFieldRewriteAt_m109C.spine_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u : Value}
     {Ω Ω' : Env} (h : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω') :
     Env.SpineRewrite_m119D N u Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   exact Env.SpineRewrite_m119D.of_field hk hget hQ hrK hwK hP hrN hwP
 
 /-- WRAP-V-F (EC form) has the shape of a REAL step, with the rider. -/

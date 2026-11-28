@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryR262Subst
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeReveal315
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RCarryReveal342
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 
@@ -32,7 +34,8 @@ variable {D : BC.DeclCtx}
 theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm SymbolicId}
     {p : BC.Place} {i_r i_l n : Nat} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
-    {ηs γs : List Lifetime} {φ : Bool} {Ω_r' : BC.Env} (hD : D.WellFormed)
+    {ηs γs : List Lifetime} {φ : Bool} {Ω_r' : BC.Env} {Φ : Nat → Finset Lifetime}
+    (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p .mut
       (.adt T (αs.map BC.LftVar.ofOpt) τs) ⟨i_r, Pi⟩)
@@ -62,11 +65,13 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
         (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₁.outFrames ∧
-      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen)
+      (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.TrackedUnexposed D L Φ Ω
           → Env.KillCarry D Δ L Φ Γ Ω (Γ.extend γs []) Ω₁) ∧
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
         Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁) ∧
-      Env.NCarryR_m262B D Γ.frozen Ω Ω₁ := by
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
+        Env.TrackedFree_m312A D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω₁) ∧
+      Env.NCarryR_m262B D Γ.frozen Ω Ω₁ ∧ Env.RCarryB_m342 D Δ Γ.frozen Γ Ω (Γ.extend γs []) Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -127,9 +132,15 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
      the caller-frame facts, the kill carry, P3-N and its N half (`Env.RevealDrfCarry_m306B`) -/
   have hcurn := Env.lt_curFrame_length_of_findVarPos
     (hpl₁.findVarPos_of_closed hinvn.closedCycles)
-  obtain ⟨Ωd, hrund, -⟩ := Env.revealDrf_maxRun_m306B hinvn
+  /- round m310B (KD7): the run also takes the RELAXED steps whose crossed hard initial lifetimes
+     are frozen in the family `Φ` of the kill carry concluded below
+     (`Env.revealDrfU_maxRun_m310B`; at a call's body family `Φ 0` holds the caller lifetimes not
+     fresh at the call, e.g. KD7's crossed reservation's `{a, c}`); round m325B: or HIDDEN (C1,
+     KD9H), and the steps under the m176C guard (C2, KD10), whose kill carry reads P3-N at the
+     source — hence the P3-N premise of the kill-carry conclusion -/
+  obtain ⟨Ωd, hrund, -⟩ := Env.revealDrfU_maxRun_m310B (Φ := Φ) hinvn
   obtain ⟨hrdf, hinvd, htod, hhidd, hancd, hcurd, hfrd, hkd, hXd, hNd⟩ :=
-    Env.RevealDrfCarry_m306B.ofRun hinvn hrund
+    Env.RevealDrfCarryF_m310B.ofRun hinvn hrund
   have hctxd : Env.hctx Γ Ωd = Env.hctx Γ (Ω.substLifetimes ρ) :=
     Env.hctx_congr (fun a => by rw [hhidd]) hancd
   have hpld := hpl₁.congrCur_m306B hinvn.closedCycles hcurd hctxd
@@ -170,12 +181,54 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       (Env.NCarryR_m262B.of_anchorsEq_m262B
         (fun _ _ h => h.of_outFrames_eq (write_outFrames_current hcur hw₁))
         fun p => hanc₁.mem_iff)
+  /- round m342B: the reach-tracked carry — the normalization (an injective renaming fixing `Γ`),
+     the DEAD-RIGHT-F run (`Env.revealDrfRun_rCarryF_m342`), policy P (frames below kept) and the
+     plain unfold (current frame, `γ⃗` revealed into the context) -/
+  have hYU : ∀ a ∈ (Ω₀.update i_l out).hidden, a ∈ Ω₀.hidden := by
+    intro a ha
+    rcases EnvWrite.hidden_mem hw₁ a ha with h | h
+    · exact h
+    · refine (place_envRead hpl₀).hidden_subset a ?_
+      simp only [Value.hidden, List.nil_append] at h ⊢
+      exact List.mem_append_right _ h
+  have hancU : (Ω₀.update i_l out).anchors.Perm Ω₀.anchors :=
+    EnvWrite.anchors_perm_of_anchorList_eq hw₁ (.base hl hrd) (by
+      simp [Value.anchorList, Value.folds, foldAnchors])
+  have hleU : BC.Ctx.Le (Env.hctx Γ.thaw Ω₀)
+      (Env.hctx (Γ.extend γs []).thaw (Ω₀.update i_l out)) := by
+    refine Env.hctx_le (BC.Ctx.Le.thaw_extend_of_live
+      (fun c hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc) fun x hx => ?_)
+      fun _ _ h _ => .inl (hancU.mem_iff.mpr h)
+    rcases hx with hx | hx
+    · rcases (BC.LftCtx.extend_nil_live Γ γs x).1 hx with h | h
+      · exact .inl h
+      · exact .inr (hγh x h)
+    · exact .inr (hYU x hx)
+  have hRB : Env.RCarryB_m342 D Δ Γ.frozen Γ Ω (Γ.extend γs []) (Ω₀.update i_l out) := by
+    have hfixρ : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
+      hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive ha))
+    have hR₁ := Env.RCarryB_m342.substInj_m342 (D := D) (Δ := Δ) (Ξ := Γ) (Ω := Ω) ρ hinjρ hfixρ
+    rw [hΓρ] at hR₁
+    refine hR₁.trans_m342 (Env.NCarryR_m262B.substLifetimes_fix_m262B hinjρ hfixρ)
+      (.ofF_m342 fun L => ?_)
+    exact ((Env.revealDrfRun_rCarryF_m342 hinvn hrund L).trans
+      (Env.RCarryF_m297A.of_outFrames hout₀ (fun q hq => (hanc₀ q).mp hq) hhid₀
+        (Env.hctx_le_of_anchors hhid₀ fun q hq => (hanc₀ q).mpr hq))).trans
+      (Env.RCarryF_m297A.of_outFrames (write_outFrames_current hcur hw₁)
+        (fun q hq => hancU.mem_iff.mp hq) hYU hleU)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans (hrdf.trans hr₀), hinv₀, hpl₀, hm₀, hu₀, hw₁,
     unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀ hdoH₀
       /- round m252B: `outer_unexposed` after the reveal, from `sim_inv` at the normalized state
          (round m306B: after its DEAD-RIGHT-F run) -/
       (hinvd.unfoldMembers_m252B hpld hout₀ hanc₀ (place_envRead hpl₀) hcur hw₁), hsub, hall,
-    ?_, ?_, ?_, ?_, hNR⟩
+    ?_, ?_, ?_, ?_,
+    /- round m315B: the tracked-free fact, as P3-N: the normalization renames injectively fixing
+       `Γ`, the DEAD-RIGHT-F run writes dead borrows (`Env.TrackedFree_m312A.revealDrfRun_m315B`),
+       policy P and the plain unfold keep the frames below -/
+    fun L Φ' hL hTF => ((((hTF.substLifetimes_fix_m315B (σ := ρ) hinjρ fun k a ha =>
+        hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL k ha)))).revealDrfRun_m315B
+        hrund).of_outFrames_eq hout₀).of_outFrames_eq (write_outFrames_current hcur hw₁)), hNR,
+    hRB⟩
   rotate_right
   · /- P3 (round 19): the normalization is an injective renaming fixing `Γ ⊇ L k`
        (`Env.TrackedUncrossable.substLifetimes_fix`); policy P keeps the outer frames, and the
@@ -191,9 +244,15 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     exact hfrd.2.toOn _
   · /- the normalization is an injective renaming fixing `Γ`; policy P and the plain unfold
        keep the outer frames, without new hidden lifetimes -/
-    intro L Φ hL
+    intro L hL hP3
     have hLΓ : ∀ k, ∀ a ∈ L k, ρ a = a := fun k a ha =>
       hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL k ha)))
+    /- round m325B (C1, C2): the run's kill carry at a family avoiding the hidden lifetimes
+       (`Env.HiddenWf.frozenFam_m313C`) and under P3-N at the normalized state -/
+    have hP3n := hP3.substLifetimes_fix_m262B (σ := ρ) hinjρ fun k a ha => hLΓ k a ha
+    have hLh : ∀ d, ∀ a ∈ L d, a ∉ (Ω.substLifetimes ρ).hidden :=
+      (show Env.HiddenWf Γ (Ω.substLifetimes ρ) by
+        simpa [Env.consAnonList] using hinvn.hiddenWf).frozenFam_m313C hL
     have hk₁ := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Φ := Φ) (Ξ := Γ) (Ω := Ω) ρ hinjρ hLΓ
     rw [hΓρ] at hk₁
     have hY : ∀ a ∈ (Ω₀.update i_l out).hidden, a ∈ Ω₀.hidden := by
@@ -208,7 +267,7 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
     have hanc₁ : (Ω₀.update i_l out).anchors.Perm Ω₀.anchors :=
       EnvWrite.anchors_perm_of_anchorList_eq hw₁ (.base hl hrd) (by
         simp [Value.anchorList, Value.folds, foldAnchors])
-    refine ((hk₁.trans (hkd L Φ)).trans
+    refine ((hk₁.trans (hkd L hLh hP3n)).trans
       (Env.KillCarry.of_outFrames_eq hout₀ hhid₀ fun q hq => (hanc₀ q).mpr hq)).trans
       (Env.KillCarry.of_outFrames_ctx (write_outFrames_current hcur hw₁)
         (Env.hctx_le (BC.Ctx.Le.thaw_extend_of_live

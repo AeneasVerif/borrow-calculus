@@ -259,7 +259,7 @@ theorem fold_pass_fieldRewrite_m282B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
   have hfva := Env.FoldFieldRewrite.fksViewHid_m119D (Env.SimInvariant.toEC_m90I hinv) h hhid
     hancEq hmb
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hout : (Ω.update i out).outFrames = Ω.outFrames := Env.outFrames_update_of_lt Ω i out hcur
   have hrAll : Read root (Q ++ .field k :: P) N :=

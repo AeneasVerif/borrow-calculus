@@ -665,7 +665,7 @@ theorem Env.PostWalkStepW.revealCarry_m298B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hres : Env.WalkResL_m298B D L Φ Ω) (hvml : ¬ Env.WalkVmlTracked_m298B D Δ Γ L Φ Ω Ω') :
     Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK, hrw,
-    -, -, -, -, -, hlu, hwK, rfl⟩ := hs
+    -, -, -, -, -, hlu, -, hwK, rfl⟩ := hs
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf

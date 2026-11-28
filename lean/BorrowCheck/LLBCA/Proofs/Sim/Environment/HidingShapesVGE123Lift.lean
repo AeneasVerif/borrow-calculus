@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Real
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Wf
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ActRealizedVGE269
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123
 
 @[expose] public section
 
@@ -86,7 +86,7 @@ theorem Value.actLiftContentKept_m123D {Δ : TyVarCtx} (hR : Value.VGERealRider_
   exact ⟨v', v'.toBC, hv.subtype Λ, rfl, hv.wf hD hwf hHL, hv.valid hval, hle,
     fun hf => hv.forgettable hD hwf hval hHL hAD hf,
     ⟨hv.resKept, fun {Γa} => hv.anchors Γa, hsix.openMb.le, hsix.rlTrue.le,
-      hrider.toK_m126D Γ⟩, hv.actRealized0_m269A⟩
+      hrider.toK_m126D Γ⟩⟩
 
 /-- **The realization pass before a call, round m123D** (proved): `Env.callRealize_m121D` with
     the value-level content hypothesis discharged by VGE up to the rider. Hypotheses: `hR` —

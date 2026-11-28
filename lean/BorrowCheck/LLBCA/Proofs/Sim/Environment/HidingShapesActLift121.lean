@@ -249,30 +249,6 @@ theorem Value.ActContentKept_m121D.node {Δ : TyVarCtx} {Γh : BC.LftCtx} {ℓ :
 
 /-! ## The value-level hypothesis and the environment-level row -/
 
-/-- A reserved loan over a realized content is realized (round m275B). -/
-theorem Value.ActRealized0_m257I.resLoan_content_m275B {res : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c : Value} {vis : Bool}
-    {τs : List BC.Ty} (h : v_c.ActRealized0_m257I) :
-    (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).ActRealized0_m257I :=
-  .of_wrap_m269A h (fun e c hc => by
-      cases e with
-      | loan => exact (Option.some.inj hc).symm
-      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
-    (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-
-/-- The shared-loan wraps of ACT-LIFT keep `act_realized` (stored form, round m275B). -/
-theorem Value.ActRealized0_m257I.shrWrap_m275B :
-    ∀ (L : List (LoanId × Option Lifetime)) {v : Value}, v.ActRealized0_m257I →
-      (Value.shrWrap_m117C L v).ActRealized0_m257I
-  | [], _, h => h
-  | (ℓ, γ) :: L, v, h =>
-      show (Value.shrLoan true ℓ γ (Value.shrWrap_m117C L v)).ActRealized0_m257I from
-      .of_wrap_m269A (Value.ActRealized0_m257I.shrWrap_m275B L h) (fun e c hc => by
-          cases e with
-          | loan => exact (Option.some.inj hc).symm
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
-        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h)
-
 /-- Proof-only (round m121D): **the content lift of ACT-LIFT can be chosen keeping the content
     facts** — round m117C's `Value.actLiftContentErase_m117C` (proved) with, in addition,
     `Value.ActContentKept_m121D` (the unreserved loans, the fold anchors, the two counts not
@@ -282,9 +258,8 @@ theorem Value.ActRealized0_m257I.shrWrap_m275B :
     in-place unfold does not meet (the unfolded value's view carries the field VIEWS, not the
     erased declared field types). Round m123D: PROVED from the value-level guided erasure VGE up to
     the rider, `Value.actLiftContentKept_m123D` (`HidingShapesVGE123Lift.lean`), whose only
-    hypothesis is `Value.VGERider_m123D` (verdict there). Round m275B: the relaxed content keeps
-    `act_realized` (the guided erasure keeps it, `Value.VGE_m123D.actRealized0_m269A`), for the
-    clause of `Env.FoldFieldRewriteAt_m109C`. -/
+    hypothesis is `Value.VGERider_m123D` (verdict there). (Round m275B's `act_realized` conjunct
+    is dropped with the clause of `Env.FoldFieldRewriteAt_m109C`, round m335A.) -/
 def Value.ActLiftContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ (Γ : BC.LftCtx) (Α' A : BC.LftSet) (Λ : Finset LoanId) (v_c : Value) (e : BC.Ty),
     D.WellFormed → v_c.loanSet ⊆ Λ → v_c.WellFormed D Δ Γ A → v_c.AllValidLifetimes Γ →
@@ -293,8 +268,7 @@ def Value.ActLiftContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
     ∃ (v_c' : Value) (e₀ : BC.Ty), Subtype D Δ Γ A Λ v_c v_c' ∧ v_c'.toBC = e₀ ∧
       v_c'.WellFormed D Δ Γ A ∧ v_c'.AllValidLifetimes Γ ∧ BC.Subtype D Δ.toBC Γ ∅ e₀ e ∧
       (BC.Forgettable D Δ.toBC Γ ∅ true e₀ → Forgettable D Δ Γ ∅ true v_c') ∧
-      Value.ActContentKept_m121D D Δ Γ v_c v_c' ∧
-      (v_c.ActRealized0_m257I → v_c'.ActRealized0_m257I)
+      Value.ActContentKept_m121D D Δ Γ v_c v_c'
 
 /-- **ACT-LIFT at a reservation-mode state of either kind** (round m121D, proved from the
     value-level hypothesis `Value.ActLiftContentKept_m121D`): at a live reservation
@@ -389,7 +363,7 @@ theorem Env.actLift_m121D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Finset.mem_insert_of_mem (shrWrapLoans_sub_m121D L Ω.loanSet
       (hNloans ((Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩ :
         Read (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) [.loan] v_c).loanSet_subset hx)))
-  obtain ⟨v_c', e₀, hsc, hto, hw', hv', he0, hfcK, hkeep, hcact⟩ :=
+  obtain ⟨v_c', e₀, hsc, hto, hw', hv', he0, hfcK, hkeep⟩ :=
     hK Γh (BC.LftSet.filterLe Γh α Αn) Ac _ v_c e hD hcloans hcwf' hcal hrel
       (shrWrapIdx_align_m117C L hLcov hαα₀) hcHL hcAD
   /- the guard of the de-reserved reservation: `e₀ ≤ e ≤ τ_p` at `∅`, `e₀` forgettable inside -/
@@ -455,9 +429,6 @@ theorem Env.actLift_m121D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       fun T_d hT' hk' => by
         cases F.hT.unique hT'
         exact (hreb _ f'.toBC (hpath.write_toBC hread hwP) hXw).toSubtype,
-      fun hN => Value.ActRealized0_m257I.shrWrap_m275B L
-        (Value.ActRealized0_m257I.resLoan_content_m275B
-          (hcact (hN.of_read_m269A (P := [.loan]) (Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩)))),
       rfl⟩
   /- the class step and the decrease -/
   obtain ⟨hkeptN, hancN, hrider, hmbN, hrlN⟩ := Value.ActContentKept_m121D.node (ℓ := ℓ)

@@ -40,6 +40,7 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbolicIds ν₀ s) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
+    Env.TrackedFree_m312A D (fun _ => Γ.live) Φ E →
     ∃ E₀ out, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₀ ∧
       (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E₀ n (s.subst σ) out ∧
@@ -76,6 +77,7 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbolicIds ν₀ b) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
+    Env.TrackedFree_m312A D (fun _ => Γ.live) Φ E →
     ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds
         (liftContext Γ Ξ σ.applyLft) E Out out
@@ -107,6 +109,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω_s (statementWithSymbolicIds ν₀ s) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
+    Env.TrackedFree_m312A D (fun _ => Γ.live) Φ E →
     ∃ E₀ out, Reorg D Δ (liftContext Γ Ξ σ.applyLft) E (liftContext Γ Ξ σ.applyLft) E₀ ∧
       (StmtPrefixFree_m106I s → E₀ = E) ∧
       EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E₀ n (s.subst σ) out ∧
@@ -140,6 +143,7 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     BC.EvalBlock D f_d.tyVarCtx Ξ Ω_s (blockWithSymbolicIds ν₀ b) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.live) Φ E →
+    Env.TrackedFree_m312A D (fun _ => Γ.live) Φ E →
     ∃ out, EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) E n (BC.Block.subst σ b) out ∧
       SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols Ω_s.symbolicIds
         (liftContext Γ Ξ σ.applyLft) E Out out
@@ -148,8 +152,8 @@ theorem SourceStatementLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceStatementLayoutAt D Δ Γ₀ n) :
     SourceStatementAt D Δ Γ₀ n := by
   intro Γ Ξ Φ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s s Out
-    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he hΦ hP3
-  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he hΦ hP3
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he hΦ hP3 hTF
+  apply h s hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi ?_ hv hframe he hΦ hP3 hTF
   rw [hb]
   exact .refl _
 
@@ -157,9 +161,9 @@ theorem SourceBlockLayoutAt.exact {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {n : Nat} (h : SourceBlockLayoutAt D Δ Γ₀ n) :
     SourceBlockAt D Δ Γ₀ n := by
   intro Γ Ξ Φ f_d σ saved E ν₀ ν imported protectedSymbols Ω_s b Out
-    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he hΦ hP3
+    hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi hb hv hframe he hΦ hP3 hTF
   apply h b hν₀ hν ha him hs hprotectedEmpty hp ht hty hf hc hsig hw hi (.inl ?_) hv hframe he hΦ
-    hP3
+    hP3 hTF
   rw [hb]
   exact .refl _
 
@@ -185,6 +189,7 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedFree_m312A D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
@@ -211,6 +216,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedFree_m312A D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
@@ -238,6 +244,7 @@ def CallFrozenInductionStepProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.Lft
       (statementWithSymbolicIds ν (.call p f αs τs ops)) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
     Env.TrackedUnexposed D (fun _ => Γ.frozen) Φ Ω →
+    Env.TrackedFree_m312A D (fun _ => Γ.frozen) Φ Ω →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
       Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
       OutcomeFrame D Δ Γ.frozen Γ₀ Φ Γ Ω out ∧
@@ -263,13 +270,13 @@ theorem OutcomeCallerFrame.mono_pb {F : Finset Lifetime} {Pv : Value → Prop}
     the plain Eval-Call simulation, `call_simulation`). -/
 theorem CallFrozenInductionStepProt.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallFrozenInductionStepProt D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hold hv hbc hΦ hP3
-  obtain ⟨out, he, hs, hn, hfr, hcf⟩ := h ih hinj hτsym ht hf hc hi hold hv hbc hΦ hP3
+  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hold hv hbc hΦ hP3 hTF
+  obtain ⟨out, he, hs, hn, hfr, hcf⟩ := h ih hinj hτsym ht hf hc hi hold hv hbc hΦ hP3 hTF
   exact ⟨out, he, hs, hn, hfr, hcf.mono_pb fun _ _ hP => hP.1⟩
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStepProt D Δ Γ₀ := by
-  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hold hv hbc hΦ hP3
-  exact h ih hinj hτsym ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hold hv hbc hΦ hP3
+  intro n ih Γ Φ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym ht hf hc hi hold hv hbc hΦ hP3 hTF
+  exact h ih hinj hτsym ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hold hv hbc hΦ hP3 hTF
 
 end BorrowCheck.LLBCA.Call

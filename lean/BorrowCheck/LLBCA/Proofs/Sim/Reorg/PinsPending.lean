@@ -123,11 +123,9 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω : Env} (h : Env.SimInvariantPending D Δ Γ Ω) (hp : Ω.HiddenPinned Γ)
     (hp2 : Env.HiddenPinned2 Γ Ω) (hk : Env.SimKitB D Δ Γ Ω)
     (hkh : Env.SimKitH D Δ Γ [] Ω)
-    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.loansLandedOuterTODO h.core)
-    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω) :=
-      Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
+    (hks : Env.SimKitKS D Δ Γ [] Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
@@ -147,7 +145,7 @@ theorem Env.SimInvariantPending.toSimInvariantBO_m98I {D : BC.DeclCtx} {Δ : TyV
     (hkh : Env.SimKitH D Δ Γ [] Ω)
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
-    (hks : Env.SimKitKS D Δ Γ [] Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ [] Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=

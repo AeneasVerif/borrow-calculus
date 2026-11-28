@@ -20,11 +20,12 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-- Proof-only (round m302A): **the reach-tracked class at the entry `Ω₀` of an End run**: outside
-    the current frame of `Ω₀`, initial lifetime in `S`, with a view. -/
-def ReorgEnd.RClass_m302A (Ω₀ : Env) (S : Finset Lifetime) :
+/-- Proof-only (round m302A): **the reach-tracked class at the entry `Ω₀` of an End run**: in the
+    frames of `Ω₀` below depth `k` (round m342B; depth `0`: outside the current frame), initial
+    lifetime in `S`, with a view. -/
+def ReorgEnd.RClass_m302A (Ω₀ : Env) (k : Nat) (S : Finset Lifetime) :
     Path → Lifetime → Option Lifetime → Prop :=
-  fun π α₀ α => Ω₀.OutsideCurFrame π ∧ α₀ ∈ S ∧ α ≠ none
+  fun π α₀ α => Call.Env.outOffset (k + 1) Ω₀ ≤ π.pos ∧ α₀ ∈ S ∧ α ≠ none
 
 /-- Proof-only (round m302A): **the kill-step context of a reach-tracked subject**: `Ξ` killed at
     `Env.rSel_m297A H α₀ a` (its view `a` when `a ∈ H`, its initial lifetime otherwise). -/
@@ -46,12 +47,12 @@ variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_b Ω_
     (`HasType.kill_le` when it is the initial lifetime); the three in-place moves move no visible
     outer subject (the moved node's dying initial lifetime would be frozen at a visible outer
     position, `outer_frozen`, hence live). No hypothesis beyond `S ⊆ hidden(Ω)`, no row. -/
-theorem ReorgEnd.rMoving_m302A {S H : Finset Lifetime}
+theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSh : ∀ x ∈ S, x ∈ Ω.hidden) :
     Env.KillFormsAtMoving_m226B D Δ (Env.hctx (Γ.kill Alpha) Ω)
-      (ReorgEnd.rK_m302A (Env.hctx (Γ.kill Alpha) Ω) H) (ReorgEnd.RClass_m302A Ω S)
+      (ReorgEnd.rK_m302A (Env.hctx (Γ.kill Alpha) Ω) H) (ReorgEnd.RClass_m302A Ω k S)
       (fun s t => ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s ∧
         ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) s t ∧
         ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) t Ω_f) := by
@@ -95,10 +96,12 @@ theorem ReorgEnd.rMoving_m302A {S H : Finset Lifetime}
       Env.StateFactsM21 D Δ Ξ s → Env.StateFactsM21 D Δ Ξ t →
       t.curFrame.bindings.length = Ω.curFrame.bindings.length →
       Read nv S' (.mutBorrow ℓ' β₀ β σ_0 σ w) →
-      ReorgEnd.RClass_m302A Ω S (π_l ++ S') β₀ β →
+      ReorgEnd.RClass_m302A Ω k S (π_l ++ S') β₀ β →
       Call.Env.GBSliceH_m302A D Δ Ξ s t π_l nv S' := by
     intro s t π_l nv S' ℓ' β₀ β σ_0 σ w hpt hs ht hlen hrS hc
-    obtain ⟨hout, hS, -⟩ := hc
+    obtain ⟨hout₀, hS, -⟩ := hc
+    have hout : Ω.OutsideCurFrame (π_l ++ S') :=
+      le_trans (Env.curFrame_le_outOffset_m342 k Ω) hout₀
     have htr : ReorgEnd D Δ Ξ Ω t := (ShrEnvEnd.reorgEnd hbatch).trans hpt.toReorgEnd
     refine ⟨hs, ht, ?_, ℓ', β₀, β, σ_0, σ, w, hrS, .inr ((ReorgEnd.hidden_iff htr β₀).mpr (hSh _ hS))⟩
     unfold Env.OutsideCurFrame at hout ⊢
@@ -230,8 +233,8 @@ theorem ReorgEnd.rMoving_m302A {S H : Finset Lifetime}
     refine hO.write_move_m229B hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
-      hsubl (fun S' _ _ _ _ _ _ _ hc => hvisD hpre hrb (by simp [Value.initLfts]) hα₀ hc.1
-        (.deref :: S')) (fun _ _ _ h => h)
+      hsubl (fun S' _ _ _ _ _ _ _ hc => hvisD hpre hrb (by simp [Value.initLfts]) hα₀
+        (le_trans (Env.curFrame_le_outOffset_m342 k Ω) hc.1) (.deref :: S')) (fun _ _ _ h => h)
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (hle _)
   · -- PinnedMutableBorrow-Kill
@@ -309,7 +312,8 @@ theorem ReorgEnd.rMoving_m302A {S H : Finset Lifetime}
     obtain ⟨-, -, hch, -⟩ := hfacts hpre hst hpost
     exact hO.write_move_m229B hK hch hrl (e_s := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => .reflOld hbc) hQ hm hro hwc hno hleaf hnf (fun _ => .reflOld hnbc)
-      (fun S' _ _ _ _ _ _ _ hc => hvisD hpre hrl (by simp [Value.initLfts]) hd₀ hc.1 (.loan :: S'))
+      (fun S' _ _ _ _ _ _ _ hc => hvisD hpre hrl (by simp [Value.initLfts]) hd₀
+        (le_trans (Env.curFrame_le_outOffset_m342 k Ω) hc.1) (.loan :: S'))
       (fun _ _ _ h => h)
   · -- CyclicReservedBorrow (m229B: the twin `Env.GBSliceM44.cyclicResBorrow_m218I`)
     intro s Ω₁ t π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p Α_b hwf hΞ hR hO
@@ -350,14 +354,15 @@ theorem ReorgEnd.rMoving_m302A {S H : Finset Lifetime}
     `Env.KillFormsAtH_m226B.shrEnvEnd`, the run by `Env.KillFormsAtH_m226B.trace` with the moving
     rules `ReorgEnd.rMoving_m302A` (MutableBorrow-Keep vacuous: its borrow has view `∅`); the
     current frame's length is kept by the run. No row. -/
-theorem ReorgEnd.rFormsG_runExit_m302A {S H : Finset Lifetime} {Θ : BC.LftCtx}
+theorem ReorgEnd.rFormsG_runExit_m302A {k : Nat} {S H : Finset Lifetime} {Θ : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSh : ∀ x ∈ S, x ∈ Ω.hidden)
     (hΘ : BC.Ctx.Le Θ (Env.hctx (Γ.kill Alpha) Ω))
-    (h : Env.RFormsG_m297A D Δ S H Θ Ω) :
-    Env.RFormsG_m297A D Δ S H (Env.hctx (Γ.kill Alpha) Ω_f) Ω_f := by
+    (hoff : Call.Env.outOffset (k + 1) Ω_f = Call.Env.outOffset (k + 1) Ω)
+    (h : Env.RFormsG_m297A D Δ k S H Θ Ω) :
+    Env.RFormsG_m297A D Δ k S H (Env.hctx (Γ.kill Alpha) Ω_f) Ω_f := by
   classical
   set Ξ := Env.hctx (Γ.kill Alpha) Ω with hΞ
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -373,7 +378,7 @@ theorem ReorgEnd.rFormsG_runExit_m302A {S H : Finset Lifetime} {Θ : BC.LftCtx}
     exact hle.lftLe hv.1
   have hK : ∀ (α₀ : Lifetime) (α : Option Lifetime), BC.Ctx.Le Ξ (ReorgEnd.rK_m302A Ξ H α₀ α) :=
     fun α₀ α => BC.Ctx.Le.kill_self Ξ (α.map (Env.rSel_m297A H α₀))
-  have hentry : Env.KillFormsAtH_m226B D Δ (ReorgEnd.rK_m302A Ξ H) (ReorgEnd.RClass_m302A Ω S)
+  have hentry : Env.KillFormsAtH_m226B D Δ (ReorgEnd.rK_m302A Ξ H) (ReorgEnd.RClass_m302A Ω k S)
       Ω := by
     intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc hfc
     obtain ⟨hout, hS, hα⟩ := hc
@@ -387,12 +392,9 @@ theorem ReorgEnd.rFormsG_runExit_m302A {S H : Finset Lifetime} {Θ : BC.LftCtx}
   have htr : ReorgEnd D Δ Ξ Ω Ω_f :=
     (ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hbatch).trans hsteps.toReorgEnd
   have hctxf : Env.hctx (Γ.kill Alpha) Ω_f = Ξ := ReorgEnd.hctx_eq (D := D) (Δ := Δ) htr
-  have hlen : Ω_f.curFrame.bindings.length = Ω.curFrame.bindings.length := by
-    rw [hsteps.curFrameLen_m45, hbatch.curFrameLen_m45]
   intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS hfc
-  have hout' : Ω.OutsideCurFrame π := by
-    unfold Env.OutsideCurFrame at hout ⊢
-    rwa [hlen] at hout
+  have hout' : Call.Env.outOffset (k + 1) Ω ≤ π.pos := by
+    rwa [hoff] at hout
   rw [hctxf]
   exact hrun π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv ⟨hout', hS, Option.some_ne_none a⟩ hfc
 

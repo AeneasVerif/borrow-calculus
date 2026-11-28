@@ -389,7 +389,75 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
   have hV := hcore.visNS_m216A
-  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := hst
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := hst
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
+      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, herase, hcur, hcf,
+      rfl⟩ := hNR
+    have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
+    have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS
+      hk.fksViewHidUnprot hV (by simp [Env.lookup, hget]) hrK hwK
+      (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])
+      (by simp [Value.childAt, hk']) hrc (.fieldAdt rfl hget' rfl rfl hwP)
+      (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    have hr := hrK.append (.fieldAdt rfl hget' rfl hrc)
+    have hw := Write.append hrK (.fieldAdt rfl hget' rfl rfl hwP) hwK
+    obtain ⟨hH, hH', hA, hnL⟩ := Value.headSkel_adtHeaderTy_tuD_m335A (T := T₁) (k := n₁)
+      (αs := αs₁) (θ := θ₁) (vs := vs₁) (ηs := ηs₁) (φ := φ₁) (BC.Ty.skelMap_of_erase_m335A herase)
+    have hl := Env.landingPair_fwd_m224B hk.loansLandedOuter hk.promiseLandedOuter hget hw hr hH
+      hH' (.of_skel hH hA) hnL (fun _ h => by simp [Value.SoftNode] at h)
+      (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc'
+    refine ⟨hl.1, hl.2, hss.1, ?_⟩
+    have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (π := ⟨i, Q ++ .field k :: P⟩) (.base hl₀ hr)
+      (.base hl₀ hw rfl) (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) hcf
+  · /- ActDEMOTE (round m339A): the holder chain crosses no mutable borrow, so the kill-step half
+       and F‴ₕ owe no crossing; landing and promise as DEMOTE's (the de-reserved loan cuts the
+       spines below it) -/
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
+      hrK, hwK, hs, hc, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hAD
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    obtain ⟨hr, hw, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    have hnc : ∀ (S' S : PathElems) (ℓ' : LoanId) (α₀' a' : Lifetime) (τ0 τp : BC.Ty)
+        (w₀ : Value), P = S' ++ .deref :: S →
+        ¬ Read c S' (.mutBorrow ℓ' α₀' (some a') τ0 τp w₀) := fun S' S ℓ' α₀' a' τ0 τp w₀ hPe hr₀ =>
+      hP.noMbAbove hPe (List.cons_ne_nil _ _) hr₀ ℓ' α₀' (some a') τ0 τp w₀ rfl
+    have hss := Env.endKS_inContent_m216A (e₀ := .loan) hk.simKitKS hk.fksViewHidUnprot hV
+      (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
+      (Value.SameFold.demote ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he)
+      fun _ S' S ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ => absurd hr₀ (hnc S' S ℓ' α₀' a' τ0 τp w₀ hPe)
+    have hxH : ¬ (Value.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs).HoldsLiveRes := by
+      simp [Value.HoldsLiveRes]
+    have hxS : ∀ e Y,
+        ¬ (Value.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs).FoldedSpineAlong (e :: Y) :=
+      fun e Y h => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp [Value.FoldedSpineAlong] at h
+    have hxl : ∀ a, (Value.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs).LandSubjectAt [] a →
+        (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).LandSubjectAt [] a := fun a h => by
+      rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
+          ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hs
+      · cases he
+      · cases he
+      · cases he
+      · exact .inl (.inr ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, .base rfl rfl, .inl hs.symm⟩)
+    have hK : Value.HeadKeptTuD true (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
+        (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs) :=
+      fun _ _ => hxH
+    exact ⟨hk.loansLandedOuter.updateCutAt_m224B hget hr hw hxS hxl hK hxH
+        (fun a => by rw [hhid]) hanc',
+      hk.promiseLandedOuter.updateCutAt_m224B hget hr hw hxS hxl hK hxH
+        (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc', hss.1,
+      hss.2 fun S' S ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ => absurd hr₀ (hnc S' S ℓ' α₀' a' τ0 τp w₀ hPe)⟩
   · /- LOWER: landing and promise by the skeleton transport (round m224B); the kill-step half
        and F‴ₕ stay the residue -/
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁,

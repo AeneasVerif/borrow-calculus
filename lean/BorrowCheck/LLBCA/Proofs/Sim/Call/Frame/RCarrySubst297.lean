@@ -80,10 +80,12 @@ theorem Env.RCarryF_m297A.substInj_m297A {L : Finset Lifetime} {Ξ : LftCtx} {Ω
     source with the same initial lifetime; an anchor path of the target from `F` is the image of
     one of the source from `F` or from `α` (`Env.transGen_anchorStep_subst_back_m262B`): the
     subjects reached from `α` are members of the source's context (`α` live, not frozen, not
-    hidden), whose forms the source's invariant gives (`Env.SimInvariant.rForms_m297A`). -/
+    hidden), whose forms the source's invariant gives (`Env.SimInvariant.rForms_m297A`). Round
+    m342B: `α` need not be live — a lifetime neither live nor hidden anchors no fold
+    (`Env.AllValidLifetimes.anchor_ne`), so then nothing is reached from it. -/
 theorem Env.RCarryF_m297A.collapse_m297A {L : Finset Lifetime} {Γ : LftCtx} {Ω : Env}
     {σ : Lifetime → Lifetime} {α β : Lifetime} (hmap : σ α = β)
-    (heq : BC.LftEq Γ (some α) (some β)) (hαl : α ∈ Γ.live) (hnot : α ∉ Γ.frozen)
+    (heq : BC.LftEq Γ (some α) (some β)) (hnot : α ∉ Γ.frozen)
     (hfix : ∀ a ≠ α, σ a = a) (hαH : α ∉ Ω.hidden) (hβH : β ∉ Ω.hidden)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hL : L ⊆ Γ.frozen) :
     Env.RCarryF_m297A D Δ L Γ Ω (BC.LftCtx.substLifetimes σ Γ) (Ω.substLifetimes σ) := by
@@ -134,11 +136,20 @@ theorem Env.RCarryF_m297A.collapse_m297A {L : Finset Lifetime} {Γ : LftCtx} {Ω
       exact Finset.mem_union_left _ (Env.mem_reach.mpr ⟨x, hr, hpx⟩)
   /- the source's own forms at `{α}`, at depth `k` -/
   have hRα : Env.RFormsX_m297A D Δ (Ω.reach {α}) Ω.hidden.toFinset (Env.hctx Γ Ω) Ω := by
-    have hS₀ : Env.RFormsS_m297A D Δ (Ω.reach {α}) Ω.hidden.toFinset (Env.hctx Γ Ω) Ω := by
-      simpa only [Env.consAnonList_nil] using
-        hinv.rForms_m297A (F := {α}) (Finset.singleton_subset_iff.mpr hαl)
-          (fun z hz => by rw [Finset.mem_singleton.mp hz]; exact hnot)
-    exact hS₀.toX fun hr => hwf.toWellFormed.viewLe_m107B hr
+    by_cases hαl : α ∈ Γ.live
+    · have hS₀ : Env.RFormsS_m297A D Δ (Ω.reach {α}) Ω.hidden.toFinset (Env.hctx Γ Ω) Ω := by
+        simpa only [Env.consAnonList_nil] using
+          hinv.rForms_m297A (F := {α}) (Finset.singleton_subset_iff.mpr hαl)
+            (fun z hz => by rw [Finset.mem_singleton.mp hz]; exact hnot)
+      exact hS₀.toX fun hr => hwf.toWellFormed.viewLe_m107B hr
+    · have hne := Env.AllValidLifetimes.anchor_ne hwf.allLive hαl hαH
+      have hR0 : Ω.reach {α} ⊆ Ω.reach ∅ := Env.reach_subset_of_sources fun p hp hm =>
+        absurd (Finset.mem_singleton.mp hm) (hne p hp)
+      have hS₀ : Env.RFormsS_m297A D Δ (Ω.reach {α}) Ω.hidden.toFinset (Env.hctx Γ Ω) Ω := by
+        intro π ℓ α₀ a τ_p_0 τ_p w _ _ _ hs
+        obtain ⟨ζ, hζ, -⟩ := Env.mem_reach.mp (hR0 hs)
+        exact absurd hζ (Finset.notMem_empty ζ)
+      exact hS₀.toX fun hr => hwf.toWellFormed.viewLe_m107B hr
   have hcomb : Env.RFormsX_m297A D Δ (Ω.reach F ∪ Ω.reach {α}) Ω.hidden.toFinset
       (Env.hctx Γ.thaw Ω) (Env.outFrames^[k] Ω) := by
     intro x

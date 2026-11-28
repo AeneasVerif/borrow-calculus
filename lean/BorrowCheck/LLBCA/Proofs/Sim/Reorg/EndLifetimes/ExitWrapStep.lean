@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitHeaderTranspor
 public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CrossVisible100
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActDefs
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldRewrite
 
 /-!
 # The terminal WRAP of the live cascade (KI-d)
@@ -77,12 +78,15 @@ abbrev Env.ExitWrapStepField (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
     cp. 6): the node `c` at the structural path `P` of the field `f` (the field `k` of the folded
     value read at `Q`), forgettable, whose `⊥`-wrap keeps the field's re-check (in the context
     killed at the fold's anchor, as `Value.WellFormed` asks it). No clause on the borrows crossed
-    by `P`. -/
+    by `P`. Round m348A (X2 of `reports/bc3-wC-m246.md`): `P` is a LOAN SPINE of the field
+    (`Value.LoanSpineAlong false`: structural heads, fake mutable / shared loans, reserved loans
+    with a current, conditionals), not only a structural path; the step's `Reorg-Subtype` is then
+    `Env.foldFieldRewrite_reorg` with the leaf Subtype-Bot. -/
 def Env.FoldWrapCandR_m230I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (root : Value) (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime))
     (τs : List BC.Ty) (ηs : List Lifetime) (ζ : Option Lifetime) (k : Nat) (f : Value)
     (P : PathElems) (c : Value) (τ_b : BC.Ty) (f' : Value) : Prop :=
-  f.StructAlong P ∧ Read f P c ∧ Write f P (.bot (some c) τ_b) f' ∧
+  f.LoanSpineAlong false P ∧ Read f P c ∧ Write f P (.bot (some c) τ_b) f' ∧
   Forgettable D Δ (Env.hctx Γ Ω)
     (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f P) false c ∧
   CompatType D c τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
@@ -290,10 +294,32 @@ theorem Env.FrozenKillStepsHeld2.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       cases hx₀
   | _ => simp [Value.childAt] at hx₁
 
+/-- What a read of a wrapped node `⊥(some N)` finds: the wrapper itself (no borrow) or a node of
+    `N` (round m69D; moved here unchanged from `Environment/HidingShapesExist.lean` in round m348A,
+    for the loan-spine arm of `Env.RetargetFacts.wrapAtDepthF_curRt_m247A`). -/
+theorem Value.read_botSome_m69D {N y : Value} {A : BC.Ty} {R : PathElems}
+    (hr : Read (.bot (some N) A) R y) :
+    ((∀ ℓ a₀ a p0 p w, y ≠ .mutBorrow ℓ a₀ a p0 p w) ∧
+      (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y := by
+  cases R with
+  | nil =>
+      cases Read.det hr (.base rfl rfl)
+      exact .inl ⟨(fun _ _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ h => by cases h)⟩
+  | cons e R =>
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      cases e with
+      | bot =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact .inr ⟨R, hrc⟩
+      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+
 /-- **A wrap at depth in a folded field of the CURRENT frame, retarget data, given the field
-    retyping** (round m247A; the current-frame twin of `Env.RetargetFacts.wrapAtDepthF_outerRt`
+    re-check** (round m247A; the current-frame twin of `Env.RetargetFacts.wrapAtDepthF_outerRt`
     with no P37): the update keeps the outer frames, so `outer_revealed_covered` is kept with no
-    walk (`Env.OuterRevealedCovered.of_outFrames_hctx`). -/
+    walk (`Env.OuterRevealedCovered.of_outFrames_hctx`). Round m348A (X2): along a LOAN SPINE `P`
+    of the field; the `Reorg-Subtype` is the field rewrite `Env.foldFieldRewrite_reorg` with the
+    leaf Subtype-Bot (`c ≤ ⊥(some c) τ_b`), and the re-check `hre` is the new field's. -/
 theorem Env.RetargetFacts.wrapAtDepthF_curRt_m247A {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String}
     {root out : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
@@ -305,12 +331,10 @@ theorem Env.RetargetFacts.wrapAtDepthF_curRt_m247A {D : BC.DeclCtx} {Δ : TyVarC
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
     (hwfK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
-    (hP : vs[k].StructAlong P) (hrc : Read vs[k] P c)
+    (hP : vs[k].LoanSpineAlong false P) (hrc : Read vs[k] P c)
     (hwP : Write vs[k] P (.bot (some c) τ_b) f')
-    (hrt : ∀ T_d, D.HasTypeDecl T T_d →
+    (hre : ∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] →
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω)
@@ -322,8 +346,24 @@ theorem Env.RetargetFacts.wrapAtDepthF_curRt_m247A {D : BC.DeclCtx} {Δ : TyVarC
       (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).anchors = Ω.anchors := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := Env.wrapAtDepthF_reorg hwf hinv.borrowDepAcyclic
-    hinv.closedCycles hk hget hQ hrK hwK hwfK hP hrc hwP hcwf hforg hcomp hτb hrt
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrAll : Read root (Q ++ .field k :: P) c :=
+    hrK.append (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrc⟩)
+  have halc : c.AllValidLifetimes (Env.hctx Γ Ω) :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrAll
+  have hxwf : (Value.bot (some c) τ_b).WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) := by
+    unfold Value.WellFormed
+    exact ⟨hforg, hcomp, hcwf, hτb⟩
+  have hxal : (Value.bot (some c) τ_b).AllValidLifetimes (Env.hctx Γ Ω) := by
+    unfold Value.AllValidLifetimes
+    exact halc
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := Env.foldFieldRewrite_reorg hwf hinv.hiddenWf
+    hinv.borrowDepAcyclic hinv.closedCycles hk hget hQ hrK hwK hwfK hP hrc hwP
+    (fun _ => .bot rfl rfl (.refl rfl) hforg hcomp) hxwf hxal
+    (fun hr => Value.read_botSome_m69D hr)
+    (fun _ {_} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
+      simpa [Value.AnchorsContained] using h⟩) hre
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
   have hwe : Write root (Q ++ [.field k]) f' out :=
@@ -477,10 +517,10 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hwAll⟩
   · -- the current-frame crossing arm (round m247A): the re-check after the wrap is recorded
     obtain ⟨hr, hf, hto, ha⟩ := Env.RetargetFacts.wrapAtDepthF_curRt_m247A hinv hk hget hcur hQ
-      hrK hwK hwfK hP hrc hwP (fun T_d hT hk' _ => hre T_d hT hk') hcwf hforg hcomp hτb
+      hrK hwK hwfK hP hrc hwP hre hcwf hforg hcomp hτb
     have hh : (Ω.update i out).hidden = Ω.hidden := hf.hidden
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-    have hPf : vs[k].FoldedSpineAlong P := Value.StructAlong.foldedSpine P hP
+    have hPf : vs[k].FoldedSpineAlong P := Value.LoanSpineAlong.foldedSpine P hP
     obtain ⟨-, hft, hvar⟩ := Env.exitWrap_writeAt hget hQ hrK hwK
       (by simp [Value.IsContentContainer]) (by simp [Value.IsContentContainer]) (by simp)
       (by simp [Value.childAt, hk]) (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP)

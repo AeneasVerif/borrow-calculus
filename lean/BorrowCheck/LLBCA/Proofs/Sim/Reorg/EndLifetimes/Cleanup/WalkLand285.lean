@@ -201,7 +201,7 @@ theorem Env.LoansLandedOuter.postWalkStepW_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.LoansLandedOuter D Γ Ω) : Env.LoansLandedOuter D Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, hleaf, hencl, -, -, -, hwK, rfl⟩ := hs
+    -, hleaf, hencl, -, -, -, -, hwK, rfl⟩ := hs
   obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChainKB_m252B T n αs θ₀ τs τs vs vs' ηs ζ φ rfl rfl
   obtain ⟨r, hwr⟩ := read_write_exists hrK K''
   have hwl : Write root (Q ++ P) (lf.node c) r := Write.append hrK hwKK hwr
@@ -371,10 +371,14 @@ theorem Env.LoansLandedOuter.postWalkStep_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.LoansLandedOuter D Γ Ω) : Env.LoansLandedOuter D Γ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW
   · exact h.postWalkStepW_m289A hW hH hA
   · exact h.foldDeadRight_m289A hfd hH hA
   · exact h.arlLift_m289A hAL hH hA
+  · /- round m332A: an AW step updates a current-frame binding -/
+    obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hAW.rootData
+    exact h.updateOf_m289A hget (fun hle => absurd hle (Nat.not_le.mpr hi))
+      (fun a => by rw [hH]) (fun p => by rw [hA])
 
 /-- **`loans_landed` (stored clause) along the post-phase walk** (round m289A): step by step,
     the hidden lifetimes and anchor pairs kept by `Env.PostWalkStep.carry`. -/
@@ -403,6 +407,7 @@ theorem Env.LoansLandedOuter.walkExit_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω)
     (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden ∧
       Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
     (hwalk : Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha) Tr)
@@ -410,7 +415,7 @@ theorem Env.LoansLandedOuter.walkExit_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Env.LoansLandedOuter D (Γ.endLifetimes Alpha) Ω_w :=
   Env.LoansLandedOuter.postWalk_m289A hwalk hstart.1 hstart.2
     (Env.LoansLandedOuter.walkStart_m285I hinv hgroup hchecked hmetadata
-      hstart.1.hiddenWf.hidden_not_frozen_m147D)
+      hstart.1.hiddenWf.hidden_not_frozen_m147D hS)
 
 end BorrowCheck.LLBCA
 

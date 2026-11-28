@@ -23,7 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealFit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LowerExposed
 public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.HiddenCollapse
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealDrf306
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealDrf310
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
 @[expose] public section
@@ -892,13 +892,15 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
     simp only [Function.comp_apply]
     rw [symbolicIds_lifetimes_commute, substSymbolicIds_perm_symm]
   /- round m306B (DRF-R, `reports/bc3-wI-m299.md`): DEAD-RIGHT-F at the reveal — a maximal run
-     of guarded outer DEAD-RIGHT-F steps (`Env.revealDrf_maxRun_m306B`), keeping `sim_inv`, the
-     view, the hidden lifetimes, the anchor pairs and the current frame (so the place) -/
+     of guarded outer DEAD-RIGHT-F steps, keeping `sim_inv`, the view, the hidden lifetimes, the
+     anchor pairs and the current frame (so the place); round m310B: the run also takes the
+     RELAXED steps whose crossed hard initial lifetimes are frozen (`Env.revealDrfU_maxRun_m310B`
+     at the family `fun _ => Γ.frozen`; no caller-frame carry is concluded here) -/
   have hcurn := Env.lt_curFrame_length_of_findVarPos
     (hpl₁.findVarPos_of_closed hinvn.closedCycles)
-  obtain ⟨Ωd, hrund, -⟩ := Env.revealDrf_maxRun_m306B hinvn
+  obtain ⟨Ωd, hrund, -⟩ := Env.revealDrfU_maxRun_m310B (Φ := fun _ => Γ.frozen) hinvn
   obtain ⟨hrdf, hinvd, htod, hhidd, hancd, hcurd, hfrd, -, -, -⟩ :=
-    Env.RevealDrfCarry_m306B.ofRun hinvn hrund
+    Env.RevealDrfCarryF_m310B.ofRun hinvn hrund
   have hctxd : Env.hctx Γ Ωd = Env.hctx Γ (Ω.substLifetimes ρ) :=
     Env.hctx_congr (fun a => by rw [hhidd]) hancd
   have hpld := hpl₁.congrCur_m306B hinvn.closedCycles hcurd hctxd

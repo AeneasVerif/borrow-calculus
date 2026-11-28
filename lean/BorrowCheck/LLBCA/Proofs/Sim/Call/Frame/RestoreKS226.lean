@@ -26,8 +26,9 @@ Round m290B (RET-KS, `reports/bc3-wB-m290.md`): the split moved to
 `Call/Frame/ContextRestoration.lean`, where `Call.simInvariant_restore_held` now builds the kit
 itself: class (b) from the body's view-tracked carry (`Call.Env.KillStepsCarryVT`, second half of
 `Call.Env.KillStepsCarryV`, every initial lifetime; `Env.restoreClassB_of_viewCarry_m290B`) — the
-hidden slice `Env.CallerKillStepsVHid_m209C` below is superseded by it —, classes (a) and (a′) still
-from row `Env.SimKitOpen.bridge` (their reach-tracked carry is open: cp. 5 of the report). -/
+hidden slice `Env.CallerKillStepsVHid_m209C` below is superseded by it —, classes (a) and (a′)
+from row `Env.SimKitOpen.bridge` until round m342B, now from the body's reach-tracked carry
+(`Env.restoreClassA_of_rForms_m297A`, `Env.restoreClassAH_of_rForms_m297A`). -/
 
 @[expose] public section
 

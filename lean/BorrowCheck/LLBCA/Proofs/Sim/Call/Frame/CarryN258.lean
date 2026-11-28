@@ -96,21 +96,21 @@ theorem Env.FoldPassMove.tuN_m258B {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
     (hP3 : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω' := by
   cases h with
   | cur hout => exact hP3.of_outFrames_eq hout
-  | pin _ hw =>
+  | pin _ hw _ =>
       exact hP3.envWrite_leaf hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
         (fun _ _ _ _ _ _ h => by cases h)
-  | wrap hw =>
+  | wrap hw _ =>
       obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
         hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hw
       obtain ⟨-, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
       have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
       exact hP3.envWrite_bot (π := ⟨i, _⟩) (.base hl hw rfl)
-  | norm hn =>
+  | norm hn _ =>
       obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
         f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := hn
       obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
       exact hP3.mbNone_m243A hget hr hw
-  | deadRight hd => exact hd.tuN_m243A L Φ hP3
+  | deadRight hd _ => exact hd.tuN_m243A L Φ hP3
   | actWrap hA => exact Env.ExitWrapStep.tuN_m243A (.inl hA) L Φ hP3
   | wrapRt hw =>
       obtain ⟨i, W, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', -, hget,
@@ -119,7 +119,7 @@ theorem Env.FoldPassMove.tuN_m258B {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
       have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
       exact hP3.envWrite_bot (π := ⟨i, _⟩) (.base hl hw rfl)
   | raise hr => exact hr.tuN_m258B L Φ hP3
-  | actWrapDR hA => exact Env.ExitWrapDRStep.tuN_m243A (.inl hA) L Φ hP3
+  | actWrapDR hA _ => exact Env.ExitWrapDRStep.tuN_m243A (.inl hA) L Φ hP3
   | wrapLeaf hw =>
       obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, W, c, τ_b, f', hget, -, hrK,
         hwK, -, hrc, hwP, -, rfl⟩ := hw

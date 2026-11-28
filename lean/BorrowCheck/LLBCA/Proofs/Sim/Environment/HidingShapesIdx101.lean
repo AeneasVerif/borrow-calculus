@@ -577,8 +577,7 @@ theorem Env.realLengthenShr_m101C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (Ω.update i out) :=
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ₀, hrK, hwK,
       hP, hrN, hwP, fun _ => .shrLoan rfl rfl hle (fun hf => Bool.noConfusion hf) (.refl rfl),
-      huwf, hval, fun T_d' hT' hk' => hre f' hwP T_d' hT' hk',
-      Value.ActRealized0_m257I.shrLoan_m269A, rfl⟩
+      huwf, hval, fun T_d' hT' hk' => hre f' hwP T_d' hT' hk', rfl⟩
   refine ⟨_, hFR.neutral_m76D (fun hr => Value.lengthenShr_reads_m101C hr)
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)

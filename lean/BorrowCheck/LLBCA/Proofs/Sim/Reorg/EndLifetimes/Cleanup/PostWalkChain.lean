@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKitPhase
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArb332
 
 /-!
 # The carry of a chain walk step (R-WALKCARRY, chain kind; round 39)
@@ -1831,7 +1832,7 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.PostWalkStepC D Δ Γ Tr Ω Ω' (fun _ _ _ => True) ∨ Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepA D Δ Γ Tr Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK,
-    hrw, hcr, hleaf, -, hspine, -, -, hwK, rfl⟩ := h
+    hrw, hcr, hleaf, -, hspine, -, -, -, hwK, rfl⟩ := h
   cases hrw with
   | leafBot hk _ _ _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
       refine .inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,
@@ -1875,14 +1876,16 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (`Env.PostWalkStepB.carry`), a VML leaf there (`Env.PostWalkStepV.carry`), a chain
     (`Env.PostWalkStepC.carry`), a de-reservation there (`Env.PostWalkStepR.carry`) or an ARL
     wrap there (`Env.PostWalkStepA.carry`); a DEAD-RIGHT-F step (round m15) by
-    `Env.FoldDeadRightAt.carry_m17w3`. -/
+    `Env.FoldDeadRightAt.carry_m17w3`; an AW step (round m332A) by
+    `Env.PostWalkStepAW_m323I.carry`. -/
 theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
-  rcases h with h | ⟨i, hfd, hG⟩ | h
+  rcases h with h | ⟨i, hfd, hG⟩ | h | h
   rotate_left
   · exact hfd.carry_m17w3 hinv hfks hG
+  · exact h.carry hinv hfks
   · exact h.carry hinv hfks
   rcases h.kinds with hB | hV | hC | hR | hA
   · exact hB.carry hinv hfks

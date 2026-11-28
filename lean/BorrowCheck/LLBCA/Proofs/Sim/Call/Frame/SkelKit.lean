@@ -150,7 +150,7 @@ theorem TypeDecl.fieldTypes_skel_tuD (T_d : TypeDecl) (n : Nat)
     (hτ : τs.map Ty.skelTuD = τs'.map Ty.skelTuD) :
     (T_d.fieldTypesExists n αs τs γs).map Ty.skelTuD =
       (T_d.fieldTypesExists n αs' τs' γs).map Ty.skelTuD := by
-  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.map_map]
+  simp only [TypeDecl.fieldTypesExists_eq_substDecl, List.map_map]
   refine List.map_congr_left fun σ _ => ?_
   simp only [Function.comp_apply]
   refine Ty.skel_substDecl_tuD σ ?_ fun a => ?_
@@ -216,6 +216,14 @@ theorem Ty.skel_eraseLifetimes_tuD (τ : Ty) : τ.eraseLifetimes.skelTuD = τ.sk
   | bot => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
   | fnPtr => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
   | ifThenElse s a b iha ihb => simp only [Ty.mapOptLifetimes, Ty.skelTuD, iha, ihb]
+
+/-- Lists of types with equal erased shapes have equal skeletons (round m335A, NRAISE). -/
+theorem Ty.skelMap_of_erase_m335A {τs τs' : List Ty}
+    (h : τs'.map Ty.eraseLifetimes = τs.map Ty.eraseLifetimes) :
+    τs'.map Ty.skelTuD = τs.map Ty.skelTuD := by
+  have h' := congrArg (List.map Ty.skelTuD) h
+  simpa only [List.map_map, Function.comp_def, Ty.skel_eraseLifetimes_tuD] using h'
+
 
 /-- An entry of a list with the skeletons of another has an entry there with the same
     skeleton. -/
@@ -561,8 +569,8 @@ theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Op
     ⟨PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl,
       fun e he => by
         cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse =>
-          simpa [Value.FoldedSpineAlong] using he,
+        | field j => simpa [Value.FoldedSpineAlong] using he
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.FoldedSpineAlong] at he,
       (fun _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
       (fun _ _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
       (fun _ _ _ _ _ _ _ _ _ he => by cases he; exact ⟨_, _, _, _, rfl⟩), (fun h => h),
@@ -571,6 +579,40 @@ theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Op
     (fun _ _ _ _ _ _ he => by cases he)⟩, fun a hl => ?_⟩
   · cases he
     exact ⟨αs', θ, τs, none, φ, rfl, rfl⟩
+  · rcases hl with (⟨_, _, _, _, _, hr⟩ | ⟨_, _, _, _, hr⟩) | ⟨_, _, _, _, _, _, _, _, _, _, hr, -⟩
+    · cases Read.det hr (.base rfl rfl)
+    · cases Read.det hr (.base rfl rfl)
+    · cases Read.det hr (.base rfl rfl)
+
+/-- An unanchored folded value with its type arguments changed up to skeleton has the same shape
+    both ways and keeps its anchors up to skeleton (the End exit's NRAISE,
+    `Env.NestedRaiseStep_m334I`; round m335A). -/
+theorem Value.headSkel_adtHeaderTy_tuD_m335A {T : String} {k : Nat} {αs : List (Option Lifetime)}
+    {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    (hs : τs'.map BC.Ty.skelTuD = τs.map BC.Ty.skelTuD) :
+    Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
+      (.adt T k false (some (αs, θ)) τs' vs ηs none φ) ∧
+    Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs' vs ηs none φ)
+      (.adt T k false (some (αs, θ)) τs vs ηs none φ) ∧
+    Value.AnchorHeadSkelTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
+      (.adt T k false (some (αs, θ)) τs' vs ηs none φ) ∧
+    ∀ a, ¬ (Value.adt T k false (some (αs, θ)) τs' vs ηs none φ).HardLoanAt [] a := by
+  have hW : ∀ {σs σs' : List BC.Ty},
+      Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) σs vs ηs none φ)
+        (.adt T k false (some (αs, θ)) σs' vs ηs none φ) := fun {_ _} =>
+    ⟨PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl,
+      fun e he => by
+        cases e with
+        | field j => simpa [Value.FoldedSpineAlong] using he
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.FoldedSpineAlong] at he,
+      (fun _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
+      (fun _ _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
+      (fun _ _ _ _ _ _ _ _ _ he => by cases he; exact ⟨_, _, _, _, rfl⟩), (fun h => h),
+      (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h)⟩
+  refine ⟨hW, hW, ⟨fun _ _ _ _ _ _ _ _ _ he => ?_, (fun _ _ _ _ _ he => by cases he),
+    (fun _ _ _ _ _ _ he => by cases he)⟩, fun a hl => ?_⟩
+  · cases he
+    exact ⟨αs, θ, τs', none, φ, rfl, hs⟩
   · rcases hl with (⟨_, _, _, _, _, hr⟩ | ⟨_, _, _, _, hr⟩) | ⟨_, _, _, _, _, _, _, _, _, _, hr, -⟩
     · cases Read.det hr (.base rfl rfl)
     · cases Read.det hr (.base rfl rfl)

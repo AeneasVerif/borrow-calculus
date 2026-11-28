@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkUnburi
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkMeasureArl
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.P3DNext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DrCrossGoodHeader
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.TrackedFreeDef312
 
 /-!
 # The post-phase walk step with leaves and chains (designs R27.36 §2.2, R27.37 §1)
@@ -401,6 +402,31 @@ theorem Env.WalkPathUnburied_m298B.of_true_m298B {Ω : Env} {i : Nat} {root : Va
     Env.WalkPathUnburied_m298B D Ω i root L E :=
   fun hi L₁ S hL _ => h hi L₁ S hL (.inr trivial)
 
+/-- Proof-only (round m312A, `reports/bc3-wA-m312.md`; F1 of `reports/bc3-wC-m308.md` cp. 4–5):
+    **a walk step names, at an exposed position, only what was named at an exposed position
+    before it**, at an outer anchor (binding `i` outside the current frame), for the step's own
+    leaf path `L` (`Q ++ P` in `Env.PostWalkStepW`), leaf `lf` and wrapped node `c`:
+    (VML) a VML leaf's `ρ` is hidden, or named (`Value.SpineNames_m312A`) by the node of `root` at a
+    strict prefix of `L` (m308C's `Env.WalkVmlNamed_m308C` on the step's own decomposition; at a
+    direct leaf, the anchor's own header, m308C's `named_of_route`); (chain) when the step is not
+    the plain leaf write (a chain: inner headers raised), every node of the new value `out` at an
+    exposed position (`Value.ExposedMB`) that names a lifetime is matched by a node of `root` at an
+    exposed position naming it (the chain-raise clause: a raised inner header introduces no
+    lifetime at an exposed position, m308C cp. 4 item 2, `raise_new_lft`; vacuous at a direct leaf).
+    Read by the carry of `Env.TrackedFree_m312A` along the walk and by the covers carry
+    (`Cleanup/WalkFree312.lean`). Only the open row `Env.ProgressOpen.candidateT_m206C` (the one
+    producer of chain steps) owes it without proof. -/
+def Env.WalkNamed_m312A (D : BC.DeclCtx) (Ω : Env) (i : Nat) (root out : Value) (L : PathElems)
+    (lf : Value.WrapLeaf) (c : Value) : Prop :=
+  Ω.curFrame.bindings.length ≤ i →
+    (∀ ρ τ_N, lf = .vml ρ τ_N → ρ ∈ Ω.hidden ∨
+      ∃ (L₁ S : PathElems) (v : Value), L = L₁ ++ S ∧ S ≠ [] ∧ Read root L₁ v ∧
+        v.SpineNames_m312A ρ) ∧
+    (¬ Write root L (lf.node c) out → ∀ (S : PathElems) (v' : Value) (a : Lifetime),
+      Read out S v' → v'.SpineNames_m312A a → out.ExposedMB D S →
+      ∃ (S₀ : PathElems) (v : Value), Read root S₀ v ∧ v.SpineNames_m312A a ∧
+        root.ExposedMB D S₀)
+
 /-- Proof-only: **the leaf condition a chain carries** (rounds 42, 44): a VML leaf's `ρ` is frozen
     or hidden, at an anchor (binding `π.pos`) of an outer frame (the VML part of
     `Env.WalkLeafOk`; round m139A: guarded to outer frames, no `Env.InsideFoldedHiding`
@@ -490,7 +516,10 @@ def Env.WalkAnchorTop (D : BC.DeclCtx) (root : Value) (Q : PathElems) : Prop :=
     one more conjunct after `Env.CrossedUnburied`, `Env.WalkPathUnburied_m298B` on the leaf path
     `Q ++ P` (its strict prefixes, and the endpoint unless the leaf is a `⊥`, unburied at an
     outer anchor), read by the covers carry `Env.PostWalkStepW.revealCarry_m298B`; a restatement of
-    what the dispatch proves for the realized site (`hnb`, `notArb_m208A`). -/
+    what the dispatch proves for the realized site (`hnb`, `notArb_m208A`). Round m312A
+    (`reports/bc3-wA-m312.md`): one more conjunct after it, `Env.WalkNamed_m312A` on the leaf path
+    (a VML leaf's `ρ` and a raised header's lifetimes named before the step), read by the carry of
+    `Env.TrackedFree_m312A` and the covers carry. -/
 def Env.PostWalkStepW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -509,6 +538,7 @@ def Env.PostWalkStepW (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.WalkSpineOkL_m30w3 Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P lf ∧
     Env.CrossedUnburied D Ω i root (Q ++ P) ∧
     Env.WalkPathUnburied_m298B D Ω i root (Q ++ P) (∀ τ, lf ≠ .bot τ) ∧
+    Env.WalkNamed_m312A D Ω i root out (Q ++ P) lf c ∧
     Write root Q (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) out ∧ Ω' = Ω.update i out
 
 /-- Proof-only: **a DEAD-RIGHT-F step of the walk** (round m15, w3): w1's `Env.FoldDeadRightAt`
@@ -632,6 +662,24 @@ def Env.PostWalkStepAL_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.WalkPathUnburied_m298B D Ω i root (Q ++ .field k :: P) True ∧
     N.HoldsLiveResW ∧ Ω' = Ω.update i out
 
+/-- Proof-only (round m332A; design `reports/bc3-wI-m323.md` Option A, corrected by
+    `reports/bc3-wC-m327.md`): **AW, the walk's fourth step kind** — the End exit's activated
+    W-DR (`Env.ExitWrapDRStepAct`, the relation unchanged: LLBCα Reorg-Subtype with
+    Subtype-ActivatedReservedBorrow over Subtype-MutableBorrow-Dead-Right, BC image refl) whose
+    dead-wrap write is a CURRENT-frame position `π`, not visible, with (CF) at `π`
+    (`Env.CrossNonSubj_m230I`: no crossed borrow has a hidden unprotected initial lifetime
+    outside a fold hiding its chain). The second conjunct is the body of
+    `Env.ExitWrapDRCurW_m243A` (`ExitWrapDR.lean`, not upstream of this file), so the step is an
+    `Env.ExitWrapDRStepG` (`Env.PostWalkStepAW_m323I.toG`). It wraps a current-frame ARB-direct
+    subject `M` (or the outermost crossing above it) whose live form (R) fails — m319C's TC3-ARB(a),
+    m327C's TC3-ARB(a)-BOT — before the walk's end stores (R) in FKS v2. -/
+def Env.PostWalkStepAW_m323I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
+    Prop :=
+  Env.ExitWrapDRStepAct D Δ Γ Ω Ω' ∧
+    ∃ (π : Path) (n d : Value), EnvRead Ω π n ∧ EnvWrite Ω π d Ω' ∧ d.DeadWrapOf n ∧
+      n.childAt .bot = none ∧ ¬ Ω.VisiblePath π ∧ ¬ Ω.OutsideCurFrame π ∧
+      Env.CrossNonSubj_m230I Γ Ω π
+
 /-- Proof-only: **one step of the post-phase walk**: the write (`Env.PostWalkStepW`), or (round
     m15) a DEAD-RIGHT-F step (`Env.PostWalkStepDR`), gated (round m20, option (A):
     `Env.PostWalkStepDRG`). Round m136D (`reports/bc3-wD-m135.md` Checkpoints 2–3, plan P1): the
@@ -644,11 +692,15 @@ def Env.PostWalkStepAL_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     THIRD disjunct, the ARL-LIFT step `Env.PostWalkStepAL_m140D` (a live reservation of a walk
     anchor's field wrapped by an ARL under fresh visible shared loans, content kept); its carry
     (`Env.PostWalkStepAL_m140D.carry`), measure (`.walkLex`) and End-exit kit (`.kitRest`) are
-    proved. `Value.RaiseWrap`, `Value.WrapLeaf` and `Env.PostWalkStepW.kinds` are untouched. -/
+    proved. `Value.RaiseWrap`, `Value.WrapLeaf` and `Env.PostWalkStepW.kinds` are untouched.
+    Round m332A (`reports/bc3-wI-m323.md` A2, `reports/bc3-wC-m327.md`): a FOURTH disjunct, AW
+    (`Env.PostWalkStepAW_m323I`: the activated W-DR at a current-frame position with (CF)); its
+    carry (`Env.PostWalkStepAW_m323I.carry`), measure (`.walkLex`) and per-carry lemmas are in
+    `Cleanup/WalkArb332.lean`. -/
 def Env.PostWalkStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepDRG D Δ Γ Tr Ω Ω' ∨
-    Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω'
+    Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAW_m323I D Δ Γ Ω Ω'
 
 /-- Proof-only: **a walk step whose leaf is a ⊥ in a field of the anchor** (the `leafBot` kind of
     `Value.RaiseWrap` at the anchor, no chain; its field typing may pass type-level loan layers and
@@ -948,6 +1000,25 @@ def Env.WalkVmlTracked_m298B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Write root Q K' out ∧ Ω' = Ω.update i out ∧
     Call.Env.outOffset (d + 1) Ω ≤ i ∧ ρ ∈ L d ∧ ρ ∉ Φ d
 
+/-- Proof-only (round m315B, T3 of `reports/bc3-wA-m312.md`): **the two shapes at which the
+    tracked-free fact `Env.TrackedFree_m312A D L Φ Ω'` is not carried from the move relation**:
+    (a) MEMBER FREEDOM (`Ω' = Ω`): at a state of `sim_inv` in `Γ`, the fact for a family of live,
+    non-frozen lifetimes of `Γ` tracked against nothing — no exposed node of a named binding of the
+    frames below the current one names a member lifetime (the `Env.TrackedFree_m312A` twin of the
+    stored conjunct `outer_unexposed`, NOT stored; m308C's route (b)); read at a
+    Reorg-CollapseLifetimes `α ↦ β` onto a tracked `β` (for `{α}`) and at a call body's entry at
+    depth `≥ 1` (for the caller's member lifetimes);
+    (b) the fold pass's outer RAISE (`Env.RaiseStepOuter_m174C`): the raised header is only a BC
+    supertype of the old one and a subtype of the anchor's assigned field type
+    (`Env.RelaxHeaderData`, the field re-check), so it may name a lifetime neither names; the move
+    relation does not record that the pass raises to the old or the assigned arguments. -/
+def Env.TFOpenAt_m315B (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset Lifetime)
+    (Ω Ω' : Env) : Prop :=
+  (∃ Γ : BC.LftCtx, Env.SimInvariant D Δ Γ [] Ω ∧ (∀ k, L k ⊆ Γ.live \ Γ.frozen) ∧
+    (∀ k, Φ k = ∅) ∧ Ω' = Ω) ∨
+  (∃ (Γ : BC.LftCtx) (i : Nat), Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω' ∧
+    Env.TrackedFree_m312A D L Φ Ω)
+
 /-- Proof-only: **the open obligations of the post-phase walk** (designs R27.36 §2–§3,
     R27.37 §1–§3), indexed by the proposition each one owes; each constructor is deleted when
     proved (the `Env.P3Open` pattern). -/
@@ -1154,21 +1225,65 @@ inductive Env.WalkOpen (D : BC.DeclCtx) : Prop → Prop where
       caller at its own depth `k`. So `ρ` must have ENTERED an outer fold header after tracking
       began, which no walk step does (`Env.PostWalkCarry`: `Ω'.toBC = Ω.toBC`, headers kept): only
       (a) a give-back of a callee-built folded value into an outer loan slot (End of a revealed
-      caller-hidden lifetime, as KV's `'g2`; the value's own headers may name callee-live
-      lifetimes, e.g. a CallPtr's `γ`), (b) an env-wide renaming onto `ρ` (Reorg-CollapseLifetimes of
+      caller-hidden lifetime, as KV's `'g2`; correction of round m312A after
+      `reports/bc3-wC-m308.md`: the given-back value's headers may name a TRACKED lifetime — for a
+      plain call any caller lifetime named only by a borrow promise or a loan future,
+      `ka_a_tracked`, `ka_k_names_a`; at a CallPtr also `γ` — but the arrival is always landed,
+      not by a hiding chain, hence off the folded spines, deep below `⊥` or in activated content,
+      where no VML leaf is written: `ka_belowBot`, `ka_noVml`, `ifhc_of_not_hidden`), (b) an env-wide renaming onto `ρ` (Reorg-CollapseLifetimes of
       a revealed caller-hidden lifetime into `γ`, the `{γ}` scenario of `CallPtr`), or (c) a VML whose
-      `ρ` is not read off the anchor's header (the rows `realizeRFFold` / `realizeRFRoute` /
-      `candidateT_m206C` choose `τ_N`, and `Value.RaiseWrap.leafVml` ties `ρ` to no header).
+      `ρ` is not read off the anchor's header (correction of round m312A after
+      `reports/bc3-wC-m308.md`: `Value.RaiseWrap.leafVml` DOES tie a direct leaf's `ρ` to the
+      anchor's field type at its own header, which `Env.PostWalkStepW` keeps — m308C's
+      `named_of_route`; only a CHAIN leaf's `ρ` is tied to an inner RAISED header alone, which a
+      between-raise may introduce, `raise_new_lft`, and only `candidateT_m206C` produces chains).
       **Verdict of (4) at the uses: UNKNOWN** (no longer known false; next step: an attacker crate
       for (a)/(b) at a CallPtr `γ`, or the carried family fact "a tracked lifetime is named by no
       header of the frames read at its depth" with a step clause tying a VML's `ρ` to the anchor's
-      header). (1) RES-L missing: unchanged, TRUE-argued, L1 not threaded. -/
-  | walkCarry_m139A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
-      (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
-      (h : Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω')
-      {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a)
-      (hbad : ¬ Env.WalkResL_m298B D L Φ Ω ∨ Env.WalkVmlTracked_m298B D Δ Γ L Φ Ω Ω') :
-      Env.WalkOpen D (Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω')
+      header). (1) RES-L missing: unchanged, TRUE-argued, L1 not threaded.
+      **Round m312A (`reports/bc3-wA-m312.md`): F1 in the step, F2 + RES-L in one carried fact;
+      the row now owes the covers only where that fact fails at the step's source.** The carried
+      fact is `Env.TrackedFree_m312A D L Φ Ω` (P3-N's twin: a node of a named binding of the frames
+      read at depth `k` naming a lifetime tracked at `k` — a fold header's lifetime or type
+      arguments, a live reservation's `α₀` / `β₀` — is not `Value.ExposedMB`, m308C's "unburied
+      folded-spine position"); with the tracked lifetimes not hidden it gives RES-L
+      (`Env.TrackedFree_m312A.walkResL_m312A`) and, with the step's new clause
+      `Env.WalkNamed_m312A` (F1: a VML leaf's `ρ` is hidden or named at an exposed strict prefix of
+      the leaf path; a chain names nothing new at an exposed position), excludes case (4) (m308C's
+      `case4_closed` on the step's own decomposition): the covers are PROVED at every W step
+      (`Env.PostWalkStepW.revealCarry_m312A`) and ARL-LIFT step under it
+      (`Cleanup/WalkFree312.lean`). The fact is carried along the walk
+      (`Env.PostWalkStep.trackedFree_m312A`, `Env.TrackedFree_m312A.postWalk_m312A`) and from the
+      End's entry to the walk's start (`Env.TrackedFree_m312A.walkStart_m312A`,
+      `Call/Frame/TrackedFreeEnd312.lean`, through the existing row
+      `Env.P3DTransportOpen.outerSlotRobust` at an arrival, as P3-N). **What the row owes now
+      (`hbad`): the covers at a W / ARL-LIFT step whose source lacks the fact (or a tracked
+      lifetime is hidden).** At the uses tracked lifetimes are frozen, hence not hidden; the fact
+      itself is not yet threaded to the End's entry through `Call.OutcomeCarry` (the exit pass,
+      the statement producers and the call entry / return; at a collapse onto a tracked lifetime
+      and at the entry's depth ≥ 1 member lifetimes it needs the header freedom of member
+      lifetimes at the outer frames, m308C's route (b), argued only). Verdict: TRUE-argued at the
+      uses (the fact is what F2/L1 supply), not mechanized; as stated, FALSE for an arbitrary
+      family as before.
+      **Round m315B (`reports/bc3-wB-m315.md`): the row is moved off the walk to the shapes where
+      the fact is not carried (T3).** The fact is threaded through `Call.OutcomeCarry` /
+      `Call.PreparedReorgFrameResult` (their X half takes it at the source and returns it at the
+      target), every statement producer, the exit pass (the step contract
+      `Env.ExitLiveStepCarryE_m115I`), the call entry and the return; B8 supplies it at every walk
+      state (`walkStart_m312A`, `postWalk_m312A`), so the reader `Env.PostWalkStep.walkCarry_m163B`
+      TAKES it and no longer reads this row. What the row owes now is the fact itself at the two
+      shapes of `Env.TFOpenAt_m315B`: (a) member freedom at a `sim_inv` state (read at a
+      Reorg-CollapseLifetimes onto a tracked lifetime and at the body's entry at depth `≥ 1`:
+      `reports/bc3-wA-m312.md` cp. 3 item 3, m308C's route (b)); (b) a fold-pass outer RAISE (the
+      move relation does not record the raised arguments). Verdict: (a) **UNKNOWN**
+      (TRUE-argued at reachable states by m308C's route (b), not mechanized; as stated, at an
+      arbitrary state of `sim_inv`, not implied: `outer_frozen` / `hidden_wf` read only the BC
+      views, which do not see nested headers); (b) **UNKNOWN** (argued: the pass raises to the old
+      or the assigned arguments, which an exposed anchor's tracked-free header does not make
+      tracked; the move does not record it — the same gap class as m311I's R4). -/
+  | walkCarry_m139A {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
+      (h : Env.TFOpenAt_m315B D Δ L Φ Ω Ω') :
+      Env.WalkOpen D (Env.TrackedFree_m312A D L Φ Ω')
 
 /-- Proof-only (round m132D, `reports/bc3-wI-m130.md` plan R1, part D checkpoints D2/D4):
     **the parked obligations of the P3D transports along the post-phase walk**, the four former rows

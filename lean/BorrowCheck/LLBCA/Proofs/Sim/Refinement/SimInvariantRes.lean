@@ -368,13 +368,10 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
         (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
         HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p))
     (hdo : Env.OuterProtForms D Δ Γ Ω')
-    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.loansLandedOuterTODO)
-    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω' :=
-      Env.CoreSimInvariant.killStepFieldsTODO)
+    (hp3f : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.LoansLandedOuter D Γ (Env.consAnonList [] Ω'))
+    (hksf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.SimKitKS D Δ Γ [] Ω')
     (hplf : Env.CoreSimInvariant D Δ Γ [] Ω' →
-        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω') :=
-      Env.CoreSimInvariant.promiseLandedOuterTODO)
+        Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω'))
     (hfvf : Env.CoreSimInvariant D Δ Γ [] Ω' →
         Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω'))
     /- round m248B: `outer_unexposed` of the target (no default since round m268B: the

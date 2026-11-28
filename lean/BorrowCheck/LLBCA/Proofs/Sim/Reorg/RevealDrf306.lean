@@ -432,7 +432,10 @@ theorem Call.Env.KillCarry.of_deadWrapF_m306B {L Φ : Nat → Finset Lifetime} {
     forget-free paths (`hfam`, stated over every decomposition of the step, as the guard). At
     crate KD7 the crossed caller reservation has `{a, c}`, frozen in the callee: a family of the
     callee body tracking `a` or `c` at depth 0 is NOT covered — see the open case (iv) of
-    `reports/bc3-wB-m306.md`. -/
+    `reports/bc3-wB-m306.md`. Round m310B: superseded in the reveal's run by
+    `Env.FoldDeadRightAtFH_m301B.killCarry_guardFS_m310B` (`Reorg/RevealDrf310.lean`: the family
+    condition at the sharp depths, per decomposition of the step; the run is parameterized by the
+    consumer's `Φ`, and KD7's `{a, c}` are in the body family's `Φ 0`). -/
 theorem Env.FoldDeadRightAtFH_m301B.killCarry_guardF_m306B {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (h : Env.FoldDeadRightAtFH_m301B D Δ Γ i Ω Ω')
     (hg : Env.DrOuterGuard_m172A D Δ Γ i Ω Ω') (L Φ : Nat → Finset Lifetime)

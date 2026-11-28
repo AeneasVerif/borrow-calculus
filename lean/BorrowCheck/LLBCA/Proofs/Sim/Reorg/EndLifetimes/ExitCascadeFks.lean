@@ -66,6 +66,24 @@ theorem Value.SameFold.adtHeader (T : String) (n : Nat) (cons : Bool) (h h' : Op
     obtain ⟨rfl, rfl, rfl, -, rfl, rfl, rfl, rfl, rfl⟩ := he
     exact ⟨_, _, _, _, _, _, rfl⟩
 
+/-- NRAISE's node (round m335A): an ADT value whose header and type arguments change. -/
+theorem Value.SameFold.adtHeaderTy_m335A (T : String) (n : Nat) (cons : Bool)
+    (h h' : Option AdtHeader) (τs τs' : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+    (ζ : Option Lifetime) (φ : Bool) :
+    (Value.adt T n cons h τs vs ηs ζ φ).SameFold (.adt T n cons h' τs' vs ηs ζ φ) where
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => cases cons with | false | true => exact h
+  upToFolded e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  revealable e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  foldNew _ _ _ _ _ _ _ _ he := by
+    simp only [Value.adt.injEq] at he
+    obtain ⟨rfl, rfl, rfl, -, -, rfl, rfl, rfl, rfl⟩ := he
+    exact ⟨_, _, _, _, _, _, rfl⟩
+  foldOld _ _ _ _ _ _ _ _ he := by
+    simp only [Value.adt.injEq] at he
+    obtain ⟨rfl, rfl, rfl, -, -, rfl, rfl, rfl, rfl⟩ := he
+    exact ⟨_, _, _, _, _, _, rfl⟩
+
 /-- ActLOWER's node: an activated reserved loan whose future type changes. -/
 theorem Value.SameFold.arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Ty)
     (β : Option Lifetime) (τ_f τ'_f : BC.Ty) (w : Value) :
@@ -368,7 +386,22 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
     rw [List.append_assoc, List.cons_append] at hv
     exact hv
-  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := h
+  rotate_right
+  · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
+      -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll)
+      (.base hl hwAll rfl) (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _) (fun e S hv => ?_) hh ha
+    obtain ⟨x', root', hget', hva⟩ := hv
+    change Ω.bindings[i]? = some (.named x', root') at hget'
+    rw [hget] at hget'
+    cases hget'
+    change root.VisibleAlong ((Q ++ .loan :: P) ++ e :: S) at hva
+    rw [List.append_assoc, List.cons_append] at hva
+    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
+    rw [Value.actStored_visibleChildAt hs] at hd
+    cases hd
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       hΩ⟩ := hL
@@ -392,11 +425,14 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rw [Value.actStored_visibleChildAt hs] at hd
     cases hd
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hAL
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.arlFuture _ _ _ _ _ _ _) hΩ
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _) hΩ
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
+      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hNR
+    exact key hk hget hrK hwK hrc hwP (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hΩ
 
 /-- The `frozen_kill_steps` clauses (v2, no held binding) at one mutable borrow: the main clause
     (`Env.FksMain`) and the outer-view clause (`Env.FksOuter`). -/

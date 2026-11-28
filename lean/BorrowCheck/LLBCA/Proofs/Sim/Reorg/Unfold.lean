@@ -1279,10 +1279,8 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω)
     (hk : Env.SimKitB D Δ Γ Ω)
     (hdo : Env.OuterProtForms D Δ Γ Ω)
-    (hdoK : Env.OuterProtKillForms D Δ Γ Ω :=
-      (Env.CoreSimInvariant.killStepFieldsTODO hinv.core.core).outerProtKillForms_nil)
-    (hdoV : Env.FksViewKillProt D Δ Γ Ω :=
-      (Env.CoreSimInvariant.killStepFieldsTODO hinv.core.core).fksViewKillProt_nil)
+    (hdoK : Env.OuterProtKillForms D Δ Γ Ω)
+    (hdoV : Env.FksViewKillProt D Δ Γ Ω)
     (hdoH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
     (hou : Env.MembersUnexposed_m210C D (Γ.extend γs []) Ω') :
     Env.SimInvariant D Δ (Γ.extend γs []) [] Ω' := by

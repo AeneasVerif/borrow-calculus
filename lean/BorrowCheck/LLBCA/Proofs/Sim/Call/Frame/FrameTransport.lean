@@ -187,12 +187,12 @@ theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True))
     (hpin : Env.PinStable Γ (Env.CurAnchHard_m205B Γ E))
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
-  intro Ω hpend hpre hk hou hlo hks hend hvars hof Fz hfz hosv hcr
-  obtain ⟨Ω₁, hr, hs, hto, hft, hv, hkc, htu, hanc, htuN⟩ :=
+  intro Ω hpend hpre hk hou hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
+  obtain ⟨Ω₁, hr, hs, hto, hft, hhid, hv, hkc, htu, hanc, htuN, htf, hrf⟩ :=
     Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hpin hF (fun _ _ _ => trivial) Ω hpend hpre
-      hk hou hlo hks hend hvars hof Fz hfz hosv hcr
-  exact ⟨Ω₁, hr, hs, hto, hft, hv,
-    fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu, hanc, htuN⟩
+      hk hou hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
+  exact ⟨Ω₁, hr, hs, hto, hft, hhid, hv,
+    fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu, hanc, htuN, htf, hrf⟩
 
 /-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of
     Eval-CallPtr-Body-Return), with the caller-image facts. Under a non-endable root, the pin
@@ -219,10 +219,12 @@ theorem reorganization_endLifetimes_frameTransport_of
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-          Env.TrackedUnexposed D L Φ Ω →
+          Env.TrackedUnexposed D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω →
           Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-            Env.TrackedUnexposed D L Φ Ω') ∧
-      Env.NCarryR_m262B D Γ.frozen Ω Ω' :=
+            Env.TrackedUnexposed D L Φ Ω' ∧ Env.TrackedFree_m312A D L Φ Ω') ∧
+      Env.NCarryR_m262B D Γ.frozen Ω Ω' ∧ (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen →
+        Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
     (fun E => Env.EndPinsExitCarry.of_stepCarry
       (Env.exitLiveStepCarryE_all E (Env.curAnchPassStable_m211B _ _ _ E))
@@ -263,10 +265,12 @@ theorem reorganization_endLifetimes_frameTransport
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-          Env.TrackedUnexposed D L Φ Ω →
+          Env.TrackedUnexposed D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω →
           Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-            Env.TrackedUnexposed D L Φ Ω') ∧
-      Env.NCarryR_m262B D Γ.frozen Ω Ω' :=
+            Env.TrackedUnexposed D L Φ Ω' ∧ Env.TrackedFree_m312A D L Φ Ω') ∧
+      Env.NCarryR_m262B D Γ.frozen Ω Ω' ∧ (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen →
+        Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' :=
   have hE : Endable D Δ (Γ.kill Alpha) Ω := Env.SimInvariant.endable_of_toBC
     (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall
   reorganization_endLifetimes_frameTransport_of hf hinv hgroup

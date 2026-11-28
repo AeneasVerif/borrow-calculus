@@ -298,7 +298,16 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (ha : Ω₁.anchors = Ω.anchors) (h : Env.CurAnchHard_m205B Γ E Ω) :
     Env.CurAnchHard_m205B Γ E Ω₁ := by
   have hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := hs
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := hs
+  rotate_right
+  · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
+      -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll) (.base hl hwAll rfl)
+      (fun e => by
+        cases e with
+        | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ he => by cases he) hanc
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -320,12 +329,17 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     cases hget'
     exact hroot.mbView_m211B hrAll hwAll
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, rfl⟩ := hDm.toF
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
+      Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
+      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc

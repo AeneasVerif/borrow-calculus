@@ -263,7 +263,7 @@ theorem EnvWrite.rlTrueCount_add {Ω Ω' : Env} {π : Path} {old nv : Value}
     `RL(true)` into an `RL(false)`). -/
 theorem Value.HeaderChange.rlTrueCount_le {old new : Value} (hc : old.HeaderChange new) :
     new.rlTrueCount ≤ old.rlTrueCount := by
-  rcases hc with ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ |
+  rcases hc with ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ |
     ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount, le_refl]
@@ -295,6 +295,19 @@ theorem Env.DemoteStepAtDepthF.rlTrueCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {
   have henv := EnvWrite.rlTrueCount_add (π := ⟨i, []⟩) (nv := out) (.base hl (.base rfl rfl))
     (.base hl (Write.base rfl rfl) rfl)
   change (Ω.update i out).rlTrueCount + root.rlTrueCount = Ω.rlTrueCount + out.rlTrueCount at henv
+  omega
+
+/-- **ActDEMOTE strictly decreases the count** (round m339A: its live reservation becomes an
+    `RL(false)` with the same content). -/
+theorem Env.ActDemoteStep_m334I.rlTrueCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {i : Nat} {Ω Ω' : Env} (h : Env.ActDemoteStep_m334I D Δ Γ i Ω Ω') :
+    Ω'.rlTrueCount < Ω.rlTrueCount := by
+  obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
+    -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := h.pos_m339A
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have := EnvWrite.rlTrueCount_add (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll)
+    (.base hl hwAll rfl)
+  simp only [Value.rlTrueCount] at this
   omega
 
 /-- **A pin keeps the count** (the pinned borrow has the children of the borrow it pins). -/

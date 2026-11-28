@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndKS294
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RFormsEntry297
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RForms297
 
 /-!
 # The reach-tracked forms along the post-phase walk of a callee's End (round m297A)
@@ -36,35 +36,51 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Sel : Lifetime → Lifetime → Prop}
     and promise, whose content's typings in every context above `Γ^Ω` carry to the new content,
     which does not leave a fold hiding the chain of its initial lifetime, outside the current frame
     and not visible. -/
-def Env.RSource_m297A (D : BC.DeclCtx) (Δ : TyVarCtx) (Sel : Lifetime → Lifetime → Prop)
-    (Γ : BC.LftCtx) (Ω Ω₁ : Env) : Prop :=
+def Env.RSource_m297A (D : BC.DeclCtx) (Δ : TyVarCtx) (k : Nat)
+    (Sel : Lifetime → Lifetime → Prop) (Γ : BC.LftCtx) (Ω Ω₁ : Env) : Prop :=
   ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Ω₁.OutsideCurFrame q →
+    EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Call.Env.outOffset (k + 1) Ω₁ ≤ q.pos →
     ¬ Ω₁.VisiblePath q → Sel α₀ a →
     ∃ (q₀ : Path) (w₀ : Value), EnvRead Ω q₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
       (∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ w₀ τ_p →
         HasType D Δ G ∅ w τ_p) ∧
       (Ω.InsideFoldedHidingChain q₀ α₀ → Ω₁.InsideFoldedHidingChain q α₀) ∧
-      Ω.OutsideCurFrame q₀ ∧ ¬ Ω.VisiblePath q₀
+      Call.Env.outOffset (k + 1) Ω ≤ q₀.pos ∧ ¬ Ω.VisiblePath q₀
 
 /-- Proof-only (round m297A): **the gated reach-tracked forms**: `Env.RFormsS_m297A` off the folds
     hiding the chain of the initial lifetime. -/
-def Env.RFormsG_m297A (D : BC.DeclCtx) (Δ : TyVarCtx) (S H : Finset Lifetime) (Θ : LftCtx)
-    (E : Env) : Prop :=
+def Env.RFormsG_m297A (D : BC.DeclCtx) (Δ : TyVarCtx) (k : Nat) (S H : Finset Lifetime)
+    (Θ : LftCtx) (E : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
-    E.OutsideCurFrame π_b → α₀ ∈ S → ¬ E.InsideFoldedHidingChain π_b α₀ →
+    Call.Env.outOffset (k + 1) E ≤ π_b.pos → α₀ ∈ S → ¬ E.InsideFoldedHidingChain π_b α₀ →
     HasType D Δ (Θ.killOpt (some (Env.rSel_m297A H α₀ a))) ∅ w τ_p
 
+/-- Proof-only (round m342B): **the reach-tracked forms at the frames below depth `k`**
+    (`Env.RFormsS_m297A` at depth `0`, up to `Call.Env.outOffset 1 E = E.curFrame.bindings.length`):
+    every non-visible mutable borrow of the frames of `E` below depth `k` whose initial lifetime is
+    in `S` is typed at its promise in `Θ` killed at its selected lifetime. -/
+def Env.RFormsSK_m342 (D : BC.DeclCtx) (Δ : TyVarCtx) (k : Nat) (S H : Finset Lifetime)
+    (Θ : LftCtx) (E : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
+    Call.Env.outOffset (k + 1) E ≤ π_b.pos → α₀ ∈ S →
+    HasType D Δ (Θ.killOpt (some (Env.rSel_m297A H α₀ a))) ∅ w τ_p
+
+/-- The gate-free forms at depth `k` give the gated ones. -/
+theorem Env.RFormsSK_m342.toG {k : Nat} {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
+    (h : Env.RFormsSK_m342 D Δ k S H Θ E) : Env.RFormsG_m297A D Δ k S H Θ E :=
+  fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS _ => h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS
+
 theorem Env.RFormsS_m297A.toG {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
-    (h : Env.RFormsS_m297A D Δ S H Θ E) : Env.RFormsG_m297A D Δ S H Θ E :=
+    (h : Env.RFormsS_m297A D Δ S H Θ E) : Env.RFormsG_m297A D Δ 0 S H Θ E :=
   fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS _ => h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS
 
 /-- **The gated forms along a source relation** whose context weakens to the forms'. -/
-theorem Env.RFormsG_m297A.ofSource {S H : Finset Lifetime} {Θ : LftCtx} {Γ : BC.LftCtx}
-    {Ω Ω₁ : Env} (h : Env.RFormsG_m297A D Δ S H Θ Ω)
-    (hsrc : Env.RSource_m297A D Δ (fun α₀ _ => α₀ ∈ S) Γ Ω Ω₁)
-    (hΘ : BC.Ctx.Le (Env.hctx Γ Ω) Θ) : Env.RFormsG_m297A D Δ S H Θ Ω₁ := by
+theorem Env.RFormsG_m297A.ofSource {k : Nat} {S H : Finset Lifetime} {Θ : LftCtx}
+    {Γ : BC.LftCtx} {Ω Ω₁ : Env} (h : Env.RFormsG_m297A D Δ k S H Θ Ω)
+    (hsrc : Env.RSource_m297A D Δ k (fun α₀ _ => α₀ ∈ S) Γ Ω Ω₁)
+    (hΘ : BC.Ctx.Le (Env.hctx Γ Ω) Θ) : Env.RFormsG_m297A D Δ k S H Θ Ω₁ := by
   intro q ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS hc
   obtain ⟨q₀, w₀, hr₀, key, hifhc, hout₀, hnv₀⟩ := hsrc q ℓ α₀ a τ_p_0 τ_p w hr hout hnv hS
   exact key _ (hΘ.trans (BC.Ctx.Le.kill_self _ _))
@@ -75,30 +91,31 @@ theorem Env.RFormsG_m297A.ofSource {S H : Finset Lifetime} {Θ : LftCtx} {Γ : B
     (visibility and the fold exemption by `EnvWrite.visiblePath_iff` /
     `EnvWrite.insideFoldedHiding_iff`, the chains kept), a borrow above it has a lower content
     (`Write.subtype_back_le`), a borrow below it is given (`hin`). -/
-theorem Env.rSource_of_write_m297A {Γ : BC.LftCtx} {E E' : Env} {π : Path} {old new : Value}
+theorem Env.rSource_of_write_m297A {k : Nat} {Γ : BC.LftCtx} {E E' : Env} {π : Path}
+    {old new : Value}
     (hr : EnvRead E π old) (hw : EnvWrite E π new E')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Γ E) Α new.toBC old.toBC)
     (hh : E'.hidden = E.hidden) (ha : E'.anchors = E.anchors)
     (hin : ∀ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-      EnvRead E' (π ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → E'.OutsideCurFrame (π ++ S) →
+      EnvRead E' (π ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      Call.Env.outOffset (k + 1) E' ≤ (π ++ S).pos →
       ¬ E'.VisiblePath (π ++ S) →
       Sel α₀ a →
       ∃ (q₀ : Path) (w₀ : Value), EnvRead E q₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
         (∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ E) G → HasType D Δ G ∅ w₀ τ_p →
           HasType D Δ G ∅ w τ_p) ∧
         (E.InsideFoldedHidingChain q₀ α₀ → E'.InsideFoldedHidingChain (π ++ S) α₀) ∧
-        E.OutsideCurFrame q₀ ∧ ¬ E.VisiblePath q₀) :
-    Env.RSource_m297A D Δ Sel Γ E E' := by
-  have hlen : E'.curFrame.bindings.length = E.curFrame.bindings.length :=
-    Call.EnvWrite.curFrame_length_eq hw
+        Call.Env.outOffset (k + 1) E ≤ q₀.pos ∧ ¬ E.VisiblePath q₀) :
+    Env.RSource_m297A D Δ k Sel Γ E E' := by
+  have hlen : Call.Env.outOffset (k + 1) E' = Call.Env.outOffset (k + 1) E :=
+    Env.outOffset_write_m342 hw k
   intro q ℓ α₀ a τ_p_0 τ_p w hx hout hnv hmem
   by_cases hbelow : ∃ S : PathElems, q = π ++ S
   · obtain ⟨S, rfl⟩ := hbelow
     exact hin S ℓ α₀ a τ_p_0 τ_p w hx hout hnv hmem
   have hρ : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S) :=
     fun e S he => hbelow ⟨e :: S, he⟩
-  have hout₀ : E.OutsideCurFrame q := by
-    unfold Env.OutsideCurFrame at hout ⊢
+  have hout₀ : Call.Env.outOffset (k + 1) E ≤ q.pos := by
     rwa [hlen] at hout
   have hnv₀ : ¬ E.VisiblePath q := fun hv => hnv ((hw.visiblePath_iff _ hρ).mpr hv)
   have hch : ∀ η ∈ Env.chain E α₀, η ∈ Env.chain E' α₀ := fun η hη => by
@@ -138,14 +155,16 @@ variable {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs v
 /-- **The sources below a rewritten fold anchor** (round m297A, after m294A): a borrow below the anchor is one
     of the source (`EnvWrite.anchorBack_m183A`), with its content unless the rewrite's path crosses
     it; a crossed member at an outer anchor is given (`hcr`). -/
-theorem Env.rSourceBelow_anchor_m297A {Γ : BC.LftCtx} {E E' : Env} {p : Nat} {Q Pf : PathElems}
+theorem Env.rSourceBelow_anchor_m297A {k : Nat} {Γ : BC.LftCtx} {E E' : Env} {p : Nat}
+    {Q Pf : PathElems}
     (hr : EnvRead E ⟨p, Q⟩ (.adt T n false hd τs vs ηs ζ φ))
     (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false hd τs vs' ηs ζ φ) E')
     (hmc : Value.MbCorr (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf)
     (hvb : Value.VisBack_m183A (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ)
       Pf)
     (hh : E'.hidden = E.hidden) (ha : E'.anchors = E.anchors)
-    (hcr : E.curFrame.bindings.length ≤ p → ∀ (S P₂ : PathElems) (ℓ : LoanId) (α₀ a : Lifetime)
+    (hcr : Call.Env.outOffset (k + 1) E ≤ p →
+      ∀ (S P₂ : PathElems) (ℓ : LoanId) (α₀ a : Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w₀ w : Value), Pf = S ++ .deref :: P₂ →
       Read (.adt T n false hd τs vs ηs ζ φ) S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
       Read (.adt T n false hd τs vs' ηs ζ φ) S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
@@ -154,33 +173,33 @@ theorem Env.rSourceBelow_anchor_m297A {Γ : BC.LftCtx} {E E' : Env} {p : Nat} {Q
         HasType D Δ G ∅ w τ_p)
     (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
     (hx : EnvRead E' ((⟨p, Q⟩ : Path) ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
-    (hout : E'.OutsideCurFrame ((⟨p, Q⟩ : Path) ++ S))
+    (hout : Call.Env.outOffset (k + 1) E' ≤ ((⟨p, Q⟩ : Path) ++ S).pos)
     (hmem : Sel α₀ a) :
     ∃ (q₀ : Path) (w₀ : Value), EnvRead E q₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
       (∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ E) G → HasType D Δ G ∅ w₀ τ_p →
         HasType D Δ G ∅ w τ_p) ∧
       (E.InsideFoldedHidingChain q₀ α₀ → E'.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S) α₀) ∧
-      E.OutsideCurFrame q₀ ∧ ¬ E.VisiblePath q₀ := by
-  obtain ⟨S₀, w₀, hx₀, hnv₀, hout₀, hIFH, -, hcase⟩ :=
+      Call.Env.outOffset (k + 1) E ≤ q₀.pos ∧ ¬ E.VisiblePath q₀ := by
+  obtain ⟨S₀, w₀, hx₀, hnv₀, -, hIFH, -, hcase⟩ :=
     Call.EnvWrite.anchorBack_m183A hr hw hmc hvb hx
+  have hi : Call.Env.outOffset (k + 1) E ≤ p := by
+    have h' := hout
+    rw [Env.outOffset_write_m342 hw k] at h'
+    exact h'
+
   have hch : ∀ η ∈ Env.chain E α₀, η ∈ Env.chain E' α₀ := fun η hη => by
     rwa [Env.chain_congr_perm (Ω := E) (Ω' := E') (fun x => by rw [hh]) (fun p => by rw [ha])
       α₀] at hη
-  refine ⟨_, w₀, hx₀, ?_, Env.InsideFoldedHidingChain.transport hch hIFH, hout₀ hout, hnv₀⟩
+  refine ⟨_, w₀, hx₀, ?_, Env.InsideFoldedHidingChain.transport hch hIFH, hi, hnv₀⟩
   rcases hcase with rfl | ⟨P₂, hP, hr₁, hr₂⟩
   · exact fun _ _ h => h
-  · have hi : E.curFrame.bindings.length ≤ p := by
-      have h' := hout
-      unfold Env.OutsideCurFrame at h'
-      rw [Call.EnvWrite.curFrame_length_eq hw] at h'
-      exact h'
-    exact hcr hi S P₂ ℓ α₀ a τ_p_0 τ_p w₀ w hP hr₁ hr₂ hmem
+  · exact hcr hi S P₂ ℓ α₀ a τ_p_0 τ_p w₀ w hP hr₁ hr₂ hmem
 
 /-- **The sources below a folded value whose field has a node inserted at depth** (round m297A;
     ARL-LIFT): a borrow below the anchor is one of the source (`EnvWrite.fieldInsert_back_m163B`),
     with its content unless the inserted node's path crosses it; a crossed member at an outer
     anchor is given (`hcr`). -/
-theorem Env.rSourceBelow_insert_m297A {Γ : BC.LftCtx} {E E' : Env} {p k : Nat}
+theorem Env.rSourceBelow_insert_m297A {d : Nat} {Γ : BC.LftCtx} {E E' : Env} {p k : Nat}
     {Q P R : PathElems} {c nd f' : Value} (hk : k < vs.length)
     (hr : EnvRead E ⟨p, Q⟩ (.adt T n false hd τs vs ηs ζ φ))
     (hw : EnvWrite E ⟨p, Q⟩ (.adt T n false hd τs (vs.set k f') ηs ζ φ) E')
@@ -190,7 +209,8 @@ theorem Env.rSourceBelow_insert_m297A {Γ : BC.LftCtx} {E E' : Env} {p k : Nat}
       ∃ T', S = R ++ T' ∧ Read c T' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hnv : ∀ T', ¬ nd.VisibleAlongUpToFolded (R ++ T'))
     (hh : E'.hidden = E.hidden) (ha : E'.anchors = E.anchors)
-    (hcr : E.curFrame.bindings.length ≤ p → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ a : Lifetime)
+    (hcr : Call.Env.outOffset (d + 1) E ≤ p →
+      ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ a : Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w₀ w : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) → Write w₀ P₂ nd w →
       Sel α₀ a →
@@ -198,59 +218,62 @@ theorem Env.rSourceBelow_insert_m297A {Γ : BC.LftCtx} {E E' : Env} {p k : Nat}
         HasType D Δ G ∅ w τ_p)
     (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
     (hx : EnvRead E' ((⟨p, Q⟩ : Path) ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
-    (hout : E'.OutsideCurFrame ((⟨p, Q⟩ : Path) ++ S))
+    (hout : Call.Env.outOffset (d + 1) E' ≤ ((⟨p, Q⟩ : Path) ++ S).pos)
     (hnvis : ¬ E'.VisiblePath ((⟨p, Q⟩ : Path) ++ S))
     (hmem : Sel α₀ a) :
     ∃ (q₀ : Path) (w₀ : Value), EnvRead E q₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
       (∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ E) G → HasType D Δ G ∅ w₀ τ_p →
         HasType D Δ G ∅ w τ_p) ∧
       (E.InsideFoldedHidingChain q₀ α₀ → E'.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S) α₀) ∧
-      E.OutsideCurFrame q₀ ∧ ¬ E.VisiblePath q₀ := by
-  obtain ⟨S', w₀, hx₀, hnv₀, hout₀, hIFH, -, hcase, -⟩ :=
+      Call.Env.outOffset (d + 1) E ≤ q₀.pos ∧ ¬ E.VisiblePath q₀ := by
+  obtain ⟨S', w₀, hx₀, hnv₀, -, hIFH, -, hcase, -⟩ :=
     Call.EnvWrite.fieldInsert_back_m163B hk hr hw hrc hwP hnd hb hnv hx hnvis
+  have hi : Call.Env.outOffset (d + 1) E ≤ p := by
+    have h' := hout
+    rw [Env.outOffset_write_m342 hw d] at h'
+    exact h'
+
   have hch : ∀ η ∈ Env.chain E α₀, η ∈ Env.chain E' α₀ := fun η hη => by
     rwa [Env.chain_congr_perm (Ω := E) (Ω' := E') (fun x => by rw [hh]) (fun p => by rw [ha])
       α₀] at hη
-  refine ⟨_, w₀, hx₀, ?_, Env.InsideFoldedHidingChain.transport hch hIFH, hout₀ hout, hnv₀⟩
+  refine ⟨_, w₀, hx₀, ?_, Env.InsideFoldedHidingChain.transport hch hIFH, hi, hnv₀⟩
   rcases hcase with rfl | ⟨P₁, P₂, hP, hr₁, hw₁⟩
   · exact fun _ _ h => h
-  · have hi : E.curFrame.bindings.length ≤ p := by
-      have h' := hout
-      unfold Env.OutsideCurFrame at h'
-      rw [Call.EnvWrite.curFrame_length_eq hw] at h'
-      exact h'
-    exact hcr hi P₁ P₂ ℓ α₀ a τ_p_0 τ_p w₀ w hP hr₁ hw₁ hmem
+  · exact hcr hi P₁ P₂ ℓ α₀ a τ_p_0 τ_p w₀ w hP hr₁ hw₁ hmem
 
 /-- Proof-only (round m297A): **the selected outer borrows are not exposed** (P3-N at the selection
     `Sel` on initial lifetime and view, at the frame below the current one). -/
-def Env.SelUnexposed_m297A (D : BC.DeclCtx) (Sel : Lifetime → Lifetime → Prop) (Ω : Env) :
-    Prop :=
+def Env.SelUnexposed_m297A (D : BC.DeclCtx) (k : Nat) (Sel : Lifetime → Lifetime → Prop)
+    (Ω : Env) : Prop :=
   ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w : Value), Ω.OutsideCurFrame π → Ω.bindings[π.pos]? = some (.named x, root) →
+    (w : Value), Call.Env.outOffset (k + 1) Ω ≤ π.pos →
+    Ω.bindings[π.pos]? = some (.named x, root) →
     Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Sel α₀ a →
     ¬ root.ExposedMB D π.projs
 
 /-- **No selected borrow is crossed by a W or ARL-LIFT step at an outer binding** (round m297A;
     `Env.MembersUnexposed_m210C.notCrossed_m294A` for any unexposed selection). -/
-theorem Env.SelUnexposed_m297A.notCrossed {Sel : Lifetime → Lifetime → Prop} {E : Env} {p : Nat}
-    {x : String} {root : Value} {Pleaf : PathElems} (hmu : Env.SelUnexposed_m297A D Sel E)
-    (hget : E.bindings[p]? = some (.named x, root)) (hi : E.curFrame.bindings.length ≤ p)
+theorem Env.SelUnexposed_m297A.notCrossed {k : Nat} {Sel : Lifetime → Lifetime → Prop} {E : Env}
+    {p : Nat} {x : String} {root : Value} {Pleaf : PathElems}
+    (hmu : Env.SelUnexposed_m297A D k Sel E)
+    (hget : E.bindings[p]? = some (.named x, root)) (hi : Call.Env.outOffset (k + 1) E ≤ p)
     (hu : Env.CrossedUnburied D E p root Pleaf) {P₁ P₂ : PathElems} {ℓ : LoanId}
     {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} (hP : Pleaf = P₁ ++ .deref :: P₂)
     (hr : Read root P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hsp : root.FoldedSpineAlong P₁)
     (hmem : Sel α₀ a) : False := by
-  obtain ⟨h1, h2⟩ := hu P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hP hr hi
+  obtain ⟨h1, h2⟩ := hu P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w hP hr
+    (le_trans (Env.curFrame_le_outOffset_m342 k E) hi)
   exact hmu ⟨p, P₁⟩ x root ℓ α₀ a τ_p_0 τ_p w hi hget hr hmem ⟨hsp, h1, h2⟩
 
 /-- **The sources across a W step of the post-phase walk** (round m297A, after m294A): the anchor rewrite, its
     crossed members impossible (`Env.MembersUnexposed_m210C.notCrossed_m294A`; the raise's path is
     a folded spine, `Value.RaiseWrap.foldedSpine_m294A`). -/
-theorem Env.PostWalkStepW.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω' : Env} (hmu : Env.SelUnexposed_m297A D Sel Ω)
+theorem Env.PostWalkStepW.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω' : Env} (hmu : Env.SelUnexposed_m297A D k Sel Ω)
     (hs : Env.PostWalkStepW D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
-    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ Sel Γ Ω Ω' := by
+    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK, hrw,
-    -, -, -, -, hcu, -, hwK, rfl⟩ := hs
+    -, -, -, -, hcu, -, -, hwK, rfl⟩ := hs
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) (Ω.update i out) :=
@@ -272,13 +295,13 @@ theorem Env.PostWalkStepW.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime 
 /-- **The sources across a gated DEAD-RIGHT-F step** (round m297A, after m294A): the anchor rewrite
     (`Env.PostWalkStepDRG.anchorM_m294A`), a crossed member at an outer anchor retyped by the
     gate's crossing fact (its selection `Env.DrMemberSel_m294A`) in every killed context. -/
-theorem Env.PostWalkStepDRG.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+theorem Env.PostWalkStepDRG.rSource_m297A {k : Nat} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hselDR : ∀ (i : Nat) (root : Value) (Q : PathElems) (α₀ a : Lifetime),
       Ω.curFrame.bindings.length ≤ i → Sel α₀ a →
       Env.WalkGate D Γ Tr Ω i root Q α₀ (some a) ∨ Env.DrMemberSel_m294A Γ Ω i α₀ (some a))
     (hs : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
-    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ Sel Γ Ω Ω' := by
+    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, -,
     hcr, rfl⟩ := hs.anchorM_m294A hinv
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -291,16 +314,17 @@ theorem Env.PostWalkStepDRG.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetim
       Env.rSourceBelow_anchor_m297A hrE hwE hmc hvb hh ha
         (fun hi S₁ P₂ ℓ₁ α₁ a₁ τ₁ τ₂ w₁ w₂ hP hr₁ hr₂ hmem₁ G hG h₀ =>
           hcr S₁ P₂ ℓ₁ α₁ (some a₁) τ₁ τ₂ w₁ w₂ hP hr₁ hr₂
-            (hselDR i root Q α₁ a₁ hi hmem₁) G hG h₀)
+            (hselDR i root Q α₁ a₁ (le_trans (Env.curFrame_le_outOffset_m342 k Ω) hi) hmem₁)
+            G hG h₀)
         S ℓ α₀ a τ_p_0 τ_p w hx hout hmem
 
 /-- **The sources across an ARL-LIFT step** (round m297A, after m294A): the insertion below the anchor, its
     crossed members impossible (`Env.MembersUnexposed_m210C.notCrossed_m294A`; the path is a loan
     spine of the field). -/
-theorem Env.PostWalkStepAL_m140D.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω' : Env} (hmu : Env.SelUnexposed_m297A D Sel Ω)
+theorem Env.PostWalkStepAL_m140D.rSource_m297A {k : Nat} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hmu : Env.SelUnexposed_m297A D k Sel Ω)
     (hs : Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
-    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ Sel Γ Ω Ω' := by
+    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
     X, f', -, hget, hQ, hrK, hwK, -, -, hsp, hrN, hwP, -, -, -, -, hcu, -, -, rfl⟩ := hs
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -327,35 +351,52 @@ theorem Env.PostWalkStepAL_m140D.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Li
   exact hmu.notCrossed hget hi hcu (P₁ := Q ++ .field k :: P₁) (P₂ := P₂)
     (by rw [hP]; simp) (hrK.append hrf) hfs hmem₁
 
+/-- **The sources across an AW step** (round m332A): a current-frame update keeping the root's BC
+    view (`Env.rSource_of_write_m297A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepAW_m323I.rSource_m332A {k : Nat} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.rSource_of_write_m297A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  have hc := Env.curFrame_le_outOffset_m342 k (Ω.update i out)
+  rw [Env.curFrame_bindings_length_update] at hc
+  change ¬ Call.Env.outOffset (k + 1) (Ω.update i out) ≤ i
+  omega
+
 /-- **The sources across a step of the post-phase walk** (round m297A, after m294A): W, gated DEAD-RIGHT-F,
-    ARL-LIFT, the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
-theorem Env.PostWalkStep.rSource_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    ARL-LIFT, AW (round m332A), the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
+theorem Env.PostWalkStep.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
-    (hmu : Env.SelUnexposed_m297A D Sel Ω)
+    (hmu : Env.SelUnexposed_m297A D k Sel Ω)
     (hselDR : ∀ (i : Nat) (root : Value) (Q : PathElems) (α₀ a : Lifetime),
       Ω.curFrame.bindings.length ≤ i → Sel α₀ a →
       Env.WalkGate D Γ Tr Ω i root Q α₀ (some a) ∨ Env.DrMemberSel_m294A Γ Ω i α₀ (some a))
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
-    Env.RSource_m297A D Δ Sel Γ Ω Ω' := by
+    Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL
+  rcases hs with hW | hDR | hAL | hAW
   · exact hW.rSource_m297A hmu hh ha
   · exact hDR.rSource_m297A hinv hselDR hh ha
   · exact hAL.rSource_m297A hmu hh ha
+  · exact hAW.rSource_m332A hh ha
 
 
 /-- **The gated reach-tracked forms across a step of the post-phase walk** (round m297A): the
     hidden lifetimes and the anchor pairs kept (`Env.PostWalkStep.carry`), so the subjects; W and
     ARL-LIFT cross no unexposed subject; DEAD-RIGHT-F under the selection hypothesis `hselDR`. -/
-theorem Env.RFormsG_m297A.postWalkStep_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+theorem Env.RFormsG_m297A.postWalkStep_m297A {k : Nat} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} {S H : Finset Lifetime} {Θ : LftCtx} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
-    (hmu : Env.SelUnexposed_m297A D (fun α₀ _ => α₀ ∈ S) Ω)
+    (hmu : Env.SelUnexposed_m297A D k (fun α₀ _ => α₀ ∈ S) Ω)
     (hselDR : ∀ (i : Nat) (root : Value) (Q : PathElems) (α₀ a : Lifetime),
       Ω.curFrame.bindings.length ≤ i → α₀ ∈ S →
       Env.WalkGate D Γ Tr Ω i root Q α₀ (some a) ∨ Env.DrMemberSel_m294A Γ Ω i α₀ (some a))
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') (hΘ : BC.Ctx.Le (Env.hctx Γ Ω) Θ)
-    (h : Env.RFormsG_m297A D Δ S H Θ Ω) : Env.RFormsG_m297A D Δ S H Θ Ω' :=
+    (h : Env.RFormsG_m297A D Δ k S H Θ Ω) : Env.RFormsG_m297A D Δ k S H Θ Ω' :=
   h.ofSource (hs.rSource_m297A hinv hfks hmu hselDR) hΘ
 
 /-- **The gated reach-tracked forms across phases 2–3 of an End** (the closing End of the metadata
@@ -365,12 +406,14 @@ theorem Env.RFormsG_m297A.postWalkStep_m297A {Γ : BC.LftCtx} {Tr : Nat → Life
     `Env.ReorgInvariant.killForm_endLifetimes_m209C`, every killed context; phase 3:
     `Env.read_mutBorrow_dropDeadHidden_m209C`, same BC view), with its visibility, frame and fold
     exemption. -/
-theorem Env.RFormsG_m297A.endExit_m297A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω_f Ω' : Env}
-    {Ω'_r : BC.Env} {S H : Finset Lifetime}
+theorem Env.RFormsG_m297A.endExit_m297A {k : Nat} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω_f Ω' : Env} {Ω'_r : BC.Env} {S H : Finset Lifetime}
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
-    (h : Env.RFormsG_m297A D Δ S H (Env.hctx (Γ.kill Alpha) Ω_f) Ω_f) :
-    Env.RFormsG_m297A D Δ S H (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
+    (hoff : Call.Env.outOffset (k + 1) Ω' = Call.Env.outOffset (k + 1) Ω_f)
+    (hoff' : Call.Env.outOffset (k + 1) Ω'.dropDeadHidden = Call.Env.outOffset (k + 1) Ω')
+    (h : Env.RFormsG_m297A D Δ k S H (Env.hctx (Γ.kill Alpha) Ω_f) Ω_f) :
+    Env.RFormsG_m297A D Δ k S H (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
       Ω'.dropDeadHidden := by
   have hnv : ∀ π, ¬ Ω'.VisiblePath π → ¬ Ω_f.VisiblePath π := fun π h h' =>
     h ((hend.visiblePath_iff π).mpr h')
@@ -381,33 +424,34 @@ theorem Env.RFormsG_m297A.endExit_m297A {Γ : BC.LftCtx} {Alpha : Finset Lifetim
     obtain ⟨η, hη, hi⟩ := hc.exists_hiding
     exact (hend.insideFoldedHiding hi).toChain (hη.imp id (hend.chain_subset_m209C α₀ η))
   /- phase 2 -/
-  have h' : Env.RFormsG_m297A D Δ S H (Env.hctx (Γ.endLifetimes Alpha) Ω') Ω' := by
+  have h' : Env.RFormsG_m297A D Δ k S H (Env.hctx (Γ.endLifetimes Alpha) Ω') Ω' := by
     intro π ℓ α₀ a τ0 τp w' hr h1 h2 hS h3
     obtain ⟨σ0, σp, w, hsrc, key⟩ := hinvf.killForm_endLifetimes_m209C hend hr
-    exact key _ (h π ℓ α₀ a σ0 σp w hsrc (hnv π h1) ((hend.outsideCurFrame_iff π).mp h2) hS
+    exact key _ (h π ℓ α₀ a σ0 σp w hsrc (hnv π h1) (by rw [← hoff]; exact h2) hS
       (hfold π α₀ h3))
   /- phase 3 -/
   rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 hS h3
   obtain ⟨Q', c', hr', hcc, hnv', hout, hfold'⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
-  have ht := h' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv' h1) (hout h2) hS (hfold' α₀ h3)
+  have ht := h' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv' h1) (by rw [← hoff']; exact h2) hS
+    (hfold' α₀ h3)
   rw [Env.hctx_dropDeadHidden]
   unfold HasType at ht ⊢
   rwa [hcc]
 
 /-- **The gated reach-tracked forms along the post-phase walk** (round m297A), the unexposedness of
     the subjects and the DEAD-RIGHT-F selection asked at every walk state. -/
-theorem Env.RFormsG_m297A.postWalk_m297A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω_w : Env} {S H : Finset Lifetime}
+theorem Env.RFormsG_m297A.postWalk_m297A {k : Nat} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω_w : Env} {S H : Finset Lifetime}
     (hwalk : Relation.ReflTransGen (Env.PostWalkStep D Δ Γ Tr) Ω Ω_w)
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hmu : ∀ X, Relation.ReflTransGen (Env.PostWalkStep D Δ Γ Tr) Ω X →
-      Env.SelUnexposed_m297A D (fun α₀ _ => α₀ ∈ S) X)
+      Env.SelUnexposed_m297A D k (fun α₀ _ => α₀ ∈ S) X)
     (hselDR : ∀ X, Relation.ReflTransGen (Env.PostWalkStep D Δ Γ Tr) Ω X →
       ∀ (i : Nat) (root : Value) (Q : PathElems) (α₀ a : Lifetime),
         X.curFrame.bindings.length ≤ i → α₀ ∈ S →
         Env.WalkGate D Γ Tr X i root Q α₀ (some a) ∨ Env.DrMemberSel_m294A Γ X i α₀ (some a))
-    (h : Env.RFormsG_m297A D Δ S H (Env.hctx Γ Ω) Ω) :
-    Env.RFormsG_m297A D Δ S H (Env.hctx Γ Ω) Ω_w := by
+    (h : Env.RFormsG_m297A D Δ k S H (Env.hctx Γ Ω) Ω) :
+    Env.RFormsG_m297A D Δ k S H (Env.hctx Γ Ω) Ω_w := by
   induction hwalk with
   | refl => exact h
   | @tail X X' hpre hstep ih =>
@@ -432,41 +476,23 @@ theorem Env.drMemberSel_of_frz_m302A {Γ : BC.LftCtx} {Tr : Nat → Lifetime →
     (round m302A, R3): `Env.RFormsG_m297A.postWalk_m297A` with its selection hypothesis `hselDR`
     given by the widened gate (`Env.drMemberSel_of_frz_m302A`) for subjects frozen-reached at
     the walk's start; the walk keeps the anchor pairs, hence the frozen-reached lifetimes. -/
-theorem Env.RFormsG_m297A.postWalkFrz_m302A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω_w : Env} {S H : Finset Lifetime}
+theorem Env.RFormsG_m297A.postWalkFrz_m302A {k : Nat} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω_w : Env} {S H : Finset Lifetime}
     (hwalk : Relation.ReflTransGen (Env.PostWalkStep D Δ Γ Tr) Ω Ω_w)
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hmu : ∀ X, Relation.ReflTransGen (Env.PostWalkStep D Δ Γ Tr) Ω X →
-      Env.SelUnexposed_m297A D (fun α₀ _ => α₀ ∈ S) X)
+      Env.SelUnexposed_m297A D k (fun α₀ _ => α₀ ∈ S) X)
     (hS : S ⊆ Env.frz Γ Ω)
-    (h : Env.RFormsG_m297A D Δ S H (Env.hctx Γ Ω) Ω) :
-    Env.RFormsG_m297A D Δ S H (Env.hctx Γ Ω) Ω_w := by
+    (h : Env.RFormsG_m297A D Δ k S H (Env.hctx Γ Ω) Ω) :
+    Env.RFormsG_m297A D Δ k S H (Env.hctx Γ Ω) Ω_w := by
   refine h.postWalk_m297A hwalk hinv hfks hmu (fun X hX => ?_)
   obtain ⟨-, -, -, -, -, haX, -⟩ := Env.postWalk_carry hX hinv hfks
   have hSX : S ⊆ Env.frz Γ X := hS.trans
     (Env.reach_mono_of_anchors subset_rfl fun p hp => by rwa [haX])
   exact Env.drMemberSel_of_frz_m302A hSX
 
-/-- **The gate removed at a state with the stored WF facts** (round m297A): a subject inside a fold
-    hiding its chain, its initial lifetime reached from non-hidden lifetimes, is below a forgettable
-    blocker (`Env.ifhc_killStep_of_reach_m297A`): the kill-step at its view, hence at `α₀`. -/
-theorem Env.RFormsG_m297A.toS_m297A {Γ : LftCtx} {Ω : Env} {S H : Finset Lifetime} {Θ : LftCtx}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
-    (hpmb : Env.PmbAnchorsHidden Γ Ω) {F : Finset Lifetime} (hFh : ∀ z ∈ F, z ∉ Ω.hidden)
-    (hS : S ⊆ Ω.reach F) (hΘ : BC.Ctx.Le (Env.hctx Γ Ω) Θ)
-    (h : Env.RFormsG_m297A D Δ S H Θ Ω) : Env.RFormsS_m297A D Δ S H Θ Ω := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
-  by_cases hc : Ω.InsideFoldedHidingChain π α₀
-  · have hv := Env.ifhc_killStep_of_reach_m297A hwf hhw hac hvf hpmb hFh hr (hS hs) hc
-    by_cases ha : a ∈ H
-    · rw [Env.rSel_of_mem_m297A ha]
-      exact HasType.mono (hΘ.kill _) hv
-    · rw [Env.rSel_of_not_mem_m297A ha]
-      exact HasType.mono (hΘ.kill _)
-        ((Env.estPair_of_killStep_m107B (hwf.toWellFormed.viewLe_m107B hr) hv).2
-          (Option.some_ne_none _))
-  · exact h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs hc
+/- Round m342B: `Env.RFormsG_m297A.toS_m297A` (the gate removed at a state with the stored WF
+   facts) moved to `Call/Frame/RGate342.lean` (it reads `RFormsEntry297.lean`, downstream of B8). -/
 
 end BorrowCheck.LLBCA
 

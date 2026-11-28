@@ -234,7 +234,7 @@ theorem Env.FoldFieldRewrite.counts_m81D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u :
     Env.visShr_m81D Ω' + N.visShr_m81D = Env.visShr_m81D Ω + u.visShr_m81D ∧
       Env.foldedCnt_m81D Ω' + N.foldedCnt_m81D = Env.foldedCnt_m81D Ω + u.foldedCnt_m81D := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=

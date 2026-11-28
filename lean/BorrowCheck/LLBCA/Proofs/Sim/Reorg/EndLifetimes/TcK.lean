@@ -61,14 +61,15 @@ theorem ReorgEnd.tcK_hiddenView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     Relation.ReflTransGen.trans hpre hpost
   have hcls : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω :=
     Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh, hp⟩
-  exact ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf
+  /- round m309A: the residual concludes `Env.EstClausesV_m303I`; its clauses -/
+  exact (ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf
     (Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h) u Ω.hidden hpre hpost
     (fun _ => Iff.rfl) π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv hbtc (.inr ⟨.inl hcls, .inl hex⟩)
     (fun _ _ _ => .inl ⟨by simp, some α₀, fun hd => by
       cases hd with
       | emptyDead hα_eq => cases hα_eq
-      | dead hα_eq hn => cases hα_eq; exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .reflOld rfl⟩)
+      | dead hα_eq hn => cases hα_eq; exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .reflOld rfl⟩)).1
 
 /-- **TC-K at an MB-Keep step** (the consumer form for `Call.Env.OuterFormsCarry.touch_TODO`'s
     `endStep` (ii)): under the hypotheses of `ReorgEnd.tcK_hiddenView`, when the current lifetime

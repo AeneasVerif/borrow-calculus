@@ -34,9 +34,9 @@ judgement (`Env.actRaise_produce_m276A`):
 The raise and the elimination are returned as a TARGET (a content type) together with the step
 for every content realized there: realizing the content is the recursion of S2-4 (REAL in
 content), not this producer's job. Every step is an `Env.FoldFieldRewrite` (so
-`Env.ActRaiseStep_m267C`), with `Env.FoldFieldRewrite.reorg`'s bundle and the m269A `act_realized`
-clause discharged (section `ActRealizedIface`, isolated: it uses only the names
-`Value.ActRealized0_m257I`, `Value.ArlOk0_m257I` and the m269A node lemmas).
+`Env.ActRaiseStep_m267C`), with `Env.FoldFieldRewrite.reorg`'s bundle. (The m269A `act_realized`
+clause, discharged here until round m335A, is dropped from the relation, and with it the
+`act_realized` interface of this file and the last conjunct of `Value.ContentRealTo_m276A`.)
 
 Named residues (not rows, not sorries):
 * in the PREMISES: gap **e** (an anchored fold) is excluded by `ζ = none` in `hrK`; gap **f** (a
@@ -56,54 +56,23 @@ Named residues (not rows, not sorries):
 namespace BorrowCheck.LLBCA
 open BorrowCheck
 
-/-! ## The `act_realized` interface (isolated; repair here if the definitions change) -/
+/-! ## Reading the content (round m335A: the `act_realized` interface is dropped) -/
 
-section ActRealizedIface
+section ContentRead
 
 /-- The content of an activated reserved loan is read at `[loan]`. -/
 theorem Read.arlContent_m276A {a β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty} {c : Value} :
     Read (Value.activatedResLoan a τ_p τ_c β τ_f c) [.loan] c :=
   Read.cons_iff.mpr ⟨c, by simp [Value.childAt], .base rfl rfl⟩
 
-/-- An exact content keeps the kills of its re-check type. Unfolds `Value.ArlOk0_m257I`. -/
-theorem Value.arlOk0_of_exact_m276A {c : Value} {β : Option Lifetime} {F : BC.Ty}
-    (h : c.toBC = .mutLoan β F) : c.ArlOk0_m257I β F := by
-  unfold Value.ArlOk0_m257I
-  refine .inl (TyRef0_m257I.spineView_of_toBC_m275B ?_)
-  rw [h, BC.LftVar.monadLift_eq_ofOpt]
-  exact TyRef0_m257I.refl _
-
-/-- **The raise leaf keeps `act_realized`**: the old node's content is realized, the new content
-    keeps it (`hc`) and is exact at the new re-check type. -/
-theorem Value.actRealized0_raise_m276A {a a' β β' : Option Lifetime}
-    {τ_p τ_c τ_f τ_p' τ_c' τ_f' : BC.Ty} {c c' : Value}
-    (hN : (Value.activatedResLoan a τ_p τ_c β τ_f c).ActRealized0_m257I)
-    (hc : c.ActRealized0_m257I → c'.ActRealized0_m257I) (hex : c'.toBC = .mutLoan β' τ_f') :
-    (Value.activatedResLoan a' τ_p' τ_c' β' τ_f' c').ActRealized0_m257I :=
-  Value.ActRealized0_m257I.arl_m269A
-    (hc (hN.of_read_m269A Read.arlContent_m276A))
-    (Value.arlOk0_of_exact_m276A hex)
-
-/-- **The elimination leaf keeps `act_realized`**: the node's content is realized, the new node
-    (the realized content) keeps it. -/
-theorem Value.actRealized0_elim_m276A {a β : Option Lifetime} {τ_p τ_c τ_f : BC.Ty}
-    {c w : Value} (hN : (Value.activatedResLoan a τ_p τ_c β τ_f c).ActRealized0_m257I)
-    (hc : c.ActRealized0_m257I → w.ActRealized0_m257I) : w.ActRealized0_m257I :=
-  hc (hN.of_read_m269A Read.arlContent_m276A)
-
-/-- **The `⊥`-wrap leaf keeps `act_realized`.** -/
-theorem Value.actRealized0_bot_m276A {N : Value} (A : BC.Ty) (h : N.ActRealized0_m257I) :
-    (Value.bot (some N) A).ActRealized0_m257I :=
-  Value.ActRealized0_m257I.bot_m269A A h
-
-end ActRealizedIface
+end ContentRead
 
 /-! ## Definitions -/
 
 /-- Proof-only: **`c'` realizes the content `c` at the re-check type `mut_loan β' F`** (at the
     lifetime context `Γ` and index `Α` of the node): `c ≤ c'` for every loan set, `c'` EXACT at
     `mut_loan β' F`, well formed and valid there, its borrows are `c`'s, its fold anchors are
-    `c`'s, and it keeps `act_realized` of `c`. The input of the raise and elimination leaves; its
+    `c`'s. The input of the raise and elimination leaves; its
     producer is the content realization of S2-4 (or `c' = c` when `c` is already exact,
     `Value.ContentRealTo_m276A.self`). -/
 def Value.ContentRealTo_m276A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
@@ -114,15 +83,14 @@ def Value.ContentRealTo_m276A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       ((∀ ℓ a₀ a p0 p w, y ≠ .mutBorrow ℓ a₀ a p0 p w) ∧
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read c R' y) ∧
     (∀ {Γa : BC.LftCtx}, (c.AnchorsDead Γa → c'.AnchorsDead Γa) ∧
-      (c.AnchorsContained Γa → c'.AnchorsContained Γa)) ∧
-    (c.ActRealized0_m257I → c'.ActRealized0_m257I)
+      (c.AnchorsContained Γa → c'.AnchorsContained Γa))
 
 /-- An exact well-formed valid content realizes itself. -/
 theorem Value.ContentRealTo_m276A.self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {c : Value} {β' : Option Lifetime} {F : BC.Ty}
     (hex : c.toBC = .mutLoan β' F) (hwf : c.WellFormed D Δ Γ Α) (hal : c.AllValidLifetimes Γ) :
     Value.ContentRealTo_m276A D Δ Γ Α c c β' F :=
-  ⟨fun _ => .refl rfl, hex, hwf, hal, fun {R} {_} hr => .inr ⟨R, hr⟩, fun {_} => ⟨id, id⟩, id⟩
+  ⟨fun _ => .refl rfl, hex, hwf, hal, fun {R} {_} hr => .inr ⟨R, hr⟩, fun {_} => ⟨id, id⟩⟩
 
 /-- Proof-only: **a folded value strictly above `Q₀`** (gap k of m267C: nested folds). The
     producer's premise is its negation: the fold `K` at `Q₀` is the outermost fold on its
@@ -239,32 +207,6 @@ theorem Value.not_foldAboveAlong_write_m276A {root out nv : Value} {Q₀ R : Pat
     rw [hold] at hro
     exact ⟨S, e, S', T, n, hd, τs, vs₀, ηs, ζ, φ, rfl, hro⟩
 
-/-- **The BC index of the field typing along a structural path is below the node's LLBCα index**
-    (`Value.alphaS_le_alphaAt_foldPass`; the views of the crossed borrows are below their initial
-    lifetimes, `Env.WellFormed.view_le_init`). -/
-theorem Env.alphaS_retarget_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
-    {Q₀ : PathElems} {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty}
-    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
-    {P : PathElems} (hget : Ω.bindings[i]? = some (.named x, root))
-    (hrK : Read root Q₀ (.adt T n false hd τs vs ηs ζ φ)) (hk : k < vs.length)
-    (hP : vs[k].StructAlong P) :
-    BC.AlphaRetarget (Env.hctx Γ Ω)
-      (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k].toBC
-        (PathElems.toBCS P))
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] P) := by
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hview : ∀ R₁ R₂ ℓ' α₀' α' τ_p_0' τ_p' w', P = R₁ ++ .deref :: R₂ →
-      Read vs[k] R₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w') →
-      BC.LftLe (Env.hctx Γ Ω) α' (some α₀') :=
-    fun R₁ _ ℓ' α₀' α' τ_p_0' τ_p' w' _ hr₁ => hwf.toWellFormed.view_le_init
-      (EnvRead.base (π := ⟨i, Q₀ ++ .field k :: R₁⟩) hl
-        (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hr₁)))
-  have hle := Value.alphaS_le_alphaAt_foldPass
-    (Α := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) (Α' := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀)
-    P hP hview (fun β hβ => ⟨β, hβ, .refl⟩)
-  exact fun β hβ => .inr (hle β hβ)
-
 /-- **The field typing of a folded value, inverted along a structural path of its field `k`**
     (`BC.SubtypeTF.structPath_inv`, as in `Env.foldField_rebuild_struct`). -/
 theorem Env.foldField_structInv_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -323,7 +265,6 @@ theorem Env.foldFieldRewrite_struct_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hu : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k].toBC
         (PathElems.toBCS P)) u.toBC τQ)
-    (hact : N.ActRealized0_m257I → u.ActRealized0_m257I)
     (hxr : ∀ {R : PathElems} {y : Value}, Read u R y →
       ((∀ ℓ a₀ a p0 p w, y ≠ .mutBorrow ℓ a₀ a p0 p w) ∧
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
@@ -339,7 +280,7 @@ theorem Env.foldFieldRewrite_struct_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       fun T_d' hT' _ => by
         cases hT.unique hT'
         exact (hreb _ _ (Write.toBC_replaceAt_struct P hP hrN hwP) hu).toSubtype,
-      hact, rfl⟩
+      rfl⟩
   obtain ⟨hr, hwf', hac', hcc', hbc, -, hh, ha⟩ := hFR.reorg hwf hhw hacyc hcc hxr hanc
   have hwAll : Write root (Q₀ ++ .field k :: P) u out :=
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
@@ -347,39 +288,6 @@ theorem Env.foldFieldRewrite_struct_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     Value.not_foldAboveAlong_write_m276A hwAll hnest⟩
   rw [Env.bindings_update Ω i out hget]
   simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
-
-/-- The node read at a structural path of a folded field: well formed at its index, valid,
-    hidden lifetimes live, anchors dead. -/
-theorem Env.foldFieldNode_facts_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
-    {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
-    {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {N : Value}
-    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ₀ : root.FoldedSpineAlong Q₀)
-    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
-    (hP : vs[k].StructAlong P) (hrN : Read vs[k] P N) :
-    N.WellFormed D Δ (Env.hctx Γ Ω)
-        (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] P) ∧
-      N.AllValidLifetimes (Env.hctx Γ Ω) ∧ N.HiddenLive (Env.hctx Γ Ω) ∧
-      N.AnchorsDead (Env.hctx Γ Ω) := by
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀
-  have hPf := Value.StructAlong.foldedSpine P hP
-  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
-      (.field k :: P) := ⟨vs[k], List.getElem?_eq_getElem hk, hPf⟩
-  have hnwf := Value.WellFormed.read_at_spine
-    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspine
-  simp only [Value.alphaAt, List.getElem?_eq_getElem hk] at hnwf
-  have hrAll : Read root (Q₀ ++ .field k :: P) N :=
-    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
-  have hEN : EnvRead Ω ⟨i, Q₀ ++ .field k :: P⟩ N := .base hl hrAll
-  have hbot : PathElem.bot ∉ Q₀ ++ .field k :: P := by
-    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or]
-    exact ⟨hQ₀.var_bot_not_mem.2, hPf.var_bot_not_mem.2⟩
-  exact ⟨hnwf, (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrAll,
-    fun η hη => (Env.hctx_live_mem_iff Γ Ω η).mpr (.inr (hEN.hidden_subset η hη)),
-    Read.anchorsDead_of_binding hhw hmem hrAll hbot⟩
 
 /-! ## The three leaves -/
 
@@ -427,8 +335,7 @@ theorem Env.actRaise_bot_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact halN
   exact Env.foldFieldRewrite_struct_m276A hwf hhw hacyc hcc hcur hget hQ₀ hrK hk hP hrN hnest hT
     hk' hreb (fun _ => .bot rfl rfl (.refl rfl) hforg hcompT) hxwf hxal
-    (.refl (by simp [Value.toBC]))
-    (Value.actRealized0_bot_m276A A) (fun hr => Value.read_botSome_m69D hr)
+    (.refl (by simp [Value.toBC])) (fun hr => Value.read_botSome_m69D hr)
     fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩
 
@@ -513,7 +420,7 @@ theorem Env.actRaise_raise_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hclα := (BC.Ty.WellFormed.resLoan_iff.mp hNty).2.2.2.2.2.1
   rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftValidV_ofOpt] at hvβ'
   refine ⟨.trans hcty (hpre.retarget_alpha hret), hwF, hvF, hvβ', fun c' hc' => ?_⟩
-  obtain ⟨hcc', hex, hwc', hvc', hxr, hanc, hact⟩ := hc'
+  obtain ⟨hcc', hex, hwc', hvc', hxr, hanc⟩ := hc'
   have hhdr' : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] P)
       (.resLoan a τ_p τ_c β τ_f) (.resLoan a P' C' β' F) :=
@@ -534,7 +441,6 @@ theorem Env.actRaise_raise_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   exact Env.foldFieldRewrite_struct_m276A hwf hhw hacyc hcc hcur hget hQ₀ hrK hk hP hrN hnest hT
     hk' hreb (Subtype.actRaise_leaf_m264I hhdr' hda hcc' hre) hxwf hxal
     (.resLoan (by simp [Value.toBC]) rfl hle .refl (.refl rfl) (.refl rfl) (.refl rfl) hwP')
-    (fun hN => Value.actRealized0_raise_m276A hN hact hex)
     (fun hr => Value.read_arl_content_m276A hxr hr)
     fun {Γa} => ⟨fun h => by
       simp only [Value.AnchorsDead] at h ⊢
@@ -593,7 +499,7 @@ theorem Env.actRaise_elim_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   obtain ⟨-, hvβ, -, -, -, hvτf⟩ := halN
   obtain ⟨-, -, -, -, hwτf, -, -⟩ := BC.Ty.WellFormed.resLoan_iff.mp hNty
   refine ⟨hcty, hwτf, hvτf, hvβ, fun w hw => ?_⟩
-  obtain ⟨hcw, hwv, hwwf, hwal, hxr, hanc, hact⟩ := hw
+  obtain ⟨hcw, hwv, hwwf, hwal, hxr, hanc⟩ := hw
   have hleaf : ∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] P) Λ
       (.activatedResLoan a τ_p τ_c β τ_f c) w := fun Λ =>
@@ -609,7 +515,7 @@ theorem Env.actRaise_elim_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rw [hwv]
     exact hcont
   exact Env.foldFieldRewrite_struct_m276A hwf hhw hacyc hcc hcur hget hQ₀ hrK hk hP hrN hnest hT
-    hk' hreb hleaf hwwf hwal hu (fun hN => Value.actRealized0_elim_m276A hN hact)
+    hk' hreb hleaf hwwf hwal hu
     (fun hr => (hxr hr).imp_right fun ⟨R', hR'⟩ => ⟨.loan :: R', Read.cons_iff.mpr
       ⟨c, by simp [Value.childAt], hR'⟩⟩)
     fun {Γa} => ⟨fun h => by

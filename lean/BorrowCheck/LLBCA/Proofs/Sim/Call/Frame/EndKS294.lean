@@ -400,7 +400,7 @@ theorem Env.PostWalkStepW.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime
     (hs : Env.PostWalkStepW D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.KSSource_m294A D Δ Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK, hrw,
-    -, -, -, -, hcu, -, hwK, rfl⟩ := hs
+    -, -, -, -, hcu, -, -, hwK, rfl⟩ := hs
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) (Ω.update i out) :=
@@ -474,17 +474,32 @@ theorem Env.PostWalkStepAL_m140D.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → L
   exact hmu.notCrossed_m294A hget hi hcu (P₁ := Q ++ .field k :: P₁) (P₂ := P₂)
     (by rw [hP]; simp) (hrK.append hrf) hfs hmem₁
 
+/-- **The sources across an AW step** (round m332A): a current-frame update keeping the root's BC
+    view (`Env.ksSource_of_write_m294A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepAW_m323I.ksSource_m332A {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.KSSource_m294A D Δ Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  unfold Env.OutsideCurFrame
+  rw [Env.curFrame_bindings_length_update]
+  exact Nat.not_le.mpr hi
+
 /-- **The sources across a step of the post-phase walk** (round m294A): W, gated DEAD-RIGHT-F,
-    ARL-LIFT, the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
+    ARL-LIFT, AW (round m332A), the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
 theorem Env.PostWalkStep.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hmu : Env.MembersUnexposed_m210C D Γ Ω) (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.KSSource_m294A D Δ Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL
+  rcases hs with hW | hDR | hAL | hAW
   · exact hW.ksSource_m294A hmu hh ha
   · exact hDR.ksSource_m294A hinv hh ha
   · exact hAL.ksSource_m294A hmu hh ha
+  · exact hAW.ksSource_m332A hh ha
 
 /-- **The kill-step half of the End kit across a step of the post-phase walk** (round m294A). -/
 theorem Env.SimKitKS.postWalkStep_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}

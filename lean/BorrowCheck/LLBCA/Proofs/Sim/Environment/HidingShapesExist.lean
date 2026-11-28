@@ -602,24 +602,7 @@ theorem Env.realRightForget_m69D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-! ## Case 5: the `bot` wrap (promise half, crate PAB2) -/
 
-/-- What a read of a wrapped node `⊥(some N)` finds: the wrapper itself (no borrow) or a node of
-    `N`. -/
-theorem Value.read_botSome_m69D {N y : Value} {A : BC.Ty} {R : PathElems}
-    (hr : Read (.bot (some N) A) R y) :
-    ((∀ ℓ a₀ a p0 p w, y ≠ .mutBorrow ℓ a₀ a p0 p w) ∧
-      (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y := by
-  cases R with
-  | nil =>
-      cases Read.det hr (.base rfl rfl)
-      exact .inl ⟨(fun _ _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ h => by cases h)⟩
-  | cons e R =>
-      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
-      cases e with
-      | bot =>
-          simp only [Value.childAt, Option.some.injEq] at hc
-          subst hc
-          exact .inr ⟨R, hrc⟩
-      | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+/- `Value.read_botSome_m69D` moved unchanged to `Reorg/EndLifetimes/ExitWrapStep.lean` (round m348A). -/
 
 /-- **Case 5 (round m69D): the `bot` wrap as a REAL step.** The node `N` at the loan path `Q` of
     the field `k` of a folded value of the current binding `i`, whose image the field typing relates
@@ -697,7 +680,7 @@ theorem Env.realBotWrap_m69D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hFR : Env.FoldFieldRewrite D Δ Γ N (.bot (some N) A) Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', hcur, hget, hQ₀, hrK, hwK,
       hsQ.loanSpine, hrN, hwP, fun _ => .bot rfl rfl (.refl rfl) hforg hcompT, hxwf, hxal,
-      hre _ (by simpa only [Value.toBC] using hrep), Value.ActRealized0_m257I.bot_m269A A, rfl⟩
+      hre _ (by simpa only [Value.toBC] using hrep), rfl⟩
   have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 (fun hr => Value.read_botSome_m69D hr)
     fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩
@@ -889,8 +872,7 @@ theorem Env.realNestedRetarget_m69D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hFR : Env.FoldFieldRewrite D Δ Γ (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ ζ₂ φ₂)
       (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂' ws ηs₂ ζ₂ φ₂) Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', hcur, hget, hQ₀, hrK, hwK,
-      hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep,
-      Value.ActRealized0_m257I.adt_m269A, rfl⟩
+      hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep, rfl⟩
   have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 (fun hr => Value.read_retarget_m69D hr)
     fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩

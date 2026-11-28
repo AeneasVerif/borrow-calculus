@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SkelKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKillCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndKitExit216
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RFormsExit315
 
 /-!
 # P3 at exposed borrows across the End exit's walk steps (round m34)
@@ -165,7 +166,14 @@ theorem Env.TrackedUncrossableX.demote_m34w4 {L Φ : Nat → Finset Lifetime}
 theorem Env.exitCascadeStep_tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := h
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
+      vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+    exact hP3.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
+  · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
+      -, -, -, -, -, -, -, hwAll, -, -, rfl⟩ := hAD.pos_m339A
+    exact hP3.demote_m34w4 hget hwAll
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -199,7 +207,7 @@ theorem Env.exitCascadeStep_tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact hP3.mbNone_m34w4 hget hr hw
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, -, rfl⟩ := hAL
+      c, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
     have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
       rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
@@ -342,7 +350,11 @@ namespace BorrowCheck.LLBCA.Call
     `exitWrapV_m224B` / `exitWrapDR_m216A`; their named residues read the rows at the step's
     target; round m224B: WRAP-V has none). Round m252B: the member fact `outer_unexposed`
     (`Env.MembersUnexposed_m210C.exitCascade_m243A`, `pinStable_m243A`, `exitWrap_m243A`,
-    `exitWrapV_m243A`, `exitWrapDR_m243A`, `Call/Frame/MembersExitPass252.lean`). -/
+    `exitWrapV_m243A`, `exitWrapDR_m243A`, `Call/Frame/MembersExitPass252.lean`). Round m315B:
+    the tracked-free fact `Env.TrackedFree_m312A` for every family
+    (`Env.exitCascade_tf_m315B`, `pinStable_m315B`, `Env.ExitWrapStep.tf_m315B`,
+    `Env.ExitWrapVStep.tf_m315B`, `Env.ExitWrapDRStep.tf_m315B`,
+    `Call/Frame/TrackedFreeExit315.lean`). -/
 theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (E : String → Prop) (hps : Env.CurAnchPassStable_m207B D Δ Γ E) :
     Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True) := by
@@ -362,6 +374,21 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   have hU₁ : ∀ L Φ : Nat → Finset Lifetime,
       Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁ :=
     fun L Φ h => Env.exitCascade_tuN_m243A hch L Φ h
+  /- round m315B: the tracked-free fact for every family, along the cascade -/
+  have hT₁ : ∀ L Φ : Nat → Finset Lifetime,
+      Env.TrackedFree_m312A D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω₁ :=
+    fun L Φ h => Env.exitCascade_tf_m315B hch L Φ h
+  /- round m315B (R2-rest): the gated forms along the cascade, then at the live step; their
+     premises (P3-N at the selection, the selection hidden) along the cascade -/
+  have hctx₁ : Env.hctx Γ Ω₁ = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun x => by rw [hhid]) fun p => by rw [hanc]
+  have hRF₁ : ∀ (k : Nat) (S H : Finset Lifetime), (∀ x ∈ S, x ∈ Ω.hidden) →
+      Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω →
+      Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω →
+      Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω₁ ∧ (∀ x ∈ S, x ∈ Ω₁.hidden) ∧
+        Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω₁) Ω₁ := fun k S H hSh hU hR =>
+    ⟨Env.exitCascade_tuN_m243A hch _ _ hU, fun x hx => by rw [hhid]; exact hSh x hx,
+      hctx₁ ▸ hR.exitCascade_m315B hU hSh hch hinv.toCore hpre⟩
   have hof₁ : ∀ L : Nat → Finset Lifetime, Env.OuterFormsCarry D Δ L Γ Ω Γ Ω₁ := fun L =>
     (Env.exitCascade_outerForms_m118A hch hinv.toCore hpre L).1
   have hkc₁ : ∀ L Φ : Nat → Finset Lifetime,
@@ -383,6 +410,12 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk.exitCascade hD hch),
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).endPins_m216A hinv₁.toCore hK₂,
       fun L Φ h => hK₂ _ (Env.TrackedUnexposed.pinStable_m243A Γ L Φ) (hU₁ L Φ h),
+      fun L Φ h => hK₂ _ (Env.TrackedFree_m312A.pinStable_m315B Γ L Φ) (hT₁ L Φ h),
+      fun k S H hSh hU hR => by
+        have h₂ := hK₂ _ (Env.RFormsGE_m315B.pinStable_m315B D Δ Γ k S H) (hRF₁ k S H hSh hU hR)
+        have hctx₂ : Env.hctx Γ Ω₂ = Env.hctx Γ Ω :=
+          (Env.hctx_congr (fun x => by rw [hhid₂]) fun p => hanc₂.mem_iff).trans hctx₁
+        exact hctx₂ ▸ h₂.2.2,
       hK₂ _ (Env.OuterStructViews_m146D.pinStable Γ) hosv₁, hK₂ _ hps.pin hca₁,
       fun L _ => (hof₁ L).trans (hkc₂ L L Γ).outer,
       fun L Φ hL hP3 => (hkc₁ L Φ hP3).trans (hkc₂ L Φ Γ),
@@ -397,6 +430,11 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       fun hk => hk₂ (hk.exitCascade hD hch),
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitWrap_m216A hinv₁.toCore hpre₁ hw,
       fun L Φ h => hw.tuN_m243A L Φ (hU₁ L Φ h),
+      fun L Φ h => hw.tf_m315B L Φ (hT₁ L Φ h),
+      fun k S H hSh hU hR => by
+        obtain ⟨hU₁, hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
+        have h₂ := hR₁.exitWrap_m315B hU₁ hSh₁ hinv₁.toCore hpre₁ hw
+        rwa [hctx₁] at h₂,
       hw.osv_m146D hhid₂ hanc₂ hosv₁,
       hps.wrap hw hinv₁ hpre₁ hfr₂ hca₁,
       fun L _ => (hof₁ L).trans
@@ -408,7 +446,8 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     exact ⟨ρ', hvar hρ'⟩
   · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
       fun hx => ⟨_, hvar hx⟩, Env.WalkLt.of_rl hlt, fun hk => hk.exitCascade hD hch,
-      fun hE => hE.exitCascade_m216A hch hinv.toCore hpre, hU₁, hosv₁, hca₁,
+      fun hE => hE.exitCascade_m216A hch hinv.toCore hpre, hU₁, hT₁,
+      fun k S H hSh hU hR => hctx₁ ▸ (hRF₁ k S H hSh hU hR).2.2, hosv₁, hca₁,
       fun L _ => hof₁ L, fun L Φ hL hP3 => hkc₁ L Φ hP3, htu₁⟩
   · -- WRAP-V: `Env.ExitWrapVStep.facts`
     obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, -⟩ :=
@@ -421,6 +460,11 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitWrapV_m224B hinv₁.toCore hhid₂
         hanc₂ hwv,
       fun L Φ h => hwv.tuN_m243A L Φ (hU₁ L Φ h),
+      fun L Φ h => hwv.tf_m315B L Φ (hT₁ L Φ h),
+      fun k S H hSh hU hR => by
+        obtain ⟨hU₁, hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
+        have h₂ := hR₁.exitWrapV_m315B hU₁ hSh₁ hhid₂ hanc₂ hwv
+        rwa [hctx₁] at h₂,
       hwv.osv_m146D hhid₂ hanc₂ hosv₁,
       hps.wrapV hwv hinv₁ hpre₁ hca₁,
       fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,
@@ -439,6 +483,11 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitWrapDR_m216A hinv₁.toCore hwd
         hhid₂ hanc₂,
       fun L Φ h => hwd.1.tuN_m243A L Φ (hU₁ L Φ h),
+      fun L Φ h => hwd.1.tf_m315B L Φ (hT₁ L Φ h),
+      fun k S H hSh hU hR => by
+        obtain ⟨hU₁, hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
+        have h₂ := hR₁.exitWrapDR_m315B hU₁ hSh₁ hinv₁.toCore hwd hhid₂ hanc₂
+        rwa [hctx₁] at h₂,
       hwd.1.osv_m146D hhid₂ hanc₂ hosv₁,
       hps.wrapDR hwd hinv₁ hpre₁ hca₁,
       fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,

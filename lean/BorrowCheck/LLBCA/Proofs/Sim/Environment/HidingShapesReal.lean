@@ -693,7 +693,7 @@ theorem Env.FoldFieldRewrite.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u
   obtain ⟨-, hhw, -, -, horc, hLL, hPL⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=
@@ -724,7 +724,7 @@ theorem Env.FoldArlWrapStep.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.FoldArlWrapStep D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
+  obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
   exact h.realStep_m68D hs hre fun r hr => by simpa [Value.resFalseLoans] using hr
 
 /-- **The hidden phase with the three existing step classes** (proved, under coverage with a

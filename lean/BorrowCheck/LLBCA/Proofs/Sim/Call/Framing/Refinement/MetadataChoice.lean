@@ -20,10 +20,15 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkStepQ1
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkCarry191
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkLand285
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndKS294
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EndFvh303
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkPromise321
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.OuterViewWalk247
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.CurAnchWalk211
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CurAnchRun211
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersWalk252
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SlotSafeEnd328
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PromSafeEnd333
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RDepth342
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
@@ -920,26 +925,44 @@ theorem Env.KillStepsCarryQ.dropDeadHidden_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx
     the End kit at the pass's entry, premises: B8 supplies them across the End run and the walk
     (`Env.LoansLandedOuter.walkStart_m285I` / `.postWalkStep_m289A`,
     `ReorgEnd.simKitKS_walkStart_m294A` / `Env.SimKitKS.postWalkStep_m294A`), so the pass no
-    longer reads them from the row `Env.SimKitOpen.bridge`. -/
+    longer reads them from the row `Env.SimKitOpen.bridge`. Round m309A (END-FVH-WIRE): F‴ₕ
+    (`Env.FksViewHidUnprot_m112D`) at the pass's entry, a premise: B8 supplies it across the End
+    run (`ReorgEnd.fksVH_walkStart_m303I`) and the walk
+    (`Env.FksViewHidUnprot_m112D.postWalkStep_m303I`); the row `Env.SimKitOpen.fksVA` is deleted.
+    Round m315B: the tracked-free fact `Env.TrackedFree_m312A` for every family is returned, and
+    the gated reach-tracked forms `Env.RFormsGE_m315B` for every unexposed hidden selection (R2-rest;
+    not yet read by B8: their wiring is round R5 of `reports/bc3-wI-m311.md`).
+    Round m321A (EL-5): the promise half (`Env.PromiseLandedOuter`) at the pass's entry, a premise:
+    B8 supplies it (`Env.PromiseLandedOuter.walkExit_m321A`'s parts: TCP-S at `(H₀, Γ.frozen)`
+    across the End run, `Env.TrackedCrossPromise.walkStart_m316A`, and the walk,
+    `Env.TrackedCrossPromise.postWalkStep_m321A`), so the pass no longer reads the row
+    `Env.SimKitOpen.bridge`. -/
 def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F : Finset Lifetime)
     (Γ : BC.LftCtx) (E : String → Prop) : Prop :=
   ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
     Env.ExitKit D Δ Γ Ω → Env.MembersUnexposed_m210C D Γ Ω → Env.LoansLandedOuter D Γ Ω →
-    Env.SimKitKS D Δ Γ [] Ω → Env.ExitEndable D Δ Γ E Ω →
+    Env.PromiseLandedOuter D Γ Ω →
+    Env.SimKitKS D Δ Γ [] Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
     (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
     ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
     Env.OuterStructViews_m146D Γ Ω → Env.CurAnchHard_m205B Γ E Ω →
     ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-      FrameTransport Ω.outFrames Ω₁.outFrames ∧
+      FrameTransport Ω.outFrames Ω₁.outFrames ∧ Ω₁.hidden = Ω.hidden ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ F) → Env.TrackedUncrossableX D L Φ Ω →
         Env.KillCarry D Δ L Φ Γ Ω Γ Ω₁) ∧
       (∀ L Φ : Nat → Finset Lifetime,
         Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁) ∧
       Ω₁.anchors.Perm Ω.anchors ∧
-      ∀ L Φ : Nat → Finset Lifetime,
-        Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁
+      (∀ L Φ : Nat → Finset Lifetime,
+        Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁) ∧
+      (∀ L Φ : Nat → Finset Lifetime,
+        Env.TrackedFree_m312A D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω₁) ∧
+      ∀ (k : Nat) (S H : Finset Lifetime), (∀ x ∈ S, x ∈ Ω.hidden) →
+        Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω →
+        Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω →
+        Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁
 
 /- Round m219A: the former open residue `Env.TrackedUncrossable.endPhase_TODO` ((iii-c): the anchor-chain
    inclusions `∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)` across the
@@ -979,7 +1002,8 @@ theorem Env.TrackedCrossPromise.endPhase_giveBack_m55A {D : BC.DeclCtx} {Δ : Ty
     (hΦ : ∀ k, Φ k ⊆ Γ.frozen)
     (hslF : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
-      Env.SoftSlotsLanded D (Env.hctx Γ Ω).frozen a) :
+      Env.SoftSlotsLanded D (Env.hctx Γ Ω).frozen a)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω) :
     ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
       DirectReorgEnd.GiveBack D Δ (Env.hctx (Γ.kill Alpha) Ω) a b →
@@ -1000,7 +1024,7 @@ theorem Env.TrackedCrossPromise.endPhase_giveBack_m55A {D : BC.DeclCtx} {Δ : Ty
   /- round m284A: the dying outer loans with the run-carried soft slots
      (`ReorgEnd.Checked.dyingSoftC_m284A`; before, `ReorgEnd.Checked.softSlotsLanded`) -/
   have hdla : Env.DyingOuterLanded D (Env.hctx (Γ.kill Alpha) Ω) a :=
-    (ha.dyingSoftC_m284A hC ⟨hdl₀, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩).1
+    (ha.dyingSoftC_m284A hC hS ⟨hdl₀, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩).1
   have hctxa : Env.hctx (Γ.kill Alpha) a = Env.hctx (Γ.kill Alpha) Ω :=
     ReorgEnd.hctx_eq ((ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hshr).trans ha.toReorgEnd)
   have hGh : ∀ α₀, α₀ ∉ (Env.hctx (Γ.kill Alpha) Ω).live → α₀ ∉ a.hidden := fun α₀ hα hh =>
@@ -1009,7 +1033,7 @@ theorem Env.TrackedCrossPromise.endPhase_giveBack_m55A {D : BC.DeclCtx} {Δ : Ty
       exact .inr hh)
   exact hP.giveBack_m55A hpark hg hdla hGh
     (fun k x hx => Env.hctx_frozen_live_tuD hgroup x (Finset.mem_union_left _ (hΦ k hx)))
-    hg.chainSub_zero_m219A (hslF a ha)
+    hg.chainSub_zero_m219A (hslF a ha) (hS a ha)
 
 /-- **TCP-S at the start of the post-phase walk** (round m55A; the former part (iii-k) of
     `Env.TrackedUncrossable.endPhase_TODO`): `Env.TrackedCrossPromise` at the walk's families
@@ -1029,7 +1053,8 @@ theorem Env.TrackedCrossPromise.endPhase_iiik_m55A {D : BC.DeclCtx} {Δ : TyVarC
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hslF : ∀ a, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
-      Env.SoftSlotsLanded D (Env.hctx Γ Ω).frozen a) :
+      Env.SoftSlotsLanded D (Env.hctx Γ Ω).frozen a)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω) :
     Env.TrackedCrossPromise D (fun _ => (Γ.endLifetimes Alpha).live) (fun _ => Γ.frozen)
       Ω'.dropDeadHidden := by
   have hP : Env.TrackedCrossPromise D (fun _ => Γ.live) (fun _ => Γ.frozen) Ω :=
@@ -1037,7 +1062,7 @@ theorem Env.TrackedCrossPromise.endPhase_iiik_m55A {D : BC.DeclCtx} {Δ : TyVarC
       (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter)
   have hend := Env.TrackedCrossPromise.endPhase_m55A hchecked hmetadata hP
     (Env.TrackedCrossPromise.endPhase_giveBack_m55A hpark hinv hgroup
-      (fun _ => subset_rfl) hslF)
+      (fun _ => subset_rfl) hslF hS)
     (fun _ _ _ hs => hs.chainSub_zero_m219A)
     (hmetadata.chainSub_tuD 0)
   refine hend.mono_m55A (fun _ x hx => ?_) fun _ => subset_rfl
@@ -1090,11 +1115,22 @@ theorem reorganization_endLifetimes_caller_framed_of
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ L : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → (∀ k, Γ₀.frozen ⊆ Φ k) →
-          Env.TrackedUnexposed D L Φ Ω →
+          Env.TrackedUnexposed D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω →
           Env.KillCarry D Δ L Φ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-            Env.TrackedUnexposed D L Φ Ω') ∧
-      Env.NCarryR_m262B D Γ.frozen Ω Ω' := by
+            Env.TrackedUnexposed D L Φ Ω' ∧ Env.TrackedFree_m312A D L Φ Ω') ∧
+      Env.NCarryR_m262B D Γ.frozen Ω Ω' ∧ (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧
+      ∀ L : Finset Lifetime, L ⊆ Γ.frozen →
+        Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω' := by
   have hi := hinv.toReorgInvariantOf hgroup hendable hend
+  /- round m328B: the slot fact at every state of the End's checked run, read by every run-level
+     arrival transport below (before, each arrival read the row's former first part): carried
+     along the run from the End's entry (`Env.EndRunSafe_m328B.of_entry_m328B`, G2), the entry
+     fact being the first part of the row `Env.P3DTransportOpen.outerSlotRobust`
+     (`Env.endSlotSafe_m328B`); round m333B: the run's arrivals are all proved, no open input
+     but the entry fact -/
+  have hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω :=
+    Env.EndRunSafe_m328B.of_entry_m328B hinv hgroup
+      ((Env.endSlotSafe_m328B hinv hgroup).toDying_m328B hgroup hinv.closedCycles)
   have hclosed : Ω.ClosedCycles := hinv.closedCycles
   have houter : Env.OuterFrozen Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
@@ -1178,7 +1214,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     Env.OuterCurKillStepsU_m234I.postWalk_m247A hreach hstart.1 hstart.2
       (ReorgEnd.outerCurKillStepsU_dropExit_m247A hinv hgroup
         (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata)
-  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, -, hwa, hnl, hkit⟩ :=
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, hwh, hwa, hnl, hkit⟩ :=
     Env.postPhaseWalk_kit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hmetadata hw' hd'
       hc' hacyc' hhw' hf' hA' hp' hpl' horc' hac' hvf' hgroup
       (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter) hΓW
@@ -1193,28 +1229,38 @@ theorem reorganization_endLifetimes_caller_framed_of
      (`Env.PostWalkStep.walkCarry_m163B`; round m191A: the row `Env.WalkOpen.walkCarry_m139A` owes
      only the covers); P3-X along the walk is read off the P3-N carry `hWN` (round m273A: the row
      `walkP3X_m139A` is deleted) -/
+  have hfzE : (Γ.endLifetimes Alpha).frozen = Γ.frozen := by
+    rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen]
+  /- round m315B: the walk reader TAKES the tracked-free fact (carried along the walk,
+     `Env.PostWalkStep.trackedFree_m312A`) and the tracked lifetimes' non-hiddenness (they are
+     frozen, `hidden_wf`) -/
   have hwc : ∀ L Φ' : Nat → Finset Lifetime,
       (∀ d a, a ∈ L d → a ∉ Φ' d → a ∈ Γ.frozen ∧ a ∉ Φ d) →
+      Env.TrackedFree_m312A D L Φ' Ω'.dropDeadHidden →
       Env.KillCarry D Δ L Φ' (Γ.endLifetimes Alpha) Ω'.dropDeadHidden
         (Γ.endLifetimes Alpha) Ω_w := by
-    intro L Φ' hTr
+    intro L Φ' hTr hTF
     have hK := hkit
       (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
         Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧
+        Env.TrackedFree_m312A D L Φ' X ∧
         Env.KillCarry D Δ L Φ' (Γ.endLifetimes Alpha) Ω'.dropDeadHidden (Γ.endLifetimes Alpha) X)
       (fun X X' hs hX => by
-        obtain ⟨hc₀, hf₀, hk₀⟩ := hX
+        obtain ⟨hc₀, hf₀, ht₀, hk₀⟩ := hX
         obtain ⟨-, hc₁, hf₁, -⟩ := hs.carry hc₀ hf₀
-        exact ⟨hc₁, hf₁,
-          hk₀.trans (Env.PostWalkStep.walkCarry_m163B hc₀ hf₀ hs hTr)⟩)
-      ⟨hstart.1, hstart.2, Env.KillCarry.refl _ _⟩
-    exact hK.2.2
+        have hnh : ∀ d a, a ∈ L d → a ∉ Φ' d → a ∉ X.hidden := fun d a ha hn hh =>
+          hc₀.hiddenWf.hidden_not_frozen_m147D a hh (hfzE ▸ (hTr d a ha hn).1)
+        exact ⟨hc₁, hf₁, hs.trackedFree_m312A ht₀,
+          hk₀.trans (Env.PostWalkStep.walkCarry_m163B hc₀ hf₀ hs hTr hnh ht₀)⟩)
+      ⟨hstart.1, hstart.2, hTF, Env.KillCarry.refl _ _⟩
+    exact hK.2.2.2
   /- The phase's caller carry from the End's entry to the post-wrap state `Ω_w`, given P3 at the
      walk's start. -/
   have hcarryW : ∀ L Φ' : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
       (∀ k, Γ₀.frozen ⊆ Φ' k) → (∀ d a, a ∈ L d → a ∉ Φ' d → a ∈ Γ.frozen ∧ a ∉ Φ d) →
+      Env.TrackedFree_m312A D L Φ' Ω →
       Env.KillCarry D Δ L Φ' Γ Ω (Γ.endLifetimes Alpha) Ω_w := by
-    intro L Φ' hL hΦ hTr
+    intro L Φ' hL hΦ hTr hTF
     have hwff : ∀ p ∈ Ω_f.bindings,
         p.2.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω_f) ∅ true :=
       hif.wellFormed.bindingsWf
@@ -1234,7 +1280,8 @@ theorem reorganization_endLifetimes_caller_framed_of
     have hP : Env.KillCarry D Δ L Φ' (Γ.kill Alpha) Ω_f (Γ.endLifetimes Alpha) Ω_w :=
       (Env.KillCarry.endLifetimes hD hwff hnone hmetadata fun k _ ha =>
         hgroup.frozen_live (hL k ha)).trans
-        ((Env.KillCarry.dropDeadHidden Ω').trans (hwc L Φ' hTr))
+        ((Env.KillCarry.dropDeadHidden Ω').trans
+          (hwc L Φ' hTr (hTF.walkStart_m312A hinv hgroup hchecked hS hmetadata)))
     /- round m40–m41 (w3): the pending carry through the metadata End and the closing drop
        (proved), the landing invariant at the walk's start (`Call.Env.pendingRunLanded_m49w3`), the walk's
        pending carry step by step with the invariant (`Env.PostWalkStep.walkStepQ_m163B`, proved
@@ -1298,7 +1345,8 @@ theorem reorganization_endLifetimes_caller_framed_of
      against itself (round m139A: the tie to the walk's gate is vacuous there, `L = Φ'`). -/
   have hof : Env.OuterFormsF D Δ (Env.hctx (Γ.endLifetimes Alpha).thaw Ω_w) Γ.frozen 1 Ω_w :=
     (hcarryW (fun _ => Γ.frozen) (fun _ => Γ.frozen) (fun _ => subset_rfl) (fun _ => hf)
-      (fun _ _ ha hn => absurd ha hn)).outer 0 Γ.frozen subset_rfl
+      (fun _ _ ha hn => absurd ha hn)
+      (Env.TrackedFree_m312A.of_untracked fun _ _ h => h)).outer 0 Γ.frozen subset_rfl
       hinv.outerFormsF_thaw
   have hvout := hvw Γ₀ hv'
   /- round m207B (plan 7c′ step F): the current frame's anchor form at the exit pass's entry, from
@@ -1340,36 +1388,77 @@ theorem reorganization_endLifetimes_caller_framed_of
         obtain ⟨hc₀, hf₀, hm₀⟩ := hX
         obtain ⟨-, hc₁, hf₁, -, -, ha₁, -⟩ := hs.carry hc₀ hf₀
         exact ⟨hc₁, hf₁, hm₀.postWalkStep_m252B hs ha₁⟩)
-      ⟨hstart.1, hstart.2, Env.MembersUnexposed_m210C.endExit_m237A hinv hgroup hchecked hmetadata
-        (by simpa only [Env.consAnonList_nil] using hinv.outerUnexposed)⟩
+      ⟨hstart.1, hstart.2, Env.MembersUnexposed_m210C.endExit_m237A hinv hgroup hchecked hS
+        hmetadata (by simpa only [Env.consAnonList_nil] using hinv.outerUnexposed)⟩
     exact hK.2.2
   /- round m294A (END-KS): the landing and kill-step halves of the End kit at the exit pass's
      entry, from the End's entry across the End run, the metadata End and the closing drop
      (`Env.LoansLandedOuter.walkStart_m285I`, `ReorgEnd.simKitKS_walkStart_m294A`), then the
      post-phase walk step by step (`Env.LoansLandedOuter.postWalkStep_m289A`,
      `Env.SimKitKS.postWalkStep_m294A`, the member fact carried alongside); the exit pass no
-     longer reads them from the row `Env.SimKitOpen.bridge` -/
+     longer reads them from the row `Env.SimKitOpen.bridge`. Round m309A (END-FVH-WIRE): F‴ₕ too,
+     from the End's entry across the End run, the metadata End and the closing drop
+     (`ReorgEnd.fksVH_walkStart_m303I`), then the walk step by step
+     (`Env.FksViewHidUnprot_m112D.postWalkStep_m303I`); the row `Env.SimKitOpen.fksVA` is
+     deleted -/
   have hLKW : Env.LoansLandedOuter D (Γ.endLifetimes Alpha) Ω_w ∧
-      Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] Ω_w := by
+      Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] Ω_w ∧
+      Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω_w := by
     have hK := hkit
       (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
         Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧
         Env.MembersUnexposed_m210C D (Γ.endLifetimes Alpha) X ∧
         Env.LoansLandedOuter D (Γ.endLifetimes Alpha) X ∧
-        Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] X)
+        Env.SimKitKS D Δ (Γ.endLifetimes Alpha) [] X ∧
+        Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) X)
       (fun X X' hs hX => by
-        obtain ⟨hc₀, hf₀, hm₀, hl₀, hk₀⟩ := hX
+        obtain ⟨hc₀, hf₀, hm₀, hl₀, hk₀, hv₀⟩ := hX
         obtain ⟨-, hc₁, hf₁, -, hh₁, ha₁, -⟩ := hs.carry hc₀ hf₀
         exact ⟨hc₁, hf₁, hm₀.postWalkStep_m252B hs ha₁, hl₀.postWalkStep_m289A hs hh₁ ha₁,
-          hk₀.postWalkStep_m294A hc₀ hf₀ hm₀ hs⟩)
+          hk₀.postWalkStep_m294A hc₀ hf₀ hm₀ hs, hv₀.postWalkStep_m303I hc₀ hf₀ hs⟩)
       ⟨hstart.1, hstart.2,
-        Env.MembersUnexposed_m210C.endExit_m237A hinv hgroup hchecked hmetadata
+        Env.MembersUnexposed_m210C.endExit_m237A hinv hgroup hchecked hS hmetadata
           (by simpa only [Env.consAnonList_nil] using hinv.outerUnexposed),
         Env.LoansLandedOuter.walkStart_m285I hinv hgroup hchecked hmetadata
-          hstart.1.hiddenWf.hidden_not_frozen_m147D,
+          hstart.1.hiddenWf.hidden_not_frozen_m147D hS,
         ReorgEnd.simKitKS_walkStart_m294A hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
-          hmetadata⟩
-    exact ⟨hK.2.2.2.1, hK.2.2.2.2⟩
+          hmetadata,
+        ReorgEnd.fksVH_walkStart_m303I hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif
+          hmetadata hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he)
+          (fun _ h => h)⟩
+    exact hK.2.2.2
+  /- round m321A (EL-4 + EL-5): the promise half of the End kit at the exit pass's entry — TCP-S at
+     `(H₀, Γ.frozen)` (`H₀` the hidden lifetimes at the End's entry) from the End's entry across the
+     End run, the metadata End and the closing drop (`Env.TrackedCrossPromise.walkStartE_m321A`, the
+     End run's arrivals reading the promise-slot fact, carried along the run from the End's entry
+     (`Env.EndRunPromSafe_m333B.of_entry_m333B`), the entry fact being the second part of the row
+     `Env.P3DTransportOpen.outerSlotRobust`, `Env.endPromSafe_m333B` — round m333B; its promise
+     twins `Env.coversHolderLink_m321A`, `Env.tcpSlotLive_m321A` before), then the post-phase walk
+     step by step
+     (`Env.TrackedCrossPromise.postWalkStep_m321A`, no row), converted at the walk's exit with the
+     member fact (`Env.PromiseLandedOuter.ofWalkTcp_m321A`); the exit pass no longer reads it from
+     the row `Env.SimKitOpen.bridge` -/
+  have hPLW : Env.PromiseLandedOuter D (Γ.endLifetimes Alpha) Ω_w := by
+    have hK := hkit
+      (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
+        Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧
+        X.hidden = Ω'.dropDeadHidden.hidden ∧
+        Env.TrackedCrossPromise D (fun _ => Ω.hidden.toFinset)
+          (fun _ => (Γ.endLifetimes Alpha).frozen) X)
+      (fun X X' hs hX => by
+        obtain ⟨hc₀, hf₀, hh₀, ht₀⟩ := hX
+        obtain ⟨-, hc₁, hf₁, -, hh₁, ha₁, -⟩ := hs.carry hc₀ hf₀
+        exact ⟨hc₁, hf₁, hh₁.trans hh₀,
+          ht₀.postWalkStep_m321A hs hh₁ ha₁ fun _ => Finset.Subset.refl _⟩)
+      ⟨hstart.1, hstart.2, rfl,
+        Env.TrackedCrossPromise.walkStartE_m321A hinv hgroup hchecked hmetadata hS
+          (Env.EndRunPromSafe_m333B.of_entry_m333B hinv hgroup
+            ((Env.endSlotSafe_m328B hinv hgroup).toDying_m328B hgroup hinv.closedCycles)
+            (Env.endPromSafe_m333B hinv hgroup))⟩
+    refine Env.PromiseLandedOuter.ofWalkTcp_m321A hK.2.2.2 hK.1 houW fun a ha =>
+      Env.walkStart_hidden_m316A hchecked hmetadata a ?_
+    rw [← hK.2.2.1]
+    exact ha
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
       hsteps hnone hclosedf hmetadata)
@@ -1388,11 +1477,24 @@ theorem reorganization_endLifetimes_caller_framed_of
         obtain ⟨-, hc₁, hf₁, -, -, ha₁, -⟩ := hs.carry hc₀ hf₀
         exact ⟨hc₁, hf₁, fun L Φ h => hs.tuN_m252B L Φ (ht₀ L Φ h), ha₁.trans ha₀⟩)
       ⟨hstart.1, hstart.2, fun _ _ h => h, rfl⟩
-  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hv₁, hkc₁, -, hanc₁, htuN₁⟩ :=
+  /- round m315B: the tracked-free fact for every family along the post-phase walk -/
+  have hWT : ∀ L Φ : Nat → Finset Lifetime, Env.TrackedFree_m312A D L Φ Ω'.dropDeadHidden →
+      Env.TrackedFree_m312A D L Φ Ω_w := fun L Φ h => by
+    have hK := hkit
+      (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
+        Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧ Env.TrackedFree_m312A D L Φ X)
+      (fun X X' hs hX => by
+        obtain ⟨hc₀, hf₀, ht₀⟩ := hX
+        obtain ⟨-, hc₁, hf₁, -⟩ := hs.carry hc₀ hf₀
+        exact ⟨hc₁, hf₁, hs.trackedFree_m312A ht₀⟩)
+      ⟨hstart.1, hstart.2, h⟩
+    exact hK.2.2
+  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hv₁, hkc₁, -, hanc₁, htuN₁, htf₁, hrf₁⟩ :=
     hX _ Ω_w hpend
       (hpreW (Env.EndableOrNoHard.endPinPremises hinv hend hchecked hmetadata hw' hhw' hto'
         hR1' hdying))
-      hkw houW hLKW.1 hLKW.2 (Env.ExitEndable.of_endableEntryRoots hinv hend (hbc.trans hto'))
+      hkw houW hLKW.1 hPLW hLKW.2.1 hLKW.2.2
+      (Env.ExitEndable.of_endableEntryRoots hinv hend (hbc.trans hto'))
       hvout hof
       /- the walk's `Fz`: the hidden lifetimes protected at the entry in the KILLED context
          (round m197A, plan round 7a of `reports/bc3-wI-m194.md`; ⊇ `Env.frz Γ Ω`,
@@ -1405,8 +1507,117 @@ theorem reorganization_endLifetimes_caller_framed_of
       /- round m205B (plan 7c′ step E): the current frame's anchor form at the pass's entry
          (round m207B: `hcaW`, the step-F residue on the concrete steps) -/
       hcaW
+  /- round m342B (R5 of `reports/bc3-wI-m311.md`): **the reach-tracked carry of the End**, at every
+     depth `k`: the clause family of the frames below depth `k`, read in the End's entry at the
+     positions below depth `k` (`Env.RFormsS_m297A.toSK_m342`), carried by the checked run (R1,
+     `ReorgEnd.rFormsG_runExit_m302A`), the metadata End and the closing drop
+     (`Env.RFormsG_m297A.endExit_m297A`), the post-phase walk (step by step,
+     `Env.RFormsG_m297A.postWalkStep_m297A`; the DEAD-RIGHT-F selection by the widened gate,
+     `Env.drMemberSel_of_frz_m302A`) and the exit pass (the contract's conjunct, `hrf₁`); the gate is
+     removed downstream (`Env.RCarryG_m342.toR_m342`, `Call/Frame/RGate342.lean`). The subjects are those reached from `F` at the exit (the anchor pairs only shrink), unexposed at
+     depth `k` along the End by P3-NR at the entry (`Env.TrackedUnexposedR_m210C.exAt_m342`, carried
+     as P3-N for its family); the hidden lifetimes are kept. -/
+  have hshrR := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+    (fun _ hα => BC.LftDead.dead rfl hα) Ω
+  have htrR : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
+    (ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hshrR).trans hchecked.toReorgEnd
+  have hHid : ∀ a, a ∈ Ω₁.hidden ↔ a ∈ Ω.hidden := fun a => by
+    rw [hhid₁, hwh, Env.hidden_dropDeadHidden, hmetadata.hidden_eq]
+    exact ReorgEnd.hidden_iff htrR a
+  have hRC : ∀ L : Finset Lifetime, L ⊆ Γ.frozen →
+      Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω₁ := by
+    intro L hLf Φ hΦL hRL k F hF hx
+    classical
+    have hhwΩ : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+    have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+      simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+    have hshrN := hshrR
+    have htrN := htrR
+    /- the anchor pairs only shrink, the hidden lifetimes are kept -/
+    have hA₁ : ∀ p ∈ Ω₁.anchors, p ∈ Ω.anchors := fun p hp => by
+      have hp₁ : p ∈ Ω'.dropDeadHidden.anchors := by
+        rw [← hWN.2.2.2]
+        exact hanc₁.mem_iff.mp hp
+      rw [Env.anchors_dropDeadHidden] at hp₁
+      obtain ⟨ζ, η⟩ := p
+      exact (ReorgEnd.anchors_iff htrN _).mp (hmetadata.mem_anchors.mp hp₁).1
+    set Ssel := Ω₁.reach F with hSdef
+    have hSΩ : Ssel ⊆ Ω.reach F := Env.reach_mono_of_anchors subset_rfl hA₁
+    have hShΩ : ∀ x ∈ Ssel, x ∈ Ω.hidden := fun x hx =>
+      List.mem_toFinset.mp (Env.reach_subset_hidden Ω F (hSΩ hx))
+    have hFfr : F ⊆ Γ.frozen := fun a ha => hLf (Finset.mem_sdiff.mp (hF ha)).1
+    /- the frame offsets along the End -/
+    have hfΩ : Ω.frames = Ω_f.frames :=
+      (hshrN.shape_m49w3.trans hchecked.toReorgEnd.shape_m49w3).1
+    have hoff₁ : Call.Env.outOffset (k + 1) Ω_f = Call.Env.outOffset (k + 1) Ω :=
+      Call.Env.outOffset_of_frames _ hfΩ
+    have hoff₂ : Call.Env.outOffset (k + 1) Ω' = Call.Env.outOffset (k + 1) Ω_f :=
+      Call.Env.outOffset_of_frames _ hmetadata.1
+    have hoff₃ : Call.Env.outOffset (k + 1) Ω'.dropDeadHidden = Call.Env.outOffset (k + 1) Ω' :=
+      Call.Env.outOffset_of_frames _ (Env.frames_dropDeadHidden Ω').symm
+    /- P3-N at the subjects, tracked at depth `k`, from P3-NR at the End's entry, to the walk's
+       start -/
+    have hTU : Env.TrackedUnexposed D (fun _ => Ssel) (Env.exAt_m342 k Ssel) Ω :=
+      hRL.exAt_m342 hhwΩ.1 (fun z hz hzh => hhwΩ.not_live z hzh (Γ.frozenLive (hLf hz)))
+        hΦL hF hSΩ
+    have hTUs : Env.TrackedUnexposed D (fun _ => Ssel) (Env.exAt_m342 k Ssel) Ω'.dropDeadHidden :=
+      ((Env.TrackedUnexposed.endRun_m229B hinv hgroup hchecked hS hTU).endLifetimes_m229B
+        hmetadata).dropDeadHidden_m237A
+    /- the entry: the forms read at the positions below depth `k` -/
+    have hvlΩ : ∀ {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
+        EnvRead (Env.outFrames^[k] Ω) π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+        BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀) :=
+      fun hr => Env.viewLe_iterate_m342 (fun hr' => hwfΩ.toWellFormed.viewLe_m107B hr') hr
+    have h₀ : Env.RFormsG_m297A D Δ k Ssel Ω.hidden.toFinset (Env.hctx Γ Ω) Ω :=
+      ((hx.mono hSΩ subset_rfl (Env.hctx_thaw_le Γ Ω)).toS hvlΩ).toSK_m342.toG
+    have hleK : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+      Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhwΩ.not_live
+        (fun x hx hl => hhwΩ.not_live x hx (Finset.mem_filter.mp hl).1)
+    have h₁ := ReorgEnd.rFormsG_runExit_m302A hinv hshrN hchecked hif hShΩ hleK hoff₁ h₀
+    have h₂ := Env.RFormsG_m297A.endExit_m297A hif hmetadata hoff₂ hoff₃ h₁
+    /- the walk -/
+    have hSfrz : ∀ X : Env, X.anchors = Ω'.dropDeadHidden.anchors →
+        Ssel ⊆ Env.frz (Γ.endLifetimes Alpha) X := fun X hX => by
+      refine Env.reach_mono_of_anchors (fun a ha => ?_) (fun p hp => ?_)
+      · rw [hfzE]
+        exact hFfr ha
+      · rw [hX, ← hWN.2.2.2]
+        exact hanc₁.mem_iff.mp hp
+    have hW := hkit
+      (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
+        Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧
+        X.hidden = Ω'.dropDeadHidden.hidden ∧ X.anchors = Ω'.dropDeadHidden.anchors ∧
+        Env.TrackedUnexposed D (fun _ => Ssel) (Env.exAt_m342 k Ssel) X ∧
+        Env.RFormsG_m297A D Δ k Ssel Ω.hidden.toFinset
+          (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) X)
+      (fun X X' hs hX => by
+        obtain ⟨hc₀, hf₀, hh₀, ha₀, hu₀, hr₀⟩ := hX
+        obtain ⟨-, hc₁, hf₁, -, hh₁, ha₁, -⟩ := hs.carry hc₀ hf₀
+        have hK : Env.hctx (Γ.endLifetimes Alpha) X =
+            Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+          Env.hctx_congr (fun x => by rw [hh₀]) fun q => by rw [ha₀]
+        refine ⟨hc₁, hf₁, hh₁.trans hh₀, ha₁.trans ha₀, hs.tuN_m252B _ _ hu₀, ?_⟩
+        exact hr₀.postWalkStep_m297A hc₀ hf₀ hu₀.selUnexposed_m342
+          (fun i root Q α₀ a hi hα => Env.drMemberSel_of_frz_m302A (hSfrz X ha₀) i root Q α₀ a
+            hi hα) hs (by rw [hK]; exact BC.Ctx.Le.refl _))
+      ⟨hstart.1, hstart.2, rfl, rfl, hTUs, h₂⟩
+    obtain ⟨-, -, hhw₀, haw₀, hTUw, hRw⟩ := hW
+    have hKw : Env.hctx (Γ.endLifetimes Alpha) Ω_w =
+        Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+      Env.hctx_congr (fun x => by rw [hhw₀]) fun q => by rw [haw₀]
+    /- the exit pass -/
+    have hR₁ : Env.RFormsGE_m315B D Δ k Ssel Ω.hidden.toFinset
+        (Env.hctx (Γ.endLifetimes Alpha) Ω_w) Ω₁ :=
+      hrf₁ k Ssel Ω.hidden.toFinset (fun x hx => by
+          rw [hwh, Env.hidden_dropDeadHidden, hmetadata.hidden_eq]
+          exact (ReorgEnd.hidden_iff htrN x).mpr (hShΩ x hx))
+        hTUw (by rw [hKw]; exact hRw)
+    have hK₁ : Env.hctx (Γ.endLifetimes Alpha) Ω₁ = Env.hctx (Γ.endLifetimes Alpha) Ω_w :=
+      Env.hctx_congr (fun x => by rw [hhid₁]) fun q => hanc₁.mem_iff
+    rw [hK₁]
+    exact hR₁
   refine ⟨Ω₁, (hrun.trans hdrop).trans hpins, hsim, hto₁.trans (hbc.trans hto'), hv₁,
-    (hframe.trans hmetaFrame).trans ?_, fun L hL hΦ hP3 => ?_, ?_⟩
+    (hframe.trans hmetaFrame).trans ?_, fun L hL hΦ hP3 hTF => ?_, ?_, hHid, hRC⟩
   rotate_right
   · /- round m262B: the N half — P3-N for every family across the End run
        (`Env.TrackedUnexposed.endRun_m229B`), the metadata End, the closing drop, the walk and the
@@ -1419,7 +1630,7 @@ theorem reorganization_endLifetimes_caller_framed_of
       (by simpa only [Env.consAnonList_nil] using hinv.outerUnexposed)
       (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf)
       (fun L Φ' h => htuN₁ L Φ' (hWN.2.2.1 L Φ'
-        (((Env.TrackedUnexposed.endRun_m229B hinv hgroup hchecked h).endLifetimes_m229B
+        (((Env.TrackedUnexposed.endRun_m229B hinv hgroup hchecked hS h).endLifetimes_m229B
           hmetadata).dropDeadHidden_m237A))) fun p hp => ?_
     have hp₁ : p ∈ Ω'.dropDeadHidden.anchors := by
       rw [← hWN.2.2.2]
@@ -1435,13 +1646,16 @@ theorem reorganization_endLifetimes_caller_framed_of
        (`Env.TrackedUnexposed.endRun_m229B`), the metadata End and the closing drop; P3-X for the
        walk and the exit pass's kill carry is read off it (`.toX`) -/
     have hP3w : Env.TrackedUnexposed D L Φ Ω'.dropDeadHidden :=
-      ((Env.TrackedUnexposed.endRun_m229B hinv hgroup hchecked hP3).endLifetimes_m229B
+      ((Env.TrackedUnexposed.endRun_m229B hinv hgroup hchecked hS hP3).endLifetimes_m229B
         hmetadata).dropDeadHidden_m237A
     /- round m133A (design KEEP, `reports/bc3-wA-m131.md` Checkpoint 5): the exit pass's carry
        needs no threaded fact, only P3-X at its entry `Ω_w` (the ACT-HF thread of rounds
        m118A–m128C and its bridging row `actTuEndRun_m122A` are deleted) -/
     have hP3x := (hWN.2.2.1 L Φ hP3w).toX
-    exact ⟨(hcarryW L Φ hL hΦ fun d _ ha hn => ⟨hL d ha, hn⟩).trans (hkc₁ L Φ hL hP3x),
-      htuN₁ L Φ (hWN.2.2.1 L Φ hP3w)⟩
+    exact ⟨(hcarryW L Φ hL hΦ (fun d _ ha hn => ⟨hL d ha, hn⟩) hTF).trans (hkc₁ L Φ hL hP3x),
+      htuN₁ L Φ (hWN.2.2.1 L Φ hP3w),
+      /- round m315B: the tracked-free fact across the End's cleanup, the metadata End, the drop
+         (`Env.TrackedFree_m312A.walkStart_m312A`), the walk and the exit pass -/
+      htf₁ L Φ (hWT L Φ (hTF.walkStart_m312A hinv hgroup hchecked hS hmetadata))⟩
 
 end BorrowCheck.LLBCA.Call

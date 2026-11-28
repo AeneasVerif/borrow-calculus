@@ -31,8 +31,8 @@ variable {D : BC.DeclCtx}
 
 /-- Proof-only (round m109C): **a rewrite of a node of a folded field, the subtyping asked at the
     actual loan set**: `Env.FoldFieldRewrite` with the leaf `N ≤ u` at `Ω.loanSet` instead of at
-    every loan set. Round m275B: with the `act_realized` clause of `Env.FoldFieldRewrite` (m269A's
-    keep form `N.ActRealized0_m257I → u.ActRealized0_m257I`, `reports/bc3-wB-m275.md` task 3). -/
+    every loan set. (Round m275B's `act_realized` clause is dropped, round m335A,
+    `reports/bc3-wA-m335.md` R1.) -/
 def Env.FoldFieldRewriteAt_m109C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (N u : Value)
     (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -52,7 +52,6 @@ def Env.FoldFieldRewriteAt_m109C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
-    (N.ActRealized0_m257I → u.ActRealized0_m257I) ∧
     Ω' = Ω.update i out
 
 /-- Every `Env.FoldFieldRewrite` is an `Env.FoldFieldRewriteAt_m109C` (its leaf at every loan
@@ -61,9 +60,9 @@ theorem Env.FoldFieldRewrite.toAt_m109C {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u : 
     {Ω Ω' : Env} (h : Env.FoldFieldRewrite D Δ Γ N u Ω Ω') :
     Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, hleaf, hxwf, hxal, hre, hact, hΩ⟩ := h
+    hP, hrN, hwP, hleaf, hxwf, hxal, hre, hΩ⟩ := h
   exact ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, hleaf _, hxwf, hxal, hre, hact, hΩ⟩
+    hP, hrN, hwP, hleaf _, hxwf, hxal, hre, hΩ⟩
 
 /-- **`Env.FoldFieldRewrite.reorg` for the rewrites with the leaf at the actual loan set**
     (`Env.foldFieldRewrite_reorg_at_m109C`), under the same side conditions. -/
@@ -78,7 +77,7 @@ theorem Env.FoldFieldRewriteAt_m109C.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, hleaf, hxwf, hxal, hre, -, rfl⟩ := h
+    hP, hrN, hwP, hleaf, hxwf, hxal, hre, rfl⟩ := h
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   exact Env.foldFieldRewrite_reorg_at_m109C hwf hhw hacyc hcc hk hget hQ hrK hwK
     (Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ) hP hrN hwP hleaf hxwf hxal
@@ -99,7 +98,7 @@ theorem Env.FoldFieldRewriteAt_m109C.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   obtain ⟨-, hhw, -, -, horc, hLL, hPL⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=
@@ -133,7 +132,7 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg {Δ : TyVarCtx} {Γ : BC.L
   obtain ⟨hr, hs', hrel⟩ := h.realStep hs hre hkept
   obtain ⟨-, -, -, -, -, hb, hhid, hancEq⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=

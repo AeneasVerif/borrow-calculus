@@ -11,7 +11,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableEval
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.WrapVShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterVmlCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.WrapVOrc
-public import BorrowCheck.LLBCA.Proofs.Typing.SpineWalk275
+public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ArlLoanPath
 
 /-!
 # WRAP-V: the virtual-mutable-loan wrap of the End-exit walk (R27.35 §2)
@@ -102,6 +104,18 @@ theorem Value.fakeMutLoan_spine_hardInitLfts_wv {γ : Option Lifetime} {v m : Va
         subst hd
         exact hR.hardInitLfts_prefix_wv hm hmb (by rw [hP, List.append_assoc]) hrd
 
+/-- **The relaxed path fact of WRAP-V from the strict one** (round m339A): a spine free of hard
+    initial lifetimes, the wrapped node included, gives the strict-prefix part and any constraint
+    on the wrapped node's (empty) hard initial lifetimes. -/
+theorem Value.wrapVHard_m339A {c n : Value} {P : PathElems} {G : Prop} {F : Lifetime → Prop}
+    (hrc : Read c P n)
+    (h : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read c P' y → y.hardInitLfts = ∅) :
+    (∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
+      y.hardInitLfts = ∅) ∧ (G → ∀ a ∈ n.hardInitLfts, F a) := by
+  refine ⟨fun P' S y hPS _ hy => h P' S y hPS hy, fun _ a ha => ?_⟩
+  rw [h P [] n (by simp) hrc] at ha
+  exact absurd ha (Finset.notMem_empty a)
+
 /-- Proof-only (round m20): **what WRAP-V asks of a mutable borrow `E = MB(…, β₀, …, σ, w)` it
     crosses** (at `q`, the content `c`'s path `P₁` a strict prefix of the spine `P` to `n`): `E` is
     not an FKS subject, and either it is in the current frame or its content's typings against
@@ -132,9 +146,15 @@ def Env.WrapVCrossOk (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
     `τ_N = toBC n`), so the new VML covers itself in `outer_revealed_covered`'s payloads. Round
     m128C recorded, in an outer frame, a hidden-view borrow at or below `n`
     (`Env.ActHidBelow_m128C`, read by ACT-HF's transport, both deleted with design KEEP); round
-    m137A removed the clause (no reader). Round m275B (`reports/bc3-wB-m275.md`): the node fact of
-    `u` (`act_realized` on the spine view, `Value.ActNodeOk0_m269A`) for the old content gives it
-    for the new one (the keep form; m271's correction of the WRAP-V break), last in the tuple. -/
+    m137A removed the clause (no reader). Round m275B (`reports/bc3-wB-m275.md`) added the node
+    fact of `u` (`act_realized` on the spine view) in the keep form, last in the tuple; round m335A
+    (`reports/bc3-wA-m335.md`, R1) dropped it again (no reader outside the `act_realized` kit,
+    `reports/bc3-wC-m331.md` cp. 7). Round m339A (R8b of `reports/bc3-wI-m334.md`, class RF of
+    (R-c′): WRAP-V over a live reservation): the path fact is relaxed at the wrapped node `n`
+    itself — the nodes strictly above `n` on the spine still have no hard initial lifetime, `n`'s
+    hard initial lifetimes are unconstrained in the current frame and frozen or hidden in an
+    outer frame (its only readers are the outer covers, `Env.OuterVmlWrite.covers`, which ask
+    exactly that). -/
 def Env.ExitWrapVStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
     (P : PathElems) (n : Value) (ρ : Lifetime) (τ_N : BC.Ty),
@@ -158,9 +178,10 @@ def Env.ExitWrapVStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' 
       ∀ ℓ' β₀ β' σ_0 σ w', Read c P₁ (.mutBorrow ℓ' β₀ β' σ_0 σ w') →
         Env.WrapVCrossOk D Δ Γ Ω ⟨i, Q ++ .loan :: P₁⟩ β₀ σ w' P₁ P ρ n τ_N) ∧
       ρ ∈ τ_s.lifetimes ∧
-      (∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read c P' y → y.hardInitLfts = ∅) ∧
-      (∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N) ∧
-      (u.ActNodeOk0_m269A c → u.ActNodeOk0_m269A c')) ∧
+      ((∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
+        y.hardInitLfts = ∅) ∧
+        (Ω.curFrame.bindings.length ≤ i → ∀ a ∈ n.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)) ∧
+      (∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N)) ∧
     Ω' = Ω.update i out
 
 /-- **WRAP-V is a `Reorg-Subtype`** keeping the structural invariants and the BC view (as
@@ -339,9 +360,9 @@ theorem Env.ExitWrapVStep.of_top {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       Read.cons_iff.mpr ⟨v, rfl, hrM⟩⟩, ⟨fun P₁ S hPS hS => by
         simp only [List.nil_eq_append_iff] at hPS
         exact absurd hPS.2 hS, hρτ,
-      Value.fakeMutLoan_spine_hardInitLfts_wv (R₂ := []) (.inl rfl) (by simpa using hR)
-        (by simpa using hrM) rfl, ⟨_, hfBC⟩,
-      fun _ => Value.ArlOk0_m257I.wrapVTop_m275B (TyPassesLoan_m275B.head_m275B ρ τ_f)⟩, rfl⟩
+      Value.wrapVHard_m339A (.base rfl rfl)
+        (Value.fakeMutLoan_spine_hardInitLfts_wv (R₂ := []) (.inl rfl) (by simpa using hR)
+          (by simpa using hrM) rfl), ⟨_, hfBC⟩⟩, rfl⟩
 
 /-- **Without a RightForget at a live `β`, the re-check of a visible activated reserved loan is a
     congruence in `Γ^Ω`** (`τ_f` with a structural, `⊥` or reserved-borrow head,
@@ -501,9 +522,8 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   refine ⟨out, i, x, root, out, Q, _, _, _, _, .loan :: R₁, N, ρ, N.toBC, hget, hvis, hrK, hwK,
     rfl, rfl, hwfK, hcP, hrc, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal, hre,
     ⟨R₂, ℓ, α₀, α, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R₂ hR₂, hrM₂⟩,
-    ⟨?_, hρτ, Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl, ⟨_, hfN⟩,
-      fun h => Value.ArlOk0_m257I.wrapVIn_m275B hR₁ hrN hwv
-        (TyPassesLoan_m275B.of_structAt_m275B hτ₁) h⟩, rfl⟩
+    ⟨?_, hρτ, Value.wrapVHard_m339A hrc
+      (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), ⟨_, hfN⟩⟩, rfl⟩
   intro P₁ S hPS hS ℓ' β₀ β' σ_0 σ w' hr'
   cases P₁ with
   | nil => cases Read.det hr' (.base rfl rfl)
@@ -539,8 +559,6 @@ theorem Env.ExitWrapVStep.of_inArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {ρ : Lifetime} {Α' : BC.LftSet} (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
     (hρτ : ρ ∈ (BC.Ty.mutLoan β τ_f).lifetimes)
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true N.toBC)
-    {τ' : BC.Ty} (hpt : BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) (PathElems.toBCS R₁)
-      (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ'))
     (hreb : ∀ v', Write v R₁ (.virtualMutLoan ρ ρ N N.toBC []) v' →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
         (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f))
@@ -591,13 +609,11 @@ theorem Env.ExitWrapVStep.of_inArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       (.fakeMutLoan γ v') := .fakeMutLoan rfl rfl rfl hwv
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     ((Value.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)).actSet (.fakeMutLoan γ v'))
-  have hcl := Value.WellFormed.arlStoredLCv_m275B hD hwfK
   refine ⟨out, i, x, root, out, Q, _, _, _, _, .loan :: R₁, N, ρ, N.toBC, hget, hvis, hrK, hwK,
     rfl, rfl, hwfK, hcP, hrc, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal, hreb v' hwv,
     ⟨R₂, ℓ, α₀, α, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R₂ hR₂, hrM₂⟩,
-    ⟨?_, hρτ, Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl, ⟨_, hfN⟩,
-      fun h => Value.ArlOk0_m257I.wrapVIn_m275B hR₁ hrN hwv
-        (TyPassesLoan_m275B.of_arlPathAt_m275B hpt hcl (PathElems.toBCS_noLoan_m275B R₁)) h⟩, rfl⟩
+    ⟨?_, hρτ, Value.wrapVHard_m339A hrc
+      (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), ⟨_, hfN⟩⟩, rfl⟩
   intro P₁ S hPS hS ℓ' β₀ β' σ_0 σ w' hr'
   cases P₁ with
   | nil => cases Read.det hr' (.base rfl rfl)
@@ -629,8 +645,6 @@ theorem Env.ExitWrapVStep.of_topArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {ρ : Lifetime} {Α' : BC.LftSet} (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
     (hρτ : ρ ∈ (BC.Ty.mutLoan β τ_f).lifetimes)
     (hfv : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true (Value.fakeMutLoan γ v).toBC)
-    {τ' : BC.Ty} (hpt : BC.Ty.ArlPathAt D (.mutLoan (BC.LftVar.ofOpt β) τ_f) []
-      (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ'))
     (hreb : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (.mutLoan (some ρ) (Value.fakeMutLoan γ v).toBC) (.mutLoan β τ_f)) :
     ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) := by
@@ -665,7 +679,6 @@ theorem Env.ExitWrapVStep.of_topArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       (Value.virtualMutLoan ρ ρ (.fakeMutLoan γ v) (Value.fakeMutLoan γ v).toBC []).toBC
       (.mutLoan β τ_f) := by
     simpa only [Value.toBC, latestFuture] using hreb
-  have hcl := Value.WellFormed.arlStoredLCv_m275B hD hwfK
   exact ⟨out, i, x, root, out, Q, _, _, _, _, [], _, ρ, (Value.fakeMutLoan γ v).toBC, hget, hvis,
     hrK, hwK, rfl, rfl, hwfK, trivial, .base rfl rfl, .base rfl rfl, hwfc, hρ, .reflOld rfl, hforg,
     hcwf, hcal, hre,
@@ -673,10 +686,9 @@ theorem Env.ExitWrapVStep.of_topArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       Read.cons_iff.mpr ⟨v, rfl, hrM⟩⟩, ⟨fun P₁ S hPS hS => by
         simp only [List.nil_eq_append_iff] at hPS
         exact absurd hPS.2 hS, hρτ,
-      Value.fakeMutLoan_spine_hardInitLfts_wv (R₂ := []) (.inl rfl) (by simpa using hR)
-        (by simpa using hrM) rfl, ⟨_, hfv⟩,
-      fun _ => Value.ArlOk0_m257I.wrapVTop_m275B
-        (TyPassesLoan_m275B.of_arlPathAt_m275B (P := []) hpt hcl (by simp))⟩, rfl⟩
+      Value.wrapVHard_m339A (.base rfl rfl)
+        (Value.fakeMutLoan_spine_hardInitLfts_wv (R₂ := []) (.inl rfl) (by simpa using hR)
+          (by simpa using hrM) rfl), ⟨_, hfv⟩⟩, rfl⟩
 
 /-- **WRAP-V decreases the walk measure's second component**: the wrapped node holds a mutable
     borrow at a structural path, and a VML counts no open mutable borrow (`Value.openMbCount`,
@@ -924,10 +936,12 @@ theorem Env.ExitWrapVStep.toOuterVml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       (c : Value) (P : PathElems) (n : Value) (ρ : Lifetime) (τ_N : BC.Ty) (Α : BC.LftSet),
       Env.OuterVmlWriteAt D Δ Γ Ω Ω' i x root out Q u e c P n ρ τ_N Α ∧
         ρ ∈ root.toBC.lifetimes ∧ (ρ ∈ Γ.frozen ∨ ρ ∈ Ω.hidden) ∧
-        (∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read c P' y → y.hardInitLfts = ∅) ∧
+        (∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
+          y.hardInitLfts = ∅) ∧ (∀ a ∈ n.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
         ∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N := by
   obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, hvis, hrK, hwK, hs, hc, -,
-    hP, hrc, hwP, hnwf, hρ, hkill, hforg, hτN, hτNal, -, -, ⟨hnc, hρτ, hsp, hτf, -⟩, -, rfl⟩ := h
+    hP, hrc, hwP, hnwf, hρ, hkill, hforg, hτN, hτNal, -, -, ⟨hnc, hρτ, ⟨hsp, hsn⟩, hτf⟩, -, rfl⟩ :=
+    h
   obtain ⟨-, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hge : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
@@ -948,7 +962,7 @@ theorem Env.ExitWrapVStep.toOuterVml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     hwK.toBC_congr hrK (Value.actStored_toBC hs c'),
     Write.initLfts_congr hwK hrK (by rw [Value.IsContentContainer.initLfts_eq hctK,
       Value.IsContentContainer.initLfts_eq hctK']), hnwf, hρ, hkill, hforg, hτN, hτNal,
-    fun R S ℓ β₀ β σ_0 σ w w' hPe hr hr' => ?_, rfl⟩, hρB, hρL, hsp, hτf⟩
+    fun R S ℓ β₀ β σ_0 σ w w' hPe hr hr' => ?_, rfl⟩, hρB, hρL, hsp, hsn hge, hτf⟩
   rcases (hnc R (.deref :: S) hPe (by simp) ℓ β₀ β σ_0 σ w hr).2 with hcur | htr
   · exact absurd (show Ω.OutsideCurFrame ⟨i, Q ++ .loan :: R⟩ from hge) hcur
   · have hw₂ : Write root ((Q ++ .loan :: R) ++ .deref :: S) (.virtualMutLoan ρ ρ n τ_N []) out := by
@@ -983,14 +997,16 @@ theorem Env.OuterVmlWrite.covers {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {c : Value} {P : PathElems} {n : Value} {ρ : Lifetime} {τ_N : BC.Ty} {Α : BC.LftSet}
     (h : Env.OuterVmlWriteAt D Δ Γ Ω Ω' i x root out Q u e c P n ρ τ_N Α)
     (hρL : ρ ∈ Γ.frozen ∨ ρ ∈ Ω.hidden)
-    (hsp : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read c P' y → y.hardInitLfts = ∅) :
+    (hsp : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
+      y.hardInitLfts = ∅)
+    (hsn : ∀ a ∈ n.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
     Env.OuterRevealedCovered D Δ Γ Ω' ∧
       ∀ L Φ : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ Γ.frozen) →
         Env.VmlUntracked (fun k => L k \ Φ k) Ω i c P := by
   obtain ⟨-, hget, hQ, hct, hc, hrc, hP, hwr, -, -, -, -, -, -, -, -, -, rfl⟩ := h
-  refine ⟨?_, fun L Φ _ d _ P' S y hPS _ hy _ a ha => ?_⟩
+  refine ⟨?_, fun L Φ _ d _ P' S y hPS hS hy _ a ha => ?_⟩
   swap
-  · rw [hsp P' S y hPS hy] at ha
+  · rw [hsp P' S y hPS hS hy] at ha
     exact absurd ha (Finset.notMem_empty a)
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -1012,8 +1028,14 @@ theorem Env.OuterVmlWrite.covers {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   exact Env.OuterRevealedCovered.vmlSpine_wvo hinv.outerRevealedCovered hwf hinv.hiddenWf hl hQ
     hct hc hP hrc hwc' (Write.append hQ hwu hwo) hρL
     (fun P' S y hPS hy _ a ha' => by
-      rw [hsp P' S y hPS hy] at ha'
-      exact absurd ha' (Finset.notMem_empty a))
+      by_cases hS : S = []
+      · subst hS
+        simp only [List.append_nil] at hPS
+        subst hPS
+        obtain rfl := Read.det hy hrc
+        exact hsn a ha'
+      · rw [hsp P' S y hPS hS hy] at ha'
+        exact absurd ha' (Finset.notMem_empty a))
     hh (Env.hctx_congr (fun a => by rw [hh]) ha)
 
 /-- **The caller covers across an outer VML write** (round 58): `Call.Env.RevealCarry.outerVml`
@@ -1092,12 +1114,14 @@ theorem Env.OuterVmlWrite.carry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {c : Value} {P : PathElems} {n : Value} {ρ : Lifetime} {τ_N : BC.Ty} {Α : BC.LftSet}
     (hAt : Env.OuterVmlWriteAt D Δ Γ Ω Ω' i x root out Q u e c P n ρ τ_N Α)
     (hρB : ρ ∈ root.toBC.lifetimes) (hρL : ρ ∈ Γ.frozen ∨ ρ ∈ Ω.hidden)
-    (hsp : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read c P' y → y.hardInitLfts = ∅)
+    (hsp : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
+      y.hardInitLfts = ∅)
+    (hsn : ∀ a ∈ n.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
     (hτf : ∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N) :
     Env.OuterRevealedCovered D Δ Γ Ω' ∧
       ∀ L Φ : Nat → Finset Lifetime, (∀ k a, a ∈ L k → a ∈ Γ.frozen) →
         Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
-  obtain ⟨horc, hU⟩ := Env.OuterVmlWrite.covers hinv hAt hρL hsp
+  obtain ⟨horc, hU⟩ := Env.OuterVmlWrite.covers hinv hAt hρL hsp hsn
   exact ⟨horc, fun L Φ hL =>
     Env.OuterVmlWrite.killCarry hAt hρB (Env.OuterVmlWrite.reveal hinv hAt (hU L Φ hL) hτf)⟩
 
@@ -1113,9 +1137,9 @@ theorem Env.ExitWrapVStep.carry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   have hof : Env.OuterFrozen Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen
-  obtain ⟨i, x, root, out, Q, u, e, c, P, n, ρ, τ_N, Α, hAt, hρB, hρL, hsp, hτf⟩ :=
+  obtain ⟨i, x, root, out, Q, u, e, c, P, n, ρ, τ_N, Α, hAt, hρB, hρL, hsp, hsn, hτf⟩ :=
     h.toOuterVml hof hout
-  obtain ⟨horc, hkc⟩ := Env.OuterVmlWrite.carry hinv hAt hρB hρL hsp hτf
+  obtain ⟨horc, hkc⟩ := Env.OuterVmlWrite.carry hinv hAt hρB hρL hsp hsn hτf
   exact ⟨horc, Env.OuterVmlWrite.frameTransport ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hAt⟩,
     hkc⟩
 

@@ -183,69 +183,6 @@ theorem BC.SubtypeTF.relaxData_foldPass {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       exact hwf' j hj
   | _ => simp_all
 
-/-- The BC index along a structural path (filtered by the borrows' views) is below the LLBCα
-    index (filtered by their initial lifetimes), when every view is below its initial lifetime. -/
-theorem Value.alphaS_le_alphaAt_foldPass {Γ : BC.LftCtx} : ∀ (R : PathElems) {v : Value}
-    {Α Α' : BC.LftSet}, v.StructAlong R →
-    (∀ R₁ R₂ ℓ α₀ α τ_p_0 τ_p w, R = R₁ ++ .deref :: R₂ →
-      Read v R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → BC.LftLe Γ α (some α₀)) →
-    (∀ β ∈ Α, ∃ γ ∈ Α', BC.LftLe Γ β γ) →
-    ∀ β ∈ BC.Ty.alphaS Γ Α v.toBC (PathElems.toBCS R),
-      ∃ γ ∈ Value.alphaAt Γ Α' v R, BC.LftLe Γ β γ
-  | [], v, Α, Α', _, _, h => by
-      have h0 : BC.Ty.alphaS Γ Α v.toBC [] = Α := by
-        cases v.toBC <;> rfl
-      simpa only [PathElems.toBCS, h0, Value.alphaAt] using h
-  | e :: R, v, Α, Α', hs, hv, h => by
-      have hv' : ∀ {c : Value}, v.childAt e = some c →
-          ∀ R₁ R₂ ℓ α₀ α τ_p_0 τ_p w, R = R₁ ++ .deref :: R₂ →
-            Read c R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → BC.LftLe Γ α (some α₀) :=
-        fun hc R₁ R₂ ℓ α₀ α τ_p_0 τ_p w hR hr =>
-          hv (e :: R₁) R₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hR]; rfl) (Read.cons_iff.mpr ⟨_, hc, hr⟩)
-      cases v with
-      | tuple vs =>
-          cases e with
-          | field i =>
-              obtain ⟨c, hc, hs'⟩ := hs
-              simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt,
-                List.getElem?_map, hc, Option.map_some]
-              exact Value.alphaS_le_alphaAt_foldPass R hs' (hv' (by simpa [Value.childAt] using hc)) h
-          | _ => exact (show False from hs).elim
-      | box c =>
-          cases e with
-          | deref =>
-              simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt]
-              exact Value.alphaS_le_alphaAt_foldPass R hs (hv' rfl) h
-          | _ => exact (show False from hs).elim
-      | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
-          cases e with
-          | deref =>
-              have hα := hv [] R ℓ α₀ α τ_p_0 τ_p c rfl (.base rfl rfl)
-              simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt,
-                BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt]
-              refine Value.alphaS_le_alphaAt_foldPass R hs (hv' rfl) fun β hβ => ⟨β, ?_, .reflOld rfl⟩
-              obtain ⟨hl, hle, γ, hγ, hβγ⟩ := BC.LftSet.mem_filterLe.mp hβ
-              obtain ⟨γ', hγ', hγγ'⟩ := h γ hγ
-              exact BC.LftSet.mem_filterLe.mpr ⟨hl, .trans hle hα, γ', hγ', .trans hβγ hγγ'⟩
-          | _ => exact (show False from hs).elim
-      | adt T n cons h' τs vs ηs ζ φ =>
-          cases cons with
-          | true =>
-              cases e with
-              | field i =>
-                  obtain ⟨c, hc, hs'⟩ := hs
-                  simp only [Value.toBC, PathElems.toBCS, BC.Ty.alphaS, Value.alphaAt,
-                    List.getElem?_map, hc, Option.map_some]
-                  exact Value.alphaS_le_alphaAt_foldPass R hs'
-                    (hv' (by simpa [Value.childAt] using hc)) h
-              | _ => exact (show False from hs).elim
-          | false =>
-              cases e with
-              | _ => exact (show False from hs).elim
-      | _ =>
-          cases e with
-          | _ => exact (show False from hs).elim
-
 /-! ### The frame of a header rewrite -/
 
 /-- A rewrite of a node keeping its children keeps the reads strictly below it. -/

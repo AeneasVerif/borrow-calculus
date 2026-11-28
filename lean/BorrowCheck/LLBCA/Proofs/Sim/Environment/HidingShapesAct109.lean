@@ -85,12 +85,7 @@ theorem Env.realMaterializeShr_m109C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hFR : Env.FoldFieldRewriteAt_m109C D Δ Γ N (.shrLoan true ℓ β N) Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ₀, hrK, hwK,
       hP, hrN, hwP, .shrLoanRight rfl rfl hℓ hℓN (fun hf => Bool.noConfusion hf) (.refl rfl),
-      huwf, ⟨hβ, hNal⟩, fun T_d' hT' hk' => hre f' hwP T_d' hT' hk',
-      fun hN => .of_wrap_m269A hN (fun e c hc => by
-          cases e with
-          | loan => exact (Option.some.inj hc).symm
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
-        (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h), rfl⟩
+      huwf, ⟨hβ, hNal⟩, fun T_d' hT' hk' => hre f' hwP T_d' hT' hk', rfl⟩
   have hbundle := hFR.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)

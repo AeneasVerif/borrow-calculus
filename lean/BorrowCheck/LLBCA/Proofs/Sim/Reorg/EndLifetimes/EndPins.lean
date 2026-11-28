@@ -431,7 +431,8 @@ theorem Env.SimInvariant.endKit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     ⟨h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH⟩,
     by simpa only [Env.consAnonList_nil] using h.fksViewHidUnprot⟩
 
-/-- **The End kit from the rows `Env.SimKitOpen.bridge` and `Env.SimKitOpen.fksVA`** (round m200B,
+/-- **The End kit from the row `Env.SimKitOpen.bridge`** (formerly also `Env.SimKitOpen.fksVA`,
+    deleted in round m309A; round m200B,
     plan E1 of `reports/bc3-wC-m196.md`): the place on the End side where these rows are read.
     Before round m200B the four facts were the default arguments of
     `Env.SimInvariantPending.toSimInvariant_exit` (so even a call passing all four showed the rows
@@ -443,15 +444,21 @@ theorem Env.SimInvariant.endKit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     the Core-state twin `Env.SimInvariantCore.endKitBridge_m216A` is deleted). Round m294A
     (END-KS): the landing half (`hlo`, B8's walk carry of `Env.LoansLandedOuter`, rounds
     m285I–m289A) and the kill-step half (`hks`, `Env.SimKitKS.postWalk_m294A` from
-    `ReorgEnd.simKitKS_walkStart_m294A`) are arguments; only the promise half (row `bridge`,
-    through `Env.CoreSimInvariant.promiseLandedOuterTODO`) and F‴ₕ (row `fksVA`) are still read
-    here. -/
+    `ReorgEnd.simKitKS_walkStart_m294A`) are arguments. Round m309A (END-FVH-WIRE): F‴ₕ too
+    (`hfv`, B8's walk carry `Env.FksViewHidUnprot_m112D.postWalkStep_m303I` from
+    `ReorgEnd.fksVH_walkStart_m303I`; the row `fksVA` is deleted). Round m321A (EL-5): the
+    promise half too (`hplo`, B8's walk carry of TCP-S at `(H₀, Γ.frozen)`,
+    `Env.TrackedCrossPromise.postWalkStep_m321A` from `Env.TrackedCrossPromise.walkStart_m316A`,
+    converted at the walk's exit by `Env.PromiseLandedOuter.ofWalkTcp_m321A`): the row `bridge`
+    (`Env.CoreSimInvariant.promiseLandedOuterTODO`) is no longer read here, and the lemma reads
+    no row at all (its former argument `hinv`, the pending invariant the row was applied to, is
+    dropped). -/
 theorem Env.SimInvariantPending.endKit_bridge_m200B {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω)
-    (hlo : Env.LoansLandedOuter D Γ Ω) (hks : Env.SimKitKS D Δ Γ [] Ω) :
+    {Γ : BC.LftCtx} {Ω : Env} (hlo : Env.LoansLandedOuter D Γ Ω) (hplo : Env.PromiseLandedOuter D Γ Ω)
+    (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     Env.EndKit_m196C D Δ Γ Ω :=
-  ⟨hlo, by simpa only [Env.consAnonList_nil] using hinv.core.promiseLandedOuterTODO, hks,
-    by simpa only [Env.consAnonList_nil] using hinv.core.fksViewHidUnprotTODO⟩
+  ⟨hlo, by simpa only [Env.consAnonList_nil] using hplo, hks,
+    by simpa only [Env.consAnonList_nil] using hfv⟩
 
 /-- **`sim_inv` once P-NP's pins are done, with L7.2 on its real body** (lemma 23): at
     the exit of the pins, from L7.2 up to the pending exit pins, the stored half of the invariant

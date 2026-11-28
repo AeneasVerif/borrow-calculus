@@ -342,7 +342,9 @@ theorem fold_pass_actWrapDR_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
     Env.FoldPassCarryX.ofKillCarry
       (Env.ExitWrapDRStep.killCarry_m137A hinv.toPending hG hh ha hg L Φ)
   exact ⟨Ω.update i out, ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr, hcarry,
-    .single_move ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr⟩ (.actWrapDR hA)⟩,
+    .single_move ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr⟩ (.actWrapDR hA
+      ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hrK, hwK, hs, hc, hrc, hdw, hwP,
+        fun _ => hkT, rfl⟩)⟩,
     hmeas⟩
 
 end BorrowCheck.LLBCA

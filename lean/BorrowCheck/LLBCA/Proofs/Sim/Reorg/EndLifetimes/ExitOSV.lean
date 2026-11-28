@@ -486,7 +486,15 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hanc : Ω'.anchors = Ω.anchors) (h : Env.OuterStructViews_m146D Γ Ω) :
     Env.OuterStructViews_m146D Γ Ω' := by
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hAN | hAL | hDm⟩ := hs
+  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD⟩ := hs
+  rotate_right
+  · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
+      -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
+    exact h.leafWrite hget hrAll hwAll
+      (fun e => by
+        cases e with
+        | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+      (fun _ _ _ _ _ _ he => by cases he) hhid hA
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -499,10 +507,13 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact h.update hget hhid hA fun _ _ _ _ hcf => Value.osvCfg_mbView_m146D hr hw hcf
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-      c, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
+      c, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
     exact h.foldWrite hget hrK hwK hhid hA
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, rfl⟩ := hDm.toF
+    exact h.foldWrite hget hrK hwK hhid hA
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
+      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     exact h.foldWrite hget hrK hwK hhid hA
 
 /-- **OSV along the live cascade** (with the FKS-free part of `sim_inv` and the pin premises its

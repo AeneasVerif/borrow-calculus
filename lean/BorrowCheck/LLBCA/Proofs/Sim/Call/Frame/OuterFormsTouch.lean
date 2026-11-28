@@ -2095,7 +2095,8 @@ theorem ReorgEnd.tcK_mbKeepLost_oft {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
       cases hd' with
       | emptyDead hα_eq => cases hα_eq
       | dead hα_eq hn => cases hα_eq; exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .reflOld rfl⟩)
-  exact h.1 (.inr ⟨hd, (Env.hctx_live_mem_iff _ _ _).2 (.inr hh)⟩)
+  /- round m309A: `h.1` is `Env.EstClauses` (the residual concludes `Env.EstClausesV_m303I`) -/
+  exact h.1.1 (.inr ⟨hd, (Env.hctx_live_mem_iff _ _ _).2 (.inr hh)⟩)
 
 /-- **The outer forms across the steps touching a caller frame** (round 13,
     `reports/bc3-w1-r13.md` Checkpoint 4; round 14, `reports/bc3-w1-r14.md`): the

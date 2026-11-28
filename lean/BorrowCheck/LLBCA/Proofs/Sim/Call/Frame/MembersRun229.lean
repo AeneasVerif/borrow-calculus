@@ -343,6 +343,7 @@ theorem Env.TrackedUnexposed.endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω)
     (hP : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω_f := by
   have hC : ∀ a b, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) a →
@@ -357,14 +358,15 @@ theorem Env.TrackedUnexposed.endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     ((Env.P3D.of_landing_tuD (Env.DyingOuterLanded.of_loansLanded hLL hgroup)).shrEnvEnd hshr).2
   refine hsteps.trackedUnexposed_m229B (fun a b ha hg hPa => ?_) (hP.shrEnvEnd_m229B hshr)
-  obtain ⟨hdla, hsla⟩ := ha.dyingSoftC_m284A hC ⟨hdl₀, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩
+  obtain ⟨hdla, hsla⟩ := ha.dyingSoftC_m284A hC hS
+    ⟨hdl₀, Env.SoftSlotsC_m210C.endEntry_m284A hinv⟩
   have hctxa : Env.hctx (Γ.kill Alpha) a = Env.hctx (Γ.kill Alpha) Ω :=
     ReorgEnd.hctx_eq ((ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hshr).trans ha.toReorgEnd)
   have hGh : ∀ α₀, α₀ ∉ (Env.hctx (Γ.kill Alpha) Ω).live → α₀ ∉ a.hidden := fun α₀ hα hh =>
     hα (by
       rw [← hctxa, Env.hctx_live_mem_iff]
       exact .inr hh)
-  exact hPa.giveBackC_m210C hg hdla hGh hsla
+  exact hPa.giveBackC_m210C hg hdla hGh hsla (hS a ha)
 
 /-- **The member lifetimes do not grow along the End's batch and checked run**: from `(Γ, Ω)` to
     `(Γ.kill Α, Ω_f)` (the run keeps the anchors, so `prot` and `frz`; `Γ.kill Α` has fewer live
@@ -408,13 +410,14 @@ theorem Env.MembersUnexposed_m210C.endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω)
     (h : Env.MembersUnexposed_m210C D Γ Ω) :
     Env.MembersUnexposed_m210C D (Γ.kill Alpha) Ω_f := by
   have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
     (fun _ hα => BC.LftDead.dead rfl hα) Ω
   have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
     (ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hshr).trans hsteps.toReorgEnd
-  exact h.of_tracked (fun _ _ hP => Env.TrackedUnexposed.endRun_m229B hinv hgroup hsteps hP)
+  exact h.of_tracked (fun _ _ hP => Env.TrackedUnexposed.endRun_m229B hinv hgroup hsteps hS hP)
     (Env.memLfts_endRun_m229B hgroup htr)
 
 /-- **P3-N across the metadata End** (twin of `Env.TrackedUncrossableX.endLifetimes_m23`): the
@@ -491,10 +494,11 @@ theorem Env.MembersUnexposed_m210C.endTarget_m229B {Δ : TyVarCtx} {Γ : BC.LftC
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (h : Env.MembersUnexposed_m210C D Γ Ω) :
     Env.MembersUnexposed_m210C D (Γ.endLifetimes Alpha) Ω' :=
-  (h.endRun_m229B hinv hgroup hsteps).of_tracked (fun _ _ hP => hP.endLifetimes_m229B hend)
+  (h.endRun_m229B hinv hgroup hsteps hS).of_tracked (fun _ _ hP => hP.endLifetimes_m229B hend)
     (Env.memLfts_endLifetimes_m229B hend)
 
 /-! ### Across `dropDeadHidden` (round m237A)
@@ -603,10 +607,11 @@ theorem Env.MembersUnexposed_m210C.endExit_m237A {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hS : Env.EndRunSafe_m328B D Δ Γ Alpha Ω)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (h : Env.MembersUnexposed_m210C D Γ Ω) :
     Env.MembersUnexposed_m210C D (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
-  (h.endTarget_m229B hinv hgroup hsteps hend).dropDeadHidden_m237A
+  (h.endTarget_m229B hinv hgroup hsteps hS hend).dropDeadHidden_m237A
 
 end BorrowCheck.LLBCA
 

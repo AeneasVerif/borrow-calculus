@@ -28,8 +28,9 @@ to every state of the post-phase walk:
 
 Assembled for the walk in `Call.Env.OuterCurKillStepsU_m234I.postWalk_m247A`; read by B8
 (`Call/Framing/Refinement/MetadataChoice.lean`) to fill the hypothesis `hUW` of
-`Env.postPhaseWalk_kit` / `Env.postPhaseWalk_walk`, whose row `Env.ProgressOpen.fksOuterView_m138D` now
-owes the hidden-view half only. Proof-only.
+`Env.postPhaseWalk_kit` / `Env.postPhaseWalk_walk`, whose former row
+`Env.ProgressOpen.fksOuterView_m138D` owed the hidden-view half only (deleted in round m320B: that
+half is vacuous, `Env.fksOuterView_of_premises_m317I`). Proof-only.
 -/
 
 @[expose] public section
@@ -195,9 +196,9 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     (hs : LLBCA.Env.PostWalkStep D Δ Γ Tr Ω Ω') (hU : Env.OuterCurKillStepsU_m234I D Δ Γ Ω) :
     Env.OuterCurKillStepsU_m234I D Δ Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := LLBCA.Env.PostWalkStep.carry hinv hfks hs
-  rcases hs with hs | hs | hs
+  rcases hs with hs | hs | hs | hs
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-      hcr, -, -, -, -, -, hwK, rfl⟩ := hs
+      hcr, -, -, -, -, -, -, hwK, rfl⟩ := hs
     have hl : Ω.lookup i = some root := by simp [LLBCA.Env.lookup, hget]
     exact hU.anchorWrite_m247A hl hrK hwK hh ha fun hi =>
       Env.CallerKillStepsVBelow.of_anchor_m191A hU.toV_m247A (.base hl hrK) (.base hl hwK rfl)
@@ -217,6 +218,15 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
         (fun _ _ _ _ _ _ _ hS => Value.arlLift_mutBorrow_m163B hS)
         (Value.arlLift_not_visibleUpToFolded_m163B Ls α' β' τ_p' τ_c' X N) hcr
         (fun _ _ hP => hP.gate hi) (BC.Ctx.Le.refl _)
+  · /- round m332A: an AW step touches no position outside the current frame -/
+    intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
+    obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside_m332A hout
+    have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=
+      LLBCA.Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+    rw [hW]
+    rw [hh] at hα₀ hα
+    exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,
+      hfz⟩
 
 /-- **(O) at the unhidden views along the post-phase walk** (any gate). -/
 theorem Env.OuterCurKillStepsU_m234I.postWalk_m247A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}

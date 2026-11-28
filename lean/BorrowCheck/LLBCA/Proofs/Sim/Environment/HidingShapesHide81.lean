@@ -157,8 +157,7 @@ theorem Env.realHideShr_m81D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       by simpa [Value.AllValidLifetimes] using hNal,
       fun T_d' hT' hk' => by
         cases hT.unique hT'
-        exact BC.SubtypeM.trans (Write.hide_image hrN hwP hsw _ _) (hty trivial k hk hk'),
-      Value.ActRealized0_m257I.shrLoan_m269A, rfl⟩
+        exact BC.SubtypeM.trans (Write.hide_image hrN hwP hsw _ _) (hty trivial k hk hk'), rfl⟩
   refine ⟨_, hFR.neutral_m76D (fun hr => Value.hideShr_reads_m81D hr)
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)

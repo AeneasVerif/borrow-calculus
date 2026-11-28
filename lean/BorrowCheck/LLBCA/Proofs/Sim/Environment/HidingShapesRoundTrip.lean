@@ -247,7 +247,7 @@ theorem Env.realNestedRewriteWB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hact : N.ActRealized0_m257I → u.ActRealized0_m257I) :
+    (hkept : N.ResKept u) :
     ∃ Ω', Env.FoldFieldRewrite D Δ Γ N u Ω Ω' ∧
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       i < Ω'.curFrame.bindings.length ∧
@@ -261,7 +261,7 @@ theorem Env.realNestedRewriteWB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hrep := hsQ.write_toBC hrN hwP
   have hFR : Env.FoldFieldRewrite D Δ Γ N u Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', hcur, hget, hQ₀, hrK, hwK,
-      hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep, hact, rfl⟩
+      hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep, rfl⟩
   have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 hxr hanc
   obtain ⟨hr, hs', hrel⟩ := hFR.realStep_m68D hs hre' hkept
   refine ⟨_, hFR, hr, hs', hrel, ?_, out, ?_, ?_⟩
@@ -304,14 +304,14 @@ theorem Env.realNestedRewrite_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hact : N.ActRealized0_m257I → u.ActRealized0_m257I) :
+    (hkept : N.ResKept u) :
     ∃ Ω', Env.FoldFieldRewrite D Δ Γ N u Ω Ω' ∧
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
         Read root' (Q₀ ++ .field k :: Q) u := by
   obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw⟩ :=
     Env.realNestedRewriteWB_m104D (b := false) hs hcur hget hQ₀ hrK hk hsQ hrN hleaf hxwf hxal hre
-      hxr hanc hkept hact
+      hxr hanc hkept
   exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback⟩
 
 /-- **Round trip (`adtStructAdt`), first step: the header retarget of a nested fold, lifetime and
@@ -369,7 +369,6 @@ theorem Env.realNestedRetargetL_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
-    Value.ActRealized0_m257I.adt_m269A
 
 /-- **Adt-Struct at a nested fold, first step: the in-place unfold as a REAL step** (round
     m104D: at a loan path of either kind; `Env.realNestedUnfold_m75D` is the kind `false`). The
@@ -424,7 +423,6 @@ theorem Env.realNestedUnfoldB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
         fun h => by simpa [Value.AnchorsContained] using h⟩)
       (fun r hr => by simpa [Value.resFalseLoans] using hr)
-      Value.ActRealized0_m257I.adt_m269A
   exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback⟩
 
 /-- **Adt-Struct at a nested fold, first step: the in-place unfold as a REAL step.** The folded
@@ -590,7 +588,7 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨hr, hs', hrel⟩ := h.realStep_m68D hs hre hkept
   obtain ⟨-, -, -, -, -, hb, hhid, hancEq⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=
@@ -681,7 +679,7 @@ theorem Env.FoldArlWrapStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
+  obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
   exact h.keepsEC_of_reorg_m75D hI hre (fun r hr => by simpa [Value.resFalseLoans] using hr) hfva
 
 end BorrowCheck.LLBCA

@@ -961,7 +961,7 @@ theorem Env.PostWalkStepW.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inl h)
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    hcr, -, -, -, -, -, hwK, rfl⟩ := h
+    hcr, -, -, -, -, -, -, hwK, rfl⟩ := h
   exact Env.walkStepQ_anchor_m183A hget hrK hwK hrw.mbCorr hrw.visBack_m183A hrw.loanBack_m183A
     hcr (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm hTr hLI
 
@@ -1093,10 +1093,80 @@ theorem Env.PostWalkStepDRG.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact Env.walkStepQ_anchor_m183A hget hrK hwK hmc hvb hlb hcr
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm hTr hLI
 
+/-- **The pending carry of an AW step** (round m332A): the pending positions are kept; an AW step
+    rewrites a current-frame root keeping its BC view, so the kill-steps (outside the current
+    frame at every depth) by `Call.Env.KillStepsCarryQ.one_write` at the root (no pending subject
+    below a current-frame root), and the landing invariant at the outer positions, which the
+    step does not touch (`Env.PostWalkStepAW_m323I.outside_m332A`; deeper frames unchanged). -/
+theorem Env.PostWalkStepAW_m323I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) {L Φ : Nat → Finset Lifetime} {Ω₀ : Env}
+    {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
+    Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd := by
+  have hof := h.outFrames_eq
+  have hit : ∀ k, Env.outFrames^[k + 1] Ω' = Env.outFrames^[k + 1] Ω := fun k => by
+    rw [Function.iterate_succ_apply, Function.iterate_succ_apply, hof]
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := h.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hr : EnvRead Ω ⟨i, []⟩ root := .base hl (.base rfl rfl)
+  have hw : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (.base rfl rfl) rfl
+  have hoff : ∀ k, Call.Env.outOffset k (Ω.update i out) = Call.Env.outOffset k Ω :=
+    Call.EnvWrite.outOffset_eq hw
+  refine ⟨Call.Env.KillStepsCarryQ.one_write hr hw
+    (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+    (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm (fun _ _ h => h) ?_, ?_⟩
+  · intro k F _ _ π' hp _
+    cases k with
+    | zero =>
+        intro S ℓ α₀ α τ_p_0 τ_p w _ _ hout
+        exfalso
+        simp only [Function.iterate_zero, id] at hout
+        unfold Env.OutsideCurFrame at hout
+        rw [Env.curFrame_bindings_length_update] at hout
+        have hp' : π'.pos = i := by simpa [Call.Env.outOffset] using hp
+        simp only [Path.append_pos] at hout
+        omega
+    | succ k =>
+        exfalso
+        have hle : Ω.curFrame.bindings.length ≤ Call.Env.outOffset (k + 1) Ω :=
+          show _ ≤ Ω.curFrame.bindings.length + _ from Nat.le_add_right _ _
+        simp only at hp
+        omega
+  · intro k q ℓ α₀ a τ_p_0 τ_p w hPd hout hx
+    cases k with
+    | zero =>
+        simp only [Function.iterate_zero, id] at hout hx ⊢
+        obtain ⟨hout₀, hrd, -, -, hifnh, hb⟩ := h.outside_m332A hout
+        rcases hLI 0 q ℓ α₀ a τ_p_0 τ_p w hPd hout₀ ((hrd _).mp hx) with hn |
+          ⟨P, S, α₁, hqe, hslot⟩
+        · exact .inl fun hi => hn ((hifnh α₀).mp hi)
+        · refine .inr ⟨P, S, α₁, hqe, ?_⟩
+          rw [hoff]
+          obtain ⟨h₀, x', r₀, r, P₀, hb₀, hb₁, hs, he, hn⟩ := hslot
+          refine ⟨h₀, x', r₀, r, P₀, hb₀, ?_, hs, he, hn⟩
+          simp only [Call.Env.outOffset, Nat.zero_add] at hb₁ ⊢
+          rw [hb]
+          exact hb₁
+    | succ k =>
+        rw [hit k] at hout hx
+        rcases hLI (k + 1) q ℓ α₀ a τ_p_0 τ_p w hPd hout hx with hn | ⟨P, S, α₁, hqe, hslot⟩
+        · left
+          rw [hit k]
+          exact hn
+        · refine .inr ⟨P, S, α₁, hqe, ?_⟩
+          have hbj : (Ω.update i out).bindings[Call.Env.outOffset (k + 1) (Ω.update i out) +
+              q.pos]? = Ω.bindings[Call.Env.outOffset (k + 1) Ω + q.pos]? := by
+            rw [← Env.iterate_outFrames_getElem?, ← Env.iterate_outFrames_getElem?, hit k]
+          obtain ⟨h₀, x', r₀, r, P₀, hb₀, hb₁, hs, he, hn⟩ := hslot
+          refine ⟨by rw [hoff]; exact h₀, x', r₀, r, P₀, by rw [hoff]; exact hb₀, ?_, hs, he, hn⟩
+          rw [hbj]
+          exact hb₁
+
 /-- **The pending carry of a walk step** (round m183A: the row `Env.ProgressOpen.walkStepQ_m41w3`
     is deleted): the write step by `Env.PostWalkStepW.walkStepQ_m183A`, the gated DEAD-RIGHT-F step
     by `Env.PostWalkStepDRG.walkStepQ_m183A`, the ARL-LIFT step by
-    `Env.PostWalkStepAL_m140D.walkStepQ_m163B`. -/
+    `Env.PostWalkStepAL_m140D.walkStepQ_m163B`, the AW step (round m332A) by
+    `Env.PostWalkStepAW_m323I.walkStepQ_m332A`. -/
 theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
@@ -1104,10 +1174,12 @@ theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
     ∃ Pd' : Nat → Path → Prop,
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
-  rcases h with h | h | h
+  rcases h with h | h | h | h
   · exact h.walkStepQ_m183A hinv hfks hTr hLI
   · exact h.walkStepQ_m183A hinv hfks hTr hLI
   · exact h.walkStepQ_m163B hinv hfks hTr hLI
+  · obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
+    exact ⟨Pd, h.walkStepQ_m332A hh ha hLI⟩
 
 end BorrowCheck.LLBCA
 

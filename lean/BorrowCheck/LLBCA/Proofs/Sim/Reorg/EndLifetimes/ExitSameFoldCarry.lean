@@ -186,7 +186,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActLowerStep.killCarry_m110A {Γ : BC.LftCt
     (hanc : Ω'.anchors = Ω.anchors) (hout : Ω'.outFrames ≠ Ω.outFrames)
     (L Φ : Nat → Finset Lifetime) : Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
-    c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨-, hcl⟩, -, rfl⟩ := h
+    c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨-, hcl⟩, rfl⟩ := h
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
@@ -221,6 +221,118 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActLowerStep.killCarry_m110A {Γ : BC.LftCt
       exact hself Α inside hf
   | cons e P₂ =>
       exact hkeepC P₁ (e :: P₂) y y' Α inside hP (List.cons_ne_nil _ _) hy hwy hf
+
+/-- **`Call.Env.KillCarry` across an outer same-fold rewrite below a content container, with the
+    anchor step given** (round m339A: `Env.KillCarry.of_sameFold_m110A` with its premise "the
+    rewritten container is no activated reserved loan" replaced by the root's anchor step, which
+    ActDEMOTE proves at the rewritten reservation, `Value.AnchStep_m155I.dresKept_m339A`). -/
+theorem Env.KillCarry.of_sameFoldA_m339A {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω : Env}
+    {p : Nat} {Q P : PathElems} {root out K K' cK cK' n nv : Value} {ek : PathElem}
+    (hl : Ω.lookup p = some root) (hrK : Read root Q K)
+    (hct : K.IsContentContainer) (hKc : K.childAt ek = some cK) (hwK : Write K [ek] cK' K')
+    (hwo : Write root Q K' out) (hrc : Read cK P n) (hwP : Write cK P nv cK')
+    (hh : (Ω.update p out).hidden = Ω.hidden) (hanc : (Ω.update p out).anchors = Ω.anchors)
+    (hs : n.SameFold nv) (hfs : ∀ e, nv.forgetSourceAt e = none → n.forgetSourceAt e = none)
+    (hhard : nv.hardInitLfts ⊆ n.hardInitLfts)
+    (hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, nv ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hnmbn : ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read cK P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ nv w' →
+      ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Ξ.thaw Ω) G →
+        HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p)
+    (hkeep : ∀ (P₁ P₂ : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool),
+      P = P₁ ++ P₂ → Read cK P₁ x → Write x P₂ nv x' →
+      BC.Forgettable D Δ.toBC (Env.hctx Ξ.thaw Ω) Α inside x.toBC →
+      BC.Forgettable D Δ.toBC (Env.hctx Ξ.thaw Ω) Α inside x'.toBC)
+    (hanch : root.AnchStep_m155I out) :
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ (Ω.update p out) := by
+  have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ (Ω.update p out) = Env.hctx Θ Ω := fun Θ =>
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [hanc])
+  have hwKP : Write K (ek :: P) nv K' := by
+    have h := Write.append (Read.cons_iff.mpr ⟨cK, hKc, .base rfl rfl⟩) hwP hwK
+    simpa using h
+  have hrn : Read root (Q ++ ek :: P) n := hrK.append (Read.cons_iff.mpr ⟨cK, hKc, hrc⟩)
+  have hwr : Write root (Q ++ ek :: P) nv out := Write.append hrK hwKP hwo
+  have hto : out.toBC = root.toBC := Write.toBC_through_deep hwr hrK hct
+  have hrE : EnvRead Ω ⟨p, Q⟩ K := .base hl hrK
+  have hwE : EnvWrite Ω ⟨p, Q⟩ K' (Ω.update p out) := .base hl hwo rfl
+  have hct' : K'.IsContentContainer := (hwK.isContentContainer_cons).mpr hct
+  have hinv : ∀ (e : PathElem) (S : PathElems), ¬ root.VisibleAlong ((Q ++ ek :: P) ++ e :: S) :=
+    fun e S => Value.container_below_invisible_m110A hrK hct P e S
+  have hcrossK : ∀ (Tr : Lifetime → Option Lifetime → Prop),
+      Value.DWCrossAt_m51A D Δ Tr (Env.hctx Ξ.thaw Ω) root (Q ++ ek :: P) nv := fun Tr =>
+    Value.containerCross_m105A hrK hct hKc hwK hwP
+      fun P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hw₁ _ G hG ht =>
+        hcross P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hw₁ G hG ht
+  exact Env.KillCarry.ofOld
+    ⟨Env.KillStepsCarry.of_sameFold_m110A hl hrn hwr rfl hs hnmb hinv hto (hctx Ξ).symm
+        (fun _ _ => hcrossK _) (BC.Ctx.Le.refl _),
+      Env.RevealCarry.of_sameFold_m110A hl hrK hct hKc hrc hwr (hctx Ξ.thaw) hs hfs hhard hnmbn
+        hkeep,
+      Env.FrzCarry.walk hrE hct' hwE (fun q hq => by rw [hanc]; exact hq),
+      .ofReal (Env.KillStepsCarryV.of_sameFold_m110A hl hrn hwr rfl hs hnmb hinv hto
+        (hctx Ξ.thaw) (fun _ _ => hcrossK _) (BC.Ctx.Le.refl _)),
+      Env.AnchCarryP_m155I.of_update_m167B hl
+        (fun _ => Value.AnchRootStep_m167B.of_write hrK hwo (le_of_eq (by rw [hto]))
+          (le_of_eq (by rw [Value.IsContentContainer.initLfts_eq hct',
+            Value.IsContentContainer.initLfts_eq hct]))
+          hanch)
+        (fun q hq => by rw [hanc]; exact hq)⟩
+    (Env.OuterFormsCarry.of_sameFold_m110A hl hrK hct hKc hrc hwP hwK hwo hh hanc hs hnmb
+      fun P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hw₁ ht =>
+        hcross P₁ P₂ ℓ' β₀ β σ_0 σ u u' hPe hr₁ hw₁ _ (BC.Ctx.Le.refl _) ht)
+
+
+
+/-- **The ActDEMOTE of the End exit's cascade carries the caller kill-steps**, for every tracked
+    family, in an outer frame (round m339A). The de-reserved loan keeps its child and fold data
+    (`Value.SameFold.demote`), its forgettability sources only grow, its hard initial lifetimes
+    shrink; the holder chain crosses no mutable borrow (`Value.HoldChainTo_m334I.noMbAbove`); the
+    de-reserved loan stays forgettable when it was (Forgettable-ReservedLoan's loan half), its
+    strict ancestors by the step's outer clause; the anchor step at the reservation. -/
+theorem _root_.BorrowCheck.LLBCA.Env.ActDemoteStep_m334I.killCarry_m339A {Γ : BC.LftCtx}
+    {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (h : Env.ActDemoteStep_m334I D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (hanc : Ω'.anchors = Ω.anchors) (hout : Ω'.outFrames ≠ Ω.outFrames)
+    (L Φ : Nat → Finset Lifetime) : Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
+    hrK, hwK, hs, hc, -, hP, hrc, hwP, hwfn, -, -, -, hcl, rfl⟩ := h
+  have hi : Ω.curFrame.bindings.length ≤ i := by
+    by_contra hlt
+    exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
+  obtain ⟨-, -, hkeepC⟩ := hcl hi
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+  obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+  have hbc := (hwfn.weak hD).toBCWF
+  refine Env.KillCarry.of_sameFoldA_m339A hl hrK hctK hc (Value.actStored_write hs c') hwK hrc hwP
+    hh hanc (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _)
+    (fun e he => by
+      cases e with
+      | loan => simp [Value.forgetSourceAt] at he
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt])
+    (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ he => by cases he)
+    (fun _ _ _ _ _ _ he => by cases he)
+    (fun P₁ P₂ ℓ' β₀' β' σ_0 σ w w' hPe hr₁ _ _ _ _ =>
+      absurd hr₁ (hP.noMbAbove hPe (List.cons_ne_nil _ _) · ℓ' β₀' β' σ_0 σ w rfl)) ?_
+    (Value.AnchStep_m155I.dresKept_m339A hrAll hwAll)
+  intro P₁ P₂ y y' Α inside hPe hy hwy hf
+  cases P₂ with
+  | nil =>
+      simp only [List.append_nil] at hPe
+      subst hPe
+      obtain rfl := Read.det hy hrc
+      obtain rfl := Write.det hwy (.base rfl rfl)
+      have hh' := hf.forgetHead hD hbc
+      simp only [Value.toBC, BC.ForgetHead, BC.LftVar.toFree?_bind_free] at hh' ⊢
+      obtain ⟨-, hside, hfF, -⟩ := hh'
+      exact .mutLoan rfl hfF hside
+  | cons e P₂ =>
+      exact hkeepC P₁ (e :: P₂) y y' Α inside hPe (List.cons_ne_nil _ _) hy hwy hf
 
 end Call
 

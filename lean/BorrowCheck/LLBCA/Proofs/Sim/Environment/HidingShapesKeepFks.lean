@@ -322,7 +322,7 @@ theorem Env.FoldFieldRewrite.fksViewAll_of_back_m77B {Δ : TyVarCtx} {Γ : BC.Lf
       ¬ root.VisibleAlong π → Value.FksBack_m77B root out)
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
-    -, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hrAll : Read root (Q ++ .field k :: P) N :=
     hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
   have hwAll : Write root (Q ++ .field k :: P) u out :=
@@ -355,7 +355,7 @@ theorem Env.FoldArlWrapStep.fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     (hres : Env.FksVAChanged_m77B D Δ Γ Ω Ω') : Env.FksViewAll D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
+  obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
   refine h.fksViewAll_of_back_m77B hfva hhid hanc (fun root out π hW hr hnv => ?_) hres
   refine Value.FksBack_m77B.wrap_m77B hW hr (e₀ := .loan) (fun e c => ?_)
     (fun _ _ _ _ _ _ he => by cases he) hnv

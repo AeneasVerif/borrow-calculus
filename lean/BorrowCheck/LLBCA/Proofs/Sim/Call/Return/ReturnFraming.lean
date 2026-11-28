@@ -181,6 +181,10 @@ theorem restore_call_return_framed
         α₀ ∉ (Env.consAnonList held Ω_r.popFrame).hidden ∧ a ∈ Γ_b.frozen ∧ α₀ ∈ Γ_b.frozen ∧
           (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen)) Θ Ω_r.outFrames)
     (hkillB : Env.CallerKillStepsV D Δ (fun _ a => a ∈ Γ_b.frozen \ Γ.frozen) Θ Ω_r.outFrames)
+    (hRS : Env.RFormsS_m297A D Δ
+      ((Env.consAnonList held Ω_r.popFrame).reach (Γ_b.frozen \ Γ.frozen))
+      (Env.consAnonList held Ω_r.popFrame).hidden.toFinset
+      (Env.hctx Γ (Env.consAnonList held Ω_r.popFrame)) (Env.consAnonList held Ω_r.popFrame))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList held Ω_r.popFrame)) Γ.frozen 1
       (Env.consAnonList held Ω_r.popFrame))
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
@@ -218,7 +222,7 @@ theorem restore_call_return_framed
   have hi' := return_restore_held hΓ hcon hty hvΓ ho hoA
     (hkill.popFrame.mono_ctx hΘ fun _ ha hfr => ⟨ha, hfr⟩)
     hrev (hkillV.popFrame.mono (fun _ _ h => h) hΘ) (hkillB.popFrame.mono (fun _ _ h => h) hΘ)
-    hdo hi hgap hou
+    hRS hdo hi hgap hou
   refine ⟨hi', (popFrame_image Ω_r).trans hexact, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames

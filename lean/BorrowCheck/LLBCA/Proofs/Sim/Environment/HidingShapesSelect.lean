@@ -414,7 +414,7 @@ theorem Env.FoldFieldRewrite.openMbCount_eq_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx
     {Ω Ω' : Env} (h : Env.FoldFieldRewrite D Δ Γ N u Ω Ω')
     (heq : u.openMbCount = N.openMbCount) : Ω'.openMbCount = Ω.openMbCount := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
-    hP, hrN, hwP, -, -, -, -, -, rfl⟩ := h
+    hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   have hPf := Value.LoanSpineAlong.foldedSpine P hP
   have hbQ : PathElem.bot ∉ Q := hQ.var_bot_not_mem.2
   have hbP : PathElem.bot ∉ P := hPf.var_bot_not_mem.2
@@ -482,7 +482,7 @@ theorem Env.DropRow_m70D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂ : Env → 
   · have hcnt := hfr.openMbCount_eq_m70D heq
     have hcur₁ : i < Ω₁.curFrame.bindings.length := by
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-        -, -, rfl⟩ := hfr
+        -, rfl⟩ := hfr
       rw [Env.curFrame_bindings_length_update]
       exact hcur
     obtain ⟨Ω₂, hst, -, -, -, hlt, -⟩ := hN'.step hs₁ hcur₁
@@ -608,12 +608,10 @@ theorem Env.FoldArlWrapStep.of_loanPath_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       ∀ T_d, D.HasTypeDecl T T_d →
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
-            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
-    (hN0 : N.ArlOk0_m257I β' X) :
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out) :=
   Env.FoldArlWrapStep.of_resLoanRightRebuild hwf hcur hget hQ₀ hrK hk hsQ.loanSpine hrN hdead hpc
     hcf hwp hwc hwX hN' hval (fun T_d hT hk' f' hwP => hre f'.toBC (hsQ.write_toBC hrN hwP) T_d hT hk')
-    hN0
 
 /-- **D-RES lowers the REAL measure with `μ₂ = rlTrueCount`** (proved): it keeps `openMbCount`
     (same content) and lowers `rlTrueCount` (one live reservation deactivated). So the `dres` row of
@@ -624,7 +622,7 @@ theorem Env.FoldResFlipStep.realLt_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
   have hcnt := h.openMbCount_eq_m70D (by simp [Value.openMbCount])
   refine .inr ⟨hcnt, ?_⟩
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
-    -, hrP, hwP, -, -, -, -, -, rfl⟩ := h
+    -, hrP, hwP, -, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hf := Write.rlTrueCount_add hwP hrP
   simp only [Value.rlTrueCount] at hf

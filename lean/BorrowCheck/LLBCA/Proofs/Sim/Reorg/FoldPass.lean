@@ -1477,6 +1477,61 @@ def Env.WrapStepLeaf_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     Env.WrapLeafTest_m195B D Δ Γ Ω root Q₀ T n αs τs ηs k c τ_b vs[k] f' W ∧
     Ω' = Ω.update i out
 
+/-- Proof-only (round m314A, R4 of `reports/bc3-wI-m311.md`): **the crossing record of a
+    `⊥`-wrap in the field of a folded value** — one decomposition of the step (the folded value
+    read at `Q` of the named binding `i`, its field `k`, the wrapped node `c` at `P`, the new field
+    `f'`) and, in an outer frame, the crossing transfer (`Value.CrossTransfer`, every context above
+    `Γ^Ω`) of every crossed mutable borrow with a HIDDEN initial lifetime. The guard of the outer
+    WRAP that `fold_pass_wrap` tests gives it (`Env.wrapHidKept_of_guard_m311I`,
+    `Env.wrapA_noHidCross_m311I`); it is what the reach-tracked V2 carry reads (every V2 subject
+    has a hidden initial lifetime). Recorded in the move `Env.FoldPassMove.wrap`. -/
+def Env.WrapCrossHid_m311 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
+    (h : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+    (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length) (P : PathElems) (c : Value)
+    (τ_b : BC.Ty) (f' : Value),
+    Ω.bindings[i]? = some (.named x, root) ∧ Read root Q (.adt T n false h τs vs ηs ζ φ) ∧
+    Write root Q (.adt T n false h τs (vs.set k f') ηs ζ φ) out ∧
+    Read vs[k] P c ∧ Write vs[k] P (.bot (some c) τ_b) f' ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
+      α₀ ∈ Ω.hidden → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) ∧
+    Ω' = Ω.update i out
+
+/-- Proof-only (round m314A, R4 of `reports/bc3-wI-m311.md`): **the guard of an outer NORM, at
+    the step's own decomposition** — in an outer frame the step is a guarded NORM
+    (`Env.NormStepGuarded_m172A` at the trivial pass set). `fold_pass_norm` holds it; recorded in
+    the move `Env.FoldPassMove.norm` for the reach-tracked V2 carry. -/
+def Env.NormCrossKept_m311 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  Ω.curFrame.bindings.length ≤ i → Env.NormStepGuarded_m172A D Δ Γ (fun _ => True) i Ω Ω'
+
+/-- Proof-only (round m314A, R4 of `reports/bc3-wI-m311.md`): **the guard of an outer
+    DEAD-RIGHT-F** (`Env.DrOuterGuard_m172A`), in an outer frame. `fold_pass_deadRightF_outer`
+    holds it; recorded in the move `Env.FoldPassMove.deadRight` for the reach-tracked V2 carry. -/
+def Env.DrOuterGuardO_m311 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
+    (Ω Ω' : Env) : Prop :=
+  Ω.curFrame.bindings.length ≤ i → Env.DrOuterGuard_m172A D Δ Γ i Ω Ω'
+
+/-- Proof-only (round m314A): **the crossing record of an activated W-DR** — one decomposition of
+    the step (the activated node `u` read at `Q` of the named binding `i`, its content `c`, the
+    node `n` at `P` rewritten into the dead borrow `d`, the new content `c'`) and, in an OUTER
+    frame, the kept form (K) of its crossed borrows (`Env.ActCrossKeptT_m131A` at the trivial
+    class, in the killed contexts of `Γ^Ω`). `Env.ExitWrapDRStepAct` records (K) in the CURRENT
+    frame only (its outer frames carry by the gate of the End exit's step); the fold pass's
+    producer `fold_pass_actWrapDR_m185B` has (K) in every frame. Recorded in the move
+    `Env.FoldPassMove.actWrapDR` for the reach-tracked V2 carry. -/
+def Env.ActWDRKept_m314 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
+    (P : PathElems) (n d : Value),
+    Ω.bindings[i]? = some (.named x, root) ∧ Read root Q u ∧ Write root Q (u.actSet c') out ∧
+    u.actStored = some τ_s ∧ u.childAt .loan = some c ∧ Read c P n ∧ d.DeadWrapOf n ∧
+    Write c P d c' ∧
+    (Ω.curFrame.bindings.length ≤ i →
+      Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P) ∧
+    Ω' = Ω.update i out
+
 /-- Proof-only: **the moves of the fold's pass** (round 27, M4-A (b)): what one step of the pass
     rewrites. In an outer frame the pass only pins a dead mutable borrow (PIN), `⊥`-wraps at depth
     (WRAP, `Env.WrapStepAtDepthF`), NORMs at depth (`Env.NormStepAtDepthF`) or (round m5b) rewrites
@@ -1497,15 +1552,26 @@ def Env.WrapStepLeaf_m195B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
 inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) :
     Env → Env → Prop where
   | cur {Ω Ω' : Env} : Ω'.outFrames = Ω.outFrames → Env.FoldPassMove D Δ Γ₀ Ω Ω'
+  /-- Round m314A: the pin path is invisible (`fold_pass_pin`'s premise), recorded for the
+      reach-tracked V2 carry (a pin at a visible path would make its content's borrows new
+      invisible subjects). -/
   | pin {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
       EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w) Ω' →
+      (∀ b root, Ω.bindings[π.pos]? = some (b, root) → ¬ root.VisibleAlong π.projs) →
       Env.FoldPassMove D Δ Γ₀ Ω Ω'
-  | wrap {Ω Ω' : Env} : Env.WrapStepAtDepthF D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
+  /-- Round m314A (R4 of `reports/bc3-wI-m311.md`): with its crossing record
+      (`Env.WrapCrossHid_m311`). -/
+  | wrap {Ω Ω' : Env} : Env.WrapStepAtDepthF D Δ Γ₀ Ω Ω' → Env.WrapCrossHid_m311 D Δ Γ₀ Ω Ω' →
+      Env.FoldPassMove D Δ Γ₀ Ω Ω'
+  /-- Round m314A (R4 of `reports/bc3-wI-m311.md`): with its outer-frame guard
+      (`Env.NormCrossKept_m311`). -/
   | norm {Ω Ω' : Env} {i : Nat} : Env.NormStepAtDepthF D Δ Γ₀ i Ω Ω' →
-      Env.FoldPassMove D Δ Γ₀ Ω Ω'
+      Env.NormCrossKept_m311 D Δ Γ₀ i Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
+  /-- Round m314A (R4 of `reports/bc3-wI-m311.md`): with its outer-frame guard
+      (`Env.DrOuterGuardO_m311`). -/
   | deadRight {Ω Ω' : Env} {i : Nat} : Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω' →
-      Env.FoldPassMove D Δ Γ₀ Ω Ω'
+      Env.DrOuterGuardO_m311 D Δ Γ₀ i Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
   | actWrap {Ω Ω' : Env} : Env.ExitWrapStepAct D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
   /-- Round m175A (W1-s): a zero-crossing `⊥`-wrap at depth given by its field retyping (round
       m180B: along a loan spine). -/
@@ -1519,8 +1585,10 @@ inductive Env.FoldPassMove (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) 
   /-- Round m185B (round 8b of `reports/bc3-wC-m179.md`, class A1): the End exit's activated
       W-DR step (a node of an activated node's content rewritten into a dead borrow retaining it,
       LLBCα Subtype-MutableBorrow/SharedBorrow-Dead-Right), in any frame
-      (`fold_pass_actWrapDR_m185B`). -/
-  | actWrapDR {Ω Ω' : Env} : Env.ExitWrapDRStepAct D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
+      (`fold_pass_actWrapDR_m185B`). Round m314A: with its crossing record
+      (`Env.ActWDRKept_m314`, (K) in an outer frame). -/
+  | actWrapDR {Ω Ω' : Env} : Env.ExitWrapDRStepAct D Δ Γ₀ Ω Ω' →
+      Env.ActWDRKept_m314 D Δ Γ₀ Ω Ω' → Env.FoldPassMove D Δ Γ₀ Ω Ω'
   /-- Round m195B (FOLD-LEAF, round 4′ of `reports/bc3-wI-m190.md`): a tested `⊥`-wrap at depth
       at a prefix of the subject's path inside a folded field, in any frame
       (`Env.WrapStepLeaf_m195B`, `fold_pass_wrapLeaf_m195B`). -/
@@ -1674,7 +1742,7 @@ theorem fold_pass_pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : 
         hanc₁).toX hL
     · exact Env.FoldPassCarryX.ofKillCarry (Call.Env.KillCarry.pin hr hw hnvb hhid₁ hanc₁)
   exact ⟨_, ⟨hr₁, hinv₁, hto₁, hdvp₁, hhid₁, hanc₁, hfr, hcarry,
-    .single_move ⟨hr₁, hinv₁, hto₁, hdvp₁, hhid₁, hanc₁, hfr⟩ (.pin hr hw)⟩,
+    .single_move ⟨hr₁, hinv₁, hto₁, hdvp₁, hhid₁, hanc₁, hfr⟩ (.pin hr hw hnvb)⟩,
     EnvWrite.openMbCount_pin hget hrr hpa hw,
     ⟨π_b, _, _, hr, hw, .inr (.inr ⟨ℓ, α₀, τ_p_0, τ_p, w, rfl, rfl⟩)⟩⟩
 
@@ -2229,7 +2297,10 @@ theorem fold_pass_norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
           hguard (Nat.le_of_not_lt hcur)⟩
   refine ⟨Ω.update π_b.pos out, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr,
     hcarry, .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩
-      (.norm hstep)⟩, ?_, .base hl' hwAll.readback, ?_, ?_,
+      (.norm hstep fun ho =>
+        ⟨x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, Q, ℓ, α₀, α, τ_p_0, τ_p, w, f',
+          act, trivial, ⟨hget, hspine, hK, hwK, hwfK, hsQ, hact', hrc', hwP, hP37, hcwf, hre, rfl⟩,
+          hguard ho⟩)⟩, ?_, .base hl' hwAll.readback, ?_, ?_,
     ⟨π_b, _, _, .base hl hrr, .base hl hwAll rfl,
       .inr (.inl ⟨ℓ, α₀, α, none, τ_p_0, τ_p, w, rfl, rfl⟩)⟩⟩
   · exact Env.openMbCount_update_eq hget hlt

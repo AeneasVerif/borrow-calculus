@@ -207,11 +207,9 @@ theorem Env.SimInvariant.PreFlip.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     {held : List Value} {Ω : Env} (h : Env.SimInvariant.PreFlip D Δ Γ held Ω)
     (hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω)) (hkh : Env.SimKitH D Δ Γ held Ω)
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.loansLandedOuterTODO h.core)
-    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -231,7 +229,7 @@ theorem Env.SimInvariant.PreFlip.toSimHO_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -250,7 +248,7 @@ theorem Env.SimInvariant.PreFlip.toSimBO_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hhh : Env.HeldHiddenWf held Ω)
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -306,11 +304,9 @@ theorem Env.SimInvariant.PreFlip.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω))
     (hkh : Env.SimKitH D Δ Γ held Ω)
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.loansLandedOuterTODO h.core)
-    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -325,11 +321,9 @@ theorem Env.SimInvariant.PreFlip.toSimO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω))
     (hdo : Env.OuterProtForms D Δ Γ (Env.consAnonList held Ω))
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.loansLandedOuterTODO h.core)
-    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -348,7 +342,7 @@ theorem Env.SimInvariant.PreFlip.toSimOO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -361,11 +355,9 @@ theorem Env.SimInvariant.Base.toSimB {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hk : Env.SimKitB D Δ Γ (Env.consAnonList held Ω))
     (hkh : Env.SimKitH D Δ Γ held Ω)
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.loansLandedOuterTODO h.core)
-    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω) :=
-      Env.CoreSimInvariant.promiseLandedOuterTODO h.core)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
+    (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -381,7 +373,7 @@ theorem Env.SimInvariant.Base.toSimHO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
@@ -400,7 +392,7 @@ theorem Env.SimInvariant.Base.toSimBO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hlo : Env.LoansLandedOuter D Γ (Env.consAnonList held Ω))
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList held Ω))
     (hhh : Env.HeldHiddenWf held Ω := by exact BorrowCheck.LLBCA.Env.HeldHiddenWf.nil _)
-    (hks : Env.SimKitKS D Δ Γ held Ω := Env.CoreSimInvariant.killStepFieldsTODO h.core)
+    (hks : Env.SimKitKS D Δ Γ held Ω)
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=

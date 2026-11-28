@@ -342,8 +342,8 @@ theorem Env.FoldWrapVAtEC_m72D.realLt3_m72D {Mb : Value → Prop} {Δ : TyVarCtx
 
 /-- Proof-only (round m72D): **ARL-WRAP, located** at the binding `i` and the path
     `π = Q ++ .field k :: P` of the wrapped node (the conjuncts of `Env.FoldFieldRewrite` with
-    `u = ARL(α', τ_p', τ_c', β', X, N)`; round m269A: with the node fact `N.ArlOk0_m257I β' X` of
-    `Env.FoldArlWrapStep`). -/
+    `u = ARL(α', τ_p', τ_c', β', X, N)`; round m269A's `act_realized` clauses dropped, round
+    m335A). -/
 def Env.FoldArlWrapAt_m72D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env)
     (i : Nat) (π : PathElems) : Prop :=
   ∃ (N : Value) (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty) (β' : Option Lifetime) (X : BC.Ty)
@@ -366,24 +366,23 @@ def Env.FoldArlWrapAt_m72D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
-    (N.ActRealized0_m257I → (Value.activatedResLoan α' τ_p' τ_c' β' X N).ActRealized0_m257I) ∧
-    N.ArlOk0_m257I β' X ∧ Ω' = Ω.update i out
+    Ω' = Ω.update i out
 
 /-- A located ARL-WRAP is an ARL-WRAP step. -/
 theorem Env.FoldArlWrapAt_m72D.toStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {i : Nat}
     {π : PathElems} (h : Env.FoldArlWrapAt_m72D D Δ Γ Ω Ω' i π) : Env.FoldArlWrapStep D Δ Γ Ω Ω' := by
   obtain ⟨N, α', τ_p', τ_c', β', X, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -,
-    h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅⟩ := h
+    h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃⟩ := h
   exact ⟨N, α', τ_p', τ_c', β', X, ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f',
-    h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₅⟩, h₁₄⟩
+    h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃⟩⟩
 
 /-- An ARL-WRAP step is located somewhere. -/
 theorem Env.FoldArlWrapStep.located_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.FoldArlWrapStep D Δ Γ Ω Ω') : ∃ i π, Env.FoldArlWrapAt_m72D D Δ Γ Ω Ω' i π := by
   obtain ⟨N, α', τ_p', τ_c', β', X, ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f',
-    h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₅⟩, h₁₄⟩ := h
+    h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃⟩⟩ := h
   exact ⟨i, Q ++ .field k :: P, N, α', τ_p', τ_c', β', X, x, root, out, Q, T, n, αs, θ₀, τs, vs,
-    ηs, φ, k, hk, P, f', rfl, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄, h₁₅⟩
+    ηs, φ, k, hk, P, f', rfl, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃⟩
 
 /-- **ARL-WRAP at an open site lowers the measure** (settles ARL-WRAP's measure, open since round
     m68D): it keeps `openMbCount` and `rlTrueCount` (the wrapper passes both through) and lowers
@@ -392,7 +391,7 @@ theorem Env.FoldArlWrapAt_m72D.realLt3_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     {i : Nat} {π : PathElems} (h : Env.FoldArlWrapAt_m72D D Δ Γ Ω Ω' i π)
     (hop : Env.WrapSiteOpen_m72D Ω i π) : Env.realLt3_m72D Ω' Ω := by
   obtain ⟨N, α', τ_p', τ_c', β', X, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f',
-    rfl, -, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, -, rfl⟩ := h
+    rfl, -, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, rfl⟩ := h
   obtain ⟨x', root', hget', hnw, hN⟩ := hop
   rw [hget] at hget'
   cases hget'

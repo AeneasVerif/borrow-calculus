@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Rider
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ActRealizedVGE269
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123
 
 @[expose] public section
 
@@ -251,8 +251,7 @@ theorem Value.actLiftContentKept_m126D {Δ : TyVarCtx} : Value.ActLiftContentKep
   have hsix := hv.sixLe
   exact ⟨v', v'.toBC, hv.subtype Λ, rfl, hv.wf hD hwf hHL, hv.valid hval, hle,
     fun hf => hv.forgettable hD hwf hval hHL hAD hf,
-    ⟨hv.resKept, fun {Γa} => hv.anchors Γa, hsix.openMb.le, hsix.rlTrue.le, hrider⟩,
-    hv.actRealized0_m269A⟩
+    ⟨hv.resKept, fun {Γa} => hv.anchors Γa, hsix.openMb.le, hsix.rlTrue.le, hrider⟩⟩
 
 end BorrowCheck.LLBCA
 

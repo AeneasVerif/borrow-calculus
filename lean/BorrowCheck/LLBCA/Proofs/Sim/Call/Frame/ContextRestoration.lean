@@ -9,6 +9,7 @@ import BorrowCheck.Tactics.Termination
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Stage7Fields
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerLandedCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RForms297
 
 @[expose] public section
 
@@ -410,7 +411,8 @@ def Env.RestoreClassA_m209C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (
 /-- Class (a′) (round m287A, `reports/bc3-wI-m281.md` cp. 5): the P2-K-H subjects of the caller's
     context `Γ'` whose initial lifetime is frozen-reached in the callee's context `Γ` — the pairs of
     class (a) at a hidden view, concluded at the view. A ghost carry (`reports/bc3-wC-m283.md`
-    cp. 3), supplied by row `Env.SimKitOpen.bridge` until round RET-KS. -/
+    cp. 3), supplied by row `Env.SimKitOpen.bridge` until round m342B, now from the body's
+    reach-tracked carry (`Env.restoreClassAH_of_rForms_m297A`). -/
 def Env.RestoreClassAH_m287A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (E : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
@@ -489,6 +491,38 @@ end BorrowCheck.LLBCA
 
 namespace BorrowCheck.LLBCA.Call
 
+/- Round m342B: moved here from `Call/Frame/RReturn297.lean` (same names). -/
+
+/-- **Class (a) at the return from the reach-tracked forms** (round m297A): at a hidden view the
+    forms give the kill-step at the view, which is below `α₀` (`viewLe`); otherwise at `α₀`. -/
+theorem _root_.BorrowCheck.LLBCA.Env.restoreClassA_of_rForms_m297A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ E allowDead)
+    (hle : BC.Ctx.Le (Env.hctx Γ E) (Env.hctx Γ' E))
+    (hR : Env.RFormsS_m297A D Δ (E.reach (Γ.frozen \ Γ'.frozen)) E.hidden.toFinset
+      (Env.hctx Γ' E) E) :
+    Env.RestoreClassA_m209C D Δ Γ Γ' E := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr _ hout hnv _ _ hnf hz
+  have hs : α₀ ∈ E.reach (Γ.frozen \ Γ'.frozen) :=
+    Env.mem_reach_sdiff_m297A hz fun h => hnf (Finset.mem_union_right _ h)
+  have ht := hR π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
+  by_cases ha : a ∈ E.hidden.toFinset
+  · rw [Env.rSel_of_mem_m297A ha] at ht
+    exact (Env.estPair_of_killStep_m107B (hle.lftLe (hwf.viewLe_m107B hr)) ht).2
+      (Option.some_ne_none _)
+  · rwa [Env.rSel_of_not_mem_m297A ha] at ht
+
+/-- **Class (a′) at the return from the reach-tracked forms** (round m297A): the view is hidden,
+    and the forms give the kill-step at it. -/
+theorem _root_.BorrowCheck.LLBCA.Env.restoreClassAH_of_rForms_m297A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E : Env}
+    (hR : Env.RFormsS_m297A D Δ (E.reach (Γ.frozen \ Γ'.frozen)) E.hidden.toFinset
+      (Env.hctx Γ' E) E) :
+    Env.RestoreClassAH_m287A D Δ Γ Γ' E := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr _ hout hnv _ _ hnf ha _ hz
+  have hs : α₀ ∈ E.reach (Γ.frozen \ Γ'.frozen) :=
+    Env.mem_reach_sdiff_m297A hz fun h => hnf (Finset.mem_union_right _ h)
+  have ht := hR π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
+  rwa [Env.rSel_of_mem_m297A ha] at ht
+
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
 established by the selected realization, not inferred from an arbitrary body. -/
@@ -509,6 +543,9 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (hkillB : Env.CallerKillStepsV D Δ (fun _ a => a ∈ Γ.frozen \ Γ'.frozen)
       (Env.hctx Γ' (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
+    (hRS : Env.RFormsS_m297A D Δ ((Env.consAnonList held Ω).reach (Γ.frozen \ Γ'.frozen))
+      (Env.consAnonList held Ω).hidden.toFinset (Env.hctx Γ' (Env.consAnonList held Ω))
+      (Env.consAnonList held Ω))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ' (Env.consAnonList held Ω)) Γ'.frozen 1
       (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω)
@@ -557,19 +594,18 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨hlo, hplo⟩ := h.restoreLandedOuter_m98I hlive' hgap
   /- round m290B (RET-KS, V1, `reports/bc3-wB-m290.md`): the kill-step kit at the caller's context
      by the split — the callee's kit moved along `hle`, class (b) from the body's view-tracked
-     carry (`hkillB`, P2-K-W's new subjects). Classes (a) and (a′) (F-OUT2 / P2-K-H subjects whose
-     hidden `α₀` the callee froze-reached) are still read from row `Env.SimKitOpen.bridge` (V2,
-     open: the reach-tracked carry needs caller-level P3-NR at the callee's walk) -/
+     carry (`hkillB`, P2-K-W's new subjects). Round m342B (RET-KS V2, R5 of
+     `reports/bc3-wI-m311.md`): classes (a) and (a′) (F-OUT2 / P2-K-H subjects whose hidden `α₀`
+     the callee froze-reached) from the body's reach-tracked carry (`hRS`,
+     `Env.restoreClassA_of_rForms_m297A`, `Env.restoreClassAH_of_rForms_m297A`); the row
+     `Env.SimKitOpen.bridge` is not read any more -/
   have hks : Env.SimKitKS D Δ Γ' held Ω := by
-    have hB := Env.CoreSimInvariant.killStepFieldsTODO hcore
+    have hwfE : Env.WellFormed D Δ Γ (Env.consAnonList held Ω) false :=
+      h.core.wellFormedAndLive.toWellFormed
     obtain ⟨h1, h2, h3⟩ := Env.simKitKS_restore_split_m209C hlive' hlive hle
       (fun x hx => h.hiddenWf.not_live x hx) h.outerProtKillForms h.fksViewKillProt
-      h.outerProtKillFormsH
-      (fun π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf _ =>
-        hB.outerProtKillForms π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf)
-      (Env.restoreClassB_of_viewCarry_m290B hkillB)
-      (fun π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne _ =>
-        hB.outerProtKillFormsH π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne)
+      h.outerProtKillFormsH (Env.restoreClassA_of_rForms_m297A hwfE hle hRS)
+      (Env.restoreClassB_of_viewCarry_m290B hkillB) (Env.restoreClassAH_of_rForms_m297A hRS)
     exact ⟨h1, h2, h3⟩
   refine Env.SimInvariant.Base.toSimBO_m98I (hk := hkT) (hkh := hkh) (hhh := h.hiddenWfHeld)
     (hlo := hlo) (hplo := hplo) (hks := hks)
@@ -734,6 +770,9 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
       (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
     (hkillB : Env.CallerKillStepsV D Δ (fun _ a => a ∈ Γ_b.frozen \ Γ.frozen)
       (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω))
+    (hRS : Env.RFormsS_m297A D Δ ((Env.consAnonList held Ω).reach (Γ_b.frozen \ Γ.frozen))
+      (Env.consAnonList held Ω).hidden.toFinset (Env.hctx Γ (Env.consAnonList held Ω))
+      (Env.consAnonList held Ω))
     (hdo : Env.OuterFormsF D Δ (Env.hctx Γ (Env.consAnonList held Ω)) Γ.frozen 1
       (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω)
@@ -741,8 +780,8 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
-  exact simInvariant_restore_held hc hc' hty hvars houter hanch hkill hrev hkillV hkillB hdo h hgap
-    hou
+  exact simInvariant_restore_held hc hc' hty hvars houter hanch hkill hrev hkillV hkillB hRS hdo h
+    hgap hou
 
 end BorrowCheck.LLBCA.Call
 

@@ -85,6 +85,13 @@ inductive Value.DrCongrL_m301B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftC
       {τ u : BC.Ty} {P : PathElems} :
       Value.DrCongrL_m301B D Δ Γ Α v τ P Α' u →
       Value.DrCongrL_m301B D Δ Γ Α (.shrLoan false ℓ α v) τ (.loan :: P) Α' u
+  /-- Round m310B (LoanEscape outcome 1, Subtype-MutableLoan-Dead-Left): a DEAD fake mutable
+      loan (an earlier give-back's arrival `FML(∅, …)`) is transparent: its content is related to
+      the same target node. -/
+  | fmlDead {Α Α' : BC.LftSet} {α : Option Lifetime} {v : Value} {τ u : BC.Ty}
+      {P : PathElems} :
+      BC.LftDead Γ α → Value.DrCongrL_m301B D Δ Γ Α v τ P Α' u →
+      Value.DrCongrL_m301B D Δ Γ Α (.fakeMutLoan α v) τ (.loan :: P) Α' u
   | resLoan {Α Α' : BC.LftSet} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α α' β β' : Option Lifetime}
       {τ_p τ'_p τ_f τ'_f τ u : BC.Ty} {τs : List BC.Ty} {vis : Bool} {v : Value}
       {P : PathElems} :
@@ -191,6 +198,13 @@ theorem rebuild {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
       subst hc
       cases Write.det hwe (.shrLoan rfl rfl rfl (.base rfl rfl))
       simpa [Value.toBC] using ih hwc hs
+  | @fmlDead Α Α' α v τ u P hd _ ih =>
+      intro nd v' hw hs
+      obtain ⟨c, c', hc, hwc, hwe⟩ := Write.cons_split_m301B hw
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      cases Write.det hwe (.fakeMutLoan rfl rfl rfl (.base rfl rfl))
+      exact .mutLoanDeadLeft (by simp [Value.toBC]) rfl hd (ih hwc hs)
   | @resLoan Α Α' ℓ α₀ β₀ α α' β β' τ_p τ'_p τ_f τ'_f τ u τs vis v P hge hle hp hf hwfp _ ih =>
       intro nd v' hw hs
       obtain ⟨c, c', hc, hwc, hwe⟩ := Write.cons_split_m301B hw
@@ -224,6 +238,7 @@ theorem loanSpine {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems
   | cons hv _ _ _ _ _ _ _ ih => exact ⟨_, hv, ih⟩
   | fakeMutLoan _ _ ih => exact ih
   | shrLoanHidden _ ih => exact ih
+  | fmlDead _ _ ih => exact ih
   | resLoan _ _ _ _ _ _ ih => exact ih
   | iteThen _ _ ih => exact ih
   | iteElse _ _ ih => exact ih
@@ -249,6 +264,9 @@ theorem read {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
       obtain ⟨c, hc⟩ := ih
       exact ⟨c, Read.cons_iff.mpr ⟨_, rfl, hc⟩⟩
   | shrLoanHidden _ ih =>
+      obtain ⟨c, hc⟩ := ih
+      exact ⟨c, Read.cons_iff.mpr ⟨_, rfl, hc⟩⟩
+  | fmlDead _ _ ih =>
       obtain ⟨c, hc⟩ := ih
       exact ⟨c, Read.cons_iff.mpr ⟨_, rfl, hc⟩⟩
   | resLoan _ _ _ _ _ _ ih =>
@@ -283,6 +301,7 @@ theorem structAtR_target {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : Pa
       obtain ⟨Q, hQ⟩ := ih
       exact ⟨_, .mutLoan hQ⟩
   | shrLoanHidden _ ih => exact ih
+  | fmlDead _ _ ih => exact ih
   | resLoan _ _ _ _ _ _ ih =>
       obtain ⟨Q, hQ⟩ := ih
       exact ⟨_, .resLoan hQ⟩
@@ -330,6 +349,9 @@ theorem Value.DrCongrL_m301B.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | shrLoanHidden _ ih =>
       intro Α_L ad hwf hr
       simpa [Value.alphaAt] using ih (by simpa using hwf.2) hr
+  | fmlDead _ _ ih =>
+      intro Α_L ad hwf hr
+      simpa [Value.alphaAt] using ih hwf hr
   | resLoan _ _ _ _ _ _ ih =>
       intro Α_L ad hwf hr
       simpa [Value.alphaAt] using ih hwf.2.2.2.1 (Retarget.filterLe_le_init hr hwf.1)
@@ -364,7 +386,10 @@ def Value.DrHead_m301B : Value → PathElem → BC.Ty → Prop
     with the lockstep's head): Subtype-MutableLoan-Dead-Left, -Right / -RightForget (the target's
     loan consumed alone), the focused activation of the source reservation (its current related to
     an intermediate type only, the target compared with its future), or the target reservation
-    dead (the source compared with its future). The lockstep's alignment ends there. -/
+    dead (the source compared with its future). The lockstep's alignment ends there.
+    Round m310B: the first disjunct (Dead-Left) is no longer an outcome of `Value.drInv_m301B` —
+    the lockstep crosses a dead fake mutable loan (`Value.DrCongrL_m301B.fmlDead`); the other
+    three remain open (`reports/bc3-wB-m310.md`, checkpoint 4). -/
 def BC.SubtypeTF.LoanEscape_m301B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
     (Α : BC.LftSet) (σ τ : BC.Ty) : Prop :=
   (∃ (α : Option Lifetime) (σ₀ : BC.Ty), σ = .mutLoan α σ₀ ∧ BC.LftDead Γ α ∧
@@ -647,6 +672,11 @@ theorem Value.drInv_m301B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
               subst hc₁
               simp only [Value.toBC] at hwf
               have hwf₀ : w.toBC.WellFormed D Δ := (BC.Ty.WellFormed.mutLoan_iff.mp hwf).1
+              /- round m310B: a dead fake mutable loan related by Subtype-MutableLoan-Dead-Left
+                 is transparent (`fmlDead`); the lockstep continues into its content -/
+              by_cases hDL : BC.LftDead Γ α ∧ BC.SubtypeTF D Δ Γ Α w.toBC τ
+              · exact (Value.drInv_m301B P hls hr₁ hwf₀ hDL.2).lift rfl
+                  fun hc => .fmlDead hDL.1 hc
               by_cases hd : Value.DrHead_m301B (.fakeMutLoan α w) .loan τ
               · obtain ⟨x, q, rfl⟩ : ∃ x q, τ = .mutLoan x q := by
                   cases τ with
@@ -670,7 +700,10 @@ theorem Value.drInv_m301B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
                       fun hc' => .fakeMutLoan hle hc'
                 | mutLoanDeadLeft h0 h1 hdl hc =>
                     subst h1
-                    exact Value.DrInvOut_m301B.stop h (.inr (by simp only [Value.toBC]; exact .inl ⟨_, _, h0, hdl, hc⟩))
+                    injection h0 with e1 e2
+                    obtain rfl := BC.LftVar.ofOpt_inj_m301B e1
+                    subst e2
+                    exact absurd ⟨hdl, hc⟩ hDL
                 | mutLoanRightForget h0 h1 hc hf =>
                     subst h0
                     exact Value.DrInvOut_m301B.stop h

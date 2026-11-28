@@ -177,8 +177,8 @@ theorem Env.FoldResFlipStep.of_activationRebuild {D : BC.DeclCtx} {Δ : TyVarCtx
   exact ⟨out, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, i, x, root, out, Q, T, n, αs, θ₀, τs, vs,
     ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP,
     fun _ => Subtype.resLoan_flip_of_activation_frf hD hs hwm hcl hf hfc hseq hvis, hxwf,
-    ⟨ha₁, BC.LftValid_none, ha₃, ha₄, halc, ha₆, ha₇, ha₈⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP,
-    Value.ActRealized0_m257I.resLoan_m269A, rfl⟩
+    ⟨ha₁, BC.LftValid_none, ha₃, ha₄, halc, ha₆, ha₇, ha₈⟩,
+    fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩
 
 /-- **D-RES exists** at a live reservation at a structural path `P` of a folded field whose type
     there is `τQ` (`hτ`; in the design, `mut_loan ρ σ`), with the activation guard (`hs`, `hf`) and
@@ -232,14 +232,13 @@ theorem Env.FoldResFlipStep.of_activation {D : BC.DeclCtx} {Δ : TyVarCtx}
     wrapped as `ARL(α', τ_p', τ_c', β', X, N)`, by an LLBCα subtyping at its index (in practice
     Subtype-ActivatedReservedLoan-Right) and with the new field re-checked
     (`Env.FoldFieldRewrite`). D3(c)'s `ARL(∅, τ_p, toBC v_c, β, latestFuture τ_f τs_l, RL)` is an
-    instance. Round m269A (`reports/bc3-wC-m261.md`, correction 1): the new node's fact holds,
-    `N.ArlOk0_m257I β' X` (the re-check `toBC N ≤ mut_loan β' X` alone admits a stored type that
-    does not keep the kills of `N`, and the step would then break `act_realized`). -/
+    instance. Round m269A (`reports/bc3-wC-m261.md`, correction 1) added the node fact
+    `N.ArlOk0_m257I β' X`; round m335A (`reports/bc3-wA-m335.md`, R1) dropped it (no reader outside
+    the `act_realized` kit, `reports/bc3-wC-m331.md` cp. 7). -/
 def Env.FoldArlWrapStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (N : Value) (α' : Option Lifetime) (τ_p' τ_c' : BC.Ty) (β' : Option Lifetime)
     (X : BC.Ty),
-    Env.FoldFieldRewrite D Δ Γ N (.activatedResLoan α' τ_p' τ_c' β' X N) Ω Ω' ∧
-      N.ArlOk0_m257I β' X
+    Env.FoldFieldRewrite D Δ Γ N (.activatedResLoan α' τ_p' τ_c' β' X N) Ω Ω'
 
 /-- **ARL-WRAP is a `Reorg-Subtype`** keeping the structural invariants and `toBC`
     (`Env.FoldFieldRewrite.reorg`): the wrapper's only child is `N`. -/
@@ -250,7 +249,7 @@ theorem Env.FoldArlWrapStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
-  obtain ⟨N, α', τ_p', τ_c', β', X, h, -⟩ := h
+  obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
   refine h.reorg hwf hhw hacyc hcc (fun {R y} hr => ?_) ⟨fun hd => hd, fun hc => hc⟩
   rcases Read.head_cases_frf hr with ⟨-, rfl⟩ | ⟨e, R', c, rfl, hc, hcr⟩
   · exact .inl ⟨fun _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ he => (by cases he)⟩
@@ -266,7 +265,7 @@ theorem Env.FoldArlWrapStep.p3D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : Env.FoldArlWrapStep D Δ Γ Ω Ω') (hhid : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) {L Φ : Nat → Finset Lifetime} (hP3 : Env.P3D D L Φ Ω) :
     Env.P3D D L Φ Ω' := by
-  obtain ⟨_, _, _, _, _, _, h, -⟩ := h
+  obtain ⟨_, _, _, _, _, _, h⟩ := h
   exact h.p3D hhid hanc hP3
 
 /-- **ARL-WRAP exists** at a node `N` of a folded field typed by Dead-Right at the type's
@@ -276,9 +275,8 @@ theorem Env.FoldArlWrapStep.p3D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     leaf's `LftDead α'` requires — the former `LftLiveOpt α'` premise contradicted it, making the
     step vacuous, w3's `Subtype.not_arl_live_m13w3`; round m16: `β'` likewise only valid, its
     only use); for any re-check of the new field (`hreb`). The leaf is
-    Subtype-ActivatedReservedLoan-Right, whose premises are exactly those. Round m269A: the new
-    node's fact `N.ArlOk0_m257I β' X` is a premise (`hN0`; the BC premise `hN'` does not give it;
-    the lemma has no caller). -/
+    Subtype-ActivatedReservedLoan-Right, whose premises are exactly those. (Round m269A's premise
+    `hN0 : N.ArlOk0_m257I β' X` is dropped with the clause, round m335A.) -/
 theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
@@ -301,8 +299,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
         Write vs[k] P (.activatedResLoan α' τ_p' τ_c' β' X N) f' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
-          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
-    (hN0 : N.ArlOk0_m257I β' X) :
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out) := by
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -328,8 +325,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRightRebuild {D : BC.DeclCtx} {Δ : TyVarC
   exact ⟨out, N, α', τ_p', τ_c', β', X, ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk,
     P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP,
     fun _ => .activatedResLoanRight rfl hdead hpc hcf hN', hxwf,
-    ⟨hv₁, hv₂, halN, hv₃, hv₄, hv₅⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP,
-    fun hN => Value.ActRealized0_m257I.arl_m269A hN hN0, rfl⟩, hN0⟩
+    ⟨hv₁, hv₂, halN, hv₃, hv₄, hv₅⟩, fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩⟩
 
 /-- **ARL-WRAP exists** at a node `N` at a structural path `P` of a folded field whose type there
     is `τQ` (`hτ`), with Dead-Right's premises at the type's parameters and the re-check leaf
@@ -361,8 +357,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRight {D : BC.DeclCtx} {Δ : TyVarCtx}
       X.ValidLifetimes (Env.hctx Γ Ω))
     (hre : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
-        (PathElems.toBCS P)) (Value.activatedResLoan α' τ_p' τ_c' β' X N).toBC τQ)
-    (hN0 : N.ArlOk0_m257I β' X) :
+        (PathElems.toBCS P)) (Value.activatedResLoan α' τ_p' τ_c' β' X N).toBC τQ) :
     (∃ out, Env.FoldArlWrapStep D Δ Γ Ω (Ω.update i out)) ∨
       ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) := by
   by_cases hdr : ∃ T_d, D.HasTypeDecl T T_d ∧
@@ -376,7 +371,7 @@ theorem Env.FoldArlWrapStep.of_resLoanRight {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.FoldArlWrapStep.of_resLoanRightRebuild hwf hcur hget hQ hrK hk
     (Value.StructAlong.loanSpine P hP) hrN hdead hpc hcf hwp hwc hwX hN' hval
     (Env.foldField_rebuild_struct hwf hget hQ hrK hk hP hrN hτ hre
-      fun T_d hT hk' h => hdr ⟨T_d, hT, hk', h⟩) hN0
+      fun T_d hT hk' h => hdr ⟨T_d, hT, hk', h⟩)
 
 end BorrowCheck.LLBCA
 
