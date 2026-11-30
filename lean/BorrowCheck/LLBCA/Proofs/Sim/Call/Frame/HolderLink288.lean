@@ -33,16 +33,9 @@ variable {D : BC.DeclCtx}
 
 /-! ### Links and link chains -/
 
-/-- Proof-only: **a link**, one of the three node kinds through which `Value.HoldsLiveRes` looks
-    at a child (a shared loan, a fake mutable loan, a conditional). -/
-def Value.IsLink_m288I : Value → Prop
-  | .shrLoan .. | .fakeMutLoan .. | .ifThenElse .. => True
-  | _ => False
-
-/-- Proof-only: **`P` steps from `v` only through links**, along their (unique) child. -/
-def Value.LinkAlong_m288I : Value → PathElems → Prop
-  | _, [] => True
-  | v, e :: P => v.IsLink_m288I ∧ ∃ c, v.childAt e = some c ∧ c.LinkAlong_m288I P
+/- Round m352A: the definitions `Value.IsLink_m288I` and `Value.LinkAlong_m288I` moved verbatim to
+   `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the rows of
+   `Env.P3DTransportOpen` that read them now live). -/
 
 theorem Value.LinkAlong_m288I.nil {v : Value} : v.LinkAlong_m288I [] := by
   simp [Value.LinkAlong_m288I]

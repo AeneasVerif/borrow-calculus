@@ -1,6 +1,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerFresh
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19ViewKS395
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19LiveKS401
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
 
 /-!
@@ -64,11 +66,16 @@ def CallerAnchProt_m201I (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
     Env.NamedAnchRooted_m201I Z Ω → u.AnchStoredP_m155I (Z ∪ Ω'.reach Z)
 
 /-- Proof-only: the facts carried at a named binding of the caller's frame after a call: the
-    container facts (`CallerFreshFacts`), the G-19 carry (`CallerInitProt`) and, round m205B (plan
-    7c′ step C, `reports/bc3-wI-m201.md`), its anchor half (`CallerAnchProt_m201I`). -/
+    container facts (`CallerFreshFacts`), the G-19 carry (`CallerInitProt`), round m205B (plan
+    7c′ step C, `reports/bc3-wI-m201.md`) its anchor half (`CallerAnchProt_m201I`) and, round
+    m395A (`reports/bc3-wA-m395.md`), the depth-0 view kill-steps of the lifetimes fresh at the
+    call (`CallerViewKS_m395A`, read by the CallPtr's `End {γ}` for E1) and, round m401B
+    (`reports/bc3-wB-m401.md`, route O of `reports/bc3-wI-m397.md`), the depth-0 view-less live
+    forms (`CallerLiveForms_m401`, read by the same `End {γ}` for E1 at the view-less borrows). -/
 def CallerFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
-  CallerFreshFacts D Δ Γ Ω Ω' u ∧ CallerInitProt Γ Ω Ω' u ∧ CallerAnchProt_m201I Γ Ω Ω' u
+  CallerFreshFacts D Δ Γ Ω Ω' u ∧ CallerInitProt Γ Ω Ω' u ∧ CallerAnchProt_m201I Γ Ω Ω' u ∧
+    CallerViewKS_m395A D Δ Γ Ω Ω' u ∧ CallerLiveForms_m401 D Δ Γ Ω Ω' u
 
 /-- The rooted form gives `Env.InitProtAt` when `Z` holds no hidden lifetime. -/
 theorem Env.InitRootedAt.initProtAt {Z : Finset Lifetime} {Ω : Env} {u : Value}

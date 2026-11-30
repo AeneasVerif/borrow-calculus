@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeepHid119
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ToBCRewriteKeep375
 
 @[expose] public section
 
@@ -26,6 +27,10 @@ target of every step (no residue), hence `Env.realStepKeeps_m119D` and
 `Env.realStepKeeps_m76D_m119D` (`HidingShapesIdx119Pass.lean`) are theorems, and
 `Env.realStepKeepsS_m77B` has no hypothesis; `Env.RealStepClass_m75D.varBack_m119D`: every step
 keeps the variable nodes (the realization row's `hvar`).
+
+Round m375B (V1-R1): the class `toBCRewrite` (`Env.ToBCRewriteAt_m363I`, the in-content rewrite of
+an activated node) in the three case splits, by `Env.ToBCRewriteAt_m363I.keepsEC`,
+`.fksViewHid_m375B`, `.spine_m375B`.
 -/
 
 namespace BorrowCheck.LLBCA
@@ -50,6 +55,7 @@ theorem Env.RealStepClass_m75D.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   | wrapEC h => exact h.keepsEC_m77B hI hfva
   | rewriteK h hxr hanc hkept _ => exact h.keepsEC_m75D hI hxr hanc hkept hfva
   | rewriteAt h hanc hkept _ => exact h.keepsEC hI hanc hkept hfva
+  | toBCRewrite h hanc hkept _ => exact h.keepsEC hI hanc hkept hfva
 
 /-- **F‴ₕ across every step of the restricted classes, with no residue** (round m119D): the
     wrap and same-children classes by their own shape, the two rewrite classes by the rider
@@ -70,6 +76,9 @@ theorem Env.RealStepClass_m75D.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | rewriteAt h hanc _ hmb =>
       obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc
       exact h.fksViewHid_m119D hI hhid hanc' hmb
+  | toBCRewrite h hanc _ hmb =>
+      obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.2.1 hs.2.2.2.1 hanc
+      exact h.fksViewHid_m375B hI hhid hanc' hmb
 
 /-- **Every step of the restricted classes keeps the variable payloads** (round m119D, the
     per-step content of the realization row's hypothesis `hvar`): every variable node of the
@@ -94,6 +103,7 @@ theorem Env.RealStepClass_m75D.varBack_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       exact Env.VarBack_m119D.of_spine hsp hmb.2
   | rewriteK h _ _ _ hmb => exact Env.VarBack_m119D.of_spine h.spine_m119D hmb.2
   | rewriteAt h _ _ hmb => exact Env.VarBack_m119D.of_spine h.spine_m119D hmb.2
+  | toBCRewrite h _ _ hmb => exact Env.VarBack_m119D.of_spine h.spine_m375B hmb.2
 
 /-- Proof-only (round m77B): **what each REAL step owes the pass, over the restricted classes**
     (`Env.RealStepClass_m75D`; the corrected `Env.RealStepKeeps_m72D`). -/

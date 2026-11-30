@@ -13,9 +13,10 @@ nothing), WRAP / WRAP-Rt / WRAP-LEAF a `⊥`, NORM a mutable borrow's view, DEAD
 borrow, act-WRAP / act-WRAP-DR the exit pass's twins. The outer RAISE (`Env.RaiseStepOuter_m174C`)
 rewrites a header whose new arguments the move relation does not tie to the old or the assigned
 ones (`Env.RelaxHeaderData`, the field re-check): it is the explicitly named hypothesis `hraise`
-(T3 (iii) of `reports/bc3-wB-m315.md`), discharged at the fold pass's producer by the row
-`Env.WalkOpen.walkCarry_m139A` (`Env.RaiseStepOuter_m174C.tfRow_m315B`, shape (b) of
-`Env.TFOpenAt_m315B`). Proof-only.
+(T3 (iii) of `reports/bc3-wB-m315.md`), formerly discharged at the fold pass's producer by the row
+`Env.WalkOpen.walkCarry_m139A`. Round m364A (round I3 of way I, `reports/bc3-wI-m357.md`): the
+fact is no longer threaded (FALSE at KM1 / KM2, its only reader removed); the row and its reader
+here are deleted, the lemmas of this file are unused. Proof-only.
 -/
 
 @[expose] public section
@@ -84,12 +85,9 @@ theorem Env.FoldPassReach.tf_m315B {Γ₀ : BC.LftCtx} {A : Lifetime → Prop} {
   | refl => exact hP
   | tail _ hs ih => exact hs.2.tf_m315B L Φ (fun i hr => hraise i _ _ hr) ih
 
-/-- **The fold pass's RAISE from the row** (T3 (iii), shape (b) of `Env.TFOpenAt_m315B`): the
-    fact across an outer RAISE is owed by row `Env.WalkOpen.walkCarry_m139A`. -/
-theorem Env.RaiseStepOuter_m174C.tfRow_m315B {Γ₀ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
-    (h : Env.RaiseStepOuter_m174C D Δ Γ₀ i Ω Ω') {L Φ : Nat → Finset Lifetime}
-    (hP : Env.TrackedFree_m312A D L Φ Ω) : Env.TrackedFree_m312A D L Φ Ω' :=
-  Env.WalkOpen.residue_TODO (.walkCarry_m139A (.inr ⟨Γ₀, i, h, hP⟩))
+/- Round m364A (round I3 of way I): `Env.RaiseStepOuter_m174C.tfRow_m315B` (the RAISE case from the
+   deleted row `Env.WalkOpen.walkCarry_m139A`, T3 (iii)) is DELETED; `Env.FoldPassReach.tf_m315B`
+   is kept as a library lemma (no reader: the tracked-free fact is threaded nowhere). -/
 
 end BorrowCheck.LLBCA
 

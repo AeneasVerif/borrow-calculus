@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesAct109
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRes102
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesFoldR104
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRowLtK392
 
 @[expose] public section
 
@@ -160,6 +161,41 @@ theorem Env.botModeWrap_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       exact (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
         (by simp only [BC.Ty.shape])).toSubtype)
 
+/-- **The `⊥` row at an index-free node, guarded** (round m392B): `Env.botModeWrap_m111C` with the
+    subject's path out of activated content only under the guard `κ`; when `κ` fails the `⊥`
+    wrap is ordered by `hbA` (a V1 wrap site: the node is no wrapper of round m79C's count). -/
+theorem Env.botModeWrapK_m392B {b : Bool} {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {lt : Env → Env → Prop} (hlt : Env.RowLt_m89A D Δ Γ lt)
+    (hbA : Env.BotLtA_m392B κ D Δ Γ lt) (hs : Env.RealState_m68D D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    {V : Value} {R : PathElems} {R' : BC.PathElems} {Α' : BC.LftSet} {e : PathElem}
+    {rest : PathElems} (hP : P = F.Q₀ ++ .field F.k :: (R ++ e :: rest))
+    (h : Env.BotModeB_m111C b D Δ Γ Ω i F V R R' Α') (hNw : ¬ V.IsWrapP_m79C)
+    (hidx : ∀ Α'', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' false V.toBC) :
+    Env.RealDecL_m89A D Δ Γ lt Ω := by
+  by_cases hκ : κ
+  · exact Env.botModeWrap_m111C hlt hs F hspP (harl hκ) hP h hNw hidx
+  have hVwf := h.wf hs
+  obtain ⟨hpath, hread, -, hreb⟩ := h
+  obtain ⟨Ω', hat, -, -, -⟩ := Env.botWrapAtB_m102D hs F.hcur F.hget F.hQ F.hrK F.hk hpath hread
+    hNw (hidx _) (BC.Compat.reflOld rfl) hVwf
+    (fun σ' hr T_d' hT' hk'' => by
+      cases F.hT.unique hT'
+      exact (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
+        (by simp only [BC.Ty.shape])).toSubtype)
+  have hreadAll : Read F.root (F.Q₀ ++ .field F.k :: R) V :=
+    F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hread)
+  have hl := hbA hκ hat (Env.wrapSiteA_of_read_m392B F.hget hreadAll
+    (Value.notWrapA_of_notWrapP_m392B hNw))
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, N₁, A₁, -, -, -, -, -, -, -, -, -,
+    hFR, -⟩ := hat
+  exact ⟨Ω', .single (.rewriteK (N := N₁) (u := .bot (some N₁) A₁) hFR
+    (fun hr => Value.read_botSome_m69D hr)
+    (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
+      simpa [Value.AnchorsContained] using h⟩)
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D), hl⟩
+
 /-! ## The open case: a folded structure -/
 
 /-- Proof-only (round m111C): **the `⊥` mode at a folded structure** (the only node of the
@@ -185,22 +221,12 @@ def Env.BotStructOpen_m111C (b : Bool) (lt : Env → Env → Prop) (D : BC.DeclC
 
 /-! ## The mode has a decrease -/
 
-/-- **The `⊥` mode of kind `b` has a decrease of any measure of the interface** (round m111C,
-    proved up to `Env.BotStructOpen_m111C`), by induction on the spine path from the node to the
-    landing node `u`:
-    * a node holding a live reservation: the forgetting mode of kind `b` (`Env.fgModeB_m102D`:
-      D-RES, both lifetimes dead, guard at `∅`);
-    * the landing node: a contradiction (forgettable at `false`, its lifetime would be dead);
-    * a box, a mutable borrow, a folded ADT that is not a structure: the `⊥` row
-      (`Env.botModeWrap_m111C`, index-free by `BC.Forgettable.idxFreeHead_m101C`);
-    * a folded structure: `Env.BotStructOpen_m111C`;
-    * a tuple, a constructor application, a fake loan, a shared loan, a conditional: the child
-      on the path (`BC.Forgettable.forgetHead`), the rebuild going up by the forgettability
-      rules. -/
-theorem Env.botModeB_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+/-- Round m392B: `Env.botModeB_m111C` with the guard `κ` (`hbA` orders the `⊥` wraps below a wrapper). -/
+theorem Env.botModeBK_m392B {κ : Prop} {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {lt : Env → Env → Prop} (hlt : Env.RowLt_m89A D Δ Γ lt) (hs : Env.RealState_m68D D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
-    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hbA : Env.BotLtA_m392B κ D Δ Γ lt)
     (hun : u.LandNode_m62D a) (hnd : ¬ BC.LftDead (Env.hctx Γ Ω) (some a))
     (hstr : Env.BotStructOpen_m111C b lt D Δ Γ Ω i F P u) :
     ∀ {V : Value} {Rrest : PathElems} {π : List HStep_m61D}, SpineTo_m62D V Rrest π u →
@@ -234,14 +260,14 @@ theorem Env.botModeB_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       intro R R' Α' hP h
       have hVwf := h.wf hs
       have hf := h.2.2.1
-      exact Env.botModeWrap_m111C hlt hs F hspP harl hP h (by simp [Value.IsWrapP_m79C])
+      exact Env.botModeWrapK_m392B hlt hbA hs F hspP harl hP h (by simp [Value.IsWrapP_m79C])
         (BC.Forgettable.idxFreeHead_m101C hD hVwf (by simp [Value.toBC, BC.Ty.IdxFreeHead_m101C])
           hf)
   | mutBorrow _ _ =>
       intro R R' Α' hP h
       have hVwf := h.wf hs
       have hf := h.2.2.1
-      exact Env.botModeWrap_m111C hlt hs F hspP harl hP h (by simp [Value.IsWrapP_m79C])
+      exact Env.botModeWrapK_m392B hlt hbA hs F hspP harl hP h (by simp [Value.IsWrapP_m79C])
         (BC.Forgettable.idxFreeHead_m101C hD hVwf (by simp [Value.toBC, BC.Ty.IdxFreeHead_m101C])
           hf)
   | @tuple ws j w _ R₁ π₁ hget _ ih =>
@@ -316,7 +342,7 @@ theorem Env.botModeB_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
           obtain ⟨⟨T_d, hT, -, -⟩, -, -⟩ := BC.Ty.WellFormed.adt_iff.mp hVwf'
           by_cases hstruct : T_d.IsStruct_m87D
           · exact hstr _ R R' Α' _ _ T n hd τs vs ηs φ T_d h hP (.adt hget hsp₁) rfl hT hstruct
-          · exact Env.botModeWrap_m111C hlt hs F hspP harl hP h (by simp [Value.IsWrapP_m79C])
+          · exact Env.botModeWrapK_m392B hlt hbA hs F hspP harl hP h (by simp [Value.IsWrapP_m79C])
               (BC.Forgettable.idxFreeHead_m101C hD hVwf (by
                 rcases hd with _ | ⟨αs₀, θ₀⟩
                 · simp only [Value.toBC, BC.Ty.IdxFreeHead_m101C]
@@ -419,7 +445,53 @@ theorem Env.botModeB_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
                 ⟨BC.Compat.ofShape hw0 hTw (hc01.toShape.trans hTs.symm), hw0, hTw⟩,
                 by simp only [BC.Ty.shape]⟩
 
+/-- **The `⊥` mode of kind `b` has a decrease of any measure of the interface** (round m111C,
+    proved up to `Env.BotStructOpen_m111C`), by induction on the spine path from the node to the
+    landing node `u`:
+    * a node holding a live reservation: the forgetting mode of kind `b` (`Env.fgModeB_m102D`:
+      D-RES, both lifetimes dead, guard at `∅`);
+    * the landing node: a contradiction (forgettable at `false`, its lifetime would be dead);
+    * a box, a mutable borrow, a folded ADT that is not a structure: the `⊥` row
+      (`Env.botModeWrap_m111C`, index-free by `BC.Forgettable.idxFreeHead_m101C`);
+    * a folded structure: `Env.BotStructOpen_m111C`;
+    * a tuple, a constructor application, a fake loan, a shared loan, a conditional: the child
+      on the path (`BC.Forgettable.forgetHead`), the rebuild going up by the forgettability
+      rules. -/
+theorem Env.botModeB_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {lt : Env → Env → Prop} (hlt : Env.RowLt_m89A D Δ Γ lt) (hs : Env.RealState_m68D D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
+    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hun : u.LandNode_m62D a) (hnd : ¬ BC.LftDead (Env.hctx Γ Ω) (some a))
+    (hstr : Env.BotStructOpen_m111C b lt D Δ Γ Ω i F P u) :
+    ∀ {V : Value} {Rrest : PathElems} {π : List HStep_m61D}, SpineTo_m62D V Rrest π u →
+      ∀ {R : PathElems} {R' : BC.PathElems} {Α' : BC.LftSet},
+      P = F.Q₀ ++ .field F.k :: (R ++ Rrest) →
+      Env.BotModeB_m111C b D Δ Γ Ω i F V R R' Α' → Env.RealDecL_m89A D Δ Γ lt Ω :=
+  Env.botModeBK_m392B hlt hs F hspP (fun _ => harl) Env.BotLtA_m392B.ofTrue hun hnd hstr
+
 /-! ## The `⊥` row at a descent state, without the index fact -/
+
+/-- Round m392B: `Env.botRowB_m111C` with the guard `κ` (`hbA` orders the `⊥` wraps below a wrapper). -/
+theorem Env.botRowBK_m392B {κ : Prop} {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {lt : Env → Env → Prop} (hlt : Env.RowLt_m89A D Δ Γ lt) (hs : Env.RealState_m68D D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hbA : Env.BotLtA_m392B κ D Δ Γ lt)
+    (ha : a ∈ Ω.hidden) (hun : u.LandNode_m62D a)
+    (hstr : Env.BotStructOpen_m111C b lt D Δ Γ Ω i F P u) :
+    Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u := by
+  rintro R R' N Rrest π τ_b Αn Γw hst - hf hc hwb
+  obtain ⟨hpath, hread, hP, hsp, -, hreb, -⟩ := hst
+  have hnd : ¬ BC.LftDead (Env.hctx Γ Ω) (some a) := fun hd => by
+    cases hd with
+    | dead he hl =>
+        cases he
+        exact hl ((Env.hctx_live_mem_iff Γ Ω a).mpr (.inr ha))
+    | emptyDead he => cases he
+  exact Env.botModeBK_m392B hlt hs F hspP harl hbA hun hnd hstr hsp hP
+    ⟨hpath, hread, hf, fun T σ' hr hT hTw hTs =>
+      hreb T σ' hr (.bot rfl rfl hT (BC.Compat.ofShape hwb hTw (hc.toShape.trans hTs.symm))
+        hwb)⟩
 
 /-- **The `⊥` row of kind `b` at a descent state, from the `⊥` mode** (round m111C, proved up to
     `Env.BotStructOpen_m111C`; replaces `Env.descRowBotB_m102D`, which asks the index fact
@@ -434,19 +506,8 @@ theorem Env.botRowB_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
     (ha : a ∈ Ω.hidden) (hun : u.LandNode_m62D a)
     (hstr : Env.BotStructOpen_m111C b lt D Δ Γ Ω i F P u) :
-    Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u := by
-  rintro R R' N Rrest π τ_b Αn Γw hst - hf hc hwb
-  obtain ⟨hpath, hread, hP, hsp, -, hreb, -⟩ := hst
-  have hnd : ¬ BC.LftDead (Env.hctx Γ Ω) (some a) := fun hd => by
-    cases hd with
-    | dead he hl =>
-        cases he
-        exact hl ((Env.hctx_live_mem_iff Γ Ω a).mpr (.inr ha))
-    | emptyDead he => cases he
-  exact Env.botModeB_m111C hlt hs F hspP harl hun hnd hstr hsp hP
-    ⟨hpath, hread, hf, fun T σ' hr hT hTw hTs =>
-      hreb T σ' hr (.bot rfl rfl hT (BC.Compat.ofShape hwb hTw (hc.toShape.trans hTs.symm))
-        hwb)⟩
+    Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u :=
+  Env.botRowBK_m392B hlt hs F hspP (fun _ => harl) Env.BotLtA_m392B.ofTrue ha hun hstr
 
 end BorrowCheck.LLBCA
 

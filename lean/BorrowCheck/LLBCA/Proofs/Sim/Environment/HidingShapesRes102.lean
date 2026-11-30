@@ -670,6 +670,44 @@ theorem Env.resRightForgetB_m102D (hs : Env.RealState_m68D D Δ Γ Ω)
         exact hG (Env.descRowWrapB_m82A hs F hpath hread hρ hkill hf hreb'
           (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl'))
 
+/-- **RightForget in the reservation mode, guarded** (round m392B): `Env.resRightForgetB_m102D`
+    with the subject's path out of activated content only under the guard `κ`; when `κ` fails the
+    EC wrap is answered by `hGA` (the wrapped node holds a live reservation: no wrapper). -/
+theorem Env.resRightForgetBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω)
+    (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hh : N.HoldsLiveRes) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t')
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G) (hun : u.LandNode_m62D a)
+    {α : Option Lifetime} {τ' : BC.Ty} (ht : t = .mutLoan α τ')
+    (hkill : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt α) Αn N.toBC τ')
+    (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC) : G := by
+  by_cases hκ : κ
+  · exact Env.resRightForgetB_m102D hs hst hh hG ihT hspP (harl hκ) ht hkill hf
+  cases α with
+  | none => exact Env.resPeelMutB_m102D hst hh ihT ht hkill
+  | some ρ =>
+      subst ht
+      obtain ⟨hpath, hread, -, hsp, -, hreb, -, htv, -, -, -⟩ := id hst
+      have hρ : BC.LftLive (Env.hctx Γ Ω) ρ := by
+        have hv := (BC.Ty.ValidLifetimes_mutLoan.mp htv).1
+        rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftValidV_ofOpt] at hv
+        rcases hv with hv | hv
+        · cases hv
+        · exact hv
+      have hreb' : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+        intro w' σ' hr hw
+        refine hreb w' σ' hr ?_
+        rw [BC.LftVar.monadLift_eq_ofOpt]
+        exact hw
+      have hreadAll : Read F.root (F.Q₀ ++ .field F.k :: R) N :=
+        F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hread)
+      obtain ⟨Ω', hat⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ hkill hf hreb'
+      exact hGA hκ Ω' i _ hat (Env.wrapSiteA_of_read_m392B F.hget hreadAll
+        (hsp.notWrapA_m392B hun fun _ => hh.not_wrap_m78A))
+
 end ResMode
 
 
@@ -683,13 +721,11 @@ variable {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {F : E
 
 /-! ### Nodes holding a live reservation deeper (`resHold`) -/
 
-/-- **A fake mutable loan holding a live reservation** (round m78A): Subtype-MutableLoan and
-    -Dead-Left move to the content (the walk context killing the target's lifetime for the
-    former); the forgetting rules are rows; the one-sided target rules peel; every other rule has
-    another source head. -/
-theorem Env.resFakeB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+/-- Round m392B: `Env.resFakeB_m102D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.resFakeBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
     (hspP : F.root.FoldedSpineAlong P)
-    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) {a₁ : Option Lifetime}
+    (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G) (hun : u.LandNode_m62D a) {a₁ : Option Lifetime}
     {w : Value}
     (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' (.fakeMutLoan a₁ w) Rrest π t Αn Γw)
     (hh : w.HoldsLiveRes)
@@ -758,7 +794,7 @@ theorem Env.resFakeB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_
   | shrBorrowDeadRight h1 hd hf hc => exact hG (Env.resShrDRB_m102D hs hst hun hh0 h1 hd hf hc)
   | mutLoanRightForget h0 h1 hsub' hf =>
       subst h0
-      exact Env.resRightForgetB_m102D hs hst hh0 hG ihT hspP harl h1 hsub' hf
+      exact Env.resRightForgetBK_m392B hs hst hh0 hG ihT hspP harl hGA hun h1 hsub' hf
   | mutLoanRight h0 h1 hsub' =>
       subst h0
       exact Env.resPeelMutB_m102D hst hh0 ihT h1 hsub'
@@ -773,6 +809,21 @@ theorem Env.resFakeB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_
   | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0 | shrLoanDeadLeft h0 | adt h0
   | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
       simp [Value.toBC] at h0
+
+/-- **A fake mutable loan holding a live reservation** (round m78A): Subtype-MutableLoan and
+    -Dead-Left move to the content (the walk context killing the target's lifetime for the
+    former); the forgetting rules are rows; the one-sided target rules peel; every other rule has
+    another source head. -/
+theorem Env.resFakeB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+    (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) {a₁ : Option Lifetime}
+    {w : Value}
+    (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' (.fakeMutLoan a₁ w) Rrest π t Αn Γw)
+    (hh : w.HoldsLiveRes)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t',
+      Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest' t')
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t') : G :=
+  Env.resFakeBK_m392B hs hG hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun hst hh ihR ihT
 
 /-- **A visible shared loan passed one-sidedly** in the reservation mode (Dead-Left, Subsumed). -/
 theorem Env.resShrDownB_m102D {ℓ : LoanId} {a₁ : Option Lifetime} {w : Value} {R₁ : PathElems}
@@ -802,10 +853,11 @@ theorem Env.resShrDownB_m102D {ℓ : LoanId} {a₁ : Option Lifetime} {w : Value
             exact hre w' hw)
       htw htv hle hse' hns) hh
 
-/-- **A visible shared loan holding a live reservation** (round m78A). -/
-theorem Env.resShrVisB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+/-- Round m392B: `Env.resShrVisB_m102D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.resShrVisBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
     (hspP : F.root.FoldedSpineAlong P)
-    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) {ℓ : LoanId}
+    (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G) (hun : u.LandNode_m62D a) {ℓ : LoanId}
     {a₁ : Option Lifetime} {w : Value}
     (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' (.shrLoan true ℓ a₁ w) Rrest π t Αn Γw)
     (hh : w.HoldsLiveRes)
@@ -861,7 +913,7 @@ theorem Env.resShrVisB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.Goal
   | shrBorrowDeadRight h1 hd hf hc => exact hG (Env.resShrDRB_m102D hs hst hun hh0 h1 hd hf hc)
   | mutLoanRightForget h0 h1 hsub' hf =>
       subst h0
-      exact Env.resRightForgetB_m102D hs hst hh0 hG ihT hspP harl h1 hsub' hf
+      exact Env.resRightForgetBK_m392B hs hst hh0 hG ihT hspP harl hGA hun h1 hsub' hf
   | mutLoanRight h0 h1 hsub' =>
       subst h0
       exact Env.resPeelMutB_m102D hst hh0 ihT h1 hsub'
@@ -876,6 +928,18 @@ theorem Env.resShrVisB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.Goal
   | resBorrowLeft h0 | box h0 | tuple h0 | mutLoanDeadLeft h0 | adt h0
   | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
       simp [Value.toBC] at h0
+
+/-- **A visible shared loan holding a live reservation** (round m78A). -/
+theorem Env.resShrVisB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+    (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) {ℓ : LoanId}
+    {a₁ : Option Lifetime} {w : Value}
+    (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' (.shrLoan true ℓ a₁ w) Rrest π t Αn Γw)
+    (hh : w.HoldsLiveRes)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t',
+      Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest' t')
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t') : G :=
+  Env.resShrVisBK_m392B hs hG hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun hst hh ihR ihT
 
 /-- **A hidden shared loan holding a live reservation** (transparent: its view is its content's). -/
 theorem Env.resShrHidB_m102D (hun : u.LandNode_m62D a) {ℓ : LoanId} {a₁ : Option Lifetime}
@@ -896,11 +960,11 @@ theorem Env.resShrHidB_m102D (hun : u.LandNode_m62D a) {ℓ : LoanId} {a₁ : Op
             exact hw)
           htw htv hle (by simpa only [Value.toBC] using hse) hns) hh
 
-/-- **A conditional holding a live reservation** (round m78A): Subtype-IfThenElse moves to the
-    branch the value holds. -/
-theorem Env.resIteB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+/-- Round m392B: `Env.resIteB_m102D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.resIteBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
     (hspP : F.root.FoldedSpineAlong P)
-    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) {s : SymbolicId} {bb : Bool}
+    (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G) (hun : u.LandNode_m62D a) {s : SymbolicId} {bb : Bool}
     {w : Value} {τ₀ τ : BC.Ty}
     (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' (.ifThenElse s bb w τ₀ τ) Rrest π t Αn Γw)
     (hh : w.HoldsLiveRes)
@@ -966,7 +1030,7 @@ theorem Env.resIteB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m
   | shrBorrowDeadRight h1 hd hf hc => exact hG (Env.resShrDRB_m102D hs hst hun hh0 h1 hd hf hc)
   | mutLoanRightForget h0 h1 hsub' hf =>
       subst h0
-      exact Env.resRightForgetB_m102D hs hst hh0 hG ihT hspP harl h1 hsub' hf
+      exact Env.resRightForgetBK_m392B hs hst hh0 hG ihT hspP harl hGA hun h1 hsub' hf
   | mutLoanRight h0 h1 hsub' =>
       subst h0
       exact Env.resPeelMutB_m102D hst hh0 ihT h1 hsub'
@@ -983,17 +1047,26 @@ theorem Env.resIteB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m
   | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
       simp [Value.toBC, ite_eq_iff] at h0
 
+/-- **A conditional holding a live reservation** (round m78A): Subtype-IfThenElse moves to the
+    branch the value holds. -/
+theorem Env.resIteB_m102D (hs : Env.RealState_m68D D Δ Γ Ω) (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+    (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) {s : SymbolicId} {bb : Bool}
+    {w : Value} {τ₀ τ : BC.Ty}
+    (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R' (.ifThenElse s bb w τ₀ τ) Rrest π t Αn Γw)
+    (hh : w.HoldsLiveRes)
+    (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t',
+      Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest' t')
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t') : G :=
+  Env.resIteBK_m392B hs hG hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun hst hh ihR ihT
+
 /-! ### The live reservation itself (`resNode`) -/
 
-/-- **A live reservation in the reservation mode** (round m78A): Subtype-Refl is impossible; the
-    forgetting rules (Subtype-Bot, Dead-Right: case (iii)) are D-RES; the one-sided target rules
-    peel (RightForget at a live lifetime is the EC wrap: case (iv)); Activate at an empty filtered
-    index is D-RES (`Env.resLeftReady_of_chain_m74D`); Activate at a non-empty filtered index
-    (case (i)) and the congruence (case (ii)) are the open fields of `Env.ResOpenB_m102D`
-    (round m102D: the congruence only below the bound `B`). -/
-theorem Env.resLiveB_m102D {B : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
+/-- Round m392B: `Env.resLiveB_m102D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.resLiveBK_m392B {κ : Prop} {B : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
     (hG : Env.GoalB_m82A b D Δ Γ Ω → G) (hopen : Env.ResOpenB_m102D b D Δ Γ Ω i F P a u B G)
-    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G)
     (hun : u.LandNode_m62D a) {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs_l : List BC.Ty} {v_c : Value} {vis : Bool}
     (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R'
@@ -1035,7 +1108,7 @@ theorem Env.resLiveB_m102D {B : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
   | shrBorrowDeadRight h1 hd hf hc => exact hG (Env.resShrDRB_m102D hs hst hun hh0 h1 hd hf hc)
   | mutLoanRightForget h0 h1 hsub' hf =>
       subst h0
-      exact Env.resRightForgetB_m102D hs hst hh0 hG ihT hspP harl h1 hsub' hf
+      exact Env.resRightForgetBK_m392B hs hst hh0 hG ihT hspP harl hGA hun h1 hsub' hf
   | mutLoanRight h0 h1 hsub' =>
       subst h0
       exact Env.resPeelMutB_m102D hst hh0 ihT h1 hsub'
@@ -1052,20 +1125,35 @@ theorem Env.resLiveB_m102D {B : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
   | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
       simp [Value.toBC] at h0
 
+/-- **A live reservation in the reservation mode** (round m78A): Subtype-Refl is impossible; the
+    forgetting rules (Subtype-Bot, Dead-Right: case (iii)) are D-RES; the one-sided target rules
+    peel (RightForget at a live lifetime is the EC wrap: case (iv)); Activate at an empty filtered
+    index is D-RES (`Env.resLeftReady_of_chain_m74D`); Activate at a non-empty filtered index
+    (case (i)) and the congruence (case (ii)) are the open fields of `Env.ResOpenB_m102D`
+    (round m102D: the congruence only below the bound `B`). -/
+theorem Env.resLiveB_m102D {B : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
+    (hG : Env.GoalB_m82A b D Δ Γ Ω → G) (hopen : Env.ResOpenB_m102D b D Δ Γ Ω i F P a u B G)
+    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hun : u.LandNode_m62D a) {ℓ : LoanId} {α₀ β₀ : Lifetime}
+    {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs_l : List BC.Ty} {v_c : Value} {vis : Bool}
+    (hst : Env.ResStateB_m102D b D Δ Γ Ω i F P a u R R'
+      (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) Rrest π t Αn Γw)
+    (hB : Rrest.length ≤ B)
+    (ihT : ∀ t', sizeOf t' < sizeOf t → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t') : G :=
+  Env.resLiveBK_m392B hs hG hopen hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun hst hB ihT
+
 end ResNodes
 
 
 /-! ## The descent of the reservation mode of kind `b` -/
 
-/-- **The reservation-mode descent of kind `b`** (round m78A's `Env.resDescend_m78A` at either
-    kind and without `¬ LandedAt`): by strong induction on the rest of the path, then on the size
-    of the target, every state of kind `b` at a node holding a live reservation reaches the goal
-    `G`, given the open cases `congIn` and `act` (`Env.ResOpenB_m102D`). -/
-theorem Env.resDescendB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+/-- Round m392B: `Env.resDescendB_m102D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.resDescendBK_m392B {κ : Prop} {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {G : Prop} (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
     {B : Nat} (hopen : Env.ResOpenB_m102D b D Δ Γ Ω i F P a u B G)
-    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G)
     (hun : u.LandNode_m62D a) :
     ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → m ≤ B → ∀ (sz : Nat) (t : BC.Ty),
       sizeOf t = sz → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t := by
@@ -1084,20 +1172,34 @@ theorem Env.resDescendB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   cases N with
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l =>
       cases res with
-      | true => exact Env.resLiveB_m102D hs hG hopen hspP harl hun hst (hm ▸ hmB) ihT
+      | true => exact Env.resLiveBK_m392B hs hG hopen hspP harl hGA hun hst (hm ▸ hmB) ihT
       | false => exact (by simp [Value.HoldsLiveRes] at hh : False).elim
   | fakeMutLoan a₁ w =>
-      exact Env.resFakeB_m102D hs hG hspP harl hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR ihT
+      exact Env.resFakeBK_m392B hs hG hspP harl hGA hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR ihT
   | shrLoan vis ℓ a₁ w =>
       cases vis with
       | true =>
-          exact Env.resShrVisB_m102D hs hG hspP harl hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR
+          exact Env.resShrVisBK_m392B hs hG hspP harl hGA hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR
             ihT
       | false =>
           exact Env.resShrHidB_m102D hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR
   | ifThenElse s bb w τ₀ τ =>
-      exact Env.resIteB_m102D hs hG hspP harl hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR ihT
+      exact Env.resIteBK_m392B hs hG hspP harl hGA hun hst (by simpa [Value.HoldsLiveRes] using hh) ihR ihT
   | _ => exact (by simp [Value.HoldsLiveRes] at hh : False).elim
+
+/-- **The reservation-mode descent of kind `b`** (round m78A's `Env.resDescend_m78A` at either
+    kind and without `¬ LandedAt`): by strong induction on the rest of the path, then on the size
+    of the target, every state of kind `b` at a node holding a live reservation reaches the goal
+    `G`, given the open cases `congIn` and `act` (`Env.ResOpenB_m102D`). -/
+theorem Env.resDescendB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} {G : Prop} (hG : Env.GoalB_m82A b D Δ Γ Ω → G)
+    {B : Nat} (hopen : Env.ResOpenB_m102D b D Δ Γ Ω i F P a u B G)
+    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hun : u.LandNode_m62D a) :
+    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → m ≤ B → ∀ (sz : Nat) (t : BC.Ty),
+      sizeOf t = sz → Env.ResIHB_m102D b D Δ Γ Ω i F P a u G Rrest t :=
+  Env.resDescendBK_m392B hs F hG hopen hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun
 
 end BorrowCheck.LLBCA
 

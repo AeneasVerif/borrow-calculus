@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenUnprotBlocked
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallChains
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PromiseKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedBasic
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.OuterMbSynEntry367B
 
 @[expose] public section
 
@@ -378,6 +379,47 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.OuterProtKillFormsH_m281I.freeze D Δ Γ _⟩)
     (hfva := hfvh)
     (hou := Env.MembersUnexposed_m210C.freeze_m238I)
+    /- round m354A: `outer_nf_syn` at the callee's entry. TODO(m354A, H3 entry): the caller's frames
+       below its current one from the caller's field (class shrinks, `Γ.frozen ⊆ Γ.freeze.frozen`), the
+       caller's current frame from the call-time pass (`Env.NoHidDropCur_m349I.entry`) carried along the
+       argument operands. BLOCKED (`reports/bc3-wA-m354.md` cp. 2): the pass runs only when the
+       caller's old clauses fail (`Statement.lean`, `StmtNoPrefixAt_m106I`), so at the E3 family with
+       the old clauses holding the instance read here is not established (FALSE-at-use risk); the fix
+       adds the pass's target to the no-prefix test, a change of `statement_sim`'s contract and of the
+       owner's wrapper. Until then, the temporary row -/
+    (hnf := Env.CoreSimInvariant.outerNFSynTODO_m352A hpre.core)
+    /- round m367B (round B2 entry of `reports/bc3-wI-m353.md`, D1; `reports/bc3-wB-m367.md`):
+       `outer_mb_syn` at the callee's entry, with NO realization step: every binding of the caller
+       (its current frame and the frames below it) becomes a binding below the callee's frame; a
+       caller borrow on a folded spine outside every fold hiding its chain is pinnable, so by L7.2
+       its initial lifetime is caller-live (frozen in the callee) or protected (frozen-reached in
+       the callee); no row -/
+    (hmb := by
+      rw [Env.consAnonList_nil]
+      have hwfE := hinv.core.wellFormedAndLive
+      have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+          (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+        simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+      refine Env.OuterMbSyn_m353I.entry_m367B hinv.hiddenPinned2.real
+        (fun k x root P ℓ α₀ α τ_p_0 τ_p w hb hr => by
+          have hl : (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).lookup
+              k = some root := by unfold Env.lookup; rw [hb]; rfl
+          have hv := hwfE.allLive_read_hctx (π := ⟨k, P⟩) (.base hl hr)
+          simp only [Value.AllValidLifetimes] at hv
+          exact (Env.hctx_live_mem_iff _ _ α₀).mp hv.1)
+        (fun k x root P T n αs τs vs ηs ζ φ hb hr => by
+          obtain ⟨_, hr'⟩ := (hwfE.toWellFormed.bindingsWf _ (List.mem_of_getElem? hb)).read hr
+            hwfE.declsWf
+          obtain ⟨_, -, -, -, -, -, hcons, -⟩ := hr'
+          exact (hcons rfl).1)
+        (fun a ha => Finset.mem_union_left _ ha)
+        (Env.anchors_mem_of_folds entry_folds_mem) (Env.hidden_mem_of_folds entry_folds_mem)
+        fun j hj => ⟨j - (FunDecl.envCall f_d σ values).bindings.length +
+          ((List.range f_d.inputs.length).map values).reverse.length, ?_⟩
+      rw [entry_curFrame_length_m90I] at hj
+      rw [hbs, List.getElem?_append_right hj, Env.bindings_consAnonList,
+        List.getElem?_append_right (by simp)]
+      simp)
 
 end BorrowCheck.LLBCA.Call
 

@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtP6
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.StructAtDMaps
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynKit367B
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 
 
@@ -624,6 +625,101 @@ theorem Env.SimInvariant.outerSubstPromise_m98I {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.consAnonList [] (Ω.substLifetimes σ)) :=
   (Env.SimInvariant.outerSubstLifetimes_m98I σ hcompat hinv hsepH).2
 
+/-- **`outer_nf_syn` across a lifetime substitution** (round m354A; the syntactic twin of
+    `Env.LoansLandedOuter.substLifetimes_m98I`) whose non-frozen image lifetimes come from
+    non-frozen ones: a subject of the image is the image of one, and the substitution keeps folded
+    spines, activated contents and maps the hiding-chain folds (the anchor chains map). -/
+theorem Env.OuterNFSyn_m349I.substLifetimes_m354A {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (h : Env.OuterNFSyn_m349I Γ Ω)
+    (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen) :
+    Env.OuterNFSyn_m349I Γ' (Ω.substLifetimes σ) := by
+  intro i x root' P α₀ hle hb hl hf
+  rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
+  obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hM := Value.nodeMap_substLifetimes_tuD (D := BC.DeclCtx.empty) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  obtain ⟨α₀', hl₀, rfl⟩ : ∃ α₀', root.LandSubjectAt P α₀' ∧ α₀ = σ α₀' := by
+    obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+    rcases hm with hm | hm
+    · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
+      exact ⟨α₀', .inl (Value.HardLoanAt.of_read_tuD hrn hn), rfl⟩
+    · obtain ⟨m', hm', hs⟩ := Value.softLoanAt_iff.mp hm
+      obtain rfl := Read.det hm' (.base rfl rfl)
+      obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hs
+      exact ⟨α₀', .inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), rfl⟩
+  have hle₀ : Ω.curFrame.bindings.length ≤ i := by
+    rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
+  rcases h i x root P α₀' hle₀ hb₀ hl₀ (hfz α₀' hf) with hns | harl | hfc
+  · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+  · exact .inr (.inl (harl.map_tuD hM hH))
+  · exact .inr (.inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη))
+
+/-- **`outer_nf_syn` at the image of a lifetime substitution** (round m354A; same arguments as
+    `Env.SimInvariant.outerSubstLoans_m98I` but the separation of the hidden lifetimes, which the
+    syntactic clause does not need). -/
+theorem Env.SimInvariant.outerNFSynSubst_m354A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.OuterNFSyn_m349I (BC.LftCtx.substLifetimes σ Γ)
+      (Env.consAnonList [] (Ω.substLifetimes σ)) := by
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat Γ.frozenLive, Env.consAnonList_nil]
+  have hfz : ∀ a ∈ Γ.frozen, σ a ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen := fun a ha =>
+    Finset.mem_inter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩,
+      (BC.LftCtx.mem_substSet _ _ _).mpr ⟨⟨a, Γ.frozenLive ha, rfl⟩,
+        fun γ hγ => hcompat.live γ a hγ (Γ.frozenLive ha)⟩⟩
+  exact hinv.outerNFSyn_nil_m354A.substLifetimes_m354A σ fun a hn hf => hn (hfz a hf)
+
+/-- **`outer_mb_syn` at the image of a lifetime substitution** (round m367B; the borrow twin of
+    `Env.OuterNFSyn_m349I.substLifetimes_m354A`): a subject of the image is the image of a subject
+    (`Value.NodeMapTuD.mbB`, `Value.NodeHeadsTuD.mbHead`); its class pulls back by `hfz` (frozen)
+    and `hfzz` (frozen-reached). -/
+theorem Env.OuterMbSyn_m353I.substLifetimes_m367B {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (σ : Lifetime → Lifetime) (h : Env.OuterMbSyn_m353I Γ Ω)
+    (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen)
+    (hfzz : ∀ a, σ a ∉ Env.frz Γ' (Ω.substLifetimes σ) → a ∉ Env.frz Γ Ω) :
+    Env.OuterMbSyn_m353I Γ' (Ω.substLifetimes σ) := by
+  intro i x root' P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf hfrz
+  rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
+  obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  have hM := Value.nodeMap_substLifetimes_tuD (D := BC.DeclCtx.empty) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  obtain ⟨n, hrn, hn⟩ := hM.read_back hr
+  obtain ⟨ℓ', α₀', α', p0', p', w', rfl⟩ := hM.mbB n ℓ α₀ α τ_p_0 τ_p w hn
+  obtain ⟨ℓ'', p0'', p'', he⟩ := hH.mbHead ℓ' α₀' α' p0' p' w'
+  have hα : α₀ = σ α₀' := by
+    rw [he] at hn
+    simp only [Value.mutBorrow.injEq] at hn
+    exact hn.2.1.symm
+  subst hα
+  have hle₀ : Ω.curFrame.bindings.length ≤ i := by
+    rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
+  rcases h i x root P ℓ' α₀' α' p0' p' w' hle₀ hb₀ hrn (hfz α₀' hf) (hfzz α₀' hfrz) with
+    hns | harl | hfc
+  · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+  · exact .inr (.inl (harl.map_tuD hM hH))
+  · exact .inr (.inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη))
+
+/-- **`outer_mb_syn` at the image of a lifetime substitution** (round m367B; the borrow twin of
+    `Env.SimInvariant.outerNFSynSubst_m354A`): the frozen lifetimes and the frozen-reached ones map
+    into their images (`Env.frz_substLifetimes_of`). -/
+theorem Env.SimInvariant.outerMbSynSubst_m367B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (σ : Lifetime → Lifetime) (hcompat : LftSubstCompat σ Γ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.OuterMbSyn_m353I (BC.LftCtx.substLifetimes σ Γ)
+      (Env.consAnonList [] (Ω.substLifetimes σ)) := by
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat Γ.frozenLive, Env.consAnonList_nil]
+  have hfz : ∀ a ∈ Γ.frozen, σ a ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen := fun a ha =>
+    Finset.mem_inter.mpr ⟨Finset.mem_image.mpr ⟨a, ha, rfl⟩,
+      (BC.LftCtx.mem_substSet _ _ _).mpr ⟨⟨a, Γ.frozenLive ha, rfl⟩,
+        fun γ hγ => hcompat.live γ a hγ (Γ.frozenLive ha)⟩⟩
+  exact hinv.outerMbSyn_nil_m367B.substLifetimes_m367B σ (fun a hn hf => hn (hfz a hf))
+    fun a hn hz => hn (Env.frz_substLifetimes_of hfz hz)
+
 /-! ### Normalizing a reveal -/
 
 /-- **Reveal normalization.** Before revealing the hidden lifetimes `η⃗` of a value read at
@@ -713,6 +809,8 @@ theorem reveal_normalize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (.of_injective ρ.injective _)
   have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen hxb (hp3f := fun _ => hkits.1)
     (hplf := fun _ => hkits.2)
+    (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A ρ (.of_injective ρ.injective) hinv)
+    (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B ρ (.of_injective ρ.injective) hinv)
   rw [hΓ] at hinv₁
   have hmap : ηs.map ρ = γs := by
     apply List.ext_getElem (by simp [hlen])

@@ -5542,6 +5542,104 @@ chain raise of the walk to exactly the header the enclosing field type assigns c
 caller frame, so the walk raises only to a header between the old one and that one, keeping every landing
 walk of the raised value.
 
+_Syntactic landing of the outer subjects._ The conjunct $#kw("outer_nf_syn")$ asks that, in the frames
+below the current one, a landing subject whose lifetime is not frozen be landed _syntactically_: by the
+disjuncts of $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$ other than $bot$:
+$
+  & #pouternfsyn($Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) thin P.
+    thin v "has a landing subject of initial lifetime" a "at" P and a in.not Gamma.#kw("frozen") \
+  & quad arrow.r.double P "is not a folded spine" or P "enters the content of an ARL or an ARB" \
+  & quad quad or P "lies inside a folded value of" v "hiding" a "or a lifetime of" #pchain($Omega$, $a$)
+$
+Its lifetimes are the hidden ones and the live ones that are not frozen: those the current frame may still
+reveal or end. A subject that only a $bot$ lands (deep below $bot$, through the reserved-loan or
+mutable-loan type of a header) is the one whose landing an arrival can uncover: when the lifetime ends in
+a callee, the End gives a value back at the subject's slot, and a reservation in that value can make the
+walk that reached the $bot$ stop above it. Under $#kw("outer_nf_syn")$ every such slot is _safe_ (off the
+spine, in activated content, or, the lifetime being neither frozen nor hidden, impossible), which is what
+the End reads at its entry. Its current-frame twin is the target of _REAL_ (below): before a call, no hidden
+subject of the current frame on a folded spine, out of activated content, has a _fold drop_ on its path
+(a folded field whose view reflects the hidden lifetime along the spine while its declared field type
+does not and passes a hiding shape there, as `resAct` at a live reservation). _REAL_ removes every fold
+drop by the steps of its descent (the de-reservation at a live header, the header retarget at a nested
+fold, Dead-Right-F, the $bot$ row), so at the call the caller's current-frame subjects of the lifetimes
+not frozen in the callee, which are hidden, are landed syntactically when they move below the callee's
+frame. It is stored. Its transports are proved for the steps of a statement (they keep the frames below
+the current one, or write a binding of any frame by a leaf no folded spine leaves, a same-shape
+rewrite, a spine-fixed rewrite or a shared-loan insertion), for the hides, the reveal's unfold (a chain
+member still hidden stays one: no anchor-pair target is hidden by the unanchored fold the unfold
+reveals), the substitutions, the symbolic expansion, the layout restore, the fold-pass steps, the
+pop and the End. At the End the clause is carried with its chain read in the End's entry environment,
+together with a companion fact on the soft slots (the cyclic mutable loans, cyclic reserved borrows and
+reserved borrows with $"res" = "false"$ of the outer bindings are off the spine or in activated content;
+at the entry by the closed cycles and validity): every give-back of the End run writes its content at a
+slot that no arrival can expose (a loan of a dying lifetime, which is neither frozen nor hidden, or a soft
+slot), the other rules are leaves or same-shape rewrites; the metadata End and the dead-hidden cleanup
+keep the three disjuncts; the post-phase walk's leaves are $bot$, a de-reservation at the same path, an
+activated wrap, or a VML whose lifetime is frozen or hidden and enclosed; the exit pass writes leaves,
+same-shape rewrites, de-reservations at the same path, nodes in activated content, or (in an outer
+field) a VML of a frozen lifetime. At the program's start the clause holds vacuously (the initial
+environment has a single frame); at the return the caller's clause is carried along the body (below).
+One obligation is open (argued, the only temporary row left for the two syntactic clauses): the call
+entry, which needs _REAL_'s target at every call: today _REAL_ runs only when the caller's old landing
+clauses fail.
+
+_Syntactic burial of the outer borrows._ The conjunct $#kw("outer_mb_syn")$ is the borrow twin of
+$#kw("outer_nf_syn")$: in the frames below the current one, a mutable borrow whose initial lifetime is
+neither frozen nor frozen-reached is buried _syntactically_:
+$
+  & #poutermbsyn($Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) thin P.
+    thin v "has an MB of initial lifetime" alpha_0 "at" P and alpha_0 in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$) \
+  & quad arrow.r.double P "is not a folded spine" or P "enters the content of an ARL or an ARB" \
+  & quad quad or P "lies inside a folded value of" v "hiding" alpha_0 "or a lifetime of" #pchain($Omega$, $alpha_0$)
+$
+It is $#kw("outer_unexposed")$ with the type-level burial (deep below $bot$) replaced by the value-level
+one: a bad fold header (a header whose crossed borrow's current type is not below its promise) can make a
+type-level burial lose a crossed borrow's typing when a write below it moves the view, a value-level one
+cannot. At a call its class is empty in the frames the call makes outer (the caller's borrows on a spine
+outside a fold hiding their chain have a live or a hidden protected initial lifetime, which the freeze
+makes frozen or frozen-reached), and $#pfrz($Gamma$, $Omega$)$ only grows in a callee; an arrival into an
+outer frame lands below a slot $#kw("outer_nf_syn")$ puts off the spine, or (a reserved borrow's
+activation) in activated content. With the burial of the End's outer landing slots (every MB at or below
+an outer landing slot is off the spine or in activated content) it refutes every trigger of the post-phase
+walk at an outer binding, so the walk's write and ARL-LIFT steps are steps of the current frame, which keep
+the frames below and so the caller kill-steps. It is stored, and supplied by every producer of the
+invariant by a theorem (no temporary row is left for it; at the program's start it holds vacuously, the
+initial environment having a single frame): every statement step and reorganization (a write of the current frame keeps the
+frames below and the anchor pairs, hence $#pfrz($Gamma$, $Omega$)$; a write in any frame of a leaf, a
+dead or pinned borrow, $bot$ or a shared loan creates no MB on a spine; NORM and RAISE rewrite a node in
+place, an MB keeping its initial lifetime; hides only grow the frozen-reached set; the plain unfold
+removes an unanchored fold, which carries no anchor pair; substitutions map the frozen and frozen-reached
+lifetimes into their images), the fold pass, the End exit's pass (every live step, every terminal wrap and
+every pin of policy P writes no MB on a spine), and the call entry (by $#kw("hidden_pinned")$, the
+freeze and validity, with no realization step). Its End-run carry is proved: from the End's entry, with its
+gate ($alpha_0 in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega_0$)$) and its chain read at the entry,
+across the ending of the hard shared borrows, every cleanup rule (leaves block the spine below them, a
+same-shape rewrite keeps a borrow's initial lifetime, a give-back writes at a slot that $#kw("outer_nf_syn")$
+or the soft-slot fact puts off the spine, an activation writes an ARB or an MB at a soft slot), the metadata
+End, the drop of the dead hidden shared loans and every step of the post-phase walk (write, ARL-LIFT and AW
+steps are steps of the current frame, DEAD-RIGHT-F writes a dead borrow); at a walk state the frozen set is
+the entry's and $#pfrz$ and the chains have only grown. The burial of the landing slots is proved too, over
+coordinates _faithful to the closing drop_: a landing slot's coordinates walk the End's entry value and the
+walk-state value in step and skip a hidden shared loan of the entry only where the walk state has no hidden
+shared loan of the same identifier there (with the uniqueness of loan identifiers this is exactly the drop's
+choice; no step between the End's entry and the walk un-hides a hidden shared loan or creates one above an
+untouched place, so an untouched binding has no landing slot). It follows from a _slot invariant_ carried
+from the End's entry: at every such pair of places of an outer binding, the walk-state node keeps the entry
+node's slot heads (and, before the drop, its hidden-loan identifier), or the place is off the spine or in
+activated content, or the node is an activated reserved node — leaves and in-place rewrites keep the slot
+heads, every give-back writes at a slot $#kw("outer_nf_syn")$ or the soft-slot fact puts off the spine, an
+activation writes an ARB; the closing drop maps the pairs of the pre-drop value to those of the dropped
+one; the walk's outer steps write dead borrows. At a landing slot the slot head is gone, so everything at
+or below it is off the spine or in activated content. At the return, the caller's clause for the
+lifetimes the callee froze or froze-reached (outside the callee's class) is carried along the body: every
+statement step, reorganization and call carries both clauses $#kw("outer_mb_syn")$ and $#kw("outer_nf_syn")$
+in the frames from depth 2 on, at every frozen set below the carry's family (the gate and chains read at
+the step's own state); the entry pushes the callee's frame (the caller's frames from depth 1 on become the
+body's from depth 2 on), and the return pops it, the pop keeping the anchor pairs. An End's walk and exit
+pass carry them in every frame: the VML WRAP-V's fold-field arm writes in an outer frame is, under
+$#kw("outer_mb_syn")$ at the pass's state, in activated content.
+
 The last disjunct (the _hiding shapes_) holds in the current frame only.
 $#phidbelow($cal(D)$, $Gamma'$, $v$, $P$)$ holds when the type walk of the BC view $#tobc($v$)$ along
 $P$ (through boxes, MBs and reserved borrows by their content type, tuples, constructed ADT types, folded
@@ -5568,8 +5666,9 @@ disjunct, which hold at its result, are then carried through the evaluation of t
 argument values included, and through the fresh lifetime and the dropped function pointer of `callPtr`,
 up to the push of the callee frame, where they become the outer-frame clauses of the callee. That _REAL_
 exists (from the simulation invariant, a reorganization to a state satisfying the invariant and these
-clauses, with the same BC view, hidden lifetimes, fold anchors and outer frames) is an open obligation
-of the proof.
+clauses, with the same BC view, hidden lifetimes, fold anchors and outer frames) is proved; its result
+also has no fold drop of a hidden subject in the current frame (_Syntactic landing of the outer
+subjects_, @sec-llbca-hidden).
 
 *Frozen type-variable payloads:*
 $
@@ -6544,7 +6643,9 @@ literals with one symbolic identifier have the same value, a literal with symbol
 value $b$ of every conditional value $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, and two conditional values
 on one symbolic identifier hold the same branch (the _conditional agreement_); $#jallvalid($Gamma$, $Omega$)$; the forgettability of its anonymous
 bindings; $#pouterfrozen($Gamma$, $Omega$)$; $#pouteranchor($Gamma$, $Omega$)$;
-$#pouterunexposed($cal(D)$, $Gamma$, $Omega$)$; $#pclosedcycles($Omega$)$; the absence of a
+$#pouterunexposed($cal(D)$, $Gamma$, $Omega$)$; $#pouternfsyn($Gamma$, $Omega$)$;
+$#poutermbsyn($Gamma$, $Omega$)$;
+$#pclosedcycles($Omega$)$; the absence of a
 borrow-dependency cycle that crosses no pointer indirection; and, from
 @sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,

@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteLandingKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SpineFixed
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynKit367B
 
 @[expose] public section
 
@@ -658,5 +660,86 @@ theorem Env.PromiseLandedOuter.spineFixed_m98I {Γ : BC.LftCtx} {Ω : Env} {i : 
     · exact .inr (.inl hsX)
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact (h j x r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle₀ hsub₀ hexp hlX ha₀).of_chain (hC a)
+
+
+/-- **`outer_nf_syn` along a spine-fixed rewrite of one binding** (round m354A; the syntactic twin
+    of `Env.LoansLandedOuter.spineFixed_m98I`: on the rewritten spine a subject is the source's,
+    whose activated content or hiding-chain fold is kept; off it, it is off the spine). -/
+theorem Env.OuterNFSyn_m349I.spineFixed_m354A {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {v v' : Value} (h : Env.OuterNFSyn_m349I Γ Ω) (hget : Ω.bindings[i]? = some (b, v))
+    (hsf : Value.SpineFixed v v')
+    (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterNFSyn_m349I Γ (Ω.update i v') := by
+  have hC := Env.chain_sub_of_iff_m354A hH hA
+  have hbind := Env.bindings_update Ω i v' hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  intro j x r P a hle hb hlP hf
+  rw [Env.curFrame_bindings_length_update] at hle
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    by_cases hs : v'.FoldedSpineAlong P
+    · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hlP
+      obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
+      obtain ⟨y, hry, hyy⟩ := hback y' hry'
+      have hl₀ := Value.LandSubjectAt.of_read_tuD hry (hyy.subject_back_m21 hy')
+      rcases h j x v P a hle hget hl₀ hf with hns | harl | hfc
+      · exact absurd (hsf.path_m21 hs).1 hns
+      · exact .inr (.inl (harl.spineFixed_m21 hsf hs))
+      · exact .inr (.inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC))
+    · exact .inl hs
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    rcases h j x r P a hle hb hlP hf with h1 | h2 | h3
+    · exact .inl h1
+    · exact .inr (.inl h2)
+    · exact .inr (.inr (h3.of_chain_m354A hC))
+
+/-- A mutable borrow of the new value at a spine-fixed node is one of the old value, with the same
+    header (round m367B): a spine-inert node is no mutable borrow (a folded spine leaves it). -/
+theorem Value.SpineFixed.mb_back_m367B {n n' : Value} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ0 τ : BC.Ty} {w : Value}
+    (h : Value.SpineFixed n n') (he : n' = .mutBorrow ℓ α₀ α τ0 τ w) :
+    ∃ w₀, n = .mutBorrow ℓ α₀ α τ0 τ w₀ := by
+  subst he
+  cases h with
+  | inert _ hx _ _ => exact absurd (by simp [Value.FoldedSpineAlong]) (hx .deref)
+  | mutBorrow _ => exact ⟨_, rfl⟩
+
+/-- **`outer_mb_syn` along a spine-fixed rewrite of one binding** (round m367B; the borrow twin of
+    `Env.OuterNFSyn_m349I.spineFixed_m354A`: on the rewritten spine a subject is the source's,
+    whose activated content or hiding-chain fold is kept; off it, it is off the spine). -/
+theorem Env.OuterMbSyn_m353I.spineFixed_m367B {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {v v' : Value} (h : Env.OuterMbSyn_m353I Γ Ω) (hget : Ω.bindings[i]? = some (b, v))
+    (hsf : Value.SpineFixed v v')
+    (hH : ∀ a, a ∈ (Ω.update i v').hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterMbSyn_m353I Γ (Ω.update i v') := by
+  have hC := Env.chain_sub_of_iff_m354A hH hA
+  have hfz := Env.frz_sub_of_iff_m367B (Γ := Γ) subset_rfl hA
+  have hbind := Env.bindings_update Ω i v' hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  intro j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf hfrz
+  rw [Env.curFrame_bindings_length_update] at hle
+  by_cases hji : j = i
+  · subst hji
+    rw [hbind, List.getElem?_set_self hlt] at hb
+    obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    subst hb'
+    by_cases hs : v'.FoldedSpineAlong P
+    · obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
+      obtain ⟨y, hry, hyy⟩ := hback _ hr
+      obtain ⟨w₀, rfl⟩ := hyy.mb_back_m367B rfl
+      rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry hf (fun hm => hfrz (hfz hm)) with
+        hns | harl | hfc
+      · exact absurd (hsf.path_m21 hs).1 hns
+      · exact .inr (.inl (harl.spineFixed_m21 hsf hs))
+      · exact .inr (.inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC))
+    · exact .inl hs
+  · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+    exact Value.synMb_of_chain_m367B
+      (h j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf (fun hm => hfrz (hfz hm))) hC
 
 end BorrowCheck.LLBCA

@@ -29,24 +29,30 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     Env.CurAnchHard_m205B Γ E Ω' := by
   obtain ⟨-, -, -, -, -, ha, -⟩ := Env.PostWalkStep.carry hinv hfks hs
   have hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  rcases hs with hW | hDR | hAL | hAW
+  rcases hs with hW | hDR | hAL | hAW | hRD
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, -,
-      -, -, -, -, -, -, -, hwK, rfl⟩ := hW
+      -, -, -, -, -, -, -, hwK, rfl, -⟩ := hW
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
   · obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, -, -, -, -,
-      rfl⟩ := hDR.anchor_m191A hinv
+      rfl⟩ := hDR.anchor_m191A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, L, α', β', τ_p',
-      τ_c', X, f', -, hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAL
+      τ_c', X, f', -, hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl, -⟩ := hAL
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
   · /- round m332A: an AW step writes a dead borrow retaining the node -/
     obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hAW
     exact h.write_leaf_m211B hr hw hdw.leaf_m211B.1 hdw.leaf_m211B.2 hanc
+  · /- round m391A: a RAISE-DR step rewrites the anchor `adt ↦ adt` (as W) -/
+    obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, K₁, K₁', f', C,
+      -, hget, -, hrK, hwK, -, -, -, -, -, -, rfl, -⟩ := hRD
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
+      Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
 
 end BorrowCheck.LLBCA

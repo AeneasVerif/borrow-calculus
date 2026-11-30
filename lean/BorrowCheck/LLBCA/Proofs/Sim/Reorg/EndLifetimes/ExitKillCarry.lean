@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.WriteProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNormCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitSameFoldCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HideShrCarry356
 
 /-!
 # The caller kill-step carry across the End-exit pins (design v17 R18.4 (1))
@@ -208,7 +209,7 @@ theorem Env.exitCascadeStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact (Env.KillCarry.of_outFrames_eq (L := L) (Φ := L) hout
       (fun a ha' => by rw [hh] at ha'; exact ha') (fun p hp => by rw [ha]; exact hp)).outer
-  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD⟩ := h
+  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
     · exact (hLw.killCarry_m110A hh ha L L).outer
     · exact (hN.killCarry_m105A hinv L L).outer
     · exact hA.outerForms_m118A hinv L
@@ -218,6 +219,7 @@ theorem Env.exitCascadeStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
       exact absurd (Env.outFrames_update_of_lt Ω i out hcur) hout
     · exact (hAD.killCarry_m339A hinv hh ha hout L L).outer
+    · exact (hAH.killCarry_m356B hinv hh ha L L).outer
 
 /-- **An End-exit cascade step carries the caller kill-steps** (round m118A; the
     former residue `Env.exitStep_outerKillCarry_TODO` is deleted, `reports/bc3-wI-m115.md`
@@ -236,7 +238,7 @@ theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact Env.KillCarry.of_outFrames_eq hout (fun a ha' => by rw [hh] at ha'; exact ha')
       (fun p hp => by rw [ha]; exact hp)
-  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD⟩ := h
+  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
     · exact hLw.killCarry_m110A hh ha L Φ
     · exact hN.killCarry_m105A hinv L Φ
     · exact hA.killCarry_m105A hinv L Φ
@@ -246,6 +248,7 @@ theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
       exact absurd (Env.outFrames_update_of_lt Ω i out hcur) hout
     · exact hAD.killCarry_m339A hinv hh ha hout L Φ
+    · exact hAH.killCarry_m356B hinv hh ha L Φ
 
 /-- **An End-exit cascade or WRAP step keeps the outer forms, for every family** (round m118A):
     a cascade step by `Env.exitCascadeStep_outerForms_m118A`, an activated WRAP by
@@ -336,11 +339,27 @@ theorem Env.exitStep_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.exitCascadeStep_tu {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUncrossable D L Φ Ω) : Env.TrackedUncrossable D L Φ Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := h
-  rotate_right
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
+  rotate_right 2
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     exact hP3.demote hget hrAll hwAll
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, -, hrAll,
+      hwAll, -, rfl⟩ := hAH.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine hP3.envWrite_same (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll) (.base hl hwAll rfl)
+      (fun e => Value.childAt_shrHide_m356B e) (fun Y hY => ?_) (fun Y hY => ?_)
+      (fun _ _ _ _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he)
+      (fun _ _ _ _ _ _ _ _ he => by cases he)
+    · cases Y with
+      | nil => trivial
+      | cons e Y => simp [Value.BoxBorrowAlong] at hY
+    · cases Y with
+      | nil => trivial
+      | cons e Y =>
+          cases e with
+          | loan => exact hY
+          | var | deref | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at hY
   · exact hP3.lowerStepF hL
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
       f', act, hget, hQ, hrK, hwK, -, hP, -, hrc, hwP, -, -, -, rfl⟩ := hN.toF
@@ -428,15 +447,18 @@ theorem _root_.BorrowCheck.LLBCA.Env.SimInvariant.outerFormsF_thaw {D : BC.DeclC
     fact `outer_unexposed` at the pass's entry, a premise (it gives `sim_inv`'s field). Round
     m294A: the landing and kill-step halves of the End kit at the pass's entry, premises; round
     m309A: F‴ₕ at the pass's entry, a premise; round m321A: the promise half too. Round m315B: the
-    tracked-free fact for every family is returned (`end_pins_exit_carry_of`). -/
+    tracked-free fact for every family is returned (`end_pins_exit_carry_of`). Round m360A: the
+    stored clause `outer_nf_syn` at the pass's entry, a premise (it gives `sim_inv`'s field). Round
+    m367B: the stored clause `outer_mb_syn` likewise. -/
 theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {F : Finset Lifetime} {E : String → Prop} {Ar : Nat → Lifetime → Prop}
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E Ar)
     (hpin : Env.PinStable Γ (Env.CurAnchHard_m205B Γ E)) (hF : F ⊆ Γ.frozen)
     (hAr : ∀ k a, a ∈ F → Ar k a) :
     ∀ Ω : Env, Env.SimInvariantPending D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω →
-      Env.ExitKit D Δ Γ Ω → Env.MembersUnexposed_m210C D Γ Ω → Env.LoansLandedOuter D Γ Ω →
-      Env.PromiseLandedOuter D Γ Ω →
+      Env.ExitKit D Δ Γ Ω → Env.MembersUnexposed_m210C D Γ Ω → Env.OuterNFSyn_m349I Γ Ω →
+      Env.OuterMbSyn_m353I Γ Ω →
+      Env.LoansLandedOuter D Γ Ω → Env.PromiseLandedOuter D Γ Ω →
       Env.SimKitKS D Δ Γ [] Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
       (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
       Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
@@ -452,21 +474,22 @@ theorem Env.KillCarry.endPinsExitOF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ :
         Ω₁.anchors.Perm Ω.anchors ∧
         (∀ L Φ : Nat → Finset Lifetime,
           Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁) ∧
-        (∀ L Φ : Nat → Finset Lifetime,
-          Env.TrackedFree_m312A D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω₁) ∧
-        ∀ (k : Nat) (S H : Finset Lifetime), (∀ x ∈ S, x ∈ Ω.hidden) →
+        (∀ (k : Nat) (S H : Finset Lifetime), (∀ x ∈ S, x ∈ Ω.hidden) →
           Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω →
           Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω →
-          Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ := by
-  intro Ω hpend hpre hk hou hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
-  obtain ⟨Ω₁, hr, hs, hto, hft, hhid, hanc, hvar, -, hkc, htu, htuN, htf, hrf⟩ :=
-    end_pins_exit_carry_of hlc hpin _ Ω rfl hpend hpre hk hou hlo hplo hks hfv hend hF hAr hof hfz
+          Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁) ∧
+        Env.SynStep_m372B Ω Ω₁ := by
+  intro Ω hpend hpre hk hou hnf hmb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
+  obtain ⟨Ω₁, hr, hs, hto, hft, hhid, hanc, hvar, -, hkc, htu, htuN, hrf, hS⟩ :=
+    end_pins_exit_carry_of hlc hpin _ Ω rfl hpend hpre hk hou hnf hmb hlo hplo hks hfv hend hF hAr
+      hof
+      hfz
       hosv hcr
   exact ⟨Ω₁, hr, hs, hto, hft, hhid,
     binding_var_frozen_iff.mpr fun hx =>
       (hvar hx).elim fun _ h => binding_var_frozen_iff.mp hvars h,
     fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hF (hL k a ha).1, (hL k a ha).2⟩) hP3, htu, hanc,
-    htuN, htf, hrf⟩
+    htuN, hrf, hS⟩
 
 end BorrowCheck.LLBCA.Call
 

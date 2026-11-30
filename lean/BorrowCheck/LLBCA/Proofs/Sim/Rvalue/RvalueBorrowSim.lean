@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.StructAtDMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersUnexposedWrite248
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynKit367B
 
 /-!
 # The borrow-creating rvalue steps and the rvalue dispatch (split off `Rvalue.lean`, round m6)
@@ -256,6 +258,11 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         (by simp only [target, Value.hidden]) a) hAT) (hfva := hfvaT)
     /- round m248B: `outer_unexposed` (the borrow writes in the current frame) -/
     (hou := hinvK.outerUnexposed.of_outFrames_anchors_m244B hoFT subset_rfl subset_rfl hAT)
+    /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+    (hnf := hinvK.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoFT) (fun a => Env.mem_hidden_movePlace (place_envRead hpl) hwrite rfl (w := target)
+        (by simp only [target, Value.hidden]) a) hAT)
+    (hmb := hinvK.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoFT) (fun a => Env.mem_hidden_movePlace (place_envRead hpl) hwrite rfl (w := target)
+        (by simp only [target, Value.hidden]) a) hAT)
     (hhh := Env.HeldHiddenWf.single hhw
       (fun a ha => (Env.mem_hidden_movePlace (place_envRead hpl) hwrite rfl (w := target)
         (by simp only [target, Value.hidden]) a).mp ha)
@@ -669,7 +676,8 @@ theorem Env.cyclicSetsLandingKit_m12 : Env.CyclicSetsLandingKit D := by
   have hcur : ∀ n, Ω'.curFrame.bindings.length ≤ n ↔ Ω.curFrame.bindings.length ≤ n := fun n =>
     (hE.outsideCurFrame_iff ⟨n, []⟩).symm
   refine ⟨fun h j x r P a hbj hl hle hc => ?_, fun h j x r S ℓ a₀ a' τ0 τ w' X a hbj hrS hle hsub
-    hexp hl ha => ?_, fun h k π x r ℓ α₀ α τ_p_0 τ_p w ho hbr hr htr hexp => ?_⟩
+    hexp hl ha => ?_, fun h k π x r ℓ α₀ α τ_p_0 τ_p w ho hbr hr htr hexp => ?_,
+    fun h j x r P a hle hbj hl hf => ?_, fun h j x r P ℓ α₀ α τ_p_0 τ_p w hle hbj hr hf hfrz => ?_⟩
   rotate_left 2
   · /- round m252B: the member fact (depth `0` only) -/
     cases k with
@@ -701,6 +709,42 @@ theorem Env.cyclicSetsLandingKit_m12 : Env.CyclicSetsLandingKit D := by
         rcases htr with ⟨h₀, h₀'⟩ | ⟨a, ha, h₁, h₁'⟩
         · exact .inl ⟨hML h₀, h₀'⟩
         · exact .inr ⟨a, ha, hML h₁, h₁'⟩
+  · /- round m354A: `outer_nf_syn` (syntactic: spines, activated content and folds are kept by
+       the node map) -/
+    obtain ⟨v, hv, he⟩ := hb j _ r hbj
+    rcases h j x v P a ((hcur j).mp hle) hv (Value.LandSubjectAt.eraseBack_m12 he hl) hf with
+      hns | harl | hfc
+    · refine .inl fun hs => hns ?_
+      rw [← hM.spine_iff (v := v), he, hM.spine_iff]
+      exact hs
+    · refine .inr (.inl ?_)
+      have := harl.map_tuD hM hHd
+      rw [he] at this
+      exact this.map_back_tuD hM hHd
+    · refine .inr (.inr ?_)
+      have := hfc.map_tuD hM hHd (E' := Ω') (fun a η hη => hC a hη)
+      rw [he] at this
+      exact this.map_back_tuD hM hHd fun _ hη => hη
+  · /- round m367B: `outer_mb_syn` (likewise; `frz` is kept with the anchor pairs) -/
+    obtain ⟨v, hv, he⟩ := hb j _ r hbj
+    have hrF := hM.read hr
+    rw [← he] at hrF
+    obtain ⟨n, hn, hnn⟩ := hM.read_back hrF
+    simp only [Value.eraseCyclicSets] at hnn
+    obtain ⟨w₀, rfl, -⟩ := Value.eq_mutBorrow_of_eraseCyclicSets hnn
+    rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ ((hcur j).mp hle) hv hn hf
+        (fun hm => hfrz (Env.frz_sub_of_iff_m367B subset_rfl hA hm)) with hns | harl | hfc
+    · refine .inl fun hs => hns ?_
+      rw [← hM.spine_iff (v := v), he, hM.spine_iff]
+      exact hs
+    · refine .inr (.inl ?_)
+      have := harl.map_tuD hM hHd
+      rw [he] at this
+      exact this.map_back_tuD hM hHd
+    · refine .inr (.inr ?_)
+      have := hfc.map_tuD hM hHd (E' := Ω') (fun a η hη => hC a hη)
+      rw [he] at this
+      exact this.map_back_tuD hM hHd fun _ hη => hη
   · obtain ⟨v, hv, he⟩ := hb j _ r hbj
     have hc' : a ∈ Ω.hidden ∨ a ∉ Γ.frozen := by
       rcases hc with hc | hf
@@ -1001,6 +1045,9 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (hlo := hloT) (hplo := hploT)
       (hks := Env.SimKitKS.of_outFramesB hinvK (congrArg Env.bindings hoFT) hHres hAres) (hfva := hfvaT)
       (hou := hinvK.outerUnexposed.of_outFrames_anchors_m244B hoFT subset_rfl subset_rfl hAres)
+      /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+      (hnf := hinvK.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoFT) hHres hAres)
+      (hmb := hinvK.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoFT) hHres hAres)
       (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (hHres a).mp ha) (fun a ha => by
         simp only [target, Value.toBC, latestFuture, BC.Ty.lifetimes, Finset.mem_union] at ha
         rcases ha with ((ha | ha) | ha) | ha
@@ -1251,6 +1298,9 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   refine Env.SimInvariant.PreFlip.toSimBO_m90I ?_ hvf hkT (hkh := hkhT) (hlo := hloT) (hplo := hploT)
     (hks := Env.SimKitKS.of_outFramesB hinvK (congrArg Env.bindings hoFT) hHres hAres) (hfva := hfvaT)
       (hou := hinvK.outerUnexposed.of_outFrames_anchors_m244B hoFT subset_rfl subset_rfl hAres)
+      /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+      (hnf := hinvK.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoFT) hHres hAres)
+      (hmb := hinvK.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoFT) hHres hAres)
     (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (hHres a).mp ha) (fun a ha => by
       simp only [target, Value.toBC, BC.Ty.lifetimes, Finset.mem_union] at ha
       rcases ha with ha | ha
@@ -1471,6 +1521,100 @@ theorem Env.LoansLandedOuter.slIns_m98I {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {r
         exact ((h j x' r₀ P₀ α₀ hget hl₀ hle₀ hc₀).slFwd_tuD hr hw hP).of_chain_kst (hC α₀)
       · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
         exact (h j x' r P α₀ hb hlP hle₀ hc₀).of_chain_kst (hC α₀)
+
+/-- **`outer_nf_syn` across the insertion of a shared loan at a binding of any frame, a value
+    pushed as an anonymous binding** (round m354A; the syntactic twin of
+    `Env.LoansLandedOuter.slIns_m98I`: a subject of the new binding is one of the old at the
+    unshifted path, and the three syntactic disjuncts shift along, `Value.FoldedSpineAlong.slBack_tuD`,
+    `Value.InArlArbContent.slFwd_tuD`, `Value.InsideFoldedHidingChainAlong.slFwd_tuD`). -/
+theorem Env.OuterNFSyn_m349I.slInsPush_m354A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {root new m u : Value} {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    (h : Env.OuterNFSyn_m349I Γ Ω) (hl : Ω.lookup i = some root) (hr : Read root Q m)
+    (hw : Write root Q (.shrLoan vis ℓ α m) new)
+    (hH : ∀ a, a ∈ (Env.consAnon u (Ω.update i new)).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Env.consAnon u (Ω.update i new)).anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterNFSyn_m349I Γ (Env.consAnon u (Ω.update i new)) := by
+  have hC := Env.chain_sub_of_iff_m354A hH hA
+  obtain ⟨⟨b, r₀⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr₀
+  subst hr₀
+  have hbind := Env.bindings_update Ω i new hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  intro j x' r P α₀ hle hb hlP hf
+  cases j with
+  | zero => simp at hb
+  | succ j =>
+      simp only [Env.bindings_consAnon, List.getElem?_cons_succ] at hb
+      have hle₀ : Ω.curFrame.bindings.length ≤ j := by
+        simp only [Env.curFrame_consAnon, Env.bindings_consAnon, List.length_cons,
+          Env.curFrame_bindings_length_update] at hle
+        omega
+      by_cases hji : j = i
+      · subst hji
+        rw [hbind, List.getElem?_set_self hlt] at hb
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+        obtain ⟨P₀, hP, hl₀⟩ := Value.LandSubjectAt.slBack_tuD hr hw hlP
+        rcases h j x' r₀ P₀ α₀ hle₀ hget hl₀ hf with hns | harl | hfc
+        · exact .inl fun hs => hns (hs.slBack_tuD hr hw hP)
+        · exact .inr (.inl (harl.slFwd_tuD hr hw hP))
+        · exact .inr (.inr ((hfc.slFwd_tuD hr hw hP).of_chain_m354A hC))
+      · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+        rcases h j x' r P α₀ hle₀ hb hlP hf with h1 | h2 | h3
+        · exact .inl h1
+        · exact .inr (.inl h2)
+        · exact .inr (.inr (h3.of_chain_m354A hC))
+
+/-- **`outer_mb_syn` across the insertion of a shared loan node at any frame, the new borrow
+    pushed as an anonymous binding** (round m367B; the borrow twin of
+    `Env.OuterNFSyn_m349I.slInsPush_m354A`: a mutable borrow of the new binding is one of the old
+    at the unshifted path, `Read.slBack_tuD`, with the same header). -/
+theorem Env.OuterMbSyn_m353I.slInsPush_m367B {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {root new m u : Value} {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    (h : Env.OuterMbSyn_m353I Γ Ω) (hl : Ω.lookup i = some root) (hr : Read root Q m)
+    (hw : Write root Q (.shrLoan vis ℓ α m) new)
+    (hH : ∀ a, a ∈ (Env.consAnon u (Ω.update i new)).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Env.consAnon u (Ω.update i new)).anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterMbSyn_m353I Γ (Env.consAnon u (Ω.update i new)) := by
+  have hC := Env.chain_sub_of_iff_m354A hH hA
+  have hfz := Env.frz_sub_of_iff_m367B (Γ := Γ) subset_rfl hA
+  obtain ⟨⟨b, r₀⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr₀
+  subst hr₀
+  have hbind := Env.bindings_update Ω i new hget
+  have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+  intro j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle hb hrP hf hfrz
+  cases j with
+  | zero => simp at hb
+  | succ j =>
+      simp only [Env.bindings_consAnon, List.getElem?_cons_succ] at hb
+      have hle₀ : Ω.curFrame.bindings.length ≤ j := by
+        simp only [Env.curFrame_consAnon, Env.bindings_consAnon, List.length_cons,
+          Env.curFrame_bindings_length_update] at hle
+        omega
+      by_cases hji : j = i
+      · subst hji
+        rw [hbind, List.getElem?_set_self hlt] at hb
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+        obtain ⟨P₀, hP⟩ := Read.slExists_tuD hw hrP
+        have hPW : P ≠ Q := by
+          rintro rfl
+          have he := Read.det hrP hw.readback
+          cases he
+        obtain ⟨y, hy, hyy⟩ := Read.slBack_tuD hr hw hrP hP hPW
+        have hy' : ∃ w₀, Read r₀ P₀ (.mutBorrow ℓ' α₀ α' τ_p_0 τ_p w₀) := by
+          rcases hyy with rfl | ⟨Z, hZ, hwZ⟩
+          · exact ⟨w, hy⟩
+          · obtain ⟨w₀, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
+            exact ⟨w₀, hy⟩
+        obtain ⟨w₀, hy₀⟩ := hy'
+        rcases h j x' r₀ P₀ ℓ' α₀ α' τ_p_0 τ_p w₀ hle₀ hget hy₀ hf (fun hm => hfrz (hfz hm)) with
+          hns | harl | hfc
+        · exact .inl fun hs => hns (hs.slBack_tuD hr hw hP)
+        · exact .inr (.inl (harl.slFwd_tuD hr hw hP))
+        · exact .inr (.inr ((hfc.slFwd_tuD hr hw hP).of_chain_m354A hC))
+      · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+        exact Value.synMb_of_chain_m367B
+          (h j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle₀ hb hrP hf (fun hm => hfrz (hfz hm))) hC
 
 /-- Wrapping a value in a hidden shared loan keeps `outer_revealed_covered`: the inserted node
     `SL(false, ℓ, β, v_a)` has `v_a` as its only child, is not a typed container, has no hard
@@ -1697,6 +1841,12 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
          any frame) and the push of the new borrow -/
       (hou := Env.MembersUnexposed_m210C.slInsPush_m248B
         (by simpa [Env.consAnonList] using hinv₁c.outerUnexposed) hlook hpath.read hw hAres)
+      /- round m354A: `outer_nf_syn` across the hidden wrap (a shared loan inserted, any frame) -/
+      (hnf := Env.OuterNFSyn_m349I.slInsPush_m354A
+        (by simpa [Env.consAnonList] using hinv₁c.outerNFSyn) hlook hpath.read hw hHres hAres)
+      /- round m367B: `outer_mb_syn` likewise -/
+      (hmb := Env.OuterMbSyn_m353I.slInsPush_m367B
+        (by simpa [Env.consAnonList] using hinv₁c.outerMbSyn) hlook hpath.read hw hHres hAres)
       (hvf := by
     simpa [Env.consAnonList] using
       (hvf₁.write_stable hwf₁.toWellFormed hread_a hwrite (by simp [Call.varPayloads])
@@ -1981,6 +2131,12 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
          any frame) and the push of the new borrow -/
       (hou := Env.MembersUnexposed_m210C.slInsPush_m248B
         (by simpa [Env.consAnonList] using hinv₁c.outerUnexposed) hlook hpath.read hw hAres)
+      /- round m354A: `outer_nf_syn` across the hidden wrap (a shared loan inserted, any frame) -/
+      (hnf := Env.OuterNFSyn_m349I.slInsPush_m354A
+        (by simpa [Env.consAnonList] using hinv₁c.outerNFSyn) hlook hpath.read hw hHres hAres)
+      /- round m367B: `outer_mb_syn` likewise -/
+      (hmb := Env.OuterMbSyn_m353I.slInsPush_m367B
+        (by simpa [Env.consAnonList] using hinv₁c.outerMbSyn) hlook hpath.read hw hHres hAres)
       (hvf := by
     simpa [Env.consAnonList] using
       (hvf₁.write_stable hwf₁.toWellFormed hread_a hwrite (by simp [Call.varPayloads])
@@ -2861,6 +3017,11 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
   have houT : Env.MembersUnexposed_m210C D Γ
       (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn] Ω) :=
     hinv.outerUnexposed.pushNoHidden_m244B (held := []) rfl
+  /- round m354A: `outer_nf_syn` across the push -/
+  have hnfT : Env.OuterNFSyn_m349I Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn] Ω) :=
+    hinv.outerNFSyn.consAnon_m354A
+  have hmbT : Env.OuterMbSyn_m353I Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn] Ω) :=
+    hinv.outerMbSyn.consAnon_m367B
   /- round m203A (plan K3): F‴ₕ across the push of a function pointer (no mutable borrow), no row
      `Env.SimKitOpen.fksVA` -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn] Ω) :=
@@ -2911,6 +3072,8 @@ private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω :
   refine ⟨Ω, _, heval,
     Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf₀.consAnon (by simp [Call.varPayloads])) (hkh := hkT)
       (hlo := hloT) (hplo := hploT) (hks := hksT) (hfva := hfvaT) (hou := houT)
+      (hnf := hnfT)
+      (hmb := hmbT)
       (hhh := Env.HeldHiddenWf.single hhw
         (fun a ha => by simpa [Env.hidden_consAnon, Value.hidden] using ha)
         (fun a ha => Or.inl (BC.LftCtx.live_sub_lifetimes Γ _

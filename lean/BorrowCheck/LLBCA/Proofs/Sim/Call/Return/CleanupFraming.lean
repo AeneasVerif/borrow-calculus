@@ -21,7 +21,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (houter : Env.OuterFrozen Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) :
     ∃ Ω', ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω' ∧
       ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω' ∧
@@ -64,7 +65,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hclosed.outerCycleFree hlive
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
     hibatch.runHard_checkedAt (by simp only [hctxB]; exact hsbatch)
-      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group hinv)
+      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group hinv hG19)
   simp only [hctxB] at hhard hnohard
   have hctxH : Env.hctx (Γ.kill Alpha) Ω_h = Env.hctx (Γ.kill Alpha) Ω :=
     (id hhard.toReorgEnd.hctx_eq).trans hctxB
@@ -140,7 +141,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun s hs b hb _ _ _ hr => Value.Frozen.mono (Γ := Γ₀) (fun _ ha => hf ha)
       (checked_cleanup_var_frozen hcBatch hvbatch (hK _) (by simpa only [hctxB] using hs) b hb
         hr))
-    (fun s _ hs hri => hsim.phaseOuterFacts_batch hinv.group hinv s
+    (fun s _ hs hri => hsim.phaseOuterFacts_batch hinv.group hinv hG19 s
       (by simpa only [hctxB] using hs) hri) hLf
   refine ⟨Pd', (Env.KillCarryQ.ofCarry hkb).trans hq, fun k q hq' => ?_⟩
   have h := hch k q hq'

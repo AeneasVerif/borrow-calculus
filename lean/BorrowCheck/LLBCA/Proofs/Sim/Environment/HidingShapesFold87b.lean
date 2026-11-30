@@ -84,14 +84,8 @@ theorem Env.realNestedRetargetW_m97D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
 
-/-- **S2 (retarget) — Subtype-Adt at a nested fold: the header retarget as an order-neutral step**
-    (proved; round m87D's `Env.descTA5_m87D` at the order, at a state with or without the `⊥`
-    closure). `Env.descTAFirst_m76D` with the field-type subtyping induced by the headers derived
-    (`BC.TypeDecl.fieldTypesExists_subtype`); the step keeps the whole key of the order (the
-    fields do not change: round m79C's count by `Value.openNodesP_adt_m92C`, the two counts by
-    `Env.FoldFieldRewrite.counts_m81D`). Afterwards the binding's root is the write of the
-    retargeted node at the node's path. -/
-theorem Env.descTAJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+/-- Round m392B: `Env.descTAJ_m97D` keeping V1's 7th count too (the header retarget changes no child). -/
+theorem Env.descTAJA_m392B {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
     {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
@@ -112,6 +106,7 @@ theorem Env.descTAJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
         (τs'[j]'(hlenτ ▸ hj)))
     (hwT' : ∀ j (hj : j < τs'.length), BC.Ty.WellFormed D Δ.toBC τs'[j]) :
     ∃ Ω₁, Env.NeutralJ_m92C Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω Ω₁ ∧
+      Env.openNodesA_m375B Ω₁ = Env.openNodesA_m375B Ω ∧
       Env.RealState_m68D D Δ Γ Ω₁ ∧ Env.RealRel_m68D Ω Ω₁ ∧
       i < Ω₁.curFrame.bindings.length ∧
       ∃ (root' : Value), Ω₁.bindings[i]? = some (.named F.x, root') ∧
@@ -173,8 +168,45 @@ theorem Env.descTAJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       Value.MbFoldBack_m119D.retarget_m119D
       (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D])
   exact ⟨Ω₁, hne.neutralJ_m97D hfr (by rw [Value.openNodesP_adt_m92C, Value.openNodesP_adt_m92C])
-    (by simp only [Value.foldedCnt_m81D]) (by simp only [Value.visShr_m81D]), hs₁, hrel, hcur₁,
+    (by simp only [Value.foldedCnt_m81D]) (by simp only [Value.visShr_m81D]),
+    hfr.openNodesA_eq_m392B (by simp only [Value.openNodesA_m363I]), hs₁, hrel, hcur₁,
     root', hget', hwr⟩
+
+/-- **S2 (retarget) — Subtype-Adt at a nested fold: the header retarget as an order-neutral step**
+    (proved; round m87D's `Env.descTA5_m87D` at the order, at a state with or without the `⊥`
+    closure). `Env.descTAFirst_m76D` with the field-type subtyping induced by the headers derived
+    (`BC.TypeDecl.fieldTypesExists_subtype`); the step keeps the whole key of the order (the
+    fields do not change: round m79C's count by `Value.openNodesP_adt_m92C`, the two counts by
+    `Env.FoldFieldRewrite.counts_m81D`). Afterwards the binding's root is the write of the
+    retargeted node at the node's path. -/
+theorem Env.descTAJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
+    {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    {T₂ : String} {n₂ : Nat} {αs₂ αs' : List (Option Lifetime)} {θ₂ : BC.Ty}
+    {τs₂ τs' : List BC.Ty} {ws : List Value} {ηs₂ : List Lifetime} {φ₂ : Bool}
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
+      (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest π
+      (.adt T₂ (αs'.map BC.LftVar.ofOpt) τs') Αn Γw)
+    {T_d₂ : BC.TypeDecl} (hT₂ : D.HasTypeDecl T₂ T_d₂)
+    (hlenα : αs₂.length = αs'.length)
+    (hα : ∀ j (hj : j < αs₂.length),
+      BC.LftComp (Env.hctx Γ Ω) (T_d₂.lftVariance j) αs₂[j] (αs'[j]'(hlenα ▸ hj)))
+    (hlenτ : τs₂.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs₂.length),
+      BC.SubtypeVTF D Δ.toBC (Env.hctx Γ Ω) (T_d₂.tyVarVariance j) τs₂[j] (τs'[j]'(hlenτ ▸ hj)))
+    (hcall : ∀ j (hj : j < τs₂.length), T_d₂.varIsCall j = true →
+      BC.SubtypeMV D Δ.toBC (Env.hctx Γ Ω) .fnptr (T_d₂.tyVarVariance j) τs₂[j]
+        (τs'[j]'(hlenτ ▸ hj)))
+    (hwT' : ∀ j (hj : j < τs'.length), BC.Ty.WellFormed D Δ.toBC τs'[j]) :
+    ∃ Ω₁, Env.NeutralJ_m92C Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω Ω₁ ∧
+      Env.RealState_m68D D Δ Γ Ω₁ ∧ Env.RealRel_m68D Ω Ω₁ ∧
+      i < Ω₁.curFrame.bindings.length ∧
+      ∃ (root' : Value), Ω₁.bindings[i]? = some (.named F.x, root') ∧
+        Write F.root (F.Q₀ ++ .field F.k :: R)
+          (.adt T₂ n₂ false (some (αs', θ₂)) τs' ws ηs₂ none φ₂) root' := by
+  obtain ⟨Ω₁, h1, -, h2⟩ := Env.descTAJA_m392B hs F hst hT₂ hlenα hα hlenτ hτ hcall hwT'
+  exact ⟨Ω₁, h1, h2⟩
 
 end BorrowCheck.LLBCA
 

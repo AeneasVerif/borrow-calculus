@@ -296,7 +296,7 @@ theorem Env.TrackedCrossPromise.postWalkStepW_m321A {Δ : TyVarCtx} {Γ : BC.Lft
     (hA : Ω'.anchors = Ω.anchors) (hΦ : ∀ k, Γ.frozen ⊆ Φ k)
     (h : Env.TrackedCrossPromise D L Φ Ω) : Env.TrackedCrossPromise D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, hleaf, hencl, -, -, -, -, hwK, rfl⟩ := hs
+    -, hleaf, hencl, -, -, -, -, hwK, rfl, -⟩ := hs
   obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChainKB_m252B T n αs θ₀ τs τs vs vs' ηs ζ φ rfl rfl
   obtain ⟨r, hwr⟩ := read_write_exists hrK K''
   have hwl : Write root (Q ++ P) (lf.node c) r := Write.append hrK hwKK hwr
@@ -431,7 +431,7 @@ theorem Env.TrackedCrossPromise.arlLift_m321A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hA : Ω'.anchors = Ω.anchors) (h : Env.TrackedCrossPromise D L Φ Ω) :
     Env.TrackedCrossPromise D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := hs
+    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl, -⟩ := hs
   have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk
   have hrK₁ : Read (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.field k :: P) N :=
     .fieldAdt rfl hget' rfl hrN
@@ -456,12 +456,19 @@ theorem Env.TrackedCrossPromise.postWalkStep_m321A {Δ : TyVarCtx} {Γ : BC.LftC
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') (hH : Ω'.hidden = Ω.hidden)
     (hA : Ω'.anchors = Ω.anchors) (hΦ : ∀ k, Γ.frozen ⊆ Φ k)
     (h : Env.TrackedCrossPromise D L Φ Ω) : Env.TrackedCrossPromise D L Φ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
   · exact h.postWalkStepW_m321A hW hH hA hΦ
   · exact h.foldDeadRight_m321A hfd hH hA
   · exact h.arlLift_m321A hAL hH hA
   · /- round m332A: an AW step updates a current-frame binding, below every outer offset -/
     obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hAW.rootData
+    refine h.updateT_m321A hget (fun k hk => absurd hk ?_)
+      (Env.ChainSubTuD.of_perm (fun a => by rw [hH]) (fun p => by rw [hA]))
+    have hle : Ω.curFrame.bindings.length ≤ Call.Env.outOffset (k + 1) Ω :=
+      show Ω.curFrame.bindings.length ≤ Ω.curFrame.bindings.length + _ from Nat.le_add_right _ _
+    omega
+  · /- round m391A: a RAISE-DR step updates a current-frame binding, below every outer offset -/
+    obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hRD.rootData
     refine h.updateT_m321A hget (fun k hk => absurd hk ?_)
       (Env.ChainSubTuD.of_perm (fun a => by rw [hH]) (fun p => by rw [hA]))
     have hle : Ω.curFrame.bindings.length ≤ Call.Env.outOffset (k + 1) Ω :=

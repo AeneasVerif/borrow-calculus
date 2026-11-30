@@ -2071,7 +2071,8 @@ theorem ReorgEnd.tcK_mbKeepLost_oft {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
     (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω)
     {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead u π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hnv : ¬ u.VisiblePath π)
     (hbtc : u.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p w)
@@ -2086,7 +2087,7 @@ theorem ReorgEnd.tcK_mbKeepLost_oft {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   rw [hK] at hd ⊢
   have hhu : α₀ ∈ u.hidden := (ReorgEnd.hidden_iff htr α₀).mpr hh
   have h := ReorgEnd.tckResidual_of_trace hinv hbatch (Relation.ReflTransGen.trans hpre hpost)
-    hinvf (Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
+    hinvf hSl hG19 (Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h) u Ω.hidden hpre hpost
     (fun _ => Iff.rfl) π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv hbtc
     (.inl ⟨Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hhu, fun hm =>
@@ -2343,18 +2344,19 @@ theorem Env.OuterFormsCarry.touch_TODO {Ξ Ξ' : LftCtx} {Ω Ω' : Env}
           have hlive : ∀ η ∈ Ω.hidden, η ∈ (Env.hctx Ξ Ω).live :=
             fun η h => (Env.hctx_live_mem_iff Ξ Ω η).2 (Or.inr h)
           rcases Env.killStep_or_container (K := Env.hctx Ξ Ω) hD hwfb hlive hanon hr hnv with
-            hk | ⟨π_y, y, e, c, R, hy, hty | ⟨name, hyv⟩, hce, hcR, hpos, hproj⟩
+            hk | ⟨π_y, y, e, c, R, hy, ⟨-, -⟩ | ⟨name, hyv⟩, -, hcR, -, -⟩
           · rw [BC.LftCtx.kill_eq_of_dead hd] at hk
             exact HasType.mono hth hk
           · subst hΞ
-            have hbtc : Ω.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p v_c :=
-              ⟨π_y, y, e, c, R, hy, hty.1, hty.2, hce, hcR, hpos, hproj⟩
+            /- round m384A: the outer subject needs no typed-container fact
+               (`ReorgEnd.tckOuter_m384A`) -/
             by_cases hp : α₀ ∈ Env.prot Γs Ω₀
             · /- round m278B (P2-K-W): protected after the kill or not -/
               exact HasType.mono hth (ReorgEnd.tcK_mbKeepProt_oft hinv₀ hbatch hpre hpost hinvf hr
                 hnv hdep hh₀ hd hSl)
             · exact HasType.mono hth
-                (ReorgEnd.tcK_mbKeep hinv₀ hbatch hpre hpost hinvf hr hnv hbtc hh₀ hp hex hd)
+                (ReorgEnd.tcK_mbKeep hinv₀ hbatch hpre hpost hinvf hSl hr hnv
+                  (Env.outsideCurFrame_of_depth hdep) hh₀ hp hex hd)
           · subst hyv
             obtain ⟨b, v, hgb, hrd⟩ := EnvRead.iff_bindings.1 hy
             have hs : α₀ ∈ Γs.frozen := ((hvar _ (List.mem_of_getElem? hgb) hrd).read hcR).1

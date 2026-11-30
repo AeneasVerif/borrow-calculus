@@ -7051,6 +7051,11 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     · exact Finset.union_subset_union hfrozen (Env.reach_mono hfrozen) h₃
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := h.varFrozen.mono hfrozen)
     (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo) (hks := hks) (hou := hou)
+    /- round m354A: `outer_nf_syn` along `Γ ≤ Γ'` (`Ω` kept, the frozen set grows) -/
+    (hnf := h.outerNFSyn.of_outFrames_m354A rfl hfrozen fun _ => subset_rfl)
+    /- round m367B: `outer_mb_syn` along `Γ ≤ Γ'` (`Ω` kept, the frozen set and `frz` grow) -/
+    (hmb := h.outerMbSyn.of_outFrames_m367B rfl hfrozen (Env.frz_mono_of_anchors hfrozen fun _ h => h)
+      fun _ => subset_rfl)
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh hnp ha hex =>
       /- round m114D: F‴ₕ moves along `Γ ≤ Γ'`; the live lifetimes grow (`hlive`), so does
          `prot`, and an initial lifetime unprotected in `Γ'` is unprotected in `Γ` -/
@@ -8031,6 +8036,15 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
         (Env.consAnonList [] (Ω.substLifetimes σ)))
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m354A: `outer_nf_syn` of the image (the caller's, from the node map,
+       `Env.SimInvariant.outerNFSynSubst_m354A`) -/
+    (hnff : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterNFSyn_m349I (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m367B: `outer_mb_syn` of the image (the caller's) -/
+    (hmbf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterMbSyn_m353I (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ))) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
@@ -8480,7 +8494,7 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
       have h' := hty (Γ₀ := (Env.hctx Γ Ω).killOpt (some a')) ht
       rw [BC.LftCtx.substLifetimesTight_kill σ] at h'
       simpa using h'.mono (hleW.kill _)
-  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive] at hp3f hplf
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive] at hp3f hplf hnff hmbf
   have hcore : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimesTight σ Γ) []
       (Ω.substLifetimes σ) :=
     ⟨Env.WellFormedAndLive.substLifetimes
@@ -8507,7 +8521,9 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
       rw [Env.consAnonList_nil]
       have hou₀ := hinv.outerUnexposed
       rw [Env.consAnonList_nil] at hou₀
-      exact hou₀.substLifetimes_m258B σ hsepH hxb) ?_
+      exact hou₀.substLifetimes_m258B σ hsepH hxb)
+    (hnf := hnff hcore)
+    (hmb := hmbf hcore) ?_
   refine ⟨hcore,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
     hbound.acyclic_of_origin hinv.borrowDepAcyclic,
@@ -8580,13 +8596,22 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
         (Env.consAnonList [] (Ω.substLifetimes σ)))
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m354A: `outer_nf_syn` of the image (the caller's, from the node map,
+       `Env.SimInvariant.outerNFSynSubst_m354A`) -/
+    (hnff : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterNFSyn_m349I (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m367B: `outer_mb_syn` of the image (the caller's) -/
+    (hmbf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterMbSyn_m353I (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ))) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   have hH := Env.substLifetimes_hiddenCtx_of_fixesHidden σ hcompat hfixH hpreH hinv.hiddenWf
   Env.SimInvariant.substLifetimes_of_hidden σ hcompat hfixes ⟨hH.1, fun _ => hH.2⟩
     (Env.hctxSubst_of_extend hH.1)
-    (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη))) hinv hxb hp3f hplf
+    (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη))) hinv hxb hp3f hplf hnff hmbf
 
 /-- A collapse of `α` onto `β`, neither of them hidden, fixes the hidden lifetimes and maps
     no other lifetime onto them. -/
@@ -8613,11 +8638,20 @@ theorem Env.SimInvariant.substLifetimes_of_collapse {Δ : TyVarCtx}
         (Env.consAnonList [] (Ω.substLifetimes σ)))
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m354A: `outer_nf_syn` of the image (the caller's, from the node map,
+       `Env.SimInvariant.outerNFSynSubst_m354A`) -/
+    (hnff : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterNFSyn_m349I (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m367B: `outer_mb_syn` of the image (the caller's) -/
+    (hmbf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterMbSyn_m353I (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ))) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   have hH := collapse_fixesHidden hσ hfix hαH hβH
-  hinv.substLifetimes σ (.of_collapse hσ heq hfix) hfixes hH.1 hH.2 hxb hp3f hplf
+  hinv.substLifetimes σ (.of_collapse hσ heq hfix) hfixes hH.1 hH.2 hxb hp3f hplf hnff hmbf
 
 /-- The simulation invariant is preserved by an injective lifetime substitution
     (`Reorg-SubstLifetimes`). -/
@@ -8631,13 +8665,22 @@ theorem Env.SimInvariant.substLifetimes_of_injective {Δ : TyVarCtx}
         (Env.consAnonList [] (Ω.substLifetimes σ)))
     (hplf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
       Env.PromiseLandedOuter D (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m354A: `outer_nf_syn` of the image (the caller's, from the node map,
+       `Env.SimInvariant.outerNFSynSubst_m354A`) -/
+    (hnff : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterNFSyn_m349I (BC.LftCtx.substLifetimes σ Γ)
+        (Env.consAnonList [] (Ω.substLifetimes σ)))
+    /- round m367B: `outer_mb_syn` of the image (the caller's) -/
+    (hmbf : Env.CoreSimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] (Ω.substLifetimes σ) →
+      Env.OuterMbSyn_m353I (BC.LftCtx.substLifetimes σ Γ)
         (Env.consAnonList [] (Ω.substLifetimes σ))) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) :=
   haveI : LftSubstCompat σ Γ := .of_injective hinj
   have hH := Env.substLifetimes_hiddenCtx_of_injective σ hinj (.of_injective hinj) Ω
   Env.SimInvariant.substLifetimes_of_hidden σ (.of_injective hinj) hfixes hH
-    (Env.hctxSubst_of_extend hH.1) (.of_injective hinj _) hinv hxb hp3f hplf
+    (Env.hctxSubst_of_extend hH.1) (.of_injective hinj _) hinv hxb hp3f hplf hnff hmbf
 
 
 theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value) :

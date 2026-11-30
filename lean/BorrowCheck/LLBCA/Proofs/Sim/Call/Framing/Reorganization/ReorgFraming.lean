@@ -98,6 +98,8 @@ theorem reorganization_rename_frameTransport
     Env.SimInvariant.outerSubstLoans_m98I σ (.of_injective hinj) hinv (.of_injective hinj _))
     (hplf := fun _ =>
       Env.SimInvariant.outerSubstPromise_m98I σ (.of_injective hinj) hinv (.of_injective hinj _))
+    (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A σ (.of_injective hinj) hinv)
+    (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B σ (.of_injective hinj) hinv)
   have hb := Env.toBC_substLifetimes σ Ω
   exact ⟨Ω.substLifetimes σ, Reorg.single (.substLifetimes hinj hfixed rfl rfl), hi,
     ⟨id, Function.injective_id, (Env.toBCWithSymbolicIds_id _).trans hb⟩,
@@ -122,6 +124,8 @@ theorem reorganization_collapse_frameTransport
       fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
     (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I σ (.of_collapse hσ heq hfix) hinv
       fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
+    (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A σ (.of_collapse hσ heq hfix) hinv)
+    (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B σ (.of_collapse hσ heq hfix) hinv)
   have hb := Env.toBC_substLifetimes σ Ω
   exact ⟨Ω.substLifetimes σ,
     Reorg.single (.collapseLifetimes hσ heq hn hfix hαH hβH rfl rfl), hi,

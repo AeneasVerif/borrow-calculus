@@ -97,6 +97,57 @@ theorem Env.FoldOpenAt_m113C.botRow {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   Env.botRowB_m111C Env.lt6_m97D.rowLt hs F hspP harl ha hun
     (h.botStruct b i F P a u ha hspP harl hun)
 
+/-- Proof-only (round m392B): **the open parts at a state, guarded**: `Env.FoldOpenAt_m113C` with
+    the subject's path out of activated content only under the guard `κ`. At `κ = True` it is
+    round m113C's (`Env.FoldOpenAt_m113C.toK_m392B`); at `κ = False` it holds at every real state
+    (`HidingShapesRowLtKA392.lean`: the three proofs never read the guard). -/
+structure Env.FoldOpenAtK_m392B (κ : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) : Prop where
+  hideNt : Env.HideNtAt_m113C D Δ Γ Ω
+  botStruct : ∀ (b : Bool) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems)
+    (a : Lifetime) (u : Value), a ∈ Ω.hidden → F.root.FoldedSpineAlong P →
+    (κ → ¬ F.root.InArlArbContent P) → u.LandNode_m62D a →
+    Env.BotStructOpen_m111C b Env.lt6_m97D D Δ Γ Ω i F P u
+  act : ∀ (b : Bool) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime)
+    (u : Value), a ∈ Ω.hidden → F.root.FoldedSpineAlong P → (κ → ¬ F.root.InArlArbContent P) →
+    u.LandNode_m62D a →
+    Env.ActOpen_m102D b (Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω) D Δ Γ Ω i F P a u
+
+/-- Round m113C's open parts are the guarded ones at `κ = True`. -/
+theorem Env.FoldOpenAt_m113C.toK_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.FoldOpenAt_m113C D Δ Γ Ω) : Env.FoldOpenAtK_m392B True D Δ Γ Ω :=
+  ⟨h.hideNt, fun b i F P a u ha hsp harl hun => h.botStruct b i F P a u ha hsp (harl trivial) hun,
+    fun b i F P a u ha hsp harl hun => h.act b i F P a u ha hsp (harl trivial) hun⟩
+
+/-- **A `⊥` structure stop of a smaller order is one of a larger order.** -/
+theorem Env.BotStructOpen_m111C.mono_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {u : Value}
+    {lt lt' : Env → Env → Prop} (hm : ∀ {Ω Ω' : Env}, lt Ω' Ω → lt' Ω' Ω)
+    (h : Env.BotStructOpen_m111C b lt D Δ Γ Ω i F P u) :
+    Env.BotStructOpen_m111C b lt' D Δ Γ Ω i F P u :=
+  fun V R R' Α' Rrest π T n hd τs vs ηs φ T_d h1 h2 h3 h4 h5 h6 =>
+    (h V R R' Α' Rrest π T n hd τs vs ηs φ T_d h1 h2 h3 h4 h5 h6).mono_m392B hm
+
+/-- **The reservation-mode activation case of a weaker goal.** -/
+theorem Env.ActOpen_m102D.mono_m392B {b : Bool} {G G' : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value}
+    (hm : G → G') (h : Env.ActOpen_m102D b G D Δ Γ Ω i F P a u) :
+    Env.ActOpen_m102D b G' D Δ Γ Ω i F P a u :=
+  fun R R' Rrest π t Αn Γw ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l e h1 h2 h3 h4 h5 h6 =>
+    hm (h R R' Rrest π t Αn Γw ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l e h1 h2 h3 h4 h5 h6)
+
+/-- **The `⊥` row of kind `b` at a state, guarded** (proved; as `Env.FoldOpenAt_m113C.botRow`, at
+    any order of the guarded interface). -/
+theorem Env.FoldOpenAtK_m392B.botRow {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {lt : Env → Env → Prop} (h : Env.FoldOpenAtK_m392B κ D Δ Γ Ω)
+    (hlt : Env.RowLtK_m392B κ D Δ Γ lt) (hs : Env.RealState_m68D D Δ Γ Ω) (b : Bool) {i : Nat}
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
+    (ha : a ∈ Ω.hidden) (hspP : F.root.FoldedSpineAlong P)
+    (harl : κ → ¬ F.root.InArlArbContent P) (hun : u.LandNode_m62D a) :
+    Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u :=
+  Env.botRowBK_m392B hlt.rowLt hs F hspP harl hlt.botA ha hun
+    ((h.botStruct b i F P a u ha hspP harl hun).mono_m392B hlt.of6)
+
 /-! ## The promise descent with the `⊥` row as a hook -/
 
 /-- Proof-only (round m111C): **the open parts of the promise descent** (round m89A's
@@ -136,16 +187,15 @@ theorem Env.promOpenR_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
 
 /-! ## The joint induction -/
 
-/-- **S4 of both kinds with `res`, without the index fact** (proved, round m111C; round m104D's
-    `Env.foldResAll_m104D` with every `⊥` row taken by the `⊥` mode, `Env.botRowB_m111C`, from the
-    field `botStruct`). Same statement as round m104D's, over `Env.FoldOpen_m111C`. -/
-theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
+/-- Round m392B: `Env.foldResAll_m111C` at any order of the guarded interface `Env.RowLtK_m392B κ`, the subject's path out of activated content only under `κ`. -/
+theorem Env.foldResAllK_m392B {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
+    (hltK : Env.RowLtK_m392B κ D Δ Γ lt) (I : Env → Prop)
     (hIs : ∀ Ω, I Ω → Env.RealState_m68D D Δ Γ Ω)
     (hIst : ∀ Ω Ω', I Ω → Env.RealStepClass_m75D D Δ Γ Ω Ω' → I Ω')
-    (hO : ∀ Ω, I Ω → Env.FoldOpenAt_m113C D Δ Γ Ω) :
+    (hO : ∀ Ω, I Ω → Env.FoldOpenAtK_m392B κ D Δ Γ Ω) :
     ∀ (m : Nat) (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems)
       (a : Lifetime) (u : Value), I Ω → a ∈ Ω.hidden → u.LandNode_m62D a →
-      F.root.FoldedSpineAlong P → ¬ F.root.InArlArbContent P →
+      F.root.FoldedSpineAlong P → (κ → ¬ F.root.InArlArbContent P) →
       ∀ (b : Bool) (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
         (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
         Rrest.length ≤ m →
@@ -153,7 +203,7 @@ theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
         ((∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
           (ηs : List Lifetime) (φ : Bool), N = .adt T n false hd τs vs ηs none φ) ∨
           (b = false ∧ N.HoldsLiveRes)) →
-        Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
+        Env.RealDecL_m89A D Δ Γ lt Ω := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ihm =>
@@ -163,9 +213,9 @@ theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
   /- the promise descent at a fold site `F'` of a state `Ω'` whose every state has its rest
      below `m`: its `fold` and `res` are the induction hypothesis, its `⊥` row the `⊥` mode -/
   have hPO : ∀ (Ω' : Env) (F' : Env.FoldSite_m73D D Ω' i) (Rf : PathElems), I Ω' →
-      a ∈ Ω'.hidden → F'.root.FoldedSpineAlong P → ¬ F'.root.InArlArbContent P →
+      a ∈ Ω'.hidden → F'.root.FoldedSpineAlong P → (κ → ¬ F'.root.InArlArbContent P) →
       P = F'.Q₀ ++ .field F'.k :: Rf → Rf.length < m →
-      Env.PromOpenR_m111C D Δ Γ Env.lt6_m97D Ω' i F' P a u :=
+      Env.PromOpenR_m111C D Δ Γ lt Ω' i F' P a u :=
     fun Ω' F' Rf hI' ha' hsp' harl' hPf hlt =>
       ⟨fun R₃ R₃' N₃ Rrest₃ π₃ t₃ Αn₃ Γw₃ hst₃ hN₃ =>
         ihm Rf.length hlt Ω' i F' P a u hI' ha' hun hsp' harl' false R₃ R₃' N₃ Rrest₃ π₃ t₃
@@ -173,7 +223,7 @@ theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
        fun R₃ R₃' N₃ Rrest₃ π₃ t₃ Αn₃ Γw₃ hst₃ hh₃ =>
         ihm Rf.length hlt Ω' i F' P a u hI' ha' hun hsp' harl' false R₃ R₃' N₃ Rrest₃ π₃ t₃
           Αn₃ Γw₃ (hst₃.rrest_le_m97D hPf) hst₃ (.inr ⟨rfl, hh₃⟩),
-       (hO Ω' hI').botRow (hIs Ω' hI') false F' ha' hsp' harl' hun⟩
+       (hO Ω' hI').botRow hltK (hIs Ω' hI') false F' ha' hsp' harl' hun⟩
   rcases hN with hN | ⟨rfl, hh⟩
   · /- a nested fold of either kind -/
     obtain ⟨T, n, hd, τs, vs, ηs, φ, rfl⟩ := hN
@@ -181,45 +231,45 @@ theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
     obtain ⟨hnwf, -⟩ :=
       Env.nestedNodeL_wf_m104D hs F.hget F.hQ F.hrK F.hk hpath.loanSpine hread
     obtain ⟨T_d, hT, hcons, -⟩ := hnwf
-    have hbi : false = false → Env.BotRowB_m111C b Env.lt6_m97D D Δ Γ Ω i F P a u :=
-      fun _ => hOΩ.botRow hs b F ha hspP harl hun
+    have hbi : false = false → Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u :=
+      fun _ => hOΩ.botRow hltK hs b F ha hspP harl hun
     by_cases hstr : T_d.IsStruct_m87D
-    · exact Env.foldStructAt_m87D hs hOΩ.hideNt F hspP harl hun hbi hst hT hstr
+    · exact Env.foldStructAtK_m392B hs hOΩ.hideNt F hspP harl hltK hun hbi hst hT hstr
     obtain ⟨αs, θ, rfl⟩ : ∃ αs θ, hd = some (αs, θ) := by
       rcases hd with _ | ⟨αs, θ⟩
       · exact absurd (hcons.mpr rfl) (by simp)
       · exact ⟨αs, θ, rfl⟩
-    refine Env.foldDispatch_m87D hs hOΩ.hideNt F hspP harl hun hbi ?_ _ t rfl R R' π Αn Γw hst
+    refine Env.foldDispatchK_m392B hs hOΩ.hideNt F hspP harl hltK hun hbi ?_ _ t rfl R R' π Αn Γw hst
     intro R₁ R₁' π₁ Αn₁ Γw₁ αs' τs' T_d₂ hst₁ hT₂ hlenα hα hlenτ hτ hcall hw'
     /- the header retarget of kind `b`: an order-neutral step -/
-    obtain ⟨Ω₂, hneu, hs₂, hrel₂, hcur₂, root', hget₂, hw⟩ :=
-      Env.descTAJ_m97D hs F hst₁ hT₂ hlenα hα hlenτ hτ hcall hw'
+    obtain ⟨Ω₂, hneu, hA7, hs₂, hrel₂, hcur₂, root', hget₂, hw⟩ :=
+      Env.descTAJA_m392B hs F hst₁ hT₂ hlenα hα hlenτ hτ hcall hw'
     have hI₂ : I Ω₂ := hIst Ω Ω₂ hI hneu.1
     /- the carried state: kind `(false, false)`, strictly shorter rest -/
     obtain ⟨hsp₂, harl₂, F', Rf', π', Γk, hroot', hPf, hlen', hst'⟩ :=
-      Env.retargetCarry_m93 hs F hst₁ hun hspP harl hs₂ hrel₂ hcur₂ hget₂ hw
+      Env.retargetCarryK_m392B hs F hst₁ hun hspP harl hs₂ hrel₂ hcur₂ hget₂ hw
     rw [← hroot'] at hsp₂ harl₂
     have ha₂ : a ∈ Ω₂.hidden := by
       rw [hrel₂.2.1]
       exact ha
-    have hdec : Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω₂ :=
-      Env.descendC_m89A hs₂ F'
-        (Env.promOpenR_m111C Env.lt6_m97D.rowLt hs₂ F' ha₂ hsp₂ hun
+    have hdec : Env.RealDecL_m89A D Δ Γ lt Ω₂ :=
+      Env.descendCK_m392B hs₂ F'
+        (Env.promOpenR_m111C hltK.rowLt hs₂ F' ha₂ hsp₂ hun
           (hPO Ω₂ F' Rf' hI₂ ha₂ hsp₂ harl₂ hPf (Nat.lt_of_lt_of_le hlen' hm)))
-        hsp₂ harl₂ hun (hst'.hend_m102D hs₂ hsp₂ hun) _ Rf' rfl _ F'.τk rfl [] [] F'.fld π'
+        hsp₂ harl₂ (hltK.goalA Ω₂) hun (hst'.hend_m102D hs₂ hsp₂ hun) _ Rf' rfl _ F'.τk rfl [] [] F'.fld π'
         (F'.ΑK Γ) Γk hst'
-    exact Env.RealDecL_m89A.afterNeutralJ_m97D hs (.single hneu) hdec
+    exact hltK.neutral hs hneu hA7 hdec
   · /- a live reservation of kind `false`: the content's `fold` below its rest is the
        induction hypothesis at kind `true`; a deeper drop is a fresh promise descent -/
-    refine Env.resFalseB_m104D hs F (fun h => h.decL_m89A Env.lt6_m97D.rowLt hs)
-      (fun h => h.decL_m89A Env.lt6_m97D.rowLt) ha hspP harl hun (hst.hend_m102D hs hspP hun)
-      (hOΩ.act false i F P a u ha hspP harl hun) hst hh ?_ ?_
+    refine Env.resFalseBK_m392B hs F (fun h => h.decL_m89A hltK.rowLt hs)
+      (fun h => h.decL_m89A hltK.rowLt) ha hspP harl (hltK.goalA Ω) hun (hst.hend_m102D hs hspP hun)
+      ((hOΩ.act false i F P a u ha hspP harl hun).mono_m392B (·.mono_m392B hltK.of6)) hst hh ?_ ?_
     · intro B hB
       exact ⟨fun R₃ R₃' N₃ Rrest₃ π₃ t₃ Αn₃ Γw₃ hle₃ hst₃ hN₃ =>
           ihm B (by omega) Ω i F P a u hI ha hun hspP harl true R₃ R₃' N₃ Rrest₃ π₃ t₃ Αn₃ Γw₃
             hle₃ hst₃ (.inl hN₃),
-        hOΩ.botRow hs true F ha hspP harl hun,
-        hOΩ.act true i F P a u ha hspP harl hun⟩
+        hOΩ.botRow hltK hs true F ha hspP harl hun,
+        (hOΩ.act true i F P a u ha hspP harl hun).mono_m392B (·.mono_m392B hltK.of6)⟩
     · intro Γw' Rc R₁ v_c hlt hrc hP' hdrop
       obtain ⟨Q₁, T, n, αs, θ₀, τs, vs, ηs, φ, j, hj, R₂, π₂, T_d, hj', Γk', Α', hR₁, hr₁, hsp₂,
         hT, hΓ, -, -, hse, hns, -, -⟩ := hdrop
@@ -240,17 +290,38 @@ theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
       have hsp' : F'.root.FoldedSpineAlong P := by
         rw [hroot']
         exact hspP
-      have harl' : ¬ F'.root.InArlArbContent P := by
+      have harl' : κ → ¬ F'.root.InArlArbContent P := by
         rw [hroot']
         exact harl
       have hPf : P = F'.Q₀ ++ .field F'.k :: R₂ := by
         obtain ⟨-, -, hP₂, -⟩ := hst'
         simpa using hP₂
-      exact Env.descendC_m89A hs F'
-        (Env.promOpenR_m111C Env.lt6_m97D.rowLt hs F' ha hsp' hun
+      exact Env.descendCK_m392B hs F'
+        (Env.promOpenR_m111C hltK.rowLt hs F' ha hsp' hun
           (hPO Ω F' R₂ hI ha hsp' harl' hPf hlt₂))
-        hsp' harl' hun (hst'.hend_m102D hs hsp' hun) _ R₂ rfl _ F'.τk rfl [] [] F'.fld π₂
+        hsp' harl' (hltK.goalA Ω) hun (hst'.hend_m102D hs hsp' hun) _ R₂ rfl _ F'.τk rfl [] [] F'.fld π₂
         (F'.ΑK Γ) Γk' hst'
+
+/-- **S4 of both kinds with `res`, without the index fact** (proved, round m111C; round m104D's
+    `Env.foldResAll_m104D` with every `⊥` row taken by the `⊥` mode, `Env.botRowB_m111C`, from the
+    field `botStruct`). Same statement as round m104D's, over `Env.FoldOpen_m111C`. -/
+theorem Env.foldResAll_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
+    (hIs : ∀ Ω, I Ω → Env.RealState_m68D D Δ Γ Ω)
+    (hIst : ∀ Ω Ω', I Ω → Env.RealStepClass_m75D D Δ Γ Ω Ω' → I Ω')
+    (hO : ∀ Ω, I Ω → Env.FoldOpenAt_m113C D Δ Γ Ω) :
+    ∀ (m : Nat) (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems)
+      (a : Lifetime) (u : Value), I Ω → a ∈ Ω.hidden → u.LandNode_m62D a →
+      F.root.FoldedSpineAlong P → ¬ F.root.InArlArbContent P →
+      ∀ (b : Bool) (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
+        (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
+        Rrest.length ≤ m →
+        Env.DescStateC_m89A b false D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+        ((∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
+          (ηs : List Lifetime) (φ : Bool), N = .adt T n false hd τs vs ηs none φ) ∨
+          (b = false ∧ N.HoldsLiveRes)) →
+        Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := fun m Ω i F P a u hI ha hun hspP harl =>
+  Env.foldResAllK_m392B Env.rowLtK6_m392B I hIs hIst (fun Ω hI => (hO Ω hI).toK_m392B) m Ω i F P a u
+    hI ha hun hspP (fun _ => harl)
 
 /-! ## The two halves -/
 

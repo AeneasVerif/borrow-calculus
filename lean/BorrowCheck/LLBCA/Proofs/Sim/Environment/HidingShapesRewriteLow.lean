@@ -20,7 +20,9 @@ one-node rewrites instead of reading the row `Env.SimKitOpen.fksVA` (plan round 
 
 * `Value.FoldedSpineAlong.pinBlocks_fold_m112D`, `Value.FoldedSpineAlong.blocker_ownHidden_m112D`;
 * `Value.InsideFoldedHidingIn.back_ext_m119D`;
-* `Env.FksViewHidUnprot_m112D.rewrite_m119D`.
+* `Env.FksViewHidUnprot_m112D.rewrite_m119D` (since round m375B a corollary of
+  `Env.FksViewHidUnprot_m112D.rewriteNV_m375B`, whose non-visibility premise is on the old node's
+  mutable borrows only).
 -/
 
 namespace BorrowCheck.LLBCA
@@ -104,22 +106,28 @@ theorem Value.InsideFoldedHidingIn.back_ext_m119D {root out N u : Value} {π : P
 
 /-! ## F‴ₕ across a node rewrite on a folded spine -/
 
-/-- **F‴ₕ across a rewrite of a node of a named binding at a folded-spine position that is not
-    visible**, keeping the hidden lifetimes and the anchor pairs (round m119D; no residue): the
+/-- **F‴ₕ across a rewrite of a node of a named binding at a folded-spine position whose old
+    node's mutable borrows are not visible** (round m375B: round m119D's
+    `Env.FksViewHidUnprot_m112D.rewrite_m119D` with its premise `¬ root.VisibleAlong π` weakened
+    to what the proof reads, so that a rewrite of a VISIBLE activated node — whose content is never
+    visible — is covered, V1-R1), keeping the hidden lifetimes and the anchor pairs (round m119D; no residue): the
     borrows off the rewritten subtree are the source's; a strict ancestor of the rewritten node
     is at a pinnable position (the only blockers on a folded spine are folds hiding the chain,
     and `hcons`: constructed ADTs hide nothing), so `hidden_pinned` (2) protects its initial
     lifetime and it is no subject (round m112D's `Env.FksVAChangedUnprot_m112D.of_pinnable`,
     used directly); a borrow of the new node is the old node's, with the same content
     (`Value.MbFoldBack_m119D`). -/
-theorem Env.FksViewHidUnprot_m112D.rewrite_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {x : String} {root out N u : Value} {π : PathElems}
     (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hp2 : Env.HiddenPinned2 Γ Ω)
     (hcons : ∀ P T n αs τs vs ηs ζ φ, Read root P (.adt T n true αs τs vs ηs ζ φ) → ηs = [])
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
     (hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
-    (hsp : root.FoldedSpineAlong π) (hnv : ¬ root.VisibleAlong π)
+    (hsp : root.FoldedSpineAlong π)
+    (hnvN : ∀ (R' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read N R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        ¬ root.VisibleAlong (π ++ R'))
     (hr : Read root π N) (hW : Write root π u out)
     (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
     Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out) := by
@@ -210,7 +218,7 @@ theorem Env.FksViewHidUnprot_m112D.rewrite_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hv' : Ω.bindings[k]? = some (.named y, v) := hv
       rw [hget] at hv'
       obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
-      exact Value.not_visibleAlong_ext_m77B hr hnv R' hvv
+      exact hnvN R' ℓ α₀ (some a) τ_p_0 τ_p w hR' hvv
   · have hne : (Ω.update i out).bindings[k]? = Ω.bindings[k]? := by
       rw [hbind, List.getElem?_set_ne (Ne.symm hki)]
     have hb'' : Ω.bindings[k]? = some (b', u') := by
@@ -223,6 +231,24 @@ theorem Env.FksViewHidUnprot_m112D.rewrite_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx
     · exact (show (Ω.update i out).bindings[(⟨k, S⟩ : Path).pos]? = _ from hne).trans hb₀
     · rw [hC]
       exact hin
+
+/-- **F‴ₕ across a rewrite of a node of a named binding at a folded-spine position that is not
+    visible** (round m119D; since round m375B the instance of
+    `Env.FksViewHidUnprot_m112D.rewriteNV_m375B` at an invisible position: below an invisible
+    position nothing is visible). -/
+theorem Env.FksViewHidUnprot_m112D.rewrite_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {x : String} {root out N u : Value} {π : PathElems}
+    (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hp2 : Env.HiddenPinned2 Γ Ω)
+    (hcons : ∀ P T n αs τs vs ηs ζ φ, Read root P (.adt T n true αs τs vs ηs ζ φ) → ηs = [])
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
+    (hsp : root.FoldedSpineAlong π) (hnv : ¬ root.VisibleAlong π)
+    (hr : Read root π N) (hW : Write root π u out)
+    (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
+    Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out) :=
+  h.rewriteNV_m375B hp2 hcons hget hH hA hsp
+    (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hr hnv R') hr hW hmb
 
 end BorrowCheck.LLBCA
 

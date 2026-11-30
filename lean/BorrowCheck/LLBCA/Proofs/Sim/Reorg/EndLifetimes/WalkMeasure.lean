@@ -264,12 +264,13 @@ theorem EnvWrite.rlTrueCount_add {Ω Ω' : Env} {π : Path} {old nv : Value}
 theorem Value.HeaderChange.rlTrueCount_le {old new : Value} (hc : old.HeaderChange new) :
     new.rlTrueCount ≤ old.rlTrueCount := by
   rcases hc with ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩
+    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, rfl, rfl⟩
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount]
     omega
+  · simp only [Value.rlTrueCount, le_refl]
 
 /-- **A step of the live cascade does not increase the count.** -/
 theorem Env.ExitCascadeStep.rlTrueCount_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

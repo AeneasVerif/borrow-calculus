@@ -45,7 +45,8 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsim : Env.SimInvariant D Δ Γ [] Ω)
     (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) :
     ∃ Ω', ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω' ∧
       ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω' ∧
@@ -68,7 +69,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ :=
     hibatch.runHard_checked (by simp only [hctxB]; exact hsbatch)
-      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group hinv)
+      (by simp only [hctxB]; exact hsim.phaseOuterFacts_batch hinv.group hinv hG19)
   simp only [hctxB] at hhard hnohard
   have hctxH : Env.hctx (Γ.kill Alpha) Ω_h = Env.hctx (Γ.kill Alpha) Ω :=
     (id hhard.toReorgEnd.hctx_eq).trans hctxB

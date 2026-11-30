@@ -50,10 +50,10 @@ theorem ReorgEnd.tcK_hiddenView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
     (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
     {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead u π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hnv : ¬ u.VisiblePath π)
-    (hbtc : u.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hout : u.OutsideCurFrame π)
     (hh : α₀ ∈ Ω.hidden) (hp : α₀ ∉ Env.prot Γ Ω)
     (hex : ¬ ∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) :
     Env.EstClauses D Δ (Env.hctx (Γ.kill Alpha) Ω) u π α₀ (some a) τ_p w := by
@@ -61,15 +61,10 @@ theorem ReorgEnd.tcK_hiddenView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     Relation.ReflTransGen.trans hpre hpost
   have hcls : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω :=
     Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hh, hp⟩
-  /- round m309A: the residual concludes `Env.EstClausesV_m303I`; its clauses -/
-  exact (ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf
-    (Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
-    (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h) u Ω.hidden hpre hpost
-    (fun _ => Iff.rfl) π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv hbtc (.inr ⟨.inl hcls, .inl hex⟩)
-    (fun _ _ _ => .inl ⟨by simp, some α₀, fun hd => by
-      cases hd with
-      | emptyDead hα_eq => cases hα_eq
-      | dead hα_eq hn => cases hα_eq; exact hn ((Env.hctx_live_mem_iff _ _ _).2 (.inr hh)), .reflOld rfl⟩)).1
+  /- round m309A: the residual concludes `Env.EstClausesV_m303I`; its clauses. Round m384A: at an
+     outer subject, the residue-free outer part (`ReorgEnd.tckOuter_m384A`) -/
+  exact (ReorgEnd.tckOuter_m384A hinv hbatch hsteps hinvf hSl u Ω.hidden hpre hpost
+    (fun _ => Iff.rfl) π ℓ α₀ (some a) τ_p_0 τ_p w hr hnv hout (.inr ⟨.inl hcls, .inl hex⟩)).1
 
 /-- **TC-K at an MB-Keep step** (the consumer form for `Call.Env.OuterFormsCarry.touch_TODO`'s
     `endStep` (ii)): under the hypotheses of `ReorgEnd.tcK_hiddenView`, when the current lifetime
@@ -81,10 +76,10 @@ theorem ReorgEnd.tcK_mbKeep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lif
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hpre : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
     (hpost : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
     {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead u π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hnv : ¬ u.VisiblePath π)
-    (hbtc : u.BelowTypedContainer π ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hout : u.OutsideCurFrame π)
     (hh : α₀ ∈ Ω.hidden) (hp : α₀ ∉ Env.prot Γ Ω)
     (hex : ¬ ∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η)
     (hd : BC.LftDead (Env.hctx (Γ.kill Alpha) u) (some a)) :
@@ -93,7 +88,7 @@ theorem ReorgEnd.tcK_mbKeep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lif
     (ReorgEnd.hctx_eq (D := D) (Δ := Δ)
       ((ShrEnvEnd.toReorgEnd' hbatch).trans hpre.toReorgEnd))
   rw [hK] at hd ⊢
-  exact (ReorgEnd.tcK_hiddenView hinv hbatch hpre hpost hinvf hr hnv hbtc hh hp hex).1
+  exact (ReorgEnd.tcK_hiddenView hinv hbatch hpre hpost hinvf hSl hr hnv hout hh hp hex).1
     (.inr ⟨hd, (Env.hctx_live_mem_iff _ _ _).2 (.inr hh)⟩)
 
 end BorrowCheck.LLBCA

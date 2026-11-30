@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.RunArrival
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXEval
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterRevealedSteps
 
@@ -567,28 +568,85 @@ end Call
 
 /-! ### The landing invariant of the pending positions across the step -/
 
-/-- The compound node of an ARL-LIFT is no mutable loan. -/
+/-- Round m359B: **a slot head, by constructor** (`Value.SlotHead_m48w3`). -/
+theorem Value.SlotHead_m48w3.cases_m359B {n : Value} {κ : Lifetime} (h : n.SlotHead_m48w3 κ) :
+    (∃ vis ℓ α τ_f τs, n = .mutLoan vis ℓ κ α τ_f τs) ∨
+      (∃ α w τ_f τs, n = .virtualMutLoan κ α w τ_f τs) ∨
+      (∃ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs,
+        n = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs ∧ (κ = α₀ ∨ κ = β₀)) ∨
+      (∃ vis ℓ Α_c β τ_f τs v_c, n = .cyclicResLoan vis ℓ Α_c κ β τ_f τs v_c) ∨
+      ∃ res ℓ α τ_p τs β₀ β τ_f_0 τ_f, n = .resBorrow res ℓ κ α τ_p τs β₀ β τ_f_0 τ_f := by
+  rcases h with h | h | h | h
+  · rcases Value.loanAt_nil_iff_m46w3.mp h with h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr h)))
+
+/-- Round m359B: **a node of no slot head's constructor is no slot head.** -/
+theorem Value.not_slotHead_m359B {n : Value} {κ : Lifetime}
+    (hML : ∀ vis ℓ α τ_f τs, n ≠ .mutLoan vis ℓ κ α τ_f τs)
+    (hVML : ∀ α w τ_f τs, n ≠ .virtualMutLoan κ α w τ_f τs)
+    (hRL : ∀ res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs,
+      n ≠ .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)
+    (hCRL : ∀ vis ℓ Α_c β τ_f τs v_c, n ≠ .cyclicResLoan vis ℓ Α_c κ β τ_f τs v_c)
+    (hRB : ∀ res ℓ α τ_p τs β₀ β τ_f_0 τ_f, n ≠ .resBorrow res ℓ κ α τ_p τs β₀ β τ_f_0 τ_f) :
+    ¬ n.SlotHead_m48w3 κ := by
+  intro h
+  rcases h.cases_m359B with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+    ⟨_, _, _, _, _, _, _, _, _, _, _, h, -⟩ | ⟨_, _, _, _, _, _, _, h⟩ |
+    ⟨_, _, _, _, _, _, _, _, _, h⟩
+  · exact hML _ _ _ _ _ h
+  · exact hVML _ _ _ _ h
+  · exact hRL _ _ _ _ _ _ _ _ _ _ _ h
+  · exact hCRL _ _ _ _ _ _ _ h
+  · exact hRB _ _ _ _ _ _ _ _ _ h
+
+/-- Round m359B: **a folded value is no slot head.** -/
+theorem Value.adt_not_slotHead_m359B {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader}
+    {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {κ : Lifetime} : ¬ (Value.adt T n c h τs vs ηs ζ φ).SlotHead_m48w3 κ :=
+  Value.not_slotHead_m359B (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+    (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ h => by cases h)
+    (fun _ _ _ _ _ _ _ _ _ h => by cases h)
+
+/-- A slot node below a node read at `R` (round m359B; `Value.loanAt_append_m183A`'s twin). -/
+theorem Value.slotAt_append_m359B {v c : Value} {R T : PathElems} {κ : Lifetime}
+    (hr : Read v R c) : v.SlotLoanAt_m47w3 (R ++ T) κ ↔ c.SlotLoanAt_m47w3 T κ := by
+  constructor
+  · rintro ⟨n, hy, hn⟩
+    obtain ⟨m, hm, hmy⟩ := Read.split hy
+    obtain rfl := Read.det hm hr
+    exact ⟨n, hmy, hn⟩
+  · rintro ⟨n, hy, hn⟩
+    exact ⟨n, hr.append hy, hn⟩
+
+/-- The compound node of an ARL-LIFT is no slot head (round m359B: no slot head of any kind, not
+    only no mutable loan). -/
 theorem Value.arlLift_not_loanAt_m163B (Ls : List (LoanId × Option Lifetime))
     (α β : Option Lifetime) (τ_p τ_c τ_f : BC.Ty) (N : Value) (α₀ : Lifetime) :
-    ¬ (Value.shrWrap_m117C Ls (.activatedResLoan α τ_p τ_c β τ_f N)).LoanAt [] α₀ := by
-  rintro (⟨vis, ℓ, a, τ, τs', hr⟩ | ⟨a, v, τ, τs', hr⟩)
-  · have he := Read.det hr (.base rfl rfl)
-    cases Ls with
-    | nil => cases he
-    | cons p Ls => cases he
-  · have he := Read.det hr (.base rfl rfl)
-    cases Ls with
-    | nil => cases he
-    | cons p Ls => cases he
+    ¬ (Value.shrWrap_m117C Ls (.activatedResLoan α τ_p τ_c β τ_f N)).SlotHead_m48w3 α₀ := by
+  cases Ls with
+  | nil =>
+      exact Value.not_slotHead_m359B (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+        (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ h => by cases h)
+        (fun _ _ _ _ _ _ _ _ _ h => by cases h)
+  | cons p Ls =>
+      exact Value.not_slotHead_m359B (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+        (fun _ _ _ _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ h => by cases h)
+        (fun _ _ _ _ _ _ _ _ _ h => by cases h)
 
-/-- **A write of a node that is no mutable loan keeps the absence of a mutable loan** at a place
-    not strictly below the written path. -/
+/-- **A write of a node that is no slot head keeps the absence of a slot node** at a place not
+    strictly below the written path (round m359B: slot nodes, `Value.SlotLoanAt_m47w3`, for the
+    tightened "gone" of `Env.LandingSlot`; a write through a node keeps its slot head,
+    `Write.slotHead_back_m48w3`). -/
 theorem EnvWrite.notLoanAt_m163B {E E' : Env} {π : Path} {nd : Value}
-    (hw : EnvWrite E π nd E') (hnl : ∀ α₀, ¬ nd.LoanAt [] α₀) {j : Nat} {x : String}
+    (hw : EnvWrite E π nd E') (hnl : ∀ α₀, ¬ nd.SlotHead_m48w3 α₀) {j : Nat} {x : String}
     {r : Value} (hb : E.bindings[j]? = some (.named x, r)) {P : PathElems}
     (hP : ∀ (e : PathElem) (S : PathElems), (⟨j, P⟩ : Path) ≠ π ++ (e :: S)) {α₁ : Lifetime}
-    (hn : ¬ r.LoanAt P α₁) :
-    ∃ r', E'.bindings[j]? = some (.named x, r') ∧ ¬ r'.LoanAt P α₁ := by
+    (hn : ¬ r.SlotLoanAt_m47w3 P α₁) :
+    ∃ r', E'.bindings[j]? = some (.named x, r') ∧ ¬ r'.SlotLoanAt_m47w3 P α₁ := by
   have hw₀ := hw
   cases hw with
   | @base root out hl hwr hΩ =>
@@ -605,64 +663,76 @@ theorem EnvWrite.notLoanAt_m163B {E E' : Env} {π : Path} {nd : Value}
     obtain ⟨rfl, rfl⟩ := hb
     refine ⟨out, by
       rw [hset, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1], ?_⟩
-    have hback : ∀ y, Read out P y → Read r₀ P y ∨ Read nd [] y ∨
-        ∃ (S : PathElems) (old : Value), S ≠ [] ∧ Read r₀ P old ∧ Write old S nd y := by
-      intro y hy
-      rcases EnvWrite.read_cases hw₀ (q := ⟨π.pos, P⟩) (.base hl' hy) with
-        ⟨-, hrE⟩ | ⟨S, hq, hS⟩ | ⟨S, hπ, hne, old, hold, hwo⟩
-      · obtain ⟨hl'', hrd⟩ := hrE
-        rw [hl] at hl''
-        cases hl''
-        exact .inl hrd
-      · cases S with
-        | nil => exact .inr (.inl hS)
-        | cons e S => exact absurd hq (hP e S)
-      · obtain ⟨hl'', hrd⟩ := hold
-        rw [hl] at hl''
-        cases hl''
-        exact .inr (.inr ⟨S, old, hne, hrd, hwo⟩)
-    rintro (⟨vis, ℓ, a, τ, τs', hy⟩ | ⟨a, v, τ, τs', hy⟩)
-    · rcases hback _ hy with hr' | hr' | ⟨S, old, hne, -, hwo⟩
-      · exact hn (.inl ⟨vis, ℓ, a, τ, τs', hr'⟩)
-      · exact hnl α₁ (.inl ⟨vis, ℓ, a, τ, τs', hr'⟩)
-      · cases S with
-        | nil => exact hne rfl
-        | cons e S =>
-            cases hwo with
-            | base hp _ => cases hp
-            | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
-            | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
-            | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple
-            | fieldAdt | ifThenElse => simp_all
-    · rcases hback _ hy with hr' | hr' | ⟨S, old, hne, hro, hwo⟩
-      · exact hn (.inr ⟨a, v, τ, τs', hr'⟩)
-      · exact hnl α₁ (.inr ⟨a, v, τ, τs', hr'⟩)
-      · cases S with
-        | nil => exact hne rfl
-        | cons e S =>
-            cases hwo with
-            | base hp _ => cases hp
-            | virtualMutLoan hv hp hout _ =>
-                cases hout
-                subst hv
-                exact hn (.inr ⟨a, _, τ, τs', hro⟩)
-            | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
-            | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
-            | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple
-            | fieldAdt | ifThenElse => simp_all
+    rintro ⟨y, hy, hy0⟩
+    rcases EnvWrite.read_cases hw₀ (q := ⟨π.pos, P⟩) (.base hl' hy) with
+      ⟨-, hrE⟩ | ⟨S, hq, hS⟩ | ⟨S, hπ, hne, old, hold, hwo⟩
+    · obtain ⟨hl'', hrd⟩ := hrE
+      rw [hl] at hl''
+      cases hl''
+      exact hn ⟨y, hrd, hy0⟩
+    · cases S with
+      | nil =>
+          obtain rfl := Read.det hS (.base rfl rfl)
+          exact hnl α₁ hy0
+      | cons e S => exact absurd hq (hP e S)
+    · obtain ⟨hl'', hrd⟩ := hold
+      rw [hl] at hl''
+      cases hl''
+      obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hne
+      exact hn ⟨old, hrd, hwo.slotHead_back_m48w3 hy0⟩
   · exact ⟨r, by rw [hset, List.getElem?_set_ne (Ne.symm hj)]; exact hb, hn⟩
 
+/-- **An environment write keeps the skeleton of a path of a binding not strictly below it**
+    (round m374A, for C3's coordinates): the binding is untouched, or `Write.skelAgree_m374A`. -/
+theorem EnvWrite.skelAgree_m374A {E E' : Env} {π : Path} {nd old : Value}
+    (hr : EnvRead E π old) (hw : EnvWrite E π nd E') {j : Nat} {b : BC.Binder} {r r' : Value}
+    (hb : E.bindings[j]? = some (b, r)) (hb' : E'.bindings[j]? = some (b, r')) {P : PathElems}
+    (hP : ∀ (e : PathElem) (S : PathElems), (⟨j, P⟩ : Path) ≠ π ++ (e :: S))
+    (hend : (⟨j, P⟩ : Path) = π → Value.hidShrId_m374A nd = Value.hidShrId_m374A old ∨
+      Value.hidShrId_m374A nd = none) :
+    Value.SkelAgree_m374A r r' P := by
+  obtain ⟨b₀, r₀, out, h0, h1, hwr⟩ := hw.binding_cases
+  by_cases hj : j = π.pos
+  · subst hj
+    rw [hb] at h0
+    rw [hb'] at h1
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h0)
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
+    refine Write.skelAgree_m374A hwr (hr.root_read_m46w3 hb) (fun e S he => hP e S ?_)
+      fun he => hend ?_
+    · obtain ⟨p, Q⟩ := π
+      simp only at he ⊢
+      rw [he]
+      rfl
+    · obtain ⟨p, Q⟩ := π
+      simp only at he ⊢
+      rw [he]
+  · rw [hw.bindings_getElem?_ne hj, hb] at hb'
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    exact .refl r P
+
+/-- The compound node of an ARL-LIFT is no hidden shared loan (its wrap loans are visible). -/
+theorem Value.arlLift_hidShrId_m374A (Ls : List (LoanId × Option Lifetime))
+    (α β : Option Lifetime) (τ_p τ_c τ_f : BC.Ty) (N : Value) :
+    (Value.shrWrap_m117C Ls (.activatedResLoan α τ_p τ_c β τ_f N)).hidShrId_m374A = none := by
+  cases Ls with
+  | nil => rfl
+  | cons p Ls => rfl
+
 /-- **The landing invariant of the pending positions across the insertion of a node** that is no
-    mutable loan and below which nothing is visible up to folded values: a pending borrow below
+    slot head and below which nothing is visible up to folded values: a pending borrow below
     the new node is in no folded value not hiding; elsewhere it is one of the source, and a
-    landing slot of the source stays one (the inserted node is no mutable loan). -/
+    landing slot of the source stays one (the inserted node is no slot head, round m359B; round
+    m374A: and no hidden shared loan, `hnh`, so C3's coordinates of the slot are kept,
+    `EnvWrite.skelAgree_m374A`). -/
 theorem Env.PendingLandedInv_m41w3.insert_m163B {Ω₀ Ω Ω' : Env} {π : Path} {c nd : Value}
     {R : PathElems} {Pd : Nat → Path → Prop}
     (hr : EnvRead Ω π c) (hw : EnvWrite Ω π nd Ω') (hnd : Read nd R c)
     (hb : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w : Value), Read nd S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       ∃ T', S = R ++ T' ∧ Read c T' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hnv : ∀ T', ¬ nd.VisibleAlongUpToFolded (R ++ T')) (hnl : ∀ α₀, ¬ nd.LoanAt [] α₀)
+    (hnv : ∀ T', ¬ nd.VisibleAlongUpToFolded (R ++ T')) (hnl : ∀ α₀, ¬ nd.SlotHead_m48w3 α₀)
+    (hnh : Value.hidShrId_m374A nd = none)
     (h : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) : Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd := by
   intro k q ℓ α₀ a τ_p_0 τ_p w hPd hout hx
   have hoff : Call.Env.outOffset k Ω' = Call.Env.outOffset k Ω := Call.EnvWrite.outOffset_eq hw k
@@ -705,7 +775,9 @@ theorem Env.PendingLandedInv_m41w3.insert_m163B {Ω₀ Ω Ω' : Env} {π : Path}
           rw [h1, hqe, h2]
           simp
         obtain ⟨r', hb', hn'⟩ := EnvWrite.notLoanAt_m163B hw' hnl hb₁' hP hn
-        refine ⟨by rw [hoff]; exact h₀, x, r₀, r', P₀, by rw [hoff]; exact hb₀, ?_, hs, he, hn'⟩
+        have hsk := EnvWrite.skelAgree_m374A hr' hw' hb₁' hb' hP fun _ => .inr hnh
+        refine ⟨by rw [hoff]; exact h₀, x, r₀, r', P₀, by rw [hoff]; exact hb₀, ?_, hs,
+          he.congr hsk, hn'⟩
         rw [← Env.iterate_outFrames_getElem?]
         exact hb'
 
@@ -726,7 +798,7 @@ theorem Env.PostWalkStepAL_m140D.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
+    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl, -⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
@@ -745,7 +817,8 @@ theorem Env.PostWalkStepAL_m140D.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
   exact ⟨Pd, Call.Env.KillStepsCarryQ.fieldInsert_m163B hk hrE hwE hrN hwP hnd hb hnv hK hcr
       (Env.hctx_le_thaw Γ Ω)
       (fun k' a _ ha hn hoff => .inr (.inl ⟨k', hoff, .inl (hTr k' a ha hn)⟩)),
-    hLI.insert_m163B hrW hwW hnd hb hnv (Value.arlLift_not_loanAt_m163B Ls α' β' τ_p' τ_c' X N)⟩
+    hLI.insert_m163B hrW hwW hnd hb hnv (Value.arlLift_not_loanAt_m163B Ls α' β' τ_p' τ_c' X N)
+      (Value.arlLift_hidShrId_m374A Ls α' β' τ_p' τ_c' X N)⟩
 
 /-! ### The kill carry of an ARL-LIFT step, given its covers -/
 
@@ -764,7 +837,7 @@ theorem Env.PostWalkStepAL_m140D.killCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
+    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl, -⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)

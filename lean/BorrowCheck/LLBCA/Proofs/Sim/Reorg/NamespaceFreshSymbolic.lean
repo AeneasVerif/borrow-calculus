@@ -345,6 +345,13 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
        builder default) -/
     (hou := hinv.outerUnexposed.of_outFrames_anchors_m244B hoF subset_rfl subset_rfl
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+    (hnf := hinv.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoF) (fun a => by
+        rw [Env.consAnonList_nil, Env.consAnonList_nil,
+          hw.hidden_eq hr (by simp only [Value.hidden])]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) (fun a => by
+        rw [Env.consAnonList_nil, Env.consAnonList_nil,
+          hw.hidden_eq hr (by simp only [Value.hidden])]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
     /- round m272B: F‴ₕ (the retagged leaf holds no borrow, `Env.fksCorr_envWritePlace_m208A`,
        as the sibling retag below; formerly the builder default, row `Env.SimKitOpen.fksVA`) -/
     (hfva := by
@@ -1117,6 +1124,9 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           (hks := Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF) hHw hAw)
           /- round m248B: `outer_unexposed` (the retag writes in the current frame) -/
           (hou := hinv.outerUnexposed.of_outFrames_anchors_m244B hoF subset_rfl subset_rfl hAw)
+          /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+          (hnf := hinv.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoF) hHw hAw)
+          (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) hHw hAw)
           (hvf := by
           have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
           simpa [Env.consAnonList] using hvf₀.write hew (hm root hl).var_not_mem
@@ -1822,6 +1832,10 @@ private theorem namespaceRegression_invariant :
     /- round m268B: `outer_unexposed` (the empty context has no member lifetime; formerly the
        builder default) -/
     (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty]))
+    /- round m354A: `outer_nf_syn` (the fixture reads no loan, so it has no landing subject) -/
+    (hnf := Env.OuterNFSyn_m349I.of_noLoans_m354A hnml hnvml hnrl hncrl)
+    /- round m367B: `outer_mb_syn` (the fixture reads no mutable borrow) -/
+    (hmb := Env.OuterMbSyn_m353I.of_noMB_m367B hnmb)
     ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by

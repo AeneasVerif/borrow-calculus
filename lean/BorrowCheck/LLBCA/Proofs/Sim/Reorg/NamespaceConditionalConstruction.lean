@@ -986,7 +986,10 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) (hfva := hfvaC)
     /- round m248B: `outer_unexposed` (the conditional is inserted in the current frame) -/
     (hou := hinv.outerUnexposed.of_outFrames_anchors_m244B hoF subset_rfl subset_rfl
-      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))) ?_
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+    (hnf := hinv.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoF) (fun a => by simp only [Env.consAnonList_nil, hhid]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) (fun a => by simp only [Env.consAnonList_nil, hhid]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]
       exact Env.AnonDroppable.write_place hinv.core.anonDroppable hp hinv.closedCycles hw hm hb,

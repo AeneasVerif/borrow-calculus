@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveCand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeepHid119
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesWire90
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
 
 /-!
 # The fold pass's activated WRAP (round m152A, plan P5 of `reports/bc3-wD-m147.md`)
@@ -457,7 +459,34 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
           hrAll hwAll (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
           (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
-          (fun p => by rw [ha])),
+          (fun p => by rw [ha]))
+    /- round m354A: `outer_nf_syn` across the leaf write (`Env.OuterNFSyn_m349I.leaf_m354A`) -/
+    (hnff := fun _ => by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.OuterNFSyn_m349I Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerNFSyn).leaf_m354A hget
+        hrAll hwAll
+        (fun e Y hs => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse =>
+              simp [Value.FoldedSpineAlong] at hs)
+        (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
+          (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
+          (fun _ _ _ _ _ _ _ _ he => by cases he))
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha])))
+    /- round m367B: `outer_mb_syn` across the same leaf write -/
+    (hmbf := fun _ => by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.OuterMbSyn_m353I Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerMbSyn).leaf_m367B hget
+        hrAll hwAll
+        (fun e Y hs => by
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse =>
+              simp [Value.FoldedSpineAlong] at hs)
+        (fun _ _ _ _ _ _ he => by cases he)
+        (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha]))),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hv hew.read_written

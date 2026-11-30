@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.WalkMeasure
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.WrapVShared
 public import BorrowCheck.LLBCA.Proofs.Typing.StructAlongDeadRight
 public import BorrowCheck.BC.Proofs.DeadRightAlongF
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
 
 /-!
 # DEAD-RIGHT-F: a Dead-Right crossing of a folded field becomes a dead mutable borrow
@@ -743,6 +745,33 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
             (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
             (fun p => by rw [hf.bindings.anchors_eq]))
+      /- round m354A: `outer_nf_syn` across the leaf write (`Env.OuterNFSyn_m349I.leaf_m354A`) -/
+      (hnff := fun _ => by
+        simpa only [Env.consAnonList_nil] using
+          (show Env.OuterNFSyn_m349I Γ₀ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.outerNFSyn).leaf_m354A hget
+          (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hwAll
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
+            (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
+            (fun _ _ _ _ _ _ _ _ he => by cases he))
+          (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])))
+      /- round m367B: `outer_mb_syn` across the same leaf write -/
+      (hmbf := fun _ => by
+        simpa only [Env.consAnonList_nil] using
+          (show Env.OuterMbSyn_m353I Γ₀ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.outerMbSyn).leaf_m367B hget
+          (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hwAll
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (fun _ _ _ _ _ _ he => by cases he)
+          (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [hf.bindings.anchors_eq]))
+          (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])))
   -- the visible dead pins, the caller-frame facts
   have hewK : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update i out) :=

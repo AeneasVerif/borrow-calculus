@@ -988,6 +988,15 @@
 /// frames below the current one (no exposed MB of an outer binding carries a member lifetime)
 #let pouterunexposed(d, g, o) = $#box[#raw("outer_unexposed")$(#d, #g, #o)$]$
 
+/// outer_nf_syn(Γ, Ω): in the frames below the current one, a landing subject of a non-frozen
+/// lifetime is off the folded spine, in activated content or inside a fold hiding it (no ⊥ disjunct)
+#let pouternfsyn(g, o) = $#box[#raw("outer_nf_syn")$(#g, #o)$]$
+
+/// outer_mb_syn(Γ, Ω): in the frames below the current one, a mutable borrow whose initial
+/// lifetime is neither frozen nor frozen-reached is off the folded spine, in activated content or
+/// inside a fold hiding its chain (the borrow twin of outer_nf_syn)
+#let poutermbsyn(g, o) = $#box[#raw("outer_mb_syn")$(#g, #o)$]$
+
 /// peel(v): v with every shared-loan and conditional layer removed, at every position
 #let ppeel(v) = $#box[#raw("peel")$(#v)$]$
 

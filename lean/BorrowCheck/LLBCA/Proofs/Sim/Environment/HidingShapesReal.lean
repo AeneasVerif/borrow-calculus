@@ -163,6 +163,14 @@ structure Env.SimInvariantEC_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
       kept by the realization steps (current-frame steps: the frames below and the anchor pairs
       are kept). -/
   outerUnexposed : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)
+  /-- `outer_nf_syn` (round m352A): the field `Env.SimInvariant.outerNFSyn`, kept by the
+      realization steps (current-frame steps: the frames below, the hidden lifetimes and the anchor
+      pairs are kept, `Env.OuterNFSyn_m349I.of_outerSame`). -/
+  outerNFSyn : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω)
+  /-- `outer_mb_syn` (round m364A): the field `Env.SimInvariant.outerMbSyn`, kept by the
+      realization steps (current-frame steps: the frames below, the hidden lifetimes and the anchor
+      pairs are kept, `Env.OuterMbSyn_m353I.of_outerSame`). -/
+  outerMbSyn : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)
 
 /-- **`sim_inv` gives the EC one** (no held value; round m102D: bridge-free). The current-frame
     EC clauses are derived from well-formedness and the stored clauses of the frames below
@@ -201,6 +209,8 @@ theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   heldPromiseLandedHS := fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk
   fksViewHidUnprot := h.fksViewHidUnprot
   outerUnexposed := h.outerUnexposed
+  outerNFSyn := h.outerNFSyn
+  outerMbSyn := h.outerMbSyn
 
 /-- **The EC `sim_inv` gives `sim_inv`** (no held value). Round m102D: since round m90I (D1)
     `Env.SimInvariant` stores only the clauses of the frames below the current one, which are the
@@ -238,6 +248,8 @@ theorem Env.SimInvariantEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   heldPromiseLandedEC := ⟨⟩
   fksViewHidUnprot := h.fksViewHidUnprot
   outerUnexposed := h.outerUnexposed
+  outerNFSyn := h.outerNFSyn
+  outerMbSyn := h.outerMbSyn
 
 /-- **REAL, full statement (LL-HS/EC; not proved).** From the EC `sim_inv` (no held value: a
     block-level `Reorg` runs between statements), a `Reorg` in the same context reaches a state

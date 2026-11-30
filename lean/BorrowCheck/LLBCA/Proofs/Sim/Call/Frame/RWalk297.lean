@@ -273,7 +273,7 @@ theorem Env.PostWalkStepW.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat →
     (hs : Env.PostWalkStepW D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK, hrw,
-    -, -, -, -, hcu, -, -, hwK, rfl⟩ := hs
+    -, -, -, -, hcu, -, -, hwK, rfl, -⟩ := hs
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) (Ω.update i out) :=
@@ -296,14 +296,14 @@ theorem Env.PostWalkStepW.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat →
     (`Env.PostWalkStepDRG.anchorM_m294A`), a crossed member at an outer anchor retyped by the
     gate's crossing fact (its selection `Env.DrMemberSel_m294A`) in every killed context. -/
 theorem Env.PostWalkStepDRG.rSource_m297A {k : Nat} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
     (hselDR : ∀ (i : Nat) (root : Value) (Q : PathElems) (α₀ a : Lifetime),
       Ω.curFrame.bindings.length ≤ i → Sel α₀ a →
       Env.WalkGate D Γ Tr Ω i root Q α₀ (some a) ∨ Env.DrMemberSel_m294A Γ Ω i α₀ (some a))
     (hs : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, -,
-    hcr, rfl⟩ := hs.anchorM_m294A hinv
+    hcr, rfl⟩ := hs.anchorM_m294A
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false hd τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false hd τs vs' ηs ζ φ) (Ω.update i out) :=
@@ -326,7 +326,7 @@ theorem Env.PostWalkStepAL_m140D.rSource_m297A {k : Nat} {Γ : BC.LftCtx}
     (hs : Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', -, hget, hQ, hrK, hwK, -, -, hsp, hrN, hwP, -, -, -, -, hcu, -, -, rfl⟩ := hs
+    X, f', -, hget, hQ, hrK, hwK, -, -, hsp, hrN, hwP, -, -, -, -, hcu, -, -, rfl, -⟩ := hs
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
@@ -366,6 +366,22 @@ theorem Env.PostWalkStepAW_m323I.rSource_m332A {k : Nat} {Γ : BC.LftCtx} {Ω Ω
   change ¬ Call.Env.outOffset (k + 1) (Ω.update i out) ≤ i
   omega
 
+/-- **The sources across a RAISE-DR step** (round m391A): as AW, a current-frame update keeping
+    the root's BC view (`Env.rSource_of_write_m297A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepRD_m385I.rSource_m391A {k : Nat} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω')
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+    Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.rSource_of_write_m297A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  have hc := Env.curFrame_le_outOffset_m342 k (Ω.update i out)
+  rw [Env.curFrame_bindings_length_update] at hc
+  change ¬ Call.Env.outOffset (k + 1) (Ω.update i out) ≤ i
+  omega
+
 /-- **The sources across a step of the post-phase walk** (round m297A, after m294A): W, gated DEAD-RIGHT-F,
     ARL-LIFT, AW (round m332A), the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
 theorem Env.PostWalkStep.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
@@ -377,11 +393,12 @@ theorem Env.PostWalkStep.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → 
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW
+  rcases hs with hW | hDR | hAL | hAW | hRD
   · exact hW.rSource_m297A hmu hh ha
-  · exact hDR.rSource_m297A hinv hselDR hh ha
+  · exact hDR.rSource_m297A hselDR hh ha
   · exact hAL.rSource_m297A hmu hh ha
   · exact hAW.rSource_m332A hh ha
+  · exact hRD.rSource_m391A hh ha
 
 
 /-- **The gated reach-tracked forms across a step of the post-phase walk** (round m297A): the

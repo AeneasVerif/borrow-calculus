@@ -140,7 +140,7 @@ theorem Env.PostWalkStepAL_m140D.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (L Φ : Nat → Finset Lifetime) (hP3 : Env.TrackedUnexposed D L Φ Ω) :
     Env.TrackedUnexposed D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Lw, α', β', τ_p', τ_c',
-    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
+    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl, -⟩ := h
   obtain ⟨-, hw⟩ := Call.Env.fieldWrite_full hk hrK hwK hrN hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   exact hP3.selfWrite (π_l := ⟨i, _⟩) (.base hl hw rfl)
@@ -257,7 +257,7 @@ theorem Env.PostWalkStepW.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hkb : Env.WalkChainKB_m243A D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, -, -, -, -, -, -, hwK, rfl⟩ := h
+    -, -, -, -, -, -, -, hwK, rfl, -⟩ := h
   by_cases hleaf : Write root (Q ++ P) (lf.node c) out
   · exact hP3.walkLeafWrite_m243A hget hleaf
   · obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChain
@@ -272,11 +272,12 @@ theorem Env.PostWalkStep.tuN_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hkb : Env.WalkChainKB_m243A D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω' := by
-  rcases h with hW | hDR | hAL | hAW
+  rcases h with hW | hDR | hAL | hAW | hRD
   · exact hW.tuN_m243A hkb L Φ hP3
   · exact hDR.tuN_m243A L Φ hP3
   · exact hAL.tuN_m243A L Φ hP3
   · exact hP3.of_outFrames_eq_m244B hAW.outFrames_eq
+  · exact hP3.of_outFrames_eq_m244B hRD.outFrames_eq
 
 /-- **The member fact across a step of the post-phase walk** (anchors kept, as the walk's carry
     states), under the chain clause for a chain step. -/
@@ -336,7 +337,8 @@ theorem Env.CrossedUnburied.false_belowBot_m243A {Ω : Env} {i : Nat} {root : Va
 /-- **What the gate gives a DEAD-RIGHT-F step at a buried anchor** (m202C's
     `Env.DrStepGated_m20w3.all_of_belowBot_m202C`): when the fold the step rewrites is deep below
     a `⊥` of an outer binding, the first disjunct of `Env.WalkGate` selects every crossed borrow,
-    so the gate gives the good case at every crossed borrow, member or not. -/
+    so the gate gives the crossing fact at every crossed borrow, member or not (round m391A, R-G:
+    the gate's conclusion is the crossing fact itself, no longer the syntactic good case). -/
 theorem Env.DrStepGated_m20w3.all_of_belowBot_m243A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} {i : Nat}
     (hG : Env.DrStepGated_m20w3 D Δ Γ Tr Ω i Ω') (hi : Ω.curFrame.bindings.length ≤ i)
@@ -351,12 +353,10 @@ theorem Env.DrStepGated_m20w3.all_of_belowBot_m243A {Δ : TyVarCtx} {Γ : BC.Lft
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value} (hP : P = P₁ ++ .deref :: P₂)
     (hr : Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hr' : Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) {G : BC.LftCtx}
-    (hle : BC.Ctx.Le (Env.hctx Γ Ω) G) (ht : HasType D Δ G ∅ w τ_p) {T_d : BC.TypeDecl}
-    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) :
-    Value.DrCrossGood_m19w3 D Δ (Env.hctx Γ Ω) G (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'
-      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ α :=
+    (hle : BC.Ctx.Le (Env.hctx Γ Ω) G) (ht : HasType D Δ G ∅ w τ_p) :
+    HasType D Δ G ∅ w' τ_p :=
   hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' C nd hget hrK hwK hΩ hrc hwP P₁ P₂ ℓ α₀ α
-    τ_p_0 τ_p w w' hP hr hr' (.inl (.inl ⟨hi, hbb⟩)) G hle ht T_d hT hk'
+    τ_p_0 τ_p w w' hP hr hr' (.inl (.inl ⟨hi, hbb⟩)) G hle ht
 
 /-- Proof-only (m202C's `Env.DrgCrossesNoMember_m202C`): **E4's residue for the gated
     DEAD-RIGHT-F step**: at an outer anchor that is NOT deep below a `⊥`, the step crosses no

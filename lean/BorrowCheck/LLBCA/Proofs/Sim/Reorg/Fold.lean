@@ -1432,6 +1432,29 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
             rw [hbind, List.getElem?_set_ne (by rw [hcurL] at hj; omega)]⟩)
           (Env.memLfts_m210C_subset_m244B hKΓ₀ (by rw [hh.kill_frozen, hh.base_frozen])
             fun q => ⟨hanch' q, hanch q⟩))
+    /- round m354A: `outer_nf_syn` across the hide likewise (the fold is written in the current
+       frame; the hidden lifetimes grow by `γs`, the anchor pairs are kept, the frozen set is kept) -/
+    (hnf := by
+      have hcurL := Env.curFrame_bindings_length_update Ω π.pos root'
+      simpa only [Env.consAnonList_nil] using
+        (show Env.OuterNFSyn_m349I (hideBase Γ γs) Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerNFSyn).of_outerMap
+          (fun j hj => ⟨j, hcurL ▸ hj, by
+            rw [hbind, List.getElem?_set_ne (by rw [hcurL] at hj; omega)]⟩)
+          (by rw [hh.kill_frozen, hh.base_frozen])
+          (Env.chain_sub_m354A (fun a ha => (hmemH a).mpr (.inl ha)) hanch))
+    /- round m367B: `outer_mb_syn` across the hide likewise (`frz` grows with the kept anchor
+       pairs; a newly hidden lifetime was not hidden, hence not frozen-reached, before) -/
+    (hmb := by
+      have hcurL := Env.curFrame_bindings_length_update Ω π.pos root'
+      simpa only [Env.consAnonList_nil] using
+        (show Env.OuterMbSyn_m353I (hideBase Γ γs) Ω by
+          simpa only [Env.consAnonList_nil] using hinv.outerMbSyn).of_outerMap
+          (fun j hj => ⟨j, hcurL ▸ hj, by
+            rw [hbind, List.getElem?_set_ne (by rw [hcurL] at hj; omega)]⟩)
+          (by rw [hh.kill_frozen, hh.base_frozen])
+          (Env.frz_mono_of_anchors (by rw [hh.kill_frozen, hh.base_frozen]) hanch)
+          (Env.chain_sub_m354A (fun a ha => (hmemH a).mpr (.inl ha)) hanch))
     (hfva := by simpa only [Env.consAnonList_nil] using hfva)⟩
 
 end BorrowCheck.LLBCA

@@ -21,7 +21,8 @@ namespace BorrowCheck.LLBCA
 
 /-- The node a cascade step writes and the one it overwrites: a mutable borrow whose current
     lifetime changes, an ADT value whose header changes, an activated reserved loan whose future
-    type changes, or a reserved loan with a current demoted. -/
+    type changes, a reserved loan with a current demoted, or (round m356B, ActHIDE) a shared loan
+    whose visibility flag is cleared. -/
 def Value.HeaderChange (old new : Value) : Prop :=
   (∃ (ℓ : LoanId) (α₀ : Lifetime) (α β : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       old = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∧ new = .mutBorrow ℓ α₀ β τ_p_0 τ_p w) ∨
@@ -30,10 +31,12 @@ def Value.HeaderChange (old new : Value) : Prop :=
       old = .adt T n cons h τs vs ηs ζ φ ∧ new = .adt T n cons h' τs' vs ηs ζ φ) ∨
     (∃ (a β : Option Lifetime) (τ_p τ_c τ_f τ'_f : BC.Ty) (c : Value),
       old = .activatedResLoan a τ_p τ_c β τ_f c ∧ new = .activatedResLoan a τ_p τ_c β τ'_f c) ∨
-    ∃ (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Ty) (v_c : Value)
+    (∃ (ℓ : LoanId) (α₀ β₀ : Lifetime) (α β : Option Lifetime) (τ_p : BC.Ty) (v_c : Value)
       (vis : Bool) (τ_f : BC.Ty) (τs : List BC.Ty),
       old = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs ∧
-        new = .resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs
+        new = .resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs) ∨
+    ∃ (ℓ : LoanId) (γ : Option Lifetime) (w : Value),
+      old = .shrLoan true ℓ γ w ∧ new = .shrLoan false ℓ γ w
 
 /-- What a header change keeps: the children, the folds, the hidden lifetimes and the dead
     anchors; it writes no pinned borrow, and a written ADT value keeps its constructor data. -/
@@ -44,7 +47,7 @@ theorem Value.HeaderChange.facts {old new : Value} (hc : old.HeaderChange new) :
       ∀ T n cons hdr τs vs ηs ζ, new = .adt T n cons hdr τs vs ηs ζ true →
         ∃ hdr₀ τs₀, old = .adt T n cons hdr₀ τs₀ vs ηs ζ true := by
   rcases hc with ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩
+    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, rfl, rfl⟩
   · refine ⟨fun e => (by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl), by simp [Value.folds],
       (by simp only [Value.hidden]), fun _ _ _ _ _ _ _ h => (by cases h),
       fun K hd => (by simpa only [Value.AnchorsDead] using hd), fun _ _ _ _ _ _ _ _ h => by cases h⟩
@@ -60,16 +63,20 @@ theorem Value.HeaderChange.facts {old new : Value} (hc : old.HeaderChange new) :
   · refine ⟨fun e => (by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl), by simp [Value.folds],
       (by simp only [Value.hidden]), fun _ _ _ _ _ _ _ h => (by cases h),
       fun K hd => (by simpa only [Value.AnchorsDead] using hd), fun _ _ _ _ _ _ _ _ h => by cases h⟩
+  · refine ⟨fun e => (by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl), by simp [Value.folds],
+      (by simp only [Value.hidden]), fun _ _ _ _ _ _ _ h => (by cases h),
+      fun K hd => (by simpa only [Value.AnchorsDead] using hd), fun _ _ _ _ _ _ _ _ h => by cases h⟩
 
 /-- A header change has the same fold data (`Value.SameFold`). -/
 theorem Value.HeaderChange.sameFold {old new : Value} (hc : old.HeaderChange new) :
     old.SameFold new := by
   rcases hc with ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩
+    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, rfl, rfl⟩
   · exact Value.SameFold.mutBorrow _ _ _ _ _ _ _
   · exact Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _
   · exact Value.SameFold.arlFuture _ _ _ _ _ _ _
   · exact Value.SameFold.demote _ _ _ _ _ _ _ _ _ _
+  · exact Value.SameFold.hide_m356B _ _ _
 
 /-- The header change of a LOWER (dead ↦ `∅`) or of an NRAISE: when the written node is an
     unanchored folded value, the overwritten one is the same folded value at a header of lifetimes
@@ -122,13 +129,21 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     exact ⟨_, x, root, old, new, hget, hrπ, hwπ, hs,
       Env.visAbove_of_barrier hget hrK Value.HeaderBarrier.folded Value.HeaderBarrier.folded hwK
         hwAll, hshape⟩
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := h
-  rotate_right
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
+  rotate_right 2
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       hwK, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact ⟨⟨i, Q ++ .loan :: P⟩, x, root, _, _, hget, .base hl hrAll, .base hl hwAll rfl,
-      .inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩)),
+      .inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩))),
+      Env.visAbove_of_barrier hget hrK (Value.actStored_headerBarrier hs c').1
+        (Value.actStored_headerBarrier hs c').2 hwK hwAll,
+      fun _ _ _ _ _ _ _ _ h => by cases h⟩
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, hwK, hs, -, -, -, -, -, hrAll,
+      hwAll, -, rfl⟩ := hAH.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact ⟨⟨i, Q ++ .loan :: S⟩, x, root, _, _, hget, .base hl hrAll, .base hl hwAll rfl,
+      .inr (.inr (.inr (.inr ⟨_, _, _, rfl, rfl⟩))),
       Env.visAbove_of_barrier hget hrK (Value.actStored_headerBarrier hs c').1
         (Value.actStored_headerBarrier hs c').2 hwK hwAll,
       fun _ _ _ _ _ _ _ _ h => by cases h⟩
@@ -168,7 +183,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF
     exact key hk hget hrK hwK hrc hwP
-      (.inr (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩))) hΩ
+      (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩)))) hΩ
       fun _ _ _ _ _ _ _ _ h => by cases h
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
       vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, hwfK, hP, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hNR

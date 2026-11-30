@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKitPhase
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArb332
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRaiseDR385
 
 /-!
 # The carry of a chain walk step (R-WALKCARRY, chain kind; round 39)
@@ -1591,8 +1592,8 @@ theorem Env.PostWalkStepA.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
     through its only child `C`, the walk tree ending at the dead borrow (a forgettability source
     with no hard initial lifetime), the spine's hard lifetimes (frozen or hidden: the relaxed P37 of
     `Env.FoldDeadRightAtFH_m301B`, round m301B), up
-    to the crossing fact, proved at a good header (`Value.DrCrossGood_m19w3.hasType`, round m19),
-    which the step's gate gives (`Env.DrStepGated_m20w3`, round m20, option (A)). -/
+    to the crossing fact, which the step's gate gives (`Env.DrStepGated_m20w3`, round m20, option
+    (A); round m391A, R-G: the gate's conclusion IS the crossing fact). -/
 theorem Env.FoldDeadRightAtFH_m301B.carry_m301B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.FoldDeadRightAtFH_m301B D Δ Γ i Ω Ω')
@@ -1644,12 +1645,8 @@ theorem Env.FoldDeadRightAtFH_m301B.carry_m301B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.childAt, List.getElem?_eq_getElem hk₂, List.getElem_set_self,
           Option.some.injEq] at hc₂
         subst hc₁ hc₂
-        obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := hwfK
-        simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-        have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
-        exact (hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
-          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' (.inl hsel) G hle hold T_d hT hk').hasType hD hle
-          (hwff'.weak hD).toBCWF (hre T_d hT hk') hr₂'
+        exact hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
+          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' (.inl hsel) G hle hold
   have hch : ∀ e d, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e = some d →
       e = .bot ∧ d = .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
@@ -1797,7 +1794,7 @@ theorem Env.PostWalkStepAL_m140D.carry {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, L, α', β', τ_p', τ_c',
     X, f', hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hP, hrN, hwP, hleaf, hvl, hLv, hspine, -, -, -,
-    rfl⟩ := h
+    rfl, -⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
     EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
@@ -1832,7 +1829,7 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.PostWalkStepC D Δ Γ Tr Ω Ω' (fun _ _ _ => True) ∨ Env.PostWalkStepR D Δ Γ Tr Ω Ω' ∨
       Env.PostWalkStepA D Δ Γ Tr Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK,
-    hrw, hcr, hleaf, -, hspine, -, -, -, hwK, rfl⟩ := h
+    hrw, hcr, hleaf, -, hspine, -, -, -, hwK, rfl, -⟩ := h
   cases hrw with
   | leafBot hk _ _ _ hwfK hP hrc hwP _ _ _ hforg hcomp _ hwfK' =>
       refine .inl ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, _, hk, _, c, _, _,
@@ -1871,20 +1868,134 @@ theorem Env.PostWalkStepW.kinds {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hρ
       exact hleaf hge
 
+/-! ### RAISE-DR (round m391A, R-DR1; port of m385I / m387C's scratch) -/
+
+namespace Value.RaiseDR_m385I
+
+variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {K K' C : Value} {P : PathElems}
+
+/-- **RAISE-DR is an LLBCα subtyping** (Subtype-Adt at each raised fold; the field by
+    `Subtype.write_spine` over the leaf's Subtype-MutableBorrow-Dead-Right or the inner raise):
+    the step is a legal LLBCα Reorg-Subtype of the anchor. -/
+theorem subtype (hD : D.WellFormed) (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
+    ∀ Λ, K.loanSet ⊆ Λ → Subtype D Δ Γ Α Λ K K' := by
+  induction h with
+  | leafDR hk hhdr hcmp _ hwfK hP hrN hwP hsub _ hwfK' =>
+      intro Λ hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrN hwP
+          ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
+          fun Λ'' _ => hsub Λ''
+  | step hk hhdr hcmp _ hwfK hR hrK₁ _ hwR hwfK' ih =>
+      intro Λ hΛ
+      exact Value.WellFormed.raiseField_subtype hk hwfK hwfK' hhdr hcmp fun Λ' hΛ' =>
+        Subtype.write_spine hD _ hR (fun h => absurd h Bool.false_ne_true)
+          (hwfK.foldedField hk).1 hrK₁ hwR
+          ((Value.loanSet_field_subset hk).trans (hΛ.trans hΛ'))
+          fun Λ'' hΛ'' => ih Λ'' ((Read.loanSet_subset hrK₁).trans
+            ((Value.loanSet_field_subset hk).trans (hΛ.trans (hΛ'.trans hΛ''))))
+
+/-- **RAISE-DR keeps the unreserved loans.** -/
+theorem resKept (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : K.ResKept K' := by
+  induction h with
+  | leafDR hk _ _ _ _ _ hrN hwP =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwP hrN fun r hr' => by
+        simpa [Value.resFalseLoans] using hr')
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ ih =>
+      exact Value.ResKept.raiseField hk (Write.resKept_of_kept hwR hrK₁ ih)
+
+/-- **The walk tree of RAISE-DR**: the DMB is a fresh forgettability-source endpoint (child at
+    `bot`) with no hard initial lifetime. -/
+theorem walkTreeF {G : Lifetime → Prop} (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
+    Nonempty {t : Value.WalkTreeF (fun u => ∀ a ∈ u.hardInitLfts, G a) K K' // t.SpineGoodF P} := by
+  induction h with
+  | @leafDR _ _ _ _ _ _ _ _ _ _ _ _ hk _ _ ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c _ _ _ _ hP hrN hwP =>
+      have hleaf : Nonempty {t : Value.WalkTreeF (fun u => ∀ a ∈ u.hardInitLfts, G a)
+          (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+          (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) //
+          t.SpineGoodF []} :=
+        ⟨⟨.stopFresh (.inr ⟨.bot, _, rfl⟩) (fun a ha => by simp [Value.hardInitLfts] at ha),
+          fun _ _ hcr _ => nomatch hcr⟩⟩
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrN hwP
+      rw [List.append_nil] at t
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+  | step hk _ _ _ _ hR hrK₁ _ hwR _ ih =>
+      obtain ⟨t₁⟩ := ih
+      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS ⟨t₁⟩ _ hR hrK₁ hwR
+      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
+
+/-- **The mutable borrows of RAISE-DR** correspond to those of the source. -/
+theorem mbCorr (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : Value.MbCorr K K' P := by
+  induction h with
+  | leafDR hk _ _ _ _ _ hrN hwP =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwP hrN
+        (Value.MbCorr.leaf (e₀ := .bot) rfl
+          (fun e' x h => by
+            cases e' with
+            | bot => rfl
+            | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h)
+          (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm)
+  | step hk _ _ _ _ _ hrK₁ _ hwR _ ih =>
+      exact Value.MbCorr.raiseField hk (Value.MbCorr.write hwR hrK₁ ih rfl)
+
+end Value.RaiseDR_m385I
+
+namespace Env.PostWalkStepRD_m385I
+
+variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
+
+/-- **RAISE-DR is a legal walk step: the carry** (`Env.PostWalkCarry`: an LLBCα `Reorg` —
+    Reorg-Subtype of the anchor by `Value.RaiseDR_m385I.subtype` —, `SimInvariantCore`, the
+    pre-wrap FKS, the BC view, the hidden lifetimes, the anchor pairs, the payloads, the pin
+    premises and the frame transport), by `Env.fieldWalk_carry` with the chain's field facts.
+    The spine condition is vacuous at a current-frame binding. -/
+theorem carry (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    (h : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω') : Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, K₁, K₁', f', C,
+    hcr, hget, hQ, hrK, hwK, hwfK, hwfK', hR, hrK₁, hrw, hwR, rfl, hcur⟩ := h
+  have hwff := (hwfK.foldedField hk).1
+  have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
+    Subtype.write_spine hD _ hR (fun h => absurd h Bool.false_ne_true) hwff hrK₁ hwR hΛ'
+      fun Λ'' hΛ'' => hrw.subtype hD Λ'' ((Read.loanSet_subset hrK₁).trans (hΛ'.trans hΛ''))
+  obtain ⟨t₁⟩ := hrw.walkTreeF (G := fun a => a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
+  have hspine : Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
+      (.field k :: (R ++ P₁)) := fun hge => absurd hcur (Nat.not_lt.mpr hge)
+  exact Env.fieldWalk_carry hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
+    (fun hv => hv.write hwR (hrw.allValid (hv.read hrK₁)))
+    (hwR.anchors_of_anchors hrK₁ hrw.anchors) (Write.resKept_of_kept hwR hrK₁ hrw.resKept)
+    (Value.walkTree_writeAt_spineS ⟨t₁⟩ R hR hrK₁ hwR)
+    (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl) hspine
+
+/-- **RAISE-DR is an LLBCα reorganization with the BC view unchanged** (the first and fourth
+    components of the carry). -/
+theorem reorg (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    (h : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω') : Reorg D Δ Γ Ω Γ Ω' ∧ Ω'.toBC = Ω.toBC :=
+  let hc := carry hinv hfks h
+  ⟨hc.1, hc.2.2.2.1⟩
+
+end Env.PostWalkStepRD_m385I
+
 /-- **A walk step carries the FKS-free part of `sim_inv` and the pre-wrap `frozen_kill_steps`**
     (`Env.PostWalkCarry`), by its kind (`Env.PostWalkStepW.kinds`): a ⊥ leaf at the anchor's field
     (`Env.PostWalkStepB.carry`), a VML leaf there (`Env.PostWalkStepV.carry`), a chain
     (`Env.PostWalkStepC.carry`), a de-reservation there (`Env.PostWalkStepR.carry`) or an ARL
     wrap there (`Env.PostWalkStepA.carry`); a DEAD-RIGHT-F step (round m15) by
     `Env.FoldDeadRightAt.carry_m17w3`; an AW step (round m332A) by
-    `Env.PostWalkStepAW_m323I.carry`. -/
+    `Env.PostWalkStepAW_m323I.carry`; a RAISE-DR step (round m391A) by
+    `Env.PostWalkStepRD_m385I.carry`. -/
 theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
-  rcases h with h | ⟨i, hfd, hG⟩ | h | h
+  rcases h with h | ⟨i, hfd, hG⟩ | h | h | h
   rotate_left
   · exact hfd.carry_m17w3 hinv hfks hG
+  · exact h.carry hinv hfks
   · exact h.carry hinv hfks
   · exact h.carry hinv hfks
   rcases h.kinds with hB | hV | hC | hR | hA

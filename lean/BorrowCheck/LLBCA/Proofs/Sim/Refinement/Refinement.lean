@@ -24,6 +24,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinePinned2
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuterWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SpineFixedLanding
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchCyclicRepr
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.MembersRefine258
@@ -341,13 +342,17 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i v')))
     (hks : Env.SimKitKS D Δ Γ [] (Ω.update i v'))
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v'))
-    (hou : Env.MembersUnexposed_m210C D Γ (Ω.update i v')) :
+    (hou : Env.MembersUnexposed_m210C D Γ (Ω.update i v'))
+    (hnf : Env.OuterNFSyn_m349I Γ (Ω.update i v'))
+    (hmb : Env.OuterMbSyn_m353I Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimBO_m90I hvf' h.2 ⟨h.2.pmbAnchorsHidden, h.2.phiFoldExists,
       hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)⟩
     (Env.HeldHiddenWf.nil _) hkits.1 hkits.2 (hks := hks)
     (hfva := by simpa only [Env.consAnonList_nil] using hfva)
     (hou := by rw [Env.consAnonList_nil]; exact hou)
+    (hnf := by rw [Env.consAnonList_nil]; exact hnf)
+    (hmb := by rw [Env.consAnonList_nil]; exact hmb)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
@@ -413,6 +418,11 @@ theorem DirectRefine.physical_preserves
     /- round m248B: `outer_unexposed` (a current-frame binding) -/
     (houf := fun _ => hinv.outerUnexposed_outerSame_m248B
       (Env.curFrame_bindings_length_update Ω i v') hout (fun p => by rw [hbindings.anchors_eq]))
+    /- round m354A: `outer_nf_syn` (outer bindings kept) -/
+    (hnff := fun _ => hinv.outerNFSyn_outerSame_m354A (Env.curFrame_bindings_length_update Ω i v')
+      hout (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq]))
+    (hmbf := fun _ => hinv.outerMbSyn_outerSame_m367B (Env.curFrame_bindings_length_update Ω i v')
+      hout (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq]))
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -723,6 +733,25 @@ theorem DirectRefine.initial_preserves
     /- round m258B: `outer_unexposed` (a leaf write at a binding of any frame) -/
     (hou := hinv.outerUnexposed_nil_m258B.shrBorrowRetype_m258B hget hread hwrite
       (Env.anchors_update_iff hlook hancV))
+    /- round m354A: `outer_nf_syn` (the same leaf write) -/
+    (hnf := (hinv.outerNFSyn_nil_m354A.leaf_m354A hget hread hwrite
+      (fun e Y hY => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at hY)
+      (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
+        (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
+        (fun _ _ _ _ _ _ _ _ he => by cases he))
+      (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV))))
+    /- round m367B: `outer_mb_syn` (the same leaf write: a shared borrow is no mutable borrow) -/
+    (hmb := (hinv.outerMbSyn_nil_m367B.leaf_m367B hget hread hwrite
+      (fun e Y hY => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at hY)
+      (fun _ _ _ _ _ _ he => by cases he)
+      (Env.frz_sub_of_iff_m367B subset_rfl (Env.anchors_update_iff hlook hancV))
+      (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV))))
     (hcheck.varFrozen (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hlook) hP
     (Env.SimInvariant.outerCut_m98I (π := ⟨i, Pi⟩) hinv (.base hlook hread) (.base hlook hwrite rfl)
       Value.shrBorrow_cut_m17.1 Value.shrBorrow_cut_m17.2.1 Value.shrBorrow_cut_m17.2.2
@@ -905,6 +934,25 @@ theorem DirectRefine.current_preserves
     /- round m258B: `outer_unexposed` (a leaf write at a binding of any frame) -/
     (hinv.outerUnexposed_nil_m258B.shrBorrowRetype_m258B hget hspine.read_target hwrite
       (Env.anchors_update_iff hlook hancV))
+    /- round m354A: `outer_nf_syn` (the same leaf write) -/
+    (hinv.outerNFSyn_nil_m354A.leaf_m354A hget hspine.read_target hwrite
+      (fun e Y hY => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at hY)
+      (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
+        (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
+        (fun _ _ _ _ _ _ _ _ he => by cases he))
+      (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV)))
+    /- round m367B: `outer_mb_syn` (the same leaf write) -/
+    (hinv.outerMbSyn_nil_m367B.leaf_m367B hget hspine.read_target hwrite
+      (fun e Y hY => by
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse =>
+            simp [Value.FoldedSpineAlong] at hY)
+      (fun _ _ _ _ _ _ he => by cases he)
+      (Env.frz_sub_of_iff_m367B subset_rfl (Env.anchors_update_iff hlook hancV))
+      (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV)))
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1061,6 +1109,12 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     hks hfva
     /- round m258B: `outer_unexposed` (the spine-fixed rewrite) -/
     (hinv.outerUnexposed_nil_m258B.spineFixed_m258B hget hsf (Env.anchors_update_iff hlook hancV))
+    /- round m354A: `outer_nf_syn` (the spine-fixed rewrite) -/
+    (hinv.outerNFSyn_nil_m354A.spineFixed_m354A hget hsf (fun a => by rw [hhid])
+      (Env.anchors_update_iff hlook hancV))
+    /- round m367B: `outer_mb_syn` (the spine-fixed rewrite) -/
+    (hinv.outerMbSyn_nil_m367B.spineFixed_m367B hget hsf (fun a => by rw [hhid])
+      (Env.anchors_update_iff hlook hancV))
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/

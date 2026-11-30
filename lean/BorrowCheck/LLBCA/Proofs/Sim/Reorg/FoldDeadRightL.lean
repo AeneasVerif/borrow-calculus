@@ -25,11 +25,14 @@ crossing is a mutable borrow of the value, read at the matching prefix): the loc
 indexed by the value path, so no image-path translation is needed. The inversion of an arbitrary
 trans-free derivation along such a path (`Value.drInv_m301B`) has four outcomes: the lockstep
 reaches the end of the path; it stops at a node whose target has another head (`¬
-Value.DrHead_m301B`, e.g. a `⊥`, or a VISIBLE shared loan — not followed: the BC index of
-Subtype-SharedLoan is the TARGET's `insert β Α` while LLBCα's `Value.alphaAt` inserts the value's
-`α ≤ β`, so the forgettability would not transport); it stops at a loan node related by a
-non-congruence loan rule (`BC.SubtypeTF.LoanEscape_m301B`); or a crossed mutable borrow is related
-only by Dead-Right (`Value.DeadRightAlongL_m301B`, the trigger). The existence
+Value.DrHead_m301B`, e.g. a `⊥`); it stops at a loan node related by a non-congruence loan rule
+(`BC.SubtypeTF.LoanEscape_m301B`); or a crossed mutable borrow is related only by Dead-Right
+(`Value.DeadRightAlongL_m301B`, the trigger). Round m362B (R3 of `reports/bc3-wI-m361.md`): a
+VISIBLE shared loan is followed by the Subtype-SharedLoan congruence at the TARGET's index
+`insert β Α` (`Value.DrCongrL_m301B.shrLoanVis`); this needs no index transport, since the only
+forgettability DEAD-RIGHT-F reads off the lockstep is the crossed mutable borrow's, which is
+index-free (`BC.Forgettable.mutBorrow_anyIndex_m361I`; the former transport
+`Value.DrCongrL_m301B.retarget` is deleted). The existence
 `Env.FoldDeadRightAtFH_m301B.of_deadRightAtL_m301B` (from the Dead-Right premises at the crossed
 borrow, `Value.DeadRightAtL_m301B`) and its corollary `…of_deadRightAlongL_m301B` produce the
 relaxed step (P37 "frozen or hidden", `Env.FoldDeadRightAtFH_m301B`): at KD7 the crossed
@@ -38,6 +41,24 @@ reservation has the hard initial lifetimes `{a, c}`. KD7 regression (not in the 
 -/
 
 @[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- **A mutable borrow's forgettability is index-free** (investigator m361I, kernel-checked in
+    `Tests/M361IIndexScratch.lean`; ported in round m362B; m326A's argument in
+    `Env.foldCurBotWrap_of_descMB_m326A`, as a lemma): at any index and `inside` flag
+    (`Forgettable.mutBorrow_inv`: a kill-context subtyping and the content's forgettability
+    `inside`, neither reading the index). So DEAD-RIGHT-F's crossed borrow `C` and the WRAP-MB
+    candidates of the fold pass / the End exit need no index transport at all. -/
+theorem Forgettable.mutBorrow_anyIndex_m361I {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) {β : Option Lifetime} {p c : Ty}
+    (hw : (Ty.mutBorrow β p c).WellFormed D Δ) {Α : LftSet} {ins : Bool}
+    (h : Forgettable D Δ Γ Α ins (.mutBorrow β p c)) (Α' : LftSet) (ins' : Bool) :
+    Forgettable D Δ Γ Α' ins' (.mutBorrow β p c) := by
+  obtain ⟨hkf, hcf⟩ := Forgettable.mutBorrow_inv hD hw h
+  exact .mutBorrow rfl hkf hcf.change_alpha_inside
+
+end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
@@ -85,6 +106,15 @@ inductive Value.DrCongrL_m301B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftC
       {τ u : BC.Ty} {P : PathElems} :
       Value.DrCongrL_m301B D Δ Γ Α v τ P Α' u →
       Value.DrCongrL_m301B D Δ Γ Α (.shrLoan false ℓ α v) τ (.loan :: P) Α' u
+  /-- Round m362B (R3 of `reports/bc3-wI-m361.md`): a VISIBLE shared loan related by the
+      Subtype-SharedLoan congruence: its content against the target's content at the TARGET's
+      index `insert β Α` (the BC rule's index; LLBCα's `Value.alphaAt` would insert the value's
+      `α ≤ β`, which is why no index transport is read off the lockstep any more: DEAD-RIGHT-F's
+      crossed borrow is forgettable at every index, `BC.Forgettable.mutBorrow_anyIndex_m361I`). -/
+  | shrLoanVis {Α Α' : BC.LftSet} {ℓ : LoanId} {α β : Option Lifetime} {v : Value}
+      {τ u : BC.Ty} {P : PathElems} :
+      BC.LftLe Γ α β → Value.DrCongrL_m301B D Δ Γ (insert β Α) v τ P Α' u →
+      Value.DrCongrL_m301B D Δ Γ Α (.shrLoan true ℓ α v) (.shrLoan β τ) (.loan :: P) Α' u
   /-- Round m310B (LoanEscape outcome 1, Subtype-MutableLoan-Dead-Left): a DEAD fake mutable
       loan (an earlier give-back's arrival `FML(∅, …)`) is transparent: its content is related to
       the same target node. -/
@@ -198,6 +228,13 @@ theorem rebuild {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
       subst hc
       cases Write.det hwe (.shrLoan rfl rfl rfl (.base rfl rfl))
       simpa [Value.toBC] using ih hwc hs
+  | @shrLoanVis Α Α' ℓ α β v τ u P hle _ ih =>
+      intro nd v' hw hs
+      obtain ⟨c, c', hc, hwc, hwe⟩ := Write.cons_split_m301B hw
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      cases Write.det hwe (.shrLoan rfl rfl rfl (.base rfl rfl))
+      exact .shrLoan (by simp [Value.toBC]) rfl hle (ih hwc hs)
   | @fmlDead Α Α' α v τ u P hd _ ih =>
       intro nd v' hw hs
       obtain ⟨c, c', hc, hwc, hwe⟩ := Write.cons_split_m301B hw
@@ -238,6 +275,7 @@ theorem loanSpine {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems
   | cons hv _ _ _ _ _ _ _ ih => exact ⟨_, hv, ih⟩
   | fakeMutLoan _ _ ih => exact ih
   | shrLoanHidden _ ih => exact ih
+  | shrLoanVis _ _ ih => exact ih
   | fmlDead _ _ ih => exact ih
   | resLoan _ _ _ _ _ _ ih => exact ih
   | iteThen _ _ ih => exact ih
@@ -264,6 +302,9 @@ theorem read {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
       obtain ⟨c, hc⟩ := ih
       exact ⟨c, Read.cons_iff.mpr ⟨_, rfl, hc⟩⟩
   | shrLoanHidden _ ih =>
+      obtain ⟨c, hc⟩ := ih
+      exact ⟨c, Read.cons_iff.mpr ⟨_, rfl, hc⟩⟩
+  | shrLoanVis _ _ ih =>
       obtain ⟨c, hc⟩ := ih
       exact ⟨c, Read.cons_iff.mpr ⟨_, rfl, hc⟩⟩
   | fmlDead _ _ ih =>
@@ -301,6 +342,9 @@ theorem structAtR_target {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : Pa
       obtain ⟨Q, hQ⟩ := ih
       exact ⟨_, .mutLoan hQ⟩
   | shrLoanHidden _ ih => exact ih
+  | shrLoanVis _ _ ih =>
+      obtain ⟨Q, hQ⟩ := ih
+      exact ⟨_, .shrLoan hQ⟩
   | fmlDead _ _ ih => exact ih
   | resLoan _ _ _ _ _ _ ih =>
       obtain ⟨Q, hQ⟩ := ih
@@ -314,53 +358,12 @@ theorem structAtR_target {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : Pa
 
 end Value.DrCongrL_m301B
 
-/-- **The BC index tracked by the lockstep is covered by LLBCα's** (`Value.alphaAt`; the
-    loan-aware twin of `Value.alphaS_retarget`): a mutable borrow and a live reservation filter at
-    their view on the BC side and at their initial lifetime on LLBCα's (the view is below it, by
-    well-formedness); the other steps keep the index on both sides (a hidden shared loan keeps
-    LLBCα's). -/
-theorem Value.DrCongrL_m301B.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
-    (h : Value.DrCongrL_m301B D Δ.toBC Γ Α v τ P Α' u) :
-    ∀ {Α_L : BC.LftSet} {ad : Bool}, v.WellFormed D Δ Γ Α_L ad → BC.LftSet.Retarget Γ Α Α_L →
-      BC.LftSet.Retarget Γ Α' (Value.alphaAt Γ Α_L v P) := by
-  induction h with
-  | nil =>
-      intro Α_L ad _ hr
-      simpa [Value.alphaAt] using hr
-  | box _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf hr
-  | mutBorrow _ _ _ _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf.2.2.2.1 (Retarget.filterLe_le_init hr hwf.1)
-  | tuple hv _ _ _ _ ih =>
-      intro Α_L ad hwf hr
-      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hv
-      simpa [Value.alphaAt, hv] using ih (Values.WellFormed.get hwf _ hi) hr
-  | cons hv _ _ _ _ _ _ _ ih =>
-      intro Α_L ad hwf hr
-      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hv
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hvsw, _⟩ := hwf
-      simpa [Value.alphaAt, hv] using ih (Values.WellFormed.get hvsw _ hi) hr
-  | fakeMutLoan _ _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf hr
-  | shrLoanHidden _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih (by simpa using hwf.2) hr
-  | fmlDead _ _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf hr
-  | resLoan _ _ _ _ _ _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf.2.2.2.1 (Retarget.filterLe_le_init hr hwf.1)
-  | iteThen _ _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf.1 hr
-  | iteElse _ _ ih =>
-      intro Α_L ad hwf hr
-      simpa [Value.alphaAt] using ih hwf.1 hr
+/- Round m362B: `Value.DrCongrL_m301B.retarget` (the BC index tracked by the lockstep covered by
+   LLBCα's `Value.alphaAt`) is deleted. Its single use, DEAD-RIGHT-F's forgettability of the
+   crossed borrow in `Env.foldDeadRightAtL_core_m306B`, transports a MUTABLE-BORROW type, whose
+   forgettability is index-free (`BC.Forgettable.mutBorrow_anyIndex_m361I`); and the lemma is false
+   for the new constructor `shrLoanVis` (BC's index there holds the TARGET's `β ≥ α`, LLBCα's the
+   value's `α`; m361I's crate `m361_llbca_not_forgettable`). -/
 
 /-- The coercion of optional free lifetimes into optional lifetime variables is injective. -/
 theorem BC.LftVar.ofOpt_inj_m301B {a b : Option Lifetime}
@@ -369,8 +372,9 @@ theorem BC.LftVar.ofOpt_inj_m301B {a b : Option Lifetime}
   simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] using h'
 
 /-- Proof-only (round m301B): **the target has the head the lockstep follows** at the value's step
-    `e` (`Value.DrCongrL_m301B`): a hidden shared loan is transparent; a visible one is not
-    followed. -/
+    `e` (`Value.DrCongrL_m301B`): a hidden shared loan is transparent; round m362B: a visible one
+    has the head of a shared-loan target (followed by congruence, `Value.DrCongrL_m301B.shrLoanVis`;
+    a one-sided shared-loan rule there is a `BC.SubtypeTF.LoanEscape_m301B`). -/
 def Value.DrHead_m301B : Value → PathElem → BC.Ty → Prop
   | .box _, .deref, .box _ => True
   | .mutBorrow .., .deref, .mutBorrow .. => True
@@ -378,6 +382,7 @@ def Value.DrHead_m301B : Value → PathElem → BC.Ty → Prop
   | .adt _ _ true _ _ _ _ _ _, .field _, .cons .. => True
   | .fakeMutLoan _ _, .loan, .mutLoan _ _ => True
   | .shrLoan false _ _ _, .loan, _ => True
+  | .shrLoan true _ _ _, .loan, .shrLoan _ _ => True
   | .resLoan true .., .loan, .resLoan .. => True
   | .ifThenElse .., .ifThenElse, .ifThenElse .. => True
   | _, _, _ => False
@@ -389,7 +394,10 @@ def Value.DrHead_m301B : Value → PathElem → BC.Ty → Prop
     dead (the source compared with its future). The lockstep's alignment ends there.
     Round m310B: the first disjunct (Dead-Left) is no longer an outcome of `Value.drInv_m301B` —
     the lockstep crosses a dead fake mutable loan (`Value.DrCongrL_m301B.fmlDead`); the other
-    three remain open (`reports/bc3-wB-m310.md`, checkpoint 4). -/
+    three remain open (`reports/bc3-wB-m310.md`, checkpoint 4).
+    Round m362B: a fifth disjunct, a VISIBLE shared loan against a shared-loan target related by a
+    one-sided shared-loan rule (Subtype-SharedLoan-Subsumed, -Dead-Left, or -Right); the
+    congruence there is followed (`Value.DrCongrL_m301B.shrLoanVis`). -/
 def BC.SubtypeTF.LoanEscape_m301B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
     (Α : BC.LftSet) (σ τ : BC.Ty) : Prop :=
   (∃ (α : Option Lifetime) (σ₀ : BC.Ty), σ = .mutLoan α σ₀ ∧ BC.LftDead Γ α ∧
@@ -402,7 +410,12 @@ def BC.SubtypeTF.LoanEscape_m301B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.L
     BC.Forgettable D Δ Γ ∅ false (.mutBorrow none τ_p e) ∧
     BC.SubtypeTF D Δ Γ Α (.mutLoan β τ_f) τ) ∨
   (∃ (α β : Option Lifetime) (τ_p τ_c τ_f : BC.Ty), τ = .resLoan α τ_p τ_c β τ_f ∧
-    BC.LftDead Γ α ∧ BC.SubtypeTF D Δ Γ Α σ (.mutLoan β τ_f))
+    BC.LftDead Γ α ∧ BC.SubtypeTF D Δ Γ Α σ (.mutLoan β τ_f)) ∨
+  (∃ (α : Option Lifetime) (σ₀ : BC.Ty) (β : Option BC.LftVar) (τ₀ : BC.Ty),
+    σ = .shrLoan α σ₀ ∧ τ = .shrLoan β τ₀ ∧
+    ((∃ b ∈ Α, BC.LftLe Γ α b ∧ BC.SubtypeTF D Δ Γ Α σ₀ τ) ∨
+      (BC.LftDead Γ α ∧ BC.SubtypeTF D Δ Γ Α σ₀ τ) ∨
+      ∃ β' : Option Lifetime, β = β' ∧ BC.SubtypeTF D Δ Γ (insert β' Α) σ τ₀))
 
 /-- Proof-only (round m301B, C-DRL (i)): **the loan-aware Dead-Right trigger** (the twin of
     `BC.SubtypeTF.DeadRightAlong` read through the value, merged with
@@ -728,7 +741,61 @@ theorem Value.drInv_m301B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
                   exact (Value.drInv_m301B P hls hr₁ hwf (by simpa only [Value.toBC] using h)).lift
                     rfl fun hc => .shrLoanHidden hc
               | true =>
-                  exact Value.DrInvOut_m301B.stop h (.inl (by simp [Value.DrHead_m301B]))
+                  /- round m362B: a visible shared loan is followed by the Subtype-SharedLoan
+                     congruence at the target's index; a one-sided shared-loan rule stops -/
+                  simp only [Value.toBC] at hwf
+                  have hwf₀ : w.toBC.WellFormed D Δ := (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1
+                  by_cases hd : Value.DrHead_m301B (.shrLoan true ℓ α w) .loan τ
+                  · obtain ⟨x, q, rfl⟩ : ∃ x q, τ = .shrLoan x q := by
+                      cases τ with
+                      | shrLoan x q => exact ⟨x, q, rfl⟩
+                      | _ => exact absurd hd (by simp [Value.DrHead_m301B])
+                    have h' : BC.SubtypeTF D Δ Γ Α (.shrLoan α w.toBC) (.shrLoan x q) := by
+                      simpa only [Value.toBC] using h
+                    cases h' with
+                    | refl he =>
+                        injection he with e1 e2
+                        subst e1 e2
+                        exact (Value.drInv_m301B P hls hr₁ hwf₀ (.refl rfl)).lift rfl
+                          fun hc => .shrLoanVis (BC.LftLe.reflOld rfl) hc
+                    | shrLoan h0 h1 hle hc =>
+                        injection h0 with e1 e2
+                        obtain rfl := BC.LftVar.ofOpt_inj_m301B e1
+                        subst e2
+                        injection h1 with f1 f2
+                        subst f1 f2
+                        exact (Value.drInv_m301B P hls hr₁ hwf₀ hc).lift rfl
+                          fun hc' => .shrLoanVis hle hc'
+                    | shrLoanSubsumed h0 h1 hmem hle hc =>
+                        subst h1
+                        injection h0 with e1 e2
+                        obtain rfl := BC.LftVar.ofOpt_inj_m301B e1
+                        subst e2
+                        exact Value.DrInvOut_m301B.stop h (.inr (by
+                          simp only [Value.toBC]
+                          exact .inr (.inr (.inr (.inr ⟨_, _, _, _, rfl, rfl,
+                            .inl ⟨_, hmem, hle, hc⟩⟩)))))
+                    | shrLoanDeadLeft h0 h1 hdl hc =>
+                        subst h1
+                        injection h0 with e1 e2
+                        obtain rfl := BC.LftVar.ofOpt_inj_m301B e1
+                        subst e2
+                        exact Value.DrInvOut_m301B.stop h (.inr (by
+                          simp only [Value.toBC]
+                          exact .inr (.inr (.inr (.inr ⟨_, _, _, _, rfl, rfl,
+                            .inr (.inl ⟨hdl, hc⟩)⟩)))))
+                    | shrLoanRight h0 h1 hc =>
+                        subst h0
+                        injection h1 with f1 f2
+                        subst f1 f2
+                        exact Value.DrInvOut_m301B.stop h (.inr (by
+                          simp only [Value.toBC]
+                          exact .inr (.inr (.inr (.inr ⟨_, _, _, _, rfl, rfl,
+                            .inr (.inr ⟨_, rfl, hc⟩)⟩)))))
+                    | _ =>
+                        subst_vars
+                        simp only [reduceCtorEq] at *
+                  · exact Value.DrInvOut_m301B.stop h (.inl hd)
           | _ => simp [Value.LoanSpineAlong] at hls
       | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
           cases res with
@@ -773,7 +840,7 @@ theorem Value.drInv_m301B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
                         exact Value.DrInvOut_m301B.stop h
                           (.inr (by
                             simp only [Value.toBC]
-                            exact .inr (.inr (.inr ⟨_, _, _, _, _, h1, hdd, hcont⟩))))
+                            exact .inr (.inr (.inr (.inl ⟨_, _, _, _, _, h1, hdd, hcont⟩)))))
                     | _ =>
                         subst_vars
                         simp only [reduceCtorEq] at *
@@ -876,8 +943,9 @@ def Value.DeadRightAtL_m301B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx
     type's node `&β mut (τ'_p | τ'_c)`. Then `C` (no hard initial lifetime) is rewritten into
     `DMB(β, τ'_p, τ'_p, τ'_c, τ'_c, some C)` by the step whose P37 holds at `P₁`: the leaf is
     LLBCα Subtype-MutableBorrow-Dead-Right (`β`
-    dead; `C` forgettable at its LLBCα index by `Value.DrCongrL_m301B.retarget`,
-    `Forgettable.change_alpha` and `Forgettable.of_toBC`; compatible with the target); the new
+    dead; `C` forgettable at its LLBCα index by `BC.Forgettable.mutBorrow_anyIndex_m361I` (round
+    m362B; it was `Value.DrCongrL_m301B.retarget`, deleted) and `Forgettable.of_toBC`; compatible
+    with the target); the new
     field re-checks by the lockstep's rebuild with the reflexive leaf (the dead borrow's image is
     the target node, `Value.DrCongrL_m301B.rebuild`); the target node's well-formedness and
     validity descend along the target path (`Value.DrCongrL_m301B.structAtR_target`,
@@ -912,10 +980,9 @@ theorem Env.foldDeadRightAtL_core_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
   set ΑK := Value.alphaAt Γh ∅ root Q
   have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
   have hwfK₀ := hwfK
-  obtain ⟨T_d', hT', -, -, hτs, -, -, -, hlen, -, -, hvs, hτwf⟩ := hwfK₀
+  obtain ⟨T_d', hT', -, -, hτs, -, -, -, hlen, -, -, -, hτwf⟩ := hwfK₀
   cases hT.unique hT'
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-  have hwfk := Values.WellFormed.get hvs k hk
   have hτkwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC :=
     BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hT hτs.symm hτwf k hk'
   obtain ⟨P₁, P₂, Α', ℓ, α₀, α', τ_p_0, τ_p', w, β, τ'_p, τ'_c, rfl, hrC, hcong, hβd, hfB,
@@ -943,10 +1010,13 @@ theorem Env.foldDeadRightAtL_core_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hQ.var_bot_not_mem.2, hP₁f.var_bot_not_mem.2⟩
   have hancN : (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).AnchorsDead Γh :=
     Read.anchorsDead_of_binding hhw hmem hrAll hbot
-  -- the forgettability, at the LLBCα index
-  have hret := hcong.retarget hwfk (fun β hβ => .inr ⟨β, hβ, .reflOld rfl⟩)
+  -- the forgettability, at the LLBCα index: a mutable borrow's is index-free (round m362B)
+  have hwC : (BC.Ty.mutBorrow α' τ_p' w.toBC).WellFormed D Δ.toBC := by
+    rw [← hCto]
+    exact (hnwf.weak hD).toBCWF
   have hfB' : BC.Forgettable D Δ.toBC Γh (Value.alphaAt Γh ΑK vs[k] P₁) false
-      (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).toBC := hCto ▸ hfB.change_alpha hret
+      (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).toBC :=
+    hCto ▸ BC.Forgettable.mutBorrow_anyIndex_m361I hD hwC hfB _ _
   have hforg := Forgettable.of_toBC hD hnwf halN rfl hfB' hHLN hancN
   -- the target node
   obtain ⟨Qτ, hQτ⟩ := hcong.structAtR_target

@@ -1076,6 +1076,21 @@ theorem assign_sim_realization_core_of_namespace
                         exact (h.flatMap_right _).mem_iff)
                   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hk := hkT) (hdo := hdoT)
                     (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT) (hou := houT)
+                    /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+                    (hnf := hinv₁.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoFE) (fun a => by
+                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                          a ∈ (Env.consAnon v_rv Ω₁).hidden
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]) (fun p => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
+                        exact (h.flatMap_right _).mem_iff))
+                    (hmb := hinv₁.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoFE) (fun a => by
+                        change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
+                          a ∈ (Env.consAnon v_rv Ω₁).hidden
+                        rw [← hhidSwap a, Env.hidden_pushAnon, Env.hidden_consAnon]) (fun p => by
+                        have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                        simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
+                        exact (h.flatMap_right _).mem_iff))
                     (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)

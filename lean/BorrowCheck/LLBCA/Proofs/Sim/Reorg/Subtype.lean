@@ -5324,6 +5324,9 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
           simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outerSub_m248B
           (fun j hj => ⟨hcur ▸ hj, hkeep j (hcur ▸ hj)⟩)
           (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA))
+    /- round m354A: `outer_nf_syn` (the outer bindings are kept) -/
+    (hnf := hinv.outerNFSyn_outerSame_m354A hcur hkeep hH hA)
+    (hmb := hinv.outerMbSyn_outerSame_m367B hcur hkeep hH hA)
 
 /-- A retargeting keeps the hidden lifetimes; one of the current frame keeps
     `outer_revealed_covered`. -/

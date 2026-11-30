@@ -192,7 +192,9 @@ theorem restore_call_return_framed
       Forgettable D Δ (Env.hctx Γ_b (Env.consAnonList held Ω_r)) ∅ false p.2)
     (hgap : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
       (Env.consAnonList held Ω_r.popFrame))
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω_r.popFrame)) :
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω_r.popFrame))
+    (hnfR : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω_r.popFrame))
+    (hmbR : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω_r.popFrame)) :
     Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransportOn F saved.outFrames Ω_r.popFrame.outFrames ∧
@@ -222,7 +224,7 @@ theorem restore_call_return_framed
   have hi' := return_restore_held hΓ hcon hty hvΓ ho hoA
     (hkill.popFrame.mono_ctx hΘ fun _ ha hfr => ⟨ha, hfr⟩)
     hrev (hkillV.popFrame.mono (fun _ _ h => h) hΘ) (hkillB.popFrame.mono (fun _ _ h => h) hΘ)
-    hRS hdo hi hgap hou
+    hRS hdo hi hgap hou hnfR hmbR
   refine ⟨hi', (popFrame_image Ω_r).trans hexact, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames

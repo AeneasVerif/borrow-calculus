@@ -329,6 +329,41 @@ theorem callPtr_output_view_not_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     output's visible mutable borrows: live in `Γ.freshBelow γ` (`callPtr_output_view_fresh`) and
     neither `γ` nor `∅` (`callPtr_output_view_not_fresh`, from the `fnptr`-mode output subtyping
     `hsigF` of the pin and the all-live `τ_out`). -/
+theorem callPtr_visibleHiddenProtAll_m395A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
+    {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
+    {τs_i : List BC.Ty} {ρ : Lifetime → Lifetime} {f_d : BC.FunDecl} (hD : D.WellFormed)
+    (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
+    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
+      (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
+      (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
+    (hir : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ωr) (hdecl : D.HasFunDecl f f_d)
+    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
+    (hinst : τs_i = τs_v.map
+      (fun x => BC.Ty.replaceDead (Γ.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
+    {τ_out : BC.Ty}
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+      (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
+    Env.VisibleHiddenProt Γ Ωr :=
+  callPtr_visibleHiddenProt (Ξ := Ξ) hD hir hcaller (fun _ h => Finset.mem_insert_of_mem h)
+    (LftCtx.freshBelow_constraints_closed hfresh.1)
+    (Env.NamedInitRooted.of_fnPtr_operand hi heop)
+    fun v hPv _ _ _ S ℓ α₀ α τ_p_0 τ_p w _ _ _ hvis hr _ => by
+      cases α with
+      | none =>
+          exact (callPtr_output_view_not_fresh hD hfresh.1 hdecl hτsym hsigF hwout hliveout hPv
+            hvis hr (.inl rfl)).elim
+      | some x =>
+          rcases Finset.mem_insert.mp
+              (callPtr_output_view_fresh hdecl hlγ hτsym hinst hPv hvis hr) with rfl | hx
+          · exact (callPtr_output_view_not_fresh hD hfresh.1 hdecl hτsym hsigF hwout hliveout
+              hPv hvis hr (.inr rfl)).elim
+          · exact .inl ⟨x, rfl, hx⟩
+
+/-- `callPtr_visibleHiddenProtAll_m395A` under the premise of the hard End (the interface of
+    `callPtr_return`; round m395A: the unconditional form is also read by E1). -/
 theorem callPtr_visibleHiddenProtIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
     {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
     {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
@@ -347,20 +382,8 @@ theorem callPtr_visibleHiddenProtIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ 
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
     (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
     Env.VisibleHiddenProtIfHard D Δ Γ Ωr := fun _ =>
-  callPtr_visibleHiddenProt (Ξ := Ξ) hD hir hcaller (fun _ h => Finset.mem_insert_of_mem h)
-    (LftCtx.freshBelow_constraints_closed hfresh.1)
-    (Env.NamedInitRooted.of_fnPtr_operand hi heop)
-    fun v hPv _ _ _ S ℓ α₀ α τ_p_0 τ_p w _ _ _ hvis hr _ => by
-      cases α with
-      | none =>
-          exact (callPtr_output_view_not_fresh hD hfresh.1 hdecl hτsym hsigF hwout hliveout hPv
-            hvis hr (.inl rfl)).elim
-      | some x =>
-          rcases Finset.mem_insert.mp
-              (callPtr_output_view_fresh hdecl hlγ hτsym hinst hPv hvis hr) with rfl | hx
-          · exact (callPtr_output_view_not_fresh hD hfresh.1 hdecl hτsym hsigF hwout hliveout
-              hPv hvis hr (.inr rfl)).elim
-          · exact .inl ⟨x, rfl, hx⟩
+  callPtr_visibleHiddenProtAll_m395A (Ξ := Ξ) hD hi hfresh heop hcaller hir hdecl hlγ hτsym hinst
+    hsigF hwout hliveout
 
 end BorrowCheck.LLBCA.Call
 

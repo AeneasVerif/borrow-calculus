@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNorm
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitDemote
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNRaise335
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActDemote339
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HideShr356
 
 /-!
 # The LOWER/NORM cascade and the PIN of the live pass at the End exit
@@ -280,13 +281,16 @@ theorem Env.NormStepAtDepthFN.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     `reports/bc3-wI-m334.md`) a re-choice of the type arguments of a stale folded header nested in
     a fold field, in the current frame (NRAISE, `Env.NestedRaiseStep_m334I`); or (round m339A, R8a
     of `reports/bc3-wI-m334.md`) the de-reservation, content kept, of a live reservation held by an
-    activated reserved node, in the current frame (ActDEMOTE, `Env.ActDemoteStep_m334I`). Every step
-    keeps the measure (ActDEMOTE lowers it); the terminal WRAP is `Env.ExitWrapStep`. -/
+    activated reserved node, in the current frame (ActDEMOTE, `Env.ActDemoteStep_m334I`); or (round
+    m356B, R8a′ of `reports/bc3-wI-m336.md`) the hiding of a subsumed shared loan below an
+    activated reserved node, in any frame (ActHIDE, `Env.ActHideStep_m356B`; ActHIDE then ActDEMOTE
+    is m336I's ActDEMOTE-H). Every step keeps the measure (ActDEMOTE lowers it); the terminal WRAP
+    is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthFN D Δ Γ i Ω Ω' ∨
     Env.ActNormStep D Δ Γ i Ω Ω' ∨ Env.ActLowerStep D Δ Γ i Ω Ω' ∨
     Env.DemoteStepAtDepthFC D Δ Γ i Ω Ω' ∨ Env.NestedRaiseStep_m334I D Δ Γ i Ω Ω' ∨
-    Env.ActDemoteStep_m334I D Δ Γ i Ω Ω'
+    Env.ActDemoteStep_m334I D Δ Γ i Ω Ω' ∨ Env.ActHideStep_m356B D Δ Γ i Ω Ω'
 
 /-- **A step of the live cascade keeps everything but `frozen_kill_steps`**: the FKS-free part of
     `sim_inv` (`Env.LowerStepAtDepthF.simInvariantCore_outer`,
@@ -302,7 +306,7 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
       Ω'.openMbCount = Ω.openMbCount := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hL.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -,
@@ -358,6 +362,21 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c')
       (Value.HoldChainTo_m334I.loanSpine P hP) hrc
       (fun e => (Value.childAt_dresKept_m339A e).symm) (fun _ _ he => by cases he) rfl
+    have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+      | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+      | _ => simp [Value.actStored] at hs
+    exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
+      hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAH.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, hQ, hrK, hwK, hs, hc, -, hS, -,
+      hrc, hwP, -, -, -, rfl⟩ := hAH
+    obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
+      ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
+      (fun e => (Value.childAt_shrHide_m356B e).symm) (fun _ _ he => by cases he) rfl
     have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
       cases u with
       | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]

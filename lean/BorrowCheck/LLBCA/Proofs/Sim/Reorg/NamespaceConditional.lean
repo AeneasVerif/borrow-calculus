@@ -272,7 +272,11 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     (hfva := Env.FksViewHidUnprot_m112D.of_noMutBorrow_m114D hnmb)
     /- round m268B: `outer_unexposed` (the empty context has no member lifetime; formerly the
        builder default) -/
-    (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty])) ?_
+    (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty]))
+    /- round m354A: `outer_nf_syn` (the fixture reads no loan, so it has no landing subject) -/
+    (hnf := Env.OuterNFSyn_m349I.of_noLoans_m354A hnml hnvml hnrl hncrl)
+    /- round m367B: `outer_mb_syn` (the fixture reads no mutable borrow) -/
+    (hmb := Env.OuterMbSyn_m353I.of_noMB_m367B hnmb) ?_
   refine ⟨⟨hfull, ?_, ?_, fun x root hmem => by
       simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem⟩,
     ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,

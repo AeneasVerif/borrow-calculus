@@ -19,11 +19,9 @@ the frames below depth `k`, the anchor chains kept without chain monotonicity
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Proof-only: the number of bindings in the `k` frames above `outFrames^[k] Ω`, by which the
-    positions of `outFrames^[k] Ω` are shifted in `Ω`. -/
-def Env.outOffset : Nat → Env → Nat
-  | 0, _ => 0
-  | k + 1, Ω => Ω.curFrame.bindings.length + Env.outOffset k Ω.outFrames
+/- Round m352A: the definition `Call.Env.outOffset` moved verbatim to
+   `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the rows of
+   `Env.P3DTransportOpen` that read it now live). -/
 
 /-- A write keeps the frame offsets. -/
 theorem EnvWrite.outOffset_eq {Ω Ω' : Env} {π : Path} {new : Value} (hw : EnvWrite Ω π new Ω')

@@ -81,8 +81,8 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω' := by
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := hst
-  rotate_right
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := hst
+  rotate_right 2
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       hrK, hwK, hs, hc, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hAD
     obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
@@ -97,6 +97,21 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
       (fun _ _ _ _ _ _ he => by cases he)
       fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ =>
         absurd hr₀ (fun hr₁ => hP.noMbAbove hPe (List.cons_ne_nil _ _) hr₁ ℓ' α₀' (some a') τ0 τp w₀ rfl)
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, -, hnmb,
+      hrc, hwP, -, -, -, rfl⟩ := hAH
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    exact h.inContent_m315B (e₀ := .loan) hU hSh (by simp [Env.lookup, hget]) hrK hwK hctK hc hc'
+      hrc hwu (Value.SameFold.hide_m356B ℓ γ w) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he)
+      fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ =>
+        absurd hr₀ (fun hr₁ =>
+          hnmb S' (.deref :: S₂) _ hPe (List.cons_ne_nil _ _) hr₁ ℓ' α₀' (some a') τ0 τp w₀ rfl)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, hT₁, hcomp, -, -, -, -,
       rfl⟩ := hL
@@ -297,6 +312,28 @@ theorem Env.RFormsGE_m315B.exitWrapV_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fin
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
     (hwv : Env.ExitWrapVStep D Δ Γ Ω Ω') : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω' := by
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
+  rcases hwv with hwv | hwv
+  swap
+  · /- round m350B: the fold-field arm (current frame): every gated crossed borrow is outer -/
+    obtain ⟨i, x, root, out, W, N, ρ, τ_N, hfr, hget, hrAll, hwAll, rfl⟩ := hwv.envWrite
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hr : EnvRead Ω ⟨i, W⟩ N := .base hl hrAll
+    have hww : EnvWrite Ω ⟨i, W⟩ (.virtualMutLoan ρ ρ N τ_N []) (Ω.update i out) :=
+      .base hl hwAll rfl
+    refine h.wrapBack_m315B hU hSh hww hhid hanc'
+      (fun q ℓ α₀ α τ0 τp w' hq => (EnvWrite.insertVml_back hr hww hq).imp
+        (fun ⟨T', h1, h2, h3, _⟩ => ⟨T', h1, h2, h3⟩) id)
+      fun q ℓ α₀ a τ0 τp w₀ w S₂ hq h₀ hπ hW ⟨ho, _⟩ b ht => ?_
+    rcases hfr with ⟨hcur, -⟩ | ⟨-, -, -, hck⟩
+    · /- current frame: the gated borrow is outer, absurd -/
+      exfalso
+      unfold Env.OutsideCurFrame at ho
+      rw [show q.pos = i from (congrArg Path.pos hπ).symm] at ho
+      omega
+    · /- outer frame: every crossed borrow keeps its content's BC view -/
+      unfold HasType at ht ⊢
+      rw [hck q S₂ ℓ α₀ (some a) τ0 τp w₀ w h₀ hπ hW]
+      exact ht
   obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, -, hrK, hwK, hs, hc, -, -, hrc,
     hwP, -, -, -, -, -, -, -, -, htup, rfl⟩ := hwv
   obtain ⟨hcrs, -, -, -⟩ := htup
@@ -316,6 +353,12 @@ theorem Env.RFormsGE_m315B.exitWrapV_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fin
     exact ht
   · have hr₀ : Read c S' (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) :=
       EnvRead.inContent_m216A hl hrK hc h₀
+    rcases hcrs with hcrs | ⟨hcur, -⟩
+    swap
+    · /- round m350B: (CF) in the current frame: the gated borrow is outer, absurd -/
+      exfalso
+      unfold Env.OutsideCurFrame at ho
+      exact absurd ho (Nat.not_le.mpr hcur)
     obtain ⟨-, hct⟩ := hcrs S' (.deref :: S₂) hP (List.cons_ne_nil _ _) ℓ α₀ (some a) τ0 τp w₀
       hr₀
     rcases hct with hcur | hT

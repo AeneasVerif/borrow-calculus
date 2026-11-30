@@ -22,6 +22,8 @@ public import BorrowCheck.LLBCA.Proofs.PinsPendingHctx
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.Evidence
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.LiveView
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.SourceAt
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TckScoped371
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.G19Cover380
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.R3Forall2
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.G19Wire
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterRevealedSteps
@@ -5007,7 +5009,10 @@ theorem ReorgEnd.outerCurKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
     non-visible, non-exempt mutable borrow below a typed container, when
     the endable evidence of its root does not give it: the root is a named root outside `S`, or of
     an outer frame, or the evidence leaves a live lifetime `b' ≤ α ≤ α₀` of its bound (G-2(a),
-    residual R-b′; round 19: the witness `b'` is passed). The exemption premise is
+    residual R-b′; round 19: the witness `b'` is passed; round m371A: this last premise is no
+    longer needed by the producer `ReorgEnd.tckResidual_of_trace`, which closes the roots with
+    evidence itself — it is kept for the consumers' interface, `ReorgEnd.tckV_m303I`,
+    `ReorgEnd.tcK_hiddenView`, `ReorgEnd.tcK_mbKeepLost_oft`). The exemption premise is
     the one of `ReorgEnd.frozenKillSteps`' TC-K (`X` the hidden lifetimes of the phase start).
     Round m309A (END-FVH-T): the conclusion is `Env.EstClausesV_m303I` (the clauses and, at a
     hidden `α₀`, the kill-step at the view; `ReorgEnd.frozenKillSteps` and the other old readers
@@ -5433,6 +5438,59 @@ theorem ReorgEnd.KSClass.back_m231B (Γ : BC.LftCtx) (Ω₀ x y : Env) :
     Env.ClassBackM231 (ReorgEnd.KSClass Γ Ω₀) x y :=
   fun _ _ _ hg h => ⟨h.1, fun ⟨η, hη, hi⟩ => h.2 ⟨η, hη, hg η hi⟩⟩
 
+/-- Proof-only (round m376A, KSClass-FD of `reports/bc3-wI-m369.md` cp. 3): **Route K's class with
+    `hcls`'s dead-view override** — `ReorgEnd.KSClass` whose fold exemption (a fold of the run
+    state `u` hiding `α₀` or a lifetime of its chain) is lifted at a view that is DEAD in the phase
+    context `kill(Γ, Α)^Ω₀` with `α₀` live there (the T-cur clause of `Env.FrozenKillStepsKeep`,
+    read by the residue's class `hcls`). It contains `ReorgEnd.KSClass`
+    (`ReorgEnd.KSClassFD_m376A.of_ksClass`) and the U-fd subjects of `hcls` (fold-exempt, dead
+    view). A separate class (not a new definition of `ReorgEnd.KSClass`) because the override
+    reads the dying set `Α`, which `ReorgEnd.KSClass` does not take, and its other readers
+    (`ContainerCover`, `ViewFact99/112`, `GvM19`, `SlotClassM11`, `ResProvM13`,
+    `VarPayloadClassM42`) keep their class. At the phase start the override is vacuous
+    (`Env.mutBorrow_current_weak`: the view of a hidden unprotected borrow is `∅`, `α₀` or a chain
+    lifetime, all live; a non-hidden `α₀` is in no fold hiding its chain), along the run it is
+    static, and at a landing the dead view is handled by the N-form give-back forms (outer) or
+    (N-α) (current frame). -/
+def ReorgEnd.KSClassFD_m376A (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω₀ : Env) :
+    Env → Path → Lifetime → Option Lifetime → Prop :=
+  fun u π α₀ α => (α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀ ∨
+      (Ω₀.OutsideCurFrame π ∧ α₀ ∉ Γ.frozen ∪ Ω₀.hidden.toFinset)) ∧
+    (¬ (∃ η ∈ insert α₀ (Env.chain Ω₀ α₀), u.InsideFoldedHiding π η) ∨
+      (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω₀) α ∧
+        BC.LftLive (Env.hctx (Γ.kill Alpha) Ω₀) α₀))
+
+/-- Route K's class is in its dead-view extension (m376A). -/
+theorem ReorgEnd.KSClassFD_m376A.of_ksClass {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω₀ u : Env} {π : Path} {α₀ : Lifetime} {α : Option Lifetime}
+    (h : ReorgEnd.KSClass Γ Ω₀ u π α₀ α) : ReorgEnd.KSClassFD_m376A Γ Alpha Ω₀ u π α₀ α :=
+  ⟨h.1, .inl h.2⟩
+
+/-- A member of the extension off the override is a member of Route K's class (m376A). -/
+theorem ReorgEnd.KSClassFD_m376A.ksClass_of_not {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω₀ u : Env} {π : Path} {α₀ : Lifetime} {α : Option Lifetime}
+    (h : ReorgEnd.KSClassFD_m376A Γ Alpha Ω₀ u π α₀ α)
+    (hn : ¬ (∃ η ∈ insert α₀ (Env.chain Ω₀ α₀), u.InsideFoldedHiding π η)) :
+    ReorgEnd.KSClass Γ Ω₀ u π α₀ α :=
+  ⟨h.1, hn⟩
+
+/-- The extension is closed backwards at every path whose hiding folds are kept (m376A: the
+    override reads neither the state nor the path). -/
+theorem ReorgEnd.KSClassFD_m376A.back (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω₀ x y : Env) :
+    Env.ClassBackM231 (ReorgEnd.KSClassFD_m376A Γ Alpha Ω₀) x y :=
+  fun _ _ _ hg h => ⟨h.1, h.2.imp_left fun hn ⟨η, hη, hi⟩ => hn ⟨η, hη, hg η hi⟩⟩
+
+/-- MutableBorrow-Keep for the extension (m376A): a member at the view `∅` is off the override,
+    so a member at any view before the step. -/
+theorem ReorgEnd.KSClassFD_m376A.keep (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω₀ x y : Env)
+    (ρ : Path) (α₀ : Lifetime) (α : Option Lifetime)
+    (g : ∀ η, x.InsideFoldedHiding ρ η → y.InsideFoldedHiding ρ η)
+    (h : ReorgEnd.KSClassFD_m376A Γ Alpha Ω₀ y ρ α₀ none) :
+    ReorgEnd.KSClassFD_m376A Γ Alpha Ω₀ x ρ α₀ α := by
+  rcases h with ⟨h1, hn | ⟨hne, -⟩⟩
+  · exact ⟨h1, .inl fun ⟨η, hη, hi⟩ => hn ⟨η, hη, g η hi⟩⟩
+  · exact absurd rfl hne
+
 /-- Enlarging cyclic sets keeps the length of the current frame (m45). -/
 theorem EnlargeCyclicSets.curFrameLen_m45 {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
@@ -5581,42 +5639,31 @@ theorem ReorgEnd.ksClass_entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset 
 def ReorgEnd.KSHidM17 (Γ : BC.LftCtx) (Ω₀ : Env) : Lifetime → Prop :=
   fun a => a ∈ Ω₀.hidden.toFinset \ Env.prot Γ Ω₀
 
-/-- Proof-only: **the open slices of the TC-K residual** (round 31, `reports/bc3-w3-r31.md`): the
-    case split of `ReorgEnd.tckResidual_core` on the subject's frame, its root and the evidence's
-    witness, minus what is mechanized there. With `Ξ = kill(Γ, Α)^Ω`:
-    * **G19** — a current-frame subject below a named root that was **not endable at the entry**
-      (only at the relaxed CallPtr `End {γ}`), its initial lifetime hidden and unprotected in the
-      phase (both classes of `hcls`, round 33);
-    * **OUT** — an outer-frame subject whose view is `∅`, or whose initial lifetime is hidden, or
-      (round m34) a member of Route K's class (`ReorgEnd.KSClass`: `α₀` neither frozen nor hidden,
-      so not inside a fold hiding its chain) for which Route K's moving rest fails — the same
-      residue as `hRK` (`Env.ClassKillFormsMovingRest`; `Env.SlotFormsM10` is proved downstream,
-      `Env.slotForms_m10`). Until m34 this disjunct was `¬ (E1 ∧ Env.MovingLandedRest)` with E1 as
-      stated (`Env.OuterNonFrozenLoanUnderCover`), FALSE (crate NHL2), hence always true;
-    * **RB** — a current-frame subject with a view (`α ≠ ∅`), a hidden initial lifetime, and the
-      endable evidence's live witness `b' = z ≤ α₀` **hidden and unprotected** (R-b′). -/
-def ReorgEnd.TckOpenSlice (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (Alpha : Finset Lifetime) (Ω u : Env) (π : Path) (α₀ : Lifetime) (α : Option Lifetime) :
-    Prop :=
-  (π.pos < u.curFrame.bindings.length ∧ α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω ∧
-      ∃ (x : String) (r₀ : Value), Ω.curFrame.bindings[π.pos]? = some (.named x, r₀) ∧
-      ¬ r₀.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)) ∨
-    (u.OutsideCurFrame π ∧ (α = none ∨ α₀ ∈ Ω.hidden ∨
-      (ReorgEnd.KSClass Γ Ω u π α₀ α ∧
-        ¬ (Env.SlotFormsM10 D Δ ∧
-          Env.ClassKillFormsMovingRestOff_m231B D Δ (Env.hctx (Γ.kill Alpha) Ω)
-            (ReorgEnd.KSHidM17 Γ Ω)
-            (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSClass Γ Ω)
-              (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)))
-            (fun s => (ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
-                Env.OuterFramesFrozen (Env.hctx Γ Ω) s) ∧
-              Env.PhaseSrcM6 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
-              Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s)
-            (Env.OutsideCurFrame Ω))))) ∨
-    (π.pos < u.curFrame.bindings.length ∧ α ≠ none ∧ α₀ ∈ Ω.hidden ∧
-      ∃ z, z ∈ Ω.hidden ∧ z ∉ Env.prot (Γ.kill Alpha) Ω ∧
-        ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some z) ∧
-        BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) (some z) (some α₀))
+/-- The current-frame positions of the phase start `Ω` whose root is anonymous or in `S` (the
+    binders are kept along the run, `Env.ShapeBack`): the landing positions where Route K's rest is
+    closed by the state (round m371A). -/
+def ReorgEnd.EvRootPos_m371A (Ω : Env) (S : Set Nat) (ρ : Path) : Prop :=
+  ρ.pos < Ω.curFrame.bindings.length ∧
+    ∀ (b : BC.Binder) (r : Value), Ω.bindings[ρ.pos]? = some (b, r) → b = .anon ∨ ρ.pos ∈ S
+
+/-- **An entry cover above `π`** (round m380A): a prefix `Q` of `π.projs` at which the phase start
+    `Ω` has a cover (`Env.CoverAt_m380A`) whose source is endable in `Γ^Ω` and valid in `Γ` itself
+    (hidden-free), the nodes above it being cover nodes in the phase context. At the CallPtr
+    `End {γ}` the destination `π_dest` is one (the written `v_out` below `τ_out`). -/
+def ReorgEnd.EntryCovered_m380A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω : Env) (π : Path) : Prop :=
+  ∃ Q P, π.projs = Q ++ P ∧
+    Env.CoverAt_m380A D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden))
+      (Env.hctx (Γ.kill Alpha) Ω) π.pos Q Ω
+
+/-- **The landing positions closed by the state** (round m380A): a position of
+    `ReorgEnd.EvRootPos_m371A` (anonymous root or root of `S`), or a current-frame position below an
+    entry cover (`ReorgEnd.EntryCovered_m380A`; the cover is carried to the landing state,
+    `ReorgEnd.ksCover_form_m380A`). -/
+def ReorgEnd.EvCovPos_m380A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω : Env) (S : Set Nat) (ρ : Path) : Prop :=
+  ReorgEnd.EvRootPos_m371A Ω S ρ ∨
+    (ρ.pos < Ω.curFrame.bindings.length ∧ ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω ρ)
 
 /-- **Route K's entry with the filter** (m17): at the phase start, a member of the FKS-subject
     class that is visible has no hidden unprotected initial lifetime (`hidden_pinned`, through
@@ -5640,6 +5687,43 @@ theorem ReorgEnd.ksClass_entryH_m17 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Fi
     exact (Finset.mem_sdiff.mp hH).2 (hpin x v hmem
       (Finset.mem_inter.mpr ⟨(Finset.mem_sdiff.mp hH).1, hva.initLfts_mb_m17 hrv⟩))
   · exact ReorgEnd.ksClass_entry hinv hGV π ℓ α₀ α τ_p_0 τ_p w hr (.inl hv) hc
+
+/-- **Route K's entry at the dead-view extension** (round m376A): the override is vacuous at the
+    phase start — a hidden unprotected `α₀` has its view `∅`, `α₀` or a chain lifetime
+    (`Env.mutBorrow_current_weak`), all live in the phase context; a non-hidden `α₀` is in no fold
+    hiding its chain — so a member is a member of `ReorgEnd.KSClass` (`ReorgEnd.ksClass_entryH_m17`). -/
+theorem ReorgEnd.ksClassFD_entryH_m376A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hGV : ReorgEnd.EntryViewForms D Δ Γ Alpha Ω) :
+    Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSHidM17 Γ Ω)
+      (ReorgEnd.KSClassFD_m376A Γ Alpha Ω) Ω := by
+  classical
+  intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
+  by_cases hex : ∃ η ∈ insert α₀ (Env.chain Ω α₀), Ω.InsideFoldedHiding π η
+  · exfalso
+    obtain ⟨hcl, hn | ⟨hne, hd, -⟩⟩ := hc
+    · exact hn hex
+    have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+      simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+    rcases hcl with hh | ⟨-, hn⟩
+    · obtain ⟨hhid, hnp⟩ := Finset.mem_sdiff.mp hh
+      have hα₀ : α₀ ∈ Ω.hidden := List.mem_toFinset.mp hhid
+      have hlive : ∀ x, x ∈ Ω.hidden → ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some x) :=
+        fun x hx hdx => hdx.not_live ((Env.hctx_live_mem_iff _ _ x).2 (.inr hx))
+      rcases Env.mutBorrow_current_weak hwf hhw hr hα₀ with rfl | rfl | ⟨x, rfl, hx⟩ | hp
+      · exact hne rfl
+      · exact hlive α₀ hα₀ hd
+      · exact hlive x (List.mem_toFinset.mp (Finset.mem_filter.mp hx).1) hd
+      · exact hnp hp
+    · obtain ⟨η, hη, π_f, e, S', Tau, n, αs, τs, υs, ηs, ζ, φ, -, -, hrf, hm⟩ := hex
+      have hα₀ : α₀ ∉ Ω.hidden := fun h =>
+        hn (Finset.mem_union_right _ (List.mem_toFinset.mpr h))
+      rw [Env.chain_eq_empty_of_not_hidden hα₀] at hη
+      obtain rfl : η = α₀ := by simpa using hη
+      exact hα₀ (EnvRead.hidden_subset hrf η (by simp [Value.hidden, hm]))
+  · exact ReorgEnd.ksClass_entryH_m17 hinv hGV π ℓ α₀ α τ_p_0 τ_p w hr hnv
+      (hc.ksClass_of_not hex)
 
 /-- **Route K along the phase for a class read at the phase start** (rounds 54–55; the class
     reads neither the state nor the view): the class kill-forms at every state of the checked run,
@@ -6154,6 +6238,110 @@ def ReorgEnd.KSClassAF_m107B (Γ : BC.LftCtx) (Ω₀ : Env) :
 theorem ReorgEnd.KSClassAF_m107B.back_m231B (Γ : BC.LftCtx) (Ω₀ x y : Env) :
     Env.ClassBackM231 (ReorgEnd.KSClassAF_m107B Γ Ω₀) x y :=
   fun ρ a o hg h => ⟨ReorgEnd.KSClassA.back_m231B Γ Ω₀ x y ρ a o hg h.1, h.2⟩
+
+/-- **Route K's give-back fields off every position are vacuous** (round m376A): each field of
+    `Env.ClassKillFormsMovingRestOff_m231B` asks the landed members off `P S ∨ O (π_w ++ S)`. -/
+theorem Env.ClassKillFormsMovingRestOff_m231B.of_all_m376A {Δ : TyVarCtx} {Ξ : BC.LftCtx}
+    {C : Env → Path → Lifetime → Option Lifetime → Prop} {R : Env → Prop} {O : Path → Prop}
+    (hO : ∀ ρ, O ρ) : Env.ClassKillFormsMovingRestOff_m231B D Δ Ξ H C R O := by
+  refine { mutBorrowKill := ?_, virtualMutLoan := ?_, pinnedMutBorrowKill := ?_,
+           cyclicMutBorrow := ?_, resBorrowActivate := ?_, cyclicResBorrow := ?_,
+           cyclicResBorrowMutReturn := ?_ }
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (.inr (hO _)) hnP
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (.inr (hO _)) hnP
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (.inr (hO _)) hnP
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (hO _) hnP
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (.inr (hO _)) hnP
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (.inr (hO _)) hnP
+  · intros
+    intro S_t _ _ _ _ _ _ hnP
+    exact absurd (.inr (hO _)) hnP
+
+/-- Proof-only (round m376A): **the phase start has a named current-frame root that is not
+    endable** in the phase context — G19's environment condition (only at the relaxed CallPtr
+    `End {γ}`: at a regular End every named root is endable). -/
+def ReorgEnd.NonEndableCurRoot_m376A (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Ω : Env) :
+    Prop :=
+  ∃ (pos : Nat) (x : String) (r₀ : Value), Ω.curFrame.bindings[pos]? = some (.named x, r₀) ∧
+    ¬ r₀.Endable D Δ Ξ
+
+/-- **Without a non-endable named current-frame root every position is closed by the state**
+    (round m376A): each position of the phase start is outer or below an anonymous root or a root
+    of `S` (`hS`: the endable roots are in `S`). -/
+theorem ReorgEnd.evRootPos_all_m376A {Δ : TyVarCtx} {Ξ : BC.LftCtx} {Ω : Env} {S : Set Nat}
+    (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
+      v.Endable D Δ Ξ → pos ∈ S)
+    (hno : ¬ ReorgEnd.NonEndableCurRoot_m376A D Δ Ξ Ω) (ρ : Path) :
+    Ω.OutsideCurFrame ρ ∨ ReorgEnd.EvRootPos_m371A Ω S ρ := by
+  by_cases hout : Ω.OutsideCurFrame ρ
+  · exact .inl hout
+  · have hlt : ρ.pos < Ω.curFrame.bindings.length := Nat.lt_of_not_le hout
+    refine .inr ⟨hlt, fun b r hb => ?_⟩
+    cases b with
+    | anon => exact .inl rfl
+    | named x =>
+        have hc : Ω.curFrame.bindings[ρ.pos]? = some (.named x, r) := by
+          rw [Env.curFrame_bindings_getElem? hlt]
+          exact hb
+        by_cases he : r.Endable D Δ Ξ
+        · exact .inr (hS hc he)
+        · exact absurd ⟨ρ.pos, x, r, hc, he⟩ hno
+
+/-- Proof-only: **the open slices of the TC-K residual** (round 31, `reports/bc3-w3-r31.md`): the
+    case split of `ReorgEnd.tckResidual_core` on the subject's frame, its root and the evidence's
+    witness, minus what is mechanized there. With `Ξ = kill(Γ, Α)^Ω`:
+    * **G19** — a current-frame subject below a named root that was **not endable at the entry**
+      (only at the relaxed CallPtr `End {γ}`), its initial lifetime hidden and unprotected in the
+      phase (both classes of `hcls`, round 33);
+    * **OUT** — an outer-frame subject whose view is `∅`, or whose initial lifetime is hidden, or
+      (round m34) a member of Route K's class (`ReorgEnd.KSClass`: `α₀` neither frozen nor hidden,
+      so not inside a fold hiding its chain) for which Route K's moving rest fails — the same
+      residue as `hRK` (`Env.ClassKillFormsMovingRest`; `Env.SlotFormsM10` is proved downstream,
+      `Env.slotForms_m10`). Until m34 this disjunct was `¬ (E1 ∧ Env.MovingLandedRest)` with E1 as
+      stated (`Env.OuterNonFrozenLoanUnderCover`), FALSE (crate NHL2), hence always true.
+    Round m371A (T3): OUT's `KSClass` rest is asked with the class's state facts extended by
+    "a state of the checked run from `Ω_b`" and off `Ω.OutsideCurFrame ∨ ReorgEnd.EvRootPos_m371A Ω S`
+    (the landings below an anonymous root or a root of `S` are closed, `ReorgEnd.ksE_form_m371A`);
+    hence the parameters `Ω_b`, `S`. Round m371A: the third slice **RB** (a current-frame subject
+    whose endable evidence left a live witness `b' = z ≤ α₀` hidden and unprotected, R-b′) is
+    deleted — closed by the scoped witness W (`ReorgEnd.tck_evidenceRoot_m371A`,
+    `reports/bc3-wA-m371.md`).
+    **Round m376A (KSClass-FD, `reports/bc3-wA-m376.md`)**: OUT's labels "view `∅`" and "`α₀`
+    hidden" are deleted — every outer subject of `hcls` is a member of a Route K class at every
+    view: of the dead-view extension `ReorgEnd.KSClassFD_m376A` (`α₀` not hidden; or hidden and
+    unprotected at the start, fold-exempt with a dead view included: the U-fd subjects), or of the
+    outer protected class `ReorgEnd.KSClassAF_m107B` (protection lost in this End). So OUT is now
+    (a) a member of the extension whose moving rest fails, at a phase start with a named
+    current-frame root that is not endable (`ReorgEnd.NonEndableCurRoot_m376A`; without one the
+    rest is vacuous, `ReorgEnd.evRootPos_all_m376A`) or with `¬ Env.SlotFormsM10` — i.e. G19 at a
+    landing; (b) a member of `KSClassAF_m107B` with `¬ Env.SlotFormsM10`. `Env.SlotFormsM10` is a
+    theorem downstream (`Env.slotForms_m44`), so (b) and the `¬ SlotFormsM10` half of (a) are
+    empty. **Round m380A**: OUT's rest is asked off `ReorgEnd.EvCovPos_m380A` (the landings below an
+    entry cover are closed too, `ReorgEnd.ksCover_form_m380A`), and the residue's `hnce` removes
+    the G19 subjects below an entry cover.
+    **Round m384A (`reports/bc3-wA-m384.md`)**: the OUT disjunct is deleted — every outer subject is
+    closed by `ReorgEnd.tckOuter_m384A` (Route K at the outer part of its dead-view class,
+    `ReorgEnd.KSClassFDO_m384A`, whose rest needs no current-frame landing; the outer protected class
+    with its proved rest; `Env.SlotFormsM10` now a premise of the TC-K residual, supplied by its readers
+    from `Env.slotForms_m44`). The slice is G19 alone. -/
+def ReorgEnd.TckOpenSlice (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω u : Env) (π : Path) (α₀ : Lifetime) :
+    Prop :=
+  π.pos < u.curFrame.bindings.length ∧ α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω ∧
+    ∃ (x : String) (r₀ : Value), Ω.curFrame.bindings[π.pos]? = some (.named x, r₀) ∧
+      ¬ r₀.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)
 
 /-- A lifetime not hidden at the phase start is in no fold of a run state hiding it or its chain
     (m231B: the chain of a non-hidden lifetime is empty, and the hidden lifetimes are kept along the
@@ -7040,14 +7228,1445 @@ theorem Env.ClassKillFormsMovingRest.ks_of_cur_m231B (hG : Env.GiveBackFormsM44 
     · exact hcur.cyclicResBorrowMutReturn hwf hΞ hR hO hrl hβ₀ hseq hw S_t ℓ' β₀' β σ_0 σ w'
         (not_or_intro hnP ho) hr hvis hc hn
 
+/-- **`ReorgEnd.KSClass.gbSliceN_m231B` from the class's start part alone** (round m376A): a
+    landed member whose initial lifetime is hidden unprotected, or outer and neither frozen nor
+    hidden, at an outer position is on the give-back slice — any class with that start part
+    (`ReorgEnd.KSClass`, `ReorgEnd.KSClassFD_m376A`). -/
+theorem ReorgEnd.startPart_gbSliceN_m376A {s t : Env} {π_w : Path} {nv : Value}
+    {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hhw : Ω₀.hidden.toFinset ∩ Γs.lifetimes = ∅)
+    (hR : ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s)
+    (hlen : t.curFrame.bindings.length = s.curFrame.bindings.length)
+    (hs : Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s)
+    (hr : Read nv S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hcl : α₀ ∈ Ω₀.hidden.toFinset \ Env.prot Γs Ω₀ ∨
+      (Ω₀.OutsideCurFrame (π_w ++ S) ∧ α₀ ∉ Γs.frozen ∪ Ω₀.hidden.toFinset))
+    (ht : Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) t)
+    (hout : Ω₀.OutsideCurFrame (π_w ++ S)) :
+    Env.GBSliceM44 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s t π_w nv S := by
+  have houtt : t.OutsideCurFrame π_w := by
+    unfold Env.OutsideCurFrame at hout ⊢
+    simp only [Path.append_pos] at hout
+    rw [hlen, hR.2.2]
+    exact hout
+  refine ⟨hs, ht, houtt, ℓ, α₀, α, τ_p_0, τ_p, w, hr, .inl fun hm => ?_⟩
+  rcases hcl with hh | ⟨-, hn⟩
+  · obtain ⟨hhid, hnp⟩ := Finset.mem_sdiff.mp hh
+    rcases Env.phaseFrozen_m221I hm with h | h
+    · have hx : α₀ ∈ Ω₀.hidden.toFinset ∩ Γs.lifetimes :=
+        Finset.mem_inter.mpr ⟨hhid, BC.LftCtx.live_sub_lifetimes _ α₀ (Γs.frozenLive h)⟩
+      rw [hhw] at hx
+      exact Finset.notMem_empty α₀ hx
+    · exact hnp (Env.frz_subset_prot Γs Ω₀ h)
+  · rcases Env.phaseFrozen_m221I hm with h | h
+    · exact hn (Finset.mem_union_left _ h)
+    · exact hn (Finset.mem_union_right _ (Env.frz_subset_hidden Γs Ω₀ h))
+
+/-- **`ReorgEnd.KSClass.transfer_m231B` for any class with Route K's start part** (round m376A):
+    the class `C` gives the start part (`hC1`) and is pulled back along an in-place move that keeps
+    the position and the hiding folds (`hCt`). -/
+theorem ReorgEnd.classTransfer_m376A {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (hC1 : ∀ x ρ a o, C x ρ a o → (a ∈ Ω₀.hidden.toFinset \ Env.prot Γs Ω₀ ∨
+      (Ω₀.OutsideCurFrame ρ ∧ a ∉ Γs.frozen ∪ Ω₀.hidden.toFinset)))
+    {s t : Env} {ρ_s ρ_t : Path}
+    (hR : ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s)
+    (hOF : Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s)
+    (hs : Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s)
+    {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime} {σ_0 σ : BC.Ty} {w : Value}
+    (hr : EnvRead s ρ_s (.mutBorrow ℓ β₀ β σ_0 σ w))
+    (hCt : C t ρ_t β₀ β → C s ρ_s β₀ β)
+    (hC : Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) C
+      (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)) t ρ_t β₀ β)
+    (hn : ¬ (((¬ s.VisiblePath ρ_s ∨ ReorgEnd.KSHidM17 Γs Ω₀ β₀) ∧
+      Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) C
+        (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)) s ρ_s β₀ β) ∨
+      Env.FoldSealAtM18 D s ρ_s)) :
+    HasType D Δ ((Env.hctx (Γs.kill Alpha) Ω₀).killOpt β) ∅ w σ := by
+  by_cases hfr : Env.FormedAtM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ρ_s
+  · exact hs.formedKill_m21 hfr hr
+  · exfalso
+    have hcs : C s ρ_s β₀ β := hCt hC.1
+    have hvH : ¬ s.VisiblePath ρ_s ∨ ReorgEnd.KSHidM17 Γs Ω₀ β₀ := by
+      rcases hC1 s ρ_s β₀ β hcs with h | ⟨hout₀, hn'⟩
+      · exact .inr h
+      · refine .inl ?_
+        rintro ⟨x, root, hget, hva⟩
+        obtain ⟨b, root', hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+        rw [hget] at hb
+        cases hb
+        have houts : s.OutsideCurFrame ρ_s := by
+          unfold Env.OutsideCurFrame at hout₀ ⊢
+          rw [hR.2.2]
+          exact hout₀
+        have hmem : (BC.Binder.named x, root) ∈ s.outFrames.bindings :=
+          Env.mem_outFrames_bindings_iff.mpr ⟨ρ_s.pos, houts, hget⟩
+        have ha : β₀ ∈ root.initLfts := Read.initLfts_subset hrd hva (by simp [Value.initLfts])
+        have hfz := hOF x root hmem (Finset.mem_union_right _ ha)
+        rw [Env.hctx_frozen] at hfz
+        rcases Finset.mem_union.mp hfz with h | h
+        · exact hn' (Finset.mem_union_left _ h)
+        · exact hn' (Finset.mem_union_right _ (Env.frz_subset_hidden Γs Ω₀ h))
+    exact hn (.inl ⟨hvH, hcs, hs, hfr⟩)
+
+/-- The pull-back of an in-place move for the dead-view extension (round m376A): the start part
+    reads only the position, the exemption the hiding folds, the override neither. -/
+theorem ReorgEnd.KSClassFD_m376A.move {s t : Env} {ρ_s ρ_t : Path} (hpos : ρ_s.pos = ρ_t.pos)
+    (hfold : ∀ η, s.InsideFoldedHiding ρ_s η → t.InsideFoldedHiding ρ_t η)
+    {β₀ : Lifetime} {β : Option Lifetime}
+    (h : ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀ t ρ_t β₀ β) :
+    ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀ s ρ_s β₀ β := by
+  refine ⟨?_, h.2.imp_left fun hn ⟨η, hη, hi⟩ => hn ⟨η, hη, hfold η hi⟩⟩
+  rcases h.1 with h' | ⟨hout, hn'⟩
+  · exact .inl h'
+  · refine .inr ⟨?_, hn'⟩
+    unfold Env.OutsideCurFrame at hout ⊢
+    rw [hpos]
+    exact hout
+
 end RestAF
 
 end RestAF231
 
-/-- TODO(selfref) KI-K, residue **TCK-OPEN** (round 31; the open part of the former
+/-! ### Round m371A: the roots with evidence, closed (K1 and W of `reports/bc3-wI-m369.md`)
+
+K1 (ported from m369I's scratch, `reports/bc3-wI-m369.md` cp. 1): a subject below a forgettability
+source anywhere on its path, or below an anonymous root (any frame), has its kill-step at its view
+from the run state alone. W (`Core/TckScoped371.lean`): below a named current-frame root of `S`, the
+hidden-free entry source read down the path leaves no live witness at a subject of the residual's
+class. -/
+
+section TckM371A
+
+variable {Δ : TyVarCtx}
+
+/-- Copy of `Value.forgetStepM40_of_childAt_m273A`. -/
+theorem Value.forgetStepM40_of_childAt_m369I {v c : Value} {e : PathElem}
+    (hc : v.childAt e = some c) (hv : ¬ ∃ name, v = .var name c) : v.ForgetStepM40 e c := by
+  cases v with
+  | var name u =>
+      cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          exact absurd ⟨name, by rw [hc]⟩ hv
+      | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u =>
+      cases e with
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact .inl (.inr (.inl ⟨rfl, ℓ, α₀, β, τ_p_0, τ_p, τ_c, rfl⟩))
+      | var | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c u =>
+      cases e with
+      | cycle =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact .inl (.inr (.inr ⟨rfl, ℓ, Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c, rfl⟩))
+      | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at hc
+  | adt T n cons αs τs vs ηs ζ φ =>
+      cases e with
+      | field i =>
+          cases ζ with
+          | none => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+          | some z =>
+              exact .inr ⟨T, n, cons, αs, τs, vs, ηs, z, φ, i, rfl, rfl,
+                by simpa [Value.childAt] using hc⟩
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
+  | tuple vs =>
+      cases e with
+      | field i => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
+  | box u | mutBorrow _ _ _ _ _ u =>
+      cases e with
+      | deref => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+      | var | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | virtualMutLoan _ _ u _ _ | fakeMutLoan _ u | shrLoan _ _ _ u | resLoan _ _ _ _ _ u _ _ _ _ _
+    | activatedResLoan _ _ _ _ _ u | activatedResBorrow _ _ _ _ u
+    | cyclicResLoan _ _ _ _ _ _ _ u =>
+      cases e with
+      | loan => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+      | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | ifThenElse _ _ u _ _ =>
+      cases e with
+      | ifThenElse => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+      | var | deref | loan | bot | cycle | field => simp [Value.childAt] at hc
+  | bot o _ | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none =>
+          cases e with
+          | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | some u =>
+          cases e with
+          | bot => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
+      cases e with
+      | var | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
+
+/-- Copy of `Forgettable.forgetAll_mutBorrow_m273A`. -/
+theorem Forgettable.forgetAll_mutBorrow_m369I {Γ : BC.LftCtx} (hD : D.WellFormed) {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
+    ∀ {P : PathElems} {v : Value} {Α Α' : BC.LftSet} {inside a : Bool},
+    Forgettable D Δ Γ Α inside v → v.WellFormed D Δ Γ Α' a →
+    (∀ η ∈ v.hidden, η ∈ Γ.live) → v.AnchorsInM40 Γ →
+    Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    BC.Subtype D Δ.toBC (Γ.killOpt α) ∅ w.toBC τ_p
+  | [], _, _, _, _, _, hf, hwf, hlive, _, hr =>
+      Forgettable.forgetAlong_mutBorrow (P := []) hD hf hwf hlive trivial hr
+  | e :: P, v, Α, Α', inside, a, hf, hwf, hlive, hanc, hr => by
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have hr1 : Read v [e] c := Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩
+      have hlc : ∀ η ∈ c.hidden, η ∈ Γ.live := fun η hη => hlive η (hr1.hidden_subset η hη)
+      by_cases hvar : ∃ name, v = .var name c
+      · obtain ⟨name, rfl⟩ := hvar
+        cases hf with
+        | var hv hfv =>
+            cases hv
+            obtain ⟨τ, -, hwc, -, -, -, hfc, -⟩ := hwf
+            exact Forgettable.forgetAll_mutBorrow_m369I hD (hfc hfv) hwc hlc (hanc.read hr1) hrc
+        | _ => simp_all
+      · obtain ⟨Α'', inside', hfc⟩ :=
+          hf.forgetStepM40 (Value.forgetStepM40_of_childAt_m369I hc hvar) hwf hlive hanc
+        exact Forgettable.forgetAll_mutBorrow_m369I hD hfc (hwf.read_at hr1) hlc (hanc.read hr1)
+          hrc
+
+/-- A forgettability source on the path (m273A's `Value.SourceOnPath_m273A`, restated here). -/
+def Value.SourceOnPath_m369I (root : Value) (P : PathElems) : Prop :=
+  ∃ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (y c : Value),
+    P = P₁ ++ e :: P₂ ∧ Read root P₁ y ∧ y.forgetSourceAt e = some c
+
+/-- Copy of `Env.killForm_belowSource_m273A`, in the path form: any binding, any frame. -/
+theorem Env.killForm_sourceOnPath_m369I {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Ω.WellFormed D Δ Γ allowDead) {i : Nat} {b : BC.Binder} {root : Value}
+    (hget : Ω.bindings[i]? = some (b, root)) {P : PathElems}
+    (hsrc : root.SourceOnPath_m369I P) {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w τ_p := by
+  obtain ⟨P₁, e, P₂, y, c, rfl, hy, hc⟩ := hsrc
+  have hD := hwf.declsWf
+  have hmem : (b, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrc : Read root (P₁ ++ [e]) c :=
+    Read.append hy (Read.cons_iff.mpr ⟨c, Value.childAt_of_forgetSourceAt hc, .base rfl rfl⟩)
+  have hr₂ : Read c P₂ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    obtain ⟨m, hm, hmr⟩ := Read.split (π₀ := P₁ ++ [e]) (π₁ := P₂) (by simpa using hr)
+    obtain rfl := Read.det hm hrc
+    exact hmr
+  obtain ⟨Α, hwy⟩ := hwf.wellFormed_read_hctx (π := ⟨i, P₁⟩) (.base hl hy)
+  obtain ⟨Α', inside, hfc⟩ := hwy.forgetSource hc
+  obtain ⟨Α'', hwc⟩ := hwf.wellFormed_read_hctx (π := ⟨i, P₁ ++ [e]⟩) (.base hl hrc)
+  exact Forgettable.forgetAll_mutBorrow_m369I hD hfc hwc
+    (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).mpr
+      (Or.inr (EnvRead.hidden_subset (π := ⟨i, P₁ ++ [e]⟩) (.base hl hrc) η hη)))
+    ((Env.anchorsIn_hctx_m40 hmem).read hrc) hr₂
+
+/-- Copy of `Env.AnonOuterKillForm_m270I.of_wf_m273A` WITHOUT its frame premise: every mutable
+    borrow below an anonymous binding, in any frame, has its kill-step at its view. -/
+theorem Env.killForm_anon_m369I {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Ω.WellFormed D Δ Γ allowDead) (hanon : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
+    {i : Nat} {root : Value} (hget : Ω.bindings[i]? = some (.anon, root)) {P : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w τ_p := by
+  have hD := hwf.declsWf
+  have hmem : (BC.Binder.anon, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  obtain ⟨Α, hwr⟩ := hwf.wellFormed_read_hctx (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+  exact Forgettable.forgetAll_mutBorrow_m369I hD (hanon hmem rfl) hwr
+    (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).mpr
+      (Or.inr (EnvRead.hidden_subset (π := ⟨i, []⟩) (.base hl (.base rfl rfl)) η hη)))
+    (Env.anchorsIn_hctx_m40 hmem) hr
+
+/-- **TCK-OPEN, the source-on-path and anonymous slices, at a run state** (m369I): at a state `u`
+    of the checked run (`hu₁`, with the reorganization invariant at its end), a subject below a
+    forgettability source anywhere on its path, or below an anonymous root (any frame), has the
+    conclusion of the residue (`Env.EstClausesV_m303I`) — through the kill-step at its view and
+    `Env.estPair_of_killStep_m107B` (the view below `α₀` by `u`'s well-formedness). -/
+theorem ReorgEnd.tck_sourceOrAnon_m369I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω u Ω_f : Env} {Ω'_r : BC.Env}
+    (hu₁ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hΞ : Env.hctx (Γ.kill Alpha) Ω = Env.hctx (Γ.kill Alpha) Ω_f)
+    {π : Path} {b : BC.Binder} {root : Value} (hb : u.bindings[π.pos]? = some (b, root))
+    (hcase : b = .anon ∨ root.SourceOnPath_m369I π.projs)
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+  obtain ⟨hwfu, hanon, hclu⟩ := hu₁.stateFacts hinvf hΞ
+  have hD := hwfu.declsWf
+  obtain ⟨b', root', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
+  rw [hb] at hb'
+  cases hb'
+  have hv : HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p := by
+    rcases hcase with rfl | hs
+    · have h := Env.killForm_anon_m369I hwfu (by rw [hclu]; exact hanon) hb hrd
+      rw [hclu] at h
+      exact h
+    · have h := Env.killForm_sourceOnPath_m369I hwfu hb hs hrd
+      rw [hclu] at h
+      exact h
+  have hwb := hwfu.bindingsWf _ (List.mem_of_getElem? hb)
+  rw [hclu] at hwb
+  obtain ⟨Α, hvw⟩ := hwb.read hrd hD
+  exact ⟨Env.estPair_of_killStep_m107B hvw.1 hv, fun _ => hv⟩
+
+/-! ### The witness lemma W (copied from `M369IWitnessScratch.lean`) -/
+
+/-- **(N-α)**: a witness below a dead view is dead. -/
+theorem ReorgEnd.witness_deadView_m369I {Ξ : BC.LftCtx} {α b' : Option Lifetime}
+    (hd : BC.LftDead Ξ α) (hge : BC.LftGe Ξ α b') : BC.LftDead Ξ b' :=
+  hd.leDead hge
+
+/-- **W, the scoped witness** (statement; the strengthened conclusion of
+    `Env.killStep_of_rootEvidence` at a run state `x` for a named root of `S`): the kill-step at
+    the view, or a live witness `b' ≤ α` which, when it is a hidden lifetime, is hidden by a fold on
+    the subject's path. -/
+def ReorgEnd.WitnessScoped_m369I (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (x : Env)
+    (π : Path) (α : Option Lifetime) (τ_p : BC.Ty) (w : Value) : Prop :=
+  HasType D Δ (Ξ.killOpt α) ∅ w τ_p ∨
+    ∃ b' : Option Lifetime, ¬ BC.LftDead Ξ b' ∧ BC.LftGe Ξ α b' ∧
+      ∀ z, b' = some z → z ∈ x.hidden → x.InsideFoldedHiding π z
+
+/-- **W closes the witness branch** for a hidden `α₀` (the RB slice and S1's current-frame
+    endable case): a hidden witness `z ≤ α ≤ α₀` hidden by a fold on the path puts the subject
+    inside a fold hiding a lifetime of `{α₀} ∪ chain_Ω(α₀)`; a non-hidden or protected witness
+    makes `α₀` protected (`Env.hctx_lftLe_inv`). -/
+theorem ReorgEnd.witness_exempt_m369I {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω x : Env}
+    (hhwK : Ω.hidden.toFinset ∩ (Γ.kill Alpha).lifetimes = ∅)
+    (hhx : ∀ a, a ∈ x.hidden ↔ a ∈ Ω.hidden)
+    {π : Path} {α₀ : Lifetime} {α b' : Option Lifetime}
+    (hαα₀ : BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀))
+    (hnd : ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b')
+    (hge : BC.LftGe (Env.hctx (Γ.kill Alpha) Ω) α b')
+    (hsc : ∀ z, b' = some z → z ∈ x.hidden → x.InsideFoldedHiding π z)
+    (hα₀ : α₀ ∈ Ω.hidden) (hunp : α₀ ∉ Env.prot (Γ.kill Alpha) Ω) :
+    ∃ η ∈ insert α₀ (Env.chain Ω α₀), x.InsideFoldedHiding π η := by
+  have hle : BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀) := BC.LftLe.trans hge hαα₀
+  cases b' with
+  | none => exact absurd (BC.LftDead.emptyDead rfl) hnd
+  | some z =>
+      by_cases hz : z ∈ Ω.hidden ∧ z ∉ Env.prot (Γ.kill Alpha) Ω
+      · obtain ⟨hzh, -⟩ := hz
+        have hi := hsc z rfl ((hhx z).mpr hzh)
+        refine ⟨z, ?_, hi⟩
+        rcases Env.hctx_lftLe_hidden_chain hhwK hle hzh with rfl | hc
+        · exact Finset.mem_insert_self _ _
+        · exact Finset.mem_insert_of_mem hc
+      · exfalso
+        have hvb : z ∉ Ω.hidden ∨ z ∈ Env.prot (Γ.kill Alpha) Ω := by
+          by_cases h1 : z ∈ Ω.hidden
+          · exact .inr (by by_contra h2; exact hz ⟨h1, h2⟩)
+          · exact .inl h1
+        obtain ⟨-, z', hz', hpr⟩ := Env.hctx_lftLe_inv hhwK hle hnd z rfl hvb
+        cases hz'
+        rcases hpr with hpr | hpr
+        · exact hpr hα₀
+        · exact hunp hpr
+
+/-- **The residue's class excludes the exempt witness**: `hcls`'s two disjuncts with a LIVE view
+    (the dead-view override is excluded by (N-α)) read "no fold of `u` hiding `{α₀} ∪ chain`";
+    the chain of the run state equals the start's (anchors and hidden lifetimes kept). -/
+theorem ReorgEnd.hcls_noWitness_m369I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω u : Env} {X : List Lifetime} {π : Path} {α₀ : Lifetime} {α : Option Lifetime}
+    (hchain : Env.chain u α₀ = Env.chain Ω α₀)
+    (hcls : (α₀ ∈ u.hidden.toFinset \
+          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+        (¬ u.InsideFoldedHidingChain π α₀)) ∨
+      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀))))
+    (hlive : ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α)
+    (hex : ∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) : False := by
+  rcases hcls with ⟨-, hnc⟩ | ⟨-, hn | ⟨-, hd, -⟩⟩
+  · obtain ⟨η, hη, hi⟩ := hex
+    refine hnc (hi.toChain ?_)
+    rcases Finset.mem_insert.mp hη with rfl | hc
+    · exact .inl rfl
+    · exact .inr (hchain ▸ hc)
+  · exact hn hex
+  · exact hlive hd
+
+
+
+/-- **`Env.SourceAt` across the batch of hard shared borrows** (the relation `ShrEnvEnd`): each
+    step lowers a shared borrow of the batch's source to a dead one (its current lifetime below its
+    dead initial one). -/
+theorem Env.SourceAt.shrEnvEnd_m371A {Δ : TyVarCtx} {Γ Γv Ξ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {S : Set Nat} {Ω Ω' : Env} (hK : Γ.kill Alpha = Ξ)
+    (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
+    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.SourceAt D Δ Γ Γv Alpha S Ω) :
+    Env.SourceAt D Δ Γ Γv Alpha S Ω' := by
+  induction hs with
+  | refl => exact h
+  | @tail b c hprefix hlast ih =>
+      cases hlast with
+      | kill hr hd hw =>
+          refine ih.write hr hw fun _ => ?_
+          subst hK
+          simp only [Value.toBC]
+          exact .shrBorrow rfl rfl
+            (.deadLe (hd.leDead (hsb _ _ _ _ _ _ (ShrEnvEnd.shrBorrow_read_back hprefix hr)))) (.reflOld rfl)
+
+
+/-- AnchorsDead at a state of the checked run (the next step's reorganization invariant, or the
+    end's). -/
+theorem ReorgEnd.Checked.anchorsDead_m371A {Ξ : BC.LftCtx} {u Ω_f : Env} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω'_r : BC.Env}
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hΞf : Ξ = Env.hctx (Γ.kill Alpha) Ω_f)
+    (hu : ReorgEnd.Checked D Δ Ξ u Ω_f) : ∀ p ∈ u.bindings, p.2.AnchorsDead Ξ := by
+  rcases Relation.ReflTransGen.cases_head hu with rfl | ⟨c, ⟨-, -, -, Γ₀, A₀, Ω_r, heq, hri⟩, -⟩
+  · exact fun p hp => hΞf ▸ hinvf.hiddenWf.2.2.2.1 p.1 p.2 hp
+  · exact fun p hp => heq ▸ hri.hiddenWf.2.2.2.1 p.1 p.2 hp
+
+/-- **W's closure at a state of the run** (round m371A): at a state `x` well formed in the phase
+    context `Ξ` with its facts and the hidden-free source of the roots of `S`, a mutable borrow
+    below a named current-frame root of `S`, with `α₀` hidden and unprotected in `kill(Γ, Α)`, has
+    its kill-step at its view, or a live view and a fold of `x` on its path hiding a lifetime of
+    `{α₀} ∪ chain(α₀)` (`Env.killStep_of_rootEvidenceScoped_m371A`, N-α,
+    `ReorgEnd.witness_exempt_m369I`). -/
+theorem ReorgEnd.evidenceRoot_core_m371A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω x : Env}
+    {S : Set Nat} (hhw : Env.HiddenWf Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hwfx : Env.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) x true)
+    (hclx : Env.hctx (Env.hctx (Γ.kill Alpha) Ω) x = Env.hctx (Γ.kill Alpha) Ω)
+    (hAD : ∀ p ∈ x.bindings, p.2.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω))
+    (hsrcx : Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S x)
+    (hhx : ∀ a, a ∈ x.hidden ↔ a ∈ Ω.hidden)
+    {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : EnvRead x ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hα₀ : α₀ ∈ Ω.hidden) (hunp : α₀ ∉ Env.prot (Γ.kill Alpha) Ω)
+    {y : String} {root : Value} (hb : x.bindings[ρ.pos]? = some (.named y, root))
+    (hS : ρ.pos ∈ S) (hlt : ρ.pos < x.curFrame.bindings.length) :
+    HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p ∨
+      (¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+        ∃ η ∈ insert α₀ (Env.chain Ω α₀), x.InsideFoldedHiding ρ η) := by
+  classical
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have hhwK : Ω.hidden.toFinset ∩ (Γ.kill Alpha).lifetimes = ∅ :=
+    Finset.eq_empty_of_forall_notMem fun z hz => by
+      obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hz
+      have hm : z ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨h1, killSet_lifetimes_subset Γ Alpha h2⟩
+      rw [hhw.2.1] at hm
+      exact Finset.notMem_empty z hm
+  obtain ⟨b', root', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
+  rw [hb] at hb'
+  cases hb'
+  have hgetC : x.curFrame.bindings[ρ.pos]? = some (.named y, root) := by
+    rw [Env.curFrame_bindings_getElem? hlt]
+    exact hb
+  have hnf : α₀ ∉ (Env.hctx (Γ.kill Alpha) Ω).frozen := by
+    intro hfz
+    rcases Env.hctx_frozen_sub_prot hfz with h | h
+    · exact hhw.not_live α₀ hα₀ (Finset.filter_subset _ _ ((Γ.kill Alpha).frozenLive h))
+    · exact hunp h
+  have hwb := hwfx.bindingsWf _ (List.mem_of_getElem? hb)
+  rw [hclx] at hwb
+  obtain ⟨Α, hvw⟩ := hwb.read hrd hwfx.declsWf
+  have hαα₀ : BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := hvw.1
+  rcases Env.killStep_of_rootEvidenceScoped_m371A hKΞ hwfx hclx hAD hb (hsrcx hS hgetC) hrd hnf
+    with hk | ⟨b', hnd, hge, hsc⟩
+  · exact .inl hk
+  · refine .inr ⟨fun hd => hnd (ReorgEnd.witness_deadView_m369I hd hge),
+      ReorgEnd.witness_exempt_m369I hhwK hhx hαα₀ hnd hge ?_ hα₀ hunp⟩
+    exact fun z hz hzu => (hsc z hz).resolve_left fun hl => hhw.not_live z ((hhx z).mp hzu) hl
+
+/-- **TC-K below a named current-frame root of `S`, closed** (round m371A, W): the hidden-free
+    entry source of the root (`Env.SimInvariant.sourceAtScoped_m371A`), carried across the batch
+    and the run, read down with the scoped evidence (`Env.killStep_of_rootEvidenceScoped_m371A`),
+    gives the kill-step at the view, or a live witness `b' ≤ α` that is hidden by a fold on the
+    subject's path: at a dead view impossible (N-α), at a live view it puts the subject inside a
+    fold hiding `{α₀} ∪ chain(α₀)` (`ReorgEnd.witness_exempt_m369I`), against the class
+    (`ReorgEnd.hcls_noWitness_m369I`). -/
+theorem ReorgEnd.tck_evidenceRoot_m371A {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) {S : Set Nat}
+    (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
+    {u : Env} {X : List Lifetime}
+    (hu₀ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
+    (hu₁ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
+    (hX : ∀ a, a ∈ X ↔ a ∈ Ω.hidden)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hcls : (α₀ ∈ u.hidden.toFinset \
+          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+        (¬ u.InsideFoldedHidingChain π α₀)) ∨
+      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀))))
+    {x : String} {root : Value} (hb : u.bindings[π.pos]? = some (.named x, root))
+    (hS : π.pos ∈ S) (hlt : π.pos < u.curFrame.bindings.length) :
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+  classical
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hu₀.toReorgEnd
+  have hΞf : Env.hctx (Γ.kill Alpha) Ω = Env.hctx (Γ.kill Alpha) Ω_f :=
+    (ReorgEnd.hctx_eq (htr.trans hu₁.toReorgEnd)).symm
+  obtain ⟨hwfu, -, hclu⟩ := hu₁.stateFacts hinvf hΞf
+  have hAD := ReorgEnd.Checked.anchorsDead_m371A hinvf hΞf hu₁
+  /- the hidden-free source of the root at `u` -/
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+    Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+  have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
+    intro ρ ℓ α₀ τ₀ α τ hr
+    obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
+    exact hle.lftLe hv.1
+  have hsrcu : Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S u :=
+    Env.SourceAt.checked hKΞ hu₀
+      (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE))
+  /- `α₀` is hidden and unprotected in `kill(Γ, Α)` (the outer disjunct is excluded) -/
+  have hhx : ∀ a, a ∈ u.hidden ↔ a ∈ Ω.hidden := ReorgEnd.hidden_iff htr
+  have hprotu : Env.prot (Γ.kill Alpha) u = Env.prot (Γ.kill Alpha) Ω :=
+    Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)
+  have hα₀ : α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω := by
+    rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨hc, -⟩, -⟩
+    · obtain ⟨hh, hn⟩ := Finset.mem_sdiff.mp hc
+      have hpr : α₀ ∈ Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u := by
+        by_contra hpr
+        exact hn (Finset.mem_sdiff.mpr ⟨hh, hpr⟩)
+      refine ⟨(hhx α₀).mp (List.mem_toFinset.mp hh), fun hp => ?_⟩
+      rw [← hprotu] at hp
+      exact (Finset.mem_sdiff.mp hpr).2 hp
+    · obtain ⟨hx, hn⟩ := Finset.mem_sdiff.mp hc
+      exact ⟨(hX α₀).mp (List.mem_toFinset.mp hx),
+        fun hp => hn (Env.prot_mono Ω (Finset.filter_subset _ _) hp)⟩
+    · unfold Env.OutsideCurFrame at hc
+      exact absurd hlt (by omega)
+  rcases ReorgEnd.evidenceRoot_core_m371A hhw hgroup hwfu hclu hAD hsrcu hhx hr hα₀.1 hα₀.2 hb hS
+      hlt with hk | ⟨hlive, hex⟩
+  · obtain ⟨b', root', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
+    rw [hb] at hb'
+    cases hb'
+    have hwb := hwfu.bindingsWf _ (List.mem_of_getElem? hb)
+    rw [hclu] at hwb
+    obtain ⟨Α, hvw⟩ := hwb.read hrd hwfu.declsWf
+    exact ⟨Env.estPair_of_killStep_m107B hvw.1 hk, fun _ => hk⟩
+  · exfalso
+    have hchain : Env.chain u α₀ = Env.chain Ω α₀ :=
+      Env.chain_congr_perm (fun a => hhx a) (ReorgEnd.anchors_iff htr) α₀
+    exact ReorgEnd.hcls_noWitness_m369I hchain hcls hlive hex
+
+/-! ### CE: G19 below a carried cover (round m380A, T5a of `reports/bc3-wI-m377.md`)
+
+m377I's scratch (`w4/.../Tests/M377ICoverScratch.lean`) ported: the G19 slice and its L / U split,
+W's closure at a cover node and the residue's conclusion below a cover; the cover is an **entry
+cover** of the phase start (`ReorgEnd.EntryCovered_m380A`, `Env.CoverAt_m380A`), carried along the
+batch and the run (`Env.CoverAt_m380A.shrEnvEnd`, `.checked`, `Core/G19Cover380.lean`). -/
+
+/-- **The G19 slice** (m377I, cp. 1): the first disjunct of `ReorgEnd.TckOpenSlice` together with
+    the residue's `hroot` (named root, no source on the path, not a current-frame root of `S`) and
+    the hidden unprotected `α₀` of `hcls`. At the CallPtr `End {γ}`, `Γ` is `Γc.freshBelow γ` and
+    `Alpha = {γ}`. -/
+def ReorgEnd.G19Slice_m377I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω u : Env) (S : Set Nat) (π : Path) (α₀ : Lifetime) : Prop :=
+  π.pos < u.curFrame.bindings.length ∧ α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω ∧
+    (∃ (x : String) (r₀ : Value), Ω.curFrame.bindings[π.pos]? = some (.named x, r₀) ∧
+      ¬ r₀.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)) ∧
+    (∃ (x : String) (root : Value), u.bindings[π.pos]? = some (.named x, root) ∧
+      ¬ root.SourceOnPath_m369I π.projs ∧ ¬ (π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length))
+
+/-- G19-L: the protection of `α₀` is lost in this End (its chain reaches only dying lifetimes). -/
+def ReorgEnd.G19L_m377I (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) (α₀ : Lifetime) :
+    Prop :=
+  α₀ ∈ Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) Ω
+
+/-- G19-U: `α₀` is unprotected already at the entry (Route K's class `ReorgEnd.KSClass`). -/
+def ReorgEnd.G19U_m377I (Γ : BC.LftCtx) (Ω : Env) (α₀ : Lifetime) : Prop :=
+  α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω
+
+/-- The slice's `α₀` is L or U. -/
+theorem ReorgEnd.G19Slice_m377I.l_or_u {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω u : Env} {S : Set Nat} {π : Path} {α₀ : Lifetime}
+    (h : ReorgEnd.G19Slice_m377I D Δ Γ Alpha Ω u S π α₀) :
+    ReorgEnd.G19L_m377I Γ Alpha Ω α₀ ∨ ReorgEnd.G19U_m377I Γ Ω α₀ := by
+  classical
+  by_cases hp : α₀ ∈ Env.prot Γ Ω
+  · exact .inl (Finset.mem_sdiff.mpr ⟨hp, h.2.2.1⟩)
+  · exact .inr (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr h.2.1, hp⟩)
+
+/-- **W's closure at a cover** (m377I, twin of `ReorgEnd.evidenceRoot_core_m371A`): at a state `x`
+    of the phase, a mutable borrow below a cover node `⟨pos, Q⟩` whose source is valid in `Γ`
+    (hidden-free), with `α₀` hidden and unprotected in `kill(Γ, Α)`, has its kill-step at its
+    view, or a live view and a fold of `x` on its path hiding a lifetime of `{α₀} ∪ chain(α₀)`. -/
+theorem ReorgEnd.evidenceCover_core_m377I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω x : Env} (hhw : Env.HiddenWf Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hwfx : Env.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) x true)
+    (hclx : Env.hctx (Env.hctx (Γ.kill Alpha) Ω) x = Env.hctx (Γ.kill Alpha) Ω)
+    (hAD : ∀ p ∈ x.bindings, p.2.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω))
+    (hhx : ∀ a, a ∈ x.hidden ↔ a ∈ Ω.hidden)
+    {pos : Nat} {Q P : PathElems} {c : Value} (henv : EnvRead x ⟨pos, Q⟩ c)
+    (hsrc : BCValueEndableSource D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) c.toBC)
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hα₀ : α₀ ∈ Ω.hidden) (hunp : α₀ ∉ Env.prot (Γ.kill Alpha) Ω) :
+    HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p ∨
+      (¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+        ∃ η ∈ insert α₀ (Env.chain Ω α₀), x.InsideFoldedHiding ⟨pos, Q ++ P⟩ η) := by
+  classical
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have hhwK : Ω.hidden.toFinset ∩ (Γ.kill Alpha).lifetimes = ∅ :=
+    Finset.eq_empty_of_forall_notMem fun z hz => by
+      obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hz
+      have hm : z ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨h1, killSet_lifetimes_subset Γ Alpha h2⟩
+      rw [hhw.2.1] at hm
+      exact Finset.notMem_empty z hm
+  have hnf : α₀ ∉ (Env.hctx (Γ.kill Alpha) Ω).frozen := by
+    intro hfz
+    rcases Env.hctx_frozen_sub_prot hfz with h | h
+    · exact hhw.not_live α₀ hα₀ (Finset.filter_subset _ _ ((Γ.kill Alpha).frozenLive h))
+    · exact hunp h
+  have henvT : EnvRead x ⟨pos, Q ++ P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := henv.append hr
+  obtain ⟨b₀, root, hb, hrd⟩ := EnvRead.iff_bindings.mp henvT
+  have hwb := hwfx.bindingsWf _ (List.mem_of_getElem? hb)
+  rw [hclx] at hwb
+  obtain ⟨Α, hvw⟩ := hwb.read hrd hwfx.declsWf
+  have hαα₀ : BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := hvw.1
+  rcases Env.killStep_of_coverEvidenceScoped_m377I hKΞ hwfx hclx hAD henv hsrc hr hnf
+    with hk | ⟨b', hnd, hge, hsc⟩
+  · exact .inl hk
+  · refine .inr ⟨fun hd => hnd (ReorgEnd.witness_deadView_m369I hd hge),
+      ReorgEnd.witness_exempt_m369I hhwK hhx hαα₀ hnd hge ?_ hα₀ hunp⟩
+    exact fun z hz hzu => (hsc z hz).resolve_left fun hl => hhw.not_live z ((hhx z).mp hzu) hl
+
+/-- **G19 below a carried cover, closed** (m377I, twin of `ReorgEnd.tck_evidenceRoot_m371A`, the
+    cover at the run state `u` given): a current-frame subject of `hcls` below the cover
+    `⟨π.pos, Q⟩` whose source is hidden-free has the residue's conclusion. -/
+theorem ReorgEnd.tck_evidenceCover_m377I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω u : Env} {X : List Lifetime} (hhw : Env.HiddenWf Γ Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hwfu : Env.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) u true)
+    (hclu : Env.hctx (Env.hctx (Γ.kill Alpha) Ω) u = Env.hctx (Γ.kill Alpha) Ω)
+    (hAD : ∀ p ∈ u.bindings, p.2.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω))
+    (hhx : ∀ a, a ∈ u.hidden ↔ a ∈ Ω.hidden)
+    (hprotu : Env.prot (Γ.kill Alpha) u = Env.prot (Γ.kill Alpha) Ω)
+    (hchain : ∀ a, Env.chain u a = Env.chain Ω a)
+    (hX : ∀ a, a ∈ X ↔ a ∈ Ω.hidden)
+    {π : Path} {Q P : PathElems} (hπ : π.projs = Q ++ P) {c : Value}
+    (hcovu : EnvRead u ⟨π.pos, Q⟩ c)
+    (hsrc : BCValueEndableSource D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) c.toBC)
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hlt : π.pos < u.curFrame.bindings.length)
+    (hcls : (α₀ ∈ u.hidden.toFinset \
+          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+        (¬ u.InsideFoldedHidingChain π α₀)) ∨
+      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀)))) :
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+  classical
+  have hα₀ : α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω := by
+    rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨hc, -⟩, -⟩
+    · obtain ⟨hh, hn⟩ := Finset.mem_sdiff.mp hc
+      have hpr : α₀ ∈ Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u := by
+        by_contra hpr
+        exact hn (Finset.mem_sdiff.mpr ⟨hh, hpr⟩)
+      refine ⟨(hhx α₀).mp (List.mem_toFinset.mp hh), fun hp => ?_⟩
+      rw [← hprotu] at hp
+      exact (Finset.mem_sdiff.mp hpr).2 hp
+    · obtain ⟨hx, hn⟩ := Finset.mem_sdiff.mp hc
+      exact ⟨(hX α₀).mp (List.mem_toFinset.mp hx),
+        fun hp => hn (Env.prot_mono Ω (Finset.filter_subset _ _) hp)⟩
+    · unfold Env.OutsideCurFrame at hc
+      exact absurd hlt (by omega)
+  obtain ⟨b₀, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+  have hwb := hwfu.bindingsWf _ (List.mem_of_getElem? hb)
+  rw [hclu] at hwb
+  obtain ⟨Α, hvw⟩ := hwb.read hrd hwfu.declsWf
+  have hrc : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    have hr' : EnvRead u ⟨π.pos, Q ++ P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+      rw [← hπ]; exact hr
+    obtain ⟨c', hc', hrc'⟩ := EnvRead.split hr'
+    obtain rfl := EnvRead.det hc' hcovu
+    exact hrc'
+  rcases ReorgEnd.evidenceCover_core_m377I hhw hgroup hwfu hclu hAD hhx hcovu hsrc hrc hα₀.1 hα₀.2
+      with hk | ⟨hlive, hex⟩
+  · exact ⟨Env.estPair_of_killStep_m107B hvw.1 hk, fun _ => hk⟩
+  · exfalso
+    have hπ' : (⟨π.pos, Q ++ P⟩ : Path) = π := by rw [← hπ]
+    rw [hπ'] at hex
+    exact ReorgEnd.hcls_noWitness_m369I (hchain α₀) hcls hlive hex
+
+/-- **CE: G19 below an entry cover, closed** (round m380A): the entry cover
+    (`ReorgEnd.EntryCovered_m380A`) is carried across the batch (`Env.CoverAt_m380A.shrEnvEnd`) and
+    the run to `u` (`Env.CoverAt_m380A.checked`), then `ReorgEnd.tck_evidenceCover_m377I`. -/
+theorem ReorgEnd.tck_entryCover_m380A {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    {u : Env} {X : List Lifetime}
+    (hu₀ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
+    (hu₁ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
+    (hX : ∀ a, a ∈ X ↔ a ∈ Ω.hidden)
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hlt : π.pos < u.curFrame.bindings.length)
+    (hcls : (α₀ ∈ u.hidden.toFinset \
+          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+        (¬ u.InsideFoldedHidingChain π α₀)) ∨
+      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀))))
+    (hce : ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω π) :
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+  classical
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hu₀.toReorgEnd
+  have hΞf : Env.hctx (Γ.kill Alpha) Ω = Env.hctx (Γ.kill Alpha) Ω_f :=
+    (ReorgEnd.hctx_eq (htr.trans hu₁.toReorgEnd)).symm
+  obtain ⟨hwfu, -, hclu⟩ := hu₁.stateFacts hinvf hΞf
+  have hAD := ReorgEnd.Checked.anchorsDead_m371A hinvf hΞf hu₁
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+    Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+  have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
+    intro ρ ℓ α₀ τ₀ α τ hr
+    obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
+    exact hle.lftLe hv.1
+  obtain ⟨Q, P, hπ, hcov⟩ := hce
+  obtain ⟨-, c, hc, hsrc⟩ :=
+    Env.CoverAt_m380A.checked hKΞ hu₀ (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
+  exact ReorgEnd.tck_evidenceCover_m377I hhw hgroup hwfu hclu hAD (ReorgEnd.hidden_iff htr)
+    (Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr))
+    (fun a => Env.chain_congr_perm (fun b => ReorgEnd.hidden_iff htr b) (ReorgEnd.anchors_iff htr) a)
+    hX hπ hc hsrc hr hlt hcls
+
+/-- **S1 at a landing below a root with evidence** (round m371A, the state route of
+    `reports/bc3-wI-m369.md` cp. 2): at a state `t` of the run (`Env.StateFactsM21`, reached from the
+    batch), a member of Route K's class at a current-frame position whose root is anonymous or in
+    `S` has its kill-step at its view: K1 (`Env.killForm_anon_m369I`) or W's closure
+    (`ReorgEnd.evidenceRoot_core_m371A`, whose fold on the path is excluded by the class).
+    Round m376A: stated at the dead-view extension `ReorgEnd.KSClassFD_m376A` (⊇ `KSClass`); a
+    member by the override has a dead view, which W's closure excludes with the fold (N-α). -/
+theorem ReorgEnd.ksE_form_m371A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_b : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b) {S : Set Nat}
+    (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
+    {t : Env} (hft : Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) t)
+    (hct : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b t)
+    {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hc : ReorgEnd.KSClassFD_m376A Γ Alpha Ω t ρ α₀ α)
+    (hE : ReorgEnd.EvRootPos_m371A Ω S ρ)
+    (hr : EnvRead t ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p := by
+  classical
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω t :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hct.toReorgEnd
+  obtain ⟨hwft, hanont, hclt, ⟨Γ₀, A₀, Ω_r, heq, hri⟩, -⟩ := hft
+  have hAD : ∀ p ∈ t.bindings, p.2.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω) :=
+    fun p hp => heq ▸ hri.hiddenWf.2.2.2.1 p.1 p.2 hp
+  obtain ⟨b, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+  have hsh : Env.ShapeBack Ω t := Env.ShapeBack.of_reorgEnd htr
+  obtain ⟨r₀, hb₀⟩ := hsh.1 _ b root hb
+  have hlt : ρ.pos < t.curFrame.bindings.length := by
+    have h2 := hsh.2
+    have h1 := hE.1
+    omega
+  cases b with
+  | anon =>
+      have h := Env.killForm_anon_m369I hwft (by rw [hclt]; exact hanont) hb hrd
+      rw [hclt] at h
+      exact h
+  | named y =>
+      have hS : ρ.pos ∈ S := by
+        rcases hE.2 _ r₀ hb₀ with h | h
+        · cases h
+        · exact h
+      have hα₀ : α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω := by
+        rcases hc.1 with h | ⟨hout, -⟩
+        · obtain ⟨h1, h2⟩ := Finset.mem_sdiff.mp h
+          exact ⟨List.mem_toFinset.mp h1,
+            fun hp => h2 (Env.prot_mono Ω (Finset.filter_subset _ _) hp)⟩
+        · unfold Env.OutsideCurFrame at hout
+          exact absurd hE.1 (by omega)
+      have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+        simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+      have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+        Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+          (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+          BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
+        intro ρ ℓ α₀ τ₀ α τ hr
+        obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
+        exact hle.lftLe hv.1
+      have hsrct : Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S t :=
+        Env.SourceAt.checked hKΞ hct
+          (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE))
+      rcases ReorgEnd.evidenceRoot_core_m371A hhw hgroup hwft hclt hAD hsrct
+          (ReorgEnd.hidden_iff htr) hr hα₀.1 hα₀.2 hb hS hlt with hk | ⟨hlive, hex⟩
+      · exact hk
+      · rcases hc.2 with hn | ⟨-, hd, -⟩
+        · exact absurd hex hn
+        · exact absurd hd hlive
+
+/-- **S1 at a landing below an entry cover** (round m380A, T5b's G19-U half; twin of
+    `ReorgEnd.ksE_form_m371A`): at a state `t` of the run, a member of Route K's class at a
+    current-frame position below an entry cover has its kill-step at its view — the cover carried to
+    `t` (`Env.CoverAt_m380A.shrEnvEnd`, `.checked`), W's closure at the cover
+    (`ReorgEnd.evidenceCover_core_m377I`), whose fold on the path (live view) is excluded by the
+    class's exemption and whose dead view by its override. -/
+theorem ReorgEnd.ksCover_form_m380A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_b : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    {t : Env} (hft : Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) t)
+    (hct : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b t)
+    {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hc : ReorgEnd.KSClassFD_m376A Γ Alpha Ω t ρ α₀ α)
+    (hlt₀ : ρ.pos < Ω.curFrame.bindings.length)
+    (hce : ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω ρ)
+    (hr : EnvRead t ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p := by
+  classical
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω t :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hct.toReorgEnd
+  obtain ⟨hwft, -, hclt, ⟨Γ₀, A₀, Ω_r, heq, hri⟩, -⟩ := hft
+  have hAD : ∀ p ∈ t.bindings, p.2.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω) :=
+    fun p hp => heq ▸ hri.hiddenWf.2.2.2.1 p.1 p.2 hp
+  have hα₀ : α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω := by
+    rcases hc.1 with h | ⟨hout, -⟩
+    · obtain ⟨h1, h2⟩ := Finset.mem_sdiff.mp h
+      exact ⟨List.mem_toFinset.mp h1,
+        fun hp => h2 (Env.prot_mono Ω (Finset.filter_subset _ _) hp)⟩
+    · unfold Env.OutsideCurFrame at hout
+      exact absurd hlt₀ (by omega)
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+    Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+  have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
+    intro ρ ℓ α₀ τ₀ α τ hr
+    obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
+    exact hle.lftLe hv.1
+  obtain ⟨Q, P, hπ, hcov⟩ := hce
+  obtain ⟨-, c, hcr, hsrc⟩ :=
+    Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
+  have hrc : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    have hr' : EnvRead t ⟨ρ.pos, Q ++ P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+      rw [← hπ]; exact hr
+    obtain ⟨c', hc', hrc'⟩ := EnvRead.split hr'
+    obtain rfl := EnvRead.det hc' hcr
+    exact hrc'
+  rcases ReorgEnd.evidenceCover_core_m377I hhw hgroup hwft hclt hAD (ReorgEnd.hidden_iff htr) hcr
+      hsrc hrc hα₀.1 hα₀.2 with hk | ⟨hlive, hex⟩
+  · exact hk
+  · have hρ : (⟨ρ.pos, Q ++ P⟩ : Path) = ρ := by rw [← hπ]
+    rw [hρ] at hex
+    rcases hc.2 with hn | ⟨-, hd, -⟩
+    · exact absurd hex hn
+    · exact absurd hd hlive
+
+/-- **`ReorgEnd.startClassFormsRestS_run_m231B` with state facts `F = StateFactsM21 ∧ G`** (round
+    m371A): the class and the step sources carry an extra state predicate `G` (here: being a state of
+    the checked run), supplied with the facts by `hF`. -/
+theorem ReorgEnd.startClassFormsRestSF_run_m371A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω_b s : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
+    {G : Env → Prop}
+    (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x s →
+      Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x ∧ G x)
+    {C : Env → Path → Lifetime → Option Lifetime → Prop}
+    (hCb : ∀ x y, Env.ClassBackM231 C x y)
+    (hCn : ∀ x y ρ α₀ α, BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α →
+      (∀ η, x.InsideFoldedHiding ρ η → y.InsideFoldedHiding ρ η) → C y ρ α₀ none → C x ρ α₀ α)
+    (hentry : Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) H C Ω)
+    (hSl : Env.SlotFormsM10 D Δ)
+    (hrest : Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γ.kill Alpha) Ω) H
+      (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) C
+        (fun x => Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x ∧ G x))
+      (fun s => (ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
+          Env.OuterFramesFrozen (Env.hctx Γ Ω) s) ∧
+        Env.PhaseSrcM6 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
+        (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧ G s))) :
+    Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) H C s := by
+  classical
+  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+    Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+  have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
+      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
+    intro ρ ℓ α₀ τ₀ α τ hr
+    obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
+    exact hle.lftLe hv.1
+  have hb := hentry.shrEnvEnd hbatch hsb fun _ => hCb _ _
+  have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
+    (fun _ h => ⟨h.1.1.1, h.1.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
+    (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx.1 hfr hr)
+    (fun _ => hCb _ _) hrest
+  exact Env.ClassKillFormsH.trace_m21 (fun _ => hCb _ _)
+    (fun _ ρ _ α₀ α _ _ _ _ hd g h => hCn _ _ ρ α₀ α hd g h) hmv
+    hsteps (fun h => ⟨ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h,
+      ReorgEnd.Checked.outerFramesFrozen_m223A hinv hgroup hbatch h⟩) hF hb
+
+
+/-- **`Env.ClassKillFormsMovingRest.ks_of_cur_m231B` with state facts `StateFactsM21 ∧ G` and the
+    landings at `E` closed** (round m371A): the rest also follows when its give-back fields are asked
+    off `Ω₀.OutsideCurFrame ∨ E`, given the forms of the class's members at `E` from the target
+    state (`hEform`). Round m376A: stated at the dead-view extension `ReorgEnd.KSClassFD_m376A`
+    (the give-back slice reads only the start part, `ReorgEnd.startPart_gbSliceN_m376A`; the
+    in-place moves pull the class back, `ReorgEnd.classTransfer_m376A`,
+    `ReorgEnd.KSClassFD_m376A.move`). -/
+theorem Env.ClassKillFormsMovingRest.ks_of_curE_m371A {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω₀ : Env} {G : Env → Prop} {E : Path → Prop} (hG : Env.GiveBackFormsM44 D Δ)
+    (hhw : Ω₀.hidden.toFinset ∩ Γs.lifetimes = ∅)
+    (hEform : ∀ {t : Env} {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ_p : BC.Ty} {w : Value}, Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) t →
+      G t → ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀ t ρ α₀ α → E ρ →
+      EnvRead t ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      HasType D Δ ((Env.hctx (Γs.kill Alpha) Ω₀).killOpt α) ∅ w τ_p)
+    (hcur : Env.ClassKillFormsMovingRestOff_m231B D Δ (Env.hctx (Γs.kill Alpha) Ω₀)
+      (ReorgEnd.KSHidM17 Γs Ω₀)
+      (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀)
+        (fun x => Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x ∧ G x))
+      (fun s => (ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
+          Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s) ∧
+        Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
+        (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧ G s))
+      (fun ρ => Ω₀.OutsideCurFrame ρ ∨ E ρ)) :
+    Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (ReorgEnd.KSHidM17 Γs Ω₀)
+      (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀)
+        (fun x => Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x ∧ G x))
+      (fun s => (ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
+          Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s) ∧
+        Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
+        (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧ G s)) := by
+  refine { mutBorrowKill := ?_, virtualMutLoan := ?_, mutBorrowCyclic := ?_,
+           pinnedMutBorrowKill := ?_, pinnedMutBorrowCyclic := ?_, cyclicMutBorrow := ?_,
+           resBorrowActivate := ?_, resBorrowCyclic := ?_, cyclicResBorrow := ?_,
+           cyclicResBorrowMutReturn := ?_ }
+  · intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f Α_l hwf hΞ hR hO hrb hrl
+      hdisj hα₀ hα' hw₁ hseq hw₂ S_t ℓ' β₀ β σ_0 σ w' hnP hr hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_l ++ S_t)
+    · exact absurd (.inr (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+        (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2.1 hr
+          hc.1.1 hc.2.1.1 ho)) hnP
+    by_cases hE : E (π_l ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw₂).append hr)
+    · exact hcur.mutBorrowKill hwf hΞ hR hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ S_t ℓ' β₀ β σ_0 σ
+        w' (not_or_intro hnP (not_or_intro ho hE)) hr hvis hc hn
+  · intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hR hO hr hα₀ hα' hseq hw S_t ℓ' β₀ β σ_0 σ w'
+      hnP hr' hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_l ++ S_t)
+    · exact absurd (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1 hw.curFrame_bindings_length hR.2.2.1
+        hr' hc.1.1 hc.2.1.1 ho) hnP
+    by_cases hE : E (π_l ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw).append hr')
+    · exact hcur.virtualMutLoan hwf hΞ hR hO hr hα₀ hα' hseq hw S_t ℓ' β₀ β σ_0 σ w'
+        (not_or_intro hnP (not_or_intro ho hE)) hr' hvis hc hn
+  · intro s t π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c _ _ hR _ hrb hrl _ _
+      hwc hw S ℓ' β₀ β σ_0 σ w hrS hC hn
+    refine ReorgEnd.classTransfer_m376A (C := ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀)
+      (ρ_s := π_b ++ (PathElem.deref :: S))
+      (ρ_t := π_b ++ (PathElem.cycle :: S)) (fun _ _ _ _ h => h.1) hR.1.1 hR.1.2 hR.2.2.1
+      (hrb.append (Read.cons_iff.mpr ⟨v_c, rfl, hrS⟩))
+      (ReorgEnd.KSClassFD_m376A.move (by rfl) ?_) ⟨hC.1, hC.2.1.1, hC.2.2⟩
+      (fun h => hn (h.imp_left fun ⟨hv, hc', hsf, hnf⟩ => ⟨hv, hc', ⟨hsf, hR.2.2.2⟩, hnf⟩))
+    exact EnvWrite.ifhMove_m231B (Q := [PathElem.cycle]) hrb rfl
+      (fun _ _ _ _ _ _ _ _ h => by cases h) hw (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
+      (EnvRead.loan_in_content_m6 hrb rfl hrl) hwc (fun e => by cases e with | _ => rfl)
+      (fun _ _ _ _ _ _ _ _ h => by cases h) S
+  · intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f Α_l hwf hΞ hR hO hrb
+      hrl hdisj hα₀ hα' hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w' hnP hr hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_l ++ S_t)
+    · exact absurd (.inr (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+        (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2.1 hr
+          hc.1.1 hc.2.1.1 ho)) hnP
+    by_cases hE : E (π_l ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw₂).append hr)
+    · exact hcur.pinnedMutBorrowKill hwf hΞ hR hO hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ S_t ℓ' β₀ β'
+        σ_0 σ w' (not_or_intro hnP (not_or_intro ho hE)) hr hvis hc hn
+  · intro s t π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c _ _ hR _ hrb hrl _
+      _ hwc hw S ℓ' β₀ β' σ_0 σ w hrS hC hn
+    refine ReorgEnd.classTransfer_m376A (C := ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀)
+      (ρ_s := π_b ++ (PathElem.deref :: S))
+      (ρ_t := π_b ++ (PathElem.cycle :: S)) (fun _ _ _ _ h => h.1) hR.1.1 hR.1.2 hR.2.2.1
+      (hrb.append (Read.cons_iff.mpr ⟨v_c, rfl, hrS⟩))
+      (ReorgEnd.KSClassFD_m376A.move (by rfl) ?_) ⟨hC.1, hC.2.1.1, hC.2.2⟩
+      (fun h => hn (h.imp_left fun ⟨hv, hc', hsf, hnf⟩ => ⟨hv, hc', ⟨hsf, hR.2.2.2⟩, hnf⟩))
+    exact EnvWrite.ifhMove_m231B (Q := [PathElem.cycle]) hrb rfl
+      (fun _ _ _ _ _ _ _ _ h => by cases h) hw (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
+      (EnvRead.loan_in_content_m6 hrb rfl hrl) hwc (fun e => by cases e with | _ => rfl)
+      (fun _ _ _ _ _ _ _ _ h => by cases h) S
+  · intro s Ω₁ t π_b π_l vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f Α_l hwf hΞ hR hO hrb
+      hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w' _ hr hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_l ++ S_t)
+    · have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+        Call.Env.hidden_two_writes_m218I hrb hw₁ ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (by
+          cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq])
+      exact Call.Env.GBSliceM44.cyclicMutBorrow_m218I hG hwf hΞ hrb hrl hdisj hw₁ hseq hw₂ hhid
+        (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+          (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2.1 hr
+          hc.1.1 hc.2.1.1 ho) hr
+    by_cases hE : E (π_l ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw₂).append hr)
+    · exact hcur.cyclicMutBorrow hwf hΞ hR hO hrb hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w'
+        (not_or_intro ho hE) hr hvis hc hn
+  · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      S_t ℓ' β₀' β' σ_0 σ w' hnP hr hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_b ++ S_t)
+    · have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+        Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
+          cases res_b with
+          | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
+      exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlH
+        hw₁ hw₂ hhid (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+          (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2.1 hr
+          hc.1.1 hc.2.1.1 ho) hr
+    by_cases hE : E (π_b ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw₂).append hr)
+    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+        S_t ℓ' β₀' β' σ_0 σ w' (not_or_intro hnP (not_or_intro ho hE)) hr hvis hc hn
+  · intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS hQ hC hn
+    obtain ⟨Q, Pi_b, old, nb, v'_c, rfl, hrp, hleaf, hollnf, hwi, hQ'⟩ := hQ
+    refine ReorgEnd.classTransfer_m376A (C := ReorgEnd.KSClassFD_m376A Γs Alpha Ω₀)
+      (ρ_s := π_l ++ (PathElem.loan :: S))
+      (ρ_t := π_l ++ (Q ++ S)) (fun _ _ _ _ h => h.1) hR.1.1 hR.1.2 hR.2.2.1
+      (hro.append (Read.cons_iff.mpr ⟨v_c, hch, hrS⟩))
+      (ReorgEnd.KSClassFD_m376A.move (by rfl) ?_) ⟨hC.1, hC.2.1.1, hC.2.2⟩
+      (fun h => hn (h.imp_left fun ⟨hv, hc', hsf, hnf⟩ => ⟨hv, hc', ⟨hsf, hR.2.2.2⟩, hnf⟩))
+    exact EnvWrite.ifhMove_m231B hro hch
+      (fun _ _ _ _ _ _ _ _ h => by subst h; simp [Value.childAt] at hch) hw hQ' hrp hwi
+      hleaf hollnf S
+  · intro s Ω₁ t π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p Α_b hwf hΞ hR hO hrl
+      hrb hdisj hseq hw₁ hw₂ S_t ℓ' β₀' β' σ_0 σ w' hnP hr hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_b ++ S_t)
+    · have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+        Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
+          simp [Value.hidden, hseq.hidden_eq])
+      exact Call.Env.GBSliceM44.cyclicResBorrow_m218I hG hrl hrb hdisj hseq hw₁ hw₂ hhid
+        (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+          (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2.1 hr
+          hc.1.1 hc.2.1.1 ho) hr
+    by_cases hE : E (π_b ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw₂).append hr)
+    · exact hcur.cyclicResBorrow hwf hΞ hR hO hrl hrb hdisj hseq hw₁ hw₂ S_t ℓ' β₀' β' σ_0 σ w'
+        (not_or_intro hnP (not_or_intro ho hE)) hr hvis hc hn
+  · intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hR hO hrl hβ₀ hseq hw S_t ℓ' β₀'
+      β σ_0 σ w' hnP hr hvis hc hn
+    by_cases ho : Ω₀.OutsideCurFrame (π_l ++ S_t)
+    · exact absurd (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1 hw.curFrame_bindings_length hR.2.2.1
+        hr hc.1.1 hc.2.1.1 ho) hnP
+    by_cases hE : E (π_l ++ S_t)
+    · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw).append hr)
+    · exact hcur.cyclicResBorrowMutReturn hwf hΞ hR hO hrl hβ₀ hseq hw S_t ℓ' β₀' β σ_0 σ w'
+        (not_or_intro hnP (not_or_intro ho hE)) hr hvis hc hn
+
+/-! ### Round m384A: Route K at the outer part of its dead-view class
+
+Route K's class `ReorgEnd.KSClassFD_m376A` restricted to the positions that are outer at the phase
+start (`ReorgEnd.KSClassFDO_m384A`). Its moving rest needs no current-frame landing: a member landed by
+a give-back is at an outer position, where it is on the give-back slice (`Env.GiveBackFormsM44`), and
+the in-place moves keep the position. So Route K's run gives the kill-step at the view of every outer
+member with no residue (`Env.ClassKillFormsMovingRest.ksO_m384A`), and the outer subjects of the
+TC-K residual are closed (`ReorgEnd.tckOuter_m384A`). -/
+
+/-- Proof-only (round m384A): **Route K's dead-view class at the positions outer at the phase start**. -/
+def ReorgEnd.KSClassFDO_m384A (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω₀ : Env) :
+    Env → Path → Lifetime → Option Lifetime → Prop :=
+  fun u π α₀ α => ReorgEnd.KSClassFD_m376A Γ Alpha Ω₀ u π α₀ α ∧ Ω₀.OutsideCurFrame π
+
+/-- The pull-back of an in-place move for the outer class (round m384A). -/
+theorem ReorgEnd.KSClassFDO_m384A.move {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env}
+    {s t : Env} {ρ_s ρ_t : Path} (hpos : ρ_s.pos = ρ_t.pos)
+    (hfold : ∀ η, s.InsideFoldedHiding ρ_s η → t.InsideFoldedHiding ρ_t η)
+    {β₀ : Lifetime} {β : Option Lifetime}
+    (h : ReorgEnd.KSClassFDO_m384A Γs Alpha Ω₀ t ρ_t β₀ β) :
+    ReorgEnd.KSClassFDO_m384A Γs Alpha Ω₀ s ρ_s β₀ β := by
+  refine ⟨ReorgEnd.KSClassFD_m376A.move hpos hfold h.1, ?_⟩
+  have h2 := h.2
+  unfold Env.OutsideCurFrame at h2 ⊢
+  rw [hpos]
+  exact h2
+
+/-- **Route K's moving rest at the outer class** (round m384A): every landed member is at an outer
+    position, hence on the give-back slice; the in-place moves pull the class back. No current-frame
+    landing is asked (twin of `Env.ClassKillFormsMovingRest.ks_of_curE_m371A` without `hcur`). -/
+theorem Env.ClassKillFormsMovingRest.ksO_m384A {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω₀ : Env} (hG : Env.GiveBackFormsM44 D Δ)
+    (hhw : Ω₀.hidden.toFinset ∩ Γs.lifetimes = ∅) :
+    Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (ReorgEnd.KSHidM17 Γs Ω₀)
+      (Env.AndStateNfrM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) (ReorgEnd.KSClassFDO_m384A Γs Alpha Ω₀)
+        (Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀)))
+      (fun s => (ReorgEnd.KSReach D Δ Γs Alpha Ω₀ s ∧
+          Env.OuterFramesFrozen (Env.hctx Γs Ω₀) s) ∧
+        Env.PhaseSrcM6 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s ∧
+        Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s) := by
+  refine { mutBorrowKill := ?_, virtualMutLoan := ?_, mutBorrowCyclic := ?_,
+           pinnedMutBorrowKill := ?_, pinnedMutBorrowCyclic := ?_, cyclicMutBorrow := ?_,
+           resBorrowActivate := ?_, resBorrowCyclic := ?_, cyclicResBorrow := ?_,
+           cyclicResBorrowMutReturn := ?_ }
+  · intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f Α_l _ _ hR _ _ _
+      _ _ _ hw₁ _ hw₂ S_t ℓ' β₀ β σ_0 σ w' hnP hr _ hc _
+    exact absurd (.inr (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+      (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
+        hc.1.1.1 hc.2.1 hc.1.2)) hnP
+  · intro s t π_l α₀ α α' v v_f τ_f τs Α_l _ _ hR _ _ _ _ _ hw S_t ℓ' β₀ β σ_0 σ w'
+      hnP hr' _ hc _
+    exact absurd (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1 hw.curFrame_bindings_length hR.2.2
+      hr' hc.1.1.1 hc.2.1 hc.1.2) hnP
+  · intro s t π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c _ _ hR _ hrb hrl _ _
+      hwc hw S ℓ' β₀ β σ_0 σ w hrS hC hn
+    refine ReorgEnd.classTransfer_m376A (C := ReorgEnd.KSClassFDO_m384A Γs Alpha Ω₀)
+      (ρ_s := π_b ++ (PathElem.deref :: S))
+      (ρ_t := π_b ++ (PathElem.cycle :: S)) (fun _ _ _ _ h => h.1.1) hR.1.1 hR.1.2 hR.2.2
+      (hrb.append (Read.cons_iff.mpr ⟨v_c, rfl, hrS⟩))
+      (ReorgEnd.KSClassFDO_m384A.move (by rfl) ?_) hC hn
+    exact EnvWrite.ifhMove_m231B (Q := [PathElem.cycle]) hrb rfl
+      (fun _ _ _ _ _ _ _ _ h => by cases h) hw (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
+      (EnvRead.loan_in_content_m6 hrb rfl hrl) hwc (fun e => by cases e with | _ => rfl)
+      (fun _ _ _ _ _ _ _ _ h => by cases h) S
+  · intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f Α_l _ _ hR _ _
+      _ _ _ _ hw₁ _ hw₂ S_t ℓ' β₀ β' σ_0 σ w' hnP hr _ hc _
+    exact absurd (.inr (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+      (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
+        hc.1.1.1 hc.2.1 hc.1.2)) hnP
+  · intro s t π_b π_l vis_l ℓ Α_c α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v'_c _ _ hR _ hrb hrl _
+      _ hwc hw S ℓ' β₀ β' σ_0 σ w hrS hC hn
+    refine ReorgEnd.classTransfer_m376A (C := ReorgEnd.KSClassFDO_m384A Γs Alpha Ω₀)
+      (ρ_s := π_b ++ (PathElem.deref :: S))
+      (ρ_t := π_b ++ (PathElem.cycle :: S)) (fun _ _ _ _ h => h.1.1) hR.1.1 hR.1.2 hR.2.2
+      (hrb.append (Read.cons_iff.mpr ⟨v_c, rfl, hrS⟩))
+      (ReorgEnd.KSClassFDO_m384A.move (by rfl) ?_) hC hn
+    exact EnvWrite.ifhMove_m231B (Q := [PathElem.cycle]) hrb rfl
+      (fun _ _ _ _ _ _ _ _ h => by cases h) hw (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
+      (EnvRead.loan_in_content_m6 hrb rfl hrl) hwc (fun e => by cases e with | _ => rfl)
+      (fun _ _ _ _ _ _ _ _ h => by cases h) S
+  · intro s Ω₁ t π_b π_l vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f Α_l hwf hΞ hR _ hrb
+      hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w' _ hr _ hc _
+    have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+      Call.Env.hidden_two_writes_m218I hrb hw₁ ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (by
+        cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq])
+    exact Call.Env.GBSliceM44.cyclicMutBorrow_m218I hG hwf hΞ hrb hrl hdisj hw₁ hseq hw₂ hhid
+      (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+        (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
+        hc.1.1.1 hc.2.1 hc.1.2) hr
+  · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
+      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ heq hnlH hnlh hw₁ hw₂
+      S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
+    have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+      Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
+        cases res_b with
+        | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
+    exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlH
+      hw₁ hw₂ hhid (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+        (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
+        hc.1.1.1 hc.2.1 hc.1.2) hr
+  · intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS hQ hC hn
+    obtain ⟨Q, Pi_b, old, nb, v'_c, rfl, hrp, hleaf, hollnf, hwi, hQ'⟩ := hQ
+    refine ReorgEnd.classTransfer_m376A (C := ReorgEnd.KSClassFDO_m384A Γs Alpha Ω₀)
+      (ρ_s := π_l ++ (PathElem.loan :: S))
+      (ρ_t := π_l ++ (Q ++ S)) (fun _ _ _ _ h => h.1.1) hR.1.1 hR.1.2 hR.2.2
+      (hro.append (Read.cons_iff.mpr ⟨v_c, hch, hrS⟩))
+      (ReorgEnd.KSClassFDO_m384A.move (by rfl) ?_) hC hn
+    exact EnvWrite.ifhMove_m231B hro hch
+      (fun _ _ _ _ _ _ _ _ h => by subst h; simp [Value.childAt] at hch) hw hQ' hrp hwi
+      hleaf hollnf S
+  · intro s Ω₁ t π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p Α_b _ _ hR _ hrl
+      hrb hdisj hseq hw₁ hw₂ S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
+    have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
+      Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
+        simp [Value.hidden, hseq.hidden_eq])
+    exact Call.Env.GBSliceM44.cyclicResBorrow_m218I hG hrl hrb hdisj hseq hw₁ hw₂ hhid
+      (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
+        (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
+        hc.1.1.1 hc.2.1 hc.1.2) hr
+  · intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l _ _ hR _ _ _ _ hw S_t ℓ' β₀'
+      β σ_0 σ w' hnP hr _ hc _
+    exact absurd (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1 hw.curFrame_bindings_length hR.2.2
+      hr hc.1.1.1 hc.2.1 hc.1.2) hnP
+
+end TckM371A
+
+/-- **The TC-K residual at an outer subject** (round m384A): an outer-frame subject of the
+    residual's class has the view form `Env.EstClausesV_m303I`, given the slot forms
+    (`Env.SlotFormsM10`, a theorem downstream: `Env.slotForms_m44`). Every outer subject is a member of
+    the outer protected class at a non-frozen view (`ReorgEnd.KSClassAF_m107B`, protection lost in
+    this End; Route K's run with its proved rest `Env.ClassKillFormsMovingRest.af_m231B`) or of the
+    outer part of the dead-view class (`ReorgEnd.KSClassFDO_m384A`; Route K's run with its proved rest
+    `Env.ClassKillFormsMovingRest.ksO_m384A`). No residue: this is the former OUT slice of
+    `ReorgEnd.TckOpenSlice`, closed. -/
+theorem ReorgEnd.tckOuter_m384A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
+    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
+    (u : Env) (X : List Lifetime)
+    (hu₀ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
+    (hu₁ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
+    (hX : ∀ a, a ∈ X ↔ a ∈ Ω.hidden)
+    (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value) (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hnv : ¬ u.VisiblePath π) (hout : u.OutsideCurFrame π)
+    (hcls : (α₀ ∈ u.hidden.toFinset \
+          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+        (¬ u.InsideFoldedHidingChain π α₀)) ∨
+      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀)))) :
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+  classical
+  have hgroup : BC.NoOutliveFrozen Γ Alpha := hinvf.group
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hu₀.toReorgEnd
+  have hD : D.WellFormed := hinvf.wellFormed.declsWf
+  have htrace : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
+    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hsteps.toReorgEnd
+  have hest : HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω).killOpt α) ∅ w τ_p →
+      Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
+    intro hv₀
+    obtain ⟨hwfu, -, hclu⟩ := hu₁.stateFacts hinvf (ReorgEnd.hctx_eq htrace).symm
+    obtain ⟨b, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+    have hwb := hwfu.bindingsWf _ (List.mem_of_getElem? hb)
+    rw [hclu] at hwb
+    obtain ⟨Α, hv⟩ := hwb.read hrd hD
+    exact ⟨Env.estPair_of_killStep_m107B hv.1 hv₀, fun _ => hv₀⟩
+  have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x u →
+      Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x := fun h₀ hx =>
+    ReorgEnd.Checked.stateFactsM44 hinv hbatch h₀ (hx.trans hu₁) hinvf
+  have hhw₀ : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ := by
+    have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+    exact hhw.2.1
+  have houtΩ : Ω.OutsideCurFrame π := by
+    have hlen := (Env.ShapeBack.of_reorgEnd htr).2
+    unfold Env.OutsideCurFrame at hout ⊢
+    omega
+  -- the outer part of the dead-view class: Route K's run with its proved rest
+  have hFDO : ReorgEnd.KSClassFDO_m384A Γ Alpha Ω u π α₀ α →
+      Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := fun hc =>
+    hest (ReorgEnd.startClassFormsRestS_run_m231B hinv hgroup hbatch hu₀ hF
+      (C := ReorgEnd.KSClassFDO_m384A Γ Alpha Ω)
+      (fun x y ρ a o g h => ⟨ReorgEnd.KSClassFD_m376A.back Γ Alpha Ω x y ρ a o g h.1, h.2⟩)
+      (fun x y ρ a α _ g h => ⟨ReorgEnd.KSClassFD_m376A.keep Γ Alpha Ω x y ρ a α g h.1, h.2⟩)
+      (fun π' ℓ' a' α' σ_0 σ w' hr' hv' hc' =>
+        ReorgEnd.ksClassFD_entryH_m376A hinv (ReorgEnd.EntryViewForms.of_hidden_m19 hinv
+          (ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m114D hinv hinv.fksViewHidUnprot_nil_m114D))
+          π' ℓ' a' α' σ_0 σ w' hr' hv' hc'.1)
+      hSl (Env.ClassKillFormsMovingRest.ksO_m384A hSl.2.2 hhw₀)
+      π ℓ α₀ α τ_p_0 τ_p w hr (.inl hnv) hc)
+  by_cases hα₀ : α₀ ∈ Ω.hidden
+  · rcases hcls with ⟨hc, hnc⟩ | ⟨hc | ⟨-, hc⟩, hex⟩
+    · -- protection lost in this End: the outer protected class
+      have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+      obtain ⟨hh, hn⟩ := Finset.mem_sdiff.mp hc
+      have hpr : α₀ ∈ Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u := by
+        by_contra hpr
+        exact hn (Finset.mem_sdiff.mpr ⟨hh, hpr⟩)
+      have hprotu : Env.prot (Γ.kill Alpha) u = Env.prot (Γ.kill Alpha) Ω :=
+        Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)
+      have hnp : α₀ ∉ Env.prot (Γ.kill Alpha) Ω := fun hp =>
+        (Finset.mem_sdiff.mp hpr).2 (by rw [hprotu]; exact hp)
+      have hfrK : Γ.frozen ⊆ (Γ.kill Alpha).live := by
+        rw [← hgroup.killSet_frozen]
+        exact (Γ.kill Alpha).frozenLive
+      have hnfz : ∀ a, a ∈ Ω.hidden → a ∉ Γ.frozen := fun a ha hf => by
+        have hl : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, Finset.mem_union_right _ hf⟩
+        rw [hhw₀] at hl
+        exact Finset.notMem_empty a hl
+      have hchain : Env.chain u α₀ = Env.chain Ω α₀ :=
+        Env.chain_congr_perm (fun a => ReorgEnd.hidden_iff htr a) (ReorgEnd.anchors_iff htr) α₀
+      have hA : ReorgEnd.KSClassA Γ Ω u π α₀ α := by
+        refine ⟨houtΩ, List.mem_toFinset.mpr hα₀, (Finset.mem_sdiff.mp hpr).1, ?_, ?_⟩
+        · intro hm
+          rcases Finset.mem_union.mp hm with hf | hf
+          · exact hnfz α₀ hα₀ hf
+          · exact hnp (Env.reach_mono hfrK hf)
+        · rintro ⟨η, hη, hi⟩
+          exact hnc ((Env.ifhChain_iff_m231B u π α₀).mpr ⟨η, by rw [hchain]; exact hη, hi⟩)
+      have hview : α = none ∨ α = some α₀ ∨ ∃ a, α = some a ∧ a ∉ Γ.frozen := by
+        cases α with
+        | none => exact .inl rfl
+        | some a =>
+            refine .inr (.inr ⟨a, rfl, fun hf => ?_⟩)
+            obtain ⟨hwfu, -, hclu⟩ := hu₁.stateFacts hinvf (ReorgEnd.hctx_eq htrace).symm
+            have hle := hwfu.viewLe_m107B hr
+            rw [hclu] at hle
+            have hlive : BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) a :=
+              (Env.hctx_live_mem_iff _ _ a).2 (.inl (hfrK hf))
+            have hnd : ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some a) := fun hd =>
+              hd.not_live hlive
+            obtain ⟨a', ha', hm, -⟩ :=
+              Env.lftLe_unprot_m99B (hhw.not_live_killSet Alpha) hle rfl hα₀ hnp hnd
+            obtain rfl : a = a' := Option.some.inj ha'
+            exact hnfz a hm hf
+      have haf : ReorgEnd.KSClassAF_m107B Γ Ω u π α₀ α := ⟨hA, hview⟩
+      exact hest (ReorgEnd.startClassFormsRestS_run_m231B hinv hgroup hbatch hu₀ hF
+        (ReorgEnd.KSClassAF_m107B.back_m231B Γ Ω)
+        (fun x y ρ a α hd g h => ⟨ReorgEnd.KSClassA.back_m231B Γ Ω x y ρ a none g h.1, by
+          cases α with
+          | none => exact .inl rfl
+          | some a => exact .inr (.inr ⟨a, rfl, ReorgEnd.dead_not_frozen_m107B hgroup hd⟩)⟩)
+        (ReorgEnd.ksClassAF_entry_m287A hinv) hSl
+        (Env.ClassKillFormsMovingRest.af_m231B hSl.2.2)
+        π ℓ α₀ α τ_p_0 τ_p w hr (.inl hnv) haf)
+    · -- hidden and unprotected at the start: the outer part of the dead-view class
+      obtain ⟨hx, hnp⟩ := Finset.mem_sdiff.mp hc
+      exact hFDO ⟨⟨.inl (Finset.mem_sdiff.mpr
+        ⟨List.mem_toFinset.mpr ((hX α₀).mp (List.mem_toFinset.mp hx)), hnp⟩), hex⟩, houtΩ⟩
+    · exact absurd (Finset.mem_union_right _ (List.mem_toFinset.mpr ((hX α₀).mpr hα₀))) hc
+  have hfz : α₀ ∉ (Γ.kill Alpha).frozen := by
+    rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨-, hc⟩, -⟩
+    · exact absurd ((ReorgEnd.hidden_iff htr α₀).mp
+        (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1)) hα₀
+    · exact absurd ((hX α₀).mp (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1)) hα₀
+    · exact fun h => hc (Finset.mem_union_left _ h)
+  rw [BC.NoOutliveFrozen.killSet_frozen hgroup] at hfz
+  have hcl : ReorgEnd.KSClass Γ Ω u π α₀ α := by
+    refine ⟨.inr ⟨houtΩ, ?_⟩, fun hch => ?_⟩
+    · simp only [Finset.mem_union, List.mem_toFinset, not_or]
+      exact ⟨hfz, hα₀⟩
+    · exact hα₀ (ReorgEnd.KSClass.notHidden_ifh_m231B htr hα₀ hch)
+  exact hFDO ⟨.of_ksClass hcl, houtΩ⟩
+
+/-- Proof-only (round m384A, `reports/bc3-wA-m384.md`): **the G19 forms of a lifetime-ending
+    phase entered at `Ω`** — the statement of the former residue `ReorgEnd.tckResidual_open_TODO`
+    (deleted this round), as a property of the phase start: at every state `u` of every checked
+    End run from `Ω`, a subject of the G19 slice (`ReorgEnd.TckOpenSlice`: a current-frame subject
+    below a named root that is not endable at the entry, its `α₀` hidden and unprotected in the
+    phase) with the residue's negated carries has the view form `Env.EstClausesV_m303I`. The TC-K
+    residual reads it only at a phase start with a named current-frame binding that is not endable
+    in `kill(Γ, Α)` (`ReorgEnd.G19RunIfHard_m384A`): at a regular End that is vacuous
+    (`Endable.g19RunIfHard_m384A`); at the relaxed CallPtr `End {γ}` it is produced at the call
+    (`Call.callPtr_g19RunForms_TODO`, the residue's new home). The history of the slice follows
+    (the former residue's docstring, unchanged but for its first line).
+
+    Former docstring: residue **TCK-OPEN** (round 31; the open part of the former
     `ReorgEnd.tckResidual_core_TODO`, `reports/bc3-inv-walk2.md` §4–§5, `reports/bc3-atk-walk2.md`
-    §1, §3–§6): R1-K of a subject of `ReorgEnd.TckOpenSlice`. Verdict **UNKNOWN as a whole**; per
-    slice:
+    §1, §3–§6): R1-K of a subject of `ReorgEnd.TckOpenSlice`. Verdict **UNKNOWN as a whole**.
+
+    **Round m380A (`reports/bc3-wA-m380.md`, CE = T5a of `reports/bc3-wI-m377.md`; read this
+    first, then the m376A paragraph).** New premise `hnce`: a current-frame subject lies below no
+    **entry cover** (`ReorgEnd.EntryCovered_m380A`: a node of the phase start on the subject's path
+    with an endable source valid in the hidden-free `Γ`, every node above it a cover node,
+    `Env.CoverAt_m380A`); such a subject is closed in `ReorgEnd.tckResidual_core` by the cover
+    carried along the batch and the run (`Env.CoverAt_m380A.shrEnvEnd`, `.checked`) and W read
+    from it (`ReorgEnd.tck_entryCover_m380A`). And `hRK` / OUT ask Route K's rest off
+    `ReorgEnd.EvCovPos_m380A` (also the current-frame landings below an entry cover, closed at the
+    landing state, `ReorgEnd.ksCover_form_m380A`). At the CallPtr `End {γ}` the destination
+    `π_dest` is an entry cover (argued: `v_out` below the hidden-free `τ_out`, hL1's producer; the
+    nodes above it visible with live hard heads, `hvisLive`, cover nodes by
+    `Value.coverNode_of_visible_m380A`). So the G19 slice (`ReorgEnd.G19Slice_m377I`, split
+    `ReorgEnd.G19Slice_m377I.l_or_u`) is now G19 **outside the covers**: G19-L of crate RH
+    (P-call, T6 of m377I; callee-born arrivals R-e) and G19-U at a landing outside `π_dest` —
+    which is reachable (m378I's crate LDX: the callee's CollapseLifetimes turns a caller loan of the
+    non-endable root into a `γ`-loan; LD is FALSE), open as **LD′**: a landing outside the covers is
+    at a loan the callee collapsed onto `γ`, whose forgettability, carried from the collapse to the
+    End entry, gives the landed kill-form (`Env.landedKillForm_struct`). Verdict unchanged
+    (UNKNOWN as a whole).
+
+    **Round m376A (`reports/bc3-wA-m376.md`, KSClass-FD; the current content — read this
+    first, then the m371A paragraph for the rest).** `hRK` is read at the dead-view extension
+    `ReorgEnd.KSClassFD_m376A` of Route K's class (`KSClass` plus `hcls`'s override: fold-exempt
+    with a view dead in `Ξ` and `α₀` live), whose Route K run is proved
+    (`ReorgEnd.ksClassFD_entryH_m376A`: the override is vacuous at the phase start;
+    `.back`, `.keep`, `.move`; `Env.ClassKillFormsMovingRest.ks_of_curE_m371A` and
+    `ReorgEnd.ksE_form_m371A` restated at the extension: outer landings by the N-form give-back
+    slice, current-frame landings below anonymous / `S` roots by K1 / W's closure, whose fold
+    alternative has a live view, against the override's dead view). Every outer subject of `hcls`
+    is then a member of the extension or of `ReorgEnd.KSClassAF_m107B`, at every view, so
+    `TckOpenSlice`'s OUT is: (a) a member of the extension whose rest fails, with
+    `¬ Env.SlotFormsM10 ∨ ReorgEnd.NonEndableCurRoot_m376A` (without a non-endable named
+    current-frame root the rest is vacuous, `ReorgEnd.evRootPos_all_m376A`); (b) a member of
+    `KSClassAF_m107B` with `¬ Env.SlotFormsM10`. The former labels "view `∅`" and "`α₀` hidden"
+    and the U-fd members are gone. Slices and verdicts now:
+    * **G19** (unchanged) — current frame, named root not endable at the entry; CallPtr
+      `End {γ}` only. **UNKNOWN in Lean, TRUE-argued (medium)** (route CE + GA, attacker needed).
+    * **OUT (a), G19 at a landing** — a member landed by a give-back at a current-frame position
+      below a named root not endable at the entry (`hRK`'s rest off `OutsideCurFrame ∨
+      EvRootPos`), at a phase start with such a root: CallPtr `End {γ}` only. Verdict as G19.
+    * **OUT (a)/(b) with `¬ Env.SlotFormsM10`** — empty: `Env.SlotFormsM10` is a theorem
+      (`Env.slotForms_m44`, `Call/Frame/ContainerCover.lean`, downstream of this file).
+    So every non-empty slice of the residue lives at a phase start with a named current-frame root
+    that is not endable in `Ξ` (the relaxed CallPtr `End {γ}`).
+
+    **Round m371A (`reports/bc3-wA-m371.md`).** The
+    residue asks `Env.EstClausesV_m303I` at a subject of `hcls` (non-visible, below a typed
+    container, at a state `u` of the checked End run) whose root is a **named** binding with **no
+    forgettability source on the path** and **no endable entry source** (`hroot`: the root is
+    named, `¬ root.SourceOnPath_m369I π.projs`, `¬ (π.pos ∈ S ∧ π.pos < |curFrame u|)`), and whose
+    negated carries (`hnfr`, `hg19`, `hcov`, `hos`, `hRK`, `hRKA`, `hE3`) hold. Everything else
+    is proved in `ReorgEnd.tckResidual_core`: an anonymous root in any frame and a source anywhere
+    on the path by the run state (K1, `ReorgEnd.tck_sourceOrAnon_m369I`, port of m369I's scratch);
+    a named current-frame root of `S` by **W** (`ReorgEnd.tck_evidenceRoot_m371A`: the hidden-free
+    entry source of the root, `Env.SimInvariant.sourceAtScoped_m371A`, carried across the batch
+    and the run and read down with the scoped twin of `readOf`, `Value.EvS_m371A.readOf`,
+    `Core/TckScoped371.lean`, leaves no live witness: a dead view excludes it, N-α; a live one
+    would put the subject inside a fold hiding `{α₀} ∪ chain(α₀)`, `ReorgEnd.witness_exempt_m369I`,
+    against `hcls`, `ReorgEnd.hcls_noWitness_m369I`). So the former slice **RB is deleted** from
+    `ReorgEnd.TckOpenSlice`, and the hypotheses `hlast`, `hsl`, `hg2` are replaced by `hroot`
+    (which implies them: `hsl` by `hS`; `hg2` is a theorem, `Env.hctx_lftLe_inv`). The two slices
+    left, with verdicts:
+    * **G19** (`TckOpenSlice`'s first disjunct) — a current-frame named root outside `S`, i.e. not
+      endable at the entry: only at the relaxed CallPtr `End {γ}` (at a regular End every named
+      root is in `S`). **UNKNOWN in Lean, TRUE-argued (medium)**; route `reports/bc3-wI-m369.md`
+      cp. 3: CE (cover evidence of `Env.EndableOrNoHard`'s covers, carried as `Env.SourceAt` is,
+      read down with this round's W) and GA (the folds anchored at `γ` lie below `v_out`; needs an
+      attacker). `ReorgEnd.CallPtrProv` (no producer) is superseded by CE.
+    * **OUT** (second disjunct) — an outer-frame subject below a named root (no evidence is read
+      for it): its view is `∅`, or `α₀` is hidden at the phase start, or it is a member of Route
+      K's class `ReorgEnd.KSClass` whose moving rest fails. Its members are (i) **S1**: `KSClass`
+      members, i.e. `hRK`'s rest `Env.ClassKillFormsMovingRestOff_m231B`. Round m371A (T3, the
+      state route of m369I cp. 2) narrows that rest: the class and the step sources also carry
+      "a state of the checked run" (`ReorgEnd.Checked … Ω_b x`), and the landings at a
+      current-frame position whose root is anonymous or in `S` (`ReorgEnd.EvRootPos_m371A`) are
+      closed at the landing state (`ReorgEnd.ksE_form_m371A`: K1, or W's closure
+      `ReorgEnd.evidenceRoot_core_m371A` whose fold is excluded by the class;
+      `Env.ClassKillFormsMovingRest.ks_of_curE_m371A`, `ReorgEnd.startClassFormsRestSF_run_m371A`),
+      so `hRK`'s rest is asked off `Ω.OutsideCurFrame ∨ EvRootPos`. What S1 asks now is the landed
+      members below a current-frame named root OUTSIDE `S` — none at a regular End (every named
+      root is endable, hence in `S`, by `hS`), i.e. **S1 is G19 at the landing** (CallPtr
+      `End {γ}` only); verdict as G19;
+      (ii) **U-fd**: fold-exempt subjects with a dead view and a live `α₀` (`hcls`'s override),
+      outside `KSClass` — closed by round m376A (members of `ReorgEnd.KSClassFD_m376A`, see above);
+      (iii) the outer
+      `KSClassAF_m107B` members are excluded by `hRKA` (no content left, m369I). The current-frame
+      U-fd subjects are closed by this round (anonymous / `S` roots: K1, W with N-α).
+
+    Earlier rounds (history; the per-slice list below predates m371A — its RB bullet is closed):
     * **G19** — **TRUE-argued (medium), UNKNOWN in Lean** (round 33, `reports/bc3-inv-g19.md`
       §R31c, `reports/bc3-atk-g19.md`; `hroots` dropped — vacuous for a hidden-`α₀` mutable borrow,
       `Tests/G19VacuityScratch.lean`). Mechanized: the slice's subject is hidden-class and
@@ -7111,7 +8730,8 @@ end RestAF231
       CRB's new borrow): TRUE-argued modulo arrivals (`reports/bc3-inv-walk2.md` §4.3), not
       mechanized; (ii) a view `∅` (the outer live form) or a hidden `α₀` (FKS main / R-b′ below):
       TRUE-argued from FKS v2 `houter` at the entry, carried as (i).
-    * **RB** (R-b′, G-2(a) hidden `b'`) — the former argument ("`b'` in the chain of `α₀`, excluded
+    * **RB** (R-b′, G-2(a) hidden `b'`; **closed in round m371A** by W, see above) — the former
+      argument ("`b'` in the chain of `α₀`, excluded
       by the exemption premise") is **wrong for arrivals** (crate CB, `reports/bc3-inv-walk2.md`
       §5.2: `α₀`'s hider is not above `M`); RB-1 as stated is FALSE (route (d), a caller-hidden
       lifetime revealed in the callee, `reports/bc3-atk-walk2.md` §4 crate OU). New route,
@@ -7277,74 +8897,86 @@ end RestAF231
     content; at the hide of the view BC's `Endable` and the hiding barrier give the live form,
     `BC.lftLe_hideBarrier_m305C`, `BC.endable_mutBorrow_dead_m305C` [K in m305C's scratch]). The
     residue's verdict stays **UNKNOWN as a whole**. -/
-theorem ReorgEnd.tckResidual_open_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
-    (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (S : Set Nat)
-    (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
-      v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) → pos ∈ S)
-    (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
-    (u : Env) (X : List Lifetime)
-    (hu₀ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u)
-    (hu₁ : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f)
-    (hX : ∀ a, a ∈ X ↔ a ∈ Ω.hidden)
-    (π : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w : Value) (hr : EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hnv : ¬ u.VisiblePath π) (htc : u.BelowTypedContainer π ℓ α₀ α τ_p_0 τ_p w)
-    (hcls : (α₀ ∈ u.hidden.toFinset \
-          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
-        (¬ u.InsideFoldedHidingChain π α₀)) ∨
-      ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
-          (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
-        (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
-          (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
-            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀))))
-    (hlast : ∀ (b : BC.Binder) (root : Value), u.bindings[π.pos]? = some (b, root) →
-      (α ≠ none ∧ ∃ b' : Option Lifetime, ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' ∧
-          BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀)) ∨
-        ¬ (b = .anon ∨
-          ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length))
-    (hsl : ¬ (α = none ∧ π.pos < u.curFrame.bindings.length ∧
-      Env.NamedRootsEndable D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω))
-    (hg2 : ∀ b', ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' →
-      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀) →
-      ¬ ((∀ z, b' = some z → z ∉ Ω.hidden ∨ z ∈ Env.prot (Γ.kill Alpha) Ω) ∧
-        (α₀ ∈ u.hidden.toFinset \
-            (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∨
-          α₀ ∈ X.toFinset \ Env.prot Γ Ω)))
-    (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hshape : Env.ShapeBack u Ω_f)
-    (hnfr : ¬ Env.FormedAtM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) u π)
-    (hg19 : ReorgEnd.G19Open D Δ Γ Alpha Ω u π α₀)
-    (hcov : ¬ Env.SubjectCovered D Δ (Env.hctx (Γ.kill Alpha) Ω) u π)
-    (hos : ¬ Env.OrcShowsSubject (Γ.kill Alpha) u π)
-    (hRK : ¬ (Env.SlotFormsM10 D Δ ∧
-      Env.ClassKillFormsMovingRestOff_m231B D Δ (Env.hctx (Γ.kill Alpha) Ω)
-        (ReorgEnd.KSHidM17 Γ Ω)
-        (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSClass Γ Ω)
-          (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)))
-      (fun s => (ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
-          Env.OuterFramesFrozen (Env.hctx Γ Ω) s) ∧
-        Env.PhaseSrcM6 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
-        Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s)
-      (Env.OutsideCurFrame Ω) ∧
-      ReorgEnd.KSClass Γ Ω u π α₀ α))
-    (hRKA : ¬ (Env.SlotFormsM10 D Δ ∧ ReorgEnd.KSClassAF_m107B Γ Ω u π α₀ α))
-    (hE3 : ¬ ∃ C : Path → Lifetime → Prop,
-      Env.CoverOrKillM15 D Δ (Env.hctx (Γ.kill Alpha) Ω) (Env.hctx (Γ.kill Alpha) Ω)
-        (fun _ π α₀ _ => C π α₀) Ω ∧ Env.SlotFormsM10 D Δ ∧
-      Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ => False)
-        (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ π α₀ _ => C π α₀)
-          (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)))
-        (fun s => ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
+def ReorgEnd.G19RunForms_m384A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ {Ω_b Ω_f : Env} {Ω'_r : BC.Env},
+    (Env.SimInvariant D Δ Γ [] Ω) →
+    (ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b) →
+    (ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f) →
+    (Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) →
+    (Env.SlotFormsM10 D Δ) →
+    ∀ (S : Set Nat),
+    (∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
+        v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) → pos ∈ S) →
+    (S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω) →
+    ∀ (u : Env),
+    ∀ (X : List Lifetime),
+    (ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b u) →
+    (ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) u Ω_f) →
+    (∀ a, a ∈ X ↔ a ∈ Ω.hidden) →
+    ∀ (π : Path),
+    ∀ (ℓ : LoanId),
+    ∀ (α₀ : Lifetime),
+    ∀ (α : Option Lifetime),
+    ∀ (τ_p_0 τ_p : BC.Ty),
+    ∀ (w : Value),
+    (EnvRead u π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) →
+    (¬ u.VisiblePath π) →
+    (u.BelowTypedContainer π ℓ α₀ α τ_p_0 τ_p w) →
+    ((α₀ ∈ u.hidden.toFinset \
+            (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∧
+          (¬ u.InsideFoldedHidingChain π α₀)) ∨
+        ((α₀ ∈ X.toFinset \ Env.prot Γ Ω ∨
+            (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
+          (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
+            (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
+              BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀)))) →
+    (∃ (x : String) (root : Value), u.bindings[π.pos]? = some (.named x, root) ∧
+        ¬ root.SourceOnPath_m369I π.projs ∧
+        ¬ (π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length)) →
+    (π.pos < u.curFrame.bindings.length → ¬ ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω π) →
+    (BC.NoOutliveFrozen Γ Alpha) →
+    (Env.ShapeBack u Ω_f) →
+    (¬ Env.FormedAtM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) u π) →
+    (ReorgEnd.G19Open D Δ Γ Alpha Ω u π α₀) →
+    (¬ Env.SubjectCovered D Δ (Env.hctx (Γ.kill Alpha) Ω) u π) →
+    (¬ Env.OrcShowsSubject (Γ.kill Alpha) u π) →
+    (¬ (Env.SlotFormsM10 D Δ ∧
+        Env.ClassKillFormsMovingRestOff_m231B D Δ (Env.hctx (Γ.kill Alpha) Ω)
+          (ReorgEnd.KSHidM17 Γ Ω)
+          (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)
+            (ReorgEnd.KSClassFD_m376A Γ Alpha Ω)
+            (fun x => Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x ∧
+              ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x))
+        (fun s => (ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
+            Env.OuterFramesFrozen (Env.hctx Γ Ω) s) ∧
           Env.PhaseSrcM6 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
-          Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s) ∧
-      C π α₀)
-    (hslice : ReorgEnd.TckOpenSlice D Δ Γ Alpha Ω u π α₀ α) :
-    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
-  sorry
+          (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
+            ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s))
+        (fun ρ => Ω.OutsideCurFrame ρ ∨ ReorgEnd.EvCovPos_m380A D Δ Γ Alpha Ω S ρ) ∧
+        ReorgEnd.KSClassFD_m376A Γ Alpha Ω u π α₀ α)) →
+    (¬ (Env.SlotFormsM10 D Δ ∧ ReorgEnd.KSClassAF_m107B Γ Ω u π α₀ α)) →
+    (¬ ∃ C : Path → Lifetime → Prop,
+        Env.CoverOrKillM15 D Δ (Env.hctx (Γ.kill Alpha) Ω) (Env.hctx (Γ.kill Alpha) Ω)
+          (fun _ π α₀ _ => C π α₀) Ω ∧ Env.SlotFormsM10 D Δ ∧
+        Env.ClassKillFormsMovingRest D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ => False)
+          (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ π α₀ _ => C π α₀)
+            (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)))
+          (fun s => ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
+            Env.PhaseSrcM6 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
+            Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s) ∧
+        C π α₀) →
+    (ReorgEnd.TckOpenSlice D Δ Γ Alpha Ω u π α₀) →
+    Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w
+
+/-- Proof-only (round m384A): **the G19 forms when a named current-frame root is not endable** in
+    the phase context (`ReorgEnd.NonEndableCurRoot_m376A`, the trigger of the G19 slice). At a
+    regular End it is vacuous (`Endable.g19RunIfHard_m384A`, `Reorg/EndLifetimes/G19Entry384.lean`);
+    at the relaxed CallPtr `End {γ}` it is produced at the call (`Call.callPtr_g19RunForms_TODO`). -/
+def ReorgEnd.G19RunIfHard_m384A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ReorgEnd.NonEndableCurRoot_m376A D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω →
+  ReorgEnd.G19RunForms_m384A D Δ Γ Alpha Ω
 
 /-- **The TC-K residual, split** (round 31; formerly `ReorgEnd.tckResidual_core_TODO`;
     `reports/bc3-atk-walk.md` §6 S1–S2: `hgroup` from `hinvf.group`,
@@ -7352,20 +8984,32 @@ theorem ReorgEnd.tckResidual_open_TODO {Δ : TyVarCtx} {Γ : BC.LftCtx}
     slice. The subject's root is the binding at `π.pos`:
     * an **outer-frame** subject with a view `some a` and `α₀` not hidden is in Route K's class
       (`ReorgEnd.KSClass`; round m34, replacing O1 along the trace given `Env.MovingLanded`), so its
-      form waits only on Route K's moving rest (`hRK`);
-    * a **current-frame** subject: by the residual's last premise either its root is named at a
-      position outside `S` — its entry value is not endable (`hS`, the binders kept along the trace,
-      `Env.ShapeBack.of_reorgEnd`) — or the evidence leaves a live `b' ≤ α₀` with `α ≠ ∅`, where
-      round 19's Lemma P (`hg2`) leaves only a hidden unprotected `b' = z` with `α₀` hidden (the
-      subject's class in the current frame); in the former case `hcls` makes `α₀` hidden and
-      unprotected in the phase (round 33).
-    The rest is the residue `ReorgEnd.tckResidual_open_TODO` (`ReorgEnd.TckOpenSlice`). -/
+      form waits only on Route K's moving rest (`hRK`); round m376A: every outer subject, at every
+      view, is in the dead-view extension `ReorgEnd.KSClassFD_m376A` (`hRK`, run at the
+      extension) or, when its protection is lost in this End, in `ReorgEnd.KSClassAF_m107B`
+      (`hRKA`), and `hRK`'s rest is vacuous without a non-endable named current-frame root;
+    * (round m371A) a subject below an **anonymous** root or below a forgettability **source on
+      its path** has its kill-step at its view from the run state (K1,
+      `ReorgEnd.tck_sourceOrAnon_m369I`), and one below a **named current-frame root of `S`** from
+      the scoped witness of its entry source (W, `ReorgEnd.tck_evidenceRoot_m371A`): the residue's
+      premise `hroot`;
+    * a **current-frame** subject left is below a named root at a position outside `S` — its entry
+      value is not endable (`hS`, the binders kept along the trace, `Env.ShapeBack.of_reorgEnd`) —
+      and `hcls` makes `α₀` hidden and unprotected in the phase (round 33): G19.
+    (Until round m371A the residual's last premise and round 19's Lemma P (`hg2`) left the slice
+    RB of a hidden unprotected witness `b' = z`; it is closed by W.)
+    The rest was the residue `ReorgEnd.tckResidual_open_TODO` (`ReorgEnd.TckOpenSlice`). Round
+    m384A: an outer subject is closed by `ReorgEnd.tckOuter_m384A` (premise `hSl`), so the slice is
+    G19 alone; it is read off the phase start's G19 forms (premise `hG19`,
+    `ReorgEnd.G19RunIfHard_m384A`: vacuous at a regular End, `Endable.g19RunIfHard_m384A`; produced
+    at the call for the CallPtr `End {γ}`, `Call.callPtr_g19RunForms_TODO`). No residue here. -/
 theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (S : Set Nat)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) (S : Set Nat)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
       v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) → pos ∈ S)
     (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
@@ -7384,19 +9028,6 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
           (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
             BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀))))
-    (hlast : ∀ (b : BC.Binder) (root : Value), u.bindings[π.pos]? = some (b, root) →
-      (α ≠ none ∧ ∃ b' : Option Lifetime, ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' ∧
-          BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀)) ∨
-        ¬ (b = .anon ∨
-          ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length))
-    (hsl : ¬ (α = none ∧ π.pos < u.curFrame.bindings.length ∧
-      Env.NamedRootsEndable D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω))
-    (hg2 : ∀ b', ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' →
-      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀) →
-      ¬ ((∀ z, b' = some z → z ∉ Ω.hidden ∨ z ∈ Env.prot (Γ.kill Alpha) Ω) ∧
-        (α₀ ∈ u.hidden.toFinset \
-            (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∨
-          α₀ ∈ X.toFinset \ Env.prot Γ Ω)))
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hshape : Env.ShapeBack u Ω_f) :
     Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w := by
@@ -7417,6 +9048,11 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [hclu] at hwb
     obtain ⟨Α, hv⟩ := hwb.read hrd hD
     exact ⟨Env.estPair_of_killStep_m107B hv.1 hv₀, fun _ => hv₀⟩
+  /- round m384A: an outer subject is closed by Route K at the outer part of its class
+     (`ReorgEnd.tckOuter_m384A`), with no residue -/
+  by_cases hout : u.OutsideCurFrame π
+  · exact ReorgEnd.tckOuter_m384A hinv hbatch hsteps hinvf hSl u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w
+      hr hnv hout hcls
   by_cases hfr : Env.FormedAtM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) u π
   · -- the `⊥`-image case (forgettability, also through pinned and cyclic contents) and the
     -- fold-sealed case, from the facts of `u` (m27)
@@ -7450,20 +9086,28 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hRK : ¬ (Env.SlotFormsM10 D Δ ∧
       Env.ClassKillFormsMovingRestOff_m231B D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (ReorgEnd.KSHidM17 Γ Ω)
-        (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSClass Γ Ω)
-          (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)))
+        (Env.AndStateNfrM21 D Δ (Env.hctx (Γ.kill Alpha) Ω)
+          (ReorgEnd.KSClassFD_m376A Γ Alpha Ω)
+          (fun x => Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x ∧
+            ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x))
       (fun s => (ReorgEnd.KSReach D Δ Γ Alpha Ω s ∧
           Env.OuterFramesFrozen (Env.hctx Γ Ω) s) ∧
         Env.PhaseSrcM6 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
-        Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s)
-      (Env.OutsideCurFrame Ω) ∧
-      ReorgEnd.KSClass Γ Ω u π α₀ α) := fun ⟨hSl, hrest, hc⟩ =>
-    hk (hest (ReorgEnd.startClassFormsRestS_run_m231B hinv hgroup hbatch hu₀ hF
-      (ReorgEnd.KSClass.back_m231B Γ Ω)
-      (fun x y ρ a _ _ g h => ReorgEnd.KSClass.back_m231B Γ Ω x y ρ a none g h)
-      (ReorgEnd.ksClass_entryH_m17 hinv (ReorgEnd.EntryViewForms.of_hidden_m19 hinv
+        (Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s ∧
+          ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s))
+      (fun ρ => Ω.OutsideCurFrame ρ ∨ ReorgEnd.EvCovPos_m380A D Δ Γ Alpha Ω S ρ) ∧
+      ReorgEnd.KSClassFD_m376A Γ Alpha Ω u π α₀ α) := fun ⟨hSl, hrest, hc⟩ =>
+    hk (hest (ReorgEnd.startClassFormsRestSF_run_m371A hinv hgroup hbatch hu₀
+      (G := ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b) (fun h₀ hx => ⟨hF h₀ hx, h₀⟩)
+      (ReorgEnd.KSClassFD_m376A.back Γ Alpha Ω)
+      (fun x y ρ a α _ g h => ReorgEnd.KSClassFD_m376A.keep Γ Alpha Ω x y ρ a α g h)
+      (ReorgEnd.ksClassFD_entryH_m376A hinv (ReorgEnd.EntryViewForms.of_hidden_m19 hinv
         (ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m114D hinv hinv.fksViewHidUnprot_nil_m114D)))
-      hSl (Env.ClassKillFormsMovingRest.ks_of_cur_m231B hSl.2.2 hhw₀ hrest)
+      hSl (Env.ClassKillFormsMovingRest.ks_of_curE_m371A hSl.2.2 hhw₀
+        (fun hft hct hc' hE hr' => hE.elim
+          (fun h => ReorgEnd.ksE_form_m371A hinv hgroup hbatch hSE hft hct hc' h hr')
+          (fun h => ReorgEnd.ksCover_form_m380A hinv hgroup hbatch hft hct hc' h.1 h.2 hr'))
+        hrest)
       π ℓ α₀ α τ_p_0 τ_p w hr (.inl hnv) hc))
   /- round m107B: the outer protected class at a view that is not frozen
      (`ReorgEnd.KSClassAF_m107B`), entered from F′ and closed under MutableBorrow-Keep (a dead
@@ -7496,88 +9140,69 @@ theorem ReorgEnd.tckResidual_core {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (.inl hnv) hc))
   have hg19 := (ReorgEnd.g19Open_or_killForm hinv hbatch hsteps hinvf hu₁ hr).resolve_right
     fun h => hk (hest h)
-  refine ReorgEnd.tckResidual_open_TODO hinv hbatch hsteps hinvf S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α
-    τ_p_0 τ_p w hr hnv htc hcls hlast hsl hg2 hgroup hshape hfr hg19 hcov hos hRK
-    hRKA hE3 ?_
-  by_cases hout : u.OutsideCurFrame π
-  · -- round m34: an outer subject with a view and a non-hidden `α₀` is in Route K's class (the
-    -- class gives `α₀ ∉ frozen`; a non-hidden `α₀` is inside no fold hiding its chain), so its
-    -- form waits only on Route K's moving rest (`hRK`)
-    refine .inr (.inl ⟨hout, ?_⟩)
-    by_cases hα : α = none
-    · exact .inl hα
-    by_cases hα₀ : α₀ ∈ Ω.hidden
-    · exact .inr (.inl hα₀)
-    have hfz : α₀ ∉ (Γ.kill Alpha).frozen := by
-      rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨-, hc⟩, -⟩
-      · exact absurd ((ReorgEnd.hidden_iff htr α₀).mp
-          (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1)) hα₀
-      · exact absurd ((hX α₀).mp (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1)) hα₀
-      · exact fun h => hc (Finset.mem_union_left _ h)
-    rw [BC.NoOutliveFrozen.killSet_frozen hgroup] at hfz
-    have houtΩ : Ω.OutsideCurFrame π := by
-      have hlen := (Env.ShapeBack.of_reorgEnd htr).2
-      unfold Env.OutsideCurFrame at hout ⊢
-      omega
-    have hcl : ReorgEnd.KSClass Γ Ω u π α₀ α := by
-      refine ⟨.inr ⟨houtΩ, ?_⟩, fun hch => ?_⟩
-      · simp only [Finset.mem_union, List.mem_toFinset, not_or]
-        exact ⟨hfz, hα₀⟩
-      · exact hα₀ (ReorgEnd.KSClass.notHidden_ifh_m231B htr hα₀ hch)
-    exact .inr (.inr ⟨hcl, fun ⟨hSl, hrest⟩ => hRK ⟨hSl, hrest, hcl⟩⟩)
-  have hlt : π.pos < u.curFrame.bindings.length := Nat.lt_of_not_le hout
-  obtain ⟨b, root, hb, -⟩ := EnvRead.iff_bindings.mp hr
-  rcases hlast b root hb with ⟨hne, b', hnd, hle⟩ | hno
-  · -- G-2(a): Lemma P (`hg2`) leaves a hidden unprotected witness, `α₀` hidden
-    have hα₀ : α₀ ∈ Ω.hidden ∧ (α₀ ∈ u.hidden.toFinset \
-          (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∨
-        α₀ ∈ X.toFinset \ Env.prot Γ Ω) := by
-      rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨hc, -⟩, -⟩
-      · exact ⟨(ReorgEnd.hidden_iff htr α₀).mp
-          (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1), .inl hc⟩
-      · exact ⟨(hX α₀).mp (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1), .inr hc⟩
-      · exact absurd hc hout
-    refine .inr (.inr ⟨hlt, hne, hα₀.1, ?_⟩)
-    by_contra hz
-    refine hg2 b' hnd hle ⟨fun z hz' => ?_, hα₀.2⟩
-    subst hz'
-    by_contra hzz
-    push Not at hzz
-    exact hz ⟨z, hzz.1, hzz.2, hnd, hle⟩
-  · -- a named current-frame root outside `S`: not endable at the entry
-    have hsh : Env.ShapeBack Ω u := Env.ShapeBack.of_reorgEnd htr
-    obtain ⟨r₀, hb₀⟩ := hsh.1 _ b root hb
-    have hlt₀ : π.pos < Ω.curFrame.bindings.length := hsh.2 ▸ hlt
-    have hcur₀ : Ω.curFrame.bindings[π.pos]? = some (b, r₀) := by
-      rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt₀] at hb₀
-      exact hb₀
-    have hcl : α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω := by
-      rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨hc, -⟩, -⟩
-      · obtain ⟨hh, hn⟩ := Finset.mem_sdiff.mp hc
-        have hpr : α₀ ∈ Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u := by
-          by_contra hpr
-          exact hn (Finset.mem_sdiff.mpr ⟨hh, hpr⟩)
-        refine ⟨(ReorgEnd.hidden_iff htr α₀).mp (List.mem_toFinset.mp hh), fun hp => ?_⟩
-        rw [← Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at hp
-        exact (Finset.mem_sdiff.mp hpr).2 hp
-      · obtain ⟨hx, hn⟩ := Finset.mem_sdiff.mp hc
-        exact ⟨(hX α₀).mp (List.mem_toFinset.mp hx),
-          fun hp => hn (Env.prot_mono Ω (Finset.filter_subset _ _) hp)⟩
-      · exact absurd hc hout
+  /- round m371A: the roots with evidence are closed — an anonymous root or a source on the path
+     by the run state (K1, `ReorgEnd.tck_sourceOrAnon_m369I`), a named current-frame root of `S`
+     by the scoped witness of its entry source (W, `ReorgEnd.tck_evidenceRoot_m371A`) -/
+  have hroot : ∃ (x : String) (root : Value), u.bindings[π.pos]? = some (.named x, root) ∧
+      ¬ root.SourceOnPath_m369I π.projs ∧
+      ¬ (π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length) := by
+    have hΞf : Env.hctx (Γ.kill Alpha) Ω = Env.hctx (Γ.kill Alpha) Ω_f :=
+      (ReorgEnd.hctx_eq (htr.trans hu₁.toReorgEnd)).symm
+    obtain ⟨b, root, hb, -⟩ := EnvRead.iff_bindings.mp hr
     cases b with
-    | anon => exact absurd (.inl rfl) hno
+    | anon => exact absurd (ReorgEnd.tck_sourceOrAnon_m369I hu₁ hinvf hΞf hb (.inl rfl) hr) hk
     | named x =>
-        exact .inl ⟨hlt, hcl.1, hcl.2, x, r₀, hcur₀,
-          fun he => hno (.inr ⟨x, rfl, hS hcur₀ he, hlt⟩)⟩
+        exact ⟨x, root, hb,
+          fun hs => hk (ReorgEnd.tck_sourceOrAnon_m369I hu₁ hinvf hΞf hb (.inr hs) hr),
+          fun ⟨hS', hlt⟩ => hk (ReorgEnd.tck_evidenceRoot_m371A hinv hgroup hbatch hinvf hSE hu₀ hu₁
+            hX hr hcls hb hS' hlt)⟩
+  /- round m380A (CE): a current-frame subject below an entry cover is closed by the cover carried
+     to `u` (`ReorgEnd.tck_entryCover_m380A`) -/
+  have hnce : π.pos < u.curFrame.bindings.length →
+      ¬ ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω π := fun hlt hce =>
+    hk (ReorgEnd.tck_entryCover_m380A hinv hgroup hbatch hinvf hu₀ hu₁ hX hr hlt hcls hce)
+  have hlt : π.pos < u.curFrame.bindings.length := Nat.lt_of_not_le hout
+  /- round m384A: the G19 slice is read off the phase start's G19 forms (`hG19`; the former
+     residue `ReorgEnd.tckResidual_open_TODO`), triggered by its non-endable named root -/
+  suffices hslice : ReorgEnd.TckOpenSlice D Δ Γ Alpha Ω u π α₀ by
+    obtain ⟨-, -, -, x₀, r₀, hcur₀, hne⟩ := id hslice
+    exact hG19 ⟨π.pos, x₀, r₀, hcur₀, hne⟩
+      hinv hbatch hsteps hinvf hSl S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w hr hnv htc hcls
+      hroot hnce hgroup hshape hfr hg19 hcov hos hRK hRKA hE3 hslice
+  -- a named current-frame root outside `S` (round m371A: the only current-frame case left, `hroot`):
+  -- not endable at the entry
+  obtain ⟨x, root, hb, -, hno⟩ := hroot
+  have hsh : Env.ShapeBack Ω u := Env.ShapeBack.of_reorgEnd htr
+  obtain ⟨r₀, hb₀⟩ := hsh.1 _ _ root hb
+  have hlt₀ : π.pos < Ω.curFrame.bindings.length := hsh.2 ▸ hlt
+  have hcur₀ : Ω.curFrame.bindings[π.pos]? = some (.named x, r₀) := by
+    rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt₀] at hb₀
+    exact hb₀
+  have hcl : α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot (Γ.kill Alpha) Ω := by
+    rcases hcls with ⟨hc, -⟩ | ⟨hc | ⟨hc, -⟩, -⟩
+    · obtain ⟨hh, hn⟩ := Finset.mem_sdiff.mp hc
+      have hpr : α₀ ∈ Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u := by
+        by_contra hpr
+        exact hn (Finset.mem_sdiff.mpr ⟨hh, hpr⟩)
+      refine ⟨(ReorgEnd.hidden_iff htr α₀).mp (List.mem_toFinset.mp hh), fun hp => ?_⟩
+      rw [← Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)] at hp
+      exact (Finset.mem_sdiff.mp hpr).2 hp
+    · obtain ⟨hx, hn⟩ := Finset.mem_sdiff.mp hc
+      exact ⟨(hX α₀).mp (List.mem_toFinset.mp hx),
+        fun hp => hn (Env.prot_mono Ω (Finset.filter_subset _ _) hp)⟩
+    · exact absurd hc hout
+  exact ⟨hlt, hcl.1, hcl.2, x, r₀, hcur₀, fun he => hno ⟨hS hcur₀ he, hlt⟩⟩
 
 /-- `ReorgEnd.tckResidual_core` with its derived premises: the frozen group (`hinvf.group`) and
-    the binders kept back along the trace (`Env.ShapeBack.of_reorgEnd`). -/
+    the binders kept back along the trace (`Env.ShapeBack.of_reorgEnd`). Round m371A: no
+    evidence premise (`hlast`, `hsl`, `hg2` dropped; the core closes the roots with evidence). -/
 theorem ReorgEnd.tckResidual_rest {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (S : Set Nat)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) (S : Set Nat)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
       v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) → pos ∈ S)
     (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
@@ -7595,100 +9220,34 @@ theorem ReorgEnd.tckResidual_rest {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (u.OutsideCurFrame π ∧ α₀ ∉ (Γ.kill Alpha).frozen ∪ X.toFinset)) ∧
         (¬ (∃ η ∈ insert α₀ (Env.chain Ω α₀), u.InsideFoldedHiding π η) ∨
           (α ≠ none ∧ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α ∧
-            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀))))
-    (hlast : ∀ (b : BC.Binder) (root : Value), u.bindings[π.pos]? = some (b, root) →
-      (α ≠ none ∧ ∃ b' : Option Lifetime, ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' ∧
-          BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀)) ∨
-        ¬ (b = .anon ∨
-          ∃ x, b = .named x ∧ π.pos ∈ S ∧ π.pos < u.curFrame.bindings.length))
-    (hsl : ¬ (α = none ∧ π.pos < u.curFrame.bindings.length ∧
-      Env.NamedRootsEndable D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω))
-    (hg2 : ∀ b', ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' →
-      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀) →
-      ¬ ((∀ z, b' = some z → z ∉ Ω.hidden ∨ z ∈ Env.prot (Γ.kill Alpha) Ω) ∧
-        (α₀ ∈ u.hidden.toFinset \
-            (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∨
-          α₀ ∈ X.toFinset \ Env.prot Γ Ω))) :
+            BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) α₀)))) :
     Env.EstClausesV_m303I D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u π α₀ α τ_p w :=
-  ReorgEnd.tckResidual_core hinv hbatch hsteps hinvf S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w hr
-    hnv htc hcls hlast hsl hg2 hinvf.group
-    (Env.ShapeBack.of_reorgEnd hu₁.toReorgEnd)
+  ReorgEnd.tckResidual_core hinv hbatch hsteps hinvf hSl hG19 S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w hr
+    hnv htc hcls hinvf.group (Env.ShapeBack.of_reorgEnd hu₁.toReorgEnd)
 
-/-- **The TC-K residual on the real trace of the phase** (`reports/bc3-audit-r1.md` §1.4): the
-    round-19 slice is closed here — a subject with `α = ∅` in the current frame, every named root
-    being endable at the entry (a normal End: BC's premise), has an anonymous binding (excluded by
-    the residual's last premise) or a named one whose position is in `S` (`hS`, the binders and
-    the current frame kept along the batch and the trace, `Env.ShapeBack.of_reorgEnd`), also
-    excluded. The rest is `ReorgEnd.tckResidual_rest`. -/
+/-- **The TC-K residual on the real trace of the phase** (`reports/bc3-audit-r1.md` §1.4):
+    `ReorgEnd.tckResidual_rest`. Round m371A: the residual's last premise (the root has no
+    evidence, or its evidence left a witness) is not read any more — the roots with evidence are
+    closed in `ReorgEnd.tckResidual_core` from the trace's own evidence (K1 and W), so this proves
+    `ReorgEnd.TckResidual` for every subject of its class (the round-19 slice, `α = ∅` in the
+    current frame at a regular End, formerly closed here through that premise, is one of them). -/
 theorem ReorgEnd.tckResidual_of_trace {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (S : Set Nat)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) (S : Set Nat)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
       v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) → pos ∈ S)
     (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω) :
     ReorgEnd.TckResidual D Δ Γ Alpha Ω Ω_b Ω_f S := by
-  classical
-  intro u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w hr hnv htc hcls hlast
-  by_cases hsl : α = none ∧ π.pos < u.curFrame.bindings.length ∧
-      Env.NamedRootsEndable D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω
-  · exfalso
-    obtain ⟨rfl, hlt, hall⟩ := hsl
-    obtain ⟨b, root, hb, -⟩ := EnvRead.iff_bindings.mp hr
-    have hsh : Env.ShapeBack Ω u :=
-      Env.ShapeBack.of_reorgEnd ((ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans
-        hu₀.toReorgEnd)
-    rcases hlast b root hb with hne | hno
-    · exact hne.1 rfl
-    obtain ⟨r₀, hb₀⟩ := hsh.1 _ b root hb
-    have hlt₀ : π.pos < Ω.curFrame.bindings.length := hsh.2 ▸ hlt
-    have hcur₀ : Ω.curFrame.bindings[π.pos]? = some (b, r₀) := by
-      rw [Ω.bindings_eq_curFrame_append, List.getElem?_append_left hlt₀] at hb₀
-      exact hb₀
-    cases b with
-    | anon => exact hno (.inl rfl)
-    | named x => exact hno (.inr ⟨x, rfl, hS hcur₀ (hall hcur₀), hlt⟩)
-  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
-  have hhwK : Ω.hidden.toFinset ∩ (Γ.kill Alpha).lifetimes = ∅ :=
-    Finset.eq_empty_of_forall_notMem fun z hz => by
-      obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hz
-      have hm : z ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-        Finset.mem_inter.mpr ⟨h1, killSet_lifetimes_subset Γ Alpha h2⟩
-      rw [hhw.2.1] at hm
-      exact Finset.notMem_empty z hm
-  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω u :=
-    (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch).trans hu₀.toReorgEnd
-  have hprotu : Env.prot (Γ.kill Alpha) u = Env.prot (Γ.kill Alpha) Ω :=
-    Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr)
-  have hg2 : ∀ b', ¬ BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) b' →
-      BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) b' (some α₀) →
-      ¬ ((∀ z, b' = some z → z ∉ Ω.hidden ∨ z ∈ Env.prot (Γ.kill Alpha) Ω) ∧
-        (α₀ ∈ u.hidden.toFinset \
-            (u.hidden.toFinset \ (Env.prot Γ Ω \ Env.prot (Γ.kill Alpha) u)) ∨
-          α₀ ∈ X.toFinset \ Env.prot Γ Ω)) := by
-    rintro b' hnd hle ⟨hvb, hcl⟩
-    cases b' with
-    | none => exact hnd (.emptyDead rfl)
-    | some z =>
-        obtain ⟨-, z', hz', hpr⟩ := Env.hctx_lftLe_inv hhwK hle hnd z rfl (hvb z rfl)
-        cases hz'
-        rcases hcl with hc | hc
-        · obtain ⟨hh, hn⟩ := Finset.mem_sdiff.mp hc
-          have hh' : α₀ ∈ Ω.hidden :=
-            (ReorgEnd.hidden_iff htr α₀).mp (List.mem_toFinset.mp hh)
-          rcases hpr with hpr | hpr
-          · exact hpr hh'
-          · exact hn (Finset.mem_sdiff.mpr ⟨hh, fun h' =>
-              (Finset.mem_sdiff.mp h').2 (hprotu ▸ hpr)⟩)
-        · obtain ⟨hx, hn⟩ := Finset.mem_sdiff.mp hc
-          have hh' : α₀ ∈ Ω.hidden := (hX α₀).mp (List.mem_toFinset.mp hx)
-          rcases hpr with hpr | hpr
-          · exact hpr hh'
-          · exact hn (Env.prot_mono Ω (Finset.filter_subset _ _) hpr)
-  exact ReorgEnd.tckResidual_rest hinv hbatch hsteps hinvf S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α
-    τ_p_0 τ_p w hr hnv htc hcls hlast hsl hg2
+  /- round m371A: the residual's last premise (the root has no evidence, or the evidence left a
+     witness) is not read: the roots with evidence are closed in `ReorgEnd.tckResidual_core`
+     from the trace's own evidence (K1, W) -/
+  rintro u X hu₀ hu₁ hX π ℓ α₀ α τ_p_0 τ_p w hr hnv htc hcls -
+  exact ReorgEnd.tckResidual_rest hinv hbatch hsteps hinvf hSl hG19 S hS hSE u X hu₀ hu₁ hX π ℓ α₀ α
+    τ_p_0 τ_p w hr hnv htc hcls
 
 /-- **TC-K at a state of the checked End run, with the view form at a hidden `α₀`** (round m309A,
     END-FVH-T of `reports/bc3-wI-m303.md`; the former local `tck` of `ReorgEnd.frozenKillSteps`,
@@ -8076,7 +9635,8 @@ theorem Env.FrozenKillStepsPreWrap.reorgEnd_exit {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') {S : Set Nat}
     (hsrc : Env.SourceAt D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden)) S Ω_b)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
@@ -8085,7 +9645,7 @@ theorem Env.FrozenKillStepsPreWrap.reorgEnd_exit {Δ : TyVarCtx} {Γ : BC.LftCtx
     Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
   (hinvf.frozenKillStepsPreWrap_endLifetimes
     (ReorgEnd.frozenKillSteps hinv hinvf.group hbatch hsteps hinvf hsrc
-      (ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf S hS hSE)) hend).dropDeadHidden
+      (ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf hSl hG19 S hS hSE)) hend).dropDeadHidden
 
 /-- **(O) after `Reorg-EndLifetimes` and the closing drop** (the v2 twin of
     `Env.FrozenKillStepsV1.reorgEnd_exit`), modulo the typed-container fact. -/

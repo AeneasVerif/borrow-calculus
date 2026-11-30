@@ -193,7 +193,8 @@ theorem Env.SimInvariant.phaseOuterFacts_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     cycle entries by `Env.OuterFrozen.reorgEnd_exit_cycleFree`. -/
 theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r Ω₀_r : BC.Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hri₀ : Env.ReorgInvariant D Δ Γ Alpha Ω₀_r Ω) :
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hri₀ : Env.ReorgInvariant D Δ Γ Alpha Ω₀_r Ω)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) :
     ∀ s, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) s →
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r s → Env.PhaseOuterFacts D Δ Γ Alpha s := by
@@ -207,7 +208,8 @@ theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ((Env.endHardShrBorrows_reorg hdeadΞ Ω).trans hs.toReorgEnd)
   exact ⟨(ReorgEnd.frozenKillSteps hinv hgroup (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri
       hri₀.sourceAt_endableRoots_batch
-      (ReorgEnd.tckResidual_of_trace hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri _
+      (ReorgEnd.tckResidual_of_trace hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri
+        Env.slotForms_m44 hG19 _
         (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h))).outer,
     hof, hcf, hinv.outerContentCovered hgroup (.inr ⟨Ω'_r, hs, hri⟩)⟩
 
@@ -258,7 +260,8 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
       (Env.hctx (Γ.kill Alpha) Ω) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω' true ∧
@@ -305,7 +308,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
   /- **Phase 2** — the hard obligations. -/
   obtain ⟨Ω_h, hhardSteps, hreorgInvHard, hhardNoShr, hnoHard⟩ :=
     hreorgInvBatch.runHard_checked (by rw [hctxB]; exact hbatchNoShr)
-      (by rw [hctxB]; exact hinv.phaseOuterFacts_batch hgroup hreorgInv)
+      (by rw [hctxB]; exact hinv.phaseOuterFacts_batch hgroup hreorgInv hG19)
   have hctxH : Env.hctx (Γ.kill Alpha) Ω_h = Ξ :=
     (id (ReorgEnd.hctx_eq hhardSteps.toReorgEnd)).trans hctxB
   rw [hctxB] at hhardSteps hnoHard
@@ -420,7 +423,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     (hinv.outerFrozenPinned_exit hgroup hendingSteps hnoneFin hendLift).2,
     hreorgInvFin.pinnedLinks_endLifetimes hendLift,
     Env.FrozenKillStepsPreWrap.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hcheckedSteps
-      hreorgInvFin hendLift hsrc (fun hm he => ⟨_, _, hm, he⟩) (fun _ h => h),
+      hreorgInvFin Env.slotForms_m44 hG19 hendLift hsrc (fun hm he => ⟨_, _, hm, he⟩) (fun _ h => h),
     fun hmove => Env.OuterCurKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω)
       hcheckedSteps hreorgInvFin hendLift hmove,
     (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hcheckedSteps hreorgInvFin hnoneFin

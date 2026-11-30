@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx111At
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ToBCRewrite363
 
 @[expose] public section
 
@@ -543,6 +544,17 @@ inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
          m121D to `Value.MbFoldBackLe_m121D` (content typings transported, not equal); restricted
          in round m126D to the contexts F‴ₕ reads (`Value.MbFoldBackLeK_m126D`) -/
       Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+  /-- Round m375B (V1-R1, `reports/bc3-wI-m363.md`): a **toBC-preserving rewrite of a node at a
+      current-frame folded-spine path** (`Env.ToBCRewriteAt_m363I`), with `rewriteAt`'s riders —
+      the in-content rewrite of an ACTIVATED node (ARL / ARB, visible or in a fold field:
+      `Env.actContentRewrite_m363I`, `Env.actContentRewriteB_m375B`), whose BC view is its stored
+      header. -/
+  | toBCRewrite {Ω Ω' : Env} {N u : Value} : Env.ToBCRewriteAt_m363I D Δ Γ N u Ω Ω' →
+      (∀ {Γa : BC.LftCtx},
+        (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧
+          (N.AnchorsContained Γa → u.AnchorsContained Γa)) →
+      N.ResKept u →
+      Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
 
 /-- **Every restricted step class is a `Reorg` keeping `Env.RealState_m68D` and the relation**
     (the proved part of `Env.RealStepKeeps_m72D`, for all classes at once). -/
@@ -561,6 +573,8 @@ theorem Env.RealStepClass_m75D.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
       exact h.realStep_m68D hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc) hkept
   | rewriteAt h hanc hkept _ =>
       exact h.realStep hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
+  | toBCRewrite h hanc hkept _ =>
+      exact h.realStep hs (h.reorg hs.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
 
 /-! ## The whole EC `sim_inv` across a restricted rewrite -/
 
@@ -627,7 +641,7 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_⟩, hrel⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_⟩, hrel⟩
   · rw [hc]
     exact hs'.2.2.2.2.2.2
   · rw [hc]
@@ -646,6 +660,16 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     exact (show Env.MembersUnexposed_m210C D Γ Ω by simpa only [hc] using hI.outerUnexposed)
       |>.of_outerSub_m248B (fun j hj => ⟨hlen ▸ hj, hout j (hlen ▸ hj)⟩)
         (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA)
+  · /- round m352A: `outer_nf_syn` (a current-frame step: the outer bindings, the hidden
+       lifetimes and the anchor pairs are kept) -/
+    rw [hc]
+    exact (show Env.OuterNFSyn_m349I Γ Ω by simpa only [hc] using hI.outerNFSyn).of_outerSame
+      hlen hout hH hA
+  · /- round m364A: `outer_mb_syn` (a current-frame step: the outer bindings, the hidden
+       lifetimes and the anchor pairs are kept) -/
+    rw [hc]
+    exact (show Env.OuterMbSyn_m353I Γ Ω by simpa only [hc] using hI.outerMbSyn).of_outerSame
+      hlen hout hH hA
 
 /-- `Env.FoldFieldRewrite.keepsEC_of_reorg_m75D` under `Env.FoldFieldRewrite.reorg`'s side
     conditions (the class `rewriteK`: nested retarget, nested unfold). -/

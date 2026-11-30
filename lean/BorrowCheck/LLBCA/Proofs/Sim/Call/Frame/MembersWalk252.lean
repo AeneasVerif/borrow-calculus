@@ -267,7 +267,7 @@ theorem Env.PostWalkStepW.tuN_m252B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUnexposed D L Φ Ω) : Env.TrackedUnexposed D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, -, -, -, -, -, -, hwK, rfl⟩ := h
+    -, -, -, -, -, -, -, hwK, rfl, -⟩ := h
   obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChainKB_m252B T n αs θ₀ τs τs vs vs' ηs ζ φ rfl rfl
   obtain ⟨r, hwr⟩ := read_write_exists hrK K''
   have hwl : Write root (Q ++ P) (lf.node c) r := Write.append hrK hwKK hwr
@@ -281,11 +281,12 @@ theorem Env.PostWalkStep.tuN_m252B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (L Φ : Nat → Finset Lifetime) (hP3 : Env.TrackedUnexposed D L Φ Ω) :
     Env.TrackedUnexposed D L Φ Ω' := by
-  rcases h with hW | hDR | hAL | hAW
+  rcases h with hW | hDR | hAL | hAW | hRD
   · exact hW.tuN_m252B L Φ hP3
   · exact hDR.tuN_m243A L Φ hP3
   · exact hAL.tuN_m243A L Φ hP3
   · exact hP3.of_outFrames_eq_m244B hAW.outFrames_eq
+  · exact hP3.of_outFrames_eq_m244B hRD.outFrames_eq
 
 /-- **The member fact across a step of the post-phase walk** (round m252B; no chain clause): the
     anchor pairs are kept (`Env.PostWalkCarry`). -/

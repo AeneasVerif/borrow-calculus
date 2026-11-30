@@ -39,23 +39,9 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-- Proof-only (round m21, w3): **the caller's landing at depth 1 of a body environment** `Ω`
-    (the frames below the caller's current frame, `Ω.outFrames`'s outer frames), for the caller's
-    live set `L` and frozen set `F`: the depth-1 slice of `Env.OuterLoansLandedD` (subjects
-    untracked against `F`) and of `Env.TrackedCrossPromise` (for subjects tracked in `L` against
-    `F`, and for hidden subjects, as `Env.PromiseSubject`), both read in the whole of `Ω`. -/
-def Env.CallerLandedCarry_m21w3 (D : BC.DeclCtx) (L F : Finset Lifetime) (Ω : Env) : Prop :=
-  (∀ (π : Path) (x : String) (root : Value) (α₀ : Lifetime),
-    Ω.outFrames.OutsideCurFrame π → Ω.outFrames.bindings[π.pos]? = some (.named x, root) →
-    root.LandSubjectAt π.projs α₀ → α₀ ∉ F → root.LandedAt D Ω π.projs α₀) ∧
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
-    Ω.outFrames.OutsideCurFrame π → Ω.outFrames.bindings[π.pos]? = some (.named x, root) →
-    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    ((α₀ ∈ Ω.hidden ∨ ∃ b, α = some b ∧ b ∈ Ω.hidden) ∨
-      ((α₀ ∈ L ∧ α₀ ∉ F) ∨ ∃ b, α = some b ∧ b ∈ L ∧ b ∉ F)) →
-    root.ExposedMB D π.projs → w.LandSubjectAt X a → a ∉ F →
-    Value.PromiseLanded D Ω root π.projs w τ_p X a
+/- Round m352A: the definition `Env.CallerLandedCarry_m21w3` moved verbatim to
+   `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the row
+   `Env.P3DTransportOpen.callBodyLandedRes_m130I` that reads it now lives). -/
 
 /-- Proof-only (round m21, w3): **the outer-frame disjuncts of `loans_landed` and
     `promise_landed`** at an environment `X`, for the live set `L` and the frozen set `F`: what

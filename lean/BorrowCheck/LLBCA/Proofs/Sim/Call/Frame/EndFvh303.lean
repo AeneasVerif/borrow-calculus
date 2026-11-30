@@ -174,7 +174,8 @@ theorem ReorgEnd.tckView_exit_m309A
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
-    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) {S : Set Nat}
+    (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) {S : Set Nat}
     (hsrc : Env.SourceAt D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden)) S Ω_b)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
       v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) → pos ∈ S)
@@ -229,7 +230,8 @@ theorem ReorgEnd.tckView_exit_m309A
         .inl fun ⟨η, hη, hi⟩ => hex ((Env.ifhChain_iff_m231B Ω_f π α₀).mpr ⟨η, ?_, hi⟩)⟩
       rwa [← Env.chain_congr_perm (fun x => (hhid x).symm) (fun p => (hanc p).symm) α₀]
   exact (ReorgEnd.tckV_m303I hinv hgroup hinvf
-    (ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf S hS hSE) Ω_f Ω.hidden _ hsteps .refl
+    (ReorgEnd.tckResidual_of_trace hinv hbatch hsteps hinvf Env.slotForms_m44 hG19 S hS hSE) Ω_f
+    Ω.hidden _ hsteps .refl
     hwfu hcl hhid (fun _ => Iff.rfl) hanon hinvf.allValid hadu hsrcf π ℓ α₀ (some a) τ_p_0 τ_p w
     hr hnv hbtc hcase).2 hhΩ
 
@@ -317,12 +319,15 @@ theorem Env.FksViewHidUnprot_m112D.endExit_m303I {Ω' : Env}
     phases 2–3 (`Env.FksViewHidUnprot_m112D.endExit_m303I`). B8 carries it along the walk
     (`Env.FksViewHidUnprot_m112D.postWalkStep_m303I`) to the exit pass, which no longer reads the
     row `Env.SimKitOpen.fksVA` (deleted). Through the residue `ReorgEnd.tckResidual_open_TODO`
-    (its view conjunct, TRUE-argued, m305C) at the typed-container subjects that reach it. -/
+    (its view conjunct, TRUE-argued, m305C) at the typed-container subjects that reach it; round
+    m384A: through the G19 forms `hG19` (`ReorgEnd.G19RunIfHard_m384A`, the residue moved to the
+    call, `Call.callPtr_g19RunForms_TODO`). -/
 theorem ReorgEnd.fksVH_walkStart_m303I {Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') {S : Set Nat}
     (hsrc : Env.SourceAt D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) (Alpha.filter (· ∉ Ω.hidden)) S Ω_b)
     (hS : ∀ {pos : Nat} {x : String} {v : Value}, Ω.curFrame.bindings[pos]? = some (.named x, v) →
@@ -331,7 +336,7 @@ theorem ReorgEnd.fksVH_walkStart_m303I {Ω' : Env}
     Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
   Env.FksViewHidUnprot_m112D.endExit_m303I hinvf
     (ReorgEnd.fksVH_runExit_m303I hinv hbatch hsteps hinvf
-      (ReorgEnd.tckView_exit_m309A hinv hbatch hsteps hinvf hsrc hS hSE)) hend
+      (ReorgEnd.tckView_exit_m309A hinv hbatch hsteps hinvf hG19 hsrc hS hSE)) hend
 
 /-! ### What the restatement of the residue adds (m303I cp. 4, m305C point 1) -/
 

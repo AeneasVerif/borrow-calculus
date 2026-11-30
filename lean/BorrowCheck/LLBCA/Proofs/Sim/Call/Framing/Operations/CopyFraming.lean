@@ -164,6 +164,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hploS := hinv.promiseLandedOuter
   have hfvaS := hinv.fksViewHidUnprot
   have houS := hinv.outerUnexposed
+  have hnfS := hinv.outerNFSyn
+  have hmbS := hinv.outerMbSyn
   obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
@@ -225,6 +227,8 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hfva := hfvaS.consAnon_m114D hcopied.hidden_nil
       fun _ _ _ _ _ _ _ hr _ _ _ => (hcopied.noMutOrCyclicBorrow hr rfl).elim)
     (hou := houS.pushNoHidden_m244B hcopied.hidden_nil)
+    (hnf := hnfS.consAnon_m354A)
+    (hmb := hmbS.consAnon_m367B)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
       (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a
         (BC.Copy.lifetimes_subset hcopy (hto ▸ ha))))

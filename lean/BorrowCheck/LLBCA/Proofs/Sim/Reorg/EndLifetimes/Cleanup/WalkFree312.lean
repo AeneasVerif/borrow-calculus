@@ -137,7 +137,7 @@ theorem Env.PostWalkStepW.trackedFree_m312A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {L Φ : Nat → Finset Lifetime} (hTF : Env.TrackedFree_m312A D L Φ Ω) :
     Env.TrackedFree_m312A D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, -, -,
-    -, -, -, -, -, -, hnm, -, rfl⟩ := h
+    -, -, -, -, -, -, hnm, -, rfl, -⟩ := h
   by_cases hleaf : Write root (Q ++ P) (lf.node c) out
   · exact hTF.directWrite_m312A hget hleaf (lf.buryingLeaf_m312A c)
   · refine hTF.update_m312A hget fun k x' _ hk S v' a hrd hn _ _ hexp => ?_
@@ -162,7 +162,7 @@ theorem Env.PostWalkStepAL_m140D.trackedFree_m312A {Δ : TyVarCtx} {Γ : BC.LftC
     {L Φ : Nat → Finset Lifetime} (hTF : Env.TrackedFree_m312A D L Φ Ω) :
     Env.TrackedFree_m312A D L Φ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, Ls, α', β', τ_p', τ_c',
-    X, f', -, hget, -, hrK, hwK, -, -, -, -, hwP, -, -, -, -, -, -, -, rfl⟩ := h
+    X, f', -, hget, -, hrK, hwK, -, -, -, -, hwP, -, -, -, -, -, -, -, rfl, -⟩ := h
   exact hTF.directWrite_m312A hget (Write.anchorField_m312A hk hrK hwP hwK)
     (Value.buryingLeaf_shrWrapArl_m312A Ls)
 
@@ -171,11 +171,12 @@ theorem Env.PostWalkStep.trackedFree_m312A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     {L Φ : Nat → Finset Lifetime} (hTF : Env.TrackedFree_m312A D L Φ Ω) :
     Env.TrackedFree_m312A D L Φ Ω' := by
-  rcases h with hW | hDR | hAL | hAW
+  rcases h with hW | hDR | hAL | hAW | hRD
   · exact hW.trackedFree_m312A hTF
   · exact hDR.trackedFree_m312A hTF
   · exact hAL.trackedFree_m312A hTF
   · exact hTF.of_outFrames_eq hAW.outFrames_eq
+  · exact hTF.of_outFrames_eq hRD.outFrames_eq
 
 /-- **The fact along a run of the post-phase walk** (every family). -/
 theorem Env.TrackedFree_m312A.postWalk_m312A {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -219,7 +220,7 @@ theorem Env.PostWalkStepW.revealCarry_m312A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω' := by
   have hres := hTF.walkResL_m312A hnh
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hQ, hrK, hrw,
-    -, -, -, -, -, hlu, hnm, hwK, rfl⟩ := hs
+    -, -, -, -, -, hlu, hnm, hwK, rfl, -⟩ := hs
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf

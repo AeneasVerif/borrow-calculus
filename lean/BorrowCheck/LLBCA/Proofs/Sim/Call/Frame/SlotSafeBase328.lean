@@ -63,18 +63,9 @@ def Value.TopHolds_m328B (x : Value) : Prop :=
   ∃ Z z, Read x Z z ∧ z.HoldsLiveRes ∧
     ∀ Z' z', Z' <+: Z → Z' ≠ Z → Read x Z' z' → z'.childAt .ifThenElse ≠ none
 
-/-- Proof-only (round m328B): **a give-back slot of the End run at the context `G`**: a landing
-    subject of a lifetime dead in `G` (a mutable or virtual mutable loan, a live reservation of a
-    dead initial or initial future lifetime, a reservation or cyclic reserved loan of a dead
-    lifetime), or a cyclic mutable loan — the nodes the End rules give a borrowed value back to. -/
-def Value.GbSlot_m328B (G : BC.LftCtx) : Value → Prop
-  | .mutLoan _ _ α₀ _ _ _ => α₀ ∉ G.live
-  | .virtualMutLoan α₀ _ _ _ _ => α₀ ∉ G.live
-  | .resLoan true _ α₀ _ _ _ _ β₀ _ _ _ => α₀ ∉ G.live ∨ β₀ ∉ G.live
-  | .resLoan false _ α₀ _ _ _ _ _ _ _ _ => α₀ ∉ G.live
-  | .cyclicResLoan _ _ _ β₀ _ _ _ _ => β₀ ∉ G.live
-  | .cyclicMutLoan .. => True
-  | _ => False
+/- Round m352A: the definition `Value.GbSlot_m328B` moved verbatim to
+   `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the row
+   `Env.P3DTransportOpen.outerSlotRobust` that reads it now lives). -/
 
 /-- Proof-only (round m328B): **the slot fact carried along the End run**: every give-back slot
     (`Value.GbSlot_m328B`) of a named binding outside the current frame is safe. -/
@@ -120,35 +111,10 @@ def Env.OuterSlotSafeL_m328B (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop
 
 /-! ### The promise twins (round m333B) -/
 
-/-- Proof-only (round m333B; the promise twin of `Value.SlotCut_m288I`): **the promise cut at `Y`
-    in the content `w` of a borrow of promise `τ`**: at a prefix `P` of `Y`, the promise walk
-    reaches a `⊥` (or an anchor inside `w` puts `P` deep below `⊥`), and no link chain from a
-    prefix of `P` reaches `Y` (the `⊥` sits strictly above the link chain of the slot). -/
-def Value.PromCut_m333B (D : BC.DeclCtx) (w : Value) (τ : BC.Ty) (Y : PathElems) : Prop :=
-  ∃ P, P <+: Y ∧ ((∃ B, Value.StructAtD D true w τ P (.bot B)) ∨ w.BelowBotD D P) ∧
-    ∀ Z Z' m, Y = Z ++ Z' → Z <+: P → Read w Z m → m.LinkAlong_m288I Z' → False
-
-/-- Proof-only (round m333B; the promise twin of `Value.SlotSafe_m310B`, design of
-    `reports/bc3-wB-m328.md` cp. 3): **a give-back slot at `Y` in a borrow's content that arrivals
-    cannot uncover**: whenever it is on the content's folded spine, not in activated content, and
-    covered by the promise or deep below `⊥` inside the content, it is cut. -/
-def Value.PromSlotSafe_m333B (D : BC.DeclCtx) (w : Value) (τ : BC.Ty) (Y : PathElems) : Prop :=
-  w.FoldedSpineAlong Y → ¬ w.InArlArbContent Y →
-    (Value.PromiseCovers D w τ Y ∨ w.BelowBotD D Y) → Value.PromCut_m333B D w τ Y
-
-/-- Proof-only (round m333B): **the promise twin of `Env.DyingOuterSafe_m328B`, carried along the
-    End run**: at every depth `k`, every give-back slot (`Value.GbSlot_m328B G`) in the content of an
-    exposed borrow of a named binding of the frames below the current one, tracked against
-    `(L k, Φ k)`, is promise-safe (`Value.PromSlotSafe_m333B`). It replaces the named propositions
-    `Env.CoversHolderLink_m316A` / `Env.TcpSlotLive_m316A` at the End run's arrivals. -/
-def Env.DyingPromSafe_m333B (D : BC.DeclCtx) (L Φ : Nat → Finset Lifetime) (G : BC.LftCtx)
-    (Ω : Env) : Prop :=
-  ∀ (k i : Nat) (x : String) (root : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (Y : PathElems) (n : Value),
-    Call.Env.outOffset (k + 1) Ω ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    ((α₀ ∈ L k ∧ α₀ ∉ Φ k) ∨ ∃ b, α = some b ∧ b ∈ L k ∧ b ∉ Φ k) →
-    root.ExposedMB D S → Read w Y n → n.GbSlot_m328B G → Value.PromSlotSafe_m333B D w τ_p Y
+/- Round m352A: the definitions `Value.PromCut_m333B`, `Value.PromSlotSafe_m333B` and
+   `Env.DyingPromSafe_m333B` moved verbatim to `Environment/OpenRowDefs352.lean` (below
+   `Invariant.lean`, where the row `Env.P3DTransportOpen.outerSlotRobust` that reads them now
+   lives). -/
 
 /-- Proof-only (round m333B): **the promise-slot premise of an arrival** at `π_l`: in the content of
     every tracked exposed borrow above the written slot, the slot is promise-safe whenever the

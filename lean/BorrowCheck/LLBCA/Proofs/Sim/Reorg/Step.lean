@@ -46,6 +46,8 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
       Env.SimInvariant.outerSubstLoans_m98I σ (.of_injective hinjective) hinv (.of_injective hinjective _))
       (hplf := fun _ =>
         Env.SimInvariant.outerSubstPromise_m98I σ (.of_injective hinjective) hinv (.of_injective hinjective _))
+      (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A σ (.of_injective hinjective) hinv)
+      (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B σ (.of_injective hinjective) hinv)
 
 private theorem envSubtype_substSymbolicIds
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
@@ -258,6 +260,8 @@ theorem reorganization_renameHiddenAway_sim {Δ : TyVarCtx}
     Env.SimInvariant.outerSubstLoans_m98I ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
     (hplf := fun _ =>
       Env.SimInvariant.outerSubstPromise_m98I ρ (.of_injective ρ.injective) hinv (.of_injective ρ.injective _))
+    (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A ρ (.of_injective ρ.injective) hinv)
+    (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B ρ (.of_injective ρ.injective) hinv)
   rw [hΓ] at hinv₁
   have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := by
     intro p hp a ha
@@ -338,6 +342,8 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
         fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
       (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I σ (.of_collapse hσ heq hfix) hinv₁
         fun η hη y he => hH.2 η hη y (he.trans (hH.1 η hη)))
+      (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A σ (.of_collapse hσ heq hfix) hinv₁)
+      (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B σ (.of_collapse hσ heq hfix) hinv₁)
   · rw [Env.toBC_substLifetimes, hbc₁]
 
 private theorem bindings_toBCWithSymbolicIds_closed
@@ -932,7 +938,17 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
          (round m306B: after its DEAD-RIGHT-F run) -/
       (hinvd.unfoldMembers_m252B hpld hout₀ hanc₀ (place_envRead hpl₀)
         (Env.lt_curFrame_length_of_findVarPos (hpl₀.findVarPos_of_closed hinv₀.core.closedCycles))
-        hw₁), hsub, hall,
+        hw₁)
+      /- round m354A: `outer_nf_syn` at the fit state, from the normalized state's (policy P keeps
+         the frames below and the anchor pairs; anchor-pair targets are hidden) -/
+      (hinvd.outerNFSyn_nil_m354A.of_outFramesHid_m354A (congrArg Env.bindings hout₀) subset_rfl
+        fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hanc₀ p).mpr hp)
+          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη)
+      /- round m367B: `outer_mb_syn` likewise (`frz` kept with the anchor pairs) -/
+      (hinvd.outerMbSyn_nil_m367B.of_outFramesHid_m367B (congrArg Env.bindings hout₀) subset_rfl
+        (Env.frz_mono_of_anchors subset_rfl fun p hp => (hanc₀ p).mpr hp)
+        fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hanc₀ p).mpr hp)
+          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη), hsub, hall,
     ?_⟩
   intro Γ₀ hΓ₀ hv
   exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁

@@ -201,7 +201,7 @@ theorem Env.LoansLandedOuter.postWalkStepW_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.LoansLandedOuter D Γ Ω) : Env.LoansLandedOuter D Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    -, hleaf, hencl, -, -, -, -, hwK, rfl⟩ := hs
+    -, hleaf, hencl, -, -, -, -, hwK, rfl, -⟩ := hs
   obtain ⟨K'', hwKK, hchK⟩ := hrw.hdrChainKB_m252B T n αs θ₀ τs τs vs vs' ηs ζ φ rfl rfl
   obtain ⟨r, hwr⟩ := read_write_exists hrK K''
   have hwl : Write root (Q ++ P) (lf.node c) r := Write.append hrK hwKK hwr
@@ -347,7 +347,7 @@ theorem Env.LoansLandedOuter.arlLift_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.LoansLandedOuter D Γ Ω) : Env.LoansLandedOuter D Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, L, α', β', τ_p', τ_c',
-    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := hs
+    X, f', -, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl, -⟩ := hs
   have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk
   have hwK₁ : Write (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) (.field k :: P)
       (Value.shrWrap_m117C L (.activatedResLoan α' τ_p' τ_c' β' X N))
@@ -371,12 +371,16 @@ theorem Env.LoansLandedOuter.postWalkStep_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.LoansLandedOuter D Γ Ω) : Env.LoansLandedOuter D Γ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
   · exact h.postWalkStepW_m289A hW hH hA
   · exact h.foldDeadRight_m289A hfd hH hA
   · exact h.arlLift_m289A hAL hH hA
   · /- round m332A: an AW step updates a current-frame binding -/
     obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hAW.rootData
+    exact h.updateOf_m289A hget (fun hle => absurd hle (Nat.not_le.mpr hi))
+      (fun a => by rw [hH]) (fun p => by rw [hA])
+  · /- round m391A: a RAISE-DR step updates a current-frame binding -/
+    obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hRD.rootData
     exact h.updateOf_m289A hget (fun hle => absurd hle (Nat.not_le.mpr hi))
       (fun a => by rw [hH]) (fun p => by rw [hA])
 

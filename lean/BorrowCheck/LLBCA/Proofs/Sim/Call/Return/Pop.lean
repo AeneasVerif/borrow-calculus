@@ -866,6 +866,22 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         exact ⟨(curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩)
       (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl
         (fun p => by rw [anchors_of_values_eq hv])))
+    /- round m354A: `outer_nf_syn` across the pop (likewise: the region outside the current frame
+       only shrinks, values, hidden lifetimes and anchor pairs kept) -/
+    (hnf := h.outerNFSyn.of_outerMap
+      (fun j hj => by
+        rw [consAnonList_popFrame] at hj ⊢
+        exact ⟨j, (curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩)
+      subset_rfl (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid])
+        (fun p => by rw [anchors_of_values_eq hv])))
+    /- round m367B: `outer_mb_syn` across the pop (likewise; `frz` kept with the anchor pairs) -/
+    (hmb := h.outerMbSyn.of_outerMap
+      (fun j hj => by
+        rw [consAnonList_popFrame] at hj ⊢
+        exact ⟨j, (curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩)
+      subset_rfl (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [anchors_of_values_eq hv]))
+      (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid])
+        (fun p => by rw [anchors_of_values_eq hv])))
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/

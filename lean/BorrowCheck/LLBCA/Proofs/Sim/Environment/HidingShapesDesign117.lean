@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx116Pass
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CallRealizeRow106
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx119Pass
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidDrop349
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ShrWrap
 
@@ -509,14 +510,16 @@ theorems (`BC.forgetReplayStruct_m117C`, `BC.coreReplayWF_m117C`), so the pass a
     the start state's `sim_inv`). Hypothesis left: `hO` — `Env.FoldOpen_m116C` at the EC states of
     the run related to the start: `hideNt` (`Env.HideNtUnc_m116C`), `botStruct`
     (`Env.BotStructUnc_m116C`, both kinds), `act` (`Env.ActRes_m116C`, both kinds); all
-    TRUE-argued (verdicts in `Env.FoldOpen_m116C`'s docstring). -/
+    TRUE-argued (verdicts in `Env.FoldOpen_m116C`'s docstring). Round m352A (H2 of design
+    C2-FD): also returns the target `Env.NoHidDropCur_m349I` at the realized state
+    (`Env.CallRealizeECIN_m352A`, from `Env.callRealizeN_m352A`). -/
 theorem Env.callRealizeFO_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hO : ∀ Ω, Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealRel_m68D Ω₀ Ω →
       Env.FoldOpen_m116C D Δ Γ Ω) :
-    Env.CallRealizeECI_m119D D Δ Γ (Env.VarBack_m119D Ω₀) Ω₀ := by
+    Env.CallRealizeECIN_m352A D Δ Γ (Env.VarBack_m119D Ω₀) Ω₀ := by
   intro hinv
   have hD : D.WellFormed := hinv.realState_m68D.1.declsWf
-  exact Env.callRealize_m119D (BC.forgetReplayStruct_m117C hD) (BC.coreReplayWF_m117C hD) hO hinv
+  exact Env.callRealizeN_m352A (BC.forgetReplayStruct_m117C hD) (BC.coreReplayWF_m117C hD) hO hinv
 
 /-- **The row `Env.SimKitOpen.callRealize_m106I` from `Env.FoldOpen_m116C` ONLY** (round m121D,
     proved): the conclusion of the row from `Env.callRealizeFO_m121D`; superseded by
@@ -538,7 +541,7 @@ theorem Env.SimInvariant.callRealize_of_fo_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx
       ∀ Γ₀ : BC.LftCtx,
         (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀ := by
-  obtain ⟨Ω', hr, hec, hHR, hPR, hto, hhid, hanc, hout, -, -, hvb⟩ :=
+  obtain ⟨Ω', hr, hec, hHR, hPR, hto, hhid, hanc, hout, -, -, hvb, -⟩ :=
     Env.callRealizeFO_m121D hO h.toEC_m90I
   exact ⟨Ω', hr, hec.toSim_m68D, hec.loansLandedHS.toOld hHR, hec.promiseLandedHS.toOld hPR,
     hto, hhid, hanc, hout, hvb.frozen⟩

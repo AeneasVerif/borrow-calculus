@@ -214,6 +214,11 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     /- round m248B: `outer_unexposed` (a current-frame binding) -/
     (houf := fun _ => hinv.outerUnexposed_outerSame_m248B
       (Env.curFrame_bindings_length_update Ω i out) hout (fun p => by rw [hb.anchors_eq]))
+    /- round m354A: `outer_nf_syn` (outer bindings kept) -/
+    (hnff := fun _ => hinv.outerNFSyn_outerSame_m354A (Env.curFrame_bindings_length_update Ω i out)
+      hout (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq]))
+    (hmbf := fun _ => hinv.outerMbSyn_outerSame_m367B (Env.curFrame_bindings_length_update Ω i out)
+      hout (fun a => by rw [hb.hidden_eq]) (fun p => by rw [hb.anchors_eq]))
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -448,10 +453,23 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]
           exact hwr.outFrames_of_lt_kst (Env.lt_curFrame_length_of_findVarPos hfind))
         subset_rfl subset_rfl hAm
+    /- round m354A: `outer_nf_syn` likewise -/
+    have hnfT : Env.OuterNFSyn_m349I Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      hinv.outerNFSyn.of_outFramesIff_m354A
+        (by
+          rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]
+          exact hwr.outFrames_of_lt_kst (Env.lt_curFrame_length_of_findVarPos hfind))
+        subset_rfl hHm hAm
+    have hmbT : Env.OuterMbSyn_m353I Γ (Env.consAnonList [out] (Ω.update i (.bot none τ))) :=
+      hinv.outerMbSyn.of_outFramesIff_m367B
+        (by
+          rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]
+          exact hwr.outFrames_of_lt_kst (Env.lt_curFrame_length_of_findVarPos hfind))
+        subset_rfl hHm hAm
     refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hlo := hlo) (hplo := hplo)
-      (hks := hks) (hfva := hfvaT) (hou := houT)
+      (hks := hks) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT)
       (hhh := Env.HeldHiddenWf.single hhw (fun a ha => (Env.mem_hidden_movePlace hr hwr rfl rfl a).mp ha)
         (fun a ha => Or.inr (BC.EnvAccess.not_mem_hidden (held := []) hinv.hiddenWf hacc a
           (hto ▸ ha)))) ?_

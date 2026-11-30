@@ -2646,6 +2646,22 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
             simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outFrames_m244B houtF
             (Env.memLfts_m210C_subset_hide_m248B hKΓ₀ hfrK hmemA
               fun γ hγ => h₀.live (List.mem_toFinset.mpr hγ)))
+      /- round m354A: `outer_nf_syn` across the hide: frames below kept, the frozen set kept, the
+         hidden lifetimes and anchor pairs only grow -/
+      (hnf := by
+        simpa only [Env.consAnonList_nil] using
+          (show Env.OuterNFSyn_m349I (hideBase Γ γss.flatten) Ω by
+            simpa only [Env.consAnonList_nil] using hinv.outerNFSyn).of_outFrames_m354A
+            (congrArg Env.bindings houtF) hfrK
+            (Env.chain_sub_m354A (fun z hz => (hmemH z).mpr (.inl hz))
+              (fun q hq => (hmemA q).mpr (.inl hq))))
+      /- round m367B: `outer_mb_syn` across the hide likewise (`frz` grows with the anchor pairs) -/
+      (hmb := by
+        simpa only [Env.consAnonList_nil] using
+          (show Env.OuterMbSyn_m353I (hideBase Γ γss.flatten) Ω by
+            simpa only [Env.consAnonList_nil] using hinv.outerMbSyn).of_outFramesSub_m367B
+            (congrArg Env.bindings houtF) hfrK (fun z hz => (hmemH z).mpr (.inl hz))
+            (fun q hq => (hmemA q).mpr (.inl hq)))
   have hvfΓ₀ : ∀ Γ₀ : BC.LftCtx, Env.VarPayloadsFrozen Γ₀ Ω → Env.VarPayloadsFrozen Γ₀ Ω' :=
     fun Γ₀ hvf => hvf.write hw hmr.var_not_mem fun w hw' => hvf.read hold w (by
       simpa [Call.varPayloads, hseq.varPayloads] using hw')

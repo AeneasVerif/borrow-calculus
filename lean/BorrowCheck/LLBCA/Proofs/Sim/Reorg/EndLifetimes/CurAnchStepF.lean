@@ -204,15 +204,23 @@ theorem Env.ExitWrapVStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨-, -, -, -, -, -, -, ha⟩ :=
     hs.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
-  obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, -, hrK, hwK, hst, hc, -,
-    -, hrc, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := hs
-  obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hst hc hrc hwP
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  exact h.write_leaf_m211B (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll) (.base hl hwAll rfl)
-    (fun e => by
-      cases e with
-      | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt])
-    (fun _ _ _ _ _ _ he => by cases he) (fun p => by rw [ha])
+  rcases hs with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, -, hrK, hwK, hst, hc, -,
+    -, hrc, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ | hs
+  · obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hst hc hrc hwP
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll) (.base hl hwAll rfl)
+      (fun e => by
+        cases e with
+        | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt])
+      (fun _ _ _ _ _ _ he => by cases he) (fun p => by rw [ha])
+  · /- round m350B: the fold-field arm -/
+    obtain ⟨i, x, root, out, W, N, ρ, τ_N, -, hget, hrAll, hwAll, rfl⟩ := hs.envWrite
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, W⟩) (.base hl hrAll) (.base hl hwAll rfl)
+      (fun e => by
+        cases e with
+        | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt])
+      (fun _ _ _ _ _ _ he => by cases he) (fun p => by rw [ha])
 
 /-- A dead wrap is a leaf, not an activated reserved loan. -/
 theorem Value.DeadWrapOf.leaf_m211B {d n : Value} (hd : d.DeadWrapOf n) :
@@ -279,6 +287,16 @@ theorem Value.AnchMBP_m207B.mbView_m211B {G : Finset Lifetime} {root out : Value
   exact h.of_skel_m211B (Write.skel_eq_m166A hw' (hr' _ hr)
     (by simp only [Value.peelW_m155I, Value.skel_m166A]))
 
+/-- **ActHIDE keeps the peeled part `mb`** (round m356B: the peel removes shared loans, so the
+    skeleton is kept). -/
+theorem Value.AnchMBP_m207B.shrHide_m356B {G : Finset Lifetime} {root out : Value}
+    {W : PathElems} {ℓ : LoanId} {γ : Option Lifetime} {w : Value} (h : root.AnchMBP_m207B G)
+    (hr : Read root W (.shrLoan true ℓ γ w))
+    (hw : Write root W (.shrLoan false ℓ γ w) out) : out.AnchMBP_m207B G := by
+  obtain ⟨W', hw', hr', -⟩ := hw.peelW_m158I
+  unfold Value.AnchMBP_m207B at h ⊢
+  exact h.of_skel_m211B (Write.skel_eq_m166A hw' (hr' _ hr) (by simp only [Value.peelW_m155I]))
+
 /-- A folded value has no visible child and is no activated reserved loan. -/
 theorem Value.adt_folded_leaf_m211B {T : String} {n : Nat} {h : Option AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} :
@@ -298,8 +316,8 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (ha : Ω₁.anchors = Ω.anchors) (h : Env.CurAnchHard_m205B Γ E Ω) :
     Env.CurAnchHard_m205B Γ E Ω₁ := by
   have hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := hs
-  rotate_right
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := hs
+  rotate_right 2
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -308,6 +326,14 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
         cases e with
         | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
       (fun _ _ _ _ _ _ he => by cases he) hanc
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, -, hrAll,
+      hwAll, -, rfl⟩ := hAH.pos
+    refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
+      fun x' root' hget' hroot => ?_
+    have hlt : i < Ω.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
+    rw [Env.curFrame_bindings_getElem? hlt, hget] at hget'
+    cases hget'
+    exact hroot.shrHide_m356B hrAll hwAll
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
       rfl⟩ := hL

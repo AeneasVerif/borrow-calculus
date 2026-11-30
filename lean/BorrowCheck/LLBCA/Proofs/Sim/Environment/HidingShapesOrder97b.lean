@@ -176,17 +176,8 @@ theorem Env.descSeedAtC_m97D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-! ## The carried state -/
 
-/-- **S3 — the carried state across a header retarget** (proved, round m97D; the statement
-    `Env.retargetCarry_m93` of `reports/bc3-wC-m92.md`). At a descent state (with or without the
-    `⊥` closure) whose node is a nested fold `N = T₂⟨αs₂, τs₂⟩{ws}` related to its target
-    `T₂⟨αs', τs'⟩`, let `Ω₁` be any state related to `Ω` in which the binding's root is `F.root`
-    with `N` rewritten into `T₂⟨αs', τs'⟩{ws}` (the header retarget, `Env.descTAJ_m97D`). Then in
-    `Ω₁` the subject's path lies on the new root's folded spine, out of activated content, and a
-    promise-descent state (no `⊥` closure) starts at a fold site of `Ω₁` on the subject's path —
-    the retargeted fold itself (its field `j`, when the field's view reflects the subject) or an
-    innermost fold drop strictly inside that field — **with a strictly shorter rest of the path**.
-    No landing fact at `Ω₁` is used or produced. -/
-theorem Env.retargetCarry_m93 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {i : Nat}
+/-- Round m392B: `Env.retargetCarry_m93` with the subject's path out of activated content only under the guard `κ` (transported). -/
+theorem Env.retargetCarryK_m392B {b c : Bool} {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
     {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
@@ -196,13 +187,13 @@ theorem Env.retargetCarry_m93 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest π
       (.adt T₂ (αs'.map BC.LftVar.ofOpt) τs') Αn Γw)
     (hun : u.LandNode_m62D a) (hspP : F.root.FoldedSpineAlong P)
-    (harl : ¬ F.root.InArlArbContent P)
+    (harl : κ → ¬ F.root.InArlArbContent P)
     (hs₁ : Env.RealState_m68D D Δ Γ Ω₁) (hrel : Env.RealRel_m68D Ω Ω₁)
     (hcur₁ : i < Ω₁.curFrame.bindings.length) {root' : Value}
     (hget₁ : Ω₁.bindings[i]? = some (.named F.x, root'))
     (hw : Write F.root (F.Q₀ ++ .field F.k :: R)
       (.adt T₂ n₂ false (some (αs', θ₂)) τs' ws ηs₂ none φ₂) root') :
-    root'.FoldedSpineAlong P ∧ ¬ root'.InArlArbContent P ∧
+    root'.FoldedSpineAlong P ∧ (κ → ¬ root'.InArlArbContent P) ∧
       ∃ (F' : Env.FoldSite_m73D D Ω₁ i) (Rf' : PathElems) (π' : List HStep_m61D)
         (Γk : BC.LftCtx), F'.root = root' ∧ P = F'.Q₀ ++ .field F'.k :: Rf' ∧
         Rf'.length < Rrest.length ∧
@@ -219,8 +210,8 @@ theorem Env.retargetCarry_m93 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   have hsp' : root'.FoldedSpineAlong P := by
     rw [hPW] at hspP ⊢
     exact Value.FoldedSpineAlong.sameChildren_m97D hw hrW Value.adtFoldedSpine_m97D hspP
-  have harl' : ¬ root'.InArlArbContent P := fun h =>
-    harl (Value.InArlArbContent.back_sameChildren_m97D hw hrW Value.adtChildAt_m97D
+  have harl' : κ → ¬ root'.InArlArbContent P := fun hκ h =>
+    harl hκ (Value.InArlArbContent.back_sameChildren_m97D hw hrW Value.adtChildAt_m97D
       ⟨(fun _ _ _ _ _ he => by cases he), (fun _ _ _ _ _ _ he => by cases he)⟩ h)
   refine ⟨hsp', harl', ?_⟩
   /- the retargeted node at `Ω₁`: well formed, fields with hidden anchors -/
@@ -269,6 +260,42 @@ theorem Env.retargetCarry_m93 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     · rw [hRr, hR₂]
       simp only [List.length_cons, List.length_append]
       omega
+
+/-- **S3 — the carried state across a header retarget** (proved, round m97D; the statement
+    `Env.retargetCarry_m93` of `reports/bc3-wC-m92.md`). At a descent state (with or without the
+    `⊥` closure) whose node is a nested fold `N = T₂⟨αs₂, τs₂⟩{ws}` related to its target
+    `T₂⟨αs', τs'⟩`, let `Ω₁` be any state related to `Ω` in which the binding's root is `F.root`
+    with `N` rewritten into `T₂⟨αs', τs'⟩{ws}` (the header retarget, `Env.descTAJ_m97D`). Then in
+    `Ω₁` the subject's path lies on the new root's folded spine, out of activated content, and a
+    promise-descent state (no `⊥` closure) starts at a fold site of `Ω₁` on the subject's path —
+    the retargeted fold itself (its field `j`, when the field's view reflects the subject) or an
+    innermost fold drop strictly inside that field — **with a strictly shorter rest of the path**.
+    No landing fact at `Ω₁` is used or produced. -/
+theorem Env.retargetCarry_m93 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
+    {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    {T₂ : String} {n₂ : Nat} {αs₂ αs' : List (Option Lifetime)} {θ₂ : BC.Ty}
+    {τs₂ τs' : List BC.Ty} {ws : List Value} {ηs₂ : List Lifetime} {φ₂ : Bool}
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
+      (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest π
+      (.adt T₂ (αs'.map BC.LftVar.ofOpt) τs') Αn Γw)
+    (hun : u.LandNode_m62D a) (hspP : F.root.FoldedSpineAlong P)
+    (harl : ¬ F.root.InArlArbContent P)
+    (hs₁ : Env.RealState_m68D D Δ Γ Ω₁) (hrel : Env.RealRel_m68D Ω Ω₁)
+    (hcur₁ : i < Ω₁.curFrame.bindings.length) {root' : Value}
+    (hget₁ : Ω₁.bindings[i]? = some (.named F.x, root'))
+    (hw : Write F.root (F.Q₀ ++ .field F.k :: R)
+      (.adt T₂ n₂ false (some (αs', θ₂)) τs' ws ηs₂ none φ₂) root') :
+    root'.FoldedSpineAlong P ∧ ¬ root'.InArlArbContent P ∧
+      ∃ (F' : Env.FoldSite_m73D D Ω₁ i) (Rf' : PathElems) (π' : List HStep_m61D)
+        (Γk : BC.LftCtx), F'.root = root' ∧ P = F'.Q₀ ++ .field F'.k :: Rf' ∧
+        Rf'.length < Rrest.length ∧
+        Env.DescStateC_m89A false false D Δ Γ Ω₁ i F' P a u [] [] F'.fld Rf' π' F'.τk
+          (F'.ΑK Γ) Γk := by
+  obtain ⟨h1, h2, h3⟩ := Env.retargetCarryK_m392B hs F hst hun hspP (fun _ => harl) hs₁ hrel hcur₁
+    hget₁ hw
+  exact ⟨h1, h2 trivial, h3⟩
 
 end BorrowCheck.LLBCA
 

@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.ProtWP2
 public import BorrowCheck.BC.Proofs.SubtypeLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubtypeInside
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetOne
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterNFSynSame354
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterMbSynSame367B
 
 /-!
 # Lowering a live exposed borrow before its pin (G1)
@@ -1395,6 +1397,28 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
         have hou₀ := hinv.outerUnexposed
         rw [Env.consAnonList_nil] at hou₀
         exact hou₀.mbNone_m248B hget hm hwfull hAnc)
+      /- round m354A: `outer_nf_syn` (NORM, a same-shape rewrite) -/
+      (hnfo := fun _ => by
+        simpa [Env.consAnonList] using Env.OuterNFSyn_m349I.update_same_m354A
+          (by simpa [Env.consAnonList] using hinv.outerNFSyn) hget hwfull hm
+          Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
+          (fun _ h => h.write_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD
+            Value.anchorHeadEq_mutBorrow_tuD) hnl
+          (fun _ h => by simp [Value.SoftNode] at h)
+          (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) hAnc))
+      /- round m367B: `outer_mb_syn` (NORM, a same-shape rewrite keeping the initial lifetime) -/
+      (hmbo := fun _ => by
+        simpa [Env.consAnonList] using Env.OuterMbSyn_m353I.update_same_m367B
+          (by simpa [Env.consAnonList] using hinv.outerMbSyn) hget hwfull hm
+          Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
+          (fun _ h => h.write_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD
+            Value.anchorHeadEq_mutBorrow_tuD)
+          (fun _ _ _ _ _ _ he => by
+            simp only [Value.mutBorrow.injEq] at he
+            obtain ⟨-, rfl, -⟩ := he
+            exact ⟨_, _, _, _, _, rfl⟩)
+          (Env.frz_sub_of_iff_m367B subset_rfl hAnc)
+          (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) hAnc))
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
 
 /-! ### Policy P's loop: the weight of the mutable borrows -/

@@ -196,6 +196,50 @@ theorem Env.OuterProtKillFormsH_m281I.of_outerSame {D : BC.DeclCtx} {Δ : TyVarC
   · rintro ⟨x, v, hv, hvv⟩
     exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
 
+/-- **`outer_nf_syn` across a step keeping the outer frames' bindings**, the current frame's
+    length, the hidden lifetimes and the anchor pairs (round m352A; twin of
+    `Env.OuterProtKillFormsH_m281I.of_outerSame`): the clause reads only the outer bindings, the
+    frozen set and the anchor chains (`Env.chain_congr_perm`). -/
+theorem Env.OuterNFSyn_m349I.of_outerSame {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.OuterNFSyn_m349I Γ Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterNFSyn_m349I Γ Ω' := by
+  intro i x root P a hi hb hs hf
+  have hi₀ : Ω.curFrame.bindings.length ≤ i := by rw [← hcur]; exact hi
+  rcases h i x root P a hi₀ (by rw [← hout i hi₀]; exact hb) hs hf with h1 | h2 |
+      ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
+  · exact .inl h1
+  · exact .inr (.inl h2)
+  · exact .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr,
+      by rwa [Env.chain_congr_perm hH hA a]⟩)
+
+/-- **`outer_mb_syn` across a step keeping the outer frames' bindings**, the current frame's
+    length, the hidden lifetimes and the anchor pairs (round m364A; twin of
+    `Env.OuterNFSyn_m349I.of_outerSame`): the clause reads only the outer bindings, the frozen set,
+    the frozen-reached set (`Env.frz`, a function of the anchor pairs) and the anchor chains. -/
+theorem Env.OuterMbSyn_m353I.of_outerSame {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.OuterMbSyn_m353I Γ Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterMbSyn_m353I Γ Ω' := by
+  have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
+    unfold Env.frz
+    exact Finset.Subset.antisymm
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
+      (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hf hz
+  have hi₀ : Ω.curFrame.bindings.length ≤ i := by rw [← hcur]; exact hi
+  rw [hF] at hz
+  rcases h i x root P ℓ α₀ α τ_p_0 τ_p w hi₀ (by rw [← hout i hi₀]; exact hb) hr hf hz with
+      h1 | h2 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr', hη⟩
+  · exact .inl h1
+  · exact .inr (.inl h2)
+  · exact .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr',
+      by rwa [Env.chain_congr_perm hH hA α₀]⟩)
+
 /-- **The kill-step kit at the target of a step keeping the outer frames** (the retargetings and
     rewrites of the current frame), from the source's `sim_inv`. -/
 theorem Env.SimKitKS.of_outerSame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}

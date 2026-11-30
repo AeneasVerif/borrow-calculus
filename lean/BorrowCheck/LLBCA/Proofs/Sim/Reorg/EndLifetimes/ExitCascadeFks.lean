@@ -111,6 +111,19 @@ theorem Value.SameFold.demote (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lif
   foldNew _ _ _ _ _ _ _ _ h := by cases h
   foldOld _ _ _ _ _ _ _ _ h := by cases h
 
+/-- ActHIDE's node (round m356B): a shared loan whose visibility flag is cleared (every child
+    function ignores the flag). -/
+theorem Value.SameFold.hide_m356B (ℓ : LoanId) (γ : Option Lifetime) (w : Value) :
+    (Value.shrLoan true ℓ γ w).SameFold (.shrLoan false ℓ γ w) where
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  upToFolded e _ h := by
+    cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  revealable e _ h := by
+    cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  foldNew _ _ _ _ _ _ _ _ h := by cases h
+  foldOld _ _ _ _ _ _ _ _ h := by cases h
+
 theorem Value.SameFold.read {old new : Value} (h : old.SameFold new) {e : PathElem}
     {S : PathElems} {x : Value} : Read new (e :: S) x ↔ Read old (e :: S) x := by
   rw [Read.cons_iff, Read.cons_iff, h.child e]
@@ -386,8 +399,8 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
     rw [List.append_assoc, List.cons_append] at hv
     exact hv
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD⟩ := h
-  rotate_right
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
+  rotate_right 2
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -398,6 +411,20 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rw [hget] at hget'
     cases hget'
     change root.VisibleAlong ((Q ++ .loan :: P) ++ e :: S) at hva
+    rw [List.append_assoc, List.cons_append] at hva
+    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
+    rw [Value.actStored_visibleChildAt hs] at hd
+    cases hd
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, -, hrAll,
+      hwAll, -, rfl⟩ := hAH.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
+      (.base hl hwAll rfl) (Value.SameFold.hide_m356B _ _ _) (fun e S' hv => ?_) hh ha
+    obtain ⟨x', root', hget', hva⟩ := hv
+    change Ω.bindings[i]? = some (.named x', root') at hget'
+    rw [hget] at hget'
+    cases hget'
+    change root.VisibleAlong ((Q ++ .loan :: S) ++ e :: S') at hva
     rw [List.append_assoc, List.cons_append] at hva
     obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
     rw [Value.actStored_visibleChildAt hs] at hd

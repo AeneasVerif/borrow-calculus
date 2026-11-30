@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesHide81
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRes102d
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRowLtK392
 
 @[expose] public section
 
@@ -124,6 +125,15 @@ def Env.FoldStructIH_m87D (b c : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC
     Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω
 
+/-- Proof-only (round m392B): `Env.FoldStructIH_m87D` at any order `lt`. -/
+def Env.FoldStructIHK_m392B (lt : Env → Env → Prop) (b c : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx)
+    (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (F : Env.FoldSite_m73D D Ω i) (P : PathElems) (a : Lifetime)
+    (u : Value) (N : Value) (Rrest : PathElems) (t : BC.Ty) : Prop :=
+  ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D)
+    (Αn : BC.LftSet) (Γw : BC.LftCtx),
+    Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw →
+    Env.RealDecL_m89A D Δ Γ lt Ω
+
 /-- **Subtype-Adt at a nested folded structure** (proved): the field-type subtyping induced by
     the headers (`BC.TypeDecl.fieldTypesExists_subtype`, at the descent's index) is the premise
     `hfl` of `Env.foldStructAdtStepJ_m97D`. -/
@@ -207,22 +217,14 @@ theorem Env.GoalB_m82A.decL_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · exact Env.RowAt_m73D.decL_m89A hlt hs h
       · exact Env.RowAtR_m82A.decL_m89A hlt h
 
-/-- **The dispatch at a nested folded ADT** (proved, round m87D; plan of round m81D; round m97D:
-    over the order, at a state with or without the `⊥` closure). At a descent state whose node is
-    a nested folded ADT with a header, some composite restricted step lowers the order
-    `Env.lt6_m97D`, given the residual obligation `Env.HideNt_m81D` (used at structures), the
-    `⊥` row when no `⊥` closure is carried (`hbi`, the hook `Env.BotRowB_m111C` — round m111C:
-    formerly the index fact; Subtype-Bot is then that row, and a contradiction otherwise) and a
-    step for the case Subtype-Adt
-    (`hA`). The subject's path is only asked to lie on the root's folded spine, out of activated
-    content (round m89A's `hspP`, `harl`, which `¬ LandedAt` gives). By induction on the size of
-    the target; the rule of `toBC N ≤ t` is one of the cases listed in the module docstring. -/
-theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+/-- Round m392B: `Env.foldDispatch_m87D` at any order `lt` of the guarded interface `Env.RowLtK_m392B κ` (the subject's path out of activated content only under `κ`). -/
+theorem Env.foldDispatchK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
     (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
-    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hlt : Env.RowLtK_m392B κ D Δ Γ lt)
     (hun : u.LandNode_m62D a)
-    (hbi : c = false → Env.BotRowB_m111C b Env.lt6_m97D D Δ Γ Ω i F P a u)
+    (hbi : c = false → Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u)
     {T₂ : String} {n₂ : Nat} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty} {τs₂ : List BC.Ty}
     {ws : List Value} {ηs₂ : List Lifetime} {φ₂ : Bool} {Rrest : PathElems}
     (hA : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D)
@@ -242,15 +244,15 @@ theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         BC.SubtypeMV D Δ.toBC (Env.hctx Γ Ω) .fnptr (T_d₂.tyVarVariance j) τs₂[j]
           (τs'[j]'(hlenτ ▸ hj))) →
       (∀ j (hj : j < τs'.length), BC.Ty.WellFormed D Δ.toBC τs'[j]) →
-      Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω) :
+      Env.RealDecL_m89A D Δ Γ lt Ω) :
     ∀ (sz : Nat) (t : BC.Ty), sizeOf t = sz →
-      Env.FoldStructIH_m87D b c D Δ Γ Ω i F P a u
+      Env.FoldStructIHK_m392B lt b c D Δ Γ Ω i F P a u
         (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest t := by
   intro sz
   induction sz using Nat.strong_induction_on with
   | _ sz ihsz =>
   intro t hsz R R' π Αn Γw hst
-  have ihT : ∀ t', sizeOf t' < sizeOf t → Env.FoldStructIH_m87D b c D Δ Γ Ω i F P a u
+  have ihT : ∀ t', sizeOf t' < sizeOf t → Env.FoldStructIHK_m392B lt b c D Δ Γ Ω i F P a u
       (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest t' :=
     fun t' hlt => ihsz (sizeOf t') (hsz ▸ hlt) t' rfl
   have hN : (Value.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂).toBC =
@@ -365,12 +367,19 @@ theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
             have hsp' : F.root.FoldedSpineAlong ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) := by
               rw [hP] at hspP
               simpa using hspP
-            have harl' : ¬ F.root.InArlArbContent ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) := by
-              rw [hP] at harl
-              simpa using harl
-            exact Env.GoalB_m82A.decL_m104D Env.lt6_m97D.rowLt hs
-              (Env.descRowWrapB_m82A hs F hpath hread hρ (by rw [hN]; exact hkill)
-                (by rw [hN]; exact hf) hreb' (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl'))
+            by_cases hκ : κ
+            · have harl' : ¬ F.root.InArlArbContent ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) := by
+                have harl := harl hκ
+                rw [hP] at harl
+                simpa using harl
+              exact Env.GoalB_m82A.decL_m104D hlt.rowLt hs
+                (Env.descRowWrapB_m82A hs F hpath hread hρ (by rw [hN]; exact hkill)
+                  (by rw [hN]; exact hf) hreb' (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl'))
+            · obtain ⟨Ω', hat⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ
+                (by rw [hN]; exact hkill) (by rw [hN]; exact hf) hreb'
+              exact hlt.goalA Ω hκ Ω' i _ hat (Env.wrapSiteA_of_read_m392B F.hget
+                (F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hread))
+                (Value.notWrapA_of_notWrapP_m392B (by simp [Value.IsWrapP_m79C])))
   | @adt _ _ _ _ T T_d αs αs' τs τs' hv₀ hv₁ hd hlenα hα hlenτ hτ hcall hw' _ =>
       simp only [BC.Ty.adt.injEq] at hv₀
       obtain ⟨rfl, hαv, rfl⟩ := hv₀
@@ -395,8 +404,8 @@ theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         rw [List.map_nil, show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
           BC.TypeDecl.fieldTypesExists_replicate_none]
       rw [he] at hlen hcw
-      exact Env.foldStructStepJ_m97D hs hnt F hst hd hex hlenτ hc hw' hlenυ hfl hlen
-        (Env.unfoldLayout_m87D hD hd hτs hlenτ hτwf hw' hc hlen hcw)
+      exact (Env.foldStructStepJ_m97D hs hnt F hst hd hex hlenτ hc hw' hlenυ hfl hlen
+        (Env.unfoldLayout_m87D hD hd hτs hlenτ hτwf hw' hc hlen hcw)).mono_m392B hlt.of6
   | @adtStructAdt _ _ _ _ T T_d αs αs' τs τs' hτ' hv₀ hv₁ hd hone hex _ hα' hlenτ hc hw' hfl _ =>
       simp only [BC.Ty.adt.injEq] at hv₀
       obtain ⟨rfl, hαv, rfl⟩ := hv₀
@@ -416,9 +425,70 @@ theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       rw [he] at hlen hcw
       have hlenf : (T_d.fieldTypes 0 αs₂ τs₂).length = (T_d.fieldTypes 0 αs' τs').length := by
         simp only [BC.TypeDecl.length_fieldTypes]
-      exact Env.foldStructAdtStepJ_m97D hs hnt F hst hd hex (by omega) hτ' hα' hlenτ hc hw'
-        hlenf hfl hlen (Env.unfoldLayout_m87D hD hd hτs hlenτ hτwf hw' hc hlen hcw)
+      exact (Env.foldStructAdtStepJ_m97D hs hnt F hst hd hex (by omega) hτ' hα' hlenτ hc hw'
+        hlenf hfl hlen (Env.unfoldLayout_m87D hD hd hτs hlenτ hτwf hw' hc hlen hcw)).mono_m392B hlt.of6
   | _ => contradiction
+
+/-- **The dispatch at a nested folded ADT** (proved, round m87D; plan of round m81D; round m97D:
+    over the order, at a state with or without the `⊥` closure). At a descent state whose node is
+    a nested folded ADT with a header, some composite restricted step lowers the order
+    `Env.lt6_m97D`, given the residual obligation `Env.HideNt_m81D` (used at structures), the
+    `⊥` row when no `⊥` closure is carried (`hbi`, the hook `Env.BotRowB_m111C` — round m111C:
+    formerly the index fact; Subtype-Bot is then that row, and a contradiction otherwise) and a
+    step for the case Subtype-Adt
+    (`hA`). The subject's path is only asked to lie on the root's folded spine, out of activated
+    content (round m89A's `hspP`, `harl`, which `¬ LandedAt` gives). By induction on the size of
+    the target; the rule of `toBC N ≤ t` is one of the cases listed in the module docstring. -/
+theorem Env.foldDispatch_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
+    (hspP : F.root.FoldedSpineAlong P) (harl : ¬ F.root.InArlArbContent P)
+    (hun : u.LandNode_m62D a)
+    (hbi : c = false → Env.BotRowB_m111C b Env.lt6_m97D D Δ Γ Ω i F P a u)
+    {T₂ : String} {n₂ : Nat} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty} {τs₂ : List BC.Ty}
+    {ws : List Value} {ηs₂ : List Lifetime} {φ₂ : Bool} {Rrest : PathElems}
+    (hA : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D)
+      (Αn : BC.LftSet) (Γw : BC.LftCtx) (αs' : List (Option Lifetime)) (τs' : List BC.Ty)
+      (T_d₂ : BC.TypeDecl),
+      Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
+        (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest π
+        (.adt T₂ (αs'.map BC.LftVar.ofOpt) τs') Αn Γw →
+      D.HasTypeDecl T₂ T_d₂ → (hlenα : αs₂.length = αs'.length) →
+      (∀ j (hj : j < αs₂.length),
+        BC.LftComp (Env.hctx Γ Ω) (T_d₂.lftVariance j) αs₂[j] (αs'[j]'(hlenα ▸ hj))) →
+      (hlenτ : τs₂.length = τs'.length) →
+      (∀ j (hj : j < τs₂.length),
+        BC.SubtypeVTF D Δ.toBC (Env.hctx Γ Ω) (T_d₂.tyVarVariance j) τs₂[j]
+          (τs'[j]'(hlenτ ▸ hj))) →
+      (∀ j (hj : j < τs₂.length), T_d₂.varIsCall j = true →
+        BC.SubtypeMV D Δ.toBC (Env.hctx Γ Ω) .fnptr (T_d₂.tyVarVariance j) τs₂[j]
+          (τs'[j]'(hlenτ ▸ hj))) →
+      (∀ j (hj : j < τs'.length), BC.Ty.WellFormed D Δ.toBC τs'[j]) →
+      Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω) :
+    ∀ (sz : Nat) (t : BC.Ty), sizeOf t = sz →
+      Env.FoldStructIH_m87D b c D Δ Γ Ω i F P a u
+        (.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂) Rrest t :=
+  Env.foldDispatchK_m392B hs hnt F hspP (fun _ => harl) Env.rowLtK6_m392B hun hbi hA
+
+/-- Round m392B: `Env.foldStruct_m87D` at any order `lt` of the guarded interface `Env.RowLtK_m392B κ` (the subject's path out of activated content only under `κ`). -/
+theorem Env.foldStructK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hlt : Env.RowLtK_m392B κ D Δ Γ lt)
+    (hun : u.LandNode_m62D a)
+    (hbi : c = false → Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u)
+    {T₂ : String} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty} {τs₂ : List BC.Ty}
+    {ws : List Value} {φ₂ : Bool} {T_d₂ : BC.TypeDecl} (hT₂ : D.HasTypeDecl T₂ T_d₂)
+    (hone : T_d₂.constructors.length = 1) (hex : T_d₂.ctorExists 0 = []) {Rrest : PathElems} :
+    ∀ (sz : Nat) (t : BC.Ty), sizeOf t = sz →
+      Env.FoldStructIHK_m392B lt b c D Δ Γ Ω i F P a u
+        (.adt T₂ 0 false (some (αs₂, θ₂)) τs₂ ws [] none φ₂) Rrest t :=
+  Env.foldDispatchK_m392B hs hnt F hspP harl hlt hun hbi
+    (fun _ _ _ _ _ _ _ T_d hst hT hlenα hα hlenτ hτ hcall hw' => by
+      cases hT.unique hT₂
+      exact (Env.foldStructAdtTA_m87D hs hnt F hst hT₂ hone hex hlenα hα hlenτ hτ hcall hw').mono_m392B
+        hlt.of6)
 
 /-- **F2a — the dispatch at a nested folded structure** (proved, round m87D): the dispatch with
     Subtype-Adt answered by `Env.foldStructAdtTA_m87D`. -/
@@ -434,15 +504,44 @@ theorem Env.foldStruct_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     ∀ (sz : Nat) (t : BC.Ty), sizeOf t = sz →
       Env.FoldStructIH_m87D b c D Δ Γ Ω i F P a u
         (.adt T₂ 0 false (some (αs₂, θ₂)) τs₂ ws [] none φ₂) Rrest t :=
-  Env.foldDispatch_m87D hs hnt F hspP harl hun hbi
-    (fun _ _ _ _ _ _ _ T_d hst hT hlenα hα hlenτ hτ hcall hw' => by
-      cases hT.unique hT₂
-      exact Env.foldStructAdtTA_m87D hs hnt F hst hT₂ hone hex hlenα hα hlenτ hτ hcall hw')
+  Env.foldStructK_m392B hs hnt F hspP (fun _ => harl) Env.rowLtK6_m392B hun hbi hT₂ hone hex
 
 /-- Proof-only (round m87D): **the declaration of a type is a structure**: one constructor, no
     existential lifetime. -/
 def _root_.BorrowCheck.BC.TypeDecl.IsStruct_m87D (T_d : BC.TypeDecl) : Prop :=
   T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = []
+
+/-- Round m392B: `Env.foldStructAt_m87D` at any order `lt` of the guarded interface `Env.RowLtK_m392B κ` (the subject's path out of activated content only under `κ`). -/
+theorem Env.foldStructAtK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems} {a : Lifetime} {u : Value}
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hlt : Env.RowLtK_m392B κ D Δ Γ lt)
+    (hun : u.LandNode_m62D a)
+    (hbi : c = false → Env.BotRowB_m111C b lt D Δ Γ Ω i F P a u)
+    {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty}
+    {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool}
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
+      (.adt T n false hd τs vs ηs none φ) Rrest π t Αn Γw)
+    {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d) (hstr : T_d.IsStruct_m87D) :
+    Env.RealDecL_m89A D Δ Γ lt Ω := by
+  obtain ⟨hone, hex⟩ := hstr
+  obtain ⟨hpath, hread, -⟩ := id hst
+  obtain ⟨hnwf, -⟩ := Env.nestedNodeL_wf_m104D hs F.hget F.hQ F.hrK F.hk hpath.loanSpine hread
+  obtain ⟨T_d', hT', hcons, -, -, hn, -, hc2, -⟩ := hnwf
+  cases hT'.unique hT
+  obtain ⟨αs, θ, rfl⟩ : ∃ αs θ, hd = some (αs, θ) := by
+    rcases hd with _ | ⟨αs, θ⟩
+    · exact absurd (hcons.mpr rfl) (by simp)
+    · exact ⟨αs, θ, rfl⟩
+  obtain rfl : n = 0 := by omega
+  obtain ⟨hηl, -⟩ := hc2 rfl
+  rw [hex] at hηl
+  obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa using hηl)
+  exact Env.foldStructK_m392B hs hnt F hspP harl hlt hun hbi hT hone hex _ t rfl R R' π Αn Γw
+    hst
 
 /-- **F2a in the form of the open field `fold`** (proved): at a descent state whose node is any
     nested folded ADT (no anchor) of a structure type, given `Env.HideNt_m81D`, a step of the
@@ -461,22 +560,8 @@ theorem Env.foldStructAt_m87D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
       (.adt T n false hd τs vs ηs none φ) Rrest π t Αn Γw)
     {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d) (hstr : T_d.IsStruct_m87D) :
-    Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
-  obtain ⟨hone, hex⟩ := hstr
-  obtain ⟨hpath, hread, -⟩ := id hst
-  obtain ⟨hnwf, -⟩ := Env.nestedNodeL_wf_m104D hs F.hget F.hQ F.hrK F.hk hpath.loanSpine hread
-  obtain ⟨T_d', hT', hcons, -, -, hn, -, hc2, -⟩ := hnwf
-  cases hT'.unique hT
-  obtain ⟨αs, θ, rfl⟩ : ∃ αs θ, hd = some (αs, θ) := by
-    rcases hd with _ | ⟨αs, θ⟩
-    · exact absurd (hcons.mpr rfl) (by simp)
-    · exact ⟨αs, θ, rfl⟩
-  obtain rfl : n = 0 := by omega
-  obtain ⟨hηl, -⟩ := hc2 rfl
-  rw [hex] at hηl
-  obtain rfl : ηs = [] := List.eq_nil_of_length_eq_zero (by simpa using hηl)
-  exact Env.foldStruct_m87D hs hnt F hspP harl hun hbi hT hone hex _ t rfl R R' π Αn Γw
-    hst
+    Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω :=
+  Env.foldStructAtK_m392B hs hnt F hspP (fun _ => harl) Env.rowLtK6_m392B hun hbi hst hT hstr
 
 end BorrowCheck.LLBCA
 

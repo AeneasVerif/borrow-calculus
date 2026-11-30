@@ -192,6 +192,40 @@ theorem Env.contentHooks_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : 
 
 /-! ## The content descent -/
 
+/-- Round m392B: `Env.contentDescentB_m104D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.contentDescentBK_m392B {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {G : Prop}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hG : Env.GoalB_m82A true D Δ Γ Ω → G) (ha : a ∈ Ω.hidden)
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G)
+    (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b)
+    (B : Nat) (hO : Env.ContentOpenLB_m104D D Δ Γ Ω i F P a u G B)
+    (hdeep : ∀ (Γw : BC.LftCtx) (Rc R₁ : PathElems) (v_c : Value), R₁.length < B →
+      Read F.fld Rc v_c → P = F.Q₀ ++ .field F.k :: (Rc ++ R₁) →
+      Value.FoldDropIn_m76D D Δ (Env.hctx Γ Ω) Γw v_c R₁ u a → G) :
+    ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → m ≤ B → ∀ (sz : Nat) (t : BC.Ty),
+      sizeOf t = sz → Env.DescIHC_m89A true false G D Δ Γ Ω i F P a u Rrest t :=
+  Env.descendCIK_m392B hs F (Env.contentHooks_m102D hs F hG ha hspP hun hO) B
+    (fun R R' N Rrest π t Αn Γw hB _ hst hN => hO.fold R R' N Rrest π t Αn Γw hB hst hN)
+    (fun R R' N Rrest π t Αn Γw hB ih hst hh =>
+      Env.resDescendBK_m392B (b := true) (B := Rrest.length) hs F hG
+        ⟨fun R₂ R₂' R₁ π₁ t₂ Αn₂ Γw₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l α' β' τ'_p τ'_c τ'_f hst₂
+            hlt hsp ht hge hle' hp hc hf hwp => by
+            have hread : Read F.fld (R₂ ++ [.loan]) v_c :=
+              hst₂.2.1.append (Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩)
+            have hP : P = F.Q₀ ++ .field F.k :: ((R₂ ++ [.loan]) ++ R₁) := by
+              rw [hst₂.2.2.1]
+              simp
+            rcases Env.contentEntryB_m102D hs hst₂ hsp hun with ⟨hse, -⟩ | hdrop
+            · exact ih R₁ hlt τ'_c (R₂ ++ [.loan]) (R₂' ++ [.loan]) v_c π₁ _ Γw₂
+                (Env.contentStateB_m102D hst₂ hsp ht hge hle' hp hc hf hwp hse)
+            · exact hdeep Γw₂ (R₂ ++ [.loan]) R₁ v_c (by omega) hread hP hdrop,
+          hO.act⟩
+        hspP harl hGA hun _ Rrest rfl le_rfl _ t rfl R R' N π Αn Γw hst.toResB_m102D hh)
+    hspP harl hGA hun hend
+
 /-- **The content descent** (round m102D; round m104D: with the bounded open parts): every descent
     state of kind `(true, false)` (a node of reserved content on the subject's path) whose rest is
     at most `B` gives the goal `G`, from the open parts `Env.ContentOpenLB_m104D` at `B` and the deeper-drop case `hdeep` (an innermost fold drop
@@ -212,24 +246,8 @@ theorem Env.contentDescentB_m104D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i
       Value.FoldDropIn_m76D D Δ (Env.hctx Γ Ω) Γw v_c R₁ u a → G) :
     ∀ (m : Nat) (Rrest : PathElems), Rrest.length = m → m ≤ B → ∀ (sz : Nat) (t : BC.Ty),
       sizeOf t = sz → Env.DescIHC_m89A true false G D Δ Γ Ω i F P a u Rrest t :=
-  Env.descendCI_m102D hs F (Env.contentHooks_m102D hs F hG ha hspP hun hO) B
-    (fun R R' N Rrest π t Αn Γw hB _ hst hN => hO.fold R R' N Rrest π t Αn Γw hB hst hN)
-    (fun R R' N Rrest π t Αn Γw hB ih hst hh =>
-      Env.resDescendB_m102D (b := true) (B := Rrest.length) hs F hG
-        ⟨fun R₂ R₂' R₁ π₁ t₂ Αn₂ Γw₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l α' β' τ'_p τ'_c τ'_f hst₂
-            hlt hsp ht hge hle' hp hc hf hwp => by
-            have hread : Read F.fld (R₂ ++ [.loan]) v_c :=
-              hst₂.2.1.append (Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩)
-            have hP : P = F.Q₀ ++ .field F.k :: ((R₂ ++ [.loan]) ++ R₁) := by
-              rw [hst₂.2.2.1]
-              simp
-            rcases Env.contentEntryB_m102D hs hst₂ hsp hun with ⟨hse, -⟩ | hdrop
-            · exact ih R₁ hlt τ'_c (R₂ ++ [.loan]) (R₂' ++ [.loan]) v_c π₁ _ Γw₂
-                (Env.contentStateB_m102D hst₂ hsp ht hge hle' hp hc hf hwp hse)
-            · exact hdeep Γw₂ (R₂ ++ [.loan]) R₁ v_c (by omega) hread hP hdrop,
-          hO.act⟩
-        hspP harl hun _ Rrest rfl le_rfl _ t rfl R R' N π Αn Γw hst.toResB_m102D hh)
-    hspP harl hun hend
+  Env.contentDescentBK_m392B hs F hG ha hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun hend B
+    hO hdeep
 
 /-- **The content descent** (round m102D; the unbounded instance of
     `Env.contentDescentB_m104D`): every descent state of kind `(true, false)` (a node of
@@ -255,6 +273,43 @@ theorem Env.contentDescent_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
   Env.contentDescentB_m104D hs F hG ha hspP harl hun hend B (hO.toLB_m104D B) hdeep
 
 /-! ## The reservation mode of kind `false` with `congIn` closed -/
+
+/-- Round m392B: `Env.resFalseB_m104D` with the guard `κ` (see `Env.WrapGoalA_m392B`). -/
+theorem Env.resFalseBK_m392B {κ : Prop} {c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {G : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} (hG : Env.RowAt_m73D D Δ Γ Ω → G)
+    (hGR : Env.RowAtR_m82A D Δ Γ Ω → G) (ha : a ∈ Ω.hidden)
+    (hspP : F.root.FoldedSpineAlong P) (harl : κ → ¬ F.root.InArlArbContent P)
+    (hGA : Env.WrapGoalA_m392B κ D Δ Γ Ω G)
+    (hun : u.LandNode_m62D a) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b)
+    (hact : Env.ActOpen_m102D false G D Δ Γ Ω i F P a u)
+    {R : PathElems} {R' : BC.PathElems} {N : Value} {Rrest : PathElems} {π : List HStep_m61D}
+    {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    (hst : Env.DescStateC_m89A false c D Δ Γ Ω i F P a u R R' N Rrest π t Αn Γw)
+    (hh : N.HoldsLiveRes)
+    (hO : ∀ B, B < Rrest.length → Env.ContentOpenLB_m104D D Δ Γ Ω i F P a u G B)
+    (hdeep : ∀ (Γw : BC.LftCtx) (Rc R₁ : PathElems) (v_c : Value), R₁.length < Rrest.length →
+      Read F.fld Rc v_c → P = F.Q₀ ++ .field F.k :: (Rc ++ R₁) →
+      Value.FoldDropIn_m76D D Δ (Env.hctx Γ Ω) Γw v_c R₁ u a → G) : G :=
+  Env.resDescendBK_m392B (b := false) (B := Rrest.length) hs F hG
+    ⟨fun R₂ R₂' R₁ π₁ t₂ Αn₂ Γw₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l α' β' τ'_p τ'_c τ'_f hst₂
+        hlt hsp ht hge hle' hp hc hf hwp => by
+        have hread : Read F.fld (R₂ ++ [.loan]) v_c :=
+          hst₂.2.1.append (Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩)
+        have hP : P = F.Q₀ ++ .field F.k :: ((R₂ ++ [.loan]) ++ R₁) := by
+          rw [hst₂.2.2.1]
+          simp
+        rcases Env.contentEntryB_m102D hs hst₂ hsp hun with ⟨hse, -⟩ | hdrop
+        · exact Env.contentDescentBK_m392B hs F (fun h => h.elim hG hGR) ha hspP harl hGA hun hend
+            R₁.length (hO R₁.length hlt) (fun Γw' Rc R₁' v' hlt' => hdeep Γw' Rc R₁' v' (by omega))
+            _ R₁ rfl le_rfl
+            _ τ'_c rfl (R₂ ++ [.loan]) (R₂' ++ [.loan]) v_c π₁ _ Γw₂
+            (Env.contentStateB_m102D hst₂ hsp ht hge hle' hp hc hf hwp hse)
+        · exact hdeep Γw₂ (R₂ ++ [.loan]) R₁ v_c hlt hread hP hdrop,
+      hact⟩
+    hspP harl hGA hun _ Rrest rfl le_rfl _ t rfl R R' N π Αn Γw hst.toResB_m102D hh
 
 /-- **A node holding a live reservation on the path of a descent state of kind `(false, c)`
     reaches the goal** (round m102D; round m104D: the content's open parts bounded below the
@@ -282,23 +337,8 @@ theorem Env.resFalseB_m104D {c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     (hdeep : ∀ (Γw : BC.LftCtx) (Rc R₁ : PathElems) (v_c : Value), R₁.length < Rrest.length →
       Read F.fld Rc v_c → P = F.Q₀ ++ .field F.k :: (Rc ++ R₁) →
       Value.FoldDropIn_m76D D Δ (Env.hctx Γ Ω) Γw v_c R₁ u a → G) : G :=
-  Env.resDescendB_m102D (b := false) (B := Rrest.length) hs F hG
-    ⟨fun R₂ R₂' R₁ π₁ t₂ Αn₂ Γw₂ ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l α' β' τ'_p τ'_c τ'_f hst₂
-        hlt hsp ht hge hle' hp hc hf hwp => by
-        have hread : Read F.fld (R₂ ++ [.loan]) v_c :=
-          hst₂.2.1.append (Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩)
-        have hP : P = F.Q₀ ++ .field F.k :: ((R₂ ++ [.loan]) ++ R₁) := by
-          rw [hst₂.2.2.1]
-          simp
-        rcases Env.contentEntryB_m102D hs hst₂ hsp hun with ⟨hse, -⟩ | hdrop
-        · exact Env.contentDescentB_m104D hs F (fun h => h.elim hG hGR) ha hspP harl hun hend
-            R₁.length (hO R₁.length hlt) (fun Γw' Rc R₁' v' hlt' => hdeep Γw' Rc R₁' v' (by omega))
-            _ R₁ rfl le_rfl
-            _ τ'_c rfl (R₂ ++ [.loan]) (R₂' ++ [.loan]) v_c π₁ _ Γw₂
-            (Env.contentStateB_m102D hst₂ hsp ht hge hle' hp hc hf hwp hse)
-        · exact hdeep Γw₂ (R₂ ++ [.loan]) R₁ v_c hlt hread hP hdrop,
-      hact⟩
-    hspP harl hun _ Rrest rfl le_rfl _ t rfl R R' N π Αn Γw hst.toResB_m102D hh
+  Env.resFalseBK_m392B hs F hG hGR ha hspP (fun _ => harl) Env.WrapGoalA_m392B.ofTrue hun hend hact
+    hst hh hO hdeep
 
 /-- **A node holding a live reservation on the path of a descent state of kind `(false, c)`
     reaches the goal** (round m102D; the unbounded instance of `Env.resFalseB_m104D`): the reservation mode of kind `false`

@@ -267,7 +267,7 @@ theorem Env.PostWalkStepW.killCarry_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inl h)
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    hcr, -, -, -, -, -, -, hwK, rfl⟩ := h
+    hcr, -, -, -, -, -, -, hwK, rfl, -⟩ := h
   exact Env.killCarry_anchor_m191A hget hrK hwK hrw.mbCorr hrw.visBack_m183A hcr hh ha hTr hrev
 
 /-- **The kill carry of a gated DEAD-RIGHT-F step, given the covers**: the step's anchor rewrite
@@ -280,7 +280,7 @@ theorem Env.PostWalkStepDRG.killCarry_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inr (.inl h))
   obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, -,
-    hcr, rfl⟩ := h.anchor_m191A hinv
+    hcr, rfl⟩ := h.anchor_m191A
   exact Env.killCarry_anchor_m191A hget hrK hwK hmc hvb hcr hh ha hTr hrev
 
 /-! ### The covers across a gated DEAD-RIGHT-F step -/
@@ -340,26 +340,32 @@ theorem Env.PostWalkStepDRG.revealCarry_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     the fact fails at the step's source. Round m315B (`reports/bc3-wB-m315.md`): the fact and the
     untracked hidden lifetimes are TAKEN (`hnh`, `hTF`; B8 supplies them at every walk state, the
     fact threaded from the End's entry); the row `Env.WalkOpen.walkCarry_m139A` is no longer read
-    here. -/
+    here. Round m364A (round I2 of way I, `reports/bc3-wI-m357.md` cp. 4, m358C's
+    `Env.PostWalkStep.walkCarry_m358C`): `hnh` and `hTF` are DROPPED — the W and ARL-LIFT steps are
+    current-frame updates (their last conjunct, round I1), so their kill carry is
+    `Call.Env.KillCarry.of_outFrames_eq` (as AW's); DRG keeps its proof. -/
 theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
-    {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a)
-    (hnh : ∀ d a, a ∈ L d → a ∉ Φ d → a ∉ Ω.hidden) (hTF : Env.TrackedFree_m312A D L Φ Ω) :
+    {L Φ : Nat → Finset Lifetime} (hTr : ∀ d a, a ∈ L d → a ∉ Φ d → Tr d a) :
     Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks h
-  have hrev : ∀ hWA : Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω',
-      Call.Env.RevealCarry D Δ (fun k => L k \ Φ k) Γ Ω Γ Ω' := fun hWA => by
-    rcases hWA with hW | hAL
-    · exact hW.revealCarry_m312A hinv hh ha hnh hTF
-    · exact hAL.revealCarry_m298B hinv hh ha (hTF.walkResL_m312A hnh)
-  rcases h with h | h | h | h
-  · exact h.killCarry_m191A hinv hfks hTr (hrev (.inl h))
+  have hcurC : (∃ i out, i < Ω.curFrame.bindings.length ∧ Ω' = Ω.update i out) →
+      Call.Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := fun ⟨i, out, hi, he⟩ => by
+    subst he
+    exact Call.Env.KillCarry.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hi)
+      (fun a h' => by rw [hh] at h'; exact h') (fun p hp => by rw [ha]; exact hp)
+  rcases h with h | h | h | h | h
+  · /- round m364A: a W step is a current-frame update -/
+    exact hcurC h.cur_m364A
   · exact h.killCarry_m191A hinv hfks hTr (h.revealCarry_m191A hinv hfks _)
-  · exact h.killCarry_m163B hinv hfks hTr (hrev (.inr h))
+  · /- round m364A: an ARL-LIFT step is a current-frame update -/
+    exact hcurC h.cur_m364A
   · /- round m332A: an AW step keeps the outer frames -/
     exact Call.Env.KillCarry.of_outFrames_eq h.outFrames_eq
       (fun a h' => by rw [hh] at h'; exact h') (fun p hp => by rw [ha]; exact hp)
+  · /- round m391A: a RAISE-DR step is a current-frame update -/
+    exact hcurC h.cur_m364A
 
 /-- **The `⊥`-leaf case (no chain) of row `Env.WalkOpen.walkCarry_m139A` at a walk write step,
     from RES-0** (round m241I, port m244B; the pattern of `Env.PostWalkStepDRG.revealCarry_m191A`):
@@ -442,7 +448,8 @@ theorem Env.RevealCarry.outerWrapAt_resL_m245I {L Φ : Nat → Finset Lifetime} 
       exact hnl (.field k :: P') S _ (by rw [hS]; rfl) hSn hyK trivial a ha hland
 
 /-- `Env.PostWalkStepW` with the clause (NL) next to (S) (`Env.WalkSpineOkL_m30w3`). Round m298B:
-    with `Env.PostWalkStepW`'s new clause `Env.WalkPathUnburied_m298B` (after `Env.CrossedUnburied`). -/
+    with `Env.PostWalkStepW`'s new clause `Env.WalkPathUnburied_m298B` (after `Env.CrossedUnburied`).
+    Round m364A: with `Env.PostWalkStepW`'s new last conjunct (the binding in the current frame). -/
 def Env.PostWalkStepWNL_m245I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -463,15 +470,16 @@ def Env.PostWalkStepWNL_m245I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Env.WalkPathUnburied_m298B D Ω i root (Q ++ P) (∀ τ, lf ≠ .bot τ) ∧
     Env.WalkNamed_m312A D Ω i root out (Q ++ P) lf c ∧
     Env.WalkCrossedUnlanded_m245I D Ω root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) P ∧
-    Write root Q (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) out ∧ Ω' = Ω.update i out
+    Write root Q (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) out ∧ Ω' = Ω.update i out ∧
+    i < Ω.curFrame.bindings.length
 
 /-- The step with (NL) is a walk write step. -/
 theorem Env.PostWalkStepWNL_m245I.toW {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
     (h : Env.PostWalkStepWNL_m245I D Δ Γ Tr Ω Ω') : Env.PostWalkStepW D Δ Γ Tr Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, h1, h2, h3, h4, h5,
-    h6, he, h7, h8, hu, hnm, -, h9, h10⟩ := h
+    h6, he, h7, h8, hu, hnm, -, h9, h10, h11⟩ := h
   exact ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, h1, h2, h3, h4, h5,
-    h6, he, h7, h8, hu, hnm, h9, h10⟩
+    h6, he, h7, h8, hu, hnm, h9, h10, h11⟩
 
 end ResL
 

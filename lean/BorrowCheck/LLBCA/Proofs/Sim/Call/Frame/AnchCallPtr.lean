@@ -100,7 +100,7 @@ theorem callPtr_curAnchIfHard_m205B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC
   obtain ⟨hview, hanch⟩ := Env.anchViewRooted_of_fnPtr_operand_m205B hi heop
   have hfacts : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
       u.AnchStoredP_m155I (Γ.live ∪ Env.prot Γ Ωr) :=
-    fun u hu => hu.2.2 Γ.live hlive hroot hview hanch
+    fun u hu => hu.2.2.1 Γ.live hlive hroot hview hanch
   refine ⟨fun x root hmem => ?_, ?_⟩
   · obtain ⟨_, _, _, _, hcase⟩ := hcaller hmem
     rcases hcase with ⟨-, hPb⟩ | ⟨u_c, P, v, -, hPb, hPv, hvisP, hwr⟩

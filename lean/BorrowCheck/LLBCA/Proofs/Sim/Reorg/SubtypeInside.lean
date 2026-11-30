@@ -178,6 +178,9 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
               simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).of_outerSub_m248B
               (fun j hj => ⟨hcur ▸ hj, hout j (hcur ▸ hj)⟩)
               (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA))
+        /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
+        (hnf := hinv.outerNFSyn_outerSame_m354A hcur hout hH hA)
+        (hmb := hinv.outerMbSyn_outerSame_m367B hcur hout hH hA)
     · /- round m203A (plan K4): the finisher gets the retargeting and chooses where the stored
          landing clauses and the kill-step kit of an outer binding come from -/
       exact fin (Nat.le_of_not_lt hi) hpf hvf hk hbindings
@@ -263,14 +266,20 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
        the temporary row `outerUnexposed_m238I`, deleted round m268B); `Env.SimInvariant.lowerLive`
        passes it (`Env.MembersUnexposed_m210C.mbNone_m248B`) -/
     (houo : Ω.curFrame.bindings.length ≤ i →
-      Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.update i out))) :
+      Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.update i out)))
+    /- round m354A: `outer_nf_syn` of an outer binding's update (no default) -/
+    (hnfo : Ω.curFrame.bindings.length ≤ i →
+      Env.OuterNFSyn_m349I Γ (Env.consAnonList [] (Ω.update i out)))
+    /- round m367B: `outer_mb_syn` of an outer binding's update (no default) -/
+    (hmbo : Ω.curFrame.bindings.length ≤ i →
+      Env.OuterMbSyn_m353I Γ (Env.consAnonList [] (Ω.update i out))) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC :=
   hinv.subtypeNamed_resOnG hget hsub halOut hwfOut hmutOut hsharedOut hto hinit hanch hfks horc
     hres hac houtcls
     fun hle hpf hvf hk hb => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := (hlpo hle).1)
       (hplo := (hlpo hle).2)
-      (hks := hksf hle hb) (hou := houo hle)
+      (hks := hksf hle hb) (hou := houo hle) (hnf := hnfo hle) (hmb := hmbo hle)
       /- F‴ₕ: no row `Env.SimKitOpen.fksVA` (round m223A) -/
       (hfva := by
         simpa only [Env.consAnonList_nil] using hb.fksViewHidUnprot_of_sim_m221I hinv
@@ -444,6 +453,8 @@ theorem Env.SimInvariant.subtypeAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain rfl := Read.det hr hwr.toRead
       exact hres) hacOut houtcls hdo (hlpo := fun h => absurd hcur (Nat.not_lt.mpr h))
     (houo := fun h => absurd hcur (Nat.not_lt.mpr h))
+    (hnfo := fun h => absurd hcur (Nat.not_lt.mpr h))
+    (hmbo := fun h => absurd hcur (Nat.not_lt.mpr h))
     (hksf := fun h => absurd hcur (Nat.not_lt.mpr h))
 
 /-- **Reorg-Subtype inside a folded value keeps `sim_inv`** (policy P before Reorg-Unfold, the

@@ -496,12 +496,14 @@ theorem Env.FoldOpenNA_m121D.toM116C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       structural content construction VGE of round m117C);
     * `hO` — `Env.FoldOpenNA_m121D` at the EC states of the run related to the start:
       `hideNt` (`Env.HideNtUnc_m116C`), `botStruct` (`Env.BotStructUnc_m116C`, both kinds);
-      TRUE-argued (UNFOLD-ERASE, round m117C). -/
+      TRUE-argued (UNFOLD-ERASE, round m117C).
+    Round m352A (H2 of design C2-FD): also returns `Env.NoHidDropCur_m349I` at the realized state
+    (`Env.CallRealizeECIN_m352A`). -/
 theorem Env.callRealize_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hK : Value.ActLiftContentKept_m121D D Δ)
     (hO : ∀ Ω, Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealRel_m68D Ω₀ Ω →
       Env.FoldOpenNA_m121D D Δ Γ Ω) :
-    Env.CallRealizeECI_m119D D Δ Γ (Env.VarBack_m119D Ω₀) Ω₀ :=
+    Env.CallRealizeECIN_m352A D Δ Γ (Env.VarBack_m119D Ω₀) Ω₀ :=
   Env.callRealizeFO_m121D fun Ω hinv hrel => (hO Ω hinv hrel).toM116C hK hinv.realState_m68D
 
 /-- **The row `Env.SimKitOpen.callRealize_m106I` from the pass of round m121D** (round m121D,
@@ -525,7 +527,7 @@ theorem Env.SimInvariant.callRealize_of_m121D_m121D {Δ : TyVarCtx} {Γ : BC.Lft
       ∀ Γ₀ : BC.LftCtx,
         (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀ := by
-  obtain ⟨Ω', hr, hec, hHR, hPR, hto, hhid, hanc, hout, -, -, hvb⟩ :=
+  obtain ⟨Ω', hr, hec, hHR, hPR, hto, hhid, hanc, hout, -, -, hvb, -⟩ :=
     Env.callRealize_m121D hK hO h.toEC_m90I
   exact ⟨Ω', hr, hec.toSim_m68D, hec.loansLandedHS.toOld hHR, hec.promiseLandedHS.toOld hPR,
     hto, hhid, hanc, hout, hvb.frozen⟩

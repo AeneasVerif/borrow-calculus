@@ -9,6 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryR262Subst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeReveal315
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RCarryReveal342
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SynReveal372
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SynSubst372
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 
@@ -69,9 +71,8 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
           → Env.KillCarry D Δ L Φ Γ Ω (Γ.extend γs []) Ω₁) ∧
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
         Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₁) ∧
-      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
-        Env.TrackedFree_m312A D L Φ Ω → Env.TrackedFree_m312A D L Φ Ω₁) ∧
-      Env.NCarryR_m262B D Γ.frozen Ω Ω₁ ∧ Env.RCarryB_m342 D Δ Γ.frozen Γ Ω (Γ.extend γs []) Ω₁ := by
+      Env.NCarryR_m262B D Γ.frozen Ω Ω₁ ∧ Env.RCarryB_m342 D Δ Γ.frozen Γ Ω (Γ.extend γs []) Ω₁ ∧
+      Env.SynCarry_m372B Γ.frozen Ω Ω₁ := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -216,19 +217,32 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
         (Env.hctx_le_of_anchors hhid₀ fun q hq => (hanc₀ q).mpr hq))).trans
       (Env.RCarryF_m297A.of_outFrames (write_outFrames_current hcur hw₁)
         (fun q hq => hancU.mem_iff.mp hq) hYU hleU)
+  /- round m372B (goal 3): the per-depth clauses — the normalization (a renaming fixing `Γ`), the
+     DEAD-RIGHT-F run (dead-borrow leaves), policy P and the plain unfold (the frames below and the
+     anchor pairs kept) -/
+  have hSy : Env.SynCarry_m372B Γ.frozen Ω (Ω₀.update i_l out) :=
+    (Env.SynCarry_m372B.substLifetimes_m372B ρ fun a ha =>
+      hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive ha))).trans
+      (((Env.revealDrfRun_synStep_m372B hinvn hrund).trans
+        ((Env.SynStep_m372B.of_outFramesAnc_m372B hout₀ fun q hq => (hanc₀ q).mpr hq).trans
+          (Env.SynStep_m372B.of_outFramesAnc_m372B (write_outFrames_current hcur hw₁)
+            fun q hq => hancU.mem_iff.mpr hq))).toCarry _)
   refine ⟨Ω₀, _, _, _, υs₀, φ₀, hr₁.trans (hrdf.trans hr₀), hinv₀, hpl₀, hm₀, hu₀, hw₁,
     unfold_plain_sim_fit hinv₀ hpl₀ hm₀ hu₀ hbot hw₁ hH₁ hH₂ hk₀ hdo₀ hdoK₀ hdoV₀ hdoH₀
       /- round m252B: `outer_unexposed` after the reveal, from `sim_inv` at the normalized state
          (round m306B: after its DEAD-RIGHT-F run) -/
-      (hinvd.unfoldMembers_m252B hpld hout₀ hanc₀ (place_envRead hpl₀) hcur hw₁), hsub, hall,
-    ?_, ?_, ?_, ?_,
-    /- round m315B: the tracked-free fact, as P3-N: the normalization renames injectively fixing
-       `Γ`, the DEAD-RIGHT-F run writes dead borrows (`Env.TrackedFree_m312A.revealDrfRun_m315B`),
-       policy P and the plain unfold keep the frames below -/
-    fun L Φ' hL hTF => ((((hTF.substLifetimes_fix_m315B (σ := ρ) hinjρ fun k a ha =>
-        hρΓ a (BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive (hL k ha)))).revealDrfRun_m315B
-        hrund).of_outFrames_eq hout₀).of_outFrames_eq (write_outFrames_current hcur hw₁)), hNR,
-    hRB⟩
+      (hinvd.unfoldMembers_m252B hpld hout₀ hanc₀ (place_envRead hpl₀) hcur hw₁)
+      /- round m354A: `outer_nf_syn` at the fit state, from the normalized state's (policy P keeps
+         the frames below and the anchor pairs; anchor-pair targets are hidden) -/
+      (hinvd.outerNFSyn_nil_m354A.of_outFramesHid_m354A (congrArg Env.bindings hout₀) subset_rfl
+        fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hanc₀ p).mpr hp)
+          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη)
+      /- round m367B: `outer_mb_syn` likewise (`frz` kept with the anchor pairs) -/
+      (hinvd.outerMbSyn_nil_m367B.of_outFramesHid_m367B (congrArg Env.bindings hout₀) subset_rfl
+        (Env.frz_mono_of_anchors subset_rfl fun p hp => (hanc₀ p).mpr hp)
+        fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hanc₀ p).mpr hp)
+          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη), hsub, hall,
+    ?_, ?_, ?_, ?_, hNR, hRB, hSy⟩
   rotate_right
   · /- P3 (round 19): the normalization is an injective renaming fixing `Γ ⊇ L k`
        (`Env.TrackedUncrossable.substLifetimes_fix`); policy P keeps the outer frames, and the

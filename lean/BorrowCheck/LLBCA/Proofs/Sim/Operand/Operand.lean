@@ -1062,6 +1062,9 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
   /- round m244B (R2 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the push -/
   have houT := Env.MembersUnexposed_m210C.pushNoHidden_m244B (u := .lit none ⟨false, lv⟩)
     hinv.outerUnexposed rfl
+  /- round m354A: `outer_nf_syn` across the push -/
+  have hnfT := hinv.outerNFSyn.consAnon_m354A (u := .lit none ⟨false, lv⟩)
+  have hmbT := hinv.outerMbSyn.consAnon_m367B (u := .lit none ⟨false, lv⟩)
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨false, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.lit rfl rfl rfl
@@ -1079,7 +1082,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       BC.Literal.Val.toType, BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hlo := hloT) (hplo := hploT) (hhh := hhhT)
-    (hks := hksT) (hfva := hfvaT) (hou := houT) ⟨⟨?_, fun hm hb => by
+    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT) ⟨⟨?_, fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
@@ -1134,6 +1137,9 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
   /- round m244B (R2 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the push -/
   have houT := Env.MembersUnexposed_m210C.pushNoHidden_m244B (u := .lit none ⟨true, lv⟩)
     hinv.outerUnexposed rfl
+  /- round m354A: `outer_nf_syn` across the push -/
+  have hnfT := hinv.outerNFSyn.consAnon_m354A (u := .lit none ⟨true, lv⟩)
+  have hmbT := hinv.outerMbSyn.consAnon_m367B (u := .lit none ⟨true, lv⟩)
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨true, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.literalValue rfl rfl rfl
@@ -1151,7 +1157,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hlo := hloT) (hplo := hploT) (hhh := hhhT)
-    (hks := hksT) (hfva := hfvaT) (hou := houT) ?_
+    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT) ?_
   exact ⟨⟨by simpa [Env.consAnonList] using
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
@@ -1438,10 +1444,17 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
      current frame and pushes the moved value; frames below and anchor pairs kept. -/
   have houT : Env.MembersUnexposed_m210C D Γ (Env.consAnonList (v :: held) Ω') :=
     hinv₀.outerUnexposed.of_outFrames_anchors_m244B hoFm subset_rfl subset_rfl hAm
+  /- round m354A: `outer_nf_syn` likewise (frames below, hidden lifetimes and anchor pairs kept) -/
+  have hnfT : Env.OuterNFSyn_m349I Γ (Env.consAnonList (v :: held) Ω') :=
+    hinv₀.outerNFSyn.of_outFramesIff_m354A hoFm subset_rfl hhidMoveIff hAm
+  have hmbT : Env.OuterMbSyn_m353I Γ (Env.consAnonList (v :: held) Ω') :=
+    hinv₀.outerMbSyn.of_outFramesIff_m367B hoFm subset_rfl hhidMoveIff hAm
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν, hstep, hstep2, hcarry⟩
   · refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := (hvfS.write hwl (BC.PathElems.var_not_mem_toLLBCA _) (by simp [Call.varPayloads])).consAnon (fun w hw => hvfS.read (place_envRead hpl) w hw)) (hk := hkT)
       (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT) (hou := houT)
+      (hnf := hnfT)
+      (hmb := hmbT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hhh := hhhS.push (fun a ha => (hhidMoveIff a).mp ha)
         (Env.heldHiddenFree_of_contract hhw hacc₀ (hto ▸ subset_rfl))) ⟨⟨hwfT,
@@ -4680,6 +4693,8 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hfva := Env.FksViewHidUnprot_m112D.pushNoMB_m114D hinv₀ hcopy.hidden_nil
       fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl)
     (hou := Env.MembersUnexposed_m210C.pushNoHidden_m244B hinv₀.outerUnexposed hcopy.hidden_nil)
+    (hnf := hinv₀.outerNFSyn.consAnon_m354A)
+    (hmb := hinv₀.outerMbSyn.consAnon_m367B)
     (hlo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).1)
     (hplo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).2)
     (hhh := hhhS.push (fun a ha => by
@@ -5002,6 +5017,12 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
           (hou := hinvF₀.outerUnexposed.of_outFrames_anchors_m244B
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl subset_rfl
             hAT)
+          (hnf := hinvF₀.outerNFSyn.of_outFramesIff_m354A
+            (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
+            (fun a => hp.mem_iff) hAT)
+          (hmb := hinvF₀.outerMbSyn.of_outFramesIff_m367B
+            (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
+            (fun a => hp.mem_iff) hAT)
           (hks := Env.SimKitKS.of_outFramesB hinvF₀
             (by
               rw [Env.outFrames_consAnonList (Value.tuple vals :: held),
@@ -5345,6 +5366,12 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
           (hou := hinvF₀.outerUnexposed.of_outFrames_anchors_m244B
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl subset_rfl
             hAT)
+          (hnf := hinvF₀.outerNFSyn.of_outFramesIff_m354A
+            (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
+            (fun a => hp.mem_iff) hAT)
+          (hmb := hinvF₀.outerMbSyn.of_outFramesIff_m367B
+            (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
+            (fun a => hp.mem_iff) hAT)
           (hks := Env.SimKitKS.of_outFramesB hinvF₀ (by
             rw [Env.outFrames_consAnonList
                 (Value.adt T n true none τargs vals [] none false :: held),

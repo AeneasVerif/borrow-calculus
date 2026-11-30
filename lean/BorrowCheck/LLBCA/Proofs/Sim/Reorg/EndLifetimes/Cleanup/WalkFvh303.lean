@@ -351,7 +351,7 @@ theorem Env.PostWalkStepAL_m140D.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifeti
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, L, α', β', τ_p', τ_c',
-    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl⟩ := h
+    X, f', hcr, hget, -, hrK, hwK, -, -, -, hrN, hwP, -, -, -, -, -, -, -, rfl, -⟩ := h
   exact hfv.fieldAt_m307A hk hcr hget hrK hwK
     (Value.MbCorr.write hwP hrN (Value.arlLift_mbCorr_m140D α' τ_p' τ_c' β' X N L)
       (List.append_nil _).symm) hh ha
@@ -360,12 +360,12 @@ theorem Env.PostWalkStepAL_m140D.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifeti
     `Env.PostWalkStepDRG.anchor_m191A`: the dead borrow's only child is the crossed borrow, the
     crossing fact the gate's, at `Env.WalkGate`). -/
 theorem Env.PostWalkStepDRG.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω')
+    {Ω Ω' : Env} (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω')
     (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, -, -,
-    hcr, rfl⟩ := h.anchor_m191A hinv
+    hcr, rfl⟩ := h.anchor_m191A
   exact hfv.anchorAt_m307A hget hrK hwK hmc hcr hh ha
 
 /-- **F‴ₕ across a write step of the walk** (`Env.PostWalkStepW`), by its kind
@@ -381,6 +381,16 @@ theorem Env.PostWalkStepW.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → 
   · exact hR.fvh_m307A hfv hh ha
   · exact hA.fvh_m307A hfv hh ha
 
+/-- **F‴ₕ across a RAISE-DR step** (round m391A): the chain kind's `fieldAt_m307A` with the
+    step's crossing fact and the chain's mutable-borrow correspondence. -/
+theorem Env.PostWalkStepRD_m385I.fvh_m391A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω Ω' : Env} (h : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω')
+    (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, K₁, K₁', f', C,
+    hcr, hget, -, hrK, hwK, -, -, -, hrK₁, hrw, hwR, rfl, -⟩ := h
+  exact hfv.fieldAt_m307A hk hcr hget hrK hwK (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl) hh ha
+
 /-! ### The walk -/
 
 /-- **F‴ₕ across a step of the post-phase walk** (round m307A, END-FVH-W): W by its kind, gated
@@ -392,11 +402,12 @@ theorem Env.FksViewHidUnprot_m112D.postWalkStep_m303I {Γ : BC.LftCtx}
     (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW
+  rcases hs with hW | hDR | hAL | hAW | hRD
   · exact hW.fvh_m307A hfv hh ha
-  · exact hDR.fvh_m307A hinv hfv hh ha
+  · exact hDR.fvh_m307A hfv hh ha
   · exact hAL.fvh_m307A hfv hh ha
   · exact hAW.fvh_m332A hfv hh ha
+  · exact hRD.fvh_m391A hfv hh ha
 
 /-- **F‴ₕ along the post-phase walk** (round m307A, END-FVH-W; plan round 1 of
     `reports/bc3-wI-m303.md`): F‴ₕ at the walk's start gives F‴ₕ at its exit, the FKS-free part of

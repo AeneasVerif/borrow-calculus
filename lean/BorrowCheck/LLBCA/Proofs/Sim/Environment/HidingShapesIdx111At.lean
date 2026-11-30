@@ -171,7 +171,7 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg {Δ : TyVarCtx} {Γ : BC.L
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_⟩, hrel⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_⟩, hrel⟩
   · rw [hc]
     exact hs'.2.2.2.2.2.2
   · rw [hc]
@@ -190,6 +190,16 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg {Δ : TyVarCtx} {Γ : BC.L
     exact (show Env.MembersUnexposed_m210C D Γ Ω by simpa only [hc] using hI.outerUnexposed)
       |>.of_outerSub_m248B (fun j hj => ⟨hlen ▸ hj, hout j (hlen ▸ hj)⟩)
         (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl hA)
+  · /- round m352A: `outer_nf_syn` (a current-frame step: the outer bindings, the hidden
+       lifetimes and the anchor pairs are kept) -/
+    rw [hc]
+    exact (show Env.OuterNFSyn_m349I Γ Ω by simpa only [hc] using hI.outerNFSyn).of_outerSame
+      hlen hout hH hA
+  · /- round m364A: `outer_mb_syn` (a current-frame step: the outer bindings, the hidden
+       lifetimes and the anchor pairs are kept) -/
+    rw [hc]
+    exact (show Env.OuterMbSyn_m353I Γ Ω by simpa only [hc] using hI.outerMbSyn).of_outerSame
+      hlen hout hH hA
 
 /-- `Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg` under
     `Env.FoldFieldRewriteAt_m109C.reorg`'s side conditions. -/

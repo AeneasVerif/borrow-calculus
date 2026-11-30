@@ -96,7 +96,9 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hks : Env.SimKitKS D Δ Γ [] (Ω.update i out))
     (hlpo : Env.LoansLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)) ∧
       Env.PromiseLandedOuter D Γ (Env.consAnonList [] (Ω.update i out)))
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.update i out))) :
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω.update i out)))
+    (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] (Ω.update i out)))
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] (Ω.update i out))) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -143,6 +145,8 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
       (fun a ha => by rw [hheq] at ha; exact ha) (Env.curFrame_bindings_length_update _ _ _)
       {i} hrest' hresO) (hlpo := fun _ => hlpo) (hksf := fun _ _ => hks) (houo := fun _ => hou)
+      (hnfo := fun _ => hnf)
+      (hmbo := fun _ => hmb)
 
 end BorrowCheck.LLBCA
 

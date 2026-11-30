@@ -23,6 +23,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassWrapRt
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldNoAnchSubject183
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActRaise282
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassCur326
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassViaMB362
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.DRWrap398
 
 /-!
 # The fold's pin pass: the residual steps, one step, and the pass
@@ -619,10 +621,102 @@ theorem Env.foldPass_liveBelowView_vacuous_m246C {Γ : BC.LftCtx} {γs : List Li
   · cases hy'
     exact hhw.not_live β hh' (hh.base_live.mpr hβΓ)
 
+/-- Proof-only (round m398A, the fold pass's twin of the End exit's `Env.FoldDescDRN_m398A`): **a
+    current-frame Dead-Right node outcome of the field descent at an LLBCα node satisfying `W`** —
+    in the field `k` (value `f`) of an unanchored folded value read at `Q₀` of the subject's
+    binding, the descent of the field typing along the BC image `Q'` of the subject's `SLPathFP`
+    path `R₁ ++ R₂` ends at the BC prefix `P₁` (the image of `R₁`; node `C`, BC view `u₁`) by
+    Subtype-MutableBorrow- or Subtype-SharedBorrow-Dead-Right (`BC.SubtypeTF.ArlPreJ`'s third
+    disjunct), with the descent's rebuild. -/
+def Env.FoldDescDRNP_m398A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (root : Value) (π_b : Path) (W : Value → Prop) : Prop :=
+  ∃ (Q₀ R₁ R₂ : PathElems) (k : Nat) (T : String) (n : Nat)
+    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
+    (ηs : List Lifetime) (φ : Bool) (f : Value) (Q' P₁ : BC.PathElems) (T_d : BC.TypeDecl)
+    (C : Value) (u₁ t : BC.Ty) (Α' : BC.LftSet),
+    π_b.projs = Q₀ ++ .field k :: (R₁ ++ R₂) ∧ π_b.pos < Ω.curFrame.bindings.length ∧
+    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ vs[k]? = some f ∧
+    f.SLPathFP (R₁ ++ R₂) Q' ∧ f.SLPathFP R₁ P₁ ∧ Read f R₁ C ∧ C.toBC = u₁ ∧ W C ∧
+    D.HasTypeDecl T T_d ∧
+    ∃ _ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length,
+      (((∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty), t = .mutBorrow β τ'_p τ'_c ∧
+          BC.LftDead (Env.hctx Γ Ω) β) ∨
+        (∃ (β : Option Lifetime) (τ' : BC.Ty), t = .shrBorrow β τ' ∧
+          BC.LftDead (Env.hctx Γ Ω) β)) ∧
+        BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false u₁ ∧ BC.Compat D u₁ t) ∧
+      BC.SubtypeTF.DescTgt_m186B D Δ.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] t ∧
+      ∀ w σ', BC.Ty.LoanReplaceFP f.toBC P₁ u₁ w σ' →
+        BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w t →
+        BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+
+/-- **A current-frame Dead-Right node outcome at a node that is neither a hidden shared loan nor a
+    loan / conditional wrapper is a DEAD-RIGHT-F candidate** (round m398A): the node is a mutable
+    borrow (`Value.SLPathFP.drNode_mb_m398A`), so the outcome is `Env.FoldDescDRCandO_m326A` (the
+    wrapper's branch `hdrtO`). -/
+theorem Env.FoldDescDRNP_m398A.toCandO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {root : Value} {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (h : Env.FoldDescDRNP_m398A D Δ Γ Ω root π_b
+      (fun C => (∀ (ℓ : LoanId) (α : Option Lifetime) (v : Value), C ≠ .shrLoan false ℓ α v) ∧
+        ¬ C.DRWrapNode_m398A)) :
+    Env.FoldDescDRCandO_m326A D Δ Γ Ω root π_b := by
+  obtain ⟨Q₀, R₁, R₂, k, T, n, αs, θ₀, τs, vs, ηs, φ, f, Q', P₁, T_d, C, u₁, t, Α', hP, hcur, hK,
+    hf, hsQ, hs₁, hrC, hto, ⟨hnh, hnw⟩, hT, hk', ⟨hdead, hfB, hcomp⟩, htg, hrb⟩ := h
+  have hrf : Read f (R₁ ++ R₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+    rw [hP] at hrr
+    obtain ⟨m, hm, hmr⟩ := hrr.split
+    cases Read.det hm hK
+    obtain ⟨c', hc', hcr⟩ := Read.cons_iff.mp hmr
+    simp only [Value.childAt, hf, Option.some.injEq] at hc'
+    subst hc'
+    exact hcr
+  obtain ⟨ℓc, αc₀, αc, τc_0, τc, wc, β, τ'_p, τ'_c, rfl, rfl, rfl, hβ⟩ :=
+    hs₁.drNode_mb_m398A hsQ hrC hrf hto hnh hnw hdead hcomp
+  exact ⟨Q₀, R₁, R₂, k, T, n, αs, θ₀, τs, vs, ηs, φ, f, P₁, T_d, ℓc, αc₀, αc, τc_0, τc, wc, Α',
+    β, τ'_p, τ'_c, hP, hcur, hK, hf, hs₁, hrC, hT, hk', htg, hrb, hβ, hfB, hcomp⟩
+
 /-- **The open residue of `fold_pass_residual`** (round m172A: moved out of its proof into this
     lemma, the single open goal of the pass, so that the unguarded outer cases reach the same
     residue; round m326A: renamed from `fold_pass_residual_open_m172A`, which is now the proved
-    wrapper establishing `hbw`, `hdrtO`, `hBB` and calling this lemma).
+    wrapper establishing `hbw`, `hdrtO`, `hBB` and calling this lemma; round m362B: renamed from
+    `fold_pass_residual_open_m326A`, + `hbotV`; round m398A: renamed from
+    `fold_pass_residual_open_m362B`, `hBB` strengthened to "an outer subject is in activated
+    content").
+
+    **Round m398A (`reports/bc3-wA-m398.md`): OUTER-LAND is EMPTY.** `hBB` now reads: an OUTER
+    subject lies in activated content (`root.InArlArbContent π_b.projs`). The wrapper proves it from
+    the STORED clause `outer_mb_syn` of the pass's state (`Env.SimInvariant.outerMbSyn`;
+    `Env.SimInvariant.foldPass_outerArl_m398A`, m353I's D3 argument in its fold-pass form): the
+    subject's `α₀` is a member lifetime of the pass's context (`Env.foldPass_subject_memLfts_m246C`,
+    neither frozen nor frozen-reached), its pin path is a folded spine, and `hpin` puts it inside no
+    fold hiding `α₀`'s chain, so the clause leaves activated content only. Hence the OUTER-LAND
+    class of the round-m326A list below (`BelowBotD` ∧ ¬ activated content) has NO member, and with
+    it every outer slice outside activated content: `restOuterFold`, `outerNormUnguarded_m172A`,
+    `outerDeadRightUnguarded_m172A`, `outerCrossWrap_m172A` with its parts `outerKept`,
+    `outerCrossBad`, `outerCrossHybrid`, L2. What is left in an OUTER frame is (D3-act) only: the
+    subject below an activated node of an outer frame (the outer half of `actNoCand`, and any fold
+    pass slice whose fold lies inside activated content). That class is empty under V1's stored
+    clause without the activated-content exemption (m353I's `Env.OuterMbSynA_m353I`, whose
+    `Env.OuterMbSynA_m353I.no_outer_pinnable_m353I` [K in m353I's scratch] empties it): the
+    call-time pass of `reports/bc3-wB-m394.md` (`Env.SimInvariant.callRealizeA11_m394B`) realizes
+    every hidden landing subject inside activated content, which is the producer V1 needs at the
+    call; it is not wired at the call (owner decision pending, `reports/bc3-wI-m393.md`), and the
+    exemption-free clause is not stored. Also narrowed by `hdrN` (CURRENT frame): no Dead-Right node
+    outcome of the field descent (`Env.FoldDescDRNP_m398A`) at a node of the subject's `SLPathFP`
+    path that is neither a hidden shared loan nor a loan / conditional wrapper
+    (`Value.DRWrapNode_m398A`): such a node is a mutable borrow (`Value.SLPathFP.drNode_mb_m398A`),
+    so the outcome is a DEAD-RIGHT-F candidate `Env.FoldDescDRCandO_m326A`, refuted by `hdrtO` in the
+    wrapper (`Env.FoldDescDRNP_m398A.toCandO`). Below hidden shared loans the node of the BC prefix
+    is the first node under them (`Value.SLPathFP.peelHid_m398A`: same BC view and position), so the
+    (DRx) Dead-Right node judgement at a hidden shared loan over a mutable borrow is out; left of
+    (DRx): a Dead-Right judgement whose node (below the hidden shared loans) is a loan / conditional
+    WRAPPER (`FML(γ, ·)`, `SL(vis)`, `ite`) whose BC view is compatible with the dead borrow type
+    (`BC.Compat` is transparent through loans) — DEAD-RIGHT-F of the borrow below it needs a new
+    re-check of the wrapper against that type; no member known. The other CURRENT-frame slices
+    (`demoteImg`, `restCur`: (F′) C1, the chain remainders C2; `actNoCand` current half) are
+    unchanged.
     Hypotheses: those of `fold_pass_residual`, no WRAP selected (`hsel`), no guarded ready NORM
     (`hreadyG`), no retyped `⊥`-wrap (`hrt`), no raise-then-wrap (`hrw`), no tested leaf wrap
     inside a fold container (`hleaf`, round m195B), no current-frame
@@ -634,7 +728,27 @@ theorem Env.foldPass_liveBelowView_vacuous_m246C {Γ : BC.LftCtx} {γs : List Li
     (`hdrtO`, `Env.FoldDescDRCandO_m326A`, subsumes `hdrt`), and, in an OUTER frame, the subject
     deep below `⊥` on its pin path and outside activated content, or inside activated content
     (`hBB`, X7-P: m246C's kernel-checked argument from the stored `outer_unexposed`,
-    `Env.SimInvariant.foldPass_outerBB_m326A`).
+    `Env.SimInvariant.foldPass_outerBB_m326A`). Round m362B (`reports/bc3-wB-m362.md`, R1 of
+    `reports/bc3-wI-m361.md`; renamed `…_m362B`): no current-frame Subtype-Bot outcome of the field
+    descent at ANY node of the subject's `SLPathFP` path, with no forgettability clause on the node
+    (`hbotV`, `Env.FoldDescBotP_m362B`): such an outcome is an X6 candidate at the FIRST mutable
+    borrow below the node (WRAP-MB, `Env.FoldDescBotP_m362B.curBotWrap`), refuted by `hbw` in the
+    wrapper.
+
+    **Round m362B, what is left of `restCur` (B):** nothing. The slice "(B) Subtype-Bot ending the
+    descent at a NON-mutable-borrow node forgettable at the descent's index `Α'` but not at its
+    own LLBCα index" is OUT: the descent `Value.fieldDesc_of_wf_fwv` runs on the subject's
+    `SLPathFP` path, so the segment from the node to the subject is an `SLPathFP` segment
+    (`Value.SLPathFP.descBot_node_m362B`), its first mutable borrow `C` exists
+    (`Value.SLPathFP.firstMB_m362B`, the subject at worst) and the segment's BC image crosses no
+    mutable borrow; `C`'s forgettability is index-free (`BC.Forgettable.mutBorrow_anyIndex_m361I`)
+    and the field re-checks by the descent's rebuild at the node fed the node's view with `⊥` at
+    `C` (`BC.Forgettable.replace_m361I`). m361I's residual sub-slice (a reserved loan with a
+    current or an activated node between the node and `C`) does not arise in (B): such nodes are
+    not on an `SLPathFP` path (they are the `demoteImg` / (d2)–(d4) / `actNoCand` shapes, unchanged).
+    Every Subtype-Bot outcome of the descent is out in the current frame
+    (`BC.SubtypeTF.FieldDescRes_fwv.bot_or_m362B`); the items of the round-m326A list below that
+    name (B) are superseded by this paragraph.
 
     **Round m326A, what is left, slice by slice (current verdicts; the history follows):**
     - CURRENT frame: `demoteImg` (unchanged: no crated member, TRUE-argued, m246C's D2–D5
@@ -948,7 +1062,7 @@ theorem Env.foldPass_liveBelowView_vacuous_m246C {Γ : BC.LftCtx} {γs : List Li
     `Env.CrossAllExposedGood_m176C` ask the crossed borrows exposed, so fewer wraps are gated and
     the residual is owed also where the only non-exposure of a crossed borrow is such a step. Not
     shown false there; verdicts unchanged. -/
-theorem fold_pass_residual_open_m326A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem fold_pass_residual_open_m398A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime}
     (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
@@ -997,9 +1111,11 @@ theorem fold_pass_residual_open_m326A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hactR : ¬ Env.ActRaiseCand_m282B D Δ (hideBase Γ γs) Ω root π_b)
     (hbw : ¬ Env.FoldCurBotWrap_m326A D Δ (hideBase Γ γs) Ω root π_b)
     (hdrtO : ¬ Env.FoldDescDRCandO_m326A D Δ (hideBase Γ γs) Ω root π_b)
-    (hBB : Ω.curFrame.bindings.length ≤ π_b.pos →
-      (root.BelowBotD D π_b.projs ∧ ¬ root.InArlArbContent π_b.projs) ∨
-        root.InArlArbContent π_b.projs) :
+    (hBB : Ω.curFrame.bindings.length ≤ π_b.pos → root.InArlArbContent π_b.projs)
+    (hbotV : ¬ Env.FoldDescBotP_m362B D Δ (hideBase Γ γs) Ω root π_b)
+    (hdrN : ¬ Env.FoldDescDRNP_m398A D Δ (hideBase Γ γs) Ω root π_b
+      (fun C => (∀ (ℓ : LoanId) (α : Option Lifetime) (v : Value), C ≠ .shrLoan false ℓ α v) ∧
+        ¬ C.DRWrapNode_m398A)) :
     ∃ Ω_n, Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω_n ∧
       Env.PassProgress Ω Ω_n π_b ℓ α₀ τ_p_0 := by
   /- the shape `Env.FoldAnchSubject_m183A` (outer frame, structural path below a visible
@@ -1009,7 +1125,9 @@ theorem fold_pass_residual_open_m326A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
      `restCur` lost (F′) `⊥` at `M`, (B) at a mutable-borrow node or at a node forgettable at its
      own index (`hbw`), (DRx) (`hdrtO`; shared: vacuous); the outer slices `restOuterFold`,
      `outerNormUnguarded_m172A`, `outerDeadRightUnguarded_m172A` are members of OUTER-LAND or
-     (D3-act) (`hBB`).
+     (D3-act) (`hBB`). Round m362B: (B) at ANY node is out (`hbotV`, WRAP-MB). Round m398A:
+     OUTER-LAND is empty (`hBB` from `outer_mb_syn`): every outer slice below is left only inside
+     activated content (D3-act), which V1's exemption-free clause would empty.
      TODO(selfref) #15 — the slices of the docstring, with their verdicts (round m188B):
      - `demoteImg` (current frame, a crossed `RL(true)`; P-RELAX then P-DEMOTE missing the field
        re-check): UNKNOWN (m186B; its literal claim `BC.DemoteImgOK` is false at an RL–RL crossing);
@@ -1164,13 +1282,19 @@ theorem fold_pass_residual_open_m326A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 
 /-- **The residue of `fold_pass_residual`, at its four call sites** (round m326A; before it, the
     open lemma itself). Two facts are established here before the open residue
-    `fold_pass_residual_open_m326A` is read:
+    `fold_pass_residual_open_m398A` is read:
     * X6 (`reports/bc3-wI-m317.md` plan #4): in the current frame, a `⊥`-wrap candidate on the
       subject's path along a loan spine of a folded field (`Env.FoldCurBotWrap_m326A`) is a step
       of the pass burying the subject (`fold_pass_curBotWrap_m326A`, a `cur` move);
     * X7-P (m246C cp. 2, ported in `FoldPassCur326.lean`): an OUTER subject is deep below `⊥`
       on its pin path and outside activated content, or inside activated content
-      (`Env.SimInvariant.foldPass_outerBB_m326A`, from the stored `outer_unexposed`). -/
+      (`Env.SimInvariant.foldPass_outerBB_m326A`, from the stored `outer_unexposed`); round
+      m398A: an OUTER subject is inside activated content
+      (`Env.SimInvariant.foldPass_outerArl_m398A`, from the stored `outer_mb_syn`), so OUTER-LAND
+      is empty;
+    * round m362B (WRAP-MB): a current-frame Subtype-Bot outcome of the field descent at any node
+      of the subject's path (`Env.FoldDescBotP_m362B`) is such an X6 candidate
+      (`Env.FoldDescBotP_m362B.curBotWrap`). -/
 theorem fold_pass_residual_open_m172A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime}
     (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
@@ -1242,10 +1366,17 @@ theorem fold_pass_residual_open_m172A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       (Env.FoldDeadRightStep.fksViewHid_m119D (Env.SimInvariant.toEC_m90I hinv)
         (hdrs.toStep hcur))
     exact ⟨_, hstep, .inr ⟨hrl, .inl hlt⟩⟩
-  /- X7-P: an outer subject is OUTER-LAND or in activated content -/
-  exact fold_pass_residual_open_m326A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa hA hnp
+  /- X7-P (round m398A: by `outer_mb_syn`): an outer subject is in activated content; round
+     m362B (R1, WRAP-MB): a
+     current-frame Subtype-Bot outcome of the field descent at ANY node of the subject's path is
+     an X6 candidate at the first mutable borrow below the node, so `hbw` refutes it -/
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+  exact fold_pass_residual_open_m398A hh hinv hend hdvp hAh hAr hval hacc₀ hget hrr hpa hA hnp
     hnv hpin hα hnU hsel hreadyG hrt hrw hleaf hdrt hactR hbw hdrtO
-    (Env.SimInvariant.foldPass_outerBB_m326A hh hinv hAh hAr hget hrr hpa hA hnp)
+    (Env.SimInvariant.foldPass_outerArl_m398A hh hinv hAh hAr hget hrr hpa hA hnp hpin)
+    (fun hb => hbw (hb.curBotWrap hwf hhw hget hpa)) fun hd => hdrtO (hd.toCandO hrr)
 
 /-- **The residual steps of the pass** (`reports/bc3-hcs-design-v17.md` §3.0–§3.2, R6.2–R6.3), at
     a live borrow: WRAP at a `⊥` region; LOWER/NORM elsewhere, leaving the same borrow dead. The

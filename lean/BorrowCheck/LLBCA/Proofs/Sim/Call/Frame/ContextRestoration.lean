@@ -550,7 +550,11 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ held Ω)
     (hgap : Env.RestoreLandedGap_m21w3 D Γ'.live Γ'.frozen (Env.consAnonList held Ω))
-    (hou : Env.MembersUnexposed_m210C D Γ' (Env.consAnonList held Ω)) :
+    (hou : Env.MembersUnexposed_m210C D Γ' (Env.consAnonList held Ω))
+    /- round m372B (`reports/bc3-wB-m372.md`, goal 3): the caller's syntactic clauses at the
+       popped environment, the Return payload carried along the body at depth `2` -/
+    (hnfR : Env.OuterNFSyn_m349I Γ' (Env.consAnonList held Ω))
+    (hmbR : Env.OuterMbSyn_m353I Γ' (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ' held Ω := by
   have hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live := by
     intro α ha
@@ -612,6 +616,12 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     /- round m262B: the caller's `outer_unexposed`, from the body's N carry at depth 1
        (`Env.TrackedUnexposedR_m210C.callReturn_m262B`, built at the return) -/
     (hou := hou)
+    /- round m354A / m367B: `outer_nf_syn` / `outer_mb_syn` at the caller's context. Round m372B
+       (`reports/bc3-wB-m372.md`, goal 3): the caller's clauses, carried along the body at depth
+       `2` (`Env.SynCarry_m372B`, the Return payload) and passed by the return; the temporary rows
+       `outerNFSynTODO_m352A` / `outerMbSynTODO_m364A` (deleted, round m394B) are not read here
+       any more -/
+    (hnf := hnfR) (hmb := hmbR)
     /- `fks_view_hid` (round m114D): no carry, `restore_m112D`'s argument — the live lifetimes
        grow (`hlive`), so does `prot`, and the form moves along `hle` -/
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp ha hex =>
@@ -777,11 +787,13 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
       (Env.consAnonList held Ω))
     (h : Env.SimInvariant D Δ Γ_b held Ω)
     (hgap : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen (Env.consAnonList held Ω))
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω)) :
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω))
+    (hnfR : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω))
+    (hmbR : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
   exact simInvariant_restore_held hc hc' hty hvars houter hanch hkill hrev hkillV hkillB hRS hdo h
-    hgap hou
+    hgap hou hnfR hmbR
 
 end BorrowCheck.LLBCA.Call
 

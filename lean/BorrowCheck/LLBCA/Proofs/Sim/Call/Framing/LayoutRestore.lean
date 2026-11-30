@@ -572,6 +572,15 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
           exact hou₀.layout_m258B hcurL
             (Env.memLfts_m210C_subset_m244B subset_rfl subset_rfl
               (fun p => by rw [RetargetedBindings.anchors_eq hbindings])) hlayL)
+        /- round m354A: `outer_nf_syn` across the layout restore -/
+        (hnff := fun _ => by
+          simpa only [Env.consAnonList_nil] using
+            hinv.outerNFSyn_nil_m354A.layout_m354A (D := D) hcurL hchL hlayL)
+        /- round m367B: `outer_mb_syn` across the layout restore -/
+        (hmbf := fun _ => by
+          simpa only [Env.consAnonList_nil] using
+            hinv.outerMbSyn_nil_m367B.layout_m367B (D := D) hcurL hchL
+              (fun p => by rw [RetargetedBindings.anchors_eq hbindings]) hlayL)
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
         hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
       RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩

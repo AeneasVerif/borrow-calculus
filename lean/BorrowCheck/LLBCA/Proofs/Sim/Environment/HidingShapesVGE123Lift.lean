@@ -97,7 +97,7 @@ theorem Env.callRealize_m123D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hO : ∀ Ω, Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealRel_m68D Ω₀ Ω →
       Env.FoldOpenNA_m121D D Δ Γ Ω) :
     Env.CallRealizeECI_m119D D Δ Γ (Env.VarBack_m119D Ω₀) Ω₀ :=
-  Env.callRealize_m121D (Value.actLiftContentKept_m123D hR) hO
+  (Env.callRealize_m121D (Value.actLiftContentKept_m123D hR) hO).toECI
 
 /-- **The row `Env.SimKitOpen.callRealize_m106I` from the pass of round m123D** (round m123D,
     proved; superseded in round m126D by the hypothesis-free `Env.SimInvariant.callRealize_m106I`,

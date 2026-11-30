@@ -10,6 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Stage7Env
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuterWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KillStepTransports
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchPeel
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
 
 /-!
 # Reorg-PinDeadMutableBorrow keeps the simulation invariant
@@ -1240,9 +1242,48 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         rw [Env.consAnonList_nil]
         exact (show Env.MembersUnexposed_m210C D Γ Ω by
           simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).pin_m248B hget hm hwv hA
+  /- round m354A: `outer_nf_syn` — the pinned node is a leaf no folded spine leaves and no landing
+     subject (`Env.OuterNFSyn_m349I.leaf_m354A`), at any frame -/
+  have hnfP : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω') := by
+    have hH₀ : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr₀ (by simp only [Value.hidden])
+    have hA := hw.anchors_iff_of_folds hr₀ (by simp [Value.folds])
+    cases hw with
+    | @base root₁ root' hl₁ hwv hΩ =>
+        subst hΩ
+        rw [hl₀] at hl₁
+        cases hl₁
+        rw [Env.consAnonList_nil]
+        exact hinv.outerNFSyn_nil_m354A.leaf_m354A hget hm hwv
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
+            (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
+            (fun _ _ _ _ _ _ _ _ he => by cases he))
+          (Env.chain_sub_of_iff_m354A (fun a => by rw [hH₀]) hA)
+  /- round m367B: `outer_mb_syn` — the pinned node is a leaf no folded spine leaves and no mutable
+     borrow (`Env.OuterMbSyn_m353I.leaf_m367B`), at any frame -/
+  have hmbP : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω') := by
+    have hH₀ : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr₀ (by simp only [Value.hidden])
+    have hA := hw.anchors_iff_of_folds hr₀ (by simp [Value.folds])
+    cases hw with
+    | @base root₁ root' hl₁ hwv hΩ =>
+        subst hΩ
+        rw [hl₀] at hl₁
+        cases hl₁
+        rw [Env.consAnonList_nil]
+        exact hinv.outerMbSyn_nil_m367B.leaf_m367B hget hm hwv
+          (fun e Y hs => by
+            cases e with
+            | var | deref | loan | cycle | bot | field | ifThenElse =>
+                simp [Value.FoldedSpineAlong] at hs)
+          (fun _ _ _ _ _ _ he => by cases he)
+          (Env.frz_sub_of_iff_m367B subset_rfl hA)
+          (Env.chain_sub_of_iff_m354A (fun a => by rw [hH₀]) hA)
   refine ⟨hreorg, hinv'.toSimInvariantBO_m98I ?_ ?_ hk
     ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ hkits.1 hkits.2 (hks := hks)
-    (hfva := hfvaP) (hou := houP), hto⟩
+    (hfva := hfvaP) (hou := houP) (hnf := hnfP) (hmb := hmbP), hto⟩
   rotate_left
   · have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm

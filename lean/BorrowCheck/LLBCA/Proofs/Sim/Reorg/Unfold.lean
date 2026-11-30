@@ -1282,7 +1282,12 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hdoK : Env.OuterProtKillForms D Δ Γ Ω)
     (hdoV : Env.FksViewKillProt D Δ Γ Ω)
     (hdoH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω)
-    (hou : Env.MembersUnexposed_m210C D (Γ.extend γs []) Ω') :
+    (hou : Env.MembersUnexposed_m210C D (Γ.extend γs []) Ω')
+    /- round m354A: `outer_nf_syn` at the source (the fit state's frames below the current one
+       are the full `sim_inv` state's) -/
+    (hnf₀ : Env.OuterNFSyn_m349I Γ Ω)
+    /- round m367B: `outer_mb_syn` at the source (likewise) -/
+    (hmb₀ : Env.OuterMbSyn_m353I Γ Ω) :
     Env.SimInvariant D Δ (Γ.extend γs []) [] Ω' := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.core.wellFormedAndLive
@@ -1671,6 +1676,30 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hlo := by rw [hcons']; exact hll')
     (hplo := by rw [hcons']; exact hpl')
     (hou := by rw [hcons']; exact hou)
+    /- round m354A: `outer_nf_syn` after the plain unfold: the unfold writes in the current frame
+       (outer bindings kept) and reveals `γ⃗`; a chain member still hidden stays one (no anchor-pair
+       target is hidden by the unanchored fold, `Env.not_anchor_target_of_fold_none`) -/
+    (hnf := by
+      rw [hcons']
+      have hlt := Env.lt_curFrame_length_of_findVarPos hpos
+      exact hnf₀.of_outerHid_m354A (Env.curFrame_bindings_length_update Ω π.pos root')
+        (fun j hj => by rw [hbind, List.getElem?_set_ne (by omega)])
+        (by rw [BC.LftCtx.extend_nil_frozen])
+        fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hA' p).mpr hp)
+          (fun y z hyz hz => ((hmemH z).mp hz).resolve_right fun hγ =>
+            Env.not_anchor_target_of_fold_none hnd hfU hγ y hyz) h hη)
+    /- round m367B: `outer_mb_syn` after the plain unfold likewise (the unanchored fold carries no
+       anchor pair, so `frz` is kept) -/
+    (hmb := by
+      rw [hcons']
+      have hlt := Env.lt_curFrame_length_of_findVarPos hpos
+      exact hmb₀.of_outerHid_m367B (Env.curFrame_bindings_length_update Ω π.pos root')
+        (fun j hj => by rw [hbind, List.getElem?_set_ne (by omega)])
+        (by rw [BC.LftCtx.extend_nil_frozen])
+        (Env.frz_mono_of_anchors (by rw [BC.LftCtx.extend_nil_frozen]) fun p hp => (hA' p).mpr hp)
+        fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hA' p).mpr hp)
+          (fun y z hyz hz => ((hmemH z).mp hz).resolve_right fun hγ =>
+            Env.not_anchor_target_of_fold_none hnd hfU hγ y hyz) h hη)
     /- round m272B: F‴ₕ by transport (`unfold_fksViewHidUnprot_m272B`, from the fit state's
        stored `fksVH`), no row `Env.SimKitOpen.fksVA` -/
     (hfva := by
@@ -1725,6 +1754,7 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
       cases hp with
       | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl)
       (Env.lt_curFrame_length_of_findVarPos (hp.findVarPos_of_closed hinv.closedCycles)) hw)
+    hinv.outerNFSyn_nil_m354A hinv.outerMbSyn_nil_m367B
 
 /-- A BC place reached with `immut` along a path that dereferences no shared borrow and enters no
     shared loan is reached with `mut` too. -/

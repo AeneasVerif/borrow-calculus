@@ -302,10 +302,19 @@ theorem store_held_result
                 hinv.outerUnexposed.of_outFrames_anchors_m244B
                   (hout.trans (Env.outFrames_consAnonList [v] Ω).symm) subset_rfl subset_rfl
                   hAswap
+              /- round m354A: `outer_nf_syn` likewise -/
+              have hnfT : Env.OuterNFSyn_m349I Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                hinv.outerNFSyn.of_outFramesIff_m354A
+                  (hout.trans (Env.outFrames_consAnonList [v] Ω).symm) subset_rfl hhidSwap hAswap
+              have hmbT : Env.OuterMbSyn_m353I Γ
+                  (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
+                hinv.outerMbSyn.of_outFramesIff_m367B
+                  (hout.trans (Env.outFrames_consAnonList [v] Ω).symm) subset_rfl hhidSwap hAswap
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 hpre.toSimBO_m90I hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists,
                   .of_deadFormsOuter hE2⟩ (Env.HeldHiddenWf.nil _) hlo hplo (hks := hks)
-                  (hfva := hfvaT) (hou := houT)
+                  (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT)
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),
                 hi, ?_, hout, hv⟩

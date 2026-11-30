@@ -10,6 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ExitP3X
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.SubtypeAtLoanSet
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaiseMembers252
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterNFSynSame354
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterMbSynSame367B
 
 /-!
 # The RAISE kit of the fold pass (round m177B, `reports/bc3-wC-m174.md` cp. 5, plan round 4)
@@ -282,6 +284,47 @@ theorem Env.RaiseStepOuter_m174C.landing_m224B {Γ : BC.LftCtx} {i : Nat} {Ω Ω
       Value.walkHeadEq_adtHdr_m224B (Value.HeadFwd_m224B.raise hloc)
       (fun _ _ _ _ _ _ he => by cases he) hL hS hHid hA⟩
 
+/-- **`outer_nf_syn` across a certified RAISE, in any frame** (round m354A; the syntactic twin of
+    `Env.RaiseStepOuter_m174C.landing_m224B`): the raise keeps `K₁`'s walk head both ways
+    (`Value.walkHeadEq_adtHdr_m224B`) and carries activated content forward
+    (`Value.HeadFwd_m224B.raise`), `Env.OuterNFSyn_m349I.update_same_m354A`. -/
+theorem Env.RaiseStepOuter_m174C.outerNFSyn_m354A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
+    (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (hanc : Ω'.anchors = Ω.anchors) (hnf : Env.OuterNFSyn_m349I Γ Ω) :
+    Env.OuterNFSyn_m349I Γ Ω' := by
+  obtain ⟨hstep, hcert, -⟩ := h
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+    τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
+    rfl⟩ := hstep
+  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
+    θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
+  obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+  exact hnf.update_same_m354A hget hwr hrd Value.walkHeadEq_adtHdr_m224B
+    Value.walkHeadEq_adtHdr_m224B (fun _ h' => ((Value.HeadFwd_m224B.raise hloc) _ _ _ _ hwr hrd).2 h')
+    (fun a hl => absurd hl (Value.adt_not_hardLoanAt_m224B a))
+    (fun _ h' => by simp [Value.SoftNode] at h')
+    (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [hanc]))
+
+/-- **`outer_mb_syn` across a certified RAISE, in any frame** (round m367B; the borrow twin of
+    `Env.RaiseStepOuter_m174C.outerNFSyn_m354A`): the raised node is a folded value, no mutable
+    borrow (`Env.OuterMbSyn_m353I.update_same_m367B`). -/
+theorem Env.RaiseStepOuter_m174C.outerMbSyn_m367B {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
+    (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (hanc : Ω'.anchors = Ω.anchors) (hmb : Env.OuterMbSyn_m353I Γ Ω) :
+    Env.OuterMbSyn_m353I Γ Ω' := by
+  obtain ⟨hstep, hcert, -⟩ := h
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+    τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
+    rfl⟩ := hstep
+  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
+    θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
+  obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
+  exact hmb.update_same_m367B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
+    Value.walkHeadEq_adtHdr_m224B (fun _ h' => ((Value.HeadFwd_m224B.raise hloc) _ _ _ _ hwr hrd).2 h')
+    (fun _ _ _ _ _ _ he => by cases he)
+    (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [hanc]))
+    (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [hanc]))
+
 /-- **Lemma (k): a certified RAISE keeps `sim_inv`, in any frame** (round m177B; m174C's
     `Env.RaiseSimInv_m174C_stmt`, proved). `Env.RaiseStepOuter_m174C.retargetFacts` with
     `Env.RetargetFacts.simInvariantKept`, on the write path `Q ++ .field k :: P` of the raised
@@ -308,6 +351,10 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
   have hland := h.landing_m224B hf.hidden ha
     (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter)
     (by simpa only [Env.consAnonList_nil] using hinv.promiseLandedOuter)
+  /- round m354A: `outer_nf_syn` across the raise -/
+  have hnfR := h.outerNFSyn_m354A hf.hidden ha hinv.outerNFSyn_nil_m354A
+  /- round m367B: `outer_mb_syn` across the raise -/
+  have hmbR := h.outerMbSyn_m367B hf.hidden ha hinv.outerMbSyn_nil_m367B
   obtain ⟨hstep, hcert, -⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hT₁, hdata, -, -, -,
@@ -382,7 +429,9 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
       (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
       (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _))
     /- round m252B: `outer_unexposed` across the raise, by clause 4 (`FoldPassRaiseMembers252.lean`) -/
-    (houf := fun _ => hcert.outerUnexposed_m252B hinv hget hrK hwK hrc hwP ha),
+    (houf := fun _ => hcert.outerUnexposed_m252B hinv hget hrK hwK hrc hwP ha)
+    (hnff := fun _ => by simpa only [Env.consAnonList_nil] using hnfR)
+    (hmbf := fun _ => by simpa only [Env.consAnonList_nil] using hmbR),
     hto, hf.hidden, ha⟩
   refine EnvWrite.keptFrom_belowSameFold_m177B hr₀ hew
     (Value.SameFold.adtRaise_m174C T₁ n₁ (some (αs₁, θ₁)) (some (αs'₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁

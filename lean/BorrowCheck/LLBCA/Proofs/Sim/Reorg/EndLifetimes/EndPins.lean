@@ -479,7 +479,9 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hks : Env.SimKitKS D Δ Γ [] Ω)
     (hplo : Env.PromiseLandedOuter D Γ (Env.consAnonList [] Ω))
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
-    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω)) :
+    (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
+    (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hL72 := hp2.hiddenPinned2_exit hinv.varFrozen hinv.hiddenWf hdead hlive
   refine ⟨hinv.core, hinv.closedCycles, hinv.borrowDepAcyclic, hinv.hiddenWf,
@@ -490,7 +492,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hkh.outerProtForms,
     hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou⟩
+    hfva, hou, hnf, hmb⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀
   obtain ⟨x, root, hget, hva⟩ := hvis
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -507,18 +509,27 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     dropped conjuncts read off `Env.EndKit_m196C`. No `Env.SimKitOpen` row is read here. Round
     m252B (m238I's R4): the field `outerUnexposed` from the member fact `hou` carried from the
     End's entry across the End run, the post-phase walk and the exit pass (no longer the
-    temporary row `outerUnexposed_m238I`, deleted round m268B). -/
+    temporary row `outerUnexposed_m238I`, deleted round m268B). Round m360A
+    (`reports/bc3-wA-m360.md`): the field `outerNFSyn` (`outer_nf_syn`) from the fact `hnf` carried
+    from the End's entry across the End run, the metadata End, the closing drop, the post-phase walk
+    and the exit pass (as `hou`'s); the temporary row `Env.P3DTransportOpen.outerNFSyn_m352A` is no
+    longer read here. Round m367B (`reports/bc3-wB-m367.md`): the field `outerMbSyn`
+    (`outer_mb_syn`) from the fact `hmb` at the exit state (carried across the exit pass by its step
+    contract; supplied at the pass's entry by B8); no default, no row. -/
 theorem Env.SimInvariantPending.toSimInvariant_exit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantPending D Δ Γ Ω)
     (hp2 : Env.HiddenPinned2Pending Γ Ω) (hdead : Env.ExitDeadPinned Γ Ω)
     (hlive : Env.ExitLivePinned Γ Ω) (hk : Env.SimKitB D Δ Γ Ω) (hkh : Env.SimKitH D Δ Γ [] Ω)
-    (hkit : Env.EndKit_m196C D Δ Γ Ω) (hou : Env.MembersUnexposed_m210C D Γ Ω) :
+    (hkit : Env.EndKit_m196C D Δ Γ Ω) (hou : Env.MembersUnexposed_m210C D Γ Ω)
+    (hnf : Env.OuterNFSyn_m349I Γ Ω) (hmb : Env.OuterMbSyn_m353I Γ Ω) :
     Env.SimInvariant D Δ Γ [] Ω :=
   hinv.toSimInvariant_exit hp2 hdead hlive hk hkh
     (by simpa only [Env.consAnonList_nil] using hkit.loansLandedOuter) hkit.simKitKS
     (by simpa only [Env.consAnonList_nil] using hkit.promiseLandedOuter)
     (by simpa only [Env.consAnonList_nil] using hkit.fksViewHidUnprot)
     (by simpa only [Env.consAnonList_nil] using hou)
+    (by simpa only [Env.consAnonList_nil] using hnf)
+    (by simpa only [Env.consAnonList_nil] using hmb)
 
 /-! ### Protection from a live lower bound (design v17 R16.1) -/
 

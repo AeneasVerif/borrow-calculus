@@ -17,7 +17,8 @@ node, below a chain of raised folded values (`Value.RaiseWrap`). The pending pos
 * a borrow of `K'` at a path visible in its field, or inside a folded value not hiding a lifetime,
   sits at the same path as its source, not at or below the leaf, with the same visibility, folds
   and content up to the crossing (`Value.VisBack_m183A`): every leaf node stops the visible paths;
-* no mutable loan appears off the leaf (`Value.LoanBack_m183A`), so a landing slot stays one.
+* no slot node appears off the leaf (`Value.LoanBack_m183A`; round m359B: slot nodes, not only
+  mutable loans), so a landing slot stays one.
 
 Then the crossed borrows are retyped by the step's crossing fact (`Value.WalkCrossTracked`, selected
 by the walk gate through the tie `hTr`), as for every step of the walk.
@@ -378,11 +379,19 @@ theorem Value.VisBack_m183A.raiseField {T : String} {n : Nat} {h : Option AdtHea
 
 /-! ### The mutable loans of a rewrite -/
 
-/-- Proof-only (round m183A): **no mutable loan appears off the end of `P`** across a rewrite
-    `v ↦ v'` along `P`: a mutable loan (ML or VML) of `v'` at a path not at or below the end of `P`
-    is one of `v`. -/
+/-- Proof-only (round m183A): **no slot node appears off the end of `P`** across a rewrite
+    `v ↦ v'` along `P`: a slot node (`Value.SlotLoanAt_m47w3`) of `v'` at a path not at or below
+    the end of `P` is one of `v`. Round m359B: slot nodes (ML / VML / RL / CRL / RB) instead of
+    mutable loans (ML / VML), for the tightened "gone" of `Env.LandingSlot` (correction C2). Round
+    m374A (correction C3): and **the skeleton off the end of `P` is kept** (second conjunct: every
+    node of `v` at a path not at or below the end of `P` has a node of `v'` at the same place with
+    the same hidden-shared-loan identifier), so C3's coordinates of a landing slot off the leaf
+    are kept (`EnvWrite.skelAgree_anchor_m374A`). -/
 def Value.LoanBack_m183A (v v' : Value) (P : PathElems) : Prop :=
-  ∀ (Pl : PathElems) (α₁ : Lifetime), ¬ P <+: Pl → v'.LoanAt Pl α₁ → v.LoanAt Pl α₁
+  (∀ (Pl : PathElems) (α₁ : Lifetime), ¬ P <+: Pl → v'.SlotLoanAt_m47w3 Pl α₁ →
+    v.SlotLoanAt_m47w3 Pl α₁) ∧
+  ∀ (Z : PathElems) (n : Value), ¬ P <+: Z → Read v Z n →
+    ∃ n', Read v' Z n' ∧ Value.hidShrId_m374A n' = Value.hidShrId_m374A n
 
 /-- A mutable loan below a node read at `R`. -/
 theorem Value.loanAt_append_m183A {v c : Value} {R T : PathElems} {α : Lifetime}
@@ -401,52 +410,40 @@ theorem Value.loanAt_append_m183A {v c : Value} {R T : PathElems} {α : Lifetime
 
 /-- The leaf: nothing is off the end of the empty path. -/
 theorem Value.LoanBack_m183A.leaf (c nd : Value) : Value.LoanBack_m183A c nd [] :=
-  fun _ _ hP _ => absurd (List.nil_prefix) hP
+  ⟨fun _ _ hP _ => absurd (List.nil_prefix) hP, fun _ _ hP _ => absurd (List.nil_prefix) hP⟩
 
-/-- **No mutable loan appears off the end of a write along `R` of a node in correspondence.** -/
+/-- **No slot node appears off the end of a write along `R` of a node in correspondence.** -/
 theorem Value.LoanBack_m183A.write {v v' old nv : Value} {R P₁ Pr : PathElems}
     (hw : Write v R nv v') (hr : Read v R old) (hc : Value.LoanBack_m183A old nv P₁)
     (hPr : Pr = R ++ P₁) : Value.LoanBack_m183A v v' Pr := by
   subst hPr
-  intro Pl α₁ hP hL
-  by_cases hRP : R <+: Pl
-  · obtain ⟨suf, rfl⟩ := hRP
-    exact (Value.loanAt_append_m183A hr).mpr (hc suf α₁
-      (fun hp => hP ((List.prefix_append_right_inj R).mpr hp))
-      ((Value.loanAt_append_m183A hw.readback).mp hL))
-  · rcases hL with ⟨vis, ℓ, a, τ_f, τs, hy⟩ | ⟨a, u, τ_f, τs, hy⟩
-    · rcases write_read_cases hw hy with ⟨-, h⟩ | ⟨suf, hsuf, -⟩ |
-        ⟨suf, hRS, hne, mid, hmid, hwm⟩
-      · exact .inl ⟨vis, ℓ, a, τ_f, τs, h⟩
+  refine ⟨fun Pl α₁ hP hL => ?_, fun Z n hP hrn => ?_⟩
+  · by_cases hRP : R <+: Pl
+    · obtain ⟨suf, rfl⟩ := hRP
+      exact (Value.slotAt_append_m359B hr).mpr (hc.1 suf α₁
+        (fun hp => hP ((List.prefix_append_right_inj R).mpr hp))
+        ((Value.slotAt_append_m359B hw.readback).mp hL))
+    · obtain ⟨y, hy, hy0⟩ := hL
+      rcases write_read_cases hw hy with ⟨-, h⟩ | ⟨suf, hsuf, -⟩ |
+          ⟨suf, hRS, hne, mid, hmid, hwm⟩
+      · exact ⟨y, h, hy0⟩
       · exact absurd ⟨suf, hsuf.symm⟩ hRP
-      · cases suf with
-        | nil => exact absurd rfl hne
-        | cons e rest =>
-            cases hwm with
-            | base hp _ => cases hp
-            | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
-            | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
-            | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple
-            | fieldAdt | ifThenElse => simp_all
-    · rcases write_read_cases hw hy with ⟨-, h⟩ | ⟨suf, hsuf, -⟩ |
-        ⟨suf, hRS, hne, mid, hmid, hwm⟩
-      · exact .inr ⟨a, u, τ_f, τs, h⟩
-      · exact absurd ⟨suf, hsuf.symm⟩ hRP
-      · cases suf with
-        | nil => exact absurd rfl hne
-        | cons e rest =>
-            cases hwm with
-            | base hp _ => cases hp
-            | virtualMutLoan hv hp hout _ =>
-                cases hout
-                subst hv
-                exact .inr ⟨a, _, τ_f, τs, hmid⟩
-            | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
-            | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
-            | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple
-            | fieldAdt | ifThenElse => simp_all
+      · obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hne
+        exact ⟨mid, hmid, hwm.slotHead_back_m48w3 hy0⟩
+  · by_cases hRZ : R <+: Z
+    · obtain ⟨suf, rfl⟩ := hRZ
+      obtain ⟨m, hm, hmn⟩ := Read.split hrn
+      obtain rfl := Read.det hm hr
+      obtain ⟨n', hn', he⟩ := hc.2 suf n
+        (fun hp => hP ((List.prefix_append_right_inj R).mpr hp)) hmn
+      exact ⟨n', hw.readback.append hn', he⟩
+    · obtain ⟨n', hn', hk⟩ := Write.read_not_below_tuD hw hrn hRZ
+      refine ⟨n', hn', ?_⟩
+      rcases hk with rfl | ⟨Zs, -, hZs, hwZ⟩
+      · rfl
+      · exact Write.hidShrId_cons_m374A hwZ hZs
 
-/-- **No mutable loan appears off the end of the path of a raised folded value with a rewritten
+/-- **No slot node appears off the end of the path of a raised folded value with a rewritten
     field.** -/
 theorem Value.LoanBack_m183A.raiseField {T : String} {n : Nat} {h : Option AdtHeader}
     {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
@@ -454,18 +451,14 @@ theorem Value.LoanBack_m183A.raiseField {T : String} {n : Nat} {h : Option AdtHe
     (hc : Value.LoanBack_m183A vs[k] f' Pf) :
     Value.LoanBack_m183A (.adt T n false h τs vs ηs ζ φ)
       (.adt T n false h τs' (vs.set k f') ηs ζ φ) (.field k :: Pf) := by
-  intro Pl α₁ hP hL
-  cases Pl with
-  | nil =>
-      rcases hL with ⟨vis, ℓ, a, τ_f, τs₁, hy⟩ | ⟨a, u, τ_f, τs₁, hy⟩
-      · cases Read.det (.base rfl rfl) hy
-      · cases Read.det (.base rfl rfl) hy
-  | cons e T' =>
-      have hsplit : ∀ {x : Value}, Read (.adt T n false h τs' (vs.set k f') ηs ζ φ) [e] x →
-          x.LoanAt T' α₁ → (Value.adt T n false h τs vs ηs ζ φ).LoanAt (e :: T') α₁ := by
-        intro x hx hxL
-        obtain ⟨d, hd, hdx⟩ := Read.cons_iff.mp hx
-        obtain rfl := Read.det hdx (.base rfl rfl)
+  refine ⟨fun Pl α₁ hP hL => ?_, fun Z m hP hrm => ?_⟩
+  · obtain ⟨y, hy, hy0⟩ := hL
+    cases Pl with
+    | nil =>
+        obtain rfl := Read.det hy (.base rfl rfl)
+        exact absurd hy0 Value.adt_not_slotHead_m359B
+    | cons e T' =>
+        obtain ⟨d, hd, hdy⟩ := Read.cons_iff.mp hy
         cases e with
         | field j =>
             simp only [Value.childAt] at hd
@@ -473,20 +466,30 @@ theorem Value.LoanBack_m183A.raiseField {T : String} {n : Nat} {h : Option AdtHe
             · subst hjk
               rw [List.getElem?_set_self hk, Option.some.injEq] at hd
               subst hd
-              exact (Value.loanAt_append_m183A (T := T') (Read.adtField_pwc hk)).mpr
-                (hc T' α₁ (fun hp => hP (List.cons_prefix_cons.mpr ⟨rfl, hp⟩)) hxL)
+              exact (Value.slotAt_append_m359B (T := T') (Read.adtField_pwc hk)).mpr
+                (hc.1 T' α₁ (fun hp => hP (List.cons_prefix_cons.mpr ⟨rfl, hp⟩)) ⟨y, hdy, hy0⟩)
             · rw [List.getElem?_set_ne (Ne.symm hjk)] at hd
-              exact (Value.loanAt_append_m183A (T := T')
-                (Read.cons_iff.mpr ⟨x, by simpa [Value.childAt] using hd, .base rfl rfl⟩)).mpr hxL
+              exact ⟨y, Read.cons_iff.mpr ⟨d, by simpa [Value.childAt] using hd, hdy⟩, hy0⟩
         | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
-      have hy : ∃ x, Read (.adt T n false h τs' (vs.set k f') ηs ζ φ) [e] x ∧ x.LoanAt T' α₁ := by
-        rcases hL with ⟨vis, ℓ, a, τ_f, τs₁, hy⟩ | ⟨a, u, τ_f, τs₁, hy⟩
-        · obtain ⟨x, hx, hxy⟩ := Read.split (π₀ := [e]) hy
-          exact ⟨x, hx, .inl ⟨vis, ℓ, a, τ_f, τs₁, hxy⟩⟩
-        · obtain ⟨x, hx, hxy⟩ := Read.split (π₀ := [e]) hy
-          exact ⟨x, hx, .inr ⟨a, u, τ_f, τs₁, hxy⟩⟩
-      obtain ⟨x, hx, hxL⟩ := hy
-      exact hsplit hx hxL
+  · cases Z with
+    | nil =>
+        obtain rfl := Read.det hrm (.base rfl rfl)
+        exact ⟨_, .base rfl rfl, rfl⟩
+    | cons e T' =>
+        obtain ⟨d, hd, hdy⟩ := Read.cons_iff.mp hrm
+        cases e with
+        | field j =>
+            simp only [Value.childAt] at hd
+            by_cases hjk : j = k
+            · subst hjk
+              rw [List.getElem?_eq_getElem hk, Option.some.injEq] at hd
+              subst hd
+              obtain ⟨n', hn', he⟩ := hc.2 T' m
+                (fun hp => hP (List.cons_prefix_cons.mpr ⟨rfl, hp⟩)) hdy
+              exact ⟨n', Read.cons_iff.mpr ⟨f', by simp [Value.childAt, List.getElem?_set_self hk], hn'⟩, he⟩
+            · exact ⟨m, Read.cons_iff.mpr ⟨d, by
+                simpa [Value.childAt, List.getElem?_set_ne (Ne.symm hjk)] using hd, hdy⟩, rfl⟩
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
 
 /-! ### The raise of the walk -/
 
@@ -541,7 +544,7 @@ theorem Value.RaiseWrap.visBack_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.
       exact Value.VisBack_m183A.raiseField hk (Value.VisBack_m183A.write hwR hrK ih
         (fun _ _ _ _ _ _ h => by cases h) (fun _ _ h => by simp [Value.VisibleAlong] at h) rfl)
 
-/-- **No mutable loan of a raise appears off its leaf** (`Value.LoanBack_m183A`). -/
+/-- **No slot node of a raise appears off its leaf** (`Value.LoanBack_m183A`). -/
 theorem Value.RaiseWrap.loanBack_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
     (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) : Value.LoanBack_m183A K K' P := by
@@ -786,14 +789,15 @@ end Call
 /-! ### The landing invariant of the pending positions across the rewrite -/
 
 /-- **A landing slot survives the rewrite of a fold anchor off its leaf**: at a place not below
-    the anchor by `EnvWrite.notLoanAt_m163B` (the anchor is no mutable loan), below it by
-    `Value.LoanBack_m183A`. -/
+    the anchor by `EnvWrite.notLoanAt_m163B` (the anchor is no slot head), below it by
+    `Value.LoanBack_m183A` (round m359B: slot nodes, the tightened "gone" of `Env.LandingSlot`). -/
 theorem EnvWrite.notLoanAt_anchor_m183A {E E' : Env} {p : Nat} {Q Pf : PathElems}
     {K K' : Value} (hr : EnvRead E ⟨p, Q⟩ K) (hw : EnvWrite E ⟨p, Q⟩ K' E')
-    (hK' : ∀ α₀, ¬ K'.LoanAt [] α₀) (hlb : Value.LoanBack_m183A K K' Pf) {j : Nat} {x : String}
-    {r : Value} (hb : E.bindings[j]? = some (.named x, r)) {P : PathElems}
-    (hP : j = p → ∀ a', P = Q ++ a' → ¬ Pf <+: a') {α₁ : Lifetime} (hn : ¬ r.LoanAt P α₁) :
-    ∃ r', E'.bindings[j]? = some (.named x, r') ∧ ¬ r'.LoanAt P α₁ := by
+    (hK' : ∀ α₀, ¬ K'.SlotHead_m48w3 α₀) (hlb : Value.LoanBack_m183A K K' Pf) {j : Nat}
+    {x : String} {r : Value} (hb : E.bindings[j]? = some (.named x, r)) {P : PathElems}
+    (hP : j = p → ∀ a', P = Q ++ a' → ¬ Pf <+: a') {α₁ : Lifetime}
+    (hn : ¬ r.SlotLoanAt_m47w3 P α₁) :
+    ∃ r', E'.bindings[j]? = some (.named x, r') ∧ ¬ r'.SlotLoanAt_m47w3 P α₁ := by
   by_cases hbelow : j = p ∧ ∃ a', P = Q ++ a'
   · obtain ⟨rfl, a', rfl⟩ := hbelow
     have hl : E.lookup j = some r := by simp [Env.lookup, hb]
@@ -806,10 +810,47 @@ theorem EnvWrite.notLoanAt_anchor_m183A {E E' : Env} {p : Nat} {Q Pf : PathElems
         refine ⟨v', by
           rw [Env.bindings_update E j v' hb, List.getElem?_set_self
             (List.getElem?_eq_some_iff.mp hb).1], fun hL => hn ?_⟩
-        exact (Value.loanAt_append_m183A hrd).mpr (hlb a' α₁ (hP rfl a' rfl)
-          ((Value.loanAt_append_m183A hwr.readback).mp hL))
+        exact (Value.slotAt_append_m359B hrd).mpr (hlb.1 a' α₁ (hP rfl a' rfl)
+          ((Value.slotAt_append_m359B hwr.readback).mp hL))
   · exact EnvWrite.notLoanAt_m163B hw hK' hb (fun e S he => hbelow ⟨congrArg Path.pos he,
       e :: S, congrArg Path.projs he⟩) hn
+
+/-- **C3's coordinates of a landing slot survive the rewrite of a fold anchor off its leaf**
+    (round m374A): the skeleton of the slot's path is kept — off the anchor by the write, below
+    it by `Value.LoanBack_m183A`'s second conjunct. -/
+theorem EnvWrite.skelAgree_anchor_m374A {E E' : Env} {p : Nat} {Q Pf : PathElems}
+    {K K' : Value} (hr : EnvRead E ⟨p, Q⟩ K) (hw : EnvWrite E ⟨p, Q⟩ K' E')
+    (hlb : Value.LoanBack_m183A K K' Pf) {j : Nat} {b : BC.Binder} {r r' : Value}
+    (hb : E.bindings[j]? = some (b, r)) (hb' : E'.bindings[j]? = some (b, r')) {P : PathElems}
+    (hP : j = p → ∀ a', P = Q ++ a' → ¬ Pf <+: a') : Value.SkelAgree_m374A r r' P := by
+  obtain ⟨b₀, r₀, out, h0, h1, hwr⟩ := hw.binding_cases
+  by_cases hj : j = p
+  · subst hj
+    change E.bindings[j]? = some (b₀, r₀) at h0
+    change E'.bindings[j]? = some (b₀, out) at h1
+    rw [hb] at h0
+    rw [hb'] at h1
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h0)
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
+    have hrK : Read r Q K := hr.root_read_m46w3 hb
+    refine .ofFull fun Z n hZ hrn => ?_
+    by_cases hQZ : Q <+: Z
+    · obtain ⟨a'', rfl⟩ := hQZ
+      obtain ⟨T, hT⟩ := hZ
+      obtain ⟨m, hm, hmn⟩ := Read.split hrn
+      obtain rfl := Read.det hm hrK
+      obtain ⟨n', hn', he⟩ := hlb.2 a'' n
+        (fun hp => hP rfl (a'' ++ T) (by rw [← hT, List.append_assoc])
+          (hp.trans (List.prefix_append _ _))) hmn
+      exact ⟨n', hwr.readback.append hn', he⟩
+    · obtain ⟨n', hn', hk⟩ := Write.read_not_below_tuD hwr hrn hQZ
+      refine ⟨n', hn', ?_⟩
+      rcases hk with rfl | ⟨Zs, -, hZs, hwZ⟩
+      · rfl
+      · exact Write.hidShrId_cons_m374A hwZ hZs
+  · rw [hw.bindings_getElem?_ne hj, hb] at hb'
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    exact .refl r P
 
 /-- **The landing invariant of the pending positions across the rewrite of a fold anchor**, the
     pending positions kept: a pending borrow inside a folded value not hiding its initial lifetime
@@ -827,10 +868,8 @@ theorem Env.PendingLandedInv_m41w3.anchor_m183A {Ω₀ Ω Ω' : Env} {p : Nat} {
     (hlb : Value.LoanBack_m183A (.adt T n false h τs vs ηs ζ φ)
       (.adt T n false h τs vs' ηs ζ φ) Pf)
     (hinv : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) : Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd := by
-  have hK' : ∀ α₀, ¬ (Value.adt T n false h τs vs' ηs ζ φ).LoanAt [] α₀ := by
-    rintro α₀ (⟨vis, ℓ, a, τ_f, τs₁, hy⟩ | ⟨a, u, τ_f, τs₁, hy⟩)
-    · cases Read.det (.base rfl rfl) hy
-    · cases Read.det (.base rfl rfl) hy
+  have hK' : ∀ α₀, ¬ (Value.adt T n false h τs vs' ηs ζ φ).SlotHead_m48w3 α₀ :=
+    fun _ => Value.adt_not_slotHead_m359B
   intro k q ℓ α₀ a τ_p_0 τ_p w hPd hout hx
   have hoff : Call.Env.outOffset k Ω' = Call.Env.outOffset k Ω := Call.EnvWrite.outOffset_eq hw k
   rcases Call.EnvWrite.iterate_outFrames_offset hr hw k with heq | ⟨π', hp, hq, hr', hw'⟩
@@ -860,7 +899,9 @@ theorem Env.PendingLandedInv_m41w3.anchor_m183A {Ω₀ Ω Ω' : Env} {p : Nat} {
         rw [Env.iterate_outFrames_getElem?]
         exact hb₁
       obtain ⟨r', hb', hn'⟩ := EnvWrite.notLoanAt_anchor_m183A hr' hw' hK' hlb hb₁' hP hn
-      refine ⟨by rw [hoff]; exact h₀, x, r₀, r', P₀, by rw [hoff]; exact hb₀, ?_, hs, he, hn'⟩
+      have hsk := EnvWrite.skelAgree_anchor_m374A hr' hw' hlb hb₁' hb' hP
+      refine ⟨by rw [hoff]; exact h₀, x, r₀, r', P₀, by rw [hoff]; exact hb₀, ?_, hs,
+        he.congr hsk, hn'⟩
       rw [← Env.iterate_outFrames_getElem?]
       exact hb'
     by_cases hbelow : ∃ S : PathElems, q = (⟨p', Q'⟩ : Path) ++ S
@@ -961,7 +1002,7 @@ theorem Env.PostWalkStepW.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inl h)
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
-    hcr, -, -, -, -, -, -, hwK, rfl⟩ := h
+    hcr, -, -, -, -, -, -, hwK, rfl, -⟩ := h
   exact Env.walkStepQ_anchor_m183A hget hrK hwK hrw.mbCorr hrw.visBack_m183A hrw.loanBack_m183A
     hcr (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm hTr hLI
 
@@ -969,13 +1010,12 @@ theorem Env.PostWalkStepW.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `Env.PostWalkStepDRG.walkStepQ_m183A`): the dead borrow `DMB(…, some C)` is written over the
     borrow `C` (its only child, at `bot`), so the rewrite's borrows correspond and stay in place
     off the leaf as for a raise, and no mutable loan appears off the leaf; the crossing fact is
-    the gate's (`Env.DrStepGated_m20w3`, by `Value.DrCrossGood_m19w3.hasType`, as in
-    `Env.FoldDeadRightAt.carry_m17w3`). Round m294A: at the widened selection of the gate
+    the gate's (`Env.DrStepGated_m20w3`; round m391A, R-G: the gate's conclusion IS the crossing
+    fact, as in `Env.FoldDeadRightAt.carry_m17w3`). Round m294A: at the widened selection of the gate
     (`Env.WalkGate ∨ Env.DrMemberSel_m294A`); `Env.PostWalkStepDRG.anchor_m191A` is its
     restriction to `Env.WalkGate`. -/
 theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
-    (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') :
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') :
     ∃ (i : Nat) (x : String) (root out : Value) (Q Pf : PathElems) (T : String) (n : Nat)
       (hd : Option AdtHeader) (τs : List BC.Ty) (vs vs' : List Value) (ηs : List Lifetime)
       (ζ : Option Lifetime) (φ : Bool),
@@ -990,26 +1030,8 @@ theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
       Ω' = Ω.update i out := by
   obtain ⟨i, hfd, hG⟩ := h
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hD : D.WellFormed := hwf.declsWf
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
-    β, τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, -, hleaf, hxwf, -, hre, rfl⟩ := hfd
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
-  have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
-    EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
-      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
-  have hHLf : vs[k].HiddenLive (Env.hctx Γ Ω) := fun η hη =>
-    (Env.hctx_live_mem_iff Γ Ω η).mpr (.inr (hrf.hidden_subset η hη))
-  obtain ⟨hwff, -⟩ := hwfK.foldedField hk
-  have hsubf : ∀ Λ', vs[k].loanSet ⊆ Λ' → Subtype D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ' vs[k] f' := fun Λ' hΛ' =>
-    Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) hwff hrN hwP hΛ'
-      fun Λ'' _ => hleaf Λ''
-  have hwff' : f'.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
-    hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hxwf
+    β, τ'_p, τ'_c, hget, -, hrK, hwK, -, hrN, hwP, -, -, -, -, -, rfl⟩ := hfd
   have hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω)
       (fun α₀ α => Env.WalkGate D Γ Tr Ω i root Q α₀ α ∨ Env.DrMemberSel_m294A Γ Ω i α₀ α)
       (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
@@ -1027,12 +1049,8 @@ theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.childAt, List.getElem?_eq_getElem hk₂, List.getElem_set_self,
           Option.some.injEq] at hc₂
         subst hc₁ hc₂
-        obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := hwfK
-        simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-        have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
-        exact (hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
-          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' hsel G hle hold T_d hT hk').hasType hD hle
-          (hwff'.weak hD).toBCWF (hre T_d hT hk') hr₂'
+        exact hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
+          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' hsel G hle hold
   have hch : ∀ e' d, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e' = some d → e' = .bot := by
     intro e' d hd
@@ -1058,8 +1076,7 @@ theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- **The anchor rewrite of a gated DEAD-RIGHT-F step** (round m191A), the crossing fact at
     `Env.WalkGate` (the restriction of `Env.PostWalkStepDRG.anchorM_m294A`). -/
 theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
-    (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') :
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStepDRG D Δ Γ Tr Ω Ω') :
     ∃ (i : Nat) (x : String) (root out : Value) (Q Pf : PathElems) (T : String) (n : Nat)
       (hd : Option AdtHeader) (τs : List BC.Ty) (vs vs' : List Value) (ηs : List Lifetime)
       (ζ : Option Lifetime) (φ : Bool),
@@ -1073,7 +1090,7 @@ theorem Env.PostWalkStepDRG.anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) Pf ∧
       Ω' = Ω.update i out := by
   obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, hlb,
-    hcr, hΩ⟩ := h.anchorM_m294A hinv
+    hcr, hΩ⟩ := h.anchorM_m294A
   exact ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, hlb,
     hcr.mono_sel fun _ _ h => .inl h, hΩ⟩
 
@@ -1089,24 +1106,33 @@ theorem Env.PostWalkStepDRG.walkStepQ_m183A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.PostWalkStep.carry hinv hfks (.inr (.inl h))
   obtain ⟨i, x, root, out, Q, Pf, T, n, hd, τs, vs, vs', ηs, ζ, φ, hget, hrK, hwK, hmc, hvb, hlb,
-    hcr, rfl⟩ := h.anchor_m191A hinv
+    hcr, rfl⟩ := h.anchor_m191A
   exact Env.walkStepQ_anchor_m183A hget hrK hwK hmc hvb hlb hcr
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm hTr hLI
 
-/-- **The pending carry of an AW step** (round m332A): the pending positions are kept; an AW step
-    rewrites a current-frame root keeping its BC view, so the kill-steps (outside the current
-    frame at every depth) by `Call.Env.KillStepsCarryQ.one_write` at the root (no pending subject
-    below a current-frame root), and the landing invariant at the outer positions, which the
-    step does not touch (`Env.PostWalkStepAW_m323I.outside_m332A`; deeper frames unchanged). -/
-theorem Env.PostWalkStepAW_m323I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+/-- **The pending carry of a current-frame root rewrite** (round m332A for AW; factored out in
+    round m391A for RAISE-DR): the pending positions are kept; the step rewrites a current-frame
+    root keeping its BC view, so the kill-steps (outside the current frame at every depth) by
+    `Call.Env.KillStepsCarryQ.one_write` at the root (no pending subject below a current-frame
+    root), and the landing invariant at the outer positions, which the step does not touch
+    (`houtside`; deeper frames unchanged). -/
+theorem Env.walkStepQ_curRoot_m391A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hof : Ω'.outFrames = Ω.outFrames)
+    (hroot : ∃ (i : Nat) (x : String) (root out : Value), Ω.bindings[i]? = some (.named x, root) ∧
+      i < Ω.curFrame.bindings.length ∧ out.toBC = root.toBC ∧ Ω' = Ω.update i out)
+    (houtside : ∀ {q : Path}, Ω'.OutsideCurFrame q →
+      Ω.OutsideCurFrame q ∧ (∀ v, EnvRead Ω' q v ↔ EnvRead Ω q v) ∧
+        (Ω'.VisiblePath q ↔ Ω.VisiblePath q) ∧
+        (∀ a, Ω'.InsideFoldedHiding q a ↔ Ω.InsideFoldedHiding q a) ∧
+        (∀ a, Ω'.InsideFoldedNotHiding q a ↔ Ω.InsideFoldedNotHiding q a) ∧
+        Ω'.bindings[q.pos]? = Ω.bindings[q.pos]?)
+    (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) {L Φ : Nat → Finset Lifetime} {Ω₀ : Env}
     {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
     Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd := by
-  have hof := h.outFrames_eq
   have hit : ∀ k, Env.outFrames^[k + 1] Ω' = Env.outFrames^[k + 1] Ω := fun k => by
     rw [Function.iterate_succ_apply, Function.iterate_succ_apply, hof]
-  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := h.rootData
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hroot
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω ⟨i, []⟩ root := .base hl (.base rfl rfl)
   have hw : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (.base rfl rfl) rfl
@@ -1136,7 +1162,7 @@ theorem Env.PostWalkStepAW_m323I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx
     cases k with
     | zero =>
         simp only [Function.iterate_zero, id] at hout hx ⊢
-        obtain ⟨hout₀, hrd, -, -, hifnh, hb⟩ := h.outside_m332A hout
+        obtain ⟨hout₀, hrd, -, -, hifnh, hb⟩ := houtside hout
         rcases hLI 0 q ℓ α₀ a τ_p_0 τ_p w hPd hout₀ ((hrd _).mp hx) with hn |
           ⟨P, S, α₁, hqe, hslot⟩
         · exact .inl fun hi => hn ((hifnh α₀).mp hi)
@@ -1162,11 +1188,30 @@ theorem Env.PostWalkStepAW_m323I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx
           rw [hbj]
           exact hb₁
 
+/-- **The pending carry of an AW step** (round m332A): `Env.walkStepQ_curRoot_m391A` with
+    `Env.PostWalkStepAW_m323I.rootData` and `.outside_m332A`. -/
+theorem Env.PostWalkStepAW_m323I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) {L Φ : Nat → Finset Lifetime} {Ω₀ : Env}
+    {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
+    Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd :=
+  Env.walkStepQ_curRoot_m391A h.outFrames_eq h.rootData h.outside_m332A hh ha hLI
+
+/-- **The pending carry of a RAISE-DR step** (round m391A): `Env.walkStepQ_curRoot_m391A` with
+    `Env.PostWalkStepRD_m385I.rootData` and `.outside`. -/
+theorem Env.PostWalkStepRD_m385I.walkStepQ_m391A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω')
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) {L Φ : Nat → Finset Lifetime}
+    {Ω₀ : Env} {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
+    Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd :=
+  Env.walkStepQ_curRoot_m391A h.outFrames_eq h.rootData h.outside hh ha hLI
+
 /-- **The pending carry of a walk step** (round m183A: the row `Env.ProgressOpen.walkStepQ_m41w3`
     is deleted): the write step by `Env.PostWalkStepW.walkStepQ_m183A`, the gated DEAD-RIGHT-F step
     by `Env.PostWalkStepDRG.walkStepQ_m183A`, the ARL-LIFT step by
     `Env.PostWalkStepAL_m140D.walkStepQ_m163B`, the AW step (round m332A) by
-    `Env.PostWalkStepAW_m323I.walkStepQ_m332A`. -/
+    `Env.PostWalkStepAW_m323I.walkStepQ_m332A`, the RAISE-DR step (round m391A) by
+    `Env.PostWalkStepRD_m385I.walkStepQ_m391A`. -/
 theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
@@ -1174,12 +1219,14 @@ theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
     ∃ Pd' : Nat → Path → Prop,
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
-  rcases h with h | h | h | h
+  rcases h with h | h | h | h | h
   · exact h.walkStepQ_m183A hinv hfks hTr hLI
   · exact h.walkStepQ_m183A hinv hfks hTr hLI
   · exact h.walkStepQ_m163B hinv hfks hTr hLI
   · obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
     exact ⟨Pd, h.walkStepQ_m332A hh ha hLI⟩
+  · obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
+    exact ⟨Pd, h.walkStepQ_m391A hh ha hLI⟩
 
 end BorrowCheck.LLBCA
 
