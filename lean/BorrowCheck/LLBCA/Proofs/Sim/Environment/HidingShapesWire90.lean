@@ -56,7 +56,7 @@ theorem Env.SimInvariant.toEC_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH,
     Env.HeldLoansLandedHS_m65D.nil D Γ Ω,
     Env.HeldPromiseLandedHS_m65D.nil_m90I D Γ Ω, h.fksViewHidUnprot, h.outerUnexposed,
-    h.outerNFSyn, h.outerMbSyn⟩
+    h.outerNFSyn, h.outerMbSyn, h.rbHiddenEq⟩
 
 /-- **`Env.SimInvariantEC_m68D` gives `sim_inv`** (any held list; the stored outer clauses are the
     second conjuncts of the EC clauses). -/
@@ -67,7 +67,7 @@ theorem Env.SimInvariantEC_m68D.toSimInv_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, h.promiseLandedHS.2, h.loansLandedHS.2,
     h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH, ⟨⟩, ⟨⟩, h.fksViewHidUnprot,
-    h.outerUnexposed, h.outerNFSyn, h.outerMbSyn⟩
+    h.outerUnexposed, h.outerNFSyn, h.outerMbSyn, h.rbHiddenEq⟩
 
 /-- **At a realized state with no held value, the old landing clauses hold** (what a call entry
     reads; `Env.LoansLandedHS_m65D.toOld`, `Env.PromiseLandedInvHS_m65D.toOld`). -/

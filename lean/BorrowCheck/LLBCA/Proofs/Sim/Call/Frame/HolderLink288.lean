@@ -23,7 +23,8 @@ reads a node reaching the write through links (link chains do not branch,
 * `Value.StructAtD.coversHolder_closed_m288I`: the promise twin (the parked field
   `Env.P3DParked_m132D.coversHolder`, closed under the same premise);
 * `Value.SlotCut_m288I`, `Value.BelowBotD.outerSlotRobust_of_cut_m288I`: the row
-  `Env.P3DTransportOpen.outerSlotRobust` from the cut fact (R2″) (not yet carried, plan OSC-1).
+  `Env.P3DTransportOpen.outerSlotRobust` from the cut fact (R2″) (not carried; the row is deleted
+  in round m430A, a theorem of the stored `outer_nf_syn`).
 
 Proof-only. -/
 
@@ -35,7 +36,7 @@ variable {D : BC.DeclCtx}
 
 /- Round m352A: the definitions `Value.IsLink_m288I` and `Value.LinkAlong_m288I` moved verbatim to
    `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the rows of
-   `Env.P3DTransportOpen` that read them now live). -/
+   `Env.P3DTransportOpen` that read them lived; deleted in round m430A). -/
 
 theorem Value.LinkAlong_m288I.nil {v : Value} : v.LinkAlong_m288I [] := by
   simp [Value.LinkAlong_m288I]
@@ -521,7 +522,8 @@ def Value.SlotCut_m288I (D : BC.DeclCtx) (root : Value) (W : PathElems) : Prop :
     ∀ Z Z' m, W = Z ++ Z' → Z <+: P → Read root Z m → m.LinkAlong_m288I Z' → False
 
 /-- **`Env.P3DTransportOpen.outerSlotRobust`, closed from (R2″)**: whatever arrives at a cut slot
-    (a live reservation included), every path through it stays deep below `⊥`. -/
+    (a live reservation included), every path through it stays deep below `⊥`. Round m430A: the row
+    is deleted (`Env.SimInvariant.endPromSafe_m427I`); this lemma is kept as library. -/
 theorem Value.BelowBotD.outerSlotRobust_of_cut_m288I {root root' x n : Value} {W X : PathElems}
     (hcut : Value.SlotCut_m288I D root W) (hw : Write root W x root') (hn : Read root W n)
     (hna : ¬ root.InArlArbContent W) :

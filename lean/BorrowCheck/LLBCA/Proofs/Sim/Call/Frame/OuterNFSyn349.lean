@@ -49,15 +49,14 @@ theorem Value.landSubjectAt_of_node_m349I {root n : Value} {P : PathElems} {a : 
   · exact .inr (Value.softLoanAt_iff.mpr ⟨n, hr, hs⟩)
 
 /-- The clause gives `SlotSafe` at every non-chain-landed outer subject of a non-frozen lifetime
-    (`Value.SlotSafe_m310B` is vacuous off spine and in activated content). -/
+    (`Value.SlotSafe_m310B` is vacuous off spine). -/
 theorem Env.OuterNFSyn_m349I.slotSafe {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterNFSyn_m349I Γ Ω)
     {i : Nat} {x : String} {root : Value} {P : PathElems} {a : Lifetime}
     (hi : Ω.curFrame.bindings.length ≤ i) (hb : Ω.bindings[i]? = some (.named x, root))
     (hsub : root.LandSubjectAt P a) (hf : a ∉ Γ.frozen)
     (hnc : ¬ root.InsideFoldedHidingChainAlong Ω P a) : root.SlotSafe_m310B D P := by
-  rcases h i x root P a hi hb hsub hf with h1 | h3 | h4
+  rcases h i x root P a hi hb (.inl hsub) hf with h1 | h4
   · exact Value.SlotSafe_m310B.of_offSpine h1
-  · exact fun _ harl _ => absurd h3 harl
   · exact absurd h4 hnc
 
 /-- **The stored clause gives `Env.OuterSlotSafeL_m328B`** whenever the subject's node reads as a
@@ -69,9 +68,8 @@ theorem Env.OuterNFSyn_m349I.outerSlotSafe {Γ : BC.LftCtx} {Ω : Env}
       (n.HardLoanAt [] a ∨ n.SoftNode a) → root.LandSubjectAt P a) :
     Env.OuterSlotSafeL_m328B D Γ Ω := by
   intro i x root P n a hi hb hr hn hf hh
-  rcases h i x root P a hi hb (hsubj root P n a hr hn) hf with h1 | h3 | h4
+  rcases h i x root P a hi hb (.inl (hsubj root P n a hr hn)) hf with h1 | h4
   · exact Value.SlotSafe_m310B.of_offSpine h1
-  · exact fun _ harl _ => absurd h3 harl
   · exact absurd (h4.hidden_m349I hb) hh
 
 /-- **B8's walk-start slot fact from the stored clause, unconditionally.** -/
@@ -88,6 +86,10 @@ theorem Env.OuterNFSyn_m349I.of_allBot {Γ : BC.LftCtx} {Ω : Env}
   have hr : ∀ {n : Value}, Read root P n → ∃ τ, n = .bot none τ := fun hrn =>
     h (π := ⟨i, P⟩) (.base (by simp [Env.lookup, hb]) hrn)
   exfalso
+  rcases hsub with hsub | ⟨_, _, _, _, _, _, _, _, _, hn, -⟩
+  swap
+  · obtain ⟨_, he⟩ := hr hn
+    cases he
   rcases hsub with ((⟨_, _, _, _, _, hn⟩ | ⟨_, _, _, _, hn⟩) |
       ⟨_, _, _, _, _, _, _, _, _, _, hn, -⟩) | (⟨_, _, _, _, _, _, _, _, _, hn⟩ |
       ⟨_, _, _, _, _, _, _, hn⟩)

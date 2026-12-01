@@ -997,6 +997,10 @@
 /// inside a fold hiding its chain (the borrow twin of outer_nf_syn)
 #let poutermbsyn(g, o) = $#box[#raw("outer_mb_syn")$(#g, #o)$]$
 
+/// rb_hidden_eq(Ω): every reserved borrow of Ω (any binding, any frame, any path) whose initial
+/// reservation lifetime or initial borrow lifetime is hidden has the two equal
+#let prbhiddeneq(o) = $#box[#raw("rb_hidden_eq")$(#o)$]$
+
 /// peel(v): v with every shared-loan and conditional layer removed, at every position
 #let ppeel(v) = $#box[#raw("peel")$(#v)$]$
 

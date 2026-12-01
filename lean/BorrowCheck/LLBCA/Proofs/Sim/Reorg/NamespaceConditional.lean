@@ -259,6 +259,14 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases h
     · cases h
     · cases h
+  have hnrb : ∀ π res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f,
+      ¬ EnvRead (conditionalFixtureEnv b wrapped) π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) := by
+    intro π res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f hr
+    rcases conditionalFixture_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
   refine Env.SimInvariant.PreFlip.toSimH (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
     rcases conditionalFixture_read hr with h | h | h | h
     · cases h
@@ -274,9 +282,14 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
        builder default) -/
     (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty]))
     /- round m354A: `outer_nf_syn` (the fixture reads no loan, so it has no landing subject) -/
-    (hnf := Env.OuterNFSyn_m349I.of_noLoans_m354A hnml hnvml hnrl hncrl)
+    (hnf := Env.OuterNFSyn_m349I.of_noLoans_m354A hnml hnvml hnrl hncrl hnrb)
     /- round m367B: `outer_mb_syn` (the fixture reads no mutable borrow) -/
-    (hmb := Env.OuterMbSyn_m353I.of_noMB_m367B hnmb) ?_
+    (hmb := Env.OuterMbSyn_m353I.of_noMB_m367B hnmb)
+    /- round m418B: `rb_hidden_eq` (the fixture reads no reserved borrow) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact fun π res ℓ a₀ α τ_p τs b₀ β g f hr _ => absurd hr (hnrb π res ℓ a₀ α τ_p τs b₀ β g f))
+    ?_
   refine ⟨⟨hfull, ?_, ?_, fun x root hmem => by
       simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem⟩,
     ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks,

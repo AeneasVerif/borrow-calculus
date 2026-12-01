@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitDemote
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNRaise335
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActDemote339
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HideShr356
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitSyncA424
 
 /-!
 # The LOWER/NORM cascade and the PIN of the live pass at the End exit
@@ -284,13 +285,17 @@ theorem Env.NormStepAtDepthFN.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     activated reserved node, in the current frame (ActDEMOTE, `Env.ActDemoteStep_m334I`); or (round
     m356B, R8a′ of `reports/bc3-wI-m336.md`) the hiding of a subsumed shared loan below an
     activated reserved node, in any frame (ActHIDE, `Env.ActHideStep_m356B`; ActHIDE then ActDEMOTE
-    is m336I's ActDEMOTE-H). Every step keeps the measure (ActDEMOTE lowers it); the terminal WRAP
+    is m336I's ActDEMOTE-H); or (round m424A, R5 of `reports/bc3-wI-m406.md` as corrected by
+    `reports/bc3-wC-m408.md`) the re-choice of the future type of an activated reserved loan in
+    the content of an activated reserved node, in the current frame (SYNC-A,
+    `Env.ActLowerAStep_m424A`). Every step keeps the measure (ActDEMOTE lowers it); the terminal WRAP
     is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthFN D Δ Γ i Ω Ω' ∨
     Env.ActNormStep D Δ Γ i Ω Ω' ∨ Env.ActLowerStep D Δ Γ i Ω Ω' ∨
     Env.DemoteStepAtDepthFC D Δ Γ i Ω Ω' ∨ Env.NestedRaiseStep_m334I D Δ Γ i Ω Ω' ∨
-    Env.ActDemoteStep_m334I D Δ Γ i Ω Ω' ∨ Env.ActHideStep_m356B D Δ Γ i Ω Ω'
+    Env.ActDemoteStep_m334I D Δ Γ i Ω Ω' ∨ Env.ActHideStep_m356B D Δ Γ i Ω Ω' ∨
+    Env.ActLowerAStep_m424A D Δ Γ i Ω Ω'
 
 /-- **A step of the live cascade keeps everything but `frozen_kill_steps`**: the FKS-free part of
     `sim_inv` (`Env.LowerStepAtDepthF.simInvariantCore_outer`,
@@ -306,7 +311,7 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
       Ω'.openMbCount = Ω.openMbCount := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hL.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -,
@@ -348,8 +353,9 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ he => by cases he) rfl
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hNR.simInvariantCore hinv
-    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, -, rfl⟩ := hNR
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, -, -,
+      rfl⟩ := hNR
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
       (fun e => (Value.childAt_adt_headerTy_m335A e).symm) (fun _ _ he => by cases he) rfl
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
@@ -370,13 +376,29 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
       hto, hft, hhid, hanc, hvar, hom⟩
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAH.simInvariantCore hinv
-    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, hQ, hrK, hwK, hs, hc, -, hS, -,
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, hQ, hrK, hwK, hs, hc, -, hS,
       hrc, hwP, -, -, -, rfl⟩ := hAH
     obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
       ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
       (fun e => (Value.childAt_shrHide_m356B e).symm) (fun _ _ he => by cases he) rfl
+    have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+      | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+      | _ => simp [Value.actStored] at hs
+    exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
+      hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hSA.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hQ, hrK, hwK,
+      hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := hSA
+    obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
+      ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
+      (fun e => (Value.childAt_arlFuture_m424A a τ_p τ_c β τ_f τ'_f c₁ e).symm)
+      (fun _ _ he => by cases he) rfl
     have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
       cases u with
       | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]

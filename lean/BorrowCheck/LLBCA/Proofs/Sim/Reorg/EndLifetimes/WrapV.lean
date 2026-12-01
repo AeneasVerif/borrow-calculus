@@ -108,12 +108,12 @@ theorem Value.fakeMutLoan_spine_hardInitLfts_wv {γ : Option Lifetime} {v m : Va
 /-- **The relaxed path fact of WRAP-V from the strict one** (round m339A): a spine free of hard
     initial lifetimes, the wrapped node included, gives the strict-prefix part and any constraint
     on the wrapped node's (empty) hard initial lifetimes. -/
-theorem Value.wrapVHard_m339A {c n : Value} {P : PathElems} {G : Prop} {F : Lifetime → Prop}
-    (hrc : Read c P n)
+theorem Value.wrapVHard_m339A {c n : Value} {P : PathElems} {H G : Prop}
+    {F : Lifetime → Prop} (hrc : Read c P n)
     (h : ∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read c P' y → y.hardInitLfts = ∅) :
-    (∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
+    (H → ∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
       y.hardInitLfts = ∅) ∧ (G → ∀ a ∈ n.hardInitLfts, F a) := by
-  refine ⟨fun P' S y hPS _ hy => h P' S y hPS hy, fun _ a ha => ?_⟩
+  refine ⟨fun _ P' S y hPS _ hy => h P' S y hPS hy, fun _ a ha => ?_⟩
   rw [h P [] n (by simp) hrc] at ha
   exact absurd ha (Finset.notMem_empty a)
 
@@ -149,16 +149,22 @@ def Value.FoldAbove_m350B (root : Value) (Q : PathElems) : Prop :=
     activated node is a folded spine, and the binding `i` is in the current frame, or `Q` is
     visible, or (an activated node inside a folded value in an outer frame) the new VML's region `ρ`
     is frozen or hidden and a folded value lies above the node (its anchor step carries the outer
-    anchors). R3 of `reports/bc3-wI-m330.md`. -/
+    anchors). R3 of `reports/bc3-wI-m330.md`. Round m402A: and, at a state of V1's `outer_mb_syn`,
+    the binding is in the current frame (the walk's violator is current-frame there,
+    `Env.WalkViolator.outerMbSynA_false_m399I`); the End exit's transports of the stored clauses read
+    it (`Env.ExitWrapVStep.cur_m402A`). -/
 def Env.WrapVSpine_m350B (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (root : Value) (Q : PathElems)
     (ρ : Lifetime) : Prop :=
   root.FoldedSpineAlong Q ∧ (i < Ω.curFrame.bindings.length ∨ root.VisibleAlong Q ∨
-    ((ρ ∈ Γ.frozen ∨ ρ ∈ Ω.hidden) ∧ root.FoldAbove_m350B Q))
+    ((ρ ∈ Γ.frozen ∨ ρ ∈ Ω.hidden) ∧ root.FoldAbove_m350B Q)) ∧
+  (Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length)
 
 /-- A visible path is a WRAP-V spine. -/
 theorem Env.WrapVSpine_m350B.ofVis {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {root : Value}
-    {Q : PathElems} {ρ : Lifetime} (h : root.VisibleAlong Q) : Env.WrapVSpine_m350B Γ Ω i root Q ρ :=
-  ⟨Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong h), .inr (.inl h)⟩
+    {Q : PathElems} {ρ : Lifetime} (h : root.VisibleAlong Q)
+    (hcurB : Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length) :
+    Env.WrapVSpine_m350B Γ Ω i root Q ρ :=
+  ⟨Value.PinAlong.foldedSpine Q (Value.PinAlong.of_visibleAlong h), .inr (.inl h), hcurB⟩
 
 /-- **A write below a folded value keeps the anchor configuration** (round m350B;
     `Value.AnchStep_m155I.fold_m158I` at the folded value). -/
@@ -185,6 +191,16 @@ theorem Env.CrossNonSubj_m230I.cross_m350B {Γ : BC.LftCtx} {Ω : Env} {π q : P
   · obtain ⟨h₁, h₂⟩ := Finset.mem_sdiff.mp hh
     exact .inr (hcf q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr (List.mem_toFinset.mp h₁) h₂)
   · exact .inl ⟨fun hs => hs.elim hh fun ho => hcur ho.1, hcur⟩
+
+/-- **A mutable borrow at a loan spine is a counted one** (round m424A, K6-UP of
+    `reports/bc3-wI-m406.md` as corrected by `reports/bc3-wC-m408.md` cp. 4): the clause of WRAP-V's
+    activated arm, `Value.HoldsOpenMb` (as its fold-field arm's), from a loan-spine read. -/
+theorem Value.HoldsOpenMb.of_loanSpine_m424A {n : Value} {R : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hR : n.LoanSpineAlong false R) (hr : Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    n.HoldsOpenMb :=
+  have hRf := Value.LoanSpineAlong.foldedSpine R hR
+  ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hr, hRf.bot_not_mem, Value.FoldedSpineAlong.noVml hRf⟩
 
 /-- Proof-only: **WRAP-V below an activated reserved node** (R27.35 §2). In the named binding `i`,
     at the visible activated node `u` read at `Q` with stored type `τ_s` and content `c`, the node
@@ -216,7 +232,14 @@ theorem Env.CrossNonSubj_m230I.cross_m350B {Γ : BC.LftCtx} {Ω : Env} {π q : P
     folded value in the CURRENT frame (`Env.WrapVSpine_m350B`: `Q` a folded spine, visible in an
     outer frame), and in the current frame the crossing field may be (CF) at the write position
     instead (`Env.CrossNonSubj_m230I`: a crossed borrow with a hidden unprotected initial lifetime
-    lies inside a fold hiding its chain). -/
+    lies inside a fold hiding its chain). Round m424A (K6-UP, `reports/bc3-wC-m408.md` cp. 4): the
+    wrapped node's borrow clause is the fold-field arm's `Value.HoldsOpenMb` (a counted mutable
+    borrow: no `⊥`, no VML on the way) instead of "a mutable borrow at a loan spine with
+    `act = false`", which an activated node never has (`k6up_noSpineMb_m408C`); its only reader is
+    the measure, `Env.ExitWrapVStepAct.openMbCount_lt`. Round m433A (gap V of
+    `Env.ActOtherOpen.rest`): the path fact of the strict prefixes is asked in an outer frame only,
+    like `n`'s since round m339A (its only reader is the outer VML write,
+    `Env.ExitWrapVStepAct.toOuterVml`). -/
 def Env.ExitWrapVStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
     (P : PathElems) (n : Value) (ρ : Lifetime) (τ_N : BC.Ty),
@@ -234,13 +257,12 @@ def Env.ExitWrapVStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) true n ∧
     BC.Ty.WellFormed D Δ.toBC τ_N ∧ τ_N.ValidLifetimes (Env.hctx Γ Ω) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
-    (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-      (w : Value), n.LoanSpineAlong false R ∧ Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) ∧
+    n.HoldsOpenMb ∧
     ((Env.WrapVCrossAll_m350B D Δ Γ Ω i Q c P ρ n τ_N ∨
         (i < Ω.curFrame.bindings.length ∧ Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: P⟩)) ∧
       ρ ∈ τ_s.lifetimes ∧
-      ((∀ (P' S : PathElems) (y : Value), P = P' ++ S → S ≠ [] → Read c P' y →
-        y.hardInitLfts = ∅) ∧
+      ((Ω.curFrame.bindings.length ≤ i → ∀ (P' S : PathElems) (y : Value), P = P' ++ S →
+        S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
         (Ω.curFrame.bindings.length ≤ i → ∀ a ∈ n.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)) ∧
       (∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N)) ∧
     Ω' = Ω.update i out
@@ -251,10 +273,10 @@ def Env.ExitWrapVStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
     hidden (so the VML is no landing subject the stored clauses ask, and it covers itself), no
     mutable borrow crossed in the field strictly above the node, no hard initial lifetime on the
     spine (the node included), and `τ_N` forgettable inside (the caller covers). Round m372B
-    (`reports/bc3-wB-m372.md`, the current-frame restriction of the arm): in an OUTER frame, at a
-    state of `outer_mb_syn` (`Env.OuterMbSyn_m353I`, carried along the exit pass), the write
-    position is in activated content (`Value.InArlArbContent`) — an outer violator outside
-    activated content contradicts the clause (`Env.WalkViolator.outerMbSyn_false_m353I`). -/
+    (`reports/bc3-wB-m372.md`, the current-frame restriction of the arm; round m402A: V1's form): in
+    an OUTER frame the state is not one of `outer_mb_syn` (`Env.OuterMbSyn_m353I`, carried along the
+    exit pass) — an outer violator contradicts V1's clause
+    (`Env.WalkViolator.outerMbSynA_false_m399I`). -/
 def Env.WrapVFldFrame_m350B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
     (W : PathElems) (f : Value) (P : PathElems) (ρ : Lifetime) (τ_N : BC.Ty) : Prop :=
   (i < Ω.curFrame.bindings.length ∧ Env.CrossNonSubj_m230I Γ Ω ⟨i, W⟩) ∨
@@ -264,8 +286,7 @@ def Env.WrapVFldFrame_m350B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
         ¬ Read f P₁ (.mutBorrow ℓ β₀ β σ_0 σ u)) ∧
     (∀ (P' S : PathElems) (y : Value), P = P' ++ S → Read f P' y → y.hardInitLfts = ∅) ∧
     (∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N) ∧
-    (Env.OuterMbSyn_m353I Γ Ω → ∀ (x : String) (root : Value),
-      Ω.bindings[i]? = some (.named x, root) → root.InArlArbContent W))
+    ¬ Env.OuterMbSyn_m353I Γ Ω)
 
 /-- Proof-only (round m350B): **WRAP-V in a folded field** (X4 of `reports/bc3-wA-m348.md`; the
     End-exit twin of the fold pass's WRAP-V-F, `Env.FoldWrapVStep`, `Reorg/FoldWrapV.lean`). In
@@ -312,6 +333,21 @@ def Env.ExitWrapVStepFld_m350B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (`Env.ExitWrapVStepFld_m350B`). -/
 def Env.ExitWrapVStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   Env.ExitWrapVStepAct D Δ Γ Ω Ω' ∨ Env.ExitWrapVStepFld_m350B D Δ Γ Ω Ω'
+
+/-- **Under V1's `outer_mb_syn` at its source, WRAP-V is a current-frame step** (round m402A): the
+    activated arm records it in its spine (`Env.WrapVSpine_m350B`), the field arm's outer case
+    contradicts the clause (`Env.WrapVFldFrame_m350B`). -/
+theorem Env.ExitWrapVStep.cur_m402A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.ExitWrapVStep D Δ Γ Ω Ω') (hB : Env.OuterMbSyn_m353I Γ Ω) :
+    ∃ i out, i < Ω.curFrame.bindings.length ∧ Ω' = Ω.update i out := by
+  rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, hsp, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, rfl⟩ |
+    ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hget, -,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, hfr, rfl⟩
+  · exact ⟨i, out, hsp.2.2 hB, rfl⟩
+  · rcases hfr with ⟨hlt, -⟩ | ⟨-, -, -, -, -, -, hno⟩
+    · exact ⟨i, out, hlt, rfl⟩
+    · exact absurd hB hno
 
 /-- **WRAP-V is a `Reorg-Subtype`** keeping the structural invariants and the BC view (as
     `Env.ActWrapStep.reorg`, with the leaf Subtype-VirtualMutableLoan-Right instead of
@@ -530,8 +566,8 @@ theorem Env.ExitWrapVStep.of_topG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   exact ⟨out, .inl ⟨i, x, root, out, Q, _, _, _, _, [], _, ρ, (Value.fakeMutLoan γ v).toBC, hget,
     hsp ρ rfl, hrK, hwK, rfl, rfl, hwfK, trivial, .base rfl rfl, .base rfl rfl, hwfc, hρ, .reflOld rfl,
     hforg, hcwf, hcal, hre,
-    ⟨.loan :: R, ℓ, α₀, α, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R hR,
-      Read.cons_iff.mpr ⟨v, rfl, hrM⟩⟩, ⟨.inl fun P₁ S hPS hS => by
+    Value.HoldsOpenMb.of_loanSpine_m424A (R := .loan :: R)
+      (Value.StructAlong.loanSpine R hR) (Read.cons_iff.mpr ⟨v, rfl, hrM⟩), ⟨.inl fun P₁ S hPS hS => by
         simp only [List.nil_eq_append_iff] at hPS
         exact absurd hPS.2 hS, hρτ,
       Value.wrapVHard_m339A (.base rfl rfl)
@@ -546,6 +582,7 @@ theorem Env.ExitWrapVStep.of_top {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
+    (hcurB : Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hsv : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt β) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
@@ -555,7 +592,7 @@ theorem Env.ExitWrapVStep.of_top {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       v.toBC)
     (hβ : ¬ BC.LftDead (Env.hctx Γ Ω) β) :
     ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
-  Env.ExitWrapVStep.of_topG_m350B hwf hhw hget (fun _ _ => .ofVis hvis) hrK hR hrM hsv hγ hfv hβ
+  Env.ExitWrapVStep.of_topG_m350B hwf hhw hget (fun _ _ => .ofVis hvis hcurB) hrK hR hrM hsv hγ hfv hβ
 
 /-- **Without a RightForget at a live `β`, the re-check of a visible activated reserved loan is a
     congruence in `Γ^Ω`** (`τ_f` with a structural, `⊥` or reserved-borrow head,
@@ -627,6 +664,7 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
+    (hcurB : Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hle : BC.LftLe (Env.hctx Γ Ω) γ β)
@@ -712,9 +750,9 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.ofOpt, BC.LftVar.toFree?]
     simp only [BC.Ty.lifetimes, Finset.mem_union]
     exact .inr (hτ₁.lifetimes_subset hρ')
-  refine ⟨out, .inl ⟨i, x, root, out, Q, _, _, _, _, .loan :: R₁, N, ρ, N.toBC, hget, .ofVis hvis,
+  refine ⟨out, .inl ⟨i, x, root, out, Q, _, _, _, _, .loan :: R₁, N, ρ, N.toBC, hget, .ofVis hvis hcurB,
     hrK, hwK, rfl, rfl, hwfK, hcP, hrc, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal, hre,
-    ⟨R₂, ℓ, α₀, α, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R₂ hR₂, hrM₂⟩,
+    Value.HoldsOpenMb.of_loanSpine_m424A (Value.StructAlong.loanSpine R₂ hR₂) hrM₂,
     ⟨.inl ?_, hρτ, Value.wrapVHard_m339A hrc
       (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), ⟨_, hfN⟩⟩, rfl⟩⟩
   intro P₁ S hPS hS ℓ' β₀ β' σ_0 σ w' hr'
@@ -807,7 +845,7 @@ theorem Env.ExitWrapVStep.of_inArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     ((Value.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)).actSet (.fakeMutLoan γ v'))
   refine ⟨out, .inl ⟨i, x, root, out, Q, _, _, _, _, .loan :: R₁, N, ρ, N.toBC, hget, hsp, hrK,
     hwK, rfl, rfl, hwfK, hcP, hrc, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal, hreb v' hwv,
-    ⟨R₂, ℓ, α₀, α, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R₂ hR₂, hrM₂⟩,
+    Value.HoldsOpenMb.of_loanSpine_m424A (Value.StructAlong.loanSpine R₂ hR₂) hrM₂,
     ⟨?_, hρτ, Value.wrapVHard_m339A hrc
       (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), ⟨_, hfN⟩⟩, rfl⟩⟩
   rcases hcr with hcr | hcf
@@ -836,6 +874,7 @@ theorem Env.ExitWrapVStep.of_inArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {R₁ R₂ : PathElems} {N : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
+    (hcurB : Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong (R₁ ++ R₂)) (hrN : Read v R₁ N)
     (hrM : Read v (R₁ ++ R₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -853,7 +892,7 @@ theorem Env.ExitWrapVStep.of_inArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
               Write u S₀ (.virtualMutLoan ρ ρ N N.toBC []) w' →
               Value.CrossTransfer D Δ (Env.hctx Γ Ω) u w' σ)) :
     ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
-  Env.ExitWrapVStep.of_inArlG_m350B hwf hhw hget hrK hR hrN hrM (.ofVis hvis) hρ hρτ hfN hreb
+  Env.ExitWrapVStep.of_inArlG_m350B hwf hhw hget hrK hR hrN hrM (.ofVis hvis hcurB) hρ hρτ hfN hreb
     (.inl hcr)
 
 /-- **WRAP-V-TOP through loan layers of the stored type, self-typed** (rounds 26, 28;
@@ -911,8 +950,8 @@ theorem Env.ExitWrapVStep.of_topArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   exact ⟨out, .inl ⟨i, x, root, out, Q, _, _, _, _, [], _, ρ, (Value.fakeMutLoan γ v).toBC, hget,
     hsp, hrK, hwK, rfl, rfl, hwfK, trivial, .base rfl rfl, .base rfl rfl, hwfc, hρ, .reflOld rfl,
     hforg, hcwf, hcal, hre,
-    ⟨.loan :: R, ℓ, α₀, α, τ_p_0, τ_p, w, Value.StructAlong.loanSpine R hR,
-      Read.cons_iff.mpr ⟨v, rfl, hrM⟩⟩, ⟨.inl fun P₁ S hPS hS => by
+    Value.HoldsOpenMb.of_loanSpine_m424A (R := .loan :: R)
+      (Value.StructAlong.loanSpine R hR) (Read.cons_iff.mpr ⟨v, rfl, hrM⟩), ⟨.inl fun P₁ S hPS hS => by
         simp only [List.nil_eq_append_iff] at hPS
         exact absurd hPS.2 hS, hρτ,
       Value.wrapVHard_m339A (.base rfl rfl)
@@ -927,6 +966,7 @@ theorem Env.ExitWrapVStep.of_topArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
+    (hcurB : Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
     (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     {ρ : Lifetime} {Α' : BC.LftSet} (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
@@ -935,7 +975,7 @@ theorem Env.ExitWrapVStep.of_topArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hreb : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (.mutLoan (some ρ) (Value.fakeMutLoan γ v).toBC) (.mutLoan β τ_f)) :
     ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
-  Env.ExitWrapVStep.of_topArlG_m350B hwf hhw hget hrK hR hrM (.ofVis hvis) hρ hρτ hfv hreb
+  Env.ExitWrapVStep.of_topArlG_m350B hwf hhw hget hrK hR hrM (.ofVis hvis hcurB) hρ hρτ hfv hreb
 
 
 /-- **WRAP-V decreases the walk measure's second component**: the wrapped node holds a mutable
@@ -945,7 +985,7 @@ theorem Env.ExitWrapVStep.of_topArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.ExitWrapVStepAct.openMbCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ExitWrapVStepAct D Δ Γ Ω Ω') : Ω'.openMbCount < Ω.openMbCount := by
   obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, hsp, hrK, hwK, hs, hc, -,
-    hP, hrc, hwP, -, -, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hR, hrM⟩, -, -, rfl⟩ := h
+    hP, hrc, hwP, -, -, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hrM, hbR, hvR⟩, -, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hQf : root.FoldedSpineAlong Q := hsp.1
   have hPf := Value.LoanSpineAlong.foldedSpine P hP
@@ -957,8 +997,7 @@ theorem Env.ExitWrapVStepAct.openMbCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; simp [Value.actStored] at hs) hc
         (Value.FoldedSpineAlong.noVml hPf))
   have h1 := hwAll.openMbCount_add hrAll hbot hvQ
-  have hRf := Value.LoanSpineAlong.foldedSpine R hR
-  have h2 := hrM.openMbCount_le hRf.bot_not_mem (Value.FoldedSpineAlong.noVml hRf)
+  have h2 := hrM.openMbCount_le hbR hvR
   simp only [Value.openMbCount] at h1 h2
   exact Env.openMbCount_update_lt hget (by omega)
 
@@ -1354,7 +1393,7 @@ theorem Env.ExitWrapVStepAct.toOuterVml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
      a fold (round m350B), the fold's anchor step and the spine's clause -/
   have hρBL : (ρ ∈ root.toBC.lifetimes ∨ root.AnchStep_m155I out) ∧
       (ρ ∈ Γ.frozen ∨ ρ ∈ Ω.hidden) := by
-    rcases hspQ.2 with hcur | hvis | ⟨hρL, hfa⟩
+    rcases hspQ.2.1 with hcur | hvis | ⟨hρL, hfa⟩
     · exact absurd hcur (Nat.not_lt.mpr hge)
     · have hρB : ρ ∈ root.toBC.lifetimes :=
         Read.toBC_lifetimes_subset hrK hvis (Value.actStored_lifetimes hs hρτ)
@@ -1371,7 +1410,7 @@ theorem Env.ExitWrapVStepAct.toOuterVml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     hwK.toBC_congr hrK (Value.actStored_toBC hs c'),
     Write.initLfts_congr hwK hrK (by rw [Value.IsContentContainer.initLfts_eq hctK,
       Value.IsContentContainer.initLfts_eq hctK']), hnwf, hρ, hkill, hforg, hτN, hτNal,
-    fun R S ℓ β₀ β σ_0 σ w w' hPe hr hr' => ?_, rfl⟩, hρBL.1, hρBL.2, hsp, hsn hge, hτf⟩
+    fun R S ℓ β₀ β σ_0 σ w w' hPe hr hr' => ?_, rfl⟩, hρBL.1, hρBL.2, hsp hge, hsn hge, hτf⟩
   rcases (hnc R (.deref :: S) hPe (by simp) ℓ β₀ β σ_0 σ w hr).2 with hcur | htr
   · exact absurd (show Ω.OutsideCurFrame ⟨i, Q ++ .loan :: R⟩ from hge) hcur
   · have hw₂ : Write root ((Q ++ .loan :: R) ++ .deref :: S) (.virtualMutLoan ρ ρ n τ_N []) out := by
@@ -1675,7 +1714,7 @@ theorem Env.ExitWrapVStepAct.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   have hresK : root.ResKept out :=
     Write.resKept_of_kept hwAll hrAll fun r hr' => by simpa [Value.resFalseLoans] using hr'
   have hanch : Ω.curFrame.bindings.length ≤ i → root.AnchStep_m155I out := fun hge => by
-    rcases hspQ.2 with hcur | hvis | ⟨-, hfa⟩
+    rcases hspQ.2.1 with hcur | hvis | ⟨-, hfa⟩
     · exact absurd hcur (Nat.not_lt.mpr hge)
     · exact Value.AnchStep_m155I.leaf_m158I hrAll hwAll
         (fun e => by

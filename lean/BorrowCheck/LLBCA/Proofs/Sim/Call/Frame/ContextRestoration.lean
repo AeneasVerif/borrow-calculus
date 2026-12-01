@@ -622,6 +622,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
        `outerNFSynTODO_m352A` / `outerMbSynTODO_m364A` (deleted, round m394B) are not read here
        any more -/
     (hnf := hnfR) (hmb := hmbR)
+    /- round m418B: `rb_hidden_eq` (the environment is kept, only the context changes) -/
+    (hrb := h.rbHiddenEq)
     /- `fks_view_hid` (round m114D): no carry, `restore_m112D`'s argument — the live lifetimes
        grow (`hlive`), so does `prot`, and the form moves along `hle` -/
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp ha hex =>

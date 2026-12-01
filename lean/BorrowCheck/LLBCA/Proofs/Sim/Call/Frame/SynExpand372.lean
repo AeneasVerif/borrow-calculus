@@ -28,10 +28,9 @@ theorem Env.MbSynN_m372B.expandFn_m372B {n : Nat} {g : Lifetime → Prop} {E E' 
   obtain ⟨rfl, rfl⟩ := he
   obtain ⟨P₀, y, hry, hx, hy, rfl⟩ := Read.of_expand_tr hr
   obtain ⟨p0, p, w₀, rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hy
-  rcases h i x root P₀ ℓ α₀ α p0 p w₀ hle hget hry hg with hns | harl | hfc
+  rcases h i x root P₀ ℓ α₀ α p0 p w₀ hle hget hry hg with hns | hfc
   · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
-  · exact .inr (.inl harl.expandFn_m19)
-  · exact .inr (.inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19 (hC α₀)))
+  · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19 (hC α₀))
 
 /-- **`outer_nf_syn` from an offset on across a simplification.** -/
 theorem Env.NfSynN_m372B.expandFn_m372B {n : Nat} {g : Lifetime → Prop} {E E' Ω : Env}
@@ -43,11 +42,10 @@ theorem Env.NfSynN_m372B.expandFn_m372B {n : Nat} {g : Lifetime → Prop} {E E' 
   obtain ⟨⟨b₀, root⟩, hget, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl⟩ := he
-  obtain ⟨P₀, y, hry, rfl, hsub₀⟩ := Value.LandSubjectAt.of_expand_m19 hsub
-  rcases h i x root P₀ a hle hget hsub₀ hg with hns | harl | hfc
+  obtain ⟨P₀, y, hry, rfl, hsub₀⟩ := Value.SubjA_m402A.of_expand_m402A hsub
+  rcases h i x root P₀ a hle hget hsub₀ hg with hns | hfc
   · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
-  · exact .inr (.inl harl.expandFn_m19)
-  · exact .inr (.inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19 (hC a)))
+  · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19 (hC a))
 
 /-- **The per-depth step across a simplification.** -/
 theorem Env.SynStep_m372B.expandFn_m372B (Ω : Env) (s : SymbolicId) (c : Bool) :

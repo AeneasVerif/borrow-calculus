@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Entry
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
@@ -165,6 +166,22 @@ theorem Read.bot_none_not_mutBorrow_pk {τ : BC.Ty} {S : PathElems} {ℓ : LoanI
       obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hr
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+
+/-- Round m418B: a binding of the callee's frame at entry is `⊥` or an argument. -/
+theorem FunDecl.envCall_value_m418B {f_d : BC.FunDecl} {σ : BC.Subst} {υs : Nat → Value}
+    {p : BC.Binder × Value} (hp : p ∈ (FunDecl.envCall f_d σ υs).bindings) :
+    (∃ τ, p.2 = .bot none τ) ∨ ∃ k < f_d.inputs.length, p.2 = υs k := by
+  simp only [FunDecl.envCall, Env.bindings, List.filterMap_append, List.mem_append,
+    List.filterMap_reverse, List.mem_reverse, List.filterMap_map, List.mem_filterMap,
+    List.filterMap_cons, List.filterMap_nil, List.mem_singleton, Function.comp_apply] at hp
+  rcases hp with (⟨q, -, hq⟩ | ⟨q, hq', hq⟩) | rfl
+  · simp only [Option.some.injEq] at hq
+    exact .inl ⟨_, by rw [← hq]⟩
+  · simp only [Option.some.injEq] at hq
+    rw [List.mem_zipIdx_iff_getElem?] at hq'
+    obtain ⟨hk, -⟩ := List.getElem?_eq_some_iff.mp hq'
+    exact .inr ⟨q.2, hk, by rw [← hq]⟩
+  · exact .inl ⟨_, rfl⟩
 
 /-- The hidden lifetimes of the callee's entry environment are those of the caller with its held
     arguments. -/
@@ -345,13 +362,77 @@ theorem Env.PromiseLandedOuter.callEntry_m90I {D : BC.DeclCtx} {Δ : TyVarCtx} {
   rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
   simpa using hb
 
+/-- **The stored `outer_nf_syn` at the entry of a call body** (round m411A, L4 of
+    `reports/bc3-wI-m393.md`; V1's form): every binding of the caller becomes a binding below the
+    callee's frame, and a lifetime not frozen in the callee (`Γ.freeze`) is not live in the caller,
+    so hidden there when it is a subject (validity). The caller's frames below its current one: the
+    caller's stored clause (`Γ.frozen ⊆ Γ.freeze.frozen`). The caller's current frame: its loan
+    subjects by the caller's readiness carried through the arguments (`hS`, the third component of
+    `Env.OldKits_m106I`); its reserved-borrow subjects (`Value.RbNeAt_m402A`: `β₀ ≠ α₀` with `α₀`
+    hidden) do not exist by `RbHiddenEq` on the current frame (`hR`). The anchor chains grow with
+    the push (`Env.ChainSubTuD.of_folds_mem`). -/
+theorem Env.OuterNFSyn_m349I.callEntry_m411A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ ((List.range f_d.inputs.length).map values).reverse Ω)
+    (hS : Env.CallReadySyn_m411A Γ
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
+    (hR : Env.RbHiddenEqCur_m411A
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)) :
+    Env.OuterNFSyn_m349I Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
+  have hC : Env.ChainSubTuD
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
+    Env.ChainSubTuD.of_folds_mem entry_folds_mem
+  have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+      (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+    simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+  have hwfE := hinv.core.wellFormedAndLive
+  intro j x root P a hj hb hsub hfr
+  rw [entry_curFrame_length_m90I] at hj
+  rw [hbs, List.getElem?_append_right hj] at hb
+  have hbE : (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).bindings[
+      j - (FunDecl.envCall f_d σ values).bindings.length +
+        ((List.range f_d.inputs.length).map values).reverse.length]? = some (.named x, root) := by
+    rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
+    simpa using hb
+  have hlE : (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).lookup
+      (j - (FunDecl.envCall f_d σ values).bindings.length +
+        ((List.range f_d.inputs.length).map values).reverse.length) = some root := by
+    unfold Env.lookup
+    rw [hbE]
+    rfl
+  have hfr₀ : a ∉ Γ.frozen := fun h => hfr (Finset.mem_union_right _ h)
+  have hhid : a ∈ Γ.live ∨
+      a ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden →
+      a ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden :=
+    fun h => h.resolve_left fun hl => hfr (Finset.mem_union_left _ hl)
+  by_cases hk : j - (FunDecl.envCall f_d σ values).bindings.length +
+      ((List.range f_d.inputs.length).map values).reverse.length <
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).curFrame.bindings.length
+  · rcases hsub with hl | ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hrb, hne⟩
+    · obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
+      have hv := hwfE.allLive_read_hctx (π := ⟨_, P⟩) (.base hlE hrn)
+      have ha := hhid ((Env.hctx_live_mem_iff _ _ a).mp (Value.LandSubjectAt.live_tuD hn hv))
+      rcases hS _ x root P a hk hbE hl ha hfr₀ with h1 | h2
+      · exact .inl h1
+      · exact .inr (h2.of_chain_m354A hC)
+    · have hv := hwfE.allLive_read_hctx (π := ⟨_, P⟩) (.base hlE hrb)
+      simp only [Value.AllValidLifetimes] at hv
+      have ha := hhid ((Env.hctx_live_mem_iff _ _ a).mp hv.1)
+      exact absurd (hR _ x root P res ℓ a α τ_p τs β₀ β τ_f_0 τ_f hk hbE hrb ha) hne
+  · rcases hinv.outerNFSyn _ x root P a (Nat.le_of_not_lt hk) hbE hsub hfr₀ with h1 | h2
+    · exact .inl h1
+    · exact .inr (h2.of_chain_m354A hC)
+
 /-- Direct callee framing from the full held-argument invariant (`callee_entry_parts`), with the
     whole invariant kit of the target and no bridge (`dead_forms` is derived; its derivation,
     unreached, was deleted in round m215B). Round m106I: the caller's **old** landing clauses at the
     post-operand state (`hL`, `hP`; current frame included: it becomes an outer frame of the callee)
     are hypotheses, carried from the realization pass before the statement
     (`Env.SimInvariant.callRealize_m106I`) through the argument chain
-    (`arguments_sim_framed_namespace`, `Env.OldKits_m106I`); no bridge. -/
+    (`arguments_sim_framed_namespace`, `Env.OldKits_m106I`); no bridge. Round m411A: so is the
+    caller's readiness (`hS`, `Env.CallReadySyn_m411A`), which gives the stored `outer_nf_syn` at
+    the entry (`Env.OuterNFSyn_m349I.callEntry_m411A`). -/
 theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
@@ -359,6 +440,8 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hL : Env.LoansLanded D Γ
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
     (hP : Env.PromiseLandedInv D Γ
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
+    (hS : Env.CallReadySyn_m411A Γ
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
@@ -379,21 +462,41 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.OuterProtKillFormsH_m281I.freeze D Δ Γ _⟩)
     (hfva := hfvh)
     (hou := Env.MembersUnexposed_m210C.freeze_m238I)
-    /- round m354A: `outer_nf_syn` at the callee's entry. TODO(m354A, H3 entry): the caller's frames
-       below its current one from the caller's field (class shrinks, `Γ.frozen ⊆ Γ.freeze.frozen`), the
-       caller's current frame from the call-time pass (`Env.NoHidDropCur_m349I.entry`) carried along the
-       argument operands. BLOCKED (`reports/bc3-wA-m354.md` cp. 2): the pass runs only when the
-       caller's old clauses fail (`Statement.lean`, `StmtNoPrefixAt_m106I`), so at the E3 family with
-       the old clauses holding the instance read here is not established (FALSE-at-use risk); the fix
-       adds the pass's target to the no-prefix test, a change of `statement_sim`'s contract and of the
-       owner's wrapper. Until then, the temporary row -/
-    (hnf := Env.CoreSimInvariant.outerNFSynTODO_m352A hpre.core)
+    /- round m411A (L4 of `reports/bc3-wI-m393.md`): `outer_nf_syn` at the callee's entry — the
+       caller's frames below its current one from the caller's field, the caller's current frame's
+       loan subjects from its readiness `hS` (option A: the `hold` test or V1's call-time pass,
+       carried through the arguments), its reserved-borrow subjects excluded by the stored
+       conjunct `rb_hidden_eq` (round m418B: its current-frame projection
+       `Env.RbHiddenEq.toCur`; the temporary row `outerNFSyn_m352A` is deleted) -/
+    (hnf := by
+      rw [Env.consAnonList_nil]
+      exact Env.OuterNFSyn_m349I.callEntry_m411A hinv hS hinv.rbHiddenEq.toCur)
     /- round m367B (round B2 entry of `reports/bc3-wI-m353.md`, D1; `reports/bc3-wB-m367.md`):
        `outer_mb_syn` at the callee's entry, with NO realization step: every binding of the caller
        (its current frame and the frames below it) becomes a binding below the callee's frame; a
        caller borrow on a folded spine outside every fold hiding its chain is pinnable, so by L7.2
        its initial lifetime is caller-live (frozen in the callee) or protected (frozen-reached in
        the callee); no row -/
+    /- round m418B: `rb_hidden_eq` at the callee's entry: the callee's frame holds the caller's
+       held arguments and `⊥`s, the frames below are the caller's bindings -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      have hR := hinv.rbHiddenEq
+      have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+          (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+        simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+      refine Env.RbHiddenEq.of_values _ (fun p hp => ?_) fun a ha => entry_hidden_sub_pk ha
+      rw [hbs] at hp
+      rcases List.mem_append.mp hp with hp | hp
+      · rcases FunDecl.envCall_value_m418B hp with ⟨τ, he⟩ | ⟨k, hk, he⟩
+        · rw [he]
+          exact .botNone
+        · rw [he]
+          exact hR.value (p := (.anon, values k)) (by
+            rw [Env.bindings_consAnonList]
+            exact List.mem_append_left _ (List.mem_map.mpr ⟨values k, List.mem_reverse.mpr
+              (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩), rfl⟩))
+      · exact hR.value (by rw [Env.bindings_consAnonList]; exact List.mem_append_right _ hp))
     (hmb := by
       rw [Env.consAnonList_nil]
       have hwfE := hinv.core.wellFormedAndLive

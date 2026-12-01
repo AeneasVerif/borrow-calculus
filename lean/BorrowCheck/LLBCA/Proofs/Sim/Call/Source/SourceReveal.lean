@@ -241,7 +241,8 @@ theorem reveal_sim_framed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equi
       (hinvd.outerMbSyn_nil_m367B.of_outFramesHid_m367B (congrArg Env.bindings hout₀) subset_rfl
         (Env.frz_mono_of_anchors subset_rfl fun p hp => (hanc₀ p).mpr hp)
         fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hanc₀ p).mpr hp)
-          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη), hsub, hall,
+          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη)
+      hinv₀.rbHiddenEq, hsub, hall,
     ?_, ?_, ?_, ?_, hNR, hRB, hSy⟩
   rotate_right
   · /- P3 (round 19): the normalization is an injective renaming fixing `Γ ⊇ L k`

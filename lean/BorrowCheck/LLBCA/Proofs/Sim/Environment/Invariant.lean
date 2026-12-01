@@ -38,6 +38,7 @@ public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEq418
 public import BorrowCheck.LLBCA.Proofs.FksV1
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.DeadFormsHeader
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterAnchStored
@@ -1829,7 +1830,18 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       `2`, `Env.SynCarry_m372B` in `Call.OutcomeCarry`). Round m394B (route W of
       `reports/bc3-wI-m393.md`): `Env.SimInvariant.Base.toSimB` supplies it by an auto-param
       (`Env.OuterNFSyn_m349I.of_noOuter_m393I`, vacuous at the wrapper); the row's only reader left
-      is `callee_entry`. -/
+      is `callee_entry`. Round m402A (`reports/bc3-wA-m402.md`, V1 of `reports/bc3-wI-m399.md`,
+      R6): **V1's form** — the activated-content exemption is dropped (a subject is off the folded
+      spine or chain-landed) and the subjects are `Value.SubjA_m402A`: the landing subjects and the
+      reserved borrows whose initial lifetime differs from the subject lifetime
+      (`Value.RbNeAt_m402A`, V1's `OuterRbEq` folded in). Carried along the End run with the pending
+      exemption at the dying lifetimes (`Call/Frame/SynRun402.lean`, `SynEndRun402.lean`). Round
+      m411A (`reports/bc3-wA-m411.md`): the call entry supplies it by theorem
+      (`Env.OuterNFSyn_m349I.callEntry_m411A`: the caller's field, the caller's readiness
+      `Env.CallReady` carried through the arguments) except its reserved-borrow part in the
+      caller's current frame, read from the narrowed row (`Env.RbHiddenEqCur_m411A`). Round m418B
+      (`reports/bc3-wB-m418.md`): that part is read off the stored conjunct `rb_hidden_eq`
+      (`Env.SimInvariant.rbHiddenEq`, `Env.RbHiddenEq.toCur`); the row is deleted. -/
   outerNFSyn : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω)
   /-- `outer_mb_syn(Γ, Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values, *Syntactic landing
       of the outer subjects*; round m364A, round B1 of design D3, `reports/bc3-wI-m353.md` cp. 2,
@@ -1845,475 +1857,88 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       along the body at depth `2`, `Env.SynCarry_m372B`) supply it by theorem. Round m394B (route W
       of `reports/bc3-wI-m393.md`): `Env.SimInvariant.Base.toSimB` supplies it by an auto-param
       (`Env.OuterMbSyn_m353I.of_noOuter_m367B`, vacuous at the wrapper), and the temporary row
-      `outerMbSyn_m364A` (round m364A), which had no reader left, is deleted. -/
+      `outerMbSyn_m364A` (round m364A), which had no reader left, is deleted. Round m402A
+      (`reports/bc3-wA-m402.md`, V1, R6): **exemption-free** (off the folded spine or inside a fold
+      hiding its chain); under it WRAP-V, the walk's violators and the post-walk W / AL steps are
+      current-frame steps, and the row `Env.ProgressOpen.fksRRestOuter_m323I` is deleted. -/
   outerMbSyn : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)
+  /-- `rb_hidden_eq(Ω)` (`doc/Proofs/llbca.typ`, § Self-referential values; round m418B, design
+      m363I cp. 3, attacked by `reports/bc3-wC-m365.md` A4 and `reports/bc3-wC-m415.md`: ADOPT):
+      every reserved borrow, at any path of any binding (every frame, the held values included),
+      whose initial reservation lifetime `α₀` or initial borrow lifetime `β₀` is hidden has
+      `α₀ = β₀` (`Env.RbHiddenEq`). It is read at the call entry (`callee_entry`, through
+      `Env.RbHiddenEq.toCur`: the reserved-borrow part of `outer_nf_syn` in the caller's current
+      frame), which replaced the temporary row `Env.P3DTransportOpen.outerNFSyn_m352A` (deleted).
+      Producers: every builder's argument `hrb` (`Env.SimInvariant.Base.toSimB`: an auto-param,
+      vacuous at the wrapper, no hidden lifetime); the only creation of a reserved borrow
+      (Rv-ReservedBorrow) has both initial lifetimes in `Γ.live`, the only hides (Reorg-Fold,
+      Reorg-Forget-MB) cannot separate them (`Env.RbHiddenEq.hide`), every renaming reflects
+      hiddenness, every other step keeps the reserved borrows' initial lifetimes and adds no hidden
+      lifetime (`reports/bc3-wB-m418.md`). -/
+  rbHiddenEq : Env.RbHiddenEq (Env.consAnonList held Ω)
 
-/-! ### The residue `Env.P3DTransportOpen` (moved here from `Call/Frame/P3DResidue.lean`, round m352A) -/
+/-! ### The current-frame projection of `rb_hidden_eq`; the former residue `Env.P3DTransportOpen`
+    (deleted, round m430A) -/
 
-/-- Proof-only (round m333B): **the promise-slot fact at an End's entry** — the second part of
-    the row `Env.P3DTransportOpen.outerSlotRobust` since round m333B (replacing the named
-    propositions `Env.CoversHolderLink_m316A`, `Env.TcpSlotLive_m316A`): at an End's entry (a
-    `sim_inv` state, a group `Alpha` not outliving the frozen lifetimes), every give-back slot
-    (`Value.GbSlot_m328B` of the End's context) in the content of an exposed borrow of an outer
-    named binding tracked at `(H₀, Γ.frozen)` (`H₀` the hidden lifetimes at the entry; the family of
-    B8's promise half) is promise-safe (`Value.PromSlotSafe_m333B`: covered by the promise or deep
-    below `⊥` inside the content only through a promise cut). From it the fact holds at every state
-    of the End's checked run (`Env.EndRunPromSafe_m333B.of_entry_m333B`, proved: every step and
-    write of the run, every arrival closed by the TCP-S / soft-slot promise landing at its slot).
-    Read once, by B8 (`Env.endPromSafe_m333B`). Round m352A: the row's only part (its first part
-    `Env.EndSlotSafeRow_m328B` is deleted); moved here from `Call/Frame/P3DResidue.lean`. -/
-def Env.EndPromSafeRow_m333B (D : BC.DeclCtx) : Prop :=
-  ∀ {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env},
-    Env.SimInvariant D Δ Γ [] Ω → BC.NoOutliveFrozen Γ Alpha →
-    Env.DyingPromSafe_m333B D (fun _ => Ω.hidden.toFinset) (fun _ => Γ.frozen)
-      (Env.hctx (Γ.kill Alpha) Ω) Ω
+/-- Proof-only (round m411A, `reports/bc3-wA-m411.md`; m363I's `RbHiddenEq`,
+    `reports/bc3-wI-m363.md` cp. 3), **restricted to the named bindings of the current frame**: a
+    reserved borrow whose initial lifetime `α₀` is hidden has the same borrow lifetime (`β₀ = α₀`).
+    So no such borrow is a subject `Value.RbNeAt_m402A` of the stored clause `outer_nf_syn` (V1's
+    form) of a hidden lifetime: the reserved-borrow part of that clause at a callee's entry, in the
+    caller's current frame (`Env.OuterNFSyn_m349I.callEntry_m411A`). Round m418B: a projection of
+    the stored conjunct `rb_hidden_eq` (`Env.RbHiddenEq.toCur`); the temporary row
+    `Env.P3DTransportOpen.outerNFSyn_m352A` that stated it (`Env.OuterNFSynRow_m352A`) is
+    deleted. -/
+def Env.RbHiddenEqCur_m411A (Ω : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (res : Bool) (ℓ : LoanId)
+    (α₀ α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty) (β₀ : Lifetime) (β : Option Lifetime)
+    (τ_f_0 τ_f : BC.Ty),
+    i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) →
+    Read root P (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) → α₀ ∈ Ω.hidden → β₀ = α₀
 
-/-- Proof-only (round m352A): **the statement of the temporary row
-    `Env.P3DTransportOpen.outerNFSyn_m352A`**: the stored conjunct `outer_nf_syn`
-    (`Env.OuterNFSyn_m349I`) at any state of the core invariant (with held values: at the
-    environment extended by them). -/
-def Env.OuterNFSynRow_m352A (D : BC.DeclCtx) : Prop :=
-  ∀ {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value} {Ω : Env},
-    Env.CoreSimInvariant D Δ Γ held Ω → Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω)
+/-- **`rb_hidden_eq` gives its current-frame projection** (m415C's kernel-checked
+    `Env.RbHiddenEq_m415C.toCur`): the reserved-borrow part of `outer_nf_syn` at a callee's
+    entry. -/
+theorem Env.RbHiddenEq.toCur {Ω : Env} (h : Env.RbHiddenEq Ω) : Env.RbHiddenEqCur_m411A Ω := by
+  intro i x root P res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f _ hb hr ha
+  have hl : Ω.lookup i = some root := by
+    unfold Env.lookup
+    rw [hb]
+    rfl
+  exact (h ⟨i, P⟩ res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f (.base hl hr) (.inl ha)).symm
 
-/-- Proof-only: **the open value-level obligations of the P3D transports** (round 35), indexed
-    by the proposition each owes; `Env.P3DTransportOpen.residue_TODO` is their single open proof.
-    Each constructor is deleted when proved. Round 36 closed `substLifetimes` and
-    `eraseCyclicSets` (the node-wise kit, `StructAtDKit.lean`); round 38 narrowed `hiddenWrap` and
-    `dropDeadHidden` to their edges (`hiddenWrapArlChild`, `slRemoveEdge`; the path-shifting kit,
-    `SlShiftKit.lean`); round 39 closed `cyclicRepr` (fix F-A′, `Value.P3DBackTuD.of_spineFixed`).
-    `endLifetimes` is UNKNOWN. Round m3 (w3): the unused `expandFn` (FALSE as stated, round 38)
-    and `hiddenWrapArlChild` deleted with their only users (`Env.P3D.expandFn`,
-    `Env.P3D.hiddenWrap`, no callers; `reports/bc3-inv-census-m5.md` A2). -/
-inductive Env.P3DTransportOpen (D : BC.DeclCtx) : Prop → Prop where
-  /- Round m292A (round WH-1 of `reports/bc3-wI-m288.md`): the row `writeHolder` (deep below ⊥
-     across a write creating a holder of a live reservation; round 48, fix T; narrowed to the
-     arrivals in round m284A; UNKNOWN, exotic) is **deleted**: it is a theorem once the node at
-     the subject path `S` is not a link (`SL` / `FML` / `ite`) —
-     `Value.BelowBotD.writeHolder_closed_m288I` (`Call/Frame/HolderLink288.lean`, port of m288I's
-     kernel-checked scratch): a write changes `Value.HoldsLiveRes` only along the link chain above
-     it, and link chains do not branch, so a walk ending at a non-link node not below the write
-     never reads a holder the write changes. `Value.BelowBotD.write_res_tuD` takes that premise
-     instead of the row's `hsp` / `hslot`; its three users supply it (`Env.TrackedUnexposed.slotWrite`:
-     the mutable borrow; `Env.OuterLoansLandedIn.slotWrite`: the landing subject,
-     `Value.LandSubjectAt.nonLink_m292A`; `Env.SoftSlotsC_m210C.slotWrite_m284A`: the soft slot,
-     `Value.SoftSlotC_m210C.not_link_m292A`). -/
-  /- Round m244B: the former row `p3CollapseTracked_m55A` (P3-X across a collapse of lifetimes,
-     at the collapsed lifetime; round m55A, restated round m95D, TRUE-argued) is DELETED: under the
-     stored conjunct `outer_unexposed` (field `Env.SimInvariant.outerUnexposed`, round m244B) it has
-     no instance (`Env.MembersUnexposed_m210C.collapseRow_m238I`,
-     `Call/Frame/OuterUnexposedCollapse.lean`: the collapsed `α` is neither frozen nor hidden, so a
-     borrow carrying it is a member and not exposed); its use `collapse_tracked_m55A`
-     (`Call/Source/PreparedRuntimeReorganization.lean`) now takes the rule's `α ∉ Ω.hidden`. -/
-  /- Round m244B: the former row `p3CallEntry` (P3 at the entry of a call body, depths `k + 1`,
-     for the caller's live non-frozen lifetimes; round m2; FALSE at crate KF2P before the
-     correction of the walk's chain step in the same round, m240C / m242C) is DELETED: its
-     conclusion follows verbatim from the caller's stored conjunct `outer_unexposed`
-     (`Env.SimInvariant.p3CallEntry_m244B`, from m238I's `p3CallEntry_m238I`,
-     `Call/Frame/OuterUnexposed.lean`). The stored conjunct itself is supplied by every
-     producer (m238's rounds R2–R6; the temporary row `outerUnexposed_m238I` that supplied it in
-     the meantime is deleted, round m268B). -/
-  /-- **G-SLOT at a live reservation, at an outer slot** (round 44, claim C-5 of
-      `reports/bc3-atk-held.md`; restated round 49 per `reports/bc3-atk-c5.md` §4 (R1)): a value
-      given back at the slot of a named binding outside the current frame, deep below `⊥`, whose
-      first node without a conditional child along the path `X` of an arrived loan is a live
-      reservation. FALSE as a bare value-level proposition (inv-c5 K-W1/K-W2); TRUE-argued
-      (unreachable) at its only use, `Env.OuterLoansLandedIn.slotWrite`: a callee give-back's outer
-      slot is BC-invisible at the caller's hiding of its lifetime, so its landing witness reaches
-      `⊥` at a strict prefix or through type-only steps at the slot, which survive any arrival
-      (crate C5-1 refuted, `AtkC5Scratch.lean`). Mechanizing it needs an outer-frame
-      BC-invisibility fact, an invariant conjunct (owner decision, R2). Also used by
-      `Env.TrackedUncrossableX.slotWrite_m50B` (round m50) and, through it since round m95D, at the
-      reserved borrow's path of ReorgEnd-ReservedBorrow-Activate / ReorgEnd-CyclicReservedBorrow
-      (a soft slot deep below `⊥` receiving the new borrow over the reservation's content): the
-      same shape (an arrival at an outer slot deep below `⊥`); the verdict is carried over, not
-      re-examined for that slot.
-      Round m132D (`reports/bc3-wI-m130.md` plan R3, `reports/m130I-part-A.md` A5): restated with
-      the two premises its uses had for free — the slot is on a folded spine (`hsp`) and not in
-      activated content (`hna`; `Value.LandedFreeD.arrival_tuD` now consults those before
-      `BelowBotD`). Verdict re-checked: **FALSE as a bare value-level proposition** (unchanged);
-      the hiding-shapes objection is moot (the `⊥` witness `h` is given); the row fails only if
-      that witness takes `Value.StructAtD.tyResLoan` (a reserved-loan type's future, barred at a
-      holder of a live reservation) at the slot or at its shared / fake-loan / conditional chain,
-      which needs a Dead-Right reserved-loan type over an `ML` slot (atk-c5 §1.2 (3)(iii): the
-      type keeps `β` BC-visible, blocking the hiding fold); **TRUE-argued (unreachable) at its uses**
-      on that argument, not on BC-invisibility. The m95D extension (the reserved borrow's path of
-      ReorgEnd-ReservedBorrow-Activate / -CyclicReservedBorrow in `slotWrite_m50B`) is **not
-      reached**: the value written there is a `mutBorrow` / ARB, whose root has no conditional
-      child and holds no live reservation (m130 A5). Uses: `Env.OuterLoansLandedIn.slotWrite`
-      (twice), `Env.TrackedUncrossableX.slotWrite_m50B`, the parked
-      `Env.TrackedCrossPromiseIn_m55A.slotWrite`. Round m183A (census m181I cp. 3, kernel cut
-      walk): reached from the top-level theorem only inside proofs of P3-X statements (the landing
-      kit is reached only through `Env.TrackedUncrossableX.endPhase_giveBack_m50B`).
-      Round m292A (docstring; `reports/bc3-wA-m284.md` nit, `reports/bc3-wI-m288.md` cp. 1–3):
-      **current uses** — `Env.OuterLoansLandedIn.slotWrite` (twice), `Env.TrackedUnexposed.slotWrite`,
-      `Env.SoftSlotsC_m210C.slotWrite_m284A` (round m284A), the parked
-      `Env.TrackedCrossPromiseIn_m55A.slotWrite` (`Env.TrackedUncrossableX.slotWrite_m50B` no longer
-      reads it). **The "unreachable" verdict above is corrected: its premises ARE reached** (m288I
-      crate KR1, BC acceptance and value facts kernel-checked: a caller two-phase reservation, moved
-      into a mutable borrow at the `res_loan` and hidden by a fold, is given back `FML(∅, RL(true))`
-      at an outer slot on a folded spine at a callee End), and its conclusion holds there.
-      Round m292A's verdict ("TRUE-argued (reached)", closing from the cut fact
-      `Value.SlotCut_m288I` through `Value.BelowBotD.outerSlotRobust_of_cut_m288I`,
-      `Call/Frame/HolderLink288.lean`) is WITHDRAWN (round m294A): attacker m291C
-      (`reports/bc3-wC-m291.md`) refuted the cut fact as a carried invariant — crates KD1 and KD2
-      (BC acceptance kernel-checked) reach, right after a callee's reveal, an in-class dying outer
-      slot with `¬ Value.SlotCut_m288I` (KD1: a Dead-Right `⊥` exactly AT the slot; KD2: a
-      reserved-loan type with a `⊥` future there), while the row's conclusion still holds at both.
-      So the lemma `outerSlotRobust_of_cut_m288I` stays proved but does not close the row.
-      Verdict: **UNKNOWN** (no reachable counterexample to the row itself; its closure is pending
-      m291C's correction C-DR — the Dead-Right outcome counted as a landing end — which is under
-      attack).
-      Round m301B (docstring only; `reports/bc3-wC-m296.md`, `reports/bc3-wI-m299.md`): the UNKNOWN
-      verdict above is superseded. Verdict: **FALSE AT A REACHABLE USE** (crates KD5, KD7 of m296C,
-      KD8 of m299I; BC acceptance kernel-checked: `kd5_bc`, `kd7_bc`, `kd8_bc`). At the End of the
-      revealed lifetime in the callee, `reorganization_endLifetimes_caller_framed_of` →
-      `Env.MembersUnexposed_m210C.endExit_m237A` → `.endTarget_m229B` → `.endRun_m229B` →
-      `Env.TrackedUnexposed.endRun_m229B` → `giveBackC_m210C` (`mutBorrowKill`) →
-      `Env.TrackedUnexposed.slotWrite` applies this row with every premise true and its conclusion
-      false (`kd5_row_instance`, `kd7_row_instance`, re-checked for every view of the arrived member
-      borrow by m299I): the arrival `FML(∅, RL(true, …, MB(ℓt, m, …)))` at the slot holds a live
-      reservation at `Z = []` and every anchor walk to `W ++ X` is forced through the
-      reservation's content at type `B`, which is no `⊥`. Cause: the current simulation applies no
-      DEAD-RIGHT-F to the caller's Dead-Right-typed borrow above the slot at the callee's reveal
-      (`reveal_sim` rewrites the current frame only). Fix in progress: DR-F at the reveal (m293C,
-      corrected by m296C's C-DRL, adopted by m299I); round DRF-L (m301B, loan-aware existence
-      `Env.FoldDeadRightAtFH_m301B.of_deadRightAlongL_m301B`) done, round DRF-R (`reveal_sim`) next;
-      the row is then to be deleted by OSC-1′/OSC-2.
-      Round m306B (DRF-R, docstring only; `reports/bc3-wB-m306.md`): `reveal_sim` now takes a
-      maximal run of guarded outer DEAD-RIGHT-F steps (`Env.revealDrf_maxRun_m306B`, strict P37,
-      m172A guard). At KD5 / KD8 the caller's Dead-Right borrow above the slot is rewritten at the
-      reveal (`Env.revealDrf_noTrigger_m306B`; scratch `kd5_drf_at_reveal`), so at the End the slot
-      is OFF every folded spine and `Value.LandedFreeD.arrival_tuD` takes its off-spine branch: the
-      row is no longer applied there (`kd58_drf_fixed`). At KD7 (a caller reservation with frozen
-      hard initial lifetimes crossed above the Dead-Right borrow) the step is not in the class (its
-      caller-frame kill carry is not available at families tracking those lifetimes), DR-F does not
-      fire, and the row is still applied with a false conclusion. Verdict: **FALSE AT A REACHABLE
-      USE (KD7)**; no longer reached at KD5 / KD8. Its use in `Env.TrackedUnexposed.slotWrite` is
-      NOT avoidable yet: the End's proof receives only `Value.LandedFreeD` at the dying slot (from
-      the stored `loans_landed`), and the off-spine fact established at the reveal is neither a
-      stored conjunct nor carried across the callee body to the End (that carry is OSC-2).
-      Round m310B (docstring only; `reports/bc3-wB-m310.md`): KD7 is now in the class —
-      `Call.reveal_sim_framed`'s run also takes the RELAXED DEAD-RIGHT-F steps whose crossed hard
-      initial lifetimes are frozen in the consumer's family `Φ` (`Reorg/RevealDrf310.lean`,
-      `Env.revealDrfU_noTrigger_m310B`); KD7's `{a, c}` are in the body family's `Φ 0` (not fresh
-      at the call), the slot is off the folded spines at the End and the arrival is unexposed
-      (`Tests/M310BKD7Scratch.lean`: `kd7_drf_at_reveal`, `kd7_inBodyFamily`,
-      `kd7_arrival_unexposed`). No reachable instance with a false conclusion is known any more:
-      verdict **UNKNOWN**. Remaining classes where the row can still be applied (in-class slots on a
-      folded spine that the run does not move): the `BC.SubtypeTF.LoanEscape_m301B` outcomes, a
-      visible shared loan on the path, a crossed hard lifetime frozen but NOT in `Φ` (fresh at the
-      call, e.g. collapsed onto a CallPtr's `γ`), two or more live borrows crossed (m172A gate). Its
-      three users are row-free given the slot fact `Value.SlotSafe_m310B` (off spine / in activated
-      content / not deep below `⊥` / cut) at the dying slot (`Tests/M310BSlotSafeScratch.lean`,
-      standard axioms); that fact is history (established at the reveal) and reaches the End only
-      as a stored conjunct or a body carry threaded into the End's framed simulation — design in
-      the report, not added.
-      **Round m321A (`reports/bc3-wA-m321.md`; EL-5 of `reports/bc3-wI-m285.md`, "restate the row
-      to cover its twins — no new row"): the row now asserts three G-SLOT statements**, stated as
-      named propositions: (1) `Env.OuterSlotRobust_m321A` — the row's former statement, verbatim
-      (its uses read it through `Env.P3DTransportOpen.outerSlotRobust_m321A`, same arguments);
-      (2) `Env.CoversHolderLink_m316A` and (3) `Env.TcpSlotLive_m316A` — its two **promise twins**
-      (the residues of the parked fields `coversHolder` / `tcpSlotLive_m55A`, named propositions
-      since round m316A), read by the End run's TCP-S carry at an arrival holding a live
-      reservation in the content of a tracked exposed borrow (`Value.StructAtD.write_res_m55A`,
-      `Value.slotCover_m55A`, through `Env.TrackedCrossPromise.walkStart_m316A`). They are NOT
-      consequences of (1): (1) speaks of an anchor walk of the binding's root, the twins of the
-      borrow's promise walk at `τ_p` inside its content (and of deep `⊥` from an anchor inside the
-      content), and the root-level cover of (1) may come from an anchor above the borrow, entering
-      it at its current type. The row is widened to them because they are the same claim (an
-      arrival holding a live reservation at a slot covered by a `⊥` walk keeps the cover below the
-      slot), with the same status and the same closure route (the slot fact of OSC-2,
-      `Value.SlotSafe_m310B`, at the dying slot). Verdicts: (1) UNKNOWN (above); (2) UNKNOWN;
-      (3) FALSE as a bare value-level proposition (as (1)), TRUE-argued at its use. Reached since
-      round m321A also by the End exit's promise half (B8, `Env.PromiseLandedOuter.walkExit_m321A`),
-      which before read the row `Env.SimKitOpen.bridge`.
-      Round m324A (docstring only; `reports/bc3-wC-m313.md` cp. 2–3): m310B's UNKNOWN verdict for
-      part (1) is superseded. Verdict: **FALSE AT A REACHABLE USE** at crate KD9H (KD7 with the
-      crossed caller reservation's lifetime `a` HIDDEN by the borrowed binding's own fold; BC
-      acceptance kernel-checked, `kd9h_bc`; the deciding value facts kernel-checked against the
-      oleans: `kd9h_no_strict`, `kd9h_relaxed_needs`, `kd9h_not_slotSafe`, `kd9h_row_instance`;
-      LLBCα states hand-derived). After the callee's reveal no step of m310B's run rewrites the
-      binding (no strict DEAD-RIGHT-F step exists there, and the relaxed one needs the hidden
-      `a ∈ Φ 0`, while the body family's `Φ 0` lies in the caller's live set), so at the callee's End `Env.TrackedUnexposed.slotWrite` applies
-      part (1) with every premise true and its conclusion false (as at KD7 before m310B). Part (1)
-      is therefore FALSE at a reachable use; the widening of round m321A means the row as a whole
-      also asserts its two promise twins (2) `Env.CoversHolderLink_m316A` (UNKNOWN) and (3)
-      `Env.TcpSlotLive_m316A` (FALSE bare, TRUE-argued at its use), which KD9H does not decide.
-      Fix pending: corrections C1 (the reveal run admits hidden crossed lifetimes) and C2 (the
-      m176C-guarded steps for m172A-gate-failing crossings, m306B case (B)) of m313C, then the slot
-      fact `Value.SlotSafe_m310B` / SlotCut carried per depth through the callee body to the End
-      (a body carry, not a stored conjunct: false right after KD9H's reveal today).
-      **Round m328B (`reports/bc3-wB-m328.md`): part (1) RESTATED and narrowed.** Its seven
-      arrival uses (`Env.TrackedUnexposed.slotWrite`, `Env.OuterLoansLandedIn.slotWrite` ×2,
-      `Env.SoftSlotsC_m210C.slotWrite_m284A`, `Env.TrackedFree_m312A.slotWrite_m312A`,
-      `Env.TrackedCrossPromiseIn_m55A.slotWrite`, `Env.arrFree_m316A`) are row-free: they take the
-      slot premise `Env.SlotSafeAt_m328B` (the slot is safe when the arrival is a top holder, the
-      only case the former part (1) was read in) and conclude by `Value.BelowBotD.arrivalT_m328B`;
-      the End run carries the slot fact `Env.DyingOuterSafe_m328B` from the End's entry
-      (`Env.EndRunSafe_m328B.of_entry_m328B`, every step and write of the run proved). Part (1) is
-      now `Env.EndSlotSafeRow_m328B`, read once by B8: at an End's entry, (1a) the slot fact of
-      OSC-2 `Env.OuterSlotSafeL_m328B` — verdict: FALSE as a consequence of `sim_inv` alone (it
-      is history: established at the reveal, not stored; a `sim_inv` state need not be reached by
-      a reveal's maximal run), TRUE-argued at reachable End entries after C1/C2 except E3's
-      res-loan-future sub-case (UNKNOWN, `reports/bc3-wC-m313.md` cp. 5) and the soft subjects
-      (`RL(false)`, CRL; not argued by m310B/m313C: UNKNOWN); to be replaced by the per-depth
-      body carry from the reveals (G1, G4); (1b) the open sub-case of the End run's open arrivals
-      (`Env.ArrivalSlotSafe_m328B` at `DirectReorgEnd.GiveBack.ArrivalW_m328B`: a borrowed value of
-      arbitrary content arriving at a give-back slot that is not both safe and deep below `⊥`,
-      and the new borrow written at a reserved borrow's slot) — UNKNOWN (G2 (c) of
-      `reports/bc3-wB-m325.md`: a give-back slot nested in an arrival that a walk entering the
-      arrival puts deep below `⊥` under a link chain).
-      **Round m333B (`reports/bc3-wB-m333.md`): (1b) PROVED and dropped; parts (2)/(3) RESTATED.**
-      (1b): every arrival of the End run lands at a give-back slot landed chain-free, a fact the run
-      already carries (`Env.DyingOuterLanded`, `Env.SoftSlotsC_m210C`), which closes it whatever the
-      content (`Env.DyingOuterSafe_m328B.arriveL_m333B`, `.softArrive_m333B`; the unexposedness
-      argument of `reports/bc3-wI-m333.md` cp. 4); `DirectReorgEnd.GiveBack.ArrivalW_m328B` /
-      `Env.ArrivalSlotSafe_m328B` are deleted. Parts (2)/(3): the End run's arrivals take the
-      promise-slot premise (`Value.PromiseLandedFree_m316A.slotS_m333B`) and the promise-slot fact
-      `Env.DyingPromSafe_m333B` is carried along the run from the End's entry with no open arrival
-      (`Env.EndRunPromSafe_m333B.of_entry_m333B`, `Call/Frame/PromSafeEnd333.lean`); the named
-      propositions `Env.CoversHolderLink_m316A`, `Env.TcpSlotLive_m316A` are no longer asserted. The
-      row is now **(1a) `Env.EndSlotSafeRow_m328B`** (the slot fact at an End's entry; verdict as
-      above: FALSE as a consequence of `sim_inv`, TRUE-argued at reachable End entries after C1/C2,
-      E3's res-loan-future sub-case UNKNOWN; not derivable from `sim_inv` even at the end of a
-      maximal DEAD-RIGHT-F run, counter-states CS-1/CS-2 of `reports/bc3-wI-m333.md` [A]) **and (2)
-      `Env.EndPromSafeRow_m333B`** (its promise twin at an End's entry, family `(H₀, Γ.frozen)`;
-      UNKNOWN: history, as (1a), not argued). Both are read once, by B8. Neither can be supplied by
-      a per-depth body carry at the End inside `statement_sim` / `block_sim` (`Reorg/Step.lean`,
-      `reorganization_endLifetimes_simWithSymbolicIds`: an arbitrary `sim_inv` state, no premise
-      allowed), so deleting the row needs an owner decision (a premise there, or a stored fact).
-      **Round m352A (`reports/bc3-wA-m352.md`; round H1 of design C2-FD, `reports/bc3-wI-m349.md`,
-      attacked by `reports/bc3-wC-m351.md`: ADOPT): part (1a) DELETED** — the owner decision taken
-      is the stored fact: B8 derives `Env.OuterSlotSafeL_m328B` from the new stored conjunct
-      `outer_nf_syn` (`Env.SimInvariant.outerNFSyn`, `Env.OuterNFSyn_m349I.outerSlotSafe'`, no
-      hypothesis), so `Env.EndSlotSafeRow_m328B` and its projection `Env.endSlotSafe_m328B` are
-      deleted. The row is now **(2) `Env.EndPromSafeRow_m333B` only** (verdict unchanged: UNKNOWN,
-      history; m351C cp. 2 argues that under C2-FD the call-time pass also puts the CS-1P / CS-2P
-      slots off the content's spine, not claimed here). Moved with the residue to `Invariant.lean`
-      in the same round. -/
-  | outerSlotRobust : Env.P3DTransportOpen D (Env.EndPromSafeRow_m333B D)
-  /- Round m284A: the row `softSlotFold` (Q-FOLD, round 48, restated round m132D on
-     `Value.SoftSlotB_m130I`: a non-visible soft slot of an outer named binding inside a folded value
-     is landed chain-free; TRUE-argued for kinds 1, 2, UNKNOWN for kind 5) is DELETED with its only
-     producer `Env.BorrowSlotsLanded_m130I.of_outerFrozen` / `ReorgEnd.Checked.softSlotsLanded`:
-     the End run carries the soft-slot fact `Env.SoftSlotsC_m210C` (kinds: cyclic mutable loans,
-     cyclic reserved borrows, reserved borrows `res = false`) from its entry, a theorem
-     (`Env.SoftSlotsC_m210C.entry`, m210C), step by step with the dying outer loans
-     (`ReorgEnd.Checked.dyingSoftC_m284A`, `Call/Frame/SoftSlotsRun284.lean`); the P3-N give-back
-     reads it (`Env.TrackedUnexposed.giveBackC_m210C`: a reserved borrow `res = true` is activated in
-     place, its new borrow in activated content), and so does the landing half
-     (`Env.OuterLoansLandedD.giveBackC_m284A`). The carried fact's transports reach only the
-     existing rows `outerSlotRobust` (arrivals) and `writeHolder` (writes off the path). -/
-  /- Round m262B: the row `p3xSlotCross_m50B` (P3-X across an arrival, the crossings through the
-     slot; UNKNOWN at its only use, `Env.TrackedUncrossableX.slotWrite_m50B`) is DELETED with its
-     reader: the caller carries are P3-N (`Env.TrackedUnexposed.giveBack` reads no row of its own),
-     `reports/bc3-wB-m262.md`. -/
-  /-- **The caller's landing across a call body, residual slice** (round m21, w3, row
-      `callBodyLanded`; restated in round m132D as m130's `callBodyLandedRes_m130I`,
-      `reports/m130I-part-B.md` B2). The carry `Env.CallerLandedCarry_m21w3 D L F` (the depth-1
-      landing and promise facts of the caller's outer frames, `L` the caller's live set frozen in the
-      body, `F` its frozen set) at the body's final state follows from the body's final stored outer
-      clauses (`Env.LoansLandedOuter`, `Env.PromiseLandedOuter`, conjuncts of its final
-      `Env.SimInvariant` `hfin`) and this residual (`Env.CallerLandedCarry.of_outer_m130I`,
-      kernel-checked): the subjects the stored clauses exempt — a landing subject of a frame below
-      the caller's whose lifetime is not hidden, frozen in the body's final context `Γ_b`, not in
-      `F`; a promise subject whose borrow is no `Env.PromiseSubject` of `Γ_b` or whose content
-      subject's lifetime is not hidden and frozen in `Γ_b`. Since `Γ_c.live ⊆ Γ_b.frozen`, these are
-      the caller-live non-frozen lifetimes and callee lifetimes frozen at the return point (a
-      `return` inside a loop). The former row was mis-stated for the current invariant (it did not
-      take `hfin`, which is in scope at its use) and its non-residual part is now proved.
-      Verdict: **UNKNOWN, TRUE-leaning**; not known false as a bare proposition. Argument: these
-      subjects sit in frames below the caller's; the body changes those frames only by End
-      give-backs at outer slots, outer walk steps and whole-environment steps — the per-depth P3D
-      landing transport (`Env.OuterLoansLandedD` / TCP-S at a threaded family, the kit parked in
-      round m132D, `Env.P3DParked_m132D`); crate NSC no longer hits it (its subject is hidden at
-      entry and callee-live after the reveal: both in the stored clause). The honest structural
-      form is the depth-1 slice of a per-depth landing carry in `Call.OutcomeCarry` (m130 B-R4).
-      Round m284A (item 4 of `reports/bc3-wI-m270.md`): **narrowed** to
-      `Env.CallerLandedResidualN_m270I` — the body's reach-closed P3-N carry (`hNret` at the use,
-      `Call/ExecutionStep.lean`) gives the rest (`Env.CallerLandedResidual.of_N_m270I`,
-      `Call/Frame/MembersUnexposed.lean`): the promise half's first disjunct (a non-hidden borrow
-      live non-frozen in `Γ_b`) is vacuous (such a borrow is tracked by the carry, hence not
-      exposed), and the second is owed only for a borrow with a hidden `α₀` or view, neither
-      lifetime tracked at depth 1 (`∉ (L ∪ reach L) \ (F ∪ reach F)`). The landing half (loans)
-      is unchanged: P3-N speaks of borrows. Verdict unchanged: **UNKNOWN, TRUE-leaning**; both
-      halves need a carry of the caller's landing / promise facts across the body (m238's L1; the
-      body's final stored clauses exempt exactly these subjects). -/
-  | callBodyLandedRes_m130I {Δ : TyVarCtx} {Γ_c Γ_b : BC.LftCtx} {Ω_e Ω_b : Env} {n : Nat}
-      {b : BC.Block} {r : BC.Result} {L F : Finset Lifetime}
-      (hinv : Env.SimInvariant D Δ Γ_c [] Ω_e)
-      (he : EvalBlock D Δ Γ_c Ω_e n b (.state r Γ_b Ω_b))
-      (hL : L ⊆ Γ_c.frozen) (hF : F ⊆ L) (hc : Env.CallerLandedCarry_m21w3 D L F Ω_e)
-      (hfin : Env.SimInvariant D Δ Γ_b [] Ω_b) :
-      Env.P3DTransportOpen D (Env.CallerLandedResidualN_m270I D Γ_b L F Ω_b)
-  /-- **TEMPORARY (round m352A, round H1 of design C2-FD; deleted by round H6): the stored
-      conjunct `outer_nf_syn` at every producer of `Env.SimInvariant`** (`Env.OuterNFSynRow_m352A`:
-      from the core invariant at any state, the clause `Env.OuterNFSyn_m349I` of the frames below the
-      current one). It is the default of the new field `Env.SimInvariant.outerNFSyn` in every
-      builder (`Env.CoreSimInvariant.outerNFSynTODO_m352A`), as `outerUnexposed_m238I` was for
-      `outer_unexposed` (rounds m244B–m268B), until the producers supply the field (H3: the call
-      entry from the pass's `Env.NoHidDropCur_m349I.entry` and the caller's field, the return
-      payload; H4: the body transports per step kind; H6: delete this row).
-      Verdict: **FALSE as a bare proposition** (a core-invariant state may hold, in a frame below
-      the current one, a loan of a live non-frozen lifetime on a folded spine below a header that
-      types it by `⊥`, out of activated content and inside no hiding fold — the E3 family of
-      `reports/bc3-wC-m347.md` at a state the call-time pass has not realized); **TRUE-argued at
-      its uses**: every use is a producer of `sim_inv` at a state reached by the simulation, where
-      the clause holds by attacker m351C's analysis (`reports/bc3-wC-m351.md`): D1 (call entry:
-      `.entry` of the realized caller frame + the caller's own clause, kernel pieces), T1 (no callee
-      step puts a non-frozen outer subject on the spine out of activated content and unchained,
-      step-kind table cp. 2; the walk's VML leaf only for a frozen or hidden, enclosed `ρ`), T3
-      (uniqueness of hiding), T5 / N1 (the return payload, from `Env.TrackedFree_m312A`), N2 (the
-      End's `resBorrowActivate`, path shortening, outer borrows, Copy). Not mechanized.
-      Round m354A (`reports/bc3-wA-m354.md`): NARROWED IN USE — every other producer supplies the
-      field by theorem; the row is read at the call entry (`callee_entry`; D1 holds only when the
-      call-time pass ran, which `Statement.lean` skips when the caller's old clauses hold: at the
-      E3 family this use is not established, FALSE-at-use risk, fix = the pass's target in the
-      no-prefix test), the return (`simInvariant_restore_held`; the payload of the caller-live
-      lifetimes the callee froze, T5 / N1: TRUE-argued), the End's exit
-      (`toSimInvariant_exit_m196C`; N2: TRUE-argued) and the wrapper's builder default (owner edit
-      typechecked, `Tests/M352AWrapperScratch.lean`). Round m360A (`reports/bc3-wA-m360.md`): the
-      End's exit no longer reads it (proved: `Env.OuterNFSyn_m349I.walkStart_m360A`, the walk and
-      exit-pass transports); the return reads it only for the subjects of the lifetimes in
-      `Γ_b.frozen \ Γ_c.frozen` (the callee's field gives the rest). Readers left: `callee_entry`,
-      `simInvariant_restore_held` (payload), the wrapper's builder default. The return payload's
-      only open producers are the two outer-frame VML writers of a callee-frozen lifetime (the
-      walk's VML leaf, `Env.WalkLeafOk`; WRAP-V's fold-field arm, `Env.WrapVFldFrame_m350B`) at the
-      frames below the caller's: UNKNOWN there (no stored or carried fact excludes a caller-live
-      non-frozen `ρ`; `Env.TrackedFree_m312A`, which was to, is FALSE at KM1 / KM2). Round m372B
-      (`reports/bc3-wB-m372.md`): WRAP-V's outer fold-field arm is restricted (under `outer_mb_syn`
-      at the pass's state, the new VML is in activated content) and the payload is carried
-      (`Env.SynCarry_m372B`); `simInvariant_restore_held` no longer reads the row. Readers left:
-      `callee_entry`, the wrapper's builder default. Round m394B: the builder default is an
-      auto-param (`Env.OuterNFSyn_m349I.of_noOuter_m393I`); reader left: `callee_entry`. -/
-  | outerNFSyn_m352A : Env.P3DTransportOpen D (Env.OuterNFSynRow_m352A D)
-  /- Round m394B (route W of `reports/bc3-wI-m393.md`): the temporary row `outerMbSyn_m364A`
-     (round m364A: the stored conjunct `outer_mb_syn` at a core-invariant state) is **deleted**; its
-     last reader, the default of `Env.SimInvariant.Base.toSimB`'s `hmb`, is an auto-param
-     (`Env.OuterMbSyn_m353I.of_noOuter_m367B`, vacuous at the owner's wrapper). -/
-  /- Round m213A (round G0 of `reports/bc3-wC-m209.md`): the row `crossGapTracked_m131A` (a
-     tracked crossed borrow in the gap of an outer activated WRAP / NORM keeps its typings; UNKNOWN)
-     is **deleted**. Its two readers (`Env.ExitWrapStepAct.killCarry_m133A`,
-     `Env.ActNormStep.killCarry_m105A`) read it only on the gap disjunct in an outer frame; that
-     disjunct is removed from both step relations, whose outer clause is now the kept form
-     `Env.ActCrossKeptT_m131A` at the trivial class. Every producer supplies it: the walk's
-     violator is at a structural path of a visible activated reserved loan's given-back value, so
-     a crossing makes the frame not outer (`Env.WalkViolator.actCrossKept_outer_m209C`, from
-     `Env.WalkViolator.not_outer_arlStruct_m146D`, i.e. OSV / the stored `outer_anchor`); the
-     other producers cross nothing or were already in the kept form. -/
-  /- Round m151D: the row `outerStruct_m146D` (OSV at the exit pass's start, round m146D) is
-     deleted: B8 reads OSV off the stored conjunct `outer_anchor` (field `outerAnch` of
-     `Env.CoreSimInvariant`, `Env.OuterAnchStoredP_m155I.views` and `Env.OuterAnchViews_m147D.osv`). -/
-
-/-- TODO(selfref): **the open value-level obligations of the P3D transports**
-    (`Env.P3DTransportOpen`), the round-35 temporary open proof of the migration (+1; design R27.36
-    §4: the structural-walk kit across the whole-value maps). Verdicts per constructor are in its
-    docstrings: `slRemoveEdge` (round m63A: landing half only, its crossing half removed with
-    `Env.P3D.dropDeadHidden` restated at `L = ∅`) (E1) TRUE-leaning,
-    (E2) TRUE-argued, unreachable, (E3) TRUE-argued (round m3: `hiddenWrapArlChild` and the FALSE
-    `expandFn` deleted, unused);
-    `endLifetimes` FALSE as stated (round m58A, fix N's `∅` loan layers), deleted with its only
-    use restated at the empty tracked family (`Env.P3D.endLifetimes`); round 41's End-exit steps
-    `exitLower`, `exitActLower` (FALSE as stated, round m58A, argued; used only by the End-exit
-    P3D threading `ExitP3D.lean`, not reached from the top-level theorem) deleted with that
-    threading in round m83I (`reports/bc3-wI-m80.md` §5); round 44's
-    `giveBackSlotLive` restated round 49 as `outerSlotRobust`, TRUE-argued (unreachable,
-    `reports/bc3-atk-c5.md`; widened to `Value.HoldsLiveRes` round 48); round 48's `writeHolder`
-    and round 50's `anchorHolder` UNKNOWN, exotic (fix T; deleted round m178A), `softSlotFold`
-    (Q-FOLD) and
-    `crlFrozenSlot` UNKNOWN (`giveBackOther` deleted); round 50's `softTransport` FALSE as a bare
-    proposition, TRUE-argued at each use (K-KIT owes the soft twins); round m2's `p3ReorgRun`
-    (FALSE as stated, round m55A) replaced by `p3CollapseTracked_m55A` (TRUE-argued since its
-    restatement with `hx`, round m95D), `p3EvalStmt`
-    restricted to assignments (round m55A; FALSE as stated before), proved and deleted round m58A
-    (`EvalRv.trackedUncrossableX_shrBorrow_m58A`, threaded through `assign_sim_framed_of_namespace`), `p3CallEntry` (round m39: deeper depths only, depth 0 proved) TRUE-argued
-    for the initial lifetimes and UNKNOWN for the views, `p3LiftFrozen` FALSE as a bare proposition, UNKNOWN at its uses (round m58A: the TRUE argument refuted by Eval-Loop); round m11's `coverThruRes` UNKNOWN (deleted in round m127I: its only user `Env.PromiseLandedInv.resWrap_pk`, a transport of the old current-frame `promise_landed`, was not reached; now its explicit hypothesis `Value.CoverThruRes_m127I`; both deleted in round m178A, no
-    caller); round m21's
-    `callBodyLanded` TRUE-argued off the body's frozen set, UNKNOWN (TRUE-leaning) on it (round
-    m132D: restated as `callBodyLandedRes_m130I`, owing only that residual); round
-    m55A's TCP-S rows (the promise half of `endPhase_TODO` (iii-k)): `tcpSlotLive_m55A` FALSE as a
-    bare proposition, TRUE-argued (unreachable) at its use; `tcpGiveBackSoft_m55A` TRUE-argued
-    except the anchor-above-the-borrow soft slots and `cyclicResBorrow` (UNKNOWN; round m63A:
-    FALSE as a bare proposition as stated before, restated with the soft-slot landing `hsl` and
-    the chain premises `hG`, `hC`);
-    round m58A: `tcpEndLifetimes_m55A` proved and deleted; `tcpDropDeadHidden_m55A` proved but for its
-    edges, now `tcpSlEdge_m58A` (E1 UNKNOWN TRUE-leaning, E2 FALSE as a bare proposition,
-    TRUE-argued unreachable).
-    Round m95D: `p3xGbReserved_m50B` (FALSE as a bare proposition, `reports/bc3-wC-m85.md` (a))
-    deleted — both constructors are proved in `Env.TrackedUncrossableX.giveBack_m50B` from the
-    soft-slot landing of the reserved borrow's path (`softSlotFold`, `p3xSlotCross_m50B`,
-    `outerSlotRobust` carry the new uses); `p3CollapseTracked_m55A` restated with the borrow's
-    exposure `hx` (FALSE as a bare proposition before), TRUE-argued.
-    Round m118A: `actTuAtExit_m115I` (ACT-TU⁺ at the End exit pass's entry, the bridging row that
-    replaces the deleted residue `Env.exitStep_outerKillCarry_TODO`) FALSE as a bare proposition,
-    TRUE-argued at its use (B8). Round m122A: it is narrowed to `actTuEndRun_m122A` (ACT-TU⁺ at
-    the end of the End's runtime cleanup; the metadata End, the dead-hidden cleanup and the
-    post-phase walk are theorems), same verdict. Round m128C restated it to ACT-HF; m129 argued it
-    false at a reachable use (shape KH-B). Round m133A (design KEEP, `reports/bc3-wA-m131.md`):
-    `actTuEndRun_m122A` is **deleted** — no fact is threaded from the call entry any more — and
-    replaced by `crossGapTracked_m131A` (UNKNOWN; true only for a producer that picks its rewritten
-    node by the keep, `reports/bc3-wI-m134.md`; not reached by a proved outer-frame producer).
-    Round m213A (round G0 of `reports/bc3-wC-m209.md`): `crossGapTracked_m131A` is **deleted** —
-    the two step relations record the kept form in an outer frame, supplied by every producer
-    (`Env.WalkViolator.actCrossKept_outer_m209C`).
-    Round m132D (`reports/bc3-wI-m130.md` plan R1): B8's P3DK / P3DNext thread is cut (it had no
-    proved consumer); the five rows reached only through it — `slRemoveEdge`, `coversHolder`,
-    `tcpSlotLive_m55A`, `tcpGiveBackSoft_m55A`, `tcpSlEdge_m58A` — are deleted and parked as the
-    fields of `Env.P3DParked_m132D`, an explicit hypothesis of the kit lemmas that used them.
-    Round m132D (plan R2, port of `Tests/M130IASoftScratch.lean`): `softTransport` and
-    `crlFrozenSlot` are **proved away and deleted** — `Env.OuterLoansLandedD.giveBack` no longer
-    uses them (soft arms of `Env.OuterLoansLandedIn.slotWrite` / `selfWrite`, node swap
-    `Env.OuterLoansLandedIn.nodeSwap_m130I` for ReorgEnd-CyclicReservedBorrow); the optional
-    `hLLs` / `hbs` / `hRs` defaults of `Env.OuterLoansLandedIn.update`, `Env.P3D.update_tuD`,
-    `Env.P3D.update_back_tuD`, `Env.P3D.of_bindingsRel_tuD`, `Env.P3D.mapValues_tuD` are now
-    ordinary hypotheses; the soft edge of the dead-hidden cleanup is part of the parked field
-    `Env.P3DParked_m132D.slRemoveEdge`; `Env.ResFlipAt.landedOff` (no caller) takes `hown`.
-    Round m178A (N6a of `reports/bc3-wC-m164.md`): `anchorHolder` is **deleted**. Its only user
-    was `Value.CrossableD.write_back_tuD` (the crossing half of the P3D dead-end transports), and
-    every use reached from the top-level theorem was at the empty tracked family
-    (`ReorgEnd.Checked.dyingOuterLanded`, `Env.P3D.shrEnvEnd` read by
-    `Call.Env.TrackedUncrossableX.endPhase_giveBack_m50B`; kernel walk
-    `Tests/M178ACensusScratch.lean`). The dead-end transports are now stated at `L = fun _ => ∅`,
-    where their crossing half is vacuous; `write_back_tuD`, `write_back_deadEnd_tuD`,
-    `write_back_loanChild` and `Value.TypeAnchor.write_res_tuD` are deleted.
-    Round m244B (R1 of `reports/bc3-wI-m238.md`): `p3CallEntry` and `p3CollapseTracked_m55A` are
-    **deleted** — the field `outerUnexposed` (`outer_unexposed`) of `Env.SimInvariant` gives the
-    first (`Env.SimInvariant.p3CallEntry_m244B`) and refutes every instance of the second
-    (`Env.MembersUnexposed_m210C.collapseRow_m238I`).
-    Round m284A (`reports/bc3-wA-m284.md`): `callBodyLandedRes_m130I` **narrowed** to
-    `Env.CallerLandedResidualN_m270I` (the body's P3-N carry gives the rest,
-    `Env.CallerLandedResidual.of_N_m270I`); `softSlotFold` **deleted** (the End run carries
-    `Env.SoftSlotsC_m210C`, `ReorgEnd.Checked.dyingSoftC_m284A`). Rows left: `writeHolder`,
-    `outerSlotRobust`, `callBodyLandedRes_m130I`.
-    Round m292A (`reports/bc3-wA-m292.md`): `writeHolder` **deleted** — a theorem once the subject
-    node is not a link (`Value.BelowBotD.writeHolder_closed_m288I`, `Call/Frame/HolderLink288.lean`),
-    which its three users supply. Rows left: `outerSlotRobust`, `callBodyLandedRes_m130I`.
-    Round m352A (`reports/bc3-wA-m352.md`): the residue and this open proof MOVED here from
-    `Call/Frame/P3DResidue.lean` (below the builders of `Env.SimInvariant`); `outerSlotRobust`
-    narrowed to its promise part (its slot part is the stored conjunct `outer_nf_syn`); NEW
-    TEMPORARY row `outerNFSyn_m352A` (the default of that conjunct at its producers, until round
-    H6). Rows: `outerSlotRobust`, `callBodyLandedRes_m130I`, `outerNFSyn_m352A`. Round m354A
-    (`reports/bc3-wA-m354.md`): `outerNFSyn_m352A` is read at three producers only (call entry,
-    return, End exit) and by the wrapper's builder default. Round m360A: the End exit no longer
-    reads it; the return reads it for its payload class only. -/
-theorem Env.P3DTransportOpen.residue_TODO {D : BC.DeclCtx} {p : Prop}
-    (h : Env.P3DTransportOpen D p) : p := by
-  -- TODO(selfref): the constructors of `Env.P3DTransportOpen`, verdicts in the docstrings.
-  sorry
-
-
-/-- **The temporary row `Env.P3DTransportOpen.outerNFSyn_m352A`** (round m352A): the field
-    `Env.SimInvariant.outerNFSyn` at a core-invariant state (verdict in the row's docstring). Round
-    m354A: read explicitly at `callee_entry`, `simInvariant_restore_held` and
-    `Env.SimInvariantPending.toSimInvariant_exit_m196C`, and as the default of the wrapper's builder
-    `Env.SimInvariant.Base.toSimB` only. Round m360A: no longer at
-    `toSimInvariant_exit_m196C`; at `simInvariant_restore_held` for the payload class only. Round
-    m394B: read only at `callee_entry`. -/
-theorem Env.CoreSimInvariant.outerNFSynTODO_m352A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.CoreSimInvariant D Δ Γ held Ω) :
-    Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω) :=
-  Env.P3DTransportOpen.residue_TODO .outerNFSyn_m352A h
+/- History (round m430A, `reports/bc3-wA-m430.md`; plan `reports/bc3-wI-m427.md` cp. 4): the inductive
+   `Env.P3DTransportOpen` (round 35: the open value-level obligations of the P3D transports, indexed
+   by the proposition each owed, one constructor per row) and its single open proof
+   `Env.P3DTransportOpen.residue_TODO` are **DELETED** with their last two rows; the residue moved
+   here from `Call/Frame/P3DResidue.lean` in round m352A. Its rows over time (verdicts as recorded
+   when each was deleted; full docstrings in the git history and the round reports):
+   - `substLifetimes`, `eraseCyclicSets` (round 36), `cyclicRepr` (round 39): closed by the
+     structural-walk kits; `hiddenWrap` / `dropDeadHidden` narrowed (round 38) to their edges, then
+     closed or deleted; `expandFn` (FALSE as stated) and `hiddenWrapArlChild` deleted unused
+     (round m3); `endLifetimes` FALSE as stated (round m58A), deleted with its use restated at the
+     empty tracked family; `softTransport`, `crlFrozenSlot`, `anchorHolder`, `actTuEndRun_m122A`,
+     `p3LiftFrozen`, `coversHolder`, `tcpSlotLive_m55A`, `tcpGiveBackSoft_m55A` deleted or parked
+     (`Env.P3DParked_m132D`) in later rounds; `crossGapTracked_m131A` deleted (round m213A);
+     `outerStruct_m146D` deleted (round m151D: the stored `outer_anchor`);
+   - `p3CallEntry`, `p3CollapseTracked_m55A` (round m244B: the stored `outer_unexposed`);
+     `p3xSlotCross_m50B` (round m262B); `softSlotFold` (round m284A: the End run's soft-slot carry);
+     `writeHolder` (round m292A: `Value.BelowBotD.writeHolder_closed_m288I`); the temporary
+     `outerNFSyn_m352A` (round m418B: the stored `rb_hidden_eq`); `outerMbSyn_m364A` (round m394B);
+   - **`outerSlotRobust`** (round 44 claim C-5 as `giveBackSlotLive`, restated round 49; since
+     round m352A only its promise part `Env.EndPromSafeRow_m333B`: at an End's entry, every
+     give-back slot in the content of an exposed outer borrow is promise-safe; UNKNOWN as
+     recorded): **a theorem** of the stored `outer_nf_syn` (V1) and `closed_cycles` — such a slot
+     is off the root's folded spine while the exposed borrow is on it, so the promise-safety
+     premise is vacuous (`Env.SimInvariant.endPromSafe_m427I`, `Call/Frame/P3DClose427.lean`,
+     kernel-checked first by m427I); B8 reads it; the projection `Env.endPromSafe_m333B` and the
+     statement `Env.EndPromSafeRow_m333B` are deleted with it;
+   - **`callBodyLandedRes_m130I`** (round m21 `callBodyLanded`, restated round m132D, narrowed round
+     m284A to `Env.CallerLandedResidualN_m270I`: the caller's live non-frozen landing / promise
+     subjects at depth 1 of the body's final state; UNKNOWN, TRUE-leaning as a bare statement):
+     **not needed at its only use** — the return's landing gap `Env.RestoreLandedGap_m21w3`
+     follows from the stored `outer_nf_syn` at the popped state, already carried across the body
+     by the per-depth syntactic carry (`Env.OuterNFSyn_m349I.restoreLandedGap_m427I`). -/
 
 /-- Proof-only (round m20, moved here round m22): **the typing residue of Reorg-Fold**: no
     landing subject and no mutable borrow strictly inside a folded value of a named binding, on
@@ -2517,14 +2142,15 @@ theorem Env.SimInvariantNoP3.toSim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω))
-    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω))
+    (hrb : Env.RbHiddenEq (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, hplo, hp3.loansLanded.toOuter,
     hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou, hnf, hmb⟩
+    hfva, hou, hnf, hmb, hrb⟩
 
 /-- `Env.SimInvariantNoP3.toSim` with the stored landing clauses supplied (round m98I): the clauses
     of the frames below the current one (`hlo`, `hplo`) instead of the old landing kits. -/
@@ -2536,14 +2162,15 @@ theorem Env.SimInvariantNoP3.toSimO_m98I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω))
-    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω))
+    (hrb : Env.RbHiddenEq (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou,
-    hnf, hmb⟩
+    hnf, hmb, hrb⟩
 
 /-- `Env.SimInvariant` without the invariant kit (`Env.SimKitH`): the 13 fields its producers
     construct positionally. `Env.SimInvariant.Base.toSimH` adds the kit; `Env.SimInvariant.Base.toSimB`
@@ -2577,14 +2204,15 @@ theorem Env.SimInvariant.Base.toSimH {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList held Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList held Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList held Ω))
-    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω))
+    (hrb : Env.RbHiddenEq (Env.consAnonList held Ω)) :
     Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinned, h.pinnedLinks,
     h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.hiddenPinned2,
     h.anchorsAcyclic, h.frozenKillSteps2, hkh.pmbAnchorsHidden, hkh.phiFoldExists,
     hkh.outerProtForms, h.frozenKillSteps2.toH, hhh, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou, hnf, hmb⟩
+    hfva, hou, hnf, hmb, hrb⟩
 
 /-- `var_frozen` only reads the frozen lifetimes of the context. -/
 theorem Env.VarPayloadsFrozen.mono {Γ Γ' : LftCtx} {Ω : Env} (h : Env.VarPayloadsFrozen Γ Ω)

@@ -23,6 +23,10 @@ Round m352A: `Env.P3DTransportOpen` and `Env.P3DTransportOpen.residue_TODO` move
 `Environment/Invariant.lean` (so that the temporary default row of the field
 `Env.SimInvariant.outerNFSyn` is one of its constructors); what stays here are the helpers and
 projections of its rows (`Env.endPromSafe_m333B`) and the parked obligations `Env.P3DParked_m132D`.
+Round m430A (`reports/bc3-wA-m430.md`): the residue, its open proof and its last two rows are
+DELETED (history in `Environment/Invariant.lean`); `Env.endPromSafe_m333B` is replaced by the
+theorem `Env.SimInvariant.endPromSafe_m427I` (`Call/Frame/P3DClose427.lean`). What stays here are
+the helpers and the parked obligations.
 -/
 
 @[expose] public section
@@ -188,73 +192,13 @@ theorem Env.TrackedUncrossableX.union_m50B {L₁ L₂ Φ : Nat → Finset Lifeti
     · exact h₁ k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr (.inr ⟨a, ha, h, hn⟩) hx
     · exact h₂ k π x root ℓ α₀ α τ_p_0 τ_p w hout hb hr (.inr ⟨a, ha, h, hn⟩) hx
 
-/-- Proof-only (round m132D; m130's `Env.CallerLandedResidual_m130I`, `reports/m130I-part-B.md`
-    B2): the residual slice of `Env.CallerLandedCarry_m21w3 D L F Ω` at a body state whose context is
-    `Γ_b`: the subjects the body's stored outer clauses do not cover. Landing half: a landing
-    subject of a frame below the caller's whose lifetime is not hidden, frozen in `Γ_b`, not in
-    `F`. Promise half: the borrow is no promise subject of `Γ_b`, or the content subject's
-    lifetime is not hidden and frozen in `Γ_b`. -/
-def Env.CallerLandedResidual_m130I (D : BC.DeclCtx) (Γ_b : BC.LftCtx) (L F : Finset Lifetime)
-    (Ω : Env) : Prop :=
-  (∀ (π : Path) (x : String) (root : Value) (α₀ : Lifetime),
-    Ω.outFrames.OutsideCurFrame π → Ω.outFrames.bindings[π.pos]? = some (.named x, root) →
-    root.LandSubjectAt π.projs α₀ → α₀ ∉ F → α₀ ∉ Ω.hidden → α₀ ∈ Γ_b.frozen →
-    root.LandedAt D Ω π.projs α₀) ∧
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
-    Ω.outFrames.OutsideCurFrame π → Ω.outFrames.bindings[π.pos]? = some (.named x, root) →
-    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    ((α₀ ∈ Ω.hidden ∨ ∃ b, α = some b ∧ b ∈ Ω.hidden) ∨
-      ((α₀ ∈ L ∧ α₀ ∉ F) ∨ ∃ b, α = some b ∧ b ∈ L ∧ b ∉ F)) →
-    root.ExposedMB D π.projs → w.LandSubjectAt X a → a ∉ F →
-    ((¬ (α₀ ∈ Ω.hidden ∨ ∃ b, α = some b ∧ b ∈ Ω.hidden) ∧
-        ¬ ((α₀ ∈ Γ_b.live ∧ α₀ ∉ Γ_b.frozen) ∨ ∃ b, α = some b ∧ b ∈ Γ_b.live ∧ b ∉ Γ_b.frozen)) ∨
-      (a ∉ Ω.hidden ∧ a ∈ Γ_b.frozen)) →
-    Value.PromiseLanded D Ω root π.projs w τ_p X a
-
-/-- A binding of the frames below the caller's frame, seen from the body, is a binding of the body
-    environment outside its current frame. -/
-theorem Env.outOut_binding_m130I {Ω : Env} {π : Path} {b : Binder} {root : Value}
-    (hb : Ω.outFrames.bindings[π.pos]? = some (b, root)) :
-    Ω.bindings[Ω.curFrame.bindings.length + π.pos]? = some (b, root) ∧
-      Ω.curFrame.bindings.length ≤ Ω.curFrame.bindings.length + π.pos := by
-  have h := Env.outFrames_getElem?_of_ge (Ω := Ω)
-    (i := Ω.curFrame.bindings.length + π.pos) (Nat.le_add_right _ _)
-  rw [Nat.add_sub_cancel_left] at h
-  exact ⟨h ▸ hb, Nat.le_add_right _ _⟩
-
-/-- **`callBodyLanded` reduced**: the carry at the body's final state follows from the body's
-    stored outer landing clauses (conjuncts of its final `Env.SimInvariant`) and the residual
-    slice. -/
-theorem Env.CallerLandedCarry.of_outer_m130I {Γ_b : BC.LftCtx} {L F : Finset Lifetime} {Ω : Env}
-    (hlo : Env.LoansLandedOuter D Γ_b Ω) (hpo : Env.PromiseLandedOuter D Γ_b Ω)
-    (hres : Env.CallerLandedResidual_m130I D Γ_b L F Ω) :
-    Env.CallerLandedCarry_m21w3 D L F Ω := by
-  refine ⟨fun π x root α₀ hout hb hs hF => ?_, fun π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr
-    hsub hexp hs ha => ?_⟩
-  · obtain ⟨hb', hi⟩ := Env.outOut_binding_m130I hb
-    by_cases hh : α₀ ∈ Ω.hidden
-    · exact hlo _ x root π.projs α₀ hb' hs hi (.inl hh)
-    · by_cases hf : α₀ ∈ Γ_b.frozen
-      · exact hres.1 π x root α₀ hout hb hs hF hh hf
-      · exact hlo _ x root π.projs α₀ hb' hs hi (.inr hf)
-  · obtain ⟨hb', hi⟩ := Env.outOut_binding_m130I hb
-    by_cases hsb : (α₀ ∈ Ω.hidden ∨ ∃ b, α = some b ∧ b ∈ Ω.hidden) ∨
-        ((α₀ ∈ Γ_b.live ∧ α₀ ∉ Γ_b.frozen) ∨ ∃ b, α = some b ∧ b ∈ Γ_b.live ∧ b ∉ Γ_b.frozen)
-    · by_cases hcov : a ∈ Ω.hidden ∨ a ∉ Γ_b.frozen
-      · have hps : Env.PromiseSubject Γ_b Ω (Ω.curFrame.bindings.length + π.pos) α₀ α := by
-          rcases hsb with h | h
-          · exact .inl h
-          · exact .inr ⟨hi, h⟩
-        exact hpo _ x root π.projs ℓ α₀ α τ_p_0 τ_p w X a hb' hr hi hps hexp hs hcov
-      · exact hres.2 π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr hsub hexp hs ha
-          (.inr ⟨fun h => hcov (.inl h), Classical.byContradiction fun h => hcov (.inr h)⟩)
-    · exact hres.2 π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr hsub hexp hs ha
-        (.inl ⟨fun h => hsb (.inl h), fun h => hsb (.inr h)⟩)
-
-/- Round m352A: the definition `Env.CallerLandedResidualN_m270I` moved verbatim to
-   `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the row
-   `Env.P3DTransportOpen.callBodyLandedRes_m130I` that reads it now lives). -/
+/- Round m430A: the residual slice `Env.CallerLandedResidual_m130I` (round m132D), the lemma
+   `Env.outOut_binding_m130I` and `Env.CallerLandedCarry.of_outer_m130I` (`callBodyLanded` reduced:
+   the caller's landing carry at the body's final state from its stored outer clauses and the
+   residual) are DELETED with the row `Env.P3DTransportOpen.callBodyLandedRes_m130I` they served:
+   the return's landing gap is `Env.OuterNFSyn_m349I.restoreLandedGap_m427I`
+   (`Call/Frame/P3DClose427.lean`); the definition `Env.CallerLandedResidualN_m270I` (moved to
+   `Environment/OpenRowDefs352.lean` in round m352A) is deleted too. -/
 
 /-- Proof-only (round m321A): **G-SLOT at the root**, the first part of the row
     `Env.P3DTransportOpen.outerSlotRobust` from round m321A to round m328B (its statement before
@@ -281,7 +225,8 @@ def Env.OuterSlotRobust_m321A (D : BC.DeclCtx) : Prop :=
    `reports/bc3-wI-m349.md`, attacked by `reports/bc3-wC-m351.md`). -/
 
 /- Round m352A: `Env.EndPromSafeRow_m333B` moved verbatim to `Environment/Invariant.lean` (with
-   the residue `Env.P3DTransportOpen`, below the builders of `Env.SimInvariant`). -/
+   the residue `Env.P3DTransportOpen`, below the builders of `Env.SimInvariant`). Round m430A: both
+   deleted; the statement is the theorem `Env.SimInvariant.endPromSafe_m427I`. -/
 
 /-- Proof-only (round m316A, EL-3 of `reports/bc3-wI-m285.md`; moved here from
     `TrackedCrossPromiseKit.lean` in round m321A): **the residue of the parked field
@@ -413,15 +358,10 @@ structure Env.P3DParked_m132D (D : BC.DeclCtx) : Prop where
    `Env.EndSlotSafeRow_m328B`) is DELETED with it; B8 reads
    `Env.OuterNFSyn_m349I.outerSlotSafe'` of the stored conjunct `outer_nf_syn` instead. -/
 
-/-- **The row `Env.P3DTransportOpen.outerSlotRobust`** (round m333B; its only part since round
-    m352A): the promise-slot fact at an End's entry (`Env.EndPromSafeRow_m333B`; verdict in the
-    row's docstring). Round m333B: replaces the projections `Env.coversHolderLink_m321A`,
-    `Env.tcpSlotLive_m321A` (the former second and third parts, deleted). -/
-theorem Env.endPromSafe_m333B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha) :
-    Env.DyingPromSafe_m333B D (fun _ => Ω.hidden.toFinset) (fun _ => Γ.frozen)
-      (Env.hctx (Γ.kill Alpha) Ω) Ω :=
-  Env.P3DTransportOpen.residue_TODO .outerSlotRobust hinv hgroup
+/- Round m430A: `Env.endPromSafe_m333B` (the projection of the row
+   `Env.P3DTransportOpen.outerSlotRobust`, read once by B8) is DELETED with the row: B8 reads the
+   theorem `Env.SimInvariant.endPromSafe_m427I` (`Call/Frame/P3DClose427.lean`, from the stored
+   `outer_nf_syn` and `closed_cycles`) instead. -/
 
 end BorrowCheck.LLBCA
 

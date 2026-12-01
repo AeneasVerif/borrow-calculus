@@ -287,6 +287,23 @@ theorem Value.SpineFixed.subject_back_m21 {n n' : Value} {a : Lifetime}
 
 /-! ### Walks and landing witnesses -/
 
+
+/-- **A subject of `outer_nf_syn` reads back across a spine-fixed node** (round m402A): a landing
+    subject by `Value.SpineFixed.subject_back_m21`; a reserved borrow with distinct lifetimes is a
+    spine-inert node, related only by an inert pair, which keeps the reserved-borrow head. -/
+theorem Value.SpineFixed.subjA_back_m402A {n n' : Value} {a : Lifetime}
+    (h : Value.SpineFixed n n') (hs : n'.SubjA_m402A [] a) : n.SubjA_m402A [] a := by
+  rcases hs with hs | hs
+  · exact .inl (h.subject_back_m21 hs)
+  · obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, rfl, hne⟩ := hs.nil_cases
+    cases h with
+    | inert _ _ _ _ hrb =>
+        have hh := (hrb a).mpr ⟨rfl, hne⟩
+        cases n with
+        | resBorrow res' ℓ' a' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+            obtain ⟨rfl, hne'⟩ := hh
+            exact .inr ⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', .base rfl rfl, hne'⟩
+        | _ => exact hh.elim
 /-- **A structural walk along a folded spine of the new value is one of it** (round m21). -/
 theorem Value.StructAtD.spineFixed_m21 {lt : Bool} {x : Value} {τ u : BC.Ty} {S : PathElems}
     (h : Value.StructAtD D lt x τ S u) :
@@ -682,20 +699,18 @@ theorem Env.OuterNFSyn_m349I.spineFixed_m354A {Γ : BC.LftCtx} {Ω : Env} {i : N
     obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     subst hb'
     by_cases hs : v'.FoldedSpineAlong P
-    · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hlP
+    · obtain ⟨y', hry', hy'⟩ := hlP.split
       obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
       obtain ⟨y, hry, hyy⟩ := hback y' hry'
-      have hl₀ := Value.LandSubjectAt.of_read_tuD hry (hyy.subject_back_m21 hy')
-      rcases h j x v P a hle hget hl₀ hf with hns | harl | hfc
+      have hl₀ := Value.SubjA_m402A.of_read hry (hyy.subjA_back_m402A hy')
+      rcases h j x v P a hle hget hl₀ hf with hns | hfc
       · exact absurd (hsf.path_m21 hs).1 hns
-      · exact .inr (.inl (harl.spineFixed_m21 hsf hs))
-      · exact .inr (.inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC))
+      · exact .inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC)
     · exact .inl hs
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    rcases h j x r P a hle hb hlP hf with h1 | h2 | h3
+    rcases h j x r P a hle hb hlP hf with h1 | h3
     · exact .inl h1
-    · exact .inr (.inl h2)
-    · exact .inr (.inr (h3.of_chain_m354A hC))
+    · exact .inr (h3.of_chain_m354A hC)
 
 /-- A mutable borrow of the new value at a spine-fixed node is one of the old value, with the same
     header (round m367B): a spine-inert node is no mutable borrow (a folded spine leaves it). -/
@@ -733,10 +748,9 @@ theorem Env.OuterMbSyn_m353I.spineFixed_m367B {Γ : BC.LftCtx} {Ω : Env} {i : N
       obtain ⟨y, hry, hyy⟩ := hback _ hr
       obtain ⟨w₀, rfl⟩ := hyy.mb_back_m367B rfl
       rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry hf (fun hm => hfrz (hfz hm)) with
-        hns | harl | hfc
+        hns | hfc
       · exact absurd (hsf.path_m21 hs).1 hns
-      · exact .inr (.inl (harl.spineFixed_m21 hsf hs))
-      · exact .inr (.inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC))
+      · exact .inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC)
     · exact .inl hs
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact Value.synMb_of_chain_m367B

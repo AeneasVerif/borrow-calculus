@@ -32,7 +32,7 @@ theorem Env.SynStep_m372B.of_fieldLeaf_m372B {Ω : Env} {i : Nat} {x : String} {
     (hdS : ∀ e Y, ¬ d.FoldedSpineAlong (e :: Y))
     (hdM : ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       d ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
-    (hdL : ∀ a, ¬ d.LandSubjectAt [] a)
+    (hdL : ∀ a, ¬ d.SubjA_m402A [] a)
     (hH : ∀ x ∈ Ω.hidden, x ∈ (Ω.update i out).hidden)
     (hA : ∀ p ∈ Ω.anchors, p ∈ (Ω.update i out).anchors) :
     Env.SynStep_m372B Ω (Ω.update i out) := by
@@ -55,23 +55,18 @@ theorem Env.RaiseStepOuter_m174C.synStep_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     {Ω Ω' : Env} (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω')
     (hH : ∀ x ∈ Ω.hidden, x ∈ Ω'.hidden) (hA : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
     Env.SynStep_m372B Ω Ω' := by
-  obtain ⟨hstep, hcert, -⟩ := h
+  obtain ⟨hstep, -, -⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
     rfl⟩ := hstep
-  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
-    θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
   obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
-  have hArl : ∀ S, root.InArlArbContent S → out.InArlArbContent S :=
-    fun _ h' => ((Value.HeadFwd_m224B.raise hloc) _ _ _ _ hwr hrd).2 h'
   exact ⟨fun F k' hK => Env.MbSynK_m372B.of_N_m372B
       (hK.update_same_m372B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
-        Value.walkHeadEq_adtHdr_m224B hArl fun _ _ _ _ _ _ he => by cases he)
+        Value.walkHeadEq_adtHdr_m224B fun _ _ _ _ _ _ he => by cases he)
       (Env.outOffset_update_m372B _ Ω i out) hH hA,
     fun F k' hK => Env.NfSynK_m372B.of_N_m372B
-      (hK.update_same_m372B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
-        Value.walkHeadEq_adtHdr_m224B hArl (fun a hl => absurd hl (Value.adt_not_hardLoanAt_m224B a))
-        fun _ h' => by simp [Value.SoftNode] at h')
+      (hK.update_sameNo_m372B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
+        Value.walkHeadEq_adtHdr_m224B (Value.noSubjA_of_m402A rfl))
       (Env.outOffset_update_m372B _ Ω i out) hH hA⟩
 
 /-- **The per-depth step across a pin** (a pinned borrow written over a mutable borrow: a leaf). -/
@@ -92,9 +87,7 @@ theorem Env.SynStep_m372B.of_pinWrite_m372B {Ω Ω' : Env} {π : Path} {ℓ : Lo
       (Env.outOffset_update_m372B _ Ω _ out) hH hA,
     fun F k hK => Env.NfSynK_m372B.of_N_m372B
       (hK.leaf_m372B hget hu hwr (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-          (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-          (fun _ _ _ _ _ _ _ _ he => by cases he)))
+        (Value.noSubjA_of_m402A rfl))
       (Env.outOffset_update_m372B _ Ω _ out) hH hA⟩
 
 /-- **The per-depth step across a NORM at depth** (a mutable borrow's view rewritten, its initial
@@ -105,21 +98,16 @@ theorem Env.SynStep_m372B.of_norm_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Na
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
     f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := hn
   obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
-  have hArl : ∀ S, root.InArlArbContent S → out.InArlArbContent S := fun S hS =>
-    hS.write_same_tuD hw hr Value.walkHeadEq_mutBorrow_tuD Value.anchorHeadEq_mutBorrow_tuD
   exact ⟨fun F k' hK => Env.MbSynK_m372B.of_N_m372B
       (hK.update_same_m372B hget hw hr Value.walkHeadEq_mutBorrow_tuD
-        Value.walkHeadEq_mutBorrow_tuD hArl fun _ _ _ _ _ _ he => by
+        Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
           simp only [Value.mutBorrow.injEq] at he
           obtain ⟨rfl, rfl, -⟩ := he
           exact ⟨_, _, _, _, rfl⟩)
       (Env.outOffset_update_m372B _ Ω i out) hH hA,
     fun F k' hK => Env.NfSynK_m372B.of_N_m372B
       (hK.update_sameNo_m372B hget hw hr Value.walkHeadEq_mutBorrow_tuD
-        Value.walkHeadEq_mutBorrow_tuD hArl
-        (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-          (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-          (fun _ _ _ _ _ _ _ _ he => by cases he)))
+        Value.walkHeadEq_mutBorrow_tuD (Value.noSubjA_of_m402A rfl))
       (Env.outOffset_update_m372B _ Ω i out) hH hA⟩
 
 /-- **The per-depth step across one move of the fold pass** (the hidden lifetimes and the anchor

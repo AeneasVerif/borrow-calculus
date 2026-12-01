@@ -273,12 +273,8 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         hdw.not_foldedSpine_m185B
         (by
         rcases hdw with ⟨β, τp, τc, rfl⟩ | ⟨β, τ', rfl⟩
-        · exact Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ _ _ _ he => by cases he)
-        · exact Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ _ _ _ he => by cases he))
+        · exact Value.noSubjA_of_m402A rfl
+        · exact Value.noSubjA_of_m402A rfl)
         (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha])))
     /- round m367B: `outer_mb_syn` across the same leaf write (a dead borrow is no mutable
        borrow) -/

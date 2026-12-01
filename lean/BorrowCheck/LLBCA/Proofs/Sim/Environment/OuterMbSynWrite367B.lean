@@ -29,7 +29,7 @@ theorem Env.OuterMbSyn_m353I.update_m367B {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hx : Ω.curFrame.bindings.length ≤ i → ∀ Y ℓ α₀ α τ_p_0 τ_p w,
       Read x Y (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen →
       α₀ ∉ Env.frz Γ (Ω.update i out) →
-      ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InArlArbContent (W ++ Y) ∨
+      ¬ out.FoldedSpineAlong (W ++ Y) ∨
         out.InsideFoldedHidingChainAlong (Ω.update i out) (W ++ Y) α₀)
     (hfz : Env.frz Γ Ω ⊆ Env.frz Γ (Ω.update i out))
     (hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a) :

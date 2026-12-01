@@ -619,8 +619,8 @@ theorem Value.MBBuried_m53A.notExposed_m316A {root out x : Value} {W Z : PathEle
   · exact hx.2.2 (Value.InArlArbContent.prefix_m316A hw.readback hi)
 
 /-- **An arrived mutable borrow below a slot landed chain-free is not exposed** (G-SLOT at the
-    root, `Value.LandedFreeD.arrival_tuD`; at a live reservation on the way through the existing
-    row `Env.P3DTransportOpen.outerSlotRobust` until round m328B, now the slot premise `hsafe`, as
+    root, `Value.LandedFreeD.arrival_tuD`; at a live reservation on the way through the former
+    row `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A) until round m328B, now the slot premise `hsafe`, as
     `Env.TrackedCrossPromiseIn_m55A.slotWrite`). -/
 theorem Env.arrFree_m316A {Ω : Env} {p : Nat} {W : PathElems} {x : Value}
     (hfree : ∀ k xn root, Call.Env.outOffset (k + 1) Ω ≤ p →

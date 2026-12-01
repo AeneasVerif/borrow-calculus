@@ -600,23 +600,25 @@ theorem Value.SLPathFP.descBot_node_m362B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {�
     subst hNu
     exact ⟨R₁, R₂, P₁, P₂, N, A, Α', rfl, hs₁, hrN, hrest hrN, hrNu, hj, hreb⟩
 
-/-- **WRAP-MB: the `⊥`-wrap of the first mutable borrow below a Subtype-Bot node** (round m362B;
-    investigator m361I's `Env.foldCurBotWrap_of_descViaMB_m361I`, kernel-checked there, here
-    stated for any named binding and returning the candidate's data): inside the field `k`
-    (value `f`) of the unanchored folded value read at `Q₀` along a folded spine, the descent
-    types the node `N` at the `SLPathFP` prefix `R₁` (BC image `P₁`) `N ≤ ⊥A` at its index `Α'`,
-    with its rebuild; `C` is a mutable borrow read from `N` along the `SLPathFP` segment `Rm` whose
-    BC image `Pm` crosses no mutable borrow of `N`'s view. Then the write `C ↦ ⊥(some C) : C.toBC`
-    at `R₁ ++ Rm` has `C` forgettable at its own LLBCα index (index-free,
-    `BC.Forgettable.mutBorrow_anyIndex_m361I`), is compatible and well formed, and re-checks the
-    field (the rebuild at `N` fed `N.toBC[Pm ↦ ⊥ C.toBC]`, forgettable at `Α'` by
-    `BC.Forgettable.replace_m361I`). No forgettability of `N` at its own LLBCα index is asked. -/
-theorem Env.wrapViaMB_core_m362B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- **WRAP-MB core with an abstract leaf** (round m413B; investigator m410I's
+    `Env.wrapViaMB_coreJ_m410I`, `reports/bc3-wI-m410.md` cp. 1, kernel-checked there): inside the
+    field `k` (value `f`) of the unanchored folded value read at `Q₀` along a folded spine, `N` is
+    the node at the `SLPathFP` prefix `R₁` (BC image `P₁`), forgettable at the descent's index `Α'`
+    (`hfN`), with the descent's rebuild at `N` against a target `t`; `C` is a mutable borrow read
+    from `N` along the `SLPathFP` segment `Rm` whose BC image `Pm` crosses no mutable borrow of
+    `N`'s view; `hJ` is the leaf: any well-formed `N'`, forgettable at `Α'` and compatible with
+    `N.toBC`, is below `t`. Then the write `C ↦ ⊥(some C) : C.toBC` at `R₁ ++ Rm` has `C`
+    forgettable at its own LLBCα index (index-free, `BC.Forgettable.mutBorrow_anyIndex_m361I`), is
+    compatible and well formed, and re-checks the field (the rebuild at `N` fed
+    `N.toBC[Pm ↦ ⊥ C.toBC]`, forgettable at `Α'` by `BC.Forgettable.replace_m361I`, then `hJ`).
+    Round m362B's `Env.wrapViaMB_core_m362B` is its instance at `t = ⊥A`; the Dead-Right node
+    outcomes (`BC.SubtypeTF.drLeaf_m410I`) are the other instance. -/
+theorem Env.wrapViaMB_coreJ_m410I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q₀ R₁ Rm : PathElems} {k : Nat} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {f N : Value} {P₁ Pm : BC.PathElems} {T_d : BC.TypeDecl}
-    {A : BC.Ty} {Α' : BC.LftSet} {ℓc : LoanId} {αc₀ : Lifetime} {αc : Option Lifetime}
+    {t : BC.Ty} {Α' : BC.LftSet} {ℓc : LoanId} {αc₀ : Lifetime} {αc : Option Lifetime}
     {τc_0 τc : BC.Ty} {wc : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ₀ : root.FoldedSpineAlong Q₀)
     (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
@@ -625,9 +627,11 @@ theorem Env.wrapViaMB_core_m362B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hnmb : ∀ (R₁' R₂' : BC.PathElems) (a : Option BC.LftVar) (p c : BC.Ty),
       Pm = R₁' ++ .deref :: R₂' → ¬ BC.Ty.LoanAtFP N.toBC R₁' (.mutBorrow a p c))
     (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
-    (hj : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' N.toBC (.bot A))
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false N.toBC)
+    (hJ : ∀ N', N'.WellFormed D Δ.toBC → BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false N' →
+      BC.Compat D N.toBC N' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' N' t)
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceFP f.toBC P₁ N.toBC w' σ' →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' (.bot A) →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' t →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
         (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ f' : Value, f.LoanSpineAlong false (R₁ ++ Rm) ∧
@@ -664,7 +668,6 @@ theorem Env.wrapViaMB_core_m362B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hwN : N.toBC.WellFormed D Δ.toBC := hLN.wellFormed hfwf
   have hLC := hsm.read_toBC hrC
   have hwC : C.toBC.WellFormed D Δ.toBC := hLC.wellFormed hwN
-  obtain ⟨hfN, hcA, hAwf⟩ := BC.SubtypeTF.bot_premises hD hwN hj
   -- `C`'s forgettability, index-free
   obtain ⟨Α'', ins'', hfC⟩ := hLC.forgettable_m362B hD hwN hfN
   have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
@@ -698,18 +701,92 @@ theorem Env.wrapViaMB_core_m362B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   have hrep := hsC.write_toBC hrCf hwP
   refine ⟨f', hsC.loanSpine, hrCf, hwP, hforg, hcompT, hwC, fun T_d' hT' _ => ?_⟩
   cases hT.unique hT'
-  -- the re-check, by the rebuild at `N`
+  -- the re-check, by the rebuild at `N` fed `N.toBC[Pm ↦ ⊥ C.toBC]` and the leaf `hJ`
   have hbto : (Value.bot (some C) C.toBC).toBC = .bot C.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep
   obtain ⟨N', hrN', hrf'⟩ := BC.Ty.LoanReplaceFP.split_m362B hLN hrep
   have hbw : (BC.Ty.bot C.toBC).WellFormed D Δ.toBC := BC.Ty.WellFormed.bot_iff.mpr hwC
-  obtain ⟨-, hcN'⟩ := BC.Ty.LoanReplaceFP.wf_m348A hrN' hwN hbw
+  obtain ⟨hwN', hcN'⟩ := BC.Ty.LoanReplaceFP.wf_m348A hrN' hwN hbw
     (.symm (.bot rfl .refl))
   have hfN' : BC.Forgettable D Δ.toBC Γh Α' false N' :=
     BC.Forgettable.replace_m361I hD (fun _ _ => .bot rfl) hrN' hwN hnmb hfN
-  have hsub : BC.SubtypeTF D Δ.toBC Γh Α' N' (.bot A) :=
-    .bot rfl rfl hfN' (.trans hcA hcN') hAwf
-  simpa [Value.toBC] using (hreb N' f'.toBC hrf' hsub).toSubtype
+  simpa [Value.toBC] using (hreb N' f'.toBC hrf' (hJ N' hwN' hfN' hcN')).toSubtype
+
+/-- **The Dead-Right leaf** (round m413B; m410I's `BC.SubtypeTF.drLeaf_m410I`): a type `N'`
+    forgettable at `Α'` and compatible with a node view `u₁` that is compatible with a dead borrow
+    type `t` is below `t` by the same Subtype-MutableBorrow- / Subtype-SharedBorrow-Dead-Right rule
+    (`Compat N' t` by transitivity through `u₁`; the mutable rule's `Compat τ'_p τ'_c` from `t`'s
+    well-formedness). -/
+theorem BC.SubtypeTF.drLeaf_m410I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Α' : BC.LftSet} {u₁ t : BC.Ty} (htw : t.WellFormed D Δ)
+    (hdead : (∃ (β : Option Lifetime) (τ'_p τ'_c : BC.Ty), t = .mutBorrow β τ'_p τ'_c ∧
+          BC.LftDead Γ β) ∨
+        (∃ (β : Option Lifetime) (τ' : BC.Ty), t = .shrBorrow β τ' ∧ BC.LftDead Γ β))
+    (hcu : BC.Compat D u₁ t) :
+    ∀ N', BC.Forgettable D Δ Γ Α' false N' → BC.Compat D u₁ N' → BC.SubtypeTF D Δ Γ Α' N' t := by
+  intro N' hfN' hcN'
+  have hct : BC.Compat D N' t := .trans (.symm hcN') hcu
+  rcases hdead with ⟨β, τ'_p, τ'_c, rfl, hβ⟩ | ⟨β, τ', rfl, hβ⟩
+  · exact .mutBorrowDeadRight rfl hβ hfN' (BC.Ty.WellFormed.mutBorrow_iff.mp htw).1 hct
+  · exact .shrBorrowDeadRight rfl hβ hfN' hct
+
+/-- **WRAP-MB: the `⊥`-wrap of the first mutable borrow below a Subtype-Bot node** (round m362B;
+    investigator m361I's `Env.foldCurBotWrap_of_descViaMB_m361I`, kernel-checked there, here
+    stated for any named binding and returning the candidate's data): inside the field `k`
+    (value `f`) of the unanchored folded value read at `Q₀` along a folded spine, the descent
+    types the node `N` at the `SLPathFP` prefix `R₁` (BC image `P₁`) `N ≤ ⊥A` at its index `Α'`,
+    with its rebuild; `C` is a mutable borrow read from `N` along the `SLPathFP` segment `Rm` whose
+    BC image `Pm` crosses no mutable borrow of `N`'s view. Then the write `C ↦ ⊥(some C) : C.toBC`
+    at `R₁ ++ Rm` has `C` forgettable at its own LLBCα index (index-free,
+    `BC.Forgettable.mutBorrow_anyIndex_m361I`), is compatible and well formed, and re-checks the
+    field (the rebuild at `N` fed `N.toBC[Pm ↦ ⊥ C.toBC]`, forgettable at `Α'` by
+    `BC.Forgettable.replace_m361I`). No forgettability of `N` at its own LLBCα index is asked.
+    Round m413B: the instance `t = ⊥A` of `Env.wrapViaMB_coreJ_m410I` (the leaf is Subtype-Bot,
+    from `BC.SubtypeTF.bot_premises`). -/
+theorem Env.wrapViaMB_core_m362B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+    {x : String} {root : Value} {Q₀ R₁ Rm : PathElems} {k : Nat} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {f N : Value} {P₁ Pm : BC.PathElems} {T_d : BC.TypeDecl}
+    {A : BC.Ty} {Α' : BC.LftSet} {ℓc : LoanId} {αc₀ : Lifetime} {αc : Option Lifetime}
+    {τc_0 τc : BC.Ty} {wc : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ₀ : root.FoldedSpineAlong Q₀)
+    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hf : vs[k]? = some f) (hs₁ : f.SLPathFP R₁ P₁) (hrN : Read f R₁ N)
+    (hsm : N.SLPathFP Rm Pm) (hrC : Read N Rm (.mutBorrow ℓc αc₀ αc τc_0 τc wc))
+    (hnmb : ∀ (R₁' R₂' : BC.PathElems) (a : Option BC.LftVar) (p c : BC.Ty),
+      Pm = R₁' ++ .deref :: R₂' → ¬ BC.Ty.LoanAtFP N.toBC R₁' (.mutBorrow a p c))
+    (hT : D.HasTypeDecl T T_d) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hj : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' N.toBC (.bot A))
+    (hreb : ∀ w' σ', BC.Ty.LoanReplaceFP f.toBC P₁ N.toBC w' σ' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' (.bot A) →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    ∃ f' : Value, f.LoanSpineAlong false (R₁ ++ Rm) ∧
+      Read f (R₁ ++ Rm) (.mutBorrow ℓc αc₀ αc τc_0 τc wc) ∧
+      Write f (R₁ ++ Rm) (.bot (some (.mutBorrow ℓc αc₀ αc τc_0 τc wc))
+        (Value.mutBorrow ℓc αc₀ αc τc_0 τc wc).toBC) f' ∧
+      Forgettable D Δ (Env.hctx Γ Ω)
+        (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f (R₁ ++ Rm)) false
+        (.mutBorrow ℓc αc₀ αc τc_0 τc wc) ∧
+      CompatType D (.mutBorrow ℓc αc₀ αc τc_0 τc wc)
+        (Value.mutBorrow ℓc αc₀ αc τc_0 τc wc).toBC ∧
+      BC.Ty.WellFormed D Δ.toBC (Value.mutBorrow ℓc αc₀ αc τc_0 τc wc).toBC ∧
+      ∀ T_d', D.HasTypeDecl T T_d' →
+        ∀ (_hk'' : k < (T_d'.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f'.toBC
+            (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] := by
+  obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  obtain ⟨T_d', hT', -, -, -, -, -, -, -, -, -, hvs, -⟩ :=
+    Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀
+  cases hT.unique hT'
+  have hwN : N.toBC.WellFormed D Δ.toBC :=
+    (hs₁.read_toBC hrN).wellFormed ((Values.WellFormed.get hvs k hkv).weak hD).toBCWF
+  obtain ⟨hfN, hcA, hAwf⟩ := BC.SubtypeTF.bot_premises hD hwN hj
+  exact Env.wrapViaMB_coreJ_m410I hwf hhw hget hQ₀ hrK (List.getElem?_eq_getElem hkv) hs₁ hrN hsm
+    hrC hnmb hT hk' hfN (fun N' _ hfN' hcN' => .bot rfl rfl hfN' (.trans hcA hcN') hAwf) hreb
 
 /-- **WRAP-MB from a Subtype-Bot node on the subject's path** (round m362B): the WRAP-MB data of
     `Env.wrapViaMB_core_m362B` whenever the Subtype-Bot node `N` (at the `SLPathFP` prefix `R₁`)

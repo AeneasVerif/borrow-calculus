@@ -584,22 +584,22 @@ theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Op
     · cases Read.det hr (.base rfl rfl)
     · cases Read.det hr (.base rfl rfl)
 
-/-- An unanchored folded value with its type arguments changed up to skeleton has the same shape
-    both ways and keeps its anchors up to skeleton (the End exit's NRAISE,
-    `Env.NestedRaiseStep_m334I`; round m335A). -/
-theorem Value.headSkel_adtHeaderTy_tuD_m335A {T : String} {k : Nat} {αs : List (Option Lifetime)}
+/-- **The skeleton facts of NRAISE-L** (round m420A; m414I's `Value.headSkel_adtHeaderL_tuD_m414I`):
+    `Value.headSkel_adtHeaderTy_tuD_m335A` with the lifetime arguments changed too (`αs ↦ αs'`, the
+    anchor witness `αs'`); read by `Env.EndKit_m196C.cascadeStep_m216A`'s NRAISE case. -/
+theorem Value.headSkel_adtHeaderL_tuD_m414I {T : String} {k : Nat} {αs αs' : List (Option Lifetime)}
     {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
     (hs : τs'.map BC.Ty.skelTuD = τs.map BC.Ty.skelTuD) :
     Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
-      (.adt T k false (some (αs, θ)) τs' vs ηs none φ) ∧
-    Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs' vs ηs none φ)
+      (.adt T k false (some (αs', θ)) τs' vs ηs none φ) ∧
+    Value.WalkHeadEqTuD (.adt T k false (some (αs', θ)) τs' vs ηs none φ)
       (.adt T k false (some (αs, θ)) τs vs ηs none φ) ∧
     Value.AnchorHeadSkelTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
-      (.adt T k false (some (αs, θ)) τs' vs ηs none φ) ∧
-    ∀ a, ¬ (Value.adt T k false (some (αs, θ)) τs' vs ηs none φ).HardLoanAt [] a := by
-  have hW : ∀ {σs σs' : List BC.Ty},
-      Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) σs vs ηs none φ)
-        (.adt T k false (some (αs, θ)) σs' vs ηs none φ) := fun {_ _} =>
+      (.adt T k false (some (αs', θ)) τs' vs ηs none φ) ∧
+    ∀ a, ¬ (Value.adt T k false (some (αs', θ)) τs' vs ηs none φ).HardLoanAt [] a := by
+  have hW : ∀ {βs βs' : List (Option Lifetime)} {σs σs' : List BC.Ty},
+      Value.WalkHeadEqTuD (.adt T k false (some (βs, θ)) σs vs ηs none φ)
+        (.adt T k false (some (βs', θ)) σs' vs ηs none φ) := fun {_ _ _ _} =>
     ⟨PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl,
       fun e he => by
         cases e with
@@ -612,11 +612,26 @@ theorem Value.headSkel_adtHeaderTy_tuD_m335A {T : String} {k : Nat} {αs : List 
   refine ⟨hW, hW, ⟨fun _ _ _ _ _ _ _ _ _ he => ?_, (fun _ _ _ _ _ he => by cases he),
     (fun _ _ _ _ _ _ he => by cases he)⟩, fun a hl => ?_⟩
   · cases he
-    exact ⟨αs, θ, τs', none, φ, rfl, hs⟩
+    exact ⟨αs', θ, τs', none, φ, rfl, hs⟩
   · rcases hl with (⟨_, _, _, _, _, hr⟩ | ⟨_, _, _, _, hr⟩) | ⟨_, _, _, _, _, _, _, _, _, _, hr, -⟩
     · cases Read.det hr (.base rfl rfl)
     · cases Read.det hr (.base rfl rfl)
     · cases Read.det hr (.base rfl rfl)
+
+/-- An unanchored folded value with its type arguments changed up to skeleton has the same shape
+    both ways and keeps its anchors up to skeleton (the End exit's NRAISE,
+    `Env.NestedRaiseStep_m334I`; round m335A). -/
+theorem Value.headSkel_adtHeaderTy_tuD_m335A {T : String} {k : Nat} {αs : List (Option Lifetime)}
+    {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool}
+    (hs : τs'.map BC.Ty.skelTuD = τs.map BC.Ty.skelTuD) :
+    Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
+      (.adt T k false (some (αs, θ)) τs' vs ηs none φ) ∧
+    Value.WalkHeadEqTuD (.adt T k false (some (αs, θ)) τs' vs ηs none φ)
+      (.adt T k false (some (αs, θ)) τs vs ηs none φ) ∧
+    Value.AnchorHeadSkelTuD (.adt T k false (some (αs, θ)) τs vs ηs none φ)
+      (.adt T k false (some (αs, θ)) τs' vs ηs none φ) ∧
+    ∀ a, ¬ (Value.adt T k false (some (αs, θ)) τs' vs ηs none φ).HardLoanAt [] a :=
+  Value.headSkel_adtHeaderL_tuD_m414I hs
 
 /-- An activated reserved loan with its future type changed up to skeleton has the same shape
     both ways and keeps its anchors up to skeleton (the End exit's ActLOWER,

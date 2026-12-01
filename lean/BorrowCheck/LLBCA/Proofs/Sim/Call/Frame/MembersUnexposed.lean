@@ -18,7 +18,7 @@ plan round M1; `Tests/M210CStatementsScratch.lean` of tree `w4`), additive, no u
 - the run-carried soft-slot fact `Env.SoftSlotsC_m210C` (+ `.entry`, a theorem, `.slot`) and the
   give-back transport of P3-N reading it instead of `Env.BorrowSlotsLanded_m130I`,
   `Env.TrackedUnexposed.giveBackC_m210C` (it does not read the row `softSlotFold`; it reaches the
-  existing row `outerSlotRobust` through `Env.TrackedUnexposed.slotWrite`);
+  former row `outerSlotRobust`, deleted in round m430A through `Env.TrackedUnexposed.slotWrite`);
 - the entry facts `Env.ClosedCycles.crb_offSpine_m210C` / `.cml_offSpine_m210C`,
   `Env.softSlotsEntry_m210C`, the view lemma `Env.WellFormedAndLive.view_live_m210C`, and the
   reveal lemma's reach half `Env.SimInvariant.revealedReach_notOnSpine_m210C`.
@@ -484,34 +484,10 @@ theorem Env.TrackedUnexposed.giveBackC_m210C {G : BC.LftCtx}
         (Env.slot_envWrite_tuD hw₁ hdisj (hsl.slot hb (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))))
         (.of_not_topHolds (Value.not_topHolds_m328B (fun h => h) rfl))
 
-/-- **The residual from its N-narrowed form and the body's reach-closed N carry** (round m270I; moved here from
-    `UnexposedKill270.lean` in round m284A, read at the call return, `Call/ExecutionStep.lean`). -/
-theorem Env.CallerLandedResidual.of_N_m270I {Γ_b : BC.LftCtx} {L F : Finset Lifetime} {Ω : Env}
-    {Φ₀ : Finset Lifetime}
-    (hN : Env.TrackedUnexposedR_m210C D (fun _ => L) (fun k => if k = 0 then Φ₀ else F) Ω)
-    (hLh : ∀ a ∈ L, a ∉ Ω.hidden)
-    (hres : Env.CallerLandedResidualN_m270I D Γ_b L F Ω) :
-    Env.CallerLandedResidual_m130I D Γ_b L F Ω := by
-  obtain ⟨hres₁, hres₂⟩ := hres
-  refine ⟨hres₁, fun π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr hsub hexp hs ha hcase => ?_⟩
-  /- a borrow tracked at depth 1 by the carry is not exposed -/
-  have hnt : ¬ ((α₀ ∈ L ∪ Ω.reach L ∧ α₀ ∉ F ∪ Ω.reach F) ∨
-      ∃ b, α = some b ∧ b ∈ L ∪ Ω.reach L ∧ b ∉ F ∪ Ω.reach F) := fun htr =>
-    hN 1 π x root ℓ α₀ α τ_p_0 τ_p w (by simpa using hout) (by simpa using hb) hr
-      (by simpa using htr) hexp
-  /- a non-hidden lifetime of `L \ F` is tracked -/
-  have hreachF : ∀ c, c ∉ Ω.hidden → c ∉ F → c ∉ F ∪ Ω.reach F := fun c hc hcF hm =>
-    (Finset.mem_union.mp hm).elim hcF fun h =>
-      hc (List.mem_toFinset.mp (Env.reach_subset_hidden Ω F h))
-  rcases hsub with hhid | htrk
-  · rcases hcase with ⟨hnh, -⟩ | ⟨hah, haf⟩
-    · exact absurd hhid hnh
-    · exact hres₂ π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr hhid hnt hexp hs ha hah haf
-  · exfalso
-    apply hnt
-    rcases htrk with ⟨hL, hF⟩ | ⟨b, rfl, hL, hF⟩
-    · exact .inl ⟨Finset.mem_union_left _ hL, hreachF α₀ (hLh α₀ hL) hF⟩
-    · exact .inr ⟨b, rfl, Finset.mem_union_left _ hL, hreachF b (hLh b hL) hF⟩
+/- Round m430A: `Env.CallerLandedResidual.of_N_m270I` (round m270I; the residual of the former row
+   `Env.P3DTransportOpen.callBodyLandedRes_m130I` from the body's N carry, read only at the return
+   through that row) is DELETED with the row: the return reads
+   `Env.OuterNFSyn_m349I.restoreLandedGap_m427I` (`Call/Frame/P3DClose427.lean`). -/
 
 end BorrowCheck.LLBCA
 

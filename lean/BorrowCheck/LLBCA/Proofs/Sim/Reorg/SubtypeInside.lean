@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqHide418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
@@ -181,6 +182,12 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
         /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
         (hnf := hinv.outerNFSyn_outerSame_m354A hcur hout hH hA)
         (hmb := hinv.outerMbSyn_outerSame_m367B hcur hout hH hA)
+        /- round m418B: `rb_hidden_eq` (the subtyped value keeps every reserved borrow's initial
+           lifetimes; hidden lifetimes kept) -/
+        (hrb := by
+          rw [Env.consAnonList_nil]
+          exact hinv.rbNil_m418B.update ((hinv.rbNil_m418B.lookup hl).subtype hsub)
+            fun a ha => by rwa [hheq] at ha)
     · /- round m203A (plan K4): the finisher gets the retargeting and chooses where the stored
          landing clauses and the kill-step kit of an outer binding come from -/
       exact fin (Nat.le_of_not_lt hi) hpf hvf hk hbindings
@@ -280,6 +287,12 @@ theorem Env.SimInvariant.subtypeNamed_resOnO {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     fun hle hpf hvf hk hb => hpf.toSimOO_m98I hvf hk (hdo := hdo) (hlo := (hlpo hle).1)
       (hplo := (hlpo hle).2)
       (hks := hksf hle hb) (hou := houo hle) (hnf := hnfo hle) (hmb := hmbo hle)
+      /- round m418B: `rb_hidden_eq` (as in `subtypeNamed_ofG`) -/
+      (hrb := by
+        rw [Env.consAnonList_nil]
+        exact hinv.rbNil_m418B.update
+          ((hinv.rbNil_m418B.lookup (i := i) (v := old) (by simp [Env.lookup, hget])).subtype hsub)
+          fun a ha => by rwa [hb.hidden_eq] at ha)
       /- F‴ₕ: no row `Env.SimKitOpen.fksVA` (round m223A) -/
       (hfva := by
         simpa only [Env.consAnonList_nil] using hb.fksViewHidUnprot_of_sim_m221I hinv

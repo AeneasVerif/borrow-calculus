@@ -4,6 +4,7 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicAnchors
 public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
@@ -330,6 +331,29 @@ private theorem CheckBinding.preFlip {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hacyc'
   · simpa only [Env.consAnonList_nil] using hcheck.hiddenWf hhw
 
+/-- Round m418B: reads pull back across a cyclic representation. -/
+theorem CyclicRepr.read_back_m418B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ (P : PathElems) {v w r : Value}, CyclicRepr D Δ Γ v w → Read w P r →
+      ∃ s, Read v P s ∧ CyclicRepr D Δ Γ s r
+  | [], v, _, _, h, hr => ⟨v, .base rfl rfl, (Read.det (.base rfl rfl) hr) ▸ h⟩
+  | e :: P, _, _, _, h, hr => by
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      have hc := h.childAt e
+      rw [hc'] at hc
+      obtain ⟨c, hcv, hcd⟩ := Option.Rel.some_right_tu hc
+      obtain ⟨s, hs, hrel⟩ := CyclicRepr.read_back_m418B P hcd hr'
+      exact ⟨s, Read.cons_iff.mpr ⟨c, hcv, hs⟩, hrel⟩
+
+/-- Round m418B: **a cyclic representation keeps the value-level form of `rb_hidden_eq`** (every
+    reserved borrow of the target is one of the source with the same initial lifetimes). -/
+theorem Value.RbEqOn.cyclicRepr_m418B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {H : List Lifetime} {v w : Value} (hv : v.RbEqOn H) (h : CyclicRepr D Δ Γ v w) :
+    w.RbEqOn H := by
+  refine hv.back fun P res ℓ a₀ α τ_p τs b₀ β g f hr => ?_
+  obtain ⟨s, hs, hrel⟩ := CyclicRepr.read_back_m418B P h hr
+  obtain ⟨ts₀, rfl, -⟩ := hrel.invert_back
+  exact ⟨P, res, ℓ, α, τ_p, ts₀, β, g, f, hs⟩
+
 /-- `CheckBinding.preFlip` with `outer_prot_forms` carried from the source (`hP`), and the landing
     and promise kits of the target (`hkits`, round m17). -/
 private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -344,7 +368,8 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i v'))
     (hou : Env.MembersUnexposed_m210C D Γ (Ω.update i v'))
     (hnf : Env.OuterNFSyn_m349I Γ (Ω.update i v'))
-    (hmb : Env.OuterMbSyn_m353I Γ (Ω.update i v')) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Ω.update i v'))
+    (hrb : Env.RbHiddenEq (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimBO_m90I hvf' h.2 ⟨h.2.pmbAnchorsHidden, h.2.phiFoldExists,
       hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)⟩
@@ -353,6 +378,7 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hou := by rw [Env.consAnonList_nil]; exact hou)
     (hnf := by rw [Env.consAnonList_nil]; exact hnf)
     (hmb := by rw [Env.consAnonList_nil]; exact hmb)
+    (hrb := by rw [Env.consAnonList_nil]; exact hrb)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
@@ -739,11 +765,13 @@ theorem DirectRefine.initial_preserves
         cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse =>
             simp [Value.FoldedSpineAlong] at hY)
-      (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-        (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-        (fun _ _ _ _ _ _ _ _ he => by cases he))
+      (Value.noSubjA_of_m402A rfl)
       (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV))))
     /- round m367B: `outer_mb_syn` (the same leaf write: a shared borrow is no mutable borrow) -/
+    /- round m418B: `rb_hidden_eq` (a shared-borrow leaf write) -/
+    (hrb := (hinv.rbNil_m418B.envWrite (π := ⟨i, Pi⟩) (.base hlook hwrite rfl)
+      (.of_leaf (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) hlf)
+      fun a ha => by rwa [hhid] at ha))
     (hmb := (hinv.outerMbSyn_nil_m367B.leaf_m367B hget hread hwrite
       (fun e Y hY => by
         cases e with
@@ -940,9 +968,7 @@ theorem DirectRefine.current_preserves
         cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse =>
             simp [Value.FoldedSpineAlong] at hY)
-      (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-        (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-        (fun _ _ _ _ _ _ _ _ he => by cases he))
+      (Value.noSubjA_of_m402A rfl)
       (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV)))
     /- round m367B: `outer_mb_syn` (the same leaf write) -/
     (hinv.outerMbSyn_nil_m367B.leaf_m367B hget hspine.read_target hwrite
@@ -953,6 +979,10 @@ theorem DirectRefine.current_preserves
       (fun _ _ _ _ _ _ he => by cases he)
       (Env.frz_sub_of_iff_m367B subset_rfl (Env.anchors_update_iff hlook hancV))
       (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV)))
+    /- round m418B: `rb_hidden_eq` (the same leaf write) -/
+    (hinv.rbNil_m418B.envWrite (π := ⟨i, Pi⟩) (.base hlook hwrite rfl)
+      (.of_leaf (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) hlf)
+      fun a ha => by rwa [hhid] at ha)
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1115,6 +1145,10 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     /- round m367B: `outer_mb_syn` (the spine-fixed rewrite) -/
     (hinv.outerMbSyn_nil_m367B.spineFixed_m367B hget hsf (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV))
+    /- round m418B: `rb_hidden_eq` (a cyclic representation keeps every reserved borrow's initial
+       lifetimes, `CyclicRepr.rbEqOn_m418B`) -/
+    (hinv.rbNil_m418B.update ((hinv.rbNil_m418B.lookup hlook).cyclicRepr_m418B hrel)
+      fun a ha => by rwa [hhid] at ha)
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/

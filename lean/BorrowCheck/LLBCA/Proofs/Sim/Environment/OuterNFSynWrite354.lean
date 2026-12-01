@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WriteLandingKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SubjA402
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynKit354
 
 @[expose] public section
@@ -29,18 +29,16 @@ theorem Value.InsideFoldedHidingChainAlong.of_chain_m354A {E E' : Env} {root : V
   · exact .inl hη
   · exact .inr ⟨η, hm, hC a hc⟩
 
-/-- **The three syntactic disjuncts are kept by a write not above the path.** -/
+/-- **The two syntactic disjuncts are kept by a write not above the path** (round m402A: V1's
+    form, no activated-content disjunct). -/
 theorem Value.synLanded_write_m354A {E : Env} {root root' x u : Value} {W P : PathElems}
     {a : Lifetime} (hw : Write root W x root') (hm : Read root W u) (hW : ¬ W <+: P)
-    (h : ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
-      root.InsideFoldedHidingChainAlong E P a) :
-    ¬ root'.FoldedSpineAlong P ∨ root'.InArlArbContent P ∨
-      root'.InsideFoldedHidingChainAlong E P a := by
-  rcases h with hns | harl | hfc
+    (h : ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a) :
+    ¬ root'.FoldedSpineAlong P ∨ root'.InsideFoldedHidingChainAlong E P a := by
+  rcases h with hns | hfc
   · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_tuD hs' (Write.reverse_tuD hw hm)
       fun e Y he => hW ⟨e :: Y, he.symm⟩)
-  · exact .inr (.inl (harl.write_tuD hw hW))
-  · exact .inr (.inr (hfc.write_tuD hw hW))
+  · exact .inr (hfc.write_tuD hw hW)
 
 /-- **`outer_nf_syn` across the update of one binding by a write** (any frame): the subjects not
     below the write are the old ones; a subject below it (in the written node `x`), when the binding
@@ -49,8 +47,8 @@ theorem Env.OuterNFSyn_m349I.update_m354A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
     (h : Env.OuterNFSyn_m349I Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
-    (hx : Ω.curFrame.bindings.length ≤ i → ∀ Y a, x.LandSubjectAt Y a → a ∉ Γ.frozen →
-      ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InArlArbContent (W ++ Y) ∨
+    (hx : Ω.curFrame.bindings.length ≤ i → ∀ Y a, x.SubjA_m402A Y a → a ∉ Γ.frozen →
+      ¬ out.FoldedSpineAlong (W ++ Y) ∨
         out.InsideFoldedHidingChainAlong (Ω.update i out) (W ++ Y) a)
     (hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a) :
     Env.OuterNFSyn_m349I Γ (Ω.update i out) := by
@@ -64,31 +62,27 @@ theorem Env.OuterNFSyn_m349I.update_m354A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     by_cases hWP : W <+: P
     · obtain ⟨Y, rfl⟩ := hWP
-      obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hs
+      obtain ⟨n, hrn, hn⟩ := hs.split
       obtain ⟨w, hrw, hwn⟩ := Read.split hrn
       obtain rfl := Read.det hrw hw.readback
-      exact hx hj Y a (Value.LandSubjectAt.of_read_tuD hwn hn) hf
-    · have hs₀ : root.LandSubjectAt P a :=
-        Value.LandSubjectAt.write_tuD hs (Write.reverse_tuD hw hm) hWP
-      rcases Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀ hf) with
-        h1 | h2 | h3
+      exact hx hj Y a (Value.SubjA_m402A.of_read hwn hn) hf
+    · have hs₀ : root.SubjA_m402A P a := hs.write (Write.reverse_tuD hw hm) hWP
+      rcases Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀ hf) with h1 | h3
       · exact .inl h1
-      · exact .inr (.inl h2)
-      · exact .inr (.inr (h3.of_chain_m354A hC))
+      · exact .inr (h3.of_chain_m354A hC)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    rcases h j x' r P a hj hb hs hf with h1 | h2 | h3
+    rcases h j x' r P a hj hb hs hf with h1 | h3
     · exact .inl h1
-    · exact .inr (.inl h2)
-    · exact .inr (.inr (h3.of_chain_m354A hC))
+    · exact .inr (h3.of_chain_m354A hC)
 
 /-- **`outer_nf_syn` across the write of a leaf at a binding of any frame** (twin of
-    `Env.MembersUnexposed_m210C.leaf_m248B`): a node no folded spine leaves and which is no landing
-    subject; the anchor chains do not shrink. -/
+    `Env.MembersUnexposed_m210C.leaf_m248B`): a node no folded spine leaves and which is no subject;
+    the anchor chains do not shrink. -/
 theorem Env.OuterNFSyn_m349I.leaf_m354A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
     (h : Env.OuterNFSyn_m349I Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ a, ¬ x.LandSubjectAt [] a)
+    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ a, ¬ x.SubjA_m402A [] a)
     (hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a) :
     Env.OuterNFSyn_m349I Γ (Ω.update i out) := by
   refine h.update_m354A hget hm hw (fun _ Y a hl _ => ?_) hC
@@ -126,9 +120,7 @@ theorem Env.OuterNFSyn_m349I.botWrap_m354A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (fun e Y hs => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at hs)
-    (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ _ _ _ he => by cases he)) hC
+    (Value.noSubjA_of_m402A rfl) hC
 
 end BorrowCheck.LLBCA
 

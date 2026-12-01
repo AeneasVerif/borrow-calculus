@@ -36,10 +36,9 @@ theorem Env.MbSynN_m372B.spineFixed_m372B {n : Nat} {g : Lifetime → Prop} {E �
     · obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
       obtain ⟨y, hry, hyy⟩ := hback _ hr
       obtain ⟨w₀, rfl⟩ := hyy.mb_back_m367B rfl
-      rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry hg with hns | harl | hfc
+      rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry hg with hns | hfc
       · exact absurd (hsf.path_m21 hs).1 hns
-      · exact .inr (.inl (harl.spineFixed_m21 hsf hs))
-      · exact .inr (.inr (hfc.spineFixed_m21 hsf hs))
+      · exact .inr (hfc.spineFixed_m21 hsf hs)
     · exact .inl hs
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hg
@@ -58,14 +57,13 @@ theorem Env.NfSynN_m372B.spineFixed_m372B {n : Nat} {g : Lifetime → Prop} {E �
     obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     subst hb'
     by_cases hs : v'.FoldedSpineAlong P
-    · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hlP
+    · obtain ⟨y', hry', hy'⟩ := hlP.split
       obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
       obtain ⟨y, hry, hyy⟩ := hback y' hry'
-      have hl₀ := Value.LandSubjectAt.of_read_tuD hry (hyy.subject_back_m21 hy')
-      rcases h j x v P a hle hget hl₀ hg with hns | harl | hfc
+      have hl₀ := Value.SubjA_m402A.of_read hry (hyy.subjA_back_m402A hy')
+      rcases h j x v P a hle hget hl₀ hg with hns | hfc
       · exact absurd (hsf.path_m21 hs).1 hns
-      · exact .inr (.inl (harl.spineFixed_m21 hsf hs))
-      · exact .inr (.inr (hfc.spineFixed_m21 hsf hs))
+      · exact .inr (hfc.spineFixed_m21 hsf hs)
     · exact .inl hs
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x r P a hle hb hlP hg
@@ -98,10 +96,8 @@ theorem DirectRefine.synStep_m372B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | var | deref | loan | cycle | bot | field | ifThenElse =>
         simp [Value.FoldedSpineAlong] at hY
   have hxL : ∀ (ℓ : LoanId) (α₀ : Lifetime) (τ₀ : BC.Ty) (α : Option Lifetime) (τ : BC.Ty) a,
-      ¬ (Value.shrBorrow ℓ α₀ τ₀ α τ).LandSubjectAt [] a := fun _ _ _ _ _ =>
-    Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ _ _ _ he => by cases he)
+      ¬ (Value.shrBorrow ℓ α₀ τ₀ α τ).SubjA_m402A [] a := fun _ _ _ _ _ =>
+    Value.noSubjA_of_m402A rfl
   cases h with
   | physical hlook _ _ _ hcheck hw hcur _ =>
       rw [hw.root_eq hlook] at hA ⊢

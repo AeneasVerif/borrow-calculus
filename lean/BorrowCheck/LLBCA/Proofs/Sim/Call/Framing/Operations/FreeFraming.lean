@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
@@ -364,7 +365,13 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (hinv₀.overwritable_box_payload_hctx hpl hforget_v) hwl rfl rfl,
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hkh := hkhT)
       (hhh := Env.HeldHiddenWf.nil _) (hlo := hlo) (hplo := hplo)
-      (hks := hks) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT) ⟨⟨hwfT,
+      (hks := hks) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT)
+      /- round m418B: `rb_hidden_eq` (the box's place gets `⊥`, its content is pushed) -/
+      (hrb := by
+        rw [Env.consAnonList_nil]
+        have h₀ : Env.RbHiddenEq Ω := hinv₀.rbNil_m418B
+        exact h₀.writePush hwl .botNone ((h₀.envRead (place_envRead hpl)).read
+          (Read.derefBox rfl rfl (.base rfl rfl))) fun a ha => (hhidPush a).mp ha) ⟨⟨hwfT,
       (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using

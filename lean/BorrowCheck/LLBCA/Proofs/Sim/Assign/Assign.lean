@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvalueBorrowSim
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
@@ -1084,6 +1085,22 @@ theorem assign_sim_realization_core_of_namespace
                         have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                         simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
                         exact (h.flatMap_right _).mem_iff))
+                    /- round m418B: `rb_hidden_eq` (the held value is written at the destination, the
+                       old value pushed) -/
+                    (hrb := by
+                      rw [Env.consAnonList_nil]
+                      have hE : Env.RbHiddenEq (Env.consAnon v_rv Ω₁) := hinv₁.rbHiddenEq
+                      have hroot := hE.lookup hlookHeld
+                      refine Env.RbHiddenEq.of_values (Env.consAnon v_rv Ω₁).hidden (fun p hp => ?_)
+                        fun a ha => (hhidSwap a).mp ha
+                      rw [Env.bindings_pushAnon] at hp
+                      rcases List.mem_cons.mp hp with rfl | hp
+                      · exact hroot.read hread_dest.toRead
+                      · rcases Env.mem_bindings_update_m418B hp with h' | h'
+                        · exact hE.value (p := p) (by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ h')
+                        · exact h' ▸ hroot.write (hE.value (p := (.anon, v_rv)) (by
+                            rw [Env.bindings_consAnon]
+                            exact List.mem_cons_self ..)) hwrite_new)
                     (hmb := hinv₁.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoFE) (fun a => by
                         change a ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).hidden ↔
                           a ∈ (Env.consAnon v_rv Ω₁).hidden

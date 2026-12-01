@@ -351,10 +351,11 @@ theorem Env.PostWalkStepAL_m140D.rSource_m297A {k : Nat} {Γ : BC.LftCtx}
   exact hmu.notCrossed hget hi hcu (P₁ := Q ++ .field k :: P₁) (P₂ := P₂)
     (by rw [hP]; simp) (hrK.append hrf) hfs hmem₁
 
-/-- **The sources across an AW step** (round m332A): a current-frame update keeping the root's BC
-    view (`Env.rSource_of_write_m297A` at the root), no outer borrow below it. -/
-theorem Env.PostWalkStepAW_m323I.rSource_m332A {k : Nat} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hs : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+/-- **The sources across an AWc step** (round m332A; round m423B: AWc): a current-frame update
+    keeping the root's BC view (`Env.rSource_of_write_m297A` at the root), no outer borrow below
+    it. -/
+theorem Env.PostWalkStepAWc_m419I.rSource_m332A {k : Nat} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]

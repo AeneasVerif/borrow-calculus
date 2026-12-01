@@ -42,10 +42,9 @@ theorem Env.MbSynN_m372B.envSlIns_m372B {n : Nat} {g : Lifetime → Prop} {E Ω 
       · obtain ⟨w₀, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
         exact ⟨w₀, hy⟩
     obtain ⟨w₀, hy₀⟩ := hy'
-    rcases h π.pos x' r₀ P₀ ℓ' α₀ α' τ_p_0 τ_p w₀ hle hget hy₀ hg with hns | harl | hfc
+    rcases h π.pos x' r₀ P₀ ℓ' α₀ α' τ_p_0 τ_p w₀ hle hget hy₀ hg with hns | hfc
     · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
-    · exact .inr (.inl (harl.slFwd_tuD hrr hwr hP))
-    · exact .inr (.inr (hfc.slFwd_tuD hrr hwr hP))
+    · exact .inr (hfc.slFwd_tuD hrr hwr hP)
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle hb hrP hg
 
@@ -62,11 +61,10 @@ theorem Env.NfSynN_m372B.envSlIns_m372B {n : Nat} {g : Lifetime → Prop} {E Ω 
   · subst hji
     rw [hbind, List.getElem?_set_self hlt] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-    obtain ⟨P₀, hP, hl₀⟩ := Value.LandSubjectAt.slBack_tuD hrr hwr hlP
-    rcases h π.pos x' r₀ P₀ α₀ hle hget hl₀ hg with hns | harl | hfc
+    obtain ⟨P₀, hP, hl₀⟩ := Value.SubjA_m402A.slBack_m402A hrr hwr hlP
+    rcases h π.pos x' r₀ P₀ α₀ hle hget hl₀ hg with hns | hfc
     · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
-    · exact .inr (.inl (harl.slFwd_tuD hrr hwr hP))
-    · exact .inr (.inr (hfc.slFwd_tuD hrr hwr hP))
+    · exact .inr (hfc.slFwd_tuD hrr hwr hP)
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x' r P α₀ hle hb hlP hg
 

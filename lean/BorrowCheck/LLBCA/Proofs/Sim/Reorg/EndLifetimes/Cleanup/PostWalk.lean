@@ -696,57 +696,112 @@ theorem Env.PostWalkStepAL_m140D.cur_m364A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     -, -, -, -, -, -, -, -, -, -, -, -, -, he, hi⟩ := h
   exact ⟨i, out, hi, he⟩
 
-/-- Proof-only (round m332A; design `reports/bc3-wI-m323.md` Option A, corrected by
-    `reports/bc3-wC-m327.md`): **AW, the walk's fourth step kind** — the End exit's activated
-    W-DR (`Env.ExitWrapDRStepAct`, the relation unchanged: LLBCα Reorg-Subtype with
-    Subtype-ActivatedReservedBorrow over Subtype-MutableBorrow-Dead-Right, BC image refl) whose
-    dead-wrap write is a CURRENT-frame position `π`, not visible, with (CF) at `π`
-    (`Env.CrossNonSubj_m230I`: no crossed borrow has a hidden unprotected initial lifetime
-    outside a fold hiding its chain). The second conjunct is the body of
-    `Env.ExitWrapDRCurW_m243A` (`ExitWrapDR.lean`, not upstream of this file), so the step is an
-    `Env.ExitWrapDRStepG` (`Env.PostWalkStepAW_m323I.toG`). It wraps a current-frame ARB-direct
-    subject `M` (or the outermost crossing above it) whose live form (R) fails — m319C's TC3-ARB(a),
-    m327C's TC3-ARB(a)-BOT — before the walk's end stores (R) in FKS v2. -/
-def Env.PostWalkStepAW_m323I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
+/-- Proof-only (round m423B, R-AWC; `reports/bc3-wI-m419.md` cp. 3, `reports/bc3-wC-m421.md`):
+    **the semantic crossing fact at a dead wrap at `π`** (G-SEM for AW, as round m391A did for the
+    DRG gate): every hidden-unprotected mutable borrow crossed strictly above `π`, outside a fold
+    hiding its chain, keeps every typing of its content at its promise in every context above
+    `Γ^Ω`. It replaces (CF) (`Env.CrossNonSubj_m230I`, no such crossing at all) in the AW kind; its
+    only readers are the FKS pre-wrap and F‴ₕ carries of a dead wrap. -/
+def Env.CrossFactW_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env)
+    (π : Path) : Prop :=
+  ∀ (q : Path) (S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
+    (σ_0 σ : BC.Ty) (u₀ u₀' : Value), π = q ++ S → S ≠ [] →
+    EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ u₀) → EnvRead Ω' q (.mutBorrow ℓ β₀ β' σ_0 σ u₀') →
+    β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain q β₀ →
+    ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ u₀ σ → HasType D Δ G ∅ u₀' σ
+
+/-- Proof-only (round m423B, R-AWC; `reports/bc3-wI-m419.md` cp. 3, C1–C2 of
+    `reports/bc3-wC-m421.md`): **the current-frame twin of `Env.ExitWrapDRStepAct`** — the same
+    tuple (LLBCα Reorg-Subtype with Subtype-ActivatedReservedBorrow over
+    Subtype-MutableBorrow-Dead-Right, BC image refl), with the hard-free conjunct (P37) asked in
+    OUTER frames only (`curLen ≤ i`: its only reader is the outer-frame invariant
+    `Env.OuterRevealedCovered`, kept by any current-frame write, as the fold pass's
+    `Env.ExitWrapStepAct` has guarded it since round m233A), and the exit relation's current-frame
+    crossing conjunct replaced by `i < curLen` (the binding is in the current frame). Crate KH
+    (`reports/bc3-wI-m419.md` cp. 2) needs the first change: a live reservation crossed between
+    the activated node and the subject. -/
+def Env.ExitWrapDRStepActC_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
     Prop :=
-  Env.ExitWrapDRStepAct D Δ Γ Ω Ω' ∧
+  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
+    (P : PathElems) (n d : Value),
+    Ω.bindings[i]? = some (.named x, root) ∧ root.FoldedSpineAlong Q ∧
+    Read root Q u ∧ Write root Q (u.actSet c') out ∧
+    u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
+    u.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
+    c.LoanSpineAlong false P ∧ Read c P n ∧ d.DeadWrapOf n ∧ Write c P d c' ∧
+    (∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) Λ n d) ∧
+    d.WellFormed D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
+    d.AllValidLifetimes (Env.hctx Γ Ω) ∧
+    BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → Read c P' y → y.hardInitLfts = ∅) ∧
+    (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (v : Value),
+      Read n R (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) ∧ PathElem.bot ∉ R ∧ n.NoVmlAlong R) ∧
+    i < Ω.curFrame.bindings.length ∧
+    Ω' = Ω.update i out
+
+/-- Proof-only (round m332A, design `reports/bc3-wI-m323.md` Option A, corrected by
+    `reports/bc3-wC-m327.md`; round m423B, R-AWC, `reports/bc3-wI-m419.md` cp. 3 and
+    `reports/bc3-wC-m421.md`: AWc replaces AW): **AWc, the walk's fourth step kind** — the End
+    exit's activated W-DR in its current-frame form (`Env.ExitWrapDRStepActC_m419I`) whose
+    dead-wrap write is a CURRENT-frame position `π`, not visible, with the semantic crossing fact
+    at `π` (`Env.CrossFactW_m419I`, in place of AW's (CF)). It wraps a current-frame ARB-direct
+    subject `M` (or a node at or above the outermost hidden-unprotected crossing above it) whose
+    live form (R) fails — m319C's TC3-ARB(a), m327C's TC3-ARB(a)-BOT, m419I's KH — before the
+    walk's end stores (R) in FKS v2. AWc is NOT an `Env.ExitWrapDRStepG` (it has neither the
+    exit relation's hard-free conjunct in the current frame nor its crossing conjunct); no walk
+    consumer asks it to be one (`reports/bc3-wC-m421.md` cp. 1). -/
+def Env.PostWalkStepAWc_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
+    Prop :=
+  Env.ExitWrapDRStepActC_m419I D Δ Γ Ω Ω' ∧
     ∃ (π : Path) (n d : Value), EnvRead Ω π n ∧ EnvWrite Ω π d Ω' ∧ d.DeadWrapOf n ∧
       n.childAt .bot = none ∧ ¬ Ω.VisiblePath π ∧ ¬ Ω.OutsideCurFrame π ∧
-      Env.CrossNonSubj_m230I Γ Ω π
+      Env.CrossFactW_m419I D Δ Γ Ω Ω' π
 
 /-- Proof-only (round m391A, R-DR1; design `reports/bc3-wI-m385.md` cp. 2, corrected by
-    `reports/bc3-wC-m387.md` C-RL): **a raise chain ending in a Dead-Right leaf**. `leafDR`: in
-    field `k` of the folded `K` (its header raised `τs ↦ τs'`, possibly `τs' = τs`), the mutable
-    borrow `C` at the loan-spine path `P` becomes `DMB(β, τ'_p, τ'_p, τ'_c, τ'_c, some C)` by an
-    LLBCα subtyping at its index (in practice Subtype-MutableBorrow-Dead-Right), valid, and the new
-    `K'` re-checks (against the RAISED field types); `step`: the header raise of
+    `reports/bc3-wC-m387.md` C-RL; round m428B, R-ARB: `reports/bc3-wI-m422.md` cp. 3,
+    `reports/bc3-wC-m425.md` C1–C3): **a raise chain ending in a Dead-Right leaf**, through
+    folds and activated reserved borrows. `leafDR`: in field `k` of the folded `K` (its header
+    raised `τs ↦ τs'`, possibly `τs' = τs`), the node `C` at the loan-spine path `P` becomes
+    `DMB(β, τ'_p, τ'_p, τ'_c, τ'_c, some C)` by an LLBCα subtyping at its index (in practice
+    Subtype-MutableBorrow-Dead-Right), valid, and the new `K'` re-checks (against the RAISED field
+    types); round m428B (C1, DR-ARB): `C` is any node holding an open mutable borrow
+    (`Value.HasOpenMb`; was a mutable borrow) — in practice also a whole activated reserved borrow
+    related by Dead-Right in its fold's field (crate HG-F); `step`: the header raise of
     `Value.RaiseWrap.step` over an inner `Value.RaiseDR_m385I`, WITHOUT the two between-raise
     clauses of `Value.RaiseWrap.step` (the `StructAtD`-to-`adt` / `NamedRightAlong` clause and
     `Value.RaiseLocal_m224B`): their readers are all outer-frame (m387C cp. 1–2), and the
-    `RaiseLocal_m224B` clause can be false at a raise forgetting a sibling's `⊥` (m387C cp. 3). -/
+    `RaiseLocal_m224B` clause can be false at a raise forgetting a sibling's `⊥` (m387C cp. 3).
+    Round m428B (AR-RAISE, m422I's `Value.RaiseArb_m422I` as chain constructors): `arbLeaf`: an
+    activated reserved borrow `ARB(a, τ_p, β, τ_f, c)` has its stored current RAISED to `τ_p'`
+    (BC Subtype-ReservedBorrow at its index, current covariant; `τ_p' = τ_p` allowed) and the
+    dead wrap of `C` written at a loan spine `P` of its content; both ARBs are well formed — the
+    new one's typing IS the re-check of the new content against the RAISED stored type (LLBCα
+    Subtype-ActivatedReservedBorrow); `arbStep`: the same raise over an inner chain at a loan
+    spine `R` of the content (an ARB in an ARB, C2's AW-R recursion, or a fold in an ARB). An ARB
+    in a fold field is `step` over `arbLeaf` / `arbStep` (crates HG, HG2). -/
 inductive Value.RaiseDR_m385I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     BC.LftSet → Value → Value → PathElems → Value → Prop
   | leafDR {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
       {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
-      {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems} {f' : Value} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+      {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems} {f' C : Value}
       {β : Option Lifetime} {τ'_p τ'_c : BC.Ty} :
       BC.Subtype D Δ.toBC Γ ∅ (.adt T (αs.map BC.LftVar.ofOpt) τs)
         (.adt T (αs.map BC.LftVar.ofOpt) τs') →
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length), BC.Compat D τs[j] τs'[j]) →
       (∀ τ ∈ τs', τ.ValidLifetimes Γ) →
       (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ).WellFormed D Δ Γ Α →
-      vs[k].LoanSpineAlong false P → Read vs[k] P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      Write vs[k] P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))
-        f' →
-      (∀ Λ, Subtype D Δ Γ (Value.alphaAt Γ Α vs[k] P) Λ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
-        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)))) →
-      (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
-        (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).AllValidLifetimes Γ →
+      vs[k].LoanSpineAlong false P → Read vs[k] P C →
+      Write vs[k] P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some C)) f' →
+      (∀ Λ, Subtype D Δ Γ (Value.alphaAt Γ Α vs[k] P) Λ C
+        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some C))) →
+      (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some C)).AllValidLifetimes Γ →
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
+      C.HasOpenMb →
       Value.RaiseDR_m385I D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
-        (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: P)
-        (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+        (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: P) C
   | step {Α : BC.LftSet} {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ : BC.Ty}
       {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
       {φ : Bool} {k : Nat} (hk : k < vs.length) {R P : PathElems} {K₁ K₁' f' C : Value} :
@@ -761,47 +816,70 @@ inductive Value.RaiseDR_m385I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       (Value.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ).WellFormed D Δ Γ Α →
       Value.RaiseDR_m385I D Δ Γ Α (.adt T n false (some (αs, θ)) τs vs ηs ζ φ)
         (.adt T n false (some (αs, θ)) τs' (vs.set k f') ηs ζ φ) (.field k :: (R ++ P)) C
+  | arbLeaf {Α : BC.LftSet} {a β : Option Lifetime} {τ_p τ_p' τ_f : BC.Ty} {c c' C : Value}
+      {P : PathElems} {β' : Option Lifetime} {τ'_p τ'_c : BC.Ty} :
+      BC.Subtype D Δ.toBC Γ Α (.resBorrow a τ_p β τ_f) (.resBorrow a τ_p' β τ_f) →
+      τ_p'.ValidLifetimes Γ →
+      (Value.activatedResBorrow a τ_p β τ_f c).WellFormed D Δ Γ Α →
+      c.LoanSpineAlong false P → Read c P C →
+      Write c P (.deadMutBorrow β' τ'_p τ'_p τ'_c τ'_c (some C)) c' →
+      (∀ Λ, Subtype D Δ Γ (Value.alphaAt Γ Α c P) Λ C
+        (.deadMutBorrow β' τ'_p τ'_p τ'_c τ'_c (some C))) →
+      (Value.deadMutBorrow β' τ'_p τ'_p τ'_c τ'_c (some C)).AllValidLifetimes Γ →
+      (Value.activatedResBorrow a τ_p' β τ_f c').WellFormed D Δ Γ Α →
+      C.HasOpenMb →
+      Value.RaiseDR_m385I D Δ Γ Α (.activatedResBorrow a τ_p β τ_f c)
+        (.activatedResBorrow a τ_p' β τ_f c') (.loan :: P) C
+  | arbStep {Α : BC.LftSet} {a β : Option Lifetime} {τ_p τ_p' τ_f : BC.Ty} {c c' : Value}
+      {R P : PathElems} {K₁ K₁' C : Value} :
+      BC.Subtype D Δ.toBC Γ Α (.resBorrow a τ_p β τ_f) (.resBorrow a τ_p' β τ_f) →
+      τ_p'.ValidLifetimes Γ →
+      (Value.activatedResBorrow a τ_p β τ_f c).WellFormed D Δ Γ Α →
+      c.LoanSpineAlong false R → Read c R K₁ →
+      Value.RaiseDR_m385I D Δ Γ (Value.alphaAt Γ Α c R) K₁ K₁' P C →
+      Write c R K₁' c' →
+      (Value.activatedResBorrow a τ_p' β τ_f c').WellFormed D Δ Γ Α →
+      Value.RaiseDR_m385I D Δ Γ Α (.activatedResBorrow a τ_p β τ_f c)
+        (.activatedResBorrow a τ_p' β τ_f c') (.loan :: (R ++ P)) C
 
-/-- Proof-only (round m391A, R-DR1; `reports/bc3-wI-m385.md` cp. 2, `reports/bc3-wC-m387.md`):
-    **RAISE-DR, the walk's fifth step kind**: at a named binding `i` of the CURRENT frame, the
-    folded value `K` at the folded spine `Q` keeps its header; its field `k` holds, at the
-    loan-spine path `R`, a folded `K₁` rewritten by a RAISE-DR chain `K₁ ↦ K₁'`
-    (`Value.RaiseDR_m385I`; `R`, `P₁` the paths); the crossed selected mutable borrows carry the
-    crossing fact (as in `Env.PostWalkStepW`); the anchor re-checks. The shape is
-    `Env.PostWalkStepC`'s; the last conjunct (the binding is in the current frame) is read by every
-    consumer. It is ONE LLBCα Reorg-Subtype at the anchor's binding (Subtype-Adt folded→folded at
-    each raised fold over Subtype-MutableBorrow-Dead-Right; BC side Reorg-refl). Its carry, measure
-    and per-carry lemmas are in `Cleanup/WalkRaiseDR385.lean`, `Cleanup/PostWalkChain.lean` and
-    `Cleanup/PostWalkKit.lean`. -/
+/-- The content of an activated reserved borrow is read at `[loan]`. -/
+theorem Read.arbLoan_m428B {a β : Option Lifetime} {τ_p τ_f : BC.Ty} {c : Value} :
+    Read (.activatedResBorrow a τ_p β τ_f c) [.loan] c :=
+  Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩
+
+/-- Proof-only (round m391A, R-DR1; `reports/bc3-wI-m385.md` cp. 2, `reports/bc3-wC-m387.md`;
+    round m428B, R-ARB: restated, the chain starts AT the anchor): **RAISE-DR, the walk's fifth
+    step kind**: at a named binding `i` of the CURRENT frame, the node `K` at the folded spine `Q`
+    (a fold or an activated reserved borrow: the chain's top) is rewritten by a RAISE-DR chain
+    `K ↦ K'` (`Value.RaiseDR_m385I`, path `P`, leaf node `C`) keeping its BC view
+    (`K'.toBC = K.toBC`: a fold keeps its header, an activated reserved borrow its stored
+    types); the crossed selected mutable borrows carry the crossing fact (as in
+    `Env.PostWalkStepW`); the last conjunct (the binding is in the current frame) is read by
+    every consumer. It is ONE LLBCα Reorg-Subtype at the anchor's binding (Subtype-Adt
+    folded→folded / Subtype-ActivatedReservedBorrow at each raised node over a Dead-Right leaf;
+    BC side Reorg-refl). The round-m391A form (a fold anchor with its header kept, the chain at a
+    loan spine `R` of its field `k`) is the instance whose top is `step` with `τs' = τs`
+    (`Env.PostWalkStepRD_m385I.of_field_m428B`); round m428B adds a Dead-Right leaf directly in
+    the anchor's field (`leafDR` at the top, DR-ARB: crate HG-F) and an activated reserved borrow
+    as the anchor (`arbStep` / `arbLeaf` at the top with its stored types kept, AW-R: crate
+    HG-N). Its carry, measure and per-carry lemmas are in `Cleanup/WalkRaiseDR385.lean`,
+    `Cleanup/PostWalkChain.lean` and `Cleanup/PostWalkKit.lean`. -/
 def Env.PostWalkStepRD_m385I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
-  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
-    (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
-    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (R P₁ : PathElems) (K₁ K₁' f' C : Value),
-    Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q)
-      (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)
-      (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (.field k :: (R ++ P₁)) ∧
+  ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (K K' : Value) (P : PathElems)
+    (C : Value),
+    Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q) K K' P ∧
     Ω.bindings[i]? = some (.named x, root) ∧
-    root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
-    Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out ∧
-    (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).WellFormed D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-    (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).WellFormed D Δ
-      (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-    vs[k].LoanSpineAlong false R ∧ Read vs[k] R K₁ ∧
-    Value.RaiseDR_m385I D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] R)
-      K₁ K₁' P₁ C ∧
-    Write vs[k] R K₁' f' ∧
+    root.FoldedSpineAlong Q ∧ Read root Q K ∧ Write root Q K' out ∧
+    Value.RaiseDR_m385I D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) K K' P C ∧
+    K'.toBC = K.toBC ∧
     Ω' = Ω.update i out ∧ i < Ω.curFrame.bindings.length
 
 /-- **A RAISE-DR step of the walk is a current-frame update** (its last two conjuncts). -/
 theorem Env.PostWalkStepRD_m385I.cur_m364A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω') :
     ∃ i out, i < Ω.curFrame.bindings.length ∧ Ω' = Ω.update i out := by
-  obtain ⟨i, -, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, he, hi⟩ := h
+  obtain ⟨i, -, -, out, -, -, -, -, -, -, -, -, -, -, -, -, he, hi⟩ := h
   exact ⟨i, out, hi, he⟩
 
 /-- Proof-only: **one step of the post-phase walk**: the write (`Env.PostWalkStepW`), or (round
@@ -818,17 +896,23 @@ theorem Env.PostWalkStepRD_m385I.cur_m364A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (`Env.PostWalkStepAL_m140D.carry`), measure (`.walkLex`) and End-exit kit (`.kitRest`) are
     proved. `Value.RaiseWrap`, `Value.WrapLeaf` and `Env.PostWalkStepW.kinds` are untouched.
     Round m332A (`reports/bc3-wI-m323.md` A2, `reports/bc3-wC-m327.md`): a FOURTH disjunct, AW
-    (`Env.PostWalkStepAW_m323I`: the activated W-DR at a current-frame position with (CF)); its
-    carry (`Env.PostWalkStepAW_m323I.carry`), measure (`.walkLex`) and per-carry lemmas are in
-    `Cleanup/WalkArb332.lean`. Round m391A (R-DR1, `reports/bc3-wI-m385.md`,
+    (the activated W-DR at a current-frame position with (CF)); round m423B (R-AWC,
+    `reports/bc3-wI-m419.md`, `reports/bc3-wC-m421.md`): AW is replaced by AWc
+    (`Env.PostWalkStepAWc_m419I`: no hard-free conjunct in the current frame, the semantic
+    crossing fact in place of (CF)); its carry (`Env.PostWalkStepAWc_m419I.carry`), measure
+    (`.walkLex`) and per-carry lemmas are in `Cleanup/WalkArb332.lean` and the files of the
+    other kinds' lemmas. Round m391A (R-DR1, `reports/bc3-wI-m385.md`,
     `reports/bc3-wC-m387.md`): a FIFTH disjunct, RAISE-DR (`Env.PostWalkStepRD_m385I`: a raise
     chain of nested folded headers ending in a Dead-Right leaf, at a current-frame binding); its
     carry (`Env.PostWalkStepRD_m385I.carry`), measure (`.walkLex`) and per-carry lemmas are in
-    `Cleanup/WalkRaiseDR385.lean`, `Cleanup/PostWalkChain.lean` and `Cleanup/PostWalkKit.lean`. -/
+    `Cleanup/WalkRaiseDR385.lean`, `Cleanup/PostWalkChain.lean` and `Cleanup/PostWalkKit.lean`.
+    Round m428B (R-ARB): the RAISE-DR chain passes activated reserved borrows and its kind starts
+    the chain at its anchor (a fold or an activated reserved borrow keeping its BC view); the
+    disjuncts are unchanged. -/
 def Env.PostWalkStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepDRG D Δ Γ Tr Ω Ω' ∨
-    Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAW_m323I D Δ Γ Ω Ω' ∨
+    Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω' ∨
     Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω'
 
 /-- Proof-only: **a walk step whose leaf is a ⊥ in a field of the anchor** (the `leafBot` kind of

@@ -26,8 +26,12 @@ chain hypothesis:
 
 namespace BorrowCheck.LLBCA
 
-/-- Proof-only (round m360A): **`outer_nf_syn` with the hiding chain read in `E`**. At `E = Ω` it is
-    `Env.OuterNFSyn_m349I Γ Ω` (definitionally). -/
+/-- Proof-only (round m360A): **`outer_nf_syn` with the hiding chain read in `E`**, in design C2-FD's
+    form (landing subjects; off spine, in activated content or chain-landed). Round m402A: the stored
+    clause is V1's (`Env.OuterNFSyn_m349I`, its fixed-environment form
+    `Env.OuterNFSynInA_m402A`, `Call/Frame/OuterNFSynKitA402.lean`); this form is implied by it
+    (`Env.OuterNFSyn_m349I.toIn_m360A`) and kept as the End run's slot fact (`Env.RunSyn_m360A`, read by
+    the slot burial C1, `Call/Frame/SlotInvEnd374.lean`). -/
 def Env.OuterNFSynIn_m360A (Γ : BC.LftCtx) (E Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
@@ -38,12 +42,6 @@ def Env.OuterNFSynIn_m360A (Γ : BC.LftCtx) (E Ω : Env) : Prop :=
     activated content (the chain-free part of the clause's conclusion). -/
 def Value.SynFree_m360A (root : Value) (P : PathElems) : Prop :=
   ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P
-
-theorem Env.OuterNFSyn_m349I.toIn_m360A {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.OuterNFSyn_m349I Γ Ω) : Env.OuterNFSynIn_m360A Γ Ω Ω := h
-
-theorem Env.OuterNFSynIn_m360A.toNF_m360A {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.OuterNFSynIn_m360A Γ Ω Ω) : Env.OuterNFSyn_m349I Γ Ω := h
 
 /-- The chain environment may grow. -/
 theorem Env.OuterNFSynIn_m360A.chain_m360A {Γ : BC.LftCtx} {E E' Ω : Env}
@@ -60,11 +58,6 @@ theorem Env.OuterNFSynIn_m360A.frozen_m360A {Γ Γ' : BC.LftCtx} {E Ω : Env}
     (h : Env.OuterNFSynIn_m360A Γ E Ω) (hf : Γ.frozen ⊆ Γ'.frozen) :
     Env.OuterNFSynIn_m360A Γ' E Ω :=
   fun i x root P a hi hb hs hfr => h i x root P a hi hb hs fun hm => hfr (hf hm)
-
-/-- `Env.OuterNFSyn_m349I` only reads the frozen set of its context. -/
-theorem Env.OuterNFSyn_m349I.frozen_m360A {Γ Γ' : BC.LftCtx} {Ω : Env}
-    (h : Env.OuterNFSyn_m349I Γ Ω) (hf : Γ.frozen ⊆ Γ'.frozen) : Env.OuterNFSyn_m349I Γ' Ω :=
-  (h.toIn_m360A.frozen_m360A hf).toNF_m360A
 
 /-- A chain-landed position's lifetime is hidden in the binding's environment or in the chain
     environment. -/
@@ -146,6 +139,20 @@ theorem Value.SynFree_m360A.write_at_m360A {root out x u : Value} {W : PathElems
   have h' := h.arrival_m360A hm hw []
   rwa [List.append_nil] at h'
 
+/-- The three syntactic disjuncts of design C2-FD are kept by a write not above the path (the
+    form of `Value.synLanded_write_m354A` before round m402A, for the run's slot fact). -/
+theorem Value.synLandedC2_write_m402A {E : Env} {root root' x u : Value} {W P : PathElems}
+    {a : Lifetime} (hw : Write root W x root') (hm : Read root W u) (hW : ¬ W <+: P)
+    (h : ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
+      root.InsideFoldedHidingChainAlong E P a) :
+    ¬ root'.FoldedSpineAlong P ∨ root'.InArlArbContent P ∨
+      root'.InsideFoldedHidingChainAlong E P a := by
+  rcases h with hns | harl | hfc
+  · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_tuD hs' (Write.reverse_tuD hw hm)
+      fun e Y he => hW ⟨e :: Y, he.symm⟩)
+  · exact .inr (.inl (harl.write_tuD hw hW))
+  · exact .inr (.inr (hfc.write_tuD hw hW))
+
 /-! ### The binding-update transports -/
 
 /-- **`Env.OuterNFSynIn_m360A` across the update of one binding by a write** (any frame): the
@@ -176,7 +183,7 @@ theorem Env.OuterNFSynIn_m360A.update_m360A {Γ : BC.LftCtx} {E Ω : Env} {i : N
       exact hx hj x' rfl Y a (Value.LandSubjectAt.of_read_tuD hwn hn) hf
     · have hs₀ : root.LandSubjectAt P a :=
         Value.LandSubjectAt.write_tuD hs (Write.reverse_tuD hw hm) hWP
-      exact Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀ hf)
+      exact Value.synLandedC2_write_m402A hw hm hWP (h j x' root P a hj hget hs₀ hf)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x' r P a hj hb hs hf
 

@@ -166,20 +166,26 @@ theorem Value.sharedBorrowLinked_headerTy_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hl (Read.cons_iff.mpr ⟨c, (Value.childAt_adt_headerTy_m335A e) ▸ hc, hrc⟩)
 
 /-- **NRAISE below a folded value** (round m335A; m334I's `Env.NestedRaiseStep_m334I`, restricted to
-    the current frame and to the type arguments): in the named binding `i` of the CURRENT frame, the
+    the current frame): in the named binding `i` of the CURRENT frame, the
     folded value `K` is read at `Q` along a folded spine; inside its field `k`, the unanchored folded
-    value `K₁` at the loan spine `P` gets the type arguments `τs'₁`, its lifetime arguments, initial
-    header and fields kept, by the LLBCα subtyping `K₁ ≤ K₁'` at its index (in practice
-    `Subtype.raiseFoldedHeader_m335A`), `K₁'` well formed and its type arguments valid there; the
+    value `K₁` at the loan spine `P` gets the lifetime arguments `αs'₁` and the type arguments
+    `τs'₁`, its initial header and fields kept, by the LLBCα subtyping `K₁ ≤ K₁'` at its index (in
+    practice `Subtype.raiseFoldedHeader_m335A`, or `Subtype.relaxFoldedHeader` when the lifetime
+    arguments move too), `K₁'` well formed and its type and lifetime arguments valid there; the
     nodes on `P` with a hard initial lifetime have it frozen or hidden; the new field re-checks
     against `K`'s field type; the new type arguments keep the old ones' erased shape; and (CF) holds
-    at the written position. -/
+    at the written position.
+    **Round m420A (NRAISE-L, `reports/bc3-wI-m414.md` rank 1):** generalized in place from the type
+    arguments only to the lifetime arguments too (`αs₁ ↦ αs'₁`, new conjunct `∀ a ∈ αs'₁,
+    BC.LftValid (Env.hctx Γ Ω) a`): crate HBV-L's `W<'j> ↦ W<∅>` with `'j` hidden (live), which
+    LOWER (dead ↦ `∅`) cannot write. The m335A step is the instance `αs'₁ := αs₁`
+    (`Env.nestedRaise_m335A`). -/
 def Env.NestedRaiseStep_m334I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
     (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
     (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (hk : k < vs.length)
-    (P : PathElems) (T₁ : String) (n₁ : Nat) (αs₁ : List (Option Lifetime))
+    (P : PathElems) (T₁ : String) (n₁ : Nat) (αs₁ αs'₁ : List (Option Lifetime))
     (θ₁ : BC.Ty) (τs₁ τs'₁ : List BC.Ty) (vs₁ : List Value) (ηs₁ : List Lifetime) (φ₁ : Bool)
     (f' : Value),
     Ω.bindings[i]? = some (.named x, root) ∧
@@ -189,14 +195,15 @@ def Env.NestedRaiseStep_m334I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
     vs[k].LoanSpineAlong false P ∧
     Read vs[k] P (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) ∧
-    Write vs[k] P (.adt T₁ n₁ false (some (αs₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁) f' ∧
+    Write vs[k] P (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁) f' ∧
     (∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) Λ
       (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁)
-      (.adt T₁ n₁ false (some (αs₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁)) ∧
-    (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁).WellFormed D Δ (Env.hctx Γ Ω)
+      (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁)) ∧
+    (Value.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ τ ∈ τs'₁, τ.ValidLifetimes (Env.hctx Γ Ω)) ∧
+    (∀ a ∈ αs'₁, BC.LftValid (Env.hctx Γ Ω) a) ∧
     (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
       ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
@@ -232,9 +239,9 @@ theorem Env.NestedRaiseStep_m334I.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
-  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-    vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hleafSub, hleafWf, hvalτ, -, hre, -,
-    -, -, rfl⟩ := h
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+    τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hleafSub, hleafWf, hvalτ, hvalα,
+    -, hre, -, -, -, rfl⟩ := h
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
   set ΑK := Value.alphaAt Γh ∅ root Q
@@ -279,8 +286,8 @@ theorem Env.NestedRaiseStep_m334I.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   obtain ⟨ha₁, ha₂, ha₃, ha₄, ha₅⟩ := halK
   have half : vs[k].AllValidLifetimes Γh := nraise_vav_getElem ha₅ k hk
   have half' : f'.AllValidLifetimes Γh := half.write hwP (by
-    obtain ⟨h1, -, h3, h4, h5⟩ := half.read hrc
-    exact ⟨h1, hvalτ, h3, h4, h5⟩)
+    obtain ⟨-, -, h3, h4, h5⟩ := half.read hrc
+    exact ⟨hvalα, hvalτ, h3, h4, h5⟩)
   have halOut := halRoot.write hwK
     (show (Value.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ).AllValidLifetimes Γh from
       ⟨ha₁, ha₂, ha₃, ha₄, nraise_vav_set half' ha₅ k⟩)
@@ -356,8 +363,9 @@ theorem Env.RetargetFacts.nestedRaiseStep_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
-  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-    vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, hP37, -, -, -, -, rfl⟩ := h
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+    τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, hP37, -, -, -, -,
+    rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
@@ -371,7 +379,7 @@ theorem Env.RetargetFacts.nestedRaiseStep_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.IsContentContainer.initLfts_eq (by simp [Value.IsContentContainer])])
   obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine
     (let ⟨⟨t₀, ht₀⟩⟩ := Value.walkTree_headerTy_m335A T₁ n₁ false (some (αs₁, θ₁))
-      (some (αs₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁ none φ₁; ⟨⟨t₀, ht₀.spineGood⟩⟩)
+      (some (αs'₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁ none φ₁; ⟨⟨t₀, ht₀.spineGood⟩⟩)
     P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK

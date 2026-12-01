@@ -286,23 +286,20 @@ theorem Env.RaiseStepOuter_m174C.landing_m224B {Γ : BC.LftCtx} {i : Nat} {Ω Ω
 
 /-- **`outer_nf_syn` across a certified RAISE, in any frame** (round m354A; the syntactic twin of
     `Env.RaiseStepOuter_m174C.landing_m224B`): the raise keeps `K₁`'s walk head both ways
-    (`Value.walkHeadEq_adtHdr_m224B`) and carries activated content forward
-    (`Value.HeadFwd_m224B.raise`), `Env.OuterNFSyn_m349I.update_same_m354A`. -/
+    (`Value.walkHeadEq_adtHdr_m224B`), `Env.OuterNFSyn_m349I.update_same_m354A`. -/
 theorem Env.RaiseStepOuter_m174C.outerNFSyn_m354A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
     (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (hnf : Env.OuterNFSyn_m349I Γ Ω) :
     Env.OuterNFSyn_m349I Γ Ω' := by
-  obtain ⟨hstep, hcert, -⟩ := h
+  obtain ⟨hstep, -, -⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
     rfl⟩ := hstep
-  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
-    θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
   obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
   exact hnf.update_same_m354A hget hwr hrd Value.walkHeadEq_adtHdr_m224B
-    Value.walkHeadEq_adtHdr_m224B (fun _ h' => ((Value.HeadFwd_m224B.raise hloc) _ _ _ _ hwr hrd).2 h')
+    Value.walkHeadEq_adtHdr_m224B
     (fun a hl => absurd hl (Value.adt_not_hardLoanAt_m224B a))
-    (fun _ h' => by simp [Value.SoftNode] at h')
+    (fun _ h' => by simp [Value.SoftNode] at h') (fun _ h => absurd h (Value.noRbNe_of_m402A rfl _))
     (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [hanc]))
 
 /-- **`outer_mb_syn` across a certified RAISE, in any frame** (round m367B; the borrow twin of
@@ -312,15 +309,13 @@ theorem Env.RaiseStepOuter_m174C.outerMbSyn_m367B {Γ : BC.LftCtx} {i : Nat} {Ω
     (h : Env.RaiseStepOuter_m174C D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (hmb : Env.OuterMbSyn_m353I Γ Ω) :
     Env.OuterMbSyn_m353I Γ Ω' := by
-  obtain ⟨hstep, hcert, -⟩ := h
+  obtain ⟨hstep, -, -⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -,
     rfl⟩ := hstep
-  obtain ⟨-, -, -, hloc⟩ := hcert x root out Q T n αs θ₀ τs vs ηs ζ φ k hk P T₁ n₁ αs₁ αs'₁
-    θ₁ τs₁ τs'₁ vs₁ ηs₁ φ₁ f' hget hrK hwK rfl hrc hwP
   obtain ⟨hrd, hwr⟩ := Call.Env.fieldWrite_full hk hrK hwK hrc hwP
   exact hmb.update_same_m367B hget hwr hrd Value.walkHeadEq_adtHdr_m224B
-    Value.walkHeadEq_adtHdr_m224B (fun _ h' => ((Value.HeadFwd_m224B.raise hloc) _ _ _ _ hwr hrd).2 h')
+    Value.walkHeadEq_adtHdr_m224B
     (fun _ _ _ _ _ _ he => by cases he)
     (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [hanc]))
     (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [hanc]))

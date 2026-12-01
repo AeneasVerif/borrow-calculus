@@ -220,8 +220,10 @@ private theorem Outcome.Sim.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 set_option maxRecDepth 8000 in
 mutual
-/-- **LLBC^α statement evaluation simulates BC statement evaluation.** -/
-theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
+/-- **LLBC^α statement evaluation simulates BC statement evaluation**, up to a reorganization
+    prefix (`StmtSimPrefix`). Private: the public statement is `statement_sim` below, at a statement
+    whose simulation needs no prefix. -/
+private theorem statement_sim_prefix {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : Statement}
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
@@ -245,27 +247,29 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       /- The realization pass before a call (round m106I): unless the caller's old landing
          clauses already hold, a leading reorganization to a state with them and the same BC
          view. -/
-      by_cases hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω
+      by_cases hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω
       · apply noPrefix
         exact Call.call_simulation rfl hτsym hD hbchk hold ν hinj hinv Out hbc
-      · obtain ⟨Ω', hr, hinv', hL, hP, hto, -⟩ := hinv.callRealize_m106I
+      · obtain ⟨Ω', hr, hinv', hL, hP, hto, -, -, -, -, hN⟩ := hinv.callRealize_m106I
         have himg : Ω'.toBCWithSymbolicIds ν = Ω.toBCWithSymbolicIds ν := by
           simp only [Env.toBCWithSymbolicIds, hto]
         rw [← himg] at hbc
         obtain ⟨out, he, hs⟩ :=
-          Call.call_simulation rfl hτsym hD hbchk ⟨hL, hP⟩ ν hinj hinv' Out hbc
+          Call.call_simulation rfl hτsym hD hbchk ⟨hL, hP, Env.CallReady.ofPass_m407B hinv' hN⟩ ν
+            hinj hinv' Out hbc
         exact ⟨Ω', out, hr, fun h => absurd (h.2 (.inl ⟨_, _, _, _, _, rfl⟩)) hold, he, hs⟩
   | callPtr p op ops =>
       /- The realization pass before a call (round m106I), as for `call`. -/
-      by_cases hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω
+      by_cases hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω
       · apply noPrefix
         exact Call.callPtr_simulation rfl hD hbchk hold ν hinj hinv Out hbc
-      · obtain ⟨Ω', hr, hinv', hL, hP, hto, -⟩ := hinv.callRealize_m106I
+      · obtain ⟨Ω', hr, hinv', hL, hP, hto, -, -, -, -, hN⟩ := hinv.callRealize_m106I
         have himg : Ω'.toBCWithSymbolicIds ν = Ω.toBCWithSymbolicIds ν := by
           simp only [Env.toBCWithSymbolicIds, hto]
         rw [← himg] at hbc
         obtain ⟨out, he, hs⟩ :=
-          Call.callPtr_simulation rfl hD hbchk ⟨hL, hP⟩ ν hinj hinv' Out hbc
+          Call.callPtr_simulation rfl hD hbchk ⟨hL, hP, Env.CallReady.ofPass_m407B hinv' hN⟩ ν
+            hinj hinv' Out hbc
         exact ⟨Ω', out, hr, fun h => absurd (h.2 (.inr ⟨_, _, _, _, rfl⟩)) hold, he, hs⟩
   | abort =>
       apply noPrefix
@@ -650,7 +654,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                       (statementWithSymbolicIds μ (.loop b)) _ :=
                                     .loop rfl hbackCtx hbackEnv hvalid hbodyμ hloop rfl
                                   obtain ⟨Ω₀, next, -, hΩ₀, hnext, hnextResult⟩ :=
-                                    statement_sim (n := m + 1) hD hbchk hsymbols
+                                    statement_sim_prefix (n := m + 1) hD hbchk hsymbols
                                       μ hμ hi' _ hloop
                                   obtain rfl := hΩ₀ ⟨fun _ _ h => (by cases h), fun h => h.elim
                                     (fun ⟨_, _, _, _, _, he⟩ => (nomatch he))
@@ -701,7 +705,7 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               (Finset.notMem_empty a (hparts.1 ▸ ha)).elim)
           rw [← himage, ← hsyntax] at hhead
           obtain ⟨Ω₀, out, hr₀, -, hehead, hresult⟩ :=
-            statement_sim hD hbchk hparts.1 η hη hi₁ _ hhead
+            statement_sim_prefix hD hbchk hparts.1 η hη hi₁ _ hhead
           replace hr := hr.trans hr₀
           cases out with
           | outOfFuel =>
@@ -731,6 +735,16 @@ decreasing_by
     remove_invImage_assumptions
     statement_rank_decreasing
 end
+
+/-- **LLBC^α statement evaluation simulates BC statement evaluation**, without a reorganization
+    prefix, at a statement whose simulation needs none (`StmtNoPrefixAt_m106I`). -/
+theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env} {s : Statement}
+    (hD : D.WellFormed) (hbchk : D.BorrowChecks) (hsymbols : statementSymbolicIds s = ∅)
+    (hno : StmtNoPrefixAt_m106I D Γ Ω s) : StmtSim D Δ Γ n Ω s := by
+  intro ν hinj hinv Out hbc
+  obtain ⟨Ω₀, out, -, hΩ₀, he, hs⟩ := statement_sim_prefix hD hbchk hsymbols ν hinj hinv Out hbc
+  obtain rfl := hΩ₀ hno
+  exact ⟨out, he, hs⟩
 
 end BorrowCheck.LLBCA
 

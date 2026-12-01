@@ -482,6 +482,101 @@ theorem Value.osvCfg_shrHide_m356B {root out : Value} {W Q R : PathElems} {H : L
   exact ⟨a, τ_p₁, τ_c₁, β, τ_f, γ, v₀, ℓ, α', τ_p_0', τ_p', w₀,
     Write.visibleAlong_back_sameVis_m146D hr hw hvc hvis, hrK₀, hR₀, hrM₁, hpin₀⟩
 
+/-- **Re-choosing the future of an activated reserved loan keeps the configurations** (round
+    m424A, SYNC-A; as `Value.osvCfg_shrHide_m356B`): the rewritten node has the children, visible
+    children and pin blocking of the old one; when it is the configuration's own activated loan,
+    the source holds the same loan with the old future. -/
+theorem Value.osvCfg_arlFuture_m424A {root out : Value} {W Q R : PathElems} {H : Lifetime → Prop}
+    {α₀ : Lifetime} {am βm : Option Lifetime} {τpm τcm τfm τfm' : BC.Ty} {cm : Value}
+    (hr : Read root W (.activatedResLoan am τpm τcm βm τfm cm))
+    (hw : Write root W (.activatedResLoan am τpm τcm βm τfm' cm) out)
+    (h : Value.OsvCfg_m146D H out Q R α₀) : Value.OsvCfg_m146D H root Q R α₀ := by
+  obtain ⟨a, τ_p₁, τ_c₁, β, τ_f, γ, v, ℓ, α, τ_p_0, τ_p, w, hvis, hrK, hR, hrM, hpin⟩ := h
+  have hc : ∀ e, (Value.activatedResLoan am τpm τcm βm τfm' cm).childAt e =
+      (Value.activatedResLoan am τpm τcm βm τfm cm).childAt e := fun e =>
+    Value.childAt_arlFuture_m424A am τpm τcm βm τfm τfm' cm e
+  have hvc : ∀ e, (Value.activatedResLoan am τpm τcm βm τfm' cm).visibleChildAt e =
+      (Value.activatedResLoan am τpm τcm βm τfm cm).visibleChildAt e := fun e => by
+    cases e with
+    | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl
+  have hrF : Read out (Q ++ [.loan]) (.fakeMutLoan γ v) :=
+    hrK.append (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
+  have hrT : Read out (Q ++ .loan :: .loan :: R) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+    hrK.append (Read.cons_iff.mpr ⟨_, rfl, Read.cons_iff.mpr ⟨_, rfl, hrM⟩⟩)
+  -- the activated reserved loan (possibly the rewritten one, with its old future)
+  obtain ⟨rK, hrK₀, hrelK⟩ := Write.read_back_sameChildren_m146D hr hw hc hrK
+  obtain ⟨τ_f₀, c₀, rfl⟩ : ∃ τ_f₀ c₀, rK = .activatedResLoan a τ_p₁ τ_c₁ β τ_f₀ c₀ := by
+    rcases hrelK with he | ⟨-, he₁, he₂⟩ | ⟨e, Z, -, hwT⟩
+    · exact ⟨_, _, he⟩
+    · simp only [Value.activatedResLoan.injEq] at he₂
+      obtain ⟨rfl, rfl, rfl, rfl, -, rfl⟩ := he₂
+      exact ⟨_, _, he₁⟩
+    · obtain ⟨c₀, rfl⟩ := Write.cons_inv_activatedResLoan hwT
+      exact ⟨_, _, rfl⟩
+  -- the fake loan and the given-back value
+  obtain ⟨rF, hrF₀, hrelF⟩ := Write.read_back_sameChildren_m146D hr hw hc hrF
+  obtain ⟨v₀, rfl, hv₀⟩ : ∃ v₀, rF = .fakeMutLoan γ v₀ ∧
+      (v₀ = v ∨ ∃ Z, Write v₀ Z (.activatedResLoan am τpm τcm βm τfm' cm) v ∧
+        Read v₀ Z (.activatedResLoan am τpm τcm βm τfm cm)) := by
+    rcases hrelF with he | ⟨-, -, he⟩ | ⟨e, Z, hWZ, hwT⟩
+    · exact ⟨v, he, .inl rfl⟩
+    · cases he
+    · obtain ⟨c, rfl, hwc, rfl⟩ := Write.cons_inv_fakeMutLoan_m146D hwT
+      refine ⟨c, rfl, .inr ⟨Z, hwc, ?_⟩⟩
+      rw [hWZ] at hr
+      obtain ⟨m, hm, hmZ⟩ := hr.split
+      obtain rfl := Read.det hm hrF₀
+      obtain ⟨c', hc', hcZ⟩ := Read.cons_iff.mp hmZ
+      simp only [Value.childAt, Option.some.injEq] at hc'
+      subst hc'
+      exact hcZ
+  have hc₀ : c₀ = .fakeMutLoan γ v₀ := by
+    obtain ⟨m, hm, hmF⟩ := hrF₀.split
+    obtain rfl := Read.det hm hrK₀
+    obtain ⟨c, hc', hcr⟩ := Read.cons_iff.mp hmF
+    simp only [Value.childAt, Option.some.injEq] at hc'
+    subst hc'
+    exact Read.det (.base rfl rfl) hcr
+  subst hc₀
+  -- the mutable borrow
+  obtain ⟨rM, hrM₀, hrelM⟩ := Write.read_back_sameChildren_m146D hr hw hc hrT
+  obtain ⟨α', τ_p_0', τ_p', w₀, rfl⟩ : ∃ α' τ_p_0' τ_p' w₀,
+      rM = .mutBorrow ℓ α₀ α' τ_p_0' τ_p' w₀ := by
+    rcases hrelM with he | ⟨-, -, he₂⟩ | ⟨e, Z, -, hwT⟩
+    · exact ⟨_, _, _, _, he⟩
+    · cases he₂
+    · obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwT
+      exact ⟨_, _, _, w₀, rfl⟩
+  have hrM₁ : Read v₀ R (.mutBorrow ℓ α₀ α' τ_p_0' τ_p' w₀) := by
+    have h₁ := hrM₀
+    rw [show Q ++ .loan :: .loan :: R = (Q ++ [.loan]) ++ .loan :: R by simp] at h₁
+    obtain ⟨m, hm, hmR⟩ := h₁.split
+    obtain rfl := Read.det hm hrF₀
+    obtain ⟨c, hc', hcr⟩ := Read.cons_iff.mp hmR
+    simp only [Value.childAt, Option.some.injEq] at hc'
+    subst hc'
+    exact hcr
+  -- `R` structural in the source's given-back value
+  have hR₀ : v₀.StructAlong R := by
+    rcases hv₀ with rfl | ⟨Z, hwv, hrv⟩
+    · exact hR
+    · exact Value.StructAlong.of_visibleAlong_m146D
+        (Write.visibleAlong_back_sameVis_m146D hrv hwv hvc
+          (Value.StructAlong.visibleAlong_m146D hR))
+        (Value.StructAlong.edges_m146D hR)
+  -- pinnability
+  have hpin₀ : root.PinnableAlong H (Q ++ .loan :: .loan :: R) := by
+    intro P₁ e P₂ y hP hy hbk
+    obtain ⟨y', hy', -⟩ := Read.split (π₀ := P₁) (π₁ := e :: P₂) (hP ▸ hrT)
+    obtain ⟨y₀, hy₀, hrel⟩ := Write.read_back_sameChildren_m146D hr hw hc hy'
+    obtain rfl := Read.det hy hy₀
+    rcases hrel with rfl | ⟨-, rfl, rfl⟩ | ⟨e', Z, -, hwo⟩
+    · exact hpin P₁ e P₂ y hP hy' hbk
+    · simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbk
+    · exact hpin P₁ e P₂ y' hP hy' ((Write.head_cons hwo).1 H |>.mpr hbk)
+  exact ⟨a, τ_p₁, τ_c₁, β, τ_f₀, γ, v₀, ℓ, α', τ_p_0', τ_p', w₀,
+    Write.visibleAlong_back_sameVis_m146D hr hw hvc hvis, hrK₀, hR₀, hrM₁, hpin₀⟩
+
 /-! ### OSV across an update of one binding -/
 
 /-- `frz` only reads the frozen lifetimes and the anchor pairs, up to membership. -/
@@ -576,8 +671,8 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hanc : Ω'.anchors = Ω.anchors) (h : Env.OuterStructViews_m146D Γ Ω) :
     Env.OuterStructViews_m146D Γ Ω' := by
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD | hAH⟩ := hs
-  rotate_right 2
+  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hs
+  rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     exact h.leafWrite hget hrAll hwAll
@@ -585,9 +680,12 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         cases e with
         | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
       (fun _ _ _ _ _ _ he => by cases he) hhid hA
-  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, -, hrAll,
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     exact h.update hget hhid hA fun _ _ _ _ hcf => Value.osvCfg_shrHide_m356B hrAll hwAll hcf
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, -, -, -, -, -,
+      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+    exact h.update hget hhid hA fun _ _ _ _ hcf => Value.osvCfg_arlFuture_m424A hrAll hwAll hcf
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -605,8 +703,8 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, rfl⟩ := hDm.toF
     exact h.foldWrite hget hrK hwK hhid hA
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     exact h.foldWrite hget hrK hwK hhid hA
 
 /-- **OSV along the live cascade** (with the FKS-free part of `sim_inv` and the pin premises its

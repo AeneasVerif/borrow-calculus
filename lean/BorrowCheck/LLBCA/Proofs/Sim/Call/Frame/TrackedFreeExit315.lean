@@ -104,22 +104,25 @@ theorem Value.DeadWrapOf.noNames_m315B {d n : Value} (hd : d.DeadWrapOf n) :
 theorem Env.exitCascadeStep_tf_m315B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP : Env.TrackedFree_m312A D L Φ Ω) : Env.TrackedFree_m312A D L Φ Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
-  rotate_right 3
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  rotate_right 4
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, -, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     exact hP.leafWrite_m315B hget hwAll (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
       (fun _ h => by simp [Value.SpineNames_m312A] at h)
-  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, -, hrAll,
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact hP.envWrite_same_m312A (π := ⟨i, Q ++ .loan :: S⟩)
       (fun _ hn => by simp [Value.SpineNames_m312A] at hn) (.base hl hrAll) (.base hl hwAll rfl)
       (fun e => Value.childAt_shrHide_m356B e) (fun _ hY => Value.foldedSpineAlong_shrHide_m356B hY)
       Value.walkHeadEq_shrHide_m356B Value.anchorHeadEq_shrLoan_m356B
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, -, -, -, -, -, -,
+      -, -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
+    exact hP.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, hαs, -, -, -, -,
       rfl⟩ := hL

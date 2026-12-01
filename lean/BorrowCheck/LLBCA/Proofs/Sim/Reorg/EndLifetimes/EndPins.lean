@@ -481,7 +481,8 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
-    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω)) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω))
+    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hL72 := hp2.hiddenPinned2_exit hinv.varFrozen hinv.hiddenWf hdead hlive
   refine ⟨hinv.core, hinv.closedCycles, hinv.borrowDepAcyclic, hinv.hiddenWf,
@@ -492,7 +493,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hkh.outerProtForms,
     hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou, hnf, hmb⟩
+    hfva, hou, hnf, hmb, hrb⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀
   obtain ⟨x, root, hget, hva⟩ := hvis
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -521,7 +522,8 @@ theorem Env.SimInvariantPending.toSimInvariant_exit_m196C {D : BC.DeclCtx} {Δ :
     (hp2 : Env.HiddenPinned2Pending Γ Ω) (hdead : Env.ExitDeadPinned Γ Ω)
     (hlive : Env.ExitLivePinned Γ Ω) (hk : Env.SimKitB D Δ Γ Ω) (hkh : Env.SimKitH D Δ Γ [] Ω)
     (hkit : Env.EndKit_m196C D Δ Γ Ω) (hou : Env.MembersUnexposed_m210C D Γ Ω)
-    (hnf : Env.OuterNFSyn_m349I Γ Ω) (hmb : Env.OuterMbSyn_m353I Γ Ω) :
+    (hnf : Env.OuterNFSyn_m349I Γ Ω) (hmb : Env.OuterMbSyn_m353I Γ Ω)
+    (hrb : Env.RbHiddenEq Ω) :
     Env.SimInvariant D Δ Γ [] Ω :=
   hinv.toSimInvariant_exit hp2 hdead hlive hk hkh
     (by simpa only [Env.consAnonList_nil] using hkit.loansLandedOuter) hkit.simKitKS
@@ -530,6 +532,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit_m196C {D : BC.DeclCtx} {Δ :
     (by simpa only [Env.consAnonList_nil] using hou)
     (by simpa only [Env.consAnonList_nil] using hnf)
     (by simpa only [Env.consAnonList_nil] using hmb)
+    (by simpa only [Env.consAnonList_nil] using hrb)
 
 /-! ### Protection from a live lower bound (design v17 R16.1) -/
 

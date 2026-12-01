@@ -4,324 +4,105 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MbSynDepth372
 
 @[expose] public section
 
-/-! # `outer_nf_syn` from a binding offset on, across the End (round m372B)
+/-! # `outer_nf_syn` from a binding offset on, across the End (round m372B, restated round m402A)
 
-Proof-only (`reports/bc3-wB-m372.md`, goal 3). Round m360A's End transports
-(`Call/Frame/OuterNFSynEnd360.lean`, `Call/Frame/OuterNFSynWalk360.lean`) for the clause from the
-binding position `n` on with any gate and chain environment (`Env.NfSynN_m372B`; kit:
-`Call/Frame/SynKit372.lean`): the environment-level forms, the End run (every rule of
-`DirectReorgEnd`, the free slots read off m360A's run fact `Env.RunSyn_m360A` of the End's own
-context), the metadata End, the dead-hidden cleanup and the post-phase walk.
+Proof-only (`reports/bc3-wB-m372.md`, goal 3; `reports/bc3-wA-m402.md`). The clause from the binding
+position `n` on with any gate and chain environment (`Env.NfSynN_m372B`; kit:
+`Call/Frame/SynKit372.lean`) across the End. Round m402A (V1's clause, subjects
+`Value.SubjA_m402A`): the End run through the run form with the pending exemption
+(`Env.endRunPlain_m402A`); then the metadata End, the dead-hidden cleanup and the post-phase walk.
+The stored clause at the walk's start: `Env.OuterNFSyn_m349I.walkStart_m360A`.
 -/
 
 namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-! ### Environment-level forms -/
+/-! ### Value-level subjects across the metadata End and the dead-hidden cleanup (round m402A) -/
 
-/-- Across an environment write at a free slot. -/
-theorem Env.NfSynN_m372B.envSlot_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env} {π : Path}
-    {x : Value} (h : Env.NfSynN_m372B n g E Ω) (hn : Ω.curFrame.bindings.length ≤ n)
-    (hw : EnvWrite Ω π x Ω') (hs : Env.SlotFreeAt_m360A Ω π) : Env.NfSynN_m372B n g E Ω' := by
-  obtain ⟨b, root, out, u, hget, hu, hwr, rfl⟩ := EnvWrite.decomp_m360A hw
-  exact h.slotWrite_m372B hget hu hwr fun hi x' hx => by
-    subst hx
-    exact hs x' root (hn.trans hi) hget
+/-- **A V1 subject after the metadata End is one before** (same path, same lifetime): hard and soft
+    loans by `Value.LandSubjectAt.endBack_m58A`; a reserved borrow is pulled back with its initial
+    lifetimes (ReorgEnd's metadata End keeps them). -/
+theorem Value.SubjA_m402A.endBack_m402A {G : BC.LftCtx} {root root' : Value} {P : PathElems}
+    {a : Lifetime} (hE : Value.EndLifetimes D G root root') (h : root'.SubjA_m402A P a) :
+    root.SubjA_m402A P a := by
+  rcases h with h | h
+  · exact .inl (h.endBack_m58A hE)
+  · obtain ⟨n', hn', hs⟩ := h.split
+    obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, rfl, hne⟩ := hs.nil_cases
+    obtain ⟨n, hn, hnn⟩ := hE.read_back_tu P hn'
+    cases hnn with
+    | resBorrow h₁ h₂ =>
+        subst h₁
+        simp only [Value.resBorrow.injEq] at h₂
+        obtain ⟨rfl, rfl, rfl, rfl, -, -, rfl, rfl, -, -⟩ := h₂
+        exact .inr ⟨_, _, _, _, _, _, _, _, _, hn, hne⟩
+    | _ => simp_all
 
-/-- Across an environment write of a leaf that is no landing subject. -/
-theorem Env.NfSynN_m372B.envLeaf_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env} {π : Path}
-    {x : Value} (h : Env.NfSynN_m372B n g E Ω) (hw : EnvWrite Ω π x Ω')
-    (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ a, ¬ x.LandSubjectAt [] a) :
-    Env.NfSynN_m372B n g E Ω' := by
-  obtain ⟨b, root, out, u, hget, hu, hwr, rfl⟩ := EnvWrite.decomp_m360A hw
-  exact h.leaf_m372B hget hu hwr hxS hxL
+/-- **A V1 subject before the insertion of a shared loan node is one after it** (at the shifted
+    path; a reserved borrow has nothing below it). -/
+theorem Value.SubjA_m402A.slFwd_m402A {x x' m : Value} {W P : PathElems} {α₀ : Lifetime}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} (hr : Read x W m)
+    (hw : Write x W (.shrLoan vis ℓ α m) x') (h : x.SubjA_m402A P α₀) :
+    ∃ P', PathElems.ShiftTuD W P P' ∧ x'.SubjA_m402A P' α₀ := by
+  rcases h with h | h
+  · obtain ⟨P', hP, h'⟩ := Value.LandSubjectAt.slFwd_tuD hr hw h
+    exact ⟨P', hP, .inl h'⟩
+  · obtain ⟨n, hn, hs⟩ := h.split
+    obtain ⟨res, ℓ', α', τ_p, τs, β₀, β, τ_f_0, τ_f, rfl, hne⟩ := hs.nil_cases
+    obtain ⟨P', hP, hc⟩ := PathElems.ShiftTuD.exists_tuD W P
+    obtain ⟨n', hn', hk⟩ := Read.slFwd_tuD hr hw hn hP fun he he' => by
+      obtain ⟨Y, hY, rfl⟩ := hc (he ▸ List.prefix_refl W)
+      simp at he'
+    refine ⟨P', hP, .inr ⟨res, ℓ', α', τ_p, τs, β₀, β, τ_f_0, τ_f, ?_, hne⟩⟩
+    rcases hk with rfl | ⟨Z, hZ, hwZ⟩
+    · exact hn'
+    · obtain ⟨u, -, hu, -, -⟩ := Write.split (π₀ := Z) (π₁ := [])
+        (by rw [List.append_nil]; exact hwZ)
+      exact absurd (Value.resBorrow_read_nil_m402A hu) hZ
 
-/-- Across an environment gated write. -/
-theorem Env.NfSynN_m372B.envGate_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env} {π : Path}
-    {x u : Value} (h : Env.NfSynN_m372B n g E Ω) (hr : EnvRead Ω π u) (hw : EnvWrite Ω π x Ω')
-    (hbelow : ∀ e Y a, x.LandSubjectAt (e :: Y) a →
-      ¬ x.FoldedSpineAlong (e :: Y) ∨ x.InArlArbContent (e :: Y))
-    (hat : ∀ a, x.LandSubjectAt [] a → u.LandSubjectAt [] a) : Env.NfSynN_m372B n g E Ω' := by
-  obtain ⟨b, root, out, hget, hu, hwr, rfl⟩ := EnvWrite.decompR_m360A hr hw
-  exact h.writeGate_m372B hget hu hwr hbelow hat
+/-- **The two disjuncts across the removal of one shared loan node** (at the shifted path). -/
+theorem Value.subjA_slRemove_m402A {E : Env} {big small : Value} {G : Lifetime → Prop}
+    (h : Value.SlRemoveTuD big small)
+    (hb : ∀ P a, big.SubjA_m402A P a → G a →
+      ¬ big.FoldedSpineAlong P ∨ big.InsideFoldedHidingChainAlong E P a) :
+    ∀ P a, small.SubjA_m402A P a → G a →
+      ¬ small.FoldedSpineAlong P ∨ small.InsideFoldedHidingChainAlong E P a := by
+  obtain ⟨W, m, vis, ℓ, α, hr, hw⟩ := h
+  intro P a hl hg
+  obtain ⟨P', hP, hl'⟩ := Value.SubjA_m402A.slFwd_m402A hr hw hl
+  rcases hb P' a hl' hg with hns | hfc
+  · exact .inl fun hs => hns (Value.FoldedSpineAlong.slFwd_tuD hr hw hs hP)
+  · exact .inr (Value.InsideFoldedHidingChainAlong.slBack_tuD hr hw hfc hP)
 
-/-- Across an environment same-shape rewrite. -/
-theorem Env.NfSynN_m372B.envSame_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env} {π : Path}
-    {x u : Value} (h : Env.NfSynN_m372B n g E Ω) (hr : EnvRead Ω π u) (hw : EnvWrite Ω π x Ω')
-    (hH : Value.WalkHeadEqTuD u x) (hH' : Value.WalkHeadEqTuD x u) (hA : Value.AnchorHeadEqTuD u x)
-    (hL : ∀ a, x.HardLoanAt [] a → u.HardLoanAt [] a) (hS : ∀ a, x.SoftNode a → u.SoftNode a) :
-    Env.NfSynN_m372B n g E Ω' := by
-  obtain ⟨b, root, out, hget, hu, hwr, rfl⟩ := EnvWrite.decompR_m360A hr hw
-  exact h.update_same_m372B hget hwr hu hH hH' (fun S hS' => hS'.write_same_tuD hwr hu hH hA) hL hS
+/-- **The two disjuncts across the dead-hidden cleanup of a value.** -/
+theorem Value.subjA_dropDeadHidden_m402A {E : Env} {G : Lifetime → Prop} (v : Value)
+    (hv : ∀ P a, v.SubjA_m402A P a → G a →
+      ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong E P a) :
+    ∀ P a, v.dropDeadHidden.SubjA_m402A P a → G a →
+      ¬ v.dropDeadHidden.FoldedSpineAlong P ∨
+        v.dropDeadHidden.InsideFoldedHidingChainAlong E P a := by
+  have key : ∀ {a b : Value}, Relation.ReflTransGen Value.SlRemoveTuD a b →
+      (∀ P x, a.SubjA_m402A P x → G x →
+        ¬ a.FoldedSpineAlong P ∨ a.InsideFoldedHidingChainAlong E P x) →
+      ∀ P x, b.SubjA_m402A P x → G x →
+        ¬ b.FoldedSpineAlong P ∨ b.InsideFoldedHidingChainAlong E P x := by
+    intro a b hab
+    induction hab with
+    | refl => exact fun h => h
+    | tail _ hs ih => exact fun h => Value.subjA_slRemove_m402A hs (ih h)
+  exact key (Value.dropDeadHidden_chain_tuD v) hv
 
-/-- Across an environment same-shape rewrite whose new node is no landing subject. -/
-theorem Env.NfSynN_m372B.envSameNo_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
-    {π : Path} {x u : Value} (h : Env.NfSynN_m372B n g E Ω) (hr : EnvRead Ω π u)
-    (hw : EnvWrite Ω π x Ω') (hH : Value.WalkHeadEqTuD u x) (hH' : Value.WalkHeadEqTuD x u)
-    (hA : Value.AnchorHeadEqTuD u x) (hx : x.isSubj_m360A = false) : Env.NfSynN_m372B n g E Ω' :=
-  h.envSame_m372B hr hw hH hH' hA (fun a hl => absurd (.inl hl) (Value.noSubj_of_m360A hx a))
-    fun a hs => absurd (.inr (Value.softLoanAt_iff.mpr ⟨x, .base rfl rfl, hs⟩))
-      (Value.noSubj_of_m360A hx a)
-
-/-- Across the write of a childless node that is no landing subject. -/
-theorem Env.NfSynN_m372B.envBare_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env} {π : Path}
-    {x u : Value} (h : Env.NfSynN_m372B n g E Ω) (hr : EnvRead Ω π u) (hw : EnvWrite Ω π x Ω')
-    (hc : ∀ e, x.childAt e = none) (hx : x.isSubj_m360A = false) : Env.NfSynN_m372B n g E Ω' :=
-  h.envGate_m372B hr hw
-    (fun e Y a hl => by
-      obtain ⟨nd, hrn, -⟩ := hl.split_tuD
-      exact (Value.noChild_below_m360A hc hrn).elim)
-    fun a hl => absurd hl (Value.noSubj_of_m360A hx a)
-
-/-! ### The End run -/
-
-/-- **Across ReorgEnd-EnlargeCyclicSets** (both writes keep the node kind; the cyclic borrow's
-    content is off every folded spine). -/
-theorem EnlargeCyclicSets.nfSynN_m372B {G : BC.LftCtx} {n : Nat} {g : Lifetime → Prop}
-    {E Ω Ω' : Env} (h : EnlargeCyclicSets G Ω Ω') (hN : Env.NfSynN_m372B n g E Ω) :
-    Env.NfSynN_m372B n g E Ω' := by
-  induction h with
-  | refl => exact hN
-  | tail _ hs ih =>
-      cases hs with
-      | mutable hb hl _ _ hw₁ hw₂ =>
-          have hl₁ := EnvWrite.enlargeMut_loan_read hb hl hw₁
-          refine (ih.envLeaf_m372B hw₁ (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-            (Value.noSubj_m360A (fun _ _ _ _ _ _ he => by cases he)
-              (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-              (fun _ _ _ _ _ _ _ _ he => by cases he))).envGate_m372B hl₁ hw₂
-            (fun e Y a hl' => by
-              obtain ⟨nd, hrn, -⟩ := hl'.split_tuD
-              exact (Value.noChild_below_m360A (fun e' => by
-                cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-                hrn).elim)
-            fun a hl' => absurd hl' (Value.noSubj_m360A (fun _ _ _ _ _ _ he => by cases he)
-              (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-              (fun _ _ _ _ _ _ _ _ he => by cases he) a)
-      | @reserved π_l π_b vis ℓ Α_c Α'_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τ_s τ'_s v_c Ω₁ hl hb _ _ hw₁
-          hw₂ =>
-          have hb₁ := EnvWrite.enlargeRes_borrow_read hl hb hw₁
-          have hc : ∀ e, (Value.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c).childAt e =
-              (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c).childAt e := fun e => by
-            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-          have hsp : ∀ e, (Value.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c).FoldedSpineAlong [e] ↔
-              (Value.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τ_s v_c).FoldedSpineAlong [e] := fun e => by
-            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => exact Iff.rfl
-          have hhe := Value.headEq_of_inert_m23 hc hsp Value.inert_cyclicResLoan_tuD
-            Value.inert_cyclicResLoan_tuD Iff.rfl
-          have hhe' := Value.headEq_of_inert_m23 (fun e => (hc e).symm) (fun e => (hsp e).symm)
-            Value.inert_cyclicResLoan_tuD Value.inert_cyclicResLoan_tuD Iff.rfl
-          refine (ih.envSame_m372B hl hw₁ hhe.1 hhe'.1 hhe.2 (fun a hl' => ?_)
-            fun a hs => hs).envGate_m372B hb₁ hw₂
-            (fun e Y a hl' => by
-              obtain ⟨nd, hrn, -⟩ := hl'.split_tuD
-              exact (Value.noChild_below_m360A (fun e' => by
-                cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-                hrn).elim)
-            fun a hl' => absurd hl' (Value.noSubj_m360A (fun _ _ _ _ _ _ he => by cases he)
-              (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-              (fun _ _ _ _ _ _ _ _ he => by cases he) a)
-          rcases Value.HardLoanAt.nil_cases_tuD hl' with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
-              ⟨_, _, _, _, _, _, _, _, _, _, he⟩
-          · cases he
-          · cases he
-          · cases he
-
-/-- **Across one step of the End run** (every rule of `DirectReorgEnd`), given m360A's run fact
-    of the End's own context at the step's source for the free slots (as
-    `DirectReorgEnd.runSyn_m360A`, whose proof this is with the soft-slot companion dropped). -/
-theorem DirectReorgEnd.nfSynN_m372B {Δ : TyVarCtx} {G Γ : BC.LftCtx} {n : Nat}
-    {g : Lifetime → Prop} {E E' a b : Env} (h : DirectReorgEnd D Δ G a b)
-    (hdy : ∀ α₀, α₀ ∉ G.live → α₀ ∉ Γ.frozen ∧ α₀ ∉ a.hidden ∧ α₀ ∉ E.hidden)
-    (hn : a.curFrame.bindings.length ≤ n)
-    (hR : Env.RunSyn_m360A Γ E a) (hN : Env.NfSynN_m372B n g E' a) :
-    Env.NfSynN_m372B n g E' b := by
-  have hdead : ∀ {α₀ : Lifetime}, BC.LftDead G (some α₀) →
-      α₀ ∉ Γ.frozen ∧ α₀ ∉ a.hidden ∧ α₀ ∉ E.hidden := fun hd => hdy _ (Env.notLive_of_dead_m360A hd)
-  cases h with
-  | deadMutBorrow _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | pinnedMutBorrowReset _ _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | deadShrBorrow _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | shrBorrowKeep _ _ _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | shrBorrowKill _ _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | @shrLoan π vis ℓ α v hr _ hw =>
-      have hc : ∀ e, (Value.shrLoan vis ℓ none v).childAt e = (Value.shrLoan vis ℓ α v).childAt e :=
-        fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-      have hsp : ∀ e, (Value.shrLoan vis ℓ α v).FoldedSpineAlong [e] ↔
-          (Value.shrLoan vis ℓ none v).FoldedSpineAlong [e] := fun e => by
-        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong]
-      have hhe := Value.headEq_of_inert_m23 hc hsp Value.inert_shrLoan_tuD Value.inert_shrLoan_tuD
-        Iff.rfl
-      have hhe' := Value.headEq_of_inert_m23 (fun e => (hc e).symm) (fun e => (hsp e).symm)
-        Value.inert_shrLoan_tuD Value.inert_shrLoan_tuD Iff.rfl
-      exact hN.envSameNo_m372B hr hw hhe.1 hhe'.1 hhe.2 rfl
-  | mutBorrowKeep hr _ _ hw =>
-      exact hN.envSameNo_m372B hr hw Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
-        Value.anchorHeadEq_mutBorrow_tuD rfl
-  | mutBorrowKill _ hl hdisj hdα _ hw₁ _ _ _ hw₂ =>
-      have h₁ := hN.envLeaf_m372B hw₁ (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-      exact h₁.envSlot_m372B (by rw [EnvWrite.curLen_m372B hw₁]; exact hn) hw₂ ((hR.1.slotAt_m360A hl
-        (.inl (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩))) (hdead hdα).1 (hdead hdα).2.1
-        (hdead hdα).2.2).envWrite_m360A hw₁ hdisj)
-  | virtualMutLoan hl hdα _ _ _ _ hw =>
-      exact hN.envSlot_m372B hn hw (hR.1.slotAt_m360A hl
-        (.inl (.inl (.inr ⟨_, _, _, _, .base rfl rfl⟩))) (hdead hdα).1 (hdead hdα).2.1
-        (hdead hdα).2.2)
-  | @fakeMutLoan π α v hr _ hw =>
-      have hc : ∀ e, (Value.fakeMutLoan none v).childAt e = (Value.fakeMutLoan α v).childAt e :=
-        fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-      have hsp : ∀ e, (Value.fakeMutLoan α v).FoldedSpineAlong [e] ↔
-          (Value.fakeMutLoan none v).FoldedSpineAlong [e] := fun e => by
-        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong]
-      have hhe := Value.headEq_of_inert_m23 hc hsp Value.inert_fakeMutLoan_tuD
-        Value.inert_fakeMutLoan_tuD Iff.rfl
-      have hhe' := Value.headEq_of_inert_m23 (fun e => (hc e).symm) (fun e => (hsp e).symm)
-        Value.inert_fakeMutLoan_tuD Value.inert_fakeMutLoan_tuD Iff.rfl
-      exact hN.envSameNo_m372B hr hw hhe.1 hhe'.1 hhe.2 rfl
-  | cyclicMutBorrowKeep _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | cyclicMutLoan hr _ hw =>
-      exact hN.envBare_m372B hr hw (fun e => by
-        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl
-  | mutBorrowCyclic _ _ _ _ _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | pinnedMutBorrowKill _ hl hdisj hdα _ hw₁ _ _ _ hw₂ =>
-      have h₁ := hN.envLeaf_m372B hw₁ (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-      exact h₁.envSlot_m372B (by rw [EnvWrite.curLen_m372B hw₁]; exact hn) hw₂ ((hR.1.slotAt_m360A hl
-        (.inl (.inl (.inl ⟨_, _, _, _, _, .base rfl rfl⟩))) (hdead hdα).1 (hdead hdα).2.1
-        (hdead hdα).2.2).envWrite_m360A hw₁ hdisj)
-  | pinnedMutBorrowCyclic _ _ _ _ _ hw =>
-      exact hN.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-  | cyclicMutBorrow _ hl hdisj hw₁ _ _ _ hw₂ =>
-      have h₁ := hN.envLeaf_m372B hw₁ (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubj_of_m360A rfl)
-      exact h₁.envSlot_m372B (by rw [EnvWrite.curLen_m372B hw₁]; exact hn) hw₂
-        ((hR.2.slotAt_m360A hl (.inl ⟨_, _, _, _, _, _, rfl⟩)).envWrite_m360A hw₁ hdisj)
-  | resBorrowKeep hr _ _ hw =>
-      exact hN.envBare_m372B hr hw (fun e => by
-        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl
-  | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l
-      τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
-      hl hb hdα hdisj _ _ _ hvb hv'b _ _ _ _ _ hw₁ hw₂ =>
-      have hsub : (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).LandSubjectAt
-          [] α₀ := by
-        cases res_l with
-        | true => exact .inl (.inr ⟨ℓ, α₀, α_l, τ_p_l, v_c, vis, β₀, β_l, τ_f_l, τ_s_l,
-            .base rfl rfl, .inl rfl⟩)
-        | false => exact .inr (.inl ⟨ℓ, α_l, τ_p_l, v_c, vis, β₀, β_l, τ_f_l, τ_s_l, .base rfl rfl⟩)
-      have h₁ := hN.envSlot_m372B hn hw₁ (hR.1.slotAt_m360A hl hsub (hdead hdα).1
-        (hdead hdα).2.1 (hdead hdα).2.2)
-      have hn₁ : Ω₁.curFrame.bindings.length ≤ n := by rw [EnvWrite.curLen_m372B hw₁]; exact hn
-      cases res_b with
-      | false =>
-          rw [if_neg Bool.false_ne_true] at hv'b
-          subst hv'b
-          exact h₁.envSlot_m372B hn₁ hw₂ ((hR.2.slotAt_m360A hb
-            (.inr (.inr ⟨_, _, _, _, _, _, _, _, _, rfl⟩))).envWrite_m360A hw₁ hdisj)
-      | true =>
-          rw [if_pos rfl] at hv'b
-          subst hv'b
-          exact h₁.envGate_m372B ((EnvWrite.read_disjoint hw₁ hdisj).mpr hb) hw₂
-            (fun e Y a hl' => by
-              obtain ⟨nd, hrn, -⟩ := hl'.split_tuD
-              exact .inr (Value.arb_below_m360A hrn))
-            fun a hl' => absurd hl' (Value.noSubj_of_m360A rfl a)
-  | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
-      τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v'_c v_b v'_b v_l v'_l v''_l hl _ hdα _ _ _ _ _ _ _ _
-      hw =>
-      have hsub : (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).LandSubjectAt
-          [] α₀ := by
-        cases res_l with
-        | true => exact .inl (.inr ⟨ℓ, α₀, α_l, τ_p_l, v_c, vis, β₀, β_l, τ_f_l, τ_s_l,
-            .base rfl rfl, .inl rfl⟩)
-        | false => exact .inr (.inl ⟨ℓ, α_l, τ_p_l, v_c, vis, β₀, β_l, τ_f_l, τ_s_l, .base rfl rfl⟩)
-      exact hN.envSlot_m372B hn hw (hR.1.slotAt_m360A hl hsub (hdead hdα).1 (hdead hdα).2.1
-        (hdead hdα).2.2)
-  | @cyclicResBorrow π_l π_b π_src vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p v_src Ω₁
-      P_src Α_b hl hb hdisj _ _ _ hw₁ hw₂ =>
-      have h₁ := hN.envGate_m372B hl hw₁
-        (fun e Y a hl' => by
-          obtain ⟨nd, hrn, -⟩ := hl'.split_tuD
-          exact (Value.noChild_below_m360A (fun e' => by
-            cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hrn).elim)
-        fun a hl' => by
-          rcases Value.LandSubjectAt.nil_cases hl' with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
-              ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
-          · cases he
-            exact .inr (.inr ⟨vis, ℓ, Α_c, β, τ_f, τs, v_c, .base rfl rfl⟩)
-          · cases he
-          · cases he
-          · simp [Value.SoftNode] at hsn
-      exact h₁.envSlot_m372B (by rw [EnvWrite.curLen_m372B hw₁]; exact hn) hw₂ ((hR.2.slotAt_m360A hb
-        (.inr (.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))).envWrite_m360A hw₁ hdisj)
-  | cyclicResBorrowMutReturn hl _ hβ₀ _ _ _ _ _ _ _ hw =>
-      exact hN.envSlot_m372B hn hw (hR.1.slotAt_m360A hl
-        (.inr (.inr ⟨_, _, _, _, _, _, _, .base rfl rfl⟩)) (hdead hβ₀).1 (hdead hβ₀).2.1
-        (hdead hβ₀).2.2)
-  | cyclicResBorrowKeep hr _ _ hw =>
-      exact hN.envBare_m372B hr hw (fun e => by
-        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) rfl
-  | activatedResBorrow hr _ _ hw =>
-      exact hN.envSameNo_m372B hr hw Value.headEq_activatedResBorrow_tuD.1
-        Value.headEq_activatedResBorrow_tuD.1 Value.headEq_activatedResBorrow_tuD.2 rfl
-  | resLoanKeep hr _ _ hw =>
-      exact hN.envSame_m372B hr hw Value.headEq_resLoan_tuD.1 Value.headEq_resLoan_tuD.1
-        Value.headEq_resLoan_tuD.2.1 Value.headEq_resLoan_tuD.2.2.1 Value.headEq_resLoan_tuD.2.2.2
-  | activatedResLoan hr _ _ hw =>
-      exact hN.envSameNo_m372B hr hw Value.headEq_activatedResLoan_tuD.1
-        Value.headEq_activatedResLoan_tuD.1 Value.headEq_activatedResLoan_tuD.2 rfl
-  | enlargeCyclicSets he => exact EnlargeCyclicSets.nfSynN_m372B he hN
-
-/-- **Along the End's checked run**, with m360A's run fact. -/
-theorem ReorgEnd.Checked.nfSynN_m372B {Δ : TyVarCtx} {G Γ : BC.LftCtx} {n : Nat}
-    {g : Lifetime → Prop} {E E' Ω Ω' : Env} (hc : ReorgEnd.Checked D Δ G Ω Ω')
-    (hdy : ∀ a, ReorgEnd.Checked D Δ G Ω a →
-      ∀ α₀, α₀ ∉ G.live → α₀ ∉ Γ.frozen ∧ α₀ ∉ a.hidden ∧ α₀ ∉ E.hidden)
-    (hn : ∀ a, ReorgEnd.Checked D Δ G Ω a → a.curFrame.bindings.length ≤ n)
-    (hR : Env.RunSyn_m360A Γ E Ω) (hN : Env.NfSynN_m372B n g E' Ω) :
-    Env.RunSyn_m360A Γ E Ω' ∧ Env.NfSynN_m372B n g E' Ω' := by
-  induction hc with
-  | refl => exact ⟨hR, hN⟩
-  | tail hprefix hlast ih =>
-      exact ⟨hlast.2.2.1.runSyn_m360A (hdy _ hprefix) ih.1,
-        hlast.2.2.1.nfSynN_m372B (hdy _ hprefix) (hn _ hprefix) ih.1 ih.2⟩
-
-/-- **Across the ending of the hard shared borrows** (leaf writes). -/
-theorem ShrEnvEnd.nfSynN_m372B {G : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
-    (hs : ShrEnvEnd G Ω Ω') (hN : Env.NfSynN_m372B n g E Ω) : Env.NfSynN_m372B n g E Ω' := by
-  induction hs with
-  | refl => exact hN
-  | tail _ hst ih =>
-      cases hst with
-      | kill _ _ hw =>
-          exact ih.envLeaf_m372B hw (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-            (Value.noSubj_of_m360A rfl)
+/-! ### The metadata End and the dead-hidden cleanup -/
 
 /-- **Across the metadata End** (subjects pulled back at the same path). -/
 theorem Env.NfSynN_m372B.endLifetimes_m372B {G : BC.LftCtx} {n : Nat} {g : Lifetime → Prop}
     {E Ω Ω' : Env} (h : Env.NfSynN_m372B n g E Ω) (hE : Env.EndLifetimes D G Ω Ω') :
     Env.NfSynN_m372B n g E Ω' := by
   refine h.of_forall₂_m372B hE.2 fun v v' hv hsyn P a hs hf => ?_
-  rcases hsyn P a (hs.endBack_m58A hv) hf with hns | harl | hfc
+  rcases hsyn P a (hs.endBack_m402A hv) hf with hns | hfc
   · exact .inl fun hsp => hns (hv.foldedSpineAlong_back_tu P hsp)
-  · exact .inr (.inl (harl.endShape hv))
-  · exact .inr (.inr (hfc.endShape hv fun _ _ h => h))
+  · exact .inr (hfc.endShape hv fun _ _ h => h)
 
 /-- **Across the dead-hidden cleanup.** -/
 theorem Env.NfSynN_m372B.dropDeadHidden_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env}
@@ -331,7 +112,7 @@ theorem Env.NfSynN_m372B.dropDeadHidden_m372B {n : Nat} {g : Lifetime → Prop} 
     ((Env.mapValuesTuD_forall₂ Value.dropDeadHidden Ω).imp fun _ _ h => h) ?_
   intro v v' hvv' hsyn
   subst hvv'
-  exact Value.syn_dropDeadHidden_m360A v hsyn
+  exact Value.subjA_dropDeadHidden_m402A v hsyn
 
 /-! ### The walk -/
 
@@ -350,10 +131,7 @@ theorem Env.NfSynN_m372B.foldDeadRight_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n
   have hrK₁ : Read (.adt T nn false (some (αs, θ₀)) τs vs ηs none φ) (.field k :: P)
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := .fieldAdt rfl hget' rfl hrM
   exact h.leaf_m372B hget (hrK.append hrK₁) (Write.append hrK hwK₁ hwK)
-    (fun _ _ hs => by simp [Value.FoldedSpineAlong] at hs)
-    (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ _ _ _ he => by cases he))
+    (fun _ _ hs => by simp [Value.FoldedSpineAlong] at hs) (Value.noSubjA_of_m402A rfl)
 
 /-- **Across a step of the post-phase walk**: W, ARL-LIFT and AW update a current-frame binding
     (round I1), below the offset; DEAD-RIGHT-F writes a dead borrow. -/
@@ -382,6 +160,59 @@ theorem Env.NfSynN_m372B.postWalk_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction hwalk with
   | refl => exact h
   | tail hpre hstep ih => exact ih.postWalkStep_m372B hstep (hn _ hpre)
+
+/-! ### The End run and the walk start (round m402A) -/
+
+/-- **Across ReorgEnd/Rv-EnlargeCyclicSets** (round m402A: through the run form at no exemption,
+    `EnlargeCyclicSets.synRunG_m402A`). -/
+theorem EnlargeCyclicSets.nfSynN_m372B {G : BC.LftCtx} {n : Nat} {g : Lifetime → Prop}
+    {E Ω Ω' : Env} (h : EnlargeCyclicSets G Ω Ω') (hN : Env.NfSynN_m372B n g E Ω) :
+    Env.NfSynN_m372B n g E Ω' :=
+  (EnlargeCyclicSets.synRunG_m402A Env.subjNodeA_m402A h
+    (Env.SynRunG_m402A.of_plain (fun _ => False) hN)).to_plain
+    fun _ _ _ _ _ _ _ _ _ _ _ _ _ hd => hd
+
+/-- **The depth form across the End's runtime part** (from `sim_inv` at the End's entry; round
+    m402A): through the run form with the pending exemption (`Env.endRunPlain_m402A`); the current
+    frame's length is kept. -/
+theorem Env.NfSynN_m372B.endRun_m402A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_f : Env} {n : Nat} {g : Lifetime → Prop} {E : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha))
+    (hn : Ω.curFrame.bindings.length ≤ n) (h : Env.NfSynN_m372B n g E Ω) :
+    Env.NfSynN_m372B n g E Ω_f ∧ Ω_f.curFrame.bindings.length = Ω.curFrame.bindings.length :=
+  Env.endRunPlain_m402A Env.subjNodeA_m402A hinv hgroup hchecked hnone hn h
+
+/-- **`outer_nf_syn` at the start of the post-phase walk, from `sim_inv` at the End's entry**
+    (round m360A; restated round m402A with V1's clause): the field `outer_nf_syn` in its depth
+    form at the current frame's length across the End run (`Env.NfSynN_m372B.endRun_m402A`: the
+    dying lifetimes are pending along the run, none is left at its end, `hnone`), the metadata End
+    and the dead-hidden cleanup; the chain restored by the inclusions of every phase. No row. -/
+theorem Env.OuterNFSyn_m349I.walkStart_m360A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha))
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') :
+    Env.OuterNFSyn_m349I (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
+  have hnf : Env.OuterNFSyn_m349I Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.outerNFSyn
+  have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
+    (fun _ hα => BC.LftDead.dead rfl hα) Ω
+  obtain ⟨hNf, hlf⟩ := hnf.toN_m372B.endRun_m402A hinv hgroup hchecked hnone le_rfl
+  have hN := (hNf.endLifetimes_m372B hmetadata).dropDeadHidden_m372B
+  have hlen : Ω'.dropDeadHidden.curFrame.bindings.length = Ω.curFrame.bindings.length :=
+    (Env.curLen_of_frames_m372B ((Env.frames_dropDeadHidden Ω').trans hmetadata.1.symm).symm).trans
+      hlf
+  have hC : Env.ChainSubTuD Ω Ω'.dropDeadHidden := fun x _ hx =>
+    Env.chainSub_dropDeadHidden_tuD Ω' 0 x (hmetadata.chainSub_tuD 0 x
+      (hchecked.chainSub_m360A x (hshr.chainSub_m360A x hx)))
+  refine hN.toNF_m372B hlen.ge (fun a ha hf => ha ?_) hC
+  rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen]
+  exact hf
 
 end BorrowCheck.LLBCA
 

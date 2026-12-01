@@ -399,8 +399,8 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
     rw [List.append_assoc, List.cons_append] at hv
     exact hv
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
-  rotate_right 2
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -415,11 +415,25 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
     rw [Value.actStored_visibleChildAt hs] at hd
     cases hd
-  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, -, hrAll,
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
       (.base hl hwAll rfl) (Value.SameFold.hide_m356B _ _ _) (fun e S' hv => ?_) hh ha
+    obtain ⟨x', root', hget', hva⟩ := hv
+    change Ω.bindings[i]? = some (.named x', root') at hget'
+    rw [hget] at hget'
+    cases hget'
+    change root.VisibleAlong ((Q ++ .loan :: S) ++ e :: S') at hva
+    rw [List.append_assoc, List.cons_append] at hva
+    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
+    rw [Value.actStored_visibleChildAt hs] at hd
+    cases hd
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, -, hs, -, -,
+      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
+      (.base hl hwAll rfl) (Value.SameFold.arlFuture _ _ _ _ _ _ _) (fun e S' hv => ?_) hh ha
     obtain ⟨x', root', hget', hva⟩ := hv
     change Ω.bindings[i]? = some (.named x', root') at hget'
     rw [hget] at hget'
@@ -457,8 +471,9 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _) hΩ
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hNR
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -,
+      hΩ⟩ := hNR
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hΩ
 
 /-- The `frozen_kill_steps` clauses (v2, no held binding) at one mutable borrow: the main clause

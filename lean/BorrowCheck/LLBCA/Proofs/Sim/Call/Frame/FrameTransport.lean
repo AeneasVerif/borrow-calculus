@@ -188,10 +188,10 @@ theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True))
     (hpin : Env.PinStable Γ (Env.CurAnchHard_m205B Γ E))
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
-  intro Ω hpend hpre hk hou hnf hmb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
+  intro Ω hpend hpre hk hou hnf hmb hrb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
   obtain ⟨Ω₁, hr, hs, hto, hft, hhid, hv, hkc, htu, hanc, htuN, hrf, hS⟩ :=
     Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hpin hF (fun _ _ _ => trivial) Ω hpend hpre
-      hk hou hnf hmb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
+      hk hou hnf hmb hrb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr
   exact ⟨Ω₁, hr, hs, hto, hft, hhid, hv,
     fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu, hanc, htuN, hrf, hS⟩
 

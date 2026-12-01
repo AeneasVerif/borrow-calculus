@@ -81,8 +81,8 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω' := by
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := hst
-  rotate_right 2
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hst
+  rotate_right 3
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       hrK, hwK, hs, hc, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hAD
     obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
@@ -97,8 +97,13 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
       (fun _ _ _ _ _ _ he => by cases he)
       fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ =>
         absurd hr₀ (fun hr₁ => hP.noMbAbove hPe (List.cons_ne_nil _ _) hr₁ ℓ' α₀' (some a') τ0 τp w₀ rfl)
-  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, -, hnmb,
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, hwfK, -,
       hrc, hwP, -, -, -, rfl⟩ := hAH
+    have hD : D.WellFormed := by
+      have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hcore.core.wellFormedAndLive
+      exact hwfL.declsWf
+    have hwc : c.WeakWellFormed D Δ := (Value.actStored_wellFormed hs hc hwfK).weak hD
     obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
     have hc' : (u.actSet c').childAt .loan = some c' := by
       cases u with
@@ -109,9 +114,20 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
     exact h.inContent_m315B (e₀ := .loan) hU hSh (by simp [Env.lookup, hget]) hrK hwK hctK hc hc'
       hrc hwu (Value.SameFold.hide_m356B ℓ γ w) hhid hanc'
       (fun _ _ _ _ _ _ he => by cases he)
-      fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ =>
-        absurd hr₀ (fun hr₁ =>
-          hnmb S' (.deref :: S₂) _ hPe (List.cons_ne_nil _ _) hr₁ ℓ' α₀' (some a') τ0 τp w₀ rfl)
+      fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ _ hW b ht => by
+        subst hPe
+        exact Write.hideCross_m408C hrc hr₀ hW hwc _ ht
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, hwK, hs,
+      hc, -, hrc, hwP, -, -, hwu, -, hcur, -, rfl⟩ := hSA.pos
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    exact h.inContent_m315B (e₀ := .loan) hU hSh (by simp [Env.lookup, hget]) hrK hwK hctK hc hc'
+      hrc hwu (Value.SameFold.arlFuture a τ_p τ_c β τ_f τ'_f c₁) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, hT₁, hcomp, -, -, -, -,
       rfl⟩ := hL
@@ -184,8 +200,9 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
       (fun _ _ _ _ _ _ he => by cases he)
       fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hP hr₀ _ hW b ht =>
         hcr S' S₂ ℓ' α₀' (some a') τ0 τp w₀ w' hP hr₀ hW _ ht
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, hcur, -,
+      rfl⟩ := hNR
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     exact h.inContent_m315B (e₀ := .field k) (c' := f') hU hSh (by simp [Env.lookup, hget]) hrK
       hwK (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])

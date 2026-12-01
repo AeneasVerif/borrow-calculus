@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterNFSynKit360
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterNFSynKitA402
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
 
 @[expose] public section
@@ -27,7 +27,7 @@ def Env.OuterMbSynIn_m367B (Γ : BC.LftCtx) (E Ω : Env) : Prop :=
     (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
     Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ E →
-    ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨ root.InsideFoldedHidingChainAlong E P α₀
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P α₀
 
 theorem Env.OuterMbSyn_m353I.toIn_m367B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterMbSyn_m353I Γ Ω) : Env.OuterMbSynIn_m367B Γ Ω Ω := h
@@ -65,8 +65,7 @@ theorem Env.OuterMbSynIn_m367B.update_m367B {Γ : BC.LftCtx} {E Ω : Env} {i : N
     (hx : Ω.curFrame.bindings.length ≤ i → ∀ x', b = .named x' →
       ∀ Y ℓ α₀ α τ_p_0 τ_p w, Read x Y (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen →
       α₀ ∉ Env.frz Γ E →
-      ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InArlArbContent (W ++ Y) ∨
-        out.InsideFoldedHidingChainAlong E (W ++ Y) α₀) :
+      ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InsideFoldedHidingChainAlong E (W ++ Y) α₀) :
     Env.OuterMbSynIn_m367B Γ E (Ω.update i out) := by
   intro j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr hf hfz
   rw [Env.curFrame_bindings_length_update] at hj
@@ -86,38 +85,33 @@ theorem Env.OuterMbSynIn_m367B.update_m367B {Γ : BC.LftCtx} {E Ω : Env} {i : N
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr hf hfz
 
-/-- **`Env.OuterMbSynIn_m367B` across a write at a free slot** (off the folded spines or in
-    activated content: every path below it stays so). -/
+/-- **`Env.OuterMbSynIn_m367B` across a write at a slot off the folded spines** (every path below
+    it stays so). -/
 theorem Env.OuterMbSynIn_m367B.slotWrite_m367B {Γ : BC.LftCtx} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
     (h : Env.OuterMbSynIn_m367B Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
-    (hs : Ω.curFrame.bindings.length ≤ i → ∀ x', b = .named x' → root.SynFree_m360A W) :
-    Env.OuterMbSynIn_m367B Γ E (Ω.update i out) := by
-  refine h.update_m367B hget hm hw fun hi x' hx Y _ _ _ _ _ _ _ _ _ => ?_
-  rcases (hs hi x' hx).arrival_m360A hm hw Y with h1 | h2
-  · exact .inl h1
-  · exact .inr (.inl h2)
+    (hs : Ω.curFrame.bindings.length ≤ i → ∀ x', b = .named x' → ¬ root.FoldedSpineAlong W) :
+    Env.OuterMbSynIn_m367B Γ E (Ω.update i out) :=
+  h.update_m367B hget hm hw fun hi x' hx Y _ _ _ _ _ _ _ _ _ =>
+    .inl (Value.offSpine_arrival_m402A (hs hi x' hx) hm hw Y)
 
 /-- **`Env.OuterMbSynIn_m367B` across a gated write**: the written node is no mutable borrow
-    (`hat`), its deeper subjects are off its folded spines or in its activated content (`hbelow`). -/
+    (`hat`), its deeper subjects are off its folded spines (`hbelow`). -/
 theorem Env.OuterMbSynIn_m367B.writeGate_m367B {Γ : BC.LftCtx} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
     (h : Env.OuterMbSynIn_m367B Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hbelow : ∀ e Y ℓ α₀ α τ_p_0 τ_p w, Read x (e :: Y) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      ¬ x.FoldedSpineAlong (e :: Y) ∨ x.InArlArbContent (e :: Y))
+      ¬ x.FoldedSpineAlong (e :: Y))
     (hat : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.OuterMbSynIn_m367B Γ E (Ω.update i out) := by
   refine h.update_m367B hget hm hw fun _ _ _ Y ℓ α₀ α τ_p_0 τ_p w hl _ _ => ?_
   cases Y with
   | nil => exact absurd (Read.det (.base rfl rfl) hl) (hat ℓ α₀ α τ_p_0 τ_p w)
   | cons e Y =>
-      rcases hbelow e Y ℓ α₀ α τ_p_0 τ_p w hl with hns | harl
-      · exact .inl fun hs => hns ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
-      · obtain ⟨Q₀, R, v, hEq, hru, hv⟩ := harl
-        exact .inr (.inl ⟨W ++ Q₀, R, v, by rw [hEq, List.append_assoc],
-          hw.readback.append hru, hv⟩)
+      exact .inl fun hs => hbelow e Y ℓ α₀ α τ_p_0 τ_p w hl
+        ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
 
 /-- **`Env.OuterMbSynIn_m367B` across the write of a leaf** (no folded spine leaves the written
     node, which is no mutable borrow). -/
@@ -128,7 +122,7 @@ theorem Env.OuterMbSynIn_m367B.leaf_m367B {Γ : BC.LftCtx} {E Ω : Env} {i : Nat
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y))
     (hxM : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.OuterMbSynIn_m367B Γ E (Ω.update i out) :=
-  h.writeGate_m367B hget hm hw (fun e Y _ _ _ _ _ _ _ => .inl (hxS e Y)) hxM
+  h.writeGate_m367B hget hm hw (fun e Y _ _ _ _ _ _ _ => hxS e Y) hxM
 
 /-- **`Env.OuterMbSynIn_m367B` across a same-shape rewrite of one binding** (any frame): the new
     node, when a mutable borrow, has the old node's initial lifetime (`hM`). -/
@@ -137,7 +131,6 @@ theorem Env.OuterMbSynIn_m367B.update_same_m367B {Γ : BC.LftCtx} {E Ω : Env} {
     (h : Env.OuterMbSynIn_m367B Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W x out) (hr : Read root W n)
     (hH : Value.WalkHeadEqTuD n x) (hH' : Value.WalkHeadEqTuD x n)
-    (hArl : ∀ S, root.InArlArbContent S → out.InArlArbContent S)
     (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ∃ ℓ' α' τ_p_0' τ_p' w', n = .mutBorrow ℓ' α₀ α' τ_p_0' τ_p' w') :
     Env.OuterMbSynIn_m367B Γ E (Ω.update i out) := by
@@ -160,10 +153,9 @@ theorem Env.OuterMbSynIn_m367B.update_same_m367B {Γ : BC.LftCtx} {E Ω : Env} {
       · obtain ⟨w', rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
         exact ⟨ℓ, α, τ_p_0, τ_p, w', hrm'⟩
     obtain ⟨ℓ', α', τ_p_0', τ_p', w', hl₀⟩ := hl₀
-    rcases h j x' root P ℓ' α₀ α' τ_p_0' τ_p' w' hle hget hl₀ hf hfz with hns | harl | hfc
+    rcases h j x' root P ℓ' α₀ α' τ_p_0' τ_p' w' hle hget hl₀ hf hfz with hns | hfc
     · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
-    · exact .inr (.inl (hArl P harl))
-    · exact .inr (.inr (hfc.write_same_tuD hw hr hH))
+    · exact .inr (hfc.write_same_tuD hw hr hH)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
     exact h j x' r P ℓ α₀ α τ_p_0 τ_p w hle hb hl hf hfz
 
@@ -173,10 +165,9 @@ theorem Env.OuterMbSynIn_m367B.update_sameNo_m367B {Γ : BC.LftCtx} {E Ω : Env}
     (h : Env.OuterMbSynIn_m367B Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W x out) (hr : Read root W n)
     (hH : Value.WalkHeadEqTuD n x) (hH' : Value.WalkHeadEqTuD x n)
-    (hArl : ∀ S, root.InArlArbContent S → out.InArlArbContent S)
     (hno : ∀ ℓ α₀ α τ_p_0 τ_p w, x ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.OuterMbSynIn_m367B Γ E (Ω.update i out) :=
-  h.update_same_m367B hget hw hr hH hH' hArl fun ℓ α₀ α τ_p_0 τ_p w hx =>
+  h.update_same_m367B hget hw hr hH hH' fun ℓ α₀ α τ_p_0 τ_p w hx =>
     absurd hx (hno ℓ α₀ α τ_p_0 τ_p w)
 
 /-- `Env.OuterMbSynIn_m367B` across a step keeping every outer binding. -/
@@ -207,13 +198,12 @@ theorem Env.OuterMbSyn_m353I.update_same_m367B {Γ : BC.LftCtx} {Ω : Env} {i : 
     (h : Env.OuterMbSyn_m353I Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W x out) (hr : Read root W n)
     (hH : Value.WalkHeadEqTuD n x) (hH' : Value.WalkHeadEqTuD x n)
-    (hArl : ∀ S, root.InArlArbContent S → out.InArlArbContent S)
     (hM : ∀ ℓ α₀ α τ_p_0 τ_p w, x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ∃ ℓ' α' τ_p_0' τ_p' w', n = .mutBorrow ℓ' α₀ α' τ_p_0' τ_p' w')
     (hfz : Env.frz Γ Ω ⊆ Env.frz Γ (Ω.update i out))
     (hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a) :
     Env.OuterMbSyn_m353I Γ (Ω.update i out) :=
-  (h.toIn_m367B.update_same_m367B hget hw hr hH hH' hArl hM).toMb_of_sub_m367B hfz hC
+  (h.toIn_m367B.update_same_m367B hget hw hr hH hH' hM).toMb_of_sub_m367B hfz hC
 
 end BorrowCheck.LLBCA
 

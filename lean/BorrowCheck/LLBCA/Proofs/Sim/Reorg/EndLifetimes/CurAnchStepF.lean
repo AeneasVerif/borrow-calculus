@@ -297,6 +297,17 @@ theorem Value.AnchMBP_m207B.shrHide_m356B {G : Finset Lifetime} {root out : Valu
   unfold Value.AnchMBP_m207B at h ⊢
   exact h.of_skel_m211B (Write.skel_eq_m166A hw' (hr' _ hr) (by simp only [Value.peelW_m155I]))
 
+/-- **SYNC-A keeps the peeled part `mb`** (round m424A: the skeleton forgets an activated
+    reserved loan's types). -/
+theorem Value.AnchMBP_m207B.arlFuture_m424A {G : Finset Lifetime} {root out : Value}
+    {W : PathElems} {a β : Option Lifetime} {τ_p τ_c τ_f τ'_f : BC.Ty} {c : Value}
+    (h : root.AnchMBP_m207B G) (hr : Read root W (.activatedResLoan a τ_p τ_c β τ_f c))
+    (hw : Write root W (.activatedResLoan a τ_p τ_c β τ'_f c) out) : out.AnchMBP_m207B G := by
+  obtain ⟨W', hw', hr', -⟩ := hw.peelW_m158I
+  unfold Value.AnchMBP_m207B at h ⊢
+  exact h.of_skel_m211B (Write.skel_eq_m166A hw' (hr' _ hr)
+    (by simp only [Value.peelW_m155I, Value.skel_m166A]))
+
 /-- A folded value has no visible child and is no activated reserved loan. -/
 theorem Value.adt_folded_leaf_m211B {T : String} {n : Nat} {h : Option AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} :
@@ -316,8 +327,8 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (ha : Ω₁.anchors = Ω.anchors) (h : Env.CurAnchHard_m205B Γ E Ω) :
     Env.CurAnchHard_m205B Γ E Ω₁ := by
   have hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := hs
-  rotate_right 2
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hs
+  rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -326,7 +337,7 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
         cases e with
         | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
       (fun _ _ _ _ _ _ he => by cases he) hanc
-  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, -, hrAll,
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, -, -, -, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
       fun x' root' hget' hroot => ?_
@@ -334,6 +345,14 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [Env.curFrame_bindings_getElem? hlt, hget] at hget'
     cases hget'
     exact hroot.shrHide_m356B hrAll hwAll
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, -, -, -, -, -,
+      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+    refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
+      fun x' root' hget' hroot => ?_
+    have hlt : i < Ω.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
+    rw [Env.curFrame_bindings_getElem? hlt, hget] at hget'
+    cases hget'
+    exact hroot.arlFuture_m424A hrAll hwAll
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -364,8 +383,8 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc

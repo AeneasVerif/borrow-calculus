@@ -48,11 +48,11 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   · /- round m332A: an AW step writes a dead borrow retaining the node -/
     obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hAW
     exact h.write_leaf_m211B hr hw hdw.leaf_m211B.1 hdw.leaf_m211B.2 hanc
-  · /- round m391A: a RAISE-DR step rewrites the anchor `adt ↦ adt` (as W) -/
-    obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, K₁, K₁', f', C,
-      -, hget, -, hrK, hwK, -, -, -, -, -, -, rfl, -⟩ := hRD
+  · /- round m391A: a RAISE-DR step rewrites the anchor (round m428B: a fold or an activated
+       reserved borrow, without visible children, no activated reserved loan) -/
+    obtain ⟨i, x, root, out, Q, K, K', P, C, -, hget, -, hrK, hwK, hrw, -, rfl, -⟩ := hRD
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-    exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
-      Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
+    exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl) hrw.ends.2.1
+      hrw.not_arl_m428B hanc
 
 end BorrowCheck.LLBCA

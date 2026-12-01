@@ -20,8 +20,8 @@ the End's runtime cleanup:
   not at or below it in place, and its chain-free landing (`Value.LandedFreeD.write_tuD`);
 * a soft slot at or below the write is a node of the written value: buried in it
   (`Value.SoftBuried_m284A`: off its folded spines or in its activated content), arrived at a slot
-  landed chain-free (the arrival, `Value.LandedFreeD.arrival_tuD`, with the existing row
-  `Env.P3DTransportOpen.outerSlotRobust` at a live reservation, as in the P3-N slot write), or a
+  landed chain-free (the arrival, `Value.LandedFreeD.arrival_tuD`, with the former row
+  `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A) at a live reservation, as in the P3-N slot write), or a
   same-head rewrite of a soft slot (`Value.ExposedMB.write_back_same_m23`);
 * the dying outer loans are threaded alongside (`Env.OuterLoansLandedD.giveBackC_m284A`: the
   landing half of a give-back from the carried fact).
@@ -331,8 +331,8 @@ theorem Env.SoftSlotsC_m210C.selfWrite_m284A {Ω Ω' : Env} {π : Path} {x : Val
 
 /-- **Across the write of a given-back value at a slot landed chain-free** (`hslot`; the twin of
     `Env.TrackedUnexposed.slotWrite`): an arrived soft slot is landed chain-free
-    (`Value.LandedFreeD.arrival_tuD`, with the existing residue
-    `Env.P3DTransportOpen.outerSlotRobust` at a live reservation until round m328B, now the slot
+    (`Value.LandedFreeD.arrival_tuD`, with the former residue
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A) at a live reservation until round m328B, now the slot
     premise `hsafe`, `Value.BelowBotD.arrivalT_m328B`). -/
 theorem Env.SoftSlotsC_m210C.slotWrite_m284A {Ω Ω' : Env} {π_l : Path} {x : Value}
     (h : Env.SoftSlotsC_m210C D Ω) (hw : EnvWrite Ω π_l x Ω')

@@ -755,9 +755,7 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.FoldedSpineAlong] at hs)
-          (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ _ _ _ he => by cases he))
+          (Value.noSubjA_of_m402A rfl)
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])))
       /- round m367B: `outer_mb_syn` across the same leaf write -/
       (hmbf := fun _ => by

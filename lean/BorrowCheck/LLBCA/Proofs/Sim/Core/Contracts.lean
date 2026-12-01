@@ -135,22 +135,23 @@ def StmtPrefixFree_m106I (s : Statement) : Prop :=
 
 /-- When the top-level statement simulation has no reorganization prefix (round m106I): the
     statement is not a `match`, and if it is a call (`call`, `callPtr`), the caller's old landing
-    clauses (`Env.LoansLanded`, `Env.PromiseLandedInv`) already hold, so the realization pass is
-    not needed. Read by the `loop` re-entry and by the top-level wrapper call. -/
+    clauses (`Env.LoansLanded`, `Env.PromiseLandedInv`) already hold and the caller is ready for the
+    callee's entry (`Env.CallReady`), so the realization pass is not needed. Read by the `loop`
+    re-entry and by the top-level wrapper call. -/
 def StmtNoPrefixAt_m106I (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) (s : Statement) : Prop :=
   (∀ p bs, s ≠ .match p bs) ∧
     ((∃ p f αs τs ops, s = .call p f αs τs ops) ∨ (∃ p op αs ops, s = .callPtr p op αs ops) →
-      Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω)
+      Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω)
 
 /-- Statement simulation at one injective input namespace and fuel `n`, up to a reorganization
     prefix that keeps the lifetime context: LLBCα's Eval-Match has no reorganization prefix of
     its own, and a reveal (Eval-Match-Adt with existential lifetimes) first renames the hidden
     lifetimes to BC's fresh names and prepares the fields (`reveal_sim`); before a call, the
-    realization pass establishes the caller's old landing clauses (round m106I,
-    `Env.SimInvariant.callRealize_m106I`). The prefix is the identity unless the statement is a
-    `match` or a call whose caller lacks the old clauses (`StmtNoPrefixAt_m106I`); `block_sim`
-    absorbs it into the reorganization that precedes the statement in its block
-    (Eval-Block-Seq). -/
+    realization pass establishes the caller's old landing clauses and its readiness for the
+    callee's entry (round m106I, `Env.SimInvariant.callRealize_m106I`). The prefix is the identity
+    unless the statement is a `match` or a call whose caller lacks the old clauses or is not ready
+    (`StmtNoPrefixAt_m106I`); `block_sim` absorbs it into the reorganization that precedes the
+    statement in its block (Eval-Block-Seq). -/
 def StmtSimPrefixWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
     (ν : SymbolicId → SymbolicId) (Ω : Env) (s : Statement) : Prop :=
   Function.Injective ν →

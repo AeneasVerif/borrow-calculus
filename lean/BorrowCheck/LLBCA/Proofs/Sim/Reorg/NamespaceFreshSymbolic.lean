@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
@@ -349,6 +350,11 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hnf := hinv.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoF) (fun a => by
         rw [Env.consAnonList_nil, Env.consAnonList_nil,
           hw.hidden_eq hr (by simp only [Value.hidden])]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    /- round m418B: `rb_hidden_eq` (a literal leaf retag) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.envWrite hw .lit fun a ha => by
+        rwa [hw.hidden_eq hr (by simp only [Value.hidden])] at ha)
     (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) (fun a => by
         rw [Env.consAnonList_nil, Env.consAnonList_nil,
           hw.hidden_eq hr (by simp only [Value.hidden])]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
@@ -1127,6 +1133,10 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
           (hnf := hinv.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoF) hHw hAw)
           (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) hHw hAw)
+          /- round m418B: `rb_hidden_eq` (a literal leaf retag) -/
+          (hrb := by
+            rw [Env.consAnonList_nil]
+            exact hinv.rbNil_m418B.envWrite hew .lit fun a ha => (hHw a).mp ha)
           (hvf := by
           have hvf₀ : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
           simpa [Env.consAnonList] using hvf₀.write hew (hm root hl).var_not_mem
@@ -1818,6 +1828,14 @@ private theorem namespaceRegression_invariant :
     · cases h
     · cases h
     · cases h
+  have hnrb : ∀ π res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f,
+      ¬ EnvRead namespaceRegressionEnv π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) := by
+    intro π res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f hr
+    rcases namespaceRegression_read hr with h | h | h | h
+    · cases h
+    · cases h
+    · cases h
+    · cases h
   refine Env.SimInvariant.PreFlip.toSimH (hvf := Env.VarPayloadsFrozen.of_read fun hr => by
       rcases namespaceRegression_read hr with h | h | h | h
       · cases h
@@ -1833,9 +1851,13 @@ private theorem namespaceRegression_invariant :
        builder default) -/
     (hou := Env.MembersUnexposed_m210C.of_live_frozen_m238I (by simp [BC.LftCtx.empty]))
     /- round m354A: `outer_nf_syn` (the fixture reads no loan, so it has no landing subject) -/
-    (hnf := Env.OuterNFSyn_m349I.of_noLoans_m354A hnml hnvml hnrl hncrl)
+    (hnf := Env.OuterNFSyn_m349I.of_noLoans_m354A hnml hnvml hnrl hncrl hnrb)
     /- round m367B: `outer_mb_syn` (the fixture reads no mutable borrow) -/
     (hmb := Env.OuterMbSyn_m353I.of_noMB_m367B hnmb)
+    /- round m418B: `rb_hidden_eq` (the fixture reads no reserved borrow) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact fun π res ℓ a₀ α τ_p τs b₀ β g f hr _ => absurd hr (hnrb π res ℓ a₀ α τ_p τs b₀ β g f))
     ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by

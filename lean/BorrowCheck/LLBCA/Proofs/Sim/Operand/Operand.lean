@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedTransport
@@ -1065,6 +1066,9 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
   /- round m354A: `outer_nf_syn` across the push -/
   have hnfT := hinv.outerNFSyn.consAnon_m354A (u := .lit none ⟨false, lv⟩)
   have hmbT := hinv.outerMbSyn.consAnon_m367B (u := .lit none ⟨false, lv⟩)
+  /- round m418B: `rb_hidden_eq` across the push of a literal -/
+  have hrbT : Env.RbHiddenEq (Env.consAnonList (.lit none ⟨false, lv⟩ :: held) Ω) :=
+    hinv.rbHiddenEq.consAnon .lit fun a ha => by simp [Value.hidden] at ha
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨false, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.lit rfl rfl rfl
@@ -1082,7 +1086,7 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       BC.Literal.Val.toType, BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hlo := hloT) (hplo := hploT) (hhh := hhhT)
-    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT) ⟨⟨?_, fun hm hb => by
+    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT) ⟨⟨?_, fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
@@ -1140,6 +1144,9 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
   /- round m354A: `outer_nf_syn` across the push -/
   have hnfT := hinv.outerNFSyn.consAnon_m354A (u := .lit none ⟨true, lv⟩)
   have hmbT := hinv.outerMbSyn.consAnon_m367B (u := .lit none ⟨true, lv⟩)
+  /- round m418B: `rb_hidden_eq` across the push of a literal -/
+  have hrbT : Env.RbHiddenEq (Env.consAnonList (.lit none ⟨true, lv⟩ :: held) Ω) :=
+    hinv.rbHiddenEq.consAnon .lit fun a ha => by simp [Value.hidden] at ha
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have hev : EvalOp D Δ Γ (Env.consAnonList held Ω) (.lit lv) (.lit none ⟨true, lv⟩)
       (Env.consAnonList held Ω) := EvalOp.literalValue rfl rfl rfl
@@ -1157,7 +1164,7 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hlo := hloT) (hplo := hploT) (hhh := hhhT)
-    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT) ?_
+    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT) ?_
   exact ⟨⟨by simpa [Env.consAnonList] using
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
@@ -1449,12 +1456,15 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
     hinv₀.outerNFSyn.of_outFramesIff_m354A hoFm subset_rfl hhidMoveIff hAm
   have hmbT : Env.OuterMbSyn_m353I Γ (Env.consAnonList (v :: held) Ω') :=
     hinv₀.outerMbSyn.of_outFramesIff_m367B hoFm subset_rfl hhidMoveIff hAm
+  /- round m418B: `rb_hidden_eq` across the move (the moved value is pushed, `⊥` written) -/
+  have hrbT : Env.RbHiddenEq (Env.consAnonList (v :: held) Ω') :=
+    hinv₀.rbHiddenEq.movePush (place_envRead hpl) hwl .botNone fun a ha => (hhidMoveIff a).mp ha
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hcompat hwl, ?_, ?_, htoν, hstep, hstep2, hcarry⟩
   · refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := (hvfS.write hwl (BC.PathElems.var_not_mem_toLLBCA _) (by simp [Call.varPayloads])).consAnon (fun w hw => hvfS.read (place_envRead hpl) w hw)) (hk := hkT)
       (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT) (hou := houT)
       (hnf := hnfT)
-      (hmb := hmbT)
+      (hrb := hrbT) (hmb := hmbT)
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hhh := hhhS.push (fun a ha => (hhidMoveIff a).mp ha)
         (Env.heldHiddenFree_of_contract hhw hacc₀ (hto ▸ subset_rfl))) ⟨⟨hwfT,
@@ -1931,6 +1941,56 @@ theorem Copy.hidden_nil {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | symbolicElim _ hv' _ _ => subst hv'; rfl
   | ifThenElse _ hv' _ _ _ ih => subst hv'; simpa only [Value.hidden] using ih
   | fnPtr _ hv' _ _ _ => subst hv'; rfl
+
+/-- Round m418B: **a copy holds no reserved borrow**, so it has the value-level form of
+    `rb_hidden_eq` for any list. -/
+theorem Copy.rbEqOn_m418B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {H : List Lifetime}
+    {v v' : Value} (h : Copy D Δ Γ v v') : v'.RbEqOn H := by
+  induction h with
+  | var _ hv' _ _ ih =>
+      subst hv'
+      refine .of_childAt (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) fun e c he => ?_
+      cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at he
+          subst he
+          exact ih
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
+  | lit _ hv' | literalValue _ hv' _ => subst hv'; exact .lit
+  | shrBorrow _ hv' _ _ =>
+      subst hv'
+      exact .leafNo (fun e => by
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        fun _ _ _ _ _ _ _ _ _ _ he => by cases he
+  | tuple _ hv' hlen _ ih =>
+      subst hv'
+      refine .of_childAt (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) fun e c he => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at he
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp he
+          exact ih i (by omega)
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
+  | adt _ hv' hlen _ _ _ _ _ _ _ _ ih =>
+      subst hv'
+      refine .of_childAt (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) fun e c he => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at he
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp he
+          exact ih i (by omega)
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
+  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
+  | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih
+  | ifThenElseSkip _ _ ih => exact ih
+  | symbolicElim _ hv' _ _ => subst hv'; exact .lit
+  | ifThenElse _ hv' _ _ _ ih => subst hv'; exact ih.ite
+  | fnPtr _ hv' _ _ _ =>
+      subst hv'
+      exact .leafNo (fun e => by
+        cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        fun _ _ _ _ _ _ _ _ _ _ he => by cases he
 
 /-- A copy has no fold anchor: `Copy-Adt` produces values with `∅`. -/
 theorem Copy.anchorsHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -4694,6 +4754,10 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
       fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl)
     (hou := Env.MembersUnexposed_m210C.pushNoHidden_m244B hinv₀.outerUnexposed hcopy.hidden_nil)
     (hnf := hinv₀.outerNFSyn.consAnon_m354A)
+    /- round m418B: `rb_hidden_eq` (a copy holds no reserved borrow and no hidden lifetime) -/
+    (hrb := hinv₀.rbHiddenEq.consAnon hcopy.rbEqOn_m418B fun a ha => by
+      rw [hcopy.hidden_nil] at ha
+      cases ha)
     (hmb := hinv₀.outerMbSyn.consAnon_m367B)
     (hlo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).1)
     (hplo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).2)
@@ -5020,6 +5084,16 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
           (hnf := hinvF₀.outerNFSyn.of_outFramesIff_m354A
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
             (fun a => hp.mem_iff) hAT)
+          (hrb := by
+            refine Env.RbHiddenEq.pack_m418B (vs := vals) (by
+              simpa only [consAnonList_append] using hinvF₀.rbHiddenEq)
+              (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) (fun e c he => ?_)
+              fun a ha => hp.mem_iff.mp ha
+            cases e with
+            | field i =>
+                simp only [Value.childAt] at he
+                exact List.mem_of_getElem? he
+            | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he)
           (hmb := hinvF₀.outerMbSyn.of_outFramesIff_m367B
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
             (fun a => hp.mem_iff) hAT)
@@ -5369,6 +5443,16 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
           (hnf := hinvF₀.outerNFSyn.of_outFramesIff_m354A
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
             (fun a => hp.mem_iff) hAT)
+          (hrb := by
+            refine Env.RbHiddenEq.pack_m418B (vs := vals) (by
+              simpa only [consAnonList_append] using hinvF₀.rbHiddenEq)
+              (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) (fun e c he => ?_)
+              fun a ha => hp.mem_iff.mp ha
+            cases e with
+            | field i =>
+                simp only [Value.childAt] at he
+                exact List.mem_of_getElem? he
+            | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he)
           (hmb := hinvF₀.outerMbSyn.of_outFramesIff_m367B
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
             (fun a => hp.mem_iff) hAT)

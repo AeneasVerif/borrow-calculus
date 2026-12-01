@@ -39,13 +39,12 @@ theorem Env.MbSynK_m372B.shift_m372B {F : Finset Lifetime} {k a b : Nat} {Ω X :
     rw [Env.iterate_outFrames_getElem?, Nat.add_sub_cancel' (by omega)]
   rw [hbX, hout, Env.iterate_outFrames_getElem?] at hb
   rcases h _ x root P ℓ α₀ α τ_p_0 τ_p w (by rw [Env.outOffset_add_m372B]; omega) hb hr
-      ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h2 | h3
+      ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
   · exact .inl h1
-  · exact .inr (.inl h2)
   · have hb' : X.bindings[i]? = some (.named x, root) := by
       rw [hbX, hout, Env.iterate_outFrames_getElem?]
       exact hb
-    exact .inr (.inr (h3.anc_m372B hb' hA))
+    exact .inr (h3.anc_m372B hb' hA)
 
 /-- **`outer_nf_syn` from depth `k + a` on of `Ω` is the clause from depth `k + b` on of `X`.** -/
 theorem Env.NfSynK_m372B.shift_m372B {F : Finset Lifetime} {k a b : Nat} {Ω X : Env}
@@ -57,13 +56,12 @@ theorem Env.NfSynK_m372B.shift_m372B {F : Finset Lifetime} {k a b : Nat} {Ω X :
       (Env.outFrames^[b] X).bindings[i - Call.Env.outOffset b X]? := by
     rw [Env.iterate_outFrames_getElem?, Nat.add_sub_cancel' (by omega)]
   rw [hbX, hout, Env.iterate_outFrames_getElem?] at hb
-  rcases h _ x root P α₀ (by rw [Env.outOffset_add_m372B]; omega) hb hs hg with h1 | h2 | h3
+  rcases h _ x root P α₀ (by rw [Env.outOffset_add_m372B]; omega) hb hs hg with h1 | h3
   · exact .inl h1
-  · exact .inr (.inl h2)
   · have hb' : X.bindings[i]? = some (.named x, root) := by
       rw [hbX, hout, Env.iterate_outFrames_getElem?]
       exact hb
-    exact .inr (.inr (h3.anc_m372B hb' hA))
+    exact .inr (h3.anc_m372B hb' hA)
 
 end BorrowCheck.LLBCA
 

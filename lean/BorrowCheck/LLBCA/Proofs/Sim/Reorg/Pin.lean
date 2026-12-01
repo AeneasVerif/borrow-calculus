@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.MembersUnexposedWriteKit248
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
@@ -1258,9 +1259,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.FoldedSpineAlong] at hs)
-          (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-            (fun _ _ _ _ _ _ _ _ he => by cases he))
+          (Value.noSubjA_of_m402A rfl)
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hH₀]) hA)
   /- round m367B: `outer_mb_syn` — the pinned node is a leaf no folded spine leaves and no mutable
      borrow (`Env.OuterMbSyn_m353I.leaf_m367B`), at any frame -/
@@ -1283,7 +1282,14 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hH₀]) hA)
   refine ⟨hreorg, hinv'.toSimInvariantBO_m98I ?_ ?_ hk
     ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, hdo⟩ hkits.1 hkits.2 (hks := hks)
-    (hfva := hfvaP) (hou := houP) (hnf := hnfP) (hmb := hmbP), hto⟩
+    (hfva := hfvaP) (hou := houP) (hnf := hnfP) (hmb := hmbP)
+    /- round m418B: `rb_hidden_eq` (the pinned node keeps the dead borrow's content) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.ofNodeNo hw hr₀
+        (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+        (fun a ha => by rwa [EnvWrite.hidden_eq hw hr₀ (by simp only [Value.hidden])] at ha)), hto⟩
   rotate_left
   · have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm

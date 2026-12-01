@@ -821,7 +821,8 @@ theorem Env.SoftPromC_m316A.entry_m316A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     fact `hPS` (`Env.EndRunPromSafe_m333B`), read by the arrivals' slot inheritance
     (`Value.PromiseLandedFree_m316A.slotS_m333B`) in place of the named propositions `hcov`
     (`Env.CoversHolderLink_m316A`) and `hlive` (`Env.TcpSlotLive_m316A`); both from the row
-    `Env.P3DTransportOpen.outerSlotRobust`. -/
+    `Env.P3DTransportOpen.outerSlotRobust` (round m430A: deleted; `hPS` from the theorem
+    `Env.SimInvariant.endPromSafe_m427I`). -/
 theorem Env.TrackedCrossPromise.walkStart_m316A {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
@@ -877,7 +878,8 @@ theorem Env.walkStart_hidden_m316A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Fin
     itself: round m321A (EL-4, EL-5) carries TCP-S along the walk
     (`Env.TrackedCrossPromise.postWalkStep_m321A`) and B8 converts at the walk's exit; `hPS` is
     supplied there by the second part of the row `Env.P3DTransportOpen.outerSlotRobust`
-    (`Env.endPromSafe_m333B`, round m333B). -/
+    (`Env.endPromSafe_m333B`, round m333B; round m430A: both deleted, `hPS` is the theorem
+    `Env.SimInvariant.endPromSafe_m427I`). -/
 theorem Env.PromiseLandedOuter.walkStart_m316A {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)

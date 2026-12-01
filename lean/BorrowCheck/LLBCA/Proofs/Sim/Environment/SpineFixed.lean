@@ -35,13 +35,21 @@ def Value.SoftHeadSF : Value → Lifetime → Prop
   | .cyclicResLoan _ _ _ a' _ _ _ _, a => a' = a
   | _, _ => False
 
+/-- A reserved-borrow subject head (round m402A): a reserved borrow of initial lifetime `a` with a
+    different borrow lifetime (the node of `Value.RbNeAt_m402A`, a subject of the stored clause
+    `outer_nf_syn`), kept by the spine-fixed relation's inert pairs. -/
+def Value.RbHeadSF_m402A : Value → Lifetime → Prop
+  | .resBorrow _ _ a' _ _ _ b' _ _ _, a => a' = a ∧ b' ≠ a
+  | _, _ => False
+
 /-- No folded spine leaves `n`. -/
 def Value.SpineInert (n : Value) : Prop := ∀ e, ¬ n.FoldedSpineAlong [e]
 
 /-- Proof-only: `v'` agrees with `v` along every folded spine. -/
 inductive Value.SpineFixed : Value → Value → Prop
   | inert {n x : Value} : n.SpineInert → x.SpineInert → (∀ α₀, n.LoanHeadSF α₀ ↔ x.LoanHeadSF α₀) →
-      (∀ a, n.SoftHeadSF a ↔ x.SoftHeadSF a) → Value.SpineFixed n x
+      (∀ a, n.SoftHeadSF a ↔ x.SoftHeadSF a) → (∀ a, n.RbHeadSF_m402A a ↔ x.RbHeadSF_m402A a) →
+      Value.SpineFixed n x
   | box {c d : Value} : Value.SpineFixed c d → Value.SpineFixed (.box c) (.box d)
   | mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ0 τ : BC.Ty} {c d : Value} :
       Value.SpineFixed c d →
@@ -192,7 +200,7 @@ theorem Value.SpineFixed.spine_iff {v v' : Value} (h : Value.SpineFixed v v') (P
 
 /-- A spine-inert node is related to itself. -/
 theorem Value.SpineFixed.of_inert {n : Value} (h : n.SpineInert) : Value.SpineFixed n n :=
-  .inert h h (fun _ => Iff.rfl) fun _ => Iff.rfl
+  .inert h h (fun _ => Iff.rfl) (fun _ => Iff.rfl) fun _ => Iff.rfl
 
 /-- Reflexivity. -/
 theorem Value.SpineFixed.refl : ∀ v : Value, Value.SpineFixed v v
@@ -277,6 +285,7 @@ theorem Write.spineFixed {v x out : Value} {W : PathElems} (hw : Write v W x out
   | bot hv hp ho | cyclicResLoan hv hp ho =>
       subst hv hp ho
       refine .inert ?_ ?_ (fun α₀ => ?_) (fun a => by simp [Value.SoftHeadSF])
+        (fun a => by simp [Value.RbHeadSF_m402A])
       · intro e h
         cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -289,6 +298,7 @@ theorem Write.spineFixed {v x out : Value} {W : PathElems} (hw : Write v W x out
   | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _ =>
       subst hv hp ho
       refine .inert ?_ ?_ (fun α₀ => ?_) (fun a => by simp [Value.SoftHeadSF])
+        (fun a => by simp [Value.RbHeadSF_m402A])
       · intro e h
         cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -309,7 +319,8 @@ theorem Value.SpineFixed.shrBorrow_leaf {ℓ : LoanId} {α₀ : Lifetime} {τ₀
     (fun e h => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at h)
-    (fun _ => by simp [Value.LoanHeadSF]) fun _ => by simp [Value.SoftHeadSF]
+    (fun _ => by simp [Value.LoanHeadSF]) (fun _ => by simp [Value.SoftHeadSF])
+    fun _ => by simp [Value.RbHeadSF_m402A]
 
 /-- The cyclic reserved borrow leaf rewrite (the cyclic-base producers) is spine-fixed. -/
 theorem Value.SpineFixed.cyclicResBorrow_leaf {ℓ : LoanId} {Α_c : BC.LftSet} {b₀ : Lifetime}
@@ -322,7 +333,8 @@ theorem Value.SpineFixed.cyclicResBorrow_leaf {ℓ : LoanId} {Α_c : BC.LftSet} 
     (fun e h => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at h)
-    (fun _ => by simp [Value.LoanHeadSF]) fun _ => by simp [Value.SoftHeadSF]
+    (fun _ => by simp [Value.LoanHeadSF]) (fun _ => by simp [Value.SoftHeadSF])
+    fun _ => by simp [Value.RbHeadSF_m402A]
 
 /-- The lowering of an activated reserved borrow's promise is not spine-fixed. -/
 theorem Value.not_spineFixed_arb {a β : Option Lifetime} {p p' f : BC.Ty} {c c' : Value}

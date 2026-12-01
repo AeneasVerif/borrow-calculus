@@ -28,8 +28,8 @@ Port of investigator m241I's kernel-checked scratch (`reports/bc3-wI-m241.md` cp
   reachable states as carried premises (crates KHR, KGB, KGX of m245I); the carrier is RES-L — a
   live reservation of the frames read at depth `d` with a hard initial lifetime in `L d \ Φ d` is
   landed (`Value.LandedAt`). Sources: RES-0 (`toLanded_m245I`), the per-depth `loans_landed`
-  (`resLanded_of_outerLoansLandedD_m245I`), the entry landing carry `hLand_e` of
-  `Call/ExecutionStep.lean` (`resLanded_of_callerLanded_m245I`, `resLanded_callEntry_m245I`: the
+  (`resLanded_of_outerLoansLandedD_m245I`), the entry landing carry `hLand_e` formerly of
+  `Call/ExecutionStep.lean` (deleted in round m430A) (`resLanded_of_callerLanded_m245I`, `resLanded_callEntry_m245I`: the
   call-entry gap is closed with no new conjunct or row); `mono`, `of_subset`.
 The `⊥`-leaf case of row `Env.WalkOpen.walkCarry_m139A` from RES-0 is
 `Env.PostWalkStepW.revealCarry_botLeaf_m241I`, from RES-L and the step clause (NL)
@@ -336,7 +336,8 @@ theorem Env.ResLanded_m245I.of_subset {L Φ : Nat → Finset Lifetime} {Ω : Env
   fun d _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ haL haΦ => absurd (h d haL) haΦ
 
 /-- **The call-entry gap is closed by a fact the build already has at the entry**
-    (`hLand_e : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_e`, `Call/ExecutionStep.lean:626`,
+    (`hLand_e : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_e`, formerly in `Call/ExecutionStep.lean`,
+    deleted in round m430A with `Env.CallerLandedCarry.entry_m21w3`;
     from the caller's STORED `loans_landed`): a live reservation of a frame below the caller's
     whose lifetime is not frozen in the caller is landed, at every depth `≥ 1`. -/
 theorem Env.resLanded_of_callerLanded_m245I {Lc F : Finset Lifetime} {Ω : Env}

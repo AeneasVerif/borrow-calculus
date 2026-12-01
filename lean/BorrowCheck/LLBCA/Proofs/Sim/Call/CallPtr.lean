@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FreshCarry
@@ -46,7 +47,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
-    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω →
+    Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (.callPtr p op αs ops) Out →
     (∀ k, Γ₀.frozen ⊆ Φ k) →
@@ -111,13 +112,17 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       h.fksViewHidUnprot
       (by simp [Env.hidden_consAnon, Value.hidden]) (by simp [Env.anchors_consAnon,
         Value.anchorList, Value.folds]) (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))
+  /- round m418B: `rb_hidden_eq` across the pop of the function pointer -/
+  have hrb : Env.RbHiddenEq (Env.consAnonList [] Ω) := by
+    rw [Env.consAnonList_nil]
+    exact Env.RbHiddenEq.popAnon (v := .fnPtr f τs τ_fn τ_fn_0) h.rbHiddenEq
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   obtain ⟨hpin', hlinks', hfks'⟩ :=
     Env.selfrefFields_tail (by simp [Value.loans]) (by simp [Value.hidden]) ⟨hpin, hlinks, hfks⟩
   -- route (K): the function pointer is popped
   have hkT : Env.SimKitH D Δ Γ [] Ω := hkS.popPlain rfl
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf) (hkh := hkT) (hlo := hlo) (hplo := hplo)
-    (hks := hks) (hfva := hfva) (hou := hou) (hnf := hnf) (hmb := hmb) ?_
+    (hks := hks) (hfva := hfva) (hou := hou) (hnf := hnf) (hrb := hrb) (hmb := hmb) ?_
   have hK : Env.hctx Γ (Env.consAnonList [] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω) := by
     rw [Env.consAnonList_nil, show Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω =
@@ -1318,7 +1323,82 @@ theorem Env.OldKits_m106I.dropFnPtr_m106I {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω 
   have hA : ∀ p, p ∈ (Env.consAnonList [] Ω).anchors ↔
       p ∈ (Env.consAnonList [Value.fnPtr f τs τ_fn τ_fn_0] Ω).anchors := fun p => by
     simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]
-  exact ⟨h.1.loansLanded.heldShift_m11 hH hA, h.2.promiseLanded.swapHeld hH hA⟩
+  exact ⟨h.1.loansLanded.heldShift_m11 hH hA, h.2.1.promiseLanded.swapHeld hH hA⟩
+
+/-- **The caller's readiness across a move-out** (round m407B): a `⊥` leaf (no landing subject)
+    written at a place keeps the two syntactic disjuncts (V1, round m411A) of every other subject
+    (`Value.synLanded_write_m354A`), when the hidden lifetimes and the anchor pairs are kept; the
+    source subjects are landed by the old `loans_landed`. -/
+theorem Env.CallReady.moveOut_m407B {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {π : Path}
+    {old : Value} {τ : BC.Ty} (h : Env.CallReady D Γ Ω) (hL : Env.LoansLanded D Γ Ω)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π (.bot none τ) Ω')
+    (hH : ∀ a, a ∈ Ω.hidden ↔ a ∈ Ω'.hidden) (hA : ∀ p, p ∈ Ω.anchors ↔ p ∈ Ω'.anchors)
+    (hfr : Γ'.frozen = Γ.frozen) : Env.CallReady D Γ' Ω' := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a := fun a =>
+    (Env.chain_congr_perm hH hA a).subset
+  obtain ⟨hl, hwr, rfl⟩ := hw
+  obtain ⟨hl', hrd⟩ := hr
+  obtain rfl := Option.some.inj (hl'.symm.trans hl)
+  obtain ⟨⟨b, r₀⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr₀
+  subst hr₀
+  have hlt := (List.getElem?_eq_some_iff.mp hget).1
+  intro j x root P α₀ hj hb hs ha hf _
+  rw [Env.curFrame_bindings_length_update] at hj
+  rw [Env.bindings_update Ω _ _ hget] at hb
+  have ha₀ : α₀ ∈ Ω.hidden := (hH α₀).mpr ha
+  have hf₀ : α₀ ∉ Γ.frozen := by rwa [hfr] at hf
+  by_cases hji : j = π.pos
+  · subst hji
+    rw [List.getElem?_set_self hlt] at hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    by_cases hWP : π.projs <+: P
+    · obtain ⟨Y, rfl⟩ := hWP
+      obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hs
+      obtain ⟨w, hrw, hwn⟩ := Read.split hrn
+      obtain rfl := Read.det hrw hwr.readback
+      exact absurd (Value.LandSubjectAt.of_read_tuD hwn hn) Value.bot_none_not_landSubjectAt_tuD
+    · have hs₀ : r₀.LandSubjectAt P α₀ :=
+        Value.LandSubjectAt.write_tuD hs (Write.reverse_tuD hwr hrd) hWP
+      rcases Value.synLanded_write_m354A hwr hrd hWP
+          (h _ x r₀ P α₀ hj hget hs₀ ha₀ hf₀ (hL _ x r₀ P α₀ hget hs₀ (.inl ha₀))) with h1 | h3
+      · exact .inl h1
+      · exact .inr (h3.of_chain_m354A hC)
+  · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
+    rcases h j x root P α₀ hj hb hs ha₀ hf₀ (hL j x root P α₀ hb hs (.inl ha₀)) with h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.of_chain_m354A hC)
+
+/-- **The caller's readiness after the function-pointer operand** (round m407B): evaluating an
+    operand to a function pointer keeps the folds (`EvalOp.folds_perm_fnPtr`), hence the hidden
+    lifetimes and the anchor pairs; a copy changes nothing, a move writes a `⊥` leaf over the
+    pointer (`Env.CallReady.moveOut_m407B`). The frozen lifetimes are the same (the fresh `γ` of
+    `Eval-CallPtr` is live). -/
+theorem Env.CallReady.evalOpFnPtr_m407B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γw : BC.LftCtx}
+    {Ω Ω' : Env} {op : BC.Operand} {f : String} {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
+    (h : Env.CallReady D Γ Ω) (hL : Env.LoansLanded D Γ Ω)
+    (he : EvalOp D Δ Γw Ω op (.fnPtr f τs τ_fn τ_fn_0) Ω') (hfr : Γ'.frozen = Γ.frozen) :
+    Env.CallReady D Γ' Ω' := by
+  have hF := EvalOp.folds_perm_fnPtr he rfl
+  have hH : ∀ a, a ∈ Ω.hidden ↔ a ∈ Ω'.hidden := fun a => by
+    have hp := (hF.flatMap_right (·.1)).mem_iff (a := a)
+    rw [← Env.hidden_eq_folds, ← Env.hidden_eq_folds] at hp
+    simpa [Env.hidden_consAnon, Value.hidden] using hp.symm
+  have hA : ∀ p, p ∈ Ω.anchors ↔ p ∈ Ω'.anchors := fun p => by
+    have hp : ((Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω').anchors).Perm Ω.anchors :=
+      hF.flatMap_right foldAnchors
+    rw [← hp.mem_iff]
+    simp [Env.anchors_consAnon, Value.anchorList, Value.folds]
+  cases he with
+  | copy _ _ _ hout =>
+      subst hout
+      intro j x root P α₀ hj hb hs ha hf hl
+      exact h j x root P α₀ hj hb hs ha (by rwa [hfr] at hf) hl
+  | lit _ hv => cases hv
+  | literalValue _ hv => cases hv
+  | tuple _ hv => cases hv
+  | cons _ hv => cases hv
+  | move _ hp _ _ hw => exact Env.CallReady.moveOut_m407B h hL (place_envRead hp) hw hH hA hfr
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`**, reduced to the simulation of
     `Eval-Call`: the pointer operand is evaluated in `Γ`, a fresh `γ` is put below the
@@ -1417,7 +1497,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
              across the fresh lifetime and the pointer operand. -/
           have hkit₁ := hkitArgs (Env.OldKits_m106I.of_named (Γ := Γ.freshBelow γ) hold.1
             (Env.PromiseLandedInv.freshLive_m106I hi.core.wellFormedAndLive hfresh hγX rfl rfl
-              hold.2)) 1 (by simp)
+              hold.2.1) ((Env.CallReady.toSyn_m411A hold.2.2 hold.1).mono_m411A subset_rfl))
+            1 (by simp)
           have heop := hchain 0 (by simp) op rfl
           simp only [List.range_zero, List.map_nil, List.reverse_nil, Env.consAnonList_nil,
             hl0, zero_add] at heop
@@ -1463,7 +1544,12 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             hinv₁.hiddenWf.1 (fun x hx hxh => hinv₁.hiddenWf.not_live x hxh hx) hwfv hvalidv
             hτfnv
           have hi₁ := Env.SimInvariant.drop_fnPtr hinv₁
-          have hold₁ := Env.OldKits_m106I.dropFnPtr_m106I hkit₁
+          obtain ⟨hL₁, hP₁⟩ := Env.OldKits_m106I.dropFnPtr_m106I hkit₁
+          /- the caller's readiness (round m407B) across the pointer operand -/
+          have hold₁ : Env.LoansLanded D (Γ.freshBelow γ) (Ωl 1) ∧
+              Env.PromiseLandedInv D (Γ.freshBelow γ) (Ωl 1) ∧
+              Env.CallReady D (Γ.freshBelow γ) (Ωl 1) :=
+            ⟨hL₁, hP₁, Env.CallReady.evalOpFnPtr_m407B hold.2.2 hold.1 heop rfl⟩
           have hv₁ : ∀ q ∈ (Ωl 1).bindings, ∀ {P name w}, Read q.2 P (.var name w) →
               w.Frozen Γ₀ := by
             intro q hq P name w hr

@@ -8,7 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitSameFoldCarry
 ActHIDE (`Env.ActHideStep_m356B`) writes, below the activated reserved node `u` (a content
 container), a hidden shared loan in place of the visible one: same children and fold data
 (`Value.SameFold.hide_m356B`), no forgettability source, no hard initial lifetime, no mutable
-borrow, no mutable borrow crossed (the step's `Value.NoMbAbove_m356B`). The forgettability of every
+borrow; a crossed mutable borrow keeps every typing of its content (round m416A, ActHIDE-X:
+`Write.hideCross_m408C`, by `Write.hide_image`). The forgettability of every
 ancestor-or-self of the loan inside `u`'s content is kept because its BC view only goes DOWN
 (`Write.hide_image`, Forgettable-Subtype); the anchor step by the peel
 (`Value.AnchStep_m155I.shrHide_m356B`). So the same-fold kit `Env.KillCarry.of_sameFoldA_m339A`
@@ -33,7 +34,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActHideStep_m356B.killCarry_m356B {Γ : BC.
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
-  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, hwfK, -, hnmb,
+  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, hwfK, -,
     hrc, hwP, -, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
@@ -46,9 +47,9 @@ theorem _root_.BorrowCheck.LLBCA.Env.ActHideStep_m356B.killCarry_m356B {Γ : BC.
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt])
     (by simp [Value.hardInitLfts]) (fun _ _ _ _ _ _ he => by cases he)
     (fun _ _ _ _ _ _ he => by cases he)
-    (fun P₁ P₂ ℓ' β₀' β' σ_0 σ w₀ _ hPe hr₁ _ _ _ _ =>
-      absurd hr₁ fun hr =>
-        hnmb P₁ (.deref :: P₂) _ hPe (List.cons_ne_nil _ _) hr ℓ' β₀' β' σ_0 σ w₀ rfl)
+    (fun P₁ P₂ ℓ' β₀' β' σ_0 σ w₀ w' hPe hr₁ hw₁ G _ ht => by
+      subst hPe
+      exact Write.hideCross_m408C hrc hr₁ hw₁ hwc G ht)
     (fun P₁ P₂ y y' Α inside hPe hy hwy hf => ?_)
     (Value.AnchStep_m155I.shrHide_m356B hrAll hwAll)
   /- the forgettability of an ancestor-or-self: its BC view only goes down -/

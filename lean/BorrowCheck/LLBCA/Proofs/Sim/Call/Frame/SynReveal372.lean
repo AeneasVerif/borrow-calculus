@@ -50,10 +50,7 @@ theorem Env.NfSynN_m372B.foldDeadRightFH_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} 
   have hrK₁ : Read (.adt T nn false (some (αs, θ₀)) τs vs ηs none φ) (.field k :: P)
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := .fieldAdt rfl hget' rfl hrM
   exact h.leaf_m372B hget (hrK.append hrK₁) (Write.append hrK hwK₁ hwK)
-    (fun _ _ hs => by simp [Value.FoldedSpineAlong] at hs)
-    (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-      (fun _ _ _ _ _ _ _ _ he => by cases he))
+    (fun _ _ hs => by simp [Value.FoldedSpineAlong] at hs) (Value.noSubjA_of_m402A rfl)
 
 /-- A DEAD-RIGHT-F step updates one binding. -/
 theorem Env.FoldDeadRightAtFH_m301B.update_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}

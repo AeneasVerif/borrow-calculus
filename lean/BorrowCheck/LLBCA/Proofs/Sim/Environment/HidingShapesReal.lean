@@ -171,6 +171,9 @@ structure Env.SimInvariantEC_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
       realization steps (current-frame steps: the frames below, the hidden lifetimes and the anchor
       pairs are kept, `Env.OuterMbSyn_m353I.of_outerSame`). -/
   outerMbSyn : Env.OuterMbSyn_m353I Γ (Env.consAnonList held Ω)
+  /-- `rb_hidden_eq` (round m418B): the field `Env.SimInvariant.rbHiddenEq`, kept by the
+      call-time pass (its steps keep the reserved borrows and the hidden lifetimes). -/
+  rbHiddenEq : Env.RbHiddenEq (Env.consAnonList held Ω)
 
 /-- **`sim_inv` gives the EC one** (no held value; round m102D: bridge-free). The current-frame
     EC clauses are derived from well-formedness and the stored clauses of the frames below
@@ -211,6 +214,7 @@ theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   outerUnexposed := h.outerUnexposed
   outerNFSyn := h.outerNFSyn
   outerMbSyn := h.outerMbSyn
+  rbHiddenEq := h.rbHiddenEq
 
 /-- **The EC `sim_inv` gives `sim_inv`** (no held value). Round m102D: since round m90I (D1)
     `Env.SimInvariant` stores only the clauses of the frames below the current one, which are the
@@ -250,6 +254,7 @@ theorem Env.SimInvariantEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   outerUnexposed := h.outerUnexposed
   outerNFSyn := h.outerNFSyn
   outerMbSyn := h.outerMbSyn
+  rbHiddenEq := h.rbHiddenEq
 
 /-- **REAL, full statement (LL-HS/EC; not proved).** From the EC `sim_inv` (no held value: a
     block-level `Reorg` runs between statements), a `Reorg` in the same context reaches a state

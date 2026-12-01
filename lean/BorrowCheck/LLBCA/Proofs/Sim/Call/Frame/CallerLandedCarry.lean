@@ -16,21 +16,22 @@ frame whose lifetime is frozen in `Γ_b` but not in `Γ'`: a caller lifetime the
 This file gives the carry of those facts, as a depth-1 slice of `Env.OuterLoansLandedD` and of
 `Env.TrackedCrossPromise` (the caller's outer frames, seen from the body):
 
-* `Env.CallerLandedCarry_m21w3` — the carried facts at a body environment;
-* `Env.CallerLandedCarry.entry_m21w3` — at the body's entry, from the caller's `loans_landed`
-  and `promise_landed` (the caller's outer frames are depth 1 of the entry environment);
-* `Env.CallerLandedCarry.return_m21w3` — at the return, read back at depth 1 into the popped
-  environment (`Env.RestoreLandedGap_m21w3`, the outer-frame disjuncts of the two conjuncts for
-  the caller's frozen set);
+* `Env.CallerLandedCarry_m21w3` — the carried facts at a body environment (definition in
+  `Environment/OpenRowDefs352.lean`);
+* `Env.RestoreLandedGap_m21w3` — the outer-frame disjuncts of the two conjuncts for the caller's
+  frozen set at the popped environment (round m430A: given by the stored `outer_nf_syn`,
+  `Env.OuterNFSyn_m349I.restoreLandedGap_m427I`; the former carry lemmas `entry_m21w3` /
+  `return_m21w3` are deleted);
 * `Env.LoansLanded.restore_m21w3`, `Env.PromiseLandedInv.restore_m21w3` — the two conjuncts at
   `Γ'` from those at `Γ_b` and the gap (old full clauses; unused since round m98I);
 * `Env.LoansLandedOuter.restore_m98I`, `Env.PromiseLandedOuter.restore_m98I`,
   `Env.SimInvariant.restoreLandedOuter_m98I` — the stored (outer-frame) clauses at `Γ'`, for
   `Call.simInvariant_restore_held` (round m98I, LL-HS/EC: no current-frame or held clause needed).
 
-The body's transport is the open constructor `Env.P3DTransportOpen.callBodyLandedRes_m130I`
+The body's transport was the open constructor `Env.P3DTransportOpen.callBodyLandedRes_m130I`
 (round m132D: only the residual the body's final stored outer clauses do not cover; the former
-row `callBodyLanded`).
+row `callBodyLanded`); round m430A: deleted, the gap follows from `outer_nf_syn` at the popped
+state, carried across the body by the per-depth syntactic carry.
 -/
 
 @[expose] public section
@@ -41,7 +42,7 @@ variable {D : BC.DeclCtx}
 
 /- Round m352A: the definition `Env.CallerLandedCarry_m21w3` moved verbatim to
    `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the row
-   `Env.P3DTransportOpen.callBodyLandedRes_m130I` that reads it now lives). -/
+   `Env.P3DTransportOpen.callBodyLandedRes_m130I` that read it lived; deleted in round m430A). -/
 
 /-- Proof-only (round m21, w3): **the outer-frame disjuncts of `loans_landed` and
     `promise_landed`** at an environment `X`, for the live set `L` and the frozen set `F`: what
@@ -60,68 +61,11 @@ def Env.RestoreLandedGap_m21w3 (D : BC.DeclCtx) (L F : Finset Lifetime) (X : Env
     root.ExposedMB D S → w.LandSubjectAt Y a → a ∉ F →
     Value.PromiseLanded D X root S w τ_p Y a
 
-/-- **The carry at a call body's entry**: the entry environment `Ω_e` has the caller's
-    environment `E` as its frames below the current one (`hf`), and keeps the anchor chains of `E`
-    with the held arguments on top (`hC`), adding no hidden lifetime (`hhid`); the caller's
-    `loans_landed` and `promise_landed` at `Γ` (with the held arguments) give the carry for
-    `(Γ.live, Γ.frozen)`. -/
-theorem Env.CallerLandedCarry.entry_m21w3 {Γ : BC.LftCtx} {held : List Value} {E Ω_e : Env}
-    (hl : Env.LoansLanded D Γ (Env.consAnonList held E))
-    (hp : Env.PromiseLandedInv D Γ (Env.consAnonList held E)) (hf : Ω_e.outFrames = E)
-    (hC : Env.ChainSubTuD (Env.consAnonList held E) Ω_e)
-    (hhid : ∀ a ∈ Ω_e.hidden, a ∈ (Env.consAnonList held E).hidden) :
-    Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_e := by
-  subst hf
-  have hb' : ∀ {π : Path} {x : String} {root : Value},
-      Ω_e.outFrames.bindings[π.pos]? = some (.named x, root) →
-      (Env.consAnonList held Ω_e.outFrames).bindings[held.length + π.pos]? =
-        some (.named x, root) := fun hb => by
-    rw [Env.bindings_consAnonList, List.getElem?_append_right (by simp)]
-    simpa only [List.length_map, Nat.add_sub_cancel_left] using hb
-  have hout' : ∀ {π : Path}, Ω_e.outFrames.OutsideCurFrame π →
-      (Env.consAnonList held Ω_e.outFrames).curFrame.bindings.length ≤ held.length + π.pos :=
-    fun hout => by
-      rw [Env.consAnonList_curFrame_length]
-      exact Nat.add_le_add_left hout _
-  refine ⟨fun π x root α₀ hout hb hs hF => ?_, fun π x root ℓ α₀ α τ_p_0 τ_p w X a hout hb hr
-    hsub hexp hs ha => ?_⟩
-  · exact (hl _ x root π.projs α₀ (hb' hb) hs (.inr ⟨hout' hout, hF⟩)).of_chain_kst (hC α₀)
-  · have hsub' : Env.PromiseSubject Γ (Env.consAnonList held Ω_e.outFrames)
-        (held.length + π.pos) α₀ α := by
-      rcases hsub with (h | ⟨b, hb', h⟩) | h
-      · exact .inl (.inl (hhid _ h))
-      · exact .inl (.inr ⟨b, hb', hhid _ h⟩)
-      · exact .inr ⟨hout' hout, h⟩
-    exact (hp _ x root π.projs ℓ α₀ α τ_p_0 τ_p w X a (hb' hb) hr hsub' hexp hs
-      (.inr ⟨hout' hout, ha⟩)).of_chain (hC a)
-
-/-- **The carry read back at the return**: the environment `X` after the return and the pop has
-    the body's frames from depth 2 on as its frames below the current one (`hfin`), keeps the
-    body's anchor chains (`hC`) and adds no hidden lifetime (`hhid`); the carry at depth 1 of the
-    body's final environment `Ω_b` gives the outer-frame disjuncts at `X`. -/
-theorem Env.CallerLandedCarry.return_m21w3 {L F : Finset Lifetime} {Ω_b X : Env}
-    (h : Env.CallerLandedCarry_m21w3 D L F Ω_b) (hfin : X.outFrames = Ω_b.outFrames.outFrames)
-    (hC : Env.ChainSubTuD Ω_b X) (hhid : ∀ a ∈ X.hidden, a ∈ Ω_b.hidden) :
-    Env.RestoreLandedGap_m21w3 D L F X := by
-  refine ⟨fun i x root P α₀ hb hi hs hF => ?_, fun i x root S ℓ α₀ α τ_p_0 τ_p w Y a hb hi hr
-    hsub hexp hs ha => ?_⟩
-  · obtain ⟨π₀, hp, ho₀, hb₀⟩ := Env.iterate_outFrames_of_eq_tuD (k := 0) (π := ⟨i, P⟩) hfin
-      hi hb
-    have h₁ := h.1 π₀ x root α₀ ho₀ hb₀ (by rw [hp]; exact hs) hF
-    rw [hp] at h₁
-    exact h₁.of_chain_kst (hC α₀)
-  · obtain ⟨π₀, hp, ho₀, hb₀⟩ := Env.iterate_outFrames_of_eq_tuD (k := 0) (π := ⟨i, S⟩) hfin
-      hi hb
-    have hsub' : (α₀ ∈ Ω_b.hidden ∨ ∃ b, α = some b ∧ b ∈ Ω_b.hidden) ∨
-        ((α₀ ∈ L ∧ α₀ ∉ F) ∨ ∃ b, α = some b ∧ b ∈ L ∧ b ∉ F) := by
-      rcases hsub with (h' | ⟨b, hb', h'⟩) | h'
-      · exact .inl (.inl (hhid _ h'))
-      · exact .inl (.inr ⟨b, hb', hhid _ h'⟩)
-      · exact .inr h'
-    have h₁ := h.2 π₀ x root ℓ α₀ α τ_p_0 τ_p w Y a ho₀ hb₀ (by rw [hp]; exact hr) hsub'
-      (by rw [hp]; exact hexp) hs ha
-    rw [hp] at h₁
-    exact h₁.of_chain (hC a)
+/- Round m430A: `Env.CallerLandedCarry.entry_m21w3` (the carry at a call body's entry, from the
+   caller's `loans_landed` / `promise_landed`) and `Env.CallerLandedCarry.return_m21w3` (the carry
+   read back at the return into `Env.RestoreLandedGap_m21w3`) are DELETED: their only use built the
+   return's gap through the row `Env.P3DTransportOpen.callBodyLandedRes_m130I` (deleted); the gap is
+   now `Env.OuterNFSyn_m349I.restoreLandedGap_m427I` (`Call/Frame/P3DClose427.lean`). -/
 
 /-- **`loans_landed` at the caller's context** (`Call.simInvariant_restore_held`): a hidden
     subject is one of the callee's context `Γ`; an outer one whose lifetime is not frozen in `Γ'`

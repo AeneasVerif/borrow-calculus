@@ -129,7 +129,8 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
-    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω)) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω))
+    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
@@ -137,7 +138,7 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
     Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms,
     hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou, hnf, hmb⟩
+    hfva, hou, hnf, hmb, hrb⟩
 
 /-- `Env.SimInvariantPending.toSimInvariantB` with the stored landing clauses supplied (round
     m98I): the clauses of the frames below the current one (`hlo`, `hplo`) instead of the old kits. -/
@@ -151,14 +152,15 @@ theorem Env.SimInvariantPending.toSimInvariantBO_m98I {D : BC.DeclCtx} {Δ : TyV
     (hfva : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] Ω))
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
-    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω)) :
+    (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω))
+    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
     Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms, hks.fksViewKillProt,
-    hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou, hnf, hmb⟩
+    hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou, hnf, hmb, hrb⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/

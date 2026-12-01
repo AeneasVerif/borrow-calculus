@@ -330,6 +330,37 @@ def Env.LoansLanded (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     (α₀ ∈ Ω.hidden ∨ (Ω.curFrame.bindings.length ≤ i ∧ α₀ ∉ Γ.frozen)) →
     root.LandedAt D Ω P α₀
 
+/-- Proof-only (owner decision 2026-11-30, option A; design `reports/bc3-wI-m393.md` cp. 2): **the
+    caller is ready for the callee's entry** — a landed (`Value.LandedAt`) landing subject of a
+    hidden, non-frozen lifetime in a named binding of the current frame is landed syntactically, not
+    by the type-level burial `BelowBotD` alone: it is off the folded spine or inside a fold hiding
+    its lifetime or a lifetime of its anchor chain. Beside `Env.LoansLanded` (which lands every
+    hidden subject) it is the extra conjunct of `reports/bc3-wI-m393.md` cp. 2; the frozen exemption
+    is that of the callee's stored `outer_nf_syn` (`Env.OuterNFSyn_m349I`), whose current-frame half
+    (loan subjects) at the callee's entry it gives (the callee freezes the caller's live lifetimes;
+    `callee_entry`, round m411A). The call-time realization pass gives it
+    (`Env.CallReady.ofPass_m407B`). Round m411A (`reports/bc3-wA-m411.md`): strengthened in place to
+    V1's form — no activated-content disjunct (the pass realizes activated content too, V1's target
+    `Env.NoHidDropCurA_m363I`), as the stored clause since round m402A. -/
+def Env.CallReady (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (α₀ : Lifetime),
+    i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) →
+    root.LandSubjectAt P α₀ → α₀ ∈ Ω.hidden → α₀ ∉ Γ.frozen → root.LandedAt D Ω P α₀ →
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P α₀
+
+/-- Proof-only (round m411A, L3 of `reports/bc3-wI-m393.md`): **the caller's readiness along the
+    call arguments** — the syntactic half of `Env.CallReady` (V1's form) at an environment `E` (with
+    held values: `Env.consAnonList held Ω`): a landing subject of a hidden, non-frozen lifetime in a
+    named binding of the current frame is off the folded spine or chain-landed in `E`. At no held
+    value it is `Env.CallReady` given `Env.LoansLanded` (`Env.CallReady.toSyn_m411A`); at the
+    post-operand state it gives the current-frame half (loan subjects) of the callee's stored
+    `outer_nf_syn` at the entry (`Env.OuterNFSyn_m349I.callEntry_m411A`). -/
+def Env.CallReadySyn_m411A (Γ : BC.LftCtx) (E : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
+    i < E.curFrame.bindings.length → E.bindings[i]? = some (.named x, root) →
+    root.LandSubjectAt P a → a ∈ E.hidden → a ∉ Γ.frozen →
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a
+
 /-- The `sim_inv` conjunct `held_loans_landed` (`reports/bc3-inv-held.md` §A1 with
     `reports/bc3-atk-held.md`, ADOPTED): a hard loan of a held value whose lifetime is hidden is
     landed relative to the held root (the hidden disjunct of `Env.LoansLanded`, for the anonymous

@@ -514,13 +514,16 @@ theorem call_frozen_induction_step_prot
             rw [← htypes k hk', Value.toBCWithSymbolicIds] at hv
             exact (allValidLifetimes_substSymbolicIds ν Γ _).mp hv
           /- The caller's old landing kits at the post-operand state (round m106I, plan item C):
-             from the realized pre-state (`hold`) through the argument chain. -/
+             from the realized pre-state (`hold`) through the argument chain. Round m411A (L3 / L4
+             of `reports/bc3-wI-m393.md`): with the caller's readiness `hold.2.2`
+             (`Env.CallReady`), carried as the kits' third component to `callee_entry`. -/
           have hkitEntry : Env.OldKits_m106I D Γ
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
             simpa only [hleninputs] using
-              hkitArgs (Env.OldKits_m106I.of_named hold.1 hold.2) ops.length (Nat.le_refl _)
+              hkitArgs (Env.OldKits_m106I.of_named hold.1 hold.2.1
+                (Env.CallReady.toSyn_m411A hold.2.2 hold.1)) ops.length (Nat.le_refl _)
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource
-            hkitEntry.1.loansLanded hkitEntry.2.promiseLanded hdeclared hargsBC
+            hkitEntry.1.loansLanded hkitEntry.2.1.promiseLanded hkitEntry.2.2 hdeclared hargsBC
             (by simpa only [hleninputs] using (hheldArgs ops.length (Nat.le_refl _)).1)
             (by simpa only [hleninputs] using (hheldArgs ops.length (Nat.le_refl _)).2)
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
@@ -648,13 +651,6 @@ theorem call_frozen_induction_step_prot
               by_cases hfa : a ∈ Γ.frozen
               · exact Finset.mem_union_left _ (Finset.mem_union_left _ hfa)
               · exact Finset.mem_union_right _ (Finset.mem_sdiff.mpr ⟨ha, hfa⟩)
-          /- The caller's landing at depth 1 of the entry (round m21, w3; the carry of
-             `Call.simInvariant_restore_held`): the caller's `loans_landed` and
-             `promise_landed`, its held arguments on top, one frame down. -/
-          have hLand_e : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_e :=
-            Env.CallerLandedCarry.entry_m21w3 hkitEntry.1.loansLanded
-              hkitEntry.2.promiseLanded hf_e (Env.ChainSubTuD.callEntry_tuD hentrySubtype)
-              (entry_hidden_mem hentrySubtype)
           have hΦ_b : ∀ k, Γ₀.frozen ⊆ Φ_b k := by
             intro k a ha
             cases k with
@@ -1142,11 +1138,6 @@ theorem call_frozen_induction_step_prot
                       (return_anchors_mem (Place.read_at_output hplace_out) hwiden_out hwrite_out
                         hΩ_r))
                 exact hfin
-              /- The caller's landing gap at the return (round m21, w3; to be passed to
-                 `Call.simInvariant_restore_held`, `reports/bc3-w3-m21.md`): the entry's carry
-                 across the body (round m132D: the body's final stored outer clauses and the
-                 residual row `Env.P3DTransportOpen.callBodyLandedRes_m130I`), read back at depth 1 of
-                 the body's final environment into the popped one. -/
               /- round m262B (R5 of `reports/bc3-wI-m238.md`): the N half across the call. The
                  anchor pairs of the body's entry are those of the caller's state (the arguments
                  are moved, their folds kept); the return adds none
@@ -1225,36 +1216,6 @@ theorem call_frozen_induction_step_prot
                   (fun _ => subset_rfl)
                   (fun k a _ ha => hΦsub Γ.frozen (fun _ => Γ.frozen) subset_rfl
                     (fun _ => subset_rfl) k a ha)).members rfl rfl
-              have hgap_r : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
-                  (Env.consAnonList [v_out] Ω_r.popFrame) := by
-                /- round m284A: the body's N carry at the exempt family narrows the residual row
-                   (`Env.CallerLandedResidual.of_N_m270I`) -/
-                have hNb : Env.TrackedUnexposedR_m210C D (fun _ => Γ.live)
-                    (fun k => if k = 0 then Γ.live else Γ.frozen) Ω_b₀ := by
-                  have h := hNret Γ.frozen (fun _ => Γ.frozen) subset_rfl (fun _ => subset_rfl)
-                    (Env.TrackedUnexposed.of_untracked fun _ _ ha => ha)
-                  simpa only [Finset.sdiff_self, Finset.union_empty] using h
-                have h_b : Env.CallerLandedCarry_m21w3 D Γ.live Γ.frozen Ω_b₀ :=
-                  Env.CallerLandedCarry.of_outer_m130I
-                    (by simpa only [Env.consAnonList_nil] using hsim_b.1.loansLandedOuter)
-                    (by simpa only [Env.consAnonList_nil] using hsim_b.1.promiseLandedOuter)
-                    (Env.CallerLandedResidual.of_N_m270I (Φ₀ := Γ.live) hNb hrootb
-                      (Env.P3DTransportOpen.residue_TODO
-                        (.callBodyLandedRes_m130I hi_lift hbodyLift
-                          (fun _ ha => liftContext_caller_frozen _ _ _ ha)
-                          (fun _ ha => Γ.frozenLive ha) hLand_e hsim_b.1)))
-                refine Env.CallerLandedCarry.return_m21w3 h_b ?_
-                  (fun a => Env.chain_mono (fun x hx => ?_) (fun p hp => ?_) a) fun a ha => ?_
-                · rw [Env.outFrames_consAnonList, popFrame_outFrames, hframes_r,
-                    Env.outFrames_eq_of_afterCurFrame haf_b]
-                · rw [← hhid_b] at hx
-                  exact return_hidden_sup_m21w3 (Place.read_at_output hplace_out) hwiden_out
-                    hwrite_out hΩ_r x hx
-                · exact return_anchors_mem (Place.read_at_output hplace_out) hwiden_out
-                    hwrite_out hΩ_r p (by rw [hanc_b]; exact hp)
-                · rw [← hhid_b]
-                  exact return_hidden_mem (Place.read_at_output hplace_out) hwiden_out
-                    hwrite_out hΩ_r a ha
               /- round m342B (RET-KS V2): the reach-tracked forms at the return state, at the
                  subjects reached from the lifetimes the callee froze and the caller did not: the
                  caller's at the call's source (`Env.SimInvariant.rForms_m297A`), carried by the
@@ -1346,6 +1307,15 @@ theorem call_frozen_induction_step_prot
                 Env.NfSynK_m372B.toNF1_m372B ((hcallSyn Γ.frozen subset_rfl 0).2
                   (Env.OuterNFSyn_m349I.toK1_m372B
                     (by simpa only [Env.consAnonList_nil] using hi.outerNFSyn)))
+              /- The caller's landing gap at the return (round m21, w3; to be passed to
+                 `Call.simInvariant_restore_held`, `reports/bc3-w3-m21.md`). Round m430A: from the
+                 stored clause `outer_nf_syn` at the popped state (`hnfR`, carried across the body
+                 by the per-depth syntactic carry), `Env.OuterNFSyn_m349I.restoreLandedGap_m427I`;
+                 before: the entry's carry across the body through the residual row
+                 `Env.P3DTransportOpen.callBodyLandedRes_m130I` (deleted). -/
+              have hgap_r : Env.RestoreLandedGap_m21w3 D Γ.live Γ.frozen
+                  (Env.consAnonList [v_out] Ω_r.popFrame) :=
+                hnfR.restoreLandedGap_m427I Γ.live
               have hmbR : Env.OuterMbSyn_m353I Γ (Env.consAnonList [v_out] Ω_r.popFrame) :=
                 Env.MbSynK_m372B.toMb1_m372B ((hcallSyn Γ.frozen subset_rfl 0).1
                   (Env.OuterMbSyn_m353I.toK1_m372B

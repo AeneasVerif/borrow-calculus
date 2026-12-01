@@ -345,56 +345,57 @@ end
     inert node is no wrapper, and its peel keeps its head). -/
 theorem Value.SpineInert.peelW_m170A {n : Value} (hn : n.SpineInert) :
     n.peelW_m155I.SpineInert ∧ (∀ α₀, n.peelW_m155I.LoanHeadSF α₀ ↔ n.LoanHeadSF α₀) ∧
-      (∀ a, n.peelW_m155I.SoftHeadSF a ↔ n.SoftHeadSF a) := by
+      (∀ a, n.peelW_m155I.SoftHeadSF a ↔ n.SoftHeadSF a) ∧
+      (∀ a, n.peelW_m155I.RbHeadSF_m402A a ↔ n.RbHeadSF_m402A a) := by
   cases n with
   | box | mutBorrow => exact (hn .deref trivial).elim
   | fakeMutLoan | shrLoan | activatedResLoan | activatedResBorrow => exact (hn .loan trivial).elim
   | ifThenElse => exact (hn .ifThenElse trivial).elim
   | tuple vs =>
       cases vs with
-      | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | cons v vs => exact (hn (.field 0) ⟨v, rfl, trivial⟩).elim
   | adt _ _ _ _ _ vs _ _ _ =>
       cases vs with
-      | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | cons v vs => exact (hn (.field 0) ⟨v, rfl, trivial⟩).elim
   | resLoan rsv =>
       cases rsv with
       | true => exact (hn .loan trivial).elim
       | false =>
           refine ⟨fun e he => ?_, fun _ => by simp [Value.peelW_m155I, Value.LoanHeadSF],
-            fun _ => Iff.rfl⟩
+            fun _ => Iff.rfl, fun _ => Iff.rfl⟩
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact he
   | lit | fnPtr | resBorrow | cyclicResBorrow | mutLoan | shrBorrow | cyclicMutLoan =>
-      exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
   | bot ov =>
       cases ov with
-      | none => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      | none => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | some w =>
           refine ⟨fun e he => ?_, fun _ => by simp [Value.peelW_m155I, Value.LoanHeadSF],
-            fun _ => Iff.rfl⟩
+            fun _ => Iff.rfl, fun _ => Iff.rfl⟩
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact he
   | deadMutBorrow _ _ _ _ _ ov =>
       cases ov with
-      | none => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      | none => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | some w =>
           refine ⟨fun e he => ?_, fun _ => by simp [Value.peelW_m155I, Value.LoanHeadSF],
-            fun _ => Iff.rfl⟩
+            fun _ => Iff.rfl, fun _ => Iff.rfl⟩
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact he
   | deadShrBorrow _ _ _ ov =>
       cases ov with
-      | none => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      | none => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | some w =>
           refine ⟨fun e he => ?_, fun _ => by simp [Value.peelW_m155I, Value.LoanHeadSF],
-            fun _ => Iff.rfl⟩
+            fun _ => Iff.rfl, fun _ => Iff.rfl⟩
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact he
   | var | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
       refine ⟨fun e he => ?_, fun _ => by simp [Value.peelW_m155I, Value.LoanHeadSF],
-        fun _ => Iff.rfl⟩
+        fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => exact he
 
@@ -402,11 +403,12 @@ theorem Value.SpineInert.peelW_m170A {n : Value} (hn : n.SpineInert) :
 theorem Value.SpineFixed.peelW_m170A {v v' : Value} (h : Value.SpineFixed v v') :
     Value.SpineFixed v.peelW_m155I v'.peelW_m155I := by
   induction h with
-  | inert hn hx hl hs =>
-      obtain ⟨hn', hln, hsn⟩ := Value.SpineInert.peelW_m170A hn
-      obtain ⟨hx', hlx, hsx⟩ := Value.SpineInert.peelW_m170A hx
+  | inert hn hx hl hs hrb =>
+      obtain ⟨hn', hln, hsn, hrn⟩ := Value.SpineInert.peelW_m170A hn
+      obtain ⟨hx', hlx, hsx, hrx⟩ := Value.SpineInert.peelW_m170A hx
       exact .inert hn' hx' (fun α₀ => (hln α₀).trans ((hl α₀).trans (hlx α₀).symm))
         (fun a => (hsn a).trans ((hs a).trans (hsx a).symm))
+        (fun a => (hrn a).trans ((hrb a).trans (hrx a).symm))
   | box _ ih => exact .box ih
   | mutBorrow _ ih => exact .mutBorrow ih
   | fakeMutLoan _ ih => exact .fakeMutLoan ih

@@ -27,7 +27,8 @@ variable {D : BC.DeclCtx}
 theorem Value.SpineFixed.symm_tuD {v v' : Value} (h : Value.SpineFixed v v') :
     Value.SpineFixed v' v := by
   induction h with
-  | inert hn hx hl hs => exact .inert hx hn (fun α₀ => (hl α₀).symm) fun a => (hs a).symm
+  | inert hn hx hl hs hrb =>
+      exact .inert hx hn (fun α₀ => (hl α₀).symm) (fun a => (hs a).symm) fun a => (hrb a).symm
   | box _ ih => exact .box ih
   | mutBorrow _ ih => exact .mutBorrow ih
   | tuple hlen _ ih => exact .tuple hlen.symm fun i h₁ h₂ => ih i h₂ h₁

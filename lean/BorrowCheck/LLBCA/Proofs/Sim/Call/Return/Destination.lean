@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.HeldRestoreAcyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeldKits
@@ -315,6 +316,25 @@ theorem store_held_result
                 hpre.toSimBO_m90I hvf hkT ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists,
                   .of_deadFormsOuter hE2⟩ (Env.HeldHiddenWf.nil _) hlo hplo (hks := hks)
                   (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hmb := hmbT)
+                  /- round m418B: `rb_hidden_eq` (the held value is written at the destination, the
+                     old value pushed) -/
+                  (hrb := by
+                    rw [Env.consAnonList_nil]
+                    have hE : Env.RbHiddenEq (Env.consAnon v Ω) := hinv.rbHiddenEq
+                    obtain ⟨b₀, hmem₀⟩ := Env.mem_bindings_of_lookup hlook
+                    have hroot := hE.value (p := (b₀, _)) (by
+                      rw [Env.bindings_consAnon]
+                      exact List.mem_cons_of_mem _ hmem₀)
+                    refine Env.RbHiddenEq.of_values (Env.consAnon v Ω).hidden (fun p hp => ?_)
+                      fun a ha => (hhidSwap a).mp ha
+                    rw [Env.bindings_pushAnon] at hp
+                    rcases List.mem_cons.mp hp with rfl | hp
+                    · exact hroot.read hread.toRead
+                    · rcases Env.mem_bindings_update_m418B hp with h' | h'
+                      · exact hE.value (p := p) (by rw [Env.bindings_consAnon]; exact List.mem_cons_of_mem _ h')
+                      · exact h' ▸ hroot.write (hE.value (p := (.anon, v)) (by
+                          rw [Env.bindings_consAnon]
+                          exact List.mem_cons_self ..)) hwrite_new)
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),
                 hi, ?_, hout, hv⟩

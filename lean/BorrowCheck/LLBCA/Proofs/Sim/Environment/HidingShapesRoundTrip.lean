@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx111At
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ToBCRewrite363
@@ -641,7 +642,7 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_⟩, hrel⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_⟩, hrel⟩
   · rw [hc]
     exact hs'.2.2.2.2.2.2
   · rw [hc]
@@ -670,6 +671,9 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     rw [hc]
     exact (show Env.OuterMbSyn_m353I Γ Ω by simpa only [hc] using hI.outerMbSyn).of_outerSame
       hlen hout hH hA
+  · /- round m418B: `rb_hidden_eq` (the step is a retargeting, `RetargetedBindings.rbHiddenEq_m418B`) -/
+    rw [hc]
+    exact hb.rbHiddenEq_m418B (by simpa only [hc] using hI.rbHiddenEq)
 
 /-- `Env.FoldFieldRewrite.keepsEC_of_reorg_m75D` under `Env.FoldFieldRewrite.reorg`'s side
     conditions (the class `rewriteK`: nested retarget, nested unfold). -/

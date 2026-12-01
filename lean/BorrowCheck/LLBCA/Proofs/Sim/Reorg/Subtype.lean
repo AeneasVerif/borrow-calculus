@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqHide418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
@@ -1870,6 +1871,14 @@ private theorem BindingRetargets.reservedRecordsRel {Δ : TyVarCtx} {Γ : BC.Lft
         | zero => exact .some hh.2.2.1.reservedRecords
         | succ i => exact ih i
   exact key h
+
+/-- Round m418B: **a retargeting keeps `rb_hidden_eq`** (every reserved borrow's initial
+    lifetimes, `BindingRetargets.reservedRecordsRel`, and the hidden lifetimes). -/
+theorem RetargetedBindings.rbHiddenEq_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
+    (hrb : Env.RbHiddenEq Ω) : Env.RbHiddenEq Ω' :=
+  hrb.ofReservedRel (BindingRetargets.reservedRecordsRel h.forall₂) fun a ha => by
+    rwa [RetargetedBindings.hidden_eq h] at ha
 
 private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -5327,6 +5336,12 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     /- round m354A: `outer_nf_syn` (the outer bindings are kept) -/
     (hnf := hinv.outerNFSyn_outerSame_m354A hcur hkeep hH hA)
     (hmb := hinv.outerMbSyn_outerSame_m367B hcur hkeep hH hA)
+    /- round m418B: `rb_hidden_eq` (the retargeting keeps every reserved borrow's initial
+       lifetimes, `BindingRetargets.reservedRecordsRel`, and the hidden lifetimes) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.ofReservedRel (BindingRetargets.reservedRecordsRel hbindings.forall₂)
+        fun a ha => (hH a).mp ha)
 
 /-- A retargeting keeps the hidden lifetimes; one of the current frame keeps
     `outer_revealed_covered`. -/

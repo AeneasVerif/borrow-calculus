@@ -208,12 +208,11 @@ theorem Env.OuterNFSyn_m349I.of_outerSame {Γ : LftCtx} {Ω Ω' : Env}
     Env.OuterNFSyn_m349I Γ Ω' := by
   intro i x root P a hi hb hs hf
   have hi₀ : Ω.curFrame.bindings.length ≤ i := by rw [← hcur]; exact hi
-  rcases h i x root P a hi₀ (by rw [← hout i hi₀]; exact hb) hs hf with h1 | h2 |
+  rcases h i x root P a hi₀ (by rw [← hout i hi₀]; exact hb) hs hf with h1 |
       ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h1
-  · exact .inr (.inl h2)
-  · exact .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr,
-      by rwa [Env.chain_congr_perm hH hA a]⟩)
+  · exact .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr,
+      by rwa [Env.chain_congr_perm hH hA a]⟩
 
 /-- **`outer_mb_syn` across a step keeping the outer frames' bindings**, the current frame's
     length, the hidden lifetimes and the anchor pairs (round m364A; twin of
@@ -234,11 +233,10 @@ theorem Env.OuterMbSyn_m353I.of_outerSame {Γ : LftCtx} {Ω Ω' : Env}
   have hi₀ : Ω.curFrame.bindings.length ≤ i := by rw [← hcur]; exact hi
   rw [hF] at hz
   rcases h i x root P ℓ α₀ α τ_p_0 τ_p w hi₀ (by rw [← hout i hi₀]; exact hb) hr hf hz with
-      h1 | h2 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr', hη⟩
+      h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr', hη⟩
   · exact .inl h1
-  · exact .inr (.inl h2)
-  · exact .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr',
-      by rwa [Env.chain_congr_perm hH hA α₀]⟩)
+  · exact .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr',
+      by rwa [Env.chain_congr_perm hH hA α₀]⟩
 
 /-- **The kill-step kit at the target of a step keeping the outer frames** (the retargetings and
     rewrites of the current frame), from the source's `sim_inv`. -/

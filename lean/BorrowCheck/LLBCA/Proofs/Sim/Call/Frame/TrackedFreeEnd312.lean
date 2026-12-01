@@ -15,7 +15,7 @@ start of the post-phase walk when it holds at the End's entry:
 * writes: `.envWrite_m312A` (a node naming nothing at an exposed position), `.envWrite_leaf_m312A`,
   `.envWrite_same_m312A` (a same-children rewrite naming no more), `.slotWrite_m312A` (a given-back
   value at a slot landed chain-free; the arrival is landed, `Value.LandedFreeD.arrival_tuD`, with
-  the existing row `Env.P3DTransportOpen.outerSlotRobust` at a live reservation, exactly as P3-N's
+  the former row `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A) at a live reservation, exactly as P3-N's
   `Env.TrackedUnexposed.slotWrite`);
 * `.giveBackC_m312A`, `DirectReorgEnd.trackedFree_m312A`, `ReorgEnd.Checked.trackedFree_m312A`,
   `.shrEnvEnd_m312A`, **`.endRun_m312A`** (the End's runtime cleanup);
@@ -162,8 +162,8 @@ theorem Env.TrackedFree_m312A.envWrite_same_m312A {L Φ : Nat → Finset Lifetim
   · exact Write.spineNames_back_m312A hwy hn
 
 /-- **The fact across the write of a given-back value at a slot landed chain-free** (`hslot`; the
-    twin of `Env.TrackedUnexposed.slotWrite`, with the same residue
-    `Env.P3DTransportOpen.outerSlotRobust` for the arrival's deep `⊥` at a live reservation; round
+    twin of `Env.TrackedUnexposed.slotWrite`, with the same former residue
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A) for the arrival's deep `⊥` at a live reservation; round
     m328B: the slot premise `hsafe` instead, `Value.BelowBotD.arrivalT_m328B`). -/
 theorem Env.TrackedFree_m312A.slotWrite_m312A {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env}
     {π_l : Path} {x : Value} (h : Env.TrackedFree_m312A D L Φ Ω) (hw : EnvWrite Ω π_l x Ω')

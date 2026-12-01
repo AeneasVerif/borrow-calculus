@@ -222,6 +222,20 @@ theorem wrapperLLBCAEnv_oldClauses {D : BC.DeclCtx} :
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ α τ_p_0 τ_p w)
 
+/-- **The wrapper environment is ready for the callee's entry** (owner decision 2026-11-30): its
+    only binding is a `⊥`, with no landing subject. -/
+theorem wrapperLLBCAEnv_callReady {D : BC.DeclCtx} :
+    LLBCA.Env.CallReady D BC.LftCtx.empty wrapperLLBCAEnv := by
+  intro i x root P α₀ _ hget hl _ _ _
+  cases i with
+  | zero =>
+      simp only [wrapperLLBCAEnv, LLBCA.Env.bindings, List.filterMap_cons, List.filterMap_nil,
+        List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hget
+      obtain ⟨-, rfl⟩ := hget
+      exact absurd hl (wrapper_bot_not_landSubject P α₀)
+  | succ i =>
+      simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hget
+
 /-- **The LLBCα wrapper call**: at every fuel, the LLBCα wrapper call has an
     evaluation, and when it returns, `x` holds a `u32` literal in an environment
     whose other bindings are anonymous. -/
@@ -242,11 +256,12 @@ theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       (LLBCA.statementWithSymbolicIds id (wrapperStmt f v_u32)) Out := by
     rw [wrapperLLBCAEnv_toBCWithSymbolicIds, wrapperStmt_withSymbolicIds]
     exact hbc
-  obtain ⟨Ω₀, out, -, hΩ₀, hevalA, houtSim⟩ :=
+  obtain ⟨out, hevalA, houtSim⟩ :=
     LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := BC.LftCtx.empty) (n := n)
-      hD hbchk (wrapperStmt_symbolicIds f v_u32) id Function.injective_id
-      (wrapper_llbca_inv hD) Out hbc'
-  obtain rfl := hΩ₀ ⟨fun _ _ h => (by cases h), fun _ => wrapperLLBCAEnv_oldClauses⟩
+      hD hbchk (wrapperStmt_symbolicIds f v_u32)
+      ⟨fun _ _ h => (by cases h), fun _ => ⟨wrapperLLBCAEnv_oldClauses.1,
+        wrapperLLBCAEnv_oldClauses.2, wrapperLLBCAEnv_callReady⟩⟩
+      id Function.injective_id (wrapper_llbca_inv hD) Out hbc'
   refine ⟨out, hevalA, fun Γ'' Ω'' hout'' => ?_⟩
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA

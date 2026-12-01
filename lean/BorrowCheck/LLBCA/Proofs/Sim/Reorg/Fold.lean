@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqHide418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitPhi
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.PmbAnchorsHiddenFold
@@ -1445,6 +1446,14 @@ theorem fold_hide_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
           (Env.chain_sub_m354A (fun a ha => (hmemH a).mpr (.inl ha)) hanch))
     /- round m367B: `outer_mb_syn` across the hide likewise (`frz` grows with the kept anchor
        pairs; a newly hidden lifetime was not hidden, hence not frozen-reached, before) -/
+    /- round m418B: `rb_hidden_eq` across the hide (`Env.RbHiddenEq.fold`: the fold keeps the
+       fields, the newly hidden `γs` are live and unconstrained in the hide base, so a reserved
+       borrow of the source with a newly hidden initial lifetime has `α₀ = β₀` by its
+       well-formedness and validity) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.fold hwf hhw h₀.live h₀.unconstrained hr (.base hl hwr rfl) hc
+        (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) fun a ha => (hmemH a).mp ha)
     (hmb := by
       have hcurL := Env.curFrame_bindings_length_update Ω π.pos root'
       simpa only [Env.consAnonList_nil] using

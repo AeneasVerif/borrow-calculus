@@ -9,8 +9,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.GiveBackDef
 /-!
 # The slot fact of OSC-2: definitions (round m328B)
 
-Low in the import graph (below `P3DResidue.lean`, which states the row
-`Env.P3DTransportOpen.outerSlotRobust` with them): `Value.SlotSafe_m310B` (round m310B, moved from
+Low in the import graph (below `P3DResidue.lean`, which stated the row
+`Env.P3DTransportOpen.outerSlotRobust` with them, deleted in round m430A): `Value.SlotSafe_m310B` (round m310B, moved from
 `SlotSafe325.lean`) and `.arrival`, the top holders `Value.TopHolds_m328B`, the give-back slots
 `Value.GbSlot_m328B`, the run-carried fact `Env.DyingOuterSafe_m328B`, the arrival premise
 `Env.SlotSafeAt_m328B` and the fact at every state of an End's checked run
@@ -65,7 +65,7 @@ def Value.TopHolds_m328B (x : Value) : Prop :=
 
 /- Round m352A: the definition `Value.GbSlot_m328B` moved verbatim to
    `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the row
-   `Env.P3DTransportOpen.outerSlotRobust` that reads it now lives). -/
+   `Env.P3DTransportOpen.outerSlotRobust` that reads it lived; deleted in round m430A). -/
 
 /-- Proof-only (round m328B): **the slot fact carried along the End run**: every give-back slot
     (`Value.GbSlot_m328B`) of a named binding outside the current frame is safe. -/
@@ -113,8 +113,8 @@ def Env.OuterSlotSafeL_m328B (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop
 
 /- Round m352A: the definitions `Value.PromCut_m333B`, `Value.PromSlotSafe_m333B` and
    `Env.DyingPromSafe_m333B` moved verbatim to `Environment/OpenRowDefs352.lean` (below
-   `Invariant.lean`, where the row `Env.P3DTransportOpen.outerSlotRobust` that reads them now
-   lives). -/
+   `Invariant.lean`, where the row `Env.P3DTransportOpen.outerSlotRobust` that reads them lived; deleted in
+   round m430A). -/
 
 /-- Proof-only (round m333B): **the promise-slot premise of an arrival** at `π_l`: in the content of
     every tracked exposed borrow above the written slot, the slot is promise-safe whenever the

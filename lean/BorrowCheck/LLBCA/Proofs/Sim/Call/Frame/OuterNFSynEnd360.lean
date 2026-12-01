@@ -710,47 +710,10 @@ theorem Env.OuterNFSynIn_m360A.dropDeadHidden_m360A {Γ : BC.LftCtx} {E Ω : Env
   subst hvv'
   exact Value.syn_dropDeadHidden_m360A v hsyn
 
-/-! ### The walk start -/
-
-/-- **`outer_nf_syn` at the start of the post-phase walk, from `sim_inv` at the End's entry**
-    (round m360A): the field `outer_nf_syn` with its soft-slot companion (entry:
-    `Env.OuterSoftSyn_m360A.entry_m360A`) across the ending of the hard shared borrows and the
-    checked End run (`ReorgEnd.Checked.runSyn_m360A`: the dying lifetimes are neither frozen —
-    `BC.NoOutliveFrozen` — nor hidden), the chain read in the End's entry environment; then the
-    metadata End and the dead-hidden cleanup; the chain restored by the inclusions of every phase.
-    No row. -/
-theorem Env.OuterNFSyn_m349I.walkStart_m360A {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω Ω_f Ω' : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
-    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') :
-    Env.OuterNFSyn_m349I (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
-  have hnf : Env.OuterNFSyn_m349I Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.outerNFSyn
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hshr := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
-    (fun _ hα => BC.LftDead.dead rfl hα) Ω
-  have hR₁ : Env.RunSyn_m360A Γ Ω (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
-    hshr.runSyn_m360A ⟨hnf.toIn_m360A, Env.OuterSoftSyn_m360A.entry_m360A hinv.closedCycles hwf⟩
-  have hR₂ : Env.RunSyn_m360A Γ Ω Ω_f := by
-    refine hchecked.runSyn_m360A (fun a ha α₀ hα => ⟨fun hf => hα ?_, fun hh => hα ?_,
-      fun hh => hα ?_⟩) hR₁
-    · exact (Env.hctx_live_mem_iff _ _ _).2 (.inl (hgroup.frozen_live hf))
-    · have hctxa : Env.hctx (Γ.kill Alpha) a = Env.hctx (Γ.kill Alpha) Ω :=
-        ReorgEnd.hctx_eq ((ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hshr).trans ha.toReorgEnd)
-      rw [← hctxa, Env.hctx_live_mem_iff]
-      exact .inr hh
-    · exact (Env.hctx_live_mem_iff _ _ _).2 (.inr hh)
-  have hC : Env.ChainSubTuD Ω Ω'.dropDeadHidden := fun x _ hx =>
-    Env.chainSub_dropDeadHidden_tuD Ω' 0 x (hmetadata.chainSub_tuD 0 x
-      (hchecked.chainSub_m360A x (hshr.chainSub_m360A x hx)))
-  have hfz : Γ.frozen ⊆ (Γ.endLifetimes Alpha).frozen := fun a ha => by
-    rw [BC.LftCtx.endLifetimes, hgroup.killSet_frozen]
-    exact ha
-  exact (((hR₂.1.endLifetimes_m360A hmetadata).dropDeadHidden_m360A.chain_m360A hC).frozen_m360A
-    hfz).toNF_m360A
+/- Round m402A: the walk-start lemma `Env.OuterNFSyn_m349I.walkStart_m360A` moved to
+   `Call/Frame/SynEndRun402.lean` (V1's clause is carried along the run in the run form with the
+   pending exemption, `Env.SynRunG_m402A`; this file's run fact `Env.RunSyn_m360A` (C2-FD's form) is
+   kept for the slot burial C1, `Call/Frame/SlotInvEnd374.lean`). -/
 
 end BorrowCheck.LLBCA
 

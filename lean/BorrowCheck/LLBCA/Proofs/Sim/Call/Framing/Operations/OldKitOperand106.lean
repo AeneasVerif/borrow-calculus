@@ -30,16 +30,110 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
+/-- `Env.CallReady` is its syntactic half once the hidden subjects are landed (`Env.LoansLanded`
+    supplies `Env.CallReady`'s premise `Value.LandedAt`). -/
+theorem Env.CallReady.toSyn_m411A {Γ : BC.LftCtx} {Ω : Env} (h : Env.CallReady D Γ Ω)
+    (hL : Env.LoansLanded D Γ Ω) : Env.CallReadySyn_m411A Γ Ω :=
+  fun i x root P a hi hb hs ha hf => h i x root P a hi hb hs ha hf (hL i x root P a hb hs (.inl ha))
+
+/-- The readiness in a context with more frozen lifetimes (a smaller class). -/
+theorem Env.CallReadySyn_m411A.mono_m411A {Γ Γ' : BC.LftCtx} {E : Env}
+    (h : Env.CallReadySyn_m411A Γ E) (hf : Γ.frozen ⊆ Γ'.frozen) : Env.CallReadySyn_m411A Γ' E :=
+  fun i x root P a hi hb hs ha hfr => h i x root P a hi hb hs ha fun hm => hfr (hf hm)
+
+/-- **The readiness across a change of the held values** with the same hidden lifetimes and anchor
+    pairs (twin of `Env.LoansLanded.heldShift_m11`): the named bindings are those of `Ω`. -/
+theorem Env.CallReadySyn_m411A.heldShift_m411A {Γ : BC.LftCtx} {held held' : List Value}
+    {Ω : Env} (h : Env.CallReadySyn_m411A Γ (Env.consAnonList held Ω))
+    (hH : ∀ a, a ∈ (Env.consAnonList held' Ω).hidden ↔ a ∈ (Env.consAnonList held Ω).hidden)
+    (hA : ∀ p, p ∈ (Env.consAnonList held' Ω).anchors ↔ p ∈ (Env.consAnonList held Ω).anchors) :
+    Env.CallReadySyn_m411A Γ (Env.consAnonList held' Ω) := by
+  intro j x r P a hj hb hs ha hf
+  by_cases hjl : j < held'.length
+  · rw [Env.consAnonList_bindings_getElem?_lt hjl] at hb
+    cases hb
+  · have hb' : (Env.consAnonList held Ω).bindings[(j - held'.length) + held.length]? =
+        some (.named x, r) := by
+      rw [Env.consAnonList_bindings_getElem?_add]
+      rw [show j = (j - held'.length) + held'.length by omega,
+        Env.consAnonList_bindings_getElem?_add] at hb
+      exact hb
+    have hj' : (j - held'.length) + held.length <
+        (Env.consAnonList held Ω).curFrame.bindings.length := by
+      rw [Env.consAnonList_curFrame_length] at hj ⊢
+      omega
+    rcases h _ x r P a hj' hb' hs ((hH a).mp ha) hf with h1 | h2
+    · exact .inl h1
+    · exact .inr (h2.of_chain_m354A fun b =>
+        (Env.chain_congr_perm (fun c => (hH c).symm) (fun p => (hA p).symm) b).subset)
+
+/-- **The readiness across a move-out to the held stack** (the Op-Move of an argument): the place
+    is overwritten by a `⊥` leaf (no landing subject) and its value pushed as an anonymous value;
+    the hidden lifetimes and the anchor pairs are kept (`Env.mem_hidden_movePlace`,
+    `Env.anchors_movePlace`), and a write not above a path keeps its two syntactic disjuncts
+    (`Value.synLanded_write_m354A`). -/
+theorem Env.CallReadySyn_m411A.movePush_m411A {Γ : BC.LftCtx} {E E' : Env} {π : Path}
+    {old : Value} {τ : BC.Ty} (h : Env.CallReadySyn_m411A Γ E) (hr : EnvRead E π old)
+    (hw : EnvWrite E π (.bot none τ) E')
+    (hH : ∀ a, a ∈ (Env.consAnon old E').hidden ↔ a ∈ E.hidden)
+    (hA : ∀ p, p ∈ (Env.consAnon old E').anchors ↔ p ∈ E.anchors) :
+    Env.CallReadySyn_m411A Γ (Env.consAnon old E') := by
+  have hC : ∀ a, Env.chain E a ⊆ Env.chain (Env.consAnon old E') a := fun a =>
+    (Env.chain_congr_perm (fun b => (hH b).symm) (fun p => (hA p).symm) a).subset
+  obtain ⟨hl, hwr, rfl⟩ := hw
+  obtain ⟨hl', hrd⟩ := hr
+  obtain rfl := Option.some.inj (hl'.symm.trans hl)
+  obtain ⟨⟨b, r₀⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr₀
+  subst hr₀
+  have hlt := (List.getElem?_eq_some_iff.mp hget).1
+  intro j x root P α₀ hj hb hs ha hf
+  have ha₀ : α₀ ∈ E.hidden := (hH α₀).mp ha
+  cases j with
+  | zero =>
+      simp only [Env.bindings_consAnon, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq, reduceCtorEq, false_and] at hb
+  | succ j =>
+      simp only [Env.curFrame_consAnon, Env.bindings_consAnon, List.length_cons,
+        Nat.add_lt_add_iff_right] at hj
+      simp only [Env.bindings_consAnon, List.getElem?_cons_succ] at hb
+      rw [Env.curFrame_bindings_length_update] at hj
+      rw [Env.bindings_update E _ _ hget] at hb
+      by_cases hji : j = π.pos
+      · subst hji
+        rw [List.getElem?_set_self hlt] at hb
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+        by_cases hWP : π.projs <+: P
+        · obtain ⟨Y, rfl⟩ := hWP
+          obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hs
+          obtain ⟨w, hrw, hwn⟩ := Read.split hrn
+          obtain rfl := Read.det hrw hwr.readback
+          exact absurd (Value.LandSubjectAt.of_read_tuD hwn hn) Value.bot_none_not_landSubjectAt_tuD
+        · have hs₀ : r₀.LandSubjectAt P α₀ :=
+            Value.LandSubjectAt.write_tuD hs (Write.reverse_tuD hwr hrd) hWP
+          rcases Value.synLanded_write_m354A hwr hrd hWP (h _ x r₀ P α₀ hj hget hs₀ ha₀ hf) with
+            h1 | h3
+          · exact .inl h1
+          · exact .inr (h3.of_chain_m354A hC)
+      · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
+        rcases h j x root P α₀ hj hb hs ha₀ hf with h1 | h3
+        · exact .inl h1
+        · exact .inr (h3.of_chain_m354A hC)
+
 /-- Proof-only (round m106I): **the old landing kits** at `held` over `Ω` — today's (pre-m90I)
     `loans_landed`, `held_loans_landed`, `promise_landed`, `held_promise_landed`. Not an invariant:
-    carried along the call-argument path from the realized state (plan item C). -/
+    carried along the call-argument path from the realized state (plan item C). Round m411A (L3 of
+    `reports/bc3-wI-m393.md`): third component, the caller's readiness
+    (`Env.CallReadySyn_m411A`), for the callee's stored `outer_nf_syn` at the entry. -/
 def Env.OldKits_m106I (D : BC.DeclCtx) (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
-  Env.SimKitP3 D Γ held Ω ∧ Env.SimKitPL D Γ held Ω
+  Env.SimKitP3 D Γ held Ω ∧ Env.SimKitPL D Γ held Ω ∧
+    Env.CallReadySyn_m411A Γ (Env.consAnonList held Ω)
 
-/-- At no held value, the old kits are the two named clauses. -/
+/-- At no held value, the old kits are the two named clauses and the readiness. -/
 theorem Env.OldKits_m106I.of_named {Γ : BC.LftCtx} {Ω : Env} (hL : Env.LoansLanded D Γ Ω)
-    (hP : Env.PromiseLandedInv D Γ Ω) : Env.OldKits_m106I D Γ [] Ω :=
-  ⟨⟨hL, Env.HeldLoansLanded.nil D Ω⟩, ⟨hP, Env.HeldPromiseLanded.nil D Ω⟩⟩
+    (hP : Env.PromiseLandedInv D Γ Ω) (hS : Env.CallReadySyn_m411A Γ Ω) :
+    Env.OldKits_m106I D Γ [] Ω :=
+  ⟨⟨hL, Env.HeldLoansLanded.nil D Ω⟩, ⟨hP, Env.HeldPromiseLanded.nil D Ω⟩, hS⟩
 
 theorem Env.consAnon_cancel_m106I {v : Value} {Ω₁ Ω₂ : Env}
     (h : Env.consAnon v Ω₁ = Env.consAnon v Ω₂) : Ω₁ = Ω₂ := by
@@ -63,7 +157,14 @@ theorem Env.OldKits_m106I.pushPlain_m106I {Γ : BC.LftCtx} {held : List Value} {
     (hmb : ∀ S ℓ α₀ α τ_p_0 τ_p w, ¬ Read u S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     Env.OldKits_m106I D Γ (u :: held) Ω :=
   ⟨⟨h.1.loansLanded.pushPlain_m98I hu, h.1.heldLoansLanded.push_noHidden hL hu⟩,
-    h.2.pushPlain hu hmb⟩
+    h.2.1.pushPlain hu hmb,
+    h.2.2.heldShift_m411A (held' := u :: held)
+      (fun a => by
+        show a ∈ (Env.consAnon u (Env.consAnonList held Ω)).hidden ↔ _
+        rw [Env.hidden_consAnon, hu, List.nil_append])
+      (fun p => by
+        show p ∈ (Env.consAnon u (Env.consAnonList held Ω)).anchors ↔ _
+        rw [Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append])⟩
 
 /-- **The old kits after packing the stacked fields into a tuple** (hidden lifetimes and anchor
     pairs kept, `Env.LoansLanded.heldShift_m11`, `Env.HeldLoansLanded.pack`, `Env.SimKitPL.pack`). -/
@@ -82,7 +183,7 @@ theorem Env.OldKits_m106I.packTuple_m106I {Γ : BC.LftCtx} {held : List Value} {
   obtain ⟨hout, hnil⟩ := Value.tuple_packStep (vs := vals)
   exact ⟨⟨h.1.loansLanded.heldShift_m11 hH hA,
       h.1.heldLoansLanded.pack hH (fun q hq => (hA q).mpr hq) hout hnil⟩,
-    h.2.pack hH hA hout fun _ _ _ _ _ _ he => Value.noConfusion he⟩
+    h.2.1.pack hH hA hout fun _ _ _ _ _ _ he => Value.noConfusion he, h.2.2.heldShift_m411A hH hA⟩
 
 /-- **The old kits after packing the stacked fields into a constructed ADT.** -/
 theorem Env.OldKits_m106I.packCons_m106I {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
@@ -103,7 +204,7 @@ theorem Env.OldKits_m106I.packCons_m106I {Γ : BC.LftCtx} {held : List Value} {�
     (τs := τargs) (vs := vals) (ηs := []) (ζ := none) (φ := false)
   exact ⟨⟨h.1.loansLanded.heldShift_m11 hH hA,
       h.1.heldLoansLanded.pack hH (fun q hq => (hA q).mpr hq) hout hnil⟩,
-    h.2.pack hH hA hout fun _ _ _ _ _ _ he => Value.noConfusion he⟩
+    h.2.1.pack hH hA hout fun _ _ _ _ _ _ he => Value.noConfusion he, h.2.2.heldShift_m411A hH hA⟩
 
 end BorrowCheck.LLBCA
 
@@ -135,9 +236,22 @@ theorem operand_choices_framed_kit_m106I {D : BC.DeclCtx} {Δ : TyVarCtx}
         move_operand_outFrames hinv.core.wellFormedAndLive.toWellFormed hinv.closedCycles he
     have hframes := (outFrames_consAnonList (v :: held) Ω').trans
       (hout.trans ((outFrames_consAnonList held Ω).symm.trans hQ.1.1.1))
+    /- round m411A: the readiness across the move (the place overwritten by `⊥`, its value
+       pushed) -/
+    have hsyn : Env.CallReadySyn_m411A Γ (Env.consAnonList held Ω) →
+        Env.CallReadySyn_m411A Γ (Env.consAnonList (v :: held) Ω') := by
+      intro hS
+      cases he with
+      | move _ hpl _ _ hwl =>
+          exact hS.movePush_m411A (place_envRead hpl) hwl
+            (Env.mem_hidden_movePlace (place_envRead hpl) hwl rfl rfl)
+            (Env.anchors_movePlace (place_envRead hpl) hwl rfl)
+      | copy hop | lit hop | literalValue hop | tuple hop | cons hop => cases hop
     exact ⟨Ω', v, he, hi, hb, ht,
       ⟨⟨hframes, move_operand_var_frozen hQ.1.1.2 he⟩, hstep _ hQ.1.2.1, hstep2 _ hQ.1.2.2⟩,
-      fun hK => hcarry (hQ.2 hK)⟩
+      fun hK => by
+        obtain ⟨hp3, hpl⟩ := hcarry ⟨(hQ.2 hK).1, (hQ.2 hK).2.1⟩
+        exact ⟨hp3, hpl, hsyn (hQ.2 hK).2.2⟩⟩
   · intro held Ω p τ τ' π hinv hQ hacc hc
     obtain ⟨v, he, hi, ht, hv⟩ :=
       opCopy_sim_held_framed_of_namespace hinj hf hcs hty hinv hQ.1.1.2 hacc hc

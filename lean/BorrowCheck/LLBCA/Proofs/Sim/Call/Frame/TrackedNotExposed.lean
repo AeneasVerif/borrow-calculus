@@ -387,7 +387,7 @@ theorem Env.TrackedUnexposed.envWrite_bot {L Φ : Nat → Finset Lifetime} {Ω �
     choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; kernel-checked
     `kd5_tracked_exposed`, `kd8_tracked_exposed`: the arrived member borrow `MB(ℓt, m, …)` is
     exposed in the caller's folded binding); reached only through the FALSE-at-use row
-    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A); fix in progress: DR-F at the reveal (m299I).
     Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
     `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
     Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End

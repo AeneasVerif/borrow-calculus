@@ -16,7 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.OuterAvoids
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReveal
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableExpand
-public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Row
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CallRealizeA411
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeRefine315
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RCarryFresh342
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SynExpand372
@@ -878,8 +878,9 @@ private theorem source_statement_step
           (((BC.Tys.foldl_symbolicIds_eq_empty τs ∅).mp hs₀.1).2 τ₀ h₀)
       /- The realization pass before a call (round m106I): a leading reorganization to a state
          `E'` with the caller's old landing clauses, the same BC view, hidden lifetimes, anchor
-         pairs and frames below; the result is prepended back to `E`. -/
-      obtain ⟨E', hrE, hinv', hL', hP', hto, hhid, hanc, hout, hvarT, -⟩ :=
+         pairs and frames below; the result is prepended back to `E`. Its target gives the
+         caller's readiness `Env.CallReady` (round m407B). -/
+      obtain ⟨E', hrE, hinv', hL', hP', hto, hhid, hanc, hout, hvarT, hN'⟩ :=
         hinv.callRealize_m106I
       have himg : E'.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
         simp only [Env.toBCWithSymbolicIds, hto]
@@ -888,7 +889,8 @@ private theorem source_statement_step
         hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (Φ := fun k => Φ k ∪ ((liftContext Γ Ξ σ.applyLft).frozen \ Γ.live))
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hτsym hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget
+          hinj hτsym hty hf hcs hinv' ⟨hL', hP', Env.CallReady.ofPass_m407B hinv' hN'⟩
+          (hvarT Γ₀ hv) htarget
           (fun k => (hΦ k).trans Finset.subset_union_left)
           (hP3.of_outFrames_eq hout).liftExempt_m262B
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
@@ -935,7 +937,7 @@ private theorem source_statement_step
         fun c hc => Finset.mem_union_left _ (hcs₀ hc)
       simp only [BC.Statement.subst]
       /- The realization pass before a call (round m106I), as for `call`. -/
-      obtain ⟨E', hrE, hinv', hL', hP', hto, hhid, hanc, hout, hvarT, -⟩ :=
+      obtain ⟨E', hrE, hinv', hL', hP', hto, hhid, hanc, hout, hvarT, hN'⟩ :=
         hinv.callRealize_m106I
       have himg : E'.toBCWithSymbolicIds ν = E.toBCWithSymbolicIds ν := by
         simp only [Env.toBCWithSymbolicIds, hto]
@@ -945,7 +947,8 @@ private theorem source_statement_step
           (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (Φ := fun k => Φ k ∪ ((liftContext Γ Ξ σ.applyLft).frozen \ Γ.live))
           (protectedSymbols := imported ∪ protectedSymbols)
-          hinj hty hf hcs hinv' ⟨hL', hP'⟩ (hvarT Γ₀ hv) htarget
+          hinj hty hf hcs hinv' ⟨hL', hP', Env.CallReady.ofPass_m407B hinv' hN'⟩
+          (hvarT Γ₀ hv) htarget
           (fun k => (hΦ k).trans Finset.subset_union_left)
           (hP3.of_outFrames_eq hout).liftExempt_m262B
       have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by

@@ -21,7 +21,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /- Round m352A: the definition `Call.Env.outOffset` moved verbatim to
    `Environment/OpenRowDefs352.lean` (below `Invariant.lean`, where the rows of
-   `Env.P3DTransportOpen` that read it now live). -/
+   `Env.P3DTransportOpen` that read it lived; deleted in round m430A). -/
 
 /-- A write keeps the frame offsets. -/
 theorem EnvWrite.outOffset_eq {Ω Ω' : Env} {π : Path} {new : Value} (hw : EnvWrite Ω π new Ω')

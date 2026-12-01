@@ -79,15 +79,16 @@ theorem Value.HeaderChange.sameFold {old new : Value} (hc : old.HeaderChange new
   · exact Value.SameFold.hide_m356B _ _ _
 
 /-- The header change of a LOWER (dead ↦ `∅`) or of an NRAISE: when the written node is an
-    unanchored folded value, the overwritten one is the same folded value at a header of lifetimes
-    equal in `Θ` (round m335A: at any type arguments, NRAISE re-chooses them), its BC view well
-    formed. Vacuous for the other header changes. -/
-def Value.LowerChange (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx) (old new : Value) : Prop :=
+    unanchored folded value, the overwritten one is the same folded value at some header (round
+    m335A: at any type arguments, NRAISE re-chooses them), its BC view well formed. Vacuous for the
+    other header changes. **Round m420A (NRAISE-L):** the clause "the lifetime arguments are equal
+    in `Θ`" (and the context `Θ`) is dropped — NRAISE-L moves a live hidden lifetime argument to `∅` (crate HBV-L), where
+    it is false; both readers (`Env.ExitKit.exitCascadeStep`, `WalkMeasure.lean`) discard the
+    whole predicate. -/
+def Value.LowerChange (D : BC.DeclCtx) (Δ : TyVarCtx) (old new : Value) : Prop :=
   ∀ T n αs' θ₀ τs vs ηs φ, new = .adt T n false (some (αs', θ₀)) τs vs ηs none φ →
     ∃ αs τs₀, old = .adt T n false (some (αs, θ₀)) τs₀ vs ηs none φ ∧
-      (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs₀).WellFormed D Δ.toBC ∧
-      ∃ hlen : αs.length = αs'.length,
-        ∀ i (hi : i < αs.length), BC.LftEq Θ αs[i] (αs'[i]'(hlen ▸ hi))
+      (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs₀).WellFormed D Δ.toBC
 
 private theorem map_ofOpt_eq_flatMap (l : List (Option Lifetime)) :
     List.map BC.LftVar.ofOpt l = List.flatMap (fun a => [Option.map BC.LftVar.free a]) l := by
@@ -105,7 +106,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         old.HeaderChange new ∧
         (∀ ρ' v', Ω'.VisibleInBinding ρ' → (ρ' = π ∨ ∃ S : PathElems, S ≠ [] ∧ π = ρ' ++ S) →
           EnvRead Ω' ρ' v' → ∃ v, EnvRead Ω ρ' v ∧ v.toBC = v'.toBC) ∧
-        Value.LowerChange D Δ (Env.hctx Γ Ω) old new := by
+        Value.LowerChange D Δ old new := by
   have key : ∀ {i : Nat} {x : String} {root out : Value} {Q P : PathElems} {T : String}
       {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
@@ -113,13 +114,13 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       Read root Q (.adt T n false hd τs vs ηs ζ φ) →
       Write root Q (.adt T n false hd τs (vs.set k f') ηs ζ φ) out →
       Read vs[k] P old → Write vs[k] P new f' → old.HeaderChange new → Ω' = Ω.update i out →
-      Value.LowerChange D Δ (Env.hctx Γ Ω) old new →
+      Value.LowerChange D Δ old new →
       ∃ (π : Path) (x : String) (root old new : Value),
         Ω.bindings[π.pos]? = some (.named x, root) ∧ EnvRead Ω π old ∧ EnvWrite Ω π new Ω' ∧
           old.HeaderChange new ∧
           (∀ ρ' v', Ω'.VisibleInBinding ρ' → (ρ' = π ∨ ∃ S : PathElems, S ≠ [] ∧ π = ρ' ++ S) →
             EnvRead Ω' ρ' v' → ∃ v, EnvRead Ω ρ' v ∧ v.toBC = v'.toBC) ∧
-          Value.LowerChange D Δ (Env.hctx Γ Ω) old new := by
+          Value.LowerChange D Δ old new := by
     intro i x root out Q P T n hd τs vs ηs ζ φ k hk old new f' hget hrK hwK hrc hwP hs hΩ hshape
     subst hΩ
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -129,8 +130,8 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     exact ⟨_, x, root, old, new, hget, hrπ, hwπ, hs,
       Env.visAbove_of_barrier hget hrK Value.HeaderBarrier.folded Value.HeaderBarrier.folded hwK
         hwAll, hshape⟩
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
-  rotate_right 2
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       hwK, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -139,7 +140,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       Env.visAbove_of_barrier hget hrK (Value.actStored_headerBarrier hs c').1
         (Value.actStored_headerBarrier hs c').2 hwK hwAll,
       fun _ _ _ _ _ _ _ _ h => by cases h⟩
-  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, hwK, hs, -, -, -, -, -, hrAll,
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, hwK, hs, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact ⟨⟨i, Q ++ .loan :: S⟩, x, root, _, _, hget, .base hl hrAll, .base hl hwAll rfl,
@@ -147,8 +148,16 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       Env.visAbove_of_barrier hget hrK (Value.actStored_headerBarrier hs c').1
         (Value.actStored_headerBarrier hs c').2 hwK hwAll,
       fun _ _ _ _ _ _ _ _ h => by cases h⟩
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, hwK, hs,
+      -, -, -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact ⟨⟨i, Q ++ .loan :: S⟩, x, root, _, _, hget, .base hl hrAll, .base hl hwAll rfl,
+      .inr (.inr (.inl ⟨_, _, _, _, _, _, _, rfl, rfl⟩)),
+      Env.visAbove_of_barrier hget hrK (Value.actStored_headerBarrier hs c').1
+        (Value.actStored_headerBarrier hs c').2 hwK hwAll,
+      fun _ _ _ _ _ _ _ _ h => by cases h⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, hcomp, -, -, hcwf, -,
+      vs₁, ηs₁, φ₁, T_d₁, -, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, hcwf, -,
       hΩ⟩ := hL
     refine key hk hget hrK hwK hrc hwP (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩)) hΩ
       ?_
@@ -157,12 +166,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     obtain ⟨rfl, rfl, -, ⟨rfl, rfl⟩, rfl, rfl, rfl, -, rfl⟩ := he
     have hbc := (hcwf.weak hD).toBCWF
     simp only [Value.toBC] at hbc
-    refine ⟨αs₁, τs₁, rfl, map_ofOpt_eq_flatMap αs₁ ▸ hbc, hlen₁, fun j hj => ?_⟩
-    rcases hcomp j hj with h | ⟨hd, h⟩
-    · rw [h]
-      exact ⟨.reflOld rfl, .reflOld rfl⟩
-    · rw [h]
-      exact ⟨.deadLe hd, .deadLe (.emptyDead rfl)⟩
+    exact ⟨αs₁, τs₁, rfl, map_ofOpt_eq_flatMap αs₁ ▸ hbc⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
       f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, hΩ⟩ := hN.toF
     exact key hk hget hrK hwK hrc hwP (.inl ⟨_, _, _, _, _, _, _, rfl, rfl⟩) hΩ
@@ -185,8 +189,9 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     exact key hk hget hrK hwK hrc hwP
       (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩)))) hΩ
       fun _ _ _ _ _ _ _ _ h => by cases h
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, hwfK, hP, hrc, hwP, -, -, -, -, -, -, -, -, hΩ⟩ := hNR
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, hwfK, hP, hrc, hwP, -, -, -, -, -, -, -, -, -,
+      hΩ⟩ := hNR
     refine key hk hget hrK hwK hrc hwP (.inr (.inl ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩)) hΩ
       ?_
     intro T' n' αs' θ' τs' vs' ηs' φ' he
@@ -196,8 +201,7 @@ theorem Env.ExitCascadeStep.headerChange {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     have hcwf := Value.WellFormed.read_at_spine hrc hwff (Value.LoanSpineAlong.foldedSpine P hP)
     have hbc := (hcwf.weak hD).toBCWF
     simp only [Value.toBC] at hbc
-    exact ⟨αs₁, τs₁, rfl, map_ofOpt_eq_flatMap αs₁ ▸ hbc, rfl,
-      fun j _ => ⟨.reflOld rfl, .reflOld rfl⟩⟩
+    exact ⟨αs₁, τs₁, rfl, map_ofOpt_eq_flatMap αs₁ ▸ hbc⟩
 
 /-- **A step of the live cascade keeps the End-exit kit**: `pmb_anchors_hidden` (a write of
     a node with the same children and fold anchors, not pinned) and `phi_fold_exists` (the

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRoundTrip
 
 @[expose] public section
@@ -70,7 +71,7 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_⟩
   · rw [hc]
     exact hPL
   · rw [hc]
@@ -99,6 +100,9 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     rw [hc]
     exact (show Env.OuterMbSyn_m353I Γ Ω by simpa only [hc] using hI.outerMbSyn).of_outerSame
       hlen hout hH hA
+  · /- round m418B: `rb_hidden_eq` (the step is a retargeting, `RetargetedBindings.rbHiddenEq_m418B`) -/
+    rw [hc]
+    exact hf.bindings.rbHiddenEq_m418B (by simpa only [hc] using hI.rbHiddenEq)
 
 /-! ## `dr`: DEAD-RIGHT-F -/
 

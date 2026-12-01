@@ -875,6 +875,11 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subset_rfl (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid])
         (fun p => by rw [anchors_of_values_eq hv])))
     /- round m367B: `outer_mb_syn` across the pop (likewise; `frz` kept with the anchor pairs) -/
+    /- round m418B: `rb_hidden_eq` across the pop (every value stays at its position, the hidden
+       lifetimes are kept) -/
+    (hrb := fun π res ℓ a₀ α τ_p τs b₀ β g f hr hh =>
+      h.rbHiddenEq π res ℓ a₀ α τ_p τs b₀ β g f ((read_of_values_eq hv).mp hr)
+        (by rwa [hhid] at hh))
     (hmb := h.outerMbSyn.of_outerMap
       (fun j hj => by
         rw [consAnonList_popFrame] at hj ⊢

@@ -948,7 +948,9 @@ theorem reveal_sim {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {η : Equiv.Perm 
       (hinvd.outerMbSyn_nil_m367B.of_outFramesHid_m367B (congrArg Env.bindings hout₀) subset_rfl
         (Env.frz_mono_of_anchors subset_rfl fun p hp => (hanc₀ p).mpr hp)
         fun _ _ h hη => Env.chain_of_hidden (fun p hp => (hanc₀ p).mpr hp)
-          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη), hsub, hall,
+          (fun y z hyz _ => Env.mem_hidden_of_mem_anchors ((hanc₀ (y, z)).mpr hyz)) h hη)
+      /- round m418B: `rb_hidden_eq` at the fit state (stored in the fit) -/
+      hinv₀.rbHiddenEq, hsub, hall,
     ?_⟩
   intro Γ₀ hΓ₀ hv
   exact Env.varsFrozen_unfoldWrite (place_envRead hpl₀) hw₁

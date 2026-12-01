@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.ContextRestoration
@@ -163,6 +164,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hksS := hinv.kitKS_tuD
   have hploS := hinv.promiseLandedOuter
   have hfvaS := hinv.fksViewHidUnprot
+  have hrbS := hinv.rbHiddenEq
   have houS := hinv.outerUnexposed
   have hnfS := hinv.outerNFSyn
   have hmbS := hinv.outerMbSyn
@@ -228,6 +230,10 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       fun _ _ _ _ _ _ _ hr _ _ _ => (hcopied.noMutOrCyclicBorrow hr rfl).elim)
     (hou := houS.pushNoHidden_m244B hcopied.hidden_nil)
     (hnf := hnfS.consAnon_m354A)
+    /- round m418B: `rb_hidden_eq` (a copy holds no reserved borrow and no hidden lifetime) -/
+    (hrb := hrbS.consAnon hcopied.rbEqOn_m418B fun a ha => by
+      rw [hcopied.hidden_nil] at ha
+      cases ha)
     (hmb := hmbS.consAnon_m367B)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
       (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a

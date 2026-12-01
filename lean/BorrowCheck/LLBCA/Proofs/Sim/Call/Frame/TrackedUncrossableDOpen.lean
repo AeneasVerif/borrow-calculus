@@ -25,8 +25,8 @@ source whose landing carries over (`Value.P3DBackTuD`); `Env.P3D.of_bindingsRel_
 the generic transports, the dead-hidden cleanup and the End phase moved to
 `TrackedUncrossableDEndPhase.lean`.
 
-The value-level facts for these maps are the open obligations `Env.P3DTransportOpen` (one
-open proof, `Env.P3DTransportOpen.residue_TODO`). Each needs the structural walk `Value.StructAtD`
+The value-level facts for these maps were the open obligations `Env.P3DTransportOpen` (one
+open proof, `Env.P3DTransportOpen.residue_TODO`; all deleted or closed, the last in round m430A). Each needs the structural walk `Value.StructAtD`
 transported across the map, at both flags: the old proofs (`Value.WrapCrossableAt.of_*`) only
 transported the crossing paths of a fold's field; the landing walk and the activated anchors are
 new. -/

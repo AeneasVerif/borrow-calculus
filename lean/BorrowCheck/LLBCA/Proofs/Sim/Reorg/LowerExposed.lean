@@ -1401,18 +1401,14 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
       (hnfo := fun _ => by
         simpa [Env.consAnonList] using Env.OuterNFSyn_m349I.update_same_m354A
           (by simpa [Env.consAnonList] using hinv.outerNFSyn) hget hwfull hm
-          Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
-          (fun _ h => h.write_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD
-            Value.anchorHeadEq_mutBorrow_tuD) hnl
-          (fun _ h => by simp [Value.SoftNode] at h)
+          Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD hnl
+          (fun _ h => by simp [Value.SoftNode] at h) (fun _ h => absurd h (Value.noRbNe_of_m402A rfl _))
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) hAnc))
       /- round m367B: `outer_mb_syn` (NORM, a same-shape rewrite keeping the initial lifetime) -/
       (hmbo := fun _ => by
         simpa [Env.consAnonList] using Env.OuterMbSyn_m353I.update_same_m367B
           (by simpa [Env.consAnonList] using hinv.outerMbSyn) hget hwfull hm
           Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
-          (fun _ h => h.write_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD
-            Value.anchorHeadEq_mutBorrow_tuD)
           (fun _ _ _ _ _ _ he => by
             simp only [Value.mutBorrow.injEq] at he
             obtain ⟨-, rfl, -⟩ := he

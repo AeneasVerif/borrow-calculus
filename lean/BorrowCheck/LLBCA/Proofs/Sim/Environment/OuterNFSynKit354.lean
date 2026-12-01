@@ -34,11 +34,10 @@ theorem Env.OuterNFSyn_m349I.of_outerMap {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     Env.OuterNFSyn_m349I Γ' Ω' := by
   intro i x root P a hi hb hsub hfr
   obtain ⟨j', hj', hbj⟩ := hs i hi
-  rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hsub (fun hm => hfr (hf hm)) with h1 | h2 |
+  rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hsub (fun hm => hfr (hf hm)) with h1 |
       ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h1
-  · exact .inr (.inl h2)
-  · refine .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩)
+  · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩
     rcases hη with hη | ⟨η, hm, hc⟩
     · exact .inl hη
     · exact .inr ⟨η, hm, hch a hc⟩
@@ -103,18 +102,24 @@ theorem Env.OuterNFSyn_m349I.popAnon_m354A {Γ : BC.LftCtx} {E : Env} {u : Value
         exact hp))
 
 /-- **`outer_nf_syn` at an environment reading no loan** (no (virtual) mutable loan, reserved loan
-    or cyclic reserved loan: no landing subject at all; the fixtures of the namespace regressions). -/
+    or cyclic reserved loan: no landing subject at all; the fixtures of the namespace regressions),
+    and no reserved borrow (round m402A: a reserved borrow with distinct lifetimes is a subject). -/
 theorem Env.OuterNFSyn_m349I.of_noLoans_m354A {Γ : BC.LftCtx} {Ω : Env}
     (hnml : ∀ π vis ℓ α₀ α τ_f τs, ¬ EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
     (hnvml : ∀ π α₀ α v τ_f τs, ¬ EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
     (hnrl : ∀ π res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs,
       ¬ EnvRead Ω π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs))
     (hncrl : ∀ π vis ℓ Α_c β₀ β τ_f τs v_c,
-      ¬ EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)) :
+      ¬ EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c))
+    (hnrb : ∀ π res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f,
+      ¬ EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Env.OuterNFSyn_m349I Γ Ω := by
   intro i x root P a _ hb hsub _
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hb]
   exfalso
+  rcases hsub with hsub | ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hn, -⟩
+  swap
+  · exact hnrb ⟨i, P⟩ res ℓ a α τ_p τs β₀ β τ_f_0 τ_f (.base hl hn)
   rcases hsub with (((⟨vis, ℓ, α, τ_f, τs, hn⟩ | ⟨α, v, τ_f, τs, hn⟩) |
       ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hn, -⟩) |
     (⟨ℓ, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hn⟩ | ⟨vis, ℓ, Α_c, β, τ_f, τs, v_c, hn⟩))
@@ -149,10 +154,9 @@ theorem Env.OuterNFSyn_m349I.of_outerMapHid_m354A {Γ Γ' : BC.LftCtx} {Ω Ω' :
   intro i x root P a hi hb hs hfr
   obtain ⟨j', hj', hbj⟩ := hsm i hi
   rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hs (fun hm => hfr (hf hm)) with
-    h1 | h2 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
+    h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h1
-  · exact .inr (.inl h2)
-  · refine .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩)
+  · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩
     rcases hη with hη | ⟨η, hm, hc⟩
     · exact .inl hη
     · have hl : Ω'.lookup i = some root := by simp [Env.lookup, hb]

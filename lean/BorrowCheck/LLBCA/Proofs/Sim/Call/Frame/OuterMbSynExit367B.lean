@@ -26,68 +26,67 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-- **A write inside an activated node's content** keeps the clause (the written path is free). -/
-theorem Env.OuterMbSynIn_m367B.actWrite_m367B {Γ : BC.LftCtx} {E Ω : Env} {i : Nat}
-    {b : BC.Binder} {root out u v x : Value} {Q P : PathElems} {τ : BC.Ty}
-    (h : Env.OuterMbSynIn_m367B Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
-    (hrK : Read root Q u) (hs : u.actStored = some τ)
-    (hm : Read root (Q ++ .loan :: P) v) (hw : Write root (Q ++ .loan :: P) x out) :
-    Env.OuterMbSynIn_m367B Γ E (Ω.update i out) :=
-  h.slotWrite_m367B hget hm hw fun _ _ _ => .inr (Value.inArl_of_actStored_m360A hrK hs P)
-
 /-! ### The live cascade -/
 
 /-- **The clause across a step of the End exit's live cascade**, in any frame. -/
 theorem Env.exitCascadeStep_mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hP : Env.OuterMbSynIn_m367B Γ' E Ω) :
     Env.OuterMbSynIn_m367B Γ' E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       rfl⟩ := hL
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
-    obtain ⟨hH, hH', hA, -⟩ := Value.headSkel_adtHeader_tuD (T := T₁) (k := n₁) (αs := αs₁)
+    obtain ⟨hH, hH', -, -⟩ := Value.headSkel_adtHeader_tuD (T := T₁) (k := n₁) (αs := αs₁)
       (αs' := αs'₁) (θ := θ₁) (τs := τs₁) (vs := vs₁) (ηs := ηs₁) (φ := φ₁)
-    exact hP.update_sameNo_m367B hget hw hr hH hH' (fun S hS => hS.write_skel_tuD hw hr hH hA)
-      fun _ _ _ _ _ _ he => by cases he
+    exact hP.update_sameNo_m367B hget hw hr hH hH' fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
       f', act, hget, -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, rfl⟩ := hN.toF
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
     exact hP.update_same_m367B hget hw hr Value.walkHeadEq_mutBorrow_tuD
-      Value.walkHeadEq_mutBorrow_tuD
-      (fun S hS => hS.write_same_tuD hw hr Value.walkHeadEq_mutBorrow_tuD
-        Value.anchorHeadEq_mutBorrow_tuD)
-      fun _ _ _ _ _ _ he => by
+      Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
         simp only [Value.mutBorrow.injEq] at he
         obtain ⟨-, rfl, -⟩ := he
         exact ⟨_, _, _, _, _, rfl⟩
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
       hc, -, -, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
-    exact hP.actWrite_m367B hget hrK hs hr hw
+    exact hP.update_same_m367B hget hw hr Value.walkHeadEq_mutBorrow_tuD
+      Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
+        simp only [Value.mutBorrow.injEq] at he
+        obtain ⟨-, rfl, -⟩ := he
+        exact ⟨_, _, _, _, _, rfl⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
       c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
     have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
       rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
-    obtain ⟨hH, hH', hA, -⟩ := Value.headSkel_arlFuture_tuD (a := a) (β := β) (τ_p := τ_p)
+    obtain ⟨hH, hH', -, -⟩ := Value.headSkel_arlFuture_tuD (a := a) (β := β) (τ_p := τ_p)
       (τ_c := τ_c) (c := c) hsk
-    exact hP.update_sameNo_m367B hget hw hr hH hH' (fun S hS => hS.write_skel_tuD hw hr hH hA)
-      fun _ _ _ _ _ _ he => by cases he
+    exact hP.update_sameNo_m367B hget hw hr hH hH' fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm.toF
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
-    exact hP.writeGate_m367B hget hr hw (fun e Y _ _ _ _ _ _ _ => .inl (by
-      simp [Value.FoldedSpineAlong])) fun _ _ _ _ _ _ he => by cases he
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+    exact hP.writeGate_m367B hget hr hw (fun e Y _ _ _ _ _ _ _ => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong])
+      fun _ _ _ _ _ _ he => by cases he
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
-    exact hP.actWrite_m367B hget hrK hs hrAll hwAll
-  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, -, hrAll,
+    exact hP.writeGate_m367B hget hrAll hwAll (fun e Y _ _ _ _ _ _ _ => by
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong])
+      fun _ _ _ _ _ _ he => by cases he
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
-    exact hP.actWrite_m367B hget hrK hs hrAll hwAll
+    exact hP.update_sameNo_m367B hget hwAll hrAll Value.headEq_shrLoanVis_m402A
+      Value.headEq_shrLoanVis_m402A fun _ _ _ _ _ _ he => by cases he
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, -, -, -, -, -, -,
+      -, -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
+    exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
 
 /-- **The clause along the End exit's live cascade.** -/
 theorem Env.exitCascade_mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω Ω₁ : Env}
@@ -107,7 +106,7 @@ theorem Env.ExitWrapStep.mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω Ω'
   · obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
       hwP, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hA
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
-    exact hP.actWrite_m367B hget hrK hs hr hw
+    exact hP.leaf_m367B hget hr hw (Value.bot_leaf_m360A _ _).1 fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
       hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := hF
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
@@ -125,7 +124,8 @@ theorem Env.ExitWrapVStep.mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω Ω
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, ρ, τ_N, hget, -, hrK, hwK, hs, hc, -, -,
     hrc, hwP, -, -, -, -, -, -, -, -, -, -, rfl⟩ | h
   · obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
-    exact hP.actWrite_m367B hget hrK hs hr hw
+    exact hP.leaf_m367B hget hr hw (fun _ _ hs => by simp [Value.FoldedSpineAlong] at hs)
+      fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hget, -,
       hrK, hwK, -, -, hrN, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := h
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrN hwP
@@ -137,11 +137,14 @@ theorem Env.ExitWrapDRStep.mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω �
     (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hP : Env.OuterMbSynIn_m367B Γ' E Ω) :
     Env.OuterMbSynIn_m367B Γ' E Ω' := by
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, M, d, hget, -, hrK, hwK, hs, hc, -, -, hrM,
-      -, hwP, -, -, -, -, -, -, -, -, rfl⟩ |
+      hdw, hwP, -, -, -, -, -, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', M, d, hget, -, hrK, hwK, -,
       -, hrM, hdw, hwP, -, -, -, -, -, -, -, rfl⟩
   · obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
-    exact hP.actWrite_m367B hget hrK hs hr hw
+    refine hP.leaf_m367B hget hr hw hdw.leaf_m360A.1 fun _ _ _ _ _ _ he => ?_
+    rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+    · cases he
+    · cases he
   · obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrM hwP
     refine hP.leaf_m367B hget hr hw hdw.leaf_m360A.1 fun _ _ _ _ _ _ he => ?_
     rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩

@@ -5,6 +5,7 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitHeaderWf
 public import BorrowCheck.LLBCA.Proofs.ProtWP2
@@ -3711,6 +3712,19 @@ theorem Env.LoansLandedOuter.expandFn_m98I {D : BC.DeclCtx} {Γ : LftCtx} {Ω : 
   exact (h i x root P₀ a hget hsub₀ hle ha).expandFn_m19 hD hry hgr
     (Env.chain_expandFn_m19 s c Ω a)
 
+/-- **A V1 subject of a simplified value is one of the value** at the untranslated path (round
+    m402A): loan subjects by `Value.LandSubjectAt.of_expand_m19`, a reserved borrow by
+    `Value.expand_eq_resBorrow` (its initial lifetimes kept). -/
+theorem Value.SubjA_m402A.of_expand_m402A {s : SymbolicId} {c : Bool} {root : Value}
+    {P : PathElems} {a : Lifetime} (hsub : (root.expandFn s c).SubjA_m402A P a) :
+    ∃ P₀ y, Read root P₀ y ∧ Value.trProjs s root P₀ = P ∧ root.SubjA_m402A P₀ a := by
+  rcases hsub with hsub | ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr, hne⟩
+  · obtain ⟨P₀, y, hry, hP, hsub₀⟩ := Value.LandSubjectAt.of_expand_m19 hsub
+    exact ⟨P₀, y, hry, hP, .inl hsub₀⟩
+  · obtain ⟨P₀, y, hry, hx, hy, rfl⟩ := Read.of_expand_tr hr
+    obtain ⟨τ_p₀, τs₀, τ_f_00, τ_f₀, rfl, -, -, -, -⟩ := Value.expand_eq_resBorrow hx.symm hy
+    exact ⟨P₀, _, hry, rfl, .inr ⟨res, ℓ, α, τ_p₀, τs₀, β₀, β, τ_f_00, τ_f₀, hry, hne⟩⟩
+
 /-- **`outer_nf_syn` across a simplification** (round m354A; the syntactic twin of
     `Env.LoansLandedOuter.expandFn_m98I`, at the translated paths). -/
 theorem Env.OuterNFSyn_m349I.expandFn_m354A {Γ : LftCtx} {Ω : Env}
@@ -3721,13 +3735,12 @@ theorem Env.OuterNFSyn_m349I.expandFn_m354A {Γ : LftCtx} {Ω : Env}
   obtain ⟨⟨b₀, root⟩, hget, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl⟩ := he
-  obtain ⟨P₀, y, hry, rfl, hsub₀⟩ := Value.LandSubjectAt.of_expand_m19 hsub
+  obtain ⟨P₀, y, hry, rfl, hsub₀⟩ := Value.SubjA_m402A.of_expand_m402A hsub
   rw [Env.curFrame_length_expandFn_m19] at hle
-  rcases h i x root P₀ a hle hget hsub₀ hf with hns | harl | hfc
+  rcases h i x root P₀ a hle hget hsub₀ hf with hns | hfc
   · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
-  · exact .inr (.inl harl.expandFn_m19)
-  · exact .inr (.inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
-      (Env.chain_expandFn_m19 s c Ω a)))
+  · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
+      (Env.chain_expandFn_m19 s c Ω a))
 
 /-- **`outer_mb_syn` across a simplification** (round m367B; the borrow twin of
     `Env.OuterNFSyn_m349I.expandFn_m354A`): a subject of the simplified value is the
@@ -3745,11 +3758,28 @@ theorem Env.OuterMbSyn_m353I.expandFn_m367B {Γ : LftCtx} {Ω : Env}
   obtain ⟨p0, p, w₀, rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hy
   rw [Env.curFrame_length_expandFn_m19] at hle
   rw [Env.frz_expandFn_m18] at hfrz
-  rcases h i x root P₀ ℓ α₀ α p0 p w₀ hle hget hry hf hfrz with hns | harl | hfc
+  rcases h i x root P₀ ℓ α₀ α p0 p w₀ hle hget hry hf hfrz with hns | hfc
   · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
-  · exact .inr (.inl harl.expandFn_m19)
-  · exact .inr (.inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
-      (Env.chain_expandFn_m19 s c Ω α₀)))
+  · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
+      (Env.chain_expandFn_m19 s c Ω α₀))
+
+/-- Round m418B: **`rb_hidden_eq` across a simplification** (`Value.expandFn` keeps every
+    reserved borrow's initial lifetimes and the hidden lifetimes). -/
+theorem Env.RbHiddenEq.expandFn_m418B {Ω : Env} {s : SymbolicId} {c : Bool}
+    (h : Env.RbHiddenEq Ω) : Env.RbHiddenEq (Ω.expandFn s c) := by
+  refine h.mono (fun π res ℓ a₀ α τ_p τs b₀ β g f hr => .inr ?_) fun y hy => by
+    rwa [Env.hidden_expandFn] at hy
+  cases hr with
+  | base hl hr =>
+      unfold Env.lookup at hl
+      rw [Env.expand_bindings, List.getElem?_map] at hl
+      obtain ⟨⟨b₀', root⟩, hget, he⟩ := Option.map_eq_some_iff.mp (Option.map_map _ _ _ ▸ hl)
+      simp only [Function.comp_apply] at he
+      subst he
+      obtain ⟨P₀, y, hry, hx, hy, -⟩ := Read.of_expand_tr hr
+      obtain ⟨τ_p₀, τs₀, g₀, f₀, rfl, -, -, -, -⟩ := Value.expand_eq_resBorrow hx.symm hy
+      exact ⟨⟨π.pos, P₀⟩, res, ℓ, α, τ_p₀, τs₀, β, g₀, f₀,
+        .base (by simp [Env.lookup, hget]) hry⟩
 
 /-- **The stored `promise_landed` across a simplification** (round m98I; stored-clause twin of
     `Env.PromiseLandedInv.expandFn_m19`). -/
@@ -3842,6 +3872,10 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hmbE : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] (Ω.expandFn s c)) := by
     simpa only [Env.consAnonList_nil] using hinv.outerMbSyn_nil_m367B.expandFn_m367B
   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hfva := hfvaE) (hou := hou) (hnf := hnfE)
+    /- round m418B: `rb_hidden_eq` across the simplification -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.expandFn_m418B)
     (hmb := hmbE) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)

@@ -410,6 +410,7 @@ theorem Env.PostWalkStepRD_m385I.of_raiseDRT_m396B {Δ : TyVarCtx} {Γ : BC.LftC
       (.field k₁ :: P₁) (.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w) :=
     .leafDR hk₁ (hhdr ∅) hcmp hvτ' hwfK₁ (Value.StructAlong.loanSpine P₁ hP₁) hrC hwP
       (fun Λ => hleaf Λ) hval hwfK₁'
+      ⟨[], ℓ, α₀, α', τ_p_0, τ_p', w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩
   -- the anchor
   obtain ⟨f', hwR⟩ := read_write_exists hrK₁
     (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁' (vs₁.set k₁ f₁') ηs₁ none φ₁)
@@ -452,8 +453,9 @@ theorem Env.PostWalkStepRD_m385I.of_raiseDRT_m396B {Δ : TyVarCtx} {Γ : BC.LftC
             (R ++ .field k₁ :: P₁) ++ .deref :: P₂ := by simp
         rw [he, hPe]
         simp
-  exact ⟨_, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, R, .field k₁ :: P₁,
-    _, _, f', _, hcr, hb, hQ, hrK, hwK, hwfK, hwfK', Value.StructAlong.loanSpine R hR, hrK₁, hRD,
-    hwR, rfl, hcur⟩
+  have halK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).AllValidLifetimes Γh :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrK
+  exact ⟨_, Env.PostWalkStepRD_m385I.of_field_m428B hk hcr hb hQ hrK hwK hwfK hwfK'
+    (Value.StructAlong.loanSpine R hR) hrK₁ hRD hwR halK.2.1 hcur⟩
 
 end BorrowCheck.LLBCA

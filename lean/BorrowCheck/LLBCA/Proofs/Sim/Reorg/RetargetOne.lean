@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.SimInvariantRes
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersUnexposedSame248
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.KillStepsOuter
@@ -120,7 +121,7 @@ theorem Env.RetargetFacts.simInvariantOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     h.hiddenWf h.out h.curLen h.orc h.res
     (h.bindings.residualKillStepsOnFH {i} hinv h.curLen hrest' hresS houtcls
       (RetargetedBindings.forgetContextKillSteps' hD h.bindings hinv)) hdo hp3f hksf hplf hfvf
-      (houf := houf) (hnff := hnff) (hmbf := hmbf)
+      (houf := houf) (hnff := hnff) (hmbf := hmbf) (hrb₀ := hinv.rbNil_m418B)
 
 /-- `Env.RetargetFacts.simInvariantOn` without the P3D and outer kill-step fields (F6″ D6): no
     bridge. -/
@@ -3341,9 +3342,7 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRt {D : BC.DeclCtx} {Δ : TyVarCtx} {
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
-        (Value.not_landSubjectAt_nil_m354A (fun _ _ _ _ _ _ he => by cases he)
-          (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he)
-          (fun _ _ _ _ _ _ _ _ he => by cases he))
+        (Value.noSubjA_of_m402A rfl)
         (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [ha])))
     /- round m367B: `outer_mb_syn` across the same leaf write -/
     (hmbf := fun _ => by
@@ -3668,12 +3667,10 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       simpa [Env.consAnonList] using Env.OuterNFSyn_m349I.update_same_m354A
         (by simpa [Env.consAnonList] using hinv.outerNFSyn) hget hwAll (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
         Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
-        (fun _ h => h.write_same_tuD hwAll (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) Value.walkHeadEq_mutBorrow_tuD
-          Value.anchorHeadEq_mutBorrow_tuD)
         (fun _ hl => absurd hl (Value.not_hardLoanAt_tuD
           (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
             (fun _ _ _ _ _ he => by cases he)) (by exact fun h => h) _))
-        (fun _ h => by simp [Value.SoftNode] at h)
+        (fun _ h => by simp [Value.SoftNode] at h) (fun _ h => absurd h (Value.noRbNe_of_m402A rfl _))
         (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [ha])))
     /- round m367B: `outer_mb_syn` across NORM (a same-shape rewrite keeping the initial lifetime,
        `Env.OuterMbSyn_m353I.update_same_m367B`) -/
@@ -3682,9 +3679,6 @@ theorem Env.NormStepAtDepthF.simInvariant_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
         (by simpa [Env.consAnonList] using hinv.outerMbSyn) hget hwAll
         (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
         Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
-        (fun _ h => h.write_same_tuD hwAll
-          (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc))
-          Value.walkHeadEq_mutBorrow_tuD Value.anchorHeadEq_mutBorrow_tuD)
         (fun _ _ _ _ _ _ he => by
           simp only [Value.mutBorrow.injEq] at he
           obtain ⟨-, rfl, -⟩ := he

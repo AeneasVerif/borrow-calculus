@@ -51,16 +51,21 @@ def ArlGoal_m329A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (α β : 
 
 /-- Proof-only (round m329A): **the rules at which the descent stops** at a node `σ` typed `σ ≤ t`
     at `A`, with `P₂` the rest of the path below the node: a forgetting rule (Subtype-Bot, the two
-    Dead-Right rules, Subtype-MutableLoan-RightForget at a non-empty lifetime), and at the
-    reservation itself (`P₂ = []`) a reserved-loan target. -/
+    Dead-Right rules, Subtype-MutableLoan-RightForget at a live lifetime), and at the
+    reservation itself (`P₂ = []`) a reserved-loan target. Round m404B: each forgetting rule
+    keeps its compatibility (and well-formedness) premises, which re-type a rewritten node by the
+    same rule; Subtype-MutableLoan-RightForget at a DEAD lifetime is no stop (`kill` of a dead
+    lifetime is the context itself, `BC.LftCtx.kill_eq_of_dead`: the rule is
+    Subtype-MutableLoan-Right there, peeled). -/
 def ArlEscRule_m329A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (A : BC.LftSet)
     (σ t : BC.Ty) (P₂ : PathElems) : Prop :=
-  (∃ τ_b : BC.Ty, t = .bot τ_b ∧ BC.Forgettable D Δ Γ A false σ) ∨
+  (∃ τ_b : BC.Ty, t = .bot τ_b ∧ BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D τ_b σ ∧
+    BC.Ty.WellFormed D Δ τ_b) ∨
   (∃ (a : Option Lifetime) (τ_p' τ_c' : BC.Ty), t = .mutBorrow a τ_p' τ_c' ∧ BC.LftDead Γ a ∧
-    BC.Forgettable D Δ Γ A false σ) ∨
+    BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D τ_p' τ_c' ∧ BC.Compat D σ t) ∨
   (∃ (a : Option Lifetime) (τ' : BC.Ty), t = .shrBorrow a τ' ∧ BC.LftDead Γ a ∧
-    BC.Forgettable D Δ Γ A false σ) ∨
-  (∃ (a : Option Lifetime) (τ' : BC.Ty), a ≠ none ∧ t = .mutLoan a τ' ∧
+    BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D σ t) ∨
+  (∃ (a : Option Lifetime) (τ' : BC.Ty), ¬ BC.LftDead Γ a ∧ t = .mutLoan a τ' ∧
     BC.SubtypeTF D Δ (Γ.killOpt a) A σ τ' ∧ BC.Forgettable D Δ Γ A true σ) ∨
   (P₂ = [] ∧ ∃ (a b : Option BC.LftVar) (p c f : BC.Ty), t = .resLoan a p c b f)
 
@@ -184,29 +189,32 @@ theorem rightForget {a : Option Lifetime} {τ τ' : BC.Ty}
     (hf : BC.Forgettable D Δ Γ A true τ) :
     ArlRes_m329A D Δ Γ α β τ_p v_c F v P A t := by
   subst h0
-  cases a with
-  | none =>
-      subst h1
-      exact (ih A τ' (ABS.sz_mutLoan _ _) h).peel fun w hw => .mutLoanRight rfl rfl hw
-  | some ρ => exact here hs (.inr (.inr (.inr (.inl ⟨some ρ, τ', by simp, h1, h, hf⟩))))
+  by_cases hd : BC.LftDead Γ a
+  · /- round m404B: at a dead lifetime the rule is Subtype-MutableLoan-Right -/
+    rw [BC.LftCtx.kill_eq_of_dead hd] at h
+    subst h1
+    exact (ih A τ' (ABS.sz_mutLoan _ _) h).peel fun w hw => .mutLoanRight rfl rfl hw
+  · exact here hs (.inr (.inr (.inr (.inl ⟨a, τ', hd, h1, h, hf⟩))))
 
 theorem bot {τ τ_b : BC.Ty} (hs : BC.SubtypeTF D Δ Γ A v.toBC t) (h0 : v.toBC = τ)
-    (h1 : t = .bot τ_b) (hf : BC.Forgettable D Δ Γ A false τ) :
+    (h1 : t = .bot τ_b) (hf : BC.Forgettable D Δ Γ A false τ) (hc : BC.Compat D τ_b τ)
+    (hw : BC.Ty.WellFormed D Δ τ_b) :
     ArlRes_m329A D Δ Γ α β τ_p v_c F v P A t := by
   subst h0
-  exact here hs (.inl ⟨τ_b, h1, hf⟩)
+  exact here hs (.inl ⟨τ_b, h1, hf, hc, hw⟩)
 
 theorem mutBorrowDeadRight {a : Option Lifetime} {p c : BC.Ty}
     (hs : BC.SubtypeTF D Δ Γ A v.toBC t) (h1 : t = .mutBorrow a p c) (hd : BC.LftDead Γ a)
-    (hf : BC.Forgettable D Δ Γ A false v.toBC) :
+    (hf : BC.Forgettable D Δ Γ A false v.toBC) (hpc : BC.Compat D p c)
+    (hcm : BC.Compat D v.toBC (.mutBorrow a p c)) :
     ArlRes_m329A D Δ Γ α β τ_p v_c F v P A t :=
-  here hs (.inr (.inl ⟨a, p, c, h1, hd, hf⟩))
+  here hs (.inr (.inl ⟨a, p, c, h1, hd, hf, hpc, h1 ▸ hcm⟩))
 
 theorem shrBorrowDeadRight {a : Option Lifetime} {τ : BC.Ty}
     (hs : BC.SubtypeTF D Δ Γ A v.toBC t) (h1 : t = .shrBorrow a τ) (hd : BC.LftDead Γ a)
-    (hf : BC.Forgettable D Δ Γ A false v.toBC) :
+    (hf : BC.Forgettable D Δ Γ A false v.toBC) (hcm : BC.Compat D v.toBC (.shrBorrow a τ)) :
     ArlRes_m329A D Δ Γ α β τ_p v_c F v P A t :=
-  here hs (.inr (.inr (.inl ⟨a, τ, h1, hd, hf⟩)))
+  here hs (.inr (.inr (.inl ⟨a, τ, h1, hd, hf, h1 ▸ hcm⟩)))
 
 end ArlRes_m329A
 
@@ -277,9 +285,9 @@ theorem leaf {ℓ : LoanId} {α₀ β₀ : Lifetime} {τ_f : BC.Ty} {vis : Bool}
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A box's content (every node lemma: the node's source rules, then the target-side rules of
@@ -315,9 +323,9 @@ theorem box {w : Value} {P : PathElems}
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A mutable borrow's current. -/
@@ -357,9 +365,9 @@ theorem mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {a : Option Lifetime} {τp0 
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A fake mutable loan's content. -/
@@ -406,9 +414,9 @@ theorem fakeMutLoan {a : Option Lifetime} {w : Value} {P : PathElems}
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A visible shared loan's content. -/
@@ -463,9 +471,9 @@ theorem shrLoanVis {ℓ : LoanId} {a : Option Lifetime} {w : Value} {P : PathEle
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A hidden shared loan is transparent to the view: the node's typing is its content's. -/
@@ -532,9 +540,9 @@ theorem resLoanIn (hD : D.WellFormed) {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A tuple component. -/
@@ -581,9 +589,9 @@ theorem tuple {vs : List Value} {i : Nat} {c : Value} {P : PathElems} (hc : vs[i
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- A field of a constructed ADT value. -/
@@ -650,9 +658,9 @@ theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
           exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
       | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
       | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-      | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-      | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-      | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+      | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
       | _ => simp_all [Value.toBC]
 
 /-- The live branch of an if-then-else value. -/
@@ -694,9 +702,9 @@ theorem ite {s : SymbolicId} {b' : Bool} {w : Value} {τi τ : BC.Ty} {P : PathE
               exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
           | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
           | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-          | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-          | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-          | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+          | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+          | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+          | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
           | _ => simp_all [Value.toBC]
       | false =>
           have hw : w.toBC.WellFormed D Δ :=
@@ -721,9 +729,9 @@ theorem ite {s : SymbolicId} {b' : Bool} {w : Value} {τi τ : BC.Ty} {P : PathE
               exact ArlRes_m329A.resLoanRight ih h1 hd hc1 hc2 hm hw1 hw2
           | resBorrowRight h1 hm hw => exact ArlRes_m329A.resBorrowRight ih h1 hm hw
           | mutLoanRightForget h0 h1 hk hf => exact ArlRes_m329A.rightForget ih hs h0 h1 hk hf
-          | bot h0 h1 hf _ _ => exact ArlRes_m329A.bot hs h0 h1 hf
-          | mutBorrowDeadRight h1 hd hf _ _ => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf
-          | shrBorrowDeadRight h1 hd hf _ => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf
+          | bot h0 h1 hf hcb hwb => exact ArlRes_m329A.bot hs h0 h1 hf hcb hwb
+          | mutBorrowDeadRight h1 hd hf hpc hcm => exact ArlRes_m329A.mutBorrowDeadRight hs h1 hd hf hpc hcm
+          | shrBorrowDeadRight h1 hd hf hcm => exact ArlRes_m329A.shrBorrowDeadRight hs h1 hd hf hcm
           | _ => simp_all [Value.toBC]
 
 end ArlDesc_m329A

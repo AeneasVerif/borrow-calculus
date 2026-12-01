@@ -686,13 +686,12 @@ def Env.OuterNFSynA_m363I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     root.LandSubjectAt P a → a ∉ Γ.frozen →
     ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a
 
-/-- V1's loan clause implies the stored one (`Env.OuterNFSyn_m349I`). -/
-theorem Env.OuterNFSynA_m363I.toV2 {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterNFSynA_m363I Γ Ω) :
-    Env.OuterNFSyn_m349I Γ Ω := by
-  intro i x root P a hi hb hs hf
-  rcases h i x root P a hi hb hs hf with h₁ | h₁
-  · exact .inl h₁
-  · exact .inr (.inr h₁)
+/-- The stored clause (`Env.OuterNFSyn_m349I`, V1's form since round m402A: its subjects
+    `Value.SubjA_m402A` also count the reserved borrows of another initial lifetime) restricts to the
+    loan clause. -/
+theorem Env.OuterNFSyn_m349I.toA_m402A {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterNFSyn_m349I Γ Ω) :
+    Env.OuterNFSynA_m363I Γ Ω :=
+  fun i x root P a hi hb hs hf => h i x root P a hi hb (.inl hs) hf
 
 end BorrowCheck.LLBCA
 

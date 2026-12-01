@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterLandingTransport98
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitPhi
@@ -989,6 +990,11 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
     /- round m354A: `outer_nf_syn` (outer frames, hidden lifetimes and anchor pairs kept) -/
     (hnf := hinv.outerNFSyn_outFramesB_m354A (congrArg Env.bindings hoF) (fun a => by simp only [Env.consAnonList_nil, hhid]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])))
+    /- round m418B: `rb_hidden_eq` (the conditional wraps the place's value in place) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.envWrite hw (hinv.rbNil_m418B.envRead hr).ite fun a ha => by
+        rwa [hhid] at ha)
     (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) (fun a => by simp only [Env.consAnonList_nil, hhid]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]

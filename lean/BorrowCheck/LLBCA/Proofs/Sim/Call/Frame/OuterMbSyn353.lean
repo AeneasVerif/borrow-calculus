@@ -72,9 +72,8 @@ theorem Env.OuterSubj_m353I.inArl_m353I {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : N
       root.InArlArbContent W := by
   obtain ⟨hi, x, root, hb, hsp, ℓ, α₀, α, τ_p_0, τ_p, w, hr, hN | ⟨P, S, α₁, rfl, hslot⟩⟩ := h
   · obtain ⟨hfz, hfrz, hnc⟩ := hN
-    rcases hB i x root W ℓ α₀ α τ_p_0 τ_p w hi hb hr hfz hfrz with h₁ | h₁ | h₁
+    rcases hB i x root W ℓ α₀ α τ_p_0 τ_p w hi hb hr hfz hfrz with h₁ | h₁
     · exact absurd hsp h₁
-    · exact ⟨x, root, hb, h₁⟩
     · exact absurd h₁ hnc
   · rcases hS i P S α₁ x root ℓ α₀ α τ_p_0 τ_p w hslot hb hr with h₁ | h₁
     · exact absurd hsp h₁
@@ -105,20 +104,18 @@ theorem Env.WalkViolator.outerSubj_m353I {Γ : BC.LftCtx} {E S : String → Prop
   exact Value.PinnableAlong.not_insideFoldedHidingChain hv.get hv.pinnable
     (Value.InsideFoldedHidingChainAlong.toEnv hv.get hc)
 
-/-- **No outer exit-walk violator outside activated content** under `outer_mb_syn` at the walk's
-    state. -/
+/-- **No outer exit-walk violator** under `outer_mb_syn` at the walk's state (round m402A: V1's
+    exemption-free clause; formerly outside activated content only). -/
 theorem Env.WalkViolator.outerMbSyn_false_m353I {Γ : BC.LftCtx} {E S : String → Prop}
     {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
-    (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSyn_m353I Γ Ω)
-    (hna : ¬ root.InArlArbContent π.projs) : False := by
+    (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSyn_m353I Γ Ω) : False := by
   have hhw : Env.HiddenWf Γ Ω := hv.inv.hiddenWf
   rcases hB π.pos x root π.projs ℓ α₀ (some α) τ_p_0 τ_p w hout hv.get hv.read
       (hhw.hidden_not_frozen_m147D α₀ hv.init_hidden)
-      (fun hf => hv.init_unprot (Env.frz_subset_prot Γ Ω hf)) with h | h | h
+      (fun hf => hv.init_unprot (Env.frz_subset_prot Γ Ω hf)) with h | h
   · exact h (Value.PinAlong.foldedSpine _ hv.pinAlong)
-  · exact hna h
   · exact Value.PinnableAlong.not_insideFoldedHidingChain hv.get hv.pinnable
       (Value.InsideFoldedHidingChainAlong.toEnv hv.get h)
 
@@ -193,15 +190,89 @@ theorem Env.deadRightUngated_outer_vacuous_m353I {Γ : BC.LftCtx} {Φ : Nat → 
     (hS : Env.OuterSlotSubjBuried_m355C Ω₀ Ω₁) : False :=
   hst.outer_false_m353I hi hpp.coreOmega1_m353I.hiddenWf hB hS
 
-/-- **Use 2 outside activated content**: the residue `Env.exitLiveWalk_folded_descRes_m348A` has
-    contradictory premises at an outer violator outside activated content. -/
+/-- **Use 2**: the residue `Env.exitLiveWalk_folded_descRes_m348A` has contradictory premises at
+    an outer violator (round m402A: V1's clause; formerly outside activated content only). -/
 theorem Env.descRes_outer_vacuous_m353I {Γ : BC.LftCtx} {E S : String → Prop}
     {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
-    (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSyn_m353I Γ Ω)
-    (hna : ¬ root.InArlArbContent π.projs) : False :=
-  hv.outerMbSyn_false_m353I hout hB hna
+    (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSyn_m353I Γ Ω) : False :=
+  hv.outerMbSyn_false_m353I hout hB
+
+/-! ### V1's exemption-free borrow clause (round m402A, N0 of `reports/bc3-wI-m399.md`)
+
+Port of investigator m399I's `Tests/M399IVacScratch.lean` (kernel-checked there): m353I's V1
+clause `Env.OuterMbSynA_m353I` (here `Env.OuterMbSynA_m399I`, `Environment/OuterMbSynKit367B.lean`),
+its consumers at the exit walk,
+and the frame split of the `Env.ActOtherOpen` rows. -/
+
+/-- **Under V1's clause there is no outer exit-walk violator at all** (activated content
+    included). -/
+theorem Env.WalkViolator.outerMbSynA_false_m399I {Γ : BC.LftCtx} {E S : String → Prop}
+    {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
+    (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSynA_m399I Γ Ω) : False := by
+  have hhw : Env.HiddenWf Γ Ω := hv.inv.hiddenWf
+  rcases hB π.pos x root π.projs ℓ α₀ (some α) τ_p_0 τ_p w hout hv.get hv.read
+      (hhw.hidden_not_frozen_m147D α₀ hv.init_hidden)
+      (fun hf => hv.init_unprot (Env.frz_subset_prot Γ Ω hf)) with h | h
+  · exact h (Value.PinAlong.foldedSpine _ hv.pinAlong)
+  · exact Value.PinnableAlong.not_insideFoldedHidingChain hv.get hv.pinnable
+      (Value.InsideFoldedHidingChainAlong.toEnv hv.get h)
+
+/-- **Every `hgap` disjunct of the row `Env.ActOtherOpen.rnfNorm` is outer** (m399I). -/
+theorem Env.rnfNorm_gap_outer_m399I {Γ : BC.LftCtx} {Ω : Env} {π : Path} {root : Value}
+    {Q R : PathElems} {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value}
+    {img : BC.Ty}
+    (hgap : (Ω.OutsideCurFrame π ∧
+          ∃ (R₁ S : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
+          (σ_0 σ : BC.Ty) (u : Value),
+          R = R₁ ++ S ∧ S ≠ [] ∧ Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) ∨
+        (Ω.OutsideCurFrame π ∧ Env.ArlTopRFLive D Δ Γ Ω root Q β τ_f γ v ∧
+          ¬ (root.FoldAbove_m350B Q ∧ ∀ ρ₀, β = some ρ₀ → ρ₀ ∈ Γ.frozen ∨ ρ₀ ∈ Ω.hidden)) ∨
+        (Ω.OutsideCurFrame π ∧ ¬ BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧
+          (∀ R₁ S, R = R₁ ++ S → S ≠ [] →
+            ∀ ℓ' β₀ β' σ_0 σ u, ¬ Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u)) ∧
+          Env.RnfRFLive_m52A D Δ Γ Ω root Q β τ_f γ v R ∧
+          ¬ (root.FoldAbove_m350B Q ∧ Env.RnfRFLiveFH_m350B D Δ Γ Ω root Q β τ_f γ v R))) :
+    Ω.OutsideCurFrame π := by
+  rcases hgap with h | h | h
+  · exact h.1
+  · exact h.1
+  · exact h.1
+
+/-- **Every `hgap` disjunct of the row `Env.ActOtherOpen.rnfWrapOther` is outer** (m399I; the
+    fourth through `Env.WdrUngatedOuter_m280A`). -/
+theorem Env.rnfWrapOther_gap_outer_m399I {Γ : BC.LftCtx} {Ω : Env} {π : Path} {root : Value}
+    {Q R : PathElems} {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value}
+    {img : BC.Ty}
+    (hgap : (Ω.OutsideCurFrame π ∧ ¬ BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧
+          Env.RnfBotCross_m52A D Δ Γ Ω root Q β τ_f γ v R) ∨
+        (Ω.OutsideCurFrame π ∧ Env.ArlTopRFLive D Δ Γ Ω root Q β τ_f γ v ∧
+          ¬ (root.FoldAbove_m350B Q ∧ ∀ ρ₀, β = some ρ₀ → ρ₀ ∈ Γ.frozen ∨ ρ₀ ∈ Ω.hidden)) ∨
+        (Ω.OutsideCurFrame π ∧ ¬ BC.Ty.StructAt τ_f (PathElems.toBCS R) img ∧
+          Env.RnfRFLive_m52A D Δ Γ Ω root Q β τ_f γ v R ∧
+          ¬ (root.FoldAbove_m350B Q ∧ Value.NoMbCross_m280A v R ∧
+            Env.RnfRFLiveFH_m350B D Δ Γ Ω root Q β τ_f γ v R)) ∨
+        (¬ Value.NoMbCross_m280A v R ∧ Env.WdrUngatedOuter_m280A D Δ Γ Ω π)) :
+    Ω.OutsideCurFrame π := by
+  rcases hgap with h | h | h | h
+  · exact h.1
+  · exact h.1
+  · exact h.1
+  · exact h.2.1
+
+/-- **The violator of the row `Env.ActOtherOpen.rest` is in activated content** (m399I; the R-NF
+    rows' `Q ++ .loan :: .loan :: R` is the case `u = ARL`). -/
+theorem Env.rest_inArl_m399I {root u : Value} {Q P' : PathElems}
+    (hrK : Read root Q u) (hu : u.IsActivatedReserved) :
+    root.InArlArbContent (Q ++ .loan :: P') := by
+  refine ⟨Q, P', u, rfl, hrK, ?_⟩
+  cases u with
+  | activatedResBorrow α τ_p β τ_f c => exact .inl ⟨α, τ_p, β, τ_f, c, rfl⟩
+  | activatedResLoan α τ_p τ_c β τ_f c => exact .inr ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩
+  | _ => exact absurd hu (by simp [Value.IsActivatedReserved])
 
 end BorrowCheck.LLBCA
 

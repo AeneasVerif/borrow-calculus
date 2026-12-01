@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnchorsContained
@@ -5951,6 +5952,53 @@ theorem Env.hidden_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) :
   rw [Env.hidden, Env.hidden, Env.bindings_substLifetimes, List.flatMap_map, List.map_flatMap]
   exact congrArg (List.flatMap · Ω.bindings) (funext fun p => Value.hidden_substLifetimes σ p.2)
 
+/-- Round m418B: a substituted value is a reserved borrow only if it was one (m415C's
+    `Value.subst_eq_resBorrow_m415C`). -/
+theorem Value.subst_eq_resBorrow_m418B {ρ : Lifetime → Lifetime} {w : Value} {res : Bool}
+    {ℓ : LoanId} {a₀ α : Lifetime} {τ_p : BC.Ty} {τs : List BC.Ty} {b₀ : Lifetime}
+    {β : Option Lifetime} {g f : BC.Ty}
+    (hw : w.substLifetimes ρ = .resBorrow res ℓ a₀ α τ_p τs b₀ β g f) :
+    ∃ a₀' α' τ_p' τs' b₀' β' g' f', w = .resBorrow res ℓ a₀' α' τ_p' τs' b₀' β' g' f' ∧
+      a₀ = ρ a₀' ∧ b₀ = ρ b₀' := by
+  cases w with
+  | resBorrow res' ℓ' a₀' α' τ_p' τs' b₀' β' g' f' =>
+      simp only [Value.substLifetimes, Value.resBorrow.injEq] at hw
+      obtain ⟨rfl, rfl, rfl, -, -, -, rfl, -, -, -⟩ := hw
+      exact ⟨a₀', α', τ_p', τs', b₀', β', g', f', rfl, rfl, rfl⟩
+  | deadMutBorrow _ _ _ _ _ o =>
+      cases o with
+      | none => simp [Value.substLifetimes] at hw
+      | some => simp [Value.substLifetimes] at hw
+  | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none => simp [Value.substLifetimes] at hw
+      | some => simp [Value.substLifetimes] at hw
+  | bot o _ =>
+      cases o with
+      | none => simp [Value.substLifetimes] at hw
+      | some => simp [Value.substLifetimes] at hw
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | activatedResBorrow | cyclicResBorrow
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+      simp [Value.substLifetimes] at hw
+
+/-- Round m418B: **`rb_hidden_eq` across a substitution separating the hidden lifetimes**
+    (`LftSubstSep σ Ω.hidden`: Reorg-SubstLifetimes, Reorg-CollapseLifetimes, the normalizations;
+    m415C's `Env.RbHiddenEq_m415C.substLifetimes`). -/
+theorem Env.RbHiddenEq.substLifetimes_m418B {Ω : Env} {σ : Lifetime → Lifetime}
+    (hsep : LftSubstSep σ Ω.hidden) (h : Env.RbHiddenEq Ω) :
+    Env.RbHiddenEq (Ω.substLifetimes σ) := by
+  refine h.map (σ := σ) ?_ ?_
+  · intro π' res' ℓ' a₀' α' τ_p' τs' b₀' β' g' f' hr
+    obtain ⟨w₀, hr₀, hw⟩ := EnvRead.substLifetimes_inv σ hr
+    obtain ⟨a₀, α, τ_p, τs, b₀, β, g, f, rfl, rfl, rfl⟩ := Value.subst_eq_resBorrow_m418B hw
+    exact .inr ⟨π', res', ℓ', a₀, α, τ_p, τs, b₀, β, g, f, hr₀, rfl, rfl,
+      fun x hx => ⟨hsep x hx a₀, hsep x hx b₀⟩⟩
+  · intro y hy
+    rw [Env.hidden_substLifetimes] at hy
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+    exact ⟨x, hx, rfl⟩
+
 /-- A lifetime of a renamed BC value outside its layout annotations is the image of one of
     the value. -/
 private theorem BC.Ty.mem_lifetimes_substLifetimes {f : Lifetime → Lifetime} {x : Lifetime}
@@ -7054,7 +7102,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     /- round m354A: `outer_nf_syn` along `Γ ≤ Γ'` (`Ω` kept, the frozen set grows) -/
     (hnf := h.outerNFSyn.of_outFrames_m354A rfl hfrozen fun _ => subset_rfl)
     /- round m367B: `outer_mb_syn` along `Γ ≤ Γ'` (`Ω` kept, the frozen set and `frz` grow) -/
-    (hmb := h.outerMbSyn.of_outFrames_m367B rfl hfrozen (Env.frz_mono_of_anchors hfrozen fun _ h => h)
+    (hrb := h.rbHiddenEq) (hmb := h.outerMbSyn.of_outFrames_m367B rfl hfrozen (Env.frz_mono_of_anchors hfrozen fun _ h => h)
       fun _ => subset_rfl)
     (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hb hnv hh hnp ha hex =>
       /- round m114D: F‴ₕ moves along `Γ ≤ Γ'`; the live lifetimes grow (`hlive`), so does
@@ -8523,7 +8571,11 @@ private theorem Env.SimInvariant.substLifetimes_of_hidden {Δ : TyVarCtx}
       rw [Env.consAnonList_nil] at hou₀
       exact hou₀.substLifetimes_m258B σ hsepH hxb)
     (hnf := hnff hcore)
-    (hmb := hmbf hcore) ?_
+    (hmb := hmbf hcore)
+    /- round m418B: `rb_hidden_eq` (the substitution separates the hidden lifetimes) -/
+    (hrb := by
+      rw [Env.consAnonList_nil]
+      exact hinv.rbNil_m418B.substLifetimes_m418B hsepH) ?_
   refine ⟨hcore,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
     hbound.acyclic_of_origin hinv.borrowDepAcyclic,

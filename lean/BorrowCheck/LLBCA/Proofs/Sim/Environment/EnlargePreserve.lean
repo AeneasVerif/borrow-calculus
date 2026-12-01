@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqCyc418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PmbAnchorsHiddenEnlarge
@@ -2583,6 +2584,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     simpa [Env.consAnonList] using hinv.outerNFSyn
   have hmb₀ : Env.OuterMbSyn_m353I Γ Ω := by
     simpa [Env.consAnonList] using hinv.outerMbSyn
+  have hrb₀ : Env.RbHiddenEq Ω := by
+    simpa [Env.consAnonList] using hinv.rbHiddenEq
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have heq := h.cyclicSetsEq
   have hkT : Env.SimKitB D Δ Γ Ω' :=
@@ -2601,7 +2604,9 @@ theorem EnlargeCyclicSets.preserves_simInvariant_hctx {D : BC.DeclCtx} {Δ : TyV
     (hou := by simpa [Env.consAnonList] using (hcsk heq).2.2.1 hou₀)
     /- round m354A: `outer_nf_syn` along `Env.CyclicSetsEq` (the kit's fourth half) -/
     (hnf := by simpa [Env.consAnonList] using (hcsk heq).2.2.2.1 hnf₀)
-    (hmb := by simpa [Env.consAnonList] using (hcsk heq).2.2.2.2 hmb₀) (hvf := by
+    (hmb := by simpa [Env.consAnonList] using (hcsk heq).2.2.2.2 hmb₀)
+    /- round m418B: `rb_hidden_eq` (the reserved borrows and the hidden lifetimes are kept) -/
+    (hrb := by simpa [Env.consAnonList] using hrb₀.of_cyclicSetsEq heq) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hvf₀).of_cyclicSetsEq heq)
     (hk := hkT)

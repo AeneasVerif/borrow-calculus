@@ -3308,7 +3308,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hou := Env.SimInvariant.outerUnexposed_addLive_m248B hfresh hαX h)
     /- round m354A: `outer_nf_syn` reads only `Ω` and the frozen lifetimes, both kept -/
     (hnf := h.outerNFSyn)
-    (hmb := h.outerMbSyn)
+    (hrb := h.rbHiddenEq) (hmb := h.outerMbSyn)
     ⟨⟨Env.WellFormedAndLive.addLive hfresh hαX h.core.wellFormedAndLive,
     Env.AnonDroppable.addLive hfresh hαX h.core.wellFormedAndLive
       h.core.anonDroppable,

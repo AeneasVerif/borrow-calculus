@@ -625,6 +625,39 @@ theorem Env.SimInvariant.outerSubstPromise_m98I {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Env.consAnonList [] (Ω.substLifetimes σ)) :=
   (Env.SimInvariant.outerSubstLifetimes_m98I σ hcompat hinv hsepH).2
 
+/-- **A V1 subject of the image of a lifetime substitution is the image of a subject** (round
+    m402A): hard and soft loans by the node heads, an RB with a different initial lifetime by its
+    image. -/
+theorem Value.SubjA_m402A.substBack_m402A (σ : Lifetime → Lifetime) {root : Value}
+    {P : PathElems} {α₀ : Lifetime} (hl : (root.substLifetimes σ).SubjA_m402A P α₀) :
+    ∃ α₀', root.SubjA_m402A P α₀' ∧ α₀ = σ α₀' := by
+  have hM := Value.nodeMap_substLifetimes_tuD (D := BC.DeclCtx.empty) σ
+  have hH := Value.nodeHeads_substLifetimes_tuD σ
+  rcases hl with hl | hl
+  · obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+    rcases hm with hm | hm
+    · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
+      exact ⟨α₀', .inl (.inl (Value.HardLoanAt.of_read_tuD hrn hn)), rfl⟩
+    · obtain ⟨m', hm', hs⟩ := Value.softLoanAt_iff.mp hm
+      obtain rfl := Read.det hm' (.base rfl rfl)
+      obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hs
+      exact ⟨α₀', .inl (.inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩)), rfl⟩
+  · obtain ⟨m, hrm, hm⟩ := hl.split
+    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+    obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hn, hne⟩ := hm.nil_cases
+    cases n with
+    | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+        simp only [Value.substLifetimes, Value.resBorrow.injEq] at hn
+        obtain ⟨-, -, rfl, -, -, -, rfl, -, -, -⟩ := hn
+        refine ⟨α₀', .inr ⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hrn,
+          fun he => hne (by rw [he])⟩, rfl⟩
+    | bot o τ => cases o with | none | some => simp [Value.substLifetimes] at hn
+    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+    | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+    | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at hn
+
 /-- **`outer_nf_syn` across a lifetime substitution** (round m354A; the syntactic twin of
     `Env.LoansLandedOuter.substLifetimes_m98I`) whose non-frozen image lifetimes come from
     non-frozen ones: a subject of the image is the image of one, and the substitution keeps folded
@@ -640,22 +673,13 @@ theorem Env.OuterNFSyn_m349I.substLifetimes_m354A {Γ Γ' : BC.LftCtx} {Ω : Env
   obtain ⟨rfl, rfl⟩ := he
   have hM := Value.nodeMap_substLifetimes_tuD (D := BC.DeclCtx.empty) σ
   have hH := Value.nodeHeads_substLifetimes_tuD σ
-  obtain ⟨α₀', hl₀, rfl⟩ : ∃ α₀', root.LandSubjectAt P α₀' ∧ α₀ = σ α₀' := by
-    obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
-    obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
-    rcases hm with hm | hm
-    · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
-      exact ⟨α₀', .inl (Value.HardLoanAt.of_read_tuD hrn hn), rfl⟩
-    · obtain ⟨m', hm', hs⟩ := Value.softLoanAt_iff.mp hm
-      obtain rfl := Read.det hm' (.base rfl rfl)
-      obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hs
-      exact ⟨α₀', .inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), rfl⟩
+  obtain ⟨α₀', hl₀, rfl⟩ : ∃ α₀', root.SubjA_m402A P α₀' ∧ α₀ = σ α₀' :=
+    Value.SubjA_m402A.substBack_m402A σ hl
   have hle₀ : Ω.curFrame.bindings.length ≤ i := by
     rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
-  rcases h i x root P α₀' hle₀ hb₀ hl₀ (hfz α₀' hf) with hns | harl | hfc
+  rcases h i x root P α₀' hle₀ hb₀ hl₀ (hfz α₀' hf) with hns | hfc
   · exact .inl fun hs => hns (hM.spine_iff.mp hs)
-  · exact .inr (.inl (harl.map_tuD hM hH))
-  · exact .inr (.inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη))
+  · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
 
 /-- **`outer_nf_syn` at the image of a lifetime substitution** (round m354A; same arguments as
     `Env.SimInvariant.outerSubstLoans_m98I` but the separation of the hidden lifetimes, which the
@@ -699,10 +723,9 @@ theorem Env.OuterMbSyn_m353I.substLifetimes_m367B {Γ Γ' : BC.LftCtx} {Ω : Env
   have hle₀ : Ω.curFrame.bindings.length ≤ i := by
     rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
   rcases h i x root P ℓ' α₀' α' p0' p' w' hle₀ hb₀ hrn (hfz α₀' hf) (hfzz α₀' hfrz) with
-    hns | harl | hfc
+    hns | hfc
   · exact .inl fun hs => hns (hM.spine_iff.mp hs)
-  · exact .inr (.inl (harl.map_tuD hM hH))
-  · exact .inr (.inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη))
+  · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
 
 /-- **`outer_mb_syn` at the image of a lifetime substitution** (round m367B; the borrow twin of
     `Env.SimInvariant.outerNFSynSubst_m354A`): the frozen lifetimes and the frozen-reached ones map

@@ -15,7 +15,10 @@ subsumed loan, then ActDEMOTE: the hiding is the existing LLBCα rule Subtype-Sh
 `Write.hideSubsumed_wellFormed` (a live cover at the loan's index), its BC view only goes DOWN
 (`Write.hide_image`, at every context and index: no crossing typing is lost). It is its own cascade
 kind, **ActHIDE** (`Env.ActHideStep_m356B`): one shared loan's visibility flag, read at a loan
-spine of `u`'s content crossing no mutable borrow, is cleared; `u`'s header is kept (its BC view is
+spine of `u`'s content, is cleared (round m416A, ActHIDE-X of `reports/bc3-wI-m406.md` R4 as
+corrected by `reports/bc3-wC-m408.md`: the spine may cross mutable borrows — the former clause
+`Value.NoMbAbove_m356B` is deleted; a crossed borrow keeps every typing of its content,
+`Write.hideCross_m408C`); `u`'s header is kept (its BC view is
 the header), the new content re-checks against `u`'s stored type. The written node has the
 children of the overwritten one (`Value.SameFold.hide_m356B`): every cascade consumer treats it as
 a header change (`Value.HeaderChange`'s fifth alternative). In an outer frame the nodes strictly
@@ -27,19 +30,10 @@ Proof-side; no rule or invariant changes.
 
 namespace BorrowCheck.LLBCA
 
-/-- Proof-only (round m356B): no mutable borrow strictly above the end of `S` in `c`. -/
-def Value.NoMbAbove_m356B (c : Value) (S : PathElems) : Prop :=
-  ∀ (S₁ S₂ : PathElems) (y : Value), S = S₁ ++ S₂ → S₂ ≠ [] → Read c S₁ y →
-    ∀ ℓ α₀ α τ_p_0 τ_p w, y ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w
-
-/-- A holder chain crosses no mutable borrow (`Value.HoldChainTo_m334I.noMbAbove`). -/
-theorem Value.HoldChainTo_m334I.noMbAbove_m356B {c : Value} {P : PathElems}
-    (h : c.HoldChainTo_m334I P) : c.NoMbAbove_m356B P :=
-  fun _ _ _ hP hS hr ℓ α₀ α τ_p_0 τ_p w => h.noMbAbove hP hS hr ℓ α₀ α τ_p_0 τ_p w
-
-/-- **ActHIDE** (round m356B): in the named binding `i`, in any frame, the activated reserved
-    node `u` read at `Q` along a folded spine holds, at a loan spine `S` of its content `c`
-    crossing no mutable borrow, a visible shared loan `SL(true, ℓ, γ, w)` whose lifetime is
+/-- **ActHIDE** (round m356B; ActHIDE-X since round m416A: the loan spine may cross mutable
+    borrows): in the named binding `i`, in any frame, the activated reserved
+    node `u` read at `Q` along a folded spine holds, at a loan spine `S` of its content `c`,
+    a visible shared loan `SL(true, ℓ, γ, w)` whose lifetime is
     covered by a live member of the index at its position; the loan is hidden (Subtype-SharedLoan,
     `vis' = false`), and the new content re-checks against `u`'s stored type. In an outer frame,
     the nodes on `S` have their hard initial lifetimes frozen or hidden. -/
@@ -51,7 +45,7 @@ def Env.ActHideStep_m356B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     root.FoldedSpineAlong Q ∧ Read root Q u ∧ Write root Q (u.actSet c') out ∧
     u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
     u.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-    c.LoanSpineAlong false S ∧ c.NoMbAbove_m356B S ∧
+    c.LoanSpineAlong false S ∧
     Read c S (.shrLoan true ℓ γ w) ∧ Write c S (.shrLoan false ℓ γ w) c' ∧
     (∃ γ' ∈ Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c S,
       BC.LftLe (Env.hctx Γ Ω) γ γ' ∧ ¬ BC.LftDead (Env.hctx Γ Ω) γ') ∧
@@ -62,7 +56,8 @@ def Env.ActHideStep_m356B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     Ω' = Ω.update i out
 
 /-- Proof-only (round m356B): **a sequence of ActHIDE data** from the content `c` of an activated
-    node to `c'` — each step hides, at a loan spine `S` (a pin path crossing no mutable borrow) of
+    node to `c'` — each step hides, at a loan spine `S` (a pin path; since round m416A it may cross
+    mutable borrows) of
     the current content, a visible shared loan covered by a LIVE member of the index at its
     position (`Value.alphaAt Γh ΑK`, `ΑK` the node's index), the hard initial lifetimes on `S`
     satisfying `G` (in an outer frame: frozen or hidden). The data of m336I's hiding set `S`
@@ -72,7 +67,7 @@ inductive Value.HideSeq_m356B (Γh : BC.LftCtx) (ΑK : BC.LftSet) (G : Lifetime 
   | refl (c : Value) : Value.HideSeq_m356B Γh ΑK G c c
   | step {c c₁ c₂ : Value} {S : PathElems} {ℓ : LoanId} {γ : Option Lifetime} {w : Value} :
       Value.HideSeq_m356B Γh ΑK G c c₁ →
-      c₁.LoanSpineAlong false S → c₁.PinAlong S → c₁.NoMbAbove_m356B S →
+      c₁.LoanSpineAlong false S → c₁.PinAlong S →
       Read c₁ S (.shrLoan true ℓ γ w) → Write c₁ S (.shrLoan false ℓ γ w) c₂ →
       (∃ γ' ∈ Value.alphaAt Γh ΑK c₁ S, BC.LftLe Γh γ γ' ∧ ¬ BC.LftDead Γh γ') →
       (∀ (S₁ S₂ : PathElems) (y : Value), S = S₁ ++ S₂ → Read c₁ S₁ y →
@@ -165,15 +160,14 @@ theorem Env.ActHideStep_m356B.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (ℓ : LoanId) (γ : Option Lifetime) (w : Value),
       Ω.bindings[i]? = some (.named x, root) ∧ Read root Q u ∧ Write root Q (u.actSet c') out ∧
       u.actStored = some τ_s ∧ u.childAt .loan = some c ∧ c.LoanSpineAlong false S ∧
-      c.NoMbAbove_m356B S ∧
       Read c S (.shrLoan true ℓ γ w) ∧ Write c S (.shrLoan false ℓ γ w) c' ∧
       Read root (Q ++ .loan :: S) (.shrLoan true ℓ γ w) ∧
       Write root (Q ++ .loan :: S) (.shrLoan false ℓ γ w) out ∧
       Write u (.loan :: S) (.shrLoan false ℓ γ w) (u.actSet c') ∧ Ω' = Ω.update i out := by
-  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, hS, hnmb,
+  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, hS,
     hrc, hwP, -, -, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
-  exact ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, hwK, hs, hc, hS, hnmb, hrc, hwP,
+  exact ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, hwK, hs, hc, hS, hrc, hwP,
     hrAll, hwAll, hwu, rfl⟩
 
 /-- **One ActHIDE is a `Reorg-Subtype`** keeping the structural invariants and the BC view (as
@@ -186,7 +180,7 @@ theorem Env.ActHideStep_m356B.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
-  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, hQ, hrK, hwK, hs, hc, hwfK, hS, -,
+  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, hQ, hrK, hwK, hs, hc, hwfK, hS,
     hrc, hwP, hcov, hre, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hD : D.WellFormed := hwf.declsWf
@@ -255,7 +249,7 @@ theorem Env.RetargetFacts.actHideStep_m356B {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
-  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, hS, -,
+  obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, hS,
     hrc, hwP, -, -, hout, rfl⟩ := h
   obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
@@ -284,6 +278,26 @@ theorem Env.RetargetFacts.actHideStep_m356B {D : BC.DeclCtx} {Δ : TyVarCtx}
       (fun _ => Value.AnchStep_m155I.shrHide_m356B hrAll hwAll), hto, ha⟩
   · exact ⟨hr, Env.RetargetFacts.updateCur hinv.hiddenWf hinv.outerRevealedCovered hget
       (Nat.lt_of_not_le hfr) hb hh hto' hres, hto, ha⟩
+
+/-- **The crossed-borrow arm of ActHIDE-X, from `Write.hide_image`** (round m416A; m408C's
+    `Tests/M408CStepsScratch.lean`): a mutable borrow crossed above the hidden loan keeps every
+    typing of its content, in every context (the content's BC view only goes down). -/
+theorem Write.hideCross_m408C {D : BC.DeclCtx} {Δ : TyVarCtx} {c w₀ w v : Value}
+    {P₁ P₂ : PathElems} {ℓ : LoanId} {γ : Option Lifetime} {ℓ' : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    (hrc : Read c (P₁ ++ .deref :: P₂) (.shrLoan true ℓ γ v))
+    (hr₁ : Read c P₁ (.mutBorrow ℓ' α₀ α τ_p_0 τ_p w₀))
+    (hw : Write w₀ P₂ (.shrLoan false ℓ γ v) w) (hwc : c.WeakWellFormed D Δ)
+    (G : BC.LftCtx) (ht : HasType D Δ G ∅ w₀ τ_p) : HasType D Δ G ∅ w τ_p := by
+  obtain ⟨m, hm, hmP⟩ := Read.split hrc
+  obtain rfl := Read.det hm hr₁
+  obtain ⟨d, hd, hdn⟩ := Read.cons_iff.mp hmP
+  simp only [Value.childAt, Option.some.injEq] at hd
+  subst hd
+  have hrw : Read c (P₁ ++ [.deref]) w₀ := hr₁.append (Read.cons_iff.mpr ⟨w₀, rfl, .base rfl rfl⟩)
+  have hsub := Write.hide_image hdn hw (hwc.read hrw) G ∅
+  unfold HasType at ht ⊢
+  exact BC.Subtype.trans hsub ht
 
 /-- **ActHIDE keeps the FKS-free part of `sim_inv`** (as `Env.ActDemoteStep_m334I.simInvariantCore`). -/
 theorem Env.ActHideStep_m356B.simInvariantCore {D : BC.DeclCtx} {Δ : TyVarCtx}

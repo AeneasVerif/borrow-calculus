@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VarFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FrzPersistSteps
 public import BorrowCheck.LLBCA.Proofs.ProtWP2
@@ -276,6 +277,9 @@ structure Env.SimInvariantFit (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       (`RetargetedBindings.fksViewHidUnprot_of_sim_m221I`); the unfold transports it
       (`unfold_fksViewHidUnprot_m272B`). Proof-side. -/
   fksVH : Env.FksViewHidUnprot_m112D D Δ Γ Ω
+  /-- Round m418B: `rb_hidden_eq` at the fit state (a retargeting of a `sim_inv` state keeps it,
+      `RetargetedBindings.rbHiddenEq_m418B`). -/
+  rbHiddenEq : Env.RbHiddenEq Ω
 
 /-- `sim_inv` gives its fit form at any position. -/
 theorem Env.SimInvariant.toFit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -288,7 +292,7 @@ theorem Env.SimInvariant.toFit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.FrozenKillStepsV1 D Δ Γ Ω) π_b ℓ α₀ α τ_p_0 τ_p w hp,
     fun π_b ℓ α₀ α τ_p_0 τ_p w _ hp => h2.1.1 π_b ℓ α₀ α τ_p_0 τ_p w hp, h2.outer,
     ⟨hcons ▸ hinv.loansLandedOuter, hcons ▸ hinv.promiseLandedOuter⟩,
-    hcons ▸ hinv.fksViewHidUnprot⟩
+    hcons ▸ hinv.fksViewHidUnprot, hcons ▸ hinv.rbHiddenEq⟩
 
 /-- **`frozen_kill_steps` after the plain unfold**, in `Γ ∪ {γ⃗, ∅}`: the reveal only makes
     positions visible and lifetimes unhidden, so every borrow subject after it was subject
@@ -1287,7 +1291,9 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
        are the full `sim_inv` state's) -/
     (hnf₀ : Env.OuterNFSyn_m349I Γ Ω)
     /- round m367B: `outer_mb_syn` at the source (likewise) -/
-    (hmb₀ : Env.OuterMbSyn_m353I Γ Ω) :
+    (hmb₀ : Env.OuterMbSyn_m353I Γ Ω)
+    /- round m418B: `rb_hidden_eq` at the source (likewise) -/
+    (hrb₀ : Env.RbHiddenEq Ω) :
     Env.SimInvariant D Δ (Γ.extend γs []) [] Ω' := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.core.wellFormedAndLive
@@ -1690,6 +1696,12 @@ theorem unfold_plain_sim_fit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
             Env.not_anchor_target_of_fold_none hnd hfU hγ y hyz) h hη)
     /- round m367B: `outer_mb_syn` after the plain unfold likewise (the unanchored fold carries no
        anchor pair, so `frz` is kept) -/
+    /- round m418B: `rb_hidden_eq` after the plain unfold (a node rewrite keeping the fields;
+       `γ⃗` leaves the hidden lifetimes) -/
+    (hrb := by
+      rw [hcons']
+      exact hrb₀.ofNodeNo (.base hl hwr rfl) hr hc (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+        fun a ha => (hmemH a).mpr (.inl ha))
     (hmb := by
       rw [hcons']
       have hlt := Env.lt_curFrame_length_of_findVarPos hpos
@@ -1754,7 +1766,7 @@ theorem unfold_plain_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
       cases hp with
       | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl)
       (Env.lt_curFrame_length_of_findVarPos (hp.findVarPos_of_closed hinv.closedCycles)) hw)
-    hinv.outerNFSyn_nil_m354A hinv.outerMbSyn_nil_m367B
+    hinv.outerNFSyn_nil_m354A hinv.outerMbSyn_nil_m367B hinv.rbNil_m418B
 
 /-- A BC place reached with `immut` along a path that dereferences no shared borrow and enters no
     shared loan is reached with `mut` too. -/

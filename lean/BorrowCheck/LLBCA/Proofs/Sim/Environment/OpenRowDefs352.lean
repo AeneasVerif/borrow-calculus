@@ -5,7 +5,7 @@ public import BorrowCheck.LLBCA.Anchors
 
 @[expose] public section
 
-/-! # Definitions read by the rows of `Env.P3DTransportOpen` and by the stored clause C2-FD (round m352A)
+/-! # Definitions read by the former rows of `Env.P3DTransportOpen` and by the stored clause C2-FD (round m352A)
 
 Proof-only. Round m352A (`reports/bc3-wA-m352.md` cp. 1): the residue `Env.P3DTransportOpen` moved down
 to `Environment/Invariant.lean` (right after `Env.SimInvariant`), so that the temporary default row
@@ -17,7 +17,9 @@ here VERBATIM (same names, namespaces and bodies) from the files named in each d
 `Env.DyingPromSafe_m333B` (`Call/Frame/SlotSafeBase328.lean`), `Env.CallerLandedCarry_m21w3`
 (`Call/Frame/CallerLandedCarry.lean`), `Env.CallerLandedResidualN_m270I` (`Call/Frame/P3DResidue.lean`).
 New: the stored clause of design C2-FD, `Env.OuterNFSyn_m349I` (`reports/bc3-wI-m349.md` cp. 4,
-attacked by `reports/bc3-wC-m351.md`: ADOPT). -/
+attacked by `reports/bc3-wC-m351.md`: ADOPT). Round m430A: the residue `Env.P3DTransportOpen` is
+deleted (its last two rows follow from `Env.OuterNFSyn_m349I`, `Call/Frame/P3DClose427.lean`), and
+with it `Env.CallerLandedResidualN_m270I`; the other definitions stay (read by proved lemmas). -/
 
 namespace BorrowCheck.LLBCA.Call
 
@@ -111,61 +113,68 @@ def Env.CallerLandedCarry_m21w3 (D : BC.DeclCtx) (L F : Finset Lifetime) (Ω : E
     root.ExposedMB D π.projs → w.LandSubjectAt X a → a ∉ F →
     Value.PromiseLanded D Ω root π.projs w τ_p X a
 
-/-- The residual of `Env.CallerLandedResidual_m130I` left after the body's N carry (round m270I; moved here in round m284A, the conclusion of the row
-    `Env.P3DTransportOpen.callBodyLandedRes_m130I`):
-    landing half unchanged; promise half only at the second disjunct, for a borrow neither of whose
-    lifetimes is tracked at depth 1 by the reach-closed family. (Moved from
-    `Call/Frame/P3DResidue.lean`, round m352A.) -/
-def Env.CallerLandedResidualN_m270I (D : BC.DeclCtx) (Γ_b : BC.LftCtx) (L F : Finset Lifetime)
-    (Ω : Env) : Prop :=
-  (∀ (π : Path) (x : String) (root : Value) (α₀ : Lifetime),
-    Ω.outFrames.OutsideCurFrame π → Ω.outFrames.bindings[π.pos]? = some (.named x, root) →
-    root.LandSubjectAt π.projs α₀ → α₀ ∉ F → α₀ ∉ Ω.hidden → α₀ ∈ Γ_b.frozen →
-    root.LandedAt D Ω π.projs α₀) ∧
-  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
-    Ω.outFrames.OutsideCurFrame π → Ω.outFrames.bindings[π.pos]? = some (.named x, root) →
-    Read root π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    (α₀ ∈ Ω.hidden ∨ ∃ b, α = some b ∧ b ∈ Ω.hidden) →
-    ¬ ((α₀ ∈ L ∪ Ω.reach L ∧ α₀ ∉ F ∪ Ω.reach F) ∨
-        ∃ b, α = some b ∧ b ∈ L ∪ Ω.reach L ∧ b ∉ F ∪ Ω.reach F) →
-    root.ExposedMB D π.projs → w.LandSubjectAt X a → a ∉ F →
-    a ∉ Ω.hidden → a ∈ Γ_b.frozen →
-    Value.PromiseLanded D Ω root π.projs w τ_p X a
+/- Round m430A: `Env.CallerLandedResidualN_m270I` (the conclusion of the row
+   `Env.P3DTransportOpen.callBodyLandedRes_m130I`) is DELETED with the row. -/
+
+/-- Proof-only (round m402A, V1's carried fact OuterRbEq of `reports/bc3-wI-m363.md` cp. 3): **a
+    reserved borrow of initial lifetime `a` whose borrow lifetime `β₀` differs from `a`**, read at `P`.
+    It is a subject of `a` of the stored clause `outer_nf_syn` (`Env.OuterNFSyn_m349I`): on an outer
+    folded spine, out of every fold hiding `a`'s chain, a reserved borrow whose initial lifetime is not
+    frozen has `β₀ = α₀`, so that its activation at an End ending `α₀` writes a mutable borrow of a
+    dying lifetime (killed in the same End). -/
+def Value.RbNeAt_m402A (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
+  ∃ (res : Bool) (ℓ : LoanId) (α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty) (β₀ : Lifetime)
+    (β : Option Lifetime) (τ_f_0 τ_f : BC.Ty),
+    Read root P (.resBorrow res ℓ a α τ_p τs β₀ β τ_f_0 τ_f) ∧ β₀ ≠ a
+
+/-- Proof-only (round m402A): **the subjects of the stored clause `outer_nf_syn`**: the landing
+    subjects (`Value.LandSubjectAt`, hard or soft loans of `a`) and the reserved borrows of initial
+    lifetime `a` with a different borrow lifetime (`Value.RbNeAt_m402A`). -/
+def Value.SubjA_m402A (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
+  root.LandSubjectAt P a ∨ root.RbNeAt_m402A P a
 
 /-- Proof-only (round m352A; design C2-FD of `reports/bc3-wI-m349.md` cp. 4, attacked by
-    `reports/bc3-wC-m351.md`: ADOPT AS WRITTEN): **the stored clause `outer_nf_syn`** — in every
-    frame below the current one, a landing subject (hard or soft, `Value.LandSubjectAt`) of a
-    lifetime that is not frozen is off the binding's folded spine, in activated content, or
-    chain-landed (inside a folded value hiding it or a lifetime of its anchor chain). Its class
-    contains the hidden lifetimes (a reveal does not change it) and the live non-frozen ones. It is
-    syntactic (spines, activated content, fold lists): header rewrites and type changes are neutral.
-    Stored as the field `Env.SimInvariant.outerNFSyn` (`doc/Proofs/llbca.typ`, *Syntactic landing of
-    the outer subjects*); it gives B8's walk-start fact `Env.OuterSlotSafeL_m328B` with no hypothesis
-    (`Env.OuterNFSyn_m349I.outerSlotSafe'`, `Call/Frame/OuterNFSyn349.lean`). -/
+    `reports/bc3-wC-m351.md`: ADOPT AS WRITTEN; round m402A: V1's form, `reports/bc3-wI-m363.md`
+    cp. 4–5, attacked by `reports/bc3-wC-m365.md`: ADOPT): **the stored clause `outer_nf_syn`** — in
+    every frame below the current one, a subject (`Value.SubjA_m402A`: a landing subject, hard or
+    soft, or a reserved borrow whose borrow lifetime differs from its initial lifetime) of a lifetime
+    that is not frozen is off the binding's folded spine or chain-landed (inside a folded value hiding
+    it or a lifetime of its anchor chain). Round m402A: the activated-content disjunct is dropped (V1's
+    `Env.OuterNFSynA_m363I`; the call-time pass realizes activated content too, round m394B's
+    `Env.callRealizeA11_m394B`), and the reserved borrows with `β₀ ≠ α₀` are subjects (V1's carried
+    fact OuterRbEq, m363I cp. 3: at the call entry it follows from `RbHiddenEq`; it makes every
+    activation of an outer reserved borrow on a folded spine at an End write a borrow of a dying
+    lifetime). Its class contains the hidden lifetimes (a reveal does not change it) and the live
+    non-frozen ones. It is syntactic (spines, fold lists): header rewrites and type changes are
+    neutral. Stored as the field `Env.SimInvariant.outerNFSyn` (`doc/Proofs/llbca.typ`, *Syntactic
+    landing of the outer subjects*); it gives B8's walk-start fact `Env.OuterSlotSafeL_m328B` with no
+    hypothesis (`Env.OuterNFSyn_m349I.outerSlotSafe'`, `Call/Frame/OuterNFSyn349.lean`). -/
 def Env.OuterNFSyn_m349I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    root.LandSubjectAt P a → a ∉ Γ.frozen →
-    ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨ root.InsideFoldedHidingChainAlong Ω P a
+    root.SubjA_m402A P a → a ∉ Γ.frozen →
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a
 
 /-- Proof-only (round m364A, round B1 of design D3, `reports/bc3-wI-m353.md` cp. 2, attacked by
-    `reports/bc3-wC-m355.md`: ADOPT as defined): **the stored clause `outer_mb_syn`** — the
-    BORROW twin of `outer_nf_syn` (`Env.OuterNFSyn_m349I`): in every frame below the current one, a
-    mutable borrow whose initial lifetime is neither frozen nor frozen-reached
-    (`α₀ ∉ Γ.frozen ∪ frz(Γ, Ω)`) is off the binding's folded spine, in activated content, or
-    inside a folded value hiding its initial lifetime's chain. It is `outer_unexposed`
-    (`Env.MembersUnexposed_m210C`) with the type-level burial `BelowBotD` replaced by the
-    value-level one (where a bad fold header bites, m190's KPL). Its class is empty at the call
-    (L7.2 and the freeze, `Env.outerMbSyn_entryCur_m353I` of m353I's scratch); arrivals land off
-    spine by `outer_nf_syn`. Stored as the field `Env.SimInvariant.outerMbSyn`; every producer
-    supplies it by theorem (round m394B: the temporary row `outerMbSyn_m364A` is deleted). -/
+    `reports/bc3-wC-m355.md`: ADOPT as defined; round m402A: V1's form, m353I's
+    `Env.OuterMbSynA_m353I`, attacked by `reports/bc3-wC-m365.md`: ADOPT): **the stored clause
+    `outer_mb_syn`** — the BORROW twin of `outer_nf_syn` (`Env.OuterNFSyn_m349I`): in every frame
+    below the current one, a mutable borrow whose initial lifetime is neither frozen nor
+    frozen-reached (`α₀ ∉ Γ.frozen ∪ frz(Γ, Ω)`) is off the binding's folded spine or inside a folded
+    value hiding its initial lifetime's chain. Round m402A: the activated-content disjunct is dropped,
+    so no exit-walk violator and no fold-pass subject is outer
+    (`Env.WalkViolator.outerMbSynA_false_m399I`). It is `outer_unexposed`
+    (`Env.MembersUnexposed_m210C`) with the type-level burial `BelowBotD` replaced by the value-level
+    one (where a bad fold header bites, m190's KPL). Its class is empty at the call (L7.2 and the
+    freeze, `Env.OuterMbSyn_m353I.entry_m367B`, no realization step); arrivals land off spine by
+    `outer_nf_syn`. Stored as the field `Env.SimInvariant.outerMbSyn`; every producer supplies it by
+    theorem. -/
 def Env.OuterMbSyn_m353I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
     (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
     Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ Ω →
-    ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨ root.InsideFoldedHidingChainAlong Ω P α₀
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P α₀
 
 end BorrowCheck.LLBCA
 

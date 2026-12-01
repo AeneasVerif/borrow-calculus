@@ -26,7 +26,7 @@ theorem call_simulation
     (hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅)
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
-    (hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω) :
+    (hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s
@@ -47,7 +47,7 @@ theorem callPtr_simulation
     {ops : List BC.Operand} (hs : s = .callPtr p op αs ops)
     (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)
-    (hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω) :
+    (hold : Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω) :
     StmtSim D Δ Γ n Ω s := by
   intro ν hinj hi Out hbc
   subst s

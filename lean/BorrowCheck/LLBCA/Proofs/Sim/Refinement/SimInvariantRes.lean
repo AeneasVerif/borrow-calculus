@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterViewResidual
 public import BorrowCheck.LLBCA.Proofs.Typing.ResKept
@@ -381,12 +382,15 @@ theorem RetargetedBindings.simInvariant_of_sim_resCoreO (hD : D.WellFormed)
     /- round m354A: `outer_nf_syn` of the target (no default) -/
     (hnff : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω'))
     /- round m367B: `outer_mb_syn` of the target (no default) -/
-    (hmbf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω')) :
+    (hmbf : Env.CoreSimInvariant D Δ Γ [] Ω' → Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω'))
+    /- round m418B: `rb_hidden_eq` at the source (the target's by the retargeting) -/
+    (hrb₀ : Env.RbHiddenEq Ω) :
     Env.SimInvariant D Δ Γ [] Ω' :=
   have h := RetargetedBindings.simInvariant_of_sim_resPre hD hinv hhid hval hhidden' hout hcur horc hbindings hres hrk
   h.1.toSimOO_m98I h.2.1 h.2.2 (hdo := by simpa only [Env.consAnonList_nil] using hdo)
     (hlo := hp3f h.1.core) (hplo := hplf h.1.core) (hks := hksf h.1.core) (hfva := hfvf h.1.core)
     (hou := houf h.1.core) (hnf := hnff h.1.core) (hmb := hmbf h.1.core)
+    (hrb := by rw [Env.consAnonList_nil]; exact hbindings.rbHiddenEq_m418B hrb₀)
 
 /-- `RetargetedBindings.simInvariant_of_sim_resCoreO` for a retargeting re-deriving the bindings
     of `S` only (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii)), given `outer_prot_forms`
@@ -426,7 +430,7 @@ theorem RetargetedBindings.simInvariant_of_sim_resOnO (hD : D.WellFormed)
     /- F‴ₕ: no row `Env.SimKitOpen.fksVA` (round m223A, m221I's wiring) -/
     (hfvf := fun _ => by
       simpa only [Env.consAnonList_nil] using hbindings.fksViewHidUnprot_of_sim_m221I hinv hres)
-    (houf := houf) (hnff := hnff) (hmbf := hmbf)
+    (houf := houf) (hnff := hnff) (hmbf := hmbf) (hrb₀ := hinv.rbNil_m418B)
 
 /-- `RetargetedBindings.simInvariant_of_sim_resOnO` for a retargeting keeping the hidden
     lifetimes, on a set `S` of re-derived bindings, given `outer_prot_forms` of the target. -/

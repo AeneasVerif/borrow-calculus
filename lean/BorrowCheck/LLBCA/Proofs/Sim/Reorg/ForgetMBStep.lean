@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqHide418
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLandingKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterLandingHide
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetMBValues
@@ -1699,6 +1700,50 @@ theorem Env.initLfts_avoid_write_m57D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC
         exact Value.ownInitLfts_avoid_anc_m57D hγl' hHl hle' hge hHup hW hwf₀
           (Value.AllValidLifetimes.hctx_iff.mpr (hwf.allLive_read hold)) hview hdead hN
 
+/-- Round m418B (`reports/bc3-wB-m418.md`): **every reserved borrow after Reorg-Forget-MB's write
+    is one of the source**, with the same initial lifetimes, read at the same path below the
+    borrow (the fold sequence keeps every non-constructor node, `ForgetSteps.read_iff`). -/
+theorem EnvWrite.forget_rbBack_m418B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {β : Lifetime} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {β₀ : Lifetime} {β' : Option Lifetime}
+    {τ_p₀ τ_p₁ τ_p₂ τ_p₃ τb : BC.Ty} {v₀ vN : Value} {n : Nat} {Pis : List PathElems}
+    {γss : List (List Lifetime)} {vs us us' : List Value}
+    (hseq : ForgetSteps D Δ Γ β v₀ vN n Pis γss vs us us')
+    (hold : EnvRead Ω π (.mutBorrow ℓ β₀ β' τ_p₀ τ_p₁ v₀))
+    (hw : EnvWrite Ω π (.bot (some (.mutBorrow ℓ β₀ β' τ_p₂ τ_p₃ vN)) τb) Ω')
+    (π' : Path) (res' : Bool) (ℓ' : LoanId) (a₀ α' : Lifetime) (τ_p' : BC.Ty)
+    (τs' : List BC.Ty) (b₀ : Lifetime) (β'' : Option Lifetime) (g' f' : BC.Ty)
+    (hr : EnvRead Ω' π' (.resBorrow res' ℓ' a₀ α' τ_p' τs' b₀ β'' g' f')) :
+    ∃ (q : Path) (res : Bool) (ℓ₁ : LoanId) (α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty)
+      (β₁ : Option Lifetime) (g f : BC.Ty),
+      EnvRead Ω q (.resBorrow res ℓ₁ a₀ α τ_p τs b₀ β₁ g f) := by
+  rcases EnvWrite.read_cases hw hr with ⟨-, h⟩ | ⟨S, -, hR⟩ | ⟨S, -, hne, o, -, hW⟩
+  · exact ⟨_, _, _, _, _, _, _, _, _, h⟩
+  · cases S with
+    | nil => cases Read.det hR (.base rfl rfl)
+    | cons e S =>
+        obtain ⟨c, hc, hcS⟩ := Read.cons_iff.mp hR
+        cases e with
+        | bot =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst hc
+            cases S with
+            | nil => cases Read.det hcS (.base rfl rfl)
+            | cons e' S' =>
+                obtain ⟨c', hc', hcS'⟩ := Read.cons_iff.mp hcS
+                cases e' with
+                | deref =>
+                    simp only [Value.childAt, Option.some.injEq] at hc'
+                    subst hc'
+                    have h₀ := (hseq.read_iff (x := .resBorrow res' ℓ' a₀ α' τ_p' τs' b₀ β'' g' f')
+                      trivial).mp hcS'
+                    exact ⟨_, _, _, _, _, _, _, _, _,
+                      hold.append ((Read.cons_iff (e := .deref)).mpr ⟨v₀, rfl, h₀⟩)⟩
+                | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc'
+        | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hc
+  · cases hW with
+    | base hp _ => exact absurd hp hne
+    | _ => simp_all
+
 /-- **BC Reorg-Forget-MutableBorrow hiding `H ≠ ∅`, from `Γ₀ = hideBase(Γ, H)`** (lemma 14), in
     the namespace `η`: LLBCα Reorg-Forget-MutableBorrow reaches `kill(Γ, H)` and keeps `sim_inv`;
     its result is a BC Reorg-Subtype (of the new bottom's annotation, Subtype-Bot) away from BC's
@@ -2656,6 +2701,14 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
             (Env.chain_sub_m354A (fun z hz => (hmemH z).mpr (.inl hz))
               (fun q hq => (hmemA q).mpr (.inl hq))))
       /- round m367B: `outer_mb_syn` across the hide likewise (`frz` grows with the anchor pairs) -/
+      /- round m418B: `rb_hidden_eq` across the hide (`Env.RbHiddenEq.hide`: every reserved borrow
+         of the target is one of the source, the newly hidden lifetimes are live and unconstrained
+         in the hide base) -/
+      (hrb := by
+        rw [Env.consAnonList_nil]
+        exact hinv.rbNil_m418B.hide hwf hhw h₀.live h₀.unconstrained
+          (EnvWrite.forget_rbBack_m418B hseq hold hw) fun y hy =>
+            ((hmemH y).mp hy).imp_right List.mem_toFinset.mpr)
       (hmb := by
         simpa only [Env.consAnonList_nil] using
           (show Env.OuterMbSyn_m353I (hideBase Γ γss.flatten) Ω by

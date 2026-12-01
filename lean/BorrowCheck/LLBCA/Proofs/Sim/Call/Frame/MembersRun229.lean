@@ -331,7 +331,7 @@ theorem Env.TrackedUnexposed.shrEnvEnd_m229B {L Φ : Nat → Finset Lifetime} {�
     choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
     borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
     `kd8_tracked_exposed`); reached only through the FALSE-at-use row
-    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A); fix in progress: DR-F at the reveal (m299I).
     Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
     `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
     Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
@@ -398,7 +398,7 @@ theorem Env.memLfts_endRun_m229B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finse
     choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
     borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
     `kd8_tracked_exposed`); reached only through the FALSE-at-use row
-    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A); fix in progress: DR-F at the reveal (m299I).
     Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
     `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
     Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
@@ -482,7 +482,7 @@ theorem Env.memLfts_endLifetimes_m229B {Γ : BC.LftCtx} {Alpha : Finset Lifetime
     choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
     borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
     `kd8_tracked_exposed`); reached only through the FALSE-at-use row
-    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A); fix in progress: DR-F at the reveal (m299I).
     Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
     `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
     Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End
@@ -595,7 +595,7 @@ theorem Env.MembersUnexposed_m210C.dropDeadHidden_m237A {Γ : BC.LftCtx} {Ω : E
     choices** (`reports/bc3-wC-m296.md` cp. 4, `reports/bc3-wI-m299.md` cp. 3; the callee's member
     borrow arrives exposed in the caller's folded binding, `kd5_tracked_exposed`,
     `kd8_tracked_exposed`); reached only through the FALSE-at-use row
-    `Env.P3DTransportOpen.outerSlotRobust`; fix in progress: DR-F at the reveal (m299I).
+    `Env.P3DTransportOpen.outerSlotRobust` (deleted, round m430A); fix in progress: DR-F at the reveal (m299I).
     Round m306B (docstring only): DR-F at the reveal is now part of the simulation (`reveal_sim`,
     `Env.revealDrf_maxRun_m306B`) for the strict zero-cross class; at KD5 / KD8 the caller's
     Dead-Right-typed borrow is rewritten at the reveal, the slot is off the folded spines at the End

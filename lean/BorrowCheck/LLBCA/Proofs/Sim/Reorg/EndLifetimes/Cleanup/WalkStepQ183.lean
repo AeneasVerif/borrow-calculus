@@ -1188,10 +1188,10 @@ theorem Env.walkStepQ_curRoot_m391A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
           rw [hbj]
           exact hb₁
 
-/-- **The pending carry of an AW step** (round m332A): `Env.walkStepQ_curRoot_m391A` with
-    `Env.PostWalkStepAW_m323I.rootData` and `.outside_m332A`. -/
-theorem Env.PostWalkStepAW_m323I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.PostWalkStepAW_m323I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+/-- **The pending carry of an AWc step** (round m332A; round m423B: AWc): `Env.walkStepQ_curRoot_m391A` with
+    `Env.PostWalkStepAWc_m419I.rootData` and `.outside_m332A`. -/
+theorem Env.PostWalkStepAWc_m419I.walkStepQ_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) {L Φ : Nat → Finset Lifetime} {Ω₀ : Env}
     {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
     Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd :=
@@ -1209,8 +1209,8 @@ theorem Env.PostWalkStepRD_m385I.walkStepQ_m391A {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- **The pending carry of a walk step** (round m183A: the row `Env.ProgressOpen.walkStepQ_m41w3`
     is deleted): the write step by `Env.PostWalkStepW.walkStepQ_m183A`, the gated DEAD-RIGHT-F step
     by `Env.PostWalkStepDRG.walkStepQ_m183A`, the ARL-LIFT step by
-    `Env.PostWalkStepAL_m140D.walkStepQ_m163B`, the AW step (round m332A) by
-    `Env.PostWalkStepAW_m323I.walkStepQ_m332A`, the RAISE-DR step (round m391A) by
+    `Env.PostWalkStepAL_m140D.walkStepQ_m163B`, the AWc step (round m332A; m423B) by
+    `Env.PostWalkStepAWc_m419I.walkStepQ_m332A`, the RAISE-DR step (round m391A) by
     `Env.PostWalkStepRD_m385I.walkStepQ_m391A`. -/
 theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)

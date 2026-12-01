@@ -347,7 +347,8 @@ theorem BC.flatMap_lift_eq_map_ofOpt_m335A (l : List (Option Lifetime)) :
 
 /-- **NRAISE is an `Env.NestedRaiseStep_m334I`** (round m335A, the producer of R2⁺): from the
     NRAISE data at `K₁` in the named binding `i` of the CURRENT frame, with (CF) at its position,
-    `K₁` with its type arguments re-chosen (fields kept) is written by an NRAISE step. -/
+    `K₁` with its type arguments re-chosen (fields kept) is written by an NRAISE step (round m420A:
+    the NRAISE-L instance with the lifetime arguments kept, `αs'₁ := αs₁`). -/
 theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q₀ : PathElems} {k : Nat} {P : PathElems} {K₁ : Value} {τs'₁ : List BC.Ty}
@@ -366,12 +367,18 @@ theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+  have hαval : ∀ a ∈ αs₁, BC.LftValid (Env.hctx Γ Ω) a := by
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hrN' : EnvRead Ω ⟨i, Q₀ ++ .field k :: P⟩
+        (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) :=
+      .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN))
+    exact (hwf.allLive_read_hctx hrN').1
   refine ⟨out, Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK,
-    x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-    vs₁, ηs₁, φ₁, f', hget, hQ₀, hrK, hwK,
+    x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, T₁, n₁, αs₁, αs₁, θ₁, τs₁,
+    τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ₀, hrK, hwK,
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀,
-    Value.StructAlong.loanSpine P hP, hrN, hwP, hleaf, hwf', hτval, ?_, ?_, herase, hcur, hcf,
-    rfl⟩
+    Value.StructAlong.loanSpine P hP, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, herase, hcur,
+    hcf, rfl⟩
   · intro P₁ S y hPS hy _ a' ha'
     by_cases hS : S = []
     · subst hS

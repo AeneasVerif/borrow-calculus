@@ -31,14 +31,14 @@ def Env.MbSynN_m372B (n : Nat) (g : Lifetime → Prop) (E Ω : Env) : Prop :=
     (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     n ≤ i → Ω.bindings[i]? = some (.named x, root) →
     Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-    ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨ root.InsideFoldedHidingChainAlong E P α₀
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P α₀
 
 /-- Proof-only (round m372B): **`outer_nf_syn` from the binding position `n` on**, with the gate
     `g` on the subject's lifetime and the hiding chain read in `E`. -/
 def Env.NfSynN_m372B (n : Nat) (g : Lifetime → Prop) (E Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
-    n ≤ i → Ω.bindings[i]? = some (.named x, root) → root.LandSubjectAt P a → g a →
-    ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨ root.InsideFoldedHidingChainAlong E P a
+    n ≤ i → Ω.bindings[i]? = some (.named x, root) → root.SubjA_m402A P a → g a →
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a
 
 /-- Proof-only (round m372B): **`outer_mb_syn` in the frames from depth `k` on, at the frozen set
     `F`** (gate `α₀ ∉ F ∪ reach_Ω(F)`, chains read in `Ω`). At `k = 1` and `F = Γ.frozen` it is the

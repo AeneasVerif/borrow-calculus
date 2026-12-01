@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Unfold
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubtypeInside
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RevealInit
@@ -588,7 +589,8 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       hinv.anchorsAcyclic.of_anchors_eq hbindings.anchors_eq⟩,
       hhp, Env.HiddenPinned2W.ofReal (hp2 hbindings), hfks, hfks2, hO hbindings,
       ⟨by simpa only [Env.consAnonList_nil] using hkits.1,
-        by simpa only [Env.consAnonList_nil] using hkits.2⟩, hfv hbindings⟩,
+        by simpa only [Env.consAnonList_nil] using hkits.2⟩, hfv hbindings,
+      hbindings.rbHiddenEq_m418B hinv.rbNil_m418B⟩,
     Env.toBC_update_of_toBC hl hto,
     Env.SimKitB.updateNamed hinv hbindings⟩
 

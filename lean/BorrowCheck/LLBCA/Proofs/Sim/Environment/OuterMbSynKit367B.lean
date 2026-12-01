@@ -23,15 +23,12 @@ namespace BorrowCheck.LLBCA
 /-- The hiding-chain disjunct only reads the anchor chains of the environment (the `outer_mb_syn`
     form of `Value.InsideFoldedHidingChainAlong.of_chain_m354A`). -/
 theorem Value.synMb_of_chain_m367B {E E' : Env} {root : Value} {P : PathElems} {a : Lifetime}
-    (h : ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
-      root.InsideFoldedHidingChainAlong E P a)
+    (h : ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a)
     (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) :
-    ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
-      root.InsideFoldedHidingChainAlong E' P a := by
-  rcases h with h1 | h2 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E' P a := by
+  rcases h with h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h1
-  · exact .inr (.inl h2)
-  · refine .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩)
+  · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩
     rcases hη with hη | ⟨η, hm, hc⟩
     · exact .inl hη
     · exact .inr ⟨η, hm, hC a hc⟩
@@ -144,10 +141,9 @@ theorem Env.OuterMbSyn_m353I.of_outerMapHid_m367B {Γ Γ' : BC.LftCtx} {Ω Ω' :
   obtain ⟨j', hj', hbj⟩ := hsm i hi
   rcases h j' x root P ℓ α₀ α τ_p_0 τ_p w hj' (by rw [← hbj]; exact hb) hr
       (fun hm => hfr (hf hm)) (fun hm => hfrz (hfz hm)) with
-    h1 | h2 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩
+    h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩
   · exact .inl h1
-  · exact .inr (.inl h2)
-  · refine .inr (.inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ?_⟩)
+  · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ?_⟩
     rcases hη with hη | ⟨η, hm, hc⟩
     · exact .inl hη
     · have hl : Ω'.lookup i = some root := by simp [Env.lookup, hb]
@@ -206,6 +202,25 @@ theorem Env.SimInvariant.outerMbSyn_outFramesB_m367B {D : BC.DeclCtx} {Δ : TyVa
     Env.OuterMbSyn_m353I Γ (Env.consAnonList held' Ω') :=
   hinv.outerMbSyn.of_outFrames_m367B hoF subset_rfl (Env.frz_sub_of_iff_m367B subset_rfl hA)
     (Env.chain_sub_of_iff_m354A hH hA)
+
+/-! ### V1's exemption-free borrow clause (round m402A, N0 of `reports/bc3-wI-m399.md`) -/
+
+/-- **V1's borrow clause** (m353I's `Env.OuterMbSynA_m353I`, verbatim): `outer_mb_syn` without the
+    activated-content disjunct. -/
+def Env.OuterMbSynA_m399I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
+    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
+    Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ Ω →
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P α₀
+
+/-- V1's clause is the stored one (round m402A: the stored clause is V1's form). -/
+theorem Env.OuterMbSynA_m399I.toB {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterMbSynA_m399I Γ Ω) :
+    Env.OuterMbSyn_m353I Γ Ω := h
+
+/-- The stored clause is V1's (round m402A). -/
+theorem Env.OuterMbSyn_m353I.toA_m402A {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterMbSyn_m353I Γ Ω) :
+    Env.OuterMbSynA_m399I Γ Ω := h
 
 end BorrowCheck.LLBCA
 

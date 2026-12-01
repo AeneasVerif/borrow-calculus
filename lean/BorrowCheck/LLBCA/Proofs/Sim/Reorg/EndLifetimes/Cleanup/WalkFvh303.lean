@@ -206,6 +206,74 @@ theorem Env.FksViewHidUnprot_m112D.chainAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
     rw [hto']
     exact ht
 
+/-- **F‴ₕ across the rewrite of a node without visible children** (`chainAt_m303I` for any such
+    anchor). -/
+theorem Env.FksViewHidUnprot_m112D.chainAtG_m428B {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {p : Nat} {Q P : PathElems} {K K' : Value} (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hr : EnvRead Ω ⟨p, Q⟩ K) (hKv : ∀ e, K.visibleChildAt e = none)
+    (hw : EnvWrite Ω ⟨p, Q⟩ K' Ω') (hto : K'.toBC = K.toBC) (hcorr : Value.MbCorr K K' P)
+    (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors)
+    (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
+      Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+  rw [hK]
+  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
+  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
+  rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ |
+    ⟨S, hπ, hne', old, hold, hwo⟩
+  · have hq : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨p, Q⟩ : Path) ++ (e :: S) :=
+      fun e S hq => hd.1 (by subst hq; exact ⟨rfl, List.prefix_append _ _⟩)
+    have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
+    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hh₀ hnp₀ hne hex₀
+  · obtain ⟨S₀, w, hr₀, hf₀, hcase⟩ := hcorr S ℓ α₀ (some a) τ_p_0 τ_p w' hS
+    have hx₀ : EnvRead Ω ((⟨p, Q⟩ : Path) ++ S₀) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
+      EnvRead.append hr hr₀
+    have hnv₀ : ¬ Ω.VisiblePath ((⟨p, Q⟩ : Path) ++ S₀) := by
+      cases S₀ with
+      | nil =>
+          obtain rfl := Read.det hr₀ (.base rfl rfl)
+          have h := hKv .deref
+          simp [Value.visibleChildAt] at h
+      | cons e T₀ => exact Env.not_visiblePath_below_m428B hr hKv e T₀
+    have hIFH : ∀ β, Ω.InsideFoldedHiding ((⟨p, Q⟩ : Path) ++ S₀) β →
+        Ω'.InsideFoldedHiding ((⟨p, Q⟩ : Path) ++ S) β := by
+      intro β hi
+      rcases hi.append_cases hr with hi' | ⟨a', e, S₁, r, hS₀, hra, Tau, n', αs', τs', υs', ηs',
+          ζ', φ', rfl, hβ⟩
+      · exact ((EnvWrite.insideFoldedHiding_iff hw _
+          (Path.ne_append_cons_self_pwc _)).mpr hi').append S
+      · obtain ⟨a'', e', S'', _, _, _, _, _, hS', hr'⟩ :=
+          hf₀ a' e S₁ _ _ _ _ _ _ _ _ hS₀ hra
+        rw [hS']
+        exact Env.InsideFoldedHiding.of_read hw.read_written hr'
+          ⟨_, _, _, _, _, _, _, _, rfl, hβ⟩
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
+    have hk₀ := hfv _ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    rcases hcase with rfl | ⟨rfl, P₂, hP⟩
+    · exact hk₀
+    · exact hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS
+        (.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩)) _ (BC.Ctx.Le.kill_self _ _) hk₀
+  · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne' hold hwo
+    have hq := Path.not_below_of_prefix_pwc hπ
+    have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
+    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hh₀ hnp₀ hne hex₀
+    unfold HasType at ht ⊢
+    rw [hto']
+    exact ht
+
 /-! ### The anchor rewrite of a walk step -/
 
 /-- The BC view of a folded ADT does not read its fields. -/
@@ -381,15 +449,19 @@ theorem Env.PostWalkStepW.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → 
   · exact hR.fvh_m307A hfv hh ha
   · exact hA.fvh_m307A hfv hh ha
 
-/-- **F‴ₕ across a RAISE-DR step** (round m391A): the chain kind's `fieldAt_m307A` with the
-    step's crossing fact and the chain's mutable-borrow correspondence. -/
+/-- **F‴ₕ across a RAISE-DR step** (round m391A; round m428B: the anchor-generic
+    `chainAtG_m428B`, the anchor a fold or an activated reserved borrow) with the step's crossing
+    fact and the chain's mutable-borrow correspondence. -/
 theorem Env.PostWalkStepRD_m385I.fvh_m391A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (h : Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω')
     (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, R, P₁, K₁, K₁', f', C,
-    hcr, hget, -, hrK, hwK, -, -, -, hrK₁, hrw, hwR, rfl, -⟩ := h
-  exact hfv.fieldAt_m307A hk hcr hget hrK hwK (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl) hh ha
+  obtain ⟨i, x, root, out, Q, K, K', P, C, hcr, hget, -, hrK, hwK, hrw, hto, rfl, -⟩ := h
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  exact hfv.chainAtG_m428B (.base hl hrK) hrw.ends.1 (.base hl hwK rfl) hto hrw.mbCorr
+    (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])) hh ha
+    (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hS =>
+      hcr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ (.inr (.inr (.inl hS))))
 
 /-! ### The walk -/
 

@@ -390,10 +390,11 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
   have hV := hcore.visNS_m216A
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH⟩ := hst
-  rotate_right 3
-  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, θ₁, τs₁, τs'₁,
-      vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, herase, hcur, hcf,
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hst
+  rotate_right 4
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, herase, hcur,
+      hcf,
       rfl⟩ := hNR
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS
@@ -404,8 +405,9 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
     have hr := hrK.append (.fieldAdt rfl hget' rfl hrc)
     have hw := Write.append hrK (.fieldAdt rfl hget' rfl rfl hwP) hwK
-    obtain ⟨hH, hH', hA, hnL⟩ := Value.headSkel_adtHeaderTy_tuD_m335A (T := T₁) (k := n₁)
-      (αs := αs₁) (θ := θ₁) (vs := vs₁) (ηs := ηs₁) (φ := φ₁) (BC.Ty.skelMap_of_erase_m335A herase)
+    obtain ⟨hH, hH', hA, hnL⟩ := Value.headSkel_adtHeaderL_tuD_m414I (T := T₁) (k := n₁)
+      (αs := αs₁) (αs' := αs'₁) (θ := θ₁) (vs := vs₁) (ηs := ηs₁) (φ := φ₁)
+      (BC.Ty.skelMap_of_erase_m335A herase)
     have hl := Env.landingPair_fwd_m224B hk.loansLandedOuter hk.promiseLandedOuter hget hw hr hH
       hH' (.of_skel hH hA) hnL (fun _ h => by simp [Value.SoftNode] at h)
       (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc'
@@ -459,11 +461,17 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       hk.promiseLandedOuter.updateCutAt_m224B hget hr hw hxS hxl hK hxH
         (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc', hss.1,
       hss.2 fun S' S ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ => absurd hr₀ (hnc S' S ℓ' α₀' a' τ0 τp w₀ hPe)⟩
-  · /- ActHIDE (round m356B): the loan's path crosses no mutable borrow, so the kill-step half
-       and F‴ₕ owe no crossing; landing and promise by the same-shape transport (a shared loan is
-       no landing subject) -/
-    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, -, -, hnmb,
+  · /- ActHIDE (round m356B; ActHIDE-X since round m416A): a crossed mutable borrow keeps every
+       typing of its content (`Write.hideCross_m408C`), which is the crossing form the kill-step
+       half and F‴ₕ ask; landing and promise by the same-shape transport (a shared loan is no
+       landing subject) -/
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, -, hrK, hwK, hs, hc, hwfK, -,
       hrc, hwP, -, -, -, rfl⟩ := hAH
+    have hD : D.WellFormed := by
+      have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hcore.core.wellFormedAndLive
+      exact hwfL.declsWf
+    have hwc : c.WeakWellFormed D Δ := (Value.actStored_wellFormed hs hc hwfK).weak hD
     obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
     have hc' : (u.actSet c').childAt .loan = some c' := by
       cases u with
@@ -471,16 +479,21 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       | activatedResLoan => simp [Value.actSet, Value.childAt]
       | _ => simp [Value.actStored] at hs
     obtain ⟨hr, hw, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
-    have hnc : ∀ (S' S₂ : PathElems) (ℓ' : LoanId) (α₀' a' : Lifetime) (τ0 τp : BC.Ty)
-        (w₀ : Value), S = S' ++ .deref :: S₂ →
-        ¬ Read c S' (.mutBorrow ℓ' α₀' (some a') τ0 τp w₀) :=
-      fun S' S₂ ℓ' α₀' a' τ0 τp w₀ hPe hr₀ =>
-        hnmb S' (.deref :: S₂) _ hPe (List.cons_ne_nil _ _) hr₀ ℓ' α₀' (some a') τ0 τp w₀ rfl
+    have hcr : ∀ (S' S₂ : PathElems) (ℓ' : LoanId) (α₀' a' : Lifetime) (τ0 τp : BC.Ty)
+        (w₀ w' : Value), S = S' ++ .deref :: S₂ →
+        Read c S' (.mutBorrow ℓ' α₀' (some a') τ0 τp w₀) →
+        Write w₀ S₂ (.shrLoan false ℓ γ w) w' →
+        ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τp →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w' τp := by
+      intro S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ hW b ht
+      subst hPe
+      exact Write.hideCross_m408C hrc hr₀ hW hwc _ ht
     have hss := Env.endKS_inContent_m216A (e₀ := .loan) hk.simKitKS hk.fksViewHidUnprot hV
       (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
       (Value.SameFold.hide_m356B ℓ γ w) hhid hanc'
       (fun _ _ _ _ _ _ he => by cases he)
-      fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ => absurd hr₀ (hnc S' S₂ ℓ' α₀' a' τ0 τp w₀ hPe)
+      fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ _ hW b ht =>
+        hcr S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ hW b ht
     have hnL : ∀ a, ¬ (Value.shrLoan false ℓ γ w).HardLoanAt [] a := fun a hl =>
       Value.not_hardLoanAt_tuD (Value.not_loanAt_tuD (fun _ _ _ _ _ _ he => by cases he)
         (fun _ _ _ _ _ he => by cases he)) (by exact fun h => h) a hl
@@ -495,8 +508,35 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         (fun _ _ _ _ _ _ he => by cases he)
         (fun a hl => absurd hl (hnL a)) (fun _ h => by simp [Value.SoftNode] at h)
         (fun a => by rw [hhid]) hanc', hss.1,
-      hss.2 fun S' S₂ ℓ' α₀' a' τ0 τp w₀ _ hPe hr₀ _ _ =>
-        absurd hr₀ (hnc S' S₂ ℓ' α₀' a' τ0 τp w₀ hPe)⟩
+      hss.2 fun S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ _ hW b ht =>
+        hcr S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ hW b ht⟩
+  · /- SYNC-A (round m424A): current frame, so the kill-step half owes no crossing (its outer
+       clause is vacuous) and F‴ₕ is the step's (CF) clause; landing and promise by the skeleton
+       transport (ActLOWER's arm: the `eraseLifetimes` clause) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, hwK, hs,
+      hc, -, hrc, hwP, hr, hw, hwu, herase, hcur, hcf, rfl⟩ := hSA.pos
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    have hss := Env.endKS_inContent_m216A (e₀ := .loan) hk.simKitKS hk.fksViewHidUnprot hV
+      (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
+      (Value.SameFold.arlFuture a τ_p τ_c β τ_f τ'_f c₁) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
+      rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
+    obtain ⟨hH, hH', hA, hnL⟩ := Value.headSkel_arlFuture_tuD (a := a) (β := β) (τ_p := τ_p)
+      (τ_c := τ_c) (c := c₁) hsk
+    have hl := Env.landingPair_fwd_m224B hk.loansLandedOuter hk.promiseLandedOuter hget hw hr hH
+      hH' (.of_skel hH hA) hnL (fun _ h => by simp [Value.SoftNode] at h)
+      (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc'
+    refine ⟨hl.1, hl.2, hss.1, ?_⟩
+    have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (.base hl₀ hr) (.base hl₀ hw rfl)
+      (Value.SameFold.arlFuture a τ_p τ_c β τ_f τ'_f c₁) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) hcf
   · /- LOWER: landing and promise by the skeleton transport (round m224B); the kill-step half
        and F‴ₕ stay the residue -/
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁,
