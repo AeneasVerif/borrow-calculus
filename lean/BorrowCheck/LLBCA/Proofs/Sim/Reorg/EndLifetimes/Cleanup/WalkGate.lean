@@ -34,13 +34,31 @@ variable {D : BC.DeclCtx}
 
 /-- Proof-only: **which crossed mutable borrows of a walk step at the anchor `⟨i, Q⟩` of the
     binding `root` carry the crossing fact** (design R27.36 §2.1; round 50, F-K11a of
-    `reports/bc3-design-k11.md` §1.3: the outer views are gated too). -/
+    `reports/bc3-design-k11.md` §1.3: the outer views are gated too).
+    Round m440B (G-IFHC, plan step 1 of `reports/bc3-wI-m429.md` cp. 3 / cp. 5): the FKS disjunct
+    selects only the subjects NOT inside a fold hiding their chain on the anchor's spine
+    (`¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀`: a fold at a prefix of `Q`, the anchor
+    included, hides `α₀` or a lifetime of its chain). FKS v2 (`Env.FksMain`), the pre-wrap FKS
+    and F‴ₕ constrain `¬ InsideFoldedHidingChain` subjects only, so no carry reads the crossing
+    fact of such a borrow; inside a fold hiding its chain, the fold's own field type can give the
+    borrow a LIVE node with a bad header in a self-referential declaration, where neither the
+    crossing fact nor a Dead-Right one level out exists (m429I cp. 3). -/
 def Env.WalkGate (D : BC.DeclCtx) (Γ : BC.LftCtx) (Tr : Nat → Lifetime → Prop) (Ω : Env)
     (i : Nat) (root : Value) (Q : PathElems) (α₀ : Lifetime) (α : Option Lifetime) : Prop :=
   (Ω.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Q) ∨
     (∃ d, Call.Env.outOffset (d + 1) Ω ≤ i ∧ (Tr d α₀ ∨ ∃ b, α = some b ∧ Tr d b)) ∨
-    Env.FksSubject Γ Ω ⟨i, Q⟩ α₀ ∨
+    (Env.FksSubject Γ Ω ⟨i, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀) ∨
     (Ω.curFrame.bindings.length ≤ i ∧ Env.OClass Γ Ω α₀ α) ∨ (α = none ∧ α₀ ∈ Ω.hidden)
+
+/-- **G-IFHC selects every FKS subject off the folds hiding its chain** (round m440B; m429I's
+    scratch `Env.WalkGateNH_m429I.of_fks`): a crossed borrow at `⟨i, Q⟩ ++ (e :: S)` that is not
+    inside a fold hiding its chain is selected whenever it is an FKS subject. -/
+theorem Env.WalkGate.of_fks_m440B {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
+    {i : Nat} {root : Value} {Q S : PathElems} {e : PathElem} {α₀ : Lifetime}
+    {α : Option Lifetime} (hs : Env.FksSubject Γ Ω ⟨i, Q⟩ α₀)
+    (hnh : ¬ Ω.InsideFoldedHidingChain ((⟨i, Q⟩ : Path) ++ (e :: S)) α₀) :
+    Env.WalkGate D Γ Tr Ω i root Q α₀ α :=
+  .inr (.inr (.inl ⟨hs, fun hi => hnh hi.field0_m440B⟩))
 
 /-- Proof-only: **the crossing fact of a walk step** rewriting `K` into `K'` along `P`: every
     mutable borrow crossed by `P` (read in `K` at `P₁` with `P = P₁ ++ deref :: P₂`) and selected by

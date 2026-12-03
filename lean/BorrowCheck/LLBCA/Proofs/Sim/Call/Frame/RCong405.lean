@@ -19,7 +19,11 @@ scratch `Tests/M405IRCongScratch.lean` (w4), ported verbatim:
   `.of_le`.
 Not yet a conjunct of `CallerFacts` and not read by the dispatch: its producer along the callee body,
 the `End {γ}` run and the walk (m405I's round 5, RC-carry) is not done; until then the call-return
-End's dead-node case stays in row `candidateT_m206C` (premise `hdn`).
+End's dead-node case stays in row `candidateT_m206C` (premise `hdn`). Round m443A
+(`reports/bc3-wA-m443.md`): the callee half is carried in syntactic form instead (the sixth conjunct
+`Call.CallerMbSyn_m443A`; `Call.callPtr_newSubjOffSpine_m443A`): at the `End {γ}` entry no subject
+is at a pinnable position, so at pinnable positions this fact holds vacuously there; the "(R) or
+cover" content is the End run's landing cover.
 -/
 
 @[expose] public section

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ArlDescent329
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovKit471
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkBuried318
 
 /-!
@@ -432,7 +433,8 @@ end Compat
     the node's typing. A mutable borrow `Y = MB(ℓ, α₀, α, τ_p_0, τ_p, w)` read at `R₁` below `N`
     along a `Value.FSpine_m404B` path is rewritten into `DMB(∅, c, c, c, c, some Y)` (`c` the view
     of `w`): the result is an `Env.FoldDeadRightAt` when no node on the written path has a hard
-    initial lifetime (`hhard`). -/
+    initial lifetime (`hhard`). Round m471B: with its location exposed (`Env.FoldDeadRightAtL_m471B`,
+    written exactly at `Q ++ field k :: (P₁ ++ R₁)`). -/
 theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
@@ -453,7 +455,7 @@ theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hfs : N.FSpine_m404B R₁) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value} (hrY : Read N R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hhard : ∀ P' S y, P₁ ++ R₁ = P' ++ S → Read vs[k] P' y → y.hardInitLfts = ∅) :
-    ∃ out, Env.FoldDeadRightAt D Δ Γ i Ω (Ω.update i out) := by
+    ∃ out, Env.FoldDeadRightAtL_m471B D Δ Γ i Ω (Ω.update i out) (Q ++ .field k :: (P₁ ++ R₁)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -538,7 +540,7 @@ theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {
   exact ⟨out, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P₁ ++ R₁, f', ℓ, α₀, α, τ_p_0,
     τ_p, w, none, w.toBC, w.toBC, hget, hQ, hrK, hwK, hL, hrC, hwP, hhard,
     fun _ => .mutBorrowDeadRight rfl (.emptyDead rfl) (.refl rfl) hforg .refl hcompT, hxwf,
-    ⟨Or.inl rfl, hcv, hcv, hcv, hcv, halN⟩, hre, rfl⟩
+    ⟨Or.inl rfl, hcv, hcv, hcv, hcv, halN⟩, hre, rfl, [], by simp⟩
 
 /-! ### Splitting a stop: the first mutable borrow below the stop node -/
 

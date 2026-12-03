@@ -691,14 +691,71 @@ theorem Env.FksViewHidUnprot_m112D.stepV_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} 
   rw [hctx]
   exact key _ (h q₀ ℓ α₀ a τ0 τp w₀ hr₀ hnv h2' h3' h4 (fun hc => h5 (hifhc hc)))
 
+/-! ### Round m468A: the kill-step facts across a write keeping the children and the hiding folds
+
+`Value.SameFoldK_m468A` is what the per-borrow classification of a write
+(`EnvWrite.step_K_m468A`, formerly `EnvWrite.sameFold_step_m216A`) reads of the written node: the
+same children, and a fold hiding `β` written as a fold hiding `β`. Every `Value.SameFold` write is
+one (`Value.SameFold.toK_m468A`), and so is NUNFOLD (`Value.sameFoldK_unfold_m468A`: the folded
+node hides nothing), which is no `Value.SameFold` write (`reports/bc3-wC-m467.md` cp. 5). -/
+
+/-- Proof-only (round m468A): the written node keeps the children, and a fold hiding `β` is
+    written as a fold hiding `β`. -/
+structure Value.SameFoldK_m468A (old new : Value) : Prop where
+  child : ∀ e, new.childAt e = old.childAt e
+  foldOld : ∀ T n αs τs υs ηs ζ φ, old = .adt T n false αs τs υs ηs ζ φ → ∀ β ∈ ηs,
+    ∃ T' n' αs' τs' υs' ηs' ζ' φ', new = .adt T' n' false αs' τs' υs' ηs' ζ' φ' ∧ β ∈ ηs'
+
+theorem Value.SameFold.toK_m468A {old new : Value} (h : old.SameFold new) :
+    old.SameFoldK_m468A new :=
+  ⟨h.child, fun T n αs τs υs ηs ζ φ ho β hβ => by
+    obtain ⟨T', n', αs', τs', ζ', φ', hn⟩ := h.foldOld T n αs τs υs ηs ζ φ ho
+    exact ⟨T', n', αs', τs', υs, ηs, ζ', φ', hn, hβ⟩⟩
+
+/-- NUNFOLD's node keeps the children and hides nothing (round m468A). -/
+theorem Value.sameFoldK_unfold_m468A {T : String} {n : Nat} {h : AdtHeader} {τs : List BC.Ty}
+    {vs : List Value} {φ : Bool} :
+    (Value.adt T n false (some h) τs vs [] none φ).SameFoldK_m468A
+      (.adt T n true none τs vs [] none false) :=
+  ⟨fun e => Value.childAt_adt_any_m468A e, fun _ _ _ _ _ _ _ _ ho β hβ => by
+    simp only [Value.adt.injEq] at ho
+    obtain ⟨-, -, -, -, -, -, rfl, -, -⟩ := ho
+    simp at hβ⟩
+
+/-- The folded ancestors hiding a lifetime of a position strictly below the written node are kept
+    forward (the `Value.SameFoldK_m468A` twin of the forward half of
+    `EnvWrite.insideFoldedHiding_below_sameFold`). -/
+theorem EnvWrite.insideFoldedHiding_below_K_m468A {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameFoldK_m468A new)
+    (e : PathElem) (S : PathElems) {α₀ : Lifetime}
+    (h : Ω.InsideFoldedHiding (π ++ (e :: S)) α₀) : Ω'.InsideFoldedHiding (π ++ (e :: S)) α₀ := by
+  have hr' : EnvRead Ω' π new := hw.read_written
+  have hself := hw.insideFoldedHiding_iff π (fun e' S' h' => by
+    have h'' : π.projs = π.projs ++ e' :: S' := congrArg Path.projs h'
+    simp at h'') (α₀ := α₀)
+  rcases h.append_cases hr with h | ⟨a, e', S', r, hT, hra, hf⟩
+  · exact (hself.mpr h).append _
+  · cases a with
+    | nil =>
+        obtain ⟨T, n, αs, τs, υs, ηs, ζ, φ, rfl, hη⟩ := hf
+        have hn := Read.det hra (.base rfl rfl)
+        obtain ⟨T', n', αs', τs', υs', ηs', ζ', φ', hnew, hη'⟩ :=
+          hs.foldOld _ _ _ _ _ _ _ _ hn.symm α₀ hη
+        rw [hT]
+        exact Env.InsideFoldedHiding.of_read hr' (.base rfl rfl)
+          ⟨T', n', αs', τs', υs', ηs', ζ', φ', hnew, hη'⟩
+    | cons a₀ a' =>
+        rw [hT]
+        exact Env.InsideFoldedHiding.of_read hr' ((Read.cons_of_childAt_m468A hs.child).mpr hra) hf
+
 /-! ### Round m216A: a write of a node with the same fold data (pins, LOWER, NORM, ActNORM,
 ActLOWER, DEMOTE): where the borrows of the target come from -/
 
-/-- **A mutable borrow after a write of a node with the same fold data**: the written node itself,
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `sameFold_mutBorrow_cases_m216A`) **A mutable borrow after a write of a node with the same fold data**: the written node itself,
     a borrow of the source at the same position with the same content (away from the write or
     below it), or a crossed borrow, whose content is the source's with the node written below. -/
-theorem EnvWrite.sameFold_mutBorrow_cases_m216A {Ω Ω₁ : Env} {π : Path} {old new : Value}
-    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new) {q : Path}
+theorem EnvWrite.mutBorrow_cases_K_m468A {Ω Ω₁ : Env} {π : Path} {old new : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new) {q : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hq : EnvRead Ω₁ q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∨ EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∨
@@ -710,20 +767,70 @@ theorem EnvWrite.sameFold_mutBorrow_cases_m216A {Ω Ω₁ : Env} {π : Path} {ol
     | nil => exact .inl (Read.det (.base rfl rfl) hn)
     | cons e S' =>
         obtain ⟨p, P⟩ := π
-        exact .inr (.inl (EnvRead.append hr (hs.read.mp hn)))
+        exact .inr (.inl (EnvRead.append hr ((Read.cons_of_childAt_m468A hs.child).mp hn)))
   · obtain ⟨e, S₁, rfl⟩ := List.exists_cons_of_ne_nil hSne
     obtain ⟨w₀, rfl, hwu, rfl⟩ := Write.cons_inv_mutBorrow hwq
     exact .inr (.inr ⟨w₀, S₁, hold, hS, hwu⟩)
+
+/-- **A mutable borrow after a write of a node with the same fold data**: the written node itself,
+    a borrow of the source at the same position with the same content (away from the write or
+    below it), or a crossed borrow, whose content is the source's with the node written below. -/
+theorem EnvWrite.sameFold_mutBorrow_cases_m216A {Ω Ω₁ : Env} {π : Path} {old new : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new) {q : Path}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hq : EnvRead Ω₁ q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w ∨ EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∨
+      ∃ w₀ S, EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w₀) ∧ π = q ++ (.deref :: S) ∧
+        Write w₀ S new w :=
+  EnvWrite.mutBorrow_cases_K_m468A hr hw hs.toK_m468A hq
+
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `insideFoldedHiding_fwd_sameFold_m216A`) The folded ancestors hiding a lifetime are kept forward by a write of a node with the same
+    fold data, at every position. -/
+theorem EnvWrite.insideFoldedHiding_fwd_K_m468A {Ω Ω₁ : Env} {π : Path} {old new : Value}
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new) (q : Path)
+    (β : Lifetime) (h : Ω.InsideFoldedHiding q β) : Ω₁.InsideFoldedHiding q β := by
+  by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+  · obtain ⟨e, S, rfl⟩ := hb
+    exact hw.insideFoldedHiding_below_K_m468A hr hs e S h
+  · exact (hw.insideFoldedHiding_iff q fun e S h' => hb ⟨e, S, h'⟩).mpr h
 
 /-- The folded ancestors hiding a lifetime are kept forward by a write of a node with the same
     fold data, at every position. -/
 theorem EnvWrite.insideFoldedHiding_fwd_sameFold_m216A {Ω Ω₁ : Env} {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new) (q : Path)
-    (β : Lifetime) (h : Ω.InsideFoldedHiding q β) : Ω₁.InsideFoldedHiding q β := by
-  by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
-  · obtain ⟨e, S, rfl⟩ := hb
-    exact (hw.insideFoldedHiding_below_sameFold hr hs e S).mpr h
-  · exact (hw.insideFoldedHiding_iff q fun e S h' => hb ⟨e, S, h'⟩).mpr h
+    (β : Lifetime) (h : Ω.InsideFoldedHiding q β) : Ω₁.InsideFoldedHiding q β :=
+  EnvWrite.insideFoldedHiding_fwd_K_m468A hr hw hs.toK_m468A q β h
+
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `sameFold_step_m216A`) **The per-borrow classification `Env.SimKitKS.stepV_m216A` / `…FksViewHidUnprot_m112D.stepV_m216A`
+    ask, at a write of a node with the same fold data** that is no live mutable borrow (`hnew`), in
+    a class `G` of borrows: every borrow of the target in the class is kept, or crossed with a
+    transfer (`hcross`, the step's crossing clause on the class). -/
+theorem EnvWrite.step_K_m468A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
+    {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new)
+    (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
+    (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (G : Path → Lifetime → Prop)
+    (hcross : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value)
+      (S : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+      π = q ++ (.deref :: S) → Write w₀ S new w → G q α₀ →
+      ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+        HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p)
+    (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
+    (hq : EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hG : G q α₀) :
+    ∃ w₀, EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
+      (∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+        HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) ∧
+      (Ω.InsideFoldedHidingChain q α₀ → Ω₁.InsideFoldedHidingChain q α₀) := by
+  have hch : ∀ η ∈ Env.chain Ω α₀, η ∈ Env.chain Ω₁ α₀ := fun η hη => by
+    rwa [Env.chain_congr_perm (fun x => by rw [hhid]) hanc α₀]
+  have hifhc : Ω.InsideFoldedHidingChain q α₀ → Ω₁.InsideFoldedHidingChain q α₀ :=
+    Env.InsideFoldedHidingChain.transport hch
+      (hw.insideFoldedHiding_fwd_K_m468A hr hs q)
+  rcases hw.mutBorrow_cases_K_m468A hr hs hq with he | h₀ | ⟨w₀, S, h₀, hπ, hW⟩
+  · exact absurd he (hnew _ _ _ _ _ _)
+  · exact ⟨w, h₀, fun _ h => h, hifhc⟩
+  · exact ⟨w₀, h₀, hcross q ℓ α₀ a τ_p_0 τ_p w₀ w S hq h₀ hπ hW hG, hifhc⟩
 
 /-- **The per-borrow classification `Env.SimKitKS.stepV_m216A` / `…FksViewHidUnprot_m112D.stepV_m216A`
     ask, at a write of a node with the same fold data** that is no live mutable borrow (`hnew`), in
@@ -745,25 +852,17 @@ theorem EnvWrite.sameFold_step_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ 
     ∃ w₀, EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
       (∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
         HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) ∧
-      (Ω.InsideFoldedHidingChain q α₀ → Ω₁.InsideFoldedHidingChain q α₀) := by
-  have hch : ∀ η ∈ Env.chain Ω α₀, η ∈ Env.chain Ω₁ α₀ := fun η hη => by
-    rwa [Env.chain_congr_perm (fun x => by rw [hhid]) hanc α₀]
-  have hifhc : Ω.InsideFoldedHidingChain q α₀ → Ω₁.InsideFoldedHidingChain q α₀ :=
-    Env.InsideFoldedHidingChain.transport hch
-      (hw.insideFoldedHiding_fwd_sameFold_m216A hr hs q)
-  rcases hw.sameFold_mutBorrow_cases_m216A hr hs hq with he | h₀ | ⟨w₀, S, h₀, hπ, hW⟩
-  · exact absurd he (hnew _ _ _ _ _ _)
-  · exact ⟨w, h₀, fun _ h => h, hifhc⟩
-  · exact ⟨w₀, h₀, hcross q ℓ α₀ a τ_p_0 τ_p w₀ w S hq h₀ hπ hW hG, hifhc⟩
+      (Ω.InsideFoldedHidingChain q α₀ → Ω₁.InsideFoldedHidingChain q α₀) :=
+  EnvWrite.step_K_m468A hr hw hs.toK_m468A hhid hanc hnew G hcross q ℓ α₀ a τ_p_0 τ_p w hq hG
 
-/-- **The kill-step half of the End kit across a write of a node with the same fold data** that
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `endKS_sameFold_m216A`) **The kill-step half of the End kit across a write of a node with the same fold data** that
     keeps the hidden lifetimes and the anchor pairs, given the crossing transfer at the outer
     borrows with a hidden initial lifetime (`hcrossKS`) and at the borrows with a hidden
     unprotected one (the hypothesis of the F‴ₕ conjunct). -/
-theorem Env.endKS_sameFold_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
+theorem Env.endKS_K_m468A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
     {old new : Value} (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
     (hV : Env.VisNS_m216A Γ Ω)
-    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new)
     (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
     (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
     (hcrossKS : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value)
@@ -795,14 +894,42 @@ theorem Env.endKS_sameFold_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : En
   refine ⟨hks.stepV_m216A hV hctx hhid (hprot Γ)
       (Env.frz_congr_perm_cE2 hanc) fun q ℓ α₀ a τ0 τp w hq ho hh => ?_,
     fun hcrossF => hfv.stepV_m216A hV hctx hhid (hprot Γ) fun q ℓ α₀ a τ0 τp w hq hh hnp => ?_⟩
-  · obtain ⟨w₀, h₀, key, hifhc⟩ := hw.sameFold_step_m216A hr hs hhid hanc hnew
+  · obtain ⟨w₀, h₀, key, hifhc⟩ := hw.step_K_m468A hr hs hhid hanc hnew
       (fun q α₀ => Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset) hcrossKS q ℓ α₀ a τ0 τp w hq
       ⟨hout q ho, hh⟩
     exact ⟨q, w₀, h₀, key, hifhc, hout q ho⟩
-  · obtain ⟨w₀, h₀, key, hifhc⟩ := hw.sameFold_step_m216A hr hs hhid hanc hnew
+  · obtain ⟨w₀, h₀, key, hifhc⟩ := hw.step_K_m468A hr hs hhid hanc hnew
       (fun _ α₀ => α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω) hcrossF q ℓ α₀ a τ0 τp w hq
       ⟨hh, hnp⟩
     exact ⟨q, w₀, h₀, key, hifhc⟩
+
+/-- **The kill-step half of the End kit across a write of a node with the same fold data** that
+    keeps the hidden lifetimes and the anchor pairs, given the crossing transfer at the outer
+    borrows with a hidden initial lifetime (`hcrossKS`) and at the borrows with a hidden
+    unprotected one (the hypothesis of the F‴ₕ conjunct). -/
+theorem Env.endKS_sameFold_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path}
+    {old new : Value} (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hV : Env.VisNS_m216A Γ Ω)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new)
+    (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
+    (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hcrossKS : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value)
+      (S : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+      π = q ++ (.deref :: S) → Write w₀ S new w →
+      Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset →
+      ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+        HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
+    Env.SimKitKS D Δ Γ [] Ω₁ ∧
+      ((∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value)
+        (S : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+        EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+        π = q ++ (.deref :: S) → Write w₀ S new w →
+        α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω →
+        ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) →
+        Env.FksViewHidUnprot_m112D D Δ Γ Ω₁) :=
+  Env.endKS_K_m468A hks hfv hV hr hw hs.toK_m468A hhid hanc hnew hcrossKS
 
 /-- A position visible after a write of a node with the same fold data was visible before. -/
 theorem EnvWrite.visiblePath_back_sameFold_m216A {Ω Ω₁ : Env} {π : Path} {old new : Value}

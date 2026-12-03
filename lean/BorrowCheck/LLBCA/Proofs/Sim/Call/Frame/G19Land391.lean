@@ -1433,10 +1433,10 @@ theorem ReorgEnd.g19Land_of_landInv_m391A {Γ : BC.LftCtx} {Alpha : Finset Lifet
     fun _ S h => h.append_m388A S
   have hECrun : ∀ x, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
       Env.ECAt_m391A (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) x := by
-    intro x hx π ⟨Q, P, hπ, hcov⟩
+    intro x hx π ⟨Q, P, hπ, hcov, hvis⟩
     obtain ⟨hnodes, -⟩ :=
       Env.CoverAt_m380A.checked hKΞ hx (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
-    exact ⟨Q, P, hπ, fun P' => ⟨Q, P', rfl, hcov⟩, hnodes⟩
+    exact ⟨Q, P, hπ, fun P' => ⟨Q, P', rfl, hcov, hvis⟩, hnodes⟩
   have hJs := ReorgEnd.Checked.landInv_m391A hEC hs hECrun (hJ0.shrEnvEnd hsb hbatch)
   rcases hJs π v ⟨hlt, hroot⟩ hrd (hls.potSite_m391A hwfs) with h | h | h
   · exact .inl h

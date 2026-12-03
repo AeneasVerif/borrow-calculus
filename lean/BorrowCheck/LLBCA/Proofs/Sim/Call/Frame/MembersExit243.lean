@@ -349,13 +349,13 @@ theorem Env.DrStepGated_m20w3.all_of_belowBot_m243A {Δ : TyVarCtx} {Γ : BC.Lft
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
     (hΩ : Ω' = Ω.update i out) (hrc : Read vs[k] P C) (hwP : Write vs[k] P nd f')
-    (hbb : root.BelowBotD D Q) {P₁ P₂ : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+    (hPs : vs[k].LoanSpineAlong false P) (hbb : root.BelowBotD D Q) {P₁ P₂ : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value} (hP : P = P₁ ++ .deref :: P₂)
     (hr : Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hr' : Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w')) {G : BC.LftCtx}
     (hle : BC.Ctx.Le (Env.hctx Γ Ω) G) (ht : HasType D Δ G ∅ w τ_p) :
     HasType D Δ G ∅ w' τ_p :=
-  hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' C nd hget hrK hwK hΩ hrc hwP P₁ P₂ ℓ α₀ α
+  hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' C nd hget hrK hwK hΩ hrc hwP hPs P₁ P₂ ℓ α₀ α
     τ_p_0 τ_p w w' hP hr hr' (.inl (.inl ⟨hi, hbb⟩)) G hle ht
 
 /-- Proof-only (m202C's `Env.DrgCrossesNoMember_m202C`): **E4's residue for the gated

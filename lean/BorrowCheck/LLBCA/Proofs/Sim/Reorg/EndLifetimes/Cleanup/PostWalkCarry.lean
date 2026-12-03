@@ -1039,7 +1039,8 @@ theorem Env.FrozenKillStepsPreWrap.vmlAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Write w P₂ (.virtualMutLoan ρ ρ N τ_N []) w' →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   obtain ⟨hrπ, hwπ⟩ := Env.fieldNode_insert hk hr hw hrc hwP
@@ -1066,7 +1067,8 @@ theorem Env.FrozenKillStepsPreWrap.vmlAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     have htr : Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p := by
       rcases Call.wrapAt_crossed hk hr hπ hx₀ hwr with ⟨P₁, rfl, hP, huP⟩ | hto
       · exact hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP huP hwr
-          (Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc)
+          ⟨Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc,
+            fun hI => hex₀ hI.field0_m440B⟩
       · intro G _ hG
         unfold HasType at hG ⊢
         rw [hto]

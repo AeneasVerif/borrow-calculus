@@ -1,0 +1,189 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinRun447
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MbSynCallPtr443
+
+/-!
+# Stage (E) at the CallPtr `End {γ}`: the entry and the run (round m447A)
+
+`reports/bc3-wA-m447.md`. The pinning invariant of the End run (`Env.PinInv_m447A`,
+`Call/Frame/PinRun447.lean`) at the phase start, from stage (S) of round m443A: every named
+current-frame root satisfies the syntactic clause `Value.MbSynV_m443A` at the gate (no subject on
+its folded spine outside a fold hiding its chain, hence none at a pinnable position,
+`Value.MbSynV_m443A.not_pinnable`), or is the destination, written at a path `P` of a root that
+does, every position below `P` being entry-covered (`Env.PinInv_m447A.entry_m447A`). With DF′
+(`ReorgEnd.G19LandAt_m391A`) at every state of the checked run, the invariant holds at every state
+of the run (`ReorgEnd.pinRun_m447A`, `Call/Frame/PinRun447.lean`). The B8 hypothesis
+`ReorgEnd.PinIfHard_m447A` is produced at Eval-CallPtr by `Call.callPtr_pinIfHard_m447A`.
+
+Proof-only.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+variable {D : BC.DeclCtx} {Δ : TyVarCtx}
+
+/-! ### Reads across a write, in a value, with the shell -/
+
+/-- **A read after a write, not at or below it, pulled back** (in a value), with the write
+    strictly below the node when it changed. -/
+theorem Write.read_back_shell_m447A {u u' new v : Value} {P X : PathElems}
+    (hw : Write u P new u') (hr : Read u' X v) (hn : ¬ P <+: X) :
+    ∃ x, Read u X x ∧ (x = v ∨ ∃ (e : PathElem) (T : PathElems), Write x (e :: T) new v) := by
+  by_cases hRP : X <+: P
+  · obtain ⟨T, hT⟩ := hRP
+    cases T with
+    | nil =>
+        rw [List.append_nil] at hT
+        exact absurd ⟨[], by rw [List.append_nil, hT]⟩ hn
+    | cons e T =>
+        rw [← hT] at hw
+        obtain ⟨v₁, v₁', h₁, hw₁, hw₀⟩ := Write.split hw
+        obtain rfl := Read.det hw₀.readback hr
+        exact ⟨v₁, h₁, .inr ⟨e, T, hw₁⟩⟩
+  · exact ⟨v, (hw.read_disjoint_value ⟨hn, hRP⟩).mp hr, .inl rfl⟩
+
+/-- **A read before a write, not at or below it, carried forward** (in a value), with the write
+    strictly below the node when it changed. -/
+theorem Write.read_fwd_shell_m447A {u u' new x : Value} {P X : PathElems}
+    (hw : Write u P new u') (hrx : Read u X x) (hn : ¬ P <+: X) :
+    ∃ v, Read u' X v ∧ (v = x ∨ ∃ (e : PathElem) (T : PathElems), Write x (e :: T) new v) := by
+  have hns : ¬ ∃ e T, X = P ++ e :: T := fun ⟨e, T, h⟩ => hn ⟨e :: T, h.symm⟩
+  obtain ⟨x', hx', h | ⟨T, hT, hwT⟩⟩ := Write.read_fwd_m380A hw hrx hns
+  · exact ⟨x', hx', .inl h⟩
+  · cases T with
+    | nil =>
+        rw [List.append_nil] at hT
+        exact absurd ⟨[], by rw [List.append_nil, hT]⟩ hn
+    | cons e T => exact ⟨x', hx', .inr ⟨e, T, hwT⟩⟩
+
+/-! ### The entry -/
+
+/-- **The pinning invariant at a phase start** where every named current-frame root satisfies the
+    syntactic clause at the gate `g` (stage (S)), or is written at a path `P` of a root that does,
+    every position below `P` being entry-covered: no subject sits at a pinnable position outside
+    the entry covers. -/
+theorem Env.PinInv_m447A.entry_m447A {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
+    {g : Lifetime → Prop} {Ω : Env}
+    (hR : ∀ pos, R pos → pos < Ω.curFrame.bindings.length ∧
+      ∃ (x : String) (u' : Value), Ω.curFrame.bindings[pos]? = some (.named x, u'))
+    (hb : ∀ {pos : Nat} {x : String} {u' : Value},
+      Ω.curFrame.bindings[pos]? = some (.named x, u') →
+      u'.MbSynV_m443A g Ω ∨ ∃ (u_c : Value) (P : PathElems) (v : Value),
+        u_c.MbSynV_m443A g Ω ∧ Write u_c P v u' ∧ ∀ T, EC ⟨pos, P ++ T⟩) :
+    Env.PinInv_m447A D Δ Ξ R EC g (fun α₀ η => η = α₀ ∨ η ∈ Ω.chain α₀) Ω := by
+  intro π hRπ hs
+  obtain ⟨hlt, x, u', hget⟩ := hR π.pos hRπ
+  have hgetR : Ω.bindings[π.pos]? = some (.named x, u') := by
+    rw [← Env.curFrame_bindings_getElem? hlt]
+    exact hget
+  have hl : Ω.lookup π.pos = some u' := by simp [Env.lookup, hgetR]
+  obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, hrd, hg, hvar, hpin⟩ := hs
+  have hrr : Read u' π.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
+    (EnvRead.root_iff_m380A hl).mp hrd
+  have hpa : u'.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs :=
+    fun P₁ e P₂ y hP hy => hpin P₁ e P₂ y hP ((EnvRead.root_iff_m380A hl).mpr hy)
+  rcases hb hget with h | ⟨u_c, P, v, h, hw, hEC⟩
+  · exact absurd hpa (h.not_pinnable hrr hg hvar)
+  · by_cases hP : P <+: π.projs
+    · obtain ⟨T, hT⟩ := hP
+      right
+      have h' := hEC T
+      rw [hT] at h'
+      exact h'
+    · exfalso
+      obtain ⟨x₀, hx₀, h0 | ⟨e, T, hwx⟩⟩ := hw.read_back_shell_m447A hrr hP
+      · subst h0
+        refine h.not_pinnable hx₀ hg hvar fun P₁ e P₂ y hP₁ hy hblk => ?_
+        have hn : ¬ P <+: P₁ := fun ⟨Z, hZ⟩ =>
+          hP ⟨Z ++ e :: P₂, by rw [hP₁, ← hZ, List.append_assoc]⟩
+        obtain ⟨y', hy', h1 | ⟨e', T', hwy⟩⟩ := hw.read_fwd_shell_m447A hy hn
+        · subst h1
+          exact hpa P₁ e P₂ y' hP₁ hy' hblk
+        · exact hpa P₁ e P₂ y' hP₁ hy' ((hwy.shell_m447A.1 _).mpr hblk)
+      · obtain ⟨w', rfl⟩ := hwx.shell_m447A.2 rfl
+        refine h.not_pinnable hx₀ hg hvar fun P₁ e P₂ y hP₁ hy hblk => ?_
+        have hn : ¬ P <+: P₁ := fun ⟨Z, hZ⟩ =>
+          hP ⟨Z ++ e :: P₂, by rw [hP₁, ← hZ, List.append_assoc]⟩
+        obtain ⟨y', hy', h1 | ⟨e', T', hwy⟩⟩ := hw.read_fwd_shell_m447A hy hn
+        · subst h1
+          exact hpa P₁ e P₂ y' hP₁ hy' hblk
+        · exact hpa P₁ e P₂ y' hP₁ hy' ((hwy.shell_m447A.1 _).mpr hblk)
+
+end BorrowCheck.LLBCA
+
+namespace BorrowCheck.LLBCA.Call
+
+variable {D : BC.DeclCtx} {Δ : TyVarCtx}
+
+/-- **The caller facts at the gate of the CallPtr `End {γ}`** (round m447A; the clause of
+    `Call.callPtr_newSubjOffSpine_m443A` for every binding of the caller facts): the sixth caller
+    fact at `G = Γ.live`, whose rest `{γ}` is no initial lifetime of a mutable borrow of the
+    operand's result and starts no anchor pair. -/
+theorem callerFacts_mbSyn_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr : Env}
+    {op : BC.Operand} {f : String} {τs_v : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
+    (hi : Env.SimInvariant D Δ Γ [] Ω) (hγΓ : γ ∉ Γ.live) (hγX : γ ∉ Ω.hidden)
+    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hanγ : ∀ p ∈ Ω₁.anchors, p.1 ∉ ({γ} : Finset Lifetime)) :
+    ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
+      u.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr := by
+  have hlive : Γ.live ⊆ (Γ.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
+  have hrest : ∀ {a}, a ∈ (Γ.freshBelow γ).live \ Γ.live → a = γ := fun ha => by
+    obtain ⟨h₁, h₂⟩ := Finset.mem_sdiff.mp ha
+    rcases Finset.mem_insert.mp h₁ with h | h
+    · exact h
+    · exact absurd h h₂
+  have hav₀ : Ω.AvoidsInitB_m443A γ := by
+    refine Env.AvoidsInitB_m443A.of_allValid (Ξ := Env.hctx Γ Ω) (fun b hb => ?_) ?_
+    · have h := hi.core.wellFormedAndLive.allLive b (by simpa only [Env.consAnonList] using hb)
+      simpa only [Env.consAnonList] using h
+    · intro hl
+      rcases (Env.hctx_live_mem_iff Γ Ω γ).mp hl with h | h
+      · exact hγΓ h
+      · exact hγX h
+  have hav : Ω₁.AvoidsInitB_m443A γ := (EvalOp.avoidsInit_m443A heop hav₀).2
+  exact fun u hu =>
+    hu.2.2.2.2.2 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+      (fun p hp ha => hanγ p hp (by rw [hrest ha]; exact Finset.mem_singleton_self γ))
+
+/-- **Stage (E)'s hypothesis at the CallPtr `End {γ}`** (round m447A): DF′ from the closed cycles
+    and the landing cover of the dying caller nodes (as `Call.callPtr_g19RunForms_m388A`), and the
+    pinning invariant at the return state `Ωr` from stage (S) (`hent`: every named caller root
+    satisfies `Value.MbSynV_m443A` at the gate, or is the destination written at a path whose
+    extensions are entry-covered), for the gate `α₀ ∉ Γ.live ∪ reach_{Ωr}(Γ.live)` (every hidden
+    lifetime unprotected in `kill(Γ.freshBelow γ, {γ}) = Γ`). -/
+theorem callPtr_pinIfHard_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ωr : Env}
+    (hK : (Γ.freshBelow γ).kill {γ} = Γ)
+    (hXnl : ∀ x ∈ Ωr.hidden, x ∉ Γ.live)
+    (hcc : Ωr.ClosedCycles)
+    (hcov : ∀ {pos : Nat} {x : String} {u' : Value},
+      Ωr.curFrame.bindings[pos]? = some (.named x, u') →
+      ¬ u'.Endable D Δ (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) →
+      ∀ {Pc : PathElems} {c : Value}, Read u' Pc c → u'.ForgetFreeAlong Pc →
+      (∃ a, BC.LftDead (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) (some a) ∧
+        a ∈ c.hardInitLfts ∧ a ∈ c.ownInitLfts) →
+      (∀ ℓ α₀ α τ_p_0 τ_p w, c ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, Pc⟩ ∨
+        ∃ P₁ P₂ d, Pc = P₁ ++ P₂ ∧ Read u' P₁ d ∧
+          ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) Α
+            inside d.toBC)
+    (hent : ∀ {pos : Nat} {x : String} {u' : Value},
+      Ωr.curFrame.bindings[pos]? = some (.named x, u') →
+      u'.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∨
+        ∃ (u_c : Value) (P : PathElems) (v : Value),
+          u_c.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∧ Write u_c P v u' ∧
+          ∀ T, ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩) :
+    ReorgEnd.PinIfHard_m447A D Δ (Γ.freshBelow γ) {γ} Ωr := fun _ =>
+  ⟨ReorgEnd.g19Land_of_landInv_m391A (ReorgEnd.landInv_entry_m391A hcc hcov),
+    fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live,
+    fun a ha hp => ⟨hXnl a ha, by
+      have hp' := hp
+      simp only [Env.prot, hK] at hp'
+      exact hp'⟩,
+    Env.PinInv_m447A.entry_m447A (fun _ ⟨hlt, x, r, hget, _⟩ => ⟨hlt, x, r, hget⟩) hent⟩
+
+end BorrowCheck.LLBCA.Call
+
+end

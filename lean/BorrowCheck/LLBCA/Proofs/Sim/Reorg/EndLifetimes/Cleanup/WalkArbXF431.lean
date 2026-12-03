@@ -1449,7 +1449,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_arbLeafX_m431B {Δ : TyVarCtx} {Γ : BC.
           (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) c' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC
           (.mutBorrow β τ_f τ_p₁) := fun c' hw => (hcong.rebuild hw hlf).toSubtype
-    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK rfl rfl hwfK hcwf hcP
+    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK ⟨_, _, _, _, _, rfl⟩ rfl rfl hwfK hcwf hcP
       hrM (by simpa only [Value.toBC] using hfB) (.emptyDead rfl) hcomp hwTb hvTb hre
       fun c' out hw hwo => Env.CrossFactW_m419I.of_arbX_m431B hget hrK (hxf _ c' hw hlf) hwo
   · /- a Dead-Right image: the wrap's image is the target node -/
@@ -1463,7 +1463,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_arbLeafX_m431B {Δ : TyVarCtx} {Γ : BC.
         (.deadMutBorrow β' τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) c' →
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC
           (.mutBorrow β τ_f τ_p₁) := fun c' hw => (hcong.rebuild hw hlf).toSubtype
-    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK rfl rfl hwfK hcwf hcP
+    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK ⟨_, _, _, _, _, rfl⟩ rfl rfl hwfK hcwf hcP
       hrM hfB hd hcomp hwu hvu hre
       fun c' out hw hwo => Env.CrossFactW_m419I.of_arbX_m431B hget hrK (hxf _ c' hw hlf) hwo
 

@@ -124,6 +124,37 @@ theorem Env.RFormsGE_m315B.stepV_m315B {k : Nat} {S H : Finset Lifetime} {Θ : L
   · exact key _ (h q₀ ℓ α₀ a τ_p_0 τ_p w₀ hr₀ hnv₀ hout₀ hS fun hc => hfc (hifhc hc))
   · exact hk
 
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `sameFold_m315B`) **The gated forms across a write of a node with the same fold data** (the twin of
+    `Env.endKS_K_m468A`'s KS half): a subject of the target is the source's borrow at the
+    same position, kept or crossed with a transfer (`hcrossKS`, at the outer borrows with a hidden
+    initial lifetime), not visible at the source since it is unexposed there (`hU`). -/
+theorem Env.RFormsGE_m315B.sameFold_K_m468A {Γ : BC.LftCtx} {k : Nat} {S H : Finset Lifetime}
+    {Ω Ω₁ : Env} {π : Path} {old new : Value}
+    (h : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω)
+    (hU : Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω)
+    (hSh : ∀ x ∈ S, x ∈ Ω.hidden)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new)
+    (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
+    (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hcrossKS : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value)
+      (S' : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+      π = q ++ (.deref :: S') → Write w₀ S' new w →
+      Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset →
+      ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+        HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
+    Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ := by
+  have hout : ∀ q : Path, Call.Env.outOffset (k + 1) Ω₁ ≤ q.pos →
+      Call.Env.outOffset (k + 1) Ω ≤ q.pos := fun q ho => by
+    rwa [Env.outOffset_write_m342 hw k] at ho
+  have hcur : ∀ q : Path, Call.Env.outOffset (k + 1) Ω ≤ q.pos → Ω.OutsideCurFrame q :=
+    fun q ho => le_trans (Env.curFrame_le_outOffset_m342 k Ω) ho
+  refine h.stepV_m315B fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_
+  obtain ⟨w₀, h₀, key, hifhc⟩ := hw.step_K_m468A hr hs hhid hanc hnew
+    (fun q α₀ => Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset) hcrossKS q ℓ α₀ a τ0 τp w hq
+    ⟨hcur q (hout q ho), List.mem_toFinset.mpr (hSh α₀ hS)⟩
+  exact ⟨q, w₀, h₀, key, hifhc, hout q ho, hU.notVisible_m315B h₀ (hout q ho) hS⟩
+
 /-- **The gated forms across a write of a node with the same fold data** (the twin of
     `Env.endKS_sameFold_m216A`'s KS half): a subject of the target is the source's borrow at the
     same position, kept or crossed with a transfer (`hcrossKS`, at the outer borrows with a hidden
@@ -143,17 +174,8 @@ theorem Env.RFormsGE_m315B.sameFold_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fins
       Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset →
       ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
         HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
-    Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ := by
-  have hout : ∀ q : Path, Call.Env.outOffset (k + 1) Ω₁ ≤ q.pos →
-      Call.Env.outOffset (k + 1) Ω ≤ q.pos := fun q ho => by
-    rwa [Env.outOffset_write_m342 hw k] at ho
-  have hcur : ∀ q : Path, Call.Env.outOffset (k + 1) Ω ≤ q.pos → Ω.OutsideCurFrame q :=
-    fun q ho => le_trans (Env.curFrame_le_outOffset_m342 k Ω) ho
-  refine h.stepV_m315B fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_
-  obtain ⟨w₀, h₀, key, hifhc⟩ := hw.sameFold_step_m216A hr hs hhid hanc hnew
-    (fun q α₀ => Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset) hcrossKS q ℓ α₀ a τ0 τp w hq
-    ⟨hcur q (hout q ho), List.mem_toFinset.mpr (hSh α₀ hS)⟩
-  exact ⟨q, w₀, h₀, key, hifhc, hout q ho, hU.notVisible_m315B h₀ (hout q ho) hS⟩
+    Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ :=
+  Env.RFormsGE_m315B.sameFold_K_m468A h hU hSh hr hw hs.toK_m468A hhid hanc hnew hcrossKS
 
 /-- **The gated forms across a wrap at `π`** (the twin of `Env.endKS_wrapBack_m216A`'s KS half, the
     same read-back `hback` and crossing transfer `hcrossKS`): a borrow moved below the new node is

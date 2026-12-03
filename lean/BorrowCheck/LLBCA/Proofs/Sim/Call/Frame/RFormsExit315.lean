@@ -33,6 +33,41 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `inContent_m315B`) **The gated forms across a rewrite of one node in a container's content** (the twin of
+    `Env.endKS_inContent_m216A`'s KS half, the same premises). -/
+theorem Env.RFormsGE_m315B.inContent_K_m468A {Γ : BC.LftCtx} {k : Nat} {S H : Finset Lifetime} {Ω : Env}
+    {i : Nat} {root out K K' c c' old new : Value} {Q P : PathElems} {e₀ : PathElem}
+    (h : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω)
+    (hU : Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω) (hSh : ∀ x ∈ S, x ∈ Ω.hidden)
+    (hl : Ω.lookup i = some root) (hK : Read root Q K)
+    (hwK : Write root Q K' out) (hct : K.IsContentContainer) (hc : K.childAt e₀ = some c)
+    (hc' : K'.childAt e₀ = some c') (hrc : Read c P old) (hwK₁ : Write K (e₀ :: P) new K')
+    (hs : old.SameFoldK_m468A new) (hhid : (Ω.update i out).hidden = Ω.hidden)
+    (hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
+    (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hclKS : Ω.curFrame.bindings.length ≤ i →
+      ∀ (S' S₂ : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value),
+        P = S' ++ .deref :: S₂ → Read c S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+        Read c' S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Write w₀ S₂ new w →
+        ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
+    Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) (Ω.update i out) := by
+  have hl₁ : (Ω.update i out).lookup i = some out := Env.lookup_update_self hl
+  have hK' : Read out Q K' := Write.readback hwK
+  have hr : EnvRead Ω ⟨i, Q ++ e₀ :: P⟩ old :=
+    .base hl (hK.append (Read.cons_iff.mpr ⟨c, hc, hrc⟩))
+  have hw : EnvWrite Ω ⟨i, Q ++ e₀ :: P⟩ new (Ω.update i out) :=
+    .base hl (Write.append hK hwK₁ hwK) rfl
+  refine h.sameFold_K_m468A hU hSh hr hw hs hhid hanc hnew
+    fun q ℓ α₀ a τ0 τp w₀ w S₂ hq h₀ hπ hW ⟨ho, _⟩ b ht => ?_
+  rcases hw.crossedInContent_m216A hl hK hct hq h₀ hπ with he | ⟨S', rfl, hP⟩
+  · unfold HasType at ht ⊢
+    rw [he]
+    exact ht
+  · have hfr : Ω.curFrame.bindings.length ≤ i := ho
+    exact hclKS hfr S' S₂ ℓ α₀ a τ0 τp w₀ w hP (EnvRead.inContent_m216A hl hK hc h₀)
+      (EnvRead.inContent_m216A hl₁ hK' hc' hq) hW b ht
+
 /-- **The gated forms across a rewrite of one node in a container's content** (the twin of
     `Env.endKS_inContent_m216A`'s KS half, the same premises). -/
 theorem Env.RFormsGE_m315B.inContent_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Finset Lifetime} {Ω : Env}
@@ -51,22 +86,8 @@ theorem Env.RFormsGE_m315B.inContent_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fin
         Read c' S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Write w₀ S₂ new w →
         ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
           HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
-    Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) (Ω.update i out) := by
-  have hl₁ : (Ω.update i out).lookup i = some out := Env.lookup_update_self hl
-  have hK' : Read out Q K' := Write.readback hwK
-  have hr : EnvRead Ω ⟨i, Q ++ e₀ :: P⟩ old :=
-    .base hl (hK.append (Read.cons_iff.mpr ⟨c, hc, hrc⟩))
-  have hw : EnvWrite Ω ⟨i, Q ++ e₀ :: P⟩ new (Ω.update i out) :=
-    .base hl (Write.append hK hwK₁ hwK) rfl
-  refine h.sameFold_m315B hU hSh hr hw hs hhid hanc hnew
-    fun q ℓ α₀ a τ0 τp w₀ w S₂ hq h₀ hπ hW ⟨ho, _⟩ b ht => ?_
-  rcases hw.crossedInContent_m216A hl hK hct hq h₀ hπ with he | ⟨S', rfl, hP⟩
-  · unfold HasType at ht ⊢
-    rw [he]
-    exact ht
-  · have hfr : Ω.curFrame.bindings.length ≤ i := ho
-    exact hclKS hfr S' S₂ ℓ α₀ a τ0 τp w₀ w hP (EnvRead.inContent_m216A hl hK hc h₀)
-      (EnvRead.inContent_m216A hl₁ hK' hc' hq) hW b ht
+    Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) (Ω.update i out) :=
+  Env.RFormsGE_m315B.inContent_K_m468A h hU hSh hl hK hwK hct hc hc' hrc hwK₁ hs.toK_m468A hhid hanc hnew hclKS
 
 /-! ### The exit pass -/
 
@@ -81,7 +102,54 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω' := by
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hst
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hst
+  rotate_right 1
+  · /- round m483A: ActNRAISE (SYNC-A's container, NRAISE's node), current frame -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, hrK, hwK,
+      hs, hc, -, hrc, hwP, -, -, hwu, hcur, -, rfl⟩ := hAR.pos
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    exact h.inContent_m315B (e₀ := .loan) hU hSh (by simp [Env.lookup, hget]) hrK hwK hctK hc hc'
+      hrc hwu (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hi, -, -, -, -, -, -, hin, hrAll, hwAll, -,
+      rfl⟩ := hAM.pos_m475B
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hr : EnvRead Ω ⟨i, Q ++ [.loan]⟩ c := .base hl hrAll
+    have hww : EnvWrite Ω ⟨i, Q ++ [.loan]⟩ (.shrLoan true ℓ ρ c) (Ω.update i out) :=
+      .base hl hwAll rfl
+    refine h.wrapBack_m315B hU hSh hww hhid hanc' (EnvWrite.matBack_m475B hin hr hww)
+      fun q ℓ' α₀ a' τ0 τp w₀ w S hq h₀ hπ hW ⟨ho, _⟩ b' ht => ?_
+    exfalso
+    unfold Env.OutsideCurFrame at ho
+    rw [show q.pos = i from (congrArg Path.pos hπ).symm] at ho
+    omega
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, hcur, -, rfl⟩ := hNU
+    have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
+    exact h.inContent_K_m468A (e₀ := .field k) (c' := f') hU hSh (by simp [Env.lookup, hget]) hrK
+      hwK (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])
+      (by simp [Value.childAt, hk']) hrc (.fieldAdt rfl hget' rfl rfl hwP)
+      Value.sameFoldK_unfold_m468A hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+  · /- round m477A: ActNUNFOLD (SYNC-A's container, NUNFOLD's node) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, hd, τs, vs, φ, hget, hrK, hwK, hs,
+      hc, -, hrc, hwP, -, -, hwu, -, -, hcur, -, rfl⟩ := hAU.pos
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    exact h.inContent_K_m468A (e₀ := .loan) hU hSh (by simp [Env.lookup, hget]) hrK hwK hctK hc
+      hc' hrc hwu Value.sameFoldK_unfold_m468A hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
   rotate_right 3
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       hrK, hwK, hs, hc, -, hP, hrc, hwP, -, -, -, -, -, rfl⟩ := hAD
@@ -118,7 +186,7 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
         subst hPe
         exact Write.hideCross_m408C hrc hr₀ hW hwc _ ht
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, hwK, hs,
-      hc, -, hrc, hwP, -, -, hwu, -, hcur, -, rfl⟩ := hSA.pos
+      hc, -, hrc, hwP, -, -, hwu, hcur, -, rfl⟩ := hSA.pos
     obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
     have hc' : (u.actSet c').childAt .loan = some c' := by
       cases u with
@@ -191,7 +259,7 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
       fun ho S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hP hr₀ _ hW b ht =>
         (hout.1 ho).1 S' S₂ ℓ' α₀' (some a') τ0 τp w₀ w' hP hr₀ hW _ ht
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, hcr, -, -, -, rfl⟩ := hDm
+      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, hcr, -, -, -, -, rfl⟩ := hDm
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     exact h.inContent_m315B (e₀ := .field k) (c' := f') hU hSh (by simp [Env.lookup, hget]) hrK
       hwK (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])
@@ -201,7 +269,7 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
       fun _ S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hP hr₀ _ hW b ht =>
         hcr S' S₂ ℓ' α₀' (some a') τ0 τp w₀ w' hP hr₀ hW _ ht
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, hcur, -,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hcur, -,
       rfl⟩ := hNR
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     exact h.inContent_m315B (e₀ := .field k) (c' := f') hU hSh (by simp [Env.lookup, hget]) hrK

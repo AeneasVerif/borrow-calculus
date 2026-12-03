@@ -26,9 +26,13 @@ namespace BorrowCheck.LLBCA
     the loan spine `P` is demoted (`res = false`, `α = ∅`, `vis = true`) by Subtype-ReservedLoan
     at the index of its position (the leaf subtyping and well-formedness premises,
     `Value.demote_of_fieldTyping`). Every borrow crossed on `P` keeps its forms across the
-    demotion of its content (the crossing premise). The nodes on `P`, the reserved loan included,
-    with a hard initial lifetime have it frozen or hidden. The field re-check of the new field
-    against `K`'s field type is the premise (as for `Env.LowerStepAtDepthF`). -/
+    demotion of its content (the crossing premise). In an OUTER frame, the nodes on `P`, the
+    reserved loan included, with a hard initial lifetime have it frozen or hidden (P37, guarded to
+    outer frames in round m449B, R1 of `reports/bc3-wI-m444.md` / `reports/bc3-wC-m445.md`: its only
+    reader, `Env.RetargetFacts.demoteStepAtDepthF`, needs it only for the outer frames' covers; a
+    two-phase reservation of the current function has local hard initial lifetimes, neither frozen
+    nor hidden). The field re-check of the new field against `K`'s field type is the premise (as
+    for `Env.LowerStepAtDepthF`). -/
 def Env.DemoteStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -54,8 +58,8 @@ def Env.DemoteStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i 
       Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w') →
       Write w' P₂ (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) w'' →
       ∀ Θ, HasType D Δ Θ ∅ w' τ_p' → HasType D Δ Θ ∅ w'' τ_p') ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
@@ -71,7 +75,11 @@ def Env.DemoteStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i 
     forgettability (`Tests/M110ADemoteCoverScratch.lean`), which the clause excludes. Whether the
     walk can always meet the clause is UNKNOWN (round m118A, `reports/bc3-wI-m115.md`
     Checkpoint 2: P-RELAX does not change a reservation's promise; see residue
-    `Env.exitLiveWalk_folded_otherRes`). Read by `Env.DemoteStepAtDepthFC.killCarry_m110A`. -/
+    `Env.exitLiveWalk_folded_otherRes`). Read by `Env.DemoteStepAtDepthFC.killCarry_m110A`.
+    Round m437A (`reports/bc3-wA-m437.md` (a)): in the CURRENT frame, (CF) at the demoted loan's
+    position (`Env.CrossNonSubj_m230I`: no subject of the walk's cover strictly above it; the
+    producer has it from the walk's violator), read by `Env.ExitCascadeStep.cov_m437A` (P-DEMOTE
+    raises the BC view of its ancestors inside the fold field). -/
 def Env.DemoteStepAtDepthFC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -97,8 +105,8 @@ def Env.DemoteStepAtDepthFC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i
       Read vs[k] P₁ (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p' w') →
       Write w' P₂ (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) w'' →
       ∀ Θ, HasType D Δ Θ ∅ w' τ_p' → HasType D Δ Θ ∅ w'' τ_p') ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
@@ -106,6 +114,8 @@ def Env.DemoteStepAtDepthFC (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i
     (Ω.curFrame.bindings.length ≤ i →
       Value.ForgetKeptAbove_m110A D Δ (Env.hctx Γ.thaw Ω) vs[k] P
         (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f)) ∧
+    (¬ Ω.curFrame.bindings.length ≤ i →
+      Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩) ∧
     Ω' = Ω.update i out
 
 /-- The cascade's P-DEMOTE is a P-DEMOTE. -/
@@ -113,7 +123,7 @@ theorem Env.DemoteStepAtDepthFC.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {Ω Ω' : Env} (h : Env.DemoteStepAtDepthFC D Δ Γ i Ω Ω') :
     Env.DemoteStepAtDepthF D Δ Γ i Ω Ω' := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-    vis, τ_f, τs_f, f', h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, -, h₁₄⟩ := h
+    vis, τ_f, τs_f, f', h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, -, -, h₁₄⟩ := h
   exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
     vis, τ_f, τs_f, f', h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, h₁₀, h₁₁, h₁₂, h₁₃, h₁₄⟩
 
@@ -266,10 +276,11 @@ theorem Write.resKept_demoteAtDepth {root out f' v_c : Value} {Q P : PathElems} 
         List.singleton_append, List.mem_cons] at hx ⊢
       exact .inr hx
 
-/-- **P-DEMOTE in any frame, retarget data** (as `Env.RetargetFacts.lowerStepAtDepthF`): the walk
-    crosses the loan spine and stops at the demoted node, a new forgettability source; the
-    crossed nodes with a hard initial lifetime, the demoted node included, have it frozen or
-    hidden (the step's premise). -/
+/-- **P-DEMOTE in any frame, retarget data** (as `Env.RetargetFacts.lowerStepAtDepthF`): in the
+    current frame the outer frames are untouched (`Env.OuterRevealedCovered.of_outFrames_hctx`, as
+    `Env.RetargetFacts.leafStepAtDepthF`); in an outer frame the walk crosses the loan spine and
+    stops at the demoted node, a new forgettability source; the crossed nodes with a hard initial
+    lifetime, the demoted node included, have it frozen or hidden (the step's guarded P37). -/
 theorem Env.RetargetFacts.demoteStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (h : Env.DemoteStepAtDepthF D Δ Γ i Ω Ω') :
@@ -299,12 +310,16 @@ theorem Env.RetargetFacts.demoteStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact .inr ⟨[], rfl⟩⟩⟩
   obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine hleaf P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    by_cases hcur : i < Ω.curFrame.bindings.length
+    · exact hinv.outerRevealedCovered.of_outFrames_hctx
+        (fun p hp => by rwa [Env.outFrames_update_of_lt Ω i out hcur] at hp)
+        (fun a => by rw [hh]) hb.hctx_eq
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       hctK hKc hwe t (fun P' y hcr hy hff a' ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a')
-    · exact hP37 P' S y hS hy hff a' ha'
+    · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a' ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_demoteAtDepth hk hrK hwK hrc hwP) horc
     (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩

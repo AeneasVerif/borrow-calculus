@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkChain
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRight
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovKit471
 
 /-!
 # A producer of RAISE-DR (round m396B, P6a of `reports/bc3-wI-m390.md`)
@@ -244,13 +245,20 @@ theorem Value.toBC_adtF_m396B {T : String} {n : Nat} {αs : List (Option Lifetim
     re-checks by the rebuild above the crossing against the RAISED field type, the other fields by
     `BC.HdrRaise_m396B.fieldSub`, the raised nested fold is well formed
     (`Value.foldedRetarget_m396B` then `Value.WellFormed.replaceFoldedField`), the anchor's field
-    re-checks by `hreb`, and no selected borrow is crossed. -/
+    re-checks by `hreb`, and no selected borrow is crossed. Round m471B (`reports/bc3-wB-m471.md`):
+    the step keeps the trigger cover — it is located at its anchor and chain
+    (`Env.memberBack_anchor_m471B`), and a failing subject crossed there would be a selected borrow
+    crossed on the raise path, which the test excludes (`Env.CrossSafe_m471B`); `hHA` carries the
+    hidden lifetimes and the anchor pairs across the step. -/
 theorem Env.PostWalkStepRD_m385I.of_raiseDRT_m396B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {Tr : Nat → Lifetime → Prop} (hc : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String}
     {root : Value} (hb : Ω.bindings[i]? = some (.named x, root))
     (hcur : i < Ω.curFrame.bindings.length)
-    (hT : Env.RaiseDRSomewhereT_m396B D Δ Γ Tr Ω i root) :
-    ∃ Ω', Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' := by
+    (hT : Env.RaiseDRSomewhereT_m396B D Δ Γ Tr Ω i root)
+    (hHA : ∀ Ω', Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' →
+      Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors) :
+    ∃ Ω', Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' ∧
+      (Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω') := by
   obtain ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T₁, n₁, αs₁, θ₁, τs₁, τs₁', vs₁, ηs₁, φ₁,
     k₁, hk₁, Q₁, T₁_d, hT₁, hk₁', hQ, hrK, hR, hrK₁, hhr, hvτ', hreb, hQ₁, hdr, hsel⟩ := hT
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
@@ -455,7 +463,43 @@ theorem Env.PostWalkStepRD_m385I.of_raiseDRT_m396B {Δ : TyVarCtx} {Γ : BC.LftC
         simp
   have halK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).AllValidLifetimes Γh :=
     (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrK
-  exact ⟨_, Env.PostWalkStepRD_m385I.of_field_m428B hk hcr hb hQ hrK hwK hwfK hwfK'
-    (Value.StructAlong.loanSpine R hR) hrK₁ hRD hwR halK.2.1 hcur⟩
+  have hstep := Env.PostWalkStepRD_m385I.of_field_m428B hk hcr hb hQ hrK hwK hwfK hwfK'
+    (Value.StructAlong.loanSpine R hR) hrK₁ hRD hwR halK.2.1 hcur
+  obtain ⟨hh, ha⟩ := hHA _ hstep
+  have hhid : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hh]
+  have hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
+  /- the step is located at its anchor and chain -/
+  have hsbR := Value.subjBackR_write_m471B hwR hrK₁ (Value.StructAlong.loanSpine R hR)
+    hRD.subjBackR_m471B
+  have hm := Env.memberBack_anchor_m471B (Pc := .field k :: (R ++ .field k₁ :: P₁)) hb hQ hrK hwK
+    (by simp [Value.toBC]) Value.visibleChildAt_fold_m471B Value.visibleChildAt_fold_m471B
+    (Value.subjBackR_adtField_m471B hk hsbR)
+    (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hhid hanc
+  /- a failing subject crossed there is a selected borrow crossed on the raise path -/
+  have hsafe : Env.CrossSafe_m471B D Δ Γ Ω i Q (.field k :: (R ++ .field k₁ :: P₁)) := by
+    intro U Y x' root' ℓ' β₀ β' σp0 σp w₁ hPc hs _ _
+    obtain ⟨-, hget', hrr, -, hal, hβ₀, hβ₀p⟩ := hs
+    rw [hb] at hget'
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hget')
+    cases U with
+    | nil => cases hPc
+    | cons e X =>
+        simp only [List.cons_append, List.cons.injEq] at hPc
+        obtain ⟨rfl, hPc⟩ := hPc
+        obtain ⟨K₀, hK₀, hrest⟩ := Read.split hrr
+        cases hK₀.det hrK
+        obtain ⟨c, hc', hcr'⟩ := Read.cons_iff.mp hrest
+        simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc'
+        subst hc'
+        have hnh : ¬ Ω.InsideFoldedHidingChain ((⟨i, Q⟩ : Path) ++ (.field k :: X)) β₀ :=
+          Value.PinnableAlong.not_ifhc_m437A (π := ⟨i, Q ++ .field k :: X⟩) hb hal
+        refine absurd (Env.WalkGate.of_fks_m440B (Tr := Tr) (root := root) (α := some β') (.inl
+          (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hβ₀, hβ₀p⟩)) hnh)
+          (hsel X (Y ++ .deref :: P₂) ℓ' β₀ (some β') σp0 σp w₁ ?_ hcr')
+        have he : R ++ .field k₁ :: (P₁ ++ .deref :: P₂) =
+            (R ++ .field k₁ :: P₁) ++ .deref :: P₂ := by simp
+        rw [he, hPc]
+        simp
+  exact ⟨_, hstep, fun h => h.memberBack_m471B hm hsafe (Env.hctx_congr hhid hanc)⟩
 
 end BorrowCheck.LLBCA

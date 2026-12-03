@@ -21,6 +21,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DeadGood40
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArbXF431
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArbC5431
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArbStuck434
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.EscSite438
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkDescX469
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.OutDRNS465
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinRun447
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCov466
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovKit471
 
 /-!
 # The post-phase walk with leaves and chains: progress and kit (designs R27.36 §2.6, R27.37 §3)
@@ -1767,6 +1773,26 @@ theorem Env.WalkGate.cur_m136D {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
   · exact absurd hge (by omega)
   · exact .inr h
 
+/-- **G-IFHC at a current-frame binding** (round m440B): the walk gate selects the hidden-unprotected
+    FKS subjects off the folds hiding their chain on the anchor's spine, and the hidden `∅`-viewed
+    borrows. -/
+theorem Env.WalkGate.curNH_m440B {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat}
+    {root : Value} {Q : PathElems} {α₀ : Lifetime} {α : Option Lifetime}
+    (hi : i < Ω.curFrame.bindings.length) (h : Env.WalkGate D Γ Tr Ω i root Q α₀ α) :
+    (α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+        ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀) ∨ (α = none ∧ α₀ ∈ Ω.hidden) := by
+  have hoff : ∀ d, Ω.curFrame.bindings.length ≤ Call.Env.outOffset (d + 1) Ω := fun d => by
+    simp only [Call.Env.outOffset]
+    omega
+  rcases h with ⟨hge, -⟩ | ⟨d, hd, -⟩ | ⟨h, hnh⟩ | ⟨hge, -⟩ | h
+  · exact absurd hge (by omega)
+  · exact absurd (le_trans (hoff d) hd) (by omega)
+  · rcases h with h | ⟨ho, -⟩
+    · exact .inl ⟨h, hnh⟩
+    · exact absurd ho (by simp only [Env.OutsideCurFrame]; omega)
+  · exact absurd hge (by omega)
+  · exact .inr h
+
 /-- `Env.walk_of_progressLex` for a lexicographic triple. -/
 theorem Env.walk_of_progressLex3_m7w3 {α : Type} {r : α → α → Prop} {I Done : α → Prop}
     (μ : α → Nat × Nat × Nat)
@@ -1874,6 +1900,145 @@ theorem Env.walkTrig_iff_m140D {Γ : BC.LftCtx} {Ω₀ Ω : Env} :
     · exact .inl fun hd => hnt (hd.1 ⟨i, W⟩ ℓ α₀ α τ_p_0 τ_p w ⟨hr, hv, hc, hch⟩ hin)
     · exact .inl fun hd => hnt (hd.2 ⟨i, W⟩ ℓ α₀ α τ_p_0 τ_p w hr hα hch hcur hin)
     · exact .inr ⟨i, P, α₁, S, ℓ, a₀, a, τ_p_0, τ_p, w, β, hslot, hr, hin⟩
+
+/-- **A property of some path holds at a shortest prefix** (round m454A, `reports/bc3-wA-m454.md`
+    cp. 3, fix (b)): no strict prefix of that one has it. -/
+theorem List.exists_minPrefix_m454A {α : Type} (P : List α → Prop) :
+    ∀ (n : Nat) (W : List α), W.length ≤ n → P W →
+      ∃ W₀ Z, W = W₀ ++ Z ∧ P W₀ ∧ ∀ W₁ Z₁, W₀ = W₁ ++ Z₁ → Z₁ ≠ [] → ¬ P W₁
+  | 0, W, hn, hP => by
+      have hW : W = [] := List.eq_nil_of_length_eq_zero (Nat.le_zero.mp hn)
+      subst hW
+      refine ⟨[], [], rfl, hP, fun W₁ Z₁ h hZ _ => hZ ?_⟩
+      exact (List.append_eq_nil_iff.mp h.symm).2
+  | n + 1, W, hn, hP => by
+      by_cases hs : ∃ W₁ Z₁, W = W₁ ++ Z₁ ∧ Z₁ ≠ [] ∧ P W₁
+      · obtain ⟨W₁, Z₁, rfl, hZ, hP₁⟩ := hs
+        have hl : W₁.length ≤ n := by
+          have := List.length_pos_iff.mpr hZ
+          simp only [List.length_append] at hn
+          omega
+        obtain ⟨W₀, Z, rfl, hP₀, hmin⟩ := List.exists_minPrefix_m454A P n W₁ hl hP₁
+        exact ⟨W₀, Z ++ Z₁, by simp, hP₀, hmin⟩
+      · exact ⟨W, [], by simp, hP, fun W₁ Z₁ h hZ hP₁ => hs ⟨W₁, Z₁, h, hZ, hP₁⟩⟩
+
+/-- **An outermost trigger** (round m454A, `reports/bc3-wA-m454.md` cp. 3, fix (b) for row
+    `Env.ProgressOpen.candidateT_m206C`): a trigger subject of the walk at `⟨i, W⟩` has one at a
+    prefix of `W` in the same binding with no trigger strictly above it on its path. A site realized
+    at a prefix of an outermost trigger crosses no trigger, so a trigger is never crossed by such a
+    step (a crossing is where its forgettability can be lost, m451A's counter-shape). Not yet read by
+    the dispatcher `Env.postWalk_progress_m7w3`. -/
+theorem Env.walkTrig_outermost_m454A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat} {W : PathElems}
+    (h : Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W) :
+    ∃ W₀ Z, W = W₀ ++ Z ∧ Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W₀ ∧
+      ∀ W₁ Z₁, W₀ = W₁ ++ Z₁ → Z₁ ≠ [] → ¬ Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W₁ :=
+  List.exists_minPrefix_m454A (fun W' => Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W') W.length W
+    le_rfl h
+
+/-- **A failing IFR subject of the trigger cover is a TR trigger** (round m471B). -/
+theorem Env.walkTrig_of_member_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat}
+    {Z : PathElems} {x : String} {root : Value} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hs : Env.TrigSubj_m466B Γ Ω ⟨i, Z⟩ x root ℓ α₀ α τ_p_0 τ_p w)
+    (hifr : Ω.InsideFoldedRevealable_m140D ⟨i, Z⟩ α₀)
+    (hR : ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) : Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i Z := by
+  obtain ⟨hcur, hget, hrr, -, hal, hα₀, hα₀p⟩ := hs
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hi : i < Ω.curFrame.bindings.length := by
+    simp only [Env.OutsideCurFrame] at hcur
+    omega
+  exact .inr (.inl ⟨ℓ, α₀, some α, τ_p_0, τ_p, w, .base hl hrr,
+    Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hα₀, hα₀p⟩,
+    Value.PinnableAlong.not_ifhc_m437A (π := ⟨i, Z⟩) hget hal, hi, hifr, hR⟩)
+
+/-- **A location none of whose `deref`-prefixes is a trigger is safe** (round m471B): a failing IFR
+    subject crossed there would be a TR trigger. -/
+theorem Env.crossSafeF_of_noTrig_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat}
+    {L : PathElems}
+    (hno : ∀ Z P₂, L = Z ++ .deref :: P₂ → ¬ Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i Z) :
+    Env.CrossSafeF_m471B D Δ Γ Ω i L :=
+  fun Z P₂ _ _ _ _ _ _ _ _ hL hs hifr hR => (hno Z P₂ hL (Env.walkTrig_of_member_m471B hs hifr hR)).elim
+
+/-- **A location at a prefix of an outermost trigger is safe** (round m471B): its `deref`-prefixes
+    are strict prefixes of the trigger, where no trigger lies. -/
+theorem Env.crossSafeF_of_outermost_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat}
+    {W L Y : PathElems}
+    (hout : ∀ W₁ Z₁, W = W₁ ++ Z₁ → Z₁ ≠ [] → ¬ Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W₁)
+    (hW : W = L ++ Y) : Env.CrossSafeF_m471B D Δ Γ Ω i L :=
+  Env.crossSafeF_of_noTrig_m471B (Ω₀ := Ω₀) fun Z P₂ hL =>
+    hout Z (.deref :: P₂ ++ Y) (by rw [hW, hL]; simp) (by simp)
+
+/-- **Below an outermost trigger with a dead-good node at a visible prefix** (round m471B): the
+    location one `deref` below the trigger is safe — the trigger itself is covered by G_vis, its
+    strict prefixes are no triggers. -/
+theorem Env.crossSafeF_trigDeref_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat}
+    {W : PathElems} {x : String} {root : Value} (hb : Ω.bindings[i]? = some (.named x, root))
+    (hout : ∀ W₁ Z₁, W = W₁ ++ Z₁ → Z₁ ≠ [] → ¬ Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W₁)
+    (hg : Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) root W) :
+    Env.CrossSafeF_m471B D Δ Γ Ω i (W ++ [.deref]) := by
+  intro Z P₂ x' root' ℓ α₀ α τ_p_0 τ_p w hL hs hifr hR
+  have hroot : root' = root := by
+    obtain ⟨-, hget, -⟩ := hs
+    rw [hb] at hget
+    exact (Prod.mk.inj (Option.some.inj hget)).2.symm
+  subst hroot
+  rcases List.append_eq_append_iff.mp hL with ⟨a', rfl, ha'⟩ | ⟨c', hWc, hc'⟩
+  · cases a' with
+    | nil => simpa using hg
+    | cons e a'' => simp at ha'
+  · cases c' with
+    | nil =>
+        simp only [List.append_nil] at hWc
+        subst hWc
+        exact hg
+    | cons e c'' =>
+        exact (hout Z (e :: c'') hWc (by simp)
+          (Env.walkTrig_of_member_m471B (Ω₀ := Ω₀) hs hifr hR)).elim
+
+/-- A forgettability-transparent path crosses no mutable borrow. -/
+theorem Value.FSpine_m404B.noMB_m471B : ∀ {N : Value} (R : PathElems) {S : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
+    N.FSpine_m404B (R ++ .deref :: S) → Read N R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → False
+  | N, [], S, ℓ, α₀, α, τ_p_0, τ_p, w, hfs, hr => by
+      cases Read.det hr (.base rfl rfl)
+      exact hfs
+  | N, e :: R, S, ℓ, α₀, α, τ_p_0, τ_p, w, hfs, hr => by
+      obtain ⟨c, hc, hfc⟩ := Value.FSpine_m404B.cons_child hfs
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      rw [hc] at hc'
+      obtain rfl := Option.some.inj hc'
+      exact Value.FSpine_m404B.noMB_m471B R hfc hr'
+
+/-- **A safe location extended along a forgettability-transparent path is safe** (round m471B). -/
+theorem Env.crossSafeF_fspine_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {L R₁ : PathElems} {x : String} {root N : Value} (h : Env.CrossSafeF_m471B D Δ Γ Ω i L)
+    (hb : Ω.bindings[i]? = some (.named x, root)) (hrN : Read root L N) (hfs : N.FSpine_m404B R₁) :
+    Env.CrossSafeF_m471B D Δ Γ Ω i (L ++ R₁) := by
+  intro Z P₂ x' root' ℓ α₀ α τ_p_0 τ_p w hL hs hifr hR
+  rcases List.append_eq_append_iff.mp hL with ⟨a', rfl, ha'⟩ | ⟨c', hLc, hc'⟩
+  · exfalso
+    obtain ⟨-, hget, hrr, -⟩ := hs
+    rw [hb] at hget
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hget)
+    obtain ⟨N', hN', hrY⟩ := Read.split hrr
+    obtain rfl := Read.det hN' hrN
+    rw [ha'] at hfs
+    exact Value.FSpine_m404B.noMB_m471B a' hfs hrY
+  · cases c' with
+    | nil =>
+        exfalso
+        simp only [List.nil_append] at hc'
+        simp only [List.append_nil] at hLc
+        subst hLc
+        obtain ⟨-, hget, hrr, -⟩ := hs
+        rw [hb] at hget
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hget)
+        obtain rfl := Read.det hrr hrN
+        rw [← hc'] at hfs
+        exact Value.FSpine_m404B.noMB_m471B [] hfs (.base rfl rfl)
+    | cons e c'' =>
+        simp only [List.cons_append, List.cons.injEq] at hc'
+        obtain ⟨rfl, rfl⟩ := hc'
+        exact h Z c'' x' root' ℓ α₀ α τ_p_0 τ_p w hLc hs hifr hR
 
 /-- **A trigger subject is at a position a walk leaf can write**: a named binding, the field `k`
     of a fold on a folded spine `Q`, a loan-spine path `S` of the field; and a mutable borrow is
@@ -2036,14 +2201,15 @@ def Env.SiteOnTrigger_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     ∀ Q'' Z', Qs = Q'' ++ Z' → Z' ≠ [] →
       ¬ Value.RealizableSiteRA_m135D D Δ (Env.hctx Γ Ω) root Q''
 
-/-- From a trigger subject with a realizable site at a prefix of its path: the outermost one. -/
+/-- From a trigger subject with a realizable site at a prefix of its path: the outermost one
+    (round m471B: at a prefix of the trigger's path). -/
 theorem Env.SiteOnTrigger_m140D.of_prefix {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : Nat} {root : Value}
     {W Q' Z : PathElems} (ht : Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω i W) (hW : W = Q' ++ Z)
     (hs : Value.RealizableSiteRA_m135D D Δ (Env.hctx Γ Ω) root Q') :
-    ∃ Qs, Env.SiteOnTrigger_m140D D Δ Γ Ω₀ Ω i root Qs := by
+    ∃ Qs, Env.SiteOnTrigger_m140D D Δ Γ Ω₀ Ω i root Qs ∧ ∃ Y, W = Qs ++ Y := by
   obtain ⟨Qs, ⟨Z₀, hQ'⟩, hsite, hout⟩ := Env.outermostPrefix_m136D
     (S := fun Q => Value.RealizableSiteRA_m135D D Δ (Env.hctx Γ Ω) root Q) hs
-  refine ⟨Qs, Z₀ ++ Z, ?_, hsite, hout⟩
+  refine ⟨Qs, ⟨Z₀ ++ Z, ?_, hsite, hout⟩, Z₀ ++ Z, by rw [← List.append_assoc, hQ', ← hW]⟩
   rw [← List.append_assoc, hQ', ← hW]
   exact ht
 
@@ -2227,7 +2393,12 @@ theorem Env.WalkPathUnburied_m298B.of_siteOnTrigger {Γ : BC.LftCtx} {Ω₀ Ω :
     (`fks_view_hid`); the outer landing clause is also passed separately (round m98I). Round
     m132D (`reports/bc3-wI-m130.md` plan R1): the conjunct `Env.P3DNext` (P3D at the walk state,
     read by no proved lemma, only a hypothesis of the rows of `Env.ProgressOpen`) is dropped, with
-    the B8 thread that produced it (`Env.P3DK` at the walk's start). -/
+    the B8 thread that produced it (`Env.P3DK` at the walk's start). Round m447A
+    (`reports/bc3-wA-m447.md`): one more LAST conjunct, stage (E)'s phase-start facts
+    (`ReorgEnd.PinIfHard_m447A`: DF′ and the pinning invariant at `Ω₀` when a named current-frame
+    root is not endable), supplied by B8's hypothesis of the same name; with the run above they give
+    the pinning invariant at the End run's exit (`ReorgEnd.PinIfHard_m447A.run`), read by the row
+    `candidateT_m206C` (`Env.ProgressPremises.pinExit_m447A`). -/
 def Env.ProgressPremises (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Φ : Nat → Finset Lifetime) (Alpha : Finset Lifetime) (Ω₀ Ω : Env) (Γh : BC.LftCtx)
     (Ω₁ : Env) : Prop :=
@@ -2245,7 +2416,29 @@ def Env.ProgressPremises (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
     (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ ∧
   BC.NoOutliveFrozen Γ Alpha ∧ Env.LoansLandedOuter D Γ Ω₀ ∧
-  Γh = Env.hctx (Γ.endLifetimes Alpha) Ω₁ ∧ Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω₁
+  Γh = Env.hctx (Γ.endLifetimes Alpha) Ω₁ ∧ Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
+  ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω₀
+
+/-- (round m447A) **Stage (E) from a walk state's premises**: when a named current-frame root of
+    the End's entry `Ω₀` is not endable (the CallPtr `End {γ}`), the End run's exit `Ω_f` (from which
+    the metadata End leads to the walk's start) satisfies the pinning invariant
+    (`Env.PinInv_m447A`): every mutable borrow of a relevant root whose initial lifetime is hidden
+    and unprotected in `kill(Γ, Α)` at `Ω₀`, at a pinnable position, has a forgettable
+    ancestor-or-self in the phase context or lies below the destination's entry cover. -/
+theorem Env.ProgressPremises.pinExit_m447A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hne : ReorgEnd.NonEndableCurRoot_m376A D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀) :
+    ∃ (Ω_b Ω_f : Env), ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) Ω₀ Ω_b ∧
+      ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f ∧
+      Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω ∧
+      ∃ g : Lifetime → Prop, (∀ a, a ∈ Ω₀.hidden → a ∉ Env.prot (Γ.kill Alpha) Ω₀ → g a) ∧
+        Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω₀) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω₀)
+          (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω₀) g
+          (fun α₀ η => η = α₀ ∨ η ∈ Ω₀.chain α₀) Ω_f := by
+  obtain ⟨hinv, ⟨Ω_b, Ω_f, _, hbatch, hsteps, -, hend⟩, -, -, -, -, -, -, -, -, -, -, -, -, hgroup,
+    -, -, -, hPin⟩ := hpp
+  exact ⟨Ω_b, Ω_f, hbatch, hsteps, hend, hPin.run hinv hgroup hne hbatch hsteps⟩
 
 /- Round m374A (rounds C3 and C1, `reports/bc3-wA-m374.md`): the residue `Env.WalkOpen` (moved
    here from `Cleanup/PostWalk.lean` in round m364A) and its open proof `Env.WalkOpen.residue_TODO`
@@ -2348,38 +2541,57 @@ theorem Env.PostWalkStepAL_m140D.walkLex {Δ : TyVarCtx} {Γ : BC.LftCtx}
   rw [(Value.counts_adt_set hk).2.2 (by omega)]
   exact .right _ ((Value.counts_adt_set hk).2.1 (by omega))
 
-/-- **The counts across an AWc step** (round m423B; m421C's `measure`, the first branch of
-    `Env.ExitWrapDRStep.measure`: it reads only the open-borrow conjunct, kept by AWc):
-    `openMbCount` drops, `rlTrueCount` is kept. -/
-theorem Env.PostWalkStepAWc_m419I.measure {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω') :
-    Ω'.openMbCount < Ω.openMbCount ∧ Ω'.rlTrueCount = Ω.rlTrueCount := by
+/-- **The measure of an AWc step** (round m332A; m323I's `walkLex`; round m423B: AWc; round
+    m458B, per leaf of `Value.ActLeaf_m452I` — the former `measure`, whose only reader this was, is
+    folded in): a dead wrap or a VML over the node counts no open mutable borrow, so
+    `openMbCount` drops (the node holds one: the open-borrow conjunct), the first component; a
+    de-reservation (only in an activated reserved BORROW's content, `Value.ActLeafC_m458B`) keeps
+    `openMbCount` and lowers `rlFreeCount` by one (m452I's `actDemote_walkLex_m452I`), the second
+    component. -/
+theorem Env.PostWalkStepAWc_m419I.walkLex {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω') : Env.WalkLex Ω' Ω := by
   obtain ⟨⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, -, hP,
-      hrM, hdw, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, hvR⟩, -, rfl⟩, -⟩ := h
+      hrM, ⟨hleaf, hArb⟩, hwP, -, -, -, -, -, ⟨R, ℓ, α₀, α, τ_p_0, τ_p, v, hR, hbR, hvR⟩, -,
+      rfl⟩, -⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
   have hPf := Value.LoanSpineAlong.foldedSpine P hP
-  have hbot : PathElem.bot ∉ Q ++ .loan :: P := by
-    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or]
-    exact ⟨hQ.bot_not_mem, hPf.bot_not_mem⟩
-  have hvQ : root.NoVmlAlong (Q ++ .loan :: P) :=
-    (Value.FoldedSpineAlong.noVml hQ).append hrK
-      (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; simp [Value.actStored] at hs) hc
-        (Value.FoldedSpineAlong.noVml hPf))
-  have h1 := hwAll.openMbCount_add hrAll hbot hvQ
-  have h3 := hR.openMbCount_le hbR hvR
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  have h2 := EnvWrite.rlTrueCount_add (π := ⟨i, Q ++ .loan :: P⟩) (.base hl hrAll)
-    (.base hl hwAll rfl)
-  obtain ⟨hd1, hd2⟩ := hdw.counts
-  simp only [Value.openMbCount] at h3
-  dsimp only at h2
-  exact ⟨Env.openMbCount_update_lt hget (by omega), by omega⟩
-
-/-- **The measure of an AWc step** (round m332A; m323I's `walkLex`; round m423B: AWc): it lowers
-    `openMbCount` (`Env.PostWalkStepAWc_m419I.measure`), the first component. -/
-theorem Env.PostWalkStepAWc_m419I.walkLex {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω') : Env.WalkLex Ω' Ω :=
-  .left _ _ h.measure.1
+  have key : d.openMbCount = 0 → Env.WalkLex (Ω.update i out) Ω := by
+    intro hd1
+    have hbot : PathElem.bot ∉ Q ++ .loan :: P := by
+      simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or]
+      exact ⟨hQ.bot_not_mem, hPf.bot_not_mem⟩
+    have hvQ : root.NoVmlAlong (Q ++ .loan :: P) :=
+      (Value.FoldedSpineAlong.noVml hQ).append hrK
+        (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; simp [Value.actStored] at hs) hc
+          (Value.FoldedSpineAlong.noVml hPf))
+    have h1 := hwAll.openMbCount_add hrAll hbot hvQ
+    have h3 := hR.openMbCount_le hbR hvR
+    simp only [Value.openMbCount] at h3
+    exact .left _ _ (Env.openMbCount_update_lt hget (by omega))
+  rcases hleaf with hdw | ⟨ρ, τ_N, rfl, -⟩ | ⟨ℓ', α₀', α', τ_p', v_c, vis, β₀, β, τ_f, τs, rfl, rfl⟩
+  · exact key hdw.counts.1
+  · exact key rfl
+  · rcases hArb with (⟨_, _, _, he⟩ | ⟨_, _, he⟩) | ⟨a, τ_p₁, β', τ_f₁, c₀, rfl⟩
+    · cases he
+    · cases he
+    · simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      simp only [Value.actSet] at hwK
+      /- content level: the de-reservation along a loan spine -/
+      have hm₁ := hwP.openMbCount_add hrM hPf.bot_not_mem (Value.FoldedSpineAlong.noVml hPf)
+      have hr₁ := Write.rlFreeCount_add hwP (.inr hP) hrM
+      simp only [Value.openMbCount, Value.rlFreeCount] at hm₁ hr₁
+      /- root level: the activated reserved borrow keeps its holder bit `0` -/
+      have hm₂ := hwK.openMbCount_add hrK hQ.bot_not_mem (Value.FoldedSpineAlong.noVml hQ)
+      have hr₂ := Write.rlFreeCount_add hwK (.inl fun old ho => by cases Read.det ho hrK; rfl) hrK
+      simp only [Value.openMbCount, Value.rlFreeCount] at hm₂ hr₂
+      have hmEq : out.openMbCount = root.openMbCount := by omega
+      have hrLt : out.rlFreeCount < root.rlFreeCount := by omega
+      have h1 := Env.openMbCount_update_eq hget hmEq
+      have h2 := Env.rlFreeCount_update (out := out) hget
+      unfold Env.WalkLex
+      rw [h1]
+      exact .right _ (.left _ _ (by omega))
 
 /-- **The measure of a RAISE-DR step** (round m391A, R-DR1; m385I's `walkLex`): it lowers
     `openMbCount` (the leaf node `C` becomes a DMB, a header or stored-current raise creates no
@@ -2650,8 +2862,11 @@ theorem Env.PostWalkStepAL_m140D.of_descent {Δ : TyVarCtx} {Γ : BC.LftCtx}
         Env.WalkSpineOk Γ Ω i (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
           (.field k :: P) ∧
         Env.CrossedUnburied D Ω i root (Q ++ .field k :: P))
-    (hlu : Env.WalkPathUnburied_m298B D Ω i root (Q ++ .field k :: P) True) :
-    ∃ Ω₂, Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω₂ ∧ Env.WalkLex Ω₂ Ω := by
+    (hlu : Env.WalkPathUnburied_m298B D Ω i root (Q ++ .field k :: P) True)
+    (hsafe : Env.CrossSafeF_m471B D Δ Γ Ω i (Q ++ .field k :: P))
+    (hHA : Env.WalkHA_m471B D Δ Γ Tr Ω) :
+    ∃ Ω₂, Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω₂ ∧ Env.WalkLex Ω₂ Ω ∧
+      (Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω₂) := by
   obtain ⟨Αn, e₀, hcont₀, hfv₀, hΑ, hreb⟩ := hdesc
   obtain ⟨e, hcont, hfv, hcomp, hpe, hwe, hve⟩ := hc.guardNormalize_m136D hk hget hQ hrK hP hrN
     (fun β hβ => .inr (BC.LftSet.mem_filterLe.mp hβ).1) hcont₀ hfv₀
@@ -2666,7 +2881,12 @@ theorem Env.PostWalkStepAL_m140D.of_descent {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨hwfK', hstep⟩ := Env.PostWalkStepAL_m140D.of_guard (Tr := Tr) hc hk hget hcur hQ hrK hP hrN L
     hfresh hout hcov hLv hcont hfv hcomp hpe hwe hve hwP hre hwK
   obtain ⟨hcr, hspine, hunb⟩ := hgate _ f' out hwP hwK hwfK'
-  exact ⟨_, hstep hcr hspine hunb hlu, (hstep hcr hspine hunb hlu).walkLex⟩
+  have hAL := hstep hcr hspine hunb hlu
+  /- round m471B: the step is located at the field path, a safe location -/
+  obtain ⟨hh, ha⟩ := hHA _ (.inr (.inr (.inl hAL)))
+  exact ⟨_, hAL, hAL.walkLex, (Env.OrdStep_m466B.of_fieldLeaf_m471B hk (.inr (.inr (.inl hAL)))
+    hget hQ hrK hwK hP hrN hwP (Value.subjBackR_shrWrapArl_m471B (Pc := []) L)
+    (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hsafe hh ha).2⟩
 
 /-- Proof-only (round m239B, repair of crates KRF and KDRN of `reports/bc3-wI-m236.md`): **a
     Dead-Right crossing at any level of the inversion of `σ ≤ τ` along the structural path `P`,
@@ -2709,6 +2929,26 @@ def Env.FoldDeadRightSomewhereT_m239B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC
     vs[k].StructAlong Q₁ ∧
     BC.SubtypeTF.DeadRightAlongT_m239B D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q₁)
+
+/-- Proof-only (round m471B, `reports/bc3-wB-m471.md`): **a tied Dead-Right crossing at a SAFE
+    location** — `Env.FoldDeadRightSomewhereT_m239B` in the binding `i` whose structural path
+    `Q ++ field k :: Q₁` crosses no failing IFR subject without a dead-good node at a visible prefix
+    (`Env.CrossSafeF_m471B`). The DEAD-RIGHT-F taken there writes at a prefix of that path, so it
+    keeps the trigger cover. The dispatch tests this restricted form; the rows reading the negation
+    are read also where only an unsafe tied crossing exists (its DEAD-RIGHT-F may cross a failing
+    trigger covered only by its own forgettability, which the step can lose, m451A's KC). -/
+def Env.FoldDRTSafe_m471B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
+    (root : Value) : Prop :=
+  ∃ (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (k : Nat)
+    (hk : k < vs.length) (Q₁ : PathElems) (T_d : BC.TypeDecl) (_ : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+    root.FoldedSpineAlong Q ∧ Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
+    vs[k].StructAlong Q₁ ∧
+    BC.SubtypeTF.DeadRightAlongT_m239B D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q₁) ∧
+    Env.CrossSafeF_m471B D Δ Γ Ω i (Q ++ .field k :: Q₁)
 
 /-- Proof-only (round m247A): **the hidden-view half of (O)** (`Env.FksV2O_m140D` at a view that
     is hidden; the other half is `Call.Env.OuterCurKillStepsU_m234I`, carried to every walk state by
@@ -2759,7 +2999,7 @@ theorem Env.fksOuterView_of_premises_m317I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
     {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) :
     Env.FksV2OHid_m247A D Δ (Γ.endLifetimes Alpha) Ω₁ :=
-  Env.FksV2OHid_m247A.of_core_m317I hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  Env.FksV2OHid_m247A.of_core_m317I hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-! ### Round m322B: arm (A) of row `candidateT_m206C` (a buried trigger, direct witness) -/
 
@@ -3279,7 +3519,85 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
         row reads the dead-node class only at a non-endable entry root AND at a trigger that is
         not forgettable. That is the class m405I's RC-carry refutes (a failing trigger has a
         forgettable cover, which FORG-INV / DP-CH push down to `M`); the producer of the RC-carry
-        at the call-return End (body carry, `End {γ}` run, walk) is not done. -/
+        at the call-return End (body carry, `End {γ}` run, walk) is not done.
+        **Round m443A (`reports/bc3-wA-m443.md`): the callee half of that producer is done, in
+        syntactic form.** The body's per-depth carry `Env.SynCarry_m372B` runs from depth `1` (the
+        caller's own frame) and gives the sixth caller fact `Call.CallerMbSyn_m443A`: at the
+        CallPtr's return state every mutable borrow of a named caller root whose `α₀` is neither
+        live in `Γ` nor reached from it is off the folded spine or inside a fold hiding its chain
+        (`Call.callPtr_newSubjOffSpine_m443A`), hence not pinnable
+        (`Value.MbSynV_m443A.not_pinnable`), outside the destination's output. A trigger of this
+        row (revealable, hence on the spine; off the hiding chains, `hch`) therefore reached its
+        position during the `End {γ}` run — a landing or an unblocking at a landing site, whose
+        cover DF′ (`ReorgEnd.G19LandAt_m391A`) gives — and the "(R) or cover" fact is that landing
+        cover. Open: "pinnable ⇒ below a landing cover" along the End run, the closing drop and the
+        walk, then the push-down to `M` (`Env.trigForg_of_structCover_m426B` /
+        `…foldCover_m426B`, FORG-INV above the fold). Verdict unchanged: UNKNOWN, TRUE-argued at
+        the call-return End.
+        **Round m447A (`reports/bc3-wA-m447.md`): stage (E) is proved and its phase-start facts are
+        a premise (through `hpp`).** `Env.ProgressPremises` carries `ReorgEnd.PinIfHard_m447A` (B8's
+        new hypothesis, produced at Eval-CallPtr by `Call.callPtr_pinIfHard_m447A` from stage (S)
+        and DF′), and `Env.ProgressPremises.pinExit_m447A` gives, at a non-endable entry root, the
+        pinning invariant `Env.PinInv_m447A` at the End run's exit `Ω_f`: every mutable borrow of a
+        relevant root whose `α₀` is hidden and unprotected in `kill(Γ, Α)` at the End's entry, at a
+        pinnable position, has a forgettable ancestor-or-self in the phase context or lies below the
+        destination's entry cover (all 26 rules and the batch, `DirectReorgEnd.pinInv_m447A`; a
+        position becomes pinnable only by a landing, at a site DF′ covers). What the dead-node case
+        still owes: the metadata End and the closing drop (the cover node's BC view ended, paths
+        shortened), the walk (W: a W / AL / RAISE-DR step raises the headers of the folds strictly
+        between its anchor and its leaf, `τs ≤ τs'`, and BC forgettability is not upward-closed, so a
+        fold cover strictly inside the anchor is not kept by the step data), the destination region
+        (its entry cover is the output's endable source, not a forgettable node), and the push-down
+        (D′) to `M`. Verdict unchanged: UNKNOWN, TRUE-argued at the call-return End.
+        **Round m451A (`reports/bc3-wA-m451.md`):** the metadata End and the closing drop keep the
+        pinning invariant (`ReorgEnd.pinStart_m451A`: it holds at the walk's start, same context).
+        The walk keeps `M`'s own forgettability unless a step CROSSES `M` (raises a fold header
+        inside its content); at a crossing the step data do not keep it — kernel-checked
+        counter-shape `Tests/M451AWalkCrossScratch.lean` (`kt_*`: a forgettable trigger, crossed by
+        a raise `S<&'b mut (u32 | u32)> ↦ S<&'b mut (u32 | ⊥ u32)>` with the crossing fact holding,
+        still fails (R) and is no longer forgettable). Reachability of that shape unknown. Verdict:
+        UNKNOWN (the "TRUE-argued at the call-return End" reading rested on the walk keeping the
+        cover, which is false as a step lemma).
+        **Round m454A (`reports/bc3-wA-m454.md` cp. 3, fix (b), design):** the counter-shape loses
+        `M`'s forgettability only at a crossing of `M` while `M` is a TRIGGER: (R) is kept forward by
+        every walk step at a gated subject (a crossing by `Value.CrossTransfer` at `Γ^Ω`, a
+        non-crossing step leaves the content or blocks `M`), so this row's trigger failed (R) at every
+        earlier walk state. A site realized at a prefix of an OUTERMOST trigger
+        (`Env.walkTrig_outermost_m454A`) crosses no trigger. With the dispatcher picking an outermost
+        trigger, `M`'s cover at the walk's start reaches this row's use except through the site-free
+        DRT branch and this row's own step; not wired (the dispatcher's selection, a step-level
+        "crosses no trigger" fact and the walk carry of F_M / G_vis remain). Verdict: UNKNOWN.
+        **Round m466B (`reports/bc3-wB-m466.md`): the order is wired, the cover is carried along the
+        ORDERED steps, and the dead-node case is read only off the ordered walk.** (1) The dispatcher
+        picks the OUTERMOST trigger on its path (`Env.walkTrig_outermost_m454A`); new premise `hout`.
+        (2) The trigger cover `Env.TrigCov_m466B` (every current-frame pinnable mutable borrow with a
+        hidden unprotected initial lifetime passes (R) or is covered: F_M, or a dead-good node at a
+        visible prefix) holds at the walk's start (`ReorgEnd.walkStartTrig_m466B`) and is kept by every
+        ORDERED step (`Env.OrdStep_m466B`: a walk step keeping the content view of every such borrow
+        failing (R); `Env.TrigCov_m466B.ordStep`: a crossed borrow passing (R) keeps it by the step's
+        gate, which selects every such borrow). B8 passes it at every ordered-reachable state; there
+        the dead-node case is a DEAD-RIGHT-F (F_M, `Env.progress_trigDeadForg_m426B`) or refuted
+        (G_vis, `Env.trigDeadNode_falseG_m466B`). So `hdn` gains the conjunct "the state is not
+        reachable from the walk's start by ordered steps": the dead-node case reaches the row only
+        after a step changed the content view of a trigger. The dispatcher's own site realizations
+        and DEAD-RIGHT-F steps at a prefix of the (outermost) trigger cross only strict prefixes of it
+        (argued ordered); the steps not covered are the site-free DRT and the RAISE-DR "somewhere in
+        the binding", the ARB branch's RAISE-DR, and the rows' own arbitrary steps (m451A's KC shows a
+        crossing can lose F_M; not shown reachable). Verdict: UNKNOWN, narrower.
+        **Round m471B (`reports/bc3-wB-m471.md`): the dead-node case is gone; the row owes an ORDERED
+        step; the tied Dead-Right test is restricted.** Every step the walk takes is ordered
+        (`Env.OrdStep_m466B`, round m471B: a step keeping the trigger cover, whose subjects are now the
+        IFR ones) — the site realizations and DEAD-RIGHT-F steps at a prefix of the outermost trigger
+        cross no failing subject (`Env.crossSafeF_of_outermost_m471B`), the RAISE-DR test crosses no
+        selected borrow, the ARB dispatch's steps run where every IFR subject passes (R) — so the cover
+        holds at every walk state, and the dead-node case is dispatched (F_M: DEAD-RIGHT-F at the
+        trigger; G_vis: refuted, `Env.trigDeadNode_falseG_m466B`). `hdn` is now `hndn : ¬ TrigDeadNode`.
+        Two changes make the row owe MORE: (1) its conclusion is an ordered step; (2) `hnT` is
+        `¬ Env.FoldDRTSafe_m471B` — the dispatch no longer takes a tied Dead-Right crossing whose path
+        crosses a failing IFR subject without G_vis (such a DEAD-RIGHT-F may lose that subject's
+        forgettability, m451A's KC), so the row is now also read where only such an unsafe crossing
+        exists. Verdict: **UNKNOWN**; not known false at any reachable use (no crate has an unsafe
+        tied crossing at a candidate state). -/
   | candidateT_m206C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
@@ -3294,17 +3612,16 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       (hnt : ¬ HasType D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ w τ_p)
       (hno : ∀ Q' Z, W = Q' ++ Z →
         ¬ Value.RealizableSiteRA_m135D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q')
-      (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
+      (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
       (hfks : Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω₁)
       (hfv : Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω₁)
       (hnR : ¬ Env.RaiseDRSomewhereT_m396B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i root)
-      (hdn : Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W →
-        ¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
-          ¬ BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ false
-            (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC)
-      (hnB : ¬ Env.TrigBotAbove_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W) :
-      Env.ProgressOpen D (∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      (hndn : ¬ Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W)
+      (hnB : ¬ Env.TrigBotAbove_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W)
+      (hout : ∀ W₁ Z₁, W = W₁ ++ Z₁ → Z₁ ≠ [] →
+        ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁) :
+      Env.ProgressOpen D (∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁)
   /- Round m402A (`reports/bc3-wA-m402.md`): the row `fksRRestOuter_m323I` (the rest of (R) in
      OUTER activated content, `Env.FksV2RRestOuterAct_m386B`; FALSE AT A USE at crate KOAB,
@@ -3453,7 +3770,25 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       other stop (forgettable: `Value.stopForg_m434B`) is closed by replacing that anchored borrow
       by `W` inside any typing and forgettability of the stop (`BC.SubtypeTF.replaceWF_m434B`). Verdict: **UNKNOWN**; not known false (every crate reported —
       KH, SB, LL, HG, HG2, HG-F, HG-N — has a step: KH / LL / SB by AWc through
-      `arbCurStepS_m434B`, the HG family by C5). -/
+      `arbCurStepS_m434B`, the HG family by C5).
+      **Round m458B (`reports/bc3-wB-m458.md`; design `reports/bc3-wI-m452.md`,
+      `reports/bc3-wC-m455.md`): (RL) narrowed.** The row was FALSE AT A USE at m452I's crate RLA
+      and m455C's RLS-A′ / RLS-A″ (an `RL(true)` first below the stop, no dead wrap possible). AWc's
+      leaf is now `Value.ActLeaf_m452I` (dead wrap, WRAP-V-RES `VML(ρ, ρ, u, τ_N, [])`, DEMOTE
+      `RL(true) ↦ RL(false)`; the latter two in an activated reserved borrow's content only), and the
+      stop handling `Env.arbStop_m434B` first runs the reservation routes `Env.arbRes_m458B`: a
+      forget-shaped stop at or above the first reservation `C` (DEMOTE when `C`'s activation lifetime
+      is dead, else WRAP-V-RES with `ρ` its own loan lifetime); at a stop AT `C`, a focused
+      activation (DEMOTE when its filtered index is dead — RLA —, else WRAP-V-RES when the future
+      is forgettable inside — RLS-A′) or a RightForget head (WRAP-V-RES with `ρ = α_t`, re-check
+      Refl — RLS-A″). `Env.ArbStopStuck_m434B` carries the blocked routes
+      (`Env.ArbRLStuck_m458B`): what is left of (RL) is a stop strictly above `C` that is not
+      forget-shaped, or a stop AT `C` that is not forget-shaped whose X2 heads have a live filtered
+      member and a non-forgettable future (argued unreachable, m455C task 3: the enclosing
+      activation's guard makes the future forgettable) and whose RightForget heads have a lockstep
+      index member outside `C`'s LLBCα index that is live in `kill α_t` (no crate). Regressions
+      RLA, RLS-A′, RLS-A″ kernel-checked (`Tests/M458BRegScratch.lean`). Verdict: **UNKNOWN**; not
+      known false. -/
   | arbCurStep_m323I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {π_b : Path} {ℓ : LoanId}
@@ -3489,7 +3824,24 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       `Env.ProgressOpen.leafShared_m136D` takes the dispatch's `hcur`, and the outer row
       `leafSharedOuter_m206C` (vacuous at every use) is deleted. Statement and verdict unchanged:
       **UNKNOWN** (false as a bare proposition, argued; residue D3-cur of m381I cp. 4: a crossed
-      hidden `Y` under a bad header; m383C cp. 3's RAISE-DR is argued to serve its crossed form). -/
+      hidden `Y` under a bad header; m383C cp. 3's RAISE-DR is argued to serve its crossed form).
+      **Round m440B (G-IFHC, step 1 of `reports/bc3-wI-m429.md`'s plan): the selection is narrowed**
+      — a hidden-unprotected `α₀` is selected only off the folds hiding its chain on the anchor's
+      spine (`¬ Ω₁.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀`, `Env.WalkGate.curNH_m440B`).
+      This removes m429I's candidate FALSE shape (an IFHC crossing whose live node and bad header
+      come from a self-referential declaration). Verdict: **UNKNOWN**, TRUE-argued at the remaining
+      (non-IFHC) crossings by VIS-DEAD (m429I cp. 4); no reachable read known.
+      **Round m465A (step 4 of `reports/bc3-wI-m429.md`'s plan, `reports/bc3-wA-m465.md`): the
+      conclusion is "(G) OR a walk step"** (`∨ ∃ Ω₂, Env.PostWalkStep … ∧ Env.WalkLex Ω₂ Ω₁`, m429I's
+      `LeafSharedOwed`): where VIS-DEAD's visible node is Dead-Right-typed the crossing fact need not
+      hold, but the OUT-DR step does. The readers return the step (`Env.ProgressOpen.leafShared_m136D`
+      takes `¬ ∃ step`; its callers decide it first). Weaker row, same premises. Verdict:
+      **UNKNOWN**, TRUE-argued (VIS-DEAD: a dead congruence node gives (G), a Dead-Right one the
+      OUT-DR step); no reachable read known.
+      **Round m471B (`reports/bc3-wB-m471.md`): the step disjunct is an ORDERED step**
+      (`Env.OrdStep_m466B`, a step keeping the trigger cover), and its readers decide "no ordered step"
+      first, so the row is read also where a walk step exists but none keeps the cover. Verdict:
+      **UNKNOWN**, TRUE-argued (VIS-DEAD); no reachable read known. -/
   | leafSharedCur_m135D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
@@ -3506,8 +3858,11 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       Env.ProgressOpen D
         (Value.WalkCrossBad_m22w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q)
-          (fun α₀ α => α₀ ∈ Ω₁.hidden.toFinset \ Env.prot (Γ.endLifetimes Alpha) Ω₁ ∨
-            (α = none ∧ α₀ ∈ Ω₁.hidden)) T n αs τs ηs none k vs[k] f' P)
+          (fun α₀ α => (α₀ ∈ Ω₁.hidden.toFinset \ Env.prot (Γ.endLifetimes Alpha) Ω₁ ∧
+              ¬ Ω₁.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀) ∨
+            (α = none ∧ α₀ ∈ Ω₁.hidden)) T n αs τs ηs none k vs[k] f' P ∨
+          ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+            (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁)
   /-- **R-REALIZE-RF-FOLD: the step-local facts of a VML realizing a RightForget site in a field
       of a fold anchor** (round m10, w3; the narrowing of `realizeRF` when the binding is named,
       the site's typing anchor is the field `k` of the folded value at `Q`, and the node `N` is
@@ -3600,7 +3955,34 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       across a live reservation, at a node holding one, or at a reserved-loan type's future layer,
       `RfLeaf_m404B.exact_m404B`; otherwise the site's typing — an independent `StructAtD`
       image — is not the field's), or (b) at an ESC-WRAP residue stop above. Verdict:
-      **UNKNOWN** at (a)/(b); not known false at any reachable use. -/
+      **UNKNOWN** at (a)/(b); not known false at any reachable use.
+      **Round m438B (`reports/bc3-wB-m438.md`): `hres : RfDescRes_m438B`.** DEAD-RIGHT-F at a
+      forgetting stop above the node is searched in every transparent direction
+      (`Env.progress_forgStopG_m438B`); (b) is read at `ArlEscRes_m438B`; at a forgetting stop
+      whose transparent path reaches the RightForget node with no such mutable borrow, the
+      dispatch builds the self-typed `VML(ρ', ρ', N, toBC N, [])` at any live mutable-loan image
+      `mut_loan(ρ', τ')` of the field type at the node when the stop's forgettability reaches the
+      node inside an indirection (`Env.SimInvariantCore.rfSiteVml_m438B`); (c) is read only when
+      it does not (`RfSiteRes_m438B`: the stop's forgettability reaches the node only outside,
+      or no live mutable-loan image exists — at the site's own typing, only when its image peels
+      to a reserved-loan type or `mut_loan(ρ, σ)` is forgettable outside,
+      `Value.StructAtD.noSiteMut_m438B`). Verdict: **UNKNOWN** at (a)–(c); not known false at
+      any reachable use.
+      **Round m469B (R4d, `reports/bc3-wB-m469.md`): `hres : RfDescRes_m469B`.** The field's own
+      descent keeps the image across crossed live reservations (`wdescX_m469B`): an exposed
+      Subtype-ReservedLoan-Left crossing above the node (reached or stopped at) is an activation
+      site strictly above the RightForget site, refuted by its outermost clause
+      (`Env.SiteOnTrigger_m140D.noActAbove_m469B`); a crossing by Refl / congruence leaves a reserved
+      type in the image. So (a) is read only with an intact image and no live reservation above
+      the node; (b) only at ESC-WRAP's (iii-C) (`ArlEscC_m469B`: (iii-H) and RightForget strictly
+      above are gone, `ArlEscX_m469B.splitStop_m469B`); (c) unchanged; (d) a reserved-loan or
+      reserved-borrow type in the declared field type's image at a node of the path
+      (`Value.ResTyImg_m469B`, exotic). Verdict: **UNKNOWN** at (a)–(c); not known false at any
+      reachable use.
+      **Round m471B (`reports/bc3-wB-m471.md`): `hnT` is `¬ Env.FoldDRTSafe_m471B`** (the dispatch takes
+      a tied Dead-Right crossing only at a safe location, one crossing no failing IFR subject without
+      a dead-good node at a visible prefix); the row is read also where only an unsafe one exists.
+      Verdict unchanged: **UNKNOWN**. -/
   | realizeRFFold {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
@@ -3622,11 +4004,11 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
         (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) vs[k] none Q₁ T n αs τs ηs k ρ
         N)
       (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root (Q ++ .field k :: Q₁))
-      (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
+      (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
       (hcur : i < Ω₁.curFrame.bindings.length)
       (hres : ∃ (T_d : BC.TypeDecl) (_ : D.HasTypeDecl T T_d)
         (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        RfDescRes_m404B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] Q₁
+        RfDescRes_m469B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] Q₁
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q)
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k] N) :
       Env.ProgressOpen D (∃ (ρ' : Lifetime) (τ_N : BC.Ty) (f' : Value),
@@ -3734,7 +4116,45 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       and (ii) need the site's `StructAtD` image aligned with the descent's target, which
       `StructAtD`'s freedom (`vLoan` keeps type-level loan layers; `ite` / `vIte`) does not give;
       (iii) needs the forgettability of the reservation's realization at the stop's index
-      (`inside = false`: index-sensitive) or a crossing of reservation content. -/
+      (`inside = false`: index-sensitive) or a crossing of reservation content.
+      **Round m438B (`reports/bc3-wB-m438.md`): narrowed to `ArlEscRes_m438B`.** (1) A forgetting
+      stop whose forgettability-transparent path reaches the site's OWN reservation is an ARL-LIFT
+      step (`Env.progress_forgSite_m438B`): the reservation is forgettable below the stop at some
+      `(Α', ins')`; inside an indirection the ARL-LIFT node built from the site's own activation
+      typing (`Value.SiteAct`, its index materialized as wraps) is forgettable at any index;
+      outside one the reservation's `β` is dead, hence its `α`, and the content's kill-step form is
+      a guard at the empty index; the stop's rule then re-types the rewritten node and its rebuild
+      re-checks the field. (2) DEAD-RIGHT-F at a forgetting stop is searched in EVERY transparent
+      direction below the stop, not only towards the site (`Value.ForgMB_m438B`,
+      `Env.progress_forgStopG_m438B`). Read now only at (i) RightForget at a live lifetime, at the
+      reservation or strictly above it without an exact image; (ii) a reserved-loan target at the
+      reservation; (iii) a forgetting stop with no hard-free transparent mutable borrow below it in
+      any direction, whose transparent path towards the site ends (iii-C) at a crossed live
+      reservation before any mutable borrow, or (iii-H) at a mutable borrow below a crossed live
+      reservation (P37). Verdict: **UNKNOWN** at (i)–(iii); not known false at any reachable use.
+      (i) at the reservation and (ii) meet the index gap between the descent's index `A₁` and the
+      site's guard index `ΑQ` (the ARL-LIFT wraps for `ΑQ` must be subsumed at `A₁`), which only a
+      dead `α` removes; m383C's (3a) "index-free" claim does not hold for ARL-LIFT (the wraps) nor
+      for the de-reservation (its guard at `filterLe α ΑQ = ∅`). The m434B tools (WRAP-MB,
+      `replaceWF`) need a mutable borrow as the first MB-or-RL below the stop: (iii-C) is exactly
+      their open (RL) shape.
+      **Round m469B (R4d, `reports/bc3-wB-m469.md`): narrowed to `ArlEscRes_m469B`.** The descent
+      keeps the declared field type's image across crossed live reservations (`wdescX_m469B`,
+      `Cleanup/WalkDescX469.lean`): below a crossing by Subtype-ReservedLoan-Left the crossing is
+      exposed (`WDCross_m469B`) and is an activation site strictly above the site, refuted by the
+      outermost clause (`Env.SiteOnTrigger_m140D.noActAbove_m469B`); below a crossing by Refl or
+      Subtype-ReservedLoan congruence (or a Subtype-ReservedLoan-Right peel at a holder) the image
+      is a reserved type. So (iii-H) is gone (with no live reservation above the stop, the written
+      path of a mutable borrow below it is hard-free, `Value.hardFree_m469B`), and so are (i)
+      strictly above the reservation (exact image, refuted by `noRfAbove_m404B`) and (ii) (the
+      reserved-loan target is a reserved type in the image), except through a reserved-loan or
+      reserved-borrow type in the declared field type's image at a node of the path
+      (`Value.ResTyImg_m469B`). Read now only at (i) at the reservation (`ArlEscAt_m469B`, intact
+      image, no live reservation above), (iii-C) (`ArlEscC_m469B`), or that reserved type. Verdict:
+      **UNKNOWN** at (i)-at / (iii-C); the reserved-type class is exotic (a fold instantiated at a
+      reserved type); not known false at any reachable use.
+      **Round m471B (`reports/bc3-wB-m471.md`): the step disjunct is an ORDERED step and `hnT` is
+      `¬ Env.FoldDRTSafe_m471B`** (as `realizeRFFold`). Verdict unchanged: **UNKNOWN**. -/
   | arlDescent_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
@@ -3750,16 +4170,16 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       (hP : vs[k].LoanSpineAlong false Q₁)
       (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
         (Q ++ .field k :: Q₁))
-      (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
+      (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
       (hcur : i < Ω₁.curFrame.bindings.length)
       (hesc : ∃ (T_d : BC.TypeDecl) (_ : D.HasTypeDecl T T_d)
         (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-        ArlEscRes_m404B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] Q₁
+        ArlEscRes_m469B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] Q₁
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q)
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
       Env.ProgressOpen D (Env.ArlDescent_m140D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q Q₁
           T n αs τs vs ηs k hk α β τ_p v_c (latestFuture τ_f τs_l) ∨
-        ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+        ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
           (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁)
   /-- **R-DR-UNGATED: a DEAD-RIGHT-F the walk needs but may not take** (round m20, w3; option (A)
       of `reports/bc3-inv-drcross-m18.md` §3, replacing the walk's crossing residue
@@ -3824,7 +4244,46 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
       of the write through a nested FOLDED value (`StructAlong` stops at a fold) although the
       step is sound. The gate's conclusion is now the crossing fact itself (`HasType … w' τ_p`),
       so `hng` is read only at a genuine crossing failure; at KD3X-N the gate holds and the row is
-      not read. Statement text unchanged. Verdict: **UNKNOWN** (as above). -/
+      not read. Statement text unchanged. Verdict: **UNKNOWN** (as above).
+      **Round m440B (route OUT-DR of `reports/bc3-wI-m429.md`, `reports/bc3-wB-m440.md`): new
+      premise `hres : Env.OutDRRes_m440B …`, the row is read only at its residue.** With G-IFHC
+      (`Env.WalkGate` selects no FKS subject inside a fold hiding its chain) and G-LS (the gate's
+      decompositions are loan spines), a failing gate is a failing crossing `Y` in the step's own
+      field (`Env.drCrossFail_m440B`). Every producer goes through `Env.progress_dr_m440B`: a step
+      at the outer level of its field's typing (`Env.FoldDeadRightOuter_m440B`: structural path,
+      dead borrow typed by the field type's own node) makes progress
+      (`Env.progress_drOuter_m440B`: at an endable entry root and the empty index the field type is
+      dead-good, so `Y`'s node is live or a Dead-Right crossing lies strictly above the written
+      node — VIS-DEAD at the step's fold, `Value.visDeadK_m440B` — where the outer-level
+      DEAD-RIGHT-F at the first such crossing is strictly shorter; induction). Owed now only at
+      (R-NS) a step not at the outer level (a tied level below Subtype-Cons-Adt, ESC-WRAP's
+      forgetting stop: `progress_foldDRT_m239B` at a level `≠ []`, `progress_forgStop_m404B`,
+      `progress_forgStopG_m438B`), (R-IDX) a non-empty index (DRCROSS-SURG), (R-CR) a binding that is
+      not an endable entry root (the call-return End's `NoHard` roots), or (R-LIVE) a failing
+      crossing whose node in the field type is a live mutable-borrow type below its view — crate KBH
+      (m429I cp. 2), where the step owed is RAISE-DR one fold out (not produced). Verdict:
+      **UNKNOWN**; READ at a reachable state only at R-LIVE (KBH), TRUE there (m429I).
+      **Round m465A (`reports/bc3-wA-m465.md`): new premise `hnrd` (no RAISE-DR step at all, as
+      `arbCurStep_m323I`), `hres : Env.OutDRRes_m465A …` (R-NS refined).** (1) Both readers take any
+      RAISE-DR step first. At crate KBH the step one fold out exists — m396B's test failed there
+      only because it forbade a selected borrow crossed on the whole Dead-Right path, the leaf `Y`
+      included; the leaf-gated producer `Env.PostWalkStepRD_m385I.of_raiseDRL_m465A`
+      (`Cleanup/RaiseDRLeaf465.lean`) builds it (regression `M429IKBH.kbh_rd_m465A`,
+      `Tests/M465AKBHRegScratch.lean`, kernel-checked) — so the row is NOT read at KBH. (2) R-NS:
+      VIS-DEAD is run at the failing crossing `Y` itself (`Value.visDeadNS_m465A`): a Dead-Right at
+      or above `Y` gives the strictly shorter outer-level DEAD-RIGHT-F (proved, through
+      `Env.progress_drOuter_m440B`); R-NS is now read only when, at the empty index of an endable
+      entry root, `Y`'s path is not structural or `Y`'s position has a shape of
+      `Env.OutDRNSShape_m465A` — (NH) a non-structural node of the field type on `Y`'s path (a
+      tied level below Subtype-Cons-Adt, a type variable), (NB) a non-borrow node at `Y` (`⊥`: a
+      forgetting stop at `Y`, a loan layer), (LIVE) a live node below `Y`'s view, (DC) a dead
+      congruence node whose current the new content misses. Owed now: R-NS (those shapes), R-IDX,
+      R-CR, R-LIVE, each WITHOUT any RAISE-DR step. Verdict: **UNKNOWN**; no reachable read known
+      (KBH, the only crated read, now takes RAISE-DR); TRUE-argued at R-LIVE by VIS-DEAD's
+      composition through nested headers (m429I cp. 3), which would produce the RAISE-DR step.
+      **Round m471B (`reports/bc3-wB-m471.md`): the row owes an ORDERED step and `hnrd` is "no RAISE-DR
+      step keeping the trigger cover"** (the readers take a RAISE-DR step only when it keeps the
+      cover); read at more states. Verdict: **UNKNOWN**. -/
   | deadRightUngated {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
       {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
       (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {Ω₂ : Env}
@@ -3833,8 +4292,13 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i Ω₂) {x : String} {root : Value}
       {W : PathElems} (hb : Ω₁.bindings[i]? = some (.named x, root))
       (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
-      (hcur : i < Ω₁.curFrame.bindings.length) :
-      Env.ProgressOpen D (∃ Ω₃, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      (hcur : i < Ω₁.curFrame.bindings.length)
+      (hres : Env.OutDRRes_m465A D Δ Γ (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Alpha Ω₀ Ω₁ i Ω₂)
+      (hnrd : ¬ ∃ Ω₃, Env.PostWalkStepRD_m385I D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₃ ∧
+          (Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁ →
+            Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₃)) :
+      Env.ProgressOpen D (∃ Ω₃, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₃ ∧ Env.WalkLex Ω₃ Ω₁)
 
 /-- TODO(selfref): **the open cases of the walk's progress** (`Env.ProgressOpen`, round m7; the
@@ -3899,7 +4363,19 @@ inductive Env.ProgressOpen (D : BC.DeclCtx) : Prop → Prop
     KOAB (m383C), closes only through V1. `candidateT_m206C` restated at the reduced current-frame
     subject with the premise "no tied Dead-Right crossing" (the dispatch's no-site branch takes
     DEAD-RIGHT-F first: the repair of crate KDR, where the row was FALSE at a use), concluding any
-    walk step: still FALSE at a use at crate KD3C (m383C, pending RAISE-DR). -/
+    walk step: still FALSE at a use at crate KD3C (m383C, pending RAISE-DR). Round m438B
+    (`reports/bc3-wB-m438.md`): `arlDescent_m140D` and `realizeRFFold` narrowed (the forgetting
+    stop above the activation site's own reservation is an ARL-LIFT step; DEAD-RIGHT-F at a
+    forgetting stop in every transparent direction); rows unchanged in number. Round m440B
+    (`reports/bc3-wB-m440.md`, route OUT-DR of `reports/bc3-wI-m429.md`): G-IFHC (`Env.WalkGate`)
+    and G-LS (`Env.DrStepGated_m20w3`); `deadRightUngated` narrowed to its residue
+    (`Env.OutDRRes_m440B`: R-NS, R-IDX, R-CR, R-LIVE) by OUT-DR at the outer level
+    (`Env.progress_drOuter_m440B`); `leafSharedCur_m135D`'s selection narrowed by G-IFHC; rows
+    unchanged in number. Round m465A (`reports/bc3-wA-m465.md`): `deadRightUngated` takes `hnrd`
+    (no RAISE-DR step; crate KBH now takes the leaf-gated RAISE-DR one fold out,
+    `Env.PostWalkStepRD_m385I.of_raiseDRL_m465A`) and its R-NS residue is refined by VIS-DEAD at the
+    failing crossing (`Env.OutDRRes_m465A`); `leafSharedCur_m135D` concludes "(G) or a walk step"
+    (step 4 of m429I's plan); rows unchanged in number. -/
 theorem Env.ProgressOpen.residue_TODO {p : Prop} (h : Env.ProgressOpen D p) : p := by
   sorry
 
@@ -3965,6 +4441,34 @@ theorem Env.SiteOnTrigger_m140D.noRfAbove_m404B {Γ : BC.LftCtx} {Ω₀ Ω₁ : 
   exact ⟨Q, P₁, k, T, n, αs, θ₀, τs, vs, ηs, none, φ, hk, _, rfl, hanc, hQ, hrK, hP₁,
     .inl ⟨N, ρ, τ', _, A₁, hS', hrN, hwN, hρ, hkt.toSubtype, hf, .refl rfl⟩⟩
 
+/-- **No activation site strictly above the outermost site** (round m469B; the activation twin of
+    `Env.SiteOnTrigger_m140D.noRfAbove_m404B`): an activation site (`Value.SiteAct`'s body,
+    `Value.SiteActB_m469B`) of the declared field type at a strict prefix `P₀` of the site path is a
+    realizable site (`Value.RealizableSiteRA_m135D`) strictly above the site, which the site's
+    outermost clause refutes. -/
+theorem Env.SiteOnTrigger_m140D.noActAbove_m469B {Γ : BC.LftCtx} {Ω₀ Ω₁ : Env} {i : Nat}
+    {root : Value} {Q Q₁ : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
+    (hk : k < vs.length) (hst : Env.SiteOnTrigger_m140D D Δ Γ Ω₀ Ω₁ i root (Q ++ .field k :: Q₁))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hP : vs[k].LoanSpineAlong false Q₁) {P₀ S : PathElems} (hQe : Q₁ = P₀ ++ S) (hS : S ≠ []) :
+    ¬ Value.SiteActB_m469B D Δ.toBC (Env.hctx Γ Ω₁) vs[k]
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₀ := by
+  intro hsa
+  subst hQe
+  have hP₀ : vs[k].LoanSpineAlong false P₀ := Value.LoanSpineAlong.prefix_m322B hP
+  have hanc : root.TypeAnchor D (Q ++ [.field k]) vs[k]
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] :=
+    ⟨Q, hQ, hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)),
+      .inl ⟨k, T, n, αs, θ₀, τs, vs, ηs, none, φ, T_d, rfl, hrK, hT,
+        List.getElem?_eq_getElem hk'⟩⟩
+  obtain ⟨-, -, -, hout⟩ := hst
+  exact hout (Q ++ .field k :: P₀) S (by simp) hS
+    ⟨Q, P₀, k, T, n, αs, θ₀, τs, vs, ηs, none, φ, hk, _, rfl, hanc, hQ, hrK, hP₀, .inr hsa⟩
+
 /-- **A DEAD-RIGHT-F step lowers the walk's measure** (round m15, w3; the computation of
     `fold_pass_deadRightF`): the crossing `C` counted itself in `openMbCount`, the dead borrow
     counts nothing. -/
@@ -3983,13 +4487,415 @@ theorem Env.FoldDeadRightAt.walkLex_m15w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : 
     omega
   exact Prod.Lex.left _ _ (Env.openMbCount_update_lt hget hlt)
 
+/-- **DEAD-RIGHT-F at the outer level, with its data** (round m440B; `Env.FoldDeadRightAt.of_deadRightAlongP_m17w3`
+    with the step's shape exposed, `Env.FoldDeadRightOuter_m440B`): the first crossing below the
+    outer level is rewritten into the dead borrow whose type is the field type's node there, at a
+    structural path strictly shorter than the crossing path `P`. -/
+theorem Env.FoldDeadRightAt.of_deadRightAlongN_m440B {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hP : vs[k].StructAlong P) {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) :
+    ∃ out, Env.FoldDeadRightOuter_m440B D Δ Γ i Ω (Ω.update i out) P.length
+      (Q ++ .field k :: P) := by
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  set Γh := Env.hctx Γ Ω
+  set ΑK := Value.alphaAt Γh ∅ root Q
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  have hwfK₀ := hwfK
+  obtain ⟨T_d', hT', -, -, hτs, -, -, -, hlen, -, hty, hvs, hτwf⟩ := hwfK₀
+  cases hT.unique hT'
+  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
+  have hwfk := Values.WellFormed.get hvs k hk
+  have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
+  have hsubBC : BC.Subtype D Δ.toBC Γh ΑK vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'
+  have hτkwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC :=
+    BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hT hτs.symm hτwf k hk'
+  obtain ⟨Q₁, Q₂, α, β, τ_p, τ_c, τ'_p, τ'_c, hQe, hσ₁, hτ₁, hodr, hfB, hcomp, hreb⟩ :=
+    BC.SubtypeTF.DeadRightAlong.first_fdr hfwf (hsubBC.toTransFree hD hfwf) hdr
+  obtain ⟨P₁, P₂, ℓ, α₀, α', τ_p_0, τ_p', w, rfl, rfl, hrC⟩ := hP.mutBorrow_of_toBC_drr hQe hσ₁
+  have hP₁ : vs[k].StructAlong P₁ := Value.StructAlong.prefix_fdr hP hrC
+  have hCto : (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).toBC = .mutBorrow α τ_p τ_c :=
+    (Read.structAt_toBC hrC hP₁).det hσ₁
+  -- the node's well-formedness, validity, hidden liveness and anchors
+  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+      (.field k :: P₁) :=
+    ⟨vs[k], List.getElem?_eq_getElem hk, Value.StructAlong.foldedSpine P₁ hP₁⟩
+  have hnwf := Value.WellFormed.read_at_spine
+    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrC⟩) hwfK hKspine
+  simp only [Value.alphaAt, List.getElem?_eq_getElem hk] at hnwf
+  have hrAll : Read root (Q ++ .field k :: P₁) (.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w) :=
+    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrC)
+  have hEN : EnvRead Ω ⟨i, Q ++ .field k :: P₁⟩ (.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w) := .base hl hrAll
+  have halN : (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).AllValidLifetimes Γh :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrAll
+  have hHLN : (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).HiddenLive Γh := fun η hη =>
+    (Env.hctx_live_mem_iff Γ Ω η).mpr (.inr (hEN.hidden_subset η hη))
+  have hbot : PathElem.bot ∉ Q ++ .field k :: P₁ := by
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or]
+    exact ⟨hQ.var_bot_not_mem.2, (Value.StructAlong.foldedSpine P₁ hP₁).var_bot_not_mem.2⟩
+  have hancN : (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).AnchorsDead Γh :=
+    Read.anchorsDead_of_binding hhw hmem hrAll hbot
+  -- the forgettability, at the LLBCα index
+  have hret := Value.alphaS_retarget (Γ := Γh) (Α' := ΑK) (f := vs[k]) P₁ hwfk hP₁
+    (fun β hβ => .inr ⟨β, hβ, .reflOld rfl⟩)
+  have hfB' : BC.Forgettable D Δ.toBC Γh (Value.alphaAt Γh ΑK vs[k] P₁) false
+      (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w).toBC := hCto ▸ hfB.change_alpha hret
+  have hforg := Forgettable.of_toBC hD hnwf halN rfl hfB' hHLN hancN
+  -- the target node
+  have hwτ₁ := hτ₁.wellFormed hτkwf
+  obtain ⟨hpc, hwp, hwc, -⟩ := BC.Ty.WellFormed.mutBorrow_iff.mp hwτ₁
+  have halK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).AllValidLifetimes Γh :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrK
+  obtain ⟨hαs, hτsv, -, -, -⟩ := halK
+  have hηs : ∀ γ ∈ ηs.map some, BC.LftLiveOpt Γh γ := by
+    intro γ hγ
+    obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
+    exact (Env.hctx_live_mem_iff _ Ω η).mpr
+      (.inr ((EnvRead.base (π := ⟨i, Q⟩) hl hrK).hidden_subset η (by simp [Value.hidden, hη])))
+  have hτf := BC.TypeDecl.fieldTypesExists_allLive hαs hτsv n (fun γ hγ => (hηs γ hγ).valid)
+    (List.getElem_mem hk')
+  obtain ⟨hβv, hτ'pv, hτ'cv⟩ := BC.Ty.ValidLifetimes_mutBorrow.mp (hτ₁.allValid_wvs hτf)
+  have hcompT : CompatType D (.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w) (.mutBorrow β τ'_p τ'_c) := by
+    unfold CompatType
+    rw [hCto]
+    exact hcomp
+  -- the new node
+  have hxwf : (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w))).WellFormed D Δ Γh
+      (Value.alphaAt Γh (Value.alphaAt Γh ∅ root Q) vs[k] P₁) := by
+    unfold Value.WellFormed
+    exact ⟨hpc, hodr.1, hwp, hwc, .reflOld rfl, .refl, hwc, hforg, hcompT, hnwf⟩
+  obtain ⟨f', hwP⟩ := read_write_exists hrC (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+    (some (.mutBorrow ℓ α₀ α' τ_p_0 τ_p' w)))
+  obtain ⟨out, hwK⟩ := read_write_exists hrK
+    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+  have hrep := Write.toBC_replaceAt_struct P₁ hP₁ hrC hwP
+  rw [hCto] at hrep
+  have hre : ∀ T_d', D.HasTypeDecl T T_d' →
+      ∀ (hk'' : k < (T_d'.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC Γh ΑK f'.toBC (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] := by
+    intro T_d' hT' hk''
+    cases hT.unique hT'
+    exact (hreb _ _ hrep (.refl (by simp [Value.toBC]))).toSubtype
+  have hhard : ∀ P' S y, P₁ = P' ++ S → Read vs[k] P' y → y.hardInitLfts = ∅ := by
+    intro P' S y hPS hy
+    by_cases hS : S = []
+    · subst hS
+      rw [List.append_nil] at hPS
+      subst hPS
+      cases Read.det hy hrC
+      rfl
+    · exact Value.StructAlong.hardInit_strict P' (hPS ▸ hP₁) hS hy
+  have hlenP : P₁.length < (P₁ ++ .deref :: P₂).length := by simp
+  exact ⟨out, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P₁, f', ℓ, α₀, α', τ_p_0,
+    τ_p', w, β, τ'_p, τ'_c, hget, hQ, hrK, hwK, Value.StructAlong.loanSpine P₁ hP₁, hrC, hwP, hhard,
+    fun _ => .mutBorrowDeadRight rfl hodr.1 (.refl rfl) hforg hpc hcompT, hxwf,
+    ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
+      hτ'pv, hτ'cv, hτ'cv, halN⟩, hre, rfl, hlenP, hP₁, (fun T_d' hT' hk'' => by
+        cases hT.unique hT'
+        exact hτ₁), PathElem.deref :: P₂, by simp⟩
+
+/-- A weaker length bound (round m440B). -/
+theorem Env.FoldDeadRightOuter_m440B.mono {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
+    {m m' : Nat} {L₀ : PathElems} (h : Env.FoldDeadRightOuter_m440B D Δ Γ i Ω Ω' m L₀)
+    (hm : m ≤ m') : Env.FoldDeadRightOuter_m440B D Δ Γ i Ω Ω' m' L₀ := by
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ, hlt, hS,
+    hnode, hY⟩ := h
+  exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ,
+    lt_of_lt_of_le hlt hm, hS, hnode, hY⟩
+
+/-- A larger location bound (round m471B). -/
+theorem Env.FoldDeadRightOuter_m440B.extend_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
+    {Ω Ω' : Env} {m : Nat} {L₀ : PathElems} (h : Env.FoldDeadRightOuter_m440B D Δ Γ i Ω Ω' m L₀)
+    (Y : PathElems) : Env.FoldDeadRightOuter_m440B D Δ Γ i Ω Ω' m (L₀ ++ Y) := by
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ, hlt, hS,
+    hnode, Y₀, hY⟩ := h
+  exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ, hlt, hS,
+    hnode, Y₀ ++ Y, by rw [hY]; simp⟩
+
+/-- The outer-level step, located (round m471B). -/
+theorem Env.FoldDeadRightOuter_m440B.toAtL_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
+    {Ω Ω' : Env} {m : Nat} {L₀ : PathElems} (h : Env.FoldDeadRightOuter_m440B D Δ Γ i Ω Ω' m L₀) :
+    Env.FoldDeadRightAtL_m471B D Δ Γ i Ω Ω' L₀ := by
+  obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ, -, -, -,
+    hY⟩ := h
+  exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+    τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ, hY⟩
+
+/-- **OUT-DR at the outer level** (round m440B, step 3 of the plan of `reports/bc3-wI-m429.md`): an
+    outer-level DEAD-RIGHT-F (`Env.FoldDeadRightOuter_m440B`) at a current-frame binding with a
+    trigger subject makes progress. Gated, it is a DRG step. Ungated, its failing crossing is in its
+    own field (`Env.drCrossFail_m440B`, G-LS); at an endable entry root and an empty index the
+    field type is dead-good (DEAD-GOOD, `Env.DeadGoodW_m403I.root_m409B`,
+    `Value.foldFieldDeadGood_m409B`), so the crossed borrow's node is live (residue R-LIVE) or a
+    Dead-Right crossing lies strictly above the written node (`Value.visDeadK_m440B`), where the
+    outer-level DEAD-RIGHT-F at the first such crossing (`of_deadRightAlongN_m440B`) is strictly
+    shorter: induction on the path length. The row `deadRightUngated` is read only at its residue
+    `Env.OutDRRes_m440B` (R-IDX, R-CR, R-LIVE). -/
+theorem Env.progress_drOuter_m440B {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String} {root : Value}
+    (hb : Ω₁.bindings[i]? = some (.named x, root)) {W : PathElems}
+    (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
+    (hcur : i < Ω₁.curFrame.bindings.length) {L₀ : PathElems}
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i L₀)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∀ (m : Nat) {Ω₂ : Env}, Env.FoldDeadRightOuter_m440B D Δ (Γ.endLifetimes Alpha) i Ω₁ Ω₂ m L₀ →
+      ∃ Ω₃, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₃ ∧ Env.WalkLex Ω₃ Ω₁ := by
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+  have hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ := hcons ▸ hc.core.wellFormedAndLive
+  have hhw := hc.hiddenWf
+  have hD : D.WellFormed := hwfL.declsWf
+  intro m
+  induction m with
+  | zero =>
+      intro Ω₂ h
+      obtain ⟨x', root', out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
+        β, τ'_p, τ'_c, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt, -⟩ := h
+      exact absurd hlt (Nat.not_lt_zero _)
+  | succ m ih =>
+      intro Ω₂ h
+      have hfd := h.toAt
+      by_cases hG : Env.DrStepGated_m20w3 D Δ (Γ.endLifetimes Alpha)
+          (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i Ω₂
+      · exact ⟨_, h.toAtL_m471B.ordStep_m471B hG hsafe (hHA _), hfd.walkLex_m15w3⟩
+      /- round m471B: a RAISE-DR step keeping the trigger cover -/
+      by_cases hrd : ∃ Ω₃, Env.PostWalkStepRD_m385I D Δ (Γ.endLifetimes Alpha)
+          (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₃ ∧
+          (Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁ →
+            Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₃)
+      · obtain ⟨Ω₃, h₃, hk₃⟩ := hrd
+        exact ⟨Ω₃, ⟨.inr (.inr (.inr (.inr h₃))), hk₃⟩, h₃.walkLex⟩
+      obtain ⟨x', root', out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
+        β, τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, rfl, hlt, hS, hnode, Y₀,
+        hY₀⟩ := h
+      have hxr : x' = x ∧ root' = root := by
+        rw [hb] at hget
+        simp only [Option.some.injEq, Prod.mk.injEq, BC.Binder.named.injEq] at hget
+        exact ⟨hget.1.symm, hget.2.symm⟩
+      obtain ⟨hx, hr⟩ := hxr
+      subst x' root'
+      set Γh := Env.hctx (Γ.endLifetimes Alpha) Ω₁
+      have hhead : ∀ (e : PathElem) (R : PathElems) (nd' c' : Value),
+          Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) (e :: R) nd' c' →
+          c' ≠ .deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) := by
+        intro e R nd' c' hw hc'
+        subst hc'
+        cases hw with
+        | _ => simp only [reduceCtorEq] at *
+      obtain ⟨P₁, P₂, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, w₂, hPe, hr₁, hr₂, hsel, G, hle, -, hnt⟩ :=
+        Env.drCrossFail_m440B hk hb hrK hwK hP hrN hwP hhead hG
+      have hnt' : ¬ HasType D Δ Γh ∅ w₂ τ₂ := fun h' => hnt (BC.Subtype.mono hle h')
+      have hres := fun (hr : Value.alphaAt Γh ∅ root Q ≠ ∅ ∨
+          ¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∨
+          ∃ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+            (τ_p_0 τ_p : BC.Ty) (w w' : Value) (T_d : BC.TypeDecl) (_ : D.HasTypeDecl T T_d)
+            (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+            (b : Option Lifetime) (p c : BC.Ty),
+            P = P₁ ++ .deref :: P₂ ∧ Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
+            Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') ∧
+            (Env.WalkGate D (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i root Q
+                α₀ α ∨ Env.DrMemberSel_m294A (Γ.endLifetimes Alpha) Ω₁ i α₀ α) ∧
+            ¬ HasType D Δ Γh ∅ w' τ_p ∧
+            BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P₁)
+              (.mutBorrow b p c) ∧ ¬ BC.LftDead Γh b ∧ BC.LftGe Γh α b ∧
+            ∃ b', b = some b' ∧ b' ∈ Ω₁.hidden ∧ b' ∉ ηs ∧
+              b' ∈ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes ∧
+              (b' = α₀ ∨ b' ∈ Env.chain Ω₁ α₀)) =>
+        Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur
+          ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', _, β, τ'_p, τ'_c, hb, hrK,
+            hwK, rfl, hrN, hwP, .inr hr⟩ hrd)
+      by_cases hΑ : Value.alphaAt Γh ∅ root Q = ∅
+      swap
+      · exact hres (.inl hΑ)
+      by_cases hE : Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x
+      swap
+      · exact hres (.inr (.inl hE))
+      /- DEAD-GOOD at the field's declared type, the field's typing at the empty index -/
+      have hmem : (BC.Binder.named x, root) ∈ Ω₁.bindings := List.mem_of_getElem? hb
+      have hl : Ω₁.lookup i = some root := by simp [Env.lookup, hb]
+      have hwfR := hwfL.bindingsWf _ hmem
+      have hgR := Env.DeadGoodW_m403I.root_m409B hdg hwfL hhw hb hcur hE
+      have hwfK := Value.WellFormed.read_at_spine hrK hwfR hQ
+      have hwfK₀ := hwfK
+      obtain ⟨T_d, hTd, -, -, hτs, -, -, -, hlen, -, hty, hvs, hτwf⟩ := hwfK₀
+      simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
+      have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
+      have hgF := Value.foldFieldDeadGood_m409B hD hQ hrK hwfR (hhw.2.2.2 _ _ hmem)
+        (Env.hiddenLive_of_lookup_hctx hl _) hgR hTd (List.getElem?_eq_getElem hk')
+      have hfwf : vs[k].toBC.WellFormed D Δ.toBC :=
+        ((Values.WellFormed.get hvs k hk).weak hD).toBCWF
+      have hFwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC :=
+        BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hTd hτs.symm hτwf k hk'
+      have hsubBC : BC.Subtype D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) vs[k].toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'
+      have hsubTF := hsubBC.toTransFree hD hfwf
+      rw [hΑ] at hsubTF
+      rcases Value.visDeadK_m440B hfwf hFwf hsubTF hgF hS (hnode T_d hTd hk') hrN hwP hPe hr₁ hr₂
+          hnt' with hdr | ⟨b, p, c, hst, hlive, hge⟩
+      · /- a Dead-Right crossing strictly above the written node: the outer-level DEAD-RIGHT-F at
+           the first one is strictly shorter -/
+        obtain ⟨out', h'⟩ := Env.FoldDeadRightAt.of_deadRightAlongN_m440B hwfL hhw hb hQ hrK hk
+          hS hTd hk' (by rw [hΑ]; exact hdr)
+        have h'' : Env.FoldDeadRightOuter_m440B D Δ (Γ.endLifetimes Alpha) i Ω₁
+            (Ω₁.update i out') P.length L₀ := by
+          rw [hY₀]
+          exact h'.extend_m471B Y₀
+        exact ih (h''.mono (by omega))
+      · exact hres (.inr (.inr ⟨P₁, P₂, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, w₂, T_d, hTd, hk', b, p, c, hPe,
+          hr₁, hr₂, hsel, hnt', hst, hlive, hge, Env.outDRLive_m440B hhw hwfL.toWellFormed hk hb
+            hrK hcur hr₁ hsel hk' hst hlive hge⟩))
+
+/-- **Every DEAD-RIGHT-F of the dispatch makes progress or reads the residue** (round m440B): at
+    the outer level of its field's typing, by `Env.progress_drOuter_m440B`; otherwise a DRG step
+    when gated, the row `deadRightUngated` at its residue R-NS otherwise. Round m465A: a RAISE-DR
+    step first, if any; then VIS-DEAD at the failing crossing (`Value.visDeadNS_m465A`): a
+    Dead-Right at or above it gives the outer-level DEAD-RIGHT-F there (`progress_drOuter_m440B`);
+    the row is read at the refined R-NS (`Env.OutDRRes_m465A`), R-IDX or R-CR only. -/
+theorem Env.progress_dr_m440B {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {Ω₂ : Env} {L₀ : PathElems}
+    (hfdL : Env.FoldDeadRightAtL_m471B D Δ (Γ.endLifetimes Alpha) i Ω₁ Ω₂ L₀) {x : String}
+    {root : Value} (hb : Ω₁.bindings[i]? = some (.named x, root)) {W : PathElems}
+    (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i L₀)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₃, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₃ ∧ Env.WalkLex Ω₃ Ω₁ := by
+  have hfd := hfdL.toAt
+  have hfd₀ := hfdL
+  obtain ⟨x', root', out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
+    β, τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ, Y₀,
+    hY₀⟩ := hfd₀
+  by_cases hsh : vs[k].StructAlong P ∧ ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)
+          (.mutBorrow β τ'_p τ'_c)
+  · exact Env.progress_drOuter_m440B hpp hdg hb htrig hcur hsafe hHA (P.length + 1)
+      ⟨x', root', out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w, β,
+        τ'_p, τ'_c, hget, hQ, hrK, hwK, hP, hrN, hwP, hhard, hleaf, hxwf, hxal, hre, hΩ,
+        Nat.lt_succ_self _, hsh.1, hsh.2, Y₀, hY₀⟩
+  · by_cases hG : Env.DrStepGated_m20w3 D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i Ω₂
+    · exact ⟨_, hfdL.ordStep_m471B hG hsafe (hHA _), hfd.walkLex_m15w3⟩
+    · /- round m471B: a RAISE-DR step keeping the trigger cover -/
+      by_cases hrd : ∃ Ω₃, Env.PostWalkStepRD_m385I D Δ (Γ.endLifetimes Alpha)
+          (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₃ ∧
+          (Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁ →
+            Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₃)
+      · obtain ⟨Ω₃, h₃, hk₃⟩ := hrd
+        exact ⟨Ω₃, ⟨.inr (.inr (.inr (.inr h₃))), hk₃⟩, h₃.walkLex⟩
+      /- round m465A (R-NS): VIS-DEAD at the failing crossing itself -/
+      have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+      have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+      have hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ :=
+        hcons ▸ hc.core.wellFormedAndLive
+      have hhw := hc.hiddenWf
+      have hD : D.WellFormed := hwfL.declsWf
+      have hxr : x' = x ∧ root' = root := by
+        rw [hb] at hget
+        simp only [Option.some.injEq, Prod.mk.injEq, BC.Binder.named.injEq] at hget
+        exact ⟨hget.1.symm, hget.2.symm⟩
+      obtain ⟨hx, hr⟩ := hxr
+      subst x' root'
+      subst hΩ
+      set Γh := Env.hctx (Γ.endLifetimes Alpha) Ω₁
+      have hhead : ∀ (e : PathElem) (R : PathElems) (nd' c' : Value),
+          Write (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) (e :: R) nd' c' →
+          c' ≠ .deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) := by
+        intro e R nd' c' hw hc'
+        subst hc'
+        cases hw with
+        | _ => simp only [reduceCtorEq] at *
+      obtain ⟨P₁, P₂, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, w₂, hPe, hr₁, hr₂, hsel, G, hle, -, hnt⟩ :=
+        Env.drCrossFail_m440B hk hb hrK hwK hP hrN hwP hhead hG
+      have hnt' : ¬ HasType D Δ Γh ∅ w₂ τ₂ := fun h' => hnt (BC.Subtype.mono hle h')
+      by_cases hΑ : Value.alphaAt Γh ∅ root Q = ∅
+      swap
+      · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur
+          ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', _, β, τ'_p, τ'_c, hb, hrK,
+            hwK, rfl, hrN, hwP, .inr (.inl hΑ)⟩ hrd)
+      by_cases hE : Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x
+      swap
+      · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur
+          ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', _, β, τ'_p, τ'_c, hb, hrK,
+            hwK, rfl, hrN, hwP, .inr (.inr (.inl hE))⟩ hrd)
+      /- DEAD-GOOD at the field's declared type, the field's typing at the empty index -/
+      have hmem : (BC.Binder.named x, root) ∈ Ω₁.bindings := List.mem_of_getElem? hb
+      have hl : Ω₁.lookup i = some root := by simp [Env.lookup, hb]
+      have hwfR := hwfL.bindingsWf _ hmem
+      have hgR := Env.DeadGoodW_m403I.root_m409B hdg hwfL hhw hb hcur hE
+      have hwfK := Value.WellFormed.read_at_spine hrK hwfR hQ
+      have hwfK₀ := hwfK
+      obtain ⟨T_d, hTd, -, -, hτs, -, -, -, hlen, -, hty, hvs, hτwf⟩ := hwfK₀
+      simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
+      have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
+      have hgF := Value.foldFieldDeadGood_m409B hD hQ hrK hwfR (hhw.2.2.2 _ _ hmem)
+        (Env.hiddenLive_of_lookup_hctx hl _) hgR hTd (List.getElem?_eq_getElem hk')
+      have hfwf : vs[k].toBC.WellFormed D Δ.toBC :=
+        ((Values.WellFormed.get hvs k hk).weak hD).toBCWF
+      have hFwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC :=
+        BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hTd hτs.symm hτwf k hk'
+      have hsubBC : BC.Subtype D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) vs[k].toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'
+      have hsubTF := hsubBC.toTransFree hD hfwf
+      rw [hΑ] at hsubTF
+      by_cases hS₁ : vs[k].StructAlong P₁
+      swap
+      · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur
+          ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', _, β, τ'_p, τ'_c, hb, hrK,
+            hwK, rfl, hrN, hwP, .inl ⟨hsh, hΑ, hE, P₁, P₂, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, w₂, T_d, hTd, hk',
+              hPe, hr₁, hr₂, hsel, hnt', .inl hS₁⟩⟩ hrd)
+      rcases Value.visDeadNS_m465A hfwf hFwf hsubTF hgF hS₁ hr₁ hnt' with hdr | hshape
+      · /- a Dead-Right crossing at or above the failing crossing: the outer-level DEAD-RIGHT-F
+           at the first one -/
+        have hS₂ : vs[k].StructAlong (P₁ ++ [.deref]) :=
+          Value.StructAlong.append hr₁ hS₁ (by simp [Value.StructAlong])
+        obtain ⟨out', h'⟩ := Env.FoldDeadRightAt.of_deadRightAlongN_m440B hwfL hhw hb hQ hrK hk
+          hS₂ hTd hk' (by rw [hΑ]; exact hdr)
+        have h'' : Env.FoldDeadRightOuter_m440B D Δ (Γ.endLifetimes Alpha) i Ω₁
+            (Ω₁.update i out') (P₁ ++ [PathElem.deref]).length L₀ := by
+          rw [hY₀, hPe]
+          have he : Q ++ PathElem.field k :: (P₁ ++ PathElem.deref :: P₂) ++ Y₀ =
+              (Q ++ PathElem.field k :: (P₁ ++ [PathElem.deref])) ++ (P₂ ++ Y₀) := by simp
+          rw [he]
+          exact h'.extend_m471B (P₂ ++ Y₀)
+        exact Env.progress_drOuter_m440B hpp hdg hb htrig hcur hsafe hHA _ h''
+      · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur
+          ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', _, β, τ'_p, τ'_c, hb, hrK,
+            hwK, rfl, hrN, hwP, .inl ⟨hsh, hΑ, hE, P₁, P₂, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, w₂, T_d, hTd, hk',
+              hPe, hr₁, hr₂, hsel, hnt', .inr hshape⟩⟩ hrd)
+
 /-- **ESC-WRAP's DEAD-RIGHT-F as walk progress** (round m404B): the good case of
     `ArlEsc_m329A.split_m404B` in the field `k` of a fold anchor of a current-frame binding with a
     trigger subject is a DEAD-RIGHT-F step (`Env.FoldDeadRightAt.of_forgStop_m404B`): a DRG step
     when gated, row `deadRightUngated` otherwise. -/
 theorem Env.progress_forgStop_m404B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
     (hk : k < vs.length) (hb : Ω₁.bindings[i]? = some (.named x, root))
@@ -4013,10 +4919,12 @@ theorem Env.progress_forgStop_m404B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) v'.toBC
         (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hfs : N.FSpine_m404B R₁) (hrY : Read N R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (hhard : vs[k].HardFreeAlong_m404B (P₁ ++ R₁)) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (hhard : vs[k].HardFreeAlong_m404B (P₁ ++ R₁))
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i (Q ++ .field k :: (P₁ ++ R₁)))
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hL' : vs[k].LoanSpineAlong false (P₁ ++ R₁) :=
     Value.LoanSpineAlong.prefix_m322B (S := .deref :: R₂) (by simpa using hL)
@@ -4025,69 +4933,7 @@ theorem Env.progress_forgStop_m404B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (fun u v' hu hw T_d' hT' hk'' => by
       cases hT.unique hT'
       exact hreb u v' hu hw) hfs hrY hhard
-  by_cases hG : Env.DrStepGated_m20w3 D Δ (Γ.endLifetimes Alpha)
-      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i (Ω₁.update i out)
-  · exact ⟨_, .inr (.inl ⟨i, hfd, hG⟩), hfd.walkLex_m15w3⟩
-  · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur)
-
-/-- **The descent state at an off-route activation site** (round m329A; the content of the row
-    `arlDescent_m140D`, ported): the field's own typing (the fold anchor's well-formedness at its
-    declared field type) is made trans-free and descended along the site path `Q₁`
-    (`arlDesc_m329A`); at the reservation's Subtype-ReservedLoan-Left the derivation's index, guard
-    and rebuild are the descent state. The narrowed row is read only where the descent stops
-    (`ArlEsc_m329A`). Same premises as the row (the trigger premises are not used by the
-    descent). Round m386B (P2 of `reports/bc3-wI-m381.md`): no route premise (the row is merged
-    with the former `actRecheckEsc` and read on the route too), the premise `hcur`, and the
-    conclusion "descent state or walk step" (the row's). -/
-theorem Env.ProgressOpen.arlDescent_m329A {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
-    {root : Value} {Q Q₁ : PathElems} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
-    {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
-    {τ : BC.Ty} (hb : Ω₁.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
-    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
-    (hs : Value.SiteAct D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] τ Q₁)
-    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c : Value}
-    {vis : Bool} {τs_l : List BC.Ty}
-    (hrc : Read vs[k] Q₁ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
-    (hP : vs[k].LoanSpineAlong false Q₁)
-    (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
-      (Q ++ .field k :: Q₁))
-    (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
-    (hcur : i < Ω₁.curFrame.bindings.length) :
-    Env.ArlDescent_m140D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q Q₁
-        T n αs τs vs ηs k hk α β τ_p v_c (latestFuture τ_f τs_l) ∨
-      ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
-        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-  have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
-  have hD : D.WellFormed := (hcons ▸ hc.core.wellFormedAndLive).declsWf
-  obtain ⟨-, hwfK⟩ := hc.anchorFacts_m10w3 hb hQ hrK
-  obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := id hwfK
-  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by omega
-  obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
-  have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
-  rcases arlDesc_m329A hD Q₁ vs[k] hP hrc _ _ hfwf ((hfield T_d hT hk').2.toTransFree hD hfwf) with
-    ⟨Αn, e, hg, hf, hreb⟩ | hesc
-  · refine .inl ⟨Αn, e, hg, hf, fun γ _ => lftDead_or_valid_m329A _ γ, ?_⟩
-    intro u f' hu hw T_d' hT' hk''
-    cases hT.unique hT'
-    exact (hreb u f' hu hw).toSubtype
-  · /- round m404B (ESC-WRAP): a forgetting stop with a mutable borrow below it is a
-       DEAD-RIGHT-F step; the row is read only at the residue -/
-    rcases ArlEsc_m329A.split_m404B hP hesc
-        (fun P₁ P₂ N A₁ a τ' hQe hP₂ hrN hd hkt hf =>
-          hst.noRfAbove_m404B hk hQ hrK hT hk' hP hQe hP₂ hrN hd hkt hf) with
-      ⟨P₁, R₁, R₂, N, A₁, t₁, ℓ', α₀', α', τ_p_0', τ_p', w', hQe, hrN, hfN, hrule, hreb, hfs, hrY,
-        hhard⟩ | hres
-    · subst hQe
-      obtain ⟨Zt, htrig, -, -⟩ := hst
-      exact .inr (Env.progress_forgStop_m404B hpp hk hb hQ hrK hT hk' htrig hcur hP hrN hfN hrule hreb
-        hfs hrY hhard)
-    · exact Env.ProgressOpen.residue_TODO
-        (.arlDescent_m140D hpp hk hb hQ hrK hs hrc hP hst hnT hcur ⟨T_d, hT, hk', hres⟩)
+  exact Env.progress_dr_m440B hpp hdg hfd hb htrig hcur hsafe hHA
 
 /-- **The de-reservation's field re-check off the descent's stops** (round m329A; the re-check
     `hwfK'` of a `leafRes` step, arm (B) of `candidateT_m206C`, `reports/bc3-wB-m322.md` cp. 3
@@ -4134,7 +4980,8 @@ theorem Env.SimInvariantCore.deresRecheck_m329A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     both frames (outer: `Env.CrossedUnburied.of_siteOnTrigger_m208A`). Round m386B (P1 of
     `reports/bc3-wI-m381.md`, m381I's `leafShared_cur_m381I`): the premise is the dispatch's
     `hcur` (every caller has it), so only `leafSharedCur_m135D` is read and the outer row is
-    deleted. -/
+    deleted. Round m465A: the row concludes "(G) or a walk step"; this reader takes `hnst` (no walk
+    step), which its callers decide first, returning the step when there is one. -/
 theorem Env.ProgressOpen.leafShared_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
     {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
@@ -4147,7 +4994,9 @@ theorem Env.ProgressOpen.leafShared_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out)
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
       (Q ++ .field k :: P))
-    (hcur : i < Ω₁.curFrame.bindings.length) :
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (hnst : ¬ ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁) :
     Value.WalkCrossBad_m22w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
         (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q)
         (Env.WalkGate D (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i
@@ -4155,10 +5004,10 @@ theorem Env.ProgressOpen.leafShared_m136D {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.WalkSpineOk (Γ.endLifetimes Alpha) Ω₁ i
         (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) (.field k :: P) ∧
       Env.CrossedUnburied D Ω₁ i root (Q ++ .field k :: P) := by
-  have hG := Env.ProgressOpen.residue_TODO
-    (.leafSharedCur_m135D hpp hk hb hQ hrK hP hrN hwP hwK hst hcur)
+  have hG := (Env.ProgressOpen.residue_TODO
+    (.leafSharedCur_m135D hpp hk hb hQ hrK hP hrN hwP hwK hst hcur)).resolve_right hnst
   exact ⟨fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr hr' hsel =>
-      hG P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr hr' (Env.WalkGate.cur_m136D hcur hsel),
+      hG P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe hr hr' (Env.WalkGate.curNH_m440B hcur hsel),
     Env.WalkSpineOk.cur_m136D _ _ hcur, Env.CrossedUnburied.cur_m136D _ _ hcur⟩
 
 /-- **The off-route activation branch of the dispatch after W4** (round m141A, W4c; port of
@@ -4182,17 +5031,310 @@ theorem Env.progress_arlLift_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root (Q ++ .field k :: P))
     (hnb : ¬ (Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D (Q ++ .field k :: P)))
     (hdesc : Env.ArlDescent_m140D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q P T n αs τs vs
-      ηs k hk α β τ_p v_c (latestFuture τ_f τs_l)) :
+      ηs k hk α β τ_p v_c (latestFuture τ_f τs_l))
+    (hnst : ¬ ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁)
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i (Q ++ .field k :: P))
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
     ∃ Ω₂, Env.PostWalkStepAL_m140D D Δ (Γ.endLifetimes Alpha)
-        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ ∧
+      (Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁ →
+        Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₂) := by
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hD : D.WellFormed := (hcons ▸ hc.core.wellFormedAndLive).declsWf
   refine Env.PostWalkStepAL_m140D.of_descent hc hk hb hcur hQ hrK hP hrc hdesc
     (fun u f' out hwP hwK hwfK' => ?_) (Env.WalkPathUnburied_m298B.of_siteOnTrigger hst hb hnb)
+    hsafe hHA
   obtain ⟨hbad, hspine, hunb⟩ :=
-    Env.ProgressOpen.leafShared_m136D hpp hk hb hQ hrK hP hrc hwP hwK hst hcur
+    Env.ProgressOpen.leafShared_m136D hpp hk hb hQ hrK hP hrc hwP hwK hst hcur hnst
   exact ⟨Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad, hspine, hunb⟩
+
+/-- **A forgetting stop above the activation site's own reservation, reached through a
+    forgettability-transparent path, gives an ARL-LIFT step** (round m438B, ESC-WRAP (iii) at the
+    site). -/
+theorem Env.progress_forgSite_m438B {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {root : Value} {Q Q₁ : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    {τ : BC.Ty} (hb : Ω₁.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hs : Value.SiteAct D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] τ Q₁)
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c : Value}
+    {vis : Bool} {τs_l : List BC.Ty}
+    (hrc : Read vs[k] Q₁ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
+    (hP : vs[k].LoanSpineAlong false Q₁)
+    (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
+      (Q ++ .field k :: Q₁))
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    {P₁ R : PathElems} {N : Value} {A₁ : BC.LftSet} {t₁ : BC.Ty} (hQe : Q₁ = P₁ ++ R)
+    (hrN : Read vs[k] P₁ N)
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ false N.toBC)
+    (hrule : ∀ N' : Value,
+      BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ false N'.toBC →
+      BC.Compat D N'.toBC N.toBC →
+      BC.SubtypeTF D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ N'.toBC t₁)
+    (hreb : ∀ u v', BC.SubtypeTF D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ u.toBC t₁ →
+      Write vs[k] P₁ u v' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
+        (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) v'.toBC
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hfs : N.FSpine_m404B R)
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i (Q ++ .field k :: Q₁))
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+  have hwf : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ := hcons ▸ hc.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  subst hQe
+  obtain ⟨N₀, hrN₀, hrY⟩ := Read.split hrc
+  cases Read.det hrN₀ hrN
+  /- well-formedness of the stop node and of the reservation -/
+  have hmem : (BC.Binder.named x, root) ∈ Ω₁.bindings := List.mem_of_getElem? hb
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  have hNkwf : N.toBC.WellFormed D Δ.toBC := by
+    have hKspineN : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+        (.field k :: P₁) :=
+      ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine _
+        (Value.LoanSpineAlong.prefix_m322B hP)⟩
+    exact ((Value.WellFormed.read_at_spine
+      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspineN).weak hD).toBCWF
+  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+      (.field k :: (P₁ ++ R)) :=
+    ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine _ hP⟩
+  have hnwf := Value.WellFormed.read_at_spine
+    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrc⟩) hwfK hKspine
+  unfold Value.WellFormed at hnwf
+  obtain ⟨hαα₀, hβ₀β, hα₀β₀, -⟩ := hnwf
+  have hwp : τ_p.WellFormed D Δ.toBC := hc.resPromWf_m329A hk hb hQ hrK hP hrc
+  /- the reservation's forgettability below the stop -/
+  obtain ⟨Α', ins', hfY, hwY, hrebF⟩ :=
+    BC.Forgettable.fspine_m404B hD R N _ hfs hrY hNkwf A₁ false hfN
+  have hhY := hfY.forgetHead hD hwY
+  simp only [Value.toBC, BC.ForgetHead, BC.LftVar.monadLift_eq_ofOpt,
+    BC.LftVar.toFree?_ofOpt] at hhY
+  obtain ⟨⟨hsubk, hfvc⟩, hinsβ, hfF, -⟩ := hhY
+  /- the guard: the site's own (inside an indirection), or the content's (dead reservation) -/
+  have hguard : ∃ (Αn : BC.LftSet) (e₀ : BC.Ty),
+      BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
+        (BC.LftSet.filterLe (Env.hctx (Γ.endLifetimes Alpha) Ω₁) α Αn) v_c.toBC e₀ ∧
+      BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ false
+        (.mutBorrow none τ_p e₀) ∧
+      (ins' = true ∨ (Αn = ∅ ∧ BC.LftDead (Env.hctx (Γ.endLifetimes Alpha) Ω₁) β)) := by
+    cases ins' with
+    | true =>
+        obtain ⟨ℓ', α₀', α', τ_p', v_c', vis', β₀', β', τ_f', τs_l', τQ, e₀, ΑQ, -, hrc', hg, hf,
+          -⟩ := hs
+        cases Read.det hrc hrc'
+        exact ⟨ΑQ, e₀, hg, hf, .inl rfl⟩
+    | false =>
+        have hβd := hinsβ.resolve_left Bool.false_ne_true
+        have hαd : BC.LftDead (Env.hctx (Γ.endLifetimes Alpha) Ω₁) α := by
+          by_contra hnd
+          have hlα : BC.LftLiveOpt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) α := by
+            cases α with
+            | none => exact absurd (.emptyDead rfl) hnd
+            | some a =>
+                by_contra hn
+                exact hnd (.dead rfl hn)
+          exact BC.LftDead.not_liveOpt_m438B hβd (BC.LftLiveOpt.of_le hlα ((hαα₀.trans hα₀β₀).trans hβ₀β))
+        rw [BC.LftCtx.kill_eq_of_dead hαd] at hsubk
+        exact ⟨∅, v_c.toBC, .refl, .mutBorrow (β := none) rfl hsubk hfvc.change_alpha_inside,
+          .inr ⟨rfl, hβd⟩⟩
+  obtain ⟨Αn, e₀, hcont₀, hfv₀, hok⟩ := hguard
+  /- ARL-LIFT, as `Env.PostWalkStepAL_m140D.of_descent` -/
+  obtain ⟨e, hcont, hfv, hcomp, hpe, hwe, hve⟩ := hc.guardNormalize_m136D hk hb hQ hrK hP hrc
+    (fun β hβ => .inr (BC.LftSet.mem_filterLe.mp hβ).1) hcont₀ hfv₀
+  obtain ⟨L, hfresh, hout, hcov, hLv, hLle⟩ :=
+    exists_arlLift_wraps_m140D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) Αn Ω₁.loanSet
+      (fun γ _ => lftDead_or_valid_m329A _ γ)
+  obtain ⟨f', hwP⟩ := read_write_exists hrc (Value.shrWrap_m117C L (.activatedResLoan none τ_p e β
+    (latestFuture τ_f τs_l) (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l)))
+  obtain ⟨out, hwK⟩ := read_write_exists hrK
+    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+  have hwm : (BC.Ty.mutBorrow none τ_p e).WellFormed D Δ.toBC :=
+    BC.Ty.WellFormed.mutBorrow_iff.mpr ⟨hpe, hwp, hwe, by simp [BC.LftVar.ClosedIn]⟩
+  have hre : ∀ T_d', D.HasTypeDecl T T_d' →
+      ∀ (hk'' : k < (T_d'.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC ((Env.hctx (Γ.endLifetimes Alpha) Ω₁).killOpt none)
+          (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) f'.toBC
+          (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] := by
+    intro T_d' hT' hk''
+    cases hT.unique hT'
+    obtain ⟨N₁, N', hrN₁, hwN, hwP₁⟩ := Write.split hwP
+    cases Read.det hrN₁ hrN
+    have hfu : BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) Α' ins'
+        (Value.shrWrap_m117C L (.activatedResLoan none τ_p e β (latestFuture τ_f τs_l)
+          (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))).toBC := by
+      rcases hok with hins | ⟨rfl, hβd⟩
+      · subst hins
+        exact Value.arlLift_forgIn_m438B hD hwm hfv (fun _ => hfF.change_alpha_inside) L Α'
+      · have hL0 : L = [] := by
+          cases L with
+          | nil => rfl
+          | cons p L =>
+              obtain ⟨δ, hδ, -⟩ := hLle p List.mem_cons_self
+              simp at hδ
+        subst hL0
+        obtain ⟨hsub, hfc⟩ := BC.Forgettable.mutBorrow_inv (β := none) hD hwm hfv
+        simp only [Value.shrWrap_m117C, Value.toBC]
+        exact .resLoan rfl (.mutBorrow (β := none) rfl hsub hfc.change_alpha_inside)
+          (.mutLoan rfl hfF (.inr hβd))
+    have hce : BC.Compat D v_c.toBC e := hcont.toCompat_target hD hwe
+    have hcu := Value.arlLift_compat_m438B (ℓ := ℓ) (α₀ := α₀) (β₀ := β₀) (α := α) (β := β)
+      (vis := vis) hpe hcomp hce L
+    have hN'f := hrebF _ N' hfu hwN
+    have hN'c := BC.Compat.fspine_m404B R N _ hfs hrY hNkwf _ N' hwN hcu
+    exact (hreb N' f' (hrule N' hN'f hN'c) hwP₁).toSubtype
+  obtain ⟨hwfK', hstep⟩ := Env.PostWalkStepAL_m140D.of_guard
+    (Tr := fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) hc hk hb hcur hQ hrK hP hrc L
+    hfresh hout hcov hLv hcont hfv hcomp hpe hwe hve hwP hre hwK
+  by_cases hstp : ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁
+  · exact hstp
+  obtain ⟨hbad, hspine, hunb⟩ :=
+    Env.ProgressOpen.leafShared_m136D hpp hk hb hQ hrK hP hrc hwP hwK hst hcur hstp
+  have hlu := Env.WalkPathUnburied_m298B.of_siteOnTrigger hst hb
+    (fun h => absurd h.1 (by omega)) (E := True)
+  have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
+  have hAL := hstep hcr hspine hunb hlu
+  /- round m471B: the step is located at the site, a safe location -/
+  obtain ⟨hh, ha⟩ := hHA _ (.inr (.inr (.inl hAL)))
+  exact ⟨_, Env.OrdStep_m466B.of_fieldLeaf_m471B hk (.inr (.inr (.inl hAL))) hb hQ hrK hwK hP hrc
+    hwP (Value.subjBackR_shrWrapArl_m471B (Pc := []) L)
+    (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hsafe hh ha, hAL.walkLex⟩
+
+/-- **ESC-WRAP's DEAD-RIGHT-F as walk progress, in any transparent direction** (round m438B;
+    `Env.progress_forgStop_m404B` with the mutable borrow read at any forgettability-transparent
+    path `R₁` below the stop node, not only towards the site): a DRG step when gated, row
+    `deadRightUngated` otherwise. -/
+theorem Env.progress_forgStopG_m438B {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
+    {root : Value} {Q : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
+    (hk : k < vs.length) (hb : Ω₁.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) {W : PathElems}
+    (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    {P₁ R₁ : PathElems} {N : Value} {A₁ : BC.LftSet} {t₁ : BC.Ty} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hL : vs[k].LoanSpineAlong false (P₁ ++ R₁)) (hrN : Read vs[k] P₁ N)
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ false N.toBC)
+    (hrule : ∀ N' : Value,
+      BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ false N'.toBC →
+      BC.Compat D N'.toBC N.toBC →
+      BC.SubtypeTF D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ N'.toBC t₁)
+    (hreb : ∀ u v', BC.SubtypeTF D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) A₁ u.toBC t₁ →
+      Write vs[k] P₁ u v' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
+        (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) v'.toBC
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hfs : N.FSpine_m404B R₁) (hrY : Read N R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hhard : vs[k].HardFreeAlong_m404B (P₁ ++ R₁))
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i (Q ++ .field k :: (P₁ ++ R₁)))
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+  obtain ⟨out, hfd⟩ := Env.FoldDeadRightAt.of_forgStop_m404B
+    (hcons ▸ hc.core.wellFormedAndLive) hc.hiddenWf hk hb hQ hrK hL hrN hfN hrule
+    (fun u v' hu hw T_d' hT' hk'' => by
+      cases hT.unique hT'
+      exact hreb u v' hu hw) hfs hrY hhard
+  exact Env.progress_dr_m440B hpp hdg hfd hb htrig hcur hsafe hHA
+
+/-- **The descent state at an off-route activation site** (round m329A; the content of the row
+    `arlDescent_m140D`, ported): the field's own typing (the fold anchor's well-formedness at its
+    declared field type) is made trans-free and descended along the site path `Q₁`
+    (`arlDesc_m329A`); at the reservation's Subtype-ReservedLoan-Left the derivation's index, guard
+    and rebuild are the descent state. The narrowed row is read only where the descent stops
+    (`ArlEsc_m329A`). Same premises as the row (the trigger premises are not used by the
+    descent). Round m386B (P2 of `reports/bc3-wI-m381.md`): no route premise (the row is merged
+    with the former `actRecheckEsc` and read on the route too), the premise `hcur`, and the
+    conclusion "descent state or walk step" (the row's). Round m438B: the stops are split by
+    `ArlEsc_m329A.split_m438B`: DEAD-RIGHT-F in any transparent direction below a forgetting stop
+    (`Env.progress_forgStopG_m438B`), ARL-LIFT through a forgetting stop above the site's own
+    reservation (`Env.progress_forgSite_m438B`), the row at the residue `ArlEscRes_m438B`. -/
+theorem Env.ProgressOpen.arlDescent_m329A {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
+    {root : Value} {Q Q₁ : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    {τ : BC.Ty} (hb : Ω₁.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    (hs : Value.SiteAct D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] τ Q₁)
+    {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {v_c : Value}
+    {vis : Bool} {τs_l : List BC.Ty}
+    (hrc : Read vs[k] Q₁ (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
+    (hP : vs[k].LoanSpineAlong false Q₁)
+    (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root
+      (Q ++ .field k :: Q₁))
+    (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (houtS : ∀ W₁ Z₁, Q ++ .field k :: Q₁ = W₁ ++ Z₁ → Z₁ ≠ [] →
+      ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    Env.ArlDescent_m140D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q Q₁
+        T n αs τs vs ηs k hk α β τ_p v_c (latestFuture τ_f τs_l) ∨
+      ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+  have hD : D.WellFormed := (hcons ▸ hc.core.wellFormedAndLive).declsWf
+  obtain ⟨-, hwfK⟩ := hc.anchorFacts_m10w3 hb hQ hrK
+  obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := id hwfK
+  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
+  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by omega
+  obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
+  have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
+  rcases arlDescX_m469B hD Q₁ vs[k] hP hrc _ _ hfwf ((hfield T_d hT hk').2.toTransFree hD hfwf) with
+    ⟨Αn, e, hg, hf, hreb⟩ | hesc
+  · refine .inl ⟨Αn, e, hg, hf, fun γ _ => lftDead_or_valid_m329A _ γ, ?_⟩
+    intro u f' hu hw T_d' hT' hk''
+    cases hT.unique hT'
+    exact (hreb u f' hu hw).toSubtype
+  · /- round m404B (ESC-WRAP): a forgetting stop with a mutable borrow below it is a
+       DEAD-RIGHT-F step; round m438B: a forgetting stop above the site's own reservation along a
+       forgettability-transparent path is an ARL-LIFT step; round m469B (R4d): the descent keeps
+       the image across crossed reservations (`arlDescX_m469B`), an exposed crossing above the
+       site is an activation site strictly above it (refuted, `noActAbove_m469B`); the row is
+       read only at the residue -/
+    rcases ArlEscX_m469B.split_m469B hP hesc
+        (fun P₁ P₂ N A₁ a τ' hQe hP₂ hrN hd hkt hf =>
+          hst.noRfAbove_m404B hk hQ hrK hT hk' hP hQe hP₂ hrN hd hkt hf)
+        (fun P₀ S hQe hS => hst.noActAbove_m469B hk hQ hrK hT hk' hP hQe hS) with
+      ⟨P₁, P₂, R, N, A₁, t₁, ℓ', α₀', α', τ_p_0', τ_p', w', hQe, hrN, hfN, hrule, hreb, hfs, hrY,
+        hhard⟩ | ⟨P₁, R, N, A₁, t₁, hQe, hrN, hfN, hrule, hreb, hfs, -⟩ | hres
+    · subst hQe
+      obtain ⟨Zt, htrig, -, -⟩ := id hst
+      have hsafe₁ : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i
+          (Q ++ .field k :: P₁) :=
+        Env.crossSafeF_of_outermost_m471B houtS (Y := P₂) (by simp)
+      have hsafe₂ := Env.crossSafeF_fspine_m471B hsafe₁ hb
+        (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hfs
+      exact .inr (Env.progress_forgStopG_m438B hpp hdg hk hb hQ hrK hT hk' htrig hcur
+        (Value.LoanSpineAlong.append_m438B P₁ (Value.LoanSpineAlong.prefix_m322B hP) hrN
+          (Value.FSpine_m404B.loanSpine_m438B R hfs)) hrN hfN hrule hreb hfs hrY hhard
+        (by simpa using hsafe₂) hHA)
+    · exact .inr (Env.progress_forgSite_m438B hpp hk hb hQ hrK hs hrc hP hst hcur hT hk' hQe hrN hfN
+        hrule (fun u v' hu hw => hreb u v' hu hw) hfs
+        (Env.crossSafeF_of_outermost_m471B houtS (Y := []) (by simp)) hHA)
+    · exact Env.ProgressOpen.residue_TODO
+        (.arlDescent_m140D hpp hk hb hQ hrK hs hrc hP hst hnT hcur ⟨T_d, hT, hk', hres⟩)
 
 /-- **The field re-check of a reservation's realization** (round m14, w3; the shared step `hre`
     of `realizeActDeresFold` and `realizeActArlFold`): recomputed from the field's current typing
@@ -4210,7 +5352,8 @@ theorem Env.progress_arlLift_m140D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     descent's). -/
 theorem Env.ProgressOpen.actRecheck_m14w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root u f' : Value} {Q Q₁ : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {τ : BC.Ty}
@@ -4235,16 +5378,19 @@ theorem Env.ProgressOpen.actRecheck_m14w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) vs[k] none Q₁ α τ_p v_c
       (latestFuture τ_f τs_l))
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root (Q ++ .field k :: Q₁))
-    (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
-    (hcur : i < Ω₁.curFrame.bindings.length) :
+    (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (houtS : ∀ W₁ Z₁, Q ++ .field k :: Q₁ = W₁ ++ Z₁ → Z₁ ≠ [] →
+      ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∨
-      ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hD : D.WellFormed := (hcons ▸ hc.core.wellFormedAndLive).declsWf
   obtain ⟨-, hwfK⟩ := hc.anchorFacts_m10w3 hb hQ hrK
@@ -4257,9 +5403,10 @@ theorem Env.ProgressOpen.actRecheck_m14w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
         BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∨
-      ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-    rcases Env.ProgressOpen.arlDescent_m329A hpp hk hb hQ hrK hs hrc hP hst hnT hcur with
+    rcases Env.ProgressOpen.arlDescent_m329A hpp hdg hk hb hQ hrK hs hrc hP hst hnT hcur houtS hHA
+      with
       ⟨Αn, -, -, -, -, hreb⟩ | hstep
     · exact .inl fun T_d hT hk' => hreb u f' (H Αn) hwP T_d hT hk'
     · exact .inr hstep
@@ -4284,7 +5431,8 @@ theorem Env.ProgressOpen.actRecheck_m14w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     conclusion is the re-check or a walk step; premise `hcur`. -/
 theorem Env.ProgressOpen.deresRecheck_m157A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root u f' : Value} {Q Q₁ : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {τ : BC.Ty}
@@ -4306,20 +5454,24 @@ theorem Env.ProgressOpen.deresRecheck_m157A {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) vs[k].toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q₁))
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root (Q ++ .field k :: Q₁))
-    (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
-    (hcur : i < Ω₁.curFrame.bindings.length) :
+    (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (houtS : ∀ W₁ Z₁, Q ++ .field k :: Q₁ = W₁ ++ Z₁ → Z₁ ≠ [] →
+      ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∨
-      ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
   by_cases hr : Value.ArlRoute_m14w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
       (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) vs[k] none Q₁ α τ_p v_c
       (latestFuture τ_f τs_l)
-  · exact Env.ProgressOpen.actRecheck_m14w3 hpp hk hb hQ hrK hs hP hrc H hwP hnDR hr hst hnT hcur
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  · exact Env.ProgressOpen.actRecheck_m14w3 hpp hdg hk hb hQ hrK hs hP hrc H hwP hnDR hr hst hnT hcur
+      houtS hHA
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hD : D.WellFormed := (hcons ▸ hc.core.wellFormedAndLive).declsWf
   obtain ⟨-, hwfK⟩ := hc.anchorFacts_m10w3 hb hQ hrK
@@ -4332,9 +5484,10 @@ theorem Env.ProgressOpen.deresRecheck_m157A {Δ : TyVarCtx} {Γ : BC.LftCtx}
         BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∨
-      ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-    rcases Env.ProgressOpen.arlDescent_m329A hpp hk hb hQ hrK hs hrc hP hst hnT hcur with
+    rcases Env.ProgressOpen.arlDescent_m329A hpp hdg hk hb hQ hrK hs hrc hP hst hnT hcur houtS hHA
+      with
       ⟨Αn, -, -, -, -, hreb⟩ | hstep
     · exact .inl fun T_d hT hk' => hreb u f' (H Αn) hwP T_d hT hk'
     · exact .inr hstep
@@ -4366,7 +5519,8 @@ theorem Env.FoldDeadRightAt.of_deadRightAlongP_m17w3 {D : BC.DeclCtx} {Δ : TyVa
     (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) :
-    ∃ out P₁ R, P = P₁ ++ R ∧ Env.FoldDeadRightAt D Δ Γ i Ω (Ω.update i out) ∧
+    ∃ out P₁ R, P = P₁ ++ R ∧ Env.FoldDeadRightAtL_m471B D Δ Γ i Ω (Ω.update i out)
+      (Q ++ .field k :: P) ∧
       ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value)
         (β : Option Lifetime) (τ'_p τ'_c : BC.Ty),
         Read root (Q ++ .field k :: P₁) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
@@ -4468,7 +5622,8 @@ theorem Env.FoldDeadRightAt.of_deadRightAlongP_m17w3 {D : BC.DeclCtx} {Δ : TyVa
     τ_p', w, β, τ'_p, τ'_c, hget, hQ, hrK, hwK, Value.StructAlong.loanSpine P₁ hP₁, hrC, hwP, hhard,
     fun _ => .mutBorrowDeadRight rfl hodr.1 (.refl rfl) hforg hpc hcompT, hxwf,
     ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
-      hτ'pv, hτ'cv, hτ'cv, halN⟩, hre, rfl⟩, ℓ, α₀, α', τ_p_0, τ_p', w, β, τ'_p, τ'_c, hrAll,
+      hτ'pv, hτ'cv, hτ'cv, halN⟩, hre, rfl, .deref :: P₂, by simp⟩, ℓ, α₀, α', τ_p_0, τ_p', w, β,
+    τ'_p, τ'_c, hrAll,
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK⟩
 
 /-- **The forgettability of a mutable-borrow type does not depend on the index** (round m239B,
@@ -4506,7 +5661,7 @@ theorem Env.FoldDeadRightAt.of_deadRightAlongT_m239B {D : BC.DeclCtx} {Δ : TyVa
     (hdr : BC.SubtypeTF.DeadRightAlongT_m239B D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) :
-    ∃ out, Env.FoldDeadRightAt D Δ Γ i Ω (Ω.update i out) := by
+    ∃ out, Env.FoldDeadRightAtL_m471B D Δ Γ i Ω (Ω.update i out) (Q ++ .field k :: P) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -4596,7 +5751,7 @@ theorem Env.FoldDeadRightAt.of_deadRightAlongT_m239B {D : BC.DeclCtx} {Δ : TyVa
     τ_p', w, β, τ'_p, τ'_c, hget, hQ, hrK, hwK, Value.StructAlong.loanSpine P₁ hP₁, hrC, hwP, hhard,
     fun _ => .mutBorrowDeadRight rfl hodr.1 (.refl rfl) hforg hpc hcompT, hxwf,
     ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
-      hτ'pv, hτ'cv, hτ'cv, halN⟩, hre, rfl⟩
+      hτ'pv, hτ'cv, hτ'cv, halN⟩, hre, rfl, .deref :: P₂, by simp⟩
 
 /-- A write strictly inside a mutable borrow gives a mutable borrow, never a dead borrow. -/
 theorem Write.not_dmb_of_mutBorrow_m17w3 {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
@@ -4619,7 +5774,8 @@ theorem Write.not_dmb_of_mutBorrow_m17w3 {ℓ : LoanId} {α₀ : Lifetime} {α �
     `htrig` of the binding, and `hcur`). -/
 theorem Env.progress_deadRight_m15w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root : Value} {Q Q₁ : PathElems} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat}
     (hb : Ω₁.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
@@ -4630,18 +5786,17 @@ theorem Env.progress_deadRight_m15w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q₁))
     {W : PathElems} (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
-    (hcur : i < Ω₁.curFrame.bindings.length) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (hsafe : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i (Q ++ .field k :: Q₁))
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   obtain ⟨out, -, -, -, hfd, -⟩ :=
     Env.FoldDeadRightAt.of_deadRightAlongP_m17w3 (hcons ▸ hc.core.wellFormedAndLive)
       hc.hiddenWf hb hQ hrK hk hS hT hk' hdr
-  by_cases hG : Env.DrStepGated_m20w3 D Δ (Γ.endLifetimes Alpha)
-      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i (Ω₁.update i out)
-  · exact ⟨_, .inr (.inl ⟨i, hfd, hG⟩), hfd.walkLex_m15w3⟩
-  · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur)
+  exact Env.progress_dr_m440B hpp hdg hfd hb htrig hcur hsafe hHA
 
 /-- **A Dead-Right crossing at any level of any fold of the binding: the walk takes
     DEAD-RIGHT-F there** (round m239B; the positive branch of the dispatch's test
@@ -4654,23 +5809,21 @@ theorem Env.progress_deadRight_m15w3 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     place of `Env.SiteOnTrigger_m140D`, so the dispatch's no-site branch takes it too. -/
 theorem Env.progress_foldDRT_m239B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root : Value} (hb : Ω₁.bindings[i]? = some (.named x, root)) {W : PathElems}
     (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
-    (hT : Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
-    (hcur : i < Ω₁.curFrame.bindings.length) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (hT : Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
+    (hcur : i < Ω₁.curFrame.bindings.length) (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
-  obtain ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q₁, T_d, hTd, hk', hQ, hrK, hS, hdr⟩ := hT
+  obtain ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q₁, T_d, hTd, hk', hQ, hrK, hS, hdr, hsafe⟩ := hT
   obtain ⟨out, hfd⟩ :=
     Env.FoldDeadRightAt.of_deadRightAlongT_m239B (hcons ▸ hc.core.wellFormedAndLive)
       hc.hiddenWf hb hQ hrK hk hS hTd hk' hdr
-  by_cases hG : Env.DrStepGated_m20w3 D Δ (Γ.endLifetimes Alpha)
-      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i (Ω₁.update i out)
-  · exact ⟨_, .inr (.inl ⟨i, hfd, hG⟩), hfd.walkLex_m15w3⟩
-  · exact Env.ProgressOpen.residue_TODO (.deadRightUngated hpp hfd hG hb htrig hcur)
+  exact Env.progress_dr_m440B hpp hdg hfd hb htrig hcur hsafe hHA
 
 /-- A fold read along a `⊥`-free path of a binding has no fold anchor (`hidden_wf`, through
     `Value.AnchorsHidden`; round m139A, port of `Env.HiddenWf.foldAnchor_none_m138D`,
@@ -4813,6 +5966,94 @@ theorem Env.HiddenWf.rfRoute_visible_not_hidden_m286C {Γ : BC.LftCtx} {Ω : Env
   rw [he] at this
   exact absurd this (Finset.notMem_empty _)
 
+/-- **The self-typed VML at a RightForget site below a forgetting stop** (round m438B, RF-DESC (c)):
+    at a RightForget node `N` read at `Q₁ = P₁ ++ R` below a forgetting stop `N'` (read at `P₁`)
+    whose forgettability reaches `N` inside an indirection (`Value.ForgIn_m438B`), with a
+    `StructAtD` image `mut_loan(ρ', τ')` of the declared field type at `Q₁`, `ρ'` live: the
+    self-typed `VML(ρ', ρ', N, toBC N, [])` (killed typing by Refl) is forgettable inside and
+    compatible with `N`, so the stop's rule re-types the rewritten stop node and its rebuild
+    re-checks the field. The data the RightForget branch of `Env.progress_of_siteRA_m7w3` turns
+    into a VML walk step. -/
+theorem Env.SimInvariantCore.rfSiteVml_m438B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hc : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Qf : PathElems}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    (hb : Ω.bindings[i]? = some (.named x, root)) (hQf : root.FoldedSpineAlong Qf)
+    (hrK : Read root Qf (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    {Q₁ : PathElems} {N : Value} (hP : vs[k].LoanSpineAlong false Q₁) (hrN : Read vs[k] Q₁ N)
+    (hforg : Forgettable D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Qf) vs[k] Q₁) true N)
+    {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
+    {P₁ R : PathElems} {N' : Value} {A₁ : BC.LftSet} {t₁ : BC.Ty} (hQe : Q₁ = P₁ ++ R)
+    (hrN' : Read vs[k] P₁ N')
+    (hrule : ∀ N'' : Value, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) A₁ false N''.toBC →
+      BC.Compat D N''.toBC N'.toBC → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) A₁ N''.toBC t₁)
+    (hreb : ∀ u v', BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) A₁ u.toBC t₁ → Write vs[k] P₁ u v' →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Qf) v'.toBC
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hfs : N'.FSpine_m404B R)
+    (hfin : Value.ForgIn_m438B D Δ.toBC (Env.hctx Γ Ω) N' R N A₁)
+    {ρ' : Lifetime} {τ' : BC.Ty} (hρ' : BC.LftLive (Env.hctx Γ Ω) ρ')
+    (hS : Value.StructAtD D true vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q₁
+      (.mutLoan (BC.LftVar.ofOpt (some ρ')) τ')) :
+    ∃ (ρ'' : Lifetime) (τ_N : BC.Ty) (f' : Value),
+      Write vs[k] Q₁ (.virtualMutLoan ρ'' ρ'' N τ_N []) f' ∧
+      BC.LftLive (Env.hctx Γ Ω) ρ'' ∧
+      (∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          ∃ τ', Value.StructAtD D true vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+            Q₁ (.mutLoan (some (.free ρ'')) τ')) ∧
+      BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ''))
+        (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Qf) vs[k] Q₁)
+        N.toBC τ_N ∧
+      τ_N.ValidLifetimes (Env.hctx Γ Ω) ∧
+      (Value.virtualMutLoan ρ'' ρ'' N τ_N []).WellFormed D Δ (Env.hctx Γ Ω)
+        (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Qf) vs[k] Q₁) ∧
+      (∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt none)
+            (Value.alphaAt (Env.hctx Γ Ω) ∅ root Qf) f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) := by
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hc.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  obtain ⟨Α', hfM, hrebF⟩ := hfin
+  obtain ⟨f', hwP⟩ := read_write_exists hrN (.virtualMutLoan ρ' ρ' N N.toBC [])
+  obtain ⟨hτal, hbwf⟩ := hc.vmlSelf_m404B hk ρ' hb hQf hrK hP hrN hforg
+  refine ⟨ρ', N.toBC, f', hwP, hρ', fun T_d₂ hT₂ _ => ?_, .refl, hτal, hbwf,
+    fun T_d₂ hT₂ _ => ?_⟩
+  · cases hT.unique hT₂
+    exact ⟨τ', by simpa [BC.LftVar.ofOpt] using hS⟩
+  · cases hT.unique hT₂
+    subst hQe
+    obtain ⟨N₁, N'', hrN₁, hwN, hwP₁⟩ := Write.split hwP
+    cases Read.det hrN₁ hrN'
+    obtain ⟨N₂, hrN₂, hrNR⟩ := Read.split hrN
+    cases Read.det hrN₂ hrN'
+    have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
+    have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQf
+    have hN'wf : N'.toBC.WellFormed D Δ.toBC := by
+      have hKspineN : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+          (.field k :: P₁) :=
+        ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine _
+          (Value.LoanSpineAlong.prefix_m322B hP)⟩
+      exact ((Value.WellFormed.read_at_spine
+        (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN'⟩) hwfK
+        hKspineN).weak hD).toBCWF
+    have hv : (Value.virtualMutLoan ρ' ρ' N N.toBC []).toBC =
+        .mutLoan (BC.LftVar.ofOpt (some ρ')) N.toBC := by
+      simp [Value.toBC, latestFuture]
+    have hfv : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true
+        (Value.virtualMutLoan ρ' ρ' N N.toBC []).toBC := by
+      rw [hv]
+      exact .mutLoan (β := some ρ') (by simp) hfM (.inl rfl)
+    have hcv : BC.Compat D (Value.virtualMutLoan ρ' ρ' N N.toBC []).toBC N.toBC := by
+      rw [hv]
+      exact .mutLoan (α := some ρ') (by simp) .refl
+    exact (hreb N'' f' (hrule N'' (hrebF _ N'' hfv hwN)
+      (BC.Compat.fspine_m404B R N' N hfs hrNR hN'wf _ N'' hwN hcv)) hwP₁).toSubtype
+
 /-- **A realizable RightForget or activation site makes progress** (round m7; round m8; round
     m136D, `reports/bc3-wD-m135.md` plan P2): the outermost realizable site
     (`Value.RealizableSiteRA_m135D`, named binding, fold-field anchor, loan-spine path, a
@@ -4854,19 +6095,23 @@ theorem Env.HiddenWf.rfRoute_visible_not_hidden_m286C {Γ : BC.LftCtx} {Ω : Env
     (the merged row `arlDescent_m140D`), which is then the progress. -/
 theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
-    (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root : Value} {Qs : PathElems} (hb : Ω₁.bindings[i]? = some (.named x, root))
     (hst : Env.SiteOnTrigger_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i root Qs)
     (hnb : ¬ (Ω₁.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Qs))
-    (hcur : i < Ω₁.curFrame.bindings.length) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (hcur : i < Ω₁.curFrame.bindings.length)
+    (houtS : ∀ W₁ Z₁, Qs = W₁ ++ Z₁ → Z₁ ≠ [] →
+      ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
   classical
   obtain ⟨Zt, htrig, hsite, -⟩ := id hst
   obtain ⟨Qf, Q₁, k, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, hk, τ, rfl, -, hQf, hrK, hP, hcase⟩ :=
     id hsite
   have hni : ¬ Ω₁.curFrame.bindings.length ≤ i := Nat.not_le.mpr hcur
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hD : D.WellFormed := (hcons ▸ hc.core.wellFormedAndLive).declsWf
   /- round m139A (`reports/m138D-part-C.md` C1): a fold on a folded spine of a binding has no fold
@@ -4875,6 +6120,10 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     (List.mem_of_getElem? hb) hrK hQf.var_bot_not_mem.2
   obtain ⟨hvl, hwfK⟩ := hc.anchorFacts_m10w3 hb hQf hrK
   have hlu := Env.WalkPathUnburied_m298B.of_siteOnTrigger (E := True) hst hb hnb
+  /- round m471B: the site path is a prefix of the outermost trigger: every step realized at it
+     crosses no failing subject of the trigger cover -/
+  have hsafeS : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i (Qf ++ .field k :: Q₁) :=
+    Env.crossSafeF_of_outermost_m471B houtS (Y := []) (by simp)
   by_cases hDR : ∃ (T_d : BC.TypeDecl) (hT : D.HasTypeDecl T T_d)
       (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
       vs[k].StructAlong Q₁ ∧
@@ -4882,7 +6131,7 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
         (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Qf) vs[k].toBC
         (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q₁)
   · obtain ⟨T_d, hT, hk', hS, hdr⟩ := hDR
-    exact Env.progress_deadRight_m15w3 hpp hb hQf hrK hk hS hT hk' hdr htrig hcur
+    exact Env.progress_deadRight_m15w3 hpp hdg hb hQf hrK hk hS hT hk' hdr htrig hcur hsafeS hHA
   have hnDR : ∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         vs[k].StructAlong Q₁ →
@@ -4892,8 +6141,8 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     fun T_d hT hk' hS hdr => hDR ⟨T_d, hT, hk', hS, hdr⟩
   /- round m239B (crates KRF, KDRN of `reports/bc3-wI-m236.md`): a Dead-Right crossing at any
      level of a field of ANY fold of the binding is rewritten first -/
-  by_cases hT : Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root
-  · exact Env.progress_foldDRT_m239B hpp hb htrig hT hcur
+  by_cases hT : Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root
+  · exact Env.progress_foldDRT_m239B hpp hdg hb htrig hT hcur hHA
   rcases hcase with ⟨N, ρ, σ, τQ, ΑQ, h₁, hrN, hN, h₃, h₄, h₅, h₆⟩ | hs'
   · have hforg := hc.forgettableAt_m11w3 hk hb hQf hrK hP hrN h₅
     by_cases hr : Value.RfRoute_m16w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
@@ -4908,15 +6157,25 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
           (fun T_d hT hk' hdr => hDR ⟨T_d, hT, hk', hS, hdr⟩) hforg hwP
       have hwfK' := hc.foldWfAfter_m12w3 hk hb hQf hrK hP hrN hwP
         (fun _ => .virtualMutLoanRight rfl rfl h₃ (.refl rfl) hforg hkill trivial) hbwf hre
+      by_cases hstp : ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+
+          (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁
+
+      · exact hstp
+
       obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrN hwP hwK hst
-        hcur
+        hcur hstp
       have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
       /- round m386B: the guarded VML leaf clauses (outer frames only) are vacuous at `hcur` (the
          former row `realizeRFRoute` is deleted) -/
       obtain ⟨hW, hlt⟩ := Env.PostWalkStepW.of_vml_m10w3 hk hb hcur hQf hrK hvl hwfK hP hrN
         hwP hsd h₃ hforg hkill hτal hwfK' hcr (fun hi => absurd hi hni) (fun hi _ => absurd hi hni)
         hspine hunb hlu (fun hi => absurd hi hni) hwK hN
-      exact ⟨_, .inl hW, hlt⟩
+      exact ⟨_, Env.OrdStep_m466B.of_fieldLeaf_m471B hk (.inl hW) hb hQf hrK hwK hP hrN hwP
+        (Value.subjBackR_block_m471B (fun _ => by simp [Value.PinBlocks])
+          (fun _ _ _ _ _ _ he => by cases he))
+        (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hsafeS (hHA _ (.inl hW)).1
+        (hHA _ (.inl hW)).2, hlt⟩
     · /- off the route: the row `realizeRFFold` gives some VML realization with the field's
          re-check; the rewritten fold's well-formedness follows (round m157A) -/
       /- round m404B (RF-DESC): the field's own descent to `N` (B-ST, `wdesc_m404B`) gives the
@@ -4949,49 +6208,91 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
               BC.Subtype D Δ.toBC ((Env.hctx (Γ.endLifetimes Alpha) Ω₁).killOpt none)
                 (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Qf) f'.toBC
                 (T_d.fieldTypesExists n αs τs (ηs.map some))[k])) ∨
-          ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+          ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
             (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-        have hrow : RfDescRes_m404B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] Q₁
+        have hrow : RfDescRes_m469B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k] Q₁
             (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Qf)
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k] N → _ := fun hres =>
           Env.ProgressOpen.residue_TODO (.realizeRFFold hpp hk hb hQf hrK
             ⟨σ, τQ, ΑQ, h₁, hrN, h₃, h₄, h₅, h₆⟩ hP hr hst hT hcur ⟨T_d, hT', hk', hres⟩)
-        rcases wdesc_m404B hD Q₁ vs[k] hP _ _ hfwf ((hfield T_d hT' hk').2.toTransFree hD hfwf) with
-          ⟨N₀, t', A', hrN₀, hsN, hi, hreb⟩ |
-          ⟨P₁, e, P₂, N₁, A₁, t₁, hQe, hrN₁, hsN, hi, hreb, hrule⟩
+        rcases wdescX_m469B hD Q₁ vs[k] hP _ _ hfwf ((hfield T_d hT' hk').2.toTransFree hD hfwf)
+          with ⟨N₀, t', A', hrN₀, hsN, hi, hreb⟩ |
+            ⟨P₁, e, P₂, N₁, A₁, t₁, hQe, hrN₁, hsN, hi, hreb, hrule⟩
         · cases Read.det hrN₀ hrN
-          by_cases hX : RfLeafX_m404B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k]
-              (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q₁ N A' t'
-          · obtain ⟨ρ', τ'', A'', hρ', hS, hleaf, hreb'⟩ := hX
-            obtain ⟨f', hwP⟩ := read_write_exists hrN (.virtualMutLoan ρ' ρ' N N.toBC [])
-            obtain ⟨hτal, hbwf⟩ := hc.vmlSelf_m404B hk ρ' hb hQf hrK hP hrN hforg
-            refine .inl ⟨ρ', N.toBC, f', hwP, hρ', fun T_d₂ hT₂ _ => ?_, .refl, hτal, hbwf,
-              fun T_d₂ hT₂ _ => ?_⟩
-            · cases hT'.unique hT₂
-              exact ⟨τ'', by simpa [BC.LftVar.ofOpt] using hS⟩
-            · cases hT'.unique hT₂
-              have hv : (Value.virtualMutLoan ρ' ρ' N N.toBC []).toBC =
-                  .mutLoan (BC.LftVar.ofOpt (some ρ')) N.toBC := by
-                simp [Value.toBC, latestFuture]
-              exact (hreb _ f' (hreb' _ (hv ▸ hleaf)) hwP).toSubtype
-          · exact .inl (hrow (.inl ⟨t', A', hsN, hi, hreb, hX⟩))
-        · rcases ArlEsc_m329A.split_m404B hP ⟨P₁, e :: P₂, N₁, A₁, t₁, hQe, hrN₁, hsN, hreb, hrule⟩
+          /- round m469B: an exposed crossing above the node is an activation site strictly above
+             the RightForget site (refuted); a reserved type in the image is the residue (d) -/
+          rcases hi with ⟨hI, hrf⟩ | hcx | hrt
+          · by_cases hX : RfLeafX_m404B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) vs[k]
+                (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q₁ N A' t'
+            · obtain ⟨ρ', τ'', A'', hρ', hS, hleaf, hreb'⟩ := hX
+              obtain ⟨f', hwP⟩ := read_write_exists hrN (.virtualMutLoan ρ' ρ' N N.toBC [])
+              obtain ⟨hτal, hbwf⟩ := hc.vmlSelf_m404B hk ρ' hb hQf hrK hP hrN hforg
+              refine .inl ⟨ρ', N.toBC, f', hwP, hρ', fun T_d₂ hT₂ _ => ?_, .refl, hτal, hbwf,
+                fun T_d₂ hT₂ _ => ?_⟩
+              · cases hT'.unique hT₂
+                exact ⟨τ'', by simpa [BC.LftVar.ofOpt] using hS⟩
+              · cases hT'.unique hT₂
+                have hv : (Value.virtualMutLoan ρ' ρ' N N.toBC []).toBC =
+                    .mutLoan (BC.LftVar.ofOpt (some ρ')) N.toBC := by
+                  simp [Value.toBC, latestFuture]
+                exact (hreb _ f' (hreb' _ (hv ▸ hleaf)) hwP).toSubtype
+            · exact .inl (hrow (.inl ⟨t', A', hsN, hI, hrf, hreb, hX⟩))
+          · rcases hcx.site_m469B with ⟨P₀, P₁', hQe, hsa⟩ | hrt'
+            · exact absurd hsa (hst.noActAbove_m469B hk hQf hrK hT' hk' hP hQe (by simp))
+            · exact .inl (hrow (.inr (.inr (.inr (by simpa using hrt'.img_m469B [])))))
+          · exact .inl (hrow (.inr (.inr (.inr (by simpa using hrt.img_m469B [])))))
+        · subst hQe
+          rcases ArlEscX_m469B.splitStop_m469B hP hrN₁ hsN hi hreb hrule
               (fun P₁' P₂' N' A₁' a τ' hQe' hP₂' hrN' hd hkt hf =>
-                hst.noRfAbove_m404B hk hQf hrK hT' hk' hP hQe' hP₂' hrN' hd hkt hf) with
-            ⟨P₁', R₁, R₂, N', A₁', t₁', ℓ', α₀', α', τ_p_0', τ_p', w', hQe', hrN', hfN, hrule',
-              hreb', hfs, hrY, hhard⟩ | hres
-          · subst hQe'
+                hst.noRfAbove_m404B hk hQf hrK hT' hk' hP hQe' hP₂' hrN' hd hkt hf)
+              (fun P₀ S hQe' hS => hst.noActAbove_m469B hk hQf hrK hT' hk' hP hQe' hS) with
+            ⟨P₁', P₂', R₁, N', A₁', t₁', ℓ', α₀', α', τ_p_0', τ_p', w', hQe', hrN', hfN, hrule',
+              hreb', hfs, hrY, hhard⟩ | hsite | ⟨hne, -⟩ | hC | hRT
+          · rw [hQe'] at hP
             obtain ⟨Zt, htrig, -, -⟩ := id hst
-            exact .inr (Env.progress_forgStop_m404B hpp hk hb hQf hrK hT' hk' htrig hcur hP hrN'
-              hfN hrule' hreb' hfs hrY hhard)
-          · exact .inl (hrow (.inr hres))
+            have hsafe₁ : Env.CrossSafeF_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i
+                (Qf ++ .field k :: P₁') := by
+              rw [hQe'] at hsafeS
+              exact Env.CrossSafeF_m471B.prefix (Y := P₂') (by simpa using hsafeS)
+            have hsafe₂ := Env.crossSafeF_fspine_m471B hsafe₁ hb
+              (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN')) hfs
+            exact .inr (Env.progress_forgStopG_m438B hpp hdg hk hb hQf hrK hT' hk' htrig hcur
+              (Value.LoanSpineAlong.append_m438B P₁' (Value.LoanSpineAlong.prefix_m322B hP) hrN'
+                (Value.FSpine_m404B.loanSpine_m438B R₁ hfs)) hrN' hfN hrule' hreb' hfs hrY hhard
+              (by simpa using hsafe₂) hHA)
+          · /- round m438B: a forgetting stop whose transparent path reaches the RightForget node,
+               no DEAD-RIGHT-F below it: the self-typed VML at a live mutable-loan image when the
+               stop's forgettability reaches the node inside an indirection -/
+            obtain ⟨P₁', R, N', A₁', t₁', hQe', hrN', hfN', hrule', hreb', hfs', hnMB⟩ := hsite
+            by_cases hfin : Value.ForgIn_m438B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) N' R N
+                A₁'
+            · by_cases him : ∃ (ρ' : Lifetime) (τ' : BC.Ty),
+                  BC.LftLive (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ρ' ∧
+                  Value.StructAtD D true vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+                    (P₁ ++ e :: P₂) (.mutLoan (BC.LftVar.ofOpt (some ρ')) τ')
+              · obtain ⟨ρ', τ', hρ', hS⟩ := him
+                exact .inl (hc.rfSiteVml_m438B hk hb hQf hrK hP hrN hforg hT' hk' hQe' hrN' hrule'
+                  hreb' hfs' hfin hρ' hS)
+              · exact .inl (hrow (.inr (.inr (.inl ⟨P₁', R, N', A₁', t₁', hQe', hrN', hfN', hrule',
+                  hreb', hfs', hnMB, .inr him⟩))))
+            · exact .inl (hrow (.inr (.inr (.inl ⟨P₁', R, N', A₁', t₁', hQe', hrN', hfN', hrule',
+                hreb', hfs', hnMB, .inl hfin⟩))))
+          · exact absurd hne (by simp)
+          · exact .inl (hrow (.inr (.inl hC)))
+          · exact .inl (hrow (.inr (.inr (.inr hRT))))
       obtain ⟨ρ', τ_N, f', hwP, h₃', hsd, hkill, hτal, hbwf, hre⟩ | hstep := key
       swap
       · exact hstep
       obtain ⟨out, hwK⟩ := read_write_exists hrK
         (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+      by_cases hstp : ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+
+          (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁
+
+      · exact hstp
+
       obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrN hwP hwK hst
-        hcur
+        hcur hstp
       have hwfK' := hc.foldWfAfter_m12w3 hk hb hQf hrK hP hrN hwP
         (fun _ => .virtualMutLoanRight rfl rfl h₃' (.refl rfl) hforg hkill trivial) hbwf hre
       have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
@@ -4999,19 +6300,29 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
       obtain ⟨hW, hlt⟩ := Env.PostWalkStepW.of_vml_m10w3 hk hb hcur hQf hrK hvl hwfK hP hrN
         hwP hsd h₃' hforg hkill hτal hwfK' hcr (fun hi => absurd hi hni) (fun hi _ => absurd hi hni)
         hspine hunb hlu (fun hi => absurd hi hni) hwK hN
-      exact ⟨_, .inl hW, hlt⟩
+      exact ⟨_, Env.OrdStep_m466B.of_fieldLeaf_m471B hk (.inl hW) hb hQf hrK hwK hP hrN hwP
+        (Value.subjBackR_block_m471B (fun _ => by simp [Value.PinBlocks])
+          (fun _ _ _ _ _ _ he => by cases he))
+        (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hsafeS (hHA _ (.inl hW)).1
+        (hHA _ (.inl hW)).2, hlt⟩
   obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, τQ, e, ΑQ, -, hrc, hsv, hfv, -⟩ := id hs'
   by_cases hfl : BC.LftSet.filterLe (Env.hctx (Γ.endLifetimes Alpha) Ω₁) α ΑQ = ∅
   · obtain ⟨f', hwP⟩ := read_write_exists hrc
       (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l)
     obtain ⟨out, hwK⟩ := read_write_exists hrK
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+    by_cases hstp : ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁
+
+    · exact hstp
+
     obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrc hwP hwK hst
-      hcur
+      hcur hstp
     obtain ⟨hwm, hcl, -⟩ := hc.guardOfCore_m136D hk hb hQf hrK hP hrc hsv
     /- round m386B: the re-check, or a walk step from the merged row `arlDescent_m140D` -/
-    obtain hre | hstep := Env.ProgressOpen.deresRecheck_m157A hpp hk hb hQf hrK hs' hP hrc
-      (hc.deresRecheckH_m14w3 hk hb hQf hrK hP hrc) hwP hnDR hst hT hcur
+    obtain hre | hstep := Env.ProgressOpen.deresRecheck_m157A hpp hdg hk hb hQf hrK hs' hP hrc
+      (hc.deresRecheckH_m14w3 hk hb hQf hrK hP hrc) hwP hnDR hst hT hcur houtS hHA
     swap
     · exact hstep
     obtain ⟨hsub, hxwf⟩ := hc.deresSubtype_m11w3 hk hb hQf hrK hP hrc (hfl ▸ hsv) hwm hcl hfv
@@ -5019,7 +6330,11 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
     obtain ⟨hW, hlt⟩ := Env.PostWalkStepW.of_deres_m9w3 hk hb hcur hQf hrK hvl hwfK hP hrc hwP
       (fun Λ _ => hsub Λ) hwfK' hcr hspine hunb hlu hwK
-    exact ⟨_, .inl hW, hlt⟩
+    exact ⟨_, Env.OrdStep_m466B.of_fieldLeaf_m471B hk (.inl hW) hb hQf hrK hwK hP hrc hwP
+      (Value.subjBackR_block_m471B (fun _ => by simp [Value.PinBlocks])
+        (fun _ _ _ _ _ _ he => by cases he))
+      (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hsafeS (hHA _ (.inl hW)).1
+      (hHA _ (.inl hW)).2, hlt⟩
   obtain ⟨hvp, hvL, hβ⟩ := hc.resValid_m14w3 hk hb hrK hrc
   by_cases hr : Value.ArlRoute_m14w3 D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
       (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Qf) vs[k] none Q₁ α
@@ -5027,12 +6342,16 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
   swap
   · /- round m141A (W4c): off the derivation route, the descent state (row `arlDescent_m140D`)
        and an ARL-LIFT step -/
-    obtain hdesc | hstep := Env.ProgressOpen.arlDescent_m329A hpp hk hb hQf hrK hs' hrc hP hst hT
-      hcur
+    obtain hdesc | hstep := Env.ProgressOpen.arlDescent_m329A hpp hdg hk hb hQf hrK hs' hrc hP hst hT
+      hcur houtS hHA
     swap
     · exact hstep
-    obtain ⟨Ω₂, hAL, hlt⟩ := Env.progress_arlLift_m140D hpp hk hb hcur hQf hrK hP hrc hst hnb hdesc
-    exact ⟨Ω₂, .inr (.inr (.inl hAL)), hlt⟩
+    by_cases hstp : ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁
+    · exact hstp
+    obtain ⟨Ω₂, hAL, hlt, hkeep⟩ := Env.progress_arlLift_m140D hpp hk hb hcur hQf hrK hP hrc hst hnb
+      hdesc hstp hsafeS hHA
+    exact ⟨Ω₂, ⟨.inr (.inr (.inl hAL)), hkeep⟩, hlt⟩
   obtain ⟨e', hcont, hfv', hcomp, hpe, hwe, hve⟩ : ∃ e',
       BC.Subtype D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
         (BC.LftSet.filterLe (Env.hctx (Γ.endLifetimes Alpha) Ω₁) α
@@ -5054,18 +6373,27 @@ theorem Env.progress_of_siteRA_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
   /- round m386B: the re-check, or a walk step from the merged row `arlDescent_m140D` -/
-  obtain hreF | hstep := Env.ProgressOpen.actRecheck_m14w3 hpp hk hb hQf hrK hs' hP hrc
+  obtain hreF | hstep := Env.ProgressOpen.actRecheck_m14w3 hpp hdg hk hb hQf hrK hs' hP hrc
     (arl_recheckH_m14w3 hpe hcomp (BC.Forgettable.mono (BC.Ctx.Le.kill_self _ none) hfv') hwp)
-    hwP hnDR hr hst hT hcur
+    hwP hnDR hr hst hT hcur houtS hHA
   swap
   · exact hstep
   have hwfK' := hc.foldWfAfter_m12w3 hk hb hQf hrK hP hrc hwP hsub hxwf hreF
+  by_cases hstp : ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁
+
+  · exact hstp
+
   obtain ⟨hbad, hspine, hunb⟩ := Env.ProgressOpen.leafShared_m136D hpp hk hb hQf hrK hP hrc hwP hwK hst
-      hcur
+      hcur hstp
   have hcr := Value.WalkCrossTracked.of_bad_m22w3 hD hk hwfK' hbad
   obtain ⟨hW, hlt⟩ := Env.PostWalkStepW.of_arl_m10w3 hk hb hcur hQf hrK hvl hwfK hP hrc hwP
     (fun Λ _ => hsub Λ) ⟨.inl rfl, hβ, hvp, hve, hvL⟩ hwfK' trivial hcr hspine hunb hlu hwK
-  exact ⟨_, .inl hW, hlt⟩
+  exact ⟨_, Env.OrdStep_m466B.of_fieldLeaf_m471B hk (.inl hW) hb hQf hrK hwK hP hrc hwP
+    (Value.subjBackR_shrWrapArl_m471B (Pc := []) [])
+    (hcr.hx_m471B fun _ _ _ _ _ _ he => by cases he) hsafeS (hHA _ (.inl hW)).1
+    (hHA _ (.inl hW)).2, hlt⟩
 
 /-- **A Dead-Right crossing of a fold field's typing at its outer level is a tied one** (round
     m409B): `Env.FoldDeadRightSomewhereT_m239B` at the level `P₁ = []` (its rebuild the reflexive
@@ -5112,6 +6440,53 @@ theorem Env.foldDRT_of_outer_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   refine ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T_d, hTd, hk', hQ, hrK, hR,
     [], PathElems.toBCS R, vs[k].toBC, _, Value.alphaAt Γh ∅ root Q, rfl, .nil,
     hsubBC.toTransFree hD hfwf, hFwf, hFval, fun w' σ' hrep hw' => ?_, hdr⟩
+  rw [BC.Ty.ReplaceAt.nil_eq_m409B hrep]
+  exact hw'
+
+/-- **A Dead-Right crossing of a fold field's typing at its outer level, at a safe location, is a
+    safe tied one** (round m471B; `Env.foldDRT_of_outer_m409B` with the location's safety). -/
+theorem Env.foldDRTSafe_of_outer_m471B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
+    (hb : Ω.bindings[i]? = some (.named x, root)) {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    {T_d : BC.TypeDecl} (hTd : D.HasTypeDecl T T_d)
+    (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) {R : PathElems}
+    (hR : vs[k].StructAlong R)
+    (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R))
+    (hsafe : Env.CrossSafeF_m471B D Δ Γ Ω i (Q ++ .field k :: R)) :
+    Env.FoldDRTSafe_m471B D Δ Γ Ω i root := by
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hb]
+  set Γh := Env.hctx Γ Ω
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  obtain ⟨T_d', hT', -, -, hτs, -, -, -, hlen, -, hty, hvs, hτwf⟩ := hwfK
+  cases hTd.unique hT'
+  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
+  have hfwf : vs[k].toBC.WellFormed D Δ.toBC :=
+    ((Values.WellFormed.get hvs k hk).weak hD).toBCWF
+  have hsubBC : BC.Subtype D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'
+  have hFwf : (T_d.fieldTypesExists n αs τs (ηs.map some))[k].WellFormed D Δ.toBC :=
+    BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hTd hτs.symm hτwf k hk'
+  have halK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).AllValidLifetimes Γh :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrK
+  obtain ⟨hαs, hτsv, -, -, -⟩ := halK
+  have hηs : ∀ γ ∈ ηs.map some, BC.LftLiveOpt Γh γ := by
+    intro γ hγ
+    obtain ⟨η, hη, rfl⟩ := List.mem_map.mp hγ
+    exact (Env.hctx_live_mem_iff _ Ω η).mpr
+      (.inr ((EnvRead.base (π := ⟨i, Q⟩) hl hrK).hidden_subset η (by simp [Value.hidden, hη])))
+  have hFval := BC.TypeDecl.fieldTypesExists_allLive hαs hτsv n (fun γ hγ => (hηs γ hγ).valid)
+    (List.getElem_mem hk')
+  refine ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T_d, hTd, hk', hQ, hrK, hR,
+    ⟨[], PathElems.toBCS R, vs[k].toBC, _, Value.alphaAt Γh ∅ root Q, rfl, .nil,
+      hsubBC.toTransFree hD hfwf, hFwf, hFval, fun w' σ' hrep hw' => ?_, hdr⟩, hsafe⟩
   rw [BC.Ty.ReplaceAt.nil_eq_m409B hrep]
   exact hw'
 
@@ -5201,17 +6576,21 @@ theorem Env.trigDeadNode_false_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     structural path is hard-free: ESC-WRAP's DEAD-RIGHT-F (`Env.progress_forgStop_m404B`). -/
 theorem Env.progress_trigBotAbove_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root : Value} (hb : Ω₁.bindings[i]? = some (.named x, root)) {W : PathElems}
     (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
     (hcur : i < Ω₁.curFrame.bindings.length) {ℓ : LoanId} {α₀ a : Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω₁ ⟨i, W⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
-    (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
-    (hB : Env.TrigBotAbove_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
+    (hB : Env.TrigBotAbove_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W)
+    (hout : ∀ W₁ Z₁, W = W₁ ++ Z₁ → Z₁ ≠ [] →
+      ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ := hcons ▸ hc.core.wellFormedAndLive
   have hD : D.WellFormed := hwfL.declsWf
@@ -5276,8 +6655,9 @@ theorem Env.progress_trigBotAbove_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine Value.StructAlong.hardInit_strict P' (S := S ++ .deref :: R₂) ?_ (by simp) hry
         rw [← List.append_assoc, ← hPS, List.append_assoc]
         exact hR
-      exact Env.progress_forgStop_m404B hpp hk hb hQ hrK hTd hk' htrig hcur
+      exact Env.progress_forgStop_m404B hpp hdg hk hb hQ hrK hTd hk' htrig hcur
         (Value.StructAlong.loanSpine _ hR) hrN hfN hrule hreb hfs hrY hhard
+        (Env.crossSafeF_of_outermost_m471B hout (Y := .deref :: R₂) (by simp)) hHA
     · exact (Value.StructAlong.not_loan_m409B hNR' hru).elim
     · have hRd : vs[k].StructAlong (R₀ ++ (R' ++ [.deref])) := by
         rw [← List.append_assoc]
@@ -5288,13 +6668,14 @@ theorem Env.progress_trigBotAbove_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [← List.append_assoc, ← hPS]
         rw [← List.append_assoc] at hRd
         exact hRd
-      exact Env.progress_forgStop_m404B hpp hk hb hQ hrK hTd hk' htrig hcur (R₂ := [])
+      exact Env.progress_forgStop_m404B hpp hdg hk hb hQ hrK hTd hk' htrig hcur (R₂ := [])
         (Value.StructAlong.loanSpine _ hRd) hrN hfN hrule hreb hfs hNM hhard
+        (Env.crossSafeF_of_outermost_m471B hout (Y := []) (by simp)) hHA
   · rw [hFe] at hst₂
     rw [hQe] at hst
     exact absurd (hst.prefix_structHead hst₂) hnh
-  · exact absurd (Env.foldDRT_of_outer_m409B hwfL hb hk hQ hrK hTd hk' hR₀
-      (by rw [hα]; exact hdr)) hnT
+  · exact absurd (Env.foldDRTSafe_of_outer_m471B hwfL hb hk hQ hrK hTd hk' hR₀
+      (by rw [hα]; exact hdr) (Env.crossSafeF_of_outermost_m471B hout (Y := R') (by simp))) hnT
 
 /-- **The dead-node case with a forgettable trigger makes progress** (round m426B): at a
     current-frame trigger `M = MB(ℓ, α₀, some a, τ_p_0, τ_p, w)` in the dead-node class
@@ -5310,19 +6691,23 @@ theorem Env.progress_trigBotAbove_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     dead-node trigger failing (R): its forgettable cover, pushed down to `M`. -/
 theorem Env.progress_trigDeadForg_m426B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) {i : Nat} {x : String}
+    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
+    (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) {i : Nat} {x : String}
     {root : Value} (hb : Ω₁.bindings[i]? = some (.named x, root)) {W : PathElems}
     (htrig : Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W)
     (hcur : i < Ω₁.curFrame.bindings.length) {ℓ : LoanId} {α₀ a : Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω₁ ⟨i, W⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
-    (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
+    (hnT : ¬ Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root)
     (hdn : Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W)
     (hfM : BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ false
-      (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC)
+    (hout : ∀ W₁ Z₁, W = W₁ ++ Z₁ → Z₁ ≠ [] →
+      ¬ Env.WalkTrigSubj_m140D D Δ (Γ.endLifetimes Alpha) Ω₀ Ω₁ i W₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
       (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hc := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ := hcons ▸ hc.core.wellFormedAndLive
   have hD : D.WellFormed := hwfL.declsWf
@@ -5394,14 +6779,141 @@ theorem Env.progress_trigDeadForg_m426B {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine Value.StructAlong.hardInit_strict P' (S := S ++ [.deref]) ?_ (by simp) hry
       rw [← List.append_assoc, ← hPS, List.append_nil]
       exact hRd
-    exact Env.progress_forgStop_m404B hpp hk hb hQ hrK hTd hk' htrig hcur (R₁ := []) (R₂ := [])
+    exact Env.progress_forgStop_m404B hpp hdg hk hb hQ hrK hTd hk' htrig hcur (R₁ := []) (R₂ := [])
       (Value.StructAlong.loanSpine _ (by simpa using hRd)) hrM hfM hrule hreb trivial
-      (.base rfl rfl) hhard
+      (.base rfl rfl) hhard (Env.crossSafeF_of_outermost_m471B hout (Y := []) (by simp)) hHA
   · rw [hFe] at hst₂
     rw [hQe] at hst
     exact absurd (hst.prefix_structHead hst₂) hnh
-  · exact absurd (Env.foldDRT_of_outer_m409B hwfL hb hk hQ hrK hTd hk' hR
-      (by rw [hα]; exact hdr)) hnT
+  · exact absurd (Env.foldDRTSafe_of_outer_m471B hwfL hb hk hQ hrK hTd hk' hR
+      (by rw [hα]; exact hdr) (Env.crossSafeF_of_outermost_m471B hout (Y := []) (by simp))) hnT
+
+/-- **A current-frame TR trigger is a subject of the trigger cover** (round m466B): its IFR position
+    is revealable, hence a pin path (`Value.RevealableAlong.pinAlong_m466B`), and, off the folds
+    hiding its chain, pinnable for its chain (`Env.RevealablePath.pinnable_of_not_exempt`). -/
+theorem Env.trigSubj_of_trigger_m466B {Γ : BC.LftCtx} {Ω : Env}
+    (hcons : ∀ b v, (b, v) ∈ Ω.bindings → v.ConsHidesNothing) {i : Nat} {x : String}
+    {root : Value} (hb : Ω.bindings[i]? = some (.named x, root))
+    (hcur : i < Ω.curFrame.bindings.length) {W : PathElems} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : EnvRead Ω ⟨i, W⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) (hch : ¬ Ω.InsideFoldedHidingChain ⟨i, W⟩ α₀)
+    (hin : Ω.InsideFoldedRevealable_m140D ⟨i, W⟩ α₀) :
+    Env.TrigSubj_m466B Γ Ω ⟨i, W⟩ x root ℓ α₀ a τ_p_0 τ_p w := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hb]
+  obtain ⟨hrv, -⟩ := hin.revealable
+  have hpin := hrv.pinnable_of_not_exempt hcons hch
+  obtain ⟨x₁, v₁, hb₁, hrev⟩ := hrv
+  obtain ⟨x₂, v₂, hb₂, hal⟩ := hpin
+  have hb₁' : Ω.bindings[i]? = some (.named x₁, v₁) := hb₁
+  have hb₂' : Ω.bindings[i]? = some (.named x₂, v₂) := hb₂
+  rw [hb] at hb₁' hb₂'
+  simp only [Option.some.injEq, Prod.mk.injEq] at hb₁' hb₂'
+  obtain ⟨-, rfl⟩ := hb₁'
+  obtain ⟨-, rfl⟩ := hb₂'
+  obtain ⟨hh, hnp⟩ := Finset.mem_sdiff.mp hα
+  exact ⟨by simp only [Env.OutsideCurFrame]; omega, hb, (EnvRead.root_iff_m380A hl).mp hr,
+    hrev.pinAlong_m466B, hal, List.mem_toFinset.mp hh, hnp⟩
+
+/-- **The dead-node case is refuted by a dead-good node at a visible prefix** (round m466B; G_vis of
+    the trigger cover, `Env.trigDeadNode_false_m409B` with the dead-good node `n` in place of the
+    root): `n` lies at or above the trigger's fold (folds are opaque), so the fold field's declared
+    type is dead-good (`Value.foldFieldDeadGood_m409B` from `n`), and `M` passes (R) or is crossed by
+    Dead-Right only — the tied class `hnT`. -/
+theorem Env.trigDeadNode_falseG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ Ω₁ : Env}
+    (hc : Env.SimInvariantCore D Δ Γ Ω₁) {i : Nat}
+    {x : String} {root : Value} (hb : Ω₁.bindings[i]? = some (.named x, root))
+    {W : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : EnvRead Ω₁ ⟨i, W⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hnt : ¬ HasType D Δ (Env.hctx Γ Ω₁) ∅ w τ_p)
+    (hnT : ¬ Env.FoldDRTSafe_m471B D Δ Γ Ω₁ i root)
+    (hg : ∃ (Q₀ R₀ : PathElems) (n : Value), W = Q₀ ++ R₀ ∧ root.VisibleAlong Q₀ ∧
+      Read root Q₀ n ∧ BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω₁) n.toBC)
+    (hout : ∀ W₁ Z₁, W = W₁ ++ Z₁ → Z₁ ≠ [] → ¬ Env.WalkTrigSubj_m140D D Δ Γ Ω₀ Ω₁ i W₁)
+    (hdn : Env.TrigDeadNode_m409B D (Env.hctx Γ Ω₁) root W) : False := by
+  have hgv : Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω₁) root W := hg
+  have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+  have hwfL : Env.WellFormedAndLive D Δ Γ Ω₁ := hcons ▸ hc.core.wellFormedAndLive
+  have hhw := hc.hiddenWf
+  have hD : D.WellFormed := hwfL.declsWf
+  set Γh := Env.hctx Γ Ω₁
+  obtain ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T_d, F, β, P, C, rfl, hQ, hrK, hTd, hF, hα, hR,
+    hst, hβ⟩ := hdn
+  have hmem : (BC.Binder.named x, root) ∈ Ω₁.bindings := List.mem_of_getElem? hb
+  have hl : Ω₁.lookup i = some root := by simp [Env.lookup, hb]
+  have hwfR := hwfL.bindingsWf _ hmem
+  /- the dead-good node lies at or above the fold -/
+  obtain ⟨Q₀, R₀, nd, hPQ, hvis, hrn, hdgn⟩ := hg
+  obtain ⟨X, hQX⟩ : ∃ X, Q = Q₀ ++ X := by
+    rcases List.append_eq_append_iff.mp hPQ with ⟨a', hQa, -⟩ | ⟨c', hQc, -⟩
+    · cases a' with
+      | nil => exact ⟨[], by simpa using hQa.symm⟩
+      | cons e S =>
+          exfalso
+          rw [hQa] at hvis
+          obtain ⟨-, hvK⟩ := (Read.visibleAlong_append hrK _).mp hvis
+          obtain ⟨c, hc', -⟩ := Value.visibleAlong_cons.mp hvK
+          cases e with
+          | var | deref | loan | cycle | bot | ifThenElse | field _ =>
+              simp [Value.visibleChildAt] at hc'
+    · exact ⟨c', hQc⟩
+  subst hQX
+  obtain ⟨nd', hnd', hrX⟩ := Read.split hrK
+  rw [Read.det hnd' hrn] at hrX
+  have hXs : nd.FoldedSpineAlong X := ((Value.FoldedSpineAlong.append_iff_tuD hrn).mp hQ).2
+  obtain ⟨Α', hwn⟩ := hwfR.read hrn hD
+  have hahn : nd.AnchorsHidden := (hhw.2.2.2 _ _ hmem).read_visible hvis hrn
+  have hhln : nd.HiddenLive Γh := fun η hη =>
+    Env.hiddenLive_of_lookup_hctx hl _ η (hrn.hidden_subset η hη)
+  have hgF := Value.foldFieldDeadGood_m409B hD hXs hrX hwn hahn hhln hdgn hTd hF
+  /- the field's typing, at the empty index -/
+  have hwfK := Value.WellFormed.read_at_spine hrK hwfR hQ
+  obtain ⟨T_d', hT', -, -, -, -, -, -, hlen, -, hty, hvs, -⟩ := hwfK
+  cases hTd.unique hT'
+  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
+  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
+  obtain ⟨hkF, hFe⟩ := List.getElem?_eq_some_iff.mp hF
+  have hfwf : vs[k].toBC.WellFormed D Δ.toBC :=
+    ((Values.WellFormed.get hvs k hk).weak hD).toBCWF
+  have hsubBC : BC.Subtype D Δ.toBC Γh (Value.alphaAt Γh ∅ root (Q₀ ++ X)) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'
+  have hsubTF := hsubBC.toTransFree hD hfwf
+  /- the trigger, read in the field -/
+  have hrW : Read root ((Q₀ ++ X) ++ .field k :: R) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl₀ hrW₀ =>
+        simp only [hl, Option.some.injEq] at hl₀
+        subst hl₀
+        exact hrW₀
+  obtain ⟨K', hK', hrest⟩ := Read.split hrW
+  cases hK'.det hrK
+  obtain ⟨c, hc', hrM⟩ := Read.cons_iff.mp hrest
+  have hcv : c = vs[k] := by
+    simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hc'
+    exact hc'.symm
+  subst hcv
+  have hT : ∀ R' : PathElems, vs[k].StructAlong R' →
+      Env.CrossSafeF_m471B D Δ Γ Ω₁ i ((Q₀ ++ X) ++ .field k :: R') →
+      BC.SubtypeTF.DeadRightAlong D Δ.toBC Γh ∅ vs[k].toBC F (PathElems.toBCS R') →
+      Env.FoldDRTSafe_m471B D Δ Γ Ω₁ i root := by
+    intro R' hR' hsafe hdr
+    rw [← hFe] at hdr
+    exact Env.foldDRTSafe_of_outer_m471B hwfL hb hk hQ hrK hTd hk' hR' (by rw [hα]; exact hdr)
+      hsafe
+  rw [hα] at hsubTF
+  rcases Value.deadNode_R_or_DR_m409B (hFe ▸ hgF) hfwf (hFe ▸ hsubTF) hR hrM
+      (hFe ▸ hst) hβ with hR' | hdr | hdr
+  · exact hnt hR'
+  · /- round m471B: the DEAD-RIGHT-F inside the trigger crosses the trigger itself, covered by
+       G_vis, and strict prefixes of it, which hold no trigger -/
+    have hRd : vs[k].StructAlong (R ++ [.deref]) :=
+      Value.StructAlong.append hrM hR (by simp [Value.StructAlong])
+    have hsafe := Env.crossSafeF_trigDeref_m471B (Ω₀ := Ω₀) hb hout hgv
+    refine hnT (hT (R ++ [.deref]) hRd (by simpa using hsafe) ?_)
+    rw [PathElems.toBCS_append_m409B]
+    exact hFe ▸ hdr
+  · exact hnT (hT R hR (Env.crossSafeF_of_outermost_m471B hout (Y := []) (by simp))
+      (hFe ▸ hdr))
 
 /-- **A state of the post-phase walk is done or makes progress** (round m7, w3; the former
     `Env.postWalk_progress_TODO`, its docstring now `Env.ProgressOpen.candidate`'s). The triggers
@@ -5442,7 +6954,12 @@ theorem Env.progress_trigDeadForg_m426B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hypothesis `hfv` — F‴ₕ (`Env.FksViewHidUnprot_m112D`) at the walk state, B8 — closes DP-CH
     (`Env.trigKillView_m396B`). Round m409B (DG-dispatch of `reports/bc3-wI-m403.md`): the
     hypothesis `hdgW` — DEAD-GOOD at the walk state (`Env.DeadGoodW_m403I`, B8) — refutes the
-    dead-node case at an endable entry root (`Env.trigDeadNode_false_m409B`); the row takes `hdn`. -/
+    dead-node case at an endable entry root (`Env.trigDeadNode_false_m409B`); the row takes `hdn`.
+    Round m471B (`reports/bc3-wB-m471.md`): the dispatch returns an ORDERED step (`Env.OrdStep_m466B`,
+    one keeping the trigger cover): the trigger is the outermost one on its path, every step taken at a
+    prefix of it is located there (`Env.crossSafeF_of_outermost_m471B`), the tied Dead-Right test is the
+    safe one (`Env.FoldDRTSafe_m471B`), the RAISE-DR test's step crosses no selected borrow; with the
+    cover at the state (`htc`) the dead-node case is dispatched and the row takes `¬ TrigDeadNode`. -/
 theorem Env.postWalk_progress_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
     (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
@@ -5452,11 +6969,17 @@ theorem Env.postWalk_progress_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     (hfks : Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω₁)
     (hfv : Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω₁)
     (hdgW : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁)
+    (htc : Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁)
     (hnd : ¬ Env.WrapDoneRW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁ ∨
       Env.LandingTriggerI_m140D Ω₀ Ω₁) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
-  obtain ⟨i, W, ht⟩ := Env.walkTrig_iff_m140D.mp hnd
+  obtain ⟨i, W₁, ht₁⟩ := Env.walkTrig_iff_m140D.mp hnd
+  /- round m466B: the OUTERMOST trigger on that path (no trigger at a strict prefix of its path in
+     its binding, `Env.walkTrig_outermost_m454A`): a site realized at a prefix of it crosses no
+     trigger -/
+  obtain ⟨W, -, -, ht, hout⟩ := Env.walkTrig_outermost_m454A ht₁
   obtain ⟨x, root, -, -, -, -, -, -, -, -, -, -, -, -, -, hb, -⟩ := ht.normal
   /- round m364A (round I1 of way I, correction (a) of `reports/bc3-wC-m358.md`): the trigger is
      at a current-frame binding — an outer one is refuted by `outer_mb_syn` and the slot burial
@@ -5466,42 +6989,65 @@ theorem Env.postWalk_progress_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
      deleted) -/
   have hcur : i < Ω₁.curFrame.bindings.length := by
     refine Nat.lt_of_not_le fun hi => ?_
-    exact ht.outer_false_m358C hi hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.hiddenWf hmb hsb
+    exact ht.outer_false_m358C hi hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.hiddenWf hmb hsb
   by_cases hra : ∃ Q' Z, W = Q' ++ Z ∧
       Value.RealizableSiteRA_m135D D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root Q'
   · obtain ⟨Q', Z, hW, hs⟩ := hra
-    obtain ⟨Qs, hst⟩ := Env.SiteOnTrigger_m140D.of_prefix ht hW hs
-    exact Env.progress_of_siteRA_m7w3 hpp hb hst (fun h => absurd h.1 (Nat.not_le.mpr hcur))
-      hcur
-  · /- round m386B (crate KDR): a tied Dead-Right crossing is rewritten first -/
-    by_cases hT : Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root
-    · exact Env.progress_foldDRT_m239B hpp hb ht hT hcur
-    /- round m396B (P6a, crate KD3C): a RAISE-DR at a nested fold is taken next -/
+    obtain ⟨Qs, hst, Y, hWY⟩ := Env.SiteOnTrigger_m140D.of_prefix ht hW hs
+    /- round m471B: the site lies at a prefix of the outermost trigger -/
+    exact Env.progress_of_siteRA_m7w3 hpp hdgW hb hst (fun h => absurd h.1 (Nat.not_le.mpr hcur))
+      hcur (fun W₁ Z₁ hQs hZ => hout W₁ (Z₁ ++ Y) (by rw [hWY, hQs]; simp) (by simp [hZ])) hHA
+  · /- round m386B (crate KDR): a tied Dead-Right crossing is rewritten first; round m471B: at a
+       safe location only (a DEAD-RIGHT-F crossing a failing trigger covered only by its own
+       forgettability is not taken) -/
+    by_cases hT : Env.FoldDRTSafe_m471B D Δ (Γ.endLifetimes Alpha) Ω₁ i root
+    · exact Env.progress_foldDRT_m239B hpp hdgW hb ht hT hcur hHA
+    /- round m396B (P6a, crate KD3C): a RAISE-DR at a nested fold is taken next (round m471B: it
+       crosses no subject of the trigger cover, the test forbids a selected crossing) -/
     by_cases hR : Env.RaiseDRSomewhereT_m396B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ i root
-    · obtain ⟨Ω₂, h⟩ := Env.PostWalkStepRD_m385I.of_raiseDRT_m396B
-        hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 hb hcur hR
-      exact ⟨Ω₂, .inr (.inr (.inr (.inr h))), h.walkLex⟩
+    · obtain ⟨Ω₂, h, hk⟩ := Env.PostWalkStepRD_m385I.of_raiseDRT_m396B
+        hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hb hcur hR
+        (fun Ω' h' => hHA Ω' (.inr (.inr (.inr (.inr h')))))
+      exact ⟨Ω₂, ⟨.inr (.inr (.inr (.inr h))), hk⟩, h.walkLex⟩
     obtain ⟨ℓ, α₀, a, τ_p_0, τ_p, w, hr, hα, hch, hin, hkt, hnt⟩ := ht.curView_m386B hcur hlen hfks
     /- round m409B: the forgotten-above case (a `⊥` of the field type at or above the trigger) is
        a DEAD-RIGHT-F -/
     by_cases hB : Env.TrigBotAbove_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W
-    · exact Env.progress_trigBotAbove_m409B hpp hb ht hcur hr hT hB
+    · exact Env.progress_trigBotAbove_m409B hpp hdgW hb ht hcur hr hT hB hout hHA
     /- round m426B: a dead-node trigger whose BC view is forgettable is a DEAD-RIGHT-F at itself -/
     by_cases hDF : Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W ∧
         BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ false
           (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC
-    · exact Env.progress_trigDeadForg_m426B hpp hb ht hcur hr hT hDF.1 hDF.2
-    /- round m409B (DG-dispatch): the dead-node case is refuted at an endable entry root (every
-       root at a regular End) by DEAD-GOOD -/
-    have hdn : Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W →
-        ¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
-          ¬ BC.Forgettable D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ false
-            (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC := fun hd =>
-      ⟨fun hE => Env.trigDeadNode_false_m409B hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 hb hcur hr hnt hT
-        hdgW hE hd, fun hf => hDF ⟨hd, hf⟩⟩
+    · exact Env.progress_trigDeadForg_m426B hpp hdgW hb ht hcur hr hT hDF.1 hDF.2 hout hHA
+    /- round m466B / m471B: the dead-node case does not reach the row — the trigger cover holds at
+       every walk state (every step the walk takes is ordered); the trigger is one of its subjects
+       and fails (R), so it is forgettable (DEAD-RIGHT-F at itself, the branch above) or has a
+       dead-good node at a visible prefix (refuted) -/
+    have hcore := hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+    have hndn : ¬ Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root W := by
+      intro hd
+      have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
+      have hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ :=
+        hcons ▸ hcore.core.wellFormedAndLive
+      have hD : D.WellFormed := hwfL.declsWf
+      have hs := Env.trigSubj_of_trigger_m466B hwfL.consHidesNothing hb hcur hr hα hch hin
+      rcases htc _ _ _ _ _ _ _ _ _ hs hin with hR' | ⟨Α, ins, hf⟩ | hg
+      · exact hnt hR'
+      · have hmem : (BC.Binder.named x, root) ∈ Ω₁.bindings := List.mem_of_getElem? hb
+        have hl : Ω₁.lookup i = some root := by simp [Env.lookup, hb]
+        have hwM : (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC.WellFormed D Δ.toBC :=
+          (((hwfL.bindingsWf _ hmem).weak hD).read
+            ((EnvRead.root_iff_m380A hl).mp hr)).toBCWF
+        simp only [Value.toBC] at hwM
+        refine hDF ⟨hd, ?_⟩
+        simp only [Value.toBC]
+        refine BC.Forgettable.mutBorrow_any_alpha_m239B (Α := Α) (inside := ins) hD hwM ?_
+        rw [BC.LftVar.monadLift_eq_ofOpt]
+        simpa [BC.LftVar.ofOpt] using hf
+      · exact Env.trigDeadNode_falseG_m466B (Ω₀ := Ω₀) hcore hb hr hnt hT hg hout hd
     exact Env.ProgressOpen.residue_TODO (.candidateT_m206C hpp hb hcur hr hα hch hin hkt hnt
-      (fun Q' Z hW hs => hra ⟨Q', Z, hW, hs⟩) hT hfks hfv hR hdn hB)
+      (fun Q' Z hW hs => hra ⟨Q', Z, hW, hs⟩) hT hfks hfv hR hndn hB hout)
 
 /-- **Progress at a failing ARB-direct subject** (round m332A, A3 of `reports/bc3-wI-m323.md`):
     when the new `Done` clause `Env.FksV2RArbCur_m323I` fails at a reached walk state, an AWc
@@ -5520,31 +7066,42 @@ theorem Env.postWalk_progress_m7w3 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat �
     RAISE-DR steps (excluded by `hrd`). Round m434B: the search is
     `Env.SimInvariantCore.arbCurStepS_m434B` (R-XF, then the STUCK closures: `W` at `M`, WRAP-MB at
     a forget-shaped stop, `W` at an anchored mutable-borrow stop); the row's residue is
-    `Env.ArbCurResidueS_m434B`. -/
+    `Env.ArbCurResidueS_m434B`. Round m471B: at its states every current-frame IFR subject passes (R)
+    (`hrw`, the walk's old `Done`), so every step it takes keeps the trigger cover
+    (`Env.PostWalkStep.ordStep_of_fksRW_m471B`); it returns an ORDERED step. -/
 theorem Env.postWalk_progressArb_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
     {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁)
     (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁)
-    (hna : ¬ Env.FksV2RArbCur_m323I D Δ (Γ.endLifetimes Alpha) Ω₁) :
-    ∃ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (hna : ¬ Env.FksV2RArbCur_m323I D Δ (Γ.endLifetimes Alpha) Ω₁)
+    (hrw : Env.FksV2RW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁)
+    (hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁) :
+    ∃ Ω₂, Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ ∧ Env.WalkLex Ω₂ Ω₁ := by
+  /- round m471B: every current-frame IFR subject passes (R) here, so every step is ordered -/
+  have hord : ∀ Ω₂, Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+      (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ →
+      Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂ :=
+    fun Ω₂ hs => Env.PostWalkStep.ordStep_of_fksRW_m471B hrw hs (fun a => by rw [(hHA _ hs).1])
+      (fun p => by rw [(hHA _ hs).2])
   by_cases haw : ∃ Ω₂, Env.PostWalkStepAWc_m419I D Δ (Γ.endLifetimes Alpha) Ω₁ Ω₂
   · obtain ⟨Ω₂, h⟩ := haw
-    exact ⟨Ω₂, .inr (.inr (.inr (.inl h))), h.walkLex⟩
+    exact ⟨Ω₂, hord _ (.inr (.inr (.inr (.inl h)))), h.walkLex⟩
   · unfold Env.FksV2RArbCur_m323I at hna
     push Not at hna
     obtain ⟨π_b, ℓ, α₀, α, τ_p_0, τ_p, w, hr, hnv, hα, hch, hcur, harb, hnt⟩ := hna
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcore⟩ := id hpp
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcore, -⟩ := id hpp
     rcases hcore.arbCurStepS_m434B hdg hr hα hcur harb hnt with h | hres
     · exact absurd h haw
     · by_cases hrd : ∃ Ω₂, Env.PostWalkStepRD_m385I D Δ (Γ.endLifetimes Alpha)
           (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ Ω₂
       · obtain ⟨Ω₂, h⟩ := hrd
-        exact ⟨Ω₂, .inr (.inr (.inr (.inr h))), h.walkLex⟩
-      · exact Env.ProgressOpen.residue_TODO
+        exact ⟨Ω₂, hord _ (.inr (.inr (.inr (.inr h)))), h.walkLex⟩
+      · obtain ⟨Ω₂, hs, hlt⟩ := Env.ProgressOpen.residue_TODO
           (.arbCurStep_m323I hpp hr hnv hα hch hcur harb hnt hres haw hrd
             (fun h => hrd (h.step hcore hdg hcur hα hch hnt))
             (fun h => hrd (h.step hcore hdg hcur hα hnt)))
+        exact ⟨Ω₂, hord _ hs, hlt⟩
 
 /-- **The post-phase walk exists** (`Env.walk_of_progressLex3_m7w3` on `Env.WalkLex`'s triple
     `(Env.openMbCount, Env.rlFreeCount, Env.walkNodes)`, F6″ §9.3.5 and round m7: a `leafRes`
@@ -5580,7 +7137,9 @@ theorem Env.postWalk_progressArb_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (round m396B: so is `hfvW`, F‴ₕ at every reached state, B8; round m409B: so is `hdgW`,
     DEAD-GOOD at every reached state, B8);
     the narrowed row `fksRRestOuter_m323I` (outer activated content) is completed by
-    `Env.fksRRestOuter_of_mbSyn_m386B` with `hmbW` at the walk's end. -/
+    `Env.fksRRestOuter_of_mbSyn_m386B` with `hmbW` at the walk's end. Round m471B: the walk goes along
+    ORDERED steps (every dispatch returns one), so `htcW` gives the trigger cover at every state it
+    reaches. -/
 theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {Alpha : Finset Lifetime} {Ω₀ Ω_b Ω_f Ω : Env} {Ω'_r : BC.Env} {Γh : BC.LftCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω₀)
@@ -5598,6 +7157,7 @@ theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fi
     (hac : Env.AnchorsContained (Γ.endLifetimes Alpha) Ω)
     (hvf : Env.VarPayloadsFrozen (Γ.endLifetimes Alpha) Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha) (hll₀ : Env.LoansLandedOuter D Γ Ω₀)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω₀)
     (hΓh : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
       Γh = Env.hctx (Γ.endLifetimes Alpha) Ω₁)
@@ -5624,18 +7184,26 @@ theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fi
       Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω₁)
     (hdgW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
-      Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) :
+      Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁)
+    (htcW : ∀ Ω₁, Relation.ReflTransGen (Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
+      Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁) :
     ∃ Ω_w, Relation.ReflTransGen
         (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
           (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k))
         Ω.dropDeadHidden Ω_w ∧
       Env.WrapDone D Δ (Γ.endLifetimes Alpha) Ω_w ∧ ¬ Env.LandingTriggerI_m140D Ω₀ Ω_w := by
   obtain ⟨Ω_w, hwk, hdL, hArb, hnl⟩ := Env.walk_of_progressLex3_m7w3
-    (I := fun Ω₁ => Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
+    (I := fun Ω₁ => Relation.ReflTransGen (Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁)
     (Done := fun Ω₁ => Env.WrapDoneRW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
       Env.FksV2RArbCur_m323I D Δ (Γ.endLifetimes Alpha) Ω₁ ∧ ¬ Env.LandingTriggerI_m140D Ω₀ Ω₁)
-    (fun Ω₁ => (Ω₁.openMbCount, Ω₁.rlFreeCount, Ω₁.walkNodes)) (fun Ω₁ hreach => by
+    (fun Ω₁ => (Ω₁.openMbCount, Ω₁.rlFreeCount, Ω₁.walkNodes)) (fun Ω₁ hreachO => by
+      have hreach := Env.OrdStep_m466B.reach hreachO
+      /- round m471B: every walk step keeps the hidden lifetimes and the anchor pairs -/
+      have hHA : Env.WalkHA_m471B D Δ (Γ.endLifetimes Alpha) (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k) Ω₁ := fun Ω₂ hs => by
+        obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry (hcoreW Ω₁ hreach) (hfksW Ω₁ hreach)
+        exact ⟨hh, ha⟩
       by_cases hdone : Env.WrapDoneRW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
           Env.FksV2RArbCur_m323I D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
           ¬ Env.LandingTriggerI_m140D Ω₀ Ω₁
@@ -5643,13 +7211,13 @@ theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fi
       · refine .inr ?_
         have hpp₁ : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁ :=
           ⟨hinv, ⟨_, _, _, hbatch, hsteps, hinvf, hend⟩, hw, hd, hc, hacyc, hhw, hf, hp, hpl, horc,
-            hac, hvf, hreach, hgroup, hll₀, hΓh Ω₁ hreach, hcoreW Ω₁ hreach⟩
+            hac, hvf, hreach, hgroup, hll₀, hΓh Ω₁ hreach, hcoreW Ω₁ hreach, hPin⟩
         by_cases hold : Env.WrapDoneRW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
             ¬ Env.LandingTriggerI_m140D Ω₀ Ω₁
         · /- round m332A: the old `Done` holds, the ARB-direct clause fails: an AW step -/
           obtain ⟨Ω₂, hs, hlt⟩ := Env.postWalk_progressArb_m332A hpp₁ (hdgW Ω₁ hreach)
-            fun ha => hdone ⟨hold.1, ha, hold.2⟩
-          exact ⟨Ω₂, hs, hreach.tail hs, hlt⟩
+            (fun ha => hdone ⟨hold.1, ha, hold.2⟩) hold.1.2 hHA
+          exact ⟨Ω₂, hs, hreachO.tail hs, hlt⟩
         · have hnd : ¬ Env.WrapDoneRW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁ ∨
               Env.LandingTriggerI_m140D Ω₀ Ω₁ := by
             by_cases h₁ : Env.WrapDoneRW_m140D D Δ (Γ.endLifetimes Alpha) Ω₁
@@ -5659,12 +7227,13 @@ theorem Env.postPhaseWalk_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fi
             · exact .inl h₁
           obtain ⟨Ω₂, hs, hlt⟩ := Env.postWalk_progress_m7w3 (Φ := Φ) hpp₁ (hmbW Ω₁ hreach)
             (hsbW Ω₁ hreach) (hlenW Ω₁ hreach) (hfksW Ω₁ hreach) (hfvW Ω₁ hreach)
-            (hdgW Ω₁ hreach) hnd
-          exact ⟨Ω₂, hs, hreach.tail hs, hlt⟩)
+            (hdgW Ω₁ hreach) (htcW Ω₁ hreachO) hHA hnd
+          exact ⟨Ω₂, hs, hreachO.tail hs, hlt⟩)
     Ω.dropDeadHidden .refl
+  replace hwk := Env.OrdStep_m466B.reach hwk
   have hppw : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω_w :=
     ⟨hinv, ⟨_, _, _, hbatch, hsteps, hinvf, hend⟩, hw, hd, hc, hacyc, hhw, hf, hp, hpl, horc,
-      hac, hvf, hwk, hgroup, hll₀, hΓh Ω_w hwk, hcoreW Ω_w hwk⟩
+      hac, hvf, hwk, hgroup, hll₀, hΓh Ω_w hwk, hcoreW Ω_w hwk, hPin⟩
   exact ⟨Ω_w, hwk, Env.WrapDone.of_RWA_m323I hdL hArb
     (Env.fksRRestOuter_of_mbSyn_m386B (hmbW Ω_w hwk) (hcoreW Ω_w hwk).hiddenWf)
     (Env.FksV2O_m140D.of_halves_m247A (hUW Ω_w hwk)
@@ -6230,9 +7799,9 @@ theorem Env.ExitKitRest.walkStable (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   rotate_left
   · exact hfd.kitRest_m16w3 hk
   · exact hs.kitRest hk
-  · /- round m332A: an AW step writes a dead borrow retaining the node -/
+  · /- round m332A: an AW step writes a dead borrow retaining the node (round m458B: any leaf) -/
     obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hs
-    exact hk.deadWrapWrite hdw hr hw
+    exact hk.actLeafWrite_m458B hdw hr hw
   · /- round m391A: a RAISE-DR step, as a chain -/
     exact hs.kitRest hk
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK,
@@ -6284,6 +7853,7 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω₀) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f)
     (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω₀)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω₀)
     (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω)
     (hw : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω true)
     (hd : Env.AnonDroppable D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) Ω) (hc : Ω.ClosedCycles)
@@ -6323,7 +7893,10 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
       Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω₁)
     (hdgW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
-      Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) :
+      Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁)
+    (htcW : ∀ Ω₁, Relation.ReflTransGen (Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
+        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω.dropDeadHidden Ω₁ →
+      Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁) :
     ∃ Ω_w, Reorg D Δ (Γ.endLifetimes Alpha) Ω (Γ.endLifetimes Alpha) Ω_w ∧
       Env.SimInvariantPending D Δ (Γ.endLifetimes Alpha) Ω_w ∧ Ω_w.toBC = Ω.toBC ∧
       (∀ Γ₀ : BC.LftCtx, (∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -6353,8 +7926,8 @@ theorem Env.postPhaseWalk_kit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat → Fin
       Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω₁ := fun _ hr =>
     (Env.postWalk_carry hr hstart.toCore hstart.frozenKillStepsPre.preWrap).2.2.1
   obtain ⟨Ω_w, hwalk, hdone, hnl⟩ := Env.postPhaseWalk_walk hinv hbatch hsteps hinvf
-    hend hw hd hc hacyc hhw hf hp hpl horc hac hvf hgroup hll₀ hΓh hcoreW hUW hmbW hsbW hlenW
-    hfksW hfvW hdgW
+    hend hw hd hc hacyc hhw hf hp hpl horc hac hvf hgroup hll₀ hPin hΓh hcoreW hUW hmbW hsbW
+    hlenW hfksW hfvW hdgW htcW
   obtain ⟨hr, hcore, hfks', hto, hh, ha, hv, hpin, hF⟩ :=
     Env.postWalk_carry hwalk hstart.toCore hstart.frozenKillStepsPre.preWrap
   refine ⟨Ω_w, hdropStep.trans hr, hcore.toPending_wrapDone hfks' hdone, hto.trans htoStart,

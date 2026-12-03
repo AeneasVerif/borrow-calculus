@@ -264,22 +264,31 @@ theorem EnvWrite.rlTrueCount_add {Ω Ω' : Env} {π : Path} {old nv : Value}
 theorem Value.HeaderChange.rlTrueCount_le {old new : Value} (hc : old.HeaderChange new) :
     new.rlTrueCount ≤ old.rlTrueCount := by
   rcases hc with ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, rfl, rfl⟩
+    ⟨_, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl, rfl⟩ | ⟨_, _, _, rfl, rfl⟩ |
+    ⟨_, _, _, _, _, _, rfl, rfl⟩
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount, le_refl]
   · simp only [Value.rlTrueCount]
     omega
   · simp only [Value.rlTrueCount, le_refl]
+  · simp only [Value.rlTrueCount, le_refl]
 
 /-- **A step of the live cascade does not increase the count.** -/
 theorem Env.ExitCascadeStep.rlTrueCount_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hD : D.WellFormed) (hs : Env.ExitCascadeStep D Δ Γ Ω Ω') :
     Ω'.rlTrueCount ≤ Ω.rlTrueCount := by
-  obtain ⟨π, x, root, old, new, -, hr, hw, hc, -, -⟩ := hs.headerChange hD
-  have := EnvWrite.rlTrueCount_add hr hw
-  have := hc.rlTrueCount_le
-  omega
+  rcases hs.headerChange hD with ⟨π, x, root, old, new, -, hr, hw, hc, -, -⟩ | ⟨i, hAM⟩
+  · have := EnvWrite.rlTrueCount_add hr hw
+    have := hc.rlTrueCount_le
+    omega
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, -, -, -, -, -, -, -, -, hrAll, hwAll, -,
+      rfl⟩ := hAM.pos_m475B
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have := EnvWrite.rlTrueCount_add (π := ⟨i, Q ++ [.loan]⟩) (.base hl hrAll)
+      (.base hl hwAll rfl)
+    simp only [Value.rlTrueCount] at this
+    omega
 
 /-- **P-DEMOTE strictly decreases the count.** -/
 theorem Env.DemoteStepAtDepthF.rlTrueCount_lt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

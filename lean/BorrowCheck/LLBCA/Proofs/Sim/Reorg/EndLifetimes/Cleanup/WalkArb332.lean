@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapDR
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveCandDR
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ActLeaf458
 
 /-!
 # AWc: the post-phase walk's fourth step kind (round m332A; round m423B, R-AWC)
@@ -29,6 +30,11 @@ it (the interface m421C kernel-checked in scratch, `M421CAWcPortScratch.lean`, a
 
 AW (`Env.PostWalkStepAW_m323I`) and `Env.PostWalkStepAW_m323I.toG` are deleted (C1 of m421C: AWc
 is not an `Env.ExitWrapDRStepG`, and no walk consumer asked AW to be one).
+
+Round m458B: the leaf is any `Value.ActLeaf_m452I` (dead wrap, WRAP-V-RES, DEMOTE); the lemmas above
+read it through its API (`Cleanup/ActLeaf458.lean`: `Env.actLeaf_writeAt_m458B`,
+`EnvWrite.insertActLeaf_back_m458B`, `.acKept`, `.borrows`, `Write.resKept_actLeaf_m458B`); the
+outer-frame `AnchStep` premise of the carry is vacuous (`i < curLen`).
 
 Proof-side; no rule, invariant or definition of the simulation is changed.
 -/
@@ -76,7 +82,7 @@ theorem Env.PostWalkStepAWc_m419I.rootData {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     hdw, hwP, -, -, -, -, -, -, hi, rfl⟩, -⟩ := h
   obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
-  obtain ⟨hto', -, -⟩ := Env.exitWrapDR_writeAt hdw hget hQ hrK hwK hctK hctK' (by simp)
+  obtain ⟨hto', -, -⟩ := Env.actLeaf_writeAt_m458B hdw.1 hget hQ hrK hwK hctK hctK' (by simp)
     hc hwu (Value.actStored_write hs c') (Value.LoanSpineAlong.foldedSpine P hP) hrM
   exact ⟨i, x, root, out, hget, hi, hto', rfl⟩
 
@@ -117,7 +123,7 @@ theorem Env.PostWalkStepAWc_m419I.outside_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     view typing by the crossing fact (read at the kill of `Γ^Ω`). -/
 theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {n d : Value} (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
-    (hdw : d.DeadWrapOf n) (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω')
+    (hdw : d.ActLeaf_m452I n) (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω')
     (hnvπ : ¬ Ω.VisiblePath π) (hX : Env.CrossFactW_m419I D Δ Γ Ω Ω' π)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
@@ -128,7 +134,7 @@ theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
   rw [hW]
   rw [hh] at hhid
   rw [hP'] at hnp
-  rcases EnvWrite.insertDW_back hdw hrπ hwπ hx with ⟨T', rfl, hx₀, hIFH, -⟩ |
+  rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', rfl, -, hx₀, hIFH⟩ |
     ⟨hnb, w₀, hold, rfl | ⟨P₂, hπq, -⟩⟩
   · have hnv₀ : ¬ Ω.VisiblePath (π ++ T') := by
       rintro ⟨x, v, hv, hvis⟩
@@ -162,7 +168,7 @@ theorem Env.PostWalkStepAWc_m419I.fvh_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     (h : Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω') (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
-  obtain ⟨-, π, n, d, hr, hw, hdw, -, hnv, -, hX⟩ := h
+  obtain ⟨-, π, n, d, hr, hw, hdw, -, hnv, -, hX, -⟩ := h
   exact hfv.deadWrapX_m419I hdw hr hw hnv hX hh ha
 
 /-- **The pre-wrap `frozen_kill_steps` across a dead wrap with the crossing fact at its position**
@@ -173,7 +179,7 @@ theorem Env.PostWalkStepAWc_m419I.fvh_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     fact (read at `Γ^Ω` and at its kill, `BC.Ctx.Le.kill_self`). -/
 theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {n d : Value} (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
-    (hdw : d.DeadWrapOf n) (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω')
+    (hdw : d.ActLeaf_m452I n) (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω')
     (hnvπ : ¬ Ω.VisiblePath π) (hcur : ¬ Ω.OutsideCurFrame π)
     (hX : Env.CrossFactW_m419I D Δ Γ Ω Ω' π) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
@@ -182,7 +188,7 @@ theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hwπ hh ha
   rintro q ℓ α₀ α τ_p_0 τ_p w ⟨hx, hnv, hcond, hfold⟩
   rw [hW]
-  rcases EnvWrite.insertDW_back hdw hrπ hwπ hx with ⟨T', rfl, hx₀, hIFH, -⟩ |
+  rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', rfl, -, hx₀, hIFH⟩ |
     ⟨hnb, w₀, hold, rfl | ⟨P₂, hπq, -⟩⟩
   · have hnv₀ : ¬ Ω.VisiblePath (π ++ T') := by
       rintro ⟨x, v, hv, hvis⟩
@@ -281,16 +287,19 @@ theorem Env.ExitWrapDRStepActC_m419I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hsbn : n.SharedBorrowLinked D Δ Γh Ω := hwf.sharedBorrowLinked_hctx_of_envRead hrnE
   have hmbOut : out.MutBorrowLinked D Δ Γh Ω :=
     hwAll.mutBorrowLinked (hwf.mutBorrowLinked_hctx_of_envRead hrootRead) fun hr => by
-      rcases hdw.borrows hr with ⟨hne, -⟩ | ⟨R, hR⟩
+      rcases hdw.1.borrows hr with ⟨hne, -⟩ | ⟨R, hR⟩
       · exact (hne _ _ _ _ _ _ rfl).elim
       · exact hmbn hR
   have hsbOut : out.SharedBorrowLinked D Δ Γh Ω :=
     hwAll.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead) fun hr => by
-      rcases hdw.borrows hr with ⟨-, hne⟩ | ⟨R, hR⟩
+      rcases hdw.1.borrows hr with ⟨-, hne⟩ | ⟨R, hR⟩
       · exact (hne _ _ _ _ _ rfl).elim
       · exact hsbn hR
+  have hbotA : PathElem.bot ∉ Q ++ .loan :: P := by
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or]
+    exact ⟨hQ.bot_not_mem, (Value.LoanSpineAlong.foldedSpine P hP).bot_not_mem⟩
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
-    (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll hdw.anchors))
+    (hwAll.acKept hrAll hbotA hdw.1.acKept)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
       hwf'.allLive),
@@ -313,15 +322,15 @@ theorem Env.PostWalkStepAWc_m419I.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
     h.1.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
-  obtain ⟨hstep, π, n₀, d₀, hrπ, hwπ, hdw₀, -, hnvπ, hcurπ, hXπ⟩ := h
+  obtain ⟨hstep, π, n₀, d₀, hrπ, hwπ, hdw₀, -, hnvπ, hcurπ, hXπ, -⟩ := h
   have hfks' := hfks.deadWrapX_m419I hdw₀ hrπ hwπ hnvπ hcurπ hXπ hh ha
   obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, -, hP,
     hrM, hdw, hwP, -, -, -, -, -, -, hi, rfl⟩ := hstep
   obtain ⟨hrAll, hwAll, hru, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrM hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
-  obtain ⟨hto', hft, hvar⟩ := Env.exitWrapDR_writeAt hdw hget hQ hrK hwK hctK hctK' (by simp)
-    hc hwu (Value.actStored_write hs c') (Value.LoanSpineAlong.foldedSpine P hP) hrM
+  obtain ⟨hto', hft, hvar⟩ := Env.actLeaf_writeAt_m458B hdw.1 hget hQ hrK hwK hctK hctK'
+    (by simp) hc hwu (Value.actStored_write hs c') (Value.LoanSpineAlong.foldedSpine P hP) hrM
   have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
     cases u with
     | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
@@ -334,10 +343,10 @@ theorem Env.PostWalkStepAWc_m419I.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     hinv.outerRevealedCovered.awc_m419I hl hi rfl hh ha
   have hres : root.ResKept out := hwK.resKept_of fun r hr' => by
     obtain rfl := hr'.det hrK
-    exact Write.resKept_deadWrap hdw hwu hru
+    exact Write.resKept_actLeaf_m458B hdw.1 hwu hru
   have hcore : Env.SimInvariantCore D Δ Γ (Ω.update i out) :=
     (Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin' hres horc
-      (fun _ => Value.AnchStep_m155I.deadWrap_m166A hrAll hwAll hdw)).simInvariantCore hinv
+      (fun hle => absurd hle (Nat.not_le.mpr hi))).simInvariantCore hinv
   refine ⟨hr, hcore, hfks', hto, hh, ha, fun Γ₀ hv => ?_,
     fun hpre => hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hh ha, hft⟩
   exact Env.VarPayloadsFrozen.of_envRead fun hx => by
@@ -358,7 +367,9 @@ theorem Env.ExitWrapDRStepActC_m419I.of_nodeCur {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {τ'_p τ'_c : BC.Ty}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hcur : i < Ω.curFrame.bindings.length)
     (hQ : root.FoldedSpineAlong Q)
-    (hrK : Read root Q u) (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c)
+    (hrK : Read root Q u) (hArb : ∃ (a : Option Lifetime) (τ_p₁ : BC.Ty) (β₁ : Option Lifetime)
+      (τ_f : BC.Ty) (c₀ : Value), u = .activatedResBorrow a τ_p₁ β₁ τ_f c₀)
+    (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c)
     (hwfK : u.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (hP : c.LoanSpineAlong false P) (hrM : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
@@ -424,15 +435,21 @@ theorem Env.ExitWrapDRStepActC_m419I.of_nodeCur {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | _ => simp [Value.actStored] at hs
   have hstep : Env.ExitWrapDRStepActC_m419I D Δ Γ Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, _, _, hget, hQ, hrK, hwK, hs, hc, hwfK, hP,
-      hrM, .inl ⟨β, τ'_p, τ'_c, rfl⟩, hwP,
+      hrM, .dw (.inl ⟨β, τ'_p, τ'_c, rfl⟩), hwP,
       fun _ => .mutBorrowDeadRight rfl hd (.refl rfl) hforg hpc hcompT, hxwf,
       ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
         hτ'pv, hτ'cv, hτ'cv, halN⟩, hre c' hwP, fun h => absurd h (Nat.not_le.mpr hcur),
       ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩,
       hcur, rfl⟩
   have hcw : ¬ Ω.OutsideCurFrame ⟨i, Q ++ .loan :: P⟩ := Nat.not_le.mpr hcur
+  /- round m456A (item (a)): the wrap lies on a loan spine of an activated reserved borrow -/
+  have harb : Env.AWcArb_m456A Ω ⟨i, Q ++ .loan :: P⟩ := by
+    obtain ⟨a, τ_p₁, β₁, τ_f, c₀, rfl⟩ := hArb
+    simp only [Value.childAt, Option.some.injEq] at hc
+    subst hc
+    exact ⟨Q, P, a, τ_p₁, β₁, τ_f, c₀, rfl, .base hl hrK, hP⟩
   exact ⟨out, hstep, ⟨i, Q ++ .loan :: P⟩, _, _, .base hl hrAll, .base hl hwAll rfl,
-    .inl ⟨β, τ'_p, τ'_c, rfl⟩, by simp [Value.childAt], hnv, hcw, hX c' out hwP hwK⟩
+    .dw (.inl ⟨β, τ'_p, τ'_c, rfl⟩), by simp [Value.childAt], hnv, hcw, hX c' out hwP hwK, harb⟩
 
 /-- **The AWc step at the first Dead-Right crossing** (A1 of `reports/bc3-wI-m323.md`, m323I's
     `of_arbCrossing_m323I`, proved there in scratch, ported; the ARB twin of
@@ -502,7 +519,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_arbCrossing {Δ : TyVarCtx}
     · exact ⟨c', h1⟩
   have hcf₁ : Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: P₁⟩ :=
     hcf.prefix_m243A (S := T) (by rw [hT]; simp)
-  exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK rfl rfl hwfK
+  exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK ⟨_, _, _, _, _, rfl⟩ rfl rfl hwfK
     (by simpa only [Value.alphaAt] using hwfc) hcP hrC (hCto ▸ hfB) hodr.1 (hCto ▸ hcomp)
     (hτ₁.wellFormed hwT) (hτ₁.allValid_wvs hvT) hre fun _ _ _ _ => .of_cf hcf₁
 
@@ -566,7 +583,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_arbBot {Δ : TyVarCtx}
     refine (hreb _ _ hrep ?_).toSubtype
     simp only [Value.toBC]
     exact .bot rfl rfl (.mutBorrow (β := none) rfl .refl (.bot rfl)) (.trans hcb hcomp) hwb
-  exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK rfl rfl hwfK hcwf hcP hrM
+  exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK ⟨_, _, _, _, _, rfl⟩ rfl rfl hwfK hcwf hcP hrM
     hfB (.emptyDead rfl) hcomp hwT hvT hre fun _ _ _ _ => .of_cf hcf
 
 /-! ### The new `Done` clause and the narrowed rest (A3–A4 of `reports/bc3-wI-m323.md`) -/

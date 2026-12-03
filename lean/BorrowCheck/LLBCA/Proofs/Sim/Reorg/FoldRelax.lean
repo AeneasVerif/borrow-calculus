@@ -15,7 +15,7 @@ instances of the generic leaf rewrite below a folded value (`Env.LeafStepAtDepth
   lifetime arguments to the type arguments).
 * **P-DEMOTE** demotes a reserved loan with a current (`RL(true) ↦ RL(false, ∅, vis)`), with the
   data of `Env.DemoteStepAtDepthF` but **P37 guarded to outer frames**
-  (`Env.DemoteStepAtDepthFG`; w3's `Env.DemoteStepAtDepthF` keeps the unguarded P37).
+  (`Env.DemoteStepAtDepthFG`; since round m449B the exit's `Env.DemoteStepAtDepthF` guards it too).
 
 Proof-only; no rule or invariant changes.
 -/
@@ -227,7 +227,7 @@ theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (fun _ _ _ _ _ _ he => by cases he), (fun _ _ _ _ _ he => by cases he),
     (fun _ _ he => by cases he), (by simp [Value.openMbCount]), ⟨id, id⟩,
     (fun x hx => by simpa [Value.resFalseLoans] using hx),
-    Value.walkTree_relaxHeader T₁ n₁ false _ _ τs₁ τs'₁ vs₁ ηs₁ none φ₁,
+    fun _ => Value.walkTree_relaxHeader T₁ n₁ false _ _ τs₁ τs'₁ vs₁ ηs₁ none φ₁,
     hP37, hre, (fun _ _ _ _ _ _ _ _ he => by
       cases he
       exact .inr ⟨_, _, _, _, _, _, _, rfl⟩), rfl⟩
@@ -239,9 +239,8 @@ theorem Env.RelaxStepAtDepthF.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- **P-DEMOTE below a folded value, P37 guarded** (R27.14 §1): the data of
     `Env.DemoteStepAtDepthF` with the hard-initial-lifetime premise (P37 (b)) required only in an
     outer frame, as for `Env.NormStepAtDepthF` (`reports/bc3-inv-fp1326-residues.md` item 2 (d2)).
-    ⚠ For w3: guard P37 the same way in `Env.DemoteStepAtDepthF` (ExitDemote.lean) and its consumer
-    `Env.RetargetFacts.demoteStepAtDepthF` (current frame:
-    `Env.OuterRevealedCovered.of_outFrames_hctx`); this relation can then be replaced by it. -/
+    Round m449B: `Env.DemoteStepAtDepthF` (ExitDemote.lean) now guards P37 the same way (R1 of
+    `reports/bc3-wI-m444.md`), so the two relations coincide (`Env.DemoteStepAtDepthF.toG`). -/
 def Env.DemoteStepAtDepthFG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -275,13 +274,13 @@ def Env.DemoteStepAtDepthFG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
-/-- w3's P-DEMOTE (unguarded P37) is a guarded one. -/
+/-- The exit's P-DEMOTE is the pass's one (both guard P37 to outer frames since round m449B). -/
 theorem Env.DemoteStepAtDepthF.toG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (h : Env.DemoteStepAtDepthF D Δ Γ i Ω Ω') : Env.DemoteStepAtDepthFG D Δ Γ i Ω Ω' := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
     vis, τ_f, τs_f, f', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
   exact ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-    vis, τ_f, τs_f, f', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, fun _ => h12, h13, h14⟩
+    vis, τ_f, τs_f, f', h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
 /-- **The guarded P-DEMOTE is a leaf rewrite**, hence a legal LLBCα `Reorg-Subtype` keeping
     `sim_inv` in the current frame (`Env.LeafStepAtDepthF.simInvariant_cur`). -/
@@ -295,7 +294,7 @@ theorem Env.DemoteStepAtDepthFG.toLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     hwK, hwfK, hP, hrc, hwP, hleafSub, hleafWf, fun hv => ?_, (fun e => by cases e with | _ => rfl),
     (fun _ _ _ _ _ _ he => by cases he), (fun _ _ _ _ _ he => by cases he),
     (fun _ _ he => by cases he), (by simp [Value.openMbCount]), ⟨id, id⟩,
-    (fun x hx => ?_), ⟨⟨.stop (.inr ⟨.loan, v_c, rfl⟩) (by simp [Value.hardInitLfts]),
+    (fun x hx => ?_), fun _ => ⟨⟨.stop (.inr ⟨.loan, v_c, rfl⟩) (by simp [Value.hardInitLfts]),
       fun _ _ hcr _ => by
         cases hcr
         exact .inr ⟨[], rfl⟩⟩⟩, hP37, hre, (fun _ _ _ _ _ _ _ _ he => by cases he), rfl⟩

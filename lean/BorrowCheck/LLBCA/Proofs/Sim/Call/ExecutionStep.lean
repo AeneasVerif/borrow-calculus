@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnAnchorsR262
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedNotExposedSubst252
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterUnexposed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeCall315
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MbSynEntry443
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19ViewEntry395
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19LiveEntry401
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
@@ -1296,11 +1297,11 @@ theorem call_frozen_induction_step_prot
                   fun p hp => return_anchors_mem (Place.read_at_output hplace_out) hwiden_out
                     hwrite_out hΩ_r p (by rw [hanc_b]; exact hp)
                 exact ⟨fun hK => Env.MbSynK_m372B.shift_m372B (a := 2) (b := 1)
-                    (hSy_b.1 F hFl j (Env.MbSynK_m372B.shift_m372B (a := 1) (b := 2)
+                    (hSy_b.1 F hFl (j + 1) (Env.MbSynK_m372B.shift_m372B (a := 1) (b := 2)
                       (hK.of_outFramesAnc_m372B hoA hAA) hoE (entry_anchors_mem hentrySubtype)))
                     hoR hAR,
                   fun hK => Env.NfSynK_m372B.shift_m372B (a := 2) (b := 1)
-                    (hSy_b.2 F hFl j (Env.NfSynK_m372B.shift_m372B (a := 1) (b := 2)
+                    (hSy_b.2 F hFl (j + 1) (Env.NfSynK_m372B.shift_m372B (a := 1) (b := 2)
                       (hK.of_outFramesAnc_m372B hoA hAA) hoE (entry_anchors_mem hentrySubtype)))
                     hoR hAR⟩
               have hnfR : Env.OuterNFSyn_m349I Γ (Env.consAnonList [v_out] Ω_r.popFrame) :=
@@ -1413,7 +1414,8 @@ theorem call_frozen_induction_step_prot
                 have hfin : (Ω_dest.pushAnon v_dest).outFrames = Ω_b₀.outFrames.outFrames := by
                   rw [hframes_final, popFrame_outFrames, hframes_r,
                     Env.outFrames_eq_of_afterCurFrame haf_b]
-                /- round m372B: the per-depth syntactic clauses of the call, from depth `2` on -/
+                /- round m372B: the per-depth syntactic clauses of the call, from depth `1` on (round
+                   m443A; `2` before) -/
                 have hfinOut : (Ω_dest.pushAnon v_dest).outFrames =
                     (Env.consAnonList [v_out] Ω_r.popFrame).outFrames := by
                   rw [hframes_final, Env.outFrames_consAnonList]
@@ -1422,9 +1424,9 @@ theorem call_frozen_induction_step_prot
                   Env.anchors_mem_of_folds (fun f hf => (EnvWrite.store_folds_perm
                     (Place.read_at_output hplace_dest) hwrite_dest).mem_iff.mpr hf) q hq
                 have hSyCall : Env.SynCarry_m372B Γ.frozen Ω (Ω_dest.pushAnon v_dest) :=
-                  ⟨fun F hF k hK => ((hcallSyn F hF (k + 1)).1 hK).of_outFramesAnc_m372B
+                  ⟨fun F hF k hK => ((hcallSyn F hF k).1 hK).of_outFramesAnc_m372B
                       hfinOut hfinA,
-                    fun F hF k hK => ((hcallSyn F hF (k + 1)).2 hK).of_outFramesAnc_m372B
+                    fun F hF k hK => ((hcallSyn F hF k).2 hK).of_outFramesAnc_m372B
                       hfinOut hfinA⟩
                 refine ⟨fun _ _ => ⟨?_, Env.TrackedUnexposed.callBodyReturn hP3_b hfin
                   (fun _ _ ha => Γ.frozenLive ha) hshiftΦ⟩, fun L' hL' Φ' hΦ' h => ?_,
@@ -1727,10 +1729,80 @@ theorem call_frozen_induction_step_prot
                     (fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)) (fun a ha => ?_) huh
                   have h := hfin_hid' a ha
                   rwa [hhid_b] at h
+                /- round m443A (`reports/bc3-wA-m443.md`): the caller's own frame off the folded
+                   spine — the body's per-depth syntactic carry (`hSy_b`, from depth `1` on) at the
+                   set `G`, entered from L7.2 at the call's source (`Env.mbSynK_entry_m443A`: the
+                   rest `Γ.live \ G` is no initial lifetime, kept by the arguments, and starts no
+                   anchor pair), read at the caller's binding, across the restore of the caller's
+                   layout, in the environment after the call -/
+                have hPbS : ∀ {x : String} {u : Value},
+                    (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
+                      CallerMbSyn_m443A Γ Ω (Ω_dest.pushAnon v_dest) u := by
+                  intro x u hmem G hG hav hanG
+                  have hwfE := hentrySource.core.wellFormedAndLive
+                  have h_e : Env.MbSynK_m372B G 1 Ω_e := by
+                    refine Env.mbSynK_entry_m443A (Γ := Γ)
+                      (E := Env.consAnonList ((List.range f_d.inputs.length).map values).reverse
+                        (Ωls ops.length))
+                      hentrySource.hiddenPinned2.real
+                      (fun k x root P ℓ α₀ α τ_p_0 τ_p w hb hr => ?_)
+                      (fun k x root P T n αs τs vs ηs ζ φ hb hr => ?_)
+                      (fun a ha => ?_)
+                      (fun p hp => hanG p ((hAe p).mp (entry_anchors_mem hentrySubtype p hp)))
+                      (entry_anchors_mem hentrySubtype)
+                      (fun a ha => by
+                        rw [EnvSubtype.hidden_eq hentrySubtype]
+                        exact Env.hidden_mem_of_folds entry_folds_mem a ha)
+                      (fun j hj => ⟨j - Ω_e.curFrame.bindings.length +
+                        ((List.range f_d.inputs.length).map values).reverse.length, ?_⟩)
+                    · have hl : (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse
+                          (Ωls ops.length)).lookup k = some root := by
+                        unfold Env.lookup; rw [hb]; rfl
+                      have hv := hwfE.allLive_read_hctx (π := ⟨k, P⟩) (.base hl hr)
+                      simp only [Value.AllValidLifetimes] at hv
+                      exact (Env.hctx_live_mem_iff _ _ α₀).mp hv.1
+                    · obtain ⟨_, hr'⟩ := (hwfE.toWellFormed.bindingsWf _ (List.mem_of_getElem? hb)).read
+                        hr hwfE.declsWf
+                      obtain ⟨_, -, -, -, -, -, hcons, -⟩ := hr'
+                      exact (hcons rfl).1
+                    · obtain ⟨hheld, hrest⟩ := Env.AvoidsInitB_m443A.consAnonList.mp
+                        (EvalOp.chain_avoidsInit_m443A hlstart hchain (hav a ha) ops.length le_rfl)
+                      exact Env.AvoidsInitB_m443A.consAnonList.mpr
+                        ⟨fun v hv => hheld v (by rwa [hleninputs]), hrest⟩
+                    · rw [Env.bindings_eq_curFrame_append, List.getElem?_append_right hj,
+                        ← Env.outFrames_bindings, hf_e, Env.bindings_consAnonList,
+                        List.getElem?_append_right (by simp)]
+                      simp
+                  have h0 : Env.MbSynK_m372B G 1 Ω_b₀ := hSy_b.1 G hG 0 h_e
+                  have hmb : (.named x, u) ∈ Ω_b.outFrames.bindings := by
+                    rw [← hframes_r]
+                    exact Env.mem_bindings_of_mem_curFrame (Env.popFrame_named_mem hmem)
+                  obtain ⟨r, w, hm, hew, hr'⟩ := hkept_b x u hmb
+                  have hfw := (h0.mbSynV_m443A hm).of_eraseTypes hew
+                  have hfu : u.MbSynV_m443A (fun a => a ∉ G ∧ a ∉ Ω_b₀.reach G) Ω_b₀ := by
+                    rcases hr' with rfl | rfl
+                    · exact hfw
+                    · exact hfw.strictView
+                  have huh : ∀ η ∈ u.hidden, η ∈ (Ω_dest.pushAnon v_dest).hidden := by
+                    intro η hη
+                    have hmem' : (BC.Binder.named x, u) ∈
+                        (Env.consAnonList [v_out] Ω_r.popFrame).bindings := by
+                      rw [Env.bindings_consAnonList]
+                      exact List.mem_append_right _ (Env.mem_bindings_of_mem_curFrame hmem)
+                    have h1 : η ∈ (Env.consAnonList [v_out] Ω_r.popFrame).hidden :=
+                      List.mem_flatMap.mpr ⟨_, hmem', hη⟩
+                    rw [Env.hidden_eq_folds] at h1 ⊢
+                    obtain ⟨f, hf, hηf⟩ := List.mem_flatMap.mp h1
+                    exact List.mem_flatMap.mpr ⟨f, (EnvWrite.store_folds_perm
+                      (Place.read_at_output hplace_dest) hwrite_dest).mem_iff.mpr hf, hηf⟩
+                  refine hfu.env (fun a ha => ⟨ha.1, fun hR => ha.2 ?_⟩)
+                    (fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)) huh
+                  exact Env.reach_mono_of_anchors subset_rfl
+                    (fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)) hR
                 have hPb : ∀ {x : String} {u : Value},
                     (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
                       CallerFacts D Δ Γ Ω (Ω_dest.pushAnon v_dest) u :=
-                  fun hmem => ⟨hPbF hmem, hPbI hmem, hPbA hmem, hPbV hmem, hPbL hmem⟩
+                  fun hmem => ⟨hPbF hmem, hPbI hmem, hPbA hmem, hPbV hmem, hPbL hmem, hPbS hmem⟩
                 intro x u' hmem
                 exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hvis_dest
                   hPv hPb hmem

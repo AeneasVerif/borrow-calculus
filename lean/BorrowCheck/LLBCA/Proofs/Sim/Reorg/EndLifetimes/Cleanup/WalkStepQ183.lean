@@ -1031,7 +1031,7 @@ theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Ω' = Ω.update i out := by
   obtain ⟨i, hfd, hG⟩ := h
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
-    β, τ'_p, τ'_c, hget, -, hrK, hwK, -, hrN, hwP, -, -, -, -, -, rfl⟩ := hfd
+    β, τ'_p, τ'_c, hget, -, hrK, hwK, hP, hrN, hwP, -, -, -, -, -, rfl⟩ := hfd
   have hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω)
       (fun α₀ α => Env.WalkGate D Γ Tr Ω i root Q α₀ α ∨ Env.DrMemberSel_m294A Γ Ω i α₀ α)
       (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)
@@ -1049,8 +1049,8 @@ theorem Env.PostWalkStepDRG.anchorM_m294A {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.childAt, List.getElem?_eq_getElem hk₂, List.getElem_set_self,
           Option.some.injEq] at hc₂
         subst hc₁ hc₂
-        exact hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
-          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' hsel G hle hold
+        exact hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP hP P₁
+          P₂ ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' hsel G hle hold
   have hch : ∀ e' d, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e' = some d → e' = .bot := by
     intro e' d hd

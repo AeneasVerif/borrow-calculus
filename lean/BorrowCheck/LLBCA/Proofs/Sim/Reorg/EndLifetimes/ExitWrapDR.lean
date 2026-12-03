@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapDRKit
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveCand
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CovWit441
 
 /-!
 # WRAP-DR: the exit walk's Dead-Right outcome (W-DR, `reports/bc3-atk-fnorm.md` (e))
@@ -942,13 +943,9 @@ theorem Env.ExitWrapDRStep.measure {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     dsimp only at h2
     exact ⟨Env.openMbCount_update_lt hget (by omega), by omega⟩
 
-/-- **WRAP-DR in an activated node's content, from the node's BC Dead-Right data**: `M` at the loan
-    spine `P` of the content `c` (well formed at the node's index) is BC-forgettable at its index
-    (`hfB`, Subtype-MutableBorrow-Dead-Right's premise), compatible with the target node
-    `&β mut (τ'_p | τ'_c)` (well formed, valid in `Γ^Ω`), `β` dead; the new content re-checks
-    (`hre`). `M`'s LLBCα forgettability is `Forgettable.of_toBC` (its lifetimes valid, its hidden
-    lifetimes live, its anchors dead below a `⊥`-free path of a named binding). -/
-theorem Env.ExitWrapDRStepAct.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+/-- (round m441A) `Env.ExitWrapDRStepAct.of_node` with the cover witness of its write (`Env.CovWit_m437A`). -/
+theorem Env.ExitWrapDRStepAct.of_node_w_m441A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {u c : Value} {τ_s : BC.Ty} {P : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {β : Option Lifetime}
@@ -970,7 +967,8 @@ theorem Env.ExitWrapDRStepAct.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s)
     (hcf : ¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: P⟩) :
     ∃ out, Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) ∧
-      (Value.NoMbCross_m280A c P → Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out)) := by
+      (Value.NoMbCross_m280A c P → Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out)) ∧
+      Env.CovWit_m437A Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -1013,9 +1011,43 @@ theorem Env.ExitWrapDRStepAct.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
       hτ'pv, hτ'cv, hτ'cv, halN⟩, hre c' hwP, hhi,
     ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩,
-    fun h => .inr (hcf h), rfl⟩, fun hnc => ?_⟩
+    fun h => .inr (hcf h), rfl⟩, fun hnc => ?_,
+    Env.CovWit_m437A.act hget hrK hwK hs hc hrM hwP
+      (Value.covRw_deadWrap_m437A (.inl ⟨β, τ'_p, τ'_c, rfl⟩)) hcf⟩
   exact Env.ExitWrapDRGate.of_noCross_m280A hget hrK (Value.actStored_contentContainer hs c').1
     hc hrAll hwAll (.inl ⟨β, τ'_p, τ'_c, rfl⟩) (by simp [Value.childAt]) hnc
+
+/-- **WRAP-DR in an activated node's content, from the node's BC Dead-Right data**: `M` at the loan
+    spine `P` of the content `c` (well formed at the node's index) is BC-forgettable at its index
+    (`hfB`, Subtype-MutableBorrow-Dead-Right's premise), compatible with the target node
+    `&β mut (τ'_p | τ'_c)` (well formed, valid in `Γ^Ω`), `β` dead; the new content re-checks
+    (`hre`). `M`'s LLBCα forgettability is `Forgettable.of_toBC` (its lifetimes valid, its hidden
+    lifetimes live, its anchors dead below a `⊥`-free path of a named binding). -/
+theorem Env.ExitWrapDRStepAct.of_node {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q : PathElems} {u c : Value} {τ_s : BC.Ty} {P : PathElems} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {β : Option Lifetime}
+    {τ'_p τ'_c : BC.Ty}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q u) (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c)
+    (hwfK : u.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hcwf : c.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (hP : c.LoanSpineAlong false P) (hrM : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hhi : ∀ P' S y, P = P' ++ S → Read c P' y → y.hardInitLfts = ∅)
+    {Α' : BC.LftSet} (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC)
+    (hd : BC.LftDead (Env.hctx Γ Ω) β)
+    (hcomp : BC.Compat D (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC (.mutBorrow β τ'_p τ'_c))
+    (hwT : (BC.Ty.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC)
+    (hvT : (BC.Ty.mutBorrow β τ'_p τ'_c).ValidLifetimes (Env.hctx Γ Ω))
+    (hre : ∀ c', Write c P
+        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) c' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s)
+    (hcf : ¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: P⟩) :
+    ∃ out, Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) ∧
+      (Value.NoMbCross_m280A c P → Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out)) :=
+  (Env.ExitWrapDRStepAct.of_node_w_m441A hwf hhw hget hQ hrK hs hc hwfK hcwf hP hrM hhi hfB hd hcomp hwT
+    hvT hre hcf).imp fun _ h => ⟨h.1, h.2.1⟩
 
 /-- **WRAP-DR in a folded field, from the node's BC Dead-Right data** (as
     `Env.ExitWrapDRStepAct.of_node`; the field re-check `hre`). -/
@@ -1216,16 +1248,9 @@ theorem Value.fakeMutLoan_struct_hardInit_wdr {γ : Option Lifetime} {v : Value}
           rw [hR'] at hR
           exact Value.StructAlong.hardInit_strict P'' hR (List.cons_ne_nil _ _) hcy
 
-/-- **WRAP-DR at the first Dead-Right crossing below a given-back value** (W-DR, the crossing form):
-    `u = ARL(a, τ_p₁, τ_c₁, β, τ_f, FML(γ, v))` at a folded spine of a named binding, its re-check a
-    congruence in `Γ^Ω` (`hle`, `hsub`), and a mutable borrow crossed by the structural path `R` of
-    `v` related to `τ_f` only by Subtype-MutableBorrow-Dead-Right (`hdr`). The first such crossing
-    (`BC.SubtypeTF.DeadRightAlong.first_wdr`) is a `Value.mutBorrow C` read at a prefix `P₁` of `R`
-    (`Value.StructAlong.mutBorrow_of_toBC_wdr`); `C` is rewritten into
-    `DMB(β', τ'_p, τ'_p, τ'_c, τ'_c, some C)` with `&β' mut (τ'_p | τ'_c)` the node of `τ_f` there,
-    and the re-check is rebuilt above the crossing with a reflexive leaf, under
-    Subtype-MutableLoan. -/
-theorem Env.ExitWrapDRStepAct.of_arlCrossing {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- (round m441A) `Env.ExitWrapDRStepAct.of_arlCrossing` with the cover witness of its write (`Env.CovWit_m437A`). -/
+theorem Env.ExitWrapDRStepAct.of_arlCrossing_w_m441A {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
     {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
@@ -1239,7 +1264,8 @@ theorem Env.ExitWrapDRStepAct.of_arlCrossing {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hcf : ¬ Ω.curFrame.bindings.length ≤ i →
       Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R⟩) :
     ∃ out, Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) ∧
-      (Value.NoMbCross_m280A v R → Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out)) := by
+      (Value.NoMbCross_m280A v R → Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out)) ∧
+      Env.CovWit_m437A Γ Ω (Ω.update i out) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -1276,13 +1302,40 @@ theorem Env.ExitWrapDRStepAct.of_arlCrossing {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     have hnew := hreb _ _ hrep (.refl (by simp [Value.toBC]))
     simp only [Value.toBC]
     exact (BC.SubtypeTF.mutLoan rfl rfl hle hnew).toSubtype
-  obtain ⟨out, hstep, hgate⟩ := Env.ExitWrapDRStepAct.of_node hwf hhw
+  obtain ⟨out, hstep, hgate, hwit⟩ := Env.ExitWrapDRStepAct.of_node_w_m441A hwf hhw
     hget hQ hrK rfl rfl hwfK hwfc hcP (Read.cons_iff.mpr ⟨v, rfl, hrC⟩)
     (Value.fakeMutLoan_struct_hardInit_wdr hP₁ hrC)
     (hCto ▸ hfB) hodr.1
     (hCto ▸ hcomp) (hτ₁.wellFormed hτfwf) (hτ₁.allValid_wvs hτfv) hre
     (fun h => (hcf h).prefix_m243A (S := .deref :: P₂) (by simp))
-  exact ⟨out, hstep, fun hnc => hgate (hnc.prefix.fakeLoan γ)⟩
+  exact ⟨out, hstep, fun hnc => hgate (hnc.prefix.fakeLoan γ), hwit⟩
+
+/-- **WRAP-DR at the first Dead-Right crossing below a given-back value** (W-DR, the crossing form):
+    `u = ARL(a, τ_p₁, τ_c₁, β, τ_f, FML(γ, v))` at a folded spine of a named binding, its re-check a
+    congruence in `Γ^Ω` (`hle`, `hsub`), and a mutable borrow crossed by the structural path `R` of
+    `v` related to `τ_f` only by Subtype-MutableBorrow-Dead-Right (`hdr`). The first such crossing
+    (`BC.SubtypeTF.DeadRightAlong.first_wdr`) is a `Value.mutBorrow C` read at a prefix `P₁` of `R`
+    (`Value.StructAlong.mutBorrow_of_toBC_wdr`); `C` is rewritten into
+    `DMB(β', τ'_p, τ'_p, τ'_c, τ'_c, some C)` with `&β' mut (τ'_p | τ'_c)` the node of `τ_f` there,
+    and the re-check is rebuilt above the crossing with a reflexive leaf, under
+    Subtype-MutableLoan. -/
+theorem Env.ExitWrapDRStepAct.of_arlCrossing {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong R) (hle : BC.LftLe (Env.hctx Γ Ω) γ β)
+    (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC
+      τ_f)
+    (hdr : BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f (PathElems.toBCS R))
+    (hcf : ¬ Ω.curFrame.bindings.length ≤ i →
+      Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R⟩) :
+    ∃ out, Env.ExitWrapDRStepAct D Δ Γ Ω (Ω.update i out) ∧
+      (Value.NoMbCross_m280A v R → Env.ExitWrapDRGate D Δ Γ Ω (Ω.update i out)) :=
+  (Env.ExitWrapDRStepAct.of_arlCrossing_w_m441A hwf hhw hget hQ hrK hR hle hsub hdr hcf).imp
+    fun _ h => ⟨h.1, h.2.1⟩
 
 /-- A Dead-Right crossing of a path is one of every extension of it. -/
 theorem BC.SubtypeTF.DeadRightAlong.append_wdr {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

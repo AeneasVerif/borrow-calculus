@@ -18,8 +18,10 @@ reserved loan `ARL(a, τ_p, τ_c, β, τ_f, c)`, which gets the future `τ'_f`:
   the content re-checking `toBC c ≤ mut_loan β τ'_f`, and `u₀`'s re-check of the new content against
   its stored type (Subtype-ActivatedReservedLoan / -Borrow at `u₀`, `Subtype.actSet`) — not "the
   image in `u₀`'s stored type" (at K6F-B the image has another `⊥`-skeleton);
-* ActLOWER's **`eraseLifetimes` clause** is kept (correction (ii): the skeleton readers of the P3 /
-  member / TrackedFree / End-kit landing arms);
+* ActLOWER's `eraseLifetimes` clause was kept here until round m446B (SYNC-B,
+  `reports/bc3-wC-m442.md`): it had ONE reader (the End kit's landing pair, now carried by the
+  current-frame transport `updateCur_m350B`) and blocked crate K6F-NBI (a future whose re-choice
+  puts a `⊥` above an invariant inner header), so it is DELETED;
 * **current frame only**, with (CF) at the write position (correction (iii)).
 
 The content is kept, `u₀`'s header (hence the BC view) is untouched. The written node has the
@@ -36,8 +38,8 @@ namespace BorrowCheck.LLBCA
     CURRENT frame, the activated node `u₀` read at `Q` along a folded spine holds, at a loan spine `S`
     of its content `c₀`, an activated reserved loan `ARL(a, τ_p, τ_c, β, τ_f, c)`, which gets the
     future `τ'_f` (existential: the header raise at the node's index, the content re-checking against
-    it, `u₀`'s re-check of the new content, ActLOWER's erasure clause), content kept; (CF) at the
-    write position. -/
+    it, `u₀`'s re-check of the new content), content kept; (CF) at the write position. Round m446B
+    (SYNC-B): ActLOWER's erasure clause `τ'_f.eraseLifetimes = τ_f.eraseLifetimes` is deleted. -/
 def Env.ActLowerAStep_m424A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u₀ c₀ c₀' : Value) (τ_s : BC.Ty)
@@ -61,7 +63,6 @@ def Env.ActLowerAStep_m424A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c₀ S)
       c.toBC (.mutLoan β τ'_f) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c₀'.toBC τ_s ∧
-    τ'_f.eraseLifetimes = τ_f.eraseLifetimes ∧
     i < Ω.curFrame.bindings.length ∧ Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: S⟩ ∧
     Ω' = Ω.update i out
 
@@ -79,13 +80,13 @@ theorem Env.ActLowerAStep_m424A.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       Read root (Q ++ .loan :: S) (.activatedResLoan a τ_p τ_c β τ_f c) ∧
       Write root (Q ++ .loan :: S) (.activatedResLoan a τ_p τ_c β τ'_f c) out ∧
       Write u₀ (.loan :: S) (.activatedResLoan a τ_p τ_c β τ'_f c) (u₀.actSet c₀') ∧
-      τ'_f.eraseLifetimes = τ_f.eraseLifetimes ∧ i < Ω.curFrame.bindings.length ∧
+      i < Ω.curFrame.bindings.length ∧
       Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: S⟩ ∧ Ω' = Ω.update i out := by
   obtain ⟨x, root, out, Q, u₀, c₀, c₀', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, c, hget, -, hrK, hwK,
-    hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, herase, hcur, hcf, rfl⟩ := h
+    hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, hcur, hcf, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   exact ⟨x, root, out, Q, S, u₀, c₀, c₀', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c, hget, hrK, hwK, hs,
-    hc, hS, hrc, hwP, hrAll, hwAll, hwu, herase, hcur, hcf, rfl⟩
+    hc, hS, hrc, hwP, hrAll, hwAll, hwu, hcur, hcf, rfl⟩
 
 /-- An activated reserved loan whose future changes has the children of the old one. -/
 theorem Value.childAt_arlFuture_m424A (a : Option Lifetime) (τ_p τ_c : BC.Ty)
@@ -107,7 +108,7 @@ theorem Env.ActLowerAStep_m424A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, u₀, c₀, c₀', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, c, hget, hQ, hrK, hwK,
-    hs, hc, hwfK, hS, hrc, hwP, hcwf, hhdr, hwhdr, hvalf, hre, hre₀, -, -, -, rfl⟩ := h
+    hs, hc, hwfK, hS, hrc, hwP, hcwf, hhdr, hwhdr, hvalf, hre, hre₀, -, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
@@ -178,7 +179,7 @@ theorem Env.RetargetFacts.actLowerAStep_m424A {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u₀, c₀, c₀', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, c, hget, -, hrK, hwK,
-    hs, hc, -, -, hrc, hwP, -, -, -, -, -, -, -, hcur, -, rfl⟩ := h
+    hs, hc, -, -, hrc, hwP, -, -, -, -, -, -, hcur, -, rfl⟩ := h
   obtain ⟨-, -, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c₀'
   have hto' : out.toBC = root.toBC := Write.toBC_through hwe hrK hctK

@@ -45,7 +45,8 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
-  · /- round m332A: an AW step writes a dead borrow retaining the node -/
+  · /- round m332A: an AW step writes a dead borrow retaining the node (round m458B: or a VML over
+       it, or its de-reservation: `Value.ActLeaf_m452I.leaf_m211B`) -/
     obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hAW
     exact h.write_leaf_m211B hr hw hdw.leaf_m211B.1 hdw.leaf_m211B.2 hanc
   · /- round m391A: a RAISE-DR step rewrites the anchor (round m428B: a fold or an activated

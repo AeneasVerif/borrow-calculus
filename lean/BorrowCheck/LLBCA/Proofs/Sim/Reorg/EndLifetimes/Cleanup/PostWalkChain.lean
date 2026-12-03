@@ -1082,7 +1082,8 @@ theorem Env.FrozenKillStepsPreWrap.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read (.adt T n false h τs vs ηs ζ φ) P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨hx, hnv, hc, hex⟩
@@ -1126,7 +1127,8 @@ theorem Env.FrozenKillStepsPreWrap.chainAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     rcases hcase with rfl | ⟨rfl, P₂, hP⟩
     · exact ⟨hl, hkl⟩
     · have htr := hcross S₀ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr₀ hS
-        (Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc)
+        ⟨Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc,
+          fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩
       exact ⟨fun h0 => htr _ (BC.Ctx.Le.refl _) (hl h0),
         fun h0 => htr _ (BC.Ctx.Le.kill_self _ _) (hkl h0)⟩
   · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne hold hwo
@@ -1645,8 +1647,8 @@ theorem Env.FoldDeadRightAtFH_m301B.carry_m301B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.childAt, List.getElem?_eq_getElem hk₂, List.getElem_set_self,
           Option.some.injEq] at hc₂
         subst hc₁ hc₂
-        exact hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP P₁ P₂
-          ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' (.inl hsel) G hle hold
+        exact hG x root out Q T n αs θ₀ τs vs ηs φ k hk P f' _ _ hget hrK hwK rfl hrN hwP hP P₁
+          P₂ ℓ' α₀' α' τ₀' τ' w₁ w₂ hPf hr₁' hr₂' (.inl hsel) G hle hold
   have hch : ∀ e d, (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).childAt e = some d →
       e = .bot ∧ d = .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
@@ -2089,7 +2091,8 @@ theorem Env.FrozenKillStepsPreWrap.chainAtG_m428B {Δ : TyVarCtx} {Γ : BC.LftCt
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨hx, hnv, hc, hex⟩
@@ -2132,7 +2135,8 @@ theorem Env.FrozenKillStepsPreWrap.chainAtG_m428B {Δ : TyVarCtx} {Γ : BC.LftCt
     rcases hcase with rfl | ⟨rfl, P₂, hP⟩
     · exact ⟨hl, hkl⟩
     · have htr := hcross S₀ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr₀ hS
-        (Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc)
+        ⟨Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen rfl hc,
+          fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩
       exact ⟨fun h0 => htr _ (BC.Ctx.Le.refl _) (hl h0),
         fun h0 => htr _ (BC.Ctx.Le.kill_self _ _) (hkl h0)⟩
   · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne hold hwo

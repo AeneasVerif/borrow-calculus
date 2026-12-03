@@ -15,6 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.BotRegionPin
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ArlLoanPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldWrapV
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CovWit441
 
 /-!
 # WRAP-V: the virtual-mutable-loan wrap of the End-exit walk (R27.35 §2)
@@ -239,7 +240,10 @@ theorem Value.HoldsOpenMb.of_loanSpine_m424A {n : Value} {R : PathElems} {ℓ : 
     the measure, `Env.ExitWrapVStepAct.openMbCount_lt`. Round m433A (gap V of
     `Env.ActOtherOpen.rest`): the path fact of the strict prefixes is asked in an outer frame only,
     like `n`'s since round m339A (its only reader is the outer VML write,
-    `Env.ExitWrapVStepAct.toOuterVml`). -/
+    `Env.ExitWrapVStepAct.toOuterVml`). Round m473A (R8f of `reports/bc3-wI-m472.md`): `τ_N`'s
+    forgettability inside is asked in an OUTER frame only, as the fold-field arm's
+    (`Env.WrapVFldFrame_m350B`): its only reader is the outer covers (`toOuterVml`, then
+    `Env.OuterVmlWrite.reveal` / `.carry`). -/
 def Env.ExitWrapVStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
     (P : PathElems) (n : Value) (ρ : Lifetime) (τ_N : BC.Ty),
@@ -264,7 +268,7 @@ def Env.ExitWrapVStepAct (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
       ((Ω.curFrame.bindings.length ≤ i → ∀ (P' S : PathElems) (y : Value), P = P' ++ S →
         S ≠ [] → Read c P' y → y.hardInitLfts = ∅) ∧
         (Ω.curFrame.bindings.length ≤ i → ∀ a ∈ n.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)) ∧
-      (∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N)) ∧
+      (Ω.curFrame.bindings.length ≤ i → ∃ Α', BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true τ_N)) ∧
     Ω' = Ω.update i out
 
 /-- Proof-only (round m350B): **the frame clause of WRAP-V's fold-field arm** (write position `W`,
@@ -487,14 +491,9 @@ def Env.ArlTopRFLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
     BC.LftDead ((Env.hctx Γ Ω).killOpt β) γ ∧
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true v.toBC
 
-/-- **WRAP-V exists at the RightForget outcome of a visible activated reserved loan's re-check**
-    (R-WV-TOP, `reports/bc3-refute-wrapv.md` §2.2, kernel-checked at crate `C` as
-    `WrapVScratch.wrapv_top`): from `Env.arlImage_cases`'s RightForget data — the re-check of
-    `toBC v` against `τ_f` in `kill(Γ^Ω, β)` at the loan's index, `γ` dead there, `toBC v`
-    forgettable (inside) — at a live `β`. The killed typing is Subtype-MutableLoan-Dead-Left; the
-    content's LLBCα forgettability is transported back from BC (`Forgettable.of_toBC`); the new
-    re-check is reflexive. -/
-theorem Env.ExitWrapVStep.of_topG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- (round m441A) `Env.ExitWrapVStep.of_topG_m350B` with the cover witness of its write (`Env.CovWit_m437A`), given
+    (CF) at the written position in the current frame. -/
+theorem Env.ExitWrapVStep.of_topG_w_m441A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
@@ -510,7 +509,9 @@ theorem Env.ExitWrapVStep.of_topG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hfv : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
       v.toBC)
     (hβ : ¬ BC.LftDead (Env.hctx Γ Ω) β) :
-    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) := by
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) ∧
+      ((¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ [.loan]⟩) →
+        Env.CovWit_m437A Γ Ω (Ω.update i out)) := by
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨ρ, rfl, hρ⟩ : ∃ ρ, β = some ρ ∧ BC.LftLive (Env.hctx Γ Ω) ρ := by
     cases β with
@@ -572,7 +573,36 @@ theorem Env.ExitWrapVStep.of_topG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         exact absurd hPS.2 hS, hρτ,
       Value.wrapVHard_m339A (.base rfl rfl)
         (Value.fakeMutLoan_spine_hardInitLfts_wv (R₂ := []) (.inl rfl) (by simpa using hR)
-          (by simpa using hrM) rfl), ⟨_, hfBC⟩⟩, rfl⟩⟩
+          (by simpa using hrM) rfl), fun _ => ⟨_, hfBC⟩⟩, rfl⟩,
+    fun hcf => Env.CovWit_m437A.act hget hrK hwK rfl rfl (.base rfl rfl) (.base rfl rfl)
+      Value.covRw_vml_m437A hcf⟩
+
+/-- **WRAP-V exists at the RightForget outcome of a visible activated reserved loan's re-check**
+    (R-WV-TOP, `reports/bc3-refute-wrapv.md` §2.2, kernel-checked at crate `C` as
+    `WrapVScratch.wrapv_top`): from `Env.arlImage_cases`'s RightForget data — the re-check of
+    `toBC v` against `τ_f` in `kill(Γ^Ω, β)` at the loan's index, `γ` dead there, `toBC v`
+    forgettable (inside) — at a live `β`. The killed typing is Subtype-MutableLoan-Dead-Left; the
+    content's LLBCα forgettability is transported back from BC (`Forgettable.of_toBC`); the new
+    re-check is reflexive. -/
+theorem Env.ExitWrapVStep.of_topG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hsp : ∀ ρ, β = some ρ → Env.WrapVSpine_m350B Γ Ω i root Q ρ)
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hsv : BC.SubtypeTF D Δ.toBC ((Env.hctx Γ Ω).killOpt β) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+      v.toBC τ_f)
+    (hγ : BC.LftDead ((Env.hctx Γ Ω).killOpt β) γ)
+    (hfv : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) true
+      v.toBC)
+    (hβ : ¬ BC.LftDead (Env.hctx Γ Ω) β) :
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
+  (Env.ExitWrapVStep.of_topG_w_m441A hwf hhw hget hsp hrK hR hrM hsv hγ hfv hβ).imp
+    fun _ h => h.1
 
 /-- **WRAP-V exists at the RightForget outcome of a visible activated reserved loan's re-check**
     (R-WV-TOP; the visible instance of `Env.ExitWrapVStep.of_topG_m350B`). -/
@@ -648,17 +678,9 @@ def Env.ArlInRFLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC
         (PathElems.toBCS R₁)) true N.toBC
 
-/-- **WRAP-V-IN exists** (R27.35 §2): under a congruence re-check of `u` in `Γ^Ω` and an inner
-    RightForget at a live `ρ` (`Env.ArlInRFLive`), the node `N` is wrapped as
-    `VML(ρ, ρ, N, τ', [])`. The killed typing and the forgettability move from the BC index of `N`
-    to its LLBCα index (`Value.alphaS_retarget`; at `inside = true` the index is inert); the new
-    re-check is the structural replacement closure (`BC.SubtypeTF.structPath_inv`) with the
-    reflexive leaf `toBC VML(ρ, ρ, N, τ', []) = ⌊ρ mut τ'⌋`. Round m3: when no mutable borrow
-    crossed by the path to `N` is related to `τ_f` only by Subtype-MutableBorrow-Dead-Right
-    (`hndr`): otherwise the re-check is FALSE in general (the crossing need not stay forgettable
-    with `N` wrapped; #16 of `reports/bc3-inv-deadright.md`), and the walk handles that case
-    separately (`Env.exitLiveWalk_arlInDeadRight_residue`). -/
-theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+/-- (round m441A) `Env.ExitWrapVStep.of_in` with the cover witness of its write (`Env.CovWit_m437A`), given
+    (CF) at the written position in the current frame. -/
+theorem Env.ExitWrapVStep.of_in_w_m441A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
     {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
@@ -677,7 +699,9 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       ∀ ℓ' β₀ β' σ_0 σ u, Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u) →
         ¬ Ω.OutsideCurFrame ⟨i, Q ++ .loan :: .loan :: R₁⟩ ∧
           ¬ Env.FksSubject Γ Ω ⟨i, Q ++ .loan :: .loan :: R₁⟩ β₀) :
-    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) := by
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) ∧
+      ((¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R⟩) →
+        Env.CovWit_m437A Γ Ω (Ω.update i out)) := by
   obtain ⟨R₁, R₂, N, ρ, τ', rfl, hrN, hτ₁, hρ, hkill, hfN⟩ := hin
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -754,7 +778,9 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     hrK, hwK, rfl, rfl, hwfK, hcP, hrc, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal, hre,
     Value.HoldsOpenMb.of_loanSpine_m424A (Value.StructAlong.loanSpine R₂ hR₂) hrM₂,
     ⟨.inl ?_, hρτ, Value.wrapVHard_m339A hrc
-      (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), ⟨_, hfN⟩⟩, rfl⟩⟩
+      (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), fun _ => ⟨_, hfN⟩⟩, rfl⟩,
+    fun hcf => Env.CovWit_m437A.act hget hrK hwK rfl rfl hrc hwP Value.covRw_vml_m437A fun h =>
+      Env.CrossNonSubj_m230I.prefix_m441A (S := R₂) (by simpa using hcf h)⟩
   intro P₁ S hPS hS ℓ' β₀ β' σ_0 σ w' hr'
   cases P₁ with
   | nil => cases Read.det hr' (.base rfl rfl)
@@ -768,16 +794,42 @@ theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         _ hrd
       exact ⟨h₂, .inl h₁⟩
 
-/-- **WRAP-V-IN through loan layers of the stored type, self-typed** (rounds 26, 28;
-    `reports/bc3-inv-arl.md` §1, `reports/bc3-atk-arl.md` C1–C4): the node `N` is wrapped as
-    `VML(ρ, ρ, N, toBC N, [])` at a live `ρ`. The virtual loan's premises are index-free: its
-    killed typing is Subtype-Refl, its forgettability is `N`'s at any index (`hfN`, inert at
-    `inside = true`). The information `kill(Γ^Ω, ρ) ⊢ toBC N ≤ τ'` of the descent lives in the new
-    re-check, given by the caller for the written content (`hreb`; the descent's rebuild with the
-    leaf `mut_loan ρ (toBC N) ≤ ⌊ρ mut τ'⌋` by RightForget ∘ Dead-Left). Round m19: the crossing
-    field (`hcr`) asks every crossed borrow a non-subject, in the current frame or with its
-    crossing transfer (`Env.WrapVCrossOk`, round m20), no longer no crossing. -/
-theorem Env.ExitWrapVStep.of_inArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- **WRAP-V-IN exists** (R27.35 §2): under a congruence re-check of `u` in `Γ^Ω` and an inner
+    RightForget at a live `ρ` (`Env.ArlInRFLive`), the node `N` is wrapped as
+    `VML(ρ, ρ, N, τ', [])`. The killed typing and the forgettability move from the BC index of `N`
+    to its LLBCα index (`Value.alphaS_retarget`; at `inside = true` the index is inert); the new
+    re-check is the structural replacement closure (`BC.SubtypeTF.structPath_inv`) with the
+    reflexive leaf `toBC VML(ρ, ρ, N, τ', []) = ⌊ρ mut τ'⌋`. Round m3: when no mutable borrow
+    crossed by the path to `N` is related to `τ_f` only by Subtype-MutableBorrow-Dead-Right
+    (`hndr`): otherwise the re-check is FALSE in general (the crossing need not stay forgettable
+    with `N` wrapped; #16 of `reports/bc3-inv-deadright.md`), and the walk handles that case
+    separately (`Env.exitLiveWalk_arlInDeadRight_residue`). -/
+theorem Env.ExitWrapVStep.of_in {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
+    (hcurB : Env.OuterMbSyn_m353I Γ Ω → i < Ω.curFrame.bindings.length)
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hle : BC.LftLe (Env.hctx Γ Ω) γ β)
+    (hsv : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f)
+    (hin : Env.ArlInRFLive D Δ Γ Ω root Q τ_f v R)
+    (hndr : ∀ R₁ R₂, R = R₁ ++ R₂ → v.StructAlong R₁ →
+      ¬ BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+        (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f (PathElems.toBCS R₁))
+    (hcr : ∀ R₁ S, R = R₁ ++ S → S ≠ [] →
+      ∀ ℓ' β₀ β' σ_0 σ u, Read v R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u) →
+        ¬ Ω.OutsideCurFrame ⟨i, Q ++ .loan :: .loan :: R₁⟩ ∧
+          ¬ Env.FksSubject Γ Ω ⟨i, Q ++ .loan :: .loan :: R₁⟩ β₀) :
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
+  (Env.ExitWrapVStep.of_in_w_m441A hwf hhw hget hvis hcurB hrK hR hrM hle hsv hin hndr hcr).imp
+    fun _ h => h.1
+
+/-- (round m441A) `Env.ExitWrapVStep.of_inArlG_m350B` with the cover witness of its write (`Env.CovWit_m437A`), given
+    (CF) at the written position in the current frame. -/
+theorem Env.ExitWrapVStep.of_inArlG_w_m441A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
@@ -804,7 +856,9 @@ theorem Env.ExitWrapVStep.of_inArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
               Value.CrossTransfer D Δ (Env.hctx Γ Ω) u w' σ)) ∨
       (i < Ω.curFrame.bindings.length ∧
         Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R₁⟩)) :
-    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) := by
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) ∧
+      ((¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R₁⟩) →
+        Env.CovWit_m437A Γ Ω (Ω.update i out)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -847,7 +901,8 @@ theorem Env.ExitWrapVStep.of_inArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     hwK, rfl, rfl, hwfK, hcP, hrc, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal, hreb v' hwv,
     Value.HoldsOpenMb.of_loanSpine_m424A (Value.StructAlong.loanSpine R₂ hR₂) hrM₂,
     ⟨?_, hρτ, Value.wrapVHard_m339A hrc
-      (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), ⟨_, hfN⟩⟩, rfl⟩⟩
+      (Value.fakeMutLoan_spine_hardInitLfts_wv (.inr rfl) hR hrM rfl), fun _ => ⟨_, hfN⟩⟩, rfl⟩,
+    fun hcf => Env.CovWit_m437A.act hget hrK hwK rfl rfl hrc hwP Value.covRw_vml_m437A hcf⟩
   rcases hcr with hcr | hcf
   swap
   · exact .inr hcf
@@ -864,6 +919,46 @@ theorem Env.ExitWrapVStep.of_inArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         _ hrd
       refine ⟨h₁, h₂.imp_right fun hx S₀ w' hP₀ hw' => hx S₀ w' ?_ hw'⟩
       simpa only [List.cons_append, List.cons.injEq, true_and] using hP₀
+
+/-- **WRAP-V-IN through loan layers of the stored type, self-typed** (rounds 26, 28;
+    `reports/bc3-inv-arl.md` §1, `reports/bc3-atk-arl.md` C1–C4): the node `N` is wrapped as
+    `VML(ρ, ρ, N, toBC N, [])` at a live `ρ`. The virtual loan's premises are index-free: its
+    killed typing is Subtype-Refl, its forgettability is `N`'s at any index (`hfN`, inert at
+    `inside = true`). The information `kill(Γ^Ω, ρ) ⊢ toBC N ≤ τ'` of the descent lives in the new
+    re-check, given by the caller for the written content (`hreb`; the descent's rebuild with the
+    leaf `mut_loan ρ (toBC N) ≤ ⌊ρ mut τ'⌋` by RightForget ∘ Dead-Left). Round m19: the crossing
+    field (`hcr`) asks every crossed borrow a non-subject, in the current frame or with its
+    crossing transfer (`Env.WrapVCrossOk`, round m20), no longer no crossing. -/
+theorem Env.ExitWrapVStep.of_inArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value}
+    {R₁ R₂ : PathElems} {N : Value}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong (R₁ ++ R₂)) (hrN : Read v R₁ N)
+    (hrM : Read v (R₁ ++ R₂) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    {ρ : Lifetime} {Α' : BC.LftSet} (hsp : Env.WrapVSpine_m350B Γ Ω i root Q ρ)
+    (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
+    (hρτ : ρ ∈ (BC.Ty.mutLoan β τ_f).lifetimes)
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true N.toBC)
+    (hreb : ∀ v', Write v R₁ (.virtualMutLoan ρ ρ N N.toBC []) v' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+        (Value.fakeMutLoan γ v').toBC (.mutLoan β τ_f))
+    (hcr : (∀ R₀ S, R₁ ++ R₂ = R₀ ++ S → S ≠ [] →
+      ∀ ℓ' β₀ β' σ_0 σ u, Read v R₀ (.mutBorrow ℓ' β₀ β' σ_0 σ u) →
+        ¬ Env.FksSubject Γ Ω ⟨i, Q ++ .loan :: .loan :: R₀⟩ β₀ ∧
+          (¬ Ω.OutsideCurFrame ⟨i, Q ++ .loan :: .loan :: R₀⟩ ∨
+            ∀ (S₀ : PathElems) (w' : Value), R₁ = R₀ ++ .deref :: S₀ →
+              Write u S₀ (.virtualMutLoan ρ ρ N N.toBC []) w' →
+              Value.CrossTransfer D Δ (Env.hctx Γ Ω) u w' σ)) ∨
+      (i < Ω.curFrame.bindings.length ∧
+        Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .loan :: .loan :: R₁⟩)) :
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
+  (Env.ExitWrapVStep.of_inArlG_w_m441A hwf hhw hget hrK hR hrN hrM hsp hρ hρτ hfN hreb hcr).imp
+    fun _ h => h.1
 
 /-- **WRAP-V-IN through loan layers of the stored type, self-typed, at a visible node** (the
     visible instance of `Env.ExitWrapVStep.of_inArlG_m350B`). -/
@@ -895,13 +990,9 @@ theorem Env.ExitWrapVStep.of_inArl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   Env.ExitWrapVStep.of_inArlG_m350B hwf hhw hget hrK hR hrN hrM (.ofVis hvis hcurB) hρ hρτ hfN hreb
     (.inl hcr)
 
-/-- **WRAP-V-TOP through loan layers of the stored type, self-typed** (rounds 26, 28;
-    `reports/bc3-inv-arl.md` §1.2): the content `FML(γ, v)` is wrapped as
-    `VML(ρ, ρ, FML(γ, v), toBC FML(γ, v), [])` at a live `ρ`, its premises index-free (Subtype-Refl,
-    the fake loan's forgettability at any index `hfv`). The new re-check
-    `⌊ρ mut toBC FML(γ, v)⌋ ≤ ⌊β mut τ_f⌋` is given by the caller (`hreb`: the descent's rebuild
-    with the leaf by RightForget ∘ Dead-Left). -/
-theorem Env.ExitWrapVStep.of_topArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- (round m441A) `Env.ExitWrapVStep.of_topArlG_m350B` with the cover witness of its write (`Env.CovWit_m437A`), given
+    (CF) at the written position in the current frame. -/
+theorem Env.ExitWrapVStep.of_topArlG_w_m441A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
@@ -916,7 +1007,9 @@ theorem Env.ExitWrapVStep.of_topArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hfv : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true (Value.fakeMutLoan γ v).toBC)
     (hreb : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (.mutLoan (some ρ) (Value.fakeMutLoan γ v).toBC) (.mutLoan β τ_f)) :
-    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) := by
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) ∧
+      ((¬ Ω.curFrame.bindings.length ≤ i → Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ [.loan]⟩) →
+        Env.CovWit_m437A Γ Ω (Ω.update i out)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -956,7 +1049,34 @@ theorem Env.ExitWrapVStep.of_topArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
         exact absurd hPS.2 hS, hρτ,
       Value.wrapVHard_m339A (.base rfl rfl)
         (Value.fakeMutLoan_spine_hardInitLfts_wv (R₂ := []) (.inl rfl) (by simpa using hR)
-          (by simpa using hrM) rfl), ⟨_, hfv⟩⟩, rfl⟩⟩
+          (by simpa using hrM) rfl), fun _ => ⟨_, hfv⟩⟩, rfl⟩,
+    fun hcf => Env.CovWit_m437A.act hget hrK hwK rfl rfl (.base rfl rfl) (.base rfl rfl)
+      Value.covRw_vml_m437A hcf⟩
+
+/-- **WRAP-V-TOP through loan layers of the stored type, self-typed** (rounds 26, 28;
+    `reports/bc3-inv-arl.md` §1.2): the content `FML(γ, v)` is wrapped as
+    `VML(ρ, ρ, FML(γ, v), toBC FML(γ, v), [])` at a live `ρ`, its premises index-free (Subtype-Refl,
+    the fake loan's forgettability at any index `hfv`). The new re-check
+    `⌊ρ mut toBC FML(γ, v)⌋ ≤ ⌊β mut τ_f⌋` is given by the caller (`hreb`: the descent's rebuild
+    with the leaf by RightForget ∘ Dead-Left). -/
+theorem Env.ExitWrapVStep.of_topArlG_m350B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
+    {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)))
+    (hR : v.StructAlong R) (hrM : Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    {ρ : Lifetime} {Α' : BC.LftSet} (hsp : Env.WrapVSpine_m350B Γ Ω i root Q ρ)
+    (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
+    (hρτ : ρ ∈ (BC.Ty.mutLoan β τ_f).lifetimes)
+    (hfv : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true (Value.fakeMutLoan γ v).toBC)
+    (hreb : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+      (.mutLoan (some ρ) (Value.fakeMutLoan γ v).toBC) (.mutLoan β τ_f)) :
+    ∃ out, Env.ExitWrapVStep D Δ Γ Ω (Ω.update i out) :=
+  (Env.ExitWrapVStep.of_topArlG_w_m441A hwf hhw hget hrK hR hrM hsp hρ hρτ hfv hreb).imp
+    fun _ h => h.1
 
 /-- **WRAP-V-TOP through loan layers of the stored type, self-typed, at a visible node** (the
     visible instance of `Env.ExitWrapVStep.of_topArlG_m350B`). -/
@@ -1410,7 +1530,7 @@ theorem Env.ExitWrapVStepAct.toOuterVml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     hwK.toBC_congr hrK (Value.actStored_toBC hs c'),
     Write.initLfts_congr hwK hrK (by rw [Value.IsContentContainer.initLfts_eq hctK,
       Value.IsContentContainer.initLfts_eq hctK']), hnwf, hρ, hkill, hforg, hτN, hτNal,
-    fun R S ℓ β₀ β σ_0 σ w w' hPe hr hr' => ?_, rfl⟩, hρBL.1, hρBL.2, hsp hge, hsn hge, hτf⟩
+    fun R S ℓ β₀ β σ_0 σ w w' hPe hr hr' => ?_, rfl⟩, hρBL.1, hρBL.2, hsp hge, hsn hge, hτf hge⟩
   rcases (hnc R (.deref :: S) hPe (by simp) ℓ β₀ β σ_0 σ w hr).2 with hcur | htr
   · exact absurd (show Ω.OutsideCurFrame ⟨i, Q ++ .loan :: R⟩ from hge) hcur
   · have hw₂ : Write root ((Q ++ .loan :: R) ++ .deref :: S) (.virtualMutLoan ρ ρ n τ_N []) out := by

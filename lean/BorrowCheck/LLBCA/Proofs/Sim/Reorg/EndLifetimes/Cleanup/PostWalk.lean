@@ -602,7 +602,11 @@ def Env.DrMemberSel_m294A (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (α₀ : Lifetim
     use). The syntactic form quantified over EVERY decomposition of the write, including one at an
     enclosing fold whose path crosses a nested FOLDED value, where the good case is false
     (`StructAlong` stops at a fold) although the crossing is harmless: crate KD3X-N (m390I cp. 2),
-    where the row `deadRightUngated` was FALSE at a use. -/
+    where the row `deadRightUngated` was FALSE at a use. Round m440B (G-LS of
+    `reports/bc3-wI-m390.md` cp. 3, with G-IFHC of `Env.WalkGate`): the decompositions are the
+    loan-spine ones (`vs[k].LoanSpineAlong false P`, the only ones `Env.FoldDeadRightAt` produces
+    and every consumer reads), so a decomposition never crosses a nested FOLDED value and the
+    crossings it selects are the step's own (`Env.drCrossFail_m440B`). -/
 def Env.DrStepGated_m20w3 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω : Env) (i : Nat) (Ω' : Env) : Prop :=
   ∀ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -612,7 +616,7 @@ def Env.DrStepGated_m20w3 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Ω.bindings[i]? = some (.named x, root) →
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) →
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out →
-    Ω' = Ω.update i out → Read vs[k] P C → Write vs[k] P nd f' →
+    Ω' = Ω.update i out → Read vs[k] P C → Write vs[k] P nd f' → vs[k].LoanSpineAlong false P →
     ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -710,6 +714,37 @@ def Env.CrossFactW_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
     β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain q β₀ →
     ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ u₀ σ → HasType D Δ G ∅ u₀' σ
 
+/-- Proof-only (round m456A, `reports/bc3-wA-m456.md`, item (a)): **the position `π` lies on a
+    loan spine of the content of an activated reserved BORROW** — the shape of every AWc producer
+    (the dead wrap of a node of an ARB's content). A proof-side restriction of the AWc kind: no
+    producer wraps inside an activated reserved LOAN. -/
+def Env.AWcArb_m456A (Ω : Env) (π : Path) : Prop :=
+  ∃ (Q P : PathElems) (a : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
+    (c : Value), π.projs = Q ++ .loan :: P ∧
+    EnvRead Ω ⟨π.pos, Q⟩ (.activatedResBorrow a τ_p β τ_f c) ∧ c.LoanSpineAlong false P
+
+/-- Proof-only (round m458B; design `reports/bc3-wI-m452.md` cp. 3, `reports/bc3-wC-m455.md`):
+    **the leaf of an AWc step** written in place of the node `n`: a dead wrap
+    (`Value.DeadWrapOf`, the leaf of rounds m332A–m434B), a virtual mutable loan over the live
+    reservation `n` (WRAP-V-RES: LLBCα Subtype-VirtualMutableLoan-Right), or the de-reservation of
+    the live reservation `n` with its content kept (DEMOTE: `Subtype.dresKept_m339A`). -/
+def Value.ActLeaf_m452I (d n : Value) : Prop :=
+  d.DeadWrapOf n ∨
+  (∃ (ρ : Lifetime) (τ_N : BC.Ty), d = .virtualMutLoan ρ ρ n τ_N [] ∧ n.IsLiveRes) ∨
+  (∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p : BC.Ty) (v_c : Value) (vis : Bool)
+      (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
+    n = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs ∧
+    d = .resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs)
+
+/-- Proof-only (round m458B): **the leaf of an AWc step in the content of the activated node
+    `u`**: a dead wrap anywhere; the two reservation leaves of `Value.ActLeaf_m452I` only in the
+    content of an activated reserved BORROW (whose content's live reservations are never held by
+    an activated reserved loan, so a de-reservation lowers the walk measure). -/
+def Value.ActLeafC_m458B (u d n : Value) : Prop :=
+  d.ActLeaf_m452I n ∧
+    (d.DeadWrapOf n ∨ ∃ (a : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
+      (c₀ : Value), u = .activatedResBorrow a τ_p β τ_f c₀)
+
 /-- Proof-only (round m423B, R-AWC; `reports/bc3-wI-m419.md` cp. 3, C1–C2 of
     `reports/bc3-wC-m421.md`): **the current-frame twin of `Env.ExitWrapDRStepAct`** — the same
     tuple (LLBCα Reorg-Subtype with Subtype-ActivatedReservedBorrow over
@@ -719,7 +754,10 @@ def Env.CrossFactW_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
     `Env.ExitWrapStepAct` has guarded it since round m233A), and the exit relation's current-frame
     crossing conjunct replaced by `i < curLen` (the binding is in the current frame). Crate KH
     (`reports/bc3-wI-m419.md` cp. 2) needs the first change: a live reservation crossed between
-    the activated node and the subject. -/
+    the activated node and the subject. Round m458B: the leaf is `Value.ActLeafC_m458B u d n` (was
+    `d.DeadWrapOf n`): a dead wrap, or — in an activated reserved borrow's content — WRAP-V-RES or
+    DEMOTE of a live reservation (`Value.ActLeaf_m452I`; crates RLA, RLS-A′, RLS-A″ of
+    `reports/bc3-wI-m452.md`, `reports/bc3-wC-m455.md`). -/
 def Env.ExitWrapDRStepActC_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
     Prop :=
   ∃ (i : Nat) (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -728,7 +766,7 @@ def Env.ExitWrapDRStepActC_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
     Read root Q u ∧ Write root Q (u.actSet c') out ∧
     u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
     u.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-    c.LoanSpineAlong false P ∧ Read c P n ∧ d.DeadWrapOf n ∧ Write c P d c' ∧
+    c.LoanSpineAlong false P ∧ Read c P n ∧ Value.ActLeafC_m458B u d n ∧ Write c P d c' ∧
     (∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) Λ n d) ∧
     d.WellFormed D Δ (Env.hctx Γ Ω)
@@ -752,13 +790,19 @@ def Env.ExitWrapDRStepActC_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
     live form (R) fails — m319C's TC3-ARB(a), m327C's TC3-ARB(a)-BOT, m419I's KH — before the
     walk's end stores (R) in FKS v2. AWc is NOT an `Env.ExitWrapDRStepG` (it has neither the
     exit relation's hard-free conjunct in the current frame nor its crossing conjunct); no walk
-    consumer asks it to be one (`reports/bc3-wC-m421.md` cp. 1). -/
+    consumer asks it to be one (`reports/bc3-wC-m421.md` cp. 1). Round m456A
+    (`reports/bc3-wA-m456.md`, item (a)): one more LAST conjunct of the dead-wrap tuple, the wrap
+    position lies on a loan spine of an activated reserved BORROW (`Env.AWcArb_m456A`), which every
+    producer supplies (they all act at an ARB, through `Env.ExitWrapDRStepActC_m419I.of_nodeCur`); it
+    is read by the walk's cover carry (an AWc step never crosses a subject below an activated
+    reserved LOAN). Round m458B: the written node is any leaf `Value.ActLeaf_m452I` (its readers:
+    `Cleanup/ActLeaf458.lean`). -/
 def Env.PostWalkStepAWc_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
     Prop :=
   Env.ExitWrapDRStepActC_m419I D Δ Γ Ω Ω' ∧
-    ∃ (π : Path) (n d : Value), EnvRead Ω π n ∧ EnvWrite Ω π d Ω' ∧ d.DeadWrapOf n ∧
+    ∃ (π : Path) (n d : Value), EnvRead Ω π n ∧ EnvWrite Ω π d Ω' ∧ d.ActLeaf_m452I n ∧
       n.childAt .bot = none ∧ ¬ Ω.VisiblePath π ∧ ¬ Ω.OutsideCurFrame π ∧
-      Env.CrossFactW_m419I D Δ Γ Ω Ω' π
+      Env.CrossFactW_m419I D Δ Γ Ω Ω' π ∧ Env.AWcArb_m456A Ω π
 
 /-- Proof-only (round m391A, R-DR1; design `reports/bc3-wI-m385.md` cp. 2, corrected by
     `reports/bc3-wC-m387.md` C-RL; round m428B, R-ARB: `reports/bc3-wI-m422.md` cp. 3,

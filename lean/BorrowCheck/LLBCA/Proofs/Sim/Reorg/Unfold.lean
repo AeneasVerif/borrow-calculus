@@ -50,33 +50,6 @@ theorem extend_extend_nil_eq {Γ : BC.LftCtx} {γs X Y : List Lifetime}
     rw [BC.LftCtx.mem_extend_nil_constraints, BC.LftCtx.mem_extend_nil_constraints,
       BC.LftCtx.mem_extend_nil_constraints]
 
-/-- **The local well-formedness of the unfolded value**, from that of the folded one: the fields
-    keep their layout, whose declared types do not depend on the lifetime arguments. -/
-theorem Value.WellFormed.unfoldNode {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {ad : Bool} {T : String} {n : Nat} {τs : List BC.Ty}
-    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {υs : List Value} {ηs : List Lifetime}
-    {ζ : Option Lifetime} {φ : Bool} (hD : D.WellFormed)
-    (hold : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).WellFormed D Δ Γ Α ad) :
-    (Value.adt T n true none τs υs [] none false).WellFormed D Δ Γ Α ad := by
-  obtain ⟨T_d, hT, -, -, hτl, hn, -, -, hlen, hcomp, -, hvs, hτs⟩ := hold
-  refine ⟨T_d, hT, ?_, ?_, hτl, hn, ?_, ?_, ?_⟩
-  · simp
-  · intro a θ ha
-    cases ha
-  · intro _
-    exact ⟨rfl, rfl, rfl⟩
-  · intro h
-    cases h
-  simp only [↓reduceIte, Bool.false_eq_true, Option.map_some, Option.getD_some] at hlen hcomp ⊢
-  have hlen' : υs.length = (T_d.fieldTypesExists n (List.replicate T_d.lifetimes.length none) τs
-      (List.replicate (T_d.ctorExists n).length none)).length := by
-    rw [hlen, BC.TypeDecl.length_fieldTypesExists, BC.TypeDecl.length_fieldTypesExists]
-  refine ⟨hlen', fun k hk hk' => ?_, nofun, hvs, hτs⟩
-  have hk₀ : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
-  refine CompatType.compat (hcomp k hk hk₀) ?_
-  exact BC.TypeDecl.fieldTypesExists_compat hD hT hτl.symm
-    (fun τ hτ => (hτs τ hτ).toLayout) k hk₀ hk'
-
 private theorem flatMap_set_perm_append {α β : Type} (f : α → List β) (L : List β) :
     ∀ {l : List α} {i : Nat} {x y : α}, l[i]? = some y → (f x).Perm (f y ++ L) →
       ((l.set i x).flatMap f).Perm (l.flatMap f ++ L)

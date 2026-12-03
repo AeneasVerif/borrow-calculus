@@ -333,7 +333,7 @@ theorem fold_pass_syncA_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨hreorg, hf, hto, hancEq⟩ := Env.RetargetFacts.actLowerAStep_m424A hinv.toCore h
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, d, hget, hQ, hrK, hwK, hs,
-    hc, -, hS, hrc, hwP, -, -, -, -, -, -, -, hcur, -, rfl⟩ := h
+    hc, -, hS, hrc, hwP, -, -, -, -, -, -, hcur, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -690,7 +690,7 @@ theorem fold_pass_wrapVAnyCand_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
     ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.rlTrueCount = Ω.rlTrueCount ∧
       Ω'.openMbCount < Ω.openMbCount := by
   obtain ⟨Q₀, Pn, S, u₀, c₀, n, c₀', τ_s, ρ, τ_N, hπ, hrK, hs, hc, hlsp, hrn, hwP, -, hρ, hkill,
-    hforg, hτN, hτNal, hre, -⟩ := hcand
+    hforg, hτN, hτNal, hre⟩ := hcand
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget

@@ -557,11 +557,14 @@ def Value.CoverNode_m380A (Ξ : BC.LftCtx) : Value → Prop
   | _ => False
 
 /-- A write of `new` over `old` that lowers the BC view (in `Γk`) and keeps a cover node's
-    children (round m380A). -/
+    children (round m380A). Round m463B (`reports/bc3-wB-m463.md`, item 3): and its VISIBLE
+    children (every cover-node write is a view reset of the same constructor), so a visible cover
+    path stays visible along the End run. -/
 def Value.LowKeep_m380A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γk Ξ : BC.LftCtx) (old new : Value) :
     Prop :=
   (∀ Α, BC.Subtype D Δ.toBC Γk Α new.toBC old.toBC) ∧
-    (old.CoverNode_m380A Ξ → new.CoverNode_m380A Ξ ∧ ∀ e, new.childAt e = old.childAt e)
+    (old.CoverNode_m380A Ξ → new.CoverNode_m380A Ξ ∧ (∀ e, new.childAt e = old.childAt e) ∧
+      ∀ e, new.visibleChildAt e = old.visibleChildAt e)
 
 /-- A view reset keeps the children (round m380A). -/
 private theorem childAt_shrLoan_m380A {vis : Bool} {ℓ : LoanId} {α α' : Option Lifetime}
@@ -590,6 +593,37 @@ private theorem childAt_resLoan_m380A {res vis : Bool} {ℓ : LoanId} {α₀ β�
   intro e
   cases e with
   | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+/-- A view reset keeps the visible children (round m463B). -/
+private theorem visChild_shrLoan_m463B {vis : Bool} {ℓ : LoanId} {α α' : Option Lifetime}
+    {v : Value} : ∀ e, (Value.shrLoan vis ℓ α' v).visibleChildAt e =
+      (Value.shrLoan vis ℓ α v).visibleChildAt e := by
+  intro e
+  cases e with
+  | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+private theorem visChild_mutBorrow_m463B {ℓ : LoanId} {α₀ : Lifetime} {α α' : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {v : Value} : ∀ e, (Value.mutBorrow ℓ α₀ α' τ_p_0 τ_p v).visibleChildAt e =
+      (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).visibleChildAt e := by
+  intro e
+  cases e with
+  | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+private theorem visChild_fakeMutLoan_m463B {α α' : Option Lifetime} {v : Value} :
+    ∀ e, (Value.fakeMutLoan α' v).visibleChildAt e = (Value.fakeMutLoan α v).visibleChildAt e := by
+  intro e
+  cases e with
+  | var | deref | loan | cycle | bot | field | ifThenElse => rfl
+
+private theorem visChild_resLoan_m463B {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+    {α α' β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
+    ∀ e, (Value.resLoan res ℓ α₀ α' τ_p v_c vis β₀ β τ_f τs).visibleChildAt e =
+      (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).visibleChildAt e := by
+  intro e
+  cases res with
+  | false | true =>
+      cases e with
+      | var | deref | loan | cycle | bot | field | ifThenElse => rfl
 
 /-- **The writes of one `DirectReorgEnd` step** of the phase context `Ξ = kill(Γ, Α)` (round
     m380A): a cyclic-set enlargement, or one or two lowering writes keeping the children of cover
@@ -644,13 +678,13 @@ theorem DirectReorgEnd.writes_m380A {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill A
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
   | shrLoan hr _ hw =>
-      exact .inr (.inl ⟨_, _, _, hr, hw, shrLoan_le, fun h => ⟨h, childAt_shrLoan_m380A⟩⟩)
+      exact .inr (.inl ⟨_, _, _, hr, hw, shrLoan_le, fun h => ⟨h, childAt_shrLoan_m380A, visChild_shrLoan_m463B⟩⟩)
   | mutBorrowKeep hr hd _ hw =>
-      refine .inr (.inl ⟨_, _, _, hr, hw, fun _ => ?_, fun h => ⟨h, childAt_mutBorrow_m380A⟩⟩)
+      refine .inr (.inl ⟨_, _, _, hr, hw, fun _ => ?_, fun h => ⟨h, childAt_mutBorrow_m380A, visChild_mutBorrow_m463B⟩⟩)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | fakeMutLoan hr _ hw =>
-      refine .inr (.inl ⟨_, _, _, hr, hw, fun _ => ?_, fun h => ⟨h, childAt_fakeMutLoan_m380A⟩⟩)
+      refine .inr (.inl ⟨_, _, _, hr, hw, fun _ => ?_, fun h => ⟨h, childAt_fakeMutLoan_m380A, visChild_fakeMutLoan_m463B⟩⟩)
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | cyclicMutBorrowKeep hr hw =>
@@ -678,7 +712,7 @@ theorem DirectReorgEnd.writes_m380A {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill A
       exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ α).2 (BC.LftEq.endLifetime _ β).1
         (.reflOld rfl) (.reflOld rfl)
   | resLoanKeep hr hd _ hw =>
-      exact .inr (.inl ⟨_, _, _, hr, hw, resLoanKeep_le hd, fun h => ⟨h, childAt_resLoan_m380A⟩⟩)
+      exact .inr (.inl ⟨_, _, _, hr, hw, resLoanKeep_le hd, fun h => ⟨h, childAt_resLoan_m380A, visChild_resLoan_m463B⟩⟩)
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
       subst hα hβ
       refine .inr (.inl ⟨_, _, _, hr, hw, fun _ => ?_, fun h => h.elim⟩)

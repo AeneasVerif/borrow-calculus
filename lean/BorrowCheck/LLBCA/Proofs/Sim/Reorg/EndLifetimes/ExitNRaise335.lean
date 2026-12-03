@@ -15,8 +15,10 @@ kept — LLBCα Subtype-Adt folded→folded (`Subtype.raiseFoldedHeader_m335A`, 
 `Subtype.lowerFoldedHeader`: the fields re-typed by the declared variance,
 `BC.TypeDecl.fieldTypesExists_subtype`), `K`'s header kept (BC view kept), the new field re-checked
 against `K`'s field type (the premise). The step is current-frame only and records (CF) at the
-written position; the new type arguments keep the old ones' erased shape (for the skeleton carries,
-as ActLOWER's `eraseLifetimes`), and `K₁`'s lifetime arguments are kept.
+written position, and `K₁`'s lifetime arguments are kept. Round m446B (NRAISE-B,
+`reports/bc3-wC-m442.md`): the former clause "the new type arguments keep the old ones' erased
+shape" is DELETED — its one reader (the End kit's landing pair) uses the current-frame transport
+`updateCur_m350B` instead, and the LLBCα leaf already carries Subtype-Adt's `Compat`.
 -/
 
 @[expose] public section
@@ -173,13 +175,16 @@ theorem Value.sharedBorrowLinked_headerTy_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
     practice `Subtype.raiseFoldedHeader_m335A`, or `Subtype.relaxFoldedHeader` when the lifetime
     arguments move too), `K₁'` well formed and its type and lifetime arguments valid there; the
     nodes on `P` with a hard initial lifetime have it frozen or hidden; the new field re-checks
-    against `K`'s field type; the new type arguments keep the old ones' erased shape; and (CF) holds
-    at the written position.
+    against `K`'s field type; and (CF) holds at the written position.
     **Round m420A (NRAISE-L, `reports/bc3-wI-m414.md` rank 1):** generalized in place from the type
     arguments only to the lifetime arguments too (`αs₁ ↦ αs'₁`, new conjunct `∀ a ∈ αs'₁,
     BC.LftValid (Env.hctx Γ Ω) a`): crate HBV-L's `W<'j> ↦ W<∅>` with `'j` hidden (live), which
     LOWER (dead ↦ `∅`) cannot write. The m335A step is the instance `αs'₁ := αs₁`
-    (`Env.nestedRaise_m335A`). -/
+    (`Env.nestedRaise_m335A`).
+    **Round m446B (NRAISE-B, `reports/bc3-wC-m442.md` cp. 2c):** the clause
+    `τs'₁.map eraseLifetimes = τs₁.map eraseLifetimes` is deleted: the re-typing may change the
+    erased shape of the type arguments (a `⊥` in a type argument: crate HBV-NBI of
+    `reports/bc3-wI-m439.md`). -/
 def Env.NestedRaiseStep_m334I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -210,7 +215,6 @@ def Env.NestedRaiseStep_m334I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
-    τs'₁.map BC.Ty.eraseLifetimes = τs₁.map BC.Ty.eraseLifetimes ∧
     i < Ω.curFrame.bindings.length ∧
     Env.CrossNonSubj_m230I Γ Ω ⟨i, Q ++ .field k :: P⟩ ∧
     Ω' = Ω.update i out
@@ -241,7 +245,7 @@ theorem Env.NestedRaiseStep_m334I.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, hwfK, hP, hrc, hwP, hleafSub, hleafWf, hvalτ, hvalα,
-    -, hre, -, -, -, rfl⟩ := h
+    -, hre, -, -, rfl⟩ := h
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
   set ΑK := Value.alphaAt Γh ∅ root Q
@@ -364,7 +368,7 @@ theorem Env.RetargetFacts.nestedRaiseStep_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-    τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, hP37, -, -, -, -,
+    τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, hP37, -, -, -,
     rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by

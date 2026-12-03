@@ -319,6 +319,170 @@ theorem Value.adt_folded_leaf_m211B {T : String} {n : Nat} {h : Option AdtHeader
       | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt],
     fun _ _ _ _ _ _ he => by cases he⟩
 
+/-! ### Round m477A: the current frame's form across ActNUNFOLD (`Env.ActNestedUnfoldStep_m477A`) -/
+
+/-- `Value.anchor_back_noCfg_m154D` with the activated-reserved-loan exclusion asked only of the
+    read node's content (round m477A): a written node that is an activated reserved loan, but not
+    with the content `c` of the configuration read in the target, is allowed. -/
+theorem Value.anchor_back_noCfgF_m477A {root out old nt : Value} {W : PathElems}
+    (hr : Read root W old) (hw : Write root W nt out)
+    (hvis : ∀ e c, nt.visibleChildAt e = some c → e = .loan ∧ c = old)
+    {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime}
+    {τ_f : BC.Ty} {c : Value} (harl : nt ≠ .activatedResLoan a τ_p₁ τ_c₁ β τ_f c)
+    (hvis' : out.VisibleAlong Q)
+    (hrQ : Read out Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c)) :
+    ∃ Q₀ c₀, root.VisibleAlong Q₀ ∧ Read root Q₀ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c₀) ∧
+      (c₀ = c ∨ ∃ Z, W = Q₀ ++ .loan :: Z ∧ Write c₀ Z nt c) := by
+  rcases hw.read_cases hrQ with ⟨hdisj, hr₀⟩ | ⟨S, rfl, hnS⟩ | ⟨S, hWS, hSne, old', hold', hwo⟩
+  · exact ⟨Q, c, (hw.visibleAlong_iff Q fun e S he => hdisj.1 ⟨e :: S, he.symm⟩).mp hvis',
+      hr₀, .inl rfl⟩
+  · cases S with
+    | nil => exact absurd (Read.det (.base rfl rfl) hnS) harl
+    | cons e T =>
+        obtain ⟨hvW, hvS⟩ := (Read.visibleAlong_append hw.readback (e :: T)).mp hvis'
+        obtain ⟨c', hc', hcv⟩ := Value.visibleAlong_cons.mp hvS
+        obtain ⟨he, hco⟩ := hvis e c' hc'
+        obtain ⟨d, hd, hdT⟩ := Read.cons_iff.mp hnS
+        have hdc : d = c' :=
+          Option.some.inj (hd.symm.trans (Value.childAt_of_visibleChildAt hc'))
+        rw [hdc, hco] at hdT
+        rw [hco] at hcv
+        have hvW₀ : root.VisibleAlong W := (hw.visibleAlong_iff W fun e' S' h' => by
+          have := congrArg List.length h'
+          simp at this).mp hvW
+        exact ⟨W ++ T, c, (Read.visibleAlong_append hr T).mpr ⟨hvW₀, hcv⟩, hr.append hdT,
+          .inl rfl⟩
+  · cases S with
+    | nil => exact absurd rfl hSne
+    | cons e S =>
+        obtain ⟨c₀, rfl, hwc, rfl⟩ := Write.cons_inv_arl_m154D hwo
+        refine ⟨Q, c₀, (hw.visibleAlong_iff Q fun e' S' h' => ?_).mp hvis', hold',
+          .inr ⟨S, hWS, hwc⟩⟩
+        have := congrArg List.length h'
+        rw [hWS] at this
+        simp at this
+
+/-- `Value.AnchMB_m207B.write_noCfgG_m211B` with the activated-reserved-loan exclusion weakened to
+    an activated reserved loan holding a fake mutable loan (round m477A). -/
+theorem Value.AnchMB_m207B.write_noCfgGF_m477A {G : Finset Lifetime} {root out old nt : Value}
+    {W : PathElems} (h : root.AnchMB_m207B G) (hr : Read root W old)
+    (hw : Write root W nt out)
+    (hvis : ∀ e c, nt.visibleChildAt e = some c → e = .loan ∧ c = old)
+    (harl : ∀ a τ_p₁ τ_c₁ β τ_f γ v, nt ≠ .activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v))
+    (hfml : ∀ γ v, nt ≠ .fakeMutLoan γ v)
+    (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
+    out.AnchMB_m207B G := by
+  intro Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ α τ_p_0 τ_p w hvis' hrQ hR hrM
+  obtain ⟨Q₀, c₀, hv₀, hr₀, hrel⟩ :=
+    Value.anchor_back_noCfgF_m477A hr hw hvis (harl a τ_p₁ τ_c₁ β τ_f γ v) hvis' hrQ
+  rcases hrel with rfl | ⟨Z, -, hwc⟩
+  · exact h Q₀ a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ α τ_p_0 τ_p w hv₀ hr₀ hR hrM
+  · cases Z with
+    | nil =>
+        have hc : nt = .fakeMutLoan γ v := Read.det hwc.readback (.base rfl rfl)
+        exact absurd hc (hfml γ v)
+    | cons e Z =>
+        obtain ⟨v₀, rfl, hwv, -⟩ := Write.cons_inv_fakeMutLoan_m154D hwc
+        rcases hwv.read_cases hrM with ⟨hdisj, hr₁⟩ | ⟨S, rfl, hnS⟩ |
+          ⟨S, hZS, hSne, m, hm, hwm⟩
+        · have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
+            ((hwv.visibleAlong_iff R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
+              hR.visibleAlong_m151D) hR.edges_m151D
+          exact h Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w hv₀ hr₀ hR₀ hr₁
+        · cases S with
+          | nil =>
+              exact absurd (Read.det (.base rfl rfl) hnS) (hmb ℓ α₀ α τ_p_0 τ_p w)
+          | cons e' S =>
+              have hvz := (Read.visibleAlong_append hwv.readback (e' :: S)).mp
+                hR.visibleAlong_m151D
+              obtain ⟨c', hc', -⟩ := Value.visibleAlong_cons.mp hvz.right
+              have he' := (hvis e' c' hc').left
+              rcases hR.edges_m151D e' (List.mem_append_right Z List.mem_cons_self) with
+                h1 | ⟨i, h1⟩
+              · rw [he'] at h1
+                cases h1
+              · rw [he'] at h1
+                cases h1
+        · cases S with
+          | nil => exact absurd rfl hSne
+          | cons e' S =>
+              obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwm
+              have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
+                ((hwv.visibleAlong_iff R fun e'' S'' he => by
+                  have := congrArg List.length he
+                  rw [hZS] at this
+                  simp at this).mp hR.visibleAlong_m151D) hR.edges_m151D
+              exact h Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w₀ hv₀ hr₀ hR₀ hm
+
+/-- **A written value with no fake mutable loan on the written path peels to no fake mutable
+    loan** when the written node does not (round m477A): `Value.peelW_m155I` strips shared loans
+    and `ite` nodes, which the path enters; any other head is kept. -/
+theorem Write.peelW_ne_fml_m477A {c nt c' : Value} {P : PathElems} (hw : Write c P nt c')
+    (hnt : ∀ γ v, nt.peelW_m155I ≠ .fakeMutLoan γ v)
+    (hnfs : ∀ (S₁ S₂ : PathElems) (γ : Option Lifetime) (v : Value), P = S₁ ++ S₂ →
+      ¬ Read c S₁ (.fakeMutLoan γ v)) :
+    ∀ γ v, c'.peelW_m155I ≠ .fakeMutLoan γ v := by
+  induction hw with
+  | base hP hout =>
+      subst hout
+      exact hnt
+  | shrLoan hv hP hout _ ih =>
+      subst hv hP hout
+      simp only [Value.peelW_m155I]
+      exact ih hnt fun S₁ S₂ γ v he hr =>
+        hnfs (.loan :: S₁) S₂ γ v (by simp [he]) (Read.cons_iff.mpr ⟨_, rfl, hr⟩)
+  | ifThenElse hv hP hout _ ih =>
+      subst hv hP hout
+      simp only [Value.peelW_m155I]
+      exact ih hnt fun S₁ S₂ γ v he hr =>
+        hnfs (.ifThenElse :: S₁) S₂ γ v (by simp [he]) (Read.cons_iff.mpr ⟨_, rfl, hr⟩)
+  | fakeMutLoan hv hP _ _ _ =>
+      subst hv hP
+      exact absurd (.base rfl rfl) (hnfs [] _ _ _ rfl)
+  | var hv _ hout _ _ | derefBox hv _ hout _ _ | derefMutBorrow hv _ hout _ _
+  | cyclicMutBorrow hv _ hout _ _ | pinnedMutBorrow hv _ hout _ _ | virtualMutLoan hv _ hout _ _
+  | bot hv _ hout _ _ | deadMutBorrow hv _ hout _ _ | deadShrBorrow hv _ hout _ _
+  | activatedResBorrow hv _ hout _ _ | resLoan hv _ hout _ _ | activatedResLoan hv _ hout _ _
+  | cyclicResLoan hv _ hout _ _ | fieldTuple hv _ _ hout _ _ | fieldAdt hv _ _ hout _ _ =>
+      subst hv hout
+      simp [Value.peelW_m155I]
+
+/-- **The peeled part `mb` across ActNUNFOLD** (round m477A): the activated container `u₀` is
+    written as a leaf (no visible child); its peeled image is no activated reserved loan holding a
+    fake mutable loan, since no fake loan lies on the unfolded node's loan spine
+    (`Write.peelW_ne_fml_m477A`). -/
+theorem Value.AnchMBP_m207B.actUnfold_m477A {G : Finset Lifetime} {root out u₀ c₀ c₀' : Value}
+    {Q S : PathElems} {τ_s : BC.Ty} {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+    (h : root.AnchMBP_m207B G) (hrK : Read root Q u₀) (hwK : Write root Q (u₀.actSet c₀') out)
+    (hs : u₀.actStored = some τ_s) (hwP : Write c₀ S (.adt T n true none τs vs [] none false) c₀')
+    (hnfs : ∀ (S₁ S₂ : PathElems) (γ : Option Lifetime) (v : Value), S = S₁ ++ S₂ →
+      ¬ Read c₀ S₁ (.fakeMutLoan γ v)) :
+    out.AnchMBP_m207B G := by
+  obtain ⟨W', hw', hr', -⟩ := hwK.peelW_m158I
+  have hpf : ∀ γ v, c₀'.peelW_m155I ≠ .fakeMutLoan γ v :=
+    Write.peelW_ne_fml_m477A hwP (fun _ _ he => by simp [Value.peelW_m155I] at he) hnfs
+  unfold Value.AnchMBP_m207B at h ⊢
+  refine h.write_noCfgGF_m477A (hr' u₀ hrK) hw' (fun e c hc => ?_) (fun a τ_p₁ τ_c₁ β τ_f γ v he => ?_)
+    (fun γ v he => ?_) (fun ℓ α₀ α τ_p_0 τ_p w he => ?_)
+  · cases u₀ with
+    | activatedResBorrow => simp [Value.actSet, Value.peelW_m155I, Value.visibleChildAt] at hc
+    | activatedResLoan => simp [Value.actSet, Value.peelW_m155I, Value.visibleChildAt] at hc
+    | _ => simp [Value.actStored] at hs
+  · cases u₀ with
+    | activatedResBorrow => simp [Value.actSet, Value.peelW_m155I] at he
+    | activatedResLoan =>
+        simp only [Value.actSet, Value.peelW_m155I, Value.activatedResLoan.injEq] at he
+        exact hpf γ v he.2.2.2.2.2
+    | _ => simp [Value.actStored] at hs
+  · cases u₀ with
+    | activatedResBorrow => simp [Value.actSet, Value.peelW_m155I] at he
+    | activatedResLoan => simp [Value.actSet, Value.peelW_m155I] at he
+    | _ => simp [Value.actStored] at hs
+  · cases u₀ with
+    | activatedResBorrow => simp [Value.actSet, Value.peelW_m155I] at he
+    | activatedResLoan => simp [Value.actSet, Value.peelW_m155I] at he
+    | _ => simp [Value.actStored] at hs
+
 /-- **A step of the live cascade keeps the current frame's form**, when it keeps the anchor
     pairs: LOWER, NORM at depth, ActLOWER and P-DEMOTE write a folded value over a folded value
     (a leaf), ActNORM rewrites a mutable borrow into one of the same shape. -/
@@ -327,7 +491,46 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (ha : Ω₁.anchors = Ω.anchors) (h : Env.CurAnchHard_m205B Γ E Ω) :
     Env.CurAnchHard_m205B Γ E Ω₁ := by
   have hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hs
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hs
+  rotate_right 1
+  · /- round m483A: ActNRAISE writes a folded value over a folded value (a leaf) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, -, -,
+      -, -, -, -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAR.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll) (.base hl hwAll rfl)
+      Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, -, -, -, -, -, -, -, -, hrAll, hwAll, -,
+      rfl⟩ := hAM.pos_m475B
+    refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
+      fun x' root' hget' hroot => ?_
+    have hlt : i < Ω.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
+    rw [Env.curFrame_bindings_getElem? hlt, hget] at hget'
+    cases hget'
+    -- the peel drops the materialized shared loan
+    have hpe : out.peelW_m155I = root.peelW_m155I := by
+      obtain ⟨W', hw', hr', -⟩ := hwAll.peelW_m158I
+      have he : (Value.shrLoan true ℓ ρ c).peelW_m155I = c.peelW_m155I := by
+        simp only [Value.peelW_m155I]
+      rw [he] at hw'
+      exact Write.det hw' (hr' c hrAll).write_self
+    unfold Value.AnchMBP_m207B at hroot ⊢
+    rw [hpe]
+    exact hroot
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hNU
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
+      Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d, hget, -, hrK, hwK, hs,
+      -, -, -, -, hwP, -, -, -, hnfs, -, -, rfl⟩ := hAU
+    refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
+      fun x' root' hget' hroot => ?_
+    have hlt : i < Ω.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
+    rw [Env.curFrame_bindings_getElem? hlt, hget] at hget'
+    cases hget'
+    exact hroot.actUnfold_m477A hrK hwK hs hwP hnfs
   rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
@@ -346,7 +549,7 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     cases hget'
     exact hroot.shrHide_m356B hrAll hwAll
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, -, -, -, -, -,
-      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+      -, -, hrAll, hwAll, -, -, -, rfl⟩ := hSA.pos
     refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
       fun x' root' hget' hroot => ?_
     have hlt : i < Ω.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
@@ -384,7 +587,7 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc

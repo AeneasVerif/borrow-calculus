@@ -18,8 +18,8 @@ caller's class there (the payload) is carried along the body at the caller's fro
   `n = |Ω.curFrame|` and the stored gates they are the stored clauses);
 * `Env.MbSynK_m372B F k Ω` / `Env.NfSynK_m372B F k Ω`: the clauses of the frames from depth `k` on
   (`Call.Env.outOffset k Ω`), at the frozen set `F` (gate `∉ F ∪ reach_Ω(F)`, resp. `∉ F`);
-* `Env.SynCarry_m372B B Ω Ω'`: both, from depth `2` on, for every frozen set `F ⊆ B`, carried
-  from `Ω` to `Ω'`.
+* `Env.SynCarry_m372B B Ω Ω'`: both, from depth `1` on (round m443A; `2` before), for every
+  frozen set `F ⊆ B`, carried from `Ω` to `Ω'`.
 -/
 
 namespace BorrowCheck.LLBCA
@@ -53,12 +53,14 @@ def Env.NfSynK_m372B (F : Finset Lifetime) (k : Nat) (Ω : Env) : Prop :=
   Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F) Ω Ω
 
 /-- Proof-only (round m372B): **the per-depth carry of the syntactic clauses** from `Ω` to `Ω'`:
-    for every frozen set `F ⊆ B` and every depth from `2` on, `outer_mb_syn` and `outer_nf_syn` at
-    `F`. The body of a call carries it at the caller's live set; the return reads it at depth `2`
-    and the caller's frozen set (the caller's clauses in the frames below the caller's). -/
+    for every frozen set `F ⊆ B` and every depth from `1` on (round m443A: was `2`), `outer_mb_syn`
+    and `outer_nf_syn` at `F`. The body of a call carries it at the caller's live set; the return
+    reads it at depth `2` and the caller's frozen set (the caller's clauses in the frames below the
+    caller's); round m443A (`reports/bc3-wA-m443.md`): Eval-CallPtr reads it at depth `1` (the
+    caller's own frame) at the caller's live set without `γ` (`Call.CallerMbSyn_m443A`). -/
 def Env.SynCarry_m372B (B : Finset Lifetime) (Ω Ω' : Env) : Prop :=
-  (∀ F, F ⊆ B → ∀ k, Env.MbSynK_m372B F (k + 2) Ω → Env.MbSynK_m372B F (k + 2) Ω') ∧
-  (∀ F, F ⊆ B → ∀ k, Env.NfSynK_m372B F (k + 2) Ω → Env.NfSynK_m372B F (k + 2) Ω')
+  (∀ F, F ⊆ B → ∀ k, Env.MbSynK_m372B F (k + 1) Ω → Env.MbSynK_m372B F (k + 1) Ω') ∧
+  (∀ F, F ⊆ B → ∀ k, Env.NfSynK_m372B F (k + 1) Ω → Env.NfSynK_m372B F (k + 1) Ω')
 
 theorem Env.SynCarry_m372B.refl (B : Finset Lifetime) (Ω : Env) : Env.SynCarry_m372B B Ω Ω :=
   ⟨fun _ _ _ h => h, fun _ _ _ h => h⟩
@@ -86,10 +88,10 @@ theorem Env.SynStep_m372B.trans {Ω Ω₁ Ω₂ : Env} (h₁ : Env.SynStep_m372B
     (h₂ : Env.SynStep_m372B Ω₁ Ω₂) : Env.SynStep_m372B Ω Ω₂ :=
   ⟨fun F k h => h₂.1 F k (h₁.1 F k h), fun F k h => h₂.2 F k (h₁.2 F k h)⟩
 
-/-- A per-depth step from depth `1` on is a carry from depth `2` on. -/
+/-- A per-depth step from depth `1` on is a carry (from depth `1` on, round m443A). -/
 theorem Env.SynStep_m372B.toCarry {Ω Ω' : Env} (h : Env.SynStep_m372B Ω Ω') (B : Finset Lifetime) :
     Env.SynCarry_m372B B Ω Ω' :=
-  ⟨fun F _ k => h.1 F (k + 1), fun F _ k => h.2 F (k + 1)⟩
+  ⟨fun F _ k => h.1 F k, fun F _ k => h.2 F k⟩
 
 end BorrowCheck.LLBCA
 

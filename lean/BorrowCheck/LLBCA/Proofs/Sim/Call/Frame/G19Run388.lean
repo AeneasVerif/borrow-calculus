@@ -595,7 +595,7 @@ theorem ReorgEnd.evForm_m388A (hinv : Env.SimInvariant D Δ Γ [] Ω)
             (ReorgEnd.hidden_iff htr) hr hα₀.1 hα₀.2 hb hS hlt with hk | ⟨-, hex'⟩
         · exact hk
         · exact absurd hex' hex
-  · obtain ⟨Q, P, hπ, hcov⟩ := hce
+  · obtain ⟨Q, P, hπ, hcov, -⟩ := hce
     obtain ⟨-, c, hcr, hsrc⟩ :=
       Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
     have hrc : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by

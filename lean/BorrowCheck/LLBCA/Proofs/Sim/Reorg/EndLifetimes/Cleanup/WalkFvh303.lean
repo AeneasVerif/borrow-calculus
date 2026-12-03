@@ -64,7 +64,8 @@ theorem Env.FksViewHidUnprot_m112D.wrapAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
@@ -77,7 +78,8 @@ theorem Env.FksViewHidUnprot_m112D.wrapAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
   have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
   have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
   have hk₀ := hfv q₀ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hh₀ hnp₀ hne hex₀
-  exact htr (fun _ => .inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩)) _
+  exact htr (fun P₁ hq => ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩),
+    fun hI => hex₀ (by rw [hq]; exact hI.field0_m440B)⟩) _
     (BC.Ctx.Le.kill_self _ _) hk₀
 
 /-- **The walk twin of `Env.FrozenKillStepsPreWrap.vmlAt` for F‴ₕ** (a VML leaf, by
@@ -98,7 +100,8 @@ theorem Env.FksViewHidUnprot_m112D.vmlAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Write w P₂ (.virtualMutLoan ρ ρ N τ_N []) w' →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   obtain ⟨hrπ, hwπ⟩ := Env.fieldNode_insert hk hr hw hrc hwP
@@ -126,7 +129,7 @@ theorem Env.FksViewHidUnprot_m112D.vmlAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
     have htr : Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p := by
       rcases Call.wrapAt_crossed hk hr hπ hx₀ hwr with ⟨P₁, rfl, hP, huP⟩ | hto
       · exact hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP huP hwr
-          (.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩))
+          ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩), fun hI => hex₀ hI.field0_m440B⟩
       · intro G _ hG
         unfold HasType at hG ⊢
         rw [hto]
@@ -149,7 +152,8 @@ theorem Env.FksViewHidUnprot_m112D.chainAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read (.adt T n false h τs vs ηs ζ φ) P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
@@ -194,7 +198,8 @@ theorem Env.FksViewHidUnprot_m112D.chainAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
     rcases hcase with rfl | ⟨rfl, P₂, hP⟩
     · exact hk₀
     · exact hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS
-        (.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩)) _ (BC.Ctx.Le.kill_self _ _) hk₀
+        ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩), fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩ _
+        (BC.Ctx.Le.kill_self _ _) hk₀
   · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne' hold hwo
     have hq := Path.not_below_of_prefix_pwc hπ
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
@@ -218,7 +223,8 @@ theorem Env.FksViewHidUnprot_m112D.chainAtG_m428B {Γ : BC.LftCtx} {Ω Ω' : Env
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
@@ -262,7 +268,8 @@ theorem Env.FksViewHidUnprot_m112D.chainAtG_m428B {Γ : BC.LftCtx} {Ω Ω' : Env
     rcases hcase with rfl | ⟨rfl, P₂, hP⟩
     · exact hk₀
     · exact hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS
-        (.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩)) _ (BC.Ctx.Le.kill_self _ _) hk₀
+        ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩), fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩ _
+        (BC.Ctx.Le.kill_self _ _) hk₀
   · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne' hold hwo
     have hq := Path.not_below_of_prefix_pwc hπ
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)

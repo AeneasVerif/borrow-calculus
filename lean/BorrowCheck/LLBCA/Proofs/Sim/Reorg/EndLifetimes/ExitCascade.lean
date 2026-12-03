@@ -7,6 +7,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNRaise335
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActDemote339
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HideShr356
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitSyncA424
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNUnfold468
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActMat475
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNUnfold477
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNRaise483
 
 /-!
 # The LOWER/NORM cascade and the PIN of the live pass at the End exit
@@ -288,14 +292,88 @@ theorem Env.NormStepAtDepthFN.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     is m336I's ActDEMOTE-H); or (round m424A, R5 of `reports/bc3-wI-m406.md` as corrected by
     `reports/bc3-wC-m408.md`) the re-choice of the future type of an activated reserved loan in
     the content of an activated reserved node, in the current frame (SYNC-A,
-    `Env.ActLowerAStep_m424A`). Every step keeps the measure (ActDEMOTE lowers it); the terminal WRAP
-    is `Env.ExitWrapStep`. -/
+    `Env.ActLowerAStep_m424A`); or (round m468A, R7a of `reports/bc3-wI-m464.md` as corrected by
+    `reports/bc3-wC-m467.md`) the unfolding in place of an existential-free nested fold in a fold
+    field, in the current frame (NUNFOLD, `Env.NestedUnfoldStep_m468A`); or (round m475B, the
+    X2S fix of `reports/bc3-wC-m474.md`) the materialization of a fresh visible shared loan
+    around the whole content of a visible activated reserved loan, in the current frame (ActMAT,
+    `Env.ActMatStep_m475B`; ActMAT then ActHIDE then ActDEMOTE is m474C's D-RES-W); or (round
+    m477A, `reports/bc3-wA-m477.md`) the unfolding in place of an existential-free nested fold in
+    an activated node's content, in the current frame (ActNUNFOLD, `Env.ActNestedUnfoldStep_m477A`);
+    or (round m483A, `reports/bc3-wA-m483.md`) the re-choice of the header of an unanchored fold
+    directly in an activated node's content, in the current frame (ActNRAISE,
+    `Env.ActNestedRaiseStep_m483A`: SYNC-A's container, NRAISE's node).
+    Every step keeps the measure (ActDEMOTE lowers it); the terminal WRAP is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthFN D Δ Γ i Ω Ω' ∨
     Env.ActNormStep D Δ Γ i Ω Ω' ∨ Env.ActLowerStep D Δ Γ i Ω Ω' ∨
     Env.DemoteStepAtDepthFC D Δ Γ i Ω Ω' ∨ Env.NestedRaiseStep_m334I D Δ Γ i Ω Ω' ∨
     Env.ActDemoteStep_m334I D Δ Γ i Ω Ω' ∨ Env.ActHideStep_m356B D Δ Γ i Ω Ω' ∨
-    Env.ActLowerAStep_m424A D Δ Γ i Ω Ω'
+    Env.ActLowerAStep_m424A D Δ Γ i Ω Ω' ∨ Env.NestedUnfoldStep_m468A D Δ Γ i Ω Ω' ∨
+    Env.ActMatStep_m475B D Δ Γ i Ω Ω' ∨
+    Env.ActNestedUnfoldStep_m477A D Δ Γ i Ω Ω' ∨
+    Env.ActNestedRaiseStep_m483A D Δ Γ i Ω Ω'
+
+/-- (round m475B) **The write of an ActMAT** (the twin of `Env.exitCascade_writeAt` for a node
+    INSERTED above the content of an activated node): it keeps the outer frames up to
+    `Call.FrameTransport`, the variable payloads (the content holds none, `Value.MatInert_m475B`)
+    and the number of mutable borrows. -/
+theorem Env.exitCascade_writeMat_m475B {Ω : Env} {i : Nat} {x : String} {root out : Value}
+    {Q : PathElems} {u c : Value} {τ_s : BC.Ty} {ℓ : LoanId} {ρ : Option Lifetime}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q u) (hwK : Write root Q (u.actSet (.shrLoan true ℓ ρ c)) out)
+    (hs : u.actStored = some τ_s) (hc : u.childAt .loan = some c) (hin : c.MatInert_m475B) :
+    Call.FrameTransport Ω.outFrames (Ω.update i out).outFrames ∧
+      (∀ {ρ' : Path} {name : String} {w : Value},
+        EnvRead (Ω.update i out) ρ' (.var name w) → EnvRead Ω ρ' (.var name w)) ∧
+      (Ω.update i out).openMbCount = Ω.openMbCount := by
+  obtain ⟨hrAll, hwAll, -, -, hwe⟩ := Env.ActNormStep.readWrite (P := []) hrK hwK hs hc
+    (.base rfl rfl) (.base rfl rfl)
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs (Value.shrLoan true ℓ ρ c)
+  have hto : out.toBC = root.toBC := Write.toBC_through hwe hrK hctK
+  have hinit : out.initLfts = root.initLfts :=
+    Write.initLfts_congr hwK hrK (by rw [Value.IsContentContainer.initLfts_eq hctK,
+      Value.IsContentContainer.initLfts_eq hctK'])
+  have hvar : PathElem.var ∉ Q ++ [PathElem.loan] := by
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or]
+    exact ⟨hQ.var_not_mem, by simp⟩
+  have hbot : PathElem.bot ∉ Q ++ [PathElem.loan] := by
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or]
+    exact ⟨hQ.bot_not_mem, by simp⟩
+  refine ⟨(Call.FrameTransport.of_update hl hto hinit).outFrames, fun {ρ' name w} hx => ?_, ?_⟩
+  · have hew : EnvWrite Ω ⟨i, Q ++ [.loan]⟩ (.shrLoan true ℓ ρ c) (Ω.update i out) :=
+      .base hl hwAll rfl
+    rcases hew.read_cases hx with ⟨-, hx₀⟩ | ⟨S, rfl, hn⟩ | ⟨S, hS, hSne, u', -, hwu⟩
+    · exact hx₀
+    · exfalso
+      cases S with
+      | nil => cases hn.det (.base rfl rfl)
+      | cons e S =>
+          obtain ⟨d, hd, hdS⟩ := Read.cons_iff.mp hn
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hd
+              subst hd
+              exact (hin S _ hdS).2.1 name w rfl
+          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
+    · exfalso
+      cases S with
+      | nil => exact hSne rfl
+      | cons e S =>
+          have he := Write.var_head hwu
+          subst he
+          apply hvar
+          have hp := congrArg Path.projs hS
+          simp only [Path.append_projs] at hp
+          rw [hp]
+          simp
+  · have h := hwAll.openMbCount_add hrAll hbot
+      ((Value.FoldedSpineAlong.noVml hQ).append hrK
+        (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; exact (show False from hctK)) hc
+          (Value.FoldedSpineAlong.noVml (P := []) trivial)))
+    simp only [Value.openMbCount] at h
+    exact Env.openMbCount_update_eq hget (by omega)
 
 /-- **A step of the live cascade keeps everything but `frozen_kill_steps`**: the FKS-free part of
     `sim_inv` (`Env.LowerStepAtDepthF.simInvariantCore_outer`,
@@ -311,7 +389,37 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
       Ω'.openMbCount = Ω.openMbCount := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · /- round m483A: ActNRAISE (SYNC-A's container, NRAISE's node) -/
+    obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAR.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d, hget, hQ,
+      hrK, hwK, hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, -, rfl⟩ := hAR
+    obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
+      ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
+      (fun e => (Value.childAt_adt_headerTy_m335A e).symm) (fun _ _ he => by cases he) rfl
+    have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+      | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+      | _ => simp [Value.actStored] at hs
+    exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
+      hto, hft, hhid, hanc, hvar, hom⟩
+  rotate_right 2
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAM.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, -, hQ, -, hrK, hwK, hs, hc, -, -, -, -, hin, -,
+      -, rfl⟩ := hAM
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeMat_m475B hget hQ hrK hwK hs hc hin
+    have hKv : ∀ e, (u.actSet (.shrLoan true ℓ ρ c)).visibleChildAt e = none := fun e => by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+      | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+      | _ => simp [Value.actStored] at hs
+    exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs _) hKv hhid hanc,
+      hto, hft, hhid, hanc, hvar, hom⟩
+  rotate_left 1
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hL.simInvariantCore_outer hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -,
@@ -354,7 +462,7 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hNR.simInvariantCore hinv
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, -, -,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, -, -,
       rfl⟩ := hNR
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
       (fun e => (Value.childAt_adt_headerTy_m335A e).symm) (fun _ _ he => by cases he) rfl
@@ -392,13 +500,35 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       hto, hft, hhid, hanc, hvar, hom⟩
   · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hSA.simInvariantCore hinv
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hQ, hrK, hwK,
-      hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, -, -, -, rfl⟩ := hSA
+      hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, -, -, rfl⟩ := hSA
     obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
     obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
       ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
       (fun e => (Value.childAt_arlFuture_m424A a τ_p τ_c β τ_f τ'_f c₁ e).symm)
       (fun _ _ he => by cases he) rfl
+    have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+      | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+      | _ => simp [Value.actStored] at hs
+    exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid hanc,
+      hto, hft, hhid, hanc, hvar, hom⟩
+  · obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hNU.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hNU
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
+      (fun e => (Value.childAt_adt_any_m468A e).symm) (fun _ _ he => by cases he) rfl
+    exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
+  · /- round m477A: ActNUNFOLD (SYNC-A's container, NUNFOLD's node) -/
+    obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAU.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d, hget, hQ, hrK, hwK,
+      hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hAU
+    obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+    obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
+      ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
+      (fun e => (Value.childAt_adt_any_m468A e).symm) (fun _ _ he => by cases he) rfl
     have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
       cases u with
       | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]

@@ -119,13 +119,13 @@ theorem Env.FksViewHidUnprot_m112D.wrapBackCF_m230I {D : BC.DeclCtx} {Δ : TyVar
     exact h5 (Env.InsideFoldedHidingChain.transport (hch α₀)
       (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h) hi)
 
-/-- **F‴ₕ across a write of a node with the same fold data whose crossed borrows are
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `sameFoldCF_m230I`) **F‴ₕ across a write of a node with the same fold data whose crossed borrows are
     non-subjects** (NORM, ActNORM, ActLOWER, LOWER, DEMOTE in the current frame: the twin of the
-    second conjunct of `Env.endKS_sameFold_m216A` with (CF) in place of the crossing transfer). -/
-theorem Env.FksViewHidUnprot_m112D.sameFoldCF_m230I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    second conjunct of `Env.endKS_K_m468A` with (CF) in place of the crossing transfer). -/
+theorem Env.FksViewHidUnprot_m112D.sameFoldCF_K_m468A {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path} {old new : Value}
     (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hV : Env.VisNS_m216A Γ Ω)
-    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new)
     (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
     (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
     (hCF : Env.CrossNonSubj_m230I Γ Ω π) :
@@ -139,9 +139,9 @@ theorem Env.FksViewHidUnprot_m112D.sameFoldCF_m230I {D : BC.DeclCtx} {Δ : TyVar
     rwa [Env.chain_congr_perm (fun x => by rw [hhid]) hanc α₀]
   have hifhc : Ω.InsideFoldedHidingChain q α₀ → Ω₁.InsideFoldedHidingChain q α₀ :=
     Env.InsideFoldedHidingChain.transport hch
-      (hw.insideFoldedHiding_fwd_sameFold_m216A hr hs q)
+      (hw.insideFoldedHiding_fwd_K_m468A hr hs q)
   rw [hctx]
-  rcases hw.sameFold_mutBorrow_cases_m216A hr hs hq with he | h₀ | ⟨w₀, S, h₀, hπ, hW⟩
+  rcases hw.mutBorrow_cases_K_m468A hr hs hq with he | h₀ | ⟨w₀, S, h₀, hπ, hW⟩
   · exact absurd he (hnew _ _ _ _ _ _)
   · have hnv : ¬ Ω.VisiblePath q := fun hv => h3' (And.left (hV _ ℓ α₀ a τ0 τp w h₀ hv h2'))
     exact hfv _ ℓ α₀ a τ0 τp w h₀ hnv h2' h3' h4 fun hc => h5 (hifhc hc)
@@ -149,6 +149,19 @@ theorem Env.FksViewHidUnprot_m112D.sameFoldCF_m230I {D : BC.DeclCtx} {Δ : TyVar
     exact h5 (hifhc (hCF q (.deref :: S) ℓ α₀ (some a) τ0 τp w₀ hπ (by simp) h₀
       (List.mem_toFinset.mp h2') h3'))
 
+
+/-- **F‴ₕ across a write of a node with the same fold data whose crossed borrows are
+    non-subjects** (NORM, ActNORM, ActLOWER, LOWER, DEMOTE in the current frame: the twin of the
+    second conjunct of `Env.endKS_sameFold_m216A` with (CF) in place of the crossing transfer). -/
+theorem Env.FksViewHidUnprot_m112D.sameFoldCF_m230I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω₁ : Env} {π : Path} {old new : Value}
+    (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hV : Env.VisNS_m216A Γ Ω)
+    (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFold new)
+    (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
+    (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hCF : Env.CrossNonSubj_m230I Γ Ω π) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω₁ :=
+  Env.FksViewHidUnprot_m112D.sameFoldCF_K_m468A hfv hV hr hw hs.toK_m468A hhid hanc hnew hCF
 
 /-- **The End kit across the terminal `⊥`-WRAP** (`Env.ExitWrapStep`). Landing and promise:
     proved (`Env.landingOuter_botWrap_m196C`). Kill-step half (KS-a, KS-b): proved
@@ -265,19 +278,19 @@ theorem Env.EndKit_m196C.exitWrap_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
         (fun q ℓ α₀ α τ0 τp w' hq => (Call.EnvWrite.insertBot_back hr hww hq).imp
           (fun ⟨T', h1, h2, h3, _⟩ => ⟨T', h1, h2, h3⟩) id) hcf
 
-/-- **The kill-step half across a rewrite of one node in a container's content** (the cascade:
+/-- (round m468A: the `Value.SameFoldK_m468A` form of `endKS_inContent_m216A`) **The kill-step half across a rewrite of one node in a container's content** (the cascade:
     LOWER, NORM, ActLOWER, DEMOTE in a folded value's field, ActNORM in an activated node's
     content): a node with the same fold data, no live mutable borrow, written at `P` below the
     container `K` read at `Q`. KS-a / KS-b from the crossing transfer in an outer frame
     (`hclKS`); F‴ₕ given the crossing transfer in any frame (the hypothesis of the second
     conjunct). -/
-theorem Env.endKS_inContent_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+theorem Env.endKS_inContent_K_m468A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {root out K K' c c' old new : Value} {Q P : PathElems} {e₀ : PathElem}
     (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
     (hV : Env.VisNS_m216A Γ Ω) (hl : Ω.lookup i = some root) (hK : Read root Q K)
     (hwK : Write root Q K' out) (hct : K.IsContentContainer) (hc : K.childAt e₀ = some c)
     (hc' : K'.childAt e₀ = some c') (hrc : Read c P old) (hwK₁ : Write K (e₀ :: P) new K')
-    (hs : old.SameFold new) (hhid : (Ω.update i out).hidden = Ω.hidden)
+    (hs : old.SameFoldK_m468A new) (hhid : (Ω.update i out).hidden = Ω.hidden)
     (hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
     (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
     (hclKS : Ω.curFrame.bindings.length ≤ i →
@@ -319,7 +332,7 @@ theorem Env.endKS_inContent_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i
       exact ht
     · exact hcl (hG rfl) S' S ℓ α₀ a τ0 τp w₀ w hP (EnvRead.inContent_m216A hl hK hc h₀)
         (EnvRead.inContent_m216A hl₁ hK' hc' hq) hW b ht
-  have hss := Env.endKS_sameFold_m216A hks hfv hV hr hw hs hhid hanc hnew
+  have hss := Env.endKS_K_m468A hks hfv hV hr hw hs hhid hanc hnew
     fun q ℓ α₀ a τ0 τp w₀ w S hq h₀ hπ hW ⟨ho, _⟩ =>
       hcross _ hclKS q ℓ α₀ a τ0 τp w₀ w S hq h₀ hπ hW fun hp => by
         unfold Env.OutsideCurFrame at ho
@@ -327,6 +340,36 @@ theorem Env.endKS_inContent_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i
         exact ho
   exact ⟨hss.1, fun hF => hss.2 fun q ℓ α₀ a τ0 τp w₀ w S hq h₀ hπ hW _ =>
     hcross True (fun _ => hF) q ℓ α₀ a τ0 τp w₀ w S hq h₀ hπ hW fun _ => trivial⟩
+
+/-- **The kill-step half across a rewrite of one node in a container's content** (the cascade:
+    LOWER, NORM, ActLOWER, DEMOTE in a folded value's field, ActNORM in an activated node's
+    content): a node with the same fold data, no live mutable borrow, written at `P` below the
+    container `K` read at `Q`. KS-a / KS-b from the crossing transfer in an outer frame
+    (`hclKS`); F‴ₕ given the crossing transfer in any frame (the hypothesis of the second
+    conjunct). -/
+theorem Env.endKS_inContent_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {root out K K' c c' old new : Value} {Q P : PathElems} {e₀ : PathElem}
+    (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hV : Env.VisNS_m216A Γ Ω) (hl : Ω.lookup i = some root) (hK : Read root Q K)
+    (hwK : Write root Q K' out) (hct : K.IsContentContainer) (hc : K.childAt e₀ = some c)
+    (hc' : K'.childAt e₀ = some c') (hrc : Read c P old) (hwK₁ : Write K (e₀ :: P) new K')
+    (hs : old.SameFold new) (hhid : (Ω.update i out).hidden = Ω.hidden)
+    (hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
+    (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+    (hclKS : Ω.curFrame.bindings.length ≤ i →
+      ∀ (S' S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value),
+        P = S' ++ .deref :: S → Read c S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+        Read c' S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Write w₀ S new w →
+        ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
+    Env.SimKitKS D Δ Γ [] (Ω.update i out) ∧
+      ((∀ (S' S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w₀ w : Value),
+        P = S' ++ .deref :: S → Read c S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
+        Read c' S' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → Write w₀ S new w →
+        ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
+          HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) →
+        Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out)) :=
+  Env.endKS_inContent_K_m468A hks hfv hV hl hK hwK hct hc hc' hrc hwK₁ hs.toK_m468A hhid hanc hnew hclKS
 
 /-- A dead lifetime and `∅` compare both ways, in every variance (the converse of
     `BC.LftComp.of_deadToEmpty`; round m224B). -/
@@ -363,6 +406,69 @@ theorem Value.lowerHeader_subtype_back_m224B {Δ : TyVarCtx} {Θ : BC.LftCtx} {T
     · exact BC.LftComp.of_emptyToDead_m224B _ (.inr ⟨hd.kill_mono b, he⟩)
   simpa only [Value.toBC, List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap] using hH
 
+/-- **`loans_landed` (stored clause) across a current-frame update** (round m350B; moved above
+    `Env.EndKit_m196C.cascadeStep_m216A` in round m446B): the stored
+    clause reads the bindings outside the current frame, which an update of a current-frame binding
+    keeps; the hiding chains are kept with the hidden lifetimes and the anchors. -/
+theorem Env.LoansLandedOuter.updateCur_m350B {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {root new : Value} (h : Env.LoansLandedOuter D Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hcur : i < Ω.curFrame.bindings.length)
+    (hH : ∀ a, a ∈ (Ω.update i new).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i new).anchors ↔ p ∈ Ω.anchors) :
+    Env.LoansLandedOuter D Γ (Ω.update i new) := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i new) a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbind := Env.bindings_update Ω i new hget
+  have hlen := Env.curFrame_bindings_length_update Ω i new
+  intro j x' r P' α₀ hb hlP hle hc
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hlen ▸ hle
+  have hji : j ≠ i := by omega
+  rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+  exact (h j x' r P' α₀ hb hlP hle₀ (hc.imp (hH α₀).mp id)).of_chain_kst (hC α₀)
+
+/-- **`promise_landed` (stored clause) across a current-frame update** (round m350B; the twin of
+    `Env.LoansLandedOuter.updateCur_m350B`). -/
+theorem Env.PromiseLandedOuter.updateCur_m350B {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {root new : Value} (h : Env.PromiseLandedOuter D Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (hcur : i < Ω.curFrame.bindings.length)
+    (hH : ∀ a, a ∈ (Ω.update i new).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i new).anchors ↔ p ∈ Ω.anchors) :
+    Env.PromiseLandedOuter D Γ (Ω.update i new) := by
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i new) a := fun a =>
+    (Env.chain_congr_perm hH hA a).symm.subset
+  have hbind := Env.bindings_update Ω i new hget
+  have hlen := Env.curFrame_bindings_length_update Ω i new
+  intro j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle hsub hexp hlX ha
+  have hsub₀ : Env.PromiseSubject Γ Ω j α₀ α := by
+    rcases hsub with (hh₀ | ⟨c, hc, hch⟩) | ⟨hj, h'⟩
+    · exact .inl (.inl ((hH _).mp hh₀))
+    · exact .inl (.inr ⟨c, hc, (hH _).mp hch⟩)
+    · exact .inr ⟨hlen ▸ hj, h'⟩
+  have hle₀ : Ω.curFrame.bindings.length ≤ j := hlen ▸ hle
+  have hji : j ≠ i := by omega
+  rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
+  exact (h j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle₀ hsub₀ hexp hlX
+    (ha.imp (hH _).mp id)).of_chain (hC a)
+
+/-- (round m475B) **The borrows of the target of an ActMAT**, in the form the End kit's and the
+    gated forms' back-transports read (the twin of `EnvWrite.slrBack_m453B`). -/
+theorem EnvWrite.matBack_m475B {E E' : Env} {π : Path} {ℓ : LoanId} {ρ : Option Lifetime}
+    {c : Value} (hin : c.MatInert_m475B) (hr : EnvRead E π c)
+    (hw : EnvWrite E π (.shrLoan true ℓ ρ c) E') :
+    ∀ (q : Path) (ℓ' : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p' : BC.Ty)
+      (w' : Value), EnvRead E' q (.mutBorrow ℓ' α₀ α τ_p_0 τ_p' w') →
+      (∃ T', q = π ++ (PathElem.loan :: T') ∧
+        EnvRead E (π ++ T') (.mutBorrow ℓ' α₀ α τ_p_0 τ_p' w') ∧
+        (∀ a, E.InsideFoldedHiding (π ++ T') a → E'.InsideFoldedHiding q a)) ∨
+      ((∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) ∧
+        ∃ w, EnvRead E q (.mutBorrow ℓ' α₀ α τ_p_0 τ_p' w) ∧
+        (w' = w ∨ ∃ P₂, π = q ++ (PathElem.deref :: P₂) ∧
+          Write w P₂ (.shrLoan true ℓ ρ c) w')) := by
+  intro q ℓ' α₀ α τ_p_0 τ_p' w' hq
+  rcases EnvWrite.insertMat_back_m475B hr hw hq with ⟨R', rfl, hx₀⟩ | h
+  · exact .inl ⟨R', rfl, hx₀, fun β hβ => EnvWrite.insideFoldedHiding_insertMat_m475B hin hr hw hβ⟩
+  · exact .inr h
+
 /-- **The End kit across one step of the live cascade.** Per step kind (round m216A):
     - DEMOTE: KS-a, KS-b and F‴ₕ proved (the relation's crossing transfer holds in every context
       and frame);
@@ -380,7 +486,9 @@ theorem Value.lowerHeader_subtype_back_m224B {Δ : TyVarCtx} {Θ : BC.LftCtx} {T
       skeleton transport `Value.HeadFwd_m224B.of_skel`: an anchor's type changes up to its
       `⊥`-skeleton) and at DEMOTE (`Env.LoansLandedOuter.updateCutAt_m224B`,
       `Env.PromiseLandedOuter.updateCutAt_m224B`: the demoted loan cuts the spines below it and
-      is a soft subject landed in place, as the hard subject it was).
+      is a soft subject landed in place, as the hard subject it was); since round m446B at NRAISE
+      and SYNC-A by the current-frame transport (`Env.LoansLandedOuter.updateCur_m350B`,
+      `Env.PromiseLandedOuter.updateCur_m350B`), with no skeleton clause (NRAISE-B / SYNC-B).
     No half reads the rows since round m233A (the former residue reader
     `Env.SimInvariantCore.endKitBridge_m216A` and the hypothesis `hcore'` are deleted). -/
 theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -390,11 +498,92 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
   have hV := hcore.visNS_m216A
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hst
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hst
+  rotate_right 1
+  · /- round m483A, ActNRAISE: SYNC-A's container (current frame) with NRAISE's node, as SYNC-A -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, hrK, hwK,
+      hs, hc, -, hrc, hwP, hr, hw, hwu, hcur, hcf, rfl⟩ := hAR.pos
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    have hss := Env.endKS_inContent_m216A (e₀ := .loan) hk.simKitKS hk.fksViewHidUnprot hV
+      (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
+      (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
+    have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (.base hl₀ hr) (.base hl₀ hw rfl)
+      (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) hcf
+  rotate_right 2
+  · /- round m475B, ActMAT: a current-frame insertion below a visible activated reserved loan, as
+       SLR-DEMOTE's (`Env.EndKit_m196C.exitSlr_m453B`) -/
+    obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hi, -, -, -, -, -, -, hin, hrAll, hwAll, hcf,
+      rfl⟩ := hAM.pos_m475B
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hHid : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    have hr : EnvRead Ω ⟨i, Q ++ [.loan]⟩ c := .base hl hrAll
+    have hww : EnvWrite Ω ⟨i, Q ++ [.loan]⟩ (.shrLoan true ℓ ρ c) (Ω.update i out) :=
+      .base hl hwAll rfl
+    have hback := EnvWrite.matBack_m475B hin hr hww
+    have hks := Env.endKS_wrapBack_m216A hk.simKitKS hk.fksViewHidUnprot hV hww hhid hanc' hback
+      (fun q ℓ' α₀ a' τ0 τp w₀ w S hq h₀ hπ hW ⟨ho, _⟩ b' ht => by
+        exfalso
+        unfold Env.OutsideCurFrame at ho
+        rw [show q.pos = i from (congrArg Path.pos hπ).symm] at ho
+        omega)
+    exact ⟨hk.loansLandedOuter.updateCur_m350B hget hi hHid hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hi hHid hanc', hks.1,
+      hk.fksViewHidUnprot.wrapBackCF_m230I hV hww hhid hanc' hback hcf⟩
+  rotate_right 1
+  · /- round m468A, NUNFOLD: as NRAISE, the node keeping the children and hiding nothing
+       (`Value.sameFoldK_unfold_m468A`) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, hcur, hcf, rfl⟩ := hNU
+    have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
+    have hss := Env.endKS_inContent_K_m468A (e₀ := .field k) (c' := f') hk.simKitKS
+      hk.fksViewHidUnprot hV (by simp [Env.lookup, hget]) hrK hwK
+      (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])
+      (by simp [Value.childAt, hk']) hrc (.fieldAdt rfl hget' rfl rfl hwP)
+      Value.sameFoldK_unfold_m468A hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    have hr := hrK.append (.fieldAdt rfl hget' rfl hrc)
+    have hw := Write.append hrK (.fieldAdt rfl hget' rfl rfl hwP) hwK
+    have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
+    have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hk.fksViewHidUnprot.sameFoldCF_K_m468A hV (π := ⟨i, Q ++ .field k :: P⟩) (.base hl₀ hr)
+      (.base hl₀ hw rfl) Value.sameFoldK_unfold_m468A hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) hcf
+  · /- round m477A, ActNUNFOLD: SYNC-A's container (current frame) with NUNFOLD's node -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, hd, τs, vs, φ, hget, hrK, hwK, hs,
+      hc, -, hrc, hwP, hr, hw, hwu, -, -, hcur, hcf, rfl⟩ := hAU.pos
+    obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+    have hc' : (u.actSet c').childAt .loan = some c' := by
+      cases u with
+      | activatedResBorrow => simp [Value.actSet, Value.childAt]
+      | activatedResLoan => simp [Value.actSet, Value.childAt]
+      | _ => simp [Value.actStored] at hs
+    have hss := Env.endKS_inContent_K_m468A (e₀ := .loan) hk.simKitKS hk.fksViewHidUnprot hV
+      (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
+      Value.sameFoldK_unfold_m468A hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
+    have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hk.fksViewHidUnprot.sameFoldCF_K_m468A hV (π := ⟨i, Q ++ .loan :: S⟩) (.base hl₀ hr)
+      (.base hl₀ hw rfl) Value.sameFoldK_unfold_m468A hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) hcf
   rotate_right 4
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, herase, hcur,
-      hcf,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hcur, hcf,
       rfl⟩ := hNR
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS
@@ -405,13 +594,11 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
     have hr := hrK.append (.fieldAdt rfl hget' rfl hrc)
     have hw := Write.append hrK (.fieldAdt rfl hget' rfl rfl hwP) hwK
-    obtain ⟨hH, hH', hA, hnL⟩ := Value.headSkel_adtHeaderL_tuD_m414I (T := T₁) (k := n₁)
-      (αs := αs₁) (αs' := αs'₁) (θ := θ₁) (vs := vs₁) (ηs := ηs₁) (φ := φ₁)
-      (BC.Ty.skelMap_of_erase_m335A herase)
-    have hl := Env.landingPair_fwd_m224B hk.loansLandedOuter hk.promiseLandedOuter hget hw hr hH
-      hH' (.of_skel hH hA) hnL (fun _ h => by simp [Value.SoftNode] at h)
-      (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc'
-    refine ⟨hl.1, hl.2, hss.1, ?_⟩
+    /- landing and promise (round m446B, NRAISE-B; m442C's `nraiseNoErase_m442C`): the stored
+       clauses read the OUTER bindings only, and NRAISE writes a current-frame one -/
+    have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
     have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (π := ⟨i, Q ++ .field k :: P⟩) (.base hl₀ hr)
       (.base hl₀ hw rfl) (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hhid hanc'
@@ -511,10 +698,11 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       hss.2 fun S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ _ hW b ht =>
         hcr S' S₂ ℓ' α₀' a' τ0 τp w₀ w' hPe hr₀ hW b ht⟩
   · /- SYNC-A (round m424A): current frame, so the kill-step half owes no crossing (its outer
-       clause is vacuous) and F‴ₕ is the step's (CF) clause; landing and promise by the skeleton
-       transport (ActLOWER's arm: the `eraseLifetimes` clause) -/
+       clause is vacuous) and F‴ₕ is the step's (CF) clause; landing and promise (round m446B,
+       SYNC-B; m442C's `syncANoErase_m442C`) by the current-frame transport: the stored clauses
+       read the OUTER bindings only -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, hwK, hs,
-      hc, -, hrc, hwP, hr, hw, hwu, herase, hcur, hcf, rfl⟩ := hSA.pos
+      hc, -, hrc, hwP, hr, hw, hwu, hcur, hcf, rfl⟩ := hSA.pos
     obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
     have hc' : (u.actSet c').childAt .loan = some c' := by
       cases u with
@@ -525,14 +713,9 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
       (Value.SameFold.arlFuture a τ_p τ_c β τ_f τ'_f c₁) hhid hanc'
       (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
-    have hsk : τ'_f.skelTuD = τ_f.skelTuD := by
-      rw [← BC.Ty.skel_eraseLifetimes_tuD τ'_f, herase, BC.Ty.skel_eraseLifetimes_tuD]
-    obtain ⟨hH, hH', hA, hnL⟩ := Value.headSkel_arlFuture_tuD (a := a) (β := β) (τ_p := τ_p)
-      (τ_c := τ_c) (c := c₁) hsk
-    have hl := Env.landingPair_fwd_m224B hk.loansLandedOuter hk.promiseLandedOuter hget hw hr hH
-      hH' (.of_skel hH hA) hnL (fun _ h => by simp [Value.SoftNode] at h)
-      (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hhid]) hanc'
-    refine ⟨hl.1, hl.2, hss.1, ?_⟩
+    have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
     have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (.base hl₀ hr) (.base hl₀ hw rfl)
       (Value.SameFold.arlFuture a τ_p τ_c β τ_f τ'_f c₁) hhid hanc'
@@ -712,7 +895,7 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         (Value.SameFold.arlFuture a τ_p τ_c β τ_f τ'_f c) hhid hanc'
         (fun _ _ _ _ _ _ he => by cases he) (hout.2 hfr)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, hcr, -, -, -, rfl⟩ := hDm
+      vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, hcr, -, -, -, -, rfl⟩ := hDm
     have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS hk.fksViewHidUnprot hV
       (by simp [Env.lookup, hget]) hrK hwK (by simp [Value.IsContentContainer])
@@ -765,49 +948,6 @@ theorem Env.EndKit_m196C.exitCascade_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   | tail hch' hs ih =>
       obtain ⟨-, hcm, hpm⟩ := Env.exitCascade_pos hch' hcore hpre
       exact ih.cascadeStep_m216A hcm hpm hs
-
-/-- **`loans_landed` (stored clause) across a current-frame update** (round m350B): the stored
-    clause reads the bindings outside the current frame, which an update of a current-frame binding
-    keeps; the hiding chains are kept with the hidden lifetimes and the anchors. -/
-theorem Env.LoansLandedOuter.updateCur_m350B {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
-    {root new : Value} (h : Env.LoansLandedOuter D Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
-    (hcur : i < Ω.curFrame.bindings.length)
-    (hH : ∀ a, a ∈ (Ω.update i new).hidden ↔ a ∈ Ω.hidden)
-    (hA : ∀ p, p ∈ (Ω.update i new).anchors ↔ p ∈ Ω.anchors) :
-    Env.LoansLandedOuter D Γ (Ω.update i new) := by
-  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i new) a := fun a =>
-    (Env.chain_congr_perm hH hA a).symm.subset
-  have hbind := Env.bindings_update Ω i new hget
-  have hlen := Env.curFrame_bindings_length_update Ω i new
-  intro j x' r P' α₀ hb hlP hle hc
-  have hle₀ : Ω.curFrame.bindings.length ≤ j := hlen ▸ hle
-  have hji : j ≠ i := by omega
-  rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-  exact (h j x' r P' α₀ hb hlP hle₀ (hc.imp (hH α₀).mp id)).of_chain_kst (hC α₀)
-
-/-- **`promise_landed` (stored clause) across a current-frame update** (round m350B; the twin of
-    `Env.LoansLandedOuter.updateCur_m350B`). -/
-theorem Env.PromiseLandedOuter.updateCur_m350B {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {b : Binder}
-    {root new : Value} (h : Env.PromiseLandedOuter D Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
-    (hcur : i < Ω.curFrame.bindings.length)
-    (hH : ∀ a, a ∈ (Ω.update i new).hidden ↔ a ∈ Ω.hidden)
-    (hA : ∀ p, p ∈ (Ω.update i new).anchors ↔ p ∈ Ω.anchors) :
-    Env.PromiseLandedOuter D Γ (Ω.update i new) := by
-  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i new) a := fun a =>
-    (Env.chain_congr_perm hH hA a).symm.subset
-  have hbind := Env.bindings_update Ω i new hget
-  have hlen := Env.curFrame_bindings_length_update Ω i new
-  intro j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle hsub hexp hlX ha
-  have hsub₀ : Env.PromiseSubject Γ Ω j α₀ α := by
-    rcases hsub with (hh₀ | ⟨c, hc, hch⟩) | ⟨hj, h'⟩
-    · exact .inl (.inl ((hH _).mp hh₀))
-    · exact .inl (.inr ⟨c, hc, (hH _).mp hch⟩)
-    · exact .inr ⟨hlen ▸ hj, h'⟩
-  have hle₀ : Ω.curFrame.bindings.length ≤ j := hlen ▸ hle
-  have hji : j ≠ i := by omega
-  rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-  exact (h j x' r S ℓ α₀ α τ_p_0 τ_p w X a hb hrS hle₀ hsub₀ hexp hlX
-    (ha.imp (hH _).mp id)).of_chain (hC a)
 
 /-- A landing subject at a virtual mutable loan is of the loan's initial lifetime (round m350B). -/
 theorem Value.LandSubjectAt.vml_m350B {root n : Value} {W : PathElems} {ρ ρ' : Lifetime}

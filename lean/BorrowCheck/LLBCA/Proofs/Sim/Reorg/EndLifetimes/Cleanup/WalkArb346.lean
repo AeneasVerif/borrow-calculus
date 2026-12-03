@@ -143,7 +143,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_arbLeaf {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.toBC]
       exact .bot rfl rfl (.mutBorrow (β := none) rfl .refl (.bot rfl))
         (.trans hcb hcomp') hwb
-    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK rfl rfl hwfK hcwf hcP
+    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK ⟨_, _, _, _, _, rfl⟩ rfl rfl hwfK hcwf hcP
       hrM (by simpa only [Value.toBC] using hfB) (.emptyDead rfl) hcomp hwTb hvTb hre
       fun c' out _ hwo => hX c' out hwo
   · /- a Dead-Right image: the wrap's image is the target node -/
@@ -154,7 +154,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_arbLeaf {Δ : TyVarCtx} {Γ : BC.LftCtx}
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC
           (.mutBorrow β τ_f τ_p₁) := fun c' hw =>
       (hcong.rebuild hw (.refl (by simp [Value.toBC]))).toSubtype
-    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK rfl rfl hwfK hcwf hcP
+    exact Env.ExitWrapDRStepActC_m419I.of_nodeCur hwf hhw hget hcur hQ hrK ⟨_, _, _, _, _, rfl⟩ rfl rfl hwfK hcwf hcP
       hrM hfB hd hcomp hwu hvu hre fun c' out _ hwo => hX c' out hwo
 
 /-! ### The loan-aware inversion at the outermost crossing -/

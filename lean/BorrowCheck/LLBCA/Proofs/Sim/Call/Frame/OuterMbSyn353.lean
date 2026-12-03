@@ -160,7 +160,7 @@ theorem Env.ProgressPremises.coreOmega1_m353I {Γ : BC.LftCtx} {Φ : Nat → Fin
     {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx} {Ω₁ : Env}
     (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) :
     Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω₁ := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h⟩ := hpp
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := hpp
   exact h
 
 /-- **Use 3: the premises of the former row `Env.ProgressOpen.leafSharedOuter_m206C` (deleted in

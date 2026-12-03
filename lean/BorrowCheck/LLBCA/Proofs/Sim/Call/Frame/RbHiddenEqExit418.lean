@@ -72,7 +72,33 @@ theorem Env.RbOn_m418B.updateWrap {H : List Lifetime} {Ω : Env} {i : Nat} {b : 
 theorem Env.exitCascadeStep_rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {H : List Lifetime}
     {Ω Ω' : Env} (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hrb : Env.RbOn_m418B H Ω) :
     Env.RbOn_m418B H Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · /- round m483A: ActNRAISE (same children, no reserved borrow written) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, -, -,
+      -, -, -, -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAR.pos
+    exact hrb.updateSame hget hrAll hwAll (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, -, -, -, -, -, -, -, -, hrAll, hwAll, -,
+      rfl⟩ := hAM.pos_m475B
+    exact hrb.updateWrap hget hrAll hwAll (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun e c' he => by
+        cases e with
+        | loan =>
+            simp only [Value.childAt, Option.some.injEq] at he
+            exact he.symm
+        | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at he)
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hNU
+    obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
+    exact hrb.updateSame hget hr hw (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+  · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, hd, τs, vs, φ, hget, hrK, -, hs, -, -, -, -,
+      hrAll, hwAll, -, -, -, -, -, rfl⟩ := hAU.pos
+    exact hrb.updateSame hget hrAll hwAll (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -100,7 +126,7 @@ theorem Env.exitCascadeStep_rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {H : List 
     exact hrb.updateSame hget hr hw (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
       (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -,
       rfl⟩ := hNR
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
     exact hrb.updateSame hget hr hw (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
@@ -114,7 +140,7 @@ theorem Env.exitCascadeStep_rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {H : List 
     exact hrb.updateSame hget hrAll hwAll (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
       (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, -, hs, -, -,
-      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+      -, -, hrAll, hwAll, -, -, -, rfl⟩ := hSA.pos
     exact hrb.updateSame hget hrAll hwAll (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
       (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
 

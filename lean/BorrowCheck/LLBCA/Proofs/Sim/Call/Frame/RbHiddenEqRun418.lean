@@ -566,7 +566,9 @@ theorem Env.PostWalkStep.rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat →
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrN hwP
     exact h.updateRoot hget hr hw fun ho => ho.subtype hsub
   · obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hAW
-    exact h.envWrite hw (.ofChild_m418B hdw.notRb_m418B hdw.child_m418B (h.envRead hr))
+    have hn := h.envRead hr
+    exact h.envWrite hw (Value.RbEqOn.of_childAt (.of_ne hdw.notRb) fun e c he =>
+      (hdw.childOr e c he).elim (fun hc => hc ▸ hn) fun hc => hn.child_m418B hc)
   · obtain ⟨i, x, root, out, Q, K, K', P, C, -, hget, -, hrK, hwK, hRD, -, rfl, -⟩ := hRD
     exact h.updateRoot hget hrK hwK hRD.rbEqOn_m418B
 

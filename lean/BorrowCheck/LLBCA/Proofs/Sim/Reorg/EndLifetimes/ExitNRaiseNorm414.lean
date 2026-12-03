@@ -33,8 +33,8 @@ namespace BorrowCheck.LLBCA
     (folded spine); at the STRUCTURAL path `R` of its field `k₀` an unanchored fold `K₁` (header
     `(αs₁, θ₁)`, type arguments `τs₁`); `M` at the `SLPathFP` path `P` of `K₁`'s field `k`. The
     re-chosen arguments `αs'₁`, `τs'₁` are P-RELAX's header data in `Γ^Ω` at `K₁`'s index
-    (`Env.RelaxHeaderData`: the declared variances, or a structure round trip), keep the erased
-    shape, are valid; `K₀`'s field re-checks with
+    (`Env.RelaxHeaderData`: the declared variances, or a structure round trip), are valid (round
+    m446B, NRAISE-B: no erased-shape clause); `K₀`'s field re-checks with
     `K₁'` written at `R`; and `K₁'`'s field `k` with `M` NORMED at `P` re-checks against `K₁'`'s
     NEW field type (at the index of `K₁`'s position). At HBV-L: `K₀ = kk`, `R = []`, `K₁ = k`,
     `αs₁ = ['j] ↦ αs'₁ = [∅]` (covariant), `P = []`. -/
@@ -57,7 +57,6 @@ def Env.NRaiseLNormCand_m414I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       T₁ T_d₁ n₁ αs₁ αs'₁ τs₁ τs'₁ ηs₁ ∧
     (∀ v ∈ τs'₁, v.ValidLifetimes (Env.hctx Γ Ω)) ∧
     (∀ a ∈ αs'₁, BC.LftValid (Env.hctx Γ Ω) a) ∧
-    τs'₁.map BC.Ty.eraseLifetimes = τs₁.map BC.Ty.eraseLifetimes ∧
     Write vs₀[k₀] R (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁) f₀' ∧
     (∀ T_d₀, D.HasTypeDecl T₀ T_d₀ →
       ∀ (hk' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
@@ -88,8 +87,8 @@ def Env.NoNRaiseLNorm_m414I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (E
     named binding `i` of the CURRENT frame, with (CF) at `K₁`'s position, the unanchored fold `K₁`
     at the structural path `R` of the field `k₀` of the unanchored fold `K₀` (folded spine `Q₀`),
     re-typed to `K₁'` (lifetime and type arguments `αs'₁`, `τs'₁` by P-RELAX's header data,
-    valid, erased shape kept; the leaf `Subtype.relaxFoldedHeaderData`), with `K₀`'s field
-    re-checking, is written by one NRAISE-L step. -/
+    valid; the leaf `Subtype.relaxFoldedHeaderData`), with `K₀`'s field re-checking, is written by
+    one NRAISE-L step (round m446B: NRAISE-B, the erased shape may change). -/
 theorem Env.nestedRaiseL_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
     {root : Value} {Q₀ R : PathElems} {k₀ : Nat} {T₀ : String} {n₀ : Nat}
@@ -109,7 +108,6 @@ theorem Env.nestedRaiseL_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       T₁ T_d₁ n₁ αs₁ αs'₁ τs₁ τs'₁ ηs₁)
     (hτval : ∀ v ∈ τs'₁, v.ValidLifetimes (Env.hctx Γ Ω))
     (hαval : ∀ a ∈ αs'₁, BC.LftValid (Env.hctx Γ Ω) a)
-    (herase : τs'₁.map BC.Ty.eraseLifetimes = τs₁.map BC.Ty.eraseLifetimes)
     (hwP : Write vs₀[k₀] R (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁) f₀')
     (hre : ∀ T_d₀, D.HasTypeDecl T₀ T_d₀ →
       ∀ (hk' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
@@ -129,8 +127,8 @@ theorem Env.nestedRaiseL_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     x, root, out, Q₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T₁, n₁, αs₁, αs'₁, θ₁,
     τs₁, τs'₁, vs₁, ηs₁, φ₁, f₀', hget, hQ₀, hrK, hwK,
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀,
-    Value.StructAlong.loanSpine R hR, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, herase, hcur,
-    hcf, rfl⟩
+    Value.StructAlong.loanSpine R hR, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, hcur, hcf,
+    rfl⟩
   · intro P₁ S y hPS hy _ a' ha'
     by_cases hS : S = []
     · subst hS
@@ -703,7 +701,7 @@ theorem Env.nraiseLCand_of_invisibleFold_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} 
   obtain ⟨T_d₀, hT₀, -, -, -, -, -, -, hlen₀, -, -, -, -⟩ := id hwfK₀
   simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some] at hlen₀
   have hk₀' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length := hlen₀ ▸ hk₀
-  obtain ⟨αs', τs', hst', herase, hτQ'⟩ := hτ T_d₀ hT₀ hk₀'
+  obtain ⟨αs', τs', hst', -, hτQ'⟩ := hτ T_d₀ hT₀ hk₀'
   obtain ⟨hζ₀, -, -, hinvp⟩ := Env.pathInversion hD hhw hget hwfR hbot hK₀ hT₀ hk₀ hk₀' hR hK
   subst hζ₀
   set Γh := Env.hctx Γ Ω with hΓh
@@ -894,7 +892,7 @@ theorem Env.nraiseLCand_of_invisibleFold_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} 
       hrep with hok | hdr1 | hdr2
   · refine .inl ⟨Q₀, R, Q, k₀, k, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, φ₀, hk₀, T, n, αs, αs', θ, τs, τs',
       vs, ηs, φ, T_d, vs[k], c', f₀', PathElems.toBCS Q, hP, hspK₀, hK₀, hR, hK, hT, hdata, hτ'v,
-      hαval, herase, hwP, hre, List.getElem?_eq_getElem hk, hQ.slPathFP_m420A, hrM, hwM, hk'new,
+      hαval, hwP, hre, List.getElem?_eq_getElem hk, hQ.slPathFP_m420A, hrM, hwM, hk'new,
       fun hk'' => ?_⟩
     rw [Value.alphaAt_append hK₀]
     simpa only [Value.alphaAt, List.getElem?_eq_getElem hk₀] using hok.toSubtype
@@ -956,6 +954,67 @@ def Env.ExitChainShape_m432A (D : BC.DeclCtx) (root : Value) (π : Path) : Prop 
     Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ ζ₀ φ₀) ∧ root.VisibleAlong Q₀ ∧
     vs₀[k₀]? = some f₀ ∧ D.HasTypeDecl T₀ T_d₀ ∧
     Env.ExitChainFP_m432A D f₀ (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] S
+
+/-- Proof-only (round m446B; m439I's `Env.ExitChainFPB_m439I` as corrected by m442C): **the exit's
+    NRAISE-B chain below a fold field** — `Env.ExitChainFP_m432A` without the erased-shape clause at
+    a `step` (NRAISE-B: the image header of `K` may put a `⊥` in a type argument) and with a third
+    constructor:
+    * `botLeaf`: a node `c₀` at the structural path `R` of `f`, crossing no mutable borrow strictly
+      and without hard initial lifetime, where `τ` has `⊥ A` — the terminal fold-field WRAP of `c₀`
+      (the rest `P` of `M`'s path below `c₀` is arbitrary).
+    At crate HBV-NBI (`reports/bc3-wI-m439.md`): `step` at `k` (image `W<⊥(W2<&∅ mut u32>)>` in
+    `kk`'s field type), then `botLeaf` at `k2` (`k'`'s field type `⊥(W2<&∅ mut u32>)`). The exit's
+    walk consumes this one; the fold pass keeps `Env.ExitChainFP_m432A` (`toB_m446B`). -/
+inductive Env.ExitChainFPB_m446B (D : BC.DeclCtx) : Value → BC.Ty → PathElems → Prop
+  | leaf {f : Value} {τ : BC.Ty} {Q : PathElems} {β : Option Lifetime} {τ'_p τ'_c : BC.Ty}
+      (hQ : f.StructAlong Q)
+      (hτ : BC.Ty.StructAt τ (PathElems.toBCS Q) (.mutBorrow β τ'_p τ'_c)) :
+      Env.ExitChainFPB_m446B D f τ Q
+  | step {f : Value} {τ : BC.Ty} {R S : PathElems} {k : Nat} {T : String} {n : Nat}
+      {αs αs' : List (Option Lifetime)} {θ : BC.Ty} {τs τs' : List BC.Ty} {vs : List Value}
+      {ηs : List Lifetime} {φ : Bool} {f' : Value} {T_d : BC.TypeDecl}
+      (hR : f.StructAlong R)
+      (hK : Read f R (.adt T n false (some (αs, θ)) τs vs ηs none φ))
+      (hτ : BC.Ty.StructAt τ (PathElems.toBCS R)
+        (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC)
+      (hf' : vs[k]? = some f') (hT : D.HasTypeDecl T T_d)
+      (hk : k < (T_d.fieldTypesExists n αs' τs' (ηs.map some)).length)
+      (hnext : Env.ExitChainFPB_m446B D f' (T_d.fieldTypesExists n αs' τs' (ηs.map some))[k] S) :
+      Env.ExitChainFPB_m446B D f τ (R ++ .field k :: S)
+  | botLeaf {f : Value} {τ : BC.Ty} {R P : PathElems} {c₀ : Value} {A : BC.Ty}
+      (hR : f.StructAlong R)
+      (hnc : ∀ R₁ S, R = R₁ ++ S → S ≠ [] →
+        ∀ ℓ' β₀ β' σ_0 σ u, ¬ Read f R₁ (.mutBorrow ℓ' β₀ β' σ_0 σ u))
+      (hrc : Read f R c₀) (hhi : c₀.hardInitLfts = ∅)
+      (hτ : BC.Ty.StructAt τ (PathElems.toBCS R) (.bot A)) :
+      Env.ExitChainFPB_m446B D f τ (R ++ P)
+
+/-- The NRAISE-L chain is an NRAISE-B chain (round m446B). -/
+theorem Env.ExitChainFP_m432A.toB_m446B {D : BC.DeclCtx} {f : Value} {τ : BC.Ty}
+    {S : PathElems} (h : Env.ExitChainFP_m432A D f τ S) : Env.ExitChainFPB_m446B D f τ S := by
+  induction h with
+  | leaf hQ hτ => exact .leaf hQ hτ
+  | step hR hK hτ _ hf' hT hk _ ih => exact .step hR hK hτ hf' hT hk ih
+
+/-- Proof-only (round m446B): **the exit's NRAISE-B chain shape** — `Env.ExitChainShape_m432A` with
+    the chain `Env.ExitChainFPB_m446B`. -/
+def Env.ExitChainShapeB_m446B (D : BC.DeclCtx) (root : Value) (π : Path) : Prop :=
+  ∃ (Q₀ S : PathElems) (k₀ : Nat) (T₀ : String) (n₀ : Nat) (αs₀ : List (Option Lifetime))
+    (θ₀ : BC.Ty) (τs₀ : List BC.Ty) (vs₀ : List Value) (ηs₀ : List Lifetime)
+    (ζ₀ : Option Lifetime) (φ₀ : Bool) (f₀ : Value) (T_d₀ : BC.TypeDecl)
+    (hk₀ : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
+    π.projs = Q₀ ++ .field k₀ :: S ∧
+    Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ ζ₀ φ₀) ∧ root.VisibleAlong Q₀ ∧
+    vs₀[k₀]? = some f₀ ∧ D.HasTypeDecl T₀ T_d₀ ∧
+    Env.ExitChainFPB_m446B D f₀ (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] S
+
+/-- The NRAISE-L chain shape is an NRAISE-B chain shape (round m446B). -/
+theorem Env.ExitChainShape_m432A.toB_m446B {D : BC.DeclCtx} {root : Value} {π : Path}
+    (h : Env.ExitChainShape_m432A D root π) : Env.ExitChainShapeB_m446B D root π := by
+  obtain ⟨Q₀, S, k₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, ζ₀, φ₀, f₀, T_d₀, hk₀, hπ, hK₀, hv, hf, hT,
+    hch⟩ := h
+  exact ⟨Q₀, S, k₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, ζ₀, φ₀, f₀, T_d₀, hk₀, hπ, hK₀, hv, hf, hT,
+    hch.toB_m446B⟩
 
 /-- A rewrite of a node keeping its children and its pin blocking keeps the pinnable paths (the
     twin of `Write.pinnableAlong_header_foldPass`, downstream of `ExitLive.lean`). -/

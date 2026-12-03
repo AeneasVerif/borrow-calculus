@@ -132,7 +132,7 @@ theorem Call.wrapAt_back' {Δ : TyVarCtx} {Ω Ω' : Env}
       (∀ β, Ω.InsideFoldedHiding q₀ β → Ω'.InsideFoldedHiding q β) ∧
       (∀ β, Ω'.InsideFoldedNotHiding q β → Ω.InsideFoldedNotHiding q₀ β) ∧
       (Ω'.RevealablePath q → Ω.RevealablePath q₀) ∧
-      ((q.pos = p → Tr α₀) → Value.CrossTransfer D Δ Θ w w' τ_p) := by
+      ((∀ P₁, q₀ = ⟨p, Q ++ .field k :: P₁⟩ → Tr α₀) → Value.CrossTransfer D Δ Θ w w' τ_p) := by
   obtain ⟨hrπ, hwπ⟩ := Call.EnvWrite.wrapAt_insert hk hr hw hrc hwP
   rcases Call.EnvWrite.insertBot_back hrπ hwπ hx with ⟨T', rfl, hx₀, hIFH, hIFNH⟩ |
     ⟨hne, w, hx₀, hcase⟩
@@ -152,7 +152,7 @@ theorem Call.wrapAt_back' {Δ : TyVarCtx} {Ω Ω' : Env}
     rcases hcase with rfl | ⟨P₂, hπ, hwr⟩
     · exact fun _ _ h => h
     rcases Call.wrapAt_crossed hk hr hπ hx₀ hwr with ⟨P₁, rfl, hP, huP⟩ | hto
-    · exact hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP huP hwr (hTr₀ rfl)
+    · exact hcross P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP huP hwr (hTr₀ P₁ rfl)
     · intro G _ hG
       unfold HasType at hG ⊢
       rw [hto]
@@ -231,6 +231,72 @@ theorem Env.VarPayloadsFrozen.dropDeadHidden {Γ₀ : BC.LftCtx} {Ω : Env}
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hp'
     exact ⟨p, hp, by simpa only [Value.varPayloads_dropDeadHidden] using hw⟩
 
+/-- **A fold hiding the chain at a prefix of the anchor's spine hides it for every position below
+    the anchor** (round m440B; the prefix argument of m429I's scratch `Env.WalkGateNH_m429I.of_fks`):
+    the folds at the prefixes of `Q` are strict prefixes of `⟨i, Q⟩ ++ (e :: S)`. -/
+theorem Env.InsideFoldedHidingChain.field0_m440B {Ω : Env} {i : Nat} {Q S : PathElems}
+    {e : PathElem} {α₀ : Lifetime}
+    (h : Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀) :
+    Ω.InsideFoldedHidingChain ((⟨i, Q⟩ : Path) ++ (e :: S)) α₀ := by
+  obtain ⟨π_f, e', S', Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hπ, hr, hη⟩ := h
+  have hπ' : π_f.projs ++ e' :: S' = Q ++ [.field 0] := hπ.symm
+  have hlen : π_f.projs.length ≤ Q.length := by
+    have := congrArg List.length hπ'
+    simp only [List.length_append, List.length_cons, List.length_nil] at this
+    omega
+  obtain ⟨R, hR⟩ : π_f.projs <+: Q :=
+    List.prefix_of_prefix_length_le (hπ' ▸ List.prefix_append _ _) (List.prefix_append _ _) hlen
+  cases R with
+  | nil =>
+      refine ⟨π_f, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, ?_, hr, hη⟩
+      change Q ++ (e :: S) = _
+      rw [← hR, List.append_nil]
+  | cons e₁ R₁ =>
+      refine ⟨π_f, e₁, R₁ ++ e :: S, Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, ?_, hr, hη⟩
+      change Q ++ (e :: S) = _
+      rw [← hR]
+      simp
+
+/-- **The same at a mutable borrow read at or below the anchor** (round m440B): at `S = []` the
+    anchor itself reads the borrow, so the hiding fold is strictly above it. -/
+theorem Env.InsideFoldedHidingChain.field0_read_m440B {Ω : Env} {i : Nat} {Q S : PathElems}
+    {α₀ : Lifetime} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {t₀ t : BC.Ty} {w : Value}
+    (h : Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀)
+    (hr : EnvRead Ω ((⟨i, Q⟩ : Path) ++ S) (.mutBorrow ℓ a₀ a t₀ t w)) :
+    Ω.InsideFoldedHidingChain ((⟨i, Q⟩ : Path) ++ S) α₀ := by
+  cases S with
+  | cons e S => exact h.field0_m440B
+  | nil =>
+      obtain ⟨π_f, e', S', Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hπ, hrf, hη⟩ := h
+      have hπ' : π_f.projs ++ e' :: S' = Q ++ [.field 0] := hπ.symm
+      have hlen : π_f.projs.length ≤ Q.length := by
+        have := congrArg List.length hπ'
+        simp only [List.length_append, List.length_cons, List.length_nil] at this
+        omega
+      obtain ⟨R, hR⟩ : π_f.projs <+: Q :=
+        List.prefix_of_prefix_length_le (hπ' ▸ List.prefix_append _ _) (List.prefix_append _ _)
+          hlen
+      cases R with
+      | nil =>
+          exfalso
+          have hπf : π_f = ⟨i, Q⟩ := by
+            obtain ⟨pf, Pf⟩ := π_f
+            simp only [List.append_nil] at hR
+            simp only at hpos hR
+            rw [hpos, hR]
+          subst hπf
+          have hr' : EnvRead Ω ⟨i, Q⟩ (.mutBorrow ℓ a₀ a t₀ t w) := by
+            have e : ((⟨i, Q⟩ : Path) ++ ([] : PathElems)) = ⟨i, Q⟩ := by
+              change (⟨i, Q ++ []⟩ : Path) = ⟨i, Q⟩
+              rw [List.append_nil]
+            rw [← e]
+            exact hr
+          cases EnvRead.det hrf hr'
+      | cons e₁ R₁ =>
+          refine ⟨π_f, e₁, R₁, Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, ?_, hrf, hη⟩
+          change Q ++ [] = _
+          rw [← hR, List.append_nil]
+
 /-- **The pre-wrap `frozen_kill_steps` across a ⊥-wrap at depth** below the folded value read at
     `⟨p, Q⟩` (any frame), given the crossing transfer of the crossed borrows of the wrapped field
     whose initial lifetime is tracked by `Tr`, which covers every initial lifetime that is not
@@ -248,7 +314,8 @@ theorem Env.FrozenKillStepsPreWrap.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨hx, hnv, hc, hex⟩
@@ -259,8 +326,10 @@ theorem Env.FrozenKillStepsPreWrap.wrapAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
       (fun η hη => (hch α₀) ▸ hη) hIFH hi)
   obtain ⟨hl, hkl⟩ := hfks q₀ ℓ α₀ α τ_p_0 τ_p w
     ⟨hx₀, hnv₀, Env.wrapAt_subject hh hP' hlen hpos hc, hex₀⟩
-  have hS : q.pos = p → Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ := fun hqp =>
-    Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen hqp.symm hc
+  have hS : ∀ P₁, q₀ = ⟨p, Q ++ .field k :: P₁⟩ →
+      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ :=
+    fun P₁ hq => ⟨Env.wrapAt_subject (q' := ⟨p, Q⟩) hh hP' hlen (by rw [← hpos, hq]) hc,
+      fun hI => hex₀ (by rw [hq]; exact hI.field0_m440B)⟩
   exact ⟨fun h0 => htr hS _ (BC.Ctx.Le.refl _) (hl h0),
     fun h0 => htr hS _ (BC.Ctx.Le.kill_self _ _) (hkl h0)⟩
 

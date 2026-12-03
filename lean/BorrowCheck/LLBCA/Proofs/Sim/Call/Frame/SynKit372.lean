@@ -290,7 +290,23 @@ theorem Env.MbSynN_m372B.update_sameNo_m372B {n : Nat} {g : Lifetime → Prop} {
 theorem Env.exitCascadeStep_mbN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hn : Ω.curFrame.bindings.length ≤ n)
     (hP : Env.MbSynN_m372B n g E Ω) : Env.MbSynN_m372B n g E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · /- round m483A: ActNRAISE (current frame) -/
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAR
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hcur, -, -, -, -, -, -, -, -, -, -, -,
+      rfl⟩ := hAM.pos_m475B
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNU
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAU
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -330,7 +346,7 @@ theorem Env.exitCascadeStep_mbN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong])
       fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
@@ -343,7 +359,7 @@ theorem Env.exitCascadeStep_mbN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
     exact hP.update_sameNo_m372B hget hwAll hrAll Value.headEq_shrLoanVis_m402A
       Value.headEq_shrLoanVis_m402A fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, -, -, -, -, -, -,
-      -, -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
+      -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
     exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
 
 /-- **The clause along the End exit's live cascade.** -/
@@ -616,7 +632,23 @@ theorem Env.NfSynN_m372B.of_forall₂_m372B {n : Nat} {g g' : Lifetime → Prop}
 theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hn : Ω.curFrame.bindings.length ≤ n)
     (hP : Env.NfSynN_m372B n g E Ω) : Env.NfSynN_m372B n g E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · /- round m483A: ActNRAISE (current frame) -/
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAR
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hcur, -, -, -, -, -, -, -, -, -, -, -,
+      rfl⟩ := hAM.pos_m475B
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNU
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAU
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -647,7 +679,7 @@ theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
     exact hP.writeGate_m372B hget hr hw Value.rlFalse_noSpine_m402A Value.rlFalse_hat_m402A
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
@@ -657,7 +689,7 @@ theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
     exact hP.update_sameNo_m372B hget hwAll hrAll Value.headEq_shrLoanVis_m402A
       Value.headEq_shrLoanVis_m402A (Value.noSubjA_of_m402A rfl)
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, -, -, -, -, -, -,
-      -, -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
+      -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
     exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
 
 /-- **The clause along the End exit's live cascade.** -/
@@ -811,7 +843,18 @@ theorem Env.NfSynK_m372B.pinStable_m372B (Γ : BC.LftCtx) (F : Finset Lifetime) 
 /-- A step of the live cascade updates one binding. -/
 theorem Env.ExitCascadeStep.update_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') : ∃ i out, Ω' = Ω.update i out := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAR
+    exact ⟨i, out, rfl⟩
+  rotate_right 2
+  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAM.pos_m475B
+    exact ⟨i, out, rfl⟩
+  rotate_right 1
+  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNU
+    exact ⟨i, out, rfl⟩
+  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAU
+    exact ⟨i, out, rfl⟩
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hL
     exact ⟨i, out, rfl⟩
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hN.toF
@@ -822,13 +865,13 @@ theorem Env.ExitCascadeStep.update_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     exact ⟨i, out, rfl⟩
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hDm.toF
     exact ⟨i, out, rfl⟩
-  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
+  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     exact ⟨i, out, rfl⟩
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAD.pos_m339A
     exact ⟨i, out, rfl⟩
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAH.pos
     exact ⟨i, out, rfl⟩
-  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hSA.pos
+  · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hSA.pos
     exact ⟨i, out, rfl⟩
 
 /-- The terminal WRAP updates one binding. -/

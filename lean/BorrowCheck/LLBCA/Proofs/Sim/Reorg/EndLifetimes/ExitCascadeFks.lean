@@ -373,6 +373,326 @@ theorem Env.CascadePos.ofWrite {Ω Ω' : Env} {π : Path} {old new : Value}
       exact (hw.insideFoldedHiding_below_sameFold hr hs e S).mp
     · exact (hw.insideFoldedHiding_iff q fun e S h => hb ⟨e, S, h⟩).mp
 
+/-! ### Round m468A: the positions across NUNFOLD (`Env.NestedUnfoldStep_m468A`)
+
+NUNFOLD is no `Value.SameFold` write (`foldOld` and `visible` fail: the unfolded node is entered by
+`visibleChildAt`, the folded one is not). The positions are kept all the same
+(`Env.CascadePos.ofUnfold_m468A`, `reports/bc3-wC-m467.md` cp. 1): the only fold that changes is
+the unfolded one, which hides nothing (hidden list `[]`), its children and its up-to-folded and
+revealable children are kept, and a witness of `InsideFoldedNotHiding` above it whose visible tail
+enters the unfolded node is replaced, in the source, by the folded node itself. -/
+
+/-- A read below a node rewritten with the same children. -/
+theorem Read.cons_of_childAt_m468A {old new : Value} (hc : ∀ e, new.childAt e = old.childAt e)
+    {e : PathElem} {S : PathElems} {x : Value} : Read new (e :: S) x ↔ Read old (e :: S) x := by
+  rw [Read.cons_iff, Read.cons_iff, hc e]
+
+/-- The up-to-folded children of an ADT value ignore whether it is folded. -/
+theorem Value.upToFoldedChildAt_unfold_m468A {T : String} {n : Nat} {h : AdtHeader}
+    {τs : List BC.Ty} {vs : List Value} {φ : Bool} (e : PathElem) :
+    (Value.adt T n true none τs vs [] none false).upToFoldedChildAt e =
+      (Value.adt T n false (some h) τs vs [] none φ).upToFoldedChildAt e := by
+  cases e with
+  | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+
+/-- The revealable children of an ADT value ignore whether it is folded. -/
+theorem Value.revealableChildAt_unfold_m468A {T : String} {n : Nat} {h : AdtHeader}
+    {τs : List BC.Ty} {vs : List Value} {φ : Bool} (e : PathElem) :
+    (Value.adt T n true none τs vs [] none false).revealableChildAt e =
+      (Value.adt T n false (some h) τs vs [] none φ).revealableChildAt e := by
+  cases e with
+  | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+
+/-- The folded ancestors hiding a lifetime of a position strictly below an unfolded node are those
+    of the source (the folded node hides nothing, the unfolded one is no fold). -/
+theorem EnvWrite.insideFoldedHiding_below_unfold_m468A {Ω Ω' : Env} {π : Path} {T : String}
+    {n : Nat} {hd : AdtHeader} {τs : List BC.Ty} {vs : List Value} {φ : Bool}
+    (hr : EnvRead Ω π (.adt T n false (some hd) τs vs [] none φ))
+    (hw : EnvWrite Ω π (.adt T n true none τs vs [] none false) Ω')
+    (e : PathElem) (S : PathElems) {α₀ : Lifetime} :
+    Ω'.InsideFoldedHiding (π ++ (e :: S)) α₀ ↔ Ω.InsideFoldedHiding (π ++ (e :: S)) α₀ := by
+  have hr' := hw.read_written
+  have hc : ∀ e', (Value.adt T n true none τs vs [] none false).childAt e' =
+      (Value.adt T n false (some hd) τs vs [] none φ).childAt e' :=
+    fun e' => Value.childAt_adt_any_m468A e'
+  have hself := hw.insideFoldedHiding_iff π (Path.ne_append_cons' π) (α₀ := α₀)
+  constructor
+  · intro h
+    rcases h.append_cases hr' with h | ⟨a, e', S', r, hT, hra, hf⟩
+    · exact (hself.mp h).append _
+    · cases a with
+      | nil =>
+          obtain ⟨T', n', αs', τs', υs', ηs', ζ', φ', rfl, -⟩ := hf
+          have hn := Read.det hra (.base rfl rfl)
+          simp only [Value.adt.injEq] at hn
+          exact absurd hn.2.2.1 (by simp)
+      | cons a₀ a' =>
+          rw [hT]
+          exact Env.InsideFoldedHiding.of_read hr ((Read.cons_of_childAt_m468A hc).mp hra) hf
+  · intro h
+    rcases h.append_cases hr with h | ⟨a, e', S', r, hT, hra, hf⟩
+    · exact (hself.mpr h).append _
+    · cases a with
+      | nil =>
+          obtain ⟨T', n', αs', τs', υs', ηs', ζ', φ', rfl, hη⟩ := hf
+          have hn := Read.det hra (.base rfl rfl)
+          simp only [Value.adt.injEq] at hn
+          obtain ⟨-, -, -, -, -, -, rfl, -, -⟩ := hn
+          simp at hη
+      | cons a₀ a' =>
+          rw [hT]
+          exact Env.InsideFoldedHiding.of_read hr' ((Read.cons_of_childAt_m468A hc).mpr hra) hf
+
+/-- A position strictly below an unfolded node, inside a folded value not hiding a lifetime in
+    the target, is so in the source: a witness at or below the node is one of the source (same
+    children, same up-to-folded children); a witness above it whose visible tail enters the
+    unfolded node is replaced by the folded node itself, which hides nothing. -/
+theorem EnvWrite.insideFoldedNotHiding_below_unfold_m468A {Ω Ω' : Env} {π : Path} {T : String}
+    {n : Nat} {hd : AdtHeader} {τs : List BC.Ty} {vs : List Value} {φ : Bool}
+    (hr : EnvRead Ω π (.adt T n false (some hd) τs vs [] none φ))
+    (hw : EnvWrite Ω π (.adt T n true none τs vs [] none false) Ω')
+    (e : PathElem) (S : PathElems) {α₀ : Lifetime}
+    (h : Ω'.InsideFoldedNotHiding (π ++ (e :: S)) α₀) :
+    Ω.InsideFoldedNotHiding (π ++ (e :: S)) α₀ := by
+  have hr' := hw.read_written
+  have hc : ∀ e', (Value.adt T n true none τs vs [] none false).childAt e' =
+      (Value.adt T n false (some hd) τs vs [] none φ).childAt e' :=
+    fun e' => Value.childAt_adt_any_m468A e'
+  obtain ⟨⟨fp, Q⟩, k, S₀, T', n', αs, τs', υs, ηs, ζ, φ', υ, hpos, hQ, hvf, hrf, hη, hυ, hvυ⟩ := h
+  obtain ⟨πp, πP⟩ := π
+  change fp = πp at hpos
+  subst hpos
+  change πP ++ e :: S = Q ++ PathElem.field k :: S₀ at hQ
+  have hself : Q ≠ πP := by
+    intro hQπ
+    subst hQπ
+    have hn := EnvRead.det hr' hrf
+    simp only [Value.adt.injEq] at hn
+    exact absurd hn.2.2.1 (by simp)
+  rcases List.append_eq_append_iff.mp hQ with ⟨a', hQa, hrest⟩ | ⟨c', hπc, hrest⟩
+  · cases a' with
+    | nil => exact absurd (by simpa using hQa) hself
+    | cons a₀ a'' =>
+        simp only [List.cons_append, List.cons.injEq] at hrest
+        obtain ⟨rfl, rfl⟩ := hrest
+        subst hQa
+        obtain ⟨v₁, hv₁, hrv⟩ := EnvRead.split hrf
+        obtain rfl := EnvRead.det hv₁ hr'
+        have hrsrc : EnvRead Ω ⟨fp, πP ++ e :: a''⟩ (.adt T' n' false αs τs' υs ηs ζ φ') :=
+          EnvRead.append hr ((Read.cons_of_childAt_m468A hc).mp hrv)
+        have hvsrc : Ω.VisiblePathUpToFolded ⟨fp, πP ++ e :: a''⟩ := by
+          have h₁ := (hw.visiblePathUpToFolded_append (e :: a'')).mp hvf
+          refine (hr.visiblePathUpToFolded_append (e :: a'')).mpr ⟨h₁.1, ?_⟩
+          obtain ⟨c, hce, hcs⟩ := Value.visibleAlongUpToFolded_cons.mp h₁.2
+          exact Value.visibleAlongUpToFolded_cons.mpr
+            ⟨c, (Value.upToFoldedChildAt_unfold_m468A e).symm.trans hce, hcs⟩
+        exact ⟨⟨fp, πP ++ e :: a''⟩, k, S₀, T', n', αs, τs', υs, ηs, ζ, φ', υ, rfl,
+          by simp, hvsrc, hrsrc, hη, hυ, hvυ⟩
+  · cases c' with
+    | nil => exact absurd (by simpa using hπc.symm) hself
+    | cons c₀ c'' =>
+        simp only [List.cons_append, List.cons.injEq] at hrest
+        obtain ⟨rfl, rfl⟩ := hrest
+        subst hπc
+        -- the witness above: its visible tail enters the unfolded node
+        have hrn : EnvRead Ω' ⟨fp, Q ++ PathElem.field k :: c''⟩
+            (.adt T n true none τs vs [] none false) := hr'
+        obtain ⟨v₁, hv₁, hrv⟩ := EnvRead.split hrn
+        obtain rfl := EnvRead.det hv₁ hrf
+        obtain ⟨c, hce, hcr⟩ := Read.cons_iff.mp hrv
+        simp only [Value.childAt] at hce
+        rw [hυ] at hce
+        cases hce
+        obtain ⟨hvc'', hvn⟩ := (hcr.visibleAlong_append (e :: S)).mp hvυ
+        obtain ⟨d, hdv, hds⟩ := Value.visibleAlong_cons.mp hvn
+        have hπv' : Ω'.VisiblePathUpToFolded ⟨fp, Q ++ PathElem.field k :: c''⟩ := by
+          refine (hrf.visiblePathUpToFolded_append (PathElem.field k :: c'')).mpr ⟨hvf, ?_⟩
+          exact Value.visibleAlongUpToFolded_cons.mpr ⟨υ, by simpa [Value.upToFoldedChildAt] using hυ,
+            hvc''.upToFolded⟩
+        have hπv : Ω.VisiblePathUpToFolded ⟨fp, Q ++ PathElem.field k :: c''⟩ :=
+          (hw.visiblePathUpToFolded_iff _ (Path.ne_append_cons' _)).mp hπv'
+        cases e with
+        | field j =>
+            simp only [Value.visibleChildAt] at hdv
+            exact ⟨⟨fp, Q ++ PathElem.field k :: c''⟩, j, S, T, n, some hd, τs, vs, [], none, φ, d,
+              rfl, rfl, hπv, hr, by simp, hdv, hds⟩
+        | deref | loan | bot | var | cycle | ifThenElse => simp [Value.visibleChildAt] at hdv
+
+/-- A position strictly below an unfolded node, revealable in the target, is revealable in the
+    source (the revealable children ignore whether the node is folded). -/
+theorem EnvWrite.revealablePath_below_unfold_m468A {Ω Ω' : Env} {π : Path} {T : String}
+    {n : Nat} {hd : AdtHeader} {τs : List BC.Ty} {vs : List Value} {φ : Bool}
+    (hr : EnvRead Ω π (.adt T n false (some hd) τs vs [] none φ))
+    (hw : EnvWrite Ω π (.adt T n true none τs vs [] none false) Ω')
+    (e : PathElem) (S : PathElems) (h : Ω'.RevealablePath (π ++ (e :: S))) :
+    Ω.RevealablePath (π ++ (e :: S)) := by
+  obtain ⟨b, r, out, hb, hb', hW⟩ := hw.binding_cases
+  obtain ⟨x, v', hv', hrv⟩ := h
+  change Ω'.bindings[π.pos]? = _ at hv'
+  rw [hb'] at hv'
+  simp only [Option.some.injEq, Prod.mk.injEq] at hv'
+  obtain ⟨rfl, rfl⟩ := hv'
+  have hrr : Read r π.projs (.adt T n false (some hd) τs vs [] none φ) := by
+    cases hr with
+    | base hl hrd =>
+        unfold Env.lookup at hl
+        rw [hb] at hl
+        cases hl
+        exact hrd
+  change out.RevealableAlong (π.projs ++ e :: S) at hrv
+  obtain ⟨h₁, h₂⟩ := (hW.readback.revealableAlong_append (e :: S)).mp hrv
+  have h₁' : r.RevealableAlong π.projs :=
+    (hW.revealableAlong_iff π.projs (fun e' S' h' => by simp at h')).mp h₁
+  obtain ⟨c, hce, hcs⟩ := Value.revealableAlong_cons.mp h₂
+  exact ⟨x, r, hb, (hrr.revealableAlong_append (e :: S)).mpr ⟨h₁', Value.revealableAlong_cons.mpr
+    ⟨c, (Value.revealableChildAt_unfold_m468A e).symm.trans hce, hcs⟩⟩⟩
+
+/-- **NUNFOLD keeps the positions** (`Env.CascadePos`, round m468A): the twin of
+    `Env.CascadePos.ofWrite` for the unfolding in place of a folded node with an empty hidden list
+    and no anchor, below which nothing is visible. -/
+theorem Env.CascadePos.ofUnfold_m468A {Ω Ω' : Env} {π : Path} {T : String} {n : Nat}
+    {hd : AdtHeader} {τs : List BC.Ty} {vs : List Value} {φ : Bool}
+    (hr : EnvRead Ω π (.adt T n false (some hd) τs vs [] none φ))
+    (hw : EnvWrite Ω π (.adt T n true none τs vs [] none false) Ω')
+    (hbelow : ∀ (e : PathElem) (S : PathElems), ¬ Ω.VisiblePath (π ++ (e :: S)))
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) : Env.CascadePos Ω Ω' := by
+  have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+    obtain ⟨-, -, hE⟩ := hw
+    rw [hE, Env.curFrame_bindings_length_update]
+  refine ⟨hh, ha, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_, fun q β => ?_⟩
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      exact fun _ => hbelow e S
+    · exact fun hn hv => hn ((hw.visiblePath_iff q fun e S h => hb ⟨e, S, h⟩).mpr hv)
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      exact (hw.insideFoldedHiding_below_unfold_m468A hr e S).mpr
+    · exact (hw.insideFoldedHiding_iff q fun e S h => hb ⟨e, S, h⟩).mpr
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      exact hw.insideFoldedNotHiding_below_unfold_m468A hr e S
+    · exact (hw.insideFoldedNotHiding_iff q fun e S h => hb ⟨e, S, h⟩).mp
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      exact hw.revealablePath_below_unfold_m468A hr e S
+    · exact (hw.revealablePath_iff q fun e S h => hb ⟨e, S, h⟩).mp
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      exact (hw.insideFoldedHiding_below_unfold_m468A hr e S).mp
+    · exact (hw.insideFoldedHiding_iff q fun e S h => hb ⟨e, S, h⟩).mp
+
+/-! ### Round m475B: the positions across ActMAT (`Env.ActMatStep_m475B`)
+
+ActMAT inserts a visible shared loan above the whole content of an activated reserved LOAN `u`:
+every position strictly below the written one moves one `loan` down. The positions are kept all
+the same (`Env.CascadePos.ofMat_m475B`): strictly below `u` nothing is visible, visible up to folded
+values or revealable (an activated reserved loan has no such child), and the content holds no
+folded value hiding a lifetime (`Value.MatInert_m475B`), so a folded ancestor hiding a lifetime of
+a position strictly below the write is strictly above it, at the same position in both. -/
+
+/-- Strictly below an activated reserved loan nothing is visible, visible up to folded values or
+    revealable. -/
+theorem Env.below_arl_m475B {E : Env} {i : Nat} {Q T : PathElems} {a : Option Lifetime}
+    {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {w : Value}
+    (hr : EnvRead E ⟨i, Q⟩ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f w)) :
+    ¬ E.VisiblePath ⟨i, Q ++ .loan :: T⟩ ∧ ¬ E.VisiblePathUpToFolded ⟨i, Q ++ .loan :: T⟩ ∧
+      ¬ E.RevealablePath ⟨i, Q ++ .loan :: T⟩ := by
+  obtain ⟨hl, hrd⟩ := hr
+  have hroot : ∀ {x : String} {v : Value}, E.bindings[i]? = some (BC.Binder.named x, v) →
+      Read v Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f w) := by
+    intro x v hv
+    have hl' : E.lookup i = some v := by simp [Env.lookup, hv]
+    change E.lookup i = some _ at hl
+    obtain rfl := Option.some.inj (hl'.symm.trans hl)
+    exact hrd
+  refine ⟨?_, ?_, ?_⟩
+  · rintro ⟨x, v, hv, hva⟩
+    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp
+      (Value.visibleAlong_append_read hva (hroot hv))
+    simp [Value.visibleChildAt] at hd
+  · rintro ⟨x, v, hv, hva⟩
+    obtain ⟨d, hd, -⟩ := Value.visibleAlongUpToFolded_cons.mp
+      ((Read.visibleAlongUpToFolded_append (hroot hv) _).mp hva).2
+    simp [Value.upToFoldedChildAt] at hd
+  · rintro ⟨x, v, hv, hrv⟩
+    obtain ⟨d, hd⟩ := Value.RevealableAlong.child_of_read (P₂ := T) hrv (hroot hv)
+    simp [Value.revealableChildAt, Value.upToFoldedChildAt] at hd
+
+/-- **ActMAT keeps the positions** (`Env.CascadePos`). -/
+theorem Env.CascadePos.ofMat_m475B {Ω Ω' : Env} {i : Nat} {Q : PathElems}
+    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {c : Value}
+    {ℓ : LoanId} {ρ : Option Lifetime}
+    (hrK : EnvRead Ω ⟨i, Q⟩ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c))
+    (hrK' : EnvRead Ω' ⟨i, Q⟩ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.shrLoan true ℓ ρ c)))
+    (hr : EnvRead Ω ⟨i, Q ++ [.loan]⟩ c)
+    (hw : EnvWrite Ω ⟨i, Q ++ [.loan]⟩ (.shrLoan true ℓ ρ c) Ω')
+    (hin : c.MatInert_m475B) (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+    Env.CascadePos Ω Ω' := by
+  have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+    obtain ⟨-, -, hE⟩ := hw
+    rw [hE, Env.curFrame_bindings_length_update]
+  have hne : ∀ (e : PathElem) (S : PathElems),
+      (⟨i, Q ++ [.loan]⟩ : Path) ≠ (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S) := fun e S h => by
+    have h' := congrArg (fun π : Path => π.projs.length) h
+    simp at h'
+  have hbelow : ∀ (e : PathElem) (S : PathElems),
+      (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S) = ⟨i, Q ++ .loan :: (e :: S)⟩ := fun e S => by
+    change (⟨i, (Q ++ [.loan]) ++ e :: S⟩ : Path) = _
+    simp
+  -- a folded value hiding a lifetime read below the written position, in the source or target
+  have hnoF : ∀ (A : PathElems) (r : Value), Read c A r →
+      ∀ Tau n αs τs υs ηs ζ φ (β' : Lifetime), r = .adt Tau n false αs τs υs ηs ζ φ →
+        β' ∈ ηs → False := fun A r hA Tau n αs τs υs ηs ζ φ β' hr' hβ => by
+    have := (hin A r hA).2.2 Tau n false αs τs υs ηs ζ φ hr'
+    subst this
+    simp at hβ
+  refine ⟨hh, ha, hlen, fun q => ?_, fun q β' => ?_, fun q β' => ?_, fun q => ?_, fun q β' => ?_⟩
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      rw [hbelow]
+      exact fun _ => (Env.below_arl_m475B hrK).1
+    · exact fun hn hv => hn ((hw.visiblePath_iff q fun e S h => hb ⟨e, S, h⟩).mpr hv)
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      intro hi
+      rcases hi.append_cases hr with hi | ⟨A, e', S', r, -, hA, Tau, n, αs, τs, υs, ηs, ζ, φ, hr',
+          hβ⟩
+      · exact ((hw.insideFoldedHiding_iff _ hne).mpr hi).append _
+      · exact (hnoF A r hA Tau n αs τs υs ηs ζ φ β' hr' hβ).elim
+    · exact (hw.insideFoldedHiding_iff q fun e S h => hb ⟨e, S, h⟩).mpr
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      intro hi
+      have hv := hi.visiblePathUpToFolded
+      rw [hbelow] at hv
+      exact ((Env.below_arl_m475B hrK').2.1 hv).elim
+    · exact (hw.insideFoldedNotHiding_iff q fun e S h => hb ⟨e, S, h⟩).mp
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      intro hv
+      rw [hbelow] at hv
+      exact ((Env.below_arl_m475B hrK').2.2 hv).elim
+    · exact (hw.revealablePath_iff q fun e S h => hb ⟨e, S, h⟩).mp
+  · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S)
+    · obtain ⟨e, S, rfl⟩ := hb
+      intro hi
+      rcases hi.append_cases hw.read_written with hi | ⟨A, e', S', r, -, hA, Tau, n, αs, τs, υs,
+          ηs, ζ, φ, hr', hβ⟩
+      · exact ((hw.insideFoldedHiding_iff _ hne).mp hi).append _
+      · cases A with
+        | nil =>
+            obtain rfl := Read.det hA (.base rfl rfl)
+            cases hr'
+        | cons e₁ A =>
+            obtain ⟨d, hd, hdA⟩ := Read.cons_iff.mp hA
+            cases e₁ with
+            | loan =>
+                simp only [Value.childAt, Option.some.injEq] at hd
+                subst hd
+                exact (hnoF A r hdA Tau n αs τs υs ηs ζ φ β' hr' hβ).elim
+            | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hd
+    · exact (hw.insideFoldedHiding_iff q fun e S h => hb ⟨e, S, h⟩).mp
+
 /-- **A step of the live cascade keeps the positions** (`Env.CascadePos`): its node is written
     below a folded value, where nothing is visible, with the same fold data. -/
 theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -399,7 +719,63 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
     rw [List.append_assoc, List.cons_append] at hv
     exact hv
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · /- round m483A: ActNRAISE, below an activated node (nothing visible there) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, hrK, -,
+      hs, -, -, -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAR.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
+      (.base hl hwAll rfl) (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _)
+      (fun e S' hv => ?_) hh ha
+    obtain ⟨x', root', hget', hva⟩ := hv
+    change Ω.bindings[i]? = some (.named x', root') at hget'
+    rw [hget] at hget'
+    cases hget'
+    change root.VisibleAlong ((Q ++ .loan :: S) ++ e :: S') at hva
+    rw [List.append_assoc, List.cons_append] at hva
+    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
+    rw [Value.actStored_visibleChildAt hs] at hd
+    cases hd
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, -, -, hrK, hwK, hs, hc, ⟨a, τ_p₁, τ_c₁, β, τ_f,
+      rfl, -⟩, hin, hrAll, hwAll, -, rfl⟩ := hAM.pos_m475B
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hl' : (Ω.update i out).lookup i = some out := by
+      simp only [Env.lookup]
+      rw [Env.bindings_update Ω i out hget,
+        List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
+      rfl
+    exact Env.CascadePos.ofMat_m475B (.base hl hrK) (.base hl' hwK.readback) (.base hl hrAll)
+      (.base hl hwAll rfl) hin hh ha
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hNU
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) := .base hl hrK
+    have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
+        (Ω.update i out) := .base hl hwK rfl
+    obtain ⟨hrπ, hwπ⟩ := EnvWrite.cascadeAt_insert hk hrE hwE hrc hwP
+    refine Env.CascadePos.ofUnfold_m468A hrπ hwπ (fun e S hv => ?_) hh ha
+    apply Call.Env.not_visiblePath_field hrE k (P ++ e :: S)
+    change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
+    rw [List.append_assoc, List.cons_append] at hv
+    exact hv
+  · /- round m477A: ActNUNFOLD, below an activated node (nothing visible there) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, hd, τs, vs, φ, hget, hrK, -, hs, -, -, -, -,
+      hrAll, hwAll, -, -, -, -, -, rfl⟩ := hAU.pos
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    refine Env.CascadePos.ofUnfold_m468A (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
+      (.base hl hwAll rfl) (fun e S' hv => ?_) hh ha
+    obtain ⟨x', root', hget', hva⟩ := hv
+    change Ω.bindings[i]? = some (.named x', root') at hget'
+    rw [hget] at hget'
+    cases hget'
+    change root.VisibleAlong ((Q ++ .loan :: S) ++ e :: S') at hva
+    rw [List.append_assoc, List.cons_append] at hva
+    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
+    rw [Value.actStored_visibleChildAt hs] at hd
+    cases hd
   rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
@@ -430,7 +806,7 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rw [Value.actStored_visibleChildAt hs] at hd
     cases hd
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, hrK, -, hs, -, -,
-      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+      -, -, hrAll, hwAll, -, -, -, rfl⟩ := hSA.pos
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
       (.base hl hwAll rfl) (Value.SameFold.arlFuture _ _ _ _ _ _ _) (fun e S' hv => ?_) hh ha
@@ -472,7 +848,7 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hΩ⟩ := hDm.toF
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.demote _ _ _ _ _ _ _ _ _ _) hΩ
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -, -,
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, -,
       hΩ⟩ := hNR
     exact key hk hget hrK hwK hrc hwP (Value.SameFold.adtHeaderTy_m335A _ _ _ _ _ _ _ _ _ _ _) hΩ
 

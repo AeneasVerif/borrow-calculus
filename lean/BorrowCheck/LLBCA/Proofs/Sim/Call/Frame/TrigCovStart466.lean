@@ -1,0 +1,153 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.DestDG463
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovCarry466
+
+/-!
+# The trigger cover at the post-phase walk's start (round m466B)
+
+`reports/bc3-wB-m466.md`. m463B's walk-start cover (`ReorgEnd.walkStartCov_m463B`) for the wider
+class of the trigger cover (`Env.TrigSubj_m466B`: no ARL class, no visibility condition, any view):
+a subject at the walk's start is covered by its endable root (FIX-POS), by its forgettability (the
+pinning invariant at a relevant position, `Env.PinInv_m447A.trigFM_m466B`), or, in the destination
+region, by the destination's visible dead-good node (`ReorgEnd.destCovG_m466B`). None of the three
+arguments reads the ARL class or the view's hiddenness.
+
+Proof-only.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck
+
+variable {D : BC.DeclCtx}
+
+/-- **F_M at a subject of the trigger cover from the pinning invariant** (round m466B; m456A's
+    `Env.PinInv_m447A.covFM_m456A` for the class `Env.TrigSubj_m466B`). -/
+theorem Env.PinInv_m447A.trigFM_m466B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {s : Env} {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
+    {g : Lifetime → Prop} {H : Lifetime → Lifetime → Prop} (hD : D.WellFormed)
+    (hJ : Env.PinInv_m447A D Δ Ξ R EC g H s) (hΞ : Env.hctx Γ s = Ξ)
+    (hah : ∀ b v, (b, v) ∈ s.bindings → v.AnchorsHidden)
+    (hwf : ∀ p ∈ s.bindings, ∃ (Α : BC.LftSet) (ad : Bool), p.2.WellFormed D Δ Ξ Α ad)
+    (hg : ∀ a, a ∈ s.hidden → a ∉ Env.prot Γ s → g a)
+    (hH : ∀ α₀ η, H α₀ η → η = α₀ ∨ η ∈ s.chain α₀) {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hs : Env.TrigSubj_m466B Γ s π x root ℓ α₀ α τ_p_0 τ_p w) (hR : R π.pos) (hEC : ¬ EC π) :
+    ∃ (Α : BC.LftSet) (ins : Bool),
+      BC.Forgettable D Δ.toBC (Env.hctx Γ s) Α ins (.mutBorrow (some α) τ_p w.toBC) := by
+  obtain ⟨-, hget, hrr, hpa, hal, hα₀, hα₀p⟩ := hs
+  have hl : s.lookup π.pos = some root := by simp [Env.lookup, hget]
+  have hpin : ∀ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (y : Value),
+      π.projs = P₁ ++ e :: P₂ → EnvRead s ⟨π.pos, P₁⟩ y → ¬ y.PinBlocks (H α₀) :=
+    fun P₁ e P₂ y hP hy hb => hal P₁ e P₂ y hP ((EnvRead.root_iff_m380A hl).mp hy)
+      (hb.mono fun η h => hH α₀ η h)
+  have hsubj : Env.PinSubj_m447A g H s π :=
+    ⟨ℓ, α₀, some α, τ_p_0, τ_p, w, .base hl hrr, hg α₀ hα₀ hα₀p, hpa.var_not_mem, hpin⟩
+  rcases hJ π hR hsubj with hc | hc
+  · obtain ⟨Α, ins, hf⟩ := hc.self_m456A hD hah hwf (.base hl hrr) hpa.var_not_mem hpin
+    refine ⟨Α, ins, ?_⟩
+    rw [hΞ]
+    simpa [Value.toBC, BC.LftVar.ofOpt] using hf
+  · exact absurd hc hEC
+
+/-- **The trigger cover at the post-phase walk's start** (round m466B; m463B's
+    `ReorgEnd.walkStartCov_m463B` for the class `Env.TrigSubj_m466B`, the destination region by
+    `ReorgEnd.destCovG_m466B`). -/
+theorem ReorgEnd.walkStartTrig_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_f Ω' : Env} {Ω_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hif : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') (hto : Ω'.toBC = Ω_r)
+    (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
+    (hfr : Ω.frames = Ω'.dropDeadHidden.frames)
+    (hbd : Ω.bindings.map Prod.fst = Ω'.dropDeadHidden.bindings.map Prod.fst)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω)
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha)) :
+    Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
+  classical
+  rintro π x root ℓ α₀ α τ_p_0 τ_p w hs -
+  have hs₀ := hs
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwfΩ.declsWf
+  have hwfs : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
+    simpa [Env.consAnonList] using hstart.core.wellFormedAndLive
+  have hhws : Env.HiddenWf (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := hstart.hiddenWf
+  obtain ⟨hcur, hget, -, -, -, -, -⟩ := hs
+  have hps : π.pos < Ω'.dropDeadHidden.curFrame.bindings.length := Nat.lt_of_not_le hcur
+  have hpΩ : π.pos < Ω.curFrame.bindings.length := by
+    rw [Env.curFrame_bindings_length_of_frames hfr]
+    exact hps
+  /- the entry binding at the subject's position -/
+  obtain ⟨v, hgetΩ⟩ : ∃ v, Ω.bindings[π.pos]? = some (.named x, v) := by
+    have h₁ : (Ω'.dropDeadHidden.bindings.map Prod.fst)[π.pos]? = some (.named x) := by
+      rw [List.getElem?_map, hget]
+      rfl
+    rw [← hbd, List.getElem?_map] at h₁
+    obtain ⟨⟨b, v⟩, hbv, hb⟩ := Option.map_eq_some_iff.mp h₁
+    simp only at hb
+    subst hb
+    exact ⟨v, hbv⟩
+  have h0 : Ω.curFrame.bindings[π.pos]? = some (.named x, v) := by
+    rw [Env.curFrame_bindings_getElem? hpΩ]
+    exact hgetΩ
+  have h1 : Ω'.dropDeadHidden.curFrame.bindings[π.pos]? = some (.named x, root) := by
+    rw [Env.curFrame_bindings_getElem? hps]
+    exact hget
+  have hmemΩ : (BC.Binder.named x, v) ∈ Ω.bindings := List.mem_of_getElem? hgetΩ
+  by_cases hv : v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)
+  · /- FIX-POS: the root at the subject's position is endable -/
+    have hhw0 : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+    have hhw : Env.HiddenWfEnd Γ Alpha Ω :=
+      hhw0.toEnd Alpha (hinv.anchorsContained_end hhw0.not_live Alpha)
+    have hwfv := (hinv.wellFormed_killSet hgroup).bindingsWf _ hmemΩ
+    have hfree : ∀ a ∈ Ω.hidden, a ∉ v.toBC.lifetimes := fun a ha hm => by
+      have hin : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hm⟩
+      rw [hhw.2.2.1 x v hmemΩ] at hin
+      simp at hin
+    have h' : v.Endable D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) := by
+      rw [BC.LftCtx.killSet_empty]; exact hv
+    have hbc := Value.Endable.toBC hwfv h'
+    rw [BC.LftCtx.killSet_empty] at hbc
+    have hwv : v.toBC.WellFormed D Δ.toBC := (hwfv.weak hD).toBCWF
+    have hE := BC.endableUnhctx_of_hiddenWfEnd_m462I (Δ := Δ) hD hhw _ hfree hwv hbc
+    have hendr := Env.endableEntryPos_m459I hD hend
+      ((Env.toBC_dropDeadHidden Ω').trans hto) (Env.curFrame_binders_m463B hfr hbd) h0 hE hwv h1
+    exact .inr (Env.covAt_of_rootEndable_m459I hwfs hhws hget hendr _ _ _ _)
+  · /- a relevant position: the pinning invariant -/
+    have hR : ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω π.pos := ⟨hpΩ, x, v, h0, hv⟩
+    by_cases hEC : Env.ECDrop_m451A Ω' (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) π
+    · exact .inr (ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata
+        hstart π x root α τ_p w hget hR hEC)
+    · have hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω
+          (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
+        Env.endHardShrBorrows_shr (fun _ hα => BC.LftDead.dead rfl hα) Ω
+      obtain ⟨g, hg₀, hJ⟩ := hPin.run hinv hgroup ⟨π.pos, x, v, h0, hv⟩ hbatch hchecked
+      have hJs := ReorgEnd.pinStart_m451A hbatch hchecked hif hmetadata hJ
+      have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
+        (ShrEnvEnd.reorgEnd hbatch).trans hchecked.toReorgEnd
+      have hΞ : Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden = Env.hctx (Γ.kill Alpha) Ω := by
+        rw [Env.hctx_dropDeadHidden]
+        exact hmetadata.hctx_eq.trans (ReorgEnd.hctx_eq htr)
+      have hhid : ∀ a, a ∈ Ω'.dropDeadHidden.hidden → a ∈ Ω.hidden := fun a ha => by
+        rw [Env.hidden_dropDeadHidden, hmetadata.hidden_eq] at ha
+        exact (ReorgEnd.hidden_iff htr a).mp ha
+      have hcs : Env.ChainSubTuD Ω Ω'.dropDeadHidden := fun a =>
+        ((hbatch.chainSub_m360A a).trans ((hchecked.chainSub_m360A a).trans
+          ((hmetadata.chainSub_tuD 0 a).trans (Env.chainSub_dropDeadHidden_tuD Ω' 0 a))))
+      exact .inr (.inl (Env.PinInv_m447A.trigFM_m466B hD hJs hΞ hhws.2.2.2
+        (fun p hp => ⟨_, _, hΞ ▸ hwfs.bindingsWf p hp⟩)
+        (fun a ha hnp => hg₀ a (hhid a ha) fun hp =>
+          hnp (Env.protKill_exit_m194I hbatch hchecked hmetadata (List.Perm.refl _) hp))
+        (fun α₀ η h => h.imp_right fun hm => hcs α₀ hm) hs₀ hR hEC))
+
+end BorrowCheck.LLBCA
+
+end

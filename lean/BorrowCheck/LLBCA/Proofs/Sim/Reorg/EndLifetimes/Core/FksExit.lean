@@ -5646,15 +5646,27 @@ def ReorgEnd.EvRootPos_m371A (Ω : Env) (S : Set Nat) (ρ : Path) : Prop :=
   ρ.pos < Ω.curFrame.bindings.length ∧
     ∀ (b : BC.Binder) (r : Value), Ω.bindings[ρ.pos]? = some (b, r) → b = .anon ∨ ρ.pos ∈ S
 
+/-- Proof-only (round m463B, `reports/bc3-wB-m463.md`, item 3): **the entry cover's node lies at a
+    VISIBLE path of the root, below an all-live well-formed type** (at `∅`, in the phase context
+    `Ξ`). At the CallPtr `End {γ}` it is the destination: the output written at a visible path,
+    below the callee's instantiated output type (`hcovP`). It makes the destination region's cover
+    at the walk's start a visible dead-good node (G_vis, `ReorgEnd.destCov_m463B`). -/
+def ReorgEnd.EntryVis_m463B (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (pos : Nat)
+    (Q : PathElems) (Ω : Env) : Prop :=
+  ∃ (r c : Value) (T : BC.Ty), Ω.lookup pos = some r ∧ r.VisibleAlong Q ∧ Read r Q c ∧
+    BC.Subtype D Δ.toBC Ξ ∅ c.toBC T ∧ T.LiveLifetimes Ξ ∧ T.WellFormed D Δ.toBC
+
 /-- **An entry cover above `π`** (round m380A): a prefix `Q` of `π.projs` at which the phase start
     `Ω` has a cover (`Env.CoverAt_m380A`) whose source is endable in `Γ^Ω` and valid in `Γ` itself
     (hidden-free), the nodes above it being cover nodes in the phase context. At the CallPtr
-    `End {γ}` the destination `π_dest` is one (the written `v_out` below `τ_out`). -/
+    `End {γ}` the destination `π_dest` is one (the written `v_out` below `τ_out`). Round m463B: and
+    the cover's path is visible, its node below an all-live WF type (`ReorgEnd.EntryVis_m463B`). -/
 def ReorgEnd.EntryCovered_m380A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) (π : Path) : Prop :=
   ∃ Q P, π.projs = Q ++ P ∧
     Env.CoverAt_m380A D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden))
-      (Env.hctx (Γ.kill Alpha) Ω) π.pos Q Ω
+      (Env.hctx (Γ.kill Alpha) Ω) π.pos Q Ω ∧
+    ReorgEnd.EntryVis_m463B D Δ (Env.hctx (Γ.kill Alpha) Ω) π.pos Q Ω
 
 /-- **The landing positions closed by the state** (round m380A): a position of
     `ReorgEnd.EvRootPos_m371A` (anonymous root or root of `S`), or a current-frame position below an
@@ -7949,7 +7961,7 @@ theorem ReorgEnd.tck_entryCover_m380A {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  obtain ⟨Q, P, hπ, hcov⟩ := hce
+  obtain ⟨Q, P, hπ, hcov, -⟩ := hce
   obtain ⟨-, c, hc, hsrc⟩ :=
     Env.CoverAt_m380A.checked hKΞ hu₀ (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
   exact ReorgEnd.tck_evidenceCover_m377I hhw hgroup hwfu hclu hAD (ReorgEnd.hidden_iff htr)
@@ -8071,7 +8083,7 @@ theorem ReorgEnd.ksCover_form_m380A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  obtain ⟨Q, P, hπ, hcov⟩ := hce
+  obtain ⟨Q, P, hπ, hcov, -⟩ := hce
   obtain ⟨-, c, hcr, hsrc⟩ :=
     Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
   have hrc : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by

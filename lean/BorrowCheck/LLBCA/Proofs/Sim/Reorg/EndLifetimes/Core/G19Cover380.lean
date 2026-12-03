@@ -127,7 +127,7 @@ theorem Value.coverWrite_m380A {Δ : TyVarCtx} {Γk Ξ : BC.LftCtx} {root root' 
   · obtain ⟨e, T, rfl⟩ := hs
     obtain ⟨n, hn, hcn⟩ := hpath P e T rfl
     obtain rfl := Read.det hn hr
-    obtain ⟨hcn', hch⟩ := hlk.2 hcn
+    obtain ⟨hcn', hch, -⟩ := hlk.2 hcn
     have hbelow : ∀ {e' : PathElem} {T' : PathElems} {x : Value}, Read root (P ++ e' :: T') x →
         Read root' (P ++ e' :: T') x := by
       intro e' T' x hx

@@ -59,7 +59,10 @@ theorem Value.FoldedSpineAlong.var_bot_not_mem : ∀ {v : Value} {P : PathElems}
     lifetime have it frozen or hidden; the new field re-checks against `K`'s field type. (Round
     m144A: the leaf-landing conjunct `Value.LeafLandM14` of round m15 is deleted with the row
     `relaxLanding`: its only reader transported the stored outer landing clause, and every leaf
-    step the pass takes is of the current frame.) -/
+    step the pass takes is of the current frame.) Round m468A: the walk tree is asked in an outer
+    frame only (its one reader, `outer_revealed_covered` of an outer-frame write); NUNFOLD
+    (`Env.NestedUnfoldStep_m468A.toLeaf_m468A`), a current-frame leaf, has none (it changes
+    `Value.foldInfo`, which `Value.WalkShape` keeps). -/
 def Env.LeafStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -83,7 +86,8 @@ def Env.LeafStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : 
     u'.openMbCount = u.openMbCount ∧
     (∀ {Γa : BC.LftCtx}, (u.AnchorsDead Γa → u'.AnchorsDead Γa) ∧
       (u.AnchorsContained Γa → u'.AnchorsContained Γa)) ∧
-    u.ResKept u' ∧ Nonempty {t : Value.WalkTree u u' // t.SpineGood []} ∧
+    u.ResKept u' ∧
+    (Ω.curFrame.bindings.length ≤ i → Nonempty {t : Value.WalkTree u u' // t.SpineGood []}) ∧
     (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
       vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
@@ -227,7 +231,7 @@ theorem Env.RetargetFacts.leafStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
     · exact hinv.outerRevealedCovered.of_outFrames_hctx
         (fun p hp => by rwa [Env.outFrames_update_of_lt Ω i out hcur] at hp)
         (fun a => by rw [hh]) hb.hctx_eq
-    obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine hleaf P hP hrc hwP
+    obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine (hleaf (Nat.le_of_not_lt hcur)) P hP hrc hwP
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       hctK hKc hwe t (fun P' y hcr hy hff a' ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩

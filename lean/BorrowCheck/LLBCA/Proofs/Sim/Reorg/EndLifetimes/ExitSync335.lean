@@ -312,7 +312,8 @@ def Value.adtSetTys_m335A : Value → List BC.Ty → Value
     position congruently at the image `T₁<αs₁; τs'₁>` (the rebuild `hreb` of
     `BC.SubtypeTF.structPath_inv`'s congruent outcome, with `K₁`'s lifetime arguments kept), the new
     type arguments are related to the old ones by the declared variance (Subtype-Adt's premises),
-    well formed and valid, and have the old ones' erased shape. -/
+    well formed and valid (round m446B, NRAISE-B: the former conjunct "the old ones' erased shape"
+    is deleted with NRAISE's clause). -/
 def Env.NRaiseData_m335A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (root : Value) (Q₀ : PathElems) (k : Nat) (P : PathElems) (K₁ : Value)
     (τs'₁ : List BC.Ty) : Prop :=
@@ -335,8 +336,7 @@ def Env.NRaiseData_m335A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω :
     (∀ j (hj : j < τs₁.length), BC.SubtypeMV D Δ.toBC (Env.hctx Γ Ω) (T_d₁.adtMode j .regular)
       (T_d₁.tyVarVariance j) τs₁[j] (τs'₁[j]'(hlenτ ▸ hj))) ∧
     (∀ v ∈ τs'₁, BC.Ty.WellFormed D Δ.toBC v) ∧
-    (∀ v ∈ τs'₁, v.ValidLifetimes (Env.hctx Γ Ω)) ∧
-    τs'₁.map BC.Ty.eraseLifetimes = τs₁.map BC.Ty.eraseLifetimes
+    (∀ v ∈ τs'₁, v.ValidLifetimes (Env.hctx Γ Ω))
 
 /-- The lifetime arguments of a folded value's BC view, as the BC view writes them. -/
 theorem BC.flatMap_lift_eq_map_ofOpt_m335A (l : List (Option Lifetime)) :
@@ -358,7 +358,7 @@ theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     ∃ out, Write root (Q₀ ++ .field k :: P) (K₁.adtSetTys_m335A τs'₁) out ∧
       Env.NestedRaiseStep_m334I D Δ Γ i Ω (Ω.update i out) := by
   obtain ⟨T, n, αs, θ₀, τs, vs, ηs, φ, hk, T₁, n₁, αs₁, θ₁, τs₁, vs₁, ηs₁, φ₁, T_d, T_d₁, hk',
-    hlenτ, rfl, hQ₀, hrK, hP, hrN, hT, hT₁, hreb, hτ, hτwf, hτval, herase⟩ := hd
+    hlenτ, rfl, hQ₀, hrK, hP, hrN, hT, hT₁, hreb, hτ, hτwf, hτval⟩ := hd
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   obtain ⟨hnwf, -, -, -⟩ := Env.foldFieldNode_facts_m276A hwf hhw hget hQ₀ hrK hk hP hrN
@@ -377,8 +377,8 @@ theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, T₁, n₁, αs₁, αs₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ₀, hrK, hwK,
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀,
-    Value.StructAlong.loanSpine P hP, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, herase, hcur,
-    hcf, rfl⟩
+    Value.StructAlong.loanSpine P hP, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, hcur, hcf,
+    rfl⟩
   · intro P₁ S y hPS hy _ a' ha'
     by_cases hS : S = []
     · subst hS

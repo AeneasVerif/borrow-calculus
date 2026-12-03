@@ -135,7 +135,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.DemoteStepAtDepthFC.killCarry_m110A {Γ : B
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
-    vis, τ_f, τs_f, f', hget, -, hrK, hwK, hwfK, -, hrc, hwP, -, -, hcr, -, -, hkeepC, rfl⟩ := h
+    vis, τ_f, τs_f, f', hget, -, hrK, hwK, hwfK, -, hrc, hwP, -, -, hcr, -, -, hkeepC, -, rfl⟩ := h
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))

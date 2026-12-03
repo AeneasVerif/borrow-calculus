@@ -577,6 +577,130 @@ theorem Value.osvCfg_arlFuture_m424A {root out : Value} {W Q R : PathElems} {H :
   exact ⟨a, τ_p₁, τ_c₁, β, τ_f₀, γ, v₀, ℓ, α', τ_p_0', τ_p', w₀,
     Write.visibleAlong_back_sameVis_m146D hr hw hvc hvis, hrK₀, hR₀, hrM₁, hpin₀⟩
 
+/-! ### Round m477A: OSV across ActNUNFOLD (`Env.ActNestedUnfoldStep_m477A`) -/
+
+/-- A structural path crosses no loan edge. -/
+theorem Value.StructAlong.loan_not_mem_m477A {v : Value} {P : PathElems} (h : v.StructAlong P) :
+    PathElem.loan ∉ P := fun hm => by
+  rcases Value.StructAlong.edges_m146D h _ hm with he | ⟨i, he⟩
+  · cases he
+  · cases he
+
+/-- An activated node written with a new content is no fake mutable loan. -/
+theorem Value.actSet_ne_fml_m477A {u c' : Value} {τ_s : BC.Ty} (hs : u.actStored = some τ_s)
+    (γ : Option Lifetime) (v : Value) : u.actSet c' ≠ .fakeMutLoan γ v := by
+  cases u with
+  | activatedResBorrow => simp [Value.actSet]
+  | activatedResLoan => simp [Value.actSet]
+  | _ => simp [Value.actStored] at hs
+
+/-- A write strictly inside a value producing a fake mutable loan wrote inside a fake mutable
+    loan. -/
+theorem Write.cons_fml_back_m477A {old nv : Value} {e : PathElem} {S : PathElems}
+    {γ : Option Lifetime} {v : Value} (h : Write old (e :: S) nv (.fakeMutLoan γ v)) :
+    ∃ v₀, old = .fakeMutLoan γ v₀ := by
+  cases h with
+  | fakeMutLoan hv _ hout _ =>
+      subst hv
+      simp only [Value.fakeMutLoan.injEq] at hout
+      obtain ⟨rfl, -⟩ := hout
+      exact ⟨_, rfl⟩
+  | _ => simp_all
+
+/-- An activated node written with a new content that is an activated reserved loan holding a fake
+    mutable loan was one already (`u₀`'s content is written strictly below its head, or replaced by
+    a node that is no fake loan). -/
+theorem Value.actSet_fml_back_m477A {u₀ c₀ c₀' : Value} {τ_s : BC.Ty} {S : PathElems} {nt : Value}
+    (hs : u₀.actStored = some τ_s) (hc : u₀.childAt .loan = some c₀) (hwP : Write c₀ S nt c₀')
+    (hnt : ∀ γ v, nt ≠ .fakeMutLoan γ v)
+    {a : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty}
+    {γ : Option Lifetime} {v : Value}
+    (he : u₀.actSet c₀' = .activatedResLoan a τ_p τ_c β τ_f (.fakeMutLoan γ v)) :
+    ∃ v₀, u₀ = .activatedResLoan a τ_p τ_c β τ_f (.fakeMutLoan γ v₀) := by
+  cases u₀ with
+  | activatedResLoan a₀ τ_p₀ τ_c₀ β₀ τ_f₀ c₁ =>
+      simp only [Value.actSet, Value.activatedResLoan.injEq] at he
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
+      simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      cases S with
+      | nil =>
+          cases hwP with
+          | base _ ho =>
+              subst ho
+              exact absurd rfl (hnt γ v)
+          | _ => simp_all
+      | cons e₁ S₁ =>
+          obtain ⟨v₀, rfl⟩ := Write.cons_fml_back_m477A hwP
+          exact ⟨v₀, rfl⟩
+  | activatedResBorrow => simp [Value.actSet] at he
+  | _ => simp [Value.actStored] at hs
+
+/-- **A configuration of the target after an ActNUNFOLD is one of the source** (round m477A): a
+    configuration passing through the written position would have its activated reserved loan at
+    the activated container `u₀` (excluded: `u₀` holds no fake mutable loan), at `u₀`'s content
+    position (an activated node is no fake loan), strictly inside `u₀`'s content (not visible), or
+    above `u₀` with a structural path through `u₀`'s loan edge (impossible); otherwise it is one of
+    the source (`Value.osvCfg_nonext_m146D`). -/
+theorem Value.osvCfg_actUnfold_m477A {root out u₀ c₀ c₀' : Value} {Q S : PathElems}
+    {τ_s : BC.Ty} {T : String} {n : Nat} {hd : AdtHeader} {τs : List BC.Ty} {vs : List Value}
+    {φ : Bool} {H : Lifetime → Prop} {Q' R : PathElems} {α₀ : Lifetime}
+    (hrK : Read root Q u₀) (hwK : Write root Q (u₀.actSet c₀') out)
+    (hs : u₀.actStored = some τ_s) (hc : u₀.childAt .loan = some c₀)
+    (hrc : Read c₀ S (.adt T n false (some hd) τs vs [] none φ))
+    (hwP : Write c₀ S (.adt T n true none τs vs [] none false) c₀')
+    (hnf : ∀ (a : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
+      (γ : Option Lifetime) (v : Value), u₀ ≠ .activatedResLoan a τ_p τ_c β τ_f (.fakeMutLoan γ v))
+    (h : Value.OsvCfg_m146D H out Q' R α₀) : Value.OsvCfg_m146D H root Q' R α₀ := by
+  obtain ⟨hr, hw, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+  by_cases hT : ∀ U, Q' ++ .loan :: .loan :: R ≠ (Q ++ .loan :: S) ++ U
+  · exact Value.osvCfg_nonext_m146D hr hw hT h
+  exfalso
+  simp only [not_forall, not_not] at hT
+  obtain ⟨U, hU⟩ := hT
+  obtain ⟨a, τ_p₁, τ_c₁, β, τ_f, γ, v, ℓ, α, τ_p_0, τ_p, w, hvis, hrA, hR, -, -⟩ := h
+  have hrU := hwK.readback
+  have hvc : ∀ e, (u₀.actSet c₀').visibleChildAt e = none := fun e => by
+    cases u₀ with
+    | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+    | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+    | _ => simp [Value.actStored] at hs
+  have hnt : ∀ γ' v', (Value.adt T n true none τs vs [] none false) ≠ .fakeMutLoan γ' v' :=
+    fun _ _ he => by cases he
+  rw [List.append_assoc, List.cons_append] at hU
+  rcases List.append_eq_append_iff.mp hU with ⟨a', hQa, hra⟩ | ⟨c', hQc, -⟩
+  · /- `u₀` at or below the activated reserved loan -/
+    subst hQa
+    cases a' with
+    | nil =>
+        simp only [List.append_nil] at hrU
+        obtain ⟨v₀, rfl⟩ := Value.actSet_fml_back_m477A hs hc hwP hnt (Read.det hrU hrA)
+        exact hnf _ _ _ _ _ _ _ rfl
+    | cons e₁ a₂ =>
+        simp only [List.cons_append, List.cons.injEq] at hra
+        obtain ⟨rfl, hra⟩ := hra
+        cases a₂ with
+        | nil =>
+            have hrF : Read out (Q' ++ [.loan]) (.fakeMutLoan γ v) :=
+              hrA.append (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩)
+            exact Value.actSet_ne_fml_m477A hs γ v (Read.det hrU hrF)
+        | cons e₂ a₃ =>
+            simp only [List.cons_append, List.cons.injEq] at hra
+            obtain ⟨rfl, rfl⟩ := hra
+            exact Value.StructAlong.loan_not_mem_m477A hR (by simp)
+  · /- the activated reserved loan strictly inside `u₀`'s content: not visible -/
+    subst hQc
+    cases c' with
+    | nil =>
+        simp only [List.append_nil] at hrA
+        obtain ⟨v₀, rfl⟩ := Value.actSet_fml_back_m477A hs hc hwP hnt (Read.det hrU hrA)
+        exact hnf _ _ _ _ _ _ _ rfl
+    | cons e₁ c'' =>
+        obtain ⟨-, hv'⟩ := (Read.visibleAlong_append hrU (e₁ :: c'')).mp hvis
+        obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv'
+        rw [hvc] at hd
+        cases hd
+
 /-! ### OSV across an update of one binding -/
 
 /-- `frz` only reads the frozen lifetimes and the anchor pairs, up to membership. -/
@@ -620,6 +744,30 @@ theorem Env.OuterStructViews_m146D.update {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hget'
     exact h j x root' Q R a τ_p₁ τ_c₁ β τ_f γ v ℓ α₀ α τ_p_0 τ_p w hj hget' hvis hrK hR hrM
       ⟨x, root', hget', hal⟩ hh
+
+/-- (round m475B) **OSV across an update of one CURRENT-frame binding** keeping the hidden
+    lifetimes and the anchor pairs (OSV reads outer-frame bindings only). -/
+theorem Env.OuterStructViews_m146D.updateCur_m475B {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {bnd : BC.Binder} {root out : Value} (h : Env.OuterStructViews_m146D Γ Ω)
+    (hget : Ω.bindings[i]? = some (bnd, root)) (hi : i < Ω.curFrame.bindings.length)
+    (hhid : (Ω.update i out).hidden = Ω.hidden)
+    (hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors) :
+    Env.OuterStructViews_m146D Γ (Ω.update i out) := by
+  intro j x root' Q R a τ_p₁ τ_c₁ β τ_f γ v ℓ α₀ α τ_p_0 τ_p w hj hget' hvis hrK hR hrM hpin hh
+  rw [Env.frz_congr_m146D hanc]
+  rw [hhid] at hh
+  rw [Env.curFrame_bindings_length_update] at hj
+  have hch : Env.chain (Ω.update i out) α₀ = Env.chain Ω α₀ :=
+    Env.chain_congr_perm (fun z => by rw [hhid]) hanc α₀
+  obtain ⟨x', root'', hb', hal⟩ := hpin
+  rw [hget'] at hb'
+  simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨-, rfl⟩ := hb'
+  rw [hch] at hal
+  have hji : j ≠ i := fun he => absurd hi (Nat.not_lt.mpr (he ▸ hj))
+  rw [Env.bindings_update Ω i out hget, List.getElem?_set_ne (Ne.symm hji)] at hget'
+  exact h j x root' Q R a τ_p₁ τ_c₁ β τ_f γ v ℓ α₀ α τ_p_0 τ_p w hj hget' hvis hrK hR hrM
+    ⟨x, root', hget', hal⟩ hh
 
 /-- OSV across a blocking write of one binding (`Value.osvCfg_block_m146D`). -/
 theorem Env.OuterStructViews_m146D.blockWrite {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
@@ -671,7 +819,25 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hanc : Ω'.anchors = Ω.anchors) (h : Env.OuterStructViews_m146D Γ Ω) :
     Env.OuterStructViews_m146D Γ Ω' := by
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD | hAH | hSA⟩ := hs
+  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hs
+  rotate_right 1
+  · /- round m483A: ActNRAISE writes a folded value (no visible child) -/
+    obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, -, -,
+      -, -, -, -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAR.pos
+    exact h.leafWrite hget hrAll hwAll (fun e => by simp [Value.visibleChildAt])
+      (fun _ _ _ _ _ _ he => by cases he) hhid hA
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hi, -, -, -, -, -, -, -, -, -, -, -,
+      rfl⟩ := hAM.pos_m475B
+    exact h.updateCur_m475B hget hi hhid hA
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hNU
+    exact h.foldWrite hget hrK hwK hhid hA
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d, hget, -, hrK, hwK, hs,
+      hc, -, -, hrc, hwP, -, -, -, hnf, -, -, rfl⟩ := hAU
+    exact h.update hget hhid hA fun _ _ _ _ hcf =>
+      Value.osvCfg_actUnfold_m477A hrK hwK hs hc hrc hwP (Value.notArlFml_of_noFml_m477A hc hnf) hcf
   rotate_right 3
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
       -, -, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
@@ -684,7 +850,7 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       hwAll, -, rfl⟩ := hAH.pos
     exact h.update hget hhid hA fun _ _ _ _ hcf => Value.osvCfg_shrHide_m356B hrAll hwAll hcf
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, hget, -, -, -, -, -,
-      -, -, hrAll, hwAll, -, -, -, -, rfl⟩ := hSA.pos
+      -, -, hrAll, hwAll, -, -, -, rfl⟩ := hSA.pos
     exact h.update hget hhid hA fun _ _ _ _ hcf => Value.osvCfg_arlFuture_m424A hrAll hwAll hcf
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -,
@@ -704,7 +870,7 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, rfl⟩ := hDm.toF
     exact h.foldWrite hget hrK hwK hhid hA
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
+      τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hNR
     exact h.foldWrite hget hrK hwK hhid hA
 
 /-- **OSV along the live cascade** (with the FKS-free part of `sim_inv` and the pin premises its

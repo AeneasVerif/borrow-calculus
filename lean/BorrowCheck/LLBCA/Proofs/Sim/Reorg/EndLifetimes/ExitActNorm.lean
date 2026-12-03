@@ -169,7 +169,11 @@ theorem Value.WellFormed.actSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     the build). Round m233A (round C5 of `reports/bc3-wI-m230.md`): in the current frame the step
     records (CF) at the written position (`Env.CrossNonSubj_m230I`; both producers write at a
     prefix of the walk's violator's path, `Env.WalkViolator.crossNonSubj_m230I`), read by the End
-    kit for F‴ₕ (`Env.FksViewHidUnprot_m112D.sameFoldCF_m230I`). -/
+    kit for F‴ₕ (`Env.FksViewHidUnprot_m112D.sameFoldCF_m230I`). Round m449B (R1 of
+    `reports/bc3-wI-m444.md`, verdict ADOPT of `reports/bc3-wC-m445.md`): the hard-initial clause
+    (nodes on `P` with a hard initial lifetime have it frozen or hidden) is asked in an OUTER frame
+    only; its one reader `Env.RetargetFacts.actNormStep` needs it only for the outer frames'
+    covers. -/
 def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (u c c' : Value) (τ_s : BC.Ty)
@@ -182,8 +186,8 @@ def Env.ActNormStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     c.LoanSpineAlong false P ∧
     Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
     Write c P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) c' ∧
-    (∀ P' S x, P = P' ++ S → Read c P' x → c.ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read c P' x →
+      c.ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (.mutBorrow ℓ α₀ α τ_p_0 τ_p w : Value).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c P) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τ_s ∧
@@ -278,7 +282,9 @@ theorem Env.ActNormStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     hb, hb.hidden_eq, hb.anchors_eq⟩
 
 /-- **Activated NORM in any frame, retarget data** (as `Env.RetargetFacts.normStepAtDepthF`,
-    with the activated node as the content container). -/
+    with the activated node as the content container): in the current frame the outer frames are
+    untouched (`Env.OuterRevealedCovered.of_outFrames_hctx`); in an outer frame the walk reads the
+    guarded hard-initial clause. -/
 theorem Env.RetargetFacts.actNormStep {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (h : Env.ActNormStep D Δ Γ i Ω Ω') :
@@ -300,12 +306,16 @@ theorem Env.RetargetFacts.actNormStep {D : BC.DeclCtx} {Δ : TyVarCtx}
     (let ⟨⟨t₀, ht₀⟩⟩ := Value.walkTree_norm ℓ α₀ α τ_p_0 τ_p w; ⟨⟨t₀, ht₀.spineGood⟩⟩)
     P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    by_cases hcur : i < Ω.curFrame.bindings.length
+    · exact hinv.outerRevealedCovered.of_outFrames_hctx
+        (fun p hp => by rwa [Env.outFrames_update_of_lt Ω i out hcur] at hp)
+        (fun a => by rw [hh]) hb.hctx_eq
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       hctK hc hwe t (fun P' y hcr hy hff a ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a)
-    · exact hP37 P' S y hS hy hff a ha'
+    · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a ha'
   have hres : root.ResKept out := hwK.resKept_of fun r hr' => by
     obtain rfl := hr'.det hrK
     exact hwu.resKept_of fun r' hr'' x hx => by

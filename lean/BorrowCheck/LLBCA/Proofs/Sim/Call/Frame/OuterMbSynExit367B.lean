@@ -32,7 +32,23 @@ variable {D : BC.DeclCtx}
 theorem Env.exitCascadeStep_mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hP : Env.OuterMbSynIn_m367B Γ' E Ω) :
     Env.OuterMbSynIn_m367B Γ' E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  rotate_right 1
+  · /- round m483A: ActNRAISE (current frame) -/
+    obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAR
+    exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
+  rotate_right 2
+  · obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hcur, -, -, -, -, -, -, -, -, -, -, -,
+      rfl⟩ := hAM.pos_m475B
+    exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
+  rotate_right 1
+  · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
+      T_d₁, f', -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNU
+    exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
+  · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAU
+    exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁,
       τs₁, vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -,
       rfl⟩ := hL
@@ -72,7 +88,7 @@ theorem Env.exitCascadeStep_mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω 
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong])
       fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
+      τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
@@ -85,7 +101,7 @@ theorem Env.exitCascadeStep_mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω 
     exact hP.update_sameNo_m367B hget hwAll hrAll Value.headEq_shrLoanVis_m402A
       Value.headEq_shrLoanVis_m402A fun _ _ _ _ _ _ he => by cases he
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, τ_p, τ_c, β, τ_f, τ'_f, c₁, -, -, -, -, -, -,
-      -, -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
+      -, -, -, -, -, hcur, -, rfl⟩ := hSA.pos
     exact hP.of_outFrames_m367B (by rw [Env.outFrames_update_of_lt Ω i out hcur])
 
 /-- **The clause along the End exit's live cascade.** -/
