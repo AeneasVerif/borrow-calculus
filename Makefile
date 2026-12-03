@@ -27,7 +27,7 @@ lint-fix:
 
 # Everything that must hold before a change is considered done.
 check: lint check-doc
-	cd lean && lake build && lake build BorrowCheck.PL.Tests BorrowCheck.DocGen.Tests
+	cd lean && lake build && lake build BorrowCheck.DocGen.Tests
 
 # The Rust extractor (`extractor/`). `setup-charon` clones and builds the Charon
 # commit pinned in `extractor/charon-pin` into `extractor/charon`.

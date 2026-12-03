@@ -8,8 +8,8 @@ Structure:
   Language" (`doc/PL.typ`), and the intermediate languages used in the proofs.
   Running `make` from the top-level folder generates the corresponding PDFs
   (`doc/BC.pdf`, `doc/PL.pdf`, etc.).
-- `extractor`: an extractor from Rust to Lean based on Charon. This is not detailed
-  nor claimed in the paper.
+- `extractor`: an experimental extractor from Rust to Lean based on Charon.
+  This is not detailed nor claimed in the paper.
 - `lean/`: the Lean development. Running `lake build` replays the proofs, provided
   an up-to-date version of Lean is installed.
   - `BorrowCheck/`: the formalized rules and the proofs.
